@@ -47,7 +47,7 @@
  * example and not from the last job's residue.
  */
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -380,15 +380,41 @@ async function main() {
   const parallel = Number(process.env["GRAVIEW_JOURNEYS_PARALLEL"] ?? 6);
   const queue = [...runs];
   const self = fileURLToPath(import.meta.url);
+  // A run that stalls (a browser that stops answering on a loaded runner) is stopped at a deadline, with
+  // its browser, and tried once more, so one stuck way neither holds the job to its limit nor goes unnamed.
+  const deadline = Number(process.env["GRAVIEW_JOURNEYS_RUN_MS"] ?? 8 * 60_000);
+  const once = (run) =>
+    new Promise((done) => {
+      const child = spawn(process.execPath, [self, `--engine=${ENGINE}`, "--run", JSON.stringify(run)], { cwd: repoRoot, stdio: ["ignore", "ignore", "pipe"], detached: true });
+      let errors = "";
+      let stalled = false;
+      child.stderr.on("data", (chunk) => (errors += chunk));
+      const timer = setTimeout(() => {
+        stalled = true;
+        try {
+          process.kill(-child.pid, "SIGKILL");
+        } catch {
+          child.kill("SIGKILL");
+        }
+      }, deadline);
+      child.on("exit", (code) => {
+        clearTimeout(timer);
+        done({ code, errors, stalled });
+      });
+    });
   const worker = async () => {
     for (let run = queue.shift(); run; run = queue.shift()) {
-      const child = spawn(process.execPath, [self, `--engine=${ENGINE}`, "--run", JSON.stringify(run)], { cwd: repoRoot, stdio: ["ignore", "ignore", "pipe"] });
-      let errors = "";
-      child.stderr.on("data", (chunk) => (errors += chunk));
-      const code = await new Promise((done) => child.on("exit", done));
       const key = variantKey(run.variant);
+      let tried = await once(run);
+      if (tried.stalled) {
+        process.stdout.write(`  ${run.app.padEnd(12)} ${key} did not finish in ${Math.round(deadline / 60_000)} min; trying it again\n`);
+        rmSync(run.out, { force: true });
+        tried = await once(run);
+      }
+      const { code, errors, stalled } = tried;
       if (code !== 0 || !existsSync(run.out)) {
-        for (const job of Object.values(report.apps[run.app].jobs)) job.runs[key] = { done: false, presses: 0, ms: 0, deadEnd: `the run crashed: ${errors.trim().split("\n").pop()?.slice(0, 160)}`, harness: true, violations: [] };
+        const said = stalled ? `the run did not finish in ${Math.round(deadline / 60_000)} minutes, twice` : `the run crashed: ${errors.trim().split("\n").pop()?.slice(0, 160)}`;
+        for (const job of Object.values(report.apps[run.app].jobs)) job.runs[key] = { done: false, presses: 0, ms: 0, deadEnd: said, harness: true, violations: [] };
       } else {
         const results = JSON.parse(readFileSync(run.out, "utf8"));
         for (const [jobId, result] of Object.entries(results)) report.apps[run.app].jobs[jobId].runs[key] = result.skipped ? { skipped: result.skipped } : result;
