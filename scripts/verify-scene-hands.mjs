@@ -55,6 +55,22 @@ const DESK = { width: 1440, height: 900 };
 /** The processor at a quarter of its speed, as the nightly's runner is (`GRAVIEW_SLOW`). */
 const SLOW = Number(process.env.GRAVIEW_SLOW ?? 4) || 4;
 /*
+ * HOW LONG ONE STEP, AN ADDRESS AND ONE GESTURE MAY TAKE before each is
+ * called stuck. A whole run takes about five minutes on a runner, its
+ * slowest gesture under a minute, and the part is killed at twenty-five.
+ */
+const STEP_MS = Number(process.env.GRAVIEW_HANDS_STEP_MS ?? 90_000);
+const NAVIGATION_MS = 150_000;
+const GESTURE_MS = Number(process.env.GRAVIEW_HANDS_GESTURE_MS ?? 240_000);
+/** What a promise gives, or a failure that says what did not finish and how long it was given. */
+const within = (promise, ms, what) => {
+  let timer;
+  const late = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${what} did not finish in ${Math.round(ms / 1000)} s`)), ms);
+  });
+  return Promise.race([promise, late]).finally(() => clearTimeout(timer));
+};
+/*
  * A FRAME'S BUDGET UNDER THE HAND, in real milliseconds at a quarter of the
  * processor: the same reading verify-panning holds a drag to — the median
  * frame at 55 a second, and no frame doing more than 24ms of work (×4, since
@@ -610,12 +626,18 @@ async function framesUnderTheHand(page, hand, cdp, where) {
     const worst = gaps[gaps.length - 1] ?? Infinity;
     return { label, frames: gaps.length, medianMs: Number(median.toFixed(1)), worstMs: Number(worst.toFixed(1)), ok: gaps.length >= 8 && median <= MEDIAN_MS && worst <= WORST_MS };
   };
-  const bare = await bareGround(page);
-  const pan = await timed("pan", (beforeEnd) => hand.drag(bare, { x: 120, y: 80 }, 30, beforeEnd));
-  await settled(page);
-  const song = await boxOf(page, "kind:song");
-  const pinch = await timed("pinch", (beforeEnd) => hand.pinch({ x: song.x, y: song.y }, 60, 140, 30, beforeEnd));
-  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+  let pan;
+  let pinch;
+  try {
+    const bare = await bareGround(page);
+    pan = await timed("pan", (beforeEnd) => hand.drag(bare, { x: 120, y: 80 }, 30, beforeEnd));
+    await settled(page);
+    const song = await boxOf(page, "kind:song");
+    pinch = await timed("pinch", (beforeEnd) => hand.pinch({ x: song.x, y: song.y }, 60, 140, 30, beforeEnd));
+  } finally {
+    // The processor back to its own speed however the gesture ended, before its context is closed.
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 }).catch(() => {});
+  }
   return { where, slowdown: SLOW, budget: { medianMs: Number(MEDIAN_MS.toFixed(1)), worstMs: WORST_MS }, runs: [pan, pinch], ok: pan.ok && pinch.ok };
 }
 
@@ -638,22 +660,42 @@ try {
      * opened forty times over crashed WebKit on the nightly's Linux runner
      * part way through ("Page crashed"), and every gesture after it failed
      * for the crash rather than for anything it did.
+     *
+     * A GESTURE THAT STALLS FAILS, AND SAYS WHICH. Playwright waits on a
+     * click or an evaluate for as long as it takes, and on the nightly's
+     * runner one stuck step held the part to its kill, twice, with no
+     * verdict to name it. Every step now gives up (`STEP_MS`), every gesture
+     * has its deadline (`GESTURE_MS`), and each says when it starts and what
+     * it took, so a log cut off at the kill still names the gesture.
      */
     const run = async (options, label, gestures) => {
       for (const [list, gesture, own = {}] of gestures) {
-        const context = await browser.newContext({ ...options, ...own });
-        const page = await context.newPage();
-        page.on("pageerror", (error) => errors.push(`${engine} ${label}: ${error.message}`));
-        const cdp = engine === "chromium" && options.hasTouch ? await context.newCDPSession(page) : null;
-        const hand = options.hasTouch ? touchHand(page, engine, cdp) : mouseHand(page);
+        const named = Object.keys(seen).find((key) => seen[key] === list) ?? "gesture";
+        const began = Date.now();
+        process.stdout.write(`  ${engine} ${label}: ${named}…\n`);
         const where = { engine, device: label, ...(own.isMobile === false ? { isMobile: false } : {}) };
+        let context;
         try {
-          list.push(await gesture(page, hand, where, cdp));
+          context = await within(browser.newContext({ ...options, ...own }), STEP_MS, "a new context");
+          const page = await within(context.newPage(), STEP_MS, "a new page");
+          page.setDefaultTimeout(STEP_MS);
+          page.setDefaultNavigationTimeout(NAVIGATION_MS);
+          page.on("pageerror", (error) => errors.push(`${engine} ${label}: ${error.message}`));
+          const cdp = engine === "chromium" && options.hasTouch ? await within(context.newCDPSession(page), STEP_MS, "a CDP session") : null;
+          const hand = options.hasTouch ? touchHand(page, engine, cdp) : mouseHand(page);
+          try {
+            list.push(await within(gesture(page, hand, where, cdp), GESTURE_MS, `${named} on ${label}`));
+          } catch (error) {
+            list.push({ where, ok: false, error: String(error?.message ?? error) });
+          }
+          seen.page.push({ where, after: list.at(-1)?.error ? "threw" : "ran", state: await within(stateOf(page), STEP_MS, "the page's state").catch(() => null) });
         } catch (error) {
           list.push({ where, ok: false, error: String(error?.message ?? error) });
+          seen.page.push({ where, after: "threw", state: null });
         }
-        seen.page.push({ where, after: list.at(-1)?.error ? "threw" : "ran", state: await stateOf(page).catch(() => null) });
-        await context.close().catch(() => {});
+        if (context) await within(context.close(), STEP_MS, "closing the context").catch(() => {});
+        const last = list.at(-1);
+        process.stdout.write(`  ${engine} ${label}: ${named} ${last?.ok ? "held" : "FAILED"} in ${Math.round((Date.now() - began) / 1000)} s${last?.error ? ` — ${last.error.split("\n")[0]}` : ""}\n`);
       }
     };
     // A phone: its own touches.
