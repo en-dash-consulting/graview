@@ -1,6 +1,9 @@
 schema: "rex/v2"
 items:
   "06ba6da9-9fa0-4701-89af-5fea13e4c429":
-    status: "in_progress"
+    status: "completed"
     startedAt: "2026-11-26T07:00:00.000Z"
-    lastModified: "2026-11-26T07:00:00.000Z"
+    completedAt: "2026-11-29T00:00:00.000Z"
+    lastModified: "2026-11-29T00:00:00.000Z"
+    resolutionType: "code-change"
+    resolutionDetail: "PagesApp takes seat and studio on its context, drawn in the bell's Activity and the person's menu; graview create writes src/ui/seat.tsx. PR #726, landed in batch/0-2-17 (#727), released in 0.2.17."
