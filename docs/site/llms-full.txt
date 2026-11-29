@@ -1024,7 +1024,7 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 
 ## 0.2.18
 
-Published November 26, 2026 · the current version
+Published November 29, 2026 · the current version
 
 People talk inside an app: rooms a declaration names, threads on a record, @mentions that tell a person, and a chat with the host's staff from any app's menu.
 
