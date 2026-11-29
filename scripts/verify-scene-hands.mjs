@@ -641,6 +641,38 @@ async function framesUnderTheHand(page, hand, cdp, where) {
   return { where, slowdown: SLOW, budget: { medianMs: Number(MEDIAN_MS.toFixed(1)), worstMs: WORST_MS }, runs: [pan, pinch], ok: pan.ok && pinch.ok };
 }
 
+/*
+ * WHERE A STUCK PAGE'S SCRIPT IS. In Chromium every gesture but the timed
+ * one runs with the page's debugger on (a debugger turned on afterwards
+ * waits for the very script it would look at), and a gesture that failed
+ * asks it to pause and keeps the top of the stack it paused in: a page whose
+ * script never let go (a settle that never came, a state that could not be
+ * read) says which function held it. A page that will not pause is held
+ * outside script — in layout, paint or the compositor — or is gone.
+ */
+async function debugging(context, page) {
+  try {
+    const session = await within(context.newCDPSession(page), 10_000, "a debugging session");
+    await within(session.send("Debugger.enable"), 10_000, "the debugger");
+    return session;
+  } catch {
+    return null;
+  }
+}
+
+async function whereStuck(session) {
+  if (!session) return ["the page had no debugger to ask"];
+  try {
+    const paused = new Promise((done) => session.once("Debugger.paused", done));
+    await within(session.send("Debugger.pause"), 10_000, "a pause");
+    const { callFrames } = await within(paused, 20_000, "the page pausing");
+    await session.send("Debugger.resume").catch(() => {});
+    return callFrames.slice(0, 16).map((frame) => `${frame.functionName || "(anonymous)"} ${frame.url.replace(/^https?:\/\/[^/]+/, "").replace(/\?.*$/, "")}:${frame.location.lineNumber + 1}:${(frame.location.columnNumber ?? 0) + 1}`);
+  } catch (error) {
+    return [`the page did not pause: ${String(error?.message ?? error).split("\n")[0]}`];
+  }
+}
+
 /* ------------------------------------------------------------------ */
 /* The run                                                             */
 /* ------------------------------------------------------------------ */
@@ -683,11 +715,13 @@ try {
           page.on("pageerror", (error) => errors.push(`${engine} ${label}: ${error.message}`));
           const cdp = engine === "chromium" && options.hasTouch ? await within(context.newCDPSession(page), STEP_MS, "a CDP session") : null;
           const hand = options.hasTouch ? touchHand(page, engine, cdp) : mouseHand(page);
+          const debug = engine === "chromium" && list !== seen.frames ? await debugging(context, page) : null;
           try {
             list.push(await within(gesture(page, hand, where, cdp), GESTURE_MS, `${named} on ${label}`));
           } catch (error) {
             list.push({ where, ok: false, error: String(error?.message ?? error) });
           }
+          if (engine === "chromium" && list.at(-1)?.error) list.at(-1).stuckAt = await whereStuck(debug);
           seen.page.push({ where, after: list.at(-1)?.error ? "threw" : "ran", state: await within(stateOf(page), STEP_MS, "the page's state").catch(() => null) });
         } catch (error) {
           list.push({ where, ok: false, error: String(error?.message ?? error) });
@@ -695,7 +729,7 @@ try {
         }
         if (context) await within(context.close(), STEP_MS, "closing the context").catch(() => {});
         const last = list.at(-1);
-        process.stdout.write(`  ${engine} ${label}: ${named} ${last?.ok ? "held" : "FAILED"} in ${Math.round((Date.now() - began) / 1000)} s${last?.error ? ` — ${last.error.split("\n")[0]}` : ""}\n`);
+        process.stdout.write(`  ${engine} ${label}: ${named} ${last?.ok ? "held" : "FAILED"} in ${Math.round((Date.now() - began) / 1000)} s${last?.error ? ` — ${last.error.split("\n")[0]}` : ""}\n${last?.stuckAt ? `    stuck at ${last.stuckAt.join("\n    ")}\n` : ""}`);
       }
     };
     // A phone: its own touches.
