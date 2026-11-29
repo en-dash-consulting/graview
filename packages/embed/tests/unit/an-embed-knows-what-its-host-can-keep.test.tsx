@@ -41,8 +41,12 @@ async function mounting(options: Omit<EmbedOptions<typeof schema>, "app">) {
 
 /** The studio is imported when it is turned on, so it arrives a moment after the embed does. */
 async function untilTheStudioArrives(host: HTMLElement) {
-  for (let tries = 0; tries < 100 && !host.querySelector("[data-testid=studio-place]"); tries++) {
-    await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
+  // Up to ten seconds, not a hundred tries of ten milliseconds: on a loaded runner the import arrives late.
+  for (let waited = 0; waited < 10_000 && !host.querySelector("[data-testid=studio-place]"); waited += 20) {
+    await act(async () => {
+      await vi.dynamicImportSettled();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
   }
 }
 
@@ -89,12 +93,18 @@ async function removeTheNotes(host: HTMLElement) {
   await act(async () => remove!.click());
 }
 
-describe("an embed's studio", () => {
+describe("an embed's studio", { timeout: 30_000 }, () => {
   it("is offered by default, and not at all with studio: false", async () => {
     const offered = await mounting({});
     await untilTheStudioArrives(offered.host);
     expect(offered.host.querySelector("[data-testid=studio-place]")).not.toBeNull();
     const hidden = await mounting({ studio: false });
+    for (let waited = 0; waited < 10_000 && !hidden.host.querySelector("[data-testid=app-bar]"); waited += 20) {
+      await act(async () => {
+        await vi.dynamicImportSettled();
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      });
+    }
     // As long as the offered one took to arrive, and then some: it is not late, it is not coming.
     await act(async () => new Promise((resolve) => setTimeout(resolve, 50)));
     expect(hidden.host.querySelector("[data-testid=app-bar]"), "the bar is still there").not.toBeNull();
