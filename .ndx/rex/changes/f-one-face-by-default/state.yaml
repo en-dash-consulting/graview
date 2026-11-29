@@ -1,6 +1,9 @@
 schema: "rex/v2"
 items:
   "e8d4d89a-4e1b-4b34-a5ec-dd63086afb21":
-    status: "in_progress"
+    status: "completed"
     startedAt: "2026-11-26T05:20:00.000Z"
-    lastModified: "2026-11-26T05:20:00.000Z"
+    completedAt: "2026-11-29T00:00:00.000Z"
+    lastModified: "2026-11-29T00:00:00.000Z"
+    resolutionType: "code-change"
+    resolutionDetail: "A routed face that owns its page draws the one face unless told sceneUnderPages: false; graview create, Things, the skills and the docs teach the one face. PR #724, landed in batch/0-2-17 (#727), released in 0.2.17."
