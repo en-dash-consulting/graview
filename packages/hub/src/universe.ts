@@ -4,7 +4,7 @@ import { dirname, join, resolve } from "node:path";
 import { unseatedSnapshot, type AnySchema, type GraviewApp, type PersistenceAdapter, type Principal, type Store } from "@graview/core";
 import { readSnapshot } from "@graview/core/snapshot";
 import { createFileAdapter, openStore, previewPrincipal, scopeDirectory, seatHeaders, SERVE_KEY, type GraphSnapshot } from "@graview/ship";
-import type { AppAddress } from "./address.js";
+import { parseAddress, type AppAddress } from "./address.js";
 import { currentOf, hubPathOf } from "./apps.js";
 import { hasStore, holderOf, readCheckout, stateOf, storeOf, type Checkout } from "./checkout.js";
 import { readRegistry, type RegisteredApp, type Registry } from "./registry.js";
@@ -62,6 +62,7 @@ export function seatInApp(registry: Registry, registered: RegisteredApp | undefi
 /** A file adapter that reads and never writes: the store of an app nobody holds, read for one question. */
 function readOnly(adapter: PersistenceAdapter<string>): PersistenceAdapter<string> {
   const quiet = async () => {};
+  const reads = adapter as PersistenceAdapter<string> & { loadMeta?: (scope: string) => Promise<unknown>; loadJournal?: (scope: string) => Promise<unknown> };
   return {
     name: `${adapter.name} (read only)`,
     load: (scope) => adapter.load(scope),
@@ -71,6 +72,9 @@ function readOnly(adapter: PersistenceAdapter<string>): PersistenceAdapter<strin
     appendOps: quiet,
     ...(adapter.loadEpochs ? { loadEpochs: (scope: string) => adapter.loadEpochs!(scope) } : {}),
     saveEpochs: quiet,
+    // Read as a writer would read them: the store's stamp (its format, its version, what was migrated) and a journal a writer left.
+    ...(reads.loadMeta ? { loadMeta: (scope: string) => reads.loadMeta!(scope) } : {}),
+    ...(reads.loadJournal ? { loadJournal: (scope: string) => reads.loadJournal!(scope) } : {}),
   } as PersistenceAdapter<string>;
 }
 
@@ -99,7 +103,12 @@ function lastWrite(checkout: Checkout): string | undefined {
 export class LocalUniverseHost implements UniverseHost {
   readonly limits: UniverseLimits;
   private readonly files: { readonly registry: string; readonly shapes: string };
-  /** Each checkout read once per declaration: by its path, the entry's change time and the data's newest write. */
+  /**
+   * Each checkout read once per declaration: by its path and the entry's
+   * change time. An app in code is imported once per process, as Node keeps
+   * a module, so one changed after the hub loaded it is read as it was until
+   * the hub starts again; its kept shape is keyed by what was loaded.
+   */
   private readonly checkouts = new Map<string, { readonly stamp: string; readonly checkout: Promise<Checkout> }>();
 
   constructor(private readonly options: LocalUniverseOptions) {
@@ -138,7 +147,8 @@ export class LocalUniverseHost implements UniverseHost {
   async reach(): Promise<{ readonly apps: readonly ReachedApp[] }> {
     const registry = this.registry();
     const apps: ReachedApp[] = [];
-    for (const address of (Object.keys(registry.apps) as AppAddress[]).sort()) {
+    // A key that is no address (a registry edited by hand) is skipped: it names no app, and no file is kept for it.
+    for (const address of (Object.keys(registry.apps) as AppAddress[]).filter((key) => parseAddress(key) !== null).sort()) {
       const registered = registry.apps[address]!;
       const current = currentOf(registered);
       let checkout: Checkout | undefined;
@@ -155,7 +165,7 @@ export class LocalUniverseHost implements UniverseHost {
         space: address.slice(1).split("/")[0]!,
         name: checkout?.name ?? address,
         url: hubPathOf(address),
-        declared: checkout?.built ? hashOf(checkout.document ? JSON.stringify(checkout.document) : `${checkout.entry}\0${statSync(resolve(checkout.path, checkout.entry)).mtimeMs}`) : "unbuilt",
+        declared: checkout?.document ? hashOf(JSON.stringify(checkout.document)) : checkout?.app ? shapeOf(checkout.app).declared : "unbuilt",
         ...(recent ? { recent, changed: recent } : {}),
         state: state.state,
         ...(state.said ? { said: state.said } : {}),
@@ -178,7 +188,9 @@ export class LocalUniverseHost implements UniverseHost {
     const shapes = new Map<AppAddress, AppShape>();
     let built = 0;
     for (const reached of apps) {
-      const file = join(this.files.shapes, reached.space, `${reached.address.split("/")[1]}.json`);
+      const parsed = parseAddress(reached.address);
+      if (!parsed) continue;
+      const file = join(this.files.shapes, parsed.space, `${parsed.app}.json`);
       const kept = existsSync(file) ? shapeRead(readFileSync(file, "utf8")) : null;
       if (kept && kept.declared === reached.declared) {
         shapes.set(reached.address, kept);
@@ -233,8 +245,13 @@ export class LocalUniverseHost implements UniverseHost {
     }
     const live = hasStore(checkout, checkout.name);
     const seed = checkout.seed && !live ? (unseatedSnapshot(readSnapshot(readFileSync(resolve(checkout.path, checkout.seed), "utf8")).snapshot as GraphSnapshot) as GraphSnapshot) : undefined;
-    const opened = await openStore({ app: checkout.app as GraviewApp<AnySchema>, adapter: readOnly(createFileAdapter(storeOf(checkout).data) as PersistenceAdapter<string>) as never, ...(seed ? { seed } : {}), onPersistError: () => {} });
-    if (signal.aborted) return { refused: `${address} took too long to open.` };
-    return answerInApp(opened.store as Store<AnySchema>, checkout.app as GraviewApp, principal, question, { ...today, store: live ? "live" : "seed-only" });
+    // Opened for this one question and closed after it: no clock ticking behind it, nothing kept.
+    const opened = await openStore({ app: checkout.app as GraviewApp<AnySchema>, adapter: readOnly(createFileAdapter(storeOf(checkout).data) as PersistenceAdapter<string>) as never, ...(seed ? { seed } : {}), tick: false, onPersistError: () => {} });
+    try {
+      if (signal.aborted) return { refused: `${address} took too long to open.` };
+      return answerInApp(opened.store as Store<AnySchema>, checkout.app as GraviewApp, principal, question, { ...today, store: live ? "live" : "seed-only" });
+    } finally {
+      opened.close();
+    }
   }
 }
