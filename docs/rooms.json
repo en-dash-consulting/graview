@@ -1,5 +1,5 @@
 {
-  "at": "2026-11-26T18:16:04.372Z",
+  "at": "2026-11-30T05:06:42.922Z",
   "engine": "chromium",
   "checks": {
     "twoSeatsSeeEachOtherLive": {
@@ -18,8 +18,13 @@
     },
     "aThreadOnARecord": {
       "threadSeen": true,
-      "heading": "Talk about it · 1",
-      "composerLabel": "Write about Book the van",
+      "heading": "Comments · 1",
+      "composer": {
+        "placeholder": "Write a comment…",
+        "label": "Comment on Book the van",
+        "labelShown": 0,
+        "hint": "Enter to send · @ to mention"
+      },
       "ok": true
     },
     "editAndRemoveOwn": {
@@ -30,10 +35,22 @@
       "removedSays": "This message was removed.",
       "ok": true
     },
+    "repliesFoldUnderTheirMessage": {
+      "replyFocused": true,
+      "toggleSays": "1 reply · 1 new",
+      "foldedBeforeOpening": 0,
+      "replySeen": true,
+      "secondSeen": true,
+      "filed": {
+        "replies": 2,
+        "aloneAsAThread": false
+      },
+      "ok": true
+    },
     "unreadCounts": {
       "bell": "Inbox — 1 needs you: 1 rule broken",
       "listed": [
-        "1 new in Household, unreadSam: Bins go out tonight.Nov 26, 1:16 PM"
+        "1 new in Household, unreadSam: Bins go out tonight.Nov 30, 12:06 AM"
       ],
       "afterReading": [],
       "ok": true
@@ -41,29 +58,80 @@
     "aMentionReachesTheirNotices": {
       "bell": "Inbox — 2 need you: 1 rule broken",
       "listed": [
-        "Sam mentioned you in Household, unreadSam: @Nora can you take the van back on Monday?Nov 26, 1:16 PM"
+        "Sam mentioned you in Household, unreadSam: @Nora can you take the van back on Monday?Nov 30, 12:07 AM"
       ],
       "shownAsMention": [
         "@Nora:user-nora"
       ],
       "ok": true
     },
+    "conversationsFromThePersonsMenu": {
+      "inMenu": true,
+      "url": "/~conversations",
+      "listed": [
+        {
+          "key": "household",
+          "unread": "1",
+          "at": "2026-11-30T05:07:01.111Z",
+          "text": "Household12:07 AMSam: @Nora can you take the van back on Monday?1 new · mentions you"
+        },
+        {
+          "key": "task-talk@t-book",
+          "unread": null,
+          "at": "2026-11-30T05:06:54.573Z",
+          "text": "Book the van12:06 AMComments · You: Then Saturday it is."
+        }
+      ],
+      "newestFirst": true,
+      "ok": true
+    },
+    "aRecordsTalkOnItsBuilding": {
+      "nearby": true,
+      "badge": {
+        "count": "3",
+        "label": "3 messages about Book the van: read them",
+        "box": {
+          "x": 221.125,
+          "y": 425.6875,
+          "width": 34.484375,
+          "height": 24,
+          "top": 425.6875,
+          "right": 255.609375,
+          "bottom": 449.6875,
+          "left": 221.125
+        }
+      },
+      "onItsBuilding": true,
+      "onTheMap": true,
+      "opened": true,
+      "threadInSight": true,
+      "keyboardAfter": {
+        "body": false,
+        "on": "h1"
+      },
+      "noMessageDistrict": true,
+      "ok": true
+    },
     "aPhone": {
       "phoneSaid": true,
       "send": {
         "x": 298.1875,
-        "y": 642.9375,
+        "y": 615.28125,
         "width": 54.21875,
         "height": 44
       },
       "roomOverflows": false,
       "thread": {
         "x": 17.59375,
-        "y": 415.484375,
+        "y": 398.484375,
         "width": 354.796875,
-        "height": 364.453125
+        "height": 381.140625
       },
       "threadOverflows": false,
+      "phoneHasReplies": true,
+      "repliesOverflow": false,
+      "phoneBadge": true,
+      "conversationsOverflow": false,
       "ok": true
     },
     "keyboardOnly": {
@@ -77,6 +145,12 @@
       },
       "editFocused": true,
       "escaped": true,
+      "replyField": true,
+      "repliedByKeys": true,
+      "foldedBack": {
+        "body": false,
+        "on": "thread-toggle"
+      },
       "ok": true
     },
     "supportSendsWithContextAndShowsAReply": {
@@ -99,9 +173,9 @@
         "roles": [
           "member"
         ],
-        "version": "0.2.17",
+        "version": "0.2.18",
         "friction": [],
-        "at": "2026-11-26T18:16:27.474Z"
+        "at": "2026-11-30T05:07:19.359Z"
       },
       "reply": true,
       "panel": {
@@ -137,9 +211,9 @@
         "roles": [
           "member"
         ],
-        "version": "0.2.17",
+        "version": "0.2.18",
         "friction": [],
-        "at": "2026-11-26T18:16:30.396Z"
+        "at": "2026-11-30T05:07:22.406Z"
       },
       "reply": true,
       "panel": {
@@ -174,65 +248,5 @@
     }
   },
   "pageErrors": [],
-  "passed": true,
-  "timing": {
-    "wall": 32,
-    "cpu": 28.9,
-    "serverStartup": 0,
-    "servers": [
-      {
-        "name": "todo",
-        "port": 5703,
-        "ms": 151,
-        "borrowed": true
-      },
-      {
-        "name": "gauntlet",
-        "port": 5701,
-        "ms": 154,
-        "borrowed": true
-      }
-    ],
-    "beforeFirstBrowser": 511,
-    "browsers": 1,
-    "browserLaunch": 99,
-    "fixedWaits": 14750,
-    "fixedWaitCount": 20,
-    "fixedWaitSites": [
-      {
-        "at": "verify-rooms.mjs:112",
-        "ms": 10400,
-        "count": 13
-      },
-      {
-        "at": "verify-rooms.mjs:393",
-        "ms": 1500,
-        "count": 1
-      },
-      {
-        "at": "verify-rooms.mjs:130",
-        "ms": 900,
-        "count": 3
-      },
-      {
-        "at": "verify-rooms.mjs:231",
-        "ms": 800,
-        "count": 1
-      },
-      {
-        "at": "verify-rooms.mjs:247",
-        "ms": 750,
-        "count": 1
-      },
-      {
-        "at": "verify-rooms.mjs:223",
-        "ms": 400,
-        "count": 1
-      }
-    ],
-    "settledWaits": 0,
-    "settledWaitCount": 0,
-    "settledWaitSites": [],
-    "worker": 0
-  }
+  "passed": true
 }

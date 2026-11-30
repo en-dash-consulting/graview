@@ -156,6 +156,8 @@ function OwnBar<S extends AnySchema>({ context }: { readonly context: PageContex
   const talk = Object.entries(rooms ?? {})
     .filter(([, room]) => !room.about && (room.read === undefined || room.read.some((role) => roles.includes(role))))
     .map(([id, room]) => ({ label: `Talk in ${room.title}`, onSelect: () => navigate(`/~rooms/${id}`) }));
+  // Every conversation together, the rooms' and the records' threads, first (Graview HQ feature:f-conversations-in-the-graph).
+  if (rooms) talk.unshift({ label: "Conversations", onSelect: () => navigate("/~conversations") });
   const arrangement = context.views?.arrangement?.();
   const here = `${location.pathname}${location.search}`;
   const broken = store.violations(invariantContext);

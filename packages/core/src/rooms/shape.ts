@@ -4,7 +4,7 @@
  *
  *   rooms: {
  *     household: { title: "Household" },
- *     "task-talk": { title: "Talk about it", about: "task", mentions: true },
+ *     "task-talk": { title: "Comments", about: "task", mentions: true },
  *   }
  *
  * A room is declared, as a workflow is: by its address word, with a title.
@@ -29,7 +29,7 @@
 
 /** One room, by its address word in `rooms`. */
 export interface RoomDeclaration {
-  /** What the room is called, on its page and in the bar: "Household", "Talk about it". */
+  /** What the room is called, on its page and in the bar: "Household", "Comments". */
   readonly title: string;
   /** A sentence under the title: what the room is for. */
   readonly description?: string;

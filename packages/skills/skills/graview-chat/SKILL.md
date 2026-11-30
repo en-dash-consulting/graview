@@ -14,7 +14,7 @@ sight, roles, history and undo already hold.
 ```jsonc
 "rooms": {
   "household": { "title": "Household" },                       // one room for the whole app
-  "task-talk": { "title": "Talk about it", "about": "task",     // a thread on each task
+  "task-talk": { "title": "Comments", "about": "task",          // a thread on each task
                  "moderate": ["keeper"] },
   "keepers":   { "title": "Keepers", "read": ["keeper"] }        // only some roles read it
 }
@@ -42,17 +42,28 @@ removes it. `mentions: false` reads `@Name` as plain words. Every key is in
 - **The face.** Each app-wide room is a page at `/~rooms/<word>` ("Talk
   in …" in the person's menu); a record with a thread shows it under its page, in the
   page's column, whoever designed the page. A log a screen reader hears
-  grow, a labeled composer — Enter sends, Shift+Enter is a new line — and
-  Edit and Remove on what is yours.
+  grow, a composer ("Message Household", "Write a comment…") — Enter
+  sends, Shift+Enter is a new line — and Edit and Remove on what is yours.
+- **Replies.** Reply on any message answers it (`replyTo`); replies fold
+  under it as "3 replies", one level deep — a reply to a reply goes under
+  the same first message. What is new is counted by thread too
+  (`unreadFor(...).byThread`), and the bell still counts all of it. An
+  agent's seat replies with `post-message` and `replyTo`.
+- **Conversations.** "Conversations" in the person's menu
+  (`/~conversations`) lists every room and record thread the reader may
+  see, newest first, what is new marked (`conversationsOf`). A record
+  something is said about has a count on its building at Nearby and on the
+  Map that opens its thread (`talkAbout`).
 - **Mentions and unread.** `@Nora` tells Nora through the subscriptions'
   hook (`onSubscriptionMatch`, `when.on: "mentioned"`), where a host sends
   an email or a push. What a person has not read is counted on the bell
   ("2 new in Household"; "Sam mentioned you" needs them), from a read-up-to
   marker kept like any per-viewer value (`viewerState`, view
   `graview:rooms`).
-- **Kept out of** lists, the Map's districts, the home, Activity and a
-  static export. For a template or a remix, pass the snapshot through
-  `withoutTalk` from `@graview/core/rooms`.
+- **Kept out of** lists, counts, the Map's districts, the home, Activity
+  and a static export; an export of the app's data carries them. For a
+  template or a remix, pass the snapshot through `withoutTalk` from
+  `@graview/core/rooms`.
 
 The worked example is `apps/todo/src/domain/app.ts` (a room and a thread
 on each task); `apps/gauntlet/src/domain/app.ts` has one only some roles

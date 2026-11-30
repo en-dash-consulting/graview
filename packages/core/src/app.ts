@@ -326,7 +326,7 @@ export interface GraviewApp<S extends AnySchema = AnySchema> {
    * `remove-message`, and their grant and sights. `graview check` holds
    * each to the declaration (`room-*`); `@graview/core/rooms` reads them.
    *
-   *   rooms: { household: { title: "Household" }, "task-talk": { title: "Talk about it", about: "task" } }
+   *   rooms: { household: { title: "Household" }, "task-talk": { title: "Comments", about: "task" } }
    */
   readonly rooms?: AppRooms;
   /**

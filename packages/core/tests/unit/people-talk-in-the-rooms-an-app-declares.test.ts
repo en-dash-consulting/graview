@@ -47,7 +47,7 @@ function household(policy: GraviewApp["policy"] = installation.withPolicy({ gran
     rooms: {
       household: { title: "Household" },
       keepers: { title: "Keepers", read: ["keeper"] },
-      "task-talk": { title: "Talk about it", about: "task", moderate: ["keeper"] },
+      "task-talk": { title: "Comments", about: "task", moderate: ["keeper"] },
     },
   });
 }
@@ -216,7 +216,7 @@ describe("what was said", () => {
     post(store, nora, { room: "household", body: "Mine" });
     const known = mentionablesOf(store.graph as never, store.schema);
     const graph = store.seenBy(nora).graph as never;
-    expect(unreadFor("user:nora", graph, {}, known)).toEqual({ total: 2, mentions: 1, byRoom: { household: 2 } });
+    expect(unreadFor("user:nora", graph, {}, known)).toEqual({ total: 2, mentions: 1, byRoom: { household: 2 }, mentionsByRoom: { household: 1 }, byThread: {}, mentionsByThread: {} });
     const first = messagesIn(graph, "household")[0]!;
     expect(unreadFor("user:nora", graph, { [roomKey("household")]: first.at }, known).total).toBe(1);
   });
