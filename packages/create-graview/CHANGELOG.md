@@ -1,13 +1,5 @@
 # create-graview
 
-## 0.2.19
-
-### Patch Changes
-
-- Updated dependencies [923f2f6]
-- Updated dependencies [4117a66]
-  - graview@0.2.19
-
 ## 0.2.18
 
 ### Patch Changes
