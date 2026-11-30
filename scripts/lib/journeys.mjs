@@ -428,6 +428,30 @@ async function walkTo(page, isOn, restore, limit, { groups = true } = {}) {
   return best;
 }
 
+/**
+ * THE PAGE'S OWN RULE HAS HAD ITS LOOK. After an Enter, Space or Escape
+ * the page asks, 150 ms and a frame later and again 100 ms after that,
+ * whether the keyboard is anywhere, and where it is on <body> puts it back
+ * on the control it was last on (`useTheKeyboardLandsSomewhere`,
+ * packages/react/src/keyboard.ts); it stops asking once the keyboard is
+ * somewhere. A walk probed inside that window was moved by it: a Shift+Tab
+ * off the top of the page left the keyboard on <body>, the rule put it
+ * back on the skip the probe had just Tabbed to, and the probe read that
+ * as the skip one press back, a way that was not there when taken. So the
+ * walk is probed after the rule's two looks: timers queued after its own,
+ * with its delays, run after them on any machine, however loaded.
+ */
+const keyboardRuleLooked = (page) =>
+  page
+    .evaluate(
+      () =>
+        new Promise((done) => {
+          setTimeout(done, 2_000);
+          setTimeout(() => requestAnimationFrame(() => setTimeout(done, 100)), 150);
+        }),
+    )
+    .catch(() => {});
+
 /** A route taken, key by key, from where the keyboard is; whether it arrived. */
 async function follow(page, route, isOn) {
   for (let at = 0; at < route.tabs; at++) await page.keyboard.press(route.back ? "Shift+Tab" : "Tab");
@@ -502,6 +526,8 @@ export class Person {
     const onTarget = async () => (await mark()) && onMarked(this.page);
     if (!(await mark())) throw new DeadEnd(`${what} is not on the screen`);
     if (await onTarget()) return;
+    // An Enter the step before may still have the page's rule looking.
+    await keyboardRuleLooked(this.page);
     /*
      * HOW FAR IT REALLY IS, found by pressing rather than computed: the
      * browser's Tab order is not the document's (a scroller takes focus, a
@@ -512,26 +538,34 @@ export class Person {
      */
     const page = this.page;
     const LIMIT = 220;
+    /*
+     * WHERE NOTHING HAS FOCUS YET is the top of the page, held by a mark of
+     * the walk's own that keeps the keyboard while the walk is probed. A
+     * mark focused and taken away again left it on <body>, where the page's
+     * rule (`keyboardRuleLooked`) could put it back on whatever it was last
+     * on between the return to the top and the first Tab; a mark that holds
+     * the keyboard is somewhere, and nothing moves it.
+     */
     const started = await page.evaluate(() => {
-      for (const old of document.querySelectorAll("[data-journey-start]")) old.removeAttribute("data-journey-start");
+      for (const old of document.querySelectorAll("[data-journey-start], [data-journey-top]")) old.hasAttribute("data-journey-top") ? old.remove() : old.removeAttribute("data-journey-start");
       const at = document.activeElement;
-      if (!at || at === document.body || at === document.documentElement) return false;
-      at.setAttribute("data-journey-start", "");
-      return true;
+      if (at && at !== document.body && at !== document.documentElement) {
+        at.setAttribute("data-journey-start", "");
+        return true;
+      }
+      const top = document.createElement("span");
+      top.tabIndex = -1;
+      top.setAttribute("data-journey-top", "");
+      top.style.cssText = "position:fixed;top:0;left:0;width:0;height:0;overflow:hidden;outline:none";
+      document.body.prepend(top);
+      return false;
     });
-    const restore = () =>
-      page.evaluate((started) => {
-        if (started) {
-          document.querySelector("[data-journey-start]")?.focus();
-          return;
-        }
-        // Back to where nothing has focus yet: a Shift+Tab from there starts at the end of the page.
-        const anchor = document.createElement("span");
-        anchor.tabIndex = -1;
-        document.body.prepend(anchor);
-        anchor.focus();
-        anchor.remove();
-      }, started);
+    const restore = () => page.evaluate((started) => document.querySelector(started ? "[data-journey-start]" : "[data-journey-top]")?.focus(), started);
+    // The top's mark goes once the keyboard has gone on from it: taken away while it held the keyboard, it would leave it on <body>.
+    const untop = () => page.evaluate(() => {
+      const top = document.querySelector("[data-journey-top]");
+      if (top && document.activeElement !== top) top.remove();
+    }).catch(() => {});
     /*
      * PAST WHAT STANDS BETWEEN. A skip that only moves the keyboard is
      * pressed as a person reading "Skip to the 12 tasks" presses it: the
@@ -552,7 +586,7 @@ export class Person {
         await from();
         if (!(await follow(page, to, onSkip(name)))) continue;
         await page.keyboard.press("Enter");
-        await page.waitForTimeout(60);
+        await keyboardRuleLooked(page);
         const landed = await page.evaluate((depth) => {
           for (const old of document.querySelectorAll(`[data-journey-landed="${depth}"]`)) old.removeAttribute("data-journey-landed");
           const at = document.activeElement;
@@ -570,7 +604,10 @@ export class Person {
       return found;
     };
     const best = await search(restore, LIMIT, skips ? 2 : 0, []);
-    if (best === null) throw new DeadEnd(`the keyboard cannot reach ${what} in ${LIMIT} presses of Tab`);
+    if (best === null) {
+      await untop();
+      throw new DeadEnd(`the keyboard cannot reach ${what} in ${LIMIT} presses of Tab`);
+    }
     /* Taken, key by key, from where the keyboard started. */
     await restore();
     let there = true;
@@ -579,11 +616,12 @@ export class Person {
       there = await follow(page, leg.route, leg.skip ? onSkip(leg.skip) : onTarget);
       if (there && leg.skip) {
         await page.keyboard.press("Enter");
-        await page.waitForTimeout(60);
+        await keyboardRuleLooked(page);
       }
     }
     // A way that held as a probe and not when taken: the keyboard is put there, and the person charged what the probe found.
     if (!there) await page.evaluate(() => document.querySelector("[data-journey-target]")?.focus());
+    await untop();
     this.presses += best.cost;
     const skipped = best.legs.flatMap((leg) => (leg.skip ? [leg.skip] : []));
     if (skipped.length > 0) this.skipped = [...(this.skipped ?? []), ...skipped];
