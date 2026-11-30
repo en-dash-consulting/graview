@@ -13,7 +13,7 @@
  */
 import { appFromOrCompile, sayFindings } from "@graview/core/compiled";
 import { mount, preload } from "@graview/embed";
-import { openRemote, remoteViews } from "@graview/ship/browser";
+import { localHubAction, openRemote, remoteViews } from "@graview/ship/browser";
 
 const root = document.getElementById("graview-app");
 /*
@@ -125,4 +125,15 @@ async function whole() {
   void handle.drawn().then(() => {
     window.__graviewReady = true;
   });
+  /*
+   * "REGISTER WITH LOCAL HUB" (FR-242), in the profile menu: the preview's
+   * server asks the hub `graview hub start` runs, with this machine's key,
+   * which the page never holds. Offered only where the server has the door.
+   */
+  const hubAction = await localHubAction({
+    door: "/graview/hub",
+    say: (sentence, tone) => handle.notify({ kind: "toast", sentence, tone }),
+    changed: (action) => handle.setHostActions([action]),
+  });
+  if (hubAction) handle.setHostActions([hubAction]);
 }

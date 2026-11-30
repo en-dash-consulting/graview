@@ -5,7 +5,7 @@ import "@graview/core/publishing";
 import "@graview/core/tidying";
 // And merges text typed together (Roadmap f-collab-text): a keystroke carried over the log, a whole write as a splice, an undo per person.
 import "@graview/core/typing";
-export { createFileAdapter } from "./file-adapter.js";
+export { createFileAdapter, scopeDirectory } from "./file-adapter.js";
 export type { FileAdapter } from "./file-adapter.js";
 export {
   BROWSER_DATABASE,
@@ -82,6 +82,11 @@ export { SERVE_KEY, servedAddress } from "./seat-headers.js";
 export type { ServeOptions, ServedStore } from "./serve.js";
 export { backendFrom, holdBackend, preview, serve, SERVE_USAGE, shots, connectionsFileOf, frictionFileOf, learnedFileOf, toldFileOf, subscriptionsFileOf, syncSeed } from "./cli.js";
 export { heldBy, holdFileOf, holdStore, sayHeld } from "./store-hold.js";
+// The local hub (FR-242), as an app's own server finds it and speaks to it; the hub itself is @graview/hub.
+export { askLocalHub, checkoutOf, HUB_APPS_PATH, HUB_HEALTH_PATH, HUB_LOCK, hubLockFile, localHub, localHubDoor, NO_LOCAL_HUB, provenHub } from "./local-hub.js";
+export type { LocalHubAnswer, LocalHubCheckout, LocalHubHolder } from "./local-hub.js";
+export { graviewHome } from "./door.js";
+export { keyedAddress } from "./serve-preview.js";
 export type { StoreHold, StoreHolder } from "./store-hold.js";
 export type { PreviewPage } from "./cli.js";
 export { OPENING_SCREEN_PATH, PREVIEW_APP_PATH, previewPrincipal, servePreview } from "./serve-preview.js";

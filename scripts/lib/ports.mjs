@@ -128,6 +128,10 @@ export const OWN = {
   "first-load-tasks": 5251,
   /** `graview preview` of a small team's tasks mounted whole as the one face (`sceneUnderPages`), for `verify-embed-one-face`. */
   "embed-one-face": 5272,
+  /** The local hub `verify-hub` starts under a GRAVIEW_HOME of its own (FR-242); a person's hub listens on 4977, outside the block, unless told. */
+  hub: 5229,
+  /** `graview preview --data` of a checkout, for `verify-hub` to register from its page's menu. */
+  "hub-preview": 5230,
   /** The OpenAI-shaped stand-in `verify-studio` points the studio's remote model at. */
   "studio-model": 5289,
 };

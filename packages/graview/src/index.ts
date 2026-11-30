@@ -10,7 +10,7 @@ import { main as core, USAGE as CORE_USAGE } from "@graview/core/cli";
  * It owns no logic. Every subcommand lives in the package whose concern it
  * is — the generator, the checker and `doctor` in core, `serve`,
  * `sync-seed`, `preview` and `shots` in ship, `mcp`, `apply`, `dream`, `learn` and `workflow` in tools,
- * `skills` in skills, `view` in guest — and this dispatches to it, so a
+ * `skills` in skills, `view` in guest, `hub` in hub — and this dispatches to it, so a
  * project made with `graview create` and one made by calling core's own
  * CLI are the same project. What it carries is the page `preview` serves,
  * built into `dist/preview/` at the framework's build: the tool's to ship,
@@ -49,6 +49,11 @@ export async function main(given: readonly string[]): Promise<number> {
     const { skills } = await import("@graview/skills/cli");
     return skills(rest);
   }
+  if (command === "hub") {
+    // The local hub (FR-242): it serves an app nobody else holds with the same page preview does, which this package carries.
+    const { hub } = await import("@graview/hub/cli");
+    return hub(rest, { preview: fileURLToPath(new URL("./preview/", import.meta.url)) });
+  }
   if (command === "view") {
     const { view } = await import("@graview/guest/cli");
     return view(rest);
@@ -66,5 +71,6 @@ async function usage(): Promise<string> {
   const { MCP_USAGE, DREAM_USAGE, LEARN_USAGE, WORKFLOW_USAGE } = await import("@graview/tools/cli");
   const { SKILLS_USAGE } = await import("@graview/skills/cli");
   const { VIEW_USAGE } = await import("@graview/guest/cli");
-  return `${CORE_USAGE}\n${SERVE_USAGE}\n${MCP_USAGE}\n${DREAM_USAGE}\n${WORKFLOW_USAGE}\n${LEARN_USAGE}\n${SKILLS_USAGE}\n${VIEW_USAGE}`;
+  const { HUB_USAGE } = await import("@graview/hub/cli");
+  return `${CORE_USAGE}\n${SERVE_USAGE}\n${MCP_USAGE}\n${DREAM_USAGE}\n${WORKFLOW_USAGE}\n${LEARN_USAGE}\n${SKILLS_USAGE}\n${VIEW_USAGE}\n${HUB_USAGE}`;
 }

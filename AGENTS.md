@@ -7,7 +7,7 @@ the framework derives the spatial scene, the routed pages, the legal actions,
 the agent tool surface and the accessibility labels from that declaration.
 
 `graview` is the tool a person installs. `@graview/*` is the framework a
-product imports. All fourteen packages share one version.
+product imports. All fifteen packages share one version.
 
 ## How work flows
 
@@ -21,7 +21,7 @@ by hand. Read both before your first commit.
 
 ```
 packages/
-  graview/         graview              the one CLI: create, check, types, doctor, docs, describe, lens, figure, serve, preview, shots, mcp, skills
+  graview/         graview              the one CLI: create, check, types, doctor, docs, describe, lens, figure, serve, preview, shots, mcp, skills, hub
   create-graview/  create-graview       `npm create graview` — a three-line door to `graview create`
   core/            @graview/core        schema, graph, invariants, op log, adapters, the checker, the scaffolder
   layout/          @graview/layout      positions and planes — headless, pure
@@ -35,6 +35,7 @@ packages/
   embed/           @graview/embed       mount an app into any element without the Shell
   guest/           @graview/guest       a view somebody else wrote, in a sandboxed frame that can only ask
   skills/          @graview/skills      the authoring skills an assistant installs into a product
+  hub/             @graview/hub         the local hub: one process that knows the apps registered on this machine, opens each at its address and gives an agent each app's tools (experimental)
 apps/
   todo/            THE EXAMPLE — the one the docs teach from
   seedbed/         the garden: opens planted (Start empty or ?empty=1 for a blank graph), and the chapters on docs/site
@@ -68,11 +69,12 @@ These are pinned by tests, not by convention:
   its heap instead of saying so.
 - **Every subcommand lives in the package whose concern it is.** `graview`
   (`packages/graview/src/index.ts`) only dispatches: `serve` to
-  `@graview/ship/cli`, `skills` to `@graview/skills/cli`, everything else
-  to `@graview/core/cli`. Do not add a bin to core, ship or skills.
+  `@graview/ship/cli`, `skills` to `@graview/skills/cli`, `hub` to
+  `@graview/hub/cli`, everything else to `@graview/core/cli`. Do not add a
+  bin to core, ship, skills or hub.
 - **A linked project needs every package in `LINKED_PACKAGES` built**
   (`packages/core/src/scaffold/project.ts`) — that is `GRAVIEW_PACKAGES`
-  plus `skills` and `graview`. Add a package a product depends on to
+  plus `skills`, `hub` and `graview`. Add a package a product depends on to
   `GRAVIEW_PACKAGES`; the scaffolder writes it into new projects.
 - **`@graview/core` and `@graview/core/document` carry only what a page
   draws with.** A hosted page imports both up front, so the checker
@@ -258,7 +260,7 @@ conflicts with nothing counts. Without one, the run fails and says to
 dispatch Nightly on main (`gh workflow run nightly.yml --ref main`) and
 re-run it. The `publish` job **waits in the `npm` environment for its
 required reviewer to approve it once in GitHub** — that one approval releases
-all fourteen packages; Nick approves it, and nothing else needs him. It then
+all fifteen packages; Nick approves it, and nothing else needs him. It then
 asks the gate again (`release-state.mjs --gate`), builds, tests, publishes
 each package by npm trusted publishing (`scripts/release-publish.mjs`), tags
 `<name>@<version>` and writes a GitHub release each. Re-running the job
