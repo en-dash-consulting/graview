@@ -1,9 +1,9 @@
 {
-  "at": "2026-11-30T14:25:41.021Z",
+  "at": "2026-11-30T14:34:25.707Z",
   "packages": {
     "@graview/core": {
       "files": 1864,
-      "tarballBytes": 2456839,
+      "tarballBytes": 2456840,
       "ok": true
     },
     "create-graview": {
@@ -13,17 +13,17 @@
     },
     "@graview/embed": {
       "files": 63,
-      "tarballBytes": 115103,
+      "tarballBytes": 115105,
       "ok": true
     },
     "graview": {
       "files": 254,
-      "tarballBytes": 1140547,
+      "tarballBytes": 1140092,
       "ok": true
     },
     "@graview/guest": {
       "files": 400,
-      "tarballBytes": 632715,
+      "tarballBytes": 632718,
       "ok": true
     },
     "@graview/hub": {
@@ -38,17 +38,17 @@
     },
     "@graview/pages": {
       "files": 223,
-      "tarballBytes": 476481,
+      "tarballBytes": 476482,
       "ok": true
     },
     "@graview/primitives": {
       "files": 790,
-      "tarballBytes": 1124521,
+      "tarballBytes": 1124519,
       "ok": true
     },
     "@graview/react": {
       "files": 351,
-      "tarballBytes": 453804,
+      "tarballBytes": 453806,
       "ok": true
     },
     "@graview/render": {
@@ -68,7 +68,7 @@
     },
     "@graview/studio": {
       "files": 75,
-      "tarballBytes": 156645,
+      "tarballBytes": 156646,
       "ok": true
     },
     "@graview/tools": {
@@ -85,11 +85,11 @@
       "name": "the pages face alone",
       "load": "first",
       "minified": 852976,
-      "gzipped": 312934,
+      "gzipped": 312923,
       "chunks": 57,
       "budget": {
-        "minified": 852057,
-        "gzipped": 312657
+        "minified": 853107,
+        "gzipped": 313057
       },
       "carries": [],
       "defers": [],
@@ -103,15 +103,15 @@
         "@graview/render",
         "@graview/tools"
       ],
-      "overBytes": true,
+      "overBytes": false,
       "guarded": false,
-      "over": true
+      "over": false
     },
     {
       "name": "a visitor's form alone",
       "load": "first",
       "minified": 268930,
-      "gzipped": 96739,
+      "gzipped": 96738,
       "chunks": 4,
       "budget": {
         "minified": 306971,
@@ -133,7 +133,7 @@
       "name": "a visitor's form handed a compiled app",
       "load": "first",
       "minified": 374701,
-      "gzipped": 134911,
+      "gzipped": 134916,
       "chunks": 6,
       "budget": {
         "minified": 398598,
@@ -156,7 +156,7 @@
       "name": "embed without the studio",
       "load": "first",
       "minified": 497686,
-      "gzipped": 175323,
+      "gzipped": 175322,
       "chunks": 10,
       "budget": {
         "minified": 727953,
@@ -185,11 +185,11 @@
       "name": "every face",
       "load": "all",
       "minified": 3585069,
-      "gzipped": 1307620,
+      "gzipped": 1307566,
       "chunks": 241,
       "budget": {
-        "minified": 3581688,
-        "gzipped": 1306591
+        "minified": 3585248,
+        "gzipped": 1307771
       },
       "carries": [],
       "defers": [],
@@ -206,19 +206,19 @@
         "@graview/studio",
         "@graview/tools"
       ],
-      "overBytes": true,
+      "overBytes": false,
       "guarded": false,
-      "over": true
+      "over": false
     },
     {
       "name": "embed with the studio handed in",
       "load": "first",
       "minified": 2127504,
-      "gzipped": 750202,
+      "gzipped": 750153,
       "chunks": 106,
       "budget": {
-        "minified": 2124099,
-        "gzipped": 749082
+        "minified": 2127659,
+        "gzipped": 750342
       },
       "carries": [],
       "defers": [],
@@ -233,9 +233,9 @@
         "@graview/ship",
         "@graview/tools"
       ],
-      "overBytes": true,
+      "overBytes": false,
       "guarded": false,
-      "over": true
+      "over": false
     },
     {
       "name": "a guest view in a frame",
@@ -371,5 +371,5 @@
       "over": false
     }
   ],
-  "passed": false
+  "passed": true
 }

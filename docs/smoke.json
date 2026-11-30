@@ -1,6 +1,6 @@
 {
-  "at": "2026-10-04T16:04:31.531Z",
-  "scratch": "/var/folders/46/sw5shzmn5tzck4z7_lslsw1w0000gn/T/graview-smoke-SE7Bhj",
+  "at": "2026-11-30T14:34:05.054Z",
+  "scratch": "/var/folders/46/sw5shzmn5tzck4z7_lslsw1w0000gn/T/graview-smoke-Ib5WCJ",
   "steps": {
     "packed": [
       "@graview/core",
@@ -8,6 +8,7 @@
       "@graview/embed",
       "graview",
       "@graview/guest",
+      "@graview/hub",
       "@graview/layout",
       "@graview/pages",
       "@graview/primitives",
@@ -21,20 +22,22 @@
     "installing": true,
     "installed": true,
     "typechecked": true,
-    "ran": true
+    "ran": true,
+    "previewed": true,
+    "doctored": true
   },
   "result": {
     "checkOk": true,
     "checkFindings": 1,
     "violations": 1,
     "placed": 3,
-    "affordances": 3,
-    "tools": 10,
+    "affordances": 7,
+    "tools": 23,
     "draws": 3,
-    "cssBytes": 39118,
+    "cssBytes": 50817,
     "palettes": [
-      "#6fdcea",
-      "#0c6e78"
+      "#9aabff",
+      "#001769"
     ],
     "renderedViews": 3,
     "pagesRendered": true,
@@ -43,10 +46,31 @@
     "shipped": true,
     "remembered": true
   },
+  "preview": {
+    "keyed": true,
+    "page": true,
+    "script": true,
+    "compiled": true
+  },
+  "doctor": {
+    "status": 0,
+    "findings": [
+      {
+        "level": "note",
+        "says": "@graview/core, @graview/embed, graview, @graview/guest, @graview/hub, @graview/layout, @graview/pages, @graview/primitives, @graview/react, @graview/render, @graview/ship, @graview/skills, @graview/studio and @graview/tools are named by a path (a checkout, a workspace or a tarball) rather than a release, so no version is held to for them."
+      },
+      {
+        "level": "ok",
+        "says": "react and react-dom are both 19.3.1."
+      }
+    ]
+  },
   "verdict": {
     "installedFromTarballs": true,
     "typesResolveWithoutPathMapping": true,
     "runsAtRuntime": true,
+    "thePreviewPageShipsWithTheCli": true,
+    "theDoctorFindsOneRelease": true,
     "theCheckerPasses": true,
     "theInvariantFired": true,
     "theLayoutPlacedNodes": true,
