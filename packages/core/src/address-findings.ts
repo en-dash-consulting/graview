@@ -32,7 +32,7 @@ export interface AddressedRelation {
  * with the address it should be; `address-self` (a warning) for a relation
  * that names this app by its own address, with the kind to name instead.
  */
-export function addressFindings(address: unknown, relations: Iterable<AddressedRelation>): AddressFinding[] {
+export function addressFindings(address: unknown, relations: Iterable<AddressedRelation>, kinds: ReadonlySet<string> = new Set()): AddressFinding[] {
   if (address === undefined) return [];
   if (!parseAppAddress(address)) {
     const said = typeof address === "string" ? `"${address}"` : "given";
@@ -48,14 +48,16 @@ export function addressFindings(address: unknown, relations: Iterable<AddressedR
   }
   const findings: AddressFinding[] = [];
   for (const { kind, name, relation } of relations) {
-    if (relation.address !== address) continue;
-    const local = relation.kinds.length === 1 ? relation.kinds[0]! : relation.kinds.join(" or ");
+    // `@Neumo/Pricing/product` names this app as surely as `@neumo/pricing/product` does.
+    if (relation.address !== address && normalizeAppAddress(relation.address) !== address) continue;
+    const local = relation.kinds.join(" or ");
+    const missing = relation.kinds.filter((far) => !kinds.has(far));
     findings.push({
       severity: "warning",
       code: "address-self",
       kind,
       relation: name,
-      message: `Relation ${kind}.${name} names ${relation.kinds.map((far) => `"${address}/${far}"`).join(" and ")}, which is this app; name "${local}" instead.`,
+      message: `Relation ${kind}.${name} names ${relation.kinds.map((far) => `"${relation.address}/${far}"`).join(" and ")}, which is this app; name "${local}" instead${missing.length > 0 ? `, which this app does not declare yet` : ""}.`,
       fix: `to: [${relation.kinds.map((far) => `"${far}"`).join(", ")}]`,
     });
   }

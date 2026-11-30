@@ -20,14 +20,14 @@ pnpm graview create ../my-app --link . --name "My App" --kind thing
 npm create graview@latest my-app        # or: pnpm create graview my-app
 ```
 
-Put the product BESIDE the framework, never inside its git tree. `--workspace` writes the
+Put the product BESIDE the framework, never inside its git tree; `--link`
+names it relative to where you run the command. `--workspace` writes the
 layout every real product ends up with (a root, the app under `app/`, the
 harnesses beside it); `--merge` starts in a repository that already has a
 README, naming collisions rather than writing over them.
 
-It claims an address, `address: "@<space>/<app>"` (`--space`, else the git
-remote's owner): two checkouts claiming one are one app; a host of many
-apps may give it another.
+It claims `address: "@<space>/<app>"` (`--space`): two checkouts
+claiming one are one app; a host of many apps may give it another.
 
 It writes exactly the shape below — one kind with `creates`, `connects`,
 `writes` and a `lifecycle`, one rule with its repair, the one routed

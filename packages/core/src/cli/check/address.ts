@@ -14,7 +14,7 @@ export function checkAddress<S extends AnySchema>(ctx: CheckContext<S>): void {
   const { app, add } = ctx;
   if (documentOf(app) || app.address === undefined) return;
   const relations = (app.schema.kinds as readonly string[]).flatMap((kind) => [...linkedRelations(app.schema.tryDefinition(kind) as never)].map(([name, relation]) => ({ kind, name, relation })));
-  for (const finding of addressFindings(app.address, relations)) {
+  for (const finding of addressFindings(app.address, relations, new Set(app.schema.kinds as readonly string[]))) {
     add({
       severity: finding.severity,
       code: finding.code,

@@ -99,6 +99,9 @@ describe("an app's address", () => {
 
     const document = compileDocument(pricing("@neumo/pricing", "@neumo/pricing/product"));
     expect(document.findings.find((f) => f.code === "address-self")).toMatchObject({ severity: "warning", path: "kinds.quote.edges.forProduct.to" });
+    // In another case it is still this app; and a kind this app lacks is said to be lacking.
+    expect(checkApp(declared("@neumo/pricing", "@Neumo/Pricing/product")).findings.find((f) => f.code === "address-self")?.message).toBe('Relation quote.forProduct names "@Neumo/Pricing/product", which is this app; name "product" instead.');
+    expect(checkApp(declared("@neumo/pricing", "@neumo/pricing/invoice")).findings.find((f) => f.code === "address-self")?.message).toBe('Relation quote.forProduct names "@neumo/pricing/invoice", which is this app; name "invoice" instead, which this app does not declare yet.');
     // Another app's kind is no finding.
     expect(codes(checkApp(declared("@neumo/pricing")).findings)).toEqual([]);
   });

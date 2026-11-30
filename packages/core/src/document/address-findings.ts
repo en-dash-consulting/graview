@@ -15,7 +15,7 @@ export function documentAddressFindings(document: GraviewDocument): Finding[] {
       return relation ? [{ kind, name, relation }] : [];
     }),
   );
-  return addressFindings(document.address, relations).map((finding) => ({
+  return addressFindings(document.address, relations, new Set(Object.keys(document.kinds))).map((finding) => ({
     severity: finding.severity,
     code: finding.code,
     path: finding.kind === undefined ? "address" : `kinds.${finding.kind}.edges.${finding.relation}.to`,
