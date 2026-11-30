@@ -1,6 +1,8 @@
 schema: "rex/v2"
 items:
   "6108c269-4156-4d3f-a6a4-aed173e8b966":
-    status: "in_progress"
+    status: "completed"
     startedAt: "2026-11-26T16:33:00.000Z"
-    lastModified: "2026-11-26T17:27:39.000Z"
+    completedAt: "2026-11-30T00:00:00.000Z"
+    lastModified: "2026-11-30T00:00:00.000Z"
+    resolutionDetail: "Shipped in 0.2.18: rooms declared, messages as records, mentions and unread on the bell, a room page and a record thread on the one face (#730, batch #731)."

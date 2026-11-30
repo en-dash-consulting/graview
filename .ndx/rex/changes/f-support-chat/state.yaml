@@ -1,6 +1,8 @@
 schema: "rex/v2"
 items:
   "2ec785c8-181d-4941-a119-45942e36c5e7":
-    status: "in_progress"
+    status: "completed"
     startedAt: "2026-11-26T16:33:00.000Z"
-    lastModified: "2026-11-26T17:27:39.000Z"
+    completedAt: "2026-11-30T00:00:00.000Z"
+    lastModified: "2026-11-30T00:00:00.000Z"
+    resolutionDetail: "Shipped in 0.2.18: support: { title, transport } on PagesApp and mount, \"Chat with <title>\" in the person's menu, the thread carried by the host with where the person was (#730, batch #731)."

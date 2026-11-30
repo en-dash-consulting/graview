@@ -1,6 +1,8 @@
 schema: "rex/v2"
 items:
   "4f2a9c1e-7b3d-4e8a-9c55-2d1f0b6e8a31":
-    status: "in_progress"
+    status: "completed"
     startedAt: "2026-11-29T04:35:00.000Z"
-    lastModified: "2026-11-29T05:10:00.000Z"
+    completedAt: "2026-11-30T00:00:00.000Z"
+    lastModified: "2026-11-30T00:00:00.000Z"
+    resolutionDetail: "Shipped in 0.2.18: replies fold under the message they answer, plain words in the chat, the Conversations place and a record's talk count on its building (#737, batch #739; journeys stalls fixed in #735)."
