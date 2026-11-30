@@ -343,9 +343,9 @@ describe("the local hub", () => {
     const running = (await startHub({ port: 0 })) as RunningHub;
     try {
       const listed = await mcp(`${running.url}/mcp`, "tools/call", { name: "describe_universe", arguments: {} });
-      const apps = JSON.parse(listed.body.result!.content![0]!.text) as { apps: { address: string; state: string; mcp: string }[] };
-      expect(apps.apps.map((app) => app.address)).toEqual(expect.arrayContaining(["@neumo/pricing", "@neumo/crm", "@school/trips"]));
-      expect(apps.apps.find((app) => app.address === "@neumo/crm")?.state).toBe("not-built");
+      const apps = JSON.parse(listed.body.result!.content![1]!.text) as { apps: { app: { address: string }; state: string }[] };
+      expect(apps.apps.map((app) => app.app.address)).toEqual(expect.arrayContaining(["@neumo/pricing", "@neumo/crm", "@school/trips"]));
+      expect(apps.apps.find((app) => app.app.address === "@neumo/crm")?.state).toBe("not-built");
       const opened = await mcp(`${running.url}/mcp`, "tools/call", { name: "open_app", arguments: { app: "@neumo/pricing" } });
       expect(JSON.parse(opened.body.result!.content![0]!.text)).toMatchObject({ address: "@neumo/pricing", url: `${running.url}/@neumo/pricing/`, mcp: `${running.url}/@neumo/pricing/mcp` });
     } finally {

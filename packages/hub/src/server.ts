@@ -13,7 +13,6 @@ import {
   heldBy,
   holdStore,
   keyedAddress,
-  previewPrincipal,
   servePreview,
   type GraphSnapshot,
   type LocalHubHolder,
@@ -30,6 +29,13 @@ import { stateOf, storeOf } from "./checkout.js";
 import { hubFiles } from "./home.js";
 import { registerFolder, unregister } from "./register.js";
 import { addressOfPath, readRegistry, realOf, type Registry } from "./registry.js";
+import { describeUniverse } from "./runtime/describe.js";
+import { findEverywhere, findEverywhereStream } from "./runtime/find.js";
+import { answerInApp } from "./runtime/in-app.js";
+import { route as routeSaid } from "./runtime/route.js";
+import { universeTools } from "./runtime/tools.js";
+import { isRefused, type UniverseLimits, type UniverseSeat } from "./runtime/types.js";
+import { hubPerson, LocalUniverseHost, seatInApp, type AnswersAt } from "./universe.js";
 
 /*
  * THE LOCAL HUB'S SERVER (FR-242). One process, on 127.0.0.1 only, that
@@ -53,6 +59,8 @@ export interface HubOptions {
   readonly preview?: { readonly page: string; readonly splash?: Parameters<typeof servePreview>[0]["splash"]; readonly splashPage?: SplashPageRenderer };
   /** Where the hub says what it did. */
   readonly say?: (line: string) => void;
+  /** The universe's limits other than the local ones: a test's short deadline. */
+  readonly universeLimits?: Partial<UniverseLimits>;
 }
 
 /** The page the hub serves an app with when no server of its own holds it: `graview preview`'s, which the `graview` tool carries. */
@@ -142,9 +150,7 @@ async function requestOf(req: IncomingMessage, url: string): Promise<Request> {
 
 /** The person every app is opened for, and the seat they hold in one app. */
 function personIn(registry: Registry, address: AppAddress, app: GraviewApp<AnySchema>): Principal {
-  const as = registry.apps[address]?.as;
-  const seat = previewPrincipal(app, { as: as?.id ?? registry.person.id, ...(as?.roles ? { roles: as.roles } : {}) });
-  return { ...seat, name: registry.person.name };
+  return seatInApp(registry, registry.apps[address], app);
 }
 
 /** The agent an MCP call comes from, acting for the person, judged as both. */
@@ -248,7 +254,7 @@ export async function startHub(options: HubOptions = {}): Promise<RunningHub | {
     try {
       const entry = resolve(checkout.path, checkout.entry);
       const preview = await servePreview({
-        ...(checkout.kind === "code" ? { code: { app, bundle: await bundleAppForPage(entry, { cwd: checkout.path }) } } : { document: (({ address: _address, ...rest }) => rest)(checkout.document ?? {}) }),
+        ...(checkout.kind === "code" ? { code: { app, bundle: await bundleAppForPage(entry, { cwd: checkout.path }) } } : { document: checkout.document ?? {} }),
         page: options.preview.page,
         ...(options.preview.splash ? { splash: options.preview.splash } : {}),
         ...(options.preview.splashPage ? { splashPage: options.preview.splashPage } : {}),
@@ -258,6 +264,7 @@ export async function startHub(options: HubOptions = {}): Promise<RunningHub | {
         key: randomBytes(32).toString("base64url"),
         principal: personIn(registry, address, app),
         connections: { paused: true },
+        universe: (store, served, seat, question) => answerInApp(store, served as GraviewApp, seat, question as never),
       });
       hold?.serving(preview.url);
       own.set(address, { preview, ...(hold ? { hold } : {}), path: current.path });
@@ -281,15 +288,40 @@ export async function startHub(options: HubOptions = {}): Promise<RunningHub | {
     return host;
   }
 
-  /** The hub's own tools: the apps it knows, and one opened. The universe's tools follow (FR-244). */
+  /**
+   * WHERE AN APP ANSWERS A UNIVERSE QUESTION: the hub's own server for one it
+   * serves, the `serve` or `preview` that told the hub where it answers, a
+   * refusal for one held by a server that never said, and nothing (read
+   * here, never held) when nobody holds it.
+   */
+  function answersAt(address: AppAddress, checkout: { readonly path: string; readonly data: string }): AnswersAt | undefined {
+    const mine = own.get(address);
+    const holder = heldBy(storeOf(checkout).holdFile);
+    if (mine && mine.path === checkout.path && (holder === null || (holder.command === "hub" && holder.pid === process.pid))) {
+      return { at: "here", store: mine.preview.served.opened.store as Store<AnySchema>, app: mine.preview.app, live: mine.hold !== undefined };
+    }
+    if (!holder) return undefined;
+    const said = told.get(checkout.path);
+    if (said && said.pid === holder.pid && said.command === holder.command && (holder.url === undefined || sameServer(holder.url, said.url))) return { at: "server", url: said.url, ...(said.key !== undefined ? { key: said.key } : {}) };
+    return { refused: `${address} is held by a ${holder.command}${holder.url ? ` on ${holder.url}` : ""} that has not told this hub where it answers; choose Register with local hub in its page, or start graview serve with --hub.` };
+  }
+  const universe = new LocalUniverseHost({ home: files.home, answersAt, ...(options.universeLimits ? { limits: options.universeLimits } : {}) });
+  /** Who asks across apps: the registry's person, and the agent for them when the call came through MCP. */
+  const seatFor = (via: "web" | "mcp"): UniverseSeat => {
+    const person = hubPerson(readRegistry(files.registry));
+    return via === "mcp" ? { person, agent: { kind: "agent", id: "hub-agent", name: "An agent through the local hub", onBehalfOf: person }, via: "mcp:hub" } : { person, via: "web" };
+  };
+  const universal = universeTools(universe, () => seatFor("mcp"));
+
+  /** The hub's own tools: the universe's three (each admitted before it reads), and one app opened. */
   const HUB_TOOLS: McpTool[] = [
-    {
-      name: "describe_universe",
-      title: "The apps on this machine",
-      description: "Lists the Graview apps registered with this machine's hub: each one's address, name, whether it can be read now (and if not, why), where it opens and its own tools' address. Act in an app through its own tools (open_app gives the address).",
-      inputSchema: { type: "object", properties: { space: { type: "string", description: "Only the apps in this space: `neumo` for @neumo/…" } }, additionalProperties: false },
-      annotations: { title: "The apps on this machine", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    },
+    ...universal.map((tool): McpTool => ({
+      name: tool.name,
+      title: tool.title,
+      description: tool.description,
+      inputSchema: tool.inputSchema as McpTool["inputSchema"],
+      annotations: { title: tool.title, readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false as const },
+    })),
     {
       name: "open_app",
       title: "Open one app",
@@ -304,17 +336,18 @@ export async function startHub(options: HubOptions = {}): Promise<RunningHub | {
     authenticate: () => agentIn({ kind: "human", ...readRegistry(files.registry).person }),
     name: "Graview hub",
     version: "1",
-    instructions: "This is the Graview hub on this machine. describe_universe lists the apps registered here; open_app gives one app's page and its own MCP address. Act in an app through its own tools, which judge every call under that app's rules and what this seat may see.",
+    instructions:
+      "This is the Graview hub on this machine. describe_universe says every app registered here as this person may see it; find_everywhere finds records across them; route names the app, the record and the act a sentence is about, and changes nothing. Find or route first, then act in the app through its own tools (open_app gives their address), which judge every call under that app's rules and what this seat may see.",
     adapter: () => ({
       listTools: () => HUB_TOOLS,
       async callTool(name, args = {}) {
-        const apps = await listApps(readRegistry(files.registry));
-        if (name === "describe_universe") {
-          const space = typeof args["space"] === "string" ? args["space"].replace(/^@/, "") : undefined;
-          const shown = apps.filter((app) => space === undefined || app.address.startsWith(`@${space}/`));
-          return result({ apps: shown.map(described) });
+        const tool = universal.find((one) => one.name === name);
+        if (tool) {
+          const answered = await tool.run(args, undefined);
+          return { content: [{ type: "text", text: answered.text }, { type: "text", text: JSON.stringify(answered.structured, null, 2) }], ...(answered.isError ? { isError: true } : {}) };
         }
         if (name === "open_app") {
+          const apps = await listApps(readRegistry(files.registry));
           const parsed = parseAddress(args["app"]);
           const app = parsed ? apps.find((one) => one.address === parsed.address) : undefined;
           if (!app) return result(`${JSON.stringify(args["app"])} is not an app registered with this hub. describe_universe lists them.`, true);
@@ -410,6 +443,30 @@ export async function startHub(options: HubOptions = {}): Promise<RunningHub | {
     }
 
     if (path === "/mcp") return writeFetch(res, await hubMcp(await requestOf(req, `${hubUrl}${req.url ?? "/"}`)));
+
+    if (path === "/universe/describe" || path === "/universe/find" || path === "/universe/route") {
+      if (method !== "POST") return send(res, 405, { refused: "A question of the universe is POSTed, as JSON." });
+      let body: Record<string, unknown>;
+      try {
+        body = await readJson(req);
+      } catch (error) {
+        return send(res, 400, { refused: error instanceof Error ? error.message : String(error) });
+      }
+      const text = (key: string, most: number) => (typeof body[key] === "string" && (body[key] as string).trim() !== "" ? (body[key] as string).trim().slice(0, most) : undefined);
+      const seat = seatFor("web");
+      const answered = (answer: unknown) => send(res, isRefused(answer) ? (answer.retryAfterMs !== undefined ? 429 : 403) : 200, answer);
+      if (path === "/universe/describe") return answered(await describeUniverse(universe, seat, { ...(text("space", 80) ? { space: text("space", 80)! } : {}), ...(text("after", 4_000) ? { after: text("after", 4_000)! } : {}) }));
+      if (path === "/universe/route") return answered(await routeSaid(universe, seat, text("said", 500) ?? ""));
+      const query = text("query", 500) ?? "";
+      const cursor = text("cursor", 4_000);
+      // A page that reads each app's answer as it arrives asks for lines (NDJSON); anything else is answered once.
+      if ((req.headers.accept ?? "").includes("application/x-ndjson")) {
+        res.writeHead(200, { "content-type": "application/x-ndjson", "cache-control": "no-store" });
+        for await (const event of findEverywhereStream(universe, seat, query, cursor ? { cursor } : {})) res.write(`${JSON.stringify(event)}\n`);
+        return void res.end();
+      }
+      return answered(await findEverywhere(universe, seat, query, cursor ? { cursor } : {}));
+    }
 
     const at = /^\/(@[^/]+\/[^/]+)(\/.*)?$/.exec(path);
     if (at) {

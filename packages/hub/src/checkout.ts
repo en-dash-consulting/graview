@@ -42,7 +42,7 @@ export interface Checkout {
   readonly app?: GraviewApp;
   /** The document as written, for an app declared as one. */
   readonly document?: Record<string, unknown>;
-  /** The address the declaration says (unchecked), when it says one. */
+  /** The address the declaration says (checked by `add`), when it says one. */
   readonly declared?: unknown;
   /** The app's name: its declaration's, or the folder's. */
   readonly name: string;
@@ -150,9 +150,7 @@ export async function readCheckout(folder: string, told: { readonly entry?: stri
   try {
     if (kind === "document") {
       const document = JSON.parse(readFileSync(resolve(path, entry), "utf8")) as Record<string, unknown>;
-      // TODO(build/an-app-declares-its-address): once core's document takes `address`, compile the document as written.
-      const { address: _address, ...compilable } = document;
-      const compiled = compileDocument(compilable);
+      const compiled = compileDocument(document);
       const declared = declaredAddressOf(document);
       if (!compiled.ok) return { ...base, document, name: typeof document["name"] === "string" ? document["name"] : fallbackName, ...(declared !== undefined ? { declared } : {}), problem: `${entry} does not compile: ${sayFindings(compiled.findings).split("\n")[0]}` };
       return { ...base, document, app: compiled.app as GraviewApp, name: compiled.app.name, ...(declared !== undefined ? { declared } : {}) };

@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { basename, dirname, resolve } from "node:path";
-import { formatAddress, parseAddress, slugOf, type AppAddress } from "./address.js";
+import { formatAddress, parseAddress, slugOf, suggestedAddress, type AppAddress } from "./address.js";
 import { remoteOwner, type Checkout } from "./checkout.js";
 
 /*
@@ -106,9 +106,8 @@ export function addCheckout(registry: Registry, checkout: Checkout, options: Add
   if (checkout.declared !== undefined) {
     const parsed = parseAddress(checkout.declared);
     if (!parsed) {
-      const suggestion = typeof checkout.declared === "string" ? slugOf(checkout.declared.replace(/^@/, "").split("/")[0] ?? "") : "";
-      const app = typeof checkout.declared === "string" ? slugOf(checkout.declared.split("/")[1] ?? checkout.name) : slugOf(checkout.name);
-      return { refused: `${checkout.path} declares the address ${JSON.stringify(checkout.declared)}, which is not @<space>/<app> in lower-case letters, digits and dashes${suggestion && app ? `; try @${suggestion}/${app}` : ""}.` };
+      const suggestion = suggestedAddress(checkout.declared);
+      return { refused: `${checkout.path} declares the address ${JSON.stringify(checkout.declared)}, which is not @<space>/<app> in lower-case letters, digits and dashes${suggestion ? `; try ${suggestion}` : ""}.` };
     }
     address = parsed.address;
     declared = true;
