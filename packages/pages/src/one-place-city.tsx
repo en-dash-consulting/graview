@@ -1,4 +1,4 @@
-import { labelOf, ONE_FACE_LAYERS, roomsOfSchema, type AnySchema, type Store } from "@graview/core";
+import { isFrameworkKind, labelOf, ONE_FACE_LAYERS, roomsOfSchema, type AnySchema, type Store } from "@graview/core";
 import { RECORD_BOXES_ATTRIBUTE, RECORD_BOXES_MOVED, recordBoxesOf } from "@graview/core/record-boxes";
 import { EMPTY_VIEW, toUrl, withOverview, type ViewState } from "@graview/layout/view";
 import { Scene, type SceneCamera } from "@graview/react";
@@ -285,7 +285,8 @@ export function OnePlaceCity({ where, out, frame, sheet, connected, boards, curr
     }
     return out;
   }, [violations, store]);
-  const districtNames = (store.schema.kinds as readonly string[]).map((kind) => ({ kind, plural: pluralOf(store, kind), count: store.graph.count(kind as never), problems: problemsOf.get(kind) ?? 0 }));
+  // The framework's own kinds (a room's messages) stand on no district, so they have no name on the map.
+  const districtNames = (store.schema.kinds as readonly string[]).filter((kind) => !isFrameworkKind(store.schema.tryDefinition(kind as never))).map((kind) => ({ kind, plural: pluralOf(store, kind), count: store.graph.count(kind as never), problems: problemsOf.get(kind) ?? 0 }));
   const tagEls = useRef(new Map<string, HTMLElement>());
   const tagLayer = useRef<HTMLDivElement>(null);
   /*
