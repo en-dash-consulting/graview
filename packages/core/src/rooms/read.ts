@@ -172,7 +172,11 @@ export function threadsIn(messages: readonly MessageRecord[]): readonly MessageT
   for (const message of [...messages].sort(inOrder)) {
     const root = threadRootOf(message, byId);
     if (root === message.id) roots.push(message);
-    else replies.set(root, [...(replies.get(root) ?? []), message]);
+    else {
+      const under = replies.get(root);
+      if (under) under.push(message);
+      else replies.set(root, [message]);
+    }
   }
   return roots.map((root) => {
     const under = replies.get(root.id) ?? [];
@@ -186,8 +190,8 @@ export function threadsIn(messages: readonly MessageRecord[]): readonly MessageT
  * counted in all, by room (`roomKey`), and those that mention them.
  * Handed the graph as they are served it, it counts only what they may
  * read. A room they never opened counts from its first message. A reply
- * is read once the room is read past it, or its own thread is
- * (`threadKey`), and is counted by thread as well (`byThread`).
+ * is read once its own thread is (`threadKey`), never by the room read
+ * past it, and is counted by thread as well (`byThread`).
  */
 export function unreadFor(person: string | undefined, graph: { nodesOfKind(kind: string): readonly unknown[] }, readUpTo: ReadUpTo, people: readonly Mentionable[] = []): Unread {
   const byRoom: Record<string, number> = {};
@@ -203,7 +207,7 @@ export function unreadFor(person: string | undefined, graph: { nodesOfKind(kind:
     const key = roomKey(message.room, message.about);
     const root = threadRootOf(message, byId);
     const thread = root === message.id ? undefined : threadKey(message.room, message.about, root);
-    const read = latest(readUpTo[key], thread === undefined ? undefined : readUpTo[thread]);
+    const read = readUpTo[thread ?? key];
     if (read !== undefined && message.at <= read) continue;
     byRoom[key] = (byRoom[key] ?? 0) + 1;
     total++;
@@ -219,9 +223,6 @@ export function unreadFor(person: string | undefined, graph: { nodesOfKind(kind:
   }
   return { total, mentions, byRoom, mentionsByRoom, byThread, mentionsByThread };
 }
-
-/** The later of two instants, either unsaid. */
-const latest = (a: string | undefined, b: string | undefined): string | undefined => (a === undefined ? b : b === undefined || a >= b ? a : b);
 
 /** A room's address word, said as words, for a room the app does not declare (one of the framework's own): "inline-ai" is "Inline AI". */
 export function roomWords(room: string): string {
@@ -283,7 +284,9 @@ export function conversationsOf(graph: { nodesOfKind(kind: string): readonly unk
     const room = declared.get(message.room);
     if (room && !mayReadRoom(room, options.roles)) continue;
     const key = roomKey(message.room, message.about);
-    groups.set(key, [...(groups.get(key) ?? []), message]);
+    const group = groups.get(key);
+    if (group) group.push(message);
+    else groups.set(key, [message]);
   }
   const out: Conversation[] = [];
   for (const [key, messages] of groups) {
@@ -298,9 +301,9 @@ export function conversationsOf(graph: { nodesOfKind(kind: string): readonly unk
       title: room?.title ?? options.titleOf?.(last.room) ?? roomWords(last.room),
       declared: room !== undefined,
       messages: kept.length,
-      threads: threadsIn(messages).filter((thread) => thread.replies.length > 0).length,
+      threads: threadsIn(messages).filter((thread) => thread.replies.some((one) => !one.removed)).length,
       last,
-      lastAt: messages.at(-1)!.at,
+      lastAt: last.at,
       unread: unread.byRoom[key] ?? 0,
       mentions: unread.mentionsByRoom[key] ?? 0,
     });

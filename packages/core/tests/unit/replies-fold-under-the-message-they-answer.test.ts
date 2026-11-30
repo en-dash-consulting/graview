@@ -71,7 +71,7 @@ describe("a reply", () => {
     expect(threads.map((thread) => thread.root.id)).toEqual(["m2"]);
   });
 
-  it("is unread by thread until its thread or the room is read past it, and still counts on the bell", () => {
+  it("is unread by thread until its own thread is read, not by the room read past it, and still counts on the bell", () => {
     const store = open();
     const first = post(store, nora, { room: "household", body: "Who has the van keys?" });
     post(store, sam, { room: "household", body: "Me", replyTo: first });
@@ -82,6 +82,7 @@ describe("a reply", () => {
     const [opened, , last] = messagesIn(graph, "household");
     const before = unreadFor("user:nora", graph, { [roomKey("household")]: opened!.at }, known);
     expect(before).toMatchObject({ total: 2, mentions: 1, byRoom: { household: 2 }, byThread: { [thread]: 2 }, mentionsByThread: { [thread]: 1 }, mentionsByRoom: { household: 1 } });
+    expect(unreadFor("user:nora", graph, { [roomKey("household")]: last!.at }, known).byThread).toEqual({ [thread]: 2 });
     const read = unreadFor("user:nora", graph, { [roomKey("household")]: opened!.at, [thread]: last!.at }, known);
     expect(read.total).toBe(0);
     expect(read.byThread).toEqual({});

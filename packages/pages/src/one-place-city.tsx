@@ -168,7 +168,7 @@ export function OnePlaceCity({ where, out, frame, sheet, connected, boards, curr
    * the city's own, where `themeCss` has them.
    */
   const sceneSheet = useMemo(() => (sceneRules ? sceneCss(sceneRules.scheme, sceneRules.scope === undefined ? {} : { scope: sceneRules.scope }) : null), [sceneRules?.scheme, sceneRules?.scope]);
-  const { store } = useGraview();
+  const { store, principal } = useGraview();
   const { view: seen, go } = useNavigation();
   const box = useRef<HTMLDivElement>(null);
   const overlay = useRef<SVGSVGElement>(null);
@@ -296,9 +296,14 @@ export function OnePlaceCity({ where, out, frame, sheet, connected, boards, curr
    * at its thread. The messages take no ground of their own: no district,
    * no building, no place in the city's layout.
    */
-  const talk = useTalkAbout(store as unknown as Store<AnySchema>);
+  const talk = useTalkAbout(store as unknown as Store<AnySchema>, principal?.roles);
   const talkEls = useRef(new Map<string, HTMLElement>());
   const talkLayer = useRef<HTMLDivElement>(null);
+  const talkSizes = useRef(new WeakMap<HTMLElement, { readonly width: number; readonly height: number }>());
+  // Measured once each is drawn, before any frame writes it.
+  useLayoutEffect(() => {
+    for (const el of talkEls.current.values()) talkSizes.current.set(el, { width: el.offsetWidth, height: el.offsetHeight });
+  }, [talk]);
   /** A hand panned the city through this face's own layers (a drag begun on a board, a scroll over a district) since the city was last read. */
   const nudged = useRef(false);
   const state = useRef({ where, out, view, lessMotion, resolve, onAltitude, boards, current });
@@ -1673,18 +1678,20 @@ export function OnePlaceCity({ where, out, frame, sheet, connected, boards, curr
        * drawn this frame, and put away where the bar, the page or the
        * control stands over it.
        */
+      // Each badge's size is measured once, when it is drawn, never in a frame after a write: no layout forced a frame.
       for (const [id, el] of talkEls.current) {
         const building = world.buildings.get(id);
-        const drawn = building !== undefined && shownNames > 0.001 && holder.querySelector(`[data-graview-building="${CSS.escape(id)}"]`) !== null;
+        const drawn = building !== undefined && shownNames > 0.001;
         const reached = drawn && shownNames > 0.95 && !move && a > 0.95;
         if (el.inert === reached) el.inert = !reached;
         if (!drawn) {
           if (el.style.visibility !== "hidden") el.style.visibility = "hidden";
           continue;
         }
+        const size = talkSizes.current.get(el) ?? { width: 34, height: 24 };
         // On the building's right shoulder, below the name it says over its roof: attached to it, and never over its words.
         const corner = project(painted, { x: building.x + building.width, y: building.y + building.height * 0.4 });
-        const box = { x: corner.x - el.offsetWidth * 0.3, y: corner.y - el.offsetHeight / 2, width: el.offsetWidth, height: el.offsetHeight };
+        const box = { x: corner.x - size.width * 0.3, y: corner.y - size.height / 2, width: size.width, height: size.height };
         if (under(box)) {
           el.style.visibility = "hidden";
           el.inert = true;
@@ -2447,29 +2454,34 @@ interface Talked {
  * counted in place, with no fetch of the rooms' own entry. Drawn again
  * only when what it says moves.
  */
-function useTalkAbout(store: Store<AnySchema>): readonly Talked[] {
+function useTalkAbout(store: Store<AnySchema>, roles: readonly string[] | undefined): readonly Talked[] {
   const read = (): string => {
-    if (!roomsOfSchema(store.schema)) return "";
+    const rooms = roomsOfSchema(store.schema);
+    if (!rooms) return "";
     const counts = new Map<string, number>();
-    for (const one of store.graph.nodesOfKind("message" as never) as unknown as readonly { readonly about?: string; readonly removed?: boolean }[]) {
+    for (const one of store.graph.nodesOfKind("message" as never) as unknown as readonly { readonly room: string; readonly about?: string; readonly removed?: boolean }[]) {
       if (one.removed || typeof one.about !== "string") continue;
+      // A room the seat's roles do not read is counted for nobody here, whatever store the page was handed.
+      const read = rooms[one.room]?.read;
+      if (read && !(roles ?? []).some((role) => read.includes(role))) continue;
       counts.set(one.about, (counts.get(one.about) ?? 0) + 1);
     }
-    return JSON.stringify([...counts].sort(([a], [b]) => (a < b ? -1 : 1)));
+    // With each record's name, so a record renamed is said by its new name.
+    return JSON.stringify([...counts].sort(([a], [b]) => (a < b ? -1 : 1)).flatMap(([id, count]) => {
+      const node = store.graph.getNode(id);
+      return node ? [[id, count, labelOf(store.schema.tryDefinition(node.kind as string) as never, node as never)]] : [];
+    }));
   };
   const [said, setSaid] = useState(read);
   useEffect(() => {
     setSaid(read());
     return store.subscribe(() => setSaid(read()));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [store]);
+  }, [store, (roles ?? []).join(",")]);
   return useMemo(() => {
     if (said === "") return [];
-    return (JSON.parse(said) as [string, number][]).flatMap(([id, count]) => {
-      const node = store.graph.getNode(id);
-      return node ? [{ id, count, name: labelOf(store.schema.tryDefinition(node.kind as string) as never, node as never) }] : [];
-    });
-  }, [said, store]);
+    return (JSON.parse(said) as [string, number, string][]).map(([id, count, name]) => ({ id, count, name }));
+  }, [said]);
 }
 
 export type { PageWhere };

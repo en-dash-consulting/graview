@@ -138,7 +138,9 @@ const toLevel = async (page, level) => {
     await page.locator("h1").first().click({ timeout: 2_000 }).catch(() => undefined);
     await page.keyboard.press(String(level + 1));
   }
-  await page.waitForFunction((want) => Math.abs(Number(document.querySelector('[data-testid="one-place-city"]')?.getAttribute("data-graview-altitude-now") ?? -1) - want) < 0.002, level, { timeout: 15_000 }).catch(() => undefined);
+  await page.waitForFunction((want) => Math.abs(Number(document.querySelector('[data-testid="one-place-city"]')?.getAttribute("data-graview-altitude-now") ?? -1) - want) < 0.002, level, { timeout: 15_000 }).catch(() => {
+    throw new Error(`the face did not come to level ${level}`);
+  });
   await page.waitForTimeout(900);
 };
 const bell = (page) => page.getAttribute('[data-testid="inbox-button"]', "aria-label").catch(() => null);
@@ -254,7 +256,7 @@ try {
   await nora.keyboard.type("Then Saturday it is.");
   await nora.keyboard.press("Enter");
   const secondSeen = await said(nora, "Then Saturday it is.", ROOT);
-  const filed = await nora.evaluate((sel) => ({ threads: document.querySelectorAll(`${sel.split(" [data-thread")[0]} [data-testid="thread"]`).length, replies: document.querySelectorAll(`${sel} [data-testid="message"][data-reply]`).length }), ROOT);
+  const filed = await nora.evaluate((sel) => ({ replies: document.querySelectorAll(`${sel} [data-testid="message"][data-reply]`).length, aloneAsAThread: [...document.querySelectorAll('[data-testid="thread"] > [data-testid="message"] [data-testid="message-body"]')].some((one) => one.textContent?.includes("Then Saturday it is.")) }), ROOT);
   await nora.locator(ROOT).scrollIntoViewIfNeeded();
   await shot(nora, "thread-replies-desk");
   report.checks.repliesFoldUnderTheirMessage = {
@@ -264,7 +266,7 @@ try {
     replySeen,
     secondSeen,
     filed,
-    ok: replyFocused && toggleSeen && /^1 reply · 1 new$/.test(toggleSays ?? "") && foldedBeforeOpening === 0 && replySeen && secondSeen && filed.replies === 2,
+    ok: replyFocused && toggleSeen && /^1 reply · 1 new$/.test(toggleSays ?? "") && foldedBeforeOpening === 0 && replySeen && secondSeen && filed.replies === 2 && !filed.aloneAsAThread,
   };
 
   /* ------------------------------ what is new is counted on the bell until read */
@@ -358,6 +360,7 @@ try {
     const box = document.querySelector('[data-testid="record-thread"]')?.getBoundingClientRect();
     return box ? box.top < window.innerHeight && box.bottom > 0 : false;
   });
+  const keyboardAfter = await keyboard(nora);
   const noMessageDistrict = (await nora.locator('[data-graview-plot="kind:message"]').count()) === 0 && !(await visible(nora, '[data-graview-district-tag="message"]'));
   report.checks.aRecordsTalkOnItsBuilding = {
     nearby,
@@ -366,8 +369,9 @@ try {
     onTheMap,
     opened: badgeOpened,
     threadInSight,
+    keyboardAfter,
     noMessageDistrict,
-    ok: nearby && Number(badge?.count) >= 2 && onItsBuilding && onTheMap && badgeOpened && threadInSight && noMessageDistrict,
+    ok: !keyboardAfter.body && nearby && Number(badge?.count) >= 2 && onItsBuilding && onTheMap && badgeOpened && threadInSight && noMessageDistrict,
   };
   await nora.close();
 
@@ -389,7 +393,8 @@ try {
   await shot(phone, "thread-phone");
   // Its replies opened, at a phone's width.
   const phoneToggle = phone.locator(`${THREAD} [data-testid="thread-toggle"]`).first();
-  if ((await phoneToggle.count()) > 0) await phoneToggle.click();
+  const phoneHasReplies = (await phoneToggle.count()) > 0;
+  if (phoneHasReplies) await phoneToggle.click();
   await phone.locator(`${THREAD} [data-testid="thread-replies"]`).first().scrollIntoViewIfNeeded().catch(() => undefined);
   const repliesOverflow = await overflows(phone);
   await shot(phone, "thread-replies-phone");
@@ -407,10 +412,11 @@ try {
     roomOverflows,
     thread: threadBox,
     threadOverflows,
+    phoneHasReplies,
     repliesOverflow,
     phoneBadge,
     conversationsOverflow,
-    ok: phoneSaid && !roomOverflows && !threadOverflows && !repliesOverflow && phoneBadge && !conversationsOverflow && send !== null && send.x + send.width <= 390 && send.width >= 44 && threadBox !== null && threadBox.x >= 0 && threadBox.x + threadBox.width <= 391,
+    ok: phoneSaid && !roomOverflows && !threadOverflows && phoneHasReplies && !repliesOverflow && phoneBadge && !conversationsOverflow && send !== null && send.x + send.width <= 390 && send.width >= 44 && threadBox !== null && threadBox.x >= 0 && threadBox.x + threadBox.width <= 391,
   };
   await phone.close();
 

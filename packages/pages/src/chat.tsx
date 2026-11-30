@@ -209,8 +209,7 @@ function MessageRow({ context, message, acts, reply }: { readonly context: PageC
  * feature:f-chat-threads-and-plain-words): "3 replies" under it, and what
  * is new among them, opened in place with a field to reply in. Reply on a
  * reply answers the same thread: one level deep. Reading the room reads
- * its messages; a thread's replies are read once it is opened, or the room
- * is read past them.
+ * its messages; a thread's replies are read once the thread is opened.
  */
 export function ChatLog({ context, room, about, label, tall, empty, readOnly }: { readonly context: PageContext<AnySchema>; readonly room: ResolvedRoom; readonly about?: string; readonly label: string; readonly tall?: boolean; readonly empty: string; readonly readOnly?: boolean }) {
   const { messages, people } = useRoom(context, room.id, about);
@@ -218,15 +217,14 @@ export function ChatLog({ context, room, about, label, tall, empty, readOnly }: 
   const me = principal.id;
   const reads = roomReadsFor(context.viewerState, me);
   const marks = useRoomReads(reads);
-  // What had been read when the log was opened: a thread's "new" stays said for the visit, until it is opened.
-  const [opened] = useState(() => reads.get());
   const box = useRef<HTMLDivElement>(null);
   const logId = useId();
   const near = useRef(true);
   const [editing, setEditing] = useState<string | null>(null);
   const [said, setSaid] = useState<string | null>(null);
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
-  const [replying, setReplying] = useState<string | null>(null);
+  // The thread whose reply field has the keyboard, and each time it was asked to: Reply pressed again moves the keyboard again.
+  const [replying, setReplying] = useState<{ readonly root: string; readonly asked: number } | null>(null);
   const threads = useMemo(() => threadsIn(messages), [messages]);
   const posts = !readOnly && mayPostIn(room, principal.roles);
   const key = roomKey(room.id, about);
@@ -257,7 +255,7 @@ export function ChatLog({ context, room, about, label, tall, empty, readOnly }: 
   };
   const openThread = (root: string, reply: boolean) => {
     setOpen((was) => (was.has(root) ? was : new Set([...was, root])));
-    if (reply) setReplying(root);
+    if (reply) setReplying((was) => ({ root, asked: (was?.asked ?? 0) + 1 }));
   };
   const closeThread = (root: string) => {
     setOpen((was) => new Set([...was].filter((one) => one !== root)));
@@ -295,7 +293,7 @@ export function ChatLog({ context, room, about, label, tall, empty, readOnly }: 
               const count = thread.replies.length;
               const isOpen = open.has(root);
               const tkey = threadKey(room.id, about, root);
-              const readTo = [opened[key], marks[tkey]].filter((one): one is string => one !== undefined).sort().at(-1);
+              const readTo = marks[tkey];
               const fresh = thread.replies.filter((one) => !one.removed && one.author !== me && (readTo === undefined || one.at > readTo)).length;
               const repliesId = `${logId}${root}-replies`;
               return (
@@ -327,9 +325,9 @@ export function ChatLog({ context, room, about, label, tall, empty, readOnly }: 
                           replyTo={root}
                           label={`Reply to ${authorWords(thread.root, context.store, me)}`}
                           placeholder="Reply…"
-                          focus={replying === root}
+                          focus={replying?.root === root ? replying.asked : 0}
                           onEscape={() => closeThread(root)}
-                          onSent={() => setReplying(root)}
+
                         />
                       ) : null}
                     </div>
@@ -403,7 +401,7 @@ function EditInPlace({ body, label, onSave, onCancel }: { readonly body: string;
  * may read but not post in says who may, rather than offering a field that
  * would be refused. With `replyTo`, it answers that message, under it.
  */
-export function Composer({ context, room, about, label, placeholder, replyTo, focus, onEscape, onSent }: { readonly context: PageContext<AnySchema>; readonly room: ResolvedRoom; readonly about?: string; readonly label: string; readonly placeholder: string; readonly replyTo?: string; readonly focus?: boolean; readonly onEscape?: () => void; readonly onSent?: () => void }) {
+export function Composer({ context, room, about, label, placeholder, replyTo, focus, onEscape, onSent }: { readonly context: PageContext<AnySchema>; readonly room: ResolvedRoom; readonly about?: string; readonly label: string; readonly placeholder: string; readonly replyTo?: string; readonly focus?: number; readonly onEscape?: () => void; readonly onSent?: () => void }) {
   const principal = context.principal ?? ANYONE;
   const [text, setText] = useState("");
   const [said, setSaid] = useState<string | null>(null);
@@ -412,6 +410,7 @@ export function Composer({ context, room, about, label, placeholder, replyTo, fo
   const hint = `${id}-hint`;
   useEffect(() => {
     if (focus) area.current?.focus({ preventScroll: false });
+    // Each ask a number of its own: asked again, the keyboard goes there again.
   }, [focus]);
   if (!mayPostIn(room, principal.roles)) {
     const who = room.post ?? room.read ?? [];
@@ -598,12 +597,16 @@ function Thread({ context, room, record, name, readOnly }: { readonly context: P
   // Asked for from the city or the list of conversations: brought into sight once the page above it has laid out.
   useEffect(() => {
     if (!threadWanted(record)) return;
-    const later = setTimeout(() => held.current?.scrollIntoView({ block: "start", behavior: "auto" }), 350);
+    // The keyboard comes with it: the badge or row it was asked from is gone, and the thread's heading has it, never the page's body.
+    const later = setTimeout(() => {
+      held.current?.scrollIntoView({ block: "start", behavior: "auto" });
+      held.current?.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true });
+    }, 350);
     return () => clearTimeout(later);
   }, [record]);
   return (
     <section ref={held} id={`talk-${room.id}`} aria-labelledby={heading} data-testid="record-thread" data-room={room.id} data-about={record} style={{ maxWidth: 760, margin: "0 auto", padding: "0 var(--graview-gutter, 20px) 40px", display: "grid", gap: 10, boxSizing: "border-box", width: "100%", scrollMarginTop: "calc(var(--graview-one-face-bar, 0px) + 16px)", ...lined, paddingTop: 24 }}>
-      <h2 id={heading} style={h2}>
+      <h2 id={heading} tabIndex={-1} style={{ ...h2, outline: "none" }}>
         {room.title}
         {count > 0 ? <span style={{ ...quiet, fontWeight: 400 }}> · {count}</span> : null}
       </h2>
