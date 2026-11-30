@@ -1,5 +1,5 @@
 import { excerpt, labelOf, recordPath, roomsOfSchema, type AnySchema, type MessageRecord, type Principal, type Store } from "@graview/core";
-import { allMessages, conversationsOf, mayEdit, mayPostIn, mayReadRoom, mayRemove, mentionablesOf, mentionsIn, messagesIn, roomKey, roomsOf, roomWords, threadKey, threadsIn, LONGEST_MESSAGE, type Mentionable, type ResolvedRoom } from "@graview/core/rooms";
+import { allMessages, conversationsOf, frameworkRoomTitle, mayEdit, mayPostIn, mayReadAiTurn, mayReadRoom, mayRemove, mentionablesOf, mentionsIn, messagesIn, roomKey, roomsOf, roomWords, threadKey, threadsIn, LONGEST_MESSAGE, type Mentionable, type ResolvedRoom } from "@graview/core/rooms";
 import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { Link, useParams } from "./routing.js";
 import { useStoreTick, type PageContext } from "./page-context.js";
@@ -98,7 +98,9 @@ export function MessageBody({ body, people }: { readonly body: string; readonly 
 function useRoom(context: PageContext<AnySchema>, room: string, about: string | undefined) {
   const tick = useStoreTick(context.store);
   const store = context.store;
-  const messages = useMemo(() => messagesIn(store.graph as never, room, about), [store, tick, room, about]);
+  const me = context.principal?.id;
+  // A conversation with the AI is its asker's until it is shared, whatever store the page was handed.
+  const messages = useMemo(() => messagesIn(store.graph as never, room, about).filter((one) => mayReadAiTurn(one, me)), [store, tick, room, about, me]);
   const people = useMemo(() => mentionablesOf(store.graph as never, store.schema), [store, tick]);
   return { messages, people };
 }
@@ -547,16 +549,8 @@ export function RoomsPage({ context }: { readonly context: PageContext<AnySchema
   );
 }
 
-/**
- * THE TITLE OF A ROOM THE APP DOES NOT DECLARE — one of the framework's
- * own, where its conversations are kept (an ask of the inline AI, a Better
- * UI session, a seat's turns). Their titles are the framework's to say;
- * until it says one, the room's address word in words.
- */
-const frameworkTitle = (_room: string): string | undefined => undefined;
-
-/** A room the app does not declare, as a log reads it: one of the framework's own, read here, posted in where it is kept. */
-const frameworkRoom = (id: string): ResolvedRoom => ({ id, title: frameworkTitle(id) ?? roomWords(id), mentions: false });
+/** A room the app does not declare, as a log reads it: one of the framework's own ("Questions to the AI", "Design changes"), read here, posted in where it is kept. */
+const frameworkRoom = (id: string): ResolvedRoom => ({ id, title: frameworkRoomTitle(id) ?? roomWords(id), mentions: false });
 
 /**
  * THE THREADS UNDER A RECORD'S PAGE: each room declared about its kind,
@@ -572,8 +566,8 @@ export function RecordThreads({ context, record }: { readonly context: PageConte
   const rooms = declared.filter((room) => room.about === record.kind && mayReadRoom(room, principal.roles));
   const others = useMemo(() => {
     const known = new Set(declared.map((room) => room.id));
-    return [...new Set(allMessages(context.store.graph as never).flatMap((one) => (one.about === record.id && !known.has(one.room) ? [one.room] : [])))].map(frameworkRoom);
-  }, [context.store, tick, record.id]);
+    return [...new Set(allMessages(context.store.graph as never).flatMap((one) => (one.about === record.id && !known.has(one.room) && mayReadAiTurn(one, principal.id) ? [one.room] : [])))].map(frameworkRoom);
+  }, [context.store, tick, record.id, principal.id]);
   const node = context.store.graph.getNode(record.id);
   if (!node || rooms.length + others.length === 0) return null;
   const name = labelOf(context.store.schema.tryDefinition(record.kind) as never, node as never);
@@ -589,9 +583,34 @@ export function RecordThreads({ context, record }: { readonly context: PageConte
   );
 }
 
+/*
+ * A THREAD UNDER A RECORD'S PAGE IS ONE MORE OF ITS SECTIONS: as far below
+ * what the page ends with ("Show 5 more", a design's last line) as the
+ * page's own headings are below what comes before them — the column's
+ * gap, or the margin a design gives its sections (`useLinedUpWithThePage`
+ * measures it). Every side is said by its own longhand, so lining it up
+ * with the page moves its sides and never takes back the room above it.
+ */
+const THREAD_BOX: CSSProperties = {
+  maxWidth: 760,
+  marginTop: 40,
+  marginBottom: 0,
+  marginInlineStart: "auto",
+  marginInlineEnd: "auto",
+  paddingTop: 0,
+  paddingBottom: 40,
+  paddingInlineStart: "var(--graview-gutter, 20px)",
+  paddingInlineEnd: "var(--graview-gutter, 20px)",
+  display: "grid",
+  gap: 10,
+  boxSizing: "border-box",
+  width: "100%",
+  scrollMarginTop: "calc(var(--graview-one-face-bar, 0px) + 16px)",
+};
+
 function Thread({ context, room, record, name, readOnly }: { readonly context: PageContext<AnySchema>; readonly room: ResolvedRoom; readonly record: string; readonly name: string; readonly readOnly?: boolean }) {
   const heading = useId();
-  const count = messagesIn(context.store.graph as never, room.id, record).filter((one) => !one.removed).length;
+  const count = messagesIn(context.store.graph as never, room.id, record).filter((one) => !one.removed && mayReadAiTurn(one, context.principal?.id)).length;
   const held = useRef<HTMLElement>(null);
   const lined = useLinedUpWithThePage(held);
   // Asked for from the city or the list of conversations: brought into sight once the page above it has laid out.
@@ -605,7 +624,7 @@ function Thread({ context, room, record, name, readOnly }: { readonly context: P
     return () => clearTimeout(later);
   }, [record]);
   return (
-    <section ref={held} id={`talk-${room.id}`} aria-labelledby={heading} data-testid="record-thread" data-room={room.id} data-about={record} style={{ maxWidth: 760, margin: "0 auto", padding: "0 var(--graview-gutter, 20px) 40px", display: "grid", gap: 10, boxSizing: "border-box", width: "100%", scrollMarginTop: "calc(var(--graview-one-face-bar, 0px) + 16px)", ...lined, paddingTop: 24 }}>
+    <section ref={held} id={`talk-${room.id}`} aria-labelledby={heading} data-testid="record-thread" data-room={room.id} data-about={record} style={{ ...THREAD_BOX, ...lined }}>
       <h2 id={heading} tabIndex={-1} style={{ ...h2, outline: "none" }}>
         {room.title}
         {count > 0 ? <span style={{ ...quiet, fontWeight: 400 }}> · {count}</span> : null}
@@ -632,7 +651,7 @@ export function ConversationsPage({ context }: { readonly context: PageContext<A
   const store = context.store;
   const rooms = roomsHere(store);
   const people = useMemo(() => mentionablesOf(store.graph as never, store.schema), [store, tick]);
-  const list = conversationsOf(store.graph as never, { rooms, ...(principal.id !== undefined ? { person: principal.id } : {}), ...(principal.roles ? { roles: principal.roles } : {}), readUpTo: reads, people, titleOf: frameworkTitle });
+  const list = conversationsOf(store.graph as never, { rooms, ...(principal.id !== undefined ? { person: principal.id } : {}), ...(principal.roles ? { roles: principal.roles } : {}), readUpTo: reads, people, titleOf: frameworkRoomTitle });
   useEffect(() => {
     if (typeof document !== "undefined") document.title = `Conversations · ${context.brand?.name ?? "Graview"}`;
   }, []);
@@ -707,6 +726,17 @@ export function ConversationsPage({ context }: { readonly context: PageContext<A
  * column, measured as the page lays out — so a design's record page and
  * the thread under it read as one page.
  */
+/** How far the page's own section headings stand below what comes before them: the margin above its last section with a heading (not a thread) and the column's gap; 40 where nothing says. */
+function sectionSpacing(column: HTMLElement): number {
+  const sections = [...column.children].filter((child, at) => at > 0 && !child.matches('[data-testid="record-thread"]') && child.querySelector(":scope > h2, :scope > header > h2") !== null);
+  const last = sections.at(-1);
+  if (!last) return 40;
+  const style = getComputedStyle(column);
+  const gap = /grid|flex/.test(style.display) ? parseFloat(style.rowGap) || 0 : 0;
+  const spacing = Math.round((parseFloat(getComputedStyle(last).marginTop) || 0) + gap);
+  return spacing >= 16 && spacing <= 96 ? spacing : 40;
+}
+
 function useLinedUpWithThePage(held: { readonly current: HTMLElement | null }): CSSProperties {
   const [lined, setLined] = useState<CSSProperties>({});
   const [, again] = useState(0);
@@ -731,7 +761,8 @@ function useLinedUpWithThePage(held: { readonly current: HTMLElement | null }): 
       const end = Math.min(right, column.getBoundingClientRect().right - (parseFloat(getComputedStyle(column).paddingRight) || 0)) - left;
       const width = Math.min(760, end - start);
       if (!(width > 240)) return setLined((was) => (Object.keys(was).length === 0 ? was : {}));
-      setLined((was) => (was.marginInlineStart === start && was.width === width ? was : { margin: 0, marginInlineStart: start, padding: "0 0 40px", width, maxWidth: "none" }));
+      const above = sectionSpacing(column);
+      setLined((was) => (was.marginInlineStart === start && was.width === width && was.marginTop === above ? was : { marginInlineStart: start, marginInlineEnd: 0, paddingInlineStart: 0, paddingInlineEnd: 0, width, maxWidth: "none", marginTop: above }));
     };
     measure();
     const watching = new ResizeObserver(measure);

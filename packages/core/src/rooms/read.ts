@@ -2,7 +2,7 @@ import type { GraviewApp } from "../app.js";
 import { labelOf } from "../schema/define-node.js";
 import type { AnySchema } from "../schema/schema.js";
 import { unfoldedApp } from "./kind.js";
-import { MESSAGE_KIND, roomKey, type AppRooms, type MessageRecord, type RoomDeclaration } from "./shape.js";
+import { isFrameworkRoom, MESSAGE_KIND, roomKey, type AppRooms, type MessageRecord, type RoomDeclaration } from "./shape.js";
 
 /*
  * READING AN APP'S ROOMS (Graview HQ feature:f-chat-rooms): each with its
@@ -283,6 +283,7 @@ export function conversationsOf(graph: { nodesOfKind(kind: string): readonly unk
   for (const message of allMessages(graph)) {
     const room = declared.get(message.room);
     if (room && !mayReadRoom(room, options.roles)) continue;
+    if (!mayReadAiTurn(message, options.person)) continue;
     const key = roomKey(message.room, message.about);
     const group = groups.get(key);
     if (group) group.push(message);
@@ -311,11 +312,20 @@ export function conversationsOf(graph: { nodesOfKind(kind: string): readonly unk
   return out.sort((a, b) => (a.lastAt < b.lastAt ? 1 : a.lastAt > b.lastAt ? -1 : a.key < b.key ? -1 : 1));
 }
 
-/** How much is said about each record, in every room and thread: its messages not removed, by the record's id — what a talk badge on the record counts. */
-export function talkAbout(graph: { nodesOfKind(kind: string): readonly unknown[] }): ReadonlyMap<string, number> {
+/**
+ * WHETHER A READER IS SHOWN A MESSAGE OF A CONVERSATION WITH THE AI: its
+ * asker, or anybody once it is shared. A host serves a seat only what its
+ * sight lets it see; this holds the same on a page handed the whole graph.
+ * A message of a room the app declares is always shown here.
+ */
+export const mayReadAiTurn = (message: Pick<MessageRecord, "room" | "asker" | "shared">, person: string | undefined): boolean =>
+  !isFrameworkRoom(message.room) || message.shared !== undefined || (person !== undefined && message.asker === person);
+
+/** How much is said about each record, in every room and thread: its messages not removed, by the record's id — what a talk badge on the record counts; a conversation with the AI only for its asker, or once shared. */
+export function talkAbout(graph: { nodesOfKind(kind: string): readonly unknown[] }, options: { readonly person?: string } = {}): ReadonlyMap<string, number> {
   const counts = new Map<string, number>();
   for (const message of graph.nodesOfKind(MESSAGE_KIND) as unknown as MessageRecord[]) {
-    if (message.removed || message.about === undefined) continue;
+    if (message.removed || message.about === undefined || !mayReadAiTurn(message, options.person)) continue;
     counts.set(message.about, (counts.get(message.about) ?? 0) + 1);
   }
   return counts;

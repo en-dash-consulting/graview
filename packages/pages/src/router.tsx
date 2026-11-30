@@ -310,8 +310,8 @@ function KindSwitch<S extends AnySchema>({
   // A record of a kind a room is about has its thread under its page, whoever designed the page (Graview HQ feature:f-chat-rooms).
   // And a record something is said about in one of the framework's own rooms (an ask of the inline AI): read there too (Graview HQ feature:f-conversations-in-the-graph).
   const rooms = roomsOfSchema(context.store.schema);
-  const id = page === "record" && rooms ? decodeURIComponent(params["id"] ?? "") : undefined;
-  const threaded = id !== undefined && kind !== undefined && (Object.values(rooms ?? {}).some((room: { readonly about?: string }) => room.about === kind) || (context.store.graph.nodesOfKind("message" as never) as unknown as readonly { readonly about?: string }[]).some((one) => one.about === id));
+  const id = page === "record" && (rooms || context.store.schema.tryDefinition("message")) ? decodeURIComponent(params["id"] ?? "") : undefined;
+  const threaded = id !== undefined && kind !== undefined && (Object.values(rooms ?? {}).some((room: { readonly about?: string }) => room.about === kind) || (context.store.graph.nodesOfKind("message" as never) as unknown as readonly { readonly about?: string; readonly room?: string; readonly asker?: string; readonly shared?: string }[]).some((one) => one.about === id && (!one.room?.startsWith("~") || one.shared !== undefined || (one.asker !== undefined && one.asker === context.principal?.id))));
   const node = threaded ? context.store.graph.getNode(id) : undefined;
   return (
     <>
@@ -705,7 +705,7 @@ export function PagesRoutes<S extends AnySchema>({
         {roomsOfSchema(inside.store.schema) ? <Route path="/~rooms" element={<Suspense fallback={null}><RoomsPage context={inside as unknown as PageContext<AnySchema>} /></Suspense>} /> : null}
         {roomsOfSchema(inside.store.schema) ? <Route path="/~rooms/:room" element={<Suspense fallback={null}><RoomPage context={inside as unknown as PageContext<AnySchema>} /></Suspense>} /> : null}
         {/* Every conversation this reader may see, rooms and records' threads together, newest first (Graview HQ feature:f-conversations-in-the-graph). */}
-        {roomsOfSchema(inside.store.schema) ? <Route path="/~conversations" element={<Suspense fallback={null}><ConversationsPage context={inside as unknown as PageContext<AnySchema>} /></Suspense>} /> : null}
+        {roomsOfSchema(inside.store.schema) || inside.store.schema.tryDefinition("message") ? <Route path="/~conversations" element={<Suspense fallback={null}><ConversationsPage context={inside as unknown as PageContext<AnySchema>} /></Suspense>} /> : null}
         <Route path="/:slug" element={<KindSwitch context={inside} registry={registry} page="list" />} />
         <Route
           path="/:slug/:id"

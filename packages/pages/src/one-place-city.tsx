@@ -296,7 +296,7 @@ export function OnePlaceCity({ where, out, frame, sheet, connected, boards, curr
    * at its thread. The messages take no ground of their own: no district,
    * no building, no place in the city's layout.
    */
-  const talk = useTalkAbout(store as unknown as Store<AnySchema>, principal?.roles);
+  const talk = useTalkAbout(store as unknown as Store<AnySchema>, principal?.roles, principal?.id);
   const talkEls = useRef(new Map<string, HTMLElement>());
   const talkLayer = useRef<HTMLDivElement>(null);
   const talkSizes = useRef(new WeakMap<HTMLElement, { readonly width: number; readonly height: number }>());
@@ -2454,13 +2454,17 @@ interface Talked {
  * counted in place, with no fetch of the rooms' own entry. Drawn again
  * only when what it says moves.
  */
-function useTalkAbout(store: Store<AnySchema>, roles: readonly string[] | undefined): readonly Talked[] {
+function useTalkAbout(store: Store<AnySchema>, roles: readonly string[] | undefined, person: string | undefined): readonly Talked[] {
   const read = (): string => {
-    const rooms = roomsOfSchema(store.schema);
-    if (!rooms) return "";
+    const rooms = roomsOfSchema(store.schema) ?? {};
+    if (!store.schema.tryDefinition("message")) return "";
     const counts = new Map<string, number>();
-    for (const one of store.graph.nodesOfKind("message" as never) as unknown as readonly { readonly room: string; readonly about?: string; readonly removed?: boolean }[]) {
+    for (const one of store.graph.nodesOfKind("message" as never) as unknown as readonly { readonly room: string; readonly about?: string; readonly removed?: boolean; readonly asker?: string; readonly shared?: string }[]) {
       if (one.removed || typeof one.about !== "string") continue;
+      // A conversation with the AI (the framework's rooms, `~asks` and `~design`) is counted for whoever asked it, or once it is shared, whatever store the page was handed.
+      if (one.room.startsWith("~")) {
+        if (one.shared === undefined && (person === undefined || one.asker !== person)) continue;
+      } else if (!rooms[one.room]) continue;
       // A room the seat's roles do not read is counted for nobody here, whatever store the page was handed.
       const read = rooms[one.room]?.read;
       if (read && !(roles ?? []).some((role) => read.includes(role))) continue;
@@ -2477,7 +2481,7 @@ function useTalkAbout(store: Store<AnySchema>, roles: readonly string[] | undefi
     setSaid(read());
     return store.subscribe(() => setSaid(read()));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [store, (roles ?? []).join(",")]);
+  }, [store, (roles ?? []).join(","), person]);
   return useMemo(() => {
     if (said === "") return [];
     return (JSON.parse(said) as [string, number, string][]).map(([id, count, name]) => ({ id, count, name }));

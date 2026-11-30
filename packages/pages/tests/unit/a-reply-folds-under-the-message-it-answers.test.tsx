@@ -153,3 +153,31 @@ describe("the conversations", () => {
     expect(rows[1]!.getAttribute("href")).toMatch(/\/~rooms\/household$/);
   });
 });
+
+describe("a conversation with the AI", () => {
+  const keep = (store: Store<AnySchema>, who: Principal, ask: string) =>
+    store.apply({ name: "keep-ai-turn", args: { room: "~asks", about: "t-van", ask, answer: "It is not booked yet.", door: "menu" } }, { author: { kind: "agent", id: "ai", name: "Helper", onBehalfOf: who } });
+
+  it("is in its asker's conversations by the framework's title, and nobody else's", async () => {
+    const store = open();
+    keep(store, sam, "When is the van booked?");
+    keep(store, nora, "Who drives the van?");
+    const page = await draw(store, "/~conversations", '[data-testid="conversation"]');
+    const rows = [...page.querySelectorAll('[data-testid="conversation"]')];
+    expect(rows.map((one) => one.getAttribute("data-room"))).toEqual(["~asks"]);
+    expect(rows[0]!.textContent).toContain("Questions to the AI · ");
+    expect(rows[0]!.textContent).toContain("Helper: It is not booked yet.");
+    expect(page.textContent).not.toContain("Who drives the van?");
+  });
+
+  it("is under its record's page for its asker alone, titled in plain words", async () => {
+    const store = open();
+    keep(store, nora, "Who drives the van?");
+    keep(store, sam, "When is the van booked?");
+    const page = await draw(store, "/tasks/t-van", '[data-testid="record-thread"][data-room="~asks"]');
+    const thread = page.querySelector('[data-testid="record-thread"][data-room="~asks"]')!;
+    expect(thread.querySelector("h2")?.textContent).toBe("Questions to the AI · 2");
+    expect(thread.textContent).toContain("When is the van booked?");
+    expect(thread.textContent).not.toContain("Who drives the van?");
+  });
+});
