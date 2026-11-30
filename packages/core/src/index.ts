@@ -150,6 +150,7 @@ export type {
   ArrangeOffer,
   ArrangeOption,
   Condition,
+  ConditionOp,
   DateBucket,
   Grouping,
   OfferType,

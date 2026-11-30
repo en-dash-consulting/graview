@@ -43,7 +43,7 @@ const at = (path: string, init: RequestInit = {}) => new Request(`https://store.
 
 describe("the WIRE routes answer through a fetch handler", () => {
   it("answers every WIRE route from a Request, with no server listening", async () => {
-    const handler = await createStoreHandler({ app, adapter: createMemoryAdapter(), seed: seed as never, trustSeatHeaders: true });
+    const handler = await createStoreHandler({ app, adapter: createMemoryAdapter(), seed: seed as never, trustSeatHeaders: true, universe: (_store, _app, seat) => ({ answeredAs: seat.id }) });
     for (const route of WIRE) {
       const response = await handler.handle(
         at(`${route.path}${route.path.endsWith("since") ? "?seq=-1" : ""}`, {

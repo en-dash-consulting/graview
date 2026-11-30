@@ -1,3 +1,4 @@
+import type { UniverseAnswerer } from "./handler.js";
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -325,7 +326,12 @@ export function serveKey(): string {
   return said !== undefined && said.length >= 16 ? said : mintServeKey();
 }
 
-export async function serve(argv: readonly string[]): Promise<number> {
+/** What the tool hands `serve` beside its words: the universe's in-app end, so a local hub reads the store it holds through it. */
+export interface ServeWith {
+  readonly universe?: UniverseAnswerer;
+}
+
+export async function serve(argv: readonly string[], given: ServeWith = {}): Promise<number> {
   const app = await entryOf(argv, "serve", SERVE_USAGE);
   if (typeof app === "number") return app;
   const port = Number(flag(argv, "--port") ?? 5196);
@@ -343,6 +349,7 @@ export async function serve(argv: readonly string[]): Promise<number> {
   const served = await serveStore({
     app: app as never,
     adapter: backend.adapter,
+    ...(given.universe ? { universe: given.universe } : {}),
     ...(backend.seed ? { seed: backend.seed } : {}),
     port,
     host,
@@ -560,6 +567,8 @@ export async function syncSeed(argv: readonly string[]): Promise<number> {
 /** Where the page `graview preview` serves lives: the `graview` package hands it in, since the page ships there. */
 export interface PreviewPage {
   readonly page: string;
+  /** The universe's in-app end, which `graview` hands in: a local hub reads the store this preview holds through it. */
+  readonly universe?: UniverseAnswerer;
   /** The opening screen's renderer (`@graview/pages/splash`), which the tool carries beside the page (Roadmap f-splash-in-document). */
   readonly splash?: SplashRenderer;
   /** The same screen alone, held, as a page of its own (`splashPage`): what `graview shots --opening-screen` photographs. */
@@ -634,7 +643,7 @@ async function said<T>(command: string, step: () => Promise<T>): Promise<T | und
  * `graview preview` — the store and Graview's own faces over a document,
  * for somebody with no product (`./serve-preview.ts`).
  */
-export async function preview(argv: readonly string[], { page, splash, splashPage }: PreviewPage): Promise<number> {
+export async function preview(argv: readonly string[], { page, splash, splashPage, universe }: PreviewPage): Promise<number> {
   const input = await previewInput(argv, "preview");
   if (typeof input === "number") return input;
   const draft = draftOf(argv, "preview");
@@ -660,6 +669,7 @@ export async function preview(argv: readonly string[], { page, splash, splashPag
       page,
       ...(splash ? { splash } : {}),
       ...(splashPage ? { splashPage } : {}),
+      ...(universe ? { universe } : {}),
       ...draft,
       ...(backend.seed ? { seed: backend.seed } : {}),
       ...(keeps ? { adapter: backend.adapter, where: backend.where } : {}),

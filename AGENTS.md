@@ -35,7 +35,7 @@ packages/
   embed/           @graview/embed       mount an app into any element without the Shell
   guest/           @graview/guest       a view somebody else wrote, in a sandboxed frame that can only ask
   skills/          @graview/skills      the authoring skills an assistant installs into a product
-  hub/             @graview/hub         the local hub: one process that knows the apps registered on this machine, opens each at its address and gives an agent each app's tools (experimental)
+  hub/             @graview/hub         the local hub: one process that knows the apps registered on this machine, opens each at its address, and finds and routes across them (./runtime, no node: builtin) (experimental)
 apps/
   todo/            THE EXAMPLE — the one the docs teach from
   seedbed/         the garden: opens planted (Start empty or ?empty=1 for a blank graph), and the chapters on docs/site
@@ -64,6 +64,13 @@ These are pinned by tests, not by convention:
 - **`@graview/ship/browser` reaches no `node:` builtin and no shebang**
   (`packages/ship/tests/unit/the-browser-entry.test.ts`). The Node half —
   file adapter, server — is reached only from the main entry and `./cli`.
+- **`@graview/hub/runtime` reaches no `node:` builtin, and its in-app end
+  (`./runtime/in-app`) reaches none of the fan-out**
+  (`packages/hub/tests/unit/hub-runtime-reaches-no-node-builtin.test.ts`):
+  Cloud runs the universe in a Worker and `answerInApp` in an app room. No
+  page carries `@graview/hub` (`NO_PAGE_CARRIES`, `scripts/lib/bundle-budget.mjs`).
+  Ship does not import the hub: `graview` hands `answerInApp` to `serve`
+  and `preview` (`HandlerOptions.universe`).
 - **Products never install zod.** `@graview/core` re-exports `z`; a second
   copy makes every kind's fields a nominally different type and tsc exhausts
   its heap instead of saying so.
@@ -209,6 +216,7 @@ pinned at 1.49.1 on purpose.
   `./figures`, `./blocks`, `./describe`, `./arrange`, `./shown`, `./csv`, `./navigate`, `./forms`, `./json-schema`, `./search`, `./words`, `./markdown`, `./field-sight`, `./publishing`, `./binding`, `./typing`, `./seat`, `./typed`, `./sync`, `./import`, `./snapshot`, `./conformance`, `./scaffold`,
   `./lines`, `./testing` and the `./document.schema.json` the build writes; layout's `./view`, `./sizes` and `./view-moves`; guest's `./host/frame`; react's `./provider` and `./drawing`;
   tools' `./frame`, `./edit`, `./suggest`, `./derive`, `./go`, `./draft`, `./keep`, `./turn`, `./several`, `./inline-ai`, `./reshape` (a seat's words read as a change to the app) and `./tidy` (the app's own actor's judges and `dream`, on no page); embed's `./pages`, `./form` (a visitor's form alone) and `./first-draw` (what a face's first draw opens, for a host's build); pages' `./static` (a place, or the whole app as one file, as static HTML, no React), `./device` (a place on a fixed e-ink screen with what each region does, no React) and `./visitor-form`;
+  hub's `./runtime` (the universe: `UniverseHost`, `describeUniverse`, `findEverywhere`, `route`, `universeTools`, `shapeOf`, `shapeSeenBy`) and `./runtime/in-app` (`answerInApp` alone);
   `./cli`, `./browser`, `./dev`, `./gpu`, `./sqlite` and the rest). `files` is an allowlist and
   `scripts/inspect-pack.mjs` asserts against the real tarball.
 - **Node 22.** Top-level await in the scaffolded app, and the engines field

@@ -1,7 +1,7 @@
 import { reaches, type Archived } from "./graph/archived.js";
 import { humanizeField, humanizeValue, labelOf } from "./schema/define-node.js";
 import { tellApart } from "./schema/reading.js";
-import { matchNode, parseQuery } from "./search.js";
+import { conditionWords, matchNode, parseQuery } from "./search.js";
 import { dayAsRead, isoToday, monthAsRead, PARTIAL_DAY } from "./days.js";
 import { dateOn } from "./repeat.js";
 import { TOUCHED_MOMENTS } from "./graph/touched.js";
@@ -54,7 +54,7 @@ export function formatArrangement(arrangement: Arrangement): ArrangementWords {
     out.sort = arrangement.sort.direction === "desc" ? `${arrangement.sort.by}:desc` : arrangement.sort.by;
   }
   if (arrangement.filter?.length) {
-    out.filter = arrangement.filter.map((condition) => `${condition.key}:${condition.value}`).join(",");
+    out.filter = arrangement.filter.map(conditionWords).join(",");
   }
   if (arrangement.group) {
     out.group = arrangement.group.bucket ? `${arrangement.group.by}:${arrangement.group.bucket}` : arrangement.group.by;
