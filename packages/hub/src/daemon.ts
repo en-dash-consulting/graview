@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /*
  * THE HUB'S OWN PROCESS, as `graview hub start` spawns it, detached:
- * `node daemon.js --port <n> [--preview <dir>]`, its output in
+ * `node daemon.js --port <n> [--preview <dir>] [--graverse <dir>]`, its output in
  * `~/.graview/hub/hub.log`. It stops on SIGTERM (what `graview hub stop`
  * sends), letting go of every store it opened and of its lock.
  */
@@ -30,7 +30,8 @@ if (page) {
   }
 }
 
-const started = await startHub({ port: Number(flag("--port") ?? HUB_PORT), ...(preview ? { preview } : {}), say }).catch((error: unknown) => {
+const graverse = flag("--graverse");
+const started = await startHub({ port: Number(flag("--port") ?? HUB_PORT), ...(preview ? { preview } : {}), ...(graverse ? { graverse } : {}), say }).catch((error: unknown) => {
   say(`could not start: ${error instanceof Error ? error.message : String(error)}`);
   process.exit(1);
 });

@@ -16,7 +16,7 @@ New here? [Getting started](https://graview.dev/docs/getting-started.html) is th
 - [Concepts](https://graview.dev/docs/concepts.html): The declaration, and the seven things in it.
 - [Working with a model](https://graview.dev/docs/agents.html): The seat, the typed tools, what a model reads, and the studio.
 - [Live demos](https://graview.dev/docs/demos.html): Every surface of the garden, running on the page, and the example apps.
-- [Packages (15)](https://graview.dev/docs/packages.html): What each ships and what each exports.
+- [Packages (16)](https://graview.dev/docs/packages.html): What each ships and what each exports.
 - [Skills (33)](https://graview.dev/docs/skills.html): What your assistant reads before it writes.
 - [The CLI](https://graview.dev/docs/cli.html): create, check, types, docs, describe, lens, figure, serve, skills.
 - [What check says (132)](https://graview.dev/docs/checks.html): Every finding, and how loudly.

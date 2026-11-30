@@ -14,8 +14,10 @@ import { main as core, USAGE as CORE_USAGE } from "@graview/core/cli";
  * `skills` in skills, `view` in guest, `hub` in hub — and this dispatches to it, so a
  * project made with `graview create` and one made by calling core's own
  * CLI are the same project. What it carries is the page `preview` serves,
- * built into `dist/preview/` at the framework's build: the tool's to ship,
- * never a product's runtime dependency's.
+ * built into `dist/preview/` at the framework's build, and the Graverse page
+ * the hub serves (`@graview/graverse`, with `three` in its lazy drawing),
+ * built into `dist/graverse/`: the tool's to ship, never a product's
+ * runtime dependency's.
  *
  * `serve` and `skills` are imported when asked for, not before: `graview
  * check` should not load an HTTP server, and a bundler that ever sees this
@@ -69,9 +71,9 @@ export async function main(given: readonly string[]): Promise<number> {
     return skills(rest);
   }
   if (command === "hub") {
-    // The local hub (FR-242): it serves an app nobody else holds with the same page preview does, which this package carries.
+    // The local hub (FR-242): it serves an app nobody else holds with the same page preview does, and the Graverse page at its own address (FR-245), both of which this package carries.
     const { hub } = await import("@graview/hub/cli");
-    return hub(rest, { preview: fileURLToPath(new URL("./preview/", import.meta.url)) });
+    return hub(rest, { preview: fileURLToPath(new URL("./preview/", import.meta.url)), graverse: fileURLToPath(new URL("./graverse/", import.meta.url)) });
   }
   if (command === "view") {
     const { view } = await import("@graview/guest/cli");

@@ -39,6 +39,9 @@
     "@graview/skills": "workspace:*",
     "@graview/tools": "workspace:*"
   },
+  "devDependencies": {
+    "@graview/graverse": "workspace:*"
+  },
   "engines": {
     "node": ">=22.22.0"
   },

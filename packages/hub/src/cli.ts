@@ -52,6 +52,8 @@ export const HUB_USAGE = `  graview hub start [--port <n>]
 export interface HubTool {
   /** `graview preview`'s built page, which the `graview` tool carries. */
   readonly preview?: string;
+  /** The Graverse page, built, which the `graview` tool carries: the hub serves it at its own address. */
+  readonly graverse?: string;
 }
 
 const flag = (argv: readonly string[], name: string): string | undefined => {
@@ -116,7 +118,7 @@ async function start(argv: readonly string[], tool: HubTool): Promise<number> {
   mkdirSync(dirname(files.log), { recursive: true, mode: 0o700 });
   const log = openSync(files.log, "a", 0o600);
   const daemon = fileURLToPath(new URL("./daemon.js", import.meta.url));
-  const child = spawn(process.execPath, [daemon, "--port", String(port), ...(tool.preview ? ["--preview", tool.preview] : [])], { detached: true, stdio: ["ignore", log, log], env: process.env });
+  const child = spawn(process.execPath, [daemon, "--port", String(port), ...(tool.preview ? ["--preview", tool.preview] : []), ...(tool.graverse ? ["--graverse", tool.graverse] : [])], { detached: true, stdio: ["ignore", log, log], env: process.env });
   child.unref();
   const hub = await waitFor(() => {
     const now = localHub(files.home);

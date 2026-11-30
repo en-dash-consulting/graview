@@ -6,7 +6,7 @@
 - Start a product: `npm create graview@latest my-app` (Node 22 or later)
 - License: Elastic License 2.0 — source-available, free to build with and to ship products on
 - Source: https://github.com/en-dash-consulting/graview
-- npm: https://www.npmjs.com/package/graview — 15 packages, one version (0.2.19)
+- npm: https://www.npmjs.com/package/graview — 16 packages, one version (0.2.19)
 - Hosted: Graview Cloud, https://graview.cloud (private alpha, invite-only)
 
 ## Questions, answered plainly
@@ -2480,7 +2480,7 @@ New here? [Getting started](https://graview.dev/docs/getting-started.html) is th
 - [Concepts](https://graview.dev/docs/concepts.html): The declaration, and the seven things in it.
 - [Working with a model](https://graview.dev/docs/agents.html): The seat, the typed tools, what a model reads, and the studio.
 - [Live demos](https://graview.dev/docs/demos.html): Every surface of the garden, running on the page, and the example apps.
-- [Packages (15)](https://graview.dev/docs/packages.html): What each ships and what each exports.
+- [Packages (16)](https://graview.dev/docs/packages.html): What each ships and what each exports.
 - [Skills (33)](https://graview.dev/docs/skills.html): What your assistant reads before it writes.
 - [The CLI](https://graview.dev/docs/cli.html): create, check, types, docs, describe, lens, figure, serve, skills.
 - [What check says (132)](https://graview.dev/docs/checks.html): Every finding, and how loudly.
@@ -2501,13 +2501,14 @@ Source: https://graview.dev/docs/packages.html
 
 # The packages
 
-Graview, a TypeScript framework that derives an app’s interface, permissions and agent tools from one declaration, ships as 15 npm packages at one version. `graview` is the tool a person installs; `@graview/*` is the framework a product imports, each package depending only on the ones beneath it.
+Graview, a TypeScript framework that derives an app’s interface, permissions and agent tools from one declaration, ships as 16 npm packages at one version. `graview` is the tool a person installs; `@graview/*` is the framework a product imports, each package depending only on the ones beneath it.
 
 ## All of them
 
 - [@graview/core](https://graview.dev/docs/packages/core.html): The graph, the log, the schema and the checker. Everything a Graview app declares, and the CLI that verifies it.
 - [create-graview](https://graview.dev/docs/packages/create-graview.html): Start a product on Graview: `npm create graview my-app`. The conventional door to `graview create`.
 - [@graview/embed](https://graview.dev/docs/packages/embed.html): Mount a declared Graview app into any element — the scene, the Graview, or the routed pages — without the Shell, sized and themed within the element.
+- [@graview/graverse](https://graview.dev/docs/packages/graverse.html): The Graverse: every app the local hub reaches drawn as one space, read and found across from a search box, each app and record opened through the hub. A plain page that works from the keyboard and without WebGL, and a lazy drawing in three dimensions. Experimental.
 - [graview](https://graview.dev/docs/packages/graview.html): The Graview command line: start a product, check its declaration, write its agent docs, serve its store, preview a document with no product and photograph its places, say whether a product is on one release, host it for an agent over MCP, apply an act to it, sync its seed, install the authoring skills. The tool; @graview/* is the framework.
 - [@graview/guest](https://graview.dev/docs/packages/guest.html): Guest views: somebody else's React or plain script in a sandboxed frame, or a hardened classic worker drawing a component kit, shown only what the viewer may see, able only to ask for acts the viewer's seat then applies.
 - [@graview/hub](https://graview.dev/docs/packages/hub.html): The local hub: one process on this machine that knows the Graview apps a person registered, opens each at its address and lets an agent act in each under that app's own rules. Experimental.
@@ -2523,7 +2524,7 @@ Graview, a TypeScript framework that derives an app’s interface, permissions a
 
 ---
 
-The 15 packages Graview ships, what each is for, and what each exports.
+The 16 packages Graview ships, what each is for, and what each exports.
 
 The page: https://graview.dev/docs/packages.html · Every Graview docs page, for a model: https://graview.dev/llms.txt
 
@@ -2533,7 +2534,7 @@ Source: https://graview.dev/docs/packages/core.html
 
 # @graview/core
 
-`@graview/core` is one of the 15 npm packages of Graview, a TypeScript framework that derives an app’s interface, permissions and agent tools from one declaration. The graph, the log, the schema and the checker. Everything a Graview app declares, and the CLI that verifies it.
+`@graview/core` is one of the 16 npm packages of Graview, a TypeScript framework that derives an app’s interface, permissions and agent tools from one declaration. The graph, the log, the schema and the checker. Everything a Graview app declares, and the CLI that verifies it.
 
 ```sh
 pnpm add @graview/core
@@ -2597,7 +2598,7 @@ Source: https://graview.dev/docs/packages/create-graview.html
 
 # create-graview
 
-`create-graview` is one of the 15 npm packages of Graview, a TypeScript framework that derives an app’s interface, permissions and agent tools from one declaration. Start a product on Graview: `npm create graview my-app`. The conventional door to `graview create`.
+`create-graview` is one of the 16 npm packages of Graview, a TypeScript framework that derives an app’s interface, permissions and agent tools from one declaration. Start a product on Graview: `npm create graview my-app`. The conventional door to `graview create`.
 
 ```sh
 pnpm add create-graview
@@ -2642,7 +2643,7 @@ Source: https://graview.dev/docs/packages/embed.html
 
 # @graview/embed
 
-`@graview/embed` is one of the 15 npm packages of Graview, a TypeScript framework that derives an app’s interface, permissions and agent tools from one declaration. Mount a declared Graview app into any element — the scene, the Graview, or the routed pages — without the Shell, sized and themed within the element.
+`@graview/embed` is one of the 16 npm packages of Graview, a TypeScript framework that derives an app’s interface, permissions and agent tools from one declaration. Mount a declared Graview app into any element — the scene, the Graview, or the routed pages — without the Shell, sized and themed within the element.
 
 ```sh
 pnpm add @graview/embed
@@ -3008,11 +3009,61 @@ The page: https://graview.dev/docs/packages/embed.html · Every Graview docs pag
 
 ---
 
+Source: https://graview.dev/docs/packages/graverse.html
+
+# @graview/graverse
+
+`@graview/graverse` is one of the 16 npm packages of Graview, a TypeScript framework that derives an app’s interface, permissions and agent tools from one declaration. The Graverse: every app the local hub reaches drawn as one space, read and found across from a search box, each app and record opened through the hub. A plain page that works from the keyboard and without WebGL, and a lazy drawing in three dimensions. Experimental.
+
+```sh
+pnpm add @graview/graverse
+```
+
+Entry points: `@graview/graverse`, `@graview/graverse/space`, `@graview/graverse/layout`, `@graview/graverse/camera`
+
+## What it is
+
+The Graverse: every app the local hub reaches, drawn as one space, found across from one box, and opened at its own page through the hub. Read and navigate; nothing here changes an app. Experimental.
+
+```sh
+graview hub start      # prints the address to open; the Graverse is the hub's own page
+```
+
+The `graview` tool carries this page, built, in `dist/graverse/`, and the hub serves it at its address. Nothing here is a product's dependency, and no app's page carries it or `three`.
+
+### The page
+
+`mountGraverse(element)` draws the plain page: the index of spaces and apps, the search box, the matches grouped by app with every field that matched, a breadcrumb, where to start, and the detail of what is chosen, with an app's records changed lately. It is the whole page with WebGL off, and the whole page from the keyboard: Tab to an app, Enter to choose it, Tab to Open. `/` finds, and Escape steps back along the breadcrumb, then clears the search once nothing is chosen.
+
+It asks the hub three things (`hubClient`): the universe described (`POST /universe/describe`), a find read one app's answer at a time as each arrives (`POST /universe/find`, lines of JSON), and one app's cloud, its records as the seat sees them, asked live when the camera comes near (`POST /universe/cloud`). Records are never kept by the hub for the page.
+
+Where WebGL is there (`canDrawSpace`), the page fetches its drawing, `@graview/graverse/space` (`mountSpace`), which is the only module that imports `three`. Spaces are faint grounds; an app far away is one point of light, as bright as it is recent; come near and its records gather into its kinds where its city map puts them (`cityMap` from `@graview/core/city`). At rest one label per space shows; while a search is on, every app with matches is labeled with its count.
+
+### The arithmetic
+
+`@graview/graverse/camera` is the camera with no drawing library: `dragTo` keeps the grabbed point under the pointer, `zoomAbout` keeps the point under the pointer where it is, `turnAbout` keeps the pressed point where it was, `glide` moves between two cameras (a cut under reduced motion), and `project`, `pointUnder` and `framing` read the screen. `@graview/graverse/layout` places everything, the same way every time: `universeLayout` packs a space's apps by the cube root of their records, `kindPlaces` stands an app's kinds on its city map and `recordPlaces` puts each record by its own id.
+
+Elastic License 2.0
+
+## What it exports (3)
+
+Read off the package's own barrel, so this is what is there today.
+
+`canDrawSpace`, `hubClient`, `mountGraverse`
+
+---
+
+The Graverse: every app the local hub reaches drawn as one space, read and found across from a search box, each app and record opened through the hub. A plain page that works from the keyboard and without WebGL, and a lazy drawing in three dimensions. Experimental.
+
+The page: https://graview.dev/docs/packages/graverse.html · Every Graview docs page, for a model: https://graview.dev/llms.txt
+
+---
+
 Source: https://graview.dev/docs/packages/graview.html
 
 # graview
 
-`graview` is one of the 15 npm packages of Graview, a TypeScript framework that derives an app’s interface, permissions and agent tools from one declaration. The Graview command line: start a product, check its declaration, write its agent docs, serve its store, preview a document with no product and photograph its places, say whether a product is on one release, host it for an agent over MCP, apply an act to it, sync its seed, install the authoring skills. The tool; @graview/* is the framework.
+`graview` is one of the 16 npm packages of Graview, a TypeScript framework that derives an app’s interface, permissions and agent tools from one declaration. The Graview command line: start a product, check its declaration, write its agent docs, serve its store, preview a document with no product and photograph its places, say whether a product is on one release, host it for an agent over MCP, apply an act to it, sync its seed, install the authoring skills. The tool; @graview/* is the framework.
 
 ```sh
 pnpm add graview
@@ -3069,7 +3120,7 @@ Source: https://graview.dev/docs/packages/guest.html
 
 # @graview/guest
 
-`@graview/guest` is one of the 15 npm packages of Graview, a TypeScript framework that derives an app’s interface, permissions and agent tools from one declaration. Guest views: somebody else's React or plain script in a sandboxed frame, or a hardened classic worker drawing a component kit, shown only what the viewer may see, able only to ask for acts the viewer's seat then applies.
+`@graview/guest` is one of the 16 npm packages of Graview, a TypeScript framework that derives an app’s interface, permissions and agent tools from one declaration. Guest views: somebody else's React or plain script in a sandboxed frame, or a hardened classic worker drawing a component kit, shown only what the viewer may see, able only to ask for acts the viewer's seat then applies.
 
 ```sh
 pnpm add @graview/guest
@@ -3550,7 +3601,7 @@ Source: https://graview.dev/docs/packages/hub.html
 
 # @graview/hub
 
-`@graview/hub` is one of the 15 npm packages of Graview, a TypeScript framework that derives an app’s interface, permissions and agent tools from one declaration. The local hub: one process on this machine that knows the Graview apps a person registered, opens each at its address and lets an agent act in each under that app's own rules. Experimental.
+`@graview/hub` is one of the 16 npm packages of Graview, a TypeScript framework that derives an app’s interface, permissions and agent tools from one declaration. The local hub: one process on this machine that knows the Graview apps a person registered, opens each at its address and lets an agent act in each under that app's own rules. Experimental.
 
 ```sh
 pnpm add @graview/hub
@@ -3592,11 +3643,12 @@ Explicit, always: `graview hub add`, or **Register with local hub** in the profi
 
 | Path | What |
 | --- | --- |
-| `/` | The apps registered here, each linked |
+| `/` | The Graverse (`@graview/graverse`, which `graview` carries built): every app registered here as one page, found across and opened. Its files are under `/graverse/`. Started without it, the apps registered here, each linked |
 | `/@<space>/<app>/` | The app's own page: through the `serve` or `preview` that holds its store, or served by the hub when nobody does. It never opens a store another process holds. |
 | `/@<space>/<app>/mcp` | The app's own tools, as `graview mcp` gives them, over Streamable HTTP, acting under the app's rules and what its seat may see |
 | `/mcp` | The hub's own tools: `describe_universe`, `find_everywhere` and `route` across every app registered here, each app asked as the seat the hub holds there, and `open_app`, which says where one opens and where its tools are |
 | `/universe/describe`, `/universe/find`, `/universe/route` | The same three answers as JSON, for a page |
+| `/universe/cloud` | One app's records as the seat sees them, for the Graverse to draw as the camera comes near (`appCloud`): asked live, capped, never kept |
 | `/hub/apps`, `/hub/health` | Registering, removing and listing; health |
 
 It listens on 127.0.0.1 only and answers only this machine's user: a program sends the hub's key as `Authorization: Bearer`, and a page is given a cookie, good until the hub stops, for opening the address `graview hub start` printed. An app's own server sends the key only once the listener at the lock's address has proved it holds it.
@@ -3623,6 +3675,7 @@ A host supplies only what is its own: which apps a seat reaches, the seat it hol
 - `findEverywhere` (and `findEverywhereStream`): words, `kind:`, field conditions (`status=open`, `price>10`, `due<=2026-12-01`), `app:` and `space:`; every field that matched; slow and refused apps named, never dropped; a cursor that never widens reach.
 - `route`: which app, which record, which act a sentence is about. It changes nothing.
 - `universeTools`: the three as tools, for an MCP endpoint.
+- `appCloud`: one app's records as the seat sees them, live and capped, for a page that draws them.
 
 ### The in-app end: `@graview/hub/runtime/in-app`
 
@@ -3652,7 +3705,7 @@ Source: https://graview.dev/docs/packages/layout.html
 
 # @graview/layout
 
-`@graview/layout` is one of the 15 npm packages of Graview, a TypeScript framework that derives an app’s interface, permissions and agent tools from one declaration. Where every node goes: three planes, one pure function of the graph and the view state.
+`@graview/layout` is one of the 16 npm packages of Graview, a TypeScript framework that derives an app’s interface, permissions and agent tools from one declaration. Where every node goes: three planes, one pure function of the graph and the view state.
 
 ```sh
 pnpm add @graview/layout
@@ -3692,7 +3745,7 @@ Source: https://graview.dev/docs/packages/pages.html
 
 # @graview/pages
 
-`@graview/pages` is one of the 15 npm packages of Graview, a TypeScript framework that derives an app’s interface, permissions and agent tools from one declaration. The traditional face: a routed webapp derived from the same declaration that drives the scene.
+`@graview/pages` is one of the 16 npm packages of Graview, a TypeScript framework that derives an app’s interface, permissions and agent tools from one declaration. The traditional face: a routed webapp derived from the same declaration that drives the scene.
 
 ```sh
 pnpm add @graview/pages
@@ -3747,7 +3800,7 @@ Source: https://graview.dev/docs/packages/primitives.html
 
 # @graview/primitives
 
-`@graview/primitives` is one of the 15 npm packages of Graview, a TypeScript framework that derives an app’s interface, permissions and agent tools from one declaration. The primitive set, the lenses, the workbench and the visual system.
+`@graview/primitives` is one of the 16 npm packages of Graview, a TypeScript framework that derives an app’s interface, permissions and agent tools from one declaration. The primitive set, the lenses, the workbench and the visual system.
 
 ```sh
 pnpm add @graview/primitives
@@ -3807,7 +3860,7 @@ Source: https://graview.dev/docs/packages/react.html
 
 # @graview/react
 
-`@graview/react` is one of the 15 npm packages of Graview, a TypeScript framework that derives an app’s interface, permissions and agent tools from one declaration. The React binding: a provider, a scene, and the hooks an app builds on.
+`@graview/react` is one of the 16 npm packages of Graview, a TypeScript framework that derives an app’s interface, permissions and agent tools from one declaration. The React binding: a provider, a scene, and the hooks an app builds on.
 
 ```sh
 pnpm add @graview/react
@@ -3850,7 +3903,7 @@ Source: https://graview.dev/docs/packages/render.html
 
 # @graview/render
 
-`@graview/render` is one of the 15 npm packages of Graview, a TypeScript framework that derives an app’s interface, permissions and agent tools from one declaration. The spatial renderer: the GPU capture path where the browser can capture into WebGPU, the DOM path everywhere else, one picture and one accessibility tree on both.
+`@graview/render` is one of the 16 npm packages of Graview, a TypeScript framework that derives an app’s interface, permissions and agent tools from one declaration. The spatial renderer: the GPU capture path where the browser can capture into WebGPU, the DOM path everywhere else, one picture and one accessibility tree on both.
 
 ```sh
 pnpm add @graview/render
@@ -3902,7 +3955,7 @@ Source: https://graview.dev/docs/packages/ship.html
 
 # @graview/ship
 
-`@graview/ship` is one of the 15 npm packages of Graview, a TypeScript framework that derives an app’s interface, permissions and agent tools from one declaration. What every deployment needs, hosted or self-hosted: persistence wiring, op-log-native migrations, export, health.
+`@graview/ship` is one of the 16 npm packages of Graview, a TypeScript framework that derives an app’s interface, permissions and agent tools from one declaration. What every deployment needs, hosted or self-hosted: persistence wiring, op-log-native migrations, export, health.
 
 ```sh
 pnpm add @graview/ship
@@ -4163,7 +4216,7 @@ Source: https://graview.dev/docs/packages/skills.html
 
 # @graview/skills
 
-`@graview/skills` is one of the 15 npm packages of Graview, a TypeScript framework that derives an app’s interface, permissions and agent tools from one declaration. Skills that teach an assistant the authoring moves, each ending in a real graview check verdict.
+`@graview/skills` is one of the 16 npm packages of Graview, a TypeScript framework that derives an app’s interface, permissions and agent tools from one declaration. Skills that teach an assistant the authoring moves, each ending in a real graview check verdict.
 
 ```sh
 pnpm add @graview/skills
@@ -4240,7 +4293,7 @@ Source: https://graview.dev/docs/packages/studio.html
 
 # @graview/studio
 
-`@graview/studio` is one of the 15 npm packages of Graview, a TypeScript framework that derives an app’s interface, permissions and agent tools from one declaration. The declaration itself as a graph: kinds, fields, edges, acts, rules, roles and grants as nodes, edited with ordinary mutations in Graview's own interface, checked before they are applied, migrated, and written back as the files graview create writes.
+`@graview/studio` is one of the 16 npm packages of Graview, a TypeScript framework that derives an app’s interface, permissions and agent tools from one declaration. The declaration itself as a graph: kinds, fields, edges, acts, rules, roles and grants as nodes, edited with ordinary mutations in Graview's own interface, checked before they are applied, migrated, and written back as the files graview create writes.
 
 ```sh
 pnpm add @graview/studio
@@ -4287,7 +4340,7 @@ Source: https://graview.dev/docs/packages/tools.html
 
 # @graview/tools
 
-`@graview/tools` is one of the 15 npm packages of Graview, a TypeScript framework that derives an app’s interface, permissions and agent tools from one declaration. Derived affordances and the agent tool surface, generated from the same declarations; graview mcp and graview apply host it against a real store.
+`@graview/tools` is one of the 16 npm packages of Graview, a TypeScript framework that derives an app’s interface, permissions and agent tools from one declaration. Derived affordances and the agent tool surface, generated from the same declarations; graview mcp and graview apply host it against a real store.
 
 ```sh
 pnpm add @graview/tools
@@ -8915,7 +8968,7 @@ Source: https://graview.dev/docs/site.html
 
 # This site is a Graview app
 
-graview.dev is a Graview app: one declaration, [`apps/site/app.json`](https://github.com/en-dash-consulting/graview/blob/main/apps/site/app.json), and 537 records written out of the repository by `node scripts/site-docs.mjs`. Every page the site serves is one of those records, rendered as static HTML by `renderPlace` from `@graview/pages/static` in the site's own design, so a search engine and a model read plain pages, and none of them can say what the records do not.
+graview.dev is a Graview app: one declaration, [`apps/site/app.json`](https://github.com/en-dash-consulting/graview/blob/main/apps/site/app.json), and 543 records written out of the repository by `node scripts/site-docs.mjs`. Every page the site serves is one of those records, rendered as static HTML by `renderPlace` from `@graview/pages/static` in the site's own design, so a search engine and a model read plain pages, and none of them can say what the records do not.
 
 ## The site, running
 
@@ -8929,9 +8982,9 @@ This is that declaration, compiled in your browser by the same compiler `graview
 
 | Kind | What it is | Records |
 | --- | --- | --- |
-| `page` | An address graview.dev serves: a web page, the Markdown twin beside it, or a file for crawlers and models. | 74 |
-| `package` | An npm package Graview ships, read off its package.json, its README.md and its barrel. | 15 |
-| `entry` | One subpath a package exports, as a product imports it. | 131 |
+| `page` | An address graview.dev serves: a web page, the Markdown twin beside it, or a file for crawlers and models. | 75 |
+| `package` | An npm package Graview ships, read off its package.json, its README.md and its barrel. | 16 |
+| `entry` | One subpath a package exports, as a product imports it. | 135 |
 | `skill` | An authoring skill an assistant reads before it changes a Graview app, read off its SKILL.md. | 33 |
 | `check` | A thing graview check can say, read out of the checker's source. | 132 |
 | `command` | A graview subcommand, read off the help the CLI prints. | 14 |

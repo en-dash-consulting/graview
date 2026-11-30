@@ -1,6 +1,6 @@
 # @graview/hub
 
-`@graview/hub` is one of the 15 npm packages of Graview, a TypeScript framework that derives an app’s interface, permissions and agent tools from one declaration. The local hub: one process on this machine that knows the Graview apps a person registered, opens each at its address and lets an agent act in each under that app's own rules. Experimental.
+`@graview/hub` is one of the 16 npm packages of Graview, a TypeScript framework that derives an app’s interface, permissions and agent tools from one declaration. The local hub: one process on this machine that knows the Graview apps a person registered, opens each at its address and lets an agent act in each under that app's own rules. Experimental.
 
 ```sh
 pnpm add @graview/hub
@@ -42,11 +42,12 @@ Explicit, always: `graview hub add`, or **Register with local hub** in the profi
 
 | Path | What |
 | --- | --- |
-| `/` | The apps registered here, each linked |
+| `/` | The Graverse (`@graview/graverse`, which `graview` carries built): every app registered here as one page, found across and opened. Its files are under `/graverse/`. Started without it, the apps registered here, each linked |
 | `/@<space>/<app>/` | The app's own page: through the `serve` or `preview` that holds its store, or served by the hub when nobody does. It never opens a store another process holds. |
 | `/@<space>/<app>/mcp` | The app's own tools, as `graview mcp` gives them, over Streamable HTTP, acting under the app's rules and what its seat may see |
 | `/mcp` | The hub's own tools: `describe_universe`, `find_everywhere` and `route` across every app registered here, each app asked as the seat the hub holds there, and `open_app`, which says where one opens and where its tools are |
 | `/universe/describe`, `/universe/find`, `/universe/route` | The same three answers as JSON, for a page |
+| `/universe/cloud` | One app's records as the seat sees them, for the Graverse to draw as the camera comes near (`appCloud`): asked live, capped, never kept |
 | `/hub/apps`, `/hub/health` | Registering, removing and listing; health |
 
 It listens on 127.0.0.1 only and answers only this machine's user: a program sends the hub's key as `Authorization: Bearer`, and a page is given a cookie, good until the hub stops, for opening the address `graview hub start` printed. An app's own server sends the key only once the listener at the lock's address has proved it holds it.
@@ -73,6 +74,7 @@ A host supplies only what is its own: which apps a seat reaches, the seat it hol
 - `findEverywhere` (and `findEverywhereStream`): words, `kind:`, field conditions (`status=open`, `price>10`, `due<=2026-12-01`), `app:` and `space:`; every field that matched; slow and refused apps named, never dropped; a cursor that never widens reach.
 - `route`: which app, which record, which act a sentence is about. It changes nothing.
 - `universeTools`: the three as tools, for an MCP endpoint.
+- `appCloud`: one app's records as the seat sees them, live and capped, for a page that draws them.
 
 ### The in-app end: `@graview/hub/runtime/in-app`
 

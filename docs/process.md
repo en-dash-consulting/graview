@@ -22,7 +22,7 @@ flowchart TD
   PR --> BA["The batch<br/>batch/0-2-N"]
   BA --> R["Release<br/>(phase:release lease)"]
   R --> P{"Publish job<br/>Nick's one approval"}
-  P --> NPM["npm<br/>15 packages, one version"]
+  P --> NPM["npm<br/>16 packages, one version"]
   NPM --> BK["HQ booking<br/>release, shipped, delivered"]
   BK --> CB["A brief to Graview Cloud"]
   CB --> CS["Cloud takes it on staging"]
@@ -57,7 +57,7 @@ flowchart TD
    provided a green Nightly ran on the same tree (the batch head's, when the
    merge conflicts with nothing; otherwise dispatch Nightly on main and
    re-run). It waits for Nick's approval, checks that gate again, then
-   publishes all fifteen packages, tags them and writes the GitHub
+   publishes all sixteen packages, tags them and writes the GitHub
    releases. No Version packages PR is opened for a batch; a changeset
    merged outside a batch still goes through one.
 6. **HQ booking.** The release, each feature `shipped`, each request

@@ -1,9 +1,9 @@
 {
-  "at": "2026-11-30T14:34:25.707Z",
+  "at": "2026-11-30T15:58:57.441Z",
   "packages": {
     "@graview/core": {
       "files": 1864,
-      "tarballBytes": 2456840,
+      "tarballBytes": 2456843,
       "ok": true
     },
     "create-graview": {
@@ -13,22 +13,27 @@
     },
     "@graview/embed": {
       "files": 63,
-      "tarballBytes": 115105,
+      "tarballBytes": 115103,
+      "ok": true
+    },
+    "@graview/graverse": {
+      "files": 39,
+      "tarballBytes": 62360,
       "ok": true
     },
     "graview": {
-      "files": 254,
-      "tarballBytes": 1140092,
+      "files": 258,
+      "tarballBytes": 1299359,
       "ok": true
     },
     "@graview/guest": {
       "files": 400,
-      "tarballBytes": 632718,
+      "tarballBytes": 632720,
       "ok": true
     },
     "@graview/hub": {
-      "files": 99,
-      "tarballBytes": 112784,
+      "files": 103,
+      "tarballBytes": 115619,
       "ok": true
     },
     "@graview/layout": {
@@ -38,7 +43,7 @@
     },
     "@graview/pages": {
       "files": 223,
-      "tarballBytes": 476482,
+      "tarballBytes": 476481,
       "ok": true
     },
     "@graview/primitives": {
@@ -48,7 +53,7 @@
     },
     "@graview/react": {
       "files": 351,
-      "tarballBytes": 453806,
+      "tarballBytes": 453805,
       "ok": true
     },
     "@graview/render": {
@@ -68,7 +73,7 @@
     },
     "@graview/studio": {
       "files": 75,
-      "tarballBytes": 156646,
+      "tarballBytes": 156645,
       "ok": true
     },
     "@graview/tools": {
@@ -85,7 +90,7 @@
       "name": "the pages face alone",
       "load": "first",
       "minified": 852976,
-      "gzipped": 312923,
+      "gzipped": 312920,
       "chunks": 57,
       "budget": {
         "minified": 853107,
@@ -185,7 +190,7 @@
       "name": "every face",
       "load": "all",
       "minified": 3585069,
-      "gzipped": 1307566,
+      "gzipped": 1307562,
       "chunks": 241,
       "budget": {
         "minified": 3585248,
@@ -366,6 +371,44 @@
       "carries": [],
       "defers": [],
       "lazy": [],
+      "overBytes": false,
+      "guarded": false,
+      "over": false
+    },
+    {
+      "name": "the Graverse page, before its drawing",
+      "load": "first",
+      "minified": 37581,
+      "gzipped": 14497,
+      "chunks": 2,
+      "budget": {
+        "minified": 38500,
+        "gzipped": 15000
+      },
+      "carries": [],
+      "defers": [],
+      "lazy": [
+        "@graview/graverse"
+      ],
+      "overBytes": false,
+      "guarded": false,
+      "over": false
+    },
+    {
+      "name": "the Graverse page with its drawing",
+      "load": "all",
+      "minified": 606967,
+      "gzipped": 159467,
+      "chunks": 3,
+      "budget": {
+        "minified": 615000,
+        "gzipped": 162000
+      },
+      "carries": [],
+      "defers": [],
+      "lazy": [
+        "@graview/graverse"
+      ],
       "overBytes": false,
       "guarded": false,
       "over": false

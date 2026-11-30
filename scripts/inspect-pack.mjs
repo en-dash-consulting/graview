@@ -44,7 +44,8 @@ const REQUIRED = [/(^|\/)dist\/index\.js$/, /(^|\/)dist\/index\.d\.ts$/, /(^|\/)
  * built previews nothing.
  */
 const REQUIRED_IN = {
-  graview: [/^dist\/preview\/index\.html$/, /^dist\/preview\/page\.js$/, /^dist\/preview\/splash\.js$/],
+  // And the Graverse page the hub serves (FR-245): its plain page, and its drawing, which carries three.
+  graview: [/^dist\/preview\/index\.html$/, /^dist\/preview\/page\.js$/, /^dist\/preview\/splash\.js$/, /^dist\/graverse\/index\.html$/, /^dist\/graverse\/page\.js$/, /^dist\/graverse\/space\.js$/],
   // A place rendered to static HTML off the browser (FR-174): an entry of its own, which nothing on a page imports.
   // And for a fixed screen — an e-ink reader — with what each region of it does (Roadmap f-eink-display-profile).
   "@graview/pages": [/^dist\/static\.js$/, /^dist\/static\.d\.ts$/, /^dist\/device\.js$/, /^dist\/device\.d\.ts$/],

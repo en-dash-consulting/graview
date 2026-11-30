@@ -12,6 +12,7 @@ export { answerInApp, sketchAgreement, sketchOf, type InAppOptions } from "./in-
 export { describeUniverse, overlapOf, startsOf, type DescribeOptions } from "./describe.js";
 export { findEverywhere, findEverywhereStream, UNTRUSTED, type FindOptions } from "./find.js";
 export { route, type RouteOptions } from "./route.js";
+export { appCloud } from "./cloud.js";
 export { universeTools, type UniverseTool, type UniverseToolResult, type UniverseToolsOptions } from "./tools.js";
 export { universeLinkedRecords } from "./linked.js";
 export { closeCount, dayNamed, dayOfValue, labelLine, namingWords, plainConfidences, scoreAct, scoreApp, scoreRecord, stem, wordsOf, workOf } from "./words.js";

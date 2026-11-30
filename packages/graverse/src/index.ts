@@ -1,0 +1,634 @@
+import type { AppAddress, AppCloud, DescribedApp, EverywhereAnswer, EverywhereGroup, Refused, UniverseDescription, UniverseHit } from "@graview/hub/runtime";
+import { hubClient, type GraverseClient } from "./client.js";
+import { universeLayout, type UniverseLayout } from "./layout.js";
+import { STYLE } from "./style.js";
+import { agoWords, counted, nounOf, pluralOf, sentence, termsOf, withoutTerm } from "./words.js";
+import type { Space, SpaceHost, Chosen } from "./space-host.js";
+
+/*
+ * THE GRAVERSE PAGE (Graview HQ feature:f-graverse-page, FR-245).
+ *
+ * Every app the hub reaches, read and navigated as one: the index of spaces
+ * and apps, a search box that finds across them one app's answer at a time,
+ * the matches grouped by app with every field that matched, a breadcrumb
+ * that says where you are, where to start, and the detail of what is
+ * chosen. This is the whole page with WebGL off, and the whole page from the
+ * keyboard: every app and record opens from a link here. Where WebGL is
+ * there, the drawing (`./space`, which carries `three`) is fetched after the
+ * page is up and drawn behind it; nothing here imports it.
+ *
+ * Opening an app or a record goes to it through the hub, at its own page.
+ * The first pass changes nothing: it reads and navigates.
+ */
+
+export type { GraverseClient } from "./client.js";
+export { hubClient } from "./client.js";
+export type { Chosen, Space, SpaceHost, SpaceView } from "./space-host.js";
+
+export interface GraverseOptions {
+  /** How the page asks the hub; the page's own origin unless told. */
+  readonly client?: GraverseClient;
+  /** Draw the space when the browser can (`auto`), or never (`false`). */
+  readonly space?: "auto" | false;
+  /** Where a link goes: the browser's address unless told. */
+  readonly go?: (url: string) => void;
+  /** Today, for how lately things changed: now unless told. */
+  readonly today?: string;
+}
+
+export interface Graverse {
+  /** Settles once the universe is described and the page drawn. */
+  readonly ready: Promise<void>;
+  destroy(): void;
+}
+
+interface Search {
+  readonly query: string;
+  groups: EverywhereGroup[];
+  slow: { readonly address: AppAddress; readonly name: string; readonly said: string }[];
+  refused: { readonly address: AppAddress; readonly name: string; readonly said: string }[];
+  answer?: EverywhereAnswer;
+  callRefused?: string;
+  done: boolean;
+  /** What a slow app's "Ask again" carries on with. */
+  next?: string;
+}
+
+const esc = (text: string): string => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const reEsc = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** Whether this browser can draw WebGL at all: asked of a canvas nobody sees. */
+export function canDrawSpace(): boolean {
+  try {
+    const canvas = document.createElement("canvas");
+    return !!(canvas.getContext("webgl2") ?? canvas.getContext("webgl"));
+  } catch {
+    return false;
+  }
+}
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, html = ""): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, value);
+  if (html) node.innerHTML = html;
+  return node;
+}
+
+export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}): Graverse {
+  const client = options.client ?? hubClient();
+  const go = options.go ?? ((url: string) => window.location.assign(url));
+  const today = () => options.today ?? new Date().toISOString();
+  const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+
+  if (!document.getElementById("gv-style")) document.head.append(el("style", { id: "gv-style" }, STYLE));
+  const shell = el("div", { class: "gv flat", "data-graverse": "loading" });
+  shell.innerHTML = `
+    <div class="gv-stage" aria-hidden="true"></div>
+    <div class="gv-veil"></div>
+    <header class="gv-top">
+      <h1 class="gv-mark">Graverse</h1>
+      <nav class="gv-crumbs" aria-label="Where you are"></nav>
+      <div class="gv-pill" role="status" hidden></div>
+    </header>
+    <div class="gv-body">
+      <section class="gv-index" aria-label="Every app">
+        <form class="gv-find" role="search">
+          <label class="sr-only" for="gv-q">Find anything, in any field of any app</label>
+          <input id="gv-q" type="search" placeholder="Find anything, in any app" autocomplete="off" spellcheck="false" enterkeyhint="search">
+        </form>
+        <div class="gv-list" aria-live="polite"></div>
+      </section>
+      <section class="gv-detail" aria-label="Chosen" hidden></section>
+    </div>
+    <p class="gv-hint" hidden><b>Drag</b> to move · <b>Scroll</b> to zoom · <b>Right-drag</b> or <b>Option-drag</b> to turn · <b>Click</b> to choose, again to open · <b>Esc</b> steps back · <b>/</b> finds</p>`;
+  root.append(shell);
+  const $ = <T extends Element>(selector: string) => shell.querySelector(selector) as T;
+  const stage = $<HTMLElement>(".gv-stage");
+  const crumbs = $<HTMLElement>(".gv-crumbs");
+  const pill = $<HTMLElement>(".gv-pill");
+  const input = $<HTMLInputElement>("#gv-q");
+  const list = $<HTMLElement>(".gv-list");
+  const detail = $<HTMLElement>(".gv-detail");
+  const hint = $<HTMLElement>(".gv-hint");
+
+  let description: UniverseDescription | null = null;
+  let refused: string | null = null;
+  let layout: UniverseLayout | null = null;
+  let chosen: Chosen = {};
+  let search: Search | null = null;
+  let finding: AbortController | null = null;
+  let typing: ReturnType<typeof setTimeout> | undefined;
+  const clouds = new Map<AppAddress, AppCloud | Refused | "asking">();
+  let space: Space | null = null;
+  let destroyed = false;
+
+  const appOf = (address: AppAddress | undefined): DescribedApp | undefined => description?.apps.find((one) => one.app.address === address);
+  const readable = (app: DescribedApp) => app.state === "ready" || app.state === "seed-only";
+  const recordsIn = (app: DescribedApp) => Object.values(app.facts?.counts ?? {}).reduce((sum, n) => sum + n, 0);
+  const changedOf = (app: DescribedApp) => app.facts?.changed ?? app.changed;
+  const terms = () => (search ? termsOf(search.query).filter((term) => !/^[a-z][\w-]*(?:>=|<=|[:=<>])/i.test(term)) : []);
+  const highlight = (text: string) => {
+    const words = terms().filter((term) => term.length > 1);
+    const safe = esc(text);
+    return words.length === 0 ? safe : safe.replace(new RegExp(`(${words.map((word) => reEsc(esc(word))).join("|")})`, "gi"), "<mark>$1</mark>");
+  };
+  const matches = (): Map<AppAddress, number> | null => (search ? new Map(search.groups.map((group) => [group.app.address, group.total])) : null);
+
+  /** The url of a record of an app's cloud: its kind's list under the app, then its id. */
+  const recordUrl = (app: DescribedApp, cloud: AppCloud, point: AppCloud["points"][number]) => {
+    const kind = cloud.kinds[point.k];
+    const base = app.app.url.endsWith("/") ? app.app.url.slice(0, -1) : app.app.url;
+    return `${base}${kind?.path ?? `/${encodeURIComponent(kind?.kind ?? "")}`}/${encodeURIComponent(point.id)}`;
+  };
+
+  /* ── asking ───────────────────────────────────────────────────────── */
+
+  function askCloud(address: AppAddress): void {
+    const app = appOf(address);
+    if (!app || !readable(app) || clouds.has(address)) return;
+    clouds.set(address, "asking");
+    void client.cloud(address).then(
+      (answer) => {
+        clouds.set(address, answer);
+        if (destroyed) return;
+        render();
+        space?.changed();
+      },
+      () => clouds.set(address, { refused: `${app.app.name} could not be read.` }),
+    );
+  }
+
+  async function describe(): Promise<void> {
+    let answer = await client.describe();
+    if ("refused" in answer) {
+      refused = answer.refused;
+      return;
+    }
+    // The apps whose facts were not asked yet are asked next, a few calls at most.
+    for (let more = 0; answer.next && more < 4; more++) {
+      const next: UniverseDescription | Refused = await client.describe({ after: answer.next });
+      if ("refused" in next) break;
+      const facts = new Map(next.apps.filter((one) => one.facts).map((one) => [one.app.address, one.facts!]));
+      answer = { ...next, apps: answer.apps.map((one) => (facts.has(one.app.address) ? { ...one, facts: facts.get(one.app.address)! } : one)) };
+    }
+    description = answer;
+    layout = universeLayout(answer, { today: today() });
+  }
+
+  function find(query: string, cursor?: string): void {
+    finding?.abort();
+    const trimmed = query.trim();
+    if (!trimmed) {
+      finding = null;
+      search = null;
+      update();
+      return;
+    }
+    const control = new AbortController();
+    finding = control;
+    const carried = cursor && search && search.query === trimmed ? search : null;
+    const now: Search = carried ? { ...carried, slow: [], refused: [], done: false } : { query: trimmed, groups: [], slow: [], refused: [], done: false };
+    search = now;
+    update();
+    void (async () => {
+      for await (const event of client.find(trimmed, { ...(cursor ? { cursor } : {}), signal: control.signal })) {
+        if (control.signal.aborted || search !== now) return;
+        if (event.type === "app") {
+          now.groups = [...now.groups.filter((group) => group.app.address !== event.group.app.address), event.group];
+        } else if (event.type === "slow") now.slow.push(event);
+        else if (event.type === "refused") now.refused.push(event);
+        else if (event.type === "call-refused") {
+          now.callRefused = event.refused.refused;
+          now.done = true;
+        } else if (event.type === "done") {
+          now.answer = event.answer;
+          now.done = true;
+          if (event.answer.next) now.next = event.answer.next;
+          else delete now.next;
+          // The batch's groups are the whole of this call; what came before from a cursor stays.
+          for (const group of event.answer.groups) if (!now.groups.some((one) => one.app.address === group.app.address)) now.groups.push(group);
+        }
+        update();
+      }
+      if (search === now && !now.done) {
+        now.done = true;
+        update();
+      }
+    })();
+  }
+
+  /* ── choosing ─────────────────────────────────────────────────────── */
+
+  function choose(next: Chosen, how: { readonly move?: boolean; readonly focus?: "detail" | "keep" } = {}): void {
+    chosen = next;
+    if (next.app) askCloud(next.app);
+    update(how.focus === "detail" ? "detail" : undefined);
+    if (how.move !== false) space?.frame(chosen);
+  }
+
+  /** One step back along the breadcrumb: a record to its app, an app to its space, a space to everything. */
+  function back(): boolean {
+    if (chosen.record) choose({ space: chosen.space!, app: chosen.app! });
+    else if (chosen.app) choose({ space: chosen.space! });
+    else if (chosen.space) choose({});
+    else return false;
+    return true;
+  }
+
+  function clearSearch(): void {
+    input.value = "";
+    find("");
+  }
+
+  /* ── drawing the page ─────────────────────────────────────────────── */
+
+  let focusAfter: string | undefined;
+
+  function update(focus?: "detail"): void {
+    if (focus === "detail") focusAfter = "detail-heading";
+    render();
+    space?.changed();
+  }
+
+  /** Renders the page from the state, keeping the keyboard where it was: on the same control, or where it was sent. */
+  function render(): void {
+    if (destroyed) return;
+    const active = document.activeElement as HTMLElement | null;
+    const key = active && shell.contains(active) ? active.dataset["key"] : undefined;
+    shell.classList.toggle("searching", search !== null);
+    shell.classList.toggle("chosen", chosen.app !== undefined || chosen.space !== undefined);
+    shell.dataset["graverse"] = description ? "ready" : refused ? "refused" : "loading";
+    renderCrumbs();
+    renderPill();
+    renderList();
+    renderDetail();
+    const want = focusAfter;
+    focusAfter = undefined;
+    const find = (name: string | undefined) => (name ? shell.querySelector<HTMLElement>(`[data-key="${CSS.escape(name)}"]`) : null);
+    if (want) {
+      const target = find(want);
+      if (target) target.focus();
+      else if (active && !active.isConnected) input.focus();
+    } else if (active && !active.isConnected) (find(key) ?? input).focus();
+  }
+
+  function renderCrumbs(): void {
+    const parts: { label: string; to: Chosen | null }[] = [{ label: "Everything", to: {} }];
+    const app = appOf(chosen.app);
+    if (chosen.space) parts.push({ label: chosen.space, to: { space: chosen.space } });
+    if (app) parts.push({ label: app.app.name, to: { space: app.app.space, app: app.app.address } });
+    if (chosen.record) parts.push({ label: chosen.record.label, to: null });
+    crumbs.innerHTML = "";
+    const ol = el("ol");
+    parts.forEach((part, i) => {
+      const li = el("li");
+      const last = i === parts.length - 1;
+      const button = el("button", { type: "button", "data-key": `crumb:${i}`, ...(last ? { "aria-current": "location" } : {}) });
+      button.textContent = part.label;
+      if (!last && part.to) button.addEventListener("click", () => choose(part.to!, { focus: "detail" }));
+      li.append(button);
+      ol.append(li);
+    });
+    crumbs.append(ol);
+  }
+
+  function renderPill(): void {
+    pill.hidden = search === null;
+    if (!search) {
+      pill.innerHTML = "";
+      return;
+    }
+    pill.innerHTML = `<span>Showing what matches <b>${esc(search.query)}</b></span>`;
+    const clear = el("button", { type: "button", "data-key": "pill-clear" });
+    clear.textContent = "Clear";
+    clear.addEventListener("click", () => {
+      focusAfter = "find";
+      clearSearch();
+    });
+    pill.append(clear);
+  }
+
+  const row = (key: string, html: string, onPress: () => void, extra = "") => {
+    const button = el("button", { type: "button", class: `gv-row ${extra}`.trim(), "data-key": key }, html);
+    button.addEventListener("click", onPress);
+    return button;
+  };
+  const heading = (text: string) => el("h3", {}, esc(text));
+
+  function renderList(): void {
+    list.innerHTML = "";
+    if (refused) {
+      list.append(el("p", { class: "gv-said" }, esc(refused)));
+      return;
+    }
+    if (!description) {
+      list.append(el("p", { class: "gv-said" }, "Asking the hub for every app…"));
+      return;
+    }
+    if (search) return renderFound(search);
+    if (description.apps.length === 0) {
+      list.append(el("p", { class: "gv-said" }, "No apps are registered yet. Run <code>graview hub add &lt;folder&gt;</code>, or choose Register with local hub in an app's menu."));
+      return;
+    }
+    // Where to start, once: what the universe says asks for attention.
+    if (!chosen.space && description.starts.length > 0) {
+      list.append(heading("Worth a look"));
+      const ul = el("ul");
+      description.starts.slice(0, 5).forEach((start, i) => {
+        const li = el("li");
+        const button = el("button", { type: "button", class: "gv-note", "data-key": `start:${i}` }, esc(start.said));
+        const first = appOf(start.apps[0]);
+        button.addEventListener("click", () => first && choose({ space: first.app.space, app: first.app.address }, { focus: "detail" }));
+        li.append(button);
+        ul.append(li);
+      });
+      list.append(ul);
+    }
+    list.append(heading("Spaces, most recent first"));
+    const ul = el("ul");
+    const spaces = [...new Set(description.apps.map((one) => one.app.space))];
+    const latest = (space: string) => description!.apps.filter((one) => one.app.space === space).reduce((most, one) => ((changedOf(one) ?? "") > most ? (changedOf(one) ?? "") : most), "");
+    spaces.sort((a, b) => latest(b).localeCompare(latest(a)) || a.localeCompare(b));
+    for (const name of spaces) {
+      const apps = description.apps.filter((one) => one.app.space === name).sort((a, b) => (changedOf(b) ?? "").localeCompare(changedOf(a) ?? "") || a.app.name.localeCompare(b.app.name));
+      const li = el("li");
+      const when = latest(name);
+      li.append(row(`space:${name}`, `<span class="t">${esc(name)}</span><span class="n">${when ? esc(agoWords(when, today())) : ""}</span>`, () => choose({ space: name }, { focus: "detail" }), `space${chosen.space === name && !chosen.app ? " on" : ""}`));
+      const inner = el("ul");
+      for (const app of apps) {
+        const item = el("li");
+        const sub = readable(app) ? (app.facts ? recordsIn(app).toLocaleString("en-US") : "") : "cannot be read";
+        item.append(
+          row(
+            `app:${app.app.address}`,
+            `<span class="t">${esc(app.app.name)}</span><span class="n">${esc(sub)}</span>`,
+            () => choose({ space: app.app.space, app: app.app.address }, { focus: "detail" }),
+            `app${chosen.app === app.app.address ? " on" : ""}${readable(app) ? "" : " dark"}`,
+          ),
+        );
+        inner.append(item);
+      }
+      li.append(inner);
+      ul.append(li);
+    }
+    list.append(ul);
+  }
+
+  function renderFound(now: Search): void {
+    const total = now.groups.reduce((sum, group) => sum + group.total, 0);
+    const apps = now.groups.filter((group) => group.total > 0).sort((a, b) => b.total - a.total || a.app.name.localeCompare(b.app.name));
+    list.append(el("p", { class: "gv-count", "data-testid": "found-count" }, `<b>${total.toLocaleString("en-US")}</b> ${total === 1 ? "match" : "matches"}${total ? ` in ${counted(apps.length, "app")}` : ""}${now.done ? "" : " so far"}`));
+    // Each term, to take away; and every term at once.
+    const chips = el("div", { class: "gv-chips" });
+    const tokens = termsOf(now.query);
+    tokens.forEach((token, i) => {
+      const chip = el("button", { type: "button", class: "gv-chip", "data-key": `chip:${i}`, "aria-label": `Take away ${token}` }, `${esc(token)} <span aria-hidden="true">×</span>`);
+      chip.addEventListener("click", () => {
+        input.value = withoutTerm(now.query, i);
+        focusAfter = "find";
+        find(input.value);
+      });
+      chips.append(chip);
+    });
+    // One term is the pill's to clear; several are each taken away here.
+    if (tokens.length > 1) list.append(chips);
+    if (now.callRefused) {
+      list.append(el("p", { class: "gv-said" }, esc(now.callRefused)));
+      return;
+    }
+    if (now.done && total === 0 && now.slow.length === 0) {
+      list.append(el("p", { class: "gv-said" }, `Nothing matches. Find reads every field of every app you can see. You can also write <code>kind:person</code>, <code>app:pricing</code>, <code>space:neumo</code> or a field, such as <code>status=open</code> or <code>price&gt;10</code>.`));
+    }
+    for (const group of apps) {
+      const app = appOf(group.app.address);
+      const header = el("button", { type: "button", class: "gv-group", "data-key": `group:${group.app.address}` }, `<span>${esc(group.app.name)}</span><span class="n">${group.total.toLocaleString("en-US")}</span>`);
+      header.addEventListener("click", () => choose({ space: group.app.space, app: group.app.address }, { focus: "detail" }));
+      list.append(header);
+      const ul = el("ul");
+      for (const hit of group.hits) ul.append(hitItem(hit, app));
+      list.append(ul);
+      if (group.total > group.hits.length) list.append(el("p", { class: "gv-said" }, `${(group.total - group.hits.length).toLocaleString("en-US")} more in ${esc(group.app.name)}: add a word or a field to narrow it.`));
+      if (group.more) list.append(el("p", { class: "gv-said" }, esc(group.more)));
+    }
+    if (now.slow.length > 0 || now.refused.length > 0) {
+      list.append(heading("Not answered"));
+      const ul = el("ul");
+      for (const one of now.slow) ul.append(el("li", { class: "gv-said" }, `${esc(one.name)} was slow to answer.`));
+      for (const one of now.refused) ul.append(el("li", { class: "gv-said" }, `${esc(one.name)}: ${esc(one.said)}`));
+      list.append(ul);
+    }
+    if (now.done && now.next) {
+      const again = el("button", { type: "button", class: "gv-ask", "data-key": "ask-again" }, "Ask again");
+      again.addEventListener("click", () => find(now.query, now.next));
+      list.append(again);
+    }
+  }
+
+  function hitItem(hit: UniverseHit, app: DescribedApp | undefined): HTMLElement {
+    const li = el("li");
+    const noun = nounOf(app?.shape, hit.kind);
+    const why = hit.why
+      .filter((one) => one.field !== "label" && one.fragment)
+      .slice(0, 3)
+      .map((one) => `<span class="gv-why"><i>${esc(one.reading)}</i>${highlight(one.fragment)}</span>`)
+      .join("");
+    const link = el("a", { class: "gv-hit", href: hit.url, "data-key": `hit:${hit.url}` }, `<span class="l1"><span class="l">${highlight(hit.label)}</span><span class="n">${esc(noun)}</span></span>${why}`);
+    li.append(link);
+    return li;
+  }
+
+  function renderDetail(): void {
+    const app = appOf(chosen.app);
+    detail.hidden = !chosen.space && !app;
+    if (detail.hidden) {
+      detail.innerHTML = "";
+      return;
+    }
+    const h2 = (text: string) => `<h2 tabindex="-1" data-key="detail-heading">${esc(text)}</h2>`;
+    if (chosen.record && app) {
+      const cloud = clouds.get(app.app.address);
+      const record = chosen.record;
+      detail.innerHTML = `<div class="gv-over">${esc(nounOf(app.shape, record.kind))} in ${esc(app.app.name)}</div>${h2(record.label)}${record.at ? `<p>Changed ${esc(agoWords(record.at, today()))}</p>` : ""}`;
+      const open = el("a", { class: "gv-open", href: record.url, "data-key": "open" });
+      open.textContent = `Open ${record.label}`;
+      detail.append(open);
+      if (cloud && typeof cloud === "object" && "points" in cloud) {
+        const at = cloud.points.findIndex((point) => point.id === record.id);
+        const linked = at === -1 ? [] : [...new Set([...cloud.points[at]!.to, ...cloud.points.flatMap((point, i) => (point.to.includes(at) ? [i] : []))])];
+        if (linked.length > 0) {
+          detail.append(heading(counted(linked.length, "link")));
+          const ul = el("ul");
+          for (const i of linked.slice(0, 30)) {
+            const point = cloud.points[i]!;
+            const li = el("li");
+            li.append(row(`linked:${point.id}`, `<span class="t">${esc(point.label)}</span><span class="n">${esc(nounOf(app.shape, cloud.kinds[point.k]?.kind ?? ""))}</span>`, () => choose({ space: app.app.space, app: app.app.address, record: recordOf(app, cloud, point) }, { focus: "detail" })));
+            ul.append(li);
+          }
+          detail.append(ul);
+        }
+      }
+      return;
+    }
+    if (app) {
+      const host = app.host;
+      const facts: string[] = [];
+      if (app.facts) facts.push(`<dt>Records</dt><dd>${recordsIn(app).toLocaleString("en-US")}</dd>`);
+      const changed = changedOf(app);
+      if (changed) facts.push(`<dt>Changed</dt><dd>${esc(agoWords(changed, today()))}</dd>`);
+      if (host.kind === "local") {
+        const current = host.checkouts.find((one) => one.current);
+        if (current?.branch) facts.push(`<dt>Branch</dt><dd>${esc(current.branch)}</dd>`);
+        if (host.checkouts.length > 1) facts.push(`<dt>Checkouts</dt><dd>${host.checkouts.length}</dd>`);
+        if (host.git && host.git.uncommitted > 0) facts.push(`<dt>Git</dt><dd>${esc(counted(host.git.uncommitted, "uncommitted change"))}</dd>`);
+      }
+      if (app.facts?.store === "seed-only" && !app.said) facts.push(`<dt>Store</dt><dd>Only a seed</dd>`);
+      detail.innerHTML = `<div class="gv-over">App · ${esc(app.app.address)}</div>${h2(app.app.name)}${app.shape?.description ? `<p>${esc(app.shape.description)}</p>` : ""}${app.said || app.refused ? `<p>${esc(sentence(app.refused ?? app.said ?? ""))}</p>` : ""}${facts.length ? `<dl>${facts.join("")}</dl>` : ""}`;
+      if (readable(app) && !app.refused) {
+        const open = el("a", { class: "gv-open", href: app.app.url, "data-key": "open" });
+        open.textContent = `Open ${app.app.name}`;
+        detail.append(open);
+      }
+      const counts = Object.entries(app.facts?.counts ?? {}).filter(([, n]) => n > 0);
+      if (counts.length > 0) {
+        detail.append(heading("Kinds"));
+        const ul = el("ul");
+        for (const [kind, n] of counts.sort((a, b) => b[1] - a[1])) ul.append(el("li", { class: "gv-row" }, `<span class="t">${esc(pluralOf(app.shape, kind))}</span><span class="n">${n.toLocaleString("en-US")}</span>`));
+        detail.append(ul);
+      }
+      const cloud = clouds.get(app.app.address);
+      if (cloud === "asking") detail.append(el("p", {}, "Reading its records…"));
+      else if (cloud && "refused" in cloud) detail.append(el("p", {}, esc(cloud.refused)));
+      else if (cloud && cloud.points.length > 0) {
+        detail.append(heading("Changed lately"));
+        const ul = el("ul");
+        for (const point of cloud.points.slice(0, 12)) {
+          const li = el("li");
+          const link = el("a", { class: "gv-row", href: recordUrl(app, cloud, point), "data-key": `record:${point.id}` }, `<span class="t">${esc(point.label)}</span><span class="n">${esc(nounOf(app.shape, cloud.kinds[point.k]?.kind ?? ""))}</span>`);
+          li.append(link);
+          ul.append(li);
+        }
+        detail.append(ul);
+        if (cloud.beyond > 0) detail.append(el("p", {}, `${cloud.beyond.toLocaleString("en-US")} more not drawn.`));
+      }
+      return;
+    }
+    // A space: its apps.
+    const apps = (description?.apps ?? []).filter((one) => one.app.space === chosen.space);
+    const total = apps.reduce((sum, one) => sum + recordsIn(one), 0);
+    detail.innerHTML = `<div class="gv-over">Space</div>${h2(chosen.space!)}<p>${esc(counted(apps.length, "app"))}, ${esc(counted(total, "record"))} in all.</p>`;
+    const ul = el("ul");
+    for (const one of apps) {
+      const li = el("li");
+      li.append(row(`detail-app:${one.app.address}`, `<span class="t">${esc(one.app.name)}</span><span class="n">${readable(one) ? recordsIn(one).toLocaleString("en-US") : "cannot be read"}</span>`, () => choose({ space: one.app.space, app: one.app.address }, { focus: "detail" })));
+      ul.append(li);
+    }
+    detail.append(heading("Apps"), ul);
+  }
+
+  const recordOf = (app: DescribedApp, cloud: AppCloud, point: AppCloud["points"][number]): NonNullable<Chosen["record"]> => ({
+    id: point.id,
+    label: point.label,
+    kind: cloud.kinds[point.k]?.kind ?? "",
+    url: recordUrl(app, cloud, point),
+    ...(point.at ? { at: point.at } : {}),
+  });
+
+  /* ── the keyboard and the box ─────────────────────────────────────── */
+
+  input.addEventListener("input", () => {
+    clearTimeout(typing);
+    typing = setTimeout(() => find(input.value), 160);
+  });
+  $<HTMLFormElement>(".gv-find").addEventListener("submit", (event) => {
+    event.preventDefault();
+    clearTimeout(typing);
+    find(input.value);
+  });
+  const onKey = (event: KeyboardEvent) => {
+    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+    const typingHere = event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement;
+    if (event.key === "/" && !typingHere) {
+      event.preventDefault();
+      input.focus();
+      return;
+    }
+    if (event.key !== "Escape") return;
+    // Escape steps back along the breadcrumb; once nothing is chosen, it clears the search.
+    const was = chosen;
+    if (back()) {
+      event.preventDefault();
+      focusAfter = was.record ? "detail-heading" : was.app ? `app:${was.app}` : `space:${was.space}`;
+      if (search && was.app && !was.record) focusAfter = `group:${was.app}`;
+      render();
+      return;
+    }
+    if (search || input.value) {
+      event.preventDefault();
+      focusAfter = "find";
+      clearSearch();
+    }
+  };
+  document.addEventListener("keydown", onKey);
+  input.dataset["key"] = "find";
+
+  /* ── the space, when it can be drawn ──────────────────────────────── */
+
+  const host: SpaceHost = {
+    view: () => ({ layout: layout!, description: description!, chosen, matches: matches(), hits: new Map((search?.groups ?? []).map((group) => [group.app.address, group.hits])), clouds }),
+    choose: (next) => choose(next, { focus: "keep" }),
+    open: (url) => go(url),
+    ask: (address) => askCloud(address),
+    reducedMotion: () => reduced?.matches === true,
+    inset: () => {
+      const width = window.innerWidth;
+      const height = window.innerHeight;
+      const box = (node: HTMLElement) => (node.hidden || node.offsetParent === null ? null : node.getBoundingClientRect());
+      const top = (box($<HTMLElement>(".gv-top"))?.bottom ?? 0) + 8;
+      const index = box($<HTMLElement>(".gv-index"));
+      const chosenBox = box(detail);
+      // A phone's panels are sheets along the bottom; a desk's stand at the sides.
+      if (width <= 720) return { top, right: 0, bottom: height - Math.min(index?.top ?? height, chosenBox?.top ?? height) + 8, left: 0 };
+      return { top, right: chosenBox ? width - chosenBox.left + 16 : 0, bottom: 40, left: index ? index.right + 16 : 0 };
+    },
+    recordOf: (address, point) => {
+      const app = appOf(address);
+      const cloud = clouds.get(address);
+      return app && cloud && typeof cloud === "object" && "points" in cloud ? recordOf(app, cloud, point) : null;
+    },
+  };
+
+  const ready = (async () => {
+    render();
+    await describe();
+    render();
+    if (destroyed || !description || options.space === false || !canDrawSpace()) return;
+    try {
+      const { mountSpace } = await import("./space.js");
+      if (destroyed) return;
+      // The panels take their places beside the drawing before it measures what they cover.
+      shell.classList.remove("flat");
+      space = mountSpace(stage, host);
+    } catch {
+      space = null;
+    }
+    if (!space) shell.classList.add("flat");
+    if (space) {
+      stage.removeAttribute("aria-hidden");
+      hint.hidden = window.innerWidth <= 720;
+      shell.dataset["space"] = "drawn";
+      space.changed();
+    }
+  })();
+
+  return {
+    ready,
+    destroy() {
+      destroyed = true;
+      finding?.abort();
+      clearTimeout(typing);
+      document.removeEventListener("keydown", onKey);
+      space?.destroy();
+      shell.remove();
+    },
+  };
+}
