@@ -367,6 +367,7 @@ function lensFor(store: Judged, principal: Principal): { readonly lens: SeatLens
      */
     const servedAt = new WeakMap<object, { readonly at: string; readonly node: unknown }>();
     const moment = (): string => `${(store as { readonly version?: unknown }).version}:${length()}`;
+    let pinnedAt: { readonly at: string; readonly lens: SeatLens } | undefined;
     const served = pinned
       ? <N extends { readonly id: string; readonly kind: string }>(node: N): N | undefined => {
           let held = servedOnce.get(node);
@@ -421,8 +422,12 @@ function lensFor(store: Judged, principal: Principal): { readonly lens: SeatLens
       toldTouches: told,
       reboundTouches,
       keepsSeat,
-      // A pinned lens is already of one moment: pinning it again is itself.
-      pin: pinned ? () => lens : () => pinWith(fresh()),
+      // A pinned lens is already of one moment: pinning it again is itself. And the seat's own lens pins once a moment: every read until the store moves shares what was judged.
+      pin: pinned ? () => lens : () => {
+        const at = moment();
+        if (pinnedAt?.at !== at) pinnedAt = { at, lens: pinWith(fresh()) };
+        return pinnedAt.lens;
+      },
     };
     // Keeping what its sight keeps of a record's fields, when field sight is loaded (Roadmap f-field-sight).
     return FIELD_SIGHT.lens?.(lens, store, principal) ?? lens;
@@ -434,8 +439,27 @@ function lensFor(store: Judged, principal: Principal): { readonly lens: SeatLens
     const records = recordsOf(store.log);
     return over(pinnedSight(store, principal, memo.judged, memo.unnamed), () => (writers ??= writersOf(store.log as never)), () => at, (id) => graph.getNode(id)?.kind ?? records.kindOf(id), memo);
   }
+  /*
+   * The seat's own lens judges each id once a moment: what judges it — the
+   * policy, what is off, who is bound, who made what, the records a sight
+   * follows — moves only by an op, so a reading of every record (the scene
+   * drawn again as a hand lets go) asks each id once until the store moves.
+   */
+  const judgeId = seesId(store, principal);
+  let judgedAt: string | undefined;
+  const judgedIds = new Map<string, boolean>();
+  const seesNow = (id: string): boolean => {
+    const at = `${(store as { readonly version?: unknown }).version}:${length()}`;
+    if (at !== judgedAt) {
+      judgedIds.clear();
+      judgedAt = at;
+    }
+    let seen = judgedIds.get(id);
+    if (seen === undefined) judgedIds.set(id, (seen = judgeId(id)));
+    return seen;
+  };
   const lens = over(
-    seesId(store, principal),
+    seesNow,
     () => writersOf(store.log as never),
     length,
     (id) => graph.getNode(id)?.kind ?? recordsOf(store.log).kindOf(id),
@@ -954,16 +978,32 @@ export function seatView<T extends Viewed>(store: T, principal: Principal): T {
    * store; a whole graph, a snapshot or a neighborhood by the lens pinned
    * for that one reading, each id and record judged once in it.
    */
-  const judging = (seat: SeatLens) => {
+  const judging = (seat: SeatLens, ofOneMoment = false) => {
     const served = <N>(node: N | undefined): N | undefined => (node === undefined ? undefined : (seat.served(node as never) as N | undefined));
     const seenNode = (node: { id: string; kind: string } | undefined): boolean => served(node) !== undefined;
     const seenId = (id: string): boolean => seenNode(full.getNode(id) as never);
-    const seenEdge = (edge: GraphEdge): boolean => seenId(edge.from) && seenId(edge.to) && !namesUnseen(edge, seat.sees);
+    const judgeEdge = (edge: GraphEdge): boolean => seenId(edge.from) && seenId(edge.to) && !namesUnseen(edge, seat.sees);
+    // Pinned, a link is judged once however often a reading asks for it: no record or link changes under a pin.
+    const edgesSeen = ofOneMoment ? new WeakMap<GraphEdge, boolean>() : undefined;
+    const seenEdge = (edge: GraphEdge): boolean => {
+      if (!edgesSeen) return judgeEdge(edge);
+      let seen = edgesSeen.get(edge);
+      if (seen === undefined) edgesSeen.set(edge, (seen = judgeEdge(edge)));
+      return seen;
+    };
     const servedAll = <N>(nodes: readonly N[]): N[] => nodes.flatMap((node) => served(node) ?? []);
     return { served, seenNode, seenId, seenEdge, servedAll };
   };
   const { served, seenId } = judging(lens);
-  const pinned = () => judging(lens.pin?.() ?? lens);
+  // Each moment's pinned lens judged through one set of reads, so what one read judged the next does not judge again.
+  const judgingOf = new WeakMap<SeatLens, ReturnType<typeof judging>>();
+  const pinned = () => {
+    const seat = lens.pin?.() ?? lens;
+    if (seat === lens) return judging(lens);
+    let reads = judgingOf.get(seat);
+    if (!reads) judgingOf.set(seat, (reads = judging(seat, true)));
+    return reads;
+  };
   /** A graph of another moment — an epoch's base, at `seq` — as this seat is served it: its records, as who wrote them then, and its links between them. */
   const servedGraph = (snapshot: GraphSnapshot, seq: number): GraphSnapshot => {
     const writers = writersOf(store.log as never);

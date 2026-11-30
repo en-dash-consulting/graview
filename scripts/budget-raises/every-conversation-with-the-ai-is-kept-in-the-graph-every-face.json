@@ -1,6 +1,6 @@
 {
   "budget": "every face",
-  "minified": 29800,
-  "gzipped": 10500,
-  "note": "Raised with the second part of the 0.2.18 batch together (2026-11-30): replies folded under their message and the Conversations place with a talk badge on records (#737), and every conversation with the AI kept privately in the graph \u2014 the message kind, its rooms, its three acts and a policy folded into every app, and the desk that keeps them (#738). 29,686 / 10,410 B over; held to 29800 / 10500 for the spread between builds of the same tree. Measured at 3,580,974 / 1,306,181 B against 3,551,288 / 1,295,771 B."
+  "minified": 30400,
+  "gzipped": 10820,
+  "note": "Raised with the second part of the 0.2.18 batch together (2026-11-30): replies folded under their message and the Conversations place with a talk badge on records (#737), and every conversation with the AI kept privately in the graph \u2014 the message kind, its rooms, its three acts and a policy folded into every app, and the desk that keeps them (#738). 30,286 / 10,734 B over; held to 30400 / 10820 for the spread between builds of the same tree. Measured at 3,581,574 / 1,306,505 B against 3,551,288 / 1,295,771 B."
 }
