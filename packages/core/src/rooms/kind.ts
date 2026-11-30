@@ -272,6 +272,23 @@ const asksIt = (ctx: MutationContext<AnySchema>, message: MessageRecord): boolea
 /** Whether the AI is what keeps a turn: an agent acting for a person, or the host's own seat. A person does not write what the AI said. */
 const theAi = (ctx: MutationContext<AnySchema>): boolean => ctx.by?.system === true || (ctx.by?.kind === "agent" && ctx.by.person?.id !== undefined);
 
+/** The AI's answers already kept in the framework's rooms, as the acting seat sees them. */
+const aiAnswers = (ctx: MutationContext<AnySchema>): MessageRecord[] =>
+  (ctx.graph.nodesOfKind(MESSAGE_KIND) as unknown as MessageRecord[]).filter((message) => isFrameworkRoom(message.room) && message.authorKind === "agent" && message.interaction !== undefined);
+
+/** Whether an interaction's kept entry, where it names who asked, names the conversation's asker. The host's own seat keeps any. */
+function entryIsFor(ctx: MutationContext<AnySchema>, entry: string | undefined, asker: string | undefined): boolean {
+  if (entry === undefined || ctx.by?.system === true) return true;
+  let by: unknown;
+  try {
+    by = (JSON.parse(entry) as { by?: unknown }).by;
+  } catch {
+    return true;
+  }
+  const id = by && typeof by === "object" ? (by as { id?: unknown }).id : undefined;
+  return id === undefined || id === asker;
+}
+
 /** The opening message of a conversation with the AI: the one it replies to, or itself. */
 function openerOf(ctx: MutationContext<AnySchema>, id: string): MessageRecord {
   const message = messageNamed(ctx, id);
@@ -325,6 +342,8 @@ export function aiRoomActs(schema?: AnySchema): AnyMutationDefinition<AnySchema>
       if (!theAi(ctx as never)) throw new ActRefusal("A conversation with the AI is kept by the app's AI, acting for the person who asked.", "forbidden");
       const asker = askerOf(ctx as never);
       if (asker === undefined && !ctx.by?.system) throw new ActRefusal("A conversation with the AI is kept for somebody: sign in to keep one.", "forbidden");
+      if (args.interaction !== undefined && aiAnswers(ctx as never).some((message) => message.interaction === args.interaction)) throw new ActRefusal("That turn with the AI is already kept; what became of it is settled instead.", "invalid");
+      if (!entryIsFor(ctx as never, args.entry, asker)) throw new ActRefusal("A turn with the AI is kept only for whoever asked it.", "forbidden");
       const opener = args.follows !== undefined ? openerOf(ctx as never, args.follows) : undefined;
       if (opener && (opener.room !== args.room || !asksIt(ctx as never, opener))) throw new ActRefusal("A conversation with the AI goes on only in its own room, and only for whoever asked it.", "forbidden");
       const now = ctx.now ?? new Date().toISOString();
@@ -387,6 +406,7 @@ export function aiRoomActs(schema?: AnySchema): AnyMutationDefinition<AnySchema>
       if (!isFrameworkRoom(message.room) || message.authorKind !== "agent") throw new ActRefusal("Only what the AI said in a conversation with it is settled.", "invalid");
       if (!theAi(ctx as never)) throw new ActRefusal("What the AI offered is settled by the app's AI, acting for the person who asked.", "forbidden");
       if (!asksIt(ctx as never, message)) throw new ActRefusal("Only whoever asked may settle what the AI offered them.", "forbidden");
+      if (!entryIsFor(ctx as never, args.entry, message.asker)) throw new ActRefusal("What the AI offered is settled only for whoever asked it.", "forbidden");
       const patch: Record<string, unknown> = {};
       if (args.outcome !== undefined && args.outcome !== message.outcome) patch["outcome"] = args.outcome;
       if (args.batches !== undefined && args.batches.join("\u0000") !== (message.batches ?? []).join("\u0000")) patch["batches"] = args.batches;

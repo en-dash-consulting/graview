@@ -964,14 +964,18 @@ export function mergeInteractions(...lists: readonly (readonly AiInteraction[])[
  */
 
 /** A message of a conversation with the AI, as `interactionsOf` reads it. */
-type Said = { readonly id: string; readonly room?: unknown; readonly authorKind?: string; readonly interaction?: string; readonly outcome?: string; readonly batches?: readonly string[]; readonly entry?: string; readonly replyTo?: string; readonly at?: string };
+type Said = { readonly id: string; readonly room?: unknown; readonly authorKind?: string; readonly asker?: string; readonly interaction?: string; readonly outcome?: string; readonly batches?: readonly string[]; readonly entry?: string; readonly replyTo?: string; readonly at?: string };
 
 const ROOMS_OF_AI: readonly string[] = [ASKS_ROOM, DESIGN_ROOM];
 
-/** The AI's messages, by the interaction each was. */
+/** The AI's messages, by the interaction each was: the one kept first where two carry the same, so a later one never stands in for it. */
 function answersOf(graph: { nodesOfKind(kind: string): readonly unknown[] }): Map<string, Said> {
   const out = new Map<string, Said>();
-  for (const node of graph.nodesOfKind(MESSAGE_KIND) as readonly Said[]) if (node.authorKind === "agent" && node.interaction && ROOMS_OF_AI.includes(String(node.room))) out.set(node.interaction, node);
+  for (const node of graph.nodesOfKind(MESSAGE_KIND) as readonly Said[]) {
+    if (node.authorKind !== "agent" || !node.interaction || !ROOMS_OF_AI.includes(String(node.room))) continue;
+    const held = out.get(node.interaction);
+    if (!held || (node.at ?? "") < (held.at ?? "")) out.set(node.interaction, node);
+  }
   return out;
 }
 
@@ -1065,6 +1069,8 @@ export function interactionsOf(graph: { nodesOfKind(kind: string): readonly unkn
     if (!said.entry) continue;
     try {
       const kept = JSON.parse(said.entry) as AiInteraction;
+      // An entry is its asker's: one that names somebody else is not read back as theirs.
+      if (said.asker !== undefined && kept.by?.id !== undefined && kept.by.id !== said.asker) continue;
       out.push({ ...kept, outcome: (said.outcome as AiInteraction["outcome"] | undefined) ?? kept.outcome, ...(said.batches ? { batches: said.batches } : {}), ...(said.replyTo ? { thread: said.replyTo } : {}) });
     } catch {
       // A message whose interaction cannot be read is still a message; it is just no entry.

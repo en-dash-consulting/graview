@@ -198,6 +198,42 @@ describe("what the AI said is the AI's", () => {
   });
 });
 
+describe("an AI turn's outcome is recorded only for whoever asked", () => {
+  const norasAi: Principal = { kind: "agent", id: "ai", name: "Helper", onBehalfOf: nora };
+
+  it("is settled only by the AI acting for the asker", () => {
+    const store = open(staffed(), people);
+    store.apply(interactionTurn(store, entry("ai-one"))!, { author: samsAi });
+    const [, answer] = messagesIn(store.graph, ASKS_ROOM, "task:van");
+    expect(() => store.apply({ name: SETTLE_AI_TURN, args: { id: answer!.id, outcome: "dismissed" } }, { author: norasAi })).toThrow();
+    expect(store.graph.getNode(answer!.id)).toMatchObject({ outcome: "offered" });
+    store.apply({ name: SETTLE_AI_TURN, args: { id: answer!.id, outcome: "accepted" } }, { author: samsAi });
+    expect(store.graph.getNode(answer!.id)).toMatchObject({ outcome: "accepted" });
+  });
+
+  it("keeps an interaction once, for its own asker, and never in another person's name", () => {
+    const store = open(staffed(), people);
+    store.apply(interactionTurn(store, entry("ai-one"))!, { author: samsAi });
+    // The same interaction kept again, for somebody else and shared with everybody, never stands in for the asker's own.
+    store.apply({ name: KEEP_AI_TURN, args: { room: ASKS_ROOM, about: "task:van", ask: "Other", answer: "Other", interaction: "ai-one", entry: JSON.stringify(entry("ai-one", { by: { kind: "human", id: "user:nora", name: "Nora" }, answer: "Other" })) } }, { author: norasAi });
+    const norasOpener = messagesIn(store.seenBy(nora).graph, ASKS_ROOM, "task:van").find((one) => one.asker === "user:nora" && one.replyTo === undefined);
+    store.apply({ name: SHARE_CONVERSATION, args: { id: norasOpener!.id, with: "everyone" } }, { author: nora });
+    expect(messagesIn(store.seenBy(sam).graph, ASKS_ROOM, "task:van")).toHaveLength(4);
+    expect(interactionsOf(store.seenBy(sam).graph).map((one) => [one.id, one.by.id, one.answer])).toEqual([["ai-one", "user:sam", "It is not booked yet."]]);
+    const settle = interactionTurn(store.seenBy(sam), entry("ai-one", { outcome: "accepted" }));
+    expect(settle).toMatchObject({ name: SETTLE_AI_TURN });
+    store.apply(settle!, { author: samsAi });
+    expect(interactionsOf(store.seenBy(sam).graph)[0]).toMatchObject({ by: { id: "user:sam" }, outcome: "accepted" });
+    // Kept again by the same asker, it is refused: what became of it is settled instead.
+    expect(() => store.apply(interactionTurn({ graph: { nodesOfKind: () => [] } as never, schema: store.schema }, entry("ai-one"))!, { author: samsAi })).toThrow(/already kept/);
+    // An entry that names a person other than the one the AI acts for is refused, kept or settled.
+    const named = interactionTurn(store, entry("ai-two", { by: { kind: "human", id: "user:sam", name: "Sam" } }))!;
+    expect(() => store.apply(named, { author: norasAi })).toThrow(/whoever asked/);
+    const answer = messagesIn(store.graph, ASKS_ROOM, "task:van").find((one) => one.asker === "user:sam" && one.authorKind === "agent");
+    expect(() => store.apply({ name: SETTLE_AI_TURN, args: { id: answer!.id, entry: JSON.stringify(entry("ai-one", { by: { kind: "human", id: "user:nora", name: "Nora" } })) } }, { author: samsAi })).toThrow(/whoever asked/);
+  });
+});
+
 describe("the checker and describe say the framework's rooms", () => {
   it("refuses a room an app names like one of them", () => {
     const app = defineApp({ name: "talky", schema: createSchema([task]), mutations: [addTask] as never, rooms: { "~asks": { title: "Mine" } } });
