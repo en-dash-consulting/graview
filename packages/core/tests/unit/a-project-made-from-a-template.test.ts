@@ -59,7 +59,11 @@ describe("graview create --template", () => {
     expect(t.err()).toBe("");
     expect(code).toBe(0);
     const project = resolve(scratch, "vendors");
-    expect(JSON.parse(readFileSync(resolve(project, "src/domain/app.json"), "utf8"))).toEqual(template.document);
+    // The project is an app of its own, so its document claims the project's address beside its name (FR-243).
+    const written = JSON.parse(readFileSync(resolve(project, "src/domain/app.json"), "utf8"));
+    expect(written).toEqual({ ...template.document, address: written.address });
+    expect(Object.keys(written).indexOf("address")).toBe(Object.keys(written).indexOf("name") + 1);
+    expect(written.address).toMatch(/^@[a-z0-9-]+\/vendor-shortlist$/);
     expect(JSON.parse(readFileSync(resolve(project, "template.json"), "utf8"))).toEqual(template);
     const app = readFileSync(resolve(project, "src/domain/app.ts"), "utf8");
     expect(app).toContain('import document from "./app.json" with { type: "json" }');
@@ -69,14 +73,14 @@ describe("graview create --template", () => {
     expect(t.out()).toContain("apply-template");
   });
 
-  it("is described exactly as the template's document is", async () => {
-    await create(["vendors", "--template", fixture, "--no-install", "--no-git"], io().handle);
+  it("is described exactly as the template's document is, with the address it claims beside its name", async () => {
+    await create(["vendors", "--template", fixture, "--space", "neumo", "--no-install", "--no-git"], io().handle);
     const ofTheProject = await said(["describe", resolve(scratch, "vendors/src/domain/app.json")]);
     const ofTheTemplate = await said(["describe", fixture]);
     const compiled = compileDocument(template.document);
     if (!compiled.ok) throw new Error("the fixture compiles");
     expect(ofTheTemplate).toBe(`${describeApp(compiled.app)}\n`);
-    expect(ofTheProject).toBe(ofTheTemplate);
+    expect(ofTheProject).toBe(ofTheTemplate.replace(/^Vendor shortlist /, "Vendor shortlist (@neumo/vendor-shortlist) "));
   });
 
   it("refuses a template that does not instantiate before writing anything, saying where", async () => {

@@ -27,7 +27,9 @@ host's to say, every time, as the viewer.
    id the host knows the app by (`@app_kf5eydr9z58jzf/house`), or its
    https address (`@https://example.com/a/house/house`). Every target names
    ONE app; mix in a kind of this app, a second app, an `inverse` or
-   `appendOnly`, and the check refuses it in a sentence. In TypeScript the
+   `appendOnly`, and the check refuses it in a sentence; one that names
+   this app's own declared `address` is a warning (`address-self`): name
+   the local kind. In TypeScript the
    link is a field it is kept in: `forHouse:
    linkedRecordField("@nick/house/house").optional()`
    (`{ cardinality: "many" }` for several). A host that changes a

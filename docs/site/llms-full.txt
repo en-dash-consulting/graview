@@ -68,6 +68,10 @@ graview create <dir> [--name "Field Notes"] [--kind note] [--plural notes]
       --pm pnpm|npm      the package manager (default: whichever ran this)
       --port <n>         the dev server port (default: 5170)
       --accent <#hex>    the brand accent (default: a worked green)
+      --space <slug>     the space in the address the app claims,
+                         @<space>/<app> (default: the git remote's owner,
+                         else the parent folder's name); the app part is
+                         the name, slugged
       --no-install       write the files and stop
       --no-skills        do not install the authoring skills
       --no-git           do not initialize a git repository
@@ -354,6 +358,10 @@ graview create <dir> [--name "Field Notes"] [--kind note] [--plural notes]
       --pm pnpm|npm      the package manager (default: whichever ran this)
       --port <n>         the dev server port (default: 5170)
       --accent <#hex>    the brand accent (default: a worked green)
+      --space <slug>     the space in the address the app claims,
+                         @<space>/<app> (default: the git remote's owner,
+                         else the parent folder's name); the app part is
+                         the name, slugged
       --no-install       write the files and stop
       --no-skills        do not install the authoring skills
       --no-git           do not initialize a git repository
@@ -733,6 +741,7 @@ A declaration that compiled and checked clean on one version compiles on the nex
 
 - The declaration document format (FR-01) is versioned like a stored format, and `capabilities().documentFormats` lists what a build parses.
 - A key may be added to a document format within its version when it is optional and a document without it means what it meant: `kinds.<kind>.computed` (FR-83) arrived in `graview-document@1` this way. Every key is closed, so a build that predates one refuses a document that uses it as `unknown-key`, by path, and never misreads it. A host that keeps documents for more than one build reads `capabilities().shipped` before it writes the key.
+- An app's address arrived the same way (FR-243): `address`, `@<space>/<app>` with each part lower-case letters, digits and dashes, beside `name` in a document and on `defineApp`. It is a claim, not a grant. A host that serves one person's checkouts (the local hub) lists the app there, and two checkouts that claim one address are one app; a host of many people's apps gives each app the address it has there, whatever the declaration claims, so a document cannot take another workspace's address by declaring it. Nothing in `@graview/core` routes by it. The compile without the checker reads any string, so a page draws an app whatever it claims; `graview check` says `address-shape` (an error) of one that is not an address, with the one it should be, and `address-self` (a warning) of a relation to `@<this address>/<kind>`, naming the local kind. An app that claims none checks as it did. `@graview/core/app-address` reads, writes and tidies one (`parseAppAddress`, `formatAppAddress`, `normalizeAppAddress`). A build before it refuses the key by path.
 - The app's money arrived the same way (FR-100). Its one home is the brand: `brand.currency` (a three-letter code) and `brand.locale` (a language tag) in a document, `Brand.currency` and `Brand.locale` in a declaration, and a document's `brand` may now carry them without an `accent`. A figure or a field shown as money takes `currency` of its own; one that names none, and a template's `{x | money}`, take the brand's, written by `Intl.NumberFormat` in the brand's locale ("en-US" when it names none). A document without them says a sum as it always did: a figure with a currency in that currency, anything else as a number with no symbol. A figure's and a meter's `label` became a template (FR-99): a label without braces says what it said. The rule language gained `out(S, 'edge')`, `in(S, 'edge')` and `&`, `|` and `-` between sets (FR-101); an expression that parsed before means what it meant, except that a `|` inside brackets within a template's braces, which was a formatter and refused, is now a join. A build that predates them refuses `brand.currency`, `brand.locale`, a field's `currency` and a set operator by path, but draws a templated label as its words and a two-argument walk as "—", so a host reads `capabilities().shipped` for FR-99, FR-100 and FR-101 before it writes them.
 - A number's range arrived the same way (FR-114): `min`, `max` and `step` on a `number` or `integer` field (and on an act's declared argument), each optional, a field without them taking any number as before. The edit vocabulary gained `set-range`, and `DocumentDiff` gained `narrowedRanges`. A range is judged by the checker (`default-range`, `field-range`), not by `readDocument`. A build that predates them refuses the keys by path, so a host reads `capabilities().shipped` for FR-114 before it writes them.
 - An act's `setsOther` and `replaces` arrived the same way (FR-115), each optional, an act without them doing what it did. One meaning changed with them: an act's `connects` or `severs` shorthand on a subject that is only the far end of the relation (`connects: "owns"` on a component, where `owns` is declared on person) now links from the record it is given to the subject, as the declaration says the relation goes; before, it tried the link the other way round, which the graph refused, so no document that worked reads differently. `effectsOf` may return a `ReplaceEffect` beside the effects a document lists. A host reads `capabilities().shipped` for FR-115 before it writes the keys.
@@ -2496,7 +2505,7 @@ Source: https://graview.dev/docs/packages/core.html
 pnpm add @graview/core
 ```
 
-Entry points: `@graview/core`, `@graview/core/document`, `@graview/core/compiled`, `@graview/core/retry`, `@graview/core/describe`, `@graview/core/figures`, `@graview/core/scene`, `@graview/core/city`, `@graview/core/check`, `@graview/core/blocks`, `@graview/core/arrange`, `@graview/core/shown`, `@graview/core/record-boxes`, `@graview/core/head`, `@graview/core/revisions`, `@graview/core/csv`, `@graview/core/navigate`, `@graview/core/provenance`, `@graview/core/history`, `@graview/core/past`, `@graview/core/linked`, `@graview/core/tidying`, `@graview/core/catalog`, `@graview/core/jobs`, `@graview/core/devices`, `@graview/core/rooms`, `@graview/core/workflows`, `@graview/core/friction`, `@graview/core/css`, `@graview/core/learn`, `@graview/core/told`, `@graview/core/compose`, `@graview/core/composer`, `@graview/core/traits`, `@graview/core/subscriptions`, `@graview/core/markdown`, `@graview/core/words`, `@graview/core/seat`, `@graview/core/binding`, `@graview/core/publishing`, `@graview/core/field-sight`, `@graview/core/typing`, `@graview/core/search`, `@graview/core/forms`, `@graview/core/lines`, `@graview/core/json-schema`, `@graview/core/sync`, `@graview/core/import`, `@graview/core/snapshot`, `@graview/core/conformance`, `@graview/core/sqlite`, `@graview/core/scaffold`, `@graview/core/cli`, `@graview/core/testing`, `@graview/core/typed`, `@graview/core/document.schema.json`
+Entry points: `@graview/core`, `@graview/core/document`, `@graview/core/compiled`, `@graview/core/retry`, `@graview/core/describe`, `@graview/core/figures`, `@graview/core/scene`, `@graview/core/city`, `@graview/core/check`, `@graview/core/blocks`, `@graview/core/arrange`, `@graview/core/shown`, `@graview/core/record-boxes`, `@graview/core/app-address`, `@graview/core/head`, `@graview/core/revisions`, `@graview/core/csv`, `@graview/core/navigate`, `@graview/core/provenance`, `@graview/core/history`, `@graview/core/past`, `@graview/core/linked`, `@graview/core/tidying`, `@graview/core/catalog`, `@graview/core/jobs`, `@graview/core/devices`, `@graview/core/rooms`, `@graview/core/workflows`, `@graview/core/friction`, `@graview/core/css`, `@graview/core/learn`, `@graview/core/told`, `@graview/core/compose`, `@graview/core/composer`, `@graview/core/traits`, `@graview/core/subscriptions`, `@graview/core/markdown`, `@graview/core/words`, `@graview/core/seat`, `@graview/core/binding`, `@graview/core/publishing`, `@graview/core/field-sight`, `@graview/core/typing`, `@graview/core/search`, `@graview/core/forms`, `@graview/core/lines`, `@graview/core/json-schema`, `@graview/core/sync`, `@graview/core/import`, `@graview/core/snapshot`, `@graview/core/conformance`, `@graview/core/sqlite`, `@graview/core/scaffold`, `@graview/core/cli`, `@graview/core/testing`, `@graview/core/typed`, `@graview/core/document.schema.json`
 
 ## What it is
 
@@ -5095,7 +5104,7 @@ A relation usually goes to a kind of the same app. When the thing lives in an ap
 
 ```json "scenario": { "fields": { "name": { "type": "string", "required": true }, "budget": { "type": "number", "format": "money" } }, "edges": { "forHouse": { "to": ["@nick/house/house"], "cardinality": "one", "description": "the house this scenario buys" } } } ```
 
-The address is the one an `app-link` field would hold: `@owner/app`, the id the host knows the app by (`@app_kf5eydr9z58jzf/house`), or its https address (`@https://example.com/a/house/house`). Every target names ONE app; mix in a kind of this app, a second app, an `inverse` or `appendOnly`, and the check refuses it in a sentence. In TypeScript the link is a field it is kept in: `forHouse: linkedRecordField("@nick/house/house").optional()` (`{ cardinality: "many" }` for several). A host that changes a document by edits sends `{"op": "add-relation", "kind": "scenario", "relation": "forHouse", "to": ["@nick/house/house"], "cardinality": "one"}`, refused by the same finding codes; the studio makes one with its act for linking another app's records.
+The address is the one an `app-link` field would hold: `@owner/app`, the id the host knows the app by (`@app_kf5eydr9z58jzf/house`), or its https address (`@https://example.com/a/house/house`). Every target names ONE app; mix in a kind of this app, a second app, an `inverse` or `appendOnly`, and the check refuses it in a sentence; one that names this app's own declared `address` is a warning (`address-self`): name the local kind. In TypeScript the link is a field it is kept in: `forHouse: linkedRecordField("@nick/house/house").optional()` (`{ cardinality: "many" }` for several). A host that changes a document by edits sends `{"op": "add-relation", "kind": "scenario", "relation": "forHouse", "to": ["@nick/house/house"], "cardinality": "one"}`, refused by the same finding codes; the studio makes one with its act for linking another app's records.
 
 1. **Let the record's own edit link one.** The link is kept on the record that links, as the far kind and its id — `"house:h1"`, or a list — so the derived `edit-scenario` sets it, undoes it, logs it and hides it from a seat a sight keeps it from, like any field. The faces draw a picker that lists what the host finds there for this viewer; an agent finds the value with `find_linked` and passes it to the edit. A declared act may not `connects` it or set it (`act-linked`).
 
@@ -5345,6 +5354,8 @@ npm create graview@latest my-app        # or: pnpm create graview my-app
 ```
 
 Put the product BESIDE the framework, never inside its git tree; `--link` names it relative to where you run the command. `--workspace` writes the layout every real product ends up with (a root, the app under `app/`, the harnesses beside it); `--merge` starts in a repository that already has a README, naming collisions rather than writing over them.
+
+It claims `address: "@<space>/<app>"` (`--space`): two checkouts claiming one are one app; a host of many apps may give it another.
 
 It writes exactly the shape below — one kind with `creates`, `connects`, `writes` and a `lifecycle`, one rule with its repair, the one routed face at `/`, a headless test, a CI workflow — installs it, installs these skills into it, and makes the first commit ("My App, on Graview"; staged instead when git has no identity). `AGENTS.md` at the root says the loop, the rules and the skills, and `CLAUDE.md` imports it; `verify` rewrites `docs/agents.md` and `docs/llms.txt`, which are committed. Run its `verify`, then replace the first kind with the product's own. The rest of this skill is what each part is for.
 
@@ -8768,7 +8779,7 @@ Source: https://graview.dev/docs/site.html
 
 # This site is a Graview app
 
-graview.dev is a Graview app: one declaration, [`apps/site/app.json`](https://github.com/en-dash-consulting/graview/blob/main/apps/site/app.json), and 528 records written out of the repository by `node scripts/site-docs.mjs`. Every page the site serves is one of those records, rendered as static HTML by `renderPlace` from `@graview/pages/static` in the site's own design, so a search engine and a model read plain pages, and none of them can say what the records do not.
+graview.dev is a Graview app: one declaration, [`apps/site/app.json`](https://github.com/en-dash-consulting/graview/blob/main/apps/site/app.json), and 529 records written out of the repository by `node scripts/site-docs.mjs`. Every page the site serves is one of those records, rendered as static HTML by `renderPlace` from `@graview/pages/static` in the site's own design, so a search engine and a model read plain pages, and none of them can say what the records do not.
 
 ## The site, running
 
@@ -8784,7 +8795,7 @@ This is that declaration, compiled in your browser by the same compiler `graview
 | --- | --- | --- |
 | `page` | An address graview.dev serves: a web page, the Markdown twin beside it, or a file for crawlers and models. | 73 |
 | `package` | An npm package Graview ships, read off its package.json, its README.md and its barrel. | 14 |
-| `entry` | One subpath a package exports, as a product imports it. | 126 |
+| `entry` | One subpath a package exports, as a product imports it. | 127 |
 | `skill` | An authoring skill an assistant reads before it changes a Graview app, read off its SKILL.md. | 33 |
 | `check` | A thing graview check can say, read out of the checker's source. | 132 |
 | `command` | A graview subcommand, read off the help the CLI prints. | 13 |

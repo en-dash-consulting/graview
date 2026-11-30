@@ -645,6 +645,12 @@ function build() {
     format: z.literal(FORMAT),
     formatVersion: z.literal(FORMAT_VERSION),
     name: str(1, 80),
+    /*
+     * The address the app claims, `@<space>/<app>` (FR-243). Read loosely here, as a page draws an app
+     * whatever it claims; its shape is the checker's to judge (`address-*`), and a host may give the app
+     * an address of its own.
+     */
+    address: z.optional(z.string().check(z.maxLength(200))),
     description: z.optional(sentence),
     version: z.optional(z.number().check(z.int(), z.minimum(1))),
     kinds: z

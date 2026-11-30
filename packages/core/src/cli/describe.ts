@@ -95,7 +95,8 @@ export function describeApp<S extends AnySchema>(
   const kinds = (app.schema.kinds as readonly string[]).filter((kind) => talks || !isPlaceless(app.schema.tryDefinition(kind)));
   const declared = (app.mutations ?? []).filter((act) => !(AI_ROOM_ACTS as readonly string[]).includes(act.name));
   const acts = [...declared, ...deriveMutations(app.schema, declared)];
-  const lines: string[] = [`${app.name} — ${kinds.length} kinds, ${acts.length} acts (${declared.length} declared, ${acts.length - declared.length} derived).`];
+  // The address it claims, beside its name (FR-243): what a hub lists it under, unless a host gives it another.
+  const lines: string[] = [`${app.name}${app.address !== undefined ? ` (${app.address})` : ""} — ${kinds.length} kinds, ${acts.length} acts (${declared.length} declared, ${acts.length - declared.length} derived).`];
 
   /*
    * WHO IT IS FOR AND WHAT THEY COME TO DO (Roadmap f-app-jobs): the app's

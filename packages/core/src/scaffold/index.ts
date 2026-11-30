@@ -73,6 +73,14 @@ export interface ScaffoldOptions {
   /** The brand accent, as a hex color. */
   readonly accent?: string;
   /**
+   * The address the app claims, `@<space>/<app>` (FR-243): written into the
+   * declaration (`defineApp({ address })`, or the document's `address`).
+   * `graview create` always gives one (`--space`, else the git remote's
+   * owner, else the parent folder's name; the app from its name). Unsaid,
+   * the declaration claims none.
+   */
+  readonly address?: string;
+  /**
    * THE LAYOUT EVERY REAL PRODUCT ENDS UP WITH: a workspace root with the
    * app under `app/`.
    *
@@ -193,6 +201,7 @@ export function scaffoldProject(given: ScaffoldOptions): Scaffold {
     packageName,
     gate: led && given.kind === undefined ? led.gate : `add-${kind}`,
     fromTemplate: template !== undefined,
+    address: options.address,
   };
 
   /*
@@ -201,7 +210,7 @@ export function scaffoldProject(given: ScaffoldOptions): Scaffold {
    */
   const domain: ScaffoldFile[] = template
     ? [
-        { path: "src/domain/app.json", contents: documentJson(template) },
+        { path: "src/domain/app.json", contents: documentJson(template, ids.address) },
         { path: "src/domain/app.ts", contents: documentAppTs(ids) },
         { path: "src/domain/schema.ts", contents: documentSchemaTs(ids) },
         { path: "src/domain/brand.ts", contents: documentBrandTs(ids) },

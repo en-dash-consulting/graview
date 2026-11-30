@@ -37,6 +37,10 @@ graview create <dir> [--name "Field Notes"] [--kind note] [--plural notes]
       --pm pnpm|npm      the package manager (default: whichever ran this)
       --port <n>         the dev server port (default: 5170)
       --accent <#hex>    the brand accent (default: a worked green)
+      --space <slug>     the space in the address the app claims,
+                         @<space>/<app> (default: the git remote's owner,
+                         else the parent folder's name); the app part is
+                         the name, slugged
       --no-install       write the files and stop
       --no-skills        do not install the authoring skills
       --no-git           do not initialize a git repository
