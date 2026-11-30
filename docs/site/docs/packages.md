@@ -1,6 +1,6 @@
 # The packages
 
-Graview, a TypeScript framework that derives an app’s interface, permissions and agent tools from one declaration, ships as 14 npm packages at one version. `graview` is the tool a person installs; `@graview/*` is the framework a product imports, each package depending only on the ones beneath it.
+Graview, a TypeScript framework that derives an app’s interface, permissions and agent tools from one declaration, ships as 15 npm packages at one version. `graview` is the tool a person installs; `@graview/*` is the framework a product imports, each package depending only on the ones beneath it.
 
 ## All of them
 
@@ -9,6 +9,7 @@ Graview, a TypeScript framework that derives an app’s interface, permissions a
 - [@graview/embed](https://graview.dev/docs/packages/embed.html): Mount a declared Graview app into any element — the scene, the Graview, or the routed pages — without the Shell, sized and themed within the element.
 - [graview](https://graview.dev/docs/packages/graview.html): The Graview command line: start a product, check its declaration, write its agent docs, serve its store, preview a document with no product and photograph its places, say whether a product is on one release, host it for an agent over MCP, apply an act to it, sync its seed, install the authoring skills. The tool; @graview/* is the framework.
 - [@graview/guest](https://graview.dev/docs/packages/guest.html): Guest views: somebody else's React or plain script in a sandboxed frame, or a hardened classic worker drawing a component kit, shown only what the viewer may see, able only to ask for acts the viewer's seat then applies.
+- [@graview/hub](https://graview.dev/docs/packages/hub.html): The local hub: one process on this machine that knows the Graview apps a person registered, opens each at its address and lets an agent act in each under that app's own rules. Experimental.
 - [@graview/layout](https://graview.dev/docs/packages/layout.html): Where every node goes: three planes, one pure function of the graph and the view state.
 - [@graview/pages](https://graview.dev/docs/packages/pages.html): The traditional face: a routed webapp derived from the same declaration that drives the scene.
 - [@graview/primitives](https://graview.dev/docs/packages/primitives.html): The primitive set, the lenses, the workbench and the visual system.
@@ -21,6 +22,6 @@ Graview, a TypeScript framework that derives an app’s interface, permissions a
 
 ---
 
-The 14 packages Graview ships, what each is for, and what each exports.
+The 15 packages Graview ships, what each is for, and what each exports.
 
 The page: https://graview.dev/docs/packages.html · Every Graview docs page, for a model: https://graview.dev/llms.txt

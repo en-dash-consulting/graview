@@ -1,0 +1,85 @@
+{
+  "at": "2026-11-30T13:10:34.741Z",
+  "engine": "chromium",
+  "checks": {
+    "withNoHubRunningTheItemSaysHowToStartOne": {
+      "offered": [
+        "Register with local hub"
+      ],
+      "heard": "No local hub is running. Start one with `graview hub start`, then choose this again.",
+      "ok": true
+    },
+    "aSecondHubStartSaysWhereTheRunningHubIsAndStartsNothing": {
+      "first": [
+        "graview hub: running at http://127.0.0.1:6039 (pid 75123)"
+      ],
+      "second": "graview hub: the local hub already runs at http://127.0.0.1:6039 (pid 75123); nothing was started. graview hub status lists its apps.",
+      "health": 200,
+      "ok": true
+    },
+    "theHubListensOnLoopbackOnlyAndRefusesARequestWithoutTheKey": {
+      "bare": 401,
+      "apps": 401,
+      "at": "http://127.0.0.1:6039",
+      "ok": true
+    },
+    "registerWithLocalHubAddsTheApp": {
+      "offered": [
+        "Register with local hub"
+      ],
+      "heard": "Registered <scratch>/school/trips as @school/trips. It declares no address; add \"address\": \"@school/trips\" to its declaration so it is the same on every machine.",
+      "after": [
+        "Remove from local hub"
+      ],
+      "listed": {
+        "address": "@school/trips",
+        "state": "ready",
+        "checkouts": [
+          {
+            "current": true,
+            "held": "preview"
+          }
+        ]
+      },
+      "ok": true
+    },
+    "theHubOpensTheAppThroughThePreviewThatHoldsIt": {
+      "listed": [
+        [
+          "Field trips",
+          "/@school/trips/"
+        ]
+      ],
+      "tidied": true,
+      "landed": "http://127.0.0.1:6040/",
+      "drawn": {
+        "failed": null,
+        "title": "Field trips"
+      },
+      "hold": {
+        "command": "preview",
+        "pid": true
+      },
+      "ok": true
+    },
+    "removeFromLocalHubAndStopLetGo": {
+      "heard": "Removed @school/trips (<scratch>/school/trips) from the local hub. Its data is untouched.",
+      "stopped": "graview hub: stopped the hub at http://127.0.0.1:6039.",
+      "status": 1,
+      "lock": false,
+      "ok": true
+    },
+    "noPageThrew": {
+      "errors": [],
+      "ok": true
+    }
+  },
+  "passed": true,
+  "hubLog": [
+    "listening on http://127.0.0.1:6039",
+    "@school/trips answers at http://127.0.0.1:6040 (a preview, pid 75113)",
+    "Registered <scratch>/school/trips as @school/trips. It declares no address; add \"address\": \"@school/trips\" to its declaration so it is the same on every machine.",
+    "Removed @school/trips (<scratch>/school/trips) from the local hub. Its data is untouched.",
+    "stopped"
+  ]
+}

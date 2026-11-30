@@ -17,7 +17,8 @@
       "@graview/studio",
       "@graview/embed",
       "@graview/guest",
-      "@graview/skills"
+      "@graview/skills",
+      "@graview/hub"
     ]
   ],
   "linked": [],

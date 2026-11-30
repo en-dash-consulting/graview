@@ -5,7 +5,7 @@
  * packages pull request did, so the batch's own CI and Nightly are the
  * release's gates and its merge is the release:
  *
- *   1. `changeset version`: the changesets are spent, the fourteen packages
+ *   1. `changeset version`: the changesets are spent, the fifteen packages
  *      (one fixed group) take the next version, each changelog its section;
  *      then FRAMEWORK_VERSION is written to match.
  *   2. The version's release record in apps/site/releases.json: kept when

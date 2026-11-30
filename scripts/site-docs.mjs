@@ -289,6 +289,19 @@ function commands() {
     blurb: ["Copies the authoring skills into `.claude/skills` and `.agents/skills`, where Claude Code and Codex look for them; `list` says what ships and `path` says where the files live. `graview create` runs the install for you."],
     table: [],
   });
+  /*
+   * `hub` (the local hub, FR-242) lives in its own package too, its forms
+   * read from its usage and its blurb said here.
+   */
+  const hubUsage = /export const HUB_USAGE = `([\s\S]*?)\n`;/
+    .exec(readFileSync(at("packages/hub/src/cli.ts"), "utf8"))?.[1] ?? "";
+  out.push({
+    name: "hub",
+    home: "hub",
+    usage: hubUsage.split("\n").filter((line) => /^ {2}graview hub /.test(line)).map((line) => line.trim().replace("${HUB_PORT}", "4977")),
+    blurb: ["The local hub (experimental): one process on 127.0.0.1 that knows the apps registered on this machine, opens each at `/@<space>/<app>/` through the server that holds its store, and gives an agent each app's own tools at `/@<space>/<app>/mcp`. `add` registers a checkout by the address its declaration says; a second checkout of that address is added beside the first when the two share git history. Registering works without the hub running, and from an app's own page with Register with local hub."],
+    table: [],
+  });
   return out
     .map((c) => ({
       name: c.name,

@@ -111,6 +111,7 @@ export default defineConfig({
       "@graview/ship/browser": fileURLToPath(new URL("./packages/ship/src/browser.ts", import.meta.url)),
       "@graview/ship/runtime": fileURLToPath(new URL("./packages/ship/src/runtime.ts", import.meta.url)),
       "@graview/ship/cli": fileURLToPath(new URL("./packages/ship/src/cli.ts", import.meta.url)),
+      "@graview/ship/dev": fileURLToPath(new URL("./packages/ship/src/dev.ts", import.meta.url)),
       "@graview/ship": src("ship"),
       // The subpath first, or the bare-name alias swallows it.
       "@graview/embed/pages": fileURLToPath(new URL("./packages/embed/src/pages.tsx", import.meta.url)),
@@ -135,6 +136,8 @@ export default defineConfig({
       "@graview/guest/worker": fileURLToPath(new URL("./packages/guest/src/worker/index.ts", import.meta.url)),
       "@graview/guest": src("guest"),
       "@graview/studio": src("studio"),
+      "@graview/hub/cli": fileURLToPath(new URL("./packages/hub/src/cli.ts", import.meta.url)),
+      "@graview/hub": src("hub"),
       // The subpaths first, or the bare-name alias swallows them.
       "@graview/todo/ui": fileURLToPath(new URL("./apps/todo/src/ui/app.tsx", import.meta.url)),
       "@graview/todo/open": fileURLToPath(new URL("./apps/todo/src/open.ts", import.meta.url)),

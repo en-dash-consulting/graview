@@ -157,7 +157,7 @@ When the open PRs are green and reviewed, or something urgent stands:
   else needs him. Tell him the run URL. In a loop, renew
   `phase:release`, save the state in the job-run (`outcome: held`, "awaiting
   npm approval, run <url>"), and end the pass. The next pass picks up here.
-- **Once npm has it**, check all 14 packages with `npm view`. Then
+- **Once npm has it**, check all 15 packages with `npm view`. Then
   `release-0-1-NN` in the PRD; mark each built change `completed`
   (`completedAt`, `resolutionDetail` naming the PRs). Commit both on a
   branch, PR, and merge on green.

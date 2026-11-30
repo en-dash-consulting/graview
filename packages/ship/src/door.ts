@@ -36,9 +36,19 @@ export const DOOR_COOKIE = "graview_door";
 
 const HELD = Symbol.for("graview.door.key");
 
+/**
+ * GRAVIEW'S FOLDER IN THIS MACHINE'S USER'S HOME: `~/.graview`, where the
+ * door's key and the local hub's registry are kept. `GRAVIEW_HOME` names
+ * another, so a harness or a test never touches the real one.
+ */
+export function graviewHome(): string {
+  const said = process.env["GRAVIEW_HOME"];
+  return said !== undefined && said.length > 0 ? said : join(homedir(), ".graview");
+}
+
 /** Where this machine's user keeps the key: `~/.graview/door-key`, theirs alone to read. */
 export function doorKeyFile(): string {
-  return process.env["GRAVIEW_DOOR_KEY_FILE"] ?? join(homedir(), ".graview", "door-key");
+  return process.env["GRAVIEW_DOOR_KEY_FILE"] ?? join(graviewHome(), "door-key");
 }
 
 /**

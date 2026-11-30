@@ -26,6 +26,7 @@ import { fileConnectionState, readEnvFile } from "./connections-file.js";
 import { heldBy, holdFileOf, holdStore, sayHeld, sayTookOver, type StoreHold } from "./store-hold.js";
 import type { StoredMeta } from "./meta.js";
 import { homeScreenAnswer } from "./home-screen.js";
+import { askLocalHub, checkoutOf, HUB_APPS_PATH, type LocalHubCheckout } from "./local-hub.js";
 
 /**
  * `graview serve` — the store behind HTTP, and the data in a folder you can
@@ -39,7 +40,7 @@ import { homeScreenAnswer } from "./home-screen.js";
  */
 export const SERVE_USAGE = `  graview serve <entry> [--data <dir>] [--port <n>] [--seed <file>] [--sqlite <file>]
                        [--host <address>] [--trust-seat-headers] [--allow-origin <origin>]
-                       [--no-sync] [--no-friction] [--no-told] [--dry-run [--json]]
+                       [--no-sync] [--no-friction] [--no-told] [--dry-run [--json]] [--hub]
       Serves the app's store over HTTP, and live over a WebSocket at
       /graview/live. The op log is the wire: a client sends calls, the
       store judges them under the caller's own seat, and the ops come back,
@@ -68,7 +69,10 @@ export const SERVE_USAGE = `  graview serve <entry> [--data <dir>] [--port <n>] 
       serves nothing and writes nothing: it says what opening the store
       would migrate (the declaration's steps still to run, and the
       profiles' people given ids of their own, with the links, records,
-      ops and epochs that name them), and --json says it as JSON.
+      ops and epochs that name them), and --json says it as JSON. --hub
+      registers the app with the local hub as it starts (graview hub start
+      runs one), and the hub reads its store through this server; without
+      it, a running hub is told where the app answers once it is registered.
 
   graview sync-seed <entry> --seed <file> [--data <dir> | --sqlite <file>]
                             [--apply] [--prune] [--json]
@@ -97,7 +101,8 @@ export const SERVE_USAGE = `  graview serve <entry> [--data <dir>] [--port <n>] 
       answered as a visitor minted for that page. On 127.0.0.1 each run
       mints a key, carried by every address it prints: open one of those
       (the key is traded for a cookie), since nothing but health answers
-      without it.
+      without it. The page's menu offers "Register with local hub", which
+      registers the app with the hub graview hub start runs.
 
   graview shots <document.json | app module> [--seed <file>] [--places a,b] [--out <dir>]
                 [--scheme light|dark|both] [--width <px>[,<px>]] [--faces pages,scene]
@@ -362,6 +367,11 @@ export async function serve(argv: readonly string[]): Promise<number> {
     },
   });
   hold.serving(served.url);
+  // The local hub (FR-242): told where this app answers, so it reads the store through this server and never takes its hold.
+  const hubSaid = await tellLocalHub(
+    { ...checkoutOf(entryArg(argv, 0)!), ...((backend.adapter as { root?: string }).root !== undefined ? { data: backend.where } : {}), holder: { command: "serve", url: served.url, ...(key !== undefined ? { key } : {}), pid: process.pid } },
+    argv.includes("--hub"),
+  );
   // The declared connections, kept in step beside the store: credentials from the environment, cursors beside the data.
   const connections = runConnections({
     app: app as never,
@@ -385,9 +395,30 @@ export async function serve(argv: readonly string[]): Promise<number> {
       `  data: ${backend.where}  (${backend.adapter.name})\n` +
       `  ${trust.says}\n` +
       `  ${served.store.graph.allNodes().length} nodes, ${served.opened.store.log.all().length} operations` +
-      `${served.opened.migrated.length > 0 ? `, migrated: ${served.opened.migrated.map((op) => op.intent).join("; ")}` : ""}\n`,
+      `${served.opened.migrated.length > 0 ? `, migrated: ${served.opened.migrated.map((op) => op.intent).join("; ")}` : ""}\n` +
+      (hubSaid ? `  ${hubSaid}\n` : ""),
   );
   return 0;
+}
+
+/**
+ * THE LOCAL HUB, TOLD WHERE AN APP ANSWERS (FR-242). Asked to register
+ * (`serve --hub`), the checkout is registered and the hub's sentence said.
+ * Otherwise a running hub that already lists the checkout is told where it
+ * answers, and one that does not is named in the line that registers it.
+ * No hub running: nothing, or how to start one when asked to register.
+ */
+export async function tellLocalHub(checkout: LocalHubCheckout, register: boolean): Promise<string | undefined> {
+  if (register) {
+    const answered = await askLocalHub("POST", HUB_APPS_PATH, checkout);
+    if (!answered) return "No local hub is running, so the app was not registered: start one with `graview hub start`.";
+    return answered.body.said ?? answered.body.error;
+  }
+  const known = await askLocalHub("GET", `${HUB_APPS_PATH}?path=${encodeURIComponent(checkout.path)}`);
+  if (!known || known.status !== 200) return undefined;
+  if (known.body.registered !== true) return `Register with local hub: graview hub add ${checkout.path}`;
+  if (checkout.holder) await askLocalHub("POST", HUB_APPS_PATH, checkout);
+  return undefined;
 }
 
 /** How long a server's stop may take before the process goes anyway: the sockets' grace, and a margin. */
@@ -632,6 +663,8 @@ export async function preview(argv: readonly string[], { page, splash, splashPag
       // On loopback, this run's key: another account on this machine reaches loopback too.
       ...(trust.keyed ? { key: serveKey() } : {}),
       principal: previewPrincipal(input.code?.app ?? input.document, { ...(as ? { as } : {}), ...(roles !== undefined ? { roles: listOf(roles) } : {}) }),
+      // "Register with local hub" in the page's menu (FR-242), for the checkout the declaration is in.
+      hub: { ...checkoutOf(argv[0]!), ...(keeps && (backend.adapter as { root?: string }).root !== undefined ? { data: backend.where } : {}), holds: keeps },
       // The document's connections: credentials from the environment, cursors beside the data when it is kept, else in memory.
       connections: {
         ...(keeps ? { state: fileConnectionState(connectionsFileOf(backend, input.code?.app.name ?? (input.document as { name?: string }).name ?? "app")) } : {}),
@@ -646,6 +679,8 @@ export async function preview(argv: readonly string[], { page, splash, splashPag
   }
   const { app, served, url, principal } = opened;
   hold?.serving(url);
+  // A hub that already lists this checkout is told where its held store answers now (FR-242).
+  if (keeps) await tellLocalHub({ ...checkoutOf(argv[0]!), ...((backend.adapter as { root?: string }).root !== undefined ? { data: backend.where } : {}), holder: { command: "preview", url, ...(opened.key !== undefined ? { key: opened.key } : {}), pid: process.pid } }, false);
   // Each address said carries this run's key, which a browser trades for a cookie on the first one it opens.
   const at = (path: string) => keyedAddress(`${url}${path}`, opened.key);
   // Listening for a stop before saying where it listens: whoever reads the address may send one at once.

@@ -27,36 +27,36 @@ const green = (over: Partial<Run> = {}): Run => ({
   tree: TREE,
   ...over,
 });
-const fourteen = (version: string) => Array.from({ length: 14 }, () => version);
+const fifteen = (version: string) => Array.from({ length: 15 }, () => version);
 
 describe("which path a push to main takes", () => {
   it("opens the Version packages pull request while a changeset is pending, and publishes nothing", () => {
-    const decision = decide({ versions: fourteen("0.2.4"), pending: ["a-fix.md"], unpublished: ["graview"], nightly: green() });
+    const decision = decide({ versions: fifteen("0.2.4"), pending: ["a-fix.md"], unpublished: ["graview"], nightly: green() });
     expect(decision.path).toBe("version-pr");
   });
 
   it("does nothing when nothing is pending and npm has every package", () => {
-    expect(decide({ versions: fourteen("0.2.4"), pending: [], unpublished: [], nightly: null }).path).toBe("nothing");
+    expect(decide({ versions: fifteen("0.2.4"), pending: [], unpublished: [], nightly: null }).path).toBe("nothing");
   });
 
   it("publishes a version npm lacks when a green Nightly ran on this tree", () => {
-    const decision = decide({ versions: fourteen("0.2.5"), pending: [], unpublished: ["graview", "@graview/core"], nightly: green() });
+    const decision = decide({ versions: fifteen("0.2.5"), pending: [], unpublished: ["graview", "@graview/core"], nightly: green() });
     expect(decision).toMatchObject({ path: "publish", version: "0.2.5" });
   });
 
   it("publishes what a partial publish left, since one package npm lacks is enough", () => {
-    expect(decide({ versions: fourteen("0.2.5"), pending: [], unpublished: ["@graview/skills"], nightly: green() }).path).toBe("publish");
+    expect(decide({ versions: fifteen("0.2.5"), pending: [], unpublished: ["@graview/skills"], nightly: green() }).path).toBe("publish");
   });
 
   it("is blocked without a green Nightly on this tree, and says to dispatch one on main", () => {
-    const decision = decide({ versions: fourteen("0.2.5"), pending: [], unpublished: ["graview"], nightly: null });
+    const decision = decide({ versions: fifteen("0.2.5"), pending: [], unpublished: ["graview"], nightly: null });
     expect(decision.path).toBe("blocked");
     expect(decision.reason).toContain("Dispatch Nightly on main");
     expect(decision.reason).toContain("gh workflow run nightly.yml --ref main");
   });
 
   it("never publishes a version older than npm's latest, as a stale run re-run after a newer release would", () => {
-    const facts = { versions: fourteen("0.2.5"), pending: [], unpublished: ["@graview/skills"], nightly: green() };
+    const facts = { versions: fifteen("0.2.5"), pending: [], unpublished: ["@graview/skills"], nightly: green() };
     expect(decide({ ...facts, latest: "0.2.6" }).path).toBe("stale");
     expect(decide({ ...facts, latest: "0.10.0" }).path).toBe("stale");
     expect(decide({ ...facts, latest: "0.2.5" }).path).toBe("publish");
@@ -66,7 +66,7 @@ describe("which path a push to main takes", () => {
   });
 
   it("refuses packages that do not share one version, whatever else holds", () => {
-    const versions = [...fourteen("0.2.5").slice(1), "0.2.4"];
+    const versions = [...fifteen("0.2.5").slice(1), "0.2.4"];
     expect(decide({ versions, pending: [], unpublished: ["graview"], nightly: green() }).path).toBe("broken");
     expect(decide({ versions, pending: ["a.md"], unpublished: [], nightly: null }).path).toBe("broken");
   });

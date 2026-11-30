@@ -34,7 +34,7 @@ export const GRAVIEW_PACKAGES = [
  * packages a product imports, plus the skills and the tool it takes as
  * devDependencies. Each must be built before `--link` can work.
  */
-export const LINKED_PACKAGES: readonly string[] = [...GRAVIEW_PACKAGES, "skills", "graview"];
+export const LINKED_PACKAGES: readonly string[] = [...GRAVIEW_PACKAGES, "skills", "hub", "graview"];
 
 /**
  * The type packages a linked project takes from the checkout's own

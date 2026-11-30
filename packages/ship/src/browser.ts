@@ -42,6 +42,9 @@ export { remoteViews, VIEWS_PATH } from "./remote-views.js";
 export type { RemoteViewsOptions, ViewsPost } from "./remote-views.js";
 // The host's files at an address, for a page's `files` (FR-163): what the dev door answers.
 export { filesAt } from "./files-at.js";
+// "Register with local hub" (FR-242): the profile menu's item, asking the page's own server's door.
+export { localHubAction, REGISTER_WITH_LOCAL_HUB, REMOVE_FROM_LOCAL_HUB } from "./hub-action.js";
+export type { LocalHubAction, LocalHubActionOptions } from "./hub-action.js";
 export { SEAT_HEADERS, SERVE_KEY, servedAddress } from "./seat-headers.js";
 export { createBroadcastPresence, presenceChannelName } from "./presence.js";
 export type { BroadcastPresenceOptions, ChannelLike } from "./presence.js";

@@ -108,6 +108,27 @@ const NOT_ON_THE_RUNTIME: Readonly<Record<string, string>> = {
   bundleAppForPage: "node:module",
   findBundler: "node:module",
   NO_BUNDLER: "the CLI",
+  // The local hub (FR-242), found by its lock in Graview's folder on this machine and asked with the key kept there.
+  graviewHome: "node:os",
+  hubLockFile: "node:fs",
+  HUB_LOCK: "node:fs",
+  localHub: "node:fs",
+  askLocalHub: "node:fs",
+  localHubDoor: "node:fs",
+  HUB_APPS_PATH: "the local hub's, on this machine",
+  NO_LOCAL_HUB: "the local hub's, on this machine",
+  checkoutOf: "node:fs",
+  LocalHubAnswer: "node:fs",
+  LocalHubCheckout: "node:fs",
+  LocalHubHolder: "node:fs",
+  keyedAddress: "the CLI",
+  scopeDirectory: "node:fs",
+  // "Register with local hub" in a page's menu, asking the page's own server.
+  localHubAction: "a page's menu",
+  LocalHubAction: "a page's menu",
+  LocalHubActionOptions: "a page's menu",
+  REGISTER_WITH_LOCAL_HUB: "a page's menu",
+  REMOVE_FROM_LOCAL_HUB: "a page's menu",
 };
 
 describe("the runtime entry, beside the main and browser entries", () => {

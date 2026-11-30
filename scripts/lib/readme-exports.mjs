@@ -46,6 +46,7 @@ export const NOT_EXPORTS = new Map([
   ["elementsFromPoint", "a DOM method of the document"],
   ["graviewRenderer", "a page global an operator sets to choose the renderer, not an export"],
   ["GRAVIEW_RENDERER", "an environment variable the harnesses read, not an export"],
+  ["GRAVIEW_HOME", "an environment variable naming Graview's folder in place of ~/.graview, not an export (FR-242)"],
   ["seatOf", "an option of serveStore, not an export"],
   ["frictionPerMinute", "an option of createStoreHandler and serveStore, not an export (Roadmap f-friction-log)"],
   ["frictionRetentionDays", "an option of createStoreHandler and serveStore, not an export (Roadmap f-friction-log)"],
