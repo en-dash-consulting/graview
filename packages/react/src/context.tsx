@@ -1107,6 +1107,14 @@ export function GraviewProvider<S extends AnySchema>({
   // With this tab's session on it, so every op this seat authors names the tab that made it.
   const who = useMemo<Principal>(() => ({ ...seatNow, session }), [seatNow, session]);
   deskGraph.current = { store: given as unknown as Store<AnySchema>, principal: who, agent: AI_SAID_AS };
+  /* Another seat sat down: the desk draws their conversations, not the last person's. */
+  const seatedId = who.id;
+  const firstSeat = useRef(seatedId);
+  useEffect(() => {
+    if (firstSeat.current === seatedId) return;
+    firstSeat.current = seatedId;
+    aiDesk.reseat();
+  }, [aiDesk, seatedId]);
   // Another app's records, read as this seat (FR-171): only where the host reads them and the app links one.
   const linkedReads = useLinkedReads(store, linkedRecords, who);
   const takeSeat = useCallback(

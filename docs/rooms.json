@@ -1,5 +1,5 @@
 {
-  "at": "2026-11-26T18:16:04.372Z",
+  "at": "2026-11-30T05:44:49.276Z",
   "engine": "chromium",
   "checks": {
     "twoSeatsSeeEachOtherLive": {
@@ -33,7 +33,7 @@
     "unreadCounts": {
       "bell": "Inbox — 1 needs you: 1 rule broken",
       "listed": [
-        "1 new in Household, unreadSam: Bins go out tonight.Nov 26, 1:16 PM"
+        "1 new in Household, unreadSam: Bins go out tonight.Nov 30, 12:45 AM"
       ],
       "afterReading": [],
       "ok": true
@@ -41,7 +41,7 @@
     "aMentionReachesTheirNotices": {
       "bell": "Inbox — 2 need you: 1 rule broken",
       "listed": [
-        "Sam mentioned you in Household, unreadSam: @Nora can you take the van back on Monday?Nov 26, 1:16 PM"
+        "Sam mentioned you in Household, unreadSam: @Nora can you take the van back on Monday?Nov 30, 12:45 AM"
       ],
       "shownAsMention": [
         "@Nora:user-nora"
@@ -99,9 +99,9 @@
         "roles": [
           "member"
         ],
-        "version": "0.2.17",
+        "version": "0.2.18",
         "friction": [],
-        "at": "2026-11-26T18:16:27.474Z"
+        "at": "2026-11-30T05:45:15.437Z"
       },
       "reply": true,
       "panel": {
@@ -137,9 +137,9 @@
         "roles": [
           "member"
         ],
-        "version": "0.2.17",
+        "version": "0.2.18",
         "friction": [],
-        "at": "2026-11-26T18:16:30.396Z"
+        "at": "2026-11-30T05:45:18.457Z"
       },
       "reply": true,
       "panel": {
@@ -176,26 +176,26 @@
   "pageErrors": [],
   "passed": true,
   "timing": {
-    "wall": 32,
-    "cpu": 28.9,
+    "wall": 36,
+    "cpu": 32.7,
     "serverStartup": 0,
     "servers": [
       {
         "name": "todo",
-        "port": 5703,
-        "ms": 151,
+        "port": 6303,
+        "ms": 316,
         "borrowed": true
       },
       {
         "name": "gauntlet",
-        "port": 5701,
-        "ms": 154,
+        "port": 6301,
+        "ms": 175,
         "borrowed": true
       }
     ],
-    "beforeFirstBrowser": 511,
+    "beforeFirstBrowser": 2002,
     "browsers": 1,
-    "browserLaunch": 99,
+    "browserLaunch": 161,
     "fixedWaits": 14750,
     "fixedWaitCount": 20,
     "fixedWaitSites": [
@@ -233,6 +233,6 @@
     "settledWaits": 0,
     "settledWaitCount": 0,
     "settledWaitSites": [],
-    "worker": 0
+    "worker": 4
   }
 }

@@ -1,0 +1,235 @@
+{
+  "at": "2026-11-30T05:47:43.460Z",
+  "engine": "chromium",
+  "checks": {
+    "aMenuSuggestionIsPickedFromWhatTheMenuOffers": {
+      "first": {
+        "drawn": true,
+        "offers": [
+          {
+            "id": "act:finish:t-deposit",
+            "type": "act",
+            "text": "Finish it · suggested"
+          },
+          {
+            "id": "fill:t-deposit:waits-for:t-quote",
+            "type": "fill",
+            "text": "Waits for: Get the second quote · suggested"
+          }
+        ],
+        "rows": [
+          "ai-offer:act:finish:t-deposit",
+          "ai-offer:fill:t-deposit:waits-for:t-quote",
+          "ai-fill",
+          "ai-open:what-is-left",
+          "ai-panel",
+          "ai-ask"
+        ],
+        "acts": [
+          "reschedule",
+          "finish",
+          "rename",
+          "edit-task",
+          "plan-it",
+          "archive-task",
+          "leave-alone-task",
+          "merge-task",
+          "explain",
+          "move-to-list",
+          "wait-for",
+          "drop",
+          "remove-task"
+        ]
+      },
+      "ok": true
+    },
+    "aSuggestionIsAGhostUntilAcceptedThenOneUndo": {
+      "ghost": {
+        "text": "Proposed by AI · Suggest: Finish itFinish \"Pay the deposit\"90% sureAcceptDismiss",
+        "proposals": [
+          "act:finish:t-deposit"
+        ],
+        "accept": "Accept",
+        "undo": false
+      },
+      "before": {
+        "done": false,
+        "waitsFor": []
+      },
+      "accepted": {
+        "done": true,
+        "waitsFor": []
+      },
+      "lineage": [
+        {
+          "interaction": null,
+          "via": null,
+          "intent": "Settle what the AI offered: accepted"
+        }
+      ],
+      "afterAccept": {
+        "text": "Done: one change, as one.UndoClose",
+        "proposals": [],
+        "accept": null,
+        "undo": true
+      },
+      "undone": {
+        "done": false,
+        "waitsFor": []
+      },
+      "trayGone": true,
+      "ok": false
+    },
+    "fillsAreAcceptedInPartAsOneBatch": {
+      "fills": {
+        "text": "Proposed by AI · Fill in\"Pay the deposit\" waits for \"Get the second quote\"90% sure\"Pay the deposit\" waits for \"Book the van\"45% sureAcceptDismiss",
+        "proposals": [
+          "fill:t-deposit:waits-for:t-quote",
+          "fill:t-deposit:waits-for:t-book"
+        ],
+        "accept": "Accept",
+        "undo": false
+      },
+      "some": {
+        "text": "Proposed by AI · Fill in\"Pay the deposit\" waits for \"Get the second quote\"90% sure\"Pay the deposit\" waits for \"Book the van\"45% sureAccept 1 of 2Dismiss",
+        "proposals": [
+          "fill:t-deposit:waits-for:t-quote",
+          "fill:t-deposit:waits-for:t-book"
+        ],
+        "accept": "Accept 1 of 2",
+        "undo": false
+      },
+      "filled": {
+        "done": false,
+        "waitsFor": [
+          "t-quote"
+        ]
+      },
+      "fillLineage": [
+        {
+          "interaction": null,
+          "via": null,
+          "intent": "Settle what the AI offered: partly"
+        }
+      ],
+      "ok": false
+    },
+    "aGeneratedPanelIsPinnedIntoARealLens": {
+      "title": "Tasks by day, as drafted",
+      "lens": "blocks",
+      "kept": {
+        "frameGone": true,
+        "named": true
+      },
+      "ok": true
+    },
+    "activityShowsEachInteractionOnceWithItsUndo": {
+      "activity": {
+        "filter": true,
+        "interactions": [
+          {
+            "id": "ai-mx2ujp56-wi4p7i",
+            "outcome": "drawn",
+            "text": "you asked AI to draw a panel · Pay the depositOffered Tasks by dayDrew “Tasks by day, as drafted”stub-thinkingShow the panelAgain",
+            "batches": [],
+            "undo": false
+          },
+          {
+            "id": "ai-mx2ujom9-wbs0x8",
+            "outcome": "partly",
+            "text": "you asked AI to fill in · Pay the depositTook 1 of 2: Waits for: Get the second quoteUndostub-fast · $0.000064Again",
+            "batches": [
+              "batch:5l6x5h455p0o:7"
+            ],
+            "undo": true
+          },
+          {
+            "id": "ai-mx2ujns4-ifs8oa",
+            "outcome": "accepted",
+            "text": "you asked AI to suggest · Pay the depositTook Finish itstub-fast · $0.000092Again",
+            "batches": [
+              "batch:5l6x5h455p0o:2"
+            ],
+            "undo": false
+          }
+        ],
+        "changes": [
+          "undo:5l6x5h455p0o:4"
+        ]
+      },
+      "ok": false
+    },
+    "anEntrysUndoTakesItsBatchBack": {
+      "ok": false,
+      "stopped": "TimeoutError: page.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('[data-testid=\"activity-interaction\"][data-interaction=\"undefined\"] [data-testid=\"undo-turn\"]')\u001b[22m\n"
+    }
+  },
+  "stoppedAt": "anEntrysUndoTakesItsBatchBack",
+  "error": "TimeoutError: page.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('[data-testid=\"activity-interaction\"][data-interaction=\"undefined\"] [data-testid=\"undo-turn\"]')\u001b[22m\n",
+  "passed": false,
+  "timing": {
+    "wall": 37,
+    "cpu": 5.6,
+    "serverStartup": 0,
+    "servers": [
+      {
+        "name": "todo",
+        "port": 5803,
+        "ms": 229,
+        "borrowed": true
+      }
+    ],
+    "beforeFirstBrowser": 456,
+    "browsers": 1,
+    "browserLaunch": 133,
+    "fixedWaits": 3380,
+    "fixedWaitCount": 10,
+    "fixedWaitSites": [
+      {
+        "at": "verify-inline-ai.mjs:270",
+        "ms": 1200,
+        "count": 1
+      },
+      {
+        "at": "verify-inline-ai.mjs:74",
+        "ms": 600,
+        "count": 1
+      },
+      {
+        "at": "verify-inline-ai.mjs:206",
+        "ms": 300,
+        "count": 1
+      },
+      {
+        "at": "verify-inline-ai.mjs:212",
+        "ms": 300,
+        "count": 1
+      },
+      {
+        "at": "verify-inline-ai.mjs:243",
+        "ms": 300,
+        "count": 1
+      },
+      {
+        "at": "verify-inline-ai.mjs:143",
+        "ms": 300,
+        "count": 1
+      },
+      {
+        "at": "verify-inline-ai.mjs:282",
+        "ms": 200,
+        "count": 1
+      },
+      {
+        "at": "lib/menu-more.mjs:15",
+        "ms": 180,
+        "count": 3
+      }
+    ],
+    "settledWaits": 0,
+    "settledWaitCount": 0,
+    "settledWaitSites": [],
+    "worker": 0,
+    "look": "second"
+  }
+}

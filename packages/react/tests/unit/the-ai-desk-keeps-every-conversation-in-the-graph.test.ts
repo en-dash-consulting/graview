@@ -57,6 +57,22 @@ describe("the AI desk, over an app's graph", () => {
     expect(desk.get().entries.map((one) => [one.id, one.outcome, one.thread !== undefined])).toEqual([["ai-1", "dismissed", true]]);
   });
 
+  it("draws only the conversations of whoever sits down", async () => {
+    const store = open();
+    let who: Principal = sam;
+    const desk = createAiDesk(() => undefined, () => ({ store, principal: who }));
+    desk.keepWith(keeper);
+    desk.record(entry("ai-1"));
+    await desk.settled();
+    desk.load();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(desk.get().entries.map((one) => one.id)).toEqual(["ai-1"]);
+    who = { kind: "human", id: "user:nora", roles: [] };
+    desk.reseat();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(desk.get().entries).toEqual([]);
+  });
+
   it("reads back, after the page is gone, what a fresh page never recorded", async () => {
     const store = open();
     const first = createAiDesk(() => undefined, () => ({ store, principal: sam }));
@@ -70,16 +86,19 @@ describe("the AI desk, over an app's graph", () => {
     expect(again.get().entries.map((one) => one.id)).toEqual(["ai-1"]);
   });
 
-  it("waits for its keeper, and hands the host what the graph cannot keep", async () => {
+  it("hands the host what the graph cannot keep: with no keeper, nobody signed in, or no framework acts", async () => {
     const store = open();
-    const desk = createAiDesk(() => undefined, () => ({ store, principal: sam }));
+    const kept = vi.fn();
+    const desk = createAiDesk(() => ({ keep: kept }), () => ({ store, principal: sam }));
     desk.record(entry("ai-1"));
-    await desk.settled();
+    expect(kept).toHaveBeenCalledTimes(1);
     expect(messagesIn(store.graph, ASKS_ROOM, "t-1")).toHaveLength(0);
-    desk.keepWith(keeper);
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    await desk.settled();
-    expect(messagesIn(store.graph, ASKS_ROOM, "t-1")).toHaveLength(2);
+    const nobody = createAiDesk(() => ({ keep: kept }), () => ({ store, principal: { kind: "human" } }));
+    nobody.keepWith(keeper);
+    nobody.record(entry("ai-0"));
+    await nobody.settled();
+    expect(kept).toHaveBeenCalledTimes(2);
+    expect(messagesIn(store.graph, ASKS_ROOM, "t-1")).toHaveLength(0);
     // A store opened without the framework's acts keeps nothing: the host's keep, as before.
     const bare = new Store<AnySchema>({ schema: createSchema([task]) as never, mutations: [] });
     const keep = vi.fn();

@@ -1,6 +1,6 @@
 import { roomsOf } from "../rooms/read.js";
 import { AI_ROOM_ACTS, ASKS_ROOM, DESIGN_ROOM, frameworkRoomTitle, MESSAGE_KIND } from "../rooms/shape.js";
-import { isPlaceless } from "../rooms/kind.js";
+import { isPlaceless, unfoldedApp } from "../rooms/kind.js";
 import { capitalize } from "../capital.js";
 import { gridSortOf } from "../grid-sort.js";
 import { jobIsFor } from "../job-shape.js";
@@ -84,9 +84,12 @@ const list = (words: readonly string[]): string =>
   words.length === 0 ? "none" : words.length === 1 ? words[0]! : `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`;
 
 export function describeApp<S extends AnySchema>(
-  app: GraviewApp<S>,
+  given: GraviewApp<S>,
   options: DescribeOptions = {},
 ): string {
+  // An app that declares no room is said as its author declared it; what the framework keeps for its conversations with the AI is said in its own section.
+  const app = roomsOf(given).length === 0 ? unfoldedApp(given) : given;
+  const folded = given;
   // The framework's own kinds are said where they are kept (rooms, conversations with the AI), never as the app's.
   const talks = roomsOf(app).length > 0;
   const kinds = (app.schema.kinds as readonly string[]).filter((kind) => talks || !isPlaceless(app.schema.tryDefinition(kind)));
@@ -152,7 +155,7 @@ export function describeApp<S extends AnySchema>(
    * feature:f-conversations-in-the-graph): the framework's own rooms, in
    * every app whose `message` kind is the framework's.
    */
-  if (isPlaceless(app.schema.tryDefinition(MESSAGE_KIND))) {
+  if (isPlaceless(folded.schema.tryDefinition(MESSAGE_KIND))) {
     lines.push("", "## Where its conversations with the AI are kept");
     lines.push(`  ${ASKS_ROOM} — "${frameworkRoomTitle(ASKS_ROOM)}": what people ask the inline AI and the seat, and what it said back.`);
     lines.push(`  ${DESIGN_ROOM} — "${frameworkRoomTitle(DESIGN_ROOM)}": the "Better UI" conversations that change how the app looks.`);

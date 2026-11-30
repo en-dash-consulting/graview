@@ -263,11 +263,14 @@ const justAfter = (at: string): string => {
 };
 
 /** Who a conversation with the AI is kept for: the account acting, or the person an agent acts for. */
-const askerOf = (ctx: MutationContext<AnySchema>): string | undefined => (ctx.by?.system ? undefined : (ctx.by?.person ? ctx.by.person.id : ctx.by?.id) ?? ctx.me);
+const askerOf = (ctx: MutationContext<AnySchema>): string | undefined => (ctx.by?.system ? undefined : ctx.by?.person ? ctx.by.person.id : ctx.by?.id);
 
 /** Whether the acting seat is the asker of a conversation: its own account or the person it is bound to, or the host's own seat. */
 const asksIt = (ctx: MutationContext<AnySchema>, message: MessageRecord): boolean =>
-  ctx.by?.system === true || (message.asker === undefined ? askerOf(ctx) === undefined : message.asker === askerOf(ctx) || message.asker === ctx.me);
+  ctx.by?.system === true || (message.asker !== undefined && message.asker === askerOf(ctx));
+
+/** Whether the AI is what keeps a turn: an agent acting for a person, or the host's own seat. A person does not write what the AI said. */
+const theAi = (ctx: MutationContext<AnySchema>): boolean => ctx.by?.system === true || (ctx.by?.kind === "agent" && ctx.by.person?.id !== undefined);
 
 /** The opening message of a conversation with the AI: the one it replies to, or itself. */
 function openerOf(ctx: MutationContext<AnySchema>, id: string): MessageRecord {
@@ -319,7 +322,9 @@ export function aiRoomActs(schema?: AnySchema): AnyMutationDefinition<AnySchema>
     }) as unknown as ClassicType<{ room: string; about?: string; ask: string; answer: string; follows?: string; door?: "menu" | "seat" | "better"; agent?: string; interaction?: string; outcome?: string; batches?: string[]; entry?: string }>,
     describe: (args) => `Keep a conversation with the AI: ${excerpt(args.ask, 60)}`,
     apply(ctx, args) {
+      if (!theAi(ctx as never)) throw new ActRefusal("A conversation with the AI is kept by the app's AI, acting for the person who asked.", "forbidden");
       const asker = askerOf(ctx as never);
+      if (asker === undefined && !ctx.by?.system) throw new ActRefusal("A conversation with the AI is kept for somebody: sign in to keep one.", "forbidden");
       const opener = args.follows !== undefined ? openerOf(ctx as never, args.follows) : undefined;
       if (opener && (opener.room !== args.room || !asksIt(ctx as never, opener))) throw new ActRefusal("A conversation with the AI goes on only in its own room, and only for whoever asked it.", "forbidden");
       const now = ctx.now ?? new Date().toISOString();
@@ -380,6 +385,7 @@ export function aiRoomActs(schema?: AnySchema): AnyMutationDefinition<AnySchema>
     apply(ctx, args) {
       const message = messageNamed(ctx as never, args.id);
       if (!isFrameworkRoom(message.room) || message.authorKind !== "agent") throw new ActRefusal("Only what the AI said in a conversation with it is settled.", "invalid");
+      if (!theAi(ctx as never)) throw new ActRefusal("What the AI offered is settled by the app's AI, acting for the person who asked.", "forbidden");
       if (!asksIt(ctx as never, message)) throw new ActRefusal("Only whoever asked may settle what the AI offered them.", "forbidden");
       const patch: Record<string, unknown> = {};
       if (args.outcome !== undefined && args.outcome !== message.outcome) patch["outcome"] = args.outcome;
@@ -454,8 +460,8 @@ export function frameworkRoomSights(policy: Policy | undefined): Sight[] {
   const editors = editorRolesOf(policy);
   return [
     framework({ roles: "*", kinds: [MESSAGE_KIND], where: { field: "room", is: [...FRAMEWORK_ROOMS] }, mine: "asker", describe: "A conversation with the AI is seen by whoever asked it." } as Sight),
-    framework({ roles: "*", kinds: [MESSAGE_KIND], where: { field: "shared", is: ["everyone"] }, describe: "A conversation with the AI shared with everybody is seen by everybody." } as Sight),
-    ...(editors === "*" || editors.length > 0 ? [framework({ roles: editors, kinds: [MESSAGE_KIND], where: { field: "shared", is: ["editors"] }, describe: "A conversation with the AI shared with the app's editors is seen by them." } as Sight)] : []),
+    framework({ roles: "*", kinds: [MESSAGE_KIND], where: { field: "shared", is: ["everyone"] }, follows: "about", describe: "A conversation with the AI shared with everybody is seen by everybody who may see what it is about." } as Sight),
+    ...(editors === "*" || editors.length > 0 ? [framework({ roles: editors, kinds: [MESSAGE_KIND], where: { field: "shared", is: ["editors"] }, follows: "about", describe: "A conversation with the AI shared with the app's editors is seen by those of them who may see what it is about." } as Sight)] : []),
   ];
 }
 

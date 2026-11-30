@@ -74,6 +74,8 @@ export interface AiDesk {
   keepSeatTurn(turn: SeatTurnKept): void;
   /** The person's last conversation with the seat, as the graph keeps it, oldest first; empty where there is none. */
   seatTurns(): Promise<readonly { readonly role: "person" | "seat"; readonly text: string }[]>;
+  /** Another person sat down: what is drawn is theirs. */
+  reseat(): void;
   /** Resolves once everything handed to the desk so far is kept. */
   settled(): Promise<void>;
   /**
@@ -105,8 +107,11 @@ function merged(entries: readonly AiInteraction[], more: readonly AiInteraction[
 /** The AI acting for the person at the keyboard: what writes a conversation, so it is never theirs to take back. */
 const aiFor = (principal: Principal | undefined, name: string | undefined): Principal => ({ kind: "agent", id: "ai", name: name ?? "AI", onBehalfOf: principal ?? { kind: "human" }, ...(principal?.session ? { session: principal.session } : {}) });
 
-/** The graph as the person sees it: theirs, or the page's whole graph where nobody in particular is at the keyboard. */
-const seenGraph = (held: AiDeskGraph) => (held.principal?.id ? held.store.seenBy(held.principal).graph : held.store.graph);
+/** The graph as the person sees it. */
+const seenGraph = (held: AiDeskGraph) => held.store.seenBy(held.principal ?? { kind: "human" }).graph;
+
+/** Whether what this person says to the AI is kept in the graph: somebody is signed in, the store has the framework's acts, and the app is not drawn as it was. */
+const keepsFor = (held: AiDeskGraph | undefined): held is AiDeskGraph => held !== undefined && held.principal?.id !== undefined && !held.store.past && keepsTalk(held.store);
 
 /** Whether the store keeps conversations with the AI: the framework's acts are its. */
 const keepsTalk = (store: Store<AnySchema>): boolean => {
@@ -142,20 +147,21 @@ export function createAiDesk(host: () => AiInteractionHost | undefined, graph: (
     if (loader) run();
     else waiting.push(run);
   };
-  /** Reads the graph's entries again, and again as the store changes. */
+  /** Reads the graph's entries again, as the person at the keyboard sees them. */
+  const read = () =>
+    void catalog().then(
+      (module) => {
+        const now = graph();
+        if (!now) return;
+        kept = keepsFor(now) ? module.interactionsOf(seenGraph(now) as never) : [];
+        draw();
+      },
+      () => undefined,
+    );
+  /** And again as the store changes. */
   const watch = () => {
     const held = graph();
     if (!held || watching) return;
-    const read = () =>
-      void catalog().then(
-        (module) => {
-          const now = graph();
-          if (!now) return;
-          kept = module.interactionsOf(seenGraph(now) as never);
-          draw();
-        },
-        () => undefined,
-      );
     const off = held.store.subscribe((diff) => {
       // Only a change that touched a message is a change to the conversations (an undo, a rebase: anything that names one).
       const talk = (node: { readonly kind?: string } | undefined) => node?.kind === "message";
@@ -183,9 +189,13 @@ export function createAiDesk(host: () => AiInteractionHost | undefined, graph: (
       local = merged(local, [entry]);
       draw();
       const held = graph();
-      if (!held || held.store.past || !keepsTalk(held.store)) return handToHost(entry);
+      // Nobody signed in, or nothing to hand the keeping to: the host's keep, as before.
+      if (!keepsFor(held) || !loader) return handToHost(entry);
       once(() => then(async () => {
-        const { interactionTurn } = await catalog();
+        const { interactionTurn } = await catalog().catch((error: unknown) => {
+          handToHost(entry);
+          throw error;
+        });
         const now = graph() ?? held;
         const call = interactionTurn(now.store, local.find((one) => one.id === entry.id) ?? entry, { agent: now.agent });
         if (!call) return;
@@ -218,7 +228,7 @@ export function createAiDesk(host: () => AiInteractionHost | undefined, graph: (
     },
     keepSeatTurn: (turn) => {
       const held = graph();
-      if (!held || held.store.past || !keepsTalk(held.store) || !turn.ask.trim()) return;
+      if (!keepsFor(held) || !loader || !turn.ask.trim()) return;
       once(() => then(async () => {
         const { seatTurnCall } = await catalog();
         const now = graph() ?? held;
@@ -228,11 +238,19 @@ export function createAiDesk(host: () => AiInteractionHost | undefined, graph: (
     },
     seatTurns: async () => {
       const held = graph();
-      if (!held || !keepsTalk(held.store) || !loader) return [];
+      if (!keepsFor(held) || !loader) return [];
       const { seatTurnsOf } = await catalog();
       return seatTurnsOf(seenGraph(held) as never, held.principal?.id);
     },
     settled: () => queue,
+    reseat: () => {
+      // Another person at the keyboard: only their own of what this page was handed, and the graph as they see it.
+      const who = graph()?.principal?.id;
+      local = local.filter((one) => one.by.id === who || one.by.onBehalfOf?.id === who);
+      kept = [];
+      draw();
+      if (watching) read();
+    },
     keepWith: (load) => {
       if (loader) return;
       loader = load;

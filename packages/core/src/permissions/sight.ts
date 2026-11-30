@@ -94,13 +94,8 @@ interface Joined {
 }
 
 /** Whether a sight shows only some of a kind's records by what they hold (`where`, `follows`), as `own` and `via` show only some by whose they are. */
-/**
- * WHETHER A RECORD'S FIELD NAMES THE SEAT (`Sight.mine`): its account, or
- * the person it is bound to — and a record that names nobody is the one a
- * seat that is nobody in particular sees, as a page nobody signed in to
- * keeps what it asked.
- */
-export const mineBy = (principal: Principal, value: unknown): boolean => (value === undefined ? actingAs(principal).id === undefined : typeof value === "string" && ownsId(principal, value));
+/** Whether a record's field names the seat (`Sight.mine`): its account, or the person it is bound to. A record that names nobody is nobody's. */
+export const mineBy = (principal: Principal, value: unknown): boolean => typeof value === "string" && ownsId(principal, value);
 
 export const scopedSight = (sight: Sight): boolean => sight.where !== undefined || sight.follows !== undefined || sight.mine !== undefined;
 

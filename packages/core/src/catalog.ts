@@ -975,7 +975,7 @@ function answersOf(graph: { nodesOfKind(kind: string): readonly unknown[] }): Ma
   return out;
 }
 
-/** What a conversation is about, said as the message's `about`: the record, or the place, list or act it was pointed at. */
+/** What a conversation is about, said as the message's `about`: the record it was pointed at, so a conversation shared is seen only by whoever may see that record. A place, a list or the app is about nothing in particular. */
 export function aboutOfTarget(target: AiTarget): string | undefined {
   switch (target.on) {
     case "record":
@@ -985,11 +985,6 @@ export function aboutOfTarget(target: AiTarget): string | undefined {
       return target.ids.length === 1 ? target.ids[0] : undefined;
     case "act":
       return target.id;
-    case "list":
-      return `list:${target.kind}`;
-    case "lens":
-    case "place":
-      return `place:${target.place}`;
     default:
       return undefined;
   }
@@ -1006,9 +1001,11 @@ export function answerWords(entry: AiInteraction): string {
 
 /** The interaction as its message keeps it: plain JSON, its context dropped first if it would be long. */
 function entryJson(entry: AiInteraction): string {
-  const { thread: _thread, ...kept } = entry;
+  // Who asked, by id and name only, and not the records a model was told of: a conversation may be shared.
+  const { thread: _thread, context: _context, by, ...rest } = entry;
+  const kept = { ...rest, by: { kind: by.kind, ...(by.id !== undefined ? { id: by.id } : {}), ...(by.name !== undefined ? { name: by.name } : {}) } };
   const whole = JSON.stringify(kept);
-  return whole.length <= 20_000 ? whole : JSON.stringify({ ...kept, context: undefined, offered: kept.offered.slice(0, 40) });
+  return whole.length <= 20_000 ? whole : JSON.stringify({ ...kept, offered: kept.offered.slice(0, 40) });
 }
 
 /**

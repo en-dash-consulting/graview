@@ -124,7 +124,7 @@ describe("every app keeps its conversations with the AI", () => {
   it("keeps a Better UI conversation in the design room, about the app", () => {
     const store = open(staffed(), people);
     store.apply(interactionTurn(store, entry("ai-ui", { ask: { kind: "section", said: "Make “Tasks” better: bigger" }, target: { on: "lens", place: "tasks" }, answer: undefined, offered: [{ id: "draft", type: "panel", label: "A new design" }] }))!, { author: samsAi });
-    const [ask, answer] = messagesIn(store.graph, DESIGN_ROOM, "place:tasks");
+    const [ask, answer] = messagesIn(store.graph, DESIGN_ROOM);
     expect(ask).toMatchObject({ door: "better", body: "Make “Tasks” better: bigger" });
     expect(answer!.body).toMatch(/A new design/);
   });
@@ -169,6 +169,32 @@ describe("a conversation with the AI is private by default", () => {
     store.apply(interactionTurn(store, entry("ai-one"))!, { author: samsAi });
     const [opener] = messagesIn(store.graph, ASKS_ROOM, "task:van");
     expect(() => store.apply({ name: KEEP_AI_TURN, args: { room: ASKS_ROOM, ask: "mine now", answer: "no", follows: opener!.id } }, { author: { kind: "agent", id: "ai", onBehalfOf: nora } })).toThrow();
+  });
+});
+
+describe("what the AI said is the AI's", () => {
+  it("is kept by the app's AI acting for somebody, never by a person or nobody", () => {
+    const store = open(staffed(), people);
+    const turn = interactionTurn(store, entry("ai-one"))!;
+    expect(() => store.apply(turn, { author: sam })).toThrow(/kept by the app's AI/);
+    expect(() => store.apply(turn, { author: { kind: "agent", id: "ai", onBehalfOf: { kind: "human" } } })).toThrow();
+    expect(messagesIn(store.graph, ASKS_ROOM, "task:van")).toHaveLength(0);
+  });
+
+  it("shared, is seen only by whoever may see what it is about", () => {
+    const secret = defineNode("secret", { fields: z.object({ label: z.string() }), plural: "Secrets" });
+    const app = defineApp({
+      name: "kept",
+      schema: createSchema([task, secret, ...installation.kinds]),
+      mutations: [addTask, ...installation.mutations] as never,
+      policy: installation.withPolicy({ grants: [{ roles: ["owner", "editor"], mutations: "*" }], sees: [{ roles: "*", kinds: ["task", "user"] }, { roles: ["editor"], kinds: ["secret"] }] }),
+    });
+    const store = open(app, [...people, { id: "secret:s", kind: "secret", label: "The plan" }]);
+    store.apply(interactionTurn(store, entry("ai-s", { target: { on: "record", id: "secret:s" }, targetLabel: "The plan" }))!, { author: samsAi });
+    const [opener] = messagesIn(store.graph, ASKS_ROOM, "secret:s");
+    store.apply({ name: SHARE_CONVERSATION, args: { id: opener!.id, with: "everyone" } }, { author: sam });
+    expect(messagesIn(store.seenBy(vic).graph, ASKS_ROOM, "secret:s")).toHaveLength(0);
+    expect(messagesIn(store.seenBy(sam).graph, ASKS_ROOM, "secret:s")).toHaveLength(2);
   });
 });
 
