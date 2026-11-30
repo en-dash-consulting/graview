@@ -135,6 +135,9 @@ export default defineConfig({
       "@graview/guest/worker": fileURLToPath(new URL("./packages/guest/src/worker/index.ts", import.meta.url)),
       "@graview/guest": src("guest"),
       "@graview/studio": src("studio"),
+      "@graview/hub/runtime/in-app": fileURLToPath(new URL("./packages/hub/src/runtime/in-app.ts", import.meta.url)),
+      "@graview/hub/runtime": fileURLToPath(new URL("./packages/hub/src/runtime/index.ts", import.meta.url)),
+      "@graview/hub": src("hub"),
       // The subpaths first, or the bare-name alias swallows them.
       "@graview/todo/ui": fileURLToPath(new URL("./apps/todo/src/ui/app.tsx", import.meta.url)),
       "@graview/todo/open": fileURLToPath(new URL("./apps/todo/src/open.ts", import.meta.url)),

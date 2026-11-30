@@ -1106,12 +1106,19 @@ export async function bundleSize(repo, entry, load = "all") {
   };
 }
 
+/**
+ * WHAT NO PAGE CARRIES, up front or later: the universe and its in-app end
+ * (`@graview/hub`) answer on a server, never in a page a person opens
+ * (Graview HQ feature:f-universe-catalog-and-find).
+ */
+export const NO_PAGE_CARRIES = ["@graview/hub"];
+
 /** Every budget, measured: what it is, what it may be, what it carries that it must not, and whether it is over. */
 export async function measureBudgets(repo, budgets = BUDGETS) {
   const measured = [];
   for (const budget of budgets) {
     const { packages, vendors, lazy, ...size } = await bundleSize(repo, budget.entry, budget.load ?? "all");
-    const carries = (budget.lacks ?? []).filter((name) => packages.includes(name) || vendors.includes(name));
+    const carries = [...(budget.lacks ?? []), ...NO_PAGE_CARRIES].filter((name) => packages.includes(name) || vendors.includes(name));
     // A package that must not wait for a chunk of its own: any module of it fetched later fails the budget.
     const defers = (budget.lazyLacks ?? []).filter((name) => lazy.includes(name));
     // Over its bytes, which a pull request that is not a batch only warns of (`budget-mode.mjs`), or carrying what it must not, which fails everywhere.

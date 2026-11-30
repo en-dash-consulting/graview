@@ -54,7 +54,7 @@ describe("the wire over a store the host holds", () => {
   it("answers every WIRE route from the host's own Store instance, with no adapter", async () => {
     const store = hostsOwnStore();
     let flushed = 0;
-    const handler = await createStoreHandler({ app, store, seatOf: () => keeper, flush: async () => void flushed++, where: "the host's ledger" });
+    const handler = await createStoreHandler({ app, store, seatOf: () => keeper, flush: async () => void flushed++, where: "the host's ledger", universe: () => ({}) });
     expect(handler.store).toBe(store);
     for (const route of WIRE) {
       const response = await handler.handle(

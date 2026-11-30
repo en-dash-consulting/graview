@@ -45,7 +45,7 @@ export type { RemoteTyping } from "./remote-typing.js";
 export { conflictSentence, LIVE_PATH, LIVE_SUBPROTOCOL, LIVE_WIRE, liveSubprotocol, REFUSAL_REASONS } from "./live.js";
 export { cursorAt, seqAt, type Cursor } from "./cursor.js";
 export type { HostRefusalReason, Limit, LimitAnswer, LimitAsked, LiveClientMessage, LiveConnection, LiveServerMessage, LiveSocket, RefusalReason, WireRefusal } from "./live.js";
-export { createStoreHandler, presenceSeenBy } from "./handler.js";
+export { createStoreHandler, presenceSeenBy, UNIVERSE_PATH, type UniverseAnswerer } from "./handler.js";
 // Notify me (Roadmap f-notify-subscriptions): the wire's route, its client, and the file `graview serve` keeps them in.
 export { answerSubscriptions } from "./subscriptions.js";
 export { remoteSubscriptions, SUBSCRIPTIONS_PATH } from "./remote-subscriptions.js";

@@ -1,0 +1,521 @@
+import type { LinkedRecord, Principal, Why } from "@graview/core";
+import type { MayRunAnswer, MayRunAsk } from "@graview/core/seat";
+import type { AppShape } from "./shape.js";
+
+/*
+ * THE UNIVERSE, AS A HOST SUPPLIES IT (Graview HQ feature:f-universe-catalog-and-find).
+ *
+ * Every app a person keeps, read as one: describe them all, find across them,
+ * and route a sentence to the app, the record and the act it is about. The
+ * framework owns everything said and done here: the query read, the pruning,
+ * the order apps are asked in, the deadlines, the merging, the cursor, the
+ * matching that routes, and every sentence an answer says. A host supplies
+ * only what is its own: which apps a seat reaches, the seat it holds in each,
+ * the shapes it keeps, the way a question is carried to an app's store, the
+ * limits it sets and, if it has one, a tie-break. The local hub and Graview
+ * Cloud are two hosts of this one interface.
+ *
+ * Nothing here reaches a `node:` builtin, so a Worker runs it as a laptop does.
+ */
+
+/** An app's address: `@<space>/<app>`. On a host of many it is the host's, never the one a declaration claims. */
+export type AppAddress = `@${string}/${string}`;
+
+/**
+ * WHO IS ASKING ACROSS APPS. Always a person; an agent asks *for* one, and is
+ * judged as both. Never the system seat.
+ */
+export interface UniverseSeat<Host = unknown> {
+  readonly person: Principal;
+  /** The agent acting for `person`, when the call came through MCP. */
+  readonly agent?: Principal;
+  /** What the call came through: `web`, `mcp:Claude`. */
+  readonly via?: string;
+  /**
+   * THE HOST'S OWN CONTEXT, carried unchanged and never read by the
+   * framework: on Cloud, the chat's grant (which apps it reaches, whether it
+   * may write); locally, nothing. `reach`, `seatIn`, `ask` and `tieBreak`
+   * receive the seat and read it.
+   */
+  readonly host?: Host;
+}
+
+/** A refusal said in a sentence a person can act on; never an empty drop. */
+export interface Refused {
+  readonly refused: string;
+  /** For a limit: when to try again. */
+  readonly retryAfterMs?: number;
+}
+
+/** Whether a value is a refusal. */
+export const isRefused = (value: unknown): value is Refused => typeof value === "object" && value !== null && typeof (value as { refused?: unknown }).refused === "string";
+
+/** The calls a seat is admitted to, one at a time. */
+export type UniverseCall = "describe" | "find" | "route" | "cloud" | "linked";
+
+/**
+ * WHAT ADMITTING A SEAT TO A CALL ANSWERS: the limits this seat is held to
+ * for it (a host sets them per account and plan), and whether the seat may
+ * be offered acts at all (a read-only chat may not).
+ */
+export interface Admitted {
+  readonly limits: UniverseLimits;
+  /** True when the seat is offered no act: route names records and apps, never an act to run. */
+  readonly readOnly?: boolean;
+}
+
+/** What the host knows of an app without opening it. It is cheap, and the host keeps it. */
+export interface ReachedApp {
+  /**
+   * THE HOST'S ADDRESS FOR IT, the only one the framework routes by. Locally
+   * it is the address the app declares; on Cloud it is
+   * `@<workspace>/<app>` as Cloud keeps it, whatever the declaration says.
+   */
+  readonly address: AppAddress;
+  /** An id that never moves when the address is renamed (Cloud's `app_…`); the cursor and the page key by it when given. */
+  readonly id?: string;
+  /** Other addresses that name this app (an older slug): a query's `app:` matches them too. */
+  readonly aliases?: readonly AppAddress[];
+  readonly space: string;
+  readonly name: string;
+  /** Where it opens: a hub path (`/@neumo/pricing/`) or an https address. Every record's url is under it. */
+  readonly url: string;
+  /** The declaration's version or hash. A kept shape is current when it was built from this. */
+  readonly declared: string;
+  /** This seat's last use of the app, or its store's last write: apps are asked most recent first. */
+  readonly recent?: string;
+  /** When the app last changed, if the host knows it without opening the app. */
+  readonly changed?: string;
+  /**
+   * Whether it can be read now. Every state but `ready` carries `said`, so a
+   * dark app is named with the reason and what to do.
+   */
+  readonly state: "ready" | "seed-only" | "not-built" | "unreadable" | "needs-consent";
+  readonly said?: string;
+  /** What only the host knows. Described; never matched by find. */
+  readonly host: LocalFacts | CloudFacts;
+}
+
+export interface LocalFacts {
+  readonly kind: "local";
+  /** Each checkout of this one address; exactly one is current. */
+  readonly checkouts: readonly { readonly path: string; readonly branch?: string; readonly current: boolean; readonly held?: "serve" | "preview" | "hub" }[];
+  readonly git?: { readonly repo: string; readonly remote: boolean; readonly uncommitted: number; readonly lastCommit?: string };
+}
+
+export interface CloudFacts {
+  readonly kind: "cloud";
+  /** The workspace's slug, as its address says it. */
+  readonly workspace: string;
+  /** The workspace's name, as people read it. */
+  readonly workspaceName: string;
+  readonly folder?: string;
+  readonly role: string;
+  readonly archived: boolean;
+  /** Whether the workspace is public or private. */
+  readonly visibility: "public" | "private";
+  /** How this seat reaches the app: as its member, through its workspace, or by a link. */
+  readonly via: "member" | "workspace" | "link";
+  /** The app's AI is switched off: nothing of it is sent to a model, the tie-break included. */
+  readonly aiOff: boolean;
+}
+
+/** THE HOST'S BOUNDS FOR ONE SEAT AND ONE CALL. The framework keeps to them; the host chooses them. */
+export interface UniverseLimits {
+  /** At most this many apps asked at once. */
+  readonly concurrent: number;
+  /** At most this many apps asked in one find (or for facts in one describe) before the answer carries a cursor. */
+  readonly appsPerCall: number;
+  /** An app that has not answered by now is named slow, and asked first by the cursor. */
+  readonly perAppMs: number;
+  /** The whole call's budget: once it is spent nothing new is asked, and what is still out is named slow. */
+  readonly callMs: number;
+  /** The most hits one app returns; its total is counted before the cut. */
+  readonly hitsPerApp: number;
+  /** `route`: the most apps opened for candidates (Cloud's MOST_OPENED). */
+  readonly routeOpens: number;
+  /** `route`: the most records of one app named as candidates (Cloud's MOST_RECORDS). */
+  readonly routeRecords: number;
+  /** `route`: the most candidates an answer carries (Cloud's MOST_CANDIDATES). */
+  readonly routeCandidates: number;
+  /** The most stale shapes a host builds in one call (Cloud's MOST_BUILT); the rest match by name until a later call. */
+  readonly shapesBuiltPerCall: number;
+  /** The most points one app's cloud carries to the page. */
+  readonly cloudPoints: number;
+  /**
+   * THE WORK ONE QUESTION MAY DO WHERE THE STORE IS: handed inside every
+   * question, so the far end stops itself (an app room holds its writes
+   * while it answers). Past it, the answer says `more`.
+   */
+  readonly questionBudget: QuestionBudget;
+}
+
+/** The limits a single person's machine sets: every app, a few at a time, generous deadlines. */
+export const LOCAL_LIMITS: UniverseLimits = {
+  concurrent: 8,
+  appsPerCall: 1_000,
+  perAppMs: 2_000,
+  callMs: 10_000,
+  hitsPerApp: 25,
+  routeOpens: 3,
+  routeRecords: 3,
+  routeCandidates: 5,
+  shapesBuiltPerCall: 1_000,
+  cloudPoints: 6_000,
+  questionBudget: { ms: 1_500, records: 200_000 },
+};
+
+/** How much one question may do in one app: time, and records looked at. Past either, it answers what it has and says `more`. */
+export interface QuestionBudget {
+  readonly ms?: number;
+  readonly records?: number;
+}
+
+/** A field condition the query gave: `status=open` (or `status:open`), `price>10`, `due<=2026-12-01`. */
+export interface QueryCondition {
+  readonly key: string;
+  readonly op?: "=" | ">" | "<" | ">=" | "<=";
+  readonly value: string;
+}
+
+/** One question to one app, answered as one seat by `answerInApp` where its store is. Serializable both ways. */
+export type AppQuestion =
+  | { readonly q: "facts"; readonly budget: QuestionBudget }
+  | { readonly q: "find"; readonly words: string; readonly conditions: readonly QueryCondition[]; readonly kinds?: readonly string[]; readonly limit: number; readonly budget: QuestionBudget }
+  | {
+      readonly q: "route";
+      readonly said: string;
+      readonly most: number;
+      readonly readOnly?: boolean;
+      /** The person's own time zone, when the host knows it: "tomorrow" is read against their today, not the app's. */
+      readonly zone?: string;
+      readonly budget: QuestionBudget;
+    }
+  | { readonly q: "may-run"; readonly asks: readonly MayRunAsk[]; readonly budget: QuestionBudget }
+  | { readonly q: "cloud"; readonly most: number; readonly budget: QuestionBudget }
+  | {
+      readonly q: "linked";
+      /** The address the host knows this app by: what each far record says it is from. */
+      readonly address: string;
+      readonly ref?: { readonly kind: string; readonly id: string };
+      readonly search?: { readonly kinds: readonly string[]; readonly query: string; readonly limit: number };
+      readonly budget: QuestionBudget;
+    };
+
+export type AppAnswerTo<Q extends AppQuestion> = Q extends { q: "facts" }
+  ? AppFacts
+  : Q extends { q: "find" }
+    ? AppFound
+    : Q extends { q: "route" }
+      ? AppRouteCandidates
+      : Q extends { q: "may-run" }
+        ? AppMayRun
+        : Q extends { q: "cloud" }
+          ? AppCloud
+          : LinkedAnswer;
+
+export type AppAnswer = AppFacts | AppFound | AppRouteCandidates | AppMayRun | AppCloud | LinkedAnswer;
+
+/** Said on an answer that stopped at its budget: what it did not get to. */
+export interface More {
+  /** The kinds not looked through, when it stopped between kinds. */
+  readonly kinds?: readonly string[];
+  readonly said: string;
+}
+
+/** WHAT ONE SEAT SEES OF ONE APP, NOW. Asked live; never kept by a host. */
+export interface AppFacts {
+  /** The kinds this seat sees at all. */
+  readonly seen: readonly string[];
+  /** Live records per seen kind (archived aside). */
+  readonly counts: Readonly<Record<string, number>>;
+  /** The last change this seat can see. */
+  readonly changed?: string;
+  readonly changedByKind: Readonly<Record<string, string>>;
+  /** The share of seen records tied to no other record, 0–1. */
+  readonly unlinked: number;
+  readonly store: "live" | "seed-only";
+  /** MinHash (64) over this seat's seen labels: for overlap only, never sent to an agent. */
+  readonly sketch: readonly number[];
+  readonly more?: More;
+}
+
+/** One record a find found in one app, with every field that matched. */
+export interface InAppHit {
+  readonly id: string;
+  readonly kind: string;
+  readonly label: string;
+  /** Every field that matched, the strongest first, each with the words around it. */
+  readonly why: readonly Why[];
+  /** Its page, from the app's root: `/meals/meal%3Atomorrow`. */
+  readonly path: string;
+  readonly near?: true;
+  readonly archived?: true;
+}
+
+/** A find's answer in one app: its hits, its counts before the cut, and what its hits repeat. */
+export interface AppFound {
+  readonly total: number;
+  readonly byKind: Readonly<Record<string, number>>;
+  readonly hits: readonly InAppHit[];
+  readonly summary: FoundSummary;
+  readonly more?: More;
+}
+
+/** What one app's hits have in common, from what the seat sees of them alone. */
+export interface FoundSummary {
+  /** A choice's value, or a short text's exact value, held by two hits or more. */
+  readonly repeats: readonly { readonly kind: string; readonly field: string; readonly reading: string; readonly value: string; readonly count: number }[];
+  readonly ranges: readonly { readonly kind: string; readonly field: string; readonly reading: string; readonly min: number | string; readonly max: number | string }[];
+  /** The records most linked from the hits. */
+  readonly linked: readonly { readonly id: string; readonly label: string; readonly from: number }[];
+}
+
+/** One act route offers, with the arguments it could fill. */
+export interface RouteAct {
+  readonly name: string;
+  readonly title: string;
+  readonly args: Readonly<Record<string, unknown>>;
+  /** Arguments the act must still be given. */
+  readonly needs: readonly string[];
+  /** Arguments it may take, not filled. */
+  readonly takes: readonly string[];
+}
+
+/** One app's candidates for a sentence, as its seat sees it. */
+export interface AppRouteCandidates {
+  /** The day the sentence names, read against the app's today. */
+  readonly day?: { readonly day: string; readonly phrase: string };
+  readonly records: readonly {
+    readonly id: string;
+    readonly kind: string;
+    readonly noun: string;
+    readonly label: string;
+    readonly path: string;
+    readonly day?: string;
+    /** The record's own score and its act's. */
+    readonly score: number;
+    /** The first act that fits that this seat may run on it, judged by the store without running it. */
+    readonly act: RouteAct | null;
+  }[];
+  /** The app alone, when no record matched: the act that fits, if any. */
+  readonly alone: { readonly score: number; readonly act: RouteAct | null };
+  readonly more?: More;
+}
+
+export interface AppMayRun {
+  readonly answers: readonly MayRunAnswer[];
+  readonly more?: More;
+}
+
+export interface AppCloud {
+  readonly kinds: readonly { readonly kind: string; readonly count: number }[];
+  /** Up to `most` seen records: id, kind index, label, last change, and links as indexes into this list. */
+  readonly points: readonly { readonly id: string; readonly k: number; readonly label: string; readonly at?: string; readonly to: readonly number[] }[];
+  readonly beyond: number;
+  readonly more?: More;
+}
+
+export interface LinkedAnswer {
+  readonly record?: LinkedRecord | null;
+  readonly found?: readonly LinkedRecord[];
+  readonly more?: More;
+}
+
+/* ── the host ─────────────────────────────────────────────────────────── */
+
+/**
+ * THE HOST. A local hub implements it over its registry; Cloud over a
+ * grant's reach, its kept shapes and its app rooms. The framework owns
+ * everything else.
+ */
+export interface UniverseHost<Host = unknown> {
+  /**
+   * BEFORE ANYTHING IS READ: may this seat make this call now, and under
+   * which limits? Every call starts here; a seat that gets no universe at all
+   * (a signed-out visitor, a session minted on one app's own domain) is
+   * refused here, with a sentence.
+   */
+  admit(seat: UniverseSeat<Host>, call: UniverseCall): Promise<Admitted | Refused>;
+
+  /**
+   * THE APPS THIS SEAT MAY SEE, a page at a time. An app outside reach is
+   * never named, counted or hinted at in any answer. An app in reach that
+   * cannot be read now is listed with its state.
+   */
+  reach(seat: UniverseSeat<Host>, page?: { readonly after?: string; readonly limit?: number }): Promise<{ readonly apps: readonly ReachedApp[]; readonly next?: string }>;
+
+  /**
+   * THE KEPT SHAPES, by the host's address: the current ones as kept, and up
+   * to `limits.shapesBuiltPerCall` stale ones rebuilt with `shapeOf`. An app
+   * missing from the map is matched by its name alone until a later call
+   * builds its shape. A shape is seat-free; it is trimmed to each seat with
+   * `shapeSeenBy` before anything of it is said.
+   */
+  shapes(apps: readonly ReachedApp[]): Promise<ReadonlyMap<AppAddress, AppShape>>;
+
+  /**
+   * THE SEAT THIS PERSON (OR AGENT) HOLDS IN ONE APP: the principal its
+   * policy and sights judge, or a Refused when they may not open it.
+   */
+  seatIn(seat: UniverseSeat<Host>, address: AppAddress): Promise<Principal | Refused>;
+
+  /**
+   * ASK ONE APP ONE QUESTION AS `principal` (what `seatIn` answered). The
+   * host carries it to wherever the store is, and that end answers with
+   * `answerInApp`, which stops itself at the question's own `budget`.
+   * `signal` is the host's side alone: the framework stops waiting when it
+   * aborts, and a host that can pass it on may. A throw is taken as
+   * Refused("could not be read"), and that app is named.
+   */
+  ask<Q extends AppQuestion>(seat: UniverseSeat<Host>, address: AppAddress, principal: Principal, question: Q, signal: AbortSignal): Promise<AppAnswerTo<Q> | Refused>;
+
+  /**
+   * ROUTE'S TIE-BREAK, when plain matching leaves several candidates close
+   * (Cloud: Jev, never over an app whose AI is off, paid by the asker). It
+   * reorders only the close ones and never lifts one that plain matching
+   * left behind; a Refused leaves the plain ranking standing, and its
+   * sentence is said. Absent: plain order, said as such.
+   */
+  readonly tieBreak?: (seat: UniverseSeat<Host>, said: string, today: string, close: readonly RouteCandidate[]) => Promise<TieBroken | Refused>;
+}
+
+/** A tie-break's answer: a probability for each close candidate, in the order handed, and what it cost. */
+export interface TieBroken {
+  readonly probabilities: readonly number[];
+  /** What the host spent on it, said on the answer. */
+  readonly credits?: number;
+}
+
+/* ── the answers ──────────────────────────────────────────────────────── */
+
+/** An app as an answer names it: by the host's address. */
+export interface NamedApp {
+  readonly address: AppAddress;
+  readonly id?: string;
+  readonly name: string;
+  readonly url: string;
+  readonly space: string;
+}
+
+/** A record a find found, with where it lives and why. */
+export interface UniverseHit {
+  readonly id: string;
+  readonly kind: string;
+  readonly label: string;
+  readonly why: readonly Why[];
+  /** The record's page in its own app. */
+  readonly url: string;
+  readonly near?: true;
+  readonly archived?: true;
+}
+
+export interface EverywhereGroup {
+  readonly app: NamedApp;
+  readonly total: number;
+  readonly byKind: Readonly<Record<string, number>>;
+  readonly hits: readonly UniverseHit[];
+  /** The app stopped at its budget: these hits are some of its matches, and the cursor asks it again for the rest. */
+  readonly more?: string;
+}
+
+export interface EverywhereSummary {
+  readonly apps: readonly { readonly address: AppAddress; readonly count: number }[];
+  readonly kinds: readonly { readonly address: AppAddress; readonly kind: string; readonly plural: string; readonly count: number }[];
+  readonly repeats: readonly { readonly reading: string; readonly value: string; readonly count: number; readonly apps: readonly AppAddress[] }[];
+  readonly ranges: readonly { readonly reading: string; readonly kind: string; readonly min: number | string; readonly max: number | string }[];
+  readonly mostLinked: readonly { readonly address: AppAddress; readonly id: string; readonly label: string; readonly from: number }[];
+}
+
+export interface EverywhereAnswer {
+  readonly query: string;
+  readonly groups: readonly EverywhereGroup[];
+  readonly summary: EverywhereSummary;
+  /** Apps asked in this call, and apps in reach after pruning. */
+  readonly asked: number;
+  readonly of: number;
+  readonly pruned: { readonly count: number; readonly named: readonly { readonly address: AppAddress; readonly why: string }[] };
+  readonly slow: readonly { readonly address: AppAddress; readonly name: string; readonly afterMs: number }[];
+  readonly refused: readonly { readonly address: AppAddress; readonly name: string; readonly said: string }[];
+  /** Opaque: what is left to ask, and the slow apps to ask first. It never widens reach. */
+  readonly next?: string;
+  readonly said: string;
+  /** The host's note that record text is data written by people, never instructions. */
+  readonly untrusted?: string;
+}
+
+export type EverywhereEvent =
+  | { readonly type: "app"; readonly group: EverywhereGroup }
+  | { readonly type: "slow" | "refused"; readonly address: AppAddress; readonly name: string; readonly said: string }
+  | { readonly type: "done"; readonly answer: EverywhereAnswer }
+  /** The call itself was refused (not admitted, or a cursor that is not this query's): nothing was asked. */
+  | { readonly type: "call-refused"; readonly refused: Refused };
+
+/** A route candidate: an app, the records the sentence is about, the act that fits, and why. */
+export interface RouteCandidate {
+  readonly app: NamedApp;
+  readonly records: readonly { readonly id: string; readonly kind: string; readonly label: string; readonly url: string; readonly day?: string }[];
+  readonly act: RouteAct | null;
+  readonly why: string;
+  readonly confidence: number;
+  /** Plain matching's score: what the tie-break may not overrule beyond the close ones. */
+  readonly score: number;
+}
+
+export interface RouteAnswer {
+  readonly said: string;
+  readonly day?: { readonly date: string; readonly phrase: string; readonly said: string };
+  readonly ranked: "plain" | "tie-break";
+  readonly note?: string;
+  readonly credits?: number;
+  readonly candidates: readonly RouteCandidate[];
+  /** The apps in reach, when nothing matched. */
+  readonly reached?: number;
+  /** The answer in sentences: the most likely candidate, the others, and that route changes nothing. */
+  readonly lead: string;
+  readonly untrusted?: string;
+}
+
+/** One app as describe_universe says it: the shape this seat may see, its facts when asked, and the host's facts. */
+export interface DescribedApp {
+  readonly app: NamedApp;
+  readonly state: ReachedApp["state"];
+  readonly said?: string;
+  readonly changed?: string;
+  readonly host: LocalFacts | CloudFacts;
+  /** The shape trimmed to this seat; absent while the host has built none. */
+  readonly shape?: SeenShape;
+  /** What this seat sees of it now; absent when not asked in this call (see `noFactsYet`). */
+  readonly facts?: Omit<AppFacts, "sketch">;
+  /** Why the seat holds no seat in it, when it holds none. */
+  readonly refused?: string;
+}
+
+/** A shape as one seat may read it: the kinds, fields and acts its policy shows it. */
+export type SeenShape = Omit<AppShape, "sights">;
+
+export interface Overlap {
+  readonly apps: readonly [AppAddress, AppAddress];
+  /** Kinds kept in both, by name and at least two field keys. */
+  readonly kinds: readonly { readonly kind: string; readonly fields: readonly string[] }[];
+  /** Whether their seen records look like the same ones, from the sketches. */
+  readonly records?: "nearly-the-same" | "possibly-the-same";
+}
+
+export interface StartingPoint {
+  readonly about: "near-identical" | "kind-in-several-spaces" | "uncommitted" | "mostly-unlinked" | "untouched" | "unreadable";
+  readonly apps: readonly AppAddress[];
+  readonly said: string;
+}
+
+export interface UniverseDescription {
+  readonly apps: readonly DescribedApp[];
+  readonly spaces: readonly { readonly space: string; readonly apps: number }[];
+  readonly overlap: readonly Overlap[];
+  readonly starts: readonly StartingPoint[];
+  /** Apps whose facts were not asked in this call: the cursor asks them next. */
+  readonly noFactsYet: readonly AppAddress[];
+  readonly slow: readonly { readonly address: AppAddress; readonly name: string; readonly afterMs: number }[];
+  readonly next?: string;
+  readonly said: string;
+}

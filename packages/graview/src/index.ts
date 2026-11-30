@@ -1,3 +1,4 @@
+import type { UniverseAnswerer } from "@graview/ship/runtime";
 import { fileURLToPath } from "node:url";
 import { main as core, USAGE as CORE_USAGE } from "@graview/core/cli";
 
@@ -20,13 +21,30 @@ import { main as core, USAGE as CORE_USAGE } from "@graview/core/cli";
  * check` should not load an HTTP server, and a bundler that ever sees this
  * file should not be asked to follow better-sqlite3.
  */
+/**
+ * THE UNIVERSE'S IN-APP END, handed to `serve` and `preview` (Graview HQ
+ * feature:f-universe-catalog-and-find): `POST /graview/universe` answers one
+ * question as the asking seat, so a local hub reads a store they hold
+ * through them. Ship does not import the hub; the tool joins them.
+ */
+async function universeAnswerer(): Promise<UniverseAnswerer | undefined> {
+  try {
+    const { answerInApp } = await import("@graview/hub/runtime/in-app");
+    return (store, app, seat, question) => answerInApp(store, app, seat, question as Parameters<typeof answerInApp>[3]);
+  } catch {
+    // A checkout whose hub is not built still serves; it answers no universe question.
+    return undefined;
+  }
+}
+
 export async function main(given: readonly string[]): Promise<number> {
   // `pnpm graview -- create …` hands the separator on; it is the package manager's, not a command.
   const argv = given[0] === "--" ? given.slice(1) : given;
   const [command, ...rest] = argv;
   if (command === "serve") {
     const { serve } = await import("@graview/ship/cli");
-    return serve(rest);
+    const universe = await universeAnswerer();
+    return serve(rest, universe ? { universe } : {});
   }
   if (command === "preview" || command === "shots") {
     // The page they serve is built into this package (`dist/preview/`, by scripts/build-preview-page.mjs): it is the tool's to carry, not a product's dependency's.
@@ -35,7 +53,8 @@ export async function main(given: readonly string[]): Promise<number> {
     // The opening screen's renderer rides beside the page (`@graview/pages/splash`, bundled there), so the tool depends on no face to draw it.
     const { splashHtml, splashPage } = (await import(new URL("./preview/splash.js", import.meta.url).href)) as { splashHtml: NonNullable<Parameters<typeof preview>[1]["splash"]>; splashPage: NonNullable<Parameters<typeof preview>[1]["splashPage"]> };
     if (command === "shots") return shots(rest, { page, splash: splashHtml, splashPage });
-    return preview(rest, { page, splash: splashHtml, splashPage });
+    const universe = await universeAnswerer();
+    return preview(rest, { page, splash: splashHtml, splashPage, ...(universe ? { universe } : {}) });
   }
   if (command === "sync-seed") {
     const { syncSeed } = await import("@graview/ship/cli");

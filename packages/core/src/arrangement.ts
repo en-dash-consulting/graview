@@ -47,7 +47,20 @@ export interface Sort {
 export interface Condition {
   readonly key: string;
   readonly value: string;
+  /**
+   * A COMPARISON (`price>500`, `due<=2026-12-01`): the field's value is held
+   * against `value` as a number on a number field, by its day on a date,
+   * and as text otherwise. Absent, `value` is matched as it always was.
+   */
+  readonly op?: ConditionOp;
 }
+
+/** How a condition compares a field with its value; `=` is read as plain `key:value`. */
+export type ConditionOp = "=" | ">" | "<" | ">=" | "<=";
+
+/** Whether `a` stands to `b` as `op` says. */
+const compares = (a: number | string, op: ConditionOp, b: number | string): boolean =>
+  op === ">" ? a > b : op === "<" ? a < b : op === ">=" ? a >= b : op === "<=" ? a <= b : a === b;
 
 /** How wide a date group is. A year and a decade are what a catalog of thirty years reads by. */
 export type DateBucket = "day" | "week" | "month" | "year" | "decade";
@@ -443,6 +456,7 @@ export function conditionHolds(ctx: ArrangeContext, node: ArrangeNode, condition
     }
   }
   const shape = (definition?.fields.shape ?? {}) as Record<string, unknown>;
+  if (condition.op && condition.op !== "=") return comparedHolds(ctx, node, condition, condition.op, shape);
   // Last changed or made (`touched.ts`): on the day it was, on the app's clock; a record from before they were kept, on none.
   if (TOUCHED_MOMENTS.includes(condition.key)) {
     const [op, date] = condition.value.split(":");
@@ -481,4 +495,25 @@ export function conditionHolds(ctx: ArrangeContext, node: ArrangeNode, condition
   if (condition.value === "*") return ends.length > 0;
   if (condition.value === "none") return ends.length === 0;
   return ends.some((end) => end.id === condition.value);
+}
+
+/** A field compared with a value: a number as a number, a day by its day, anything else as text; a field with no value holds no comparison. */
+function comparedHolds(ctx: ArrangeContext, node: ArrangeNode, condition: Condition, op: ConditionOp, shape: Record<string, unknown>): boolean {
+  if (TOUCHED_MOMENTS.includes(condition.key)) {
+    const day = touchedDay(node, condition.key, ctx.timeZone);
+    return day !== undefined && compares(day, op, condition.value.slice(0, 10));
+  }
+  if (!(condition.key in shape)) return false;
+  const value = dateOn(fields(node), condition.key, ctx.today ?? isoToday(ctx.timeZone));
+  const type = fieldType(shape[condition.key]);
+  if (type === "number") {
+    const bound = Number(condition.value);
+    return typeof value === "number" && Number.isFinite(bound) && compares(value, op, bound);
+  }
+  if (type === "date") return typeof value === "string" && compares(value.slice(0, 10), op, condition.value.slice(0, 10));
+  if (typeof value === "number") {
+    const bound = Number(condition.value);
+    return Number.isFinite(bound) && compares(value, op, bound);
+  }
+  return typeof value === "string" && value !== "" && compares(value, op, condition.value);
 }

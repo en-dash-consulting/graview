@@ -116,6 +116,9 @@ import { cursorAt, seqAt } from "./cursor.js";
  * host adds (who a bearer token is, which tenant, how much) goes in
  * `seatOf` and around these routes, never inside them.
  */
+/** Where a serving app answers one universe question. */
+export const UNIVERSE_PATH = "/graview/universe";
+
 export const WIRE = [
   { method: "GET", path: "/graview/state", says: "the graph, the log, the stored version and the modules on" },
   { method: "POST", path: "/graview/ops", says: "calls in, the ops they produced out — or `undo`, batches to take back; a `batch` the asking seat already landed is answered with the ops it made, and one that is somebody else's or not `batch:<tag>:<n>` is refused `invalid`; 409 with the policy's sentence and a `reason` when refused, 429 with `Retry-After` when the host is busy, 503 with the reason `unavailable` when it takes no changes for a while" },
@@ -129,6 +132,7 @@ export const WIRE = [
   { method: "GET", path: TOLD_PATH, says: "what people told Graview (`Telling`, `@graview/core/told`) the asking seat may read: whoever keeps the app every one, anybody else their own and the others' that worked where two people agree, only those about records the seat sees; POST `{ telling }` keeps one, its author the session's (201, 202 for a visitor); PATCH /<id> `{ change }` its outcome, rating and what it should have done (its teller), pinned or excluded (an owner); DELETE /<id> (its teller or an owner, 204); 410 where the host keeps none" },
   { method: "GET", path: FRICTION_PATH, says: "the asking seat's own friction (what it searched for and found nothing, asked and was not answered, pressed and was refused) and the counts across people, never who; POST `{ event }` keeps one, its author the session's, never the body's: 201, 202 for a visitor (never kept), 400 for what is not one of the four, 413 over 2 KB, 429 with `Retry-After` past the rate, 410 where the host keeps none" },
   { method: "GET", path: VIEWS_PATH, says: "the views the asking seat may tidy from the place menu: what is hidden, what was deleted in the last thirty days, and `may`; POST `{ hide | show | remove | restore: name }` for a script view the host keeps, `{ lens: set-lens-hidden | set-lens-export | remove-lens }` for a declared lens (set-lens-hidden and set-lens-export on a kind for its list) where the host writes the declaration; answered with the state after it, 403 with a sentence where the seat may not" },
+  { method: "POST", path: UNIVERSE_PATH, says: "one question of the universe (`@graview/hub/runtime`'s AppQuestion: facts, find, route, may-run, cloud or linked) answered as the asking seat, inside the question's own budget; 410 where the host answers none, 400 with a sentence for a question it cannot read, 403 for the system seat" },
   { method: "GET", path: LIVE_PATH, says: "the live wire: a WebSocket of hello/welcome, call/undo/ack/refused/conflict/busy, ops and presence, declaration and reload; 426 to a plain request" },
 ] as const;
 
@@ -144,6 +148,15 @@ interface HandlerOptions<S extends AnySchema> {
    * verifies a token with `crypto.subtle`.
    */
   readonly seatOf?: (request: Request) => Principal | Promise<Principal>;
+  /**
+   * THE UNIVERSE'S IN-APP END (Graview HQ feature:f-universe-catalog-and-find):
+   * `POST /graview/universe` takes one question and answers it as the asking
+   * seat over this store, so a local hub reads a store a running `serve` or
+   * `preview` holds through it, and a host's room mounts the same route. The
+   * answerer is `@graview/hub/runtime/in-app`'s `answerInApp`, handed in by
+   * whoever serves (ship does not import it). Absent, the route answers 404.
+   */
+  readonly universe?: UniverseAnswerer;
   /**
    * WHAT THE CALLS CAME THROUGH (FR-52): the host's word, recorded as `via`
    * on every op a request or a socket makes — `web`, `api`, `mcp:Claude`.
@@ -327,6 +340,9 @@ interface HandlerOptions<S extends AnySchema> {
  * adapter, the handler opens it again itself with `openStore`, which
  * migrates what is stored.
  */
+/** One universe question answered as a seat over a store: what `HandlerOptions.universe` is handed. */
+export type UniverseAnswerer = (store: Store<AnySchema>, app: GraviewApp<AnySchema>, seat: Principal, question: unknown) => unknown;
+
 export interface DeclarationChange {
   readonly app: GraviewApp<AnySchema>;
   readonly store?: Store<AnySchema>;
@@ -780,6 +796,20 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
       const seq = seqAt(url.searchParams.get("seq") ?? -1);
       if (seq === undefined) return send(400, { error: "seq is a cursor this server gave: a welcome's, an ack's or an ops message's seq.", reason: "invalid" });
       return answered(serving.protocol.since(seq, await asked("api")));
+    }
+
+    if (url.pathname === UNIVERSE_PATH) {
+      if (!options.universe) return send(410, { refused: "This host answers no universe question." });
+      if (request.method !== "POST") return send(405, { refused: "A universe question is POSTed." });
+      const asking = await seat();
+      // The system seat reads every record; across apps a question is always somebody's.
+      if (asking.kind === "system" && !asking.onBehalfOf) return send(403, { refused: "A universe question is asked as a person, never the system seat." });
+      try {
+        const question = await read(request);
+        return send(200, options.universe(serving.store as unknown as Store<AnySchema>, serving.app as unknown as GraviewApp<AnySchema>, asking, question));
+      } catch (error) {
+        return send(400, { refused: error instanceof Error ? error.message : "That question could not be read." });
+      }
     }
 
     if (url.pathname === "/graview/who") return send(200, { who: wire.whoFor(await seat(), alive()) });

@@ -1,3 +1,4 @@
+import type { UniverseAnswerer } from "./handler.js";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { extname, join, normalize, resolve, sep } from "node:path";
 import { createMemoryAdapter, memoryViews, placeSlug, type AnySchema, type GraviewApp, type LensTidyEdit, type PersistenceAdapter, type Principal, type RemovedView, type Store } from "@graview/core";
@@ -61,6 +62,8 @@ export interface PreviewOptions {
    * without it: anyone who could reach the preview could sit in any seat.
    */
   readonly trustSeatHeaders?: boolean;
+  /** The universe's in-app end, answering `POST /graview/universe` as the asking seat (`HandlerOptions.universe`). */
+  readonly universe?: UniverseAnswerer;
   /**
    * The document's connections (`connections.<name>`), run beside the store
    * with these options — where their state is kept, a host's token — or not
@@ -326,6 +329,7 @@ export async function servePreview(options: PreviewOptions): Promise<Preview> {
   const served = await serveStore({
     app: app as never,
     adapter: (options.adapter ?? createMemoryAdapter()) as never,
+    ...(options.universe ? { universe: options.universe } : {}),
     ...(options.seed ? { seed: options.seed } : {}),
     ...(options.openTail !== undefined ? { openTail: options.openTail } : {}),
     port: options.port ?? 0,
