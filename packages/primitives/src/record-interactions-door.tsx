@@ -1,3 +1,4 @@
+import { keepTalk } from "./ai-keeping.js";
 import type { AiInteraction } from "@graview/core/catalog";
 import { retryingImport } from "@graview/core/retry";
 import { lazyModule, useAiDeskState, useGraview } from "@graview/react/provider";
@@ -29,6 +30,7 @@ function about(entry: AiInteraction, id: string, written: (batch: string) => rea
 
 export function RecordInteractionsDoor({ id, style, headingStyle, className }: { readonly id: string; readonly style?: CSSProperties; readonly headingStyle?: CSSProperties; readonly className?: string }) {
   const { ai, aiDesk, store } = useGraview();
+  keepTalk(aiDesk);
   const { entries } = useAiDeskState(aiDesk);
   const off = ai.off === true;
   useEffect(() => {

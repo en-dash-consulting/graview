@@ -25,7 +25,7 @@ import { memorySubscriptions, openingOf, sayIn, tellTheWatchWhatIsUnseen, type D
 import { NO_AI, type AffordanceProvider, type HostAi } from "@graview/tools/frame";
 import { honorSetting, loadSetting, rememberSetting, type ReaderMemory } from "./settings.js";
 import { createSeatTalk, type ComposeChangeHost, type DraftChangeHost, type KeepLensHost, type ProposeChangeHost, type SeatTalk } from "./seat-talk.js";
-import { createAiDesk, type AiDesk } from "./ai-desk.js";
+import { createAiDesk, type AiDesk, type AiDeskGraph } from "./ai-desk.js";
 import { PRESENCE_SETTINGS, tabSession, usePresenceState, type AiPresence } from "./presence.js";
 import { useActivityState, type ActivityMark, type Attention } from "./activity.js";
 import type { ViewState } from "@graview/layout/view";
@@ -504,6 +504,8 @@ export function useViewMode(): ViewMode {
  * app pays before it has decided it has users.
  */
 const ANONYMOUS: Principal = { kind: "human" };
+/** The name the app's AI says what it said by, in a conversation kept in the graph: the name it stands among who is here by. */
+const AI_SAID_AS = "Graview";
 const NO_SEATS: readonly Seat[] = [];
 const NO_PEOPLE: readonly Person[] = [];
 const NO_SETTINGS: readonly SettingDeclaration[] = [];
@@ -977,7 +979,16 @@ export function GraviewProvider<S extends AnySchema>({
   const [actsDoor, registerActsDoor] = useState<ActsDoor | null>(null);
   /* One conversation per app: an outer provider's when this one is drawn inside it (the routed face in an embed). */
   const outer = useContext(GraviewContext);
-  const [seatTalk] = useState<SeatTalk>(() => outer?.seatTalk ?? createSeatTalk(brand?.name ?? given.schema.kinds.join(",")));
+  /* Its finished turns kept in the app's graph, and read back when it opens empty (feature:f-conversations-in-the-graph). */
+  const deskOf = useRef<AiDesk | null>(null);
+  const [seatTalk] = useState<SeatTalk>(
+    () =>
+      outer?.seatTalk ??
+      createSeatTalk(brand?.name ?? given.schema.kinds.join(","), {
+        keep: (turn) => deskOf.current?.keepSeatTurn(turn),
+        restore: () => deskOf.current?.seatTurns() ?? Promise.resolve([]),
+      }),
+  );
   /*
    * AI OFF IS NO AI AT ALL: a host that says `off` is handed nothing else to
    * any surface, so no model is asked and every AI part reads it as hidden.
@@ -988,7 +999,10 @@ export function GraviewProvider<S extends AnySchema>({
   /* One desk per app, like the conversation: the host's store of entries read as it is now. */
   const aiHost = useRef(ai.interactions);
   aiHost.current = ai.interactions;
-  const [aiDesk] = useState<AiDesk>(() => outer?.aiDesk ?? createAiDesk(() => aiHost.current));
+  /* Where the desk keeps what is said to the AI (feature:f-conversations-in-the-graph): the app's own store, as whoever is at the keyboard. */
+  const deskGraph = useRef<AiDeskGraph | undefined>(undefined);
+  const [aiDesk] = useState<AiDesk>(() => outer?.aiDesk ?? createAiDesk(() => aiHost.current, () => deskGraph.current));
+  deskOf.current = aiDesk;
   /* Where "Notify me" is kept: the host's, else the provider's around this one, else this page's own memory. */
   const [ownSubscriptions] = useState<SubscriptionStore>(() => outer?.subscriptions ?? memorySubscriptions());
   const subscriptions = hostSubscriptions ?? outer?.subscriptions ?? ownSubscriptions;
@@ -1092,6 +1106,15 @@ export function GraviewProvider<S extends AnySchema>({
    */
   // With this tab's session on it, so every op this seat authors names the tab that made it.
   const who = useMemo<Principal>(() => ({ ...seatNow, session }), [seatNow, session]);
+  deskGraph.current = { store: given as unknown as Store<AnySchema>, principal: who, agent: AI_SAID_AS };
+  /* Another seat sat down: the desk draws their conversations, not the last person's. */
+  const seatedId = who.id;
+  const firstSeat = useRef(seatedId);
+  useEffect(() => {
+    if (firstSeat.current === seatedId) return;
+    firstSeat.current = seatedId;
+    aiDesk.reseat();
+  }, [aiDesk, seatedId]);
   // Another app's records, read as this seat (FR-171): only where the host reads them and the app links one.
   const linkedReads = useLinkedReads(store, linkedRecords, who);
   const takeSeat = useCallback(

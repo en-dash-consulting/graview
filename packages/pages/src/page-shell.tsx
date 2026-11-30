@@ -156,6 +156,11 @@ function OwnBar<S extends AnySchema>({ context }: { readonly context: PageContex
   const talk = Object.entries(rooms ?? {})
     .filter(([, room]) => !room.about && (room.read === undefined || room.read.some((role) => roles.includes(role))))
     .map(([id, room]) => ({ label: `Talk in ${room.title}`, onSelect: () => navigate(`/~rooms/${id}`) }));
+  // Every conversation together, the rooms' and the records' threads, first (Graview HQ feature:f-conversations-in-the-graph).
+  // An app that declares no room has it once this person has a conversation with the AI of their own, or one shared with them.
+  const me = context.principal?.id;
+  const talksWithTheAi = !rooms && (store.graph.nodesOfKind("message" as never) as unknown as readonly { readonly room?: string; readonly asker?: string; readonly shared?: string; readonly removed?: boolean }[]).some((one) => !one.removed && one.room?.startsWith("~") && (one.shared !== undefined || (me !== undefined && one.asker === me)));
+  if (rooms || talksWithTheAi) talk.unshift({ label: "Conversations", onSelect: () => navigate("/~conversations") });
   const arrangement = context.views?.arrangement?.();
   const here = `${location.pathname}${location.search}`;
   const broken = store.violations(invariantContext);

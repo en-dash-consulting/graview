@@ -137,6 +137,8 @@ describe("everything the layout places is reachable, for every declaration", () 
              administer them, which is the provider's answer rather than the
              layout's. */
           if (kind === "user" || kind === "invitation") continue;
+          // Nor is what people said to the app's AI: the framework's, read in its conversations.
+          if (kind === "message") continue;
           expect(seen.has(kind), `${kinds} kinds at ${width}: ${kind} is neither drawn nor named`).toBe(true);
         }
       }

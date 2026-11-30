@@ -1,0 +1,5 @@
+{
+  "budget": "Cloud's worker",
+  "bytes": 17900,
+  "note": "Raised with the second part of the 0.2.18 batch together (2026-11-30): replies folded under their message and the Conversations place with a talk badge on records (#737), and every conversation with the AI kept privately in the graph \u2014 the message kind, its rooms, its three acts and a policy folded into every app, and the desk that keeps them (#738). 17,615 more, held to 17,900 for the spread between builds. Measured at 2,984,422 B against 2,966,807 B."
+}

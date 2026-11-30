@@ -24,7 +24,8 @@ const store = () => createRotaUiStore(EXAMPLE_TODAY);
 
 describe("a roster is enough to show the whole platform", () => {
   it("declares its domain, its installation and its own check", () => {
-    expect(rotaApp.schema.kinds).toEqual(["shift", "location", "volunteer", "rule", "user", "invitation"]);
+    // And the framework's own kind, where what is said to the app's AI is kept.
+    expect(rotaApp.schema.kinds).toEqual(["shift", "location", "volunteer", "rule", "user", "invitation", "message"]);
     /*
      * No errors and no warnings. The one NOTE it carries is the deliberate
      * answer to a real question: this app means two different things by the

@@ -326,7 +326,7 @@ export interface GraviewApp<S extends AnySchema = AnySchema> {
    * `remove-message`, and their grant and sights. `graview check` holds
    * each to the declaration (`room-*`); `@graview/core/rooms` reads them.
    *
-   *   rooms: { household: { title: "Household" }, "task-talk": { title: "Talk about it", about: "task" } }
+   *   rooms: { household: { title: "Household" }, "task-talk": { title: "Comments", about: "task" } }
    */
   readonly rooms?: AppRooms;
   /**
@@ -498,6 +498,6 @@ export interface IntelligenceProviderDeclaration {
 }
 
 export function defineApp<S extends AnySchema>(app: GraviewApp<S>): GraviewApp<S> {
-  // Its rooms bring the message kind, its three acts and their grant and sights (Graview HQ feature:f-chat-rooms).
-  return app.rooms ? (withRooms(app as never) as unknown as GraviewApp<S>) : app;
+  // Its rooms bring the message kind, its three acts and their grant and sights (Graview HQ feature:f-chat-rooms); every app keeps its conversations with the AI there too (feature:f-conversations-in-the-graph).
+  return withRooms(app as never) as unknown as GraviewApp<S>;
 }

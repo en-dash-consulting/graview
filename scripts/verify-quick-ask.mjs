@@ -118,7 +118,8 @@ const storeSays = (page, id) =>
   page.evaluate((id) => {
     const store = window.__aiStores.find((one) => one.schema.kinds.includes("task"));
     const node = store.graph.getNode(id);
-    const batch = store.batches().at(-1)?.id ?? null;
+    // A conversation with the AI kept in the graph is no change of the app's (Graview HQ feature:f-conversations-in-the-graph).
+    const batch = store.batches().filter((one) => !one.ops.every((op) => ["keep-ai-turn", "settle-ai-turn", "share-conversation"].includes(op.mutation?.name))).at(-1)?.id ?? null;
     const ops = store.log.all().filter((op) => op.batch === batch);
     return { done: node?.done === true, batch, via: ops[0]?.via ?? null, interaction: ops[0]?.lineage?.interaction ?? null };
   }, id);

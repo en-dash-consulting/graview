@@ -43,7 +43,7 @@ describe("a document compiles into an app the framework accepts", () => {
   it("passes the framework's own check with no errors", () => {
     const c = compiled();
     expect(c.findings.filter((f) => f.severity === "error")).toEqual([]);
-    expect(c.app.schema.kinds).toEqual(["category", "vendor"]);
+    expect(c.app.schema.kinds).toEqual(["category", "vendor", "message"]);
   });
 
   it("runs acts through the store: create, connect, write, guard, undo", () => {

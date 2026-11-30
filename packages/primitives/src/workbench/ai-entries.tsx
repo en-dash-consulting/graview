@@ -157,6 +157,11 @@ export function InteractionRow({ entry, undo }: { readonly entry: AiInteraction;
               Show the panel
             </button>
           ) : null}
+          {entry.ask.kind === "ask" && entry.answer && mine && entry.by.id !== undefined ? (
+            <button type="button" data-testid="interaction-continue" disabled={busy} onClick={() => run(async (runner) => runner.continueAsk(env, entry))} style={PRESSED}>
+              Continue
+            </button>
+          ) : null}
           <button type="button" data-testid="interaction-again" disabled={busy} onClick={() => run((runner) => runner.askAgain(env, entry))} style={PRESSED}>
             Again
           </button>

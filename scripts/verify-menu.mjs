@@ -1566,7 +1566,8 @@ try {
         const tasks = ["t1", "t2"].map((id) => store.graph.getNode(id));
         const people = store.graph.allNodes().filter((node) => node.kind === "person");
         const owned = ["t1", "t2"].map((id) => store.graph.out(id, "assignedTo").map((node) => node.name ?? node.label));
-        const last = store.log.all().at(-1);
+        // A conversation with the AI kept in the graph is no change of the app's (Graview HQ feature:f-conversations-in-the-graph).
+        const last = store.log.all().filter((op) => !["keep-ai-turn", "settle-ai-turn", "share-conversation"].includes(op.mutation?.name)).at(-1);
         return { kinds: store.schema.kinds, statuses: tasks.map((task) => task?.status), people: people.map((one) => one.name ?? one.label), owned, lastBatch: last?.batch ?? null, lastVia: last?.via ?? null, rules: store.allInvariants?.().length ?? null };
       });
 
@@ -1580,7 +1581,7 @@ try {
     await on.click('[data-testid="quick-ask"] [data-testid="ghost-accept"]').catch(() => undefined);
     await on.waitForTimeout(400);
     const accepted = await storeSays();
-    const batches = await on.evaluate(() => [...new Set(window.__handle.store.log.all().slice(-2).map((op) => op.batch))]);
+    const batches = await on.evaluate(() => [...new Set(window.__handle.store.log.all().filter((op) => !["keep-ai-turn", "settle-ai-turn", "share-conversation"].includes(op.mutation?.name)).slice(-2).map((op) => op.batch))]);
     await on.click('[data-testid="quick-ask"] [data-testid="ghost-undo"]').catch(() => undefined);
     await on.waitForTimeout(400);
     const undone = await storeSays();

@@ -3,7 +3,7 @@ import type { AnySchema } from "../schema/schema.js";
 import { rolesOf } from "../permissions/policy.js";
 import type { Policy } from "../permissions/types.js";
 import { unfoldedApp } from "./kind.js";
-import { LONGEST_ROOM_TITLE, MESSAGE_KIND, MOST_ROOMS, ROOM_ACTS, type AppRooms } from "./shape.js";
+import { AI_ROOM_ACTS, FRAMEWORK_ROOMS, frameworkRoomTitle, LONGEST_ROOM_TITLE, MESSAGE_KIND, MOST_ROOMS, ROOM_ACTS, type AppRooms } from "./shape.js";
 
 /*
  * AN APP'S ROOMS, JUDGED (Graview HQ feature:f-chat-rooms), in one
@@ -16,7 +16,11 @@ import { LONGEST_ROOM_TITLE, MESSAGE_KIND, MOST_ROOMS, ROOM_ACTS, type AppRooms 
  * `room-title-taken`, `room-title-long` (a warning), `room-about-unknown`,
  * `room-role-unknown`, `room-post-not-read` (a warning: a role that may
  * post but not read posts blind), `room-kind-taken`, `room-act-taken`,
- * `rooms-too-many`, `room-mentions-nobody` (a note).
+ * `rooms-too-many`, `room-mentions-nobody` (a note), `room-id-reserved`
+ * (a room named like one of the framework's own, `~asks` and `~design`),
+ * and — for every app, with rooms or without — `ai-room-kind-taken` (a
+ * warning: a kind of the app's own called `message` leaves no room for its
+ * conversations with the AI) and `ai-act-taken`.
  */
 
 export type RoomFindingCode =
@@ -30,7 +34,10 @@ export type RoomFindingCode =
   | "room-kind-taken"
   | "room-act-taken"
   | "rooms-too-many"
-  | "room-mentions-nobody";
+  | "room-mentions-nobody"
+  | "room-id-reserved"
+  | "ai-room-kind-taken"
+  | "ai-act-taken";
 
 export interface RoomFinding {
   readonly code: RoomFindingCode;
@@ -62,7 +69,12 @@ const quoted = (names: Iterable<string>): string => [...names].map((name) => `"$
 export function roomFindings(rooms: AppRooms | undefined, world: RoomWorld): RoomFinding[] {
   const out: RoomFinding[] = [];
   const entries = Object.entries(rooms ?? {});
-  if (entries.length === 0) return out;
+  const reserved = FRAMEWORK_ROOMS.map((room) => `"${room}" (${frameworkRoomTitle(room)})`).join(" and ");
+  for (const act of AI_ROOM_ACTS) if (world.acts.includes(act)) out.push({ code: "ai-act-taken", severity: "error", message: `The app declares an act "${act}", which the framework gives every app to keep its conversations with the AI.`, fix: "Give your act another name." });
+  if (entries.length === 0) {
+    if (world.kinds.includes(MESSAGE_KIND)) out.push({ code: "ai-room-kind-taken", severity: "warning", message: `The app declares a kind "${MESSAGE_KIND}", the name of the framework's own kind its conversations with the AI are kept as, in the rooms ${reserved}; they are kept on the page alone.`, fix: "Give your kind another name, so what people ask the app's AI is kept with the app." });
+    return out;
+  }
   if (entries.length > MOST_ROOMS) out.push({ code: "rooms-too-many", severity: "error", message: `The app declares ${entries.length} rooms; it may declare ${MOST_ROOMS}.`, fix: "Keep the rooms people talk in; a thread on a kind is one room however many records it is on." });
   if (world.kinds.includes(MESSAGE_KIND)) out.push({ code: "room-kind-taken", severity: "error", message: `The app declares a kind "${MESSAGE_KIND}", the name of the framework's own kind a room's messages are records of.`, fix: `Give your kind another name, or drop it and keep what is said in a room.` });
   for (const act of ROOM_ACTS) if (world.acts.includes(act)) out.push({ code: "room-act-taken", severity: "error", message: `The app declares an act "${act}", which the framework gives every app with rooms.`, fix: "Give your act another name; the framework's posts, edits and removes a room's messages." });
@@ -70,7 +82,8 @@ export function roomFindings(rooms: AppRooms | undefined, world: RoomWorld): Roo
   const known = world.roles ? new Set(world.roles) : undefined;
   for (const [id, room] of entries) {
     const said = `The room "${id}"`;
-    if (!ADDRESS.test(id)) out.push({ code: "room-id", severity: "error", room: id, message: `${said} is not an address word: lowercase letters, digits and hyphens, starting with a letter.`, fix: `Name it like "${id.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^[^a-z]+/, "") || "talk"}".` });
+    if (id.startsWith("~")) out.push({ code: "room-id-reserved", severity: "error", room: id, message: `${said} is named like one of the framework's own rooms: ${reserved} are where every app keeps its conversations with the AI, and need not be declared.`, fix: `Name it with a letter first, like "${id.replace(/^~+/, "") || "talk"}".` });
+    else if (!ADDRESS.test(id)) out.push({ code: "room-id", severity: "error", room: id, message: `${said} is not an address word: lowercase letters, digits and hyphens, starting with a letter.`, fix: `Name it like "${id.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^[^a-z]+/, "") || "talk"}".` });
     const title = typeof room?.title === "string" ? room.title.trim() : "";
     if (!title) {
       out.push({ code: "room-title-missing", severity: "error", room: id, key: "title", message: `${said} has no title, so nobody could tell where they are talking.`, fix: `Give it a title: "title": "Household".` });
@@ -121,8 +134,8 @@ export const appRoomFindings = (app: GraviewApp<AnySchema>): RoomFinding[] => ro
 
 /** Every finding about a document's rooms, judged against the document's own kinds, roles and acts. */
 export function documentRoomFindings(document: { readonly rooms?: unknown; readonly kinds?: Readonly<Record<string, { readonly people?: boolean }>>; readonly acts?: Readonly<Record<string, unknown>>; readonly roles?: readonly string[]; readonly policy?: { readonly roles?: readonly string[]; readonly grants?: readonly { readonly roles: readonly string[] | "*" }[] } }): { readonly severity: "error" | "warning" | "note"; readonly code: string; readonly path: string; readonly message: string; readonly fix: string }[] {
-  const rooms = document.rooms as AppRooms | undefined;
-  if (!rooms || typeof rooms !== "object") return [];
+  const rooms = (document.rooms ?? {}) as AppRooms;
+  if (typeof rooms !== "object" || rooms === null) return [];
   const policy = document.policy;
   const roles = document.roles ?? policy?.roles ?? (policy ? [...new Set((policy.grants ?? []).flatMap((grant) => (grant.roles === "*" ? [] : grant.roles)))] : undefined);
   const findings = roomFindings(rooms, {

@@ -65,6 +65,8 @@ export function useSeatConversation({
   const [own] = useState(() => createSeatTalk(null));
   const kept = talk ?? own;
   const { turns, outcomes, busy } = useSeatTalkState(kept);
+  /* Opened empty: the person's last conversation with the seat, as the app kept it (feature:f-conversations-in-the-graph). */
+  useEffect(() => kept.restore(), [kept]);
 
   const settle = useCallback((key: string, outcome: SeatOutcome) => kept.settle(key, outcome), [kept]);
 
@@ -105,6 +107,8 @@ export function useSeatConversation({
     ]);
     onReply?.(reply);
     kept.setBusy(false);
+    // Finished, it is kept: the person's words and the seat's answer, never the words as they streamed.
+    kept.finished(asked, reply.say, before.turns.length === 0);
   };
 
   return { turns, outcomes, busy, send, settle };

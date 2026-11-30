@@ -94,7 +94,10 @@ interface Joined {
 }
 
 /** Whether a sight shows only some of a kind's records by what they hold (`where`, `follows`), as `own` and `via` show only some by whose they are. */
-export const scopedSight = (sight: Sight): boolean => sight.where !== undefined || sight.follows !== undefined;
+/** Whether a record's field names the seat (`Sight.mine`): its account, or the person it is bound to. A record that names nobody is nobody's. */
+export const mineBy = (principal: Principal, value: unknown): boolean => typeof value === "string" && ownsId(principal, value);
+
+export const scopedSight = (sight: Sight): boolean => sight.where !== undefined || sight.follows !== undefined || sight.mine !== undefined;
 
 /** The kinds a policy keeps to those its sights name. */
 export function sightedKinds(policy: Policy | undefined): ReadonlySet<string> {
@@ -311,6 +314,8 @@ export function sees(
         if (!other || other.kind === node.kind || !sees(policy, principal, other, graph, records, judged)) return false;
       }
     }
+    // Whose the record says it is (Graview HQ feature:f-conversations-in-the-graph): the seat's own account, or the person it is bound to.
+    if (sight.mine !== undefined && !mineBy(principal, (node as Record<string, unknown>)[sight.mine])) return false;
     if (!sight.own && !sight.via) return true;
     const me = principal.id;
     if (me === undefined) return false;

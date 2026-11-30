@@ -1,3 +1,4 @@
+import { unfoldedApp } from "@graview/core/rooms";
 import { bindSchema, createSchema, DARK, defineApp, defineInvariant, defineNode, LIGHT, nodeRef, Store, type GraphSnapshot, type Principal, type Violation } from "@graview/core";
 import { checkApp } from "@graview/core/check";
 import { EMPTY_VIEW, KIND_PREFIX, kindCardId, layout } from "@graview/layout";
@@ -223,7 +224,7 @@ describe("the declaration is a graph", () => {
     expect([...back.schema.kinds].sort()).toEqual(["gardener", "plot"]);
     expect(back.schema.tryDefinition("plot")?.edges["tended-by"]).toMatchObject({ to: ["gardener"], description: "who looks after it", inverse: "what they look after" });
     expect(back.schema.tryDefinition("plot")?.lifecycle).toEqual({ field: "status", retired: ["retired"] });
-    expect(back.policy).toEqual(garden.policy);
+    expect(back.policy).toEqual(unfoldedApp(garden).policy);
     expect(back.mutations?.find((m) => m.name === "tend")?.fromTheOtherEnd).toBe("Take on a plot");
     expect(checkApp(back).findings.map((f) => f.code)).not.toContain("act-without-far-end-reading");
     expect(back.lenses).toEqual([

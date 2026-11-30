@@ -540,6 +540,9 @@ export type { AppRooms, MessageRecord, RoomDeclaration } from "./rooms/shape.js"
 export type { ActingSeat } from "./mutations/types.js";
 // What a page reads a store's rooms from, before it fetches `@graview/core/rooms` to draw one; and keeping the last few things its person could not do, for their own support thread.
 export { roomsOfSchema } from "./rooms/kind.js";
+/** Whether a kind's definition is the framework's own — a room's messages, a conversation with the AI — that stands on no list, district or page of the app's. */
+export { isPlaceless as isFrameworkKind } from "./rooms/kind.js";
+export { isAiRoomAct } from "./rooms/shape.js";
 export { openSupport, supportRowLabel, whenSupportOpened } from "./rooms/support-open.js";
 export { keepRecentFriction } from "./friction-record.js";
 export type { SupportContext, SupportDeclaration, SupportDraft, SupportMessage, SupportReply, SupportTransport } from "./rooms/support.js";

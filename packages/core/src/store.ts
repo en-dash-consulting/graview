@@ -1,4 +1,5 @@
 import { isPlaceless } from "./rooms/kind.js";
+import { isAiRoomAct } from "./rooms/shape.js";
 import { judgedOnTouches } from "./graph/touched.js";
 import { everBound, hidesFrom, readingOf, seatLens, seenBy, seesEveryRecord, seesId, toldTouches, type SeenOptions } from "./seen.js";
 import { offersTouches, servedTold, TOLD_TO, UNSEATED } from "./served-touches.js";
@@ -1085,7 +1086,8 @@ export class Store<S extends AnySchema> {
   }
 
   allMutations(): AnyMutationDefinition<S>[] {
-    return [...this.mutations.values(), ...(this.publisher ? [this.publisher] : [])].filter((mutation) => mutation !== this.keeper && mutation !== this.typer && mutation !== this.voter && mutation !== this.proposer && !this.isBinder(mutation) && !this.mutationDisabled(mutation));
+    // What keeps a conversation with the AI is run by the page's AI desk, never offered as an act of the app's (feature:f-conversations-in-the-graph).
+    return [...this.mutations.values(), ...(this.publisher ? [this.publisher] : [])].filter((mutation) => mutation !== this.keeper && mutation !== this.typer && mutation !== this.voter && mutation !== this.proposer && !this.isBinder(mutation) && !isAiRoomAct(mutation.name) && !this.mutationDisabled(mutation));
   }
 
   /** The declared acts a derived act resolves its permission through; keeping a link, those that make or break its relation. */

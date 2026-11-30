@@ -1,4 +1,4 @@
-import type { AiTarget, PointedAt } from "@graview/core/catalog";
+import type { AiInteraction, AiTarget, PointedAt } from "@graview/core/catalog";
 import type { AiDesk } from "@graview/react/provider";
 import { useSyncExternalStore } from "react";
 
@@ -20,6 +20,8 @@ export interface QuickAskOpening {
   readonly returnTo?: HTMLElement | null;
   /** Where the menu stood, when the card is the menu turned into it: the card opens with this top-left corner and never moves. */
   readonly from?: { readonly left: number; readonly top: number };
+  /** A conversation reopened (Graview HQ feature:f-conversations-in-the-graph): its last turn, drawn as what was said before, and the next ask a reply in it. */
+  readonly follows?: AiInteraction;
   /** The kept telling a menu's suggestion was taken from (Roadmap f-menu-learns): its words are asked, previewed as any, and the telling they make names it as its example. */
   readonly suggested?: string;
 }

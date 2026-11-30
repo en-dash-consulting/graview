@@ -1,0 +1,7 @@
+{
+  "budget": "a hosted page",
+  "minified": 9960,
+  "gzipped": 3400,
+  "note": "Raised with the second part of the 0.2.18 batch together (2026-11-30): replies folded under their message and the Conversations place with a talk badge on records (#737), and every conversation with the AI kept privately in the graph \u2014 the message kind, its rooms, its three acts and a policy folded into every app, and the desk that keeps them (#738). 9,894 / 3,336 B over; held to 9960 / 3400 for the spread between builds of the same tree. Measured at 753,643 / 262,135 B against 743,749 / 258,799 B.",
+  "changeset": "every-conversation-with-the-ai-is-kept-in-the-graph.md"
+}

@@ -1,15 +1,16 @@
-import { labelOf, ONE_FACE_LAYERS } from "@graview/core";
+import { isFrameworkKind, labelOf, ONE_FACE_LAYERS, roomsOfSchema, type AnySchema, type Store } from "@graview/core";
 import { RECORD_BOXES_ATTRIBUTE, RECORD_BOXES_MOVED, recordBoxesOf } from "@graview/core/record-boxes";
 import { EMPTY_VIEW, toUrl, withOverview, type ViewState } from "@graview/layout/view";
 import { Scene, type SceneCamera } from "@graview/react";
 import { sceneCss } from "@graview/primitives/scene";
 import { useGraview, useNavigation, useViolations } from "@graview/react/provider";
 import { useOneFace } from "./one-place-control.js";
-import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { aimAt, anchorOf, BOARD_ASPECT, carriedBetween, carriedThrough, frameSpacingAt, boardFaceWidth, framedTogether, homeReadableZoom, boardLeast, boardMost, boardWidthFor, fitBeside, fitCamera, frameOrigin, SIGN_GAP, SIGN_POST, signRoom, cameraBetween, cameraPutting, CITY, cityArea, footOf, leaveFrom, routeLine, LEVEL_LIVE, levelZooms, PAGE, pageBox, PANEL, panelBox, PHONE, project, restingLevel, SHEET_ORIGIN, standingAt, standingCss, unionOf, wordOnScreen, type Box, type Live, type PageWhere, type Point } from "./one-place-geometry.js";
 import type { OnePlaceCityProps } from "./one-place.js";
 import { placeSigns } from "./one-place-signs.js";
 import { pluralOf } from "./page-typography.js";
+import { wantThread } from "./thread-wanted.js";
 
 /*
  * THE CITY UNDER THE PAGE, AND ONE CAMERA OVER BOTH
@@ -84,6 +85,10 @@ const CITY_CSS = `
 .graview-one-place-district > button:focus-visible { outline: 2px solid var(--graview-accent); outline-offset: 1px; }
 .graview-one-place-district > [data-graview-district-problems] { color: var(--graview-warn); font-weight: 600; letter-spacing: 0; font-variant-numeric: tabular-nums; }
 .graview-one-place-district [data-graview-district-tag-count] { color: var(--graview-ink-muted); font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
+.graview-one-place-talk { position: fixed; left: 0; top: 0; touch-action: none; display: inline-flex; align-items: center; justify-content: center; gap: 3px; box-sizing: border-box; min-width: 24px; min-height: 24px; margin: 0; padding: 1px 6px 1px 5px; border: 1px solid var(--graview-edge); border-radius: 999px; background: var(--graview-panel, Canvas); color: var(--graview-ink); font: inherit; font-size: 0.75rem; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; box-shadow: 0 1px 2px rgba(0,0,0,0.25); cursor: pointer; }
+.graview-one-place-talk:hover { border-color: var(--graview-accent); }
+.graview-one-place-talk:focus-visible { outline: 2px solid var(--graview-accent); outline-offset: 1px; }
+.graview-one-place-talk svg { flex: 0 0 auto; color: var(--graview-ink-muted); }
 @media (max-width: 600px) { .graview-one-place-district { font-size: 0.5625rem; } .graview-one-place-district > button { padding: 0 4px 1px; letter-spacing: 0.04em; } }
 `;
 
@@ -163,7 +168,7 @@ export function OnePlaceCity({ where, out, frame, sheet, connected, boards, curr
    * the city's own, where `themeCss` has them.
    */
   const sceneSheet = useMemo(() => (sceneRules ? sceneCss(sceneRules.scheme, sceneRules.scope === undefined ? {} : { scope: sceneRules.scope }) : null), [sceneRules?.scheme, sceneRules?.scope]);
-  const { store } = useGraview();
+  const { store, principal } = useGraview();
   const { view: seen, go } = useNavigation();
   const box = useRef<HTMLDivElement>(null);
   const overlay = useRef<SVGSVGElement>(null);
@@ -280,9 +285,26 @@ export function OnePlaceCity({ where, out, frame, sheet, connected, boards, curr
     }
     return out;
   }, [violations, store]);
-  const districtNames = (store.schema.kinds as readonly string[]).map((kind) => ({ kind, plural: pluralOf(store, kind), count: store.graph.count(kind as never), problems: problemsOf.get(kind) ?? 0 }));
+  // The framework's own kinds (a room's messages) stand on no district, so they have no name on the map.
+  const districtNames = (store.schema.kinds as readonly string[]).filter((kind) => !isFrameworkKind(store.schema.tryDefinition(kind as never))).map((kind) => ({ kind, plural: pluralOf(store, kind), count: store.graph.count(kind as never), problems: problemsOf.get(kind) ?? 0 }));
   const tagEls = useRef(new Map<string, HTMLElement>());
   const tagLayer = useRef<HTMLDivElement>(null);
+  /*
+   * WHAT IS SAID ABOUT EACH RECORD, ON ITS BUILDING (Graview HQ
+   * feature:f-conversations-in-the-graph): a small count on the building of
+   * each record something is said about — in a room's thread on it, or in
+   * one of the framework's own conversations — that opens the record's page
+   * at its thread. The messages take no ground of their own: no district,
+   * no building, no place in the city's layout.
+   */
+  const talk = useTalkAbout(store as unknown as Store<AnySchema>, principal?.roles, principal?.id);
+  const talkEls = useRef(new Map<string, HTMLElement>());
+  const talkLayer = useRef<HTMLDivElement>(null);
+  const talkSizes = useRef(new WeakMap<HTMLElement, { readonly width: number; readonly height: number }>());
+  // Measured once each is drawn, before any frame writes it.
+  useLayoutEffect(() => {
+    for (const el of talkEls.current.values()) talkSizes.current.set(el, { width: el.offsetWidth, height: el.offsetHeight });
+  }, [talk]);
   /** A hand panned the city through this face's own layers (a drag begun on a board, a scroll over a district) since the city was last read. */
   const nudged = useRef(false);
   const state = useRef({ where, out, view, lessMotion, resolve, onAltitude, boards, current });
@@ -1651,6 +1673,37 @@ export function OnePlaceCity({ where, out, frame, sheet, connected, boards, curr
           el.inert = true;
         }
       }
+      /*
+       * EACH RECORD'S TALK, on its building's shoulder, through this frame's
+       * camera: up with the districts' names, only where its building is
+       * drawn this frame, and put away where the bar, the page or the
+       * control stands over it.
+       */
+      // Each badge's size is measured once, when it is drawn, never in a frame after a write: no layout forced a frame.
+      for (const [id, el] of talkEls.current) {
+        const building = world.buildings.get(id);
+        const drawn = building !== undefined && shownNames > 0.001;
+        const reached = drawn && shownNames > 0.95 && !move && a > 0.95;
+        if (el.inert === reached) el.inert = !reached;
+        if (!drawn) {
+          if (el.style.visibility !== "hidden") el.style.visibility = "hidden";
+          continue;
+        }
+        const size = talkSizes.current.get(el) ?? { width: 34, height: 24 };
+        // On the building's right shoulder, below the name it says over its roof: attached to it, and never over its words.
+        const corner = project(painted, { x: building.x + building.width, y: building.y + building.height * 0.4 });
+        const box = { x: corner.x - size.width * 0.3, y: corner.y - size.height / 2, width: size.width, height: size.height };
+        if (under(box)) {
+          el.style.visibility = "hidden";
+          el.inert = true;
+          continue;
+        }
+        el.style.visibility = "visible";
+        el.style.opacity = shownNames.toFixed(3);
+        el.style.left = `${box.x.toFixed(2)}px`;
+        el.style.top = `${box.y.toFixed(2)}px`;
+        if (reached) pressable.push(box);
+      }
       /* The button that moves a level: on a phone it rides above the sheet while the page is one, and comes back to the foot at the city. */
       const button = fab.current;
       if (button) {
@@ -2122,7 +2175,7 @@ export function OnePlaceCity({ where, out, frame, sheet, connected, boards, curr
    * open ground. A press that does not move still opens what it is on.
    */
   useEffect(() => {
-    const layers = [boardLayer.current, tagLayer.current, rings.current].filter((el): el is HTMLDivElement => el !== null);
+    const layers = [boardLayer.current, tagLayer.current, talkLayer.current, rings.current].filter((el): el is HTMLDivElement => el !== null);
     const DRAG = 6;
     const down = new Map<number, { x: number; y: number }>();
     let dragging = false;
@@ -2356,8 +2409,84 @@ export function OnePlaceCity({ where, out, frame, sheet, connected, boards, curr
           </span>
         ))}
       </div>
+      {talk.length > 0 ? (
+        <div ref={talkLayer} role="group" aria-label="What is said about records" data-testid="one-place-talk" style={{ position: "fixed", left: 0, top: 0, width: 0, height: 0, zIndex: ONE_FACE_LAYERS.marks }}>
+          {talk.map((one) => (
+            <button
+              key={one.id}
+              type="button"
+              ref={(el) => {
+                if (el) talkEls.current.set(one.id, el);
+                else talkEls.current.delete(one.id);
+              }}
+              data-graview-talk={one.id}
+              data-count={one.count}
+              className="graview-one-place-talk"
+              aria-label={`${one.count} ${one.count === 1 ? "message" : "messages"} about ${one.name}: read them`}
+              title={`${one.count} ${one.count === 1 ? "message" : "messages"} about ${one.name}`}
+              style={{ visibility: "hidden" }}
+              onClick={() => {
+                wantThread(one.id);
+                openRecord(one.id, PANEL);
+              }}
+            >
+              <svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true">
+                <path d="M2 2.5h8a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H5.5L3 10.5v-2H2a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" />
+              </svg>
+              {one.count}
+            </button>
+          ))}
+        </div>
+      ) : null}
     </>
   );
+}
+
+/** A record something is said about: its id, its name, and how many messages there are about it. */
+interface Talked {
+  readonly id: string;
+  readonly name: string;
+  readonly count: number;
+}
+
+/**
+ * HOW MUCH IS SAID ABOUT EACH RECORD, as it changes: every message about
+ * a record, not removed, in any room the store serves this reader —
+ * counted in place, with no fetch of the rooms' own entry. Drawn again
+ * only when what it says moves.
+ */
+function useTalkAbout(store: Store<AnySchema>, roles: readonly string[] | undefined, person: string | undefined): readonly Talked[] {
+  const read = (): string => {
+    const rooms = roomsOfSchema(store.schema) ?? {};
+    if (!store.schema.tryDefinition("message")) return "";
+    const counts = new Map<string, number>();
+    for (const one of store.graph.nodesOfKind("message" as never) as unknown as readonly { readonly room: string; readonly about?: string; readonly removed?: boolean; readonly asker?: string; readonly shared?: string }[]) {
+      if (one.removed || typeof one.about !== "string") continue;
+      // A conversation with the AI (the framework's rooms, `~asks` and `~design`) is counted for whoever asked it, or once it is shared, whatever store the page was handed.
+      if (one.room.startsWith("~")) {
+        if (one.shared === undefined && (person === undefined || one.asker !== person)) continue;
+      } else if (!rooms[one.room]) continue;
+      // A room the seat's roles do not read is counted for nobody here, whatever store the page was handed.
+      const read = rooms[one.room]?.read;
+      if (read && !(roles ?? []).some((role) => read.includes(role))) continue;
+      counts.set(one.about, (counts.get(one.about) ?? 0) + 1);
+    }
+    // With each record's name, so a record renamed is said by its new name.
+    return JSON.stringify([...counts].sort(([a], [b]) => (a < b ? -1 : 1)).flatMap(([id, count]) => {
+      const node = store.graph.getNode(id);
+      return node ? [[id, count, labelOf(store.schema.tryDefinition(node.kind as string) as never, node as never)]] : [];
+    }));
+  };
+  const [said, setSaid] = useState(read);
+  useEffect(() => {
+    setSaid(read());
+    return store.subscribe(() => setSaid(read()));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [store, (roles ?? []).join(","), person]);
+  return useMemo(() => {
+    if (said === "") return [];
+    return (JSON.parse(said) as [string, number, string][]).map(([id, count, name]) => ({ id, count, name }));
+  }, [said]);
 }
 
 export type { PageWhere };

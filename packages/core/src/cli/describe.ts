@@ -1,5 +1,6 @@
 import { roomsOf } from "../rooms/read.js";
-import { MESSAGE_KIND } from "../rooms/shape.js";
+import { AI_ROOM_ACTS, ASKS_ROOM, DESIGN_ROOM, frameworkRoomTitle, MESSAGE_KIND } from "../rooms/shape.js";
+import { isPlaceless, unfoldedApp } from "../rooms/kind.js";
 import { capitalize } from "../capital.js";
 import { gridSortOf } from "../grid-sort.js";
 import { jobIsFor } from "../job-shape.js";
@@ -83,11 +84,16 @@ const list = (words: readonly string[]): string =>
   words.length === 0 ? "none" : words.length === 1 ? words[0]! : `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`;
 
 export function describeApp<S extends AnySchema>(
-  app: GraviewApp<S>,
+  given: GraviewApp<S>,
   options: DescribeOptions = {},
 ): string {
-  const kinds = [...(app.schema.kinds as readonly string[])];
-  const declared = app.mutations ?? [];
+  // An app that declares no room is said as its author declared it; what the framework keeps for its conversations with the AI is said in its own section.
+  const app = roomsOf(given).length === 0 ? unfoldedApp(given) : given;
+  const folded = given;
+  // The framework's own kinds are said where they are kept (rooms, conversations with the AI), never as the app's.
+  const talks = roomsOf(app).length > 0;
+  const kinds = (app.schema.kinds as readonly string[]).filter((kind) => talks || !isPlaceless(app.schema.tryDefinition(kind)));
+  const declared = (app.mutations ?? []).filter((act) => !(AI_ROOM_ACTS as readonly string[]).includes(act.name));
   const acts = [...declared, ...deriveMutations(app.schema, declared)];
   const lines: string[] = [`${app.name} — ${kinds.length} kinds, ${acts.length} acts (${declared.length} declared, ${acts.length - declared.length} derived).`];
 
@@ -141,7 +147,19 @@ export function describeApp<S extends AnySchema>(
     for (const room of rooms) {
       lines.push(`  ${room.id} — "${room.title}": ${room.about ? `a thread on each ${room.about}` : "one room for the whole app"}; read by ${who(room.read, room.about ? `whoever may see the ${room.about}` : "everyone")}, posted in by ${who(room.post ?? room.read, "whoever may read it")}${room.moderate ? `, moderated by ${who(room.moderate, "")}` : ""}${room.mentions ? "; @Name tells that person" : ""}.`);
     }
-    lines.push(`  What is said is ${withArticle(MESSAGE_KIND)}, made with post-message, changed with edit-message (its author's) and taken out with remove-message.`);
+    lines.push(`  What is said is ${withArticle(MESSAGE_KIND)}, made with post-message, changed with edit-message (its author's) and taken out with remove-message. A reply is a post-message with replyTo, the message it answers; a reply to a reply is filed under the message its thread began with, one level deep.`);
+  }
+
+  /*
+   * WHERE ITS CONVERSATIONS WITH THE AI ARE KEPT (Graview HQ
+   * feature:f-conversations-in-the-graph): the framework's own rooms, in
+   * every app whose `message` kind is the framework's.
+   */
+  if (isPlaceless(folded.schema.tryDefinition(MESSAGE_KIND))) {
+    lines.push("", "## Where its conversations with the AI are kept");
+    lines.push(`  ${ASKS_ROOM} — "${frameworkRoomTitle(ASKS_ROOM)}": what people ask the inline AI and the seat, and what it said back.`);
+    lines.push(`  ${DESIGN_ROOM} — "${frameworkRoomTitle(DESIGN_ROOM)}": the "Better UI" conversations that change how the app looks.`);
+    lines.push(`  Each is ${withArticle(MESSAGE_KIND)} kept with keep-ai-turn, seen only by whoever asked it — an owner included — until they share it with share-conversation.`);
   }
 
   /*
@@ -469,7 +487,7 @@ export function describeApp<S extends AnySchema>(
   }
 
   // WHAT IS NEVER SET ASIDE (FR-173): a kind whose records are kept or removed has no archive, unarchive or merge.
-  const kept = app.schema.definitions.filter((definition) => definition.archives === false).map((definition) => pluralOf(app.schema, definition.kind).toLowerCase());
+  const kept = app.schema.definitions.filter((definition) => definition.archives === false && kinds.includes(definition.kind)).map((definition) => pluralOf(app.schema, definition.kind).toLowerCase());
   if (kept.length > 0) {
     lines.push("", "## Never archived", `${capitalize(list(kept))} are kept or removed, never archived or merged: no archive-, unarchive- or merge- act is offered on them.`);
   }

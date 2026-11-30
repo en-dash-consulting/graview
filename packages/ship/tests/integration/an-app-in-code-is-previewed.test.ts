@@ -42,7 +42,7 @@ describe("an app declared in code, previewed", () => {
     writeFileSync(at, bundle);
     const { app } = (await import(pathToFileURL(at).href)) as { app: { name: string; schema: { kinds: readonly string[] } } };
     expect(app.name).toBe("Survey");
-    expect([...app.schema.kinds]).toEqual(["station", "detection"]);
+    expect([...app.schema.kinds]).toEqual(["station", "detection", "message"]);
     expect(bundle).not.toMatch(/from\s*["']@graview\//);
   });
 

@@ -13,6 +13,14 @@
  * with where the person was, and shows a reply. A desk and a phone, and
  * the keyboard alone.
  *
+ * And (Graview HQ feature:f-chat-threads-and-plain-words,
+ * feature:f-conversations-in-the-graph): a reply folds under the message
+ * it answers, "1 reply" and what is new; a reply to a reply goes under the
+ * same message; a record's composer asks for "a comment" in plain words;
+ * every conversation is one list, from the person's menu; and a record
+ * something is said about has a count on its building at Nearby and on the
+ * Map that opens its thread.
+ *
  *   node scripts/verify-rooms.mjs [--engine=chromium|webkit|firefox] [--quick]
  *
  * Writes docs/rooms.json; with ROOMS_SHOTS=<dir>, photographs into it.
@@ -121,6 +129,20 @@ const write = async (page, within, text) => {
   await field.fill(text);
   await field.press("Enter");
 };
+const visible = (page, selector) => page.evaluate((sel) => [...document.querySelectorAll(sel)].some((one) => one instanceof HTMLElement && getComputedStyle(one).visibility === "visible" && one.getBoundingClientRect().width > 0), selector);
+/* To a level of the one face: its stop where the control shows the three, else the level's key. */
+const toLevel = async (page, level) => {
+  const stop = page.locator(`[data-testid="altitude-stop-${level}"]`);
+  if ((await stop.count()) > 0 && (await stop.first().isVisible())) await stop.first().click();
+  else {
+    await page.locator("h1").first().click({ timeout: 2_000 }).catch(() => undefined);
+    await page.keyboard.press(String(level + 1));
+  }
+  await page.waitForFunction((want) => Math.abs(Number(document.querySelector('[data-testid="one-place-city"]')?.getAttribute("data-graview-altitude-now") ?? -1) - want) < 0.002, level, { timeout: 15_000 }).catch(() => {
+    throw new Error(`the face did not come to level ${level}`);
+  });
+  await page.waitForTimeout(900);
+};
 const bell = (page) => page.getAttribute('[data-testid="inbox-button"]', "aria-label").catch(() => null);
 const notices = async (page) => {
   if ((await page.locator('[data-testid="inbox"]').count()) === 0) await page.click('[data-testid="inbox-button"]');
@@ -182,9 +204,10 @@ try {
   report.checks.aThreadOnARecord = {
     threadSeen,
     heading: await nora.textContent(`${THREAD} h2`).catch(() => null),
-    composerLabel: await nora.textContent(`${THREAD} [data-testid="composer"] label`).catch(() => null),
+    composer: await nora.$eval(`${THREAD} [data-testid="composer"]`, (form) => ({ placeholder: form.querySelector("textarea")?.getAttribute("placeholder") ?? null, label: form.querySelector("textarea")?.getAttribute("aria-label") ?? null, labelShown: form.querySelectorAll("label").length, hint: form.querySelector('[data-testid="composer-hint"]')?.textContent ?? null })),
     ok: threadSeen && notInTheRoom,
   };
+  report.checks.aThreadOnARecord.ok &&= report.checks.aThreadOnARecord.composer.placeholder === "Write a comment…" && report.checks.aThreadOnARecord.composer.labelShown === 0 && /^Comment on /.test(report.checks.aThreadOnARecord.composer.label ?? "") && report.checks.aThreadOnARecord.composer.hint === "Enter to send · @ to mention" && /^Comments/.test(report.checks.aThreadOnARecord.heading ?? "");
   await nora.locator(THREAD).scrollIntoViewIfNeeded();
   await shot(nora, "thread-desk");
 
@@ -210,6 +233,40 @@ try {
     removedSeen,
     removedSays: await nora.textContent(`${THREAD} [data-message-id="${samMessage.id}"] [data-testid="message-removed"]`).catch(() => null),
     ok: noraMessage?.edit === false && samMessage?.edit === true && editSeen && afterEdit.find((one) => one.id === samMessage.id)?.edited === true && removedSeen,
+  };
+
+  /* ------------------------- a reply folds under the message it answers, one level deep */
+  reach("repliesFoldUnderTheirMessage");
+  const rootId = noraMessage.id;
+  const ROOT = `${THREAD} [data-thread="${rootId}"]`;
+  await sam.click(`${ROOT} [data-message-id="${rootId}"] [data-testid="message-reply"]`);
+  await sam.waitForSelector(`${ROOT} [data-testid="reply-composer"] [data-testid="composer-field"]`, { timeout: 10_000 });
+  const replyFocused = (await keyboard(sam)).on === "composer-field";
+  await sam.keyboard.type("Saturday is good for me.");
+  await sam.keyboard.press("Enter");
+  const toggleSeen = await nora.waitForFunction((sel) => /1 reply/.test(document.querySelector(`${sel} [data-testid="thread-toggle"]`)?.textContent ?? ""), ROOT, { timeout: 15_000 }).then(() => true, () => false);
+  const toggleSays = await nora.textContent(`${ROOT} [data-testid="thread-toggle"]`).catch(() => null);
+  const foldedBeforeOpening = await nora.locator(`${ROOT} [data-testid="message"][data-reply]`).count();
+  await nora.click(`${ROOT} [data-testid="thread-toggle"]`);
+  const replySeen = await said(nora, "Saturday is good for me.", ROOT);
+  // A reply to the reply is filed under the same first message.
+  const replyId = await nora.getAttribute(`${ROOT} [data-message-id][data-reply]`, "data-message-id");
+  await nora.click(`${ROOT} [data-message-id="${replyId}"] [data-testid="message-reply"]`);
+  await nora.waitForSelector(`${ROOT} [data-testid="reply-composer"] [data-testid="composer-field"]`, { timeout: 10_000 });
+  await nora.keyboard.type("Then Saturday it is.");
+  await nora.keyboard.press("Enter");
+  const secondSeen = await said(nora, "Then Saturday it is.", ROOT);
+  const filed = await nora.evaluate((sel) => ({ replies: document.querySelectorAll(`${sel} [data-testid="message"][data-reply]`).length, aloneAsAThread: [...document.querySelectorAll('[data-testid="thread"] > [data-testid="message"] [data-testid="message-body"]')].some((one) => one.textContent?.includes("Then Saturday it is.")) }), ROOT);
+  await nora.locator(ROOT).scrollIntoViewIfNeeded();
+  await shot(nora, "thread-replies-desk");
+  report.checks.repliesFoldUnderTheirMessage = {
+    replyFocused,
+    toggleSays,
+    foldedBeforeOpening,
+    replySeen,
+    secondSeen,
+    filed,
+    ok: replyFocused && toggleSeen && /^1 reply · 1 new$/.test(toggleSays ?? "") && foldedBeforeOpening === 0 && replySeen && secondSeen && filed.replies === 2 && !filed.aloneAsAThread,
   };
 
   /* ------------------------------ what is new is counted on the bell until read */
@@ -255,6 +312,67 @@ try {
     shownAsMention,
     ok: mentioned.some((one) => /Sam mentioned you in Household/.test(one)) && /need/.test(mentionBell ?? "") && shownAsMention.includes("@Nora:user-nora"),
   };
+
+  /* -------------------------- every conversation, one list, from the person's menu */
+  reach("conversationsFromThePersonsMenu");
+  await nora.goto(`${at("todo")}/lists?${DAY}&server=${printed}&as=user-nora`, { waitUntil: "load" });
+  await ready(nora);
+  await nora.click('[data-testid="profile-button"]');
+  const menuRow = nora.getByRole("menuitem", { name: "Conversations" }).or(nora.getByRole("button", { name: "Conversations" })).or(nora.getByRole("link", { name: "Conversations" }));
+  const inMenu = await menuRow.first().waitFor({ state: "visible", timeout: 10_000 }).then(() => true, () => false);
+  if (inMenu) await menuRow.first().click();
+  else await nora.goto(`${at("todo")}/~conversations?${DAY}&server=${printed}&as=user-nora`, { waitUntil: "load" });
+  await nora.waitForSelector('[data-testid="conversations-page"] [data-testid="conversation"]', { timeout: 20_000 });
+  const listed = await nora.$$eval('[data-testid="conversation"]', (rows) => rows.map((row) => ({ key: row.getAttribute("data-key"), unread: row.getAttribute("data-unread"), at: row.querySelector("time")?.getAttribute("datetime") ?? null, text: row.textContent?.replace(/\s+/g, " ").trim() ?? "" })));
+  const newestFirst = listed.every((one, i) => i === 0 || (listed[i - 1].at ?? "") >= (one.at ?? ""));
+  await shot(nora, "conversations-desk");
+  report.checks.conversationsFromThePersonsMenu = {
+    inMenu,
+    url: new URL(nora.url()).pathname,
+    listed,
+    newestFirst,
+    ok: inMenu && new URL(nora.url()).pathname === "/~conversations" && listed.some((one) => one.key === "household") && listed.some((one) => one.key === "task-talk@t-book") && newestFirst,
+  };
+
+  /* ----------------------- what is said about a record, on its building at Nearby and the Map */
+  reach("aRecordsTalkOnItsBuilding");
+  await nora.goto(`${at("todo")}/tasks/t-book?${DAY}&server=${printed}&as=user-nora`, { waitUntil: "load" });
+  await ready(nora);
+  await toLevel(nora, 1);
+  const BADGE = '[data-graview-talk="t-book"]';
+  const nearby = await nora.waitForFunction((sel) => { const one = document.querySelector(sel); return one instanceof HTMLElement && getComputedStyle(one).visibility === "visible"; }, BADGE, { timeout: 10_000 }).then(() => true, () => false);
+  const badge = await nora.$eval(BADGE, (one) => ({ count: one.getAttribute("data-count"), label: one.getAttribute("aria-label"), box: one.getBoundingClientRect().toJSON() })).catch(() => null);
+  const onItsBuilding = await nora.evaluate((sel) => {
+    const one = document.querySelector(sel)?.getBoundingClientRect();
+    const building = document.querySelector('[data-graview-building="t-book"]')?.getBoundingClientRect();
+    if (!one || !building) return false;
+    const middle = { x: one.left + one.width / 2, y: one.top + one.height / 2 };
+    return Math.abs(middle.x - building.right) < one.width && middle.y > building.top && middle.y < building.bottom;
+  }, BADGE);
+  await shot(nora, "nearby-badge-desk");
+  await toLevel(nora, 2);
+  const onTheMap = await visible(nora, BADGE);
+  await shot(nora, "map-badge-desk");
+  await nora.click(BADGE);
+  const badgeOpened = await nora.waitForFunction(() => location.pathname === "/tasks/t-book", undefined, { timeout: 15_000 }).then(() => true, () => false);
+  await nora.waitForTimeout(1200);
+  const threadInSight = await nora.evaluate(() => {
+    const box = document.querySelector('[data-testid="record-thread"]')?.getBoundingClientRect();
+    return box ? box.top < window.innerHeight && box.bottom > 0 : false;
+  });
+  const keyboardAfter = await keyboard(nora);
+  const noMessageDistrict = (await nora.locator('[data-graview-plot="kind:message"]').count()) === 0 && !(await visible(nora, '[data-graview-district-tag="message"]'));
+  report.checks.aRecordsTalkOnItsBuilding = {
+    nearby,
+    badge,
+    onItsBuilding,
+    onTheMap,
+    opened: badgeOpened,
+    threadInSight,
+    keyboardAfter,
+    noMessageDistrict,
+    ok: !keyboardAfter.body && nearby && Number(badge?.count) >= 2 && onItsBuilding && onTheMap && badgeOpened && threadInSight && noMessageDistrict,
+  };
   await nora.close();
 
   /* ---------------------------------------------------------- a phone */
@@ -273,13 +391,32 @@ try {
   const threadBox = await phone.locator(THREAD).boundingBox();
   const threadOverflows = await overflows(phone);
   await shot(phone, "thread-phone");
+  // Its replies opened, at a phone's width.
+  const phoneToggle = phone.locator(`${THREAD} [data-testid="thread-toggle"]`).first();
+  const phoneHasReplies = (await phoneToggle.count()) > 0;
+  if (phoneHasReplies) await phoneToggle.click();
+  await phone.locator(`${THREAD} [data-testid="thread-replies"]`).first().scrollIntoViewIfNeeded().catch(() => undefined);
+  const repliesOverflow = await overflows(phone);
+  await shot(phone, "thread-replies-phone");
+  await toLevel(phone, 1);
+  const phoneBadge = await visible(phone, '[data-graview-talk="t-book"]');
+  await shot(phone, "nearby-badge-phone");
+  await phone.goto(`${at("todo")}/~conversations?${DAY}&server=${printed}&as=user-sam`, { waitUntil: "load" });
+  await ready(phone);
+  await phone.waitForSelector('[data-testid="conversation"]', { timeout: 20_000 });
+  const conversationsOverflow = await overflows(phone);
+  await shot(phone, "conversations-phone");
   report.checks.aPhone = {
     phoneSaid,
     send,
     roomOverflows,
     thread: threadBox,
     threadOverflows,
-    ok: phoneSaid && !roomOverflows && !threadOverflows && send !== null && send.x + send.width <= 390 && send.width >= 44 && threadBox !== null && threadBox.x >= 0 && threadBox.x + threadBox.width <= 391,
+    phoneHasReplies,
+    repliesOverflow,
+    phoneBadge,
+    conversationsOverflow,
+    ok: phoneSaid && !roomOverflows && !threadOverflows && phoneHasReplies && !repliesOverflow && phoneBadge && !conversationsOverflow && send !== null && send.x + send.width <= 390 && send.width >= 44 && threadBox !== null && threadBox.x >= 0 && threadBox.x + threadBox.width <= 391,
   };
   await phone.close();
 
@@ -308,6 +445,17 @@ try {
   const editFocused = await keys.evaluate(() => document.activeElement?.closest('[data-testid="message-editing"]') !== null);
   await keys.keyboard.press("Escape");
   const escaped = (await keys.locator('[data-testid="message-editing"]').count()) === 0;
+  // Reply from the keyboard: Enter on Reply puts the keyboard in the reply's field; Enter sends; Escape on an empty field folds the thread and the keyboard goes back to it.
+  await keys.focus(`[data-testid="room-page"] [data-message-id="${mine.id}"] [data-testid="message-reply"]`);
+  await keys.keyboard.press("Enter");
+  await keys.waitForSelector('[data-testid="reply-composer"] [data-testid="composer-field"]', { timeout: 5_000 });
+  const replyField = (await keyboard(keys)).on === "composer-field";
+  await keys.keyboard.type("Replied from the keys.");
+  await keys.keyboard.press("Enter");
+  const repliedByKeys = await said(keys, "Replied from the keys.");
+  await keys.keyboard.press("Escape");
+  await keys.waitForTimeout(200);
+  const foldedBack = await keyboard(keys);
   report.checks.keyboardOnly = {
     reached,
     twoLines,
@@ -316,7 +464,10 @@ try {
     afterSend,
     editFocused,
     escaped,
-    ok: reached && twoLines === "Line one\nline two" && sentByEnter && multiline && !afterSend.body && editFocused && escaped,
+    replyField,
+    repliedByKeys,
+    foldedBack,
+    ok: reached && twoLines === "Line one\nline two" && sentByEnter && multiline && !afterSend.body && editFocused && escaped && replyField && repliedByKeys && foldedBack.on === "thread-toggle",
   };
   await keys.close();
   await sam.close();

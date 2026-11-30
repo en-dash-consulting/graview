@@ -1,3 +1,5 @@
+import { isPlaceless } from "./rooms/kind.js";
+import { AI_ROOM_ACTS } from "./rooms/shape.js";
 import type { GraviewApp } from "./app.js";
 import { deriveEditMutations } from "./mutations/derive-edits.js";
 import { nodeRefArgs } from "./mutations/node-ref.js";
@@ -70,12 +72,14 @@ export interface Beginning {
 
 /** Every act the app has, declared and derived alike. */
 function actsOf<S extends AnySchema>(app: GraviewApp<S>): readonly AnyMutationDefinition<S>[] {
-  return [...(app.mutations ?? []), ...deriveEditMutations(app.schema, app.mutations ?? [])];
+  // A conversation with the AI is kept by the framework, never begun by a person: no door into the app.
+  return [...(app.mutations ?? []), ...deriveEditMutations(app.schema, app.mutations ?? [])].filter((act) => !(AI_ROOM_ACTS as readonly string[]).includes(act.name));
 }
 
 export function beginning<S extends AnySchema>(app: GraviewApp<S>): Beginning {
-  const kinds = [...(app.schema.kinds as readonly string[])];
   const acts = actsOf(app);
+  // The framework's own kinds count only where an act of the app's rooms makes them.
+  const kinds = (app.schema.kinds as readonly string[]).filter((kind) => !isPlaceless(app.schema.tryDefinition(kind)) || acts.some((act) => (act.creates as readonly string[] | undefined)?.includes(kind)));
 
   /** What each act must be handed, as kinds, ignoring optional arguments. */
   const requires = new Map<string, readonly string[]>();
