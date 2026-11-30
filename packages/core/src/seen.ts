@@ -359,13 +359,28 @@ function lensFor(store: Judged, principal: Principal): { readonly lens: SeatLens
     };
     // Pinned, a record is served once however often the reading asks for it: no record or id changes under a pin.
     const servedOnce = new WeakMap<object, { readonly node: unknown }>();
+    /*
+     * Unpinned, a record is served again only once the store has moved: what
+     * judges it — the policy, what is off, who is bound, the records a sight
+     * follows — moves only by an op, so the same record asked twice at one
+     * moment (every act weighed over the same chosen records) is judged once.
+     */
+    const servedAt = new WeakMap<object, { readonly at: string; readonly node: unknown }>();
+    const moment = (): string => `${(store as { readonly version?: unknown }).version}:${length()}`;
     const served = pinned
       ? <N extends { readonly id: string; readonly kind: string }>(node: N): N | undefined => {
           let held = servedOnce.get(node);
           if (!held) servedOnce.set(node, (held = { node: judge(node) }));
           return held.node as N | undefined;
         }
-      : judge;
+      : <N extends { readonly id: string; readonly kind: string }>(node: N): N | undefined => {
+          const at = moment();
+          const held = servedAt.get(node);
+          if (held && held.at === at) return held.node as N | undefined;
+          const out = judge(node);
+          servedAt.set(node, { at, node: out });
+          return out;
+        };
     const showsNow = (id: string): boolean => {
       if (!sees(id)) return false;
       const node = graph.getNode(id);
