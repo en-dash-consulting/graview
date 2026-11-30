@@ -1,0 +1,6 @@
+{
+  "budget": "the guest host, registering a worker view",
+  "minified": 280,
+  "gzipped": 0,
+  "note": "Raised with the second part of the 0.2.18 batch together (2026-11-30): replies folded under their message and the Conversations place with a talk badge on records (#737), and every conversation with the AI kept privately in the graph \u2014 the message kind, its rooms, its three acts and a policy folded into every app, and the desk that keeps them (#738). 234 / 0 B over; held to 280 / 0 for the spread between builds of the same tree. Measured at 67,169 / 29,149 B against 66,935 / 29,332 B."
+}

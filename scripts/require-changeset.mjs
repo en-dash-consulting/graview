@@ -75,16 +75,28 @@ const versionAt = (ref) => {
   }
 };
 const carriedVersion = versionAt("HEAD") !== versionAt(mergeBase) ? versionAt("HEAD") : null;
+const everyAddedChangeset = [
+  ...new Set(
+    git("log", "--full-history", "--format=", "--name-only", "--diff-filter=A", `${mergeBase}..HEAD`, "--", ".changeset")
+      .split("\n")
+      .filter((file) => file.endsWith(".md") && !file.endsWith("README.md")),
+  ),
+].map((file) => {
+  const last = git("log", "--full-history", "-1", "--format=%H", "--diff-filter=AM", `${mergeBase}..HEAD`, "--", file);
+  return [file.replace(/^\.changeset\//, ""), git("show", `${last}:${file}`)];
+});
+const spentHere = everyAddedChangeset.map(([name]) => name).filter((name) => !existsSync(resolve(repoRoot, ".changeset", name)));
+/*
+ * A VERSION MAIN CARRIES AND NPM NEVER HAD MAY TAKE MORE: a pull request
+ * that leaves the version where main has it, and spends the changesets it
+ * adds into that version's changelog sections by hand, folds its changes
+ * into the release main has not published yet (below, it is held to that).
+ */
+const foldedVersion = !carriedVersion && spentHere.length > 0 ? versionAt("HEAD") : null;
 const addedChangesetText = new Map(
-  git("log", "--full-history", "--format=", "--name-only", "--diff-filter=A", `${mergeBase}..HEAD`, "--", ".changeset")
-    .split("\n")
-    .filter((file) => file.endsWith(".md") && !file.endsWith("README.md"))
-    .map((file) => {
-      const last = git("log", "--full-history", "-1", "--format=%H", "--diff-filter=AM", `${mergeBase}..HEAD`, "--", file);
-      return [file.replace(/^\.changeset\//, ""), git("show", `${last}:${file}`)];
-    })
-    // Spent only by a release: a pull request that carries none answers with the changesets it leaves on disk.
-    .filter(([name]) => carriedVersion || existsSync(resolve(repoRoot, ".changeset", name))),
+  everyAddedChangeset
+    // Spent only by a release, or folded into one: a pull request that does neither answers with the changesets it leaves on disk.
+    .filter(([name]) => carriedVersion || foldedVersion || existsSync(resolve(repoRoot, ".changeset", name))),
 );
 
 /*
@@ -115,6 +127,50 @@ if (carriedVersion) {
         wrong.map((line) => `  ${line}\n`).join("") +
         "\nPut the versions back and run `pnpm release:prepare`, which spends the changesets and writes every changelog.\n",
     );
+    process.exit(1);
+  }
+}
+
+/*
+ * A CHANGE FOLDED INTO AN UNPUBLISHED VERSION IS SAID IN IT. Each changeset
+ * it spends is in the version's section of the changelog of every package
+ * it names, and npm does not have the version: one published is never
+ * changed after the fact.
+ */
+if (foldedVersion) {
+  const dirOf = new Map(
+    readdirSync(resolve(repoRoot, "packages"))
+      .filter((dir) => existsSync(resolve(repoRoot, "packages", dir, "package.json")))
+      .map((dir) => [JSON.parse(readFileSync(resolve(repoRoot, "packages", dir, "package.json"), "utf8")).name, dir]),
+  );
+  const sectionOf = (dir) => {
+    const text = readFileSync(resolve(repoRoot, "packages", dir, "CHANGELOG.md"), "utf8");
+    const at = text.indexOf(`\n## ${foldedVersion}\n`);
+    if (at < 0) return null;
+    const next = text.indexOf("\n## ", at + 1);
+    return text.slice(at, next < 0 ? undefined : next);
+  };
+  const wrong = [];
+  for (const [name, text] of everyAddedChangeset.filter(([one]) => spentHere.includes(one))) {
+    const [, front = "", body = ""] = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(text) ?? [];
+    const opening = body.trim().split("\n")[0].slice(0, 80);
+    for (const [, pkg] of front.matchAll(/^"?([^":\s]+)"?\s*:/gm)) {
+      const dir = dirOf.get(pkg);
+      const section = dir ? sectionOf(dir) : null;
+      if (!section) wrong.push(`${pkg} has no ${foldedVersion} section in its changelog for .changeset/${name}`);
+      else if (!section.includes(opening)) wrong.push(`packages/${dir}/CHANGELOG.md's ${foldedVersion} section does not say .changeset/${name} ("${opening.slice(0, 40)}…")`);
+    }
+  }
+  let published = null;
+  try {
+    published = execFileSync("npm", ["view", `graview@${foldedVersion}`, "version"], { cwd: repoRoot, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim() === foldedVersion;
+  } catch (error) {
+    published = /E404|is not in this registry|No match found/i.test(String(error.stderr ?? error.message)) ? false : null;
+  }
+  if (published === true) wrong.push(`${foldedVersion} is on npm already; a change after it is a changeset for the next version`);
+  if (published === null) wrong.push(`npm could not be asked whether ${foldedVersion} is published; run this again once it answers`);
+  if (wrong.length > 0) {
+    process.stderr.write(`This pull request folds ${spentHere.length} changeset(s) into ${foldedVersion}, and:\n` + wrong.map((line) => `  ${line}\n`).join("") + "\nKeep the changesets on disk for the next version, or say each in the changelogs of the packages it names.\n");
     process.exit(1);
   }
 }
@@ -166,9 +222,9 @@ const pending = readdirSync(resolve(repoRoot, ".changeset")).filter(
  * would open a Version packages pull request for it instead of publishing
  * the version this one carries.
  */
-if (carriedVersion && pending.length > 0) {
+if ((carriedVersion || foldedVersion) && pending.length > 0) {
   process.stderr.write(
-    `This pull request carries ${carriedVersion} and leaves ${pending.length} changeset(s) unspent:\n` +
+    `This pull request carries ${carriedVersion ?? foldedVersion} and leaves ${pending.length} changeset(s) unspent:\n` +
       pending.map((file) => `  .changeset/${file}\n`).join("") +
       "\nThey came after `pnpm release:prepare`. Revert the commit that versioned the packages (its changesets come back),\n" +
       "then run `pnpm release:prepare` once, so every change on the branch is in the one version.\n",
@@ -176,11 +232,13 @@ if (carriedVersion && pending.length > 0) {
   process.exit(1);
 }
 
-if (pending.length > 0 || carriedVersion) {
+if (pending.length > 0 || carriedVersion || foldedVersion) {
   process.stdout.write(
     carriedVersion
       ? `${touchedPackages.join(", ")} changed; this pull request carries ${carriedVersion}, which spent the ${addedChangesetText.size} changeset(s) its commits added.\n`
-      : `${touchedPackages.join(", ")} changed; ${pending.length} changeset(s) present.\n`,
+      : foldedVersion
+        ? `${touchedPackages.join(", ")} changed; this pull request folds the ${spentHere.length} changeset(s) its commits added into ${foldedVersion}, which npm does not have yet.\n`
+        : `${touchedPackages.join(", ")} changed; ${pending.length} changeset(s) present.\n`,
   );
   /*
    * AND A CHANGE TO A SURFACE A HOST HOLDS US TO SAYS WHAT IT DID (FR-30).
