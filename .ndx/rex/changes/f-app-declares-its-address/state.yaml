@@ -1,0 +1,7 @@
+schema: "rex/v2"
+items:
+  "8470bb41-8900-4d1b-af7f-8f92d53b12a5":
+    status: "in_progress"
+    startedAt: "2026-11-30T12:44:59.000Z"
+    resolutionDetail: "The declaration, its check, create and the helpers on branch build/an-app-declares-its-address; the address mapped to a checkout follows in the hub's pull request (FR-242)."
+    lastModified: "2026-11-30T12:44:59.000Z"

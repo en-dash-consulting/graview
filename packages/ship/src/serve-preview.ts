@@ -1,3 +1,4 @@
+import type { UniverseAnswerer } from "./handler.js";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { extname, join, normalize, resolve, sep } from "node:path";
 import { createMemoryAdapter, memoryViews, placeSlug, type AnySchema, type GraviewApp, type LensTidyEdit, type PersistenceAdapter, type Principal, type RemovedView, type Store } from "@graview/core";
@@ -17,6 +18,10 @@ import { SERVE_KEY } from "./seat-headers.js";
 const STATE_PATH = "/graview/state";
 import type { GraphSnapshot } from "./snapshot.js";
 import { homeScreenAnswer } from "./home-screen.js";
+import { localHubDoor, type LocalHubCheckout } from "./local-hub.js";
+
+/** Where a preview's page asks to register its app with the local hub (FR-242). */
+export const PREVIEW_HUB_PATH = "/graview/hub";
 
 /**
  * THE DEFAULT FACES OVER A DOCUMENT, WITH NO PRODUCT (`graview preview`).
@@ -61,6 +66,8 @@ export interface PreviewOptions {
    * without it: anyone who could reach the preview could sit in any seat.
    */
   readonly trustSeatHeaders?: boolean;
+  /** The universe's in-app end, answering `POST /graview/universe` as the asking seat (`HandlerOptions.universe`). */
+  readonly universe?: UniverseAnswerer;
   /**
    * The document's connections (`connections.<name>`), run beside the store
    * with these options — where their state is kept, a host's token — or not
@@ -100,6 +107,14 @@ export interface PreviewOptions {
    * answers 404.
    */
   readonly splashPage?: SplashPageRenderer;
+  /**
+   * THE CHECKOUT THIS PREVIEW IS OF, for "Register with local hub" (FR-242):
+   * given, the page offers the item and `/graview/hub` answers it, asking
+   * the local hub with this machine's key. `holds` says the preview holds
+   * the checkout's store (`--data`), so the hub is told where it answers and
+   * reads through it rather than opening the store a second time.
+   */
+  readonly hub?: Omit<LocalHubCheckout, "holder"> & { readonly holds?: boolean };
 }
 
 /** `splashHtml` of `@graview/pages/splash`, as the tool hands it to a preview. */
@@ -292,7 +307,13 @@ export async function servePreview(options: PreviewOptions): Promise<Preview> {
     return new Response(JSON.stringify({ ...rest, principal: visitor, form: name, ...(state === undefined ? {} : { state }) }), { headers: { "content-type": "application/json", "cache-control": "no-store" } });
   };
 
+  /** The preview's checkout as the hub is told it, with where it answers once it listens. */
+  let hubCheckout: LocalHubCheckout | undefined = options.hub ? { path: options.hub.path, ...(options.hub.entry ? { entry: options.hub.entry } : {}), ...(options.hub.data ? { data: options.hub.data } : {}) } : undefined;
   const answer = async (request: Request): Promise<Response | undefined> => {
+    if (hubCheckout && new URL(request.url).pathname === PREVIEW_HUB_PATH) {
+      const answered = await localHubDoor(request.method, hubCheckout);
+      return new Response(JSON.stringify(answered.body), { status: answered.status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+    }
     if (request.method !== "GET" && request.method !== "HEAD") return undefined;
     const url = new URL(request.url);
     const path = decodeURIComponent(url.pathname);
@@ -326,6 +347,7 @@ export async function servePreview(options: PreviewOptions): Promise<Preview> {
   const served = await serveStore({
     app: app as never,
     adapter: (options.adapter ?? createMemoryAdapter()) as never,
+    ...(options.universe ? { universe: options.universe } : {}),
     ...(options.seed ? { seed: options.seed } : {}),
     ...(options.openTail !== undefined ? { openTail: options.openTail } : {}),
     port: options.port ?? 0,
@@ -343,6 +365,7 @@ export async function servePreview(options: PreviewOptions): Promise<Preview> {
   });
   opened = served as unknown as ServedStore<AnySchema>;
   const url = `http://${host === "::1" ? "[::1]" : host === "0.0.0.0" ? "localhost" : host}:${served.port}`;
+  if (hubCheckout && options.hub?.holds) hubCheckout = { ...hubCheckout, holder: { command: "preview", url, ...(options.key !== undefined ? { key: options.key } : {}), pid: process.pid } };
   const connections = runConnections({ readFile: readEnvFile, ...(options.connections === false ? { paused: true } : options.connections), app, store: served.store as unknown as Store<AnySchema> });
   return {
     app,

@@ -242,7 +242,8 @@ describe("a hosted page", () => {
     // 1183 KB with the whole 0.2.17 batch together (2026-11-26): the one face by default with its seat and studio, a kept frame told it is off the page, and the embed's one face held to its box, measured against main: the scene face measured 1_210_664 B, 297 over the 1182 KB ceiling before it.
     // 1191 KB with the whole 0.2.18 batch together (2026-11-26): rooms an app declares, with the message kind, its acts and a room page offered from the person's menu, and the host's support panel, measured against main: the scene face measured 1_218_947 B, 7_556 over the 1183 KB ceiling before it.
     // 1201 KB with the second part of the 0.2.18 batch together (2026-11-30): replies folded under their message, the Conversations place and a record's talk badge, and every conversation with the AI kept privately in the graph — the message kind, its rooms, acts and a policy folded into every app: the scene face measured 1_228_706 B, 9_123 over the 1191 KB ceiling before it.
-    for (const [face, one] of Object.entries(measured.beforeDrawn)) expect(holdBytes({ name: `a hosted page before its ${face} face draws`, minified: one.minified, budget: { minified: 1201 * 1024 - 1 } })).toEqual([]);
+    // 1202 KB with the 0.2.19 batch together (2026-11-30): an app's declared address kept by the compiled document, and Find's comparisons in core's query, measured against main: the scene face measured 1_230_292 B, 1_064 more than main and 469 over the 1201 KB ceiling before it.
+    for (const [face, one] of Object.entries(measured.beforeDrawn)) expect(holdBytes({ name: `a hosted page before its ${face} face draws`, minified: one.minified, budget: { minified: 1202 * 1024 - 1 } })).toEqual([]);
   });
 
   it("fetches the inspector's pane, and the seat's tools behind it, when an act is first wanted or the page is idle, not with the scene", () => {

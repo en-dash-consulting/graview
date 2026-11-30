@@ -1,3 +1,4 @@
+import type { UniverseAnswerer } from "@graview/ship/runtime";
 import { fileURLToPath } from "node:url";
 import { main as core, USAGE as CORE_USAGE } from "@graview/core/cli";
 
@@ -10,23 +11,42 @@ import { main as core, USAGE as CORE_USAGE } from "@graview/core/cli";
  * It owns no logic. Every subcommand lives in the package whose concern it
  * is — the generator, the checker and `doctor` in core, `serve`,
  * `sync-seed`, `preview` and `shots` in ship, `mcp`, `apply`, `dream`, `learn` and `workflow` in tools,
- * `skills` in skills, `view` in guest — and this dispatches to it, so a
+ * `skills` in skills, `view` in guest, `hub` in hub — and this dispatches to it, so a
  * project made with `graview create` and one made by calling core's own
  * CLI are the same project. What it carries is the page `preview` serves,
- * built into `dist/preview/` at the framework's build: the tool's to ship,
- * never a product's runtime dependency's.
+ * built into `dist/preview/` at the framework's build, and the Graverse page
+ * the hub serves (`@graview/graverse`, with `three` in its lazy drawing),
+ * built into `dist/graverse/`: the tool's to ship, never a product's
+ * runtime dependency's.
  *
  * `serve` and `skills` are imported when asked for, not before: `graview
  * check` should not load an HTTP server, and a bundler that ever sees this
  * file should not be asked to follow better-sqlite3.
  */
+/**
+ * THE UNIVERSE'S IN-APP END, handed to `serve` and `preview` (Graview HQ
+ * feature:f-universe-catalog-and-find): `POST /graview/universe` answers one
+ * question as the asking seat, so a local hub reads a store they hold
+ * through them. Ship does not import the hub; the tool joins them.
+ */
+async function universeAnswerer(): Promise<UniverseAnswerer | undefined> {
+  try {
+    const { answerInApp } = await import("@graview/hub/runtime/in-app");
+    return (store, app, seat, question) => answerInApp(store, app, seat, question as Parameters<typeof answerInApp>[3]);
+  } catch {
+    // A checkout whose hub is not built still serves; it answers no universe question.
+    return undefined;
+  }
+}
+
 export async function main(given: readonly string[]): Promise<number> {
   // `pnpm graview -- create …` hands the separator on; it is the package manager's, not a command.
   const argv = given[0] === "--" ? given.slice(1) : given;
   const [command, ...rest] = argv;
   if (command === "serve") {
     const { serve } = await import("@graview/ship/cli");
-    return serve(rest);
+    const universe = await universeAnswerer();
+    return serve(rest, universe ? { universe } : {});
   }
   if (command === "preview" || command === "shots") {
     // The page they serve is built into this package (`dist/preview/`, by scripts/build-preview-page.mjs): it is the tool's to carry, not a product's dependency's.
@@ -35,7 +55,8 @@ export async function main(given: readonly string[]): Promise<number> {
     // The opening screen's renderer rides beside the page (`@graview/pages/splash`, bundled there), so the tool depends on no face to draw it.
     const { splashHtml, splashPage } = (await import(new URL("./preview/splash.js", import.meta.url).href)) as { splashHtml: NonNullable<Parameters<typeof preview>[1]["splash"]>; splashPage: NonNullable<Parameters<typeof preview>[1]["splashPage"]> };
     if (command === "shots") return shots(rest, { page, splash: splashHtml, splashPage });
-    return preview(rest, { page, splash: splashHtml, splashPage });
+    const universe = await universeAnswerer();
+    return preview(rest, { page, splash: splashHtml, splashPage, ...(universe ? { universe } : {}) });
   }
   if (command === "sync-seed") {
     const { syncSeed } = await import("@graview/ship/cli");
@@ -48,6 +69,11 @@ export async function main(given: readonly string[]): Promise<number> {
   if (command === "skills") {
     const { skills } = await import("@graview/skills/cli");
     return skills(rest);
+  }
+  if (command === "hub") {
+    // The local hub (FR-242): it serves an app nobody else holds with the same page preview does, and the Graverse page at its own address (FR-245), both of which this package carries.
+    const { hub } = await import("@graview/hub/cli");
+    return hub(rest, { preview: fileURLToPath(new URL("./preview/", import.meta.url)), graverse: fileURLToPath(new URL("./graverse/", import.meta.url)) });
   }
   if (command === "view") {
     const { view } = await import("@graview/guest/cli");
@@ -66,5 +92,6 @@ async function usage(): Promise<string> {
   const { MCP_USAGE, DREAM_USAGE, LEARN_USAGE, WORKFLOW_USAGE } = await import("@graview/tools/cli");
   const { SKILLS_USAGE } = await import("@graview/skills/cli");
   const { VIEW_USAGE } = await import("@graview/guest/cli");
-  return `${CORE_USAGE}\n${SERVE_USAGE}\n${MCP_USAGE}\n${DREAM_USAGE}\n${WORKFLOW_USAGE}\n${LEARN_USAGE}\n${SKILLS_USAGE}\n${VIEW_USAGE}`;
+  const { HUB_USAGE } = await import("@graview/hub/cli");
+  return `${CORE_USAGE}\n${SERVE_USAGE}\n${MCP_USAGE}\n${DREAM_USAGE}\n${WORKFLOW_USAGE}\n${LEARN_USAGE}\n${SKILLS_USAGE}\n${VIEW_USAGE}\n${HUB_USAGE}`;
 }

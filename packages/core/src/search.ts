@@ -1,7 +1,7 @@
 import { addressOf } from "./address.js";
 import { isArchived, type Archived } from "./graph/archived.js";
 import { leftAlone } from "./ops/tidying.js";
-import { arrangeable, asksForThePast, conditionHolds, type ArrangeContext, type ArrangeGraph, type Condition } from "./arrangement.js";
+import { arrangeable, asksForThePast, conditionHolds, type ArrangeContext, type ArrangeGraph, type Condition, type ConditionOp } from "./arrangement.js";
 import { describeArg } from "./mutations/arg-shape.js";
 import type { Operation } from "./ops/types.js";
 import type { Principal } from "./permissions/types.js";
@@ -347,16 +347,37 @@ export interface ParsedQuery {
 }
 
 const CONDITION = /^([\p{L}][\p{L}\p{N}_-]*):(\S+)$/u;
+/*
+ * A FIELD COMPARED (Graview HQ feature:f-universe-catalog-and-find):
+ * `price>500`, `due<=2026-12-01`, and `status=open`, which is `status:open`
+ * written the way a person writes it. The longer operators are tried first,
+ * so `>=` is never read as `>` of `=500`.
+ */
+const COMPARED = /^([\p{L}][\p{L}\p{N}_.-]*)(>=|<=|=|>|<)([^\s<>=]+)$/u;
 
 export function parseQuery(query: string): ParsedQuery {
   const words: string[] = [];
   const conditions: Condition[] = [];
   for (const token of query.trim().split(/\s+/).filter(Boolean)) {
     const match = CONDITION.exec(token);
-    if (match) conditions.push({ key: match[1]!, value: match[2]! });
-    else words.push(token);
+    if (match) {
+      conditions.push({ key: match[1]!, value: match[2]! });
+      continue;
+    }
+    const compared = COMPARED.exec(token);
+    if (compared) {
+      const op = compared[2] as ConditionOp;
+      conditions.push(op === "=" ? { key: compared[1]!, value: compared[3]! } : { key: compared[1]!, value: compared[3]!, op });
+      continue;
+    }
+    words.push(token);
   }
   return { words: words.join(" "), conditions };
+}
+
+/** A condition said back as it is typed: `status:open`, `price>500`. */
+export function conditionWords(condition: Condition): string {
+  return condition.op ? `${condition.key}${condition.op}${condition.value}` : `${condition.key}:${condition.value}`;
 }
 
 /*
@@ -816,7 +837,7 @@ export function search<S extends AnySchema>(store: Store<S>, query: string, opti
         words.length > 0
           ? matchNode(definition, node, parsed.words)
           : own[0]
-            ? { field: own[0].key, reading: humanizeField(own[0].key), fragment: `${own[0].key}:${own[0].value}`, strength: "field" as const }
+            ? { field: own[0].key, reading: humanizeField(own[0].key), fragment: conditionWords(own[0]), strength: "field" as const }
             : { field: "is", reading: "Is", fragment: `is:${narrowingIs[0]!}`, strength: "field" as const };
       if (why) add(node, kind, definition, current, why);
       else if (words.length > 0) misses.push({ node, kind, definition, current });
@@ -1043,3 +1064,4 @@ export function describeSearched(schema: AnySchema, searched: SearchResult["sear
   if (!lifecycled) return `${capitalize(names)}.`;
   return searched.past ? `${capitalize(names)}, past ones included.` : `${capitalize(names)}, current ones; add is:any for past ones.`;
 }
+export type { Condition, ConditionOp } from "./arrangement.js";

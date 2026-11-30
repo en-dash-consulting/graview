@@ -17,7 +17,7 @@ import {
 } from "@graview/core";
 import { DOOR_CLOSED, DOOR_LOCKED, fromThisApp, openDoors, probeWithoutKey, readBody, sendJson, type DevServerPlugin } from "./door.js";
 
-export { DOOR_CLOSED, DOOR_COOKIE, DOOR_KEY_PARAM, DOOR_LOCKED, doorCookie, doorKey, doorKeyFile, doorLogin, fromThisApp, loopbackHost, openDoors, sameOrigin } from "./door.js";
+export { cookieOf, DOOR_CLOSED, DOOR_COOKIE, DOOR_KEY_PARAM, DOOR_LOCKED, doorCookie, doorCookieValue, doorKey, doorKeyFile, doorLogin, fromThisApp, graviewHome, HUB_KEY_PARAM, hubKey, hubKeyFile, hubProof, loopbackHost, openDoors, sameKey, sameOrigin, tradeKey } from "./door.js";
 export type { DevServer, DevServerPlugin } from "./door.js";
 
 /**
@@ -922,3 +922,6 @@ export { typecheckWith } from "./typecheck.js";
 export type { SourceEdit, SourceText } from "./source-edit.js";
 export { sourceAliases, sourceEntries } from "./source-aliases.js";
 export type { SourceAlias, SourceEntry } from "./source-aliases.js";
+// "Register with local hub" (FR-242): the dev server's door to the local hub, never in a build.
+export { DEV_HUB_PATH, devHub, devHubHandler } from "./dev-hub.js";
+export type { DevHubOptions } from "./dev-hub.js";

@@ -1,7 +1,7 @@
 import type { AnySchema, Principal, Store } from "@graview/core";
 import { createMcpAdapter } from "./agent/adapters.js";
 import { createToolRuntime, type ToolRuntimeOptions } from "./agent/tools.js";
-import { answerMcp, INVALID_REQUEST, MCP_PROTOCOL_VERSION, PARSE_ERROR, type JsonRpcRequest } from "./mcp-protocol.js";
+import { answerMcp, INVALID_REQUEST, MCP_PROTOCOL_VERSION, PARSE_ERROR, type JsonRpcRequest, type McpAdapterLike } from "./mcp-protocol.js";
 
 /**
  * MCP FOR REMOTE HOSTS (FR-10): Streamable HTTP, stateless, as a fetch handler.
@@ -72,9 +72,28 @@ const JSON_TYPE = { "content-type": "application/json" };
 const rpcError = (status: number, code: number, message: string, headers: Record<string, string> = {}): Response =>
   new Response(JSON.stringify({ jsonrpc: "2.0", id: null, error: { code, message } }), { status, headers: { ...JSON_TYPE, ...headers } });
 
-/** A fetch-style MCP endpoint over Streamable HTTP. */
-export function createMcpHttpHandler<S extends AnySchema>(options: McpHttpOptions<S>): (request: Request) => Promise<Response> {
-  const info = { name: options.name, version: options.version, ...(options.instructions ? { instructions: options.instructions } : {}) };
+/**
+ * MCP OVER STREAMABLE HTTP FOR ANY TOOL SURFACE (FR-242): the same
+ * stateless endpoint as `createMcpHttpHandler`, over an adapter the host
+ * makes for each caller rather than a store — a surface acting through
+ * another server (the local hub's per-app endpoint, which acts through the
+ * app's own `serve` or `preview`), or one of the host's own tools.
+ */
+export interface McpFetchOptions {
+  /** WHO IS CALLING, from the request. Undefined or null refuses it with a 401, before anything is said. */
+  readonly authenticate: (request: Request) => Principal | null | undefined | Promise<Principal | null | undefined>;
+  /** The tool surface this caller is answered by. */
+  readonly adapter: (principal: Principal, request: Request) => McpAdapterLike | Promise<McpAdapterLike>;
+  readonly name: string;
+  readonly version: string;
+  /** What a client shows its model on connecting; or, given the caller, what it is told. */
+  readonly instructions?: string | ((principal: Principal) => string | undefined);
+  /** What a refused request's `WWW-Authenticate` says. `Bearer` when unsaid. */
+  readonly challenge?: string;
+}
+
+/** A fetch-style MCP endpoint over Streamable HTTP, answering from the adapter the host makes for each caller. */
+export function mcpFetchHandler(options: McpFetchOptions): (request: Request) => Promise<Response> {
   return async (request) => {
     const principal = await options.authenticate(request);
     if (!principal) {
@@ -100,41 +119,57 @@ export function createMcpHttpHandler<S extends AnySchema>(options: McpHttpOption
     if (messages.length === 0 || messages.some((message) => typeof message !== "object" || message === null)) {
       return rpcError(400, INVALID_REQUEST, "Expected a JSON-RPC message.");
     }
-
-    const store = typeof options.store === "function" ? await options.store(principal, request) : options.store;
-    const runtime = createToolRuntime(store, {
-      author: principal,
-      ...(options.readOnly ? { readOnly: true } : {}),
-      ...(options.places ? { places: options.places } : {}),
-      ...(options.derive ? { derive: options.derive } : {}),
-      ...(options.near ? { near: options.near } : {}),
-      ...(options.app ? { app: options.app } : {}),
-      ...(options.subscriptions ? { subscriptions: options.subscriptions } : {}),
-    });
-    const adapter = createMcpAdapter(runtime);
-    const told = async (message: JsonRpcRequest): Promise<void> => {
-      if (!options.onCall || message.method !== "tools/call") return;
-      const params = (message.params ?? {}) as Record<string, unknown>;
-      const tool = params["name"];
-      if (typeof tool !== "string") return;
-      const args = params["arguments"];
-      const readOnly = runtime.definitions.find((definition) => definition.name === tool)?.annotations.readOnlyHint === true;
-      try {
-        await options.onCall({ principal, tool, arguments: args && typeof args === "object" ? (args as Record<string, unknown>) : {}, readOnly, request });
-      } catch {
-        // It observes; it cannot refuse.
-      }
-    };
+    const adapter = await options.adapter(principal, request);
+    const instructions = typeof options.instructions === "function" ? options.instructions(principal) : options.instructions;
+    const info = { name: options.name, version: options.version, ...(instructions ? { instructions } : {}) };
     // In order, one at a time: an act lands before the read after it looks.
     const responses: unknown[] = [];
     for (const message of messages) {
       // A response from the client (to a request this server never sends) is accepted and dropped.
       if (message.method === undefined) continue;
-      await told(message);
       const answer = await answerMcp(message, adapter, info);
       if (answer.response !== undefined) responses.push(answer.response);
     }
     if (responses.length === 0) return new Response(null, { status: 202 });
     return new Response(JSON.stringify(Array.isArray(body) ? responses : responses[0]), { status: 200, headers: JSON_TYPE });
   };
+}
+
+/** A fetch-style MCP endpoint over Streamable HTTP. */
+export function createMcpHttpHandler<S extends AnySchema>(options: McpHttpOptions<S>): (request: Request) => Promise<Response> {
+  return mcpFetchHandler({
+    authenticate: options.authenticate,
+    name: options.name,
+    version: options.version,
+    ...(options.instructions ? { instructions: options.instructions } : {}),
+    ...(options.challenge ? { challenge: options.challenge } : {}),
+    adapter: async (principal, request) => {
+      const store = typeof options.store === "function" ? await options.store(principal, request) : options.store;
+      const runtime = createToolRuntime(store, {
+        author: principal,
+        ...(options.readOnly ? { readOnly: true } : {}),
+        ...(options.places ? { places: options.places } : {}),
+        ...(options.derive ? { derive: options.derive } : {}),
+        ...(options.near ? { near: options.near } : {}),
+        ...(options.app ? { app: options.app } : {}),
+        ...(options.subscriptions ? { subscriptions: options.subscriptions } : {}),
+      });
+      const adapter = createMcpAdapter(runtime);
+      const onCall = options.onCall;
+      if (!onCall) return adapter;
+      return {
+        listTools: () => adapter.listTools(),
+        ...(adapter.surfaceHash !== undefined ? { surfaceHash: adapter.surfaceHash } : {}),
+        async callTool(tool: string, args: Record<string, unknown> = {}) {
+          const readOnly = runtime.definitions.find((definition) => definition.name === tool)?.annotations.readOnlyHint === true;
+          try {
+            await onCall({ principal, tool, arguments: args && typeof args === "object" ? args : {}, readOnly, request });
+          } catch {
+            // It observes; it cannot refuse.
+          }
+          return adapter.callTool(tool, args);
+        },
+      };
+    },
+  });
 }

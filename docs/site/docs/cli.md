@@ -37,6 +37,10 @@ graview create <dir> [--name "Field Notes"] [--kind note] [--plural notes]
       --pm pnpm|npm      the package manager (default: whichever ran this)
       --port <n>         the dev server port (default: 5170)
       --accent <#hex>    the brand accent (default: a worked green)
+      --space <slug>     the space in the address the app claims,
+                         @<space>/<app> (default: the git remote's owner,
+                         else the parent folder's name); the app part is
+                         the name, slugged
       --no-install       write the files and stop
       --no-skills        do not install the authoring skills
       --no-git           do not initialize a git repository
@@ -96,6 +100,18 @@ graview figure <entry> --kind <kind> [--name <shipped>]
 
 [--from "<what the thing is>"] [--judge <file|->] Prints the figure line to paste into defineNode. With --name it is one of the shipped drawings; with neither, it suggests the nearest one by name and says so. --from prints the brief to hand a model — the rules, the angle and a shipped figure as the style — and --judge reads the answer back, holds it to the rules graview check holds a figure to, and prints the line. Nine shipped figures is a vocabulary to start from, not a vocabulary to finish in.
 
+## graview hub
+
+```text
+graview hub start [--port <n>]
+graview hub stop | status | list [--json] | open [<address>]
+graview hub add [<folder>] [--space <s>] [--same-app] [--as <id>] [--roles a,b]
+graview hub remove <address | folder>
+graview hub use <folder>
+```
+
+The local hub (experimental): one process on 127.0.0.1 that knows the apps registered on this machine, opens each at `/@<space>/<app>/` through the server that holds its store, and gives an agent each app's own tools at `/@<space>/<app>/mcp`. `add` registers a checkout by the address its declaration says; a second checkout of that address is added beside the first when the two share git history. Registering works without the hub running, and from an app's own page with Register with local hub.
+
 ## graview lens
 
 ```text
@@ -110,7 +126,7 @@ Writes a lens that compiles: the role check that fails loudly, the createXLens f
 graview preview <document.json | app module> [--seed <file>] [--port <n>] [--host <address>]
 ```
 
-[--data <dir> | --sqlite <file>] [--as <id>] [--roles a,b] [--no-sync] [--view <view.js> --manifest <manifest.json>] Serves the store and Graview's own faces over it — the scene and Pages, with the bar — so a document and a snapshot can be looked at with no product. Nothing to build or install: the page ships with graview. An app declared in code is taken as graview check takes it (./dist/domain/app.js), its module bundled for the page with the project's esbuild. The store is in memory unless --data or --sqlite name where to keep it; the page sits as a person holding every role the app declares, unless --as or --roles say who. Its connections run as serve's do, unless --no-sync. --view and --manifest draw a worker view proposed and not kept where it attaches, marked as a draft. Each of the app's forms for visitors is at /forms/<name>, drawn alone and answered as a visitor minted for that page. On 127.0.0.1 each run mints a key, carried by every address it prints: open one of those (the key is traded for a cookie), since nothing but health answers without it.
+[--data <dir> | --sqlite <file>] [--as <id>] [--roles a,b] [--no-sync] [--view <view.js> --manifest <manifest.json>] Serves the store and Graview's own faces over it — the scene and Pages, with the bar — so a document and a snapshot can be looked at with no product. Nothing to build or install: the page ships with graview. An app declared in code is taken as graview check takes it (./dist/domain/app.js), its module bundled for the page with the project's esbuild. The store is in memory unless --data or --sqlite name where to keep it; the page sits as a person holding every role the app declares, unless --as or --roles say who. Its connections run as serve's do, unless --no-sync. --view and --manifest draw a worker view proposed and not kept where it attaches, marked as a draft. Each of the app's forms for visitors is at /forms/<name>, drawn alone and answered as a visitor minted for that page. On 127.0.0.1 each run mints a key, carried by every address it prints: open one of those (the key is traded for a cookie), since nothing but health answers without it. The page's menu offers "Register with local hub", which registers the app with the hub graview hub start runs.
 
 ## graview serve
 
@@ -133,11 +149,14 @@ graview serve <entry> [--data <dir>] [--port <n>] [--seed <file>] [--sqlite <fil
     serves nothing and writes nothing: it says what opening the store
     would migrate (the declaration's steps still to run, and the
     profiles' people given ids of their own, with the links, records,
-    ops and epochs that name them), and --json says it as JSON.
+    ops and epochs that name them), and --json says it as JSON. --hub
+    registers the app with the local hub as it starts (graview hub start
+    runs one), and the hub reads its store through this server; without
+    it, a running hub is told where the app answers once it is registered.
 
 ```
 
-[--host <address>] [--trust-seat-headers] [--allow-origin <origin>] [--no-sync] [--no-friction] [--no-told] [--dry-run [--json]] Serves the app's store over HTTP, and live over a WebSocket at /graview/live. The op log is the wire: a client sends calls, the store judges them under the caller's own seat, and the ops come back, pushed to every socket as they land. Data lives in <dir> (default ./data) as readable JSON, or in a SQLite file with --sqlite. It listens on 127.0.0.1 and believes the seat a request names in its headers, because only this machine can reach it — from a program, or from a page on its own origin; a page on another origin is refused unless --allow-origin names it (say it once per origin, as http://localhost:5195), and no header names the system's seat. Each run mints a key and prints it in the address it says: only a request carrying it is believed (a page opens that address, a program passes it whole as
+[--host <address>] [--trust-seat-headers] [--allow-origin <origin>] [--no-sync] [--no-friction] [--no-told] [--dry-run [--json]] [--hub] Serves the app's store over HTTP, and live over a WebSocket at /graview/live. The op log is the wire: a client sends calls, the store judges them under the caller's own seat, and the ops come back, pushed to every socket as they land. Data lives in <dir> (default ./data) as readable JSON, or in a SQLite file with --sqlite. It listens on 127.0.0.1 and believes the seat a request names in its headers, because only this machine can reach it — from a program, or from a page on its own origin; a page on another origin is refused unless --allow-origin names it (say it once per origin, as http://localhost:5195), and no header names the system's seat. Each run mints a key and prints it in the address it says: only a request carrying it is believed (a page opens that address, a program passes it whole as
 
 ## graview shots
 

@@ -26,6 +26,9 @@ layout every real product ends up with (a root, the app under `app/`, the
 harnesses beside it); `--merge` starts in a repository that already has a
 README, naming collisions rather than writing over them.
 
+It claims `address: "@<space>/<app>"` (`--space`): two checkouts
+claiming one are one app; a host of many apps may give it another.
+
 It writes exactly the shape below — one kind with `creates`, `connects`,
 `writes` and a `lifecycle`, one rule with its repair, the one routed
 face at `/`, a headless test, a CI workflow — installs it, installs these skills

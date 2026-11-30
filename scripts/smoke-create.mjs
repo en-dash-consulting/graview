@@ -127,7 +127,8 @@ try {
   const app = resolve(scratch, "field-notes");
   const created = run(
     process.execPath,
-    [cli, "create", app, "--name", "Field Notes", "--kind", "note", "--pm", "npm", "--no-install"],
+    // One space for both doors (FR-243): unsaid, each would claim the folder it was made in.
+    [cli, "create", app, "--name", "Field Notes", "--kind", "note", "--space", "smoke", "--pm", "npm", "--no-install"],
     scratch,
   );
   report.npm.created = created.split("\n")[0];
@@ -157,6 +158,11 @@ try {
    * checker's own sentence, not the exit code.
    */
   report.npm.checkSaid = checkerSentence(run("npm", ["run", "check"], app));
+
+  // The address the app claims and where the checkout keeps it (FR-243): written by create, and the check above passed on them.
+  report.npm.address = /^\s*address: "([^"]+)",$/m.exec(readFileSync(resolve(app, "src/domain/app.ts"), "utf8"))?.[1] ?? null;
+  report.npm.entry = manifest.graview ?? null;
+  report.npm.describedWithAddress = run("npx", ["graview", "describe", "./dist/domain/app.js"], app).split("\n")[0] ?? null;
 
   // The check also FAILS when it should: an edge to a kind nobody declared
   // is what the whole gate exists for.
@@ -568,7 +574,7 @@ try {
     `${JSON.stringify(pinToTarballs({ name: "door-host", private: true, dependencies: { "create-graview": "*" } }, tarballs), null, 2)}\n`,
   );
   run("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error"], doorHost);
-  const doorOut = run("npx", ["create-graview", "door-app", "--name", "Field Notes", "--kind", "note", "--pm", "npm", "--no-install"], doorHost);
+  const doorOut = run("npx", ["create-graview", "door-app", "--name", "Field Notes", "--kind", "note", "--space", "smoke", "--pm", "npm", "--no-install"], doorHost);
   report.door.said = doorOut.split("\n")[0];
   report.door.tree = tree(resolve(doorHost, "door-app"));
   report.door.sameProject =
@@ -762,6 +768,13 @@ report.verdict = {
   itInstalledFromTheTarballsWithNpm: report.npm.installed === true && report.npm.lockfile === true,
   itsOwnVerifyPassed: report.npm.verified === true,
   theCheckerActuallySpoke: typeof report.npm.checkSaid === "string" && report.npm.checkSaid.includes("no problems found"),
+  // graview create writes the address and the entry, and graview check passes on what it wrote (FR-243).
+  theAddressIsWrittenAndChecks:
+    report.npm.address === "@smoke/field-notes" &&
+    report.npm.entry?.entry === "./dist/domain/app.js" &&
+    report.npm.entry?.data === "./data" &&
+    (report.npm.checkSaid ?? "").includes("no problems found") &&
+    (report.npm.describedWithAddress ?? "").startsWith(`Field Notes (${report.npm.address})`),
   anEdgeToAnUndeclaredKindFailsTsc: report.npm.brokenSchemaTypechecked === false,
   theDeclarationLoadsOutsideABundler: report.npm.docsWritten === true && report.npm.docsNameTheActs === true,
   theSkillsLandedForBothAssistants: report.npm.skills === true,

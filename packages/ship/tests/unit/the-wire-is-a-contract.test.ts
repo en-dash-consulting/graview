@@ -54,6 +54,7 @@ describe("the wire", () => {
       "/graview/told",
       "/graview/friction",
       "/graview/views",
+      "/graview/universe",
       "/graview/live",
     ]);
     for (const route of WIRE) {

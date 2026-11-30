@@ -1,0 +1,6 @@
+{
+  "budget": "embed with the studio handed in",
+  "minified": 3560,
+  "gzipped": 1260,
+  "note": "Raised with the 0.2.19 batch together (2026-11-30): an app's declared address read and kept by core, the checker and the compiled document (#740), the local hub (#741), and Find's comparisons (`=`, `>`, `<`, `>=`, `<=`) in core's query, which every Find box reads (#742). 3,495 / 1,201 B more than main (3,405 / 1,120 over); held to 3560 / 1260 for the spread between builds of the same tree. Measured at 2,127,504 / 750,202 B against 2,124,099 / 749,082 B."
+}

@@ -151,6 +151,22 @@ export interface LensDeclaration {
 
 export interface GraviewApp<S extends AnySchema = AnySchema> {
   readonly name: string;
+  /**
+   * THE ADDRESS THE APP CLAIMS (FR-243): `@<space>/<app>`, each part lower
+   * case letters, digits and dashes, like `"@neumo/pricing"`. One namespace:
+   * on this machine the local hub serves the app there, and a hosted
+   * workspace `neumo`'s app `pricing` is the same address. Two checkouts that
+   * claim one address are one app.
+   *
+   * A claim, not a grant: a host of many people's apps (Graview Cloud) gives
+   * the app the address it has there, whatever the declaration says, so an
+   * app cannot take another workspace's address by declaring it. Optional;
+   * an app that declares none checks and runs as it always did.
+   * `graview check` says `address-shape` of one that is not an address, and
+   * `address-self` of a relation that names this app by it. The helpers that
+   * read and write one are on `@graview/core/app-address`.
+   */
+  readonly address?: string;
   readonly schema: S;
   readonly mutations?: readonly AnyMutationDefinition<S>[];
   readonly invariants?: readonly InvariantDefinition<S>[];

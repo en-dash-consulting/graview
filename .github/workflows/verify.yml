@@ -103,6 +103,8 @@ jobs:
       # face-recipe, date-inputs and first-load open: `pnpm build` bundles it,
       # typecheck does not, and those harnesses stopped before their first claim.
       - run: node scripts/build-preview-page.mjs
+      # And the Graverse page the hub serves (FR-245), which graverse and hub open.
+      - run: node scripts/build-graverse-page.mjs
 
       - name: The engines
         uses: ./.github/actions/engines

@@ -29,8 +29,16 @@ export function templateKind(template: GraviewTemplate): { readonly kind: string
   return { kind, plural, gate: creating?.[1] ?? acts[0]?.[0] ?? `add-${kind}` };
 }
 
-export function documentJson(template: GraviewTemplate): string {
-  return `${JSON.stringify(template.document, null, 2)}\n`;
+/**
+ * The template's document as the project's declaration, claiming the
+ * project's own address (FR-243) beside its name: a project made from a
+ * template is an app of its own, so an address the template carried is not
+ * this one's.
+ */
+export function documentJson(template: GraviewTemplate, address?: string): string {
+  const { address: _carried, ...document } = template.document as Record<string, unknown>;
+  const claimed = address === undefined ? document : Object.fromEntries(Object.entries(document).flatMap(([key, value]) => (key === "name" ? [[key, value], ["address", address]] : [[key, value]])));
+  return `${JSON.stringify(claimed, null, 2)}\n`;
 }
 
 export function templateJson(template: GraviewTemplate): string {

@@ -1,0 +1,51 @@
+import type { AppAddress, AppCloud, Refused, UniverseDescription, UniverseHit } from "@graview/hub/runtime";
+import type { CameraState, Viewport } from "./camera.js";
+import type { UniverseLayout } from "./layout.js";
+
+/*
+ * WHAT THE PAGE AND ITS DRAWING SAY TO EACH OTHER. The page owns the state
+ * (what is chosen, the search, the clouds asked); the drawing reads it, and
+ * says back what a person chose or opened in it. Types only, so the page
+ * names the drawing without loading it.
+ */
+
+/** What is chosen: a space, an app in it, a record in that. */
+export interface Chosen {
+  readonly space?: string;
+  readonly app?: AppAddress;
+  readonly record?: { readonly id: string; readonly label: string; readonly kind: string; readonly url: string; readonly at?: string };
+}
+
+export interface SpaceView {
+  readonly layout: UniverseLayout;
+  readonly description: UniverseDescription;
+  readonly chosen: Chosen;
+  /** Matches per app while a search is on; null when none is. */
+  readonly matches: ReadonlyMap<AppAddress, number> | null;
+  readonly hits: ReadonlyMap<AppAddress, readonly UniverseHit[]>;
+  readonly clouds: ReadonlyMap<AppAddress, AppCloud | Refused | "asking">;
+}
+
+export interface SpaceHost {
+  view(): SpaceView;
+  /** A person chose something in the drawing. */
+  choose(next: Chosen): void;
+  /** A person opened something in the drawing: go there. */
+  open(url: string): void;
+  /** The camera came near an app: ask for its records. */
+  ask(app: AppAddress): void;
+  reducedMotion(): boolean;
+  /** What the page's panels cover at each edge now: the drawing is centered in what is left. */
+  inset(): NonNullable<Viewport["inset"]>;
+  /** A record of an app's cloud, as the page chooses it. */
+  recordOf(app: AppAddress, point: AppCloud["points"][number]): Chosen["record"] | null;
+}
+
+export interface Space {
+  /** The state changed: draw it again. */
+  changed(): void;
+  /** Glide to what is chosen (or everything). */
+  frame(chosen: Chosen): void;
+  camera(): CameraState;
+  destroy(): void;
+}

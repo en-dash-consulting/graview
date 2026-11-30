@@ -1,0 +1,5 @@
+{
+  "budget": "Cloud's worker",
+  "bytes": 7000,
+  "note": "Raised with the 0.2.19 batch together (2026-11-30): an app's declared address read and kept by core, the checker and the compiled document (#740), the local hub (#741), and Find's comparisons (`=`, `>`, `<`, `>=`, `<=`) in core's query, which every Find box reads (#742). 6,817 more than main (6,532 over), held to 7,000 for the spread between builds. Measured at 2,991,239 B against 2,984,707 B."
+}

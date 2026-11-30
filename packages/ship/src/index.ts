@@ -5,7 +5,7 @@ import "@graview/core/publishing";
 import "@graview/core/tidying";
 // And merges text typed together (Roadmap f-collab-text): a keystroke carried over the log, a whole write as a splice, an undo per person.
 import "@graview/core/typing";
-export { createFileAdapter } from "./file-adapter.js";
+export { createFileAdapter, scopeDirectory } from "./file-adapter.js";
 export type { FileAdapter } from "./file-adapter.js";
 export {
   BROWSER_DATABASE,
@@ -45,7 +45,7 @@ export type { RemoteTyping } from "./remote-typing.js";
 export { conflictSentence, LIVE_PATH, LIVE_SUBPROTOCOL, LIVE_WIRE, liveSubprotocol, REFUSAL_REASONS } from "./live.js";
 export { cursorAt, seqAt, type Cursor } from "./cursor.js";
 export type { HostRefusalReason, Limit, LimitAnswer, LimitAsked, LiveClientMessage, LiveConnection, LiveServerMessage, LiveSocket, RefusalReason, WireRefusal } from "./live.js";
-export { createStoreHandler, presenceSeenBy } from "./handler.js";
+export { createStoreHandler, presenceSeenBy, UNIVERSE_PATH, type UniverseAnswerer } from "./handler.js";
 // Notify me (Roadmap f-notify-subscriptions): the wire's route, its client, and the file `graview serve` keeps them in.
 export { answerSubscriptions } from "./subscriptions.js";
 export { remoteSubscriptions, SUBSCRIPTIONS_PATH } from "./remote-subscriptions.js";
@@ -82,6 +82,11 @@ export { SERVE_KEY, servedAddress } from "./seat-headers.js";
 export type { ServeOptions, ServedStore } from "./serve.js";
 export { backendFrom, holdBackend, preview, serve, SERVE_USAGE, shots, connectionsFileOf, frictionFileOf, learnedFileOf, toldFileOf, subscriptionsFileOf, syncSeed } from "./cli.js";
 export { heldBy, holdFileOf, holdStore, sayHeld } from "./store-hold.js";
+// The local hub (FR-242), as an app's own server finds it and speaks to it; the hub itself is @graview/hub.
+export { askLocalHub, checkoutOf, HUB_APPS_PATH, HUB_HEALTH_PATH, HUB_LOCK, hubLockFile, localHub, localHubDoor, NO_LOCAL_HUB, provenHub } from "./local-hub.js";
+export type { LocalHubAnswer, LocalHubCheckout, LocalHubHolder } from "./local-hub.js";
+export { graviewHome } from "./door.js";
+export { keyedAddress } from "./serve-preview.js";
 export type { StoreHold, StoreHolder } from "./store-hold.js";
 export type { PreviewPage } from "./cli.js";
 export { OPENING_SCREEN_PATH, PREVIEW_APP_PATH, previewPrincipal, servePreview } from "./serve-preview.js";

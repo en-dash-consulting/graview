@@ -1,5 +1,5 @@
 import { archivedFrom, type Archived } from "./graph/archived.js";
-import type { Arrangement, ArrangementWords, Condition, DateBucket, Grouping, Sort } from "./arrangement.js";
+import type { Arrangement, ArrangementWords, Condition, ConditionOp, DateBucket, Grouping, Sort } from "./arrangement.js";
 
 /*
  * THE GRAMMAR. One string per part, short enough to read in an address bar
@@ -33,6 +33,12 @@ export function parseArrangement(words: ArrangementWords): Arrangement {
   if (words.filter) {
     const conditions: Condition[] = [];
     for (const part of words.filter.split(",")) {
+      // A comparison (`price>500`) reads as a Find box reads it; anything else splits at its first colon.
+      const compared = /^([\p{L}][\p{L}\p{N}_.-]*)(>=|<=|>|<)([^\s<>=]+)$/u.exec(part);
+      if (compared) {
+        conditions.push({ key: compared[1]!, value: compared[3]!, op: compared[2] as ConditionOp });
+        continue;
+      }
       const colon = part.indexOf(":");
       if (colon <= 0) continue;
       conditions.push({ key: part.slice(0, colon), value: part.slice(colon + 1) });

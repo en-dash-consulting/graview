@@ -1,6 +1,6 @@
 {
   "name": "@graview/core",
-  "version": "0.2.18",
+  "version": "0.2.19",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -56,6 +56,10 @@
     "./record-boxes": {
       "types": "./dist/record-boxes.d.ts",
       "default": "./dist/record-boxes.js"
+    },
+    "./app-address": {
+      "types": "./dist/app-address.d.ts",
+      "default": "./dist/app-address.js"
     },
     "./head": {
       "types": "./dist/head.d.ts",

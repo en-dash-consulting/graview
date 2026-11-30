@@ -1,4 +1,5 @@
 import * as z from "../schema/zod.js";
+import { DECLARED_ADDRESS } from "../app-address.js";
 import { ConnectionSpec } from "../document/connection-spec.js";
 import { PurposeSpec } from "../document/purpose-spec.js";
 import { DevicesSpec } from "../document/devices-spec.js";
@@ -88,6 +89,12 @@ export function documentJsonSchema(version: string): Json {
   }) as Json;
   const { $schema, ...rest } = schema;
   const properties = at(rest, "properties");
+  // The address the app claims (FR-243): read loosely by the compiler, judged by the checker (`address-*`), its shape said here for an editor.
+  properties["address"] = {
+    type: "string",
+    pattern: DECLARED_ADDRESS.source,
+    description: "The address the app claims, `@<space>/<app>`: each part lower-case letters, digits and dashes, like `@neumo/pricing`. Two checkouts that claim one address are one app on this machine. A claim: a host of many apps gives the app the address it has there.",
+  };
   properties["lenses"] = { description: (properties["lenses"] as Json | undefined)?.["description"] ?? LENSES_SAID, type: "array", items: lensSchema() };
   properties["views"] = {
     description: "Each kind's views by kind — its card, row and page, each a list of blocks — and `home`: the home view, a list of blocks about no one record.",

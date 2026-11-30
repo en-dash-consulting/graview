@@ -170,6 +170,26 @@ describe("a loopback store believes a seat only from its own page", () => {
     expect(served!.store.log.all().at(-1)?.author).toMatchObject({ kind: "system" });
   });
 
+  it("lets a person arrive at its page from a link on another of this machine's pages, and nothing more (FR-242)", async () => {
+    await asServeOnLoopback();
+    const link = { ...own(), "sec-fetch-site": "same-site", "sec-fetch-mode": "navigate", "sec-fetch-dest": "document" };
+    // The page itself, opened from the local hub's list: past the origin rule, and still asked for the key.
+    expect((await ask("/", link)).status).not.toBe(403);
+    expect((await ask("/", { ...link, [SERVE_KEY.header]: "" })).status).toBe(401);
+    // Never the store's own routes, never into a frame, never at a host that is not this machine.
+    expect((await ask("/graview/state", { ...link, ...owner })).status).toBe(403);
+    expect((await ask("/", { ...link, "sec-fetch-dest": "iframe" })).status).toBe(403);
+    expect((await ask("/", { ...link, "sec-fetch-mode": "cors" })).status).toBe(403);
+    expect((await ask("/", { ...link, host: `rebound.example:${served!.port}` })).status).toBe(403);
+    expect((await ask("/", { ...link, "sec-fetch-site": "cross-site" })).status).toBe(403);
+    // From anywhere else only with the key in the address itself, which only this machine's user has.
+    expect((await ask(`/?${SERVE_KEY.param}=${KEY}`, { ...link, "sec-fetch-site": "cross-site" })).status).not.toBe(403);
+    expect((await ask(`/?${SERVE_KEY.param}=not-the-key`, { ...link, "sec-fetch-site": "cross-site" })).status).toBe(403);
+    expect((await ask("/%67raview/state", { ...link, ...owner })).status).toBe(403);
+    expect((await ask("/graview/ops", link, JSON.stringify({ calls: [{ name: "close", args: { id: "m1" } }] }))).status).toBe(403);
+    expect((served!.store.graph.getNode("m1") as { done: boolean }).done).toBe(false);
+  });
+
   it("says which: loopback keeps to its own origin and no system header; the flag believes every header", () => {
     expect(seatTrust("127.0.0.1", false)).toMatchObject({ trust: true, ownOrigin: true, system: false });
     expect(seatTrust("127.0.0.1", true)).toMatchObject({ trust: true, ownOrigin: false, system: true });

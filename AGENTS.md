@@ -7,7 +7,7 @@ the framework derives the spatial scene, the routed pages, the legal actions,
 the agent tool surface and the accessibility labels from that declaration.
 
 `graview` is the tool a person installs. `@graview/*` is the framework a
-product imports. All fourteen packages share one version.
+product imports. All sixteen packages share one version.
 
 ## How work flows
 
@@ -21,7 +21,7 @@ by hand. Read both before your first commit.
 
 ```
 packages/
-  graview/         graview              the one CLI: create, check, types, doctor, docs, describe, lens, figure, serve, preview, shots, mcp, skills
+  graview/         graview              the one CLI: create, check, types, doctor, docs, describe, lens, figure, serve, preview, shots, mcp, skills, hub; carries the preview page and the Graverse page, built
   create-graview/  create-graview       `npm create graview` — a three-line door to `graview create`
   core/            @graview/core        schema, graph, invariants, op log, adapters, the checker, the scaffolder
   layout/          @graview/layout      positions and planes — headless, pure
@@ -35,6 +35,8 @@ packages/
   embed/           @graview/embed       mount an app into any element without the Shell
   guest/           @graview/guest       a view somebody else wrote, in a sandboxed frame that can only ask
   skills/          @graview/skills      the authoring skills an assistant installs into a product
+  hub/             @graview/hub         the local hub: one process that knows the apps registered on this machine, opens each at its address, and finds and routes across them (./runtime, no node: builtin) (experimental)
+  graverse/        @graview/graverse    the Graverse page: every app a hub reaches as one space, a plain page that works from the keyboard and without WebGL, and a lazy ./space drawing that carries three (experimental)
 apps/
   todo/            THE EXAMPLE — the one the docs teach from
   seedbed/         the garden: opens planted (Start empty or ?empty=1 for a blank graph), and the chapters on docs/site
@@ -63,16 +65,31 @@ These are pinned by tests, not by convention:
 - **`@graview/ship/browser` reaches no `node:` builtin and no shebang**
   (`packages/ship/tests/unit/the-browser-entry.test.ts`). The Node half —
   file adapter, server — is reached only from the main entry and `./cli`.
+- **`@graview/hub/runtime` reaches no `node:` builtin, and its in-app end
+  (`./runtime/in-app`) reaches none of the fan-out**
+  (`packages/hub/tests/unit/hub-runtime-reaches-no-node-builtin.test.ts`):
+  Cloud runs the universe in a Worker and `answerInApp` in an app room. No
+  page carries `@graview/hub` (`NO_PAGE_CARRIES`, `scripts/lib/bundle-budget.mjs`).
+  Ship does not import the hub: `graview` hands `answerInApp` to `serve`
+  and `preview` (`HandlerOptions.universe`).
+- **No app's page carries `@graview/graverse` or `three`.** The Graverse
+  page is the hub's, built into `graview`'s `dist/graverse/`
+  (`scripts/build-graverse-page.mjs`); `three` is reached only from its
+  lazy `./space` entry, which the page fetches where WebGL is there. Both
+  are in `NO_PAGE_CARRIES` (`scripts/lib/bundle-budget.mjs`), and a test
+  walks everything the embed depends on
+  (`tests/no-app-page-carries-the-graverse.test.ts`).
 - **Products never install zod.** `@graview/core` re-exports `z`; a second
   copy makes every kind's fields a nominally different type and tsc exhausts
   its heap instead of saying so.
 - **Every subcommand lives in the package whose concern it is.** `graview`
   (`packages/graview/src/index.ts`) only dispatches: `serve` to
-  `@graview/ship/cli`, `skills` to `@graview/skills/cli`, everything else
-  to `@graview/core/cli`. Do not add a bin to core, ship or skills.
+  `@graview/ship/cli`, `skills` to `@graview/skills/cli`, `hub` to
+  `@graview/hub/cli`, everything else to `@graview/core/cli`. Do not add a
+  bin to core, ship, skills or hub.
 - **A linked project needs every package in `LINKED_PACKAGES` built**
   (`packages/core/src/scaffold/project.ts`) — that is `GRAVIEW_PACKAGES`
-  plus `skills` and `graview`. Add a package a product depends on to
+  plus `skills`, `hub` and `graview`. Add a package a product depends on to
   `GRAVIEW_PACKAGES`; the scaffolder writes it into new projects.
 - **`@graview/core` and `@graview/core/document` carry only what a page
   draws with.** A hosted page imports both up front, so the checker
@@ -106,6 +123,7 @@ These are pinned by tests, not by convention:
   `picturedCoverage`, `problemsMade`, `beyondAsked`) on `/revisions`, on no page,
   binding a joining account to the person entered for it (`bindPerson`) on `/binding`, on no page,
   where a view drawn where the page cannot read shows its records (`judgeRecordBoxes`, `recordBoxesOf`, the one face's lines) on `/record-boxes`,
+  the address an app claims, read, written and tidied (`parseAppAddress`, `formatAppAddress`, `normalizeAppAddress`) on `/app-address`, which a page may fetch,
   and a kind's JSON Schema and an act's tool schema on `/json-schema`
   (`packages/core/tests/unit/the-main-entry-carries-only-what-a-page-draws-with.test.ts`).
   A page its host hands a compiled app imports `@graview/core/compiled`
@@ -202,10 +220,11 @@ pinned at 1.49.1 on purpose.
   deprecated aliases for a package nobody depends on yet; the changelog
   records the change.
 - **Public API is `src/index.ts` → `exports` in `package.json`**, with the
-  entries listed there (core's `./document`, `./compiled`, `./retry`, `./check`, `./scene`, `./city`, `./provenance`, `./history`, `./past`, `./linked`, `./tidying`, `./catalog`, `./jobs`, `./devices`, `./workflows`, `./compose`, `./composer`, `./traits`, `./subscriptions`, `./friction`, `./learn`, `./told`, `./revisions`, `./head`, `./record-boxes`,
+  entries listed there (core's `./document`, `./compiled`, `./retry`, `./check`, `./scene`, `./city`, `./provenance`, `./history`, `./past`, `./linked`, `./tidying`, `./catalog`, `./jobs`, `./devices`, `./workflows`, `./compose`, `./composer`, `./traits`, `./subscriptions`, `./friction`, `./learn`, `./told`, `./revisions`, `./head`, `./record-boxes`, `./app-address`,
   `./figures`, `./blocks`, `./describe`, `./arrange`, `./shown`, `./csv`, `./navigate`, `./forms`, `./json-schema`, `./search`, `./words`, `./markdown`, `./field-sight`, `./publishing`, `./binding`, `./typing`, `./seat`, `./typed`, `./sync`, `./import`, `./snapshot`, `./conformance`, `./scaffold`,
   `./lines`, `./testing` and the `./document.schema.json` the build writes; layout's `./view`, `./sizes` and `./view-moves`; guest's `./host/frame`; react's `./provider` and `./drawing`;
   tools' `./frame`, `./edit`, `./suggest`, `./derive`, `./go`, `./draft`, `./keep`, `./turn`, `./several`, `./inline-ai`, `./reshape` (a seat's words read as a change to the app) and `./tidy` (the app's own actor's judges and `dream`, on no page); embed's `./pages`, `./form` (a visitor's form alone) and `./first-draw` (what a face's first draw opens, for a host's build); pages' `./static` (a place, or the whole app as one file, as static HTML, no React), `./device` (a place on a fixed e-ink screen with what each region does, no React) and `./visitor-form`;
+  hub's `./runtime` (the universe: `UniverseHost`, `describeUniverse`, `findEverywhere`, `route`, `universeTools`, `shapeOf`, `shapeSeenBy`) and `./runtime/in-app` (`answerInApp` alone);
   `./cli`, `./browser`, `./dev`, `./gpu`, `./sqlite` and the rest). `files` is an allowlist and
   `scripts/inspect-pack.mjs` asserts against the real tarball.
 - **Node 22.** Top-level await in the scaffolded app, and the engines field
@@ -257,7 +276,7 @@ conflicts with nothing counts. Without one, the run fails and says to
 dispatch Nightly on main (`gh workflow run nightly.yml --ref main`) and
 re-run it. The `publish` job **waits in the `npm` environment for its
 required reviewer to approve it once in GitHub** — that one approval releases
-all fourteen packages; Nick approves it, and nothing else needs him. It then
+all sixteen packages; Nick approves it, and nothing else needs him. It then
 asks the gate again (`release-state.mjs --gate`), builds, tests, publishes
 each package by npm trusted publishing (`scripts/release-publish.mjs`), tags
 `<name>@<version>` and writes a GitHub release each. Re-running the job

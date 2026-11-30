@@ -1,3 +1,4 @@
+import { isDeclaredAddress, normalizeAppAddress } from "../app-address.js";
 /*
  * WHAT A NEW PROJECT IS CALLED, and every way that name is spelled: a slug
  * for paths, a title for people, camel and pascal for code, and the escapes
@@ -44,6 +45,7 @@ export function validateScaffoldOptions(options: {
   readonly packageName?: string;
   readonly port?: number;
   readonly accent?: string;
+  readonly address?: string;
 }): readonly string[] {
   const problems: string[] = [];
   if (!options.name || options.name.trim().length === 0) {
@@ -72,6 +74,10 @@ export function validateScaffoldOptions(options: {
   }
   if (options.accent !== undefined && !/^#[0-9a-fA-F]{6}$/.test(options.accent)) {
     problems.push(`the accent "${options.accent}" must be a six-digit hex color like #2e7d32`);
+  }
+  if (options.address !== undefined && !isDeclaredAddress(options.address)) {
+    const better = normalizeAppAddress(options.address);
+    problems.push(`the address "${options.address}" is not @<space>/<app> in lower case letters, digits and dashes${better ? `; try ${better}` : ""}`);
   }
   return problems;
 }
@@ -106,6 +112,8 @@ export type Ids = {
   gate: string;
   /** Made from a template (FR-08): the declaration is the document in src/domain/app.json. */
   fromTemplate: boolean;
+  /** The address the app claims (FR-243), or none. */
+  address: string | undefined;
 };
 
 /* -------------------------------------------------------------- escapes */

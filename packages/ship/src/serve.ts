@@ -110,9 +110,11 @@ export async function serveStore<S extends AnySchema>(options: ServeOptions<S>):
   // What the cookie holds: made from the key, so not even the trade's own answer writes the key.
   const cookieValue = key === undefined ? undefined : createHash("sha256").update(`graview-serve-cookie:${key}`).digest("base64url");
   /*
-   * The cookie is named for the port this server listens on: a browser sends
-   * a cookie to every port of a host, so two stores open in one browser would
-   * otherwise each overwrite the other's.
+   * The cookie is named for the port this server listens on, so two stores
+   * open in one browser do not overwrite each other's. The name does not keep
+   * it to this port: a browser sends a host's cookies to every port of it.
+   * What it holds is made from this run's key, lasts the browser's session
+   * and is good for this server alone.
    */
   let listening = 0;
   const cookieName = () => `${SERVE_KEY.cookie}_${listening}`;
@@ -137,7 +139,41 @@ export async function serveStore<S extends AnySchema>(options: ServeOptions<S>):
     const at = incoming.headers.host;
     return origin !== undefined && allowed.has(origin) && ownHost(typeof at === "string" ? at : undefined) ? origin : undefined;
   };
-  const refused = (incoming: IncomingMessage) => ownOrigin && !sameOrigin(incoming.headers) && allowedOrigin(incoming) === undefined;
+  /*
+   * A PERSON ARRIVING AT THE PAGE FROM A LINK on another of this machine's
+   * pages (the local hub's list of apps, FR-242): a same-site top-level navigation to
+   * the page itself, at a host that is this machine, never to the store's
+   * own routes and never into a frame. It is let past the origin rule and
+   * nothing else: without the run's key it is answered as any request
+   * without it is, and the page it lands on asks the store from its own origin.
+   */
+  /** Whether the address itself carries this run's key (the printed address, or the hub's link to it). */
+  const keyInAddress = (incoming: IncomingMessage): boolean => {
+    const given = key === undefined ? null : (addressOf(incoming)?.searchParams.get(SERVE_KEY.param) ?? null);
+    return given !== null && key !== undefined && sameKey(given, key);
+  };
+  /** The path as the routes after it read it: decoded, so no spelling of `/graview/` passes for another. */
+  const pathOf = (incoming: IncomingMessage): string => {
+    const path = addressOf(incoming)?.pathname ?? "/";
+    try {
+      return decodeURIComponent(path);
+    } catch {
+      return "/graview/";
+    }
+  };
+  const arriving = (incoming: IncomingMessage): boolean => {
+    const at = incoming.headers.host;
+    return (
+      (incoming.method === "GET" || incoming.method === "HEAD") &&
+      incoming.headers["sec-fetch-mode"] === "navigate" &&
+      incoming.headers["sec-fetch-dest"] === "document" &&
+      // Same-site (its cookie is sent); from anywhere else only an address carrying the key itself, which no other site has.
+      (incoming.headers["sec-fetch-site"] === "same-site" || keyInAddress(incoming)) &&
+      !pathOf(incoming).startsWith("/graview/") &&
+      ownHost(typeof at === "string" ? at : undefined)
+    );
+  };
+  const refused = (incoming: IncomingMessage) => ownOrigin && !sameOrigin(incoming.headers) && allowedOrigin(incoming) === undefined && !arriving(incoming);
   /*
    * WHICH PAGES MAY READ THE ANSWER. The handler says `*`, for an embed on
    * any origin; a server that keeps to its own page says none, or the one

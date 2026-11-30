@@ -34,7 +34,7 @@ export const GRAVIEW_PACKAGES = [
  * packages a product imports, plus the skills and the tool it takes as
  * devDependencies. Each must be built before `--link` can work.
  */
-export const LINKED_PACKAGES: readonly string[] = [...GRAVIEW_PACKAGES, "skills", "graview"];
+export const LINKED_PACKAGES: readonly string[] = [...GRAVIEW_PACKAGES, "skills", "hub", "graview"];
 
 /**
  * The type packages a linked project takes from the checkout's own
@@ -127,7 +127,8 @@ export function workspaceRoot(ids: Ids, link: string | undefined): string {
       },
       ...(ids.packageManager === "pnpm" ? { pnpm: { onlyBuiltDependencies: ["esbuild"] } } : {}),
       devDependencies: { typescript: "^5.7.2", vitest: "^2.1.8" },
-      ...(link ? { graview: { link } } : {}),
+      // Where the app's declaration and its data are, from here (FR-243): what the local hub reads when it adds this folder.
+      graview: { ...(link ? { link } : {}), entry: "./app/dist/domain/app.js", data: "./app/data" },
     },
     null,
     2,
@@ -234,6 +235,12 @@ export function packageJson(ids: Ids, workspace: boolean): string {
     ...(ids.packageManager === "pnpm" && !workspace
       ? { pnpm: { onlyBuiltDependencies: ["esbuild"] } }
       : {}),
+    /*
+     * WHERE THIS CHECKOUT KEEPS THE APP (FR-243): the declaration built, and
+     * the store `serve` writes. The checkout's facts, so they live here; the
+     * address the app claims is the app's, so it lives in the declaration.
+     */
+    graview: { entry: "./dist/domain/app.js", data: "./data" },
     dependencies: {
       ...graview,
       react: "^19.2.7",

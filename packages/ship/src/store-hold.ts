@@ -40,19 +40,25 @@ export function holdFileOf(where: string, kind: "folder" | "file"): string {
   return kind === "folder" ? join(where, "graview.lock") : `${where}.graview.lock`;
 }
 
-const alive = (pid: number): boolean => {
+/** How a hold's process is judged alive. */
+export interface HoldOptions {
+  /** Only a process this user may signal counts as the holder: for a holder that always runs as this user. */
+  readonly ownProcessesOnly?: boolean;
+}
+
+const alive = (pid: number, options: HoldOptions = {}): boolean => {
   if (pid === process.pid) return true;
   try {
     process.kill(pid, 0);
     return true;
   } catch (error) {
     // EPERM: it exists, and it is somebody else's.
-    return (error as NodeJS.ErrnoException).code === "EPERM";
+    return options.ownProcessesOnly !== true && (error as NodeJS.ErrnoException).code === "EPERM";
   }
 };
 
 /** Who holds the store whose hold file is `file` right now, or null: a hold whose process is gone is nobody's. */
-export function heldBy(file: string): StoreHolder | null {
+export function heldBy(file: string, options: HoldOptions = {}): StoreHolder | null {
   if (!existsSync(file)) return null;
   let holder: StoreHolder;
   try {
@@ -60,7 +66,7 @@ export function heldBy(file: string): StoreHolder | null {
   } catch {
     return null;
   }
-  return typeof holder.pid === "number" && alive(holder.pid) ? holder : null;
+  return typeof holder.pid === "number" && Number.isInteger(holder.pid) && holder.pid > 0 && alive(holder.pid, options) ? holder : null;
 }
 
 const portOf = (url: string): string => {
@@ -98,7 +104,7 @@ export function sayTookOver(holder: StoreHolder, where: string): string {
  * both believe they won; a stale hold is replaced. Released on `release()`
  * and, failing that, when the process exits.
  */
-export function holdStore(file: string, command: string): StoreHold | { readonly heldBy: StoreHolder } {
+export function holdStore(file: string, command: string, options: HoldOptions = {}): StoreHold | { readonly heldBy: StoreHolder } {
   mkdirSync(dirname(file), { recursive: true });
   const mine: StoreHolder = { command, pid: process.pid, since: new Date().toISOString() };
   const write = (holder: StoreHolder, flag: "wx" | "w") => writeFileSync(file, `${JSON.stringify(holder, null, 2)}\n`, { flag });
@@ -109,7 +115,7 @@ export function holdStore(file: string, command: string): StoreHold | { readonly
       break;
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-      const holder = heldBy(file);
+      const holder = heldBy(file, options);
       if (holder) return { heldBy: holder };
       if (attempt > 0) throw error;
       // Stale: whoever wrote it is gone. Take it over and try once more.

@@ -24,6 +24,8 @@ packages/
   embed/       @graview/embed       mount an app into any element: scene, Graview or pages, no Shell
   guest/       @graview/guest       somebody else's view in a sandboxed frame that can only ask
   skills/      @graview/skills      the authoring moves, each ending in a check
+  hub/         @graview/hub         the local hub: the apps registered on this machine, each at its address (experimental)
+  graverse/    @graview/graverse    the Graverse: every app the hub reaches as one page, found across and opened (experimental)
 apps/
   todo/        THE EXAMPLE — a todo list, because nobody has to be taught one
   seedbed/     the example that starts EMPTY — a declared graph and no data
@@ -436,7 +438,7 @@ widths in both schemes with axe-core and a keyboard.
 
 The packages are the deliverable: an SDK someone builds a product on, in
 their own repository. Every change to `packages/` carries a changeset
-(`pnpm changeset`; CI refuses a pull request without one), and the fourteen
+(`pnpm changeset`; CI refuses a pull request without one), and the sixteen
 packages are one fixed group, so they share a version and `graview create`
 can pin `^<version>` for each of them and name one that exists. On every
 push, `pnpm pack:inspect` says what goes in each tarball and `pnpm smoke`

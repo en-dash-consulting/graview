@@ -967,6 +967,39 @@ export const BASES = [
     load: "all",
     lacks: ["@graview/core"],
   },
+  {
+    name: "the Graverse page, before its drawing",
+    /*
+     * The page the local hub serves at its own address (Graview HQ
+     * feature:f-graverse-page, FR-245): the index, find, the breadcrumb and
+     * the panels, its layout and its camera's arithmetic, and the city map
+     * an app's kinds stand on. Everything a person needs with WebGL off,
+     * and none of `three`, which only its drawing (`./space`) carries.
+     * Measured at 37_454 / 14_477, in two chunks: the page, and the
+     * arithmetic it shares with its drawing.
+     */
+    entry: `import { mountGraverse } from "@graview/graverse"; globalThis.mount = mountGraverse;`,
+    minified: 38_500,
+    gzipped: 15_000,
+    load: "first",
+    own: ["@graview/graverse"],
+    lacks: ["three", "react", "react-dom", "@graview/embed", "@graview/pages", "@graview/primitives"],
+  },
+  {
+    name: "the Graverse page with its drawing",
+    /*
+     * The same page and the drawing it fetches where WebGL is there:
+     * `three` (pinned, the parts the drawing names), the camera's input, the
+     * labels and the clouds. The hub's page alone pays it; no app's does.
+     * Measured at 606_840 / 159_447, nearly all of it `three`.
+     */
+    entry: `import { mountGraverse } from "@graview/graverse"; globalThis.mount = mountGraverse;`,
+    minified: 615_000,
+    gzipped: 162_000,
+    load: "all",
+    own: ["@graview/graverse", "three"],
+    lacks: ["react", "react-dom"],
+  },
 ];
 
 /** Where the raises live: one JSON file per change. */
@@ -1106,12 +1139,23 @@ export async function bundleSize(repo, entry, load = "all") {
   };
 }
 
+/**
+ * WHAT NO PAGE CARRIES, up front or later: the universe and its in-app end
+ * (`@graview/hub`) answer on a server, never in a page a person opens
+ * (Graview HQ feature:f-universe-catalog-and-find); and the Graverse page
+ * and the drawing library it alone draws with (`@graview/graverse`,
+ * `three`) are the hub's page, never an app's (Graview HQ
+ * feature:f-graverse-page). A budget that measures the Graverse page itself
+ * says so with `own`.
+ */
+export const NO_PAGE_CARRIES = ["@graview/hub", "@graview/graverse", "three"];
+
 /** Every budget, measured: what it is, what it may be, what it carries that it must not, and whether it is over. */
 export async function measureBudgets(repo, budgets = BUDGETS) {
   const measured = [];
   for (const budget of budgets) {
     const { packages, vendors, lazy, ...size } = await bundleSize(repo, budget.entry, budget.load ?? "all");
-    const carries = (budget.lacks ?? []).filter((name) => packages.includes(name) || vendors.includes(name));
+    const carries = [...(budget.lacks ?? []), ...NO_PAGE_CARRIES.filter((name) => !(budget.own ?? []).includes(name))].filter((name) => packages.includes(name) || vendors.includes(name));
     // A package that must not wait for a chunk of its own: any module of it fetched later fails the budget.
     const defers = (budget.lazyLacks ?? []).filter((name) => lazy.includes(name));
     // Over its bytes, which a pull request that is not a batch only warns of (`budget-mode.mjs`), or carrying what it must not, which fails everywhere.
