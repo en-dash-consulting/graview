@@ -117,11 +117,67 @@ export function mentionsIn(body: string, people: readonly Mentionable[]): readon
 /** Where a person has read up to, by room (`roomKey`): the instant of the last message they have seen there. */
 export type ReadUpTo = Readonly<Record<string, string>>;
 
-/** What a person has not read: in all, by room or thread, and how many of those name them. */
+/** What a person has not read: in all, by room or thread, by the thread of replies under one message, and how many of those name them. */
 export interface Unread {
   readonly total: number;
   readonly mentions: number;
+  /** By room or record thread (`roomKey`): every unread message there, replies included — what the bell counts. */
   readonly byRoom: Readonly<Record<string, number>>;
+  /** By room or record thread (`roomKey`): the unread messages there that name the person. */
+  readonly mentionsByRoom: Readonly<Record<string, number>>;
+  /** By the replies under one message (`threadKey`): the unread replies in each. */
+  readonly byThread: Readonly<Record<string, number>>;
+  /** By the replies under one message (`threadKey`): the unread replies in each that name the person. */
+  readonly mentionsByThread: Readonly<Record<string, number>>;
+}
+
+/*
+ * REPLIES (Graview HQ feature:f-chat-threads-and-plain-words). A message
+ * that answers another (`replyTo`) is filed under the message that began
+ * its thread: one level deep, as a reply to a reply is filed under the
+ * first message, never under the reply. A reply whose message is not
+ * there — not served to this reader, or in another room — stands on its
+ * own.
+ */
+
+/** Where the replies under one message are read up to: its room's key (`roomKey`) and the message they hang from. */
+export const threadKey = (room: string, about: string | undefined, root: string): string => `${roomKey(room, about)}#${root}`;
+
+/** The message a message's thread begins with: itself, or the first message the chain of answers it is part of goes back to, in its own room or thread. */
+export function threadRootOf(message: MessageRecord, byId: ReadonlyMap<string, MessageRecord>): string {
+  let at = message;
+  const seen = new Set<string>([at.id]);
+  while (at.replyTo !== undefined) {
+    const answered = byId.get(at.replyTo);
+    if (!answered || answered.room !== at.room || (answered.about ?? undefined) !== (at.about ?? undefined) || seen.has(answered.id)) break;
+    seen.add(answered.id);
+    at = answered;
+  }
+  return at.id;
+}
+
+/** One message and the replies filed under it, in the order they were said. */
+export interface MessageThread {
+  readonly root: MessageRecord;
+  readonly replies: readonly MessageRecord[];
+  /** When the thread was last added to: its last reply, or the message itself. */
+  readonly lastAt: string;
+}
+
+/** Messages folded into threads: each message that answers none (or one not here) with the replies under it, in the order the threads began. */
+export function threadsIn(messages: readonly MessageRecord[]): readonly MessageThread[] {
+  const byId = new Map(messages.map((message) => [message.id, message] as const));
+  const replies = new Map<string, MessageRecord[]>();
+  const roots: MessageRecord[] = [];
+  for (const message of [...messages].sort(inOrder)) {
+    const root = threadRootOf(message, byId);
+    if (root === message.id) roots.push(message);
+    else replies.set(root, [...(replies.get(root) ?? []), message]);
+  }
+  return roots.map((root) => {
+    const under = replies.get(root.id) ?? [];
+    return { root, replies: under, lastAt: under.at(-1)?.at ?? root.at };
+  });
 }
 
 /**
@@ -129,22 +185,137 @@ export interface Unread {
  * where they read up to there, said by somebody else and not removed —
  * counted in all, by room (`roomKey`), and those that mention them.
  * Handed the graph as they are served it, it counts only what they may
- * read. A room they never opened counts from its first message.
+ * read. A room they never opened counts from its first message. A reply
+ * is read once the room is read past it, or its own thread is
+ * (`threadKey`), and is counted by thread as well (`byThread`).
  */
 export function unreadFor(person: string | undefined, graph: { nodesOfKind(kind: string): readonly unknown[] }, readUpTo: ReadUpTo, people: readonly Mentionable[] = []): Unread {
   const byRoom: Record<string, number> = {};
+  const byThread: Record<string, number> = {};
+  const mentionsByRoom: Record<string, number> = {};
+  const mentionsByThread: Record<string, number> = {};
   let total = 0;
   let mentions = 0;
-  for (const message of allMessages(graph)) {
+  const every = allMessages(graph);
+  const byId = new Map(every.map((message) => [message.id, message] as const));
+  for (const message of every) {
     if (message.removed || (person !== undefined && message.author === person)) continue;
     const key = roomKey(message.room, message.about);
-    const read = readUpTo[key];
+    const root = threadRootOf(message, byId);
+    const thread = root === message.id ? undefined : threadKey(message.room, message.about, root);
+    const read = latest(readUpTo[key], thread === undefined ? undefined : readUpTo[thread]);
     if (read !== undefined && message.at <= read) continue;
     byRoom[key] = (byRoom[key] ?? 0) + 1;
     total++;
-    if (person !== undefined && mentionsIn(message.body, people).includes(person)) mentions++;
+    const named = person !== undefined && mentionsIn(message.body, people).includes(person);
+    if (named) {
+      mentions++;
+      mentionsByRoom[key] = (mentionsByRoom[key] ?? 0) + 1;
+    }
+    if (thread !== undefined) {
+      byThread[thread] = (byThread[thread] ?? 0) + 1;
+      if (named) mentionsByThread[thread] = (mentionsByThread[thread] ?? 0) + 1;
+    }
   }
-  return { total, mentions, byRoom };
+  return { total, mentions, byRoom, mentionsByRoom, byThread, mentionsByThread };
+}
+
+/** The later of two instants, either unsaid. */
+const latest = (a: string | undefined, b: string | undefined): string | undefined => (a === undefined ? b : b === undefined || a >= b ? a : b);
+
+/** A room's address word, said as words, for a room the app does not declare (one of the framework's own): "inline-ai" is "Inline AI". */
+export function roomWords(room: string): string {
+  const said = room.replace(/^(graview:|~)/, "").replace(/[-_:.]+/g, " ").trim();
+  if (said === "") return "Conversation";
+  return said.charAt(0).toUpperCase() + said.slice(1).replace(/\b(ai|ui)\b/gi, (word) => word.toUpperCase());
+}
+
+/**
+ * ONE CONVERSATION: a room for the whole app, or the thread on one record
+ * — what a person sees in the list of every conversation they may read.
+ */
+export interface Conversation {
+  /** Where its messages are (`roomKey`). */
+  readonly key: string;
+  readonly room: string;
+  /** The record it is about; none for a room for the whole app. */
+  readonly about?: string;
+  /** The room's title: as the app declares it, else as the framework names its own room, else its address word in words. */
+  readonly title: string;
+  /** Whether the app declares the room (else it is one of the framework's own). */
+  readonly declared: boolean;
+  /** What is said there and not removed. */
+  readonly messages: number;
+  /** How many threads of replies it holds. */
+  readonly threads: number;
+  /** The last message said there, not removed. */
+  readonly last: MessageRecord;
+  readonly lastAt: string;
+  /** What the person has not read there, and how many of those name them. */
+  readonly unread: number;
+  readonly mentions: number;
+}
+
+export interface ConversationsOptions {
+  /** The rooms the app declares, as `roomsOf` resolves them: a room a seat may not read by its roles is left out. */
+  readonly rooms?: readonly ResolvedRoom[];
+  /** Who is reading, by id and roles: their own messages are never unread. */
+  readonly person?: string;
+  readonly roles?: readonly string[];
+  readonly readUpTo?: ReadUpTo;
+  readonly people?: readonly Mentionable[];
+  /** The title of a room the app does not declare — one of the framework's own. Unsaid, or saying nothing, its address word in words (`roomWords`). */
+  readonly titleOf?: (room: string) => string | undefined;
+}
+
+/**
+ * EVERY CONVERSATION IN THE GRAPH AS HANDED, newest activity first: each
+ * room and each record's thread with something said and not removed in
+ * it — whatever room it is, declared by the app or kept by the framework —
+ * with what the reader has not read there. Handed the graph a seat is
+ * served, it lists only what that seat may read.
+ */
+export function conversationsOf(graph: { nodesOfKind(kind: string): readonly unknown[] }, options: ConversationsOptions = {}): readonly Conversation[] {
+  const declared = new Map((options.rooms ?? []).map((room) => [room.id, room] as const));
+  const unread = unreadFor(options.person, graph, options.readUpTo ?? {}, options.people ?? []);
+  const groups = new Map<string, MessageRecord[]>();
+  for (const message of allMessages(graph)) {
+    const room = declared.get(message.room);
+    if (room && !mayReadRoom(room, options.roles)) continue;
+    const key = roomKey(message.room, message.about);
+    groups.set(key, [...(groups.get(key) ?? []), message]);
+  }
+  const out: Conversation[] = [];
+  for (const [key, messages] of groups) {
+    const kept = messages.filter((one) => !one.removed);
+    const last = kept.at(-1);
+    if (!last) continue;
+    const room = declared.get(last.room);
+    out.push({
+      key,
+      room: last.room,
+      ...(last.about !== undefined ? { about: last.about } : {}),
+      title: room?.title ?? options.titleOf?.(last.room) ?? roomWords(last.room),
+      declared: room !== undefined,
+      messages: kept.length,
+      threads: threadsIn(messages).filter((thread) => thread.replies.length > 0).length,
+      last,
+      lastAt: messages.at(-1)!.at,
+      unread: unread.byRoom[key] ?? 0,
+      mentions: unread.mentionsByRoom[key] ?? 0,
+    });
+  }
+  return out.sort((a, b) => (a.lastAt < b.lastAt ? 1 : a.lastAt > b.lastAt ? -1 : a.key < b.key ? -1 : 1));
+}
+
+/** How much is said about each record, in every room and thread: its messages not removed, by the record's id — what a talk badge on the record counts. */
+export function talkAbout(graph: { nodesOfKind(kind: string): readonly unknown[] }): ReadonlyMap<string, number> {
+  const counts = new Map<string, number>();
+  for (const message of graph.nodesOfKind(MESSAGE_KIND) as unknown as MessageRecord[]) {
+    if (message.removed || message.about === undefined) continue;
+    counts.set(message.about, (counts.get(message.about) ?? 0) + 1);
+  }
+  return counts;
 }
 
 /** The read-up-to markers a host kept for a person (`ViewerState.read(ROOMS_READ_STATE)`), only the ones that read as instants. */

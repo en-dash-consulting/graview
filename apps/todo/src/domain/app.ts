@@ -84,7 +84,7 @@ export const todoApp = defineApp({
    */
   rooms: {
     household: { title: "Household", description: "Anything about the house that is not one task." },
-    "task-talk": { title: "Talk about it", about: "task", moderate: ["keeper"] },
+    "task-talk": { title: "Comments", about: "task", moderate: ["keeper"] },
   },
   /*
    * THREE PICTURES, DECLARED AND DRAWN (FR-79). Each lens here has a title,

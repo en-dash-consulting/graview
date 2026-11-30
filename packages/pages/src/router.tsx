@@ -25,6 +25,7 @@ const OnePlace = lazyPart(() => import("./one-place.js").then((module) => ({ def
 // A room, the rooms, a record's thread and the support panel (Graview HQ feature:f-chat-rooms, f-support-chat): fetched when one is first drawn.
 const RoomPage = lazyPart(() => import("./chat.js").then((module) => ({ default: module.RoomPage })));
 const RoomsPage = lazyPart(() => import("./chat.js").then((module) => ({ default: module.RoomsPage })));
+const ConversationsPage = lazyPart(() => import("./chat.js").then((module) => ({ default: module.ConversationsPage })));
 const RecordThreads = lazyPart(() => import("./chat.js").then((module) => ({ default: module.RecordThreads })), { under: true });
 const SupportPanel = lazyPart(() => import("./support-panel.js").then((module) => ({ default: module.SupportPanel })), { under: true });
 import { keepRecentFriction, roomsOfSchema, whenSupportOpened } from "@graview/core";
@@ -307,8 +308,11 @@ function KindSwitch<S extends AnySchema>({
   const Registered = kind ? registry?.lookup(kind, page) : undefined;
   const Component = (Registered ?? Fallback) as PageComponent<S>;
   // A record of a kind a room is about has its thread under its page, whoever designed the page (Graview HQ feature:f-chat-rooms).
-  const threaded = page === "record" && kind !== undefined && Object.values(roomsOfSchema(context.store.schema) ?? {}).some((room: { readonly about?: string }) => room.about === kind);
-  const node = threaded ? context.store.graph.getNode(decodeURIComponent(params["id"] ?? "")) : undefined;
+  // And a record something is said about in one of the framework's own rooms (an ask of the inline AI): read there too (Graview HQ feature:f-conversations-in-the-graph).
+  const rooms = roomsOfSchema(context.store.schema);
+  const id = page === "record" && rooms ? decodeURIComponent(params["id"] ?? "") : undefined;
+  const threaded = id !== undefined && kind !== undefined && (Object.values(rooms ?? {}).some((room: { readonly about?: string }) => room.about === kind) || (context.store.graph.nodesOfKind("message" as never) as unknown as readonly { readonly about?: string }[]).some((one) => one.about === id));
+  const node = threaded ? context.store.graph.getNode(id) : undefined;
   return (
     <>
       <Component context={context} />
@@ -700,6 +704,8 @@ export function PagesRoutes<S extends AnySchema>({
         {/* Where the app's people talk (Graview HQ feature:f-chat-rooms): each room at its address word, and the rooms together — under `~`, the framework's own, so no kind's list (a venue's Rooms) is shadowed. */}
         {roomsOfSchema(inside.store.schema) ? <Route path="/~rooms" element={<Suspense fallback={null}><RoomsPage context={inside as unknown as PageContext<AnySchema>} /></Suspense>} /> : null}
         {roomsOfSchema(inside.store.schema) ? <Route path="/~rooms/:room" element={<Suspense fallback={null}><RoomPage context={inside as unknown as PageContext<AnySchema>} /></Suspense>} /> : null}
+        {/* Every conversation this reader may see, rooms and records' threads together, newest first (Graview HQ feature:f-conversations-in-the-graph). */}
+        {roomsOfSchema(inside.store.schema) ? <Route path="/~conversations" element={<Suspense fallback={null}><ConversationsPage context={inside as unknown as PageContext<AnySchema>} /></Suspense>} /> : null}
         <Route path="/:slug" element={<KindSwitch context={inside} registry={registry} page="list" />} />
         <Route
           path="/:slug/:id"
