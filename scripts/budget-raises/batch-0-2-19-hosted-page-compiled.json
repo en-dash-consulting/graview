@@ -1,0 +1,7 @@
+{
+  "budget": "a hosted page handed a compiled app",
+  "minified": 230,
+  "gzipped": 120,
+  "note": "Raised with the 0.2.19 batch together (2026-11-30): an app's declared address read and kept by core, the checker and the compiled document (#740), the local hub (#741), and Find's comparisons (`=`, `>`, `<`, `>=`, `<=`) in core's query, which every Find box reads (#742). 165 / 82 B more than main (96 / 18 over); held to 230 / 120 for the spread between builds of the same tree. Measured at 691,673 / 241,120 B against 691,577 / 241,102 B.",
+  "changeset": "the-universe-catalog-find-and-route.md"
+}

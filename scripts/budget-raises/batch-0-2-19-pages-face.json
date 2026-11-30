@@ -1,0 +1,6 @@
+{
+  "budget": "the pages face alone",
+  "minified": 1050,
+  "gzipped": 400,
+  "note": "Raised with the 0.2.19 batch together (2026-11-30): an app's declared address read and kept by core, the checker and the compiled document (#740), the local hub (#741), and Find's comparisons (`=`, `>`, `<`, `>=`, `<=`) in core's query, which every Find box reads (#742). 989 / 349 B more than main (919 / 277 over); held to 1050 / 400 for the spread between builds of the same tree. Measured at 852,976 / 312,934 B against 852,057 / 312,657 B."
+}
