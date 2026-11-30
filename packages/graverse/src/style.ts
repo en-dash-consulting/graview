@@ -99,7 +99,7 @@ background:radial-gradient(120% 90% at 55% 40%,#0d111d 0%,#070910 55%,#030408 10
 .gv-tip span{color:var(--gv-dim)}
 /* With nothing drawn (no WebGL, or before the drawing comes), the page is a page: the index and the detail side by side, in the middle. */
 .gv.flat{overflow-y:auto}
-.gv.flat .gv-veil,.gv.flat .gv-hint{display:none}
+.gv.flat .gv-stage,.gv.flat .gv-veil,.gv.flat .gv-hint{display:none}
 .gv.flat .gv-top{position:static;margin:22px auto 0;max-width:62rem;padding:0 24px}
 .gv.flat .gv-body{display:flex;gap:28px;align-items:flex-start;max-width:62rem;margin:0 auto;padding:12px 24px 40px}
 .gv.flat .gv-index{position:static;flex:1 1 0;width:auto;min-width:0}
