@@ -127,7 +127,8 @@ try {
   const app = resolve(scratch, "field-notes");
   const created = run(
     process.execPath,
-    [cli, "create", app, "--name", "Field Notes", "--kind", "note", "--pm", "npm", "--no-install"],
+    // One space for both doors (FR-243): unsaid, each would claim the folder it was made in.
+    [cli, "create", app, "--name", "Field Notes", "--kind", "note", "--space", "smoke", "--pm", "npm", "--no-install"],
     scratch,
   );
   report.npm.created = created.split("\n")[0];
@@ -573,7 +574,7 @@ try {
     `${JSON.stringify(pinToTarballs({ name: "door-host", private: true, dependencies: { "create-graview": "*" } }, tarballs), null, 2)}\n`,
   );
   run("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error"], doorHost);
-  const doorOut = run("npx", ["create-graview", "door-app", "--name", "Field Notes", "--kind", "note", "--pm", "npm", "--no-install"], doorHost);
+  const doorOut = run("npx", ["create-graview", "door-app", "--name", "Field Notes", "--kind", "note", "--space", "smoke", "--pm", "npm", "--no-install"], doorHost);
   report.door.said = doorOut.split("\n")[0];
   report.door.tree = tree(resolve(doorHost, "door-app"));
   report.door.sameProject =
@@ -769,7 +770,7 @@ report.verdict = {
   theCheckerActuallySpoke: typeof report.npm.checkSaid === "string" && report.npm.checkSaid.includes("no problems found"),
   // graview create writes the address and the entry, and graview check passes on what it wrote (FR-243).
   theAddressIsWrittenAndChecks:
-    /^@[a-z0-9-]+\/field-notes$/.test(report.npm.address ?? "") &&
+    report.npm.address === "@smoke/field-notes" &&
     report.npm.entry?.entry === "./dist/domain/app.js" &&
     report.npm.entry?.data === "./data" &&
     (report.npm.checkSaid ?? "").includes("no problems found") &&
