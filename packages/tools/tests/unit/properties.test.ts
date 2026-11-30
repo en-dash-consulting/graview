@@ -48,7 +48,8 @@ describe("a blank graph, for every declaration", () => {
    */
   it("withholds what cannot act yet, and explains every one of them", () => {
     const { app, store: at } = store({ kinds: 8, people: false });
-    const kinds = app.schema.kinds as readonly string[];
+    // The framework's own kind (what is said to the AI) is no district to walk into.
+    const kinds = (app.schema.kinds as readonly string[]).filter((kind) => kind !== "message");
     for (const kind of kinds.slice(1)) {
       const derived = forKind(at as never, kind);
       expect(derived.affordances.map((entry) => entry.mutation), kind).not.toContain(`add-${kind}`);
@@ -61,7 +62,7 @@ describe("a blank graph, for every declaration", () => {
 
   it("opens the next door as each one is walked through", () => {
     const { app, store: at } = store({ kinds: 5, people: false }, 1);
-    for (const kind of app.schema.kinds as readonly string[]) {
+    for (const kind of (app.schema.kinds as readonly string[]).filter((kind) => kind !== "message")) {
       const offered = forKind(at as never, kind).affordances.map((entry) => entry.mutation);
       expect(offered, `${kind} stays shut with the whole chain filled`).toContain(`add-${kind}`);
     }

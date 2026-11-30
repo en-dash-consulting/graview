@@ -118,7 +118,8 @@ describe("a thumbnail is the Scene's city", () => {
     const counts = Object.fromEntries((app.schema.kinds as readonly string[]).map((kind, i) => [kind, [3, 0, 7, 1][i % 4]!]));
     const placed = layout(populated(app, counts), app.schema as never, { ...EMPTY_VIEW, overview: true }, { width: 1280, height: 800, cityOrder: sceneOrder(app) });
     const svg = sceneThumbnail(app, { counts, fit: "content" });
-    for (const kind of app.schema.kinds as readonly string[]) {
+    // The framework's own kinds (what is said to the AI) stand on no district.
+    for (const kind of (app.schema.kinds as readonly string[]).filter((kind) => kind !== "message")) {
       const plot = placed.nodes.find((node) => node.id === kindCardId(kind))!.plot!;
       const first = svg.match(new RegExp(`data-kind="${kind}">.*?points="([^ "]+)`))![1];
       expect(first, kind).toBe(`${(plot.col - plot.row) * 20},${(plot.col + plot.row) * 10}`);

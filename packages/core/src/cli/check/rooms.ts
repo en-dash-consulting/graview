@@ -11,12 +11,12 @@ import type { CheckContext } from "./context.js";
  */
 export function checkRooms<S extends AnySchema>(ctx: CheckContext<S>): void {
   const { app, add } = ctx;
-  if (!app.rooms || documentOf(app)) return;
+  if (documentOf(app)) return;
   for (const finding of appRoomFindings(app as never)) {
     add({
       severity: finding.severity,
       code: finding.code,
-      where: `defineApp(…).rooms${finding.room === undefined ? "" : `["${finding.room}"]${finding.key ? `.${finding.key}` : ""}`}`,
+      where: `defineApp(…).${finding.code.startsWith("ai-") ? "schema" : "rooms"}${finding.room === undefined ? "" : `["${finding.room}"]${finding.key ? `.${finding.key}` : ""}`}`,
       message: finding.message,
       fix: finding.fix,
     });

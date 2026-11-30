@@ -1,4 +1,5 @@
 import { checkApp } from "../cli/check.js";
+import { AI_ROOM_ACTS } from "../rooms/shape.js";
 import { compileDocument } from "../document/compile-checked.js";
 import type { GraviewDocument } from "../document/schema.js";
 import type { GraviewApp } from "../app.js";
@@ -53,7 +54,8 @@ export const THIS_BUILD: ConformanceBuild = {
   snapshotHash: (snapshot) => snapshotHash(snapshot as never),
   fold: (app, ops) => OperationLog.from(ops).fold(app.schema).snapshot() as never,
   toolSchemas: (app) => {
-    const declared = app.mutations ?? [];
+    // The framework's acts for every app's conversations with the AI are no tool of the app's (`keep-ai-turn`, …).
+    const declared = (app.mutations ?? []).filter((act) => !(AI_ROOM_ACTS as readonly string[]).includes(act.name));
     const acts = [...declared, ...deriveMutations(app.schema, declared as never)];
     return Object.fromEntries(acts.map((act) => [act.name, mutationToolSchema(act as never).inputSchema]));
   },

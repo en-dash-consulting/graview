@@ -1,3 +1,4 @@
+import { isPlaceless } from "../rooms/kind.js";
 import * as z from "../schema/zod.js";
 import { labelOf, nounOf } from "../schema/define-node.js";
 import { humanizeField } from "../schema/define-node.js";
@@ -65,6 +66,8 @@ export function deriveRelationMutations<S extends AnySchema>(
     return node ? labelOf(schema.tryDefinition(node.kind), node) : String(id);
   };
   for (const definition of schema.definitions) {
+    // The framework's own kinds bring their own acts (a room's messages, a conversation with the AI).
+    if (isPlaceless(definition)) continue;
     const kind = definition.kind;
     const edges = Object.entries((definition.edges ?? {}) as Readonly<Record<string, EdgeDeclaration>>);
     const reaches = (edge: EdgeDeclaration): string =>

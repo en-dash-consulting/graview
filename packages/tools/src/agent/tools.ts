@@ -2,6 +2,7 @@ import type { Completion } from "../intelligence.js";
 import {
   actSpelledAs,
   isBindingAct,
+  isAiRoomAct,
   PERSON_SEAT,
   touchesSaid,
   FIELD_SIGHT,
@@ -419,6 +420,15 @@ const READ_TOOLS: readonly ToolDefinition[] = [
     },
     mutating: false,
     annotations: read("List the problems"),
+  },
+  {
+    name: "list_conversations",
+    title: "Read your conversations with the AI",
+    description:
+      "Read back what you were asked and what you answered, earlier: the conversations with the app's AI kept in the app — its quick asks, the seat's turns and its design changes — newest first, 10 a page, each with what it was about and every message in it. Only the person you act for's own, and those shared with them.",
+    inputSchema: { type: "object", properties: { offset: OFFSET }, additionalProperties: false },
+    mutating: false,
+    annotations: read("Read your conversations with the AI"),
   },
   {
     name: "get_affordances",
@@ -903,7 +913,8 @@ export function toolDefinitions<S extends AnySchema>(
   options: ToolDefinitionsOptions = {},
 ): { readonly definitions: readonly ToolDefinition[]; readonly hash: string } {
   // A name the framework keeps for an act of its own is never an app's, as the store keeps it (`binding-act-taken`).
-  const declared = ((app.mutations ?? []) as unknown as readonly AnyMutationDefinition[]).filter((act) => !isBindingAct(act.name));
+  // Neither the host's binding acts nor what keeps a conversation with the AI is an agent's tool (feature:f-conversations-in-the-graph).
+  const declared = ((app.mutations ?? []) as unknown as readonly AnyMutationDefinition[]).filter((act) => !isBindingAct(act.name) && !isAiRoomAct(act.name));
   // And "Publish", as the store adds it to an app that publishes (Roadmap f-publishing-lifecycle).
   const publishes = onPublish(app.publishing) && !declared.some((act) => act.name === PUBLISH);
   const every = [...declared, ...deriveMutations(app.schema as AnySchema, declared as never), ...(publishes ? [publishMutation() as unknown as AnyMutationDefinition] : [])] as AnyMutationDefinition[];
@@ -1183,6 +1194,16 @@ export function createToolRuntime<S extends AnySchema>(
           );
           /* A page of problems, and how many more (FR-167). */
           return { ok: true, ...(await reads()).violationsRead(every, args) };
+        }
+
+        case "list_conversations": {
+          /* What the person this seat acts for said to the app's AI, and what it said back, as they are served it (feature:f-conversations-in-the-graph). */
+          const { conversationsOf } = await reads();
+          // A conversation somebody else shared is their words: read as untrusted, as any record's prose by another is.
+          const me = principal.onBehalfOf?.id ?? principal.id;
+          const every = conversationsOf(seen.graph as never).map((one) => (one.asker === me ? one : { ...one, said: one.said.map((said) => ({ ...said, text: { untrusted: true, authoredBy: said.by, text: said.text } })) }));
+          const offset = Math.max(0, Math.floor(Number(args["offset"] ?? 0)) || 0);
+          return { ok: true, data: { conversations: every.slice(offset, offset + 10), total: every.length, ...(offset + 10 < every.length ? { next: offset + 10 } : {}) } };
         }
 
         case "get_affordances": {

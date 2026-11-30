@@ -1,3 +1,4 @@
+import { isRoomsOwn } from "../../src/rooms.js";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { compileDocument } from "../../src/check.js";
@@ -17,7 +18,7 @@ describe("a grant's propose", () => {
   it("compiles into the app's policy as it is said", () => {
     const compiled = compileDocument(proposing);
     if (!compiled.ok) throw new Error(JSON.stringify(compiled.findings));
-    expect(compiled.app.policy?.grants.at(-1)).toEqual({ roles: ["viewer"], mutations: [], propose: ["book", "set-quote"] });
+    expect(compiled.app.policy?.grants.filter((grant) => !isRoomsOwn(grant)).at(-1)).toEqual({ roles: ["viewer"], mutations: [], propose: ["book", "set-quote"] });
   });
 
   it("is refused where it names an act the document does not have", () => {

@@ -1,3 +1,5 @@
+import { documentOf, rememberDocument } from "../document/remembered.js";
+import { unfoldedApp } from "../rooms/kind.js";
 import type { HostView } from "../views/types.js";
 import type { GraviewApp } from "../app.js";
 import type { AnySchema } from "../schema/schema.js";
@@ -97,7 +99,19 @@ export interface CheckOptions {
  * family of checks lives in `check/` and is handed the same context; the
  * order is the report's order, which is the order a person reads it in.
  */
-export function checkApp<S extends AnySchema>(app: GraviewApp<S>, options: CheckOptions = {}): CheckResult {
+export function checkApp<S extends AnySchema>(given: GraviewApp<S>, options: CheckOptions = {}): CheckResult {
+  /*
+   * THE APP AS ITS AUTHOR DECLARED IT, where the fold brought only what
+   * every app is given for its conversations with the AI (Graview HQ
+   * feature:f-conversations-in-the-graph): that kind, its acts and its
+   * sights are the framework's, judged by their own tests, and the app is
+   * asked what it was asked before. An app that declares rooms is judged
+   * folded, as it always was.
+   */
+  const app = Object.keys(given.rooms ?? {}).length === 0 ? unfoldedApp(given) : given;
+  // Still the document it was compiled from, for every check that reads it.
+  const document = documentOf(given);
+  if (app !== given && document && !documentOf(app)) rememberDocument(app, document);
   const findings: Finding[] = [];
   const add = (f: Finding) => findings.push(f);
   const ctx: CheckContext<S> = checkContextOf(app, add, options.views);

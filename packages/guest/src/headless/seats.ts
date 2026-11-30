@@ -1,3 +1,4 @@
+import { isRoomsOwn } from "@graview/core/rooms";
 import { rolesOf, type AnySchema, type Policy, type Principal } from "@graview/core";
 import { forgetSeatView } from "@graview/core/seat";
 import type { GuestUnseen } from "../protocol.js";
@@ -33,8 +34,11 @@ export interface HeadlessSeat {
  * owner alone. Where the owner handed holds the policy's own `owner`
  * role, it is that role's seat, and none is made up for it a second time.
  */
-export function seatsOfPolicy(policy: Policy | undefined, owner: Principal): readonly HeadlessSeat[] {
+export function seatsOfPolicy(given: Policy | undefined, owner: Principal): readonly HeadlessSeat[] {
   const seats: HeadlessSeat[] = [{ name: "owner", principal: owner }];
+  // The app's own policy: what the framework folds in for its rooms and its conversations with the AI makes no seat.
+  const grants = (given?.grants ?? []).filter((grant) => !isRoomsOwn(grant));
+  const policy: Policy | undefined = given && grants.length > 0 ? { ...given, grants, ...(given.sees ? { sees: given.sees.filter((sight) => !isRoomsOwn(sight)) } : {}) } : undefined;
   if (!policy) return seats;
   const named = new Set<string>(rolesOf(policy));
   for (const sight of policy.sees ?? []) if (sight.roles !== "*") for (const role of sight.roles) named.add(role);

@@ -98,8 +98,9 @@ export const app = defineApp({ name: "Field Notes", schema: fieldNotesSchema, mu
     const checkout = (await import(pathToFileURL(resolve(out, "src/domain/app.ts")).href)) as { app: typeof app };
     const result = checkApp(checkout.app);
     expect(result.findings.filter((f) => f.severity === "error")).toEqual([]);
-    expect(checkout.app.schema.kinds).toEqual(["thing"]);
-    expect((checkout.app.mutations ?? []).map((m) => m.name)).toEqual(["add-thing", "link-thing", "unlink-thing", "close-thing"]);
+    // With what every app is given for its conversations with the AI.
+    expect(checkout.app.schema.kinds).toEqual(["thing", "message"]);
+    expect((checkout.app.mutations ?? []).map((m) => m.name)).toEqual(["add-thing", "link-thing", "unlink-thing", "close-thing", "keep-ai-turn", "settle-ai-turn", "share-conversation"]);
     expect((checkout.app.invariants ?? []).map((i) => i.name)).toEqual(["labeled-things", "closed-in-order"]);
 
     /*

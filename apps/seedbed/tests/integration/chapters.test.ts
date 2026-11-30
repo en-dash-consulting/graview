@@ -242,7 +242,8 @@ describe("the garden, grown a chapter at a time", () => {
     expect(store.mayAdminister("installation", chapter.principal)).toBe(true);
     const ravi = chapter.seats!.find((seat) => seat.principal.id === "user-ravi")!.principal;
     expect(store.mayAdminister("installation", ravi)).toBe(false);
-    expect([...store.kindsKeptFrom(ravi)].sort()).toEqual(["invitation", "user"]);
+    // What people said to the AI is read in its conversations, never on a list: the framework keeps it off them.
+    expect([...store.kindsKeptFrom(ravi)].sort()).toEqual(["invitation", "message", "user"]);
     // The stop shows the installation; the seed has the coordinator, a gardener and one pending invitation.
     expect(chapter.stop).toContain("show=installation");
     expect(store.graph.nodesOfKind("invitation" as never)).toHaveLength(1);

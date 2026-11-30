@@ -115,6 +115,16 @@ export interface SeatTalk {
   takePending(): string | null;
   /** Shows a drawn view (or puts it away, with null), and what to say over it. */
   setDraft(draft: SeatDraft | null, note?: string | null): void;
+  /** One turn finished: what the person said and what the seat answered, kept where the app keeps its conversations (the graph). */
+  finished(ask: string, answer: string, fresh: boolean): void;
+  /** Opened empty: the person's last conversation, read back from where it is kept, drawn as it was said. */
+  restore(): void;
+}
+
+/** Where a conversation is kept beyond the tab (`@graview/react`'s AI desk, in the app's graph). */
+export interface SeatTalkKeeping {
+  readonly keep?: (turn: { readonly ask: string; readonly answer: string; readonly fresh: boolean }) => void;
+  readonly restore?: () => Promise<readonly { readonly role: "person" | "seat"; readonly text: string }[]>;
 }
 
 const EMPTY: SeatTalkState = { turns: [], outcomes: new Map(), busy: false, pending: null, draft: null, draftNote: null };
@@ -149,7 +159,8 @@ function write(key: string | null, state: SeatTalkState): void {
 }
 
 /** One app's conversation; `app` names where the tab keeps it, null to keep it in memory only. */
-export function createSeatTalk(app: string | null): SeatTalk {
+export function createSeatTalk(app: string | null, keeping: SeatTalkKeeping = {}): SeatTalk {
+  let restored = false;
   const key = app === null ? null : seatTalkKey(app);
   let state: SeatTalkState = { ...EMPTY, ...read(key) };
   const listeners = new Set<() => void>();
@@ -174,6 +185,18 @@ export function createSeatTalk(app: string | null): SeatTalk {
       return pending;
     },
     setDraft: (draft, note = null) => set({ ...state, draft, draftNote: note }),
+    finished: (ask, answer, fresh) => keeping.keep?.({ ask, answer, fresh }),
+    restore() {
+      if (restored || !keeping.restore || state.turns.length > 0) return;
+      restored = true;
+      void keeping.restore().then(
+        (turns) => {
+          // Only into a conversation still empty: what was said meanwhile is newer.
+          if (turns.length > 0 && state.turns.length === 0) set({ ...state, turns });
+        },
+        () => undefined,
+      );
+    },
   };
 }
 

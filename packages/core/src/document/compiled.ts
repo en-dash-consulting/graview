@@ -994,11 +994,13 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
     ...(plan.home ? { home: plan.home as never } : {}),
     version: document.version ?? 1,
   };
-  // An app with rooms is given the message kind, its three acts and their grant and sights, as `defineApp` gives a TypeScript app (Graview HQ feature:f-chat-rooms).
+  // An app is given the message kind, its acts and their grant and sights — its rooms', and its conversations with the AI — as `defineApp` gives a TypeScript app (Graview HQ feature:f-chat-rooms, feature:f-conversations-in-the-graph).
   const app: GraviewApp = withRooms(declared);
 
   // `toDocument(app)` gives this document back, byte for byte; `serializeCompiled(…)` this compiled app.
   rememberDocument(app, document);
+  // And the app before the fold, which the checker and the studio read the author's declaration from.
+  if (app !== declared) rememberDocument(declared, document);
   PLANS.set(app, plan);
   return { ok: true, app, document, findings: plan.findings, sights: document.policy?.sees, kinds: shapes };
 }

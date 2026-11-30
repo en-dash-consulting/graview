@@ -1,3 +1,4 @@
+import { AI_ROOM_ACTS } from "../../rooms/shape.js";
 import { permits, rolesOf } from "../../permissions/policy.js";
 import { THEMSELVES } from "./people.js";
 import { derivedVia } from "../../mutations/derive-edits.js";
@@ -143,7 +144,8 @@ export function checkPolicy<S extends AnySchema>(ctx: CheckContext<S>): void {
       }
       if (grant.mutations === "*") continue;
       for (const name of grant.mutations) {
-        if (mutations.has(name) || isBindingAct(name) || GRANTED_STORE_ACTS.has(name)) continue;
+        // The framework's acts for every app's conversations with the AI are the store's (`keep-ai-turn`, …).
+        if (mutations.has(name) || isBindingAct(name) || GRANTED_STORE_ACTS.has(name) || (AI_ROOM_ACTS as readonly string[]).includes(name)) continue;
         if (UNGRANTED_STORE_ACTS.has(name)) {
           add({
             severity: "warning",

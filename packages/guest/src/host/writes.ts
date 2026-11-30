@@ -1,4 +1,4 @@
-import { isMadeRef, type AnySchema, type FileValue, type Store } from "@graview/core";
+import { isMadeRef, isFrameworkKind, type AnySchema, type FileValue, type Store } from "@graview/core";
 import type { GuestRefusal } from "../protocol.js";
 import { manifestActs, type ManifestAct, type WorkerViewManifest } from "./manifest.js";
 
@@ -49,7 +49,8 @@ export function sightIsTotal<S extends AnySchema>(store: Store<S>): boolean {
   const sees = store.policy?.sees ?? [];
   if (sees.length === 0) return true;
   const whole = (sight: (typeof sees)[number]) => sight.fields === undefined && (sight.hide?.length ?? 0) === 0;
-  return (store.schema.kinds as readonly string[]).every((kind) => sees.some((sight) => sight.roles === "*" && !sight.own && !sight.via && sight.where === undefined && sight.follows === undefined && whole(sight) && sight.kinds.includes(kind)));
+  // The framework's own kinds (a room's messages, a conversation with the AI) are never a view's to write.
+  return (store.schema.kinds as readonly string[]).filter((kind) => !isFrameworkKind(store.schema.tryDefinition(kind))).every((kind) => sees.some((sight) => sight.roles === "*" && !sight.own && !sight.via && sight.where === undefined && sight.follows === undefined && whole(sight) && sight.kinds.includes(kind)));
 }
 
 /** A field the host read, at the moment of a press. */

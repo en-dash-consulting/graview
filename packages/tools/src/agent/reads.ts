@@ -225,3 +225,48 @@ export function violationsRead(every: readonly Violation[], args: Record<string,
   });
   return { data: answer, reads: [...new Set(page.flatMap((violation) => violation.nodeIds))] };
 }
+
+/** The framework's rooms a conversation with the AI is kept in (`ASKS_ROOM`, `DESIGN_ROOM` of `@graview/core/rooms`), said here so a read carries none of the rooms. */
+const AI_ROOMS: readonly string[] = ["~asks", "~design"];
+
+/** One conversation with the AI, as an agent reads it back: where it was had, what it was about, and what was said, oldest first. */
+export interface ConversationRead {
+  readonly thread: string;
+  readonly room: string;
+  /** Whose conversation it is. */
+  readonly asker?: string;
+  readonly door?: string;
+  readonly about?: string;
+  readonly shared?: string;
+  readonly said: readonly { readonly id: string; readonly by: string; readonly kind: string; readonly at: string; readonly text: string; readonly interaction?: string; readonly outcome?: string }[];
+}
+
+/**
+ * THE CONVERSATIONS WITH THE AI A GRAPH HOLDS, newest first: handed the
+ * seat's view, the reader's own and those shared with them — what an agent
+ * reads its own past conversations by (`list_conversations`).
+ */
+export function conversationsOf(graph: { nodesOfKind(kind: string): readonly unknown[] }): readonly ConversationRead[] {
+  type One = { readonly id: string; readonly room?: unknown; readonly door?: string; readonly asker?: string; readonly replyTo?: string; readonly at: string; readonly body: string; readonly authorKind?: string; readonly removed?: boolean } & { readonly authorName?: string; readonly about?: string; readonly shared?: string; readonly interaction?: string; readonly outcome?: string };
+  const said = (graph.nodesOfKind("message") as readonly One[]).filter((one) => AI_ROOMS.includes(String(one.room)) && !one.removed);
+  const threads = new Map<string, One[]>();
+  for (const one of said) {
+    const thread = one.replyTo ?? one.id;
+    (threads.get(thread) ?? threads.set(thread, []).get(thread)!).push(one);
+  }
+  const out = [...threads.entries()].map(([thread, all]) => {
+    const ordered = all.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : a.id < b.id ? -1 : 1));
+    const opener = ordered.find((one) => one.id === thread) ?? ordered[0]!;
+    return {
+      thread,
+      room: String(opener.room),
+      ...(opener.asker ? { asker: opener.asker } : {}),
+      ...(opener.door ? { door: opener.door } : {}),
+      ...(opener.about ? { about: opener.about } : {}),
+      ...(opener.shared ? { shared: opener.shared } : {}),
+      said: ordered.map((one) => ({ id: one.id, by: one.authorName ?? (one.authorKind === "agent" ? "AI" : "someone"), kind: one.authorKind ?? "human", at: one.at, text: one.body, ...(one.interaction ? { interaction: one.interaction } : {}), ...(one.outcome ? { outcome: one.outcome } : {}) })),
+    };
+  });
+  return out.sort((a, b) => (a.said.at(-1)!.at < b.said.at(-1)!.at ? 1 : -1));
+}
+

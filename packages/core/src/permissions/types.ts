@@ -124,6 +124,12 @@ export interface Sight {
    */
   readonly follows?: string;
   /**
+   * ONLY THE RECORDS WHOSE FIELD NAMES THE SEAT (Graview HQ
+   * feature:f-conversations-in-the-graph): its account, or the person it is
+   * bound to. A conversation with the AI is its asker's (`mine: "asker"`).
+   */
+  readonly mine?: string;
+  /**
    * ONLY THESE FIELDS of the records it shows (Roadmap f-field-sight): an
    * allow list, so a field added tomorrow is kept from these roles until a
    * sight shows it. Absent, every field.

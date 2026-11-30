@@ -299,3 +299,4 @@ export type { FirstLook, FirstLookAnchor, FirstLookDoorProps, FirstLookEnd, Firs
 // What people told Graview (Roadmap f-menu-learns): the Studio's panel, fetched when it is opened.
 export { ToldPanelDoor } from "./told-panel-door.js";
 export type { ToldPanelProps } from "./told-panel-door.js";
+export { keepTalk } from "./ai-keeping.js";

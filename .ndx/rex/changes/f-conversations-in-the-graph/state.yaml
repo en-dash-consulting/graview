@@ -1,0 +1,7 @@
+schema: "rex/v2"
+items:
+  "e5597413-806e-4ee1-8b8d-0fcc1614279c":
+    status: "in_progress"
+    startedAt: "2026-11-29T23:00:00.000Z"
+    lastModified: "2026-11-30T01:00:00.000Z"
+    lastModifiedBy: "Nick Daniel <nick@endash.us>"
