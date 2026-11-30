@@ -266,7 +266,15 @@ export function QuickAskCard({ face, opening, close }: QuickAskCardProps) {
       const asked = question.trim();
       if (!asked) return;
       // A reply carries what it replies to: the words, the answer, and which records they were read as being about.
-      const before = answering?.result?.answer ? { said: answering.said, answer: answering.result.answer, ...(answering.result.reading ? { reading: answering.result.reading.which } : {}) } : undefined;
+      const earlierTurn = answering === null ? opening.follows : undefined;
+      const before = answering?.result?.answer
+        ? { said: answering.said, answer: answering.result.answer, ...(answering.result.reading ? { reading: answering.result.reading.which } : {}) }
+        : earlierTurn?.answer
+          ? { said: earlierTurn.ask.said, answer: earlierTurn.answer }
+          : undefined;
+      /* The conversation it goes on in (feature:f-conversations-in-the-graph): the answer on this card, else the one reopened. */
+      const followsId = answering?.result?.interaction.id ?? earlierTurn?.id;
+      const inThread = (entry: InlineResult["interaction"]) => (followsId && followsId !== entry.id ? { ...entry, follows: followsId } : entry);
       const place = target.on === "lens" ? env.places.find((one) => one.as === target.place)?.title : target.on === "list" ? undefined : undefined;
       setWords("");
       setActive(-1);
@@ -291,7 +299,7 @@ export function QuickAskCard({ face, opening, close }: QuickAskCardProps) {
         ...(place ? { where: place } : {}),
         ...(like.examples.length > 0 ? { examples: like.examples } : {}),
       });
-      env.desk.record(result.interaction);
+      env.desk.record(inThread(result.interaction));
       // Its proposed change is a ghost, drawn on this card: accepted there as one batch, with its one undo.
       if (result.ghost && result.ghost.proposals.length > 0) env.desk.setGhost({ ghost: result.ghost, onCard: true });
       /* The app lacks it: the whole plan that would finish the ask, composed and rehearsed before it is said. */
@@ -304,7 +312,7 @@ export function QuickAskCard({ face, opening, close }: QuickAskCardProps) {
           const where = place ?? (result.reading && result.reading.which === "held" && target.on === "record" ? result.reading.words.replace(/^the \d+ \S+ in /, "") : undefined);
           plan = await planFor(env, { said: asked, missing: result.missing, members: result.reading?.records ?? members, host: onProposeChange !== undefined, ...(composeChange ? { compose: composeChange } : {}), ...(where ? { where } : {}) });
           // The plan composed and rehearsed, timed beside the slots' stages.
-          env.desk.record({ ...result.interaction, stages: [...(result.interaction.stages ?? []), { stage: "compose", ms: Date.now() - from }] });
+          env.desk.record(inThread({ ...result.interaction, stages: [...(result.interaction.stages ?? []), { stage: "compose", ms: Date.now() - from }] }));
         } catch (error) {
           // The error is the pipeline's; the person is told plainly.
           plan = { refused: `${result.missing.said} That change could not be made here.` };
@@ -334,7 +342,7 @@ export function QuickAskCard({ face, opening, close }: QuickAskCardProps) {
         }, () => undefined),
       );
     },
-    [answering, env, target, face, onProposeChange, composeChange, opening.suggested, toldSay],
+    [answering, env, target, face, onProposeChange, composeChange, opening.suggested, opening.follows, toldSay],
   );
 
   /*
@@ -555,6 +563,13 @@ export function QuickAskCard({ face, opening, close }: QuickAskCardProps) {
           <span aria-hidden="true">✕</span>
         </button>
       </div>
+      {!answering && opening.follows ? (
+        /* A conversation reopened: what was said last, and the field below a reply in it. */
+        <div data-testid="quick-ask-earlier" style={{ display: "grid", gap: 4 }}>
+          <p style={{ margin: 0, fontSize: "0.8125rem", color: "var(--graview-ink-muted)", fontStyle: "italic", overflowWrap: "anywhere" }}>“{opening.follows.ask.said}”</p>
+          <p style={{ margin: 0, fontSize: "0.9375rem", lineHeight: 1.45, color: "var(--graview-ink)", overflowWrap: "anywhere" }}>{opening.follows.answer ?? opening.follows.offered.map((offer) => offer.label).join(", ")}</p>
+        </div>
+      ) : null}
       {answering ? (
         <div data-testid="quick-answer" style={{ display: "grid", gap: 8 }}>
           <p data-testid="quick-answer-asked" style={{ margin: 0, fontSize: "0.8125rem", color: "var(--graview-ink-muted)", fontStyle: "italic", overflowWrap: "anywhere" }}>
@@ -707,7 +722,7 @@ export function QuickAskCard({ face, opening, close }: QuickAskCardProps) {
           {...(lit ? { "aria-activedescendant": `${list}-${active}` } : {})}
           autoComplete="off"
           enterKeyHint="go"
-          placeholder={answering ? "Reply…" : "Tell Graview, or go to…"}
+          placeholder={answering || opening.follows ? "Reply…" : "Tell Graview, or go to…"}
           value={words}
           // Read-only while it answers, never disabled: a disabled field lets go of the keyboard.
           readOnly={answering !== null && result === null}

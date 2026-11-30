@@ -93,7 +93,8 @@ const batchSays = (page, batch) =>
 const lastBatch = (page) =>
   page.evaluate(() => {
     const store = window.__aiStores.find((one) => one.schema.kinds.includes("task"));
-    return store.batches().at(-1)?.id ?? null;
+    // A conversation with the AI kept in the graph is no change of the app's (Graview HQ feature:f-conversations-in-the-graph).
+    return store.batches().filter((batch) => !batch.ops.every((op) => ["keep-ai-turn", "settle-ai-turn", "share-conversation"].includes(op.mutation?.name))).at(-1)?.id ?? null;
   });
 
 /** The AI section of the open menu, once its suggestions have arrived. */
@@ -408,12 +409,19 @@ try {
   await host.click('[data-testid="ghost-dismiss"]');
   await host.waitForTimeout(300);
   const keptByHost = await host.evaluate(() => window.__kept.map((entry) => ({ id: entry.id, outcome: entry.outcome, usage: entry.usage?.map((one) => `${one.tier}:${one.model}`) })));
+  /* What is asked now is kept in the app's graph, the AI's message carrying the interaction (Graview HQ feature:f-conversations-in-the-graph); the host's keep is only where the graph cannot. */
+  const keptInTheGraph = await host.evaluate(() => {
+    const store = window.__aiStores.find((one) => one.schema.kinds.includes("task"));
+    return store.graph.nodesOfKind("message").filter((one) => one.authorKind === "agent").map((one) => ({ interaction: one.interaction, outcome: one.outcome, usage: JSON.parse(one.entry ?? "{}").usage?.map((u) => `${u.tier}:${u.model}`) }));
+  });
   report.checks.aHostsStoredEntriesAreDrawn = {
     stored: storedShown.interactions.find((one) => one.id === "ai-stored-1") ?? null,
     keptByHost,
+    keptInTheGraph,
     ok:
       storedShown.interactions.some((one) => one.id === "ai-stored-1" && one.outcome === "dismissed" && /jev-latest/.test(one.text)) &&
-      keptByHost.some((entry) => entry.outcome === "dismissed" && entry.usage?.includes("fast:host-fast")),
+      keptInTheGraph.some((entry) => entry.outcome === "dismissed" && entry.usage?.includes("fast:host-fast")) &&
+      keptByHost.length === 0,
   };
 
   /* ------------------------------------------- the menu is ready before the click (FR-185, FR-186) */

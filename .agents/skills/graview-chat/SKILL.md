@@ -65,6 +65,16 @@ removes it. `mentions: false` reads `@Name` as plain words. Every key is in
   template or a remix, pass the snapshot through `withoutTalk` from
   `@graview/core/rooms`.
 
+**What people say to the app's AI is kept the same way**, in every app,
+declared rooms or not: a quick ask, the seat's turns and a "Better UI"
+conversation are `message` records in the framework's own rooms, `~asks`
+("Questions to the AI") and `~design` ("Design changes";
+`frameworkRoomTitle` from `@graview/core/rooms`). The person's words are
+theirs, the answer the AI's, a follow-up a reply to the first. Each is
+seen only by whoever asked it — the app's owner included — until its
+asker runs `share-conversation` (with the app's editors, or everybody).
+Do not name a room of your own with `~` (`room-id-reserved`).
+
 The worked example is `apps/todo/src/domain/app.ts` (a room and a thread
 on each task); `apps/gauntlet/src/domain/app.ts` has one only some roles
 read and a thread on a kind a visitor cannot see.

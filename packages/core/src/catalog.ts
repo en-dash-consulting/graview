@@ -29,6 +29,7 @@ import { frictionDigest, type FrictionDigest, type FrictionEvent } from "./frict
 import { fieldWriters, subjectKindsOf } from "./mutations/derive-edits.js";
 import { nodeRefArgs } from "./mutations/node-ref.js";
 import type { AnyMutationDefinition, MutationCall } from "./mutations/types.js";
+import { ASKS_ROOM, DESIGN_ROOM, KEEP_AI_TURN, MESSAGE_KIND, SETTLE_AI_TURN } from "./rooms/shape.js";
 import { authorKindOf, type Author, type AuthorKind, type Batch } from "./ops/types.js";
 import { isWithheld } from "./ops/withheld.js";
 import { actingAs, profileOf, seatPersonOf } from "./permissions/policy.js";
@@ -906,6 +907,14 @@ export interface AiInteraction {
   readonly stages?: readonly AiStage[];
   /** A batch it made was taken back with Undo (Roadmap f-menu-learns): a quiet sign it was not wanted, never a 👎. */
   readonly undone?: boolean;
+  /**
+   * THE INTERACTION IT GOES ON FROM (Graview HQ
+   * feature:f-conversations-in-the-graph): a follow-up asked on the same
+   * card, or in a conversation reopened, is a reply in that conversation.
+   */
+  readonly follows?: string;
+  /** The conversation it is kept in: its opening message's id, once kept (`interactionsOf`). */
+  readonly thread?: string;
 }
 
 /** One stage of an interaction, timed. */
@@ -940,6 +949,157 @@ export function mergeInteractions(...lists: readonly (readonly AiInteraction[])[
   const byId = new Map<string, AiInteraction>();
   for (const list of lists) for (const entry of list) byId.set(entry.id, { ...byId.get(entry.id), ...entry });
   return [...byId.values()].sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
+}
+
+// ── kept as messages ────────────────────────────────────────────────────────
+
+/*
+ * AN INTERACTION IS KEPT IN THE GRAPH (Graview HQ
+ * feature:f-conversations-in-the-graph): what the person asked is a message
+ * by them and what the AI said back a message by it, in the framework's
+ * rooms (`~asks`, or `~design` for "Better UI"), a conversation about what
+ * it was pointed at. The AI's message carries the interaction whole, so
+ * Activity reads it back from the graph (`interactionsOf`) and a host
+ * keeps it as it keeps every record. One source: the graph.
+ */
+
+/** A message of a conversation with the AI, as `interactionsOf` reads it. */
+type Said = { readonly id: string; readonly room?: unknown; readonly authorKind?: string; readonly interaction?: string; readonly outcome?: string; readonly batches?: readonly string[]; readonly entry?: string; readonly replyTo?: string; readonly at?: string };
+
+const ROOMS_OF_AI: readonly string[] = [ASKS_ROOM, DESIGN_ROOM];
+
+/** The AI's messages, by the interaction each was. */
+function answersOf(graph: { nodesOfKind(kind: string): readonly unknown[] }): Map<string, Said> {
+  const out = new Map<string, Said>();
+  for (const node of graph.nodesOfKind(MESSAGE_KIND) as readonly Said[]) if (node.authorKind === "agent" && node.interaction && ROOMS_OF_AI.includes(String(node.room))) out.set(node.interaction, node);
+  return out;
+}
+
+/** What a conversation is about, said as the message's `about`: the record it was pointed at, so a conversation shared is seen only by whoever may see that record. A place, a list or the app is about nothing in particular. */
+export function aboutOfTarget(target: AiTarget): string | undefined {
+  switch (target.on) {
+    case "record":
+    case "field":
+      return target.id;
+    case "selection":
+      return target.ids.length === 1 ? target.ids[0] : undefined;
+    case "act":
+      return target.id;
+    default:
+      return undefined;
+  }
+}
+
+/** What the AI said back, in words: its answer, what it offered, the panel it drew, or why it could not. */
+export function answerWords(entry: AiInteraction): string {
+  if (entry.answer?.trim()) return entry.answer.trim();
+  if (entry.outcome === "failed") return `It could not do that${entry.failed ? `: ${entry.failed}` : "."}`;
+  if (entry.panel) return `Drew ${entry.panel.title}.`;
+  if (entry.offered.length > 0) return `Offered ${entry.offered.slice(0, 6).map((offer) => offer.label).join("; ")}${entry.offered.length > 6 ? `; and ${entry.offered.length - 6} more` : ""}.`;
+  return "Nothing to offer here.";
+}
+
+/** The interaction as its message keeps it: plain JSON, its context dropped first if it would be long. */
+function entryJson(entry: AiInteraction): string {
+  // Who asked, by id and name only, and not the records a model was told of: a conversation may be shared.
+  const { thread: _thread, context: _context, by, ...rest } = entry;
+  const kept = { ...rest, by: { kind: by.kind, ...(by.id !== undefined ? { id: by.id } : {}), ...(by.name !== undefined ? { name: by.name } : {}) } };
+  const whole = JSON.stringify(kept);
+  return whole.length <= 20_000 ? whole : JSON.stringify({ ...kept, offered: kept.offered.slice(0, 40) });
+}
+
+/**
+ * THE ACT THAT KEEPS AN INTERACTION AS IT IS NOW: `keep-ai-turn` the first
+ * time — opening a conversation, or a reply in the one it `follows` — and
+ * `settle-ai-turn` after, with what changed; undefined when the graph has
+ * it as it is, or the app keeps no conversations (its own `message` kind).
+ */
+export function interactionTurn(store: Pick<Store<AnySchema>, "graph" | "schema">, entry: AiInteraction, options: { readonly agent?: string } = {}): MutationCall | undefined {
+  if (!store.schema.tryDefinition(MESSAGE_KIND) || !(store as { mutations?: unknown }) || !hasAiRooms(store.schema)) return undefined;
+  const answers = answersOf(store.graph as never);
+  const held = answers.get(entry.id);
+  const json = entryJson(entry);
+  if (held) {
+    const args: Record<string, unknown> = { id: held.id };
+    if (held.outcome !== entry.outcome) args["outcome"] = entry.outcome;
+    if ((held.batches ?? []).join(" ") !== (entry.batches ?? []).join(" ")) args["batches"] = [...(entry.batches ?? [])];
+    if (held.entry !== json) args["entry"] = json;
+    return Object.keys(args).length > 1 ? { name: SETTLE_AI_TURN, args } : undefined;
+  }
+  const before = entry.follows ? answers.get(entry.follows) : undefined;
+  const design = entry.ask.kind === "section";
+  const about = aboutOfTarget(entry.target);
+  return {
+    name: KEEP_AI_TURN,
+    args: {
+      room: design ? DESIGN_ROOM : ASKS_ROOM,
+      ...(about !== undefined ? { about } : {}),
+      ask: entry.ask.said.trim() || entry.targetLabel || "(asked)",
+      answer: answerWords(entry),
+      ...(before ? { follows: before.replyTo ?? before.id } : {}),
+      door: design ? "better" : "menu",
+      ...(options.agent ? { agent: options.agent } : {}),
+      interaction: entry.id,
+      outcome: entry.outcome,
+      ...(entry.batches?.length ? { batches: [...entry.batches] } : {}),
+      entry: json,
+    },
+  };
+}
+
+/** Whether an app's message kind is the framework's, with its rooms for the AI. */
+const hasAiRooms = (schema: AnySchema): boolean => {
+  const definition = schema.tryDefinition(MESSAGE_KIND) as { fields?: { shape?: Record<string, unknown> } } | undefined;
+  return definition?.fields?.shape?.["asker"] !== undefined;
+};
+
+/**
+ * EVERY INTERACTION THE GRAPH KEEPS, as Activity draws it, newest first:
+ * read back from the AI's messages in the framework's rooms. Handed the
+ * seat's view (`store.seenBy(principal).graph`), only the viewer's own and
+ * those shared with them.
+ */
+export function interactionsOf(graph: { nodesOfKind(kind: string): readonly unknown[] }): readonly AiInteraction[] {
+  const out: AiInteraction[] = [];
+  for (const said of answersOf(graph).values()) {
+    if (!said.entry) continue;
+    try {
+      const kept = JSON.parse(said.entry) as AiInteraction;
+      out.push({ ...kept, outcome: (said.outcome as AiInteraction["outcome"] | undefined) ?? kept.outcome, ...(said.batches ? { batches: said.batches } : {}), ...(said.replyTo ? { thread: said.replyTo } : {}) });
+    } catch {
+      // A message whose interaction cannot be read is still a message; it is just no entry.
+    }
+  }
+  return out.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
+}
+
+/** A message of the seat's conversations, as they are read back. */
+type SeatSaid = { readonly id: string; readonly room?: unknown; readonly door?: string; readonly asker?: string; readonly replyTo?: string; readonly at: string; readonly body: string; readonly authorKind?: string; readonly removed?: boolean };
+
+/** The seat's conversation the person last spoke in: its opening message, by the latest thing said in it. */
+function lastSeatThread(graph: { nodesOfKind(kind: string): readonly unknown[] }, asker: string | undefined): { readonly opener: string; readonly said: readonly SeatSaid[] } | undefined {
+  const said = (graph.nodesOfKind(MESSAGE_KIND) as readonly SeatSaid[]).filter((one) => one.room === ASKS_ROOM && one.door === "seat" && (asker === undefined || one.asker === asker));
+  let latest: SeatSaid | undefined;
+  for (const one of said) if (!latest || one.at > latest.at || (one.at === latest.at && one.id > latest.id)) latest = one;
+  if (!latest) return undefined;
+  const opener = latest.replyTo ?? latest.id;
+  const thread = said.filter((one) => one.id === opener || one.replyTo === opener).sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : a.id < b.id ? -1 : 1));
+  return { opener, said: thread };
+}
+
+/**
+ * ONE FINISHED TURN OF THE SEAT, AS THE ACT THAT KEEPS IT: a reply in the
+ * person's last conversation with the seat, or — for the first turn of a
+ * conversation that opened empty — the opening of a new one.
+ */
+export function seatTurnCall(graph: { nodesOfKind(kind: string): readonly unknown[] }, turn: { readonly ask: string; readonly answer: string; readonly fresh?: boolean }, options: { readonly agent?: string | undefined; readonly asker?: string | undefined } = {}): MutationCall {
+  const last = turn.fresh ? undefined : lastSeatThread(graph, options.asker);
+  return { name: KEEP_AI_TURN, args: { room: ASKS_ROOM, ask: turn.ask, answer: turn.answer, door: "seat", ...(options.agent ? { agent: options.agent } : {}), ...(last ? { follows: last.opener } : {}) } };
+}
+
+/** The person's last conversation with the seat, oldest first, as the seat draws its turns. */
+export function seatTurnsOf(graph: { nodesOfKind(kind: string): readonly unknown[] }, asker?: string): readonly { readonly role: "person" | "seat"; readonly text: string }[] {
+  return (lastSeatThread(graph, asker)?.said ?? []).filter((one) => !one.removed).map((one) => ({ role: one.authorKind === "agent" ? "seat" : "person", text: one.body }));
 }
 
 /** What the models an interaction used cost together, when any said. */

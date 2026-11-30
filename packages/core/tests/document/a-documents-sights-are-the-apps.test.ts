@@ -1,3 +1,4 @@
+import { isRoomsOwn } from "../../src/rooms.js";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { compileDocumentWithoutCheck } from "../../src/document/index.js";
@@ -49,7 +50,7 @@ const ids = (store: Store<AnySchema>) => store.graph.allNodes().map((node) => no
 
 describe("a document's sights, compiled", () => {
   it("are the compiled app's policy.sees", () => {
-    expect(storeOf(sighted).app.policy?.sees).toEqual(sighted.policy.sees);
+    expect(storeOf(sighted).app.policy?.sees?.filter((sight) => !isRoomsOwn(sight))).toEqual(sighted.policy.sees);
   });
 
   it("keep a kind no sight names from everybody but the system", () => {

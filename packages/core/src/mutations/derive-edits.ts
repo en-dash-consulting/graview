@@ -1,3 +1,4 @@
+import { isPlaceless } from "../rooms/kind.js";
 import * as z from "../schema/zod.js";
 import { filesOf } from "../schema/files.js";
 import { amountOf } from "../schema/amount-mark.js";
@@ -172,6 +173,8 @@ export function deriveEditMutations<S extends AnySchema>(
   const taken = new Set(mutations.map((mutation) => mutation.name));
   const derived: AnyMutationDefinition<S>[] = [];
   for (const definition of schema.definitions) {
+    // The framework's own kinds bring their own acts (a room's messages, a conversation with the AI).
+    if (isPlaceless(definition)) continue;
     const kind = definition.kind;
     const name = editMutationName(kind);
     if (taken.has(name)) continue;
@@ -393,6 +396,8 @@ function perKind<S extends AnySchema>(schema: S, mutations: readonly AnyMutation
   const taken = new Set(mutations.map((mutation) => mutation.name));
   const derived: AnyMutationDefinition<S>[] = [];
   for (const definition of schema.definitions) {
+    // The framework's own kinds bring their own acts (a room's messages, a conversation with the AI).
+    if (isPlaceless(definition)) continue;
     const kind = definition.kind;
     const noun = nounOf(definition, kind);
     const named = (graph: { getNode(id: string): unknown }, id: unknown): string => {

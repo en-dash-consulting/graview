@@ -1,3 +1,4 @@
+import { unfoldedApp } from "@graview/core/rooms";
 import { readFileSync } from "node:fs";
 import { createSchema, defineApp, defineNode } from "@graview/core";
 import { compileDocument } from "@graview/core/check";
@@ -30,7 +31,7 @@ const policyFile = (studio: ReturnType<typeof createStudio>) => studio.files().f
 describe("a sight that hides a field, in the studio", () => {
   it("is carried through from the checkout and written back as it was", () => {
     const studio = createStudio(app);
-    expect(studio.declaration().policy?.sees).toEqual(app.policy!.sees);
+    expect(studio.declaration().policy?.sees).toEqual(unfoldedApp(app).policy!.sees);
     expect(policyFile(studio)).toContain('{ roles: ["parent"], kinds: ["player"], hide: ["phone"] },');
   });
 

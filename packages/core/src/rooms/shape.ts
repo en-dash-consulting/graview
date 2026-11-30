@@ -57,6 +57,44 @@ export const EDIT_MESSAGE = "edit-message";
 export const REMOVE_MESSAGE = "remove-message";
 export const ROOM_ACTS = [POST_MESSAGE, EDIT_MESSAGE, REMOVE_MESSAGE] as const;
 
+/**
+ * THE FRAMEWORK'S OWN ROOMS (Graview HQ feature:f-conversations-in-the-graph):
+ * where every app keeps what its people said to its AI and what the AI said
+ * back, whether or not it declares rooms of its own. `~asks` holds the
+ * inline AI's questions (the menu's "Ask") and the seat's conversation;
+ * `~design` holds the "Better UI" conversations that change how the app
+ * looks. An app need not declare them, and may not declare a room of its
+ * own whose id starts with `~` (`room-id-reserved`). A conversation in one
+ * is seen only by whoever asked it, until they share it.
+ */
+export const ASKS_ROOM = "~asks";
+export const DESIGN_ROOM = "~design";
+export const FRAMEWORK_ROOMS = [ASKS_ROOM, DESIGN_ROOM] as const;
+export type FrameworkRoom = (typeof FRAMEWORK_ROOMS)[number];
+
+/** Whether a room is one the framework keeps, not one an app declared. */
+export const isFrameworkRoom = (room: unknown): room is FrameworkRoom => room === ASKS_ROOM || room === DESIGN_ROOM;
+
+const FRAMEWORK_ROOM_TITLES: Readonly<Record<FrameworkRoom, string>> = { [ASKS_ROOM]: "Questions to the AI", [DESIGN_ROOM]: "Design changes" };
+
+/** A framework room's title, in plain words ("Questions to the AI", "Design changes"); undefined for a room the app declared. */
+export const frameworkRoomTitle = (room: string): string | undefined => (isFrameworkRoom(room) ? FRAMEWORK_ROOM_TITLES[room] : undefined);
+
+/** The acts every app is given for its conversations with the AI: keep a finished turn, settle what became of it, share the conversation. */
+export const KEEP_AI_TURN = "keep-ai-turn";
+export const SETTLE_AI_TURN = "settle-ai-turn";
+export const SHARE_CONVERSATION = "share-conversation";
+export const AI_ROOM_ACTS = [KEEP_AI_TURN, SETTLE_AI_TURN, SHARE_CONVERSATION] as const;
+
+/** Whether an act is one of those: kept by the page's AI desk and the conversation's own controls, never offered among an app's acts or an agent's tools. */
+export const isAiRoomAct = (name: string | undefined): boolean => name === KEEP_AI_TURN || name === SETTLE_AI_TURN || name === SHARE_CONVERSATION;
+
+/** Which door a conversation with the AI came through: the inline AI's menu, the seat, or "Better UI". */
+export type AiDoor = "menu" | "seat" | "better";
+
+/** Whom a conversation with the AI is shared with, beyond whoever asked it: the roles that may change everything in the app, or everybody. */
+export type ConversationShare = "editors" | "everyone";
+
 /** The module a room's kind and acts are in, so a host may turn rooms off for an installation (`enabledModules`) as it turns off any module. */
 export const ROOMS_MODULE = "rooms";
 
@@ -92,6 +130,20 @@ export interface MessageRecord {
   readonly editedAt?: string;
   /** Taken out: the body is gone and the message says so where it stood. */
   readonly removed?: boolean;
+  /** In a framework room: whose conversation it is — the person who asked, on the AI's answers too. */
+  readonly asker?: string;
+  /** In a framework room: the door the conversation came through. */
+  readonly door?: AiDoor;
+  /** On the AI's answer: the interaction it was (`AiInteraction.id`, `@graview/core/catalog`), whose batches carry lineage `interaction: <id>`. */
+  readonly interaction?: string;
+  /** On the AI's answer: what became of what it offered (`AiInteraction.outcome`). */
+  readonly outcome?: string;
+  /** On the AI's answer: the batches it made, in order. */
+  readonly batches?: readonly string[];
+  /** On the AI's answer: the whole interaction as Activity reads it, as JSON (`interactionsOf`, `@graview/core/catalog`). */
+  readonly entry?: string;
+  /** Whom the conversation is shared with beyond its asker; unsaid, nobody else. */
+  readonly shared?: ConversationShare;
 }
 
 /** Where a room's messages are, said as one key: the room alone, or the room and the record a thread is on. */

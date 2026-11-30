@@ -15,6 +15,8 @@ export interface ActingSeat {
   readonly roles: readonly string[];
   /** The host's own seat, acting for nobody (`isSystem`). */
   readonly system?: boolean;
+  /** For an agent acting for a person: that person, by id and name, as the seat was handed them. */
+  readonly person?: { readonly id?: string; readonly name?: string } | undefined;
 }
 
 export interface MutationContext<S extends AnySchema> {

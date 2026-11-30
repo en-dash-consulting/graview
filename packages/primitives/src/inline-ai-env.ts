@@ -1,3 +1,4 @@
+import { keepTalk } from "./ai-keeping.js";
 import type { AnySchema, GraviewApp, Principal, Store } from "@graview/core";
 import type { CatalogPlace } from "@graview/core/catalog";
 import { useGoTo, useGraview, useLiveStore, usePlayback, type AiDesk, type GoTo, type SeatTalk } from "@graview/react/provider";
@@ -31,6 +32,8 @@ type Given = ReturnType<typeof useGraview<AnySchema>>;
 
 function envOf(given: Given, store: Store<AnySchema>, goTo: GoTo): InlineEnv {
   const { principal, ai, aiDesk, seatTalk, views, app, brand, view, selection } = given;
+  // What is said to the AI is kept in the graph (feature:f-conversations-in-the-graph).
+  keepTalk(aiDesk);
   const place = view.within?.["view"];
   return {
     store,

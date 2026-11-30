@@ -1,3 +1,4 @@
+import { keepTalk } from "./ai-keeping.js";
 import type { AnySchema, GraviewApp } from "@graview/core";
 import { useAttention } from "@graview/react/drawing";
 import { useGraview, useSeatTalkState, useSelection } from "@graview/react/provider";
@@ -133,7 +134,9 @@ export function ChatPanel<S extends AnySchema>({
   place,
   onDraft,
 }: ChatPanelProps<S>) {
-  const { store, views, view, principal, setView, seatWho, noteSeat, session, ai, seatTalk, brand, app, subscriptions, signIn, dismissals, onProposeChange } = useGraview<S>();
+  const { store, views, view, principal, setView, seatWho, noteSeat, session, ai, seatTalk, aiDesk, brand, app, subscriptions, signIn, dismissals, onProposeChange } = useGraview<S>();
+  // Its finished turns are kept in the graph, and read back when it opens empty (feature:f-conversations-in-the-graph).
+  keepTalk(aiDesk);
   const sceneGo = useSceneGo();
   const go = onMove ?? sceneGo;
   const { takeBack } = useLensKeeping(go);

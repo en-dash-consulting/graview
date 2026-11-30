@@ -36,9 +36,11 @@ describe("an embed without a store of its own", () => {
     const root = createRoot(host);
     const seed = { nodes: [{ id: "c1", kind: "car", label: "Civic" }], edges: [] };
     await act(async () => root.render(<Embed app={app} seed={seed} face="pages" principal={dana} pages={pages} fonts={false} />));
+    // Each seat reads the store as it is served it (a conversation with the AI is its asker's alone); an edit made in one seat is there in the next.
+    await act(async () => void seen.at(-1)!.apply({ name: "edit-car", args: { id: "c1", label: "Accord" } }, { author: dana }));
     await act(async () => root.render(<Embed app={app} seed={seed} face="pages" principal={priya} pages={pages} fonts={false} />));
     expect(seen.length).toBeGreaterThanOrEqual(2);
-    expect(new Set(seen).size, "one store across the seats").toBe(1);
+    expect((seen.at(-1)!.graph.getNode("c1") as { label?: string } | undefined)?.label, "one store across the seats").toBe("Accord");
     await act(async () => root.unmount());
     host.remove();
   });

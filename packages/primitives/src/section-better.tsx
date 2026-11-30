@@ -1,3 +1,4 @@
+import { keepTalk } from "./ai-keeping.js";
 import { labelOf, layer, type AnySchema, type ViewReviseAnswer } from "@graview/core";
 import type { AiInteraction, AiStage, AiUsage } from "@graview/core/catalog";
 import { compareViewRevision, sectionsOfDrawing } from "@graview/core/revisions";
@@ -192,6 +193,7 @@ function judged(before: string, live: ReturnType<ViewPlaceHandle["drawing"]>, li
 
 export function SectionCard({ ask, close }: SectionCardProps) {
   const { ai, aiDesk, aiHere, session, principal, keptViews, store } = useGraview<AnySchema>();
+  keepTalk(aiDesk);
   const [section, setSection] = useState<MenuViewSection>(ask.section);
   const place = placeOfSection(ask.section);
   const handle = useRef<ViewPlaceHandle | undefined>(viewPlaceOf(place));
@@ -257,11 +259,15 @@ export function SectionCard({ ask, close }: SectionCardProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [working]);
 
+  /* One conversation however many times it is asked again (feature:f-conversations-in-the-graph): every later ask a reply to the first. */
+  const opened = useRef<string | null>(null);
   const entryOf = useCallback(
-    (said: string, outcome: AiInteraction["outcome"], stages: readonly SectionStage[], extra: Partial<AiInteraction> = {}): AiInteraction => ({
+    (said: string, outcome: AiInteraction["outcome"], stages: readonly SectionStage[], extra: Partial<AiInteraction> = {}): AiInteraction => {
+      const entry: AiInteraction = {
       id: interactionId(),
       at: new Date().toISOString(),
       by: principal,
+      ...(opened.current ? { follows: opened.current } : {}),
       target: { on: "place", place: section.view },
       targetLabel: handle.current?.title ?? section.view,
       ask: { kind: "section", said },
@@ -270,7 +276,10 @@ export function SectionCard({ ask, close }: SectionCardProps) {
       stages: stages.map((one): AiStage => ({ stage: one.stage, ms: one.ms, model: one.model })),
       usage: stages.flatMap((one): AiUsage[] => (one.usage ? [{ tier: one.stage === "light" ? "fast" : "thinking", model: one.model, inputTokens: one.usage.inputTokens, outputTokens: one.usage.outputTokens } as AiUsage] : [])),
       ...extra,
-    }),
+      };
+      if (!opened.current) opened.current = entry.id;
+      return entry;
+    },
     [principal, section.view],
   );
 

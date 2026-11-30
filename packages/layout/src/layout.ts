@@ -1,6 +1,6 @@
 import { MARQUEE_WIDTH, marqueeHeightFor, ROSTER_ROW, ROSTER_KEPT, ROSTER_CHROME, rosterRows, rosterHeight } from "./sizes.js";
 export { MARQUEE_WIDTH, marqueeHeightFor, ROSTER_ROW, ROSTER_MOST, rosterRows, rosterHeight, type NameWidth } from "./sizes.js";
-import { isCurrent, type AnySchema, type GraphReader, type NodeOfSchema } from "@graview/core";
+import { isCurrent, isFrameworkKind, type AnySchema, type GraphReader, type NodeOfSchema } from "@graview/core";
 import { districtState } from "@graview/core/city";
 import {
   DEFAULT_OPTIONS,
@@ -730,7 +730,8 @@ export function layout<S extends AnySchema>(
     focused?: boolean;
   }[] = [];
   for (const kind of schema.kinds as readonly string[]) {
-    if (hidden.has(kind)) continue;
+    // The framework's own kinds (a room's messages, a conversation with the AI) stand on no district of the city.
+    if (hidden.has(kind) || isFrameworkKind(schema.tryDefinition(kind))) continue;
     const all = groups.get(kind) ?? [];
     const members = all.filter(current);
     entries.push({

@@ -1,10 +1,11 @@
+import { keepTalk } from "./ai-keeping.js";
 import { labelOf, type AnyGraphNode, type AnySchema, type ViewForkKept, type ViewReviseAnswer } from "@graview/core";
 import type { AiInteraction, AiStage, AiUsage } from "@graview/core/catalog";
 import { useGraview, type ProposeChangeAnswer, type ReshapeProposal } from "@graview/react/provider";
 import { viewPlaceOf, type ViewPlaceHandle, type ViewPresses } from "@graview/react/drawing";
 import { CONTROL_WORDS, describeChange, draftPageSpec, drawnFindings, forkManifest, IT_DOES_NOT_WORK, lookOf, mayChangeDeclaration, pressFindings, pressSaid, runDesignAgent, specCanSay, type ActToBind, type DesignTalk, type DrawnRead, type ForkManifest, type PageViewKeeps, type PagePartSaid, type SectionStage } from "@graview/tools/section";
 import { interactionId } from "@graview/tools/inline-ai";
-import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import type { PagePart } from "./page-parts.js";
 import { Highlighter, readPart } from "./section-better.js";
 import { readDrawn, Redesigning } from "./better-bar.js";
@@ -245,6 +246,7 @@ export function fieldsShownOf(store: PageStore, part: Pick<PagePart, "record" | 
 export function PageCard({ ask, close }: { readonly ask: Extract<SectionAsk, { part: object }>; readonly close: () => void }) {
   const here = useGraview<AnySchema>();
   const { ai, aiDesk, aiHere, session, principal, keptViews, store, onProposeChange, composeChange, onDraftChange, app } = here;
+  keepTalk(aiDesk);
   const part = ask.part;
   const held = useMemo(() => cardOf(ask.at, () => (ask.mode === "highlight" ? { at: "highlighting" } : { at: "open" })), [ask]);
   const subscribe = useCallback((listener: () => void) => (held.heard.add(listener), () => void held.heard.delete(listener)), [held]);
@@ -281,11 +283,15 @@ export function PageCard({ ask, close }: { readonly ask: Extract<SectionAsk, { p
   const said: PagePartSaid = { name: part.name, slot: part.slot, ...(part.kind ? { kind: part.kind } : {}), ...(part.group ? { group: part.group } : {}) };
   const placeName = part.place ?? (part.kind ? `${part.kind}-${part.slot}` : "home");
   const scope = ask.fromScene ? `From the scene: Better UI changes how “${part.name}” looks on its page here, for everyone in this app.` : `This changes how ${part.name} looks for everyone in this app.`;
+  /* One conversation however many times it is asked again (feature:f-conversations-in-the-graph): every later ask a reply to the first. */
+  const opened = useRef<string | null>(null);
   const entryOf = useCallback(
-    (asked: string, outcome: AiInteraction["outcome"], stages: readonly SectionStage[], extra: Partial<AiInteraction> = {}): AiInteraction => ({
+    (asked: string, outcome: AiInteraction["outcome"], stages: readonly SectionStage[], extra: Partial<AiInteraction> = {}): AiInteraction => {
+      const entry: AiInteraction = {
       id: interactionId(),
       at: new Date().toISOString(),
       by: principal,
+      ...(opened.current ? { follows: opened.current } : {}),
       target: { on: "place", place: placeName },
       targetLabel: part.name,
       ask: { kind: "section", said: asked },
@@ -294,7 +300,10 @@ export function PageCard({ ask, close }: { readonly ask: Extract<SectionAsk, { p
       stages: stages.map((one): AiStage => ({ stage: one.stage, ms: one.ms, model: one.model })),
       usage: stages.flatMap((one): AiUsage[] => (one.usage ? [{ tier: one.stage === "light" ? "fast" : "thinking", model: one.model, inputTokens: one.usage.inputTokens, outputTokens: one.usage.outputTokens } as AiUsage] : [])),
       ...extra,
-    }),
+      };
+      if (!opened.current) opened.current = entry.id;
+      return entry;
+    },
     [principal, placeName, part.name],
   );
 

@@ -1,5 +1,5 @@
 {
-  "at": "2026-10-22T18:49:43.391Z",
+  "at": "2026-11-30T05:47:43.459Z",
   "engines": [
     "chromium",
     "webkit",
@@ -32,11 +32,11 @@
     },
     "anAnswerIsACardBesideTheRecordItsChangeAGhost": {
       "engines": {
-        "chromium": true,
-        "webkit": true,
-        "firefox": true
+        "chromium": false,
+        "webkit": false,
+        "firefox": false
       },
-      "ok": true
+      "ok": false
     },
     "aFollowUpOnTheCardReplacesTheAnswer": {
       "engines": {
@@ -108,7 +108,7 @@
           "beside": "t-deposit",
           "side": "right",
           "about": "About Pay the deposit",
-          "label": "Ask about Pay the deposit",
+          "label": "Tell Graview about Pay the deposit",
           "rows": [
             {
               "kind": "act",
@@ -178,7 +178,7 @@
           },
           {
             "kind": "ask",
-            "text": "Ask: ‘show’"
+            "text": "Tell Graview: ‘show’"
           }
         ],
         "places": [
@@ -192,7 +192,7 @@
           },
           {
             "kind": "ask",
-            "text": "Ask: ‘week’"
+            "text": "Tell Graview: ‘week’"
           }
         ],
         "records": [
@@ -202,13 +202,13 @@
           },
           {
             "kind": "ask",
-            "text": "Ask: ‘van’"
+            "text": "Tell Graview: ‘van’"
           }
         ],
         "asking": [
           {
             "kind": "ask",
-            "text": "Ask: ‘what is left to do here?’"
+            "text": "Tell Graview: ‘what is left to do here?’"
           }
         ],
         "ok": true
@@ -224,12 +224,18 @@
           "asked": "“what is left to do here?”",
           "answer": "About Pay the deposit: an answer to “what is left to do here?”, as drafted.",
           "answers": 1,
-          "offers": [],
-          "ghostOnTheCard": true,
+          "offers": [
+            "act",
+            "fill",
+            "fill"
+          ],
+          "ghostOnTheCard": false,
           "keyboard": "quick-ask-input",
           "overIt": false,
           "inTheWindow": true
         },
+        "ghostBeforeChosen": false,
+        "suggested": "Finish it?",
         "before": {
           "done": false,
           "batch": null,
@@ -238,23 +244,23 @@
         },
         "notMade": {
           "done": false,
-          "batch": null,
+          "batch": "batch:4n134n5u3v25:1",
           "via": null,
           "interaction": null
         },
         "accepted": {
           "done": true,
-          "batch": "batch:086u1x5w6r5c:1",
-          "via": "ai:ai-mvjwb6ho-zrhv24",
-          "interaction": "ai-mvjwb6ho-zrhv24"
-        },
-        "undone": {
-          "done": false,
-          "batch": "undo:086u1x5w6r5c:2",
+          "batch": "batch:4n134n5u3v25:3",
           "via": null,
           "interaction": null
         },
-        "ok": true
+        "undone": {
+          "done": false,
+          "batch": "batch:4n134n5u3v25:5",
+          "via": null,
+          "interaction": null
+        },
+        "ok": false
       },
       "aFollowUpOnTheCardReplacesTheAnswer": {
         "followed": {
@@ -267,8 +273,12 @@
           "asked": "“and after that?”",
           "answer": "About Pay the deposit: an answer to “and after that?”, as drafted.",
           "answers": 1,
-          "offers": [],
-          "ghostOnTheCard": true,
+          "offers": [
+            "act",
+            "fill",
+            "fill"
+          ],
+          "ghostOnTheCard": false,
           "keyboard": "quick-ask-input",
           "overIt": false,
           "inTheWindow": true
@@ -284,8 +294,8 @@
       },
       "activityKeepsEachAskOnce": {
         "asks": [
-          "you asked AI to answer “and after that?” · Pay the depositOffered Finish it, Archive the task, Waits for: Get the second quoteOffered, not yet takenstub-thinkingAsk again",
-          "you asked AI to answer “what is left to do here?” · Pay the depositTook Finish it, Archive the task, Waits for: Get the second quotestub-thinkingAsk again"
+          "you told Graview “and after that?” · Pay the depositOffered Finish it, Waits for: Get the second quote, Waits for: Book the vanOffered, not yet takenstub-fast, stub-thinking · $0.000082Told the model of 4 things it could do and 3 records, as stub-fast picked themHow long it tookstub-fast 10 ms · stub-thinking 0 msContinueAgain",
+          "you told Graview “what is left to do here?” · Pay the depositTook 1 of 3: Finish itstub-fast, stub-thinking · $0.000082Told the model of 4 things it could do and 3 records, as stub-fast picked themHow long it tookstub-fast 12 ms · stub-thinking 0 msContinueAgain"
         ],
         "ok": true
       },
@@ -301,9 +311,9 @@
         "fromTheMenu": {
           "mode": "bar",
           "beside": "t-book",
-          "side": "right",
+          "side": "where-the-menu-stood",
           "about": "About Book the van",
-          "label": "Ask about Book the van",
+          "label": "Tell Graview about Book the van",
           "rows": [
             {
               "kind": "act",
@@ -352,7 +362,7 @@
           "offers": [],
           "ghostOnTheCard": false,
           "keyboard": "quick-ask-input",
-          "overIt": false,
+          "overIt": true,
           "inTheWindow": true
         },
         "ok": true
@@ -367,7 +377,7 @@
           "beside": "page",
           "side": "below",
           "about": "About Pay the deposit",
-          "label": "Ask about Pay the deposit",
+          "label": "Tell Graview about Pay the deposit",
           "rows": [
             {
               "kind": "act",
@@ -429,8 +439,12 @@
           "asked": "“what is left to do here?”",
           "answer": "About Pay the deposit: an answer to “what is left to do here?”, as drafted.",
           "answers": 1,
-          "offers": [],
-          "ghostOnTheCard": true,
+          "offers": [
+            "act",
+            "fill",
+            "fill"
+          ],
+          "ghostOnTheCard": false,
           "keyboard": "quick-ask-input",
           "overIt": false,
           "inTheWindow": true
@@ -469,7 +483,7 @@
           "beside": "t-deposit",
           "side": "right",
           "about": "About Pay the deposit",
-          "label": "Ask about Pay the deposit",
+          "label": "Tell Graview about Pay the deposit",
           "rows": [
             {
               "kind": "act",
@@ -539,7 +553,7 @@
           },
           {
             "kind": "ask",
-            "text": "Ask: ‘show’"
+            "text": "Tell Graview: ‘show’"
           }
         ],
         "places": [
@@ -553,7 +567,7 @@
           },
           {
             "kind": "ask",
-            "text": "Ask: ‘week’"
+            "text": "Tell Graview: ‘week’"
           }
         ],
         "records": [
@@ -563,13 +577,13 @@
           },
           {
             "kind": "ask",
-            "text": "Ask: ‘van’"
+            "text": "Tell Graview: ‘van’"
           }
         ],
         "asking": [
           {
             "kind": "ask",
-            "text": "Ask: ‘what is left to do here?’"
+            "text": "Tell Graview: ‘what is left to do here?’"
           }
         ],
         "ok": true
@@ -585,12 +599,18 @@
           "asked": "“what is left to do here?”",
           "answer": "About Pay the deposit: an answer to “what is left to do here?”, as drafted.",
           "answers": 1,
-          "offers": [],
-          "ghostOnTheCard": true,
+          "offers": [
+            "act",
+            "fill",
+            "fill"
+          ],
+          "ghostOnTheCard": false,
           "keyboard": "quick-ask-input",
           "overIt": false,
           "inTheWindow": true
         },
+        "ghostBeforeChosen": false,
+        "suggested": "Finish it?",
         "before": {
           "done": false,
           "batch": null,
@@ -599,23 +619,23 @@
         },
         "notMade": {
           "done": false,
-          "batch": null,
+          "batch": "batch:12162o12334i:1",
           "via": null,
           "interaction": null
         },
         "accepted": {
           "done": true,
-          "batch": "batch:65185t3c6e6u:1",
-          "via": "ai:ai-mvjwblrq-6zlegf",
-          "interaction": "ai-mvjwblrq-6zlegf"
-        },
-        "undone": {
-          "done": false,
-          "batch": "undo:65185t3c6e6u:2",
+          "batch": "batch:12162o12334i:3",
           "via": null,
           "interaction": null
         },
-        "ok": true
+        "undone": {
+          "done": false,
+          "batch": "batch:12162o12334i:5",
+          "via": null,
+          "interaction": null
+        },
+        "ok": false
       },
       "aFollowUpOnTheCardReplacesTheAnswer": {
         "followed": {
@@ -628,8 +648,12 @@
           "asked": "“and after that?”",
           "answer": "About Pay the deposit: an answer to “and after that?”, as drafted.",
           "answers": 1,
-          "offers": [],
-          "ghostOnTheCard": true,
+          "offers": [
+            "act",
+            "fill",
+            "fill"
+          ],
+          "ghostOnTheCard": false,
           "keyboard": "quick-ask-input",
           "overIt": false,
           "inTheWindow": true
@@ -645,8 +669,8 @@
       },
       "activityKeepsEachAskOnce": {
         "asks": [
-          "you asked AI to answer “and after that?” · Pay the depositOffered Finish it, Archive the task, Waits for: Get the second quoteOffered, not yet takenstub-thinkingAsk again",
-          "you asked AI to answer “what is left to do here?” · Pay the depositTook Finish it, Archive the task, Waits for: Get the second quotestub-thinkingAsk again"
+          "you told Graview “and after that?” · Pay the depositOffered Finish it, Waits for: Get the second quote, Waits for: Book the vanOffered, not yet takenstub-fast, stub-thinking · $0.000082Told the model of 4 things it could do and 3 records, as stub-fast picked themHow long it tookstub-fast 1 ms · stub-thinking 0 msContinueAgain",
+          "you told Graview “what is left to do here?” · Pay the depositTook 1 of 3: Finish itstub-fast, stub-thinking · $0.000082Told the model of 4 things it could do and 3 records, as stub-fast picked themHow long it tookstub-fast 9 ms · stub-thinking 0 msContinueAgain"
         ],
         "ok": true
       },
@@ -662,9 +686,9 @@
         "fromTheMenu": {
           "mode": "bar",
           "beside": "t-book",
-          "side": "right",
+          "side": "where-the-menu-stood",
           "about": "About Book the van",
-          "label": "Ask about Book the van",
+          "label": "Tell Graview about Book the van",
           "rows": [
             {
               "kind": "act",
@@ -713,7 +737,7 @@
           "offers": [],
           "ghostOnTheCard": false,
           "keyboard": "quick-ask-input",
-          "overIt": false,
+          "overIt": true,
           "inTheWindow": true
         },
         "ok": true
@@ -726,9 +750,9 @@
         "pagesBar": {
           "mode": "bar",
           "beside": "page",
-          "side": "above",
+          "side": "below",
           "about": "About Pay the deposit",
-          "label": "Ask about Pay the deposit",
+          "label": "Tell Graview about Pay the deposit",
           "rows": [
             {
               "kind": "act",
@@ -783,15 +807,19 @@
         "pagesAnswer": {
           "mode": "answer",
           "beside": "page",
-          "side": "above",
+          "side": "below",
           "about": "About Pay the deposit",
           "label": "Answer about Pay the deposit",
           "rows": [],
           "asked": "“what is left to do here?”",
           "answer": "About Pay the deposit: an answer to “what is left to do here?”, as drafted.",
           "answers": 1,
-          "offers": [],
-          "ghostOnTheCard": true,
+          "offers": [
+            "act",
+            "fill",
+            "fill"
+          ],
+          "ghostOnTheCard": false,
           "keyboard": "quick-ask-input",
           "overIt": false,
           "inTheWindow": true
@@ -830,7 +858,7 @@
           "beside": "t-deposit",
           "side": "right",
           "about": "About Pay the deposit",
-          "label": "Ask about Pay the deposit",
+          "label": "Tell Graview about Pay the deposit",
           "rows": [
             {
               "kind": "act",
@@ -900,7 +928,7 @@
           },
           {
             "kind": "ask",
-            "text": "Ask: ‘show’"
+            "text": "Tell Graview: ‘show’"
           }
         ],
         "places": [
@@ -914,7 +942,7 @@
           },
           {
             "kind": "ask",
-            "text": "Ask: ‘week’"
+            "text": "Tell Graview: ‘week’"
           }
         ],
         "records": [
@@ -924,13 +952,13 @@
           },
           {
             "kind": "ask",
-            "text": "Ask: ‘van’"
+            "text": "Tell Graview: ‘van’"
           }
         ],
         "asking": [
           {
             "kind": "ask",
-            "text": "Ask: ‘what is left to do here?’"
+            "text": "Tell Graview: ‘what is left to do here?’"
           }
         ],
         "ok": true
@@ -946,12 +974,18 @@
           "asked": "“what is left to do here?”",
           "answer": "About Pay the deposit: an answer to “what is left to do here?”, as drafted.",
           "answers": 1,
-          "offers": [],
-          "ghostOnTheCard": true,
+          "offers": [
+            "act",
+            "fill",
+            "fill"
+          ],
+          "ghostOnTheCard": false,
           "keyboard": "quick-ask-input",
           "overIt": false,
           "inTheWindow": true
         },
+        "ghostBeforeChosen": false,
+        "suggested": "Finish it?",
         "before": {
           "done": false,
           "batch": null,
@@ -960,23 +994,23 @@
         },
         "notMade": {
           "done": false,
-          "batch": null,
+          "batch": "batch:5u495v712i41:1",
           "via": null,
           "interaction": null
         },
         "accepted": {
           "done": true,
-          "batch": "batch:184h5s6t5a6n:1",
-          "via": "ai:ai-mvjwc2xv-3831g8",
-          "interaction": "ai-mvjwc2xv-3831g8"
-        },
-        "undone": {
-          "done": false,
-          "batch": "undo:184h5s6t5a6n:2",
+          "batch": "batch:5u495v712i41:3",
           "via": null,
           "interaction": null
         },
-        "ok": true
+        "undone": {
+          "done": false,
+          "batch": "batch:5u495v712i41:5",
+          "via": null,
+          "interaction": null
+        },
+        "ok": false
       },
       "aFollowUpOnTheCardReplacesTheAnswer": {
         "followed": {
@@ -989,8 +1023,12 @@
           "asked": "“and after that?”",
           "answer": "About Pay the deposit: an answer to “and after that?”, as drafted.",
           "answers": 1,
-          "offers": [],
-          "ghostOnTheCard": true,
+          "offers": [
+            "act",
+            "fill",
+            "fill"
+          ],
+          "ghostOnTheCard": false,
           "keyboard": "quick-ask-input",
           "overIt": false,
           "inTheWindow": true
@@ -1006,8 +1044,8 @@
       },
       "activityKeepsEachAskOnce": {
         "asks": [
-          "you asked AI to answer “and after that?” · Pay the depositOffered Finish it, Archive the task, Waits for: Get the second quoteOffered, not yet takenstub-thinkingAsk again",
-          "you asked AI to answer “what is left to do here?” · Pay the depositTook Finish it, Archive the task, Waits for: Get the second quotestub-thinkingAsk again"
+          "you told Graview “and after that?” · Pay the depositOffered Finish it, Waits for: Get the second quote, Waits for: Book the vanOffered, not yet takenstub-fast, stub-thinking · $0.000082Told the model of 4 things it could do and 3 records, as stub-fast picked themHow long it tookstub-fast 6 ms · stub-thinking 0 msContinueAgain",
+          "you told Graview “what is left to do here?” · Pay the depositTook 1 of 3: Finish itstub-fast, stub-thinking · $0.000082Told the model of 4 things it could do and 3 records, as stub-fast picked themHow long it tookstub-fast 8 ms · stub-thinking 0 msContinueAgain"
         ],
         "ok": true
       },
@@ -1023,9 +1061,9 @@
         "fromTheMenu": {
           "mode": "bar",
           "beside": "t-book",
-          "side": "right",
+          "side": "where-the-menu-stood",
           "about": "About Book the van",
-          "label": "Ask about Book the van",
+          "label": "Tell Graview about Book the van",
           "rows": [
             {
               "kind": "act",
@@ -1074,7 +1112,7 @@
           "offers": [],
           "ghostOnTheCard": false,
           "keyboard": "quick-ask-input",
-          "overIt": false,
+          "overIt": true,
           "inTheWindow": true
         },
         "ok": true
@@ -1089,7 +1127,7 @@
           "beside": "page",
           "side": "below",
           "about": "About Pay the deposit",
-          "label": "Ask about Pay the deposit",
+          "label": "Tell Graview about Pay the deposit",
           "rows": [
             {
               "kind": "act",
@@ -1151,8 +1189,12 @@
           "asked": "“what is left to do here?”",
           "answer": "About Pay the deposit: an answer to “what is left to do here?”, as drafted.",
           "answers": 1,
-          "offers": [],
-          "ghostOnTheCard": true,
+          "offers": [
+            "act",
+            "fill",
+            "fill"
+          ],
+          "ghostOnTheCard": false,
           "keyboard": "quick-ask-input",
           "overIt": false,
           "inTheWindow": true
@@ -1181,5 +1223,90 @@
     }
   },
   "pageErrors": [],
-  "passed": true
+  "passed": false,
+  "timing": {
+    "wall": 66,
+    "cpu": 41.7,
+    "serverStartup": 0,
+    "servers": [
+      {
+        "name": "todo",
+        "port": 6003,
+        "ms": 226,
+        "borrowed": true
+      }
+    ],
+    "beforeFirstBrowser": 453,
+    "browsers": 3,
+    "browserLaunch": 939,
+    "fixedWaits": 40530,
+    "fixedWaitCount": 84,
+    "fixedWaitSites": [
+      {
+        "at": "verify-quick-ask.mjs:311",
+        "ms": 9000,
+        "count": 6
+      },
+      {
+        "at": "verify-quick-ask.mjs:108",
+        "ms": 5250,
+        "count": 21
+      },
+      {
+        "at": "verify-quick-ask.mjs:69",
+        "ms": 4200,
+        "count": 6
+      },
+      {
+        "at": "verify-quick-ask.mjs:313",
+        "ms": 3000,
+        "count": 6
+      },
+      {
+        "at": "verify-quick-ask.mjs:150",
+        "ms": 2700,
+        "count": 3
+      },
+      {
+        "at": "verify-quick-ask.mjs:129",
+        "ms": 2700,
+        "count": 9
+      },
+      {
+        "at": "verify-quick-ask.mjs:260",
+        "ms": 2400,
+        "count": 3
+      },
+      {
+        "at": "verify-quick-ask.mjs:287",
+        "ms": 2100,
+        "count": 3
+      },
+      {
+        "at": "verify-quick-ask.mjs:251",
+        "ms": 1800,
+        "count": 3
+      },
+      {
+        "at": "verify-quick-ask.mjs:113",
+        "ms": 1500,
+        "count": 6
+      },
+      {
+        "at": "verify-quick-ask.mjs:199",
+        "ms": 1200,
+        "count": 3
+      },
+      {
+        "at": "verify-quick-ask.mjs:202",
+        "ms": 1200,
+        "count": 3
+      }
+    ],
+    "settledWaits": 0,
+    "settledWaitCount": 0,
+    "settledWaitSites": [],
+    "worker": 1,
+    "look": "second"
+  }
 }

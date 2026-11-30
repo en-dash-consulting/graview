@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { isPlaceless } from "./rooms/kind.js";
 import { resolve as resolvePath } from "node:path";
 import * as z from "zod";
 import { defineApp, type GraviewApp } from "./app.js";
@@ -247,6 +248,8 @@ export function awkwardGraph(app: GraviewApp, options: number | AwkwardGraphOpti
   const nodes: Record<string, unknown>[] = [];
   for (const kind of app.schema.kinds as readonly string[]) {
     const definition = app.schema.tryDefinition(kind);
+    // What people said in a room, or to the AI, is the framework's: no record of the app's to fill.
+    if (isPlaceless(definition)) continue;
     const shape = (definition?.fields.shape ?? {}) as Record<string, unknown>;
     for (let index = 0; index < per; index += 1) {
       const node: Record<string, unknown> = { id: `${kind}-${index}`, kind, label: `${kind} ${index}` };

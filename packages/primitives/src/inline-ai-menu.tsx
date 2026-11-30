@@ -324,6 +324,11 @@ export async function takeOffer(env: InlineEnv, result: InlineResult, offer: AiC
  * a new interaction. A suggestion asked again is a fill; words asked of the
  * quick ask are asked again on its card, beside the target.
  */
+/** Opens a quick ask's conversation again (feature:f-conversations-in-the-graph): its last turn drawn, and the next ask a reply in it. */
+export function continueAsk(env: InlineEnv, entry: AiInteraction): void {
+  openQuickAsk(env.desk, { target: entry.target, follows: entry });
+}
+
 export async function askAgain(env: InlineEnv, entry: AiInteraction): Promise<InlineResult | null> {
   if (entry.ask.kind === "ask") {
     openQuickAsk(env.desk, { target: entry.target, asked: entry.ask.said });

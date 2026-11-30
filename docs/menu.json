@@ -1,5 +1,5 @@
 {
-  "at": "2026-10-24T02:40:51.832Z",
+  "at": "2026-11-30T05:44:47.505Z",
   "engine": "chromium",
   "checks": {
     "pinThenReorder": {
@@ -67,9 +67,6 @@
           0,
           1,
           2,
-          3,
-          4,
-          5,
           6,
           7,
           8,
@@ -119,7 +116,7 @@
     },
     "pagesRecordOpensTheMenu_desk": {
       "row": {
-        "text": "InspectorPay the deposittaskWas due Aug 28, 2026Give it a new date …☆Finish it★Rename …☆Change the task …☆Block time for it …☆Archive the task☆Leave this one alone☆Merge into another task …☆Note why this is here …☆Move it to another list …☆This has to happen first …☆Drop it☆Remove the task☆OpenOpen in a new tabShow in the sceneNotify me when this changes…",
+        "text": "InspectorPay the deposittaskWas due Aug 28, 2026Give it a new date …☆Finish it★Rename …☆Change the task …☆Block time for it …☆Archive the task☆Leave this one alone☆Merge into another task …☆Note why this is here …☆Move it to another list …☆This has to happen first …☆Drop it☆Remove the task☆OpenOpen in a new tabCopy linkShow on the mapNotify me when this changes…",
         "acts": [
           "Give it a new date",
           "Finish it",
@@ -138,6 +135,7 @@
         "rows": [
           "open",
           "open-in-a-new-tab",
+          "copy-link",
           "in-the-scene",
           "notify-me"
         ],
@@ -145,7 +143,7 @@
         "inTheWindow": true
       },
       "record": {
-        "text": "InspectorPay the deposittaskWas due Aug 28, 2026Give it a new date …☆Finish it★Rename …☆Change the task …☆Block time for it …☆Archive the task☆Leave this one alone☆Merge into another task …☆Note why this is here …☆Move it to another list …☆This has to happen first …☆Drop it☆Remove the task☆Open in a new tabShow in the sceneNotify me when this changes…",
+        "text": "InspectorPay the deposittaskWas due Aug 28, 2026Give it a new date …☆Finish it★Rename …☆Change the task …☆Block time for it …☆Archive the task☆Leave this one alone☆Merge into another task …☆Note why this is here …☆Move it to another list …☆This has to happen first …☆Drop it☆Remove the task☆Open in a new tabCopy linkShow on the mapNotify me when this changes…",
         "acts": [
           "Give it a new date",
           "Finish it",
@@ -163,6 +161,7 @@
         ],
         "rows": [
           "open-in-a-new-tab",
+          "copy-link",
           "in-the-scene",
           "notify-me"
         ],
@@ -173,7 +172,7 @@
     },
     "pagesFieldOffersItsChange_desk": {
       "field": {
-        "text": "InspectorPay the deposittaskWas due Aug 28, 2026Change “Finished”Give it a new date …☆Finish it★Rename …☆Change the task …☆Block time for it …☆Archive the task☆Leave this one alone☆Merge into another task …☆Note why this is here …☆Move it to another list …☆This has to happen first …☆Drop it☆Remove the task☆Open in a new tabShow in the sceneNotify me when this changes…",
+        "text": "InspectorPay the deposittaskWas due Aug 28, 2026Change “Finished”Give it a new date …☆Finish it★Rename …☆Change the task …☆Block time for it …☆Archive the task☆Leave this one alone☆Merge into another task …☆Note why this is here …☆Move it to another list …☆This has to happen first …☆Drop it☆Remove the task☆Open in a new tabCopy linkShow on the mapNotify me when this changes…",
         "acts": [
           "Give it a new date",
           "Finish it",
@@ -192,6 +191,7 @@
         "rows": [
           "change-field",
           "open-in-a-new-tab",
+          "copy-link",
           "in-the-scene",
           "notify-me"
         ],
@@ -199,7 +199,8 @@
         "inTheWindow": true
       },
       "editing": {
-        "tag": "input",
+        "tag": "button",
+        "role": "switch",
         "inTheFacts": true,
         "menuGone": true
       },
@@ -208,7 +209,7 @@
     "pagesBlockAndGroundOpenTheMenu_desk": {
       "picked": "t-boxes",
       "mark": {
-        "text": "InspectorOrder boxestaskIs done, but it waits for \"Find someone who moves pianos\"Put it back☆Finish \"Find someone who moves pianos\" too★Rename …☆Move the date …☆Change the task …☆Block time for it …☆Archive the task☆Leave this one alone☆Merge into another task …☆Note why this is here …☆Move it to another list …☆It no longer has to wait …☆This has to happen first …☆Drop it☆Remove the task☆OpenOpen in a new tabShow in the sceneNotify me when this changes…",
+        "text": "InspectorOrder boxestaskIs done, but it waits for \"Find someone who moves pianos\"Put it back☆Finish \"Find someone who moves pianos\" too★Rename …☆Move the date …☆Change the task …☆Block time for it …☆Archive the task☆Leave this one alone☆Merge into another task …☆Note why this is here …☆Move it to another list …☆It no longer has to wait …☆This has to happen first …☆Drop it☆Remove the task☆OpenOpen in a new tabCopy linkShow on the mapNotify me when this changes…",
         "acts": [
           "Put it back",
           "Finish \"Find someone who moves pianos\" too",
@@ -229,6 +230,7 @@
         "rows": [
           "open",
           "open-in-a-new-tab",
+          "copy-link",
           "in-the-scene",
           "notify-me"
         ],
@@ -236,12 +238,13 @@
         "inTheWindow": true
       },
       "ground": {
-        "text": "InspectorThe weekAdd a task …☆Open in a new tabShow in the sceneFind…Export CSV · The records shown, as a spreadsheetNotify me when a task is added…",
+        "text": "InspectorThe weekAdd a task …☆Open in a new tabCopy linkShow on the mapFind…Export CSVNotify me when a task is added…",
         "acts": [
           "Add a task"
         ],
         "rows": [
           "open-in-a-new-tab",
+          "copy-link",
           "in-the-scene",
           "find",
           "export-csv",
@@ -251,12 +254,13 @@
         "inTheWindow": true
       },
       "list": {
-        "text": "InspectorTasksAdd a task …☆Open in a new tabShow in the sceneFind…Export CSV · The records shown, as a spreadsheetNotify me when a task is added…",
+        "text": "InspectorTasksAdd a task …☆Open in a new tabCopy linkShow on the mapFind…Export CSVNotify me when a task is added…",
         "acts": [
           "Add a task"
         ],
         "rows": [
           "open-in-a-new-tab",
+          "copy-link",
           "in-the-scene",
           "find",
           "export-csv",
@@ -290,6 +294,41 @@
       "plain": true,
       "ok": true
     },
+    "theMenuOffersCopyLinkUnderOpenInANewTab_desk": {
+      "rows": [
+        "open",
+        "open-in-a-new-tab",
+        "copy-link",
+        "in-the-scene",
+        "notify-me"
+      ],
+      "copied": "http://localhost:5803/tasks/t-deposit",
+      "said": "Link copied",
+      "seen": true,
+      "menuGone": true,
+      "expectedLink": "http://localhost:5803/tasks/t-deposit",
+      "ok": true
+    },
+    "theMenuHasNoInspectRow_desk": {
+      "rows": [
+        "open",
+        "open-in-a-new-tab",
+        "copy-link",
+        "in-the-scene",
+        "notify-me"
+      ],
+      "ok": true
+    },
+    "aSelectionIsCopiedNotSwallowed_desk": {
+      "selected": "Tasks",
+      "onTheText": false,
+      "oursOnIt": false,
+      "elsewhere": true,
+      "firstRow": "copy-selection",
+      "copiedText": "Tasks",
+      "restedOnText": null,
+      "ok": true
+    },
     "pagesMenuPassesAxe_phone": {
       "open": true,
       "axe": [],
@@ -297,7 +336,7 @@
     },
     "pagesRecordOpensTheMenu_phone": {
       "row": {
-        "text": "InspectorPay the deposittaskWas due Aug 28, 2026Give it a new date …☆Finish it★Rename …☆Change the task …☆Block time for it …☆Archive the task☆Leave this one alone☆Merge into another task …☆Note why this is here …☆Move it to another list …☆This has to happen first …☆Drop it☆Remove the task☆OpenOpen in a new tabShow in the sceneNotify me when this changes…",
+        "text": "InspectorPay the deposittaskWas due Aug 28, 2026Give it a new date …☆Finish it★Rename …☆Change the task …☆Block time for it …☆Archive the task☆Leave this one alone☆Merge into another task …☆Note why this is here …☆Move it to another list …☆This has to happen first …☆Drop it☆Remove the task☆OpenOpen in a new tabCopy linkShow on the mapNotify me when this changes…",
         "acts": [
           "Give it a new date",
           "Finish it",
@@ -316,6 +355,7 @@
         "rows": [
           "open",
           "open-in-a-new-tab",
+          "copy-link",
           "in-the-scene",
           "notify-me"
         ],
@@ -323,7 +363,7 @@
         "inTheWindow": true
       },
       "record": {
-        "text": "InspectorPay the deposittaskWas due Aug 28, 2026Give it a new date …☆Finish it★Rename …☆Change the task …☆Block time for it …☆Archive the task☆Leave this one alone☆Merge into another task …☆Note why this is here …☆Move it to another list …☆This has to happen first …☆Drop it☆Remove the task☆Open in a new tabShow in the sceneNotify me when this changes…",
+        "text": "InspectorPay the deposittaskWas due Aug 28, 2026Give it a new date …☆Finish it★Rename …☆Change the task …☆Block time for it …☆Archive the task☆Leave this one alone☆Merge into another task …☆Note why this is here …☆Move it to another list …☆This has to happen first …☆Drop it☆Remove the task☆Open in a new tabCopy linkShow on the mapNotify me when this changes…",
         "acts": [
           "Give it a new date",
           "Finish it",
@@ -341,6 +381,7 @@
         ],
         "rows": [
           "open-in-a-new-tab",
+          "copy-link",
           "in-the-scene",
           "notify-me"
         ],
@@ -351,7 +392,7 @@
     },
     "pagesFieldOffersItsChange_phone": {
       "field": {
-        "text": "InspectorPay the deposittaskWas due Aug 28, 2026Change “Finished”Give it a new date …☆Finish it★Rename …☆Change the task …☆Block time for it …☆Archive the task☆Leave this one alone☆Merge into another task …☆Note why this is here …☆Move it to another list …☆This has to happen first …☆Drop it☆Remove the task☆Open in a new tabShow in the sceneNotify me when this changes…",
+        "text": "InspectorPay the deposittaskWas due Aug 28, 2026Change “Finished”Give it a new date …☆Finish it★Rename …☆Change the task …☆Block time for it …☆Archive the task☆Leave this one alone☆Merge into another task …☆Note why this is here …☆Move it to another list …☆This has to happen first …☆Drop it☆Remove the task☆Open in a new tabCopy linkShow on the mapNotify me when this changes…",
         "acts": [
           "Give it a new date",
           "Finish it",
@@ -370,6 +411,7 @@
         "rows": [
           "change-field",
           "open-in-a-new-tab",
+          "copy-link",
           "in-the-scene",
           "notify-me"
         ],
@@ -377,7 +419,8 @@
         "inTheWindow": true
       },
       "editing": {
-        "tag": "input",
+        "tag": "button",
+        "role": "switch",
         "inTheFacts": true,
         "menuGone": true
       },
@@ -386,7 +429,7 @@
     "pagesBlockAndGroundOpenTheMenu_phone": {
       "picked": "t-boxes",
       "mark": {
-        "text": "InspectorOrder boxestaskIs done, but it waits for \"Find someone who moves pianos\"Put it back☆Finish \"Find someone who moves pianos\" too★Rename …☆Move the date …☆Change the task …☆Block time for it …☆Archive the task☆Leave this one alone☆Merge into another task …☆Note why this is here …☆Move it to another list …☆It no longer has to wait …☆This has to happen first …☆Drop it☆Remove the task☆OpenOpen in a new tabShow in the sceneNotify me when this changes…",
+        "text": "InspectorOrder boxestaskIs done, but it waits for \"Find someone who moves pianos\"Put it back☆Finish \"Find someone who moves pianos\" too★Rename …☆Move the date …☆Change the task …☆Block time for it …☆Archive the task☆Leave this one alone☆Merge into another task …☆Note why this is here …☆Move it to another list …☆It no longer has to wait …☆This has to happen first …☆Drop it☆Remove the task☆OpenOpen in a new tabCopy linkShow on the mapNotify me when this changes…",
         "acts": [
           "Put it back",
           "Finish \"Find someone who moves pianos\" too",
@@ -407,6 +450,7 @@
         "rows": [
           "open",
           "open-in-a-new-tab",
+          "copy-link",
           "in-the-scene",
           "notify-me"
         ],
@@ -414,12 +458,13 @@
         "inTheWindow": true
       },
       "ground": {
-        "text": "InspectorThe weekAdd a task …☆Open in a new tabShow in the sceneFind…Export CSV · The records shown, as a spreadsheetNotify me when a task is added…",
+        "text": "InspectorThe weekAdd a task …☆Open in a new tabCopy linkShow on the mapFind…Export CSVNotify me when a task is added…",
         "acts": [
           "Add a task"
         ],
         "rows": [
           "open-in-a-new-tab",
+          "copy-link",
           "in-the-scene",
           "find",
           "export-csv",
@@ -429,12 +474,13 @@
         "inTheWindow": true
       },
       "list": {
-        "text": "InspectorTasksAdd a task …☆Open in a new tabShow in the sceneFind…Export CSV · The records shown, as a spreadsheetNotify me when a task is added…",
+        "text": "InspectorTasksAdd a task …☆Open in a new tabCopy linkShow on the mapFind…Export CSVNotify me when a task is added…",
         "acts": [
           "Add a task"
         ],
         "rows": [
           "open-in-a-new-tab",
+          "copy-link",
           "in-the-scene",
           "find",
           "export-csv",
@@ -468,10 +514,47 @@
       "plain": true,
       "ok": true
     },
+    "theMenuOffersCopyLinkUnderOpenInANewTab_phone": {
+      "rows": [
+        "open",
+        "open-in-a-new-tab",
+        "copy-link",
+        "in-the-scene",
+        "notify-me"
+      ],
+      "copied": "http://localhost:5803/tasks/t-deposit",
+      "said": "Link copied",
+      "seen": true,
+      "menuGone": true,
+      "expectedLink": "http://localhost:5803/tasks/t-deposit",
+      "ok": true
+    },
+    "theMenuHasNoInspectRow_phone": {
+      "rows": [
+        "open",
+        "open-in-a-new-tab",
+        "copy-link",
+        "in-the-scene",
+        "notify-me"
+      ],
+      "ok": true
+    },
+    "aSelectionIsCopiedNotSwallowed_phone": {
+      "selected": "Tasks",
+      "onTheText": false,
+      "oursOnIt": false,
+      "elsewhere": true,
+      "firstRow": "copy-selection",
+      "copiedText": "Tasks",
+      "restedOnText": {
+        "menu": false
+      },
+      "ok": true
+    },
     "pagesLongPressOpensTheMenu_phone": {
       "how": "touch",
       "rested": {
-        "text": "InspectorPay the deposittaskWas due Aug 28, 2026Give it a new date …☆Finish it★Rename …☆Change the task …☆Block time for it …☆Archive the task☆Leave this one alone☆Merge into another task …☆Note why this is here …☆Move it to another list …☆This has to happen first …☆Drop it☆Remove the task☆Open in a new tabShow in the sceneNotify me when this changes…",
+        "text": "InspectorPay the deposittaskWas due Aug 28, 2026Change “Finished”Give it a new date …☆Finish it★Rename …☆Change the task …☆Block time for it …☆Archive the task☆Leave this one alone☆Merge into another task …☆Note why this is here …☆Move it to another list …☆This has to happen first …☆Drop it☆Remove the task☆More…Open in a new tabCopy linkShow on the mapNotify me when this changes…",
         "acts": [
           "Give it a new date",
           "Finish it",
@@ -488,7 +571,10 @@
           "Remove the task"
         ],
         "rows": [
+          "change-field",
+          "more",
           "open-in-a-new-tab",
+          "copy-link",
           "in-the-scene",
           "notify-me"
         ],
@@ -497,8 +583,1128 @@
       },
       "stayed": true,
       "ok": true
+    },
+    "aColumnOffersAddInItAndShowOnlyIt": {
+      "desk": {
+        "board": {
+          "open-in-a-new-tab": "Open in a new tab",
+          "copy-link": "Copy link",
+          "add-in-column": "Add a task in Doing",
+          "show-only-column": "Show only Doing",
+          "in-the-scene": "Show in the scene",
+          "find": "Find…",
+          "export-csv": "Export CSV",
+          "notify-me": "Notify me when a task is added…",
+          "send-feedback": "Send feedback",
+          "own-ai": "Make changes in your own AI"
+        },
+        "added": true,
+        "narrowed": true,
+        "view": {
+          "open-in-a-new-tab": "Open in a new tab",
+          "copy-link": "Copy link",
+          "add-in-column": "Add a task in Doing",
+          "show-only-column": "Show only Doing",
+          "in-the-scene": "Show in the scene",
+          "find": "Find…",
+          "notify-me": "Notify me when a task is added…",
+          "send-feedback": "Send feedback",
+          "own-ai": "Make changes in your own AI"
+        },
+        "viewNarrowed": true
+      },
+      "phone": {
+        "board": {
+          "open-in-a-new-tab": "Open in a new tab",
+          "copy-link": "Copy link",
+          "add-in-column": "Add a task in Doing",
+          "show-only-column": "Show only Doing",
+          "in-the-scene": "Show in the scene",
+          "find": "Find…",
+          "export-csv": "Export CSV",
+          "notify-me": "Notify me when a task is added…",
+          "send-feedback": "Send feedback",
+          "own-ai": "Make changes in your own AI"
+        },
+        "added": true,
+        "narrowed": true,
+        "view": {
+          "open-in-a-new-tab": "Open in a new tab",
+          "copy-link": "Copy link",
+          "add-in-column": "Add a task in Doing",
+          "show-only-column": "Show only Doing",
+          "in-the-scene": "Show in the scene",
+          "find": "Find…",
+          "notify-me": "Notify me when a task is added…",
+          "send-feedback": "Send feedback",
+          "own-ai": "Make changes in your own AI"
+        },
+        "viewNarrowed": true
+      },
+      "ok": true
+    },
+    "sceneRightClickIsAlwaysOurs_desk": {
+      "ground": true,
+      "plain": {
+        "ours": true,
+        "events": 1,
+        "kept": false
+      },
+      "shifted": {
+        "ours": false,
+        "events": 1,
+        "kept": true
+      },
+      "onCard": {
+        "ours": true,
+        "events": 1,
+        "kept": false
+      },
+      "typing": {
+        "kept": true
+      },
+      "rested": null,
+      "ok": true
+    },
+    "sceneRightClickIsAlwaysOurs_phone": {
+      "ground": true,
+      "plain": {
+        "ours": true,
+        "events": 1,
+        "kept": false
+      },
+      "shifted": {
+        "ours": false,
+        "events": 1,
+        "kept": true
+      },
+      "onCard": {
+        "ours": true,
+        "events": 1,
+        "kept": false
+      },
+      "typing": {
+        "kept": true
+      },
+      "rested": {
+        "ground": {
+          "opened": true,
+          "inTheWindow": true
+        },
+        "record": {
+          "opened": true,
+          "inTheWindow": true,
+          "about": true
+        }
+      },
+      "ok": true
+    },
+    "theMenuNeverCallsAnInstructionAQuestion": {
+      "inTheMenu": "Inspector | Tell Graview what you want with Pay the deposit, or filter what can be done here | Tell Graview what you want… | Chat | Chat: assign all these to nick | Enter runs it | Was due Aug 28, 2026 | 💬 Chat↵",
+      "inlineRow": null,
+      "onTheCard": "Answer about Pay the deposit | Close | Close | What I would do | Reply about Pay the deposit | Reply… | What can be done here | ✕ | “assign all these to nick”",
+      "inActivity": "you told Graview “assign all these to nick” · Pay the deposit",
+      "ok": true
+    },
+    "graviewIsHereWhileItThinksAndGoesWhenTheCardCloses": {
+      "whileThinking": {
+        "here": "Graview, for Nora is here — who and where",
+        "thinking": true
+      },
+      "otherTab": "Graview, for Nora is here — who and where",
+      "answered": "Graview, for Nora is here — who and where",
+      "closedHere": "",
+      "closedThere": "",
+      "ok": true
+    },
+    "anAskAboutAListActsOnEveryRecordInItAsOneChange": {
+      "proposed": [
+        "each:set-status:t1",
+        "each:set-status:t2"
+      ],
+      "before": [
+        "todo",
+        "doing"
+      ],
+      "accepted": [
+        "done",
+        "done"
+      ],
+      "batches": [
+        "batch:1q502t233619:2",
+        "batch:1q502t233619:3"
+      ],
+      "undone": [
+        "todo",
+        "doing"
+      ],
+      "ok": false
+    },
+    "aMissingCapabilityIsOfferedAsOnePlanThatFinishesTheAsk": {
+      "offered": {
+        "said": "Tasks have no one assigned to them. I can do it in 4 steps. Should I?",
+        "parts": [
+          {
+            "part": "app",
+            "said": "Add a People list."
+          },
+          {
+            "part": "app",
+            "said": "Give each task an “Assigned to” field that points to a person."
+          },
+          {
+            "part": "record",
+            "said": "Add Nick to People."
+          },
+          {
+            "part": "record",
+            "said": "Assign Nick to the 2 tasks in The board."
+          }
+        ],
+        "yes": true,
+        "proposedYet": 0
+      },
+      "notYet": {
+        "kinds": [
+          "task",
+          "message"
+        ],
+        "people": []
+      },
+      "landed": {
+        "kinds": [
+          "task",
+          "person",
+          "message"
+        ],
+        "statuses": [
+          "todo",
+          "doing"
+        ],
+        "people": [
+          "Nick"
+        ],
+        "owned": [
+          [
+            "Nick"
+          ],
+          [
+            "Nick"
+          ]
+        ],
+        "lastBatch": "batch:1t5p1s2l6u1h:1",
+        "lastVia": "ai:fake",
+        "rules": 0
+      },
+      "undoOffered": true,
+      "back": {
+        "kinds": [
+          "task",
+          "message"
+        ],
+        "owned": [
+          [],
+          []
+        ]
+      },
+      "ok": true
+    },
+    "aPlanSaysItsStepsInPlainWords": {
+      "said": "Tasks have no one assigned to them. I can do it in 4 steps. Should I?",
+      "steps": [
+        "Add a People list.",
+        "Give each task an “Assigned to” field that points to a person.",
+        "Add Nick to People.",
+        "Assign Nick to the 2 tasks in The board."
+      ],
+      "ok": true
+    },
+    "aPlanTakesOnlyWhatTheAskNeeds": {
+      "edits": [
+        "add-kind",
+        "add-relation",
+        "add-act"
+      ],
+      "rulesBefore": 0,
+      "rulesLanded": 0,
+      "ok": true
+    },
+    "aRightClickWithOptionShowsTheBrowsersMenu": {
+      "scene": {
+        "how": "a right-click",
+        "ours": false,
+        "events": 1,
+        "prevented": false
+      },
+      "pages": {
+        "how": "a right-click",
+        "ours": false,
+        "events": 1,
+        "prevented": false
+      },
+      "ok": true
+    },
+    "aCtrlClickStillOpensOurMenu": {
+      "scene": {
+        "ours": true,
+        "events": 1,
+        "prevented": true
+      },
+      "pages": {
+        "ours": true,
+        "events": 1,
+        "prevented": true
+      },
+      "ok": true
+    },
+    "aRowUnderThePointerNeverMovesAsSuggestionsArrive": {
+      "thinkingAtFirst": true,
+      "before": {
+        "x": 793,
+        "y": 606.7,
+        "height": 33.7
+      },
+      "after": {
+        "x": 793,
+        "y": 606.7,
+        "height": 33.7
+      },
+      "window": 940,
+      "hovered": true,
+      "arrived": 1,
+      "pressedIt": true,
+      "ok": true
+    },
+    "aHostsOwnRowComesLastAndIsRunWithWhatIsUnderThePointer": {
+      "desk": {
+        "how": "right-click",
+        "atOpen": [
+          "act:schema:set-status",
+          "act:schema:edit-task",
+          "act:schema:archive-task",
+          "act:schema:leave-alone-task",
+          "more",
+          "own-ai"
+        ],
+        "rows": [
+          "act:schema:set-status",
+          "act:schema:edit-task",
+          "act:schema:archive-task",
+          "act:schema:leave-alone-task",
+          "act:schema:merge-task",
+          "act:schema:remove-task",
+          "open",
+          "open-in-a-new-tab",
+          "copy-link",
+          "in-the-scene",
+          "notify-me",
+          "send-feedback",
+          "own-ai"
+        ],
+        "button": true,
+        "label": "Make changes in your own AI",
+        "reached": 8,
+        "ran": [
+          {
+            "face": "pages",
+            "record": "t1",
+            "kind": "task",
+            "href": "http://localhost:5822/menu/tasks/t1",
+            "link": "http://localhost:5822/menu/"
+          }
+        ],
+        "ok": true
+      },
+      "phone": {
+        "how": "touch",
+        "atOpen": [
+          "change-field",
+          "act:schema:set-status",
+          "act:schema:edit-task",
+          "act:schema:archive-task",
+          "act:schema:leave-alone-task",
+          "more",
+          "own-ai"
+        ],
+        "rows": [
+          "change-field",
+          "act:schema:set-status",
+          "act:schema:edit-task",
+          "act:schema:archive-task",
+          "act:schema:leave-alone-task",
+          "act:schema:merge-task",
+          "act:schema:remove-task",
+          "open-in-a-new-tab",
+          "copy-link",
+          "in-the-scene",
+          "notify-me",
+          "send-feedback",
+          "own-ai"
+        ],
+        "button": true,
+        "label": "Make changes in your own AI",
+        "reached": null,
+        "ran": [
+          {
+            "face": "pages",
+            "record": "t1",
+            "kind": "task",
+            "link": "http://localhost:5822/menu/"
+          }
+        ],
+        "ok": true
+      },
+      "ok": true
+    },
+    "allTheseOnAListMeansTheRecordsInIt": {
+      "said": "Tasks have no one assigned to them. I can do it in 2 steps. Should I?",
+      "reading": null,
+      "steps": [
+        "Give each task an “Assigned to” field that points to a user.",
+        "Assign Sam to the 6 tasks in This week."
+      ],
+      "yes": true,
+      "refused": null,
+      "whole": "About This week✕“assign all these to Sam”Tasks have no one assigned to them. I can do it in 2 steps. Should I?Give each task an “Assigned to” field that points to a user.Assign Sam to the 6 tasks in This week.YesNo",
+      "thinkingCalls": 0,
+      "held": 6,
+      "ok": true
+    },
+    "aPlanOverTheGraphNeedsNoThinkingModel": {
+      "thinkingCalls": 0,
+      "tookMs": 383,
+      "stages": "How long it tookfake-fast 158 ms · composed 31 ms",
+      "ok": true
+    },
+    "aReplyRevisesThePlanOnTheCard": {
+      "first": {
+        "said": "Lists have no one assigned to them. I can do it in 2 steps. Should I?",
+        "reading": "Taking this as This week itself.",
+        "steps": [
+          "Give each list an “Assigned to” field that points to a user.",
+          "Assign Sam to the list here."
+        ],
+        "yes": true,
+        "refused": null,
+        "whole": "About This week✕“assign all these to Sam”Lists have no one assigned to them. I can do it in 2 steps. Should I?Taking this as This week itself.Give each list an “Assigned to” field that points to a user.Assign Sam to the list here.YesNo",
+        "thinkingCalls": 0
+      },
+      "revised": {
+        "said": "Tasks have no one assigned to them. I can do it in 2 steps. Should I?",
+        "reading": "Taking this as the 6 tasks in This week.",
+        "steps": [
+          "Give each task an “Assigned to” field that points to a user.",
+          "Assign Sam to the 6 tasks in This week."
+        ],
+        "yes": true,
+        "refused": null,
+        "whole": "About This week✕“no, not lists.. i want to assign the tasks in this list to sam”Tasks have no one assigned to them. I can do it in 2 steps. Should I?Taking this as the 6 tasks in This week.Give each task an “Assigned to” field that points to a user.Assign Sam to the 6 tasks in This week.YesNo",
+        "thinkingCalls": 0
+      },
+      "ok": true
+    },
+    "theCardNeverShowsThePipelinesOwnNotes": {
+      "closing": {
+        "text": "Mark the 5 tasks in This week done.",
+        "proposed": [
+          "each:finish:t-notice",
+          "each:finish:t-meter",
+          "each:finish:t-post",
+          "each:finish:t-broadband",
+          "each:finish:t-keys"
+        ],
+        "plan": false
+      },
+      "fragment": "I couldn't work out how to do that — try saying it another way.",
+      "ok": true
+    },
+    "aDestructiveActOverSeveralNeedsAClearReading": {
+      "unclear": {
+        "text": "Should I drop the 1 done task, or all 6 tasks in This week?",
+        "proposed": 0
+      },
+      "clear": {
+        "done": [
+          "t-boxes"
+        ],
+        "text": "Drop “Order boxes”.",
+        "proposed": [
+          "each:drop:t-boxes"
+        ]
+      },
+      "ok": true
+    },
+    "anAnswerNeverSaysAChangeWasMadeWhenNoneWas": {
+      "text": "I can't do that here: nothing in this app does what you asked. Try saying it another way.",
+      "proposed": 0,
+      "plan": false,
+      "ok": true
+    },
+    "aTrailingQualifierIsNeverIgnoredByADestructiveAct": {
+      "text": "Should I drop the 1 done task, or all 6 tasks in This week?",
+      "proposed": 0,
+      "ok": true
+    },
+    "theCardSaysWhatWillHappenWithItsValues": {
+      "closingSaid": {
+        "text": "Mark the 5 tasks in This week done.",
+        "proposed": 5
+      },
+      "renameSaid": "Rename to “Packing week”.",
+      "ok": true
+    },
+    "theCardOpensWhereTheMenuStoodAndNeverMoves": {
+      "scene_desk": {
+        "menuAtOpen": {
+          "left": 324,
+          "top": 364,
+          "right": 624,
+          "bottom": 742
+        },
+        "menu": {
+          "left": 324,
+          "top": 364,
+          "right": 624,
+          "bottom": 514
+        },
+        "from": "324,364",
+        "opening": {
+          "left": 324,
+          "top": 364,
+          "right": 684,
+          "bottom": 524
+        },
+        "answered": {
+          "left": 324,
+          "top": 364,
+          "right": 684,
+          "bottom": 664
+        },
+        "planned": {
+          "left": 324,
+          "top": 364,
+          "right": 684,
+          "bottom": 664
+        },
+        "inTheWindow": true,
+        "menuSteady": true,
+        "ok": true
+      },
+      "pages_desk": {
+        "menuAtOpen": {
+          "left": 780,
+          "top": 385,
+          "right": 1080,
+          "bottom": 763
+        },
+        "menu": {
+          "left": 780,
+          "top": 385,
+          "right": 1080,
+          "bottom": 535
+        },
+        "from": "780,385",
+        "opening": {
+          "left": 780,
+          "top": 385,
+          "right": 1140,
+          "bottom": 545
+        },
+        "answered": {
+          "left": 780,
+          "top": 385,
+          "right": 1140,
+          "bottom": 685
+        },
+        "planned": {
+          "left": 780,
+          "top": 385,
+          "right": 1140,
+          "bottom": 685
+        },
+        "inTheWindow": true,
+        "menuSteady": true,
+        "ok": true
+      },
+      "scene_phone": {
+        "menuAtOpen": {
+          "left": 82,
+          "top": 253,
+          "right": 382,
+          "bottom": 631
+        },
+        "menu": {
+          "left": 82,
+          "top": 253,
+          "right": 382,
+          "bottom": 403
+        },
+        "from": "82,253",
+        "opening": {
+          "left": 18,
+          "top": 253,
+          "right": 378,
+          "bottom": 413
+        },
+        "answered": {
+          "left": 18,
+          "top": 253,
+          "right": 378,
+          "bottom": 553
+        },
+        "planned": {
+          "left": 18,
+          "top": 253,
+          "right": 378,
+          "bottom": 553
+        },
+        "inTheWindow": true,
+        "menuSteady": true,
+        "ok": true
+      },
+      "pages_phone": {
+        "menuAtOpen": {
+          "left": 82,
+          "top": 252,
+          "right": 382,
+          "bottom": 630
+        },
+        "menu": {
+          "left": 82,
+          "top": 252,
+          "right": 382,
+          "bottom": 402
+        },
+        "from": "82,252",
+        "opening": {
+          "left": 18,
+          "top": 252,
+          "right": 378,
+          "bottom": 412
+        },
+        "answered": {
+          "left": 18,
+          "top": 252,
+          "right": 378,
+          "bottom": 552
+        },
+        "planned": {
+          "left": 18,
+          "top": 252,
+          "right": 378,
+          "bottom": 552
+        },
+        "inTheWindow": true,
+        "menuSteady": true,
+        "ok": true
+      },
+      "ok": true
+    },
+    "theFirstLetterFiltersAtOnce": {
+      "scene": {
+        "ms": 8,
+        "filtered": true,
+        "fetchedBefore": false,
+        "fetchedAfter": true,
+        "marked": 1
+      },
+      "pages": {
+        "ms": 6,
+        "filtered": true,
+        "fetchedBefore": false,
+        "fetchedAfter": true,
+        "marked": 1
+      },
+      "ok": true
+    },
+    "labelsAtOneSpotAreSaidTogetherNeverOverEachOther": {
+      "said": [
+        "Nora",
+        "→ Graview, for Nora",
+        "Nora's agent · Graview, for Nora"
+      ],
+      "over": [],
+      "ok": true
+    },
+    "theMenuAsksJevNothingForWhatFitsItsRows": {
+      "suggestedAtOnce": 1,
+      "suggestedAfter": 1,
+      "picksAsked": 0,
+      "ok": true
+    },
+    "aRestingPointerAsksAheadWhereTheHostLetsIt": {
+      "ahead": {
+        "askedOnRest": 1,
+        "offers": 1,
+        "thinking": false,
+        "askedAfter": 1
+      },
+      "not": {
+        "askedOnRest": 0,
+        "offers": 0,
+        "thinking": true,
+        "askedAfter": 1
+      },
+      "ok": true
+    },
+    "theFirstLookPointsAtTheMenuOnARecord": {
+      "seen": [
+        "faces",
+        "problems",
+        "menu",
+        "ask"
+      ],
+      "menuHint": {
+        "anchor": "menu",
+        "title": "Right-click a record",
+        "words": "Right-click any record — or press and hold it on a touch screen — for what you can do with it, with the AI's suggestions first.",
+        "covers": false
+      },
+      "ok": true
+    },
+    "typingInTheMenuFiltersItsItems": {
+      "scene": {
+        "firstStop": true,
+        "before": {
+          "acts": 13,
+          "rows": [
+            "ask-typed",
+            "suggested-0",
+            "more",
+            "notify-me"
+          ]
+        },
+        "fin": {
+          "typed": "fin",
+          "keyboardInTheField": true,
+          "acts": [
+            "Finish it"
+          ],
+          "rows": [
+            {
+              "id": "ask-typed",
+              "text": "💬 Chat"
+            }
+          ],
+          "lit": "Finish it",
+          "noMatch": null
+        },
+        "cleared": "",
+        "word": "notify",
+        "copy": {
+          "typed": "notify",
+          "keyboardInTheField": true,
+          "acts": [],
+          "rows": [
+            {
+              "id": "ask-typed",
+              "text": "💬 Chat"
+            },
+            {
+              "id": "notify-me",
+              "text": "Notify me when this changes"
+            }
+          ],
+          "lit": "Notify me when this changes",
+          "noMatch": null
+        },
+        "fastRefines": {
+          "atOnce": [],
+          "rested": [
+            "Finish it"
+          ],
+          "lit": "Finish it"
+        },
+        "ok": true
+      },
+      "pages": {
+        "firstStop": true,
+        "before": {
+          "acts": 13,
+          "rows": [
+            "ask-typed",
+            "suggested-0",
+            "more",
+            "open",
+            "open-in-a-new-tab",
+            "copy-link",
+            "in-the-scene",
+            "notify-me"
+          ]
+        },
+        "fin": {
+          "typed": "fin",
+          "keyboardInTheField": true,
+          "acts": [
+            "Finish it"
+          ],
+          "rows": [
+            {
+              "id": "ask-typed",
+              "text": "💬 Chat"
+            }
+          ],
+          "lit": "Finish it",
+          "noMatch": null
+        },
+        "cleared": "",
+        "word": "copy",
+        "copy": {
+          "typed": "copy",
+          "keyboardInTheField": true,
+          "acts": [],
+          "rows": [
+            {
+              "id": "ask-typed",
+              "text": "💬 Chat"
+            },
+            {
+              "id": "copy-link",
+              "text": "Copy link"
+            }
+          ],
+          "lit": "Copy link",
+          "noMatch": null
+        },
+        "fastRefines": {
+          "atOnce": [],
+          "rested": [
+            "Finish it"
+          ],
+          "lit": "Finish it"
+        },
+        "ok": true
+      },
+      "ok": true
+    },
+    "enterRunsTheItemTyped": {
+      "scene": {
+        "words": "finish",
+        "lit": "Finish it",
+        "doneBefore": false,
+        "ran": true,
+        "menuGone": true,
+        "keyboardOnBody": false,
+        "ok": true
+      },
+      "pages": {
+        "words": "copy li",
+        "lit": "Copy link",
+        "doneBefore": false,
+        "ran": "http://localhost:5803/tasks/t-deposit",
+        "menuGone": true,
+        "keyboardOnBody": false,
+        "ok": true
+      },
+      "ok": true
+    },
+    "freeWordsAskAboutWhatIsUnderTheCursor": {
+      "scene": {
+        "askRow": {
+          "id": "ask-typed",
+          "text": "💬 Chat"
+        },
+        "lit": "💬 Chat",
+        "thinking": {
+          "on": "t-deposit",
+          "role": "status",
+          "said": "@keyframes graview-thinking{from{opacity:.35}to{opacity:1}}@media (prefers-reduced-motion:reduce){[data-testid=ai-thinking-mark]>span{animation:none!important}}Thinking about Pay the deposit…",
+          "visible": true,
+          "anchorIs": "t-deposit",
+          "onIt": true,
+          "modal": false
+        },
+        "card": {
+          "beside": "t-deposit",
+          "asked": "“is this one still waiting on anything?”"
+        },
+        "menuGone": true,
+        "ok": true
+      },
+      "pages": {
+        "askRow": {
+          "id": "ask-typed",
+          "text": "💬 Chat"
+        },
+        "lit": "💬 Chat",
+        "thinking": {
+          "on": "t-deposit",
+          "role": "status",
+          "said": "@keyframes graview-thinking{from{opacity:.35}to{opacity:1}}@media (prefers-reduced-motion:reduce){[data-testid=ai-thinking-mark]>span{animation:none!important}}Thinking about Pay the deposit…",
+          "visible": true,
+          "anchorIs": "t-deposit",
+          "onIt": true,
+          "modal": false
+        },
+        "card": {
+          "beside": "t-deposit",
+          "asked": "“is this one still waiting on anything?”"
+        },
+        "menuGone": true,
+        "ok": true
+      },
+      "ok": true
+    },
+    "theAnswerShowsBesideItsTargetAndCanBeTakenBack": {
+      "scene": {
+        "answer": {
+          "beside": "t-deposit",
+          "side": "where-the-menu-stood",
+          "boxes": {
+            "it": [
+              136,
+              343,
+              513,
+              374
+            ],
+            "card": [
+              324,
+              364,
+              684,
+              584
+            ]
+          },
+          "text": "About Pay the deposit: it is not done yet, so finish it.",
+          "ghost": false,
+          "proposed": [],
+          "suggested": [
+            "Finish it?"
+          ],
+          "overIt": true,
+          "inTheWindow": true,
+          "markGone": true
+        },
+        "notMade": false,
+        "stillNotMade": false,
+        "accepted": true,
+        "undone": false,
+        "ok": true
+      },
+      "pages": {
+        "answer": {
+          "beside": "t-deposit",
+          "side": "where-the-menu-stood",
+          "boxes": {
+            "it": [
+              278,
+              738,
+              1282,
+              801
+            ],
+            "card": [
+              780,
+              385,
+              1140,
+              605
+            ]
+          },
+          "text": "About Pay the deposit: it is not done yet, so finish it.",
+          "ghost": false,
+          "proposed": [],
+          "suggested": [
+            "Finish it?"
+          ],
+          "overIt": false,
+          "inTheWindow": true,
+          "markGone": true
+        },
+        "notMade": false,
+        "stillNotMade": false,
+        "accepted": true,
+        "undone": false,
+        "ok": true
+      },
+      "ok": true
+    },
+    "theFastSlotsPickIsWhatReachesTheThinkingSlot": {
+      "scene": {
+        "picked": [
+          {
+            "key": "candidates",
+            "said": "Finish it — \"Pay the deposit\" was due Aug 28, 2026"
+          },
+          {
+            "key": "records",
+            "said": "Is “is this one still waiting on anything?” about Pay the deposit (task)?"
+          }
+        ],
+        "saw": {
+          "candidates": [
+            "\"Pay the deposit\" was due Aug 28, 2026"
+          ],
+          "records": [
+            "Pay the deposit"
+          ]
+        },
+        "activity": {
+          "by": "fast",
+          "words": "Told the model of 1 thing it could do and 1 record, as fake-fast picked them"
+        },
+        "ok": true
+      },
+      "pages": {
+        "picked": [
+          {
+            "key": "candidates",
+            "said": "Finish it — \"Pay the deposit\" was due Aug 28, 2026"
+          },
+          {
+            "key": "records",
+            "said": "Is “is this one still waiting on anything?” about Today (list)?"
+          }
+        ],
+        "saw": {
+          "candidates": [
+            "\"Pay the deposit\" was due Aug 28, 2026"
+          ],
+          "records": [
+            "Today"
+          ]
+        },
+        "activity": {
+          "by": "fast",
+          "words": "Told the model of 1 thing it could do and 1 record, as fake-fast picked them"
+        },
+        "ok": true
+      },
+      "ok": true
+    },
+    "withoutAiTheFieldOnlyFilters": {
+      "scene": {
+        "fin": {
+          "typed": "fin",
+          "keyboardInTheField": true,
+          "acts": [
+            "Finish it"
+          ],
+          "rows": [],
+          "lit": "Finish it",
+          "noMatch": null
+        },
+        "nothing": {
+          "typed": "finzzq",
+          "keyboardInTheField": true,
+          "acts": [],
+          "rows": [],
+          "lit": null,
+          "noMatch": "Nothing here matches “finzzq”."
+        },
+        "stillOpen": true,
+        "noCard": true,
+        "placeholder": "Type to filter…",
+        "ok": true
+      },
+      "pages": {
+        "fin": {
+          "typed": "fin",
+          "keyboardInTheField": true,
+          "acts": [
+            "Finish it"
+          ],
+          "rows": [],
+          "lit": "Finish it",
+          "noMatch": null
+        },
+        "nothing": {
+          "typed": "finzzq",
+          "keyboardInTheField": true,
+          "acts": [],
+          "rows": [],
+          "lit": null,
+          "noMatch": "Nothing here matches “finzzq”."
+        },
+        "stillOpen": true,
+        "noCard": true,
+        "placeholder": "Type to filter…",
+        "ok": true
+      },
+      "ok": true
     }
   },
   "pageErrors": [],
-  "passed": true
+  "passed": false,
+  "timing": {
+    "wall": 176,
+    "cpu": 112.7,
+    "serverStartup": 0,
+    "servers": [
+      {
+        "name": "todo",
+        "port": 5803,
+        "ms": 308,
+        "borrowed": true
+      }
+    ],
+    "beforeFirstBrowser": 473,
+    "browsers": 1,
+    "browserLaunch": 185,
+    "fixedWaits": 89740,
+    "fixedWaitCount": 297,
+    "fixedWaitSites": [
+      {
+        "at": "verify-menu.mjs:1262",
+        "ms": 9600,
+        "count": 12
+      },
+      {
+        "at": "verify-menu.mjs:601",
+        "ms": 8000,
+        "count": 40
+      },
+      {
+        "at": "verify-menu.mjs:2297",
+        "ms": 6400,
+        "count": 2
+      },
+      {
+        "at": "verify-menu.mjs:1892",
+        "ms": 5000,
+        "count": 10
+      },
+      {
+        "at": "verify-menu.mjs:1274",
+        "ms": 4000,
+        "count": 16
+      },
+      {
+        "at": "verify-menu.mjs:1266",
+        "ms": 4000,
+        "count": 8
+      },
+      {
+        "at": "verify-menu.mjs:596",
+        "ms": 3200,
+        "count": 16
+      },
+      {
+        "at": "verify-menu.mjs:1278",
+        "ms": 3000,
+        "count": 12
+      },
+      {
+        "at": "lib/menu-more.mjs:15",
+        "ms": 2940,
+        "count": 49
+      },
+      {
+        "at": "verify-menu.mjs:1896",
+        "ms": 2500,
+        "count": 10
+      },
+      {
+        "at": "verify-menu.mjs:221",
+        "ms": 2400,
+        "count": 3
+      },
+      {
+        "at": "verify-menu.mjs:999",
+        "ms": 1600,
+        "count": 2
+      }
+    ],
+    "settledWaits": 0,
+    "settledWaitCount": 0,
+    "settledWaitSites": [],
+    "worker": 0
+  }
 }

@@ -1,0 +1,1334 @@
+{
+  "at": "2026-11-30T05:44:47.536Z",
+  "engine": "chromium",
+  "checks": {
+    "theFieldIsFirstAndFocused": {
+      "title": "Write the brief",
+      "placeholder": "Tell Graview what you want…",
+      "focused": true,
+      "order": [
+        "menu-type",
+        "menu-modes",
+        "suggested",
+        "affordances",
+        "more"
+      ],
+      "modes": [
+        {
+          "mode": "chat",
+          "name": "Chat",
+          "pressed": "true",
+          "tag": "BUTTON"
+        },
+        {
+          "mode": "better",
+          "name": "Better UI",
+          "pressed": "false",
+          "tag": "BUTTON"
+        }
+      ],
+      "suggested": [
+        {
+          "text": "✦Sort these by due date, soonest first✨ (Better UI)",
+          "mode": "better"
+        },
+        {
+          "text": "✦Set the status to Doing💬 (Chat)",
+          "mode": "chat"
+        },
+        {
+          "text": "✦Make “Tasks” easier to read at a glance✨ (Better UI)",
+          "mode": "better"
+        }
+      ],
+      "acts": [
+        "Mark it done",
+        "Set the status …",
+        "Change the task …",
+        "Archive the task"
+      ],
+      "more": true,
+      "rest": [
+        "ask-typed",
+        "suggested-0",
+        "suggested-1",
+        "suggested-2",
+        "more"
+      ],
+      "heading": null,
+      "box": {
+        "top": 221,
+        "left": 272,
+        "right": 572,
+        "bottom": 641,
+        "width": 300
+      },
+      "ok": true
+    },
+    "theTwoWaysAreButtonsWithNamesUnderTheField": {
+      "modes": [
+        {
+          "mode": "chat",
+          "name": "Chat",
+          "pressed": "true",
+          "tag": "BUTTON"
+        },
+        {
+          "mode": "better",
+          "name": "Better UI",
+          "pressed": "false",
+          "tag": "BUTTON"
+        }
+      ],
+      "order": [
+        "menu-type",
+        "menu-modes",
+        "suggested",
+        "affordances",
+        "more"
+      ],
+      "ok": true
+    },
+    "suggestedFillsWithoutMovingTheMenusTop": {
+      "first": {
+        "box": {
+          "top": 221,
+          "left": 272,
+          "right": 572,
+          "bottom": 641,
+          "width": 300
+        },
+        "suggested": [
+          {
+            "text": "✦Sort these by due date, soonest first✨ (Better UI)",
+            "mode": "better"
+          },
+          {
+            "text": "✦Set the status to Doing💬 (Chat)",
+            "mode": "chat"
+          },
+          {
+            "text": "✦Make “Tasks” easier to read at a glance✨ (Better UI)",
+            "mode": "better"
+          }
+        ]
+      },
+      "later": {
+        "box": {
+          "top": 221,
+          "left": 272,
+          "right": 572,
+          "bottom": 641,
+          "width": 300
+        },
+        "suggested": [
+          {
+            "text": "✦Mark “Write the brief” done💬 (Chat)",
+            "mode": "chat"
+          },
+          {
+            "text": "✦Set the status to Doing💬 (Chat)",
+            "mode": "chat"
+          },
+          {
+            "text": "✦Make “Tasks” easier to read at a glance✨ (Better UI)",
+            "mode": "better"
+          }
+        ]
+      },
+      "ok": true
+    },
+    "suggestedSaysWhatTheRowsDoNot": {
+      "rows": [
+        "mark it done",
+        "set the status",
+        "change the task",
+        "archive the task",
+        "leave this one alone",
+        "merge into another task",
+        "remove the task"
+      ],
+      "suggested": [
+        "mark “write the brief” done",
+        "set the status to doing",
+        "make “tasks” easier to read at a glance"
+      ],
+      "between": [],
+      "observationsShown": false,
+      "ok": true
+    },
+    "moreRevealsTheRest": {
+      "actsBefore": [
+        "Mark it done",
+        "Set the status …",
+        "Change the task …",
+        "Archive the task"
+      ],
+      "actsAfter": [
+        "Mark it done",
+        "Set the status …",
+        "Change the task …",
+        "Archive the task",
+        "Leave this one alone",
+        "Merge into another task …",
+        "Remove the task"
+      ],
+      "restBefore": [
+        "ask-typed",
+        "suggested-0",
+        "suggested-1",
+        "suggested-2",
+        "more"
+      ],
+      "rest": [
+        "ask-typed",
+        "suggested-0",
+        "suggested-1",
+        "suggested-2",
+        "open",
+        "open-in-a-new-tab",
+        "copy-link",
+        "in-the-scene",
+        "notify-me",
+        "other-ways",
+        "ai-open:the-board",
+        "ai-panel",
+        "ai-ask"
+      ],
+      "ok": true
+    },
+    "theMenuOffersBetterUiOnTheHeadingATasksPageAndHome": {
+      "heading": [
+        {
+          "mode": "chat",
+          "name": "Chat",
+          "pressed": "true",
+          "tag": "BUTTON"
+        },
+        {
+          "mode": "better",
+          "name": "Better UI",
+          "pressed": "false",
+          "tag": "BUTTON"
+        }
+      ],
+      "record": [
+        {
+          "mode": "chat",
+          "name": "Chat",
+          "pressed": "true",
+          "tag": "BUTTON"
+        },
+        {
+          "mode": "better",
+          "name": "Better UI",
+          "pressed": "false",
+          "tag": "BUTTON"
+        }
+      ],
+      "home": [
+        {
+          "mode": "chat",
+          "name": "Chat",
+          "pressed": "true",
+          "tag": "BUTTON"
+        },
+        {
+          "mode": "better",
+          "name": "Better UI",
+          "pressed": "false",
+          "tag": "BUTTON"
+        }
+      ],
+      "homeBody": [
+        {
+          "mode": "chat",
+          "name": "Chat",
+          "pressed": "true",
+          "tag": "BUTTON"
+        },
+        {
+          "mode": "better",
+          "name": "Better UI",
+          "pressed": "false",
+          "tag": "BUTTON"
+        }
+      ],
+      "card": "Change how “Home” looks\n\n×\n\nThis changes how Home looks for everyone in this app.\n\nAbout: Home\n\nMake it easier to read\nPoint at a part…\nTell Graview what to change\nSend",
+      "ok": true
+    },
+    "theLitWayFollowsTheFastSlotOnTypedWords": {
+      "recordsLit": "chat",
+      "lookLit": "better",
+      "recordsWent": {
+        "quickAsk": true,
+        "card": false
+      },
+      "ok": true
+    },
+    "aSettingsDraftLandsInSecondsWithoutTheAgentKeptAndUndone": {
+      "took": 126,
+      "said": "A task row gets a look of its own: a title, a badge and its due.",
+      "clear": {
+        "panel": {
+          "left": 908,
+          "right": 1280,
+          "top": 48,
+          "bottom": 900
+        },
+        "part": {
+          "left": 74,
+          "right": 834
+        },
+        "clear": true,
+        "side": true,
+        "sheet": false,
+        "roomBelow": false
+      },
+      "agentAsked": 0,
+      "during": {
+        "drafts": 1,
+        "applied": 0
+      },
+      "kept": {
+        "applied": 1,
+        "row": [
+          {
+            "title": "{label}"
+          },
+          {
+            "badge": "{status}"
+          },
+          {
+            "field": "due",
+            "as": "date",
+            "label": "Due"
+          }
+        ]
+      },
+      "back": {
+        "undone": 1,
+        "row": null
+      },
+      "ok": true
+    },
+    "thePanelOpensBesideThePartAndItsStepsShowAsItWorks": {
+      "seen": [
+        {
+          "streaming": null
+        },
+        {
+          "streaming": null
+        },
+        {
+          "streaming": null
+        },
+        {
+          "streaming": null
+        },
+        {
+          "streaming": null
+        },
+        {
+          "streaming": "Tasks are cards now, side by side, each with its status and date."
+        },
+        {
+          "streaming": "Tasks are cards now, side by side, each with its status and date."
+        },
+        {
+          "streaming": "Tasks are cards now, side by side, each with its status and date — writing it, 6 lines so far"
+        },
+        {
+          "streaming": "Tasks are cards now, side by side, each with its status and date — writing it, 9 lines so far"
+        },
+        {
+          "streaming": "Tasks are cards now, side by side, each with its status and date — writing it, 9 lines so far"
+        },
+        {
+          "streaming": null
+        },
+        {
+          "streaming": null
+        },
+        {
+          "streaming": null
+        },
+        {
+          "streaming": null
+        },
+        {
+          "streaming": null
+        },
+        {
+          "streaming": null
+        },
+        {
+          "streaming": "Tasks are cards now, side by side, each with its status and date."
+        },
+        {
+          "streaming": "Tasks are cards now, side by side, each with its status and date."
+        },
+        {
+          "streaming": "Tasks are cards now, side by side, each with its status and date — writing it, 8 lines so far"
+        },
+        {
+          "streaming": "Tasks are cards now, side by side, each with its status and date — writing it, 8 lines so far"
+        },
+        {
+          "streaming": "Tasks are cards now, side by side, each with its status and date — writing it, 8 lines so far"
+        },
+        {
+          "streaming": null
+        },
+        {
+          "streaming": null
+        }
+      ],
+      "opened": {
+        "panel": {
+          "left": 908,
+          "right": 1280,
+          "top": 48,
+          "bottom": 900
+        },
+        "part": {
+          "left": 74,
+          "right": 834
+        },
+        "clear": true,
+        "side": true,
+        "sheet": false,
+        "roomBelow": false
+      },
+      "steps": [
+        "Looking at Tasks",
+        "Drafting: Tasks are cards now, side by side, each with its status and date",
+        "Check: dates lost on 6 tasks, a control that doesn't work — fixing",
+        "Drafting: Tasks are cards now, side by side, each with its status and date",
+        "Check: nothing lost — it's on the page"
+      ],
+      "counted": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "times": [
+        "0:00",
+        "0:01",
+        "0:02",
+        "0:03"
+      ],
+      "ok": true
+    },
+    "theAgentsWordsShowAsTheModelWritesThem": {
+      "streamed": [
+        "Tasks are cards now, side by side, each with its status and date.",
+        "Tasks are cards now, side by side, each with its status and date — writing it, 6 lines so far",
+        "Tasks are cards now, side by side, each with its status and date — writing it, 9 lines so far",
+        "Tasks are cards now, side by side, each with its status and date — writing it, 8 lines so far"
+      ],
+      "ok": true
+    },
+    "aCheckFindingIsFedBackAndTheNextDraftFixesIt": {
+      "broken": 0,
+      "fedBack": [
+        "A record no longer says what it said: “Sep 3, 2026” on “Write the brief”, “Done: no” on “Write the brief”, “Todo” on “Write the brief”, “Sep 5, 2026” on “Book the hall” and 4 more. Show on each record what the page showed on it (its status, its dates, its counts), in words.",
+        "“Write the brief”, “Book the hall”, “Print the flyers” can no longer be marked as the page let a person mark them: give each tasks a press bound to “finish” or “reopen”, e.g. <button data-act=\"finish\" data-record=\"t1\">…</button>."
+      ],
+      "cards": [
+        "Write the brief Todo Sep 3, 2026 Done: no Done",
+        "Book the hall Doing Sep 5, 2026 Done: no Done",
+        "Print the flyers Doing Done: no Done"
+      ],
+      "talk": [
+        "person: make the tasks cards side by side",
+        "graview: Tasks are cards now, side by side, each with its status and date. Pressing each control checked it: Mark it done works on 3 tasks and 3 open their pages."
+      ],
+      "changed": "Tasks now show side by side, three to a line and in bigger type.",
+      "ok": true
+    },
+    "stopPutsThePageBackAtOnce": {
+      "back": 41,
+      "left": {
+        "region": false,
+        "cover": false,
+        "said": "Stopped. The page is as it was."
+      },
+      "ok": true
+    },
+    "keepMakesItThePageAndOneUndoTakesItAway": {
+      "before": {
+        "region": false,
+        "pressed": "true"
+      },
+      "kept": {
+        "listed": 1,
+        "region": true
+      },
+      "undone": {
+        "listed": 0,
+        "region": false
+      },
+      "ok": true
+    },
+    "aFollowUpTurnRevisesTheKeptDesign": {
+      "asked": {
+        "current": true,
+        "sameAsKept": true,
+        "people": 5
+      },
+      "meta": "11px",
+      "talk": [
+        "make the dates smaller",
+        "The dates are smaller now. Pressing each control checked it: Mark it done works on 3 tasks and 3 open their pages."
+      ],
+      "ok": true
+    },
+    "aBetterUiSuggestionOpensThePanelWithADraft": {
+      "label": "✦Sort these by due date, soonest first✨ (Better UI)",
+      "first": "Sort these by due date, soonest first",
+      "ok": true
+    },
+    "onAPhoneThePanelIsASheetBelowThePage": {
+      "order": [
+        "menu-type",
+        "menu-modes",
+        "suggested",
+        "affordances",
+        "more"
+      ],
+      "sheet": {
+        "panel": {
+          "left": 0,
+          "right": 390,
+          "top": 597,
+          "bottom": 844
+        },
+        "part": {
+          "left": 20,
+          "right": 370
+        },
+        "clear": false,
+        "side": false,
+        "sheet": true,
+        "roomBelow": true
+      },
+      "ok": true
+    },
+    "thePanelSpeaksPlainly": {
+      "words": "Change how “Tasks” looks\n\n×\n\nThis changes how Tasks looks for everyone in this app.\n\nAbout: Tasks\n\nshow the due date on each row\n✓\nLooking at how Tasks is set up\n✓\nChanged its settings — it's on the page\nDone: A task row gets a look of its own: a title, a badge and its due.\nUndone. The page is as it was.\nTell Graview what to change\nSend | Change how “Tasks” looks\n\n×\n\nThis changes how Tasks looks for everyone in this app.\n\nAbout: Tasks\n\nmake the tasks cards side by side\n✓\nLooking at Tasks\n✓\nDrafting: Tasks are cards now, side by side, each with its status and date\n!\nCheck: dates lost on 6 tasks, a control that doesn't work — fixing\n✓\nDrafting: Tasks are cards now, side by side, each with its status and date\n✓\nCheck: nothing lost — it's on the page\nTasks are cards now, side by side, each with its status and date. Pressing each control checked it: Mark it done works on 3 tasks and 3 open their pages.\n\nTasks now show side by side, three to a line and in bigger type.\n\nBefore\nAfter\nKeep\nDiscard\nTell Graview what to change\nSend",
+      "ok": true
+    },
+    "thePanelIsPartOfThePageAtEveryWidthInLightAndDark": {
+      "seen": [
+        {
+          "width": 2000,
+          "colorScheme": "light",
+          "dock": "side",
+          "bar": {
+            "left": 0,
+            "right": 2000,
+            "bottom": 48
+          },
+          "panel": {
+            "left": 1628,
+            "right": 2000,
+            "top": 48,
+            "bottom": 1000
+          },
+          "page": {
+            "left": 434,
+            "right": 1194
+          },
+          "height": 1000,
+          "sideways": false,
+          "radius": "0px",
+          "background": "rgb(255, 255, 255)",
+          "fits": true
+        },
+        {
+          "width": 2000,
+          "colorScheme": "dark",
+          "dock": "side",
+          "bar": {
+            "left": 0,
+            "right": 2000,
+            "bottom": 48
+          },
+          "panel": {
+            "left": 1628,
+            "right": 2000,
+            "top": 48,
+            "bottom": 1000
+          },
+          "page": {
+            "left": 434,
+            "right": 1194
+          },
+          "height": 1000,
+          "sideways": false,
+          "radius": "0px",
+          "background": "rgba(19, 27, 52, 0.96)",
+          "fits": true
+        },
+        {
+          "width": 1440,
+          "colorScheme": "light",
+          "dock": "side",
+          "bar": {
+            "left": 0,
+            "right": 1440,
+            "bottom": 48
+          },
+          "panel": {
+            "left": 1068,
+            "right": 1440,
+            "top": 48,
+            "bottom": 1000
+          },
+          "page": {
+            "left": 154,
+            "right": 914
+          },
+          "height": 1000,
+          "sideways": false,
+          "radius": "0px",
+          "background": "rgb(255, 255, 255)",
+          "fits": true
+        },
+        {
+          "width": 1440,
+          "colorScheme": "dark",
+          "dock": "side",
+          "bar": {
+            "left": 0,
+            "right": 1440,
+            "bottom": 48
+          },
+          "panel": {
+            "left": 1068,
+            "right": 1440,
+            "top": 48,
+            "bottom": 1000
+          },
+          "page": {
+            "left": 154,
+            "right": 914
+          },
+          "height": 1000,
+          "sideways": false,
+          "radius": "0px",
+          "background": "rgba(19, 27, 52, 0.96)",
+          "fits": true
+        },
+        {
+          "width": 1024,
+          "colorScheme": "light",
+          "dock": "drawer",
+          "bar": {
+            "left": 0,
+            "right": 1024,
+            "bottom": 48
+          },
+          "panel": {
+            "left": 652,
+            "right": 1024,
+            "top": 48,
+            "bottom": 1000
+          },
+          "page": {
+            "left": 132,
+            "right": 892
+          },
+          "height": 1000,
+          "sideways": false,
+          "radius": "0px",
+          "background": "rgb(255, 255, 255)",
+          "fits": true
+        },
+        {
+          "width": 1024,
+          "colorScheme": "dark",
+          "dock": "drawer",
+          "bar": {
+            "left": 0,
+            "right": 1024,
+            "bottom": 48
+          },
+          "panel": {
+            "left": 652,
+            "right": 1024,
+            "top": 48,
+            "bottom": 1000
+          },
+          "page": {
+            "left": 132,
+            "right": 892
+          },
+          "height": 1000,
+          "sideways": false,
+          "radius": "0px",
+          "background": "rgba(19, 27, 52, 0.96)",
+          "fits": true
+        },
+        {
+          "width": 390,
+          "colorScheme": "light",
+          "dock": "sheet",
+          "bar": {
+            "left": 0,
+            "right": 390,
+            "bottom": 48
+          },
+          "panel": {
+            "left": 0,
+            "right": 390,
+            "top": 597,
+            "bottom": 844
+          },
+          "page": {
+            "left": 20,
+            "right": 370
+          },
+          "height": 844,
+          "sideways": false,
+          "radius": "14px",
+          "background": "rgb(255, 255, 255)",
+          "fits": true
+        },
+        {
+          "width": 390,
+          "colorScheme": "dark",
+          "dock": "sheet",
+          "bar": {
+            "left": 0,
+            "right": 390,
+            "bottom": 48
+          },
+          "panel": {
+            "left": 0,
+            "right": 390,
+            "top": 597,
+            "bottom": 844
+          },
+          "page": {
+            "left": 20,
+            "right": 370
+          },
+          "height": 844,
+          "sideways": false,
+          "radius": "14px",
+          "background": "rgba(19, 27, 52, 0.96)",
+          "fits": true
+        }
+      ],
+      "ok": true
+    },
+    "thePersonsWordsStayAsTypedAndThePartIsNamedBesideThem": {
+      "before": "About: Tasks",
+      "about": "About: Doing",
+      "said": [
+        "this is ugly and not creative enough"
+      ],
+      "told": {
+        "about": "Doing",
+        "person": [
+          "this is ugly and not creative enough"
+        ]
+      },
+      "ok": true
+    },
+    "aDraftWithACheckboxBoundToNothingIsNeverShown": {
+      "seenCheckbox": 0,
+      "fedBack": [
+        "“Write the brief”, “Book the hall”, “Print the flyers” can no longer be marked as the page let a person mark them: give each tasks a press bound to “finish” or “reopen”, e.g. <button data-act=\"finish\" data-record=\"t1\">…</button>."
+      ],
+      "actsTold": [
+        "set-status",
+        "assign",
+        "finish",
+        "reopen",
+        "edit-task",
+        "remove-task",
+        "archive-task",
+        "unarchive-task",
+        "merge-task",
+        "leave-alone-task",
+        "allow-tidying-task",
+        "disconnect-task-assigned-to"
+      ],
+      "buttons": [
+        "finish:t1",
+        "finish:t2",
+        "finish:t3"
+      ],
+      "ok": true
+    },
+    "whatAControlDoesIsSaidOnlyAsThePressCheckFoundIt": {
+      "reply": "Pressing each control checked it: Mark it done works on 3 tasks and 3 open their pages.",
+      "ok": true
+    },
+    "aKeptRedesignFinishesATaskAndUndoPutsItBack": {
+      "before": false,
+      "after": true,
+      "batches": 3,
+      "undone": false,
+      "ok": true
+    },
+    "itDoesntWorkMakesGraviewPressEveryControl": {
+      "steps": [
+        "Pressing every control on the page",
+        "Check: every control works",
+        "Looking at Tasks",
+        "Drafting: Tasks are cards now, side by side, each with its status and date",
+        "Check: 3 tasks missing — fixing",
+        "Drafting: Tasks are cards now, side by side, each with its status and date",
+        "Check: nothing lost — it's on the page"
+      ],
+      "said": [
+        "I pressed every control. Pressing each control checked it: Mark it done works on 3 tasks and 3 open their pages.",
+        "Tasks are cards now, side by side, each with its status and date. Pressing each control checked it: Mark it done works on 3 tasks and 3 open their pages."
+      ],
+      "told": [
+        "“Write the brief”: “Write the brief” opens the record \"t1\".",
+        "“Done”: “Done” asks for “finish”: “Mark it done: Write the brief”.",
+        "“Book the hall”: “Book the hall” opens the record \"t2\"."
+      ],
+      "ok": true
+    },
+    "theConversationsFirstMessageIsWhollyVisible": {
+      "first": {
+        "listTop": 183,
+        "top": 183,
+        "bottom": 217,
+        "listBottom": 749,
+        "headBottom": 173
+      },
+      "ok": true
+    },
+    "aPressThatDrawsNothingNewIsFedBackAndTheNextDraftShowsIt": {
+      "fedBack": [
+        "“Mark done”: Pressed on “Write the brief”, it lands, and the design draws “Write the brief” just as before it: show what it changed — its words or its control (a finished task says so and offers the act that takes it back)."
+      ],
+      "buttons": [
+        "Done",
+        "Done",
+        "Done"
+      ],
+      "ok": true
+    },
+    "aPressThatChangesNothingWhereItStandsIsFedBackNamingTheActThatWould": {
+      "fedBack": [
+        "“Done”: On “Print the flyers” it asks for “finish”, which changes nothing there: it is so already. Bind its press there to “reopen” instead, as the page did, so a person can take it back."
+      ],
+      "buttons": [
+        "finish:t1",
+        "finish:t2",
+        "reopen:t3"
+      ],
+      "ok": true
+    },
+    "aFinishFromAKeptRedesignIsStillDoneAfterAReload": {
+      "overlaid": true,
+      "rowBefore": "Write the briefTodoSep 3, 2026Done: noDone",
+      "rowAfter": "Write the briefTodoSep 3, 2026Done: yesOpen again",
+      "reloaded": true,
+      "ok": true
+    },
+    "aSeatThatMayNotChangeTheAppIsNotOffered": {
+      "modes": [
+        {
+          "mode": "chat",
+          "name": "Chat",
+          "pressed": "true",
+          "tag": "BUTTON"
+        }
+      ],
+      "ok": true
+    },
+    "otherWaysOpensByTheKeyboardWithAiOff": {
+      "reached": true,
+      "options": [
+        "As it is now",
+        "The board",
+        "In order of due",
+        "Cards",
+        "Rows by status"
+      ],
+      "checked": "The board",
+      "focusOn": "true",
+      "ok": true
+    },
+    "everyOptionIsDrawnAheadInRealDataUnderThePagesHeading": {
+      "options": [
+        "As it is now",
+        "The board",
+        "In order of due",
+        "Cards",
+        "Rows by status"
+      ],
+      "panes": [
+        {
+          "shown": true,
+          "hasRecords": true
+        },
+        {
+          "shown": false,
+          "hasRecords": true
+        },
+        {
+          "shown": false,
+          "hasRecords": true
+        },
+        {
+          "shown": false,
+          "hasRecords": true
+        }
+      ],
+      "titleVisible": true,
+      "rowsVisible": 0,
+      "ok": true
+    },
+    "flippingBetweenOptionsIsInstant": {
+      "times": [
+        {
+          "key": "As it is now",
+          "ms": 17,
+          "inPlaceBeforeThePaint": true
+        },
+        {
+          "key": "The board",
+          "ms": 17.1,
+          "inPlaceBeforeThePaint": true
+        },
+        {
+          "key": "In order of due",
+          "ms": 16.8,
+          "inPlaceBeforeThePaint": true
+        },
+        {
+          "key": "Cards",
+          "ms": 16,
+          "inPlaceBeforeThePaint": true
+        },
+        {
+          "key": "Rows by status",
+          "ms": 17.5,
+          "inPlaceBeforeThePaint": true
+        },
+        {
+          "key": "As it is now",
+          "ms": 16.2,
+          "inPlaceBeforeThePaint": true
+        },
+        {
+          "key": "The board",
+          "ms": 17,
+          "inPlaceBeforeThePaint": true
+        },
+        {
+          "key": "In order of due",
+          "ms": 17,
+          "inPlaceBeforeThePaint": true
+        },
+        {
+          "key": "Cards",
+          "ms": 16.3,
+          "inPlaceBeforeThePaint": true
+        },
+        {
+          "key": "Rows by status",
+          "ms": 16.8,
+          "inPlaceBeforeThePaint": true
+        }
+      ],
+      "slowest": 17.5,
+      "ok": true
+    },
+    "nothingIsWrittenWhileFlipping": {
+      "before": {
+        "applied": 0,
+        "drafts": 0,
+        "log": 0
+      },
+      "after": {
+        "applied": 0,
+        "drafts": 0,
+        "log": 0
+      },
+      "ok": true
+    },
+    "asItIsNowPutsThePageBackAtOnce": {
+      "rowsVisible": 3,
+      "shown": "__now__",
+      "ok": true
+    },
+    "thePersonReadsPlainWordsAndOneFilledButton": {
+      "bar": "The board\n\nNothing changes until you keep one. Everyone in this app sees the one you keep.\n\nAs it is now\nThe board\nIn order of due\nCards\nRows by status\nKeep\nClose",
+      "filled": [
+        "Keep"
+      ],
+      "ok": true
+    },
+    "keepMakesItTheListWithItsHeadingItsFormAndItsWayToTheList": {
+      "keptOption": "Cards",
+      "opens": "Every task",
+      "applied": 1,
+      "title": "Tasks",
+      "path": "/better/tasks",
+      "stage": false,
+      "hasRecords": true,
+      "toList": "/better/tasks?drawn=built-in",
+      "said": "Tasks now shows as cards.",
+      "ok": true
+    },
+    "oneUndoTakesAllOfItBack": {
+      "rowsVisible": 3,
+      "focus": "section-close",
+      "ok": true
+    },
+    "aChoiceRanksTheNextOffer": {
+      "first": [
+        "As it is now",
+        "The board",
+        "In order of due",
+        "Cards",
+        "Rows by status"
+      ],
+      "next": [
+        "As it is now",
+        "Cards",
+        "The board",
+        "In order of due",
+        "Rows by status"
+      ],
+      "opensOn": "Cards",
+      "ok": true
+    },
+    "aPlaceChangesWhatDrawsItAndKeepsItsAddress": {
+      "options": [
+        "As it is now",
+        "In order of due",
+        "Cards",
+        "Rows by status"
+      ],
+      "kept": {
+        "name": "blocks",
+        "count": 1,
+        "path": "/better/places/the-board",
+        "title": "The board"
+      },
+      "ok": true
+    },
+    "aHostsOptionJoinsAfterTheFirstDrawAndHearsTheChoice": {
+      "stayed": true,
+      "heard": [
+        {
+          "kept": {
+            "key": "host:others-kept",
+            "kind": "task",
+            "shape": "cards",
+            "from": "host",
+            "hostId": "others-kept",
+            "at": "2026-11-30T05:46:10.813Z"
+          },
+          "offered": [
+            "place:The board",
+            "order:[\"blocks\",{},[{\"list\":\"all('task')\",\"as\":\"row\",\"sort\":\"due\",\"empty\":\"Nothing here yet.\"}]]",
+            "cards:[\"blocks\",{},[{\"list\":\"all('task')\",\"as\":\"card\",\"empty\":\"Nothing here yet.\"}]]",
+            "host:others-kept"
+          ],
+          "undone": false
+        }
+      ],
+      "ok": true
+    },
+    "aReaderIsOfferedNoOtherWays": {
+      "rows": [
+        "open-in-a-new-tab",
+        "copy-link",
+        "in-the-scene",
+        "find",
+        "export-csv",
+        "notify-me"
+      ],
+      "ok": true
+    },
+    "onAPhoneTheSwitchFitsAndTheKeyboardStaysOnIt": {
+      "sideways": false,
+      "barFits": true,
+      "barOver": 248,
+      "onRadio": true,
+      "shownWidth": 350,
+      "ok": true
+    },
+    "aListDrawnAsTheAppDrawsItIsOfferedNoOtherWays": {
+      "rows": [
+        "open-in-a-new-tab",
+        "copy-link",
+        "in-the-scene",
+        "find",
+        "export-csv",
+        "notify-me"
+      ],
+      "ok": true
+    },
+    "aKeptOptionStillNarrowsByTheAddress": {
+      "steps": {
+        "found": {
+          "place": false,
+          "listed": 1
+        },
+        "archived": {
+          "place": false
+        },
+        "filtered": {
+          "place": false,
+          "listed": 2
+        },
+        "plain": {
+          "place": true
+        }
+      },
+      "ok": true
+    },
+    "fromAnotherPlaceTheWayToTheListIsTheList": {
+      "toList": "/better/tasks?drawn=built-in",
+      "ok": true
+    },
+    "aKeptBoardAtAFilterIsThePageItsRowIsOfferedAndItsLinkKeepsTheFilter": {
+      "place": true,
+      "said": "Only those where status is doing. Show all",
+      "link": "/better/tasks?drawn=built-in&filter=status%3Adoing",
+      "offered": true,
+      "ok": true
+    },
+    "aFilterAPlaceCannotHonorIsSaidPlainly": {
+      "nonsense": {
+        "narrowed": null,
+        "dropped": "This link asked for filter nonsense, which tasks cannot be arranged by; the rest is shown."
+      },
+      "ok": true
+    },
+    "aFilteredAddressOnAKeptBoardOffersOnlyWhatItWouldDraw": {
+      "offeredWhereNoneIsKept": false,
+      "options": [
+        "As it is now",
+        "Calendar by due"
+      ],
+      "checked": "Calendar by due",
+      "panes": [
+        {
+          "key": "calendar:[\"calendar\",{\"task\":{\"start\":\"due\",\"done\":\"done\"}},\"month\"]",
+          "doing": true,
+          "todo": false
+        }
+      ],
+      "kept": {
+        "place": true,
+        "doing": true,
+        "todo": false,
+        "opens": "Tasks by month"
+      },
+      "ok": true
+    },
+    "anOldKeepIsNotFoundBySearchAndStaysAtItsAddress": {
+      "title": "Every task",
+      "found": false,
+      "drawn": {
+        "title": "Every task",
+        "records": true,
+        "said": "Every task"
+      },
+      "ok": true
+    },
+    "aPersonWhoMayNoLongerChangeTheAppIsOfferedNoUndo": {
+      "undo": false,
+      "close": true,
+      "undone": 0,
+      "focus": "BUTTON",
+      "ok": true
+    },
+    "escapeDuringKeepLeavesTheChangeWithItsUndo": {
+      "during": true,
+      "undone": 1,
+      "ok": true
+    },
+    "aPersonWhoMayNoLongerChangeTheAppHasTheSwitchTaken": {
+      "gone": true,
+      "left": {
+        "stage": false,
+        "applied": 0,
+        "focus": "H2"
+      },
+      "ok": true
+    },
+    "underMemoryRoutingLeavingThePageClosesTheSwitch": {
+      "gone": true,
+      "addressStayed": true,
+      "stage": false,
+      "ok": true
+    },
+    "oneEscapeClosesTheMenuOverTheSwitchAndNotTheSwitch": {
+      "stayed": true,
+      "gone": true,
+      "ok": true
+    },
+    "theKeyboardGoesBackToTheRowOnEscapeAndOnClose": {
+      "byEscape": true,
+      "byClose": true,
+      "ok": true
+    },
+    "flippingFastAsItOpensSettlesOnTheLastPressed": {
+      "checked": "order:[\"blocks\",{},[{\"list\":\"all('task')\",\"as\":\"row\",\"sort\":\"due\",\"empty\":\"Nothing here yet.\"}]]",
+      "stage": "order:[\"blocks\",{},[{\"list\":\"all('task')\",\"as\":\"row\",\"sort\":\"due\",\"empty\":\"Nothing here yet.\"}]]",
+      "shownPanes": [
+        "order:[\"blocks\",{},[{\"list\":\"all('task')\",\"as\":\"row\",\"sort\":\"due\",\"empty\":\"Nothing here yet.\"}]]"
+      ],
+      "focusOn": "true",
+      "ok": true
+    },
+    "aListADesignReplacesIsOfferedNoOtherWays": {
+      "rows": [
+        "open-in-a-new-tab",
+        "copy-link",
+        "in-the-scene",
+        "find",
+        "export-csv",
+        "notify-me"
+      ],
+      "ok": true
+    },
+    "aPlaceUnderADesignIsStillOfferedAndKeepsThroughTheDevHost": {
+      "options": [
+        "As it is now",
+        "Board by day",
+        "Cards",
+        "Rows by day"
+      ],
+      "was": {
+        "flows": false,
+        "title": "The month",
+        "path": "/places/the-month"
+      },
+      "kept": {
+        "flows": true,
+        "title": "The month",
+        "path": "/places/the-month"
+      },
+      "said": "The month now shows as cards.",
+      "back": {
+        "flows": false,
+        "title": "The month",
+        "path": "/places/the-month"
+      },
+      "ok": true
+    },
+    "aListNoDesignReplacesOpensAsItsOptionThroughTheDevHost": {
+      "options": [
+        "As it is now",
+        "Board by status",
+        "Cards",
+        "Rows by status"
+      ],
+      "before": {
+        "title": "People",
+        "lens": false
+      },
+      "kept": {
+        "title": "People",
+        "toList": "/people?drawn=built-in",
+        "path": "/people"
+      },
+      "ok": true
+    }
+  },
+  "pageErrors": [],
+  "passed": true,
+  "timing": {
+    "wall": 125,
+    "cpu": 51.6,
+    "serverStartup": 0,
+    "servers": [
+      {
+        "name": "todo",
+        "port": 6003,
+        "ms": 173,
+        "borrowed": true
+      }
+    ],
+    "beforeFirstBrowser": 933,
+    "browsers": 1,
+    "browserLaunch": 150,
+    "fixedWaits": 22580,
+    "fixedWaitCount": 82,
+    "fixedWaitSites": [
+      {
+        "at": "verify-page-better.mjs:1458",
+        "ms": 3500,
+        "count": 14
+      },
+      {
+        "at": "verify-page-better.mjs:731",
+        "ms": 3300,
+        "count": 22
+      },
+      {
+        "at": "verify-page-better.mjs:937",
+        "ms": 2400,
+        "count": 8
+      },
+      {
+        "at": "verify-page-better.mjs:494",
+        "ms": 1400,
+        "count": 2
+      },
+      {
+        "at": "verify-page-better.mjs:1439",
+        "ms": 1200,
+        "count": 4
+      },
+      {
+        "at": "verify-page-better.mjs:567",
+        "ms": 900,
+        "count": 1
+      },
+      {
+        "at": "verify-page-better.mjs:1725",
+        "ms": 900,
+        "count": 3
+      },
+      {
+        "at": "verify-page-better.mjs:799",
+        "ms": 800,
+        "count": 1
+      },
+      {
+        "at": "verify-page-better.mjs:1505",
+        "ms": 800,
+        "count": 1
+      },
+      {
+        "at": "verify-page-better.mjs:1537",
+        "ms": 800,
+        "count": 1
+      },
+      {
+        "at": "verify-page-better.mjs:1554",
+        "ms": 800,
+        "count": 1
+      },
+      {
+        "at": "verify-page-better.mjs:1661",
+        "ms": 800,
+        "count": 1
+      }
+    ],
+    "settledWaits": 0,
+    "settledWaitCount": 0,
+    "settledWaitSites": [],
+    "worker": 1
+  }
+}

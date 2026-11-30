@@ -12,7 +12,7 @@ import { createSchema, type AnySchema } from "../schema/schema.js";
 import { defineNode, labelOf, withArticle } from "../schema/define-node.js";
 import type { AnyNodeDefinition } from "../schema/types.js";
 import { excerpt } from "../excerpt.js";
-import { EDIT_MESSAGE, LONGEST_MESSAGE, MESSAGE_KIND, POST_MESSAGE, REMOVE_MESSAGE, ROOM_ACTS, type AppRooms, type MessageRecord, type RoomDeclaration } from "./shape.js";
+import { AI_ROOM_ACTS, ASKS_ROOM, DESIGN_ROOM, EDIT_MESSAGE, FRAMEWORK_ROOMS, isFrameworkRoom, KEEP_AI_TURN, LONGEST_MESSAGE, MESSAGE_KIND, POST_MESSAGE, REMOVE_MESSAGE, ROOM_ACTS, SETTLE_AI_TURN, SHARE_CONVERSATION, type AppRooms, type MessageRecord, type RoomDeclaration } from "./shape.js";
 
 /*
  * AN APP WITH ROOMS IS GIVEN WHAT THEY NEED, from the declaration alone
@@ -22,6 +22,13 @@ import { EDIT_MESSAGE, LONGEST_MESSAGE, MESSAGE_KIND, POST_MESSAGE, REMOVE_MESSA
  * a sight for each room's messages. `defineApp` folds them in, and so does
  * a compiled document, so every host that opens the app opens it with
  * them; `toDocument` gives the declaration back without them.
+ *
+ * EVERY APP KEEPS ITS CONVERSATIONS WITH THE AI THE SAME WAY (Graview HQ
+ * feature:f-conversations-in-the-graph): the kind is folded into an app
+ * that declares no room too, with the framework's own rooms (`~asks`,
+ * `~design`), the three acts that keep a finished turn, settle what became
+ * of it and share the conversation, and a sight that shows a conversation
+ * to whoever asked it alone until they share it.
  */
 
 /** The framework's own kinds, by definition: they stand on no page, list, district or export of the app's (`isPlaceless`). */
@@ -49,7 +56,7 @@ export function unfoldedApp<A extends object>(app: A): A {
   const held = UNFOLDED.get(app) as A | undefined;
   if (held) return held;
   const folded = app as unknown as GraviewApp<AnySchema>;
-  if (!folded.rooms || !folded.schema?.definitions?.some(isPlaceless)) return app;
+  if (!folded.schema?.definitions?.some(isPlaceless)) return app;
   const schema = createSchema(folded.schema.definitions.filter((definition) => !isPlaceless(definition)) as never, (folded.schema as { readonly computed?: never }).computed);
   const made = folded.policy && folded.policy.grants.every((grant) => FRAMEWORK.has(grant)) && (folded.policy.sees ?? []).every((sight) => FRAMEWORK.has(sight));
   const policy = folded.policy && !made ? { ...folded.policy, grants: folded.policy.grants.filter((grant) => !FRAMEWORK.has(grant)), ...(folded.policy.sees ? { sees: folded.policy.sees.filter((sight) => !FRAMEWORK.has(sight)) } : {}) } : undefined;
@@ -83,9 +90,9 @@ export const roomsOfSchema = (schema: AnySchema): AppRooms | undefined => {
 
 /** The framework's message kind, for these rooms. */
 export function messageKind(rooms: AppRooms): AnyNodeDefinition {
-  const ids = Object.keys(rooms) as [string, ...string[]];
+  const ids = [...Object.keys(rooms), ...FRAMEWORK_ROOMS] as unknown as [string, ...string[]];
   const definition = defineNode(MESSAGE_KIND, {
-    description: "Something somebody said in one of the app's rooms, or in the thread on one of its records.",
+    description: "Something somebody said in one of the app's rooms or in the thread on one of its records, or to the app's AI and what it said back.",
     // In zod/mini, as a compiled document's kinds are: a page that draws a room carries no classic zod.
     fields: z.object({
       room: ids.length > 0 ? z.enum(ids) : z.string(),
@@ -98,6 +105,13 @@ export function messageKind(rooms: AppRooms): AnyNodeDefinition {
       replyTo: z.optional(z.string()),
       editedAt: z.optional(z.string()),
       removed: z.optional(z.boolean()),
+      asker: z.optional(z.string()),
+      door: z.optional(z.enum(["menu", "seat", "better"])),
+      interaction: z.optional(z.string()),
+      outcome: z.optional(z.string()),
+      batches: z.optional(z.array(z.string())),
+      entry: z.optional(z.string()),
+      shared: z.optional(z.enum(["editors", "everyone"])),
     }) as never,
     plural: "Messages",
     display: { glance: ["body", "authorName", "at"] },
@@ -105,10 +119,11 @@ export function messageKind(rooms: AppRooms): AnyNodeDefinition {
     // A message is talk: kept, changed by its author, taken out by its tombstone — never archived, merged or tidied.
     archives: false,
     tidying: "never",
-    fixed: { room: "A message stays in the room it was said in.", about: "A message stays on the record it was said about.", author: "A message is its author's.", authorName: "Said as they were named when they posted.", authorKind: "Said as who they were when they posted.", at: "When it was said.", replyTo: "What it answers stays what it answered." },
+    fixed: { room: "A message stays in the room it was said in.", about: "A message stays on the record it was said about.", author: "A message is its author's.", authorName: "Said as they were named when they posted.", authorKind: "Said as who they were when they posted.", at: "When it was said.", replyTo: "What it answers stays what it answered.", asker: "A conversation with the AI stays its asker's.", door: "Where the conversation was had.", interaction: "What the AI was asked, once." },
   });
   PLACELESS.add(definition);
-  ROOMS_OF_KIND.set(definition, rooms);
+  // The rooms the app declared, never the framework's: a page draws a room, a thread or a bell only for those.
+  if (Object.keys(rooms).length > 0) ROOMS_OF_KIND.set(definition, rooms);
   return definition as unknown as AnyNodeDefinition;
 }
 
@@ -241,12 +256,169 @@ export function roomActs(rooms: AppRooms, schema?: AnySchema): AnyMutationDefini
   return [post, edit, remove] as unknown as AnyMutationDefinition<AnySchema>[];
 }
 
+/** The instant one thousandth of a second after another, so an answer is read after what it answers. */
+const justAfter = (at: string): string => {
+  const time = Date.parse(at);
+  return Number.isNaN(time) ? at : new Date(time + 1).toISOString();
+};
+
+/** Who a conversation with the AI is kept for: the account acting, or the person an agent acts for. */
+const askerOf = (ctx: MutationContext<AnySchema>): string | undefined => (ctx.by?.system ? undefined : ctx.by?.person ? ctx.by.person.id : ctx.by?.id);
+
+/** Whether the acting seat is the asker of a conversation: its own account or the person it is bound to, or the host's own seat. */
+const asksIt = (ctx: MutationContext<AnySchema>, message: MessageRecord): boolean =>
+  ctx.by?.system === true || (message.asker !== undefined && message.asker === askerOf(ctx));
+
+/** Whether the AI is what keeps a turn: an agent acting for a person, or the host's own seat. A person does not write what the AI said. */
+const theAi = (ctx: MutationContext<AnySchema>): boolean => ctx.by?.system === true || (ctx.by?.kind === "agent" && ctx.by.person?.id !== undefined);
+
+/** The opening message of a conversation with the AI: the one it replies to, or itself. */
+function openerOf(ctx: MutationContext<AnySchema>, id: string): MessageRecord {
+  const message = messageNamed(ctx, id);
+  if (!isFrameworkRoom(message.room)) throw new ActRefusal("That message is not part of a conversation with the AI.", "invalid");
+  return message.replyTo ? messageNamed(ctx, message.replyTo) : message;
+}
+
+/** Every message of a conversation with the AI, its opener first. */
+function threadMessages(ctx: MutationContext<AnySchema>, opener: MessageRecord): MessageRecord[] {
+  return [opener, ...(ctx.graph.nodesOfKind(MESSAGE_KIND) as unknown as MessageRecord[]).filter((message) => message.replyTo === opener.id)];
+}
+
+/** A body as an AI turn keeps it: what was said, cut to what a message holds. */
+const turnBody = (said: string, fallback: string): string => {
+  const kept = said.replace(/\r\n?/g, "\n").trim() || fallback;
+  return kept.length > LONGEST_MESSAGE ? `${kept.slice(0, LONGEST_MESSAGE - 1)}…` : kept;
+};
+
+const OUTCOMES = ["offered", "accepted", "partly", "dismissed", "drawn", "failed", "said"] as const;
+
+/**
+ * THE THREE ACTS OF A CONVERSATION WITH THE AI (Graview HQ
+ * feature:f-conversations-in-the-graph): keep a finished turn — what the
+ * person asked, as a message by them, and what the AI said, as a message by
+ * it — as the opening of a conversation or a reply in one; settle what
+ * became of what it offered; and share the conversation with the app's
+ * editors or everybody, or keep it to its asker again. Streamed words are
+ * never kept: only a turn once it is over.
+ */
+export function aiRoomActs(schema?: AnySchema): AnyMutationDefinition<AnySchema>[] {
+  void schema;
+  const keep = defineMutation(KEEP_AI_TURN, {
+    title: "Keep a conversation with the AI",
+    description: "Keep what somebody asked the app's AI and what it said back, as two messages of a conversation only they see until they share it.",
+    creates: [MESSAGE_KIND],
+    input: z.object({
+      room: z.enum([ASKS_ROOM, DESIGN_ROOM]),
+      about: z.optional(z.string()),
+      ask: z.string().check(z.minLength(1)),
+      answer: z.string(),
+      follows: z.optional(refTo([MESSAGE_KIND])),
+      door: z.optional(z.enum(["menu", "seat", "better"])),
+      agent: z.optional(z.string().check(z.maxLength(80))),
+      interaction: z.optional(z.string()),
+      outcome: z.optional(z.enum(OUTCOMES)),
+      batches: z.optional(z.array(z.string())),
+      entry: z.optional(z.string()),
+    }) as unknown as ClassicType<{ room: string; about?: string; ask: string; answer: string; follows?: string; door?: "menu" | "seat" | "better"; agent?: string; interaction?: string; outcome?: string; batches?: string[]; entry?: string }>,
+    describe: (args) => `Keep a conversation with the AI: ${excerpt(args.ask, 60)}`,
+    apply(ctx, args) {
+      if (!theAi(ctx as never)) throw new ActRefusal("A conversation with the AI is kept by the app's AI, acting for the person who asked.", "forbidden");
+      const asker = askerOf(ctx as never);
+      if (asker === undefined && !ctx.by?.system) throw new ActRefusal("A conversation with the AI is kept for somebody: sign in to keep one.", "forbidden");
+      const opener = args.follows !== undefined ? openerOf(ctx as never, args.follows) : undefined;
+      if (opener && (opener.room !== args.room || !asksIt(ctx as never, opener))) throw new ActRefusal("A conversation with the AI goes on only in its own room, and only for whoever asked it.", "forbidden");
+      const now = ctx.now ?? new Date().toISOString();
+      const about = opener ? opener.about : args.about !== undefined && args.about !== "" ? args.about : undefined;
+      const by = ctx.by;
+      const person = by?.person ?? (by?.kind === "agent" ? undefined : by);
+      // Named for the interaction where there is one (its id is unguessable), so the entry and its messages are found by each other; else unguessable.
+      const token = args.interaction ? args.interaction.toLowerCase().replace(/[^a-z0-9-]+/g, "-").slice(0, 48) : unguessable();
+      const askId = ctx.freshId(`ask-${token}`, MESSAGE_KIND);
+      const common = {
+        kind: MESSAGE_KIND,
+        room: args.room,
+        ...(about !== undefined ? { about } : {}),
+        ...(asker !== undefined ? { asker } : {}),
+        ...(args.door ? { door: args.door } : {}),
+        ...(opener?.shared ? { shared: opener.shared } : {}),
+      };
+      ctx.addNode({
+        ...common,
+        id: askId,
+        body: turnBody(args.ask, "(asked)"),
+        author: asker ?? "someone",
+        ...(person?.name ? { authorName: person.name } : {}),
+        authorKind: "human",
+        at: now,
+        ...(opener ? { replyTo: opener.id } : {}),
+      } as never);
+      const agentName = args.agent ?? (by?.kind === "agent" ? by.name : undefined) ?? "AI";
+      ctx.addNode({
+        ...common,
+        id: ctx.freshId(`answer-${token}`, MESSAGE_KIND),
+        body: turnBody(args.answer, "(no answer)"),
+        author: by?.kind === "agent" && by.id ? by.id : "ai",
+        authorName: agentName,
+        authorKind: "agent",
+        at: justAfter(now),
+        replyTo: opener?.id ?? askId,
+        ...(args.interaction ? { interaction: args.interaction } : {}),
+        ...(args.outcome ? { outcome: args.outcome } : {}),
+        ...(args.batches && args.batches.length > 0 ? { batches: args.batches } : {}),
+        ...(args.entry ? { entry: args.entry } : {}),
+      } as never);
+    },
+  });
+  const settle = defineMutation(SETTLE_AI_TURN, {
+    title: "Settle what the AI offered",
+    description: "Say what became of what the AI offered in a conversation: taken, put away, undone.",
+    subject: { kinds: [MESSAGE_KIND], arg: "id" },
+    writes: ["outcome", "batches", "entry"],
+    idempotent: true,
+    input: z.object({
+      id: refTo([MESSAGE_KIND]),
+      outcome: z.optional(z.enum(OUTCOMES)),
+      batches: z.optional(z.array(z.string())),
+      entry: z.optional(z.string()),
+    }) as unknown as ClassicType<{ id: string; outcome?: string; batches?: string[]; entry?: string }>,
+    describe: (args) => `Settle what the AI offered${args.outcome ? `: ${args.outcome}` : ""}`,
+    apply(ctx, args) {
+      const message = messageNamed(ctx as never, args.id);
+      if (!isFrameworkRoom(message.room) || message.authorKind !== "agent") throw new ActRefusal("Only what the AI said in a conversation with it is settled.", "invalid");
+      if (!theAi(ctx as never)) throw new ActRefusal("What the AI offered is settled by the app's AI, acting for the person who asked.", "forbidden");
+      if (!asksIt(ctx as never, message)) throw new ActRefusal("Only whoever asked may settle what the AI offered them.", "forbidden");
+      const patch: Record<string, unknown> = {};
+      if (args.outcome !== undefined && args.outcome !== message.outcome) patch["outcome"] = args.outcome;
+      if (args.batches !== undefined && args.batches.join("\u0000") !== (message.batches ?? []).join("\u0000")) patch["batches"] = args.batches;
+      if (args.entry !== undefined && args.entry !== message.entry) patch["entry"] = args.entry;
+      if (Object.keys(patch).length > 0) ctx.patchNode(args.id, patch);
+    },
+  });
+  const share = defineMutation(SHARE_CONVERSATION, {
+    title: "Share the conversation",
+    description: "Let the app's editors, or everybody, read a conversation you had with the AI; or keep it to yourself again.",
+    subject: { kinds: [MESSAGE_KIND], arg: "id" },
+    writes: ["shared"],
+    idempotent: true,
+    input: z.object({ id: refTo([MESSAGE_KIND]), with: z.enum(["editors", "everyone", "nobody"]) }) as unknown as ClassicType<{ id: string; with: "editors" | "everyone" | "nobody" }>,
+    describe: (args) => (args.with === "nobody" ? "Keep the conversation to yourself" : args.with === "editors" ? "Share the conversation with the app's editors" : "Share the conversation with everybody"),
+    apply(ctx, args) {
+      const opener = openerOf(ctx as never, args.id);
+      if (!asksIt(ctx as never, opener)) throw new ActRefusal("Only whoever asked may share a conversation with the AI.", "forbidden");
+      const shared = args.with === "nobody" ? undefined : args.with;
+      for (const message of threadMessages(ctx as never, opener)) if (message.shared !== shared) ctx.patchNode(message.id, { shared });
+    },
+  });
+  for (const act of [keep, settle, share]) FRAMEWORK.add(act);
+  return [keep, settle, share] as unknown as AnyMutationDefinition<AnySchema>[];
+}
+
 /** The grant that lets the acts be run: each room says who it admits, and the acts hold to it. */
 export const ROOMS_GRANT: Grant = {
   roles: "*",
-  mutations: [...ROOM_ACTS],
+  mutations: [...ROOM_ACTS, ...AI_ROOM_ACTS],
   kinds: "*",
-  describe: "Whoever a room lets in may post in it, and change or take out what they said.",
+  describe: "Whoever a room lets in may post in it, and change or take out what they said; everybody may keep and share their own conversations with the AI.",
 };
 FRAMEWORK.add(ROOMS_GRANT);
 
@@ -268,34 +440,62 @@ function framework<T extends object>(part: T): T {
 }
 
 /**
- * THE POLICY WITH ITS ROOMS FOLDED IN. Without a policy, nothing is kept
- * from anybody, and a room that admits everybody needs none; a room that
- * reads only some roles brings a policy that sees everything else as before.
+ * WHO MAY CHANGE EVERYTHING IN THE APP: the roles a grant of every act
+ * names, which "Share with the app's editors" shares a conversation with.
+ * Everybody, without a policy or with a grant of every act to everybody.
+ */
+export function editorRolesOf(policy: Policy | undefined): readonly string[] | "*" {
+  if (!policy) return "*";
+  const whole = policy.grants.filter((grant) => !FRAMEWORK.has(grant) && grant.mutations === "*" && !grant.self && !grant.ownEnd && (grant.kinds === undefined || grant.kinds === "*"));
+  if (whole.some((grant) => grant.roles === "*")) return "*";
+  return [...new Set(whole.flatMap((grant) => grant.roles as readonly string[]))];
+}
+
+/**
+ * THE SIGHTS OVER THE FRAMEWORK'S ROOMS: a conversation with the AI is its
+ * asker's alone; shared, it is seen by the app's editors or by everybody.
+ * Nobody else sees it — an owner included — unless it is shared.
+ */
+export function frameworkRoomSights(policy: Policy | undefined): Sight[] {
+  const editors = editorRolesOf(policy);
+  return [
+    framework({ roles: "*", kinds: [MESSAGE_KIND], where: { field: "room", is: [...FRAMEWORK_ROOMS] }, mine: "asker", describe: "A conversation with the AI is seen by whoever asked it." } as Sight),
+    framework({ roles: "*", kinds: [MESSAGE_KIND], where: { field: "shared", is: ["everyone"] }, follows: "about", describe: "A conversation with the AI shared with everybody is seen by everybody who may see what it is about." } as Sight),
+    ...(editors === "*" || editors.length > 0 ? [framework({ roles: editors, kinds: [MESSAGE_KIND], where: { field: "shared", is: ["editors"] }, follows: "about", describe: "A conversation with the AI shared with the app's editors is seen by those of them who may see what it is about." } as Sight)] : []),
+  ];
+}
+
+/**
+ * THE POLICY WITH ITS ROOMS FOLDED IN. Without a policy, nothing of the
+ * app's own is kept from anybody; the framework's rooms bring a policy
+ * that sees everything else as before and keeps each conversation with the
+ * AI to whoever asked it.
  */
 export function roomsPolicy(policy: Policy | undefined, rooms: AppRooms, kinds: readonly string[], taken: ReadonlySet<string> = new Set()): Policy | undefined {
-  const restricted = Object.values(rooms).some((room) => room.read !== undefined);
-  if (!policy && !restricted) return undefined;
   const base: Policy = policy ?? { grants: [framework({ roles: "*", mutations: "*", describe: "Everybody may do everything here." } as Grant)] };
-  const grant = taken.size === 0 ? ROOMS_GRANT : framework({ ...ROOMS_GRANT, mutations: ROOM_ACTS.filter((act) => !taken.has(act)) } as Grant);
+  const acts = [...(Object.keys(rooms).length > 0 ? ROOM_ACTS : []), ...AI_ROOM_ACTS];
+  const grant = taken.size === 0 && acts.length === ROOMS_GRANT.mutations.length ? ROOMS_GRANT : framework({ ...ROOMS_GRANT, mutations: acts.filter((act) => !taken.has(act)) } as Grant);
   const grants = base.grants.some((one) => FRAMEWORK.has(one) && one.mutations !== "*") ? base.grants : [...base.grants, grant];
-  const sights = base.sees?.length ? base.sees : restricted ? [framework({ roles: "*", kinds: kinds.filter((kind) => kind !== MESSAGE_KIND), describe: "Everybody sees everything else here." } as Sight)] : undefined;
-  return { ...base, grants, ...(sights ? { sees: [...sights.filter((sight) => !sight.kinds.includes(MESSAGE_KIND)), ...roomSights(rooms)] } : {}) };
+  const sights = base.sees?.length ? base.sees : [framework({ roles: "*", kinds: kinds.filter((kind) => kind !== MESSAGE_KIND), describe: "Everybody sees everything else here." } as Sight)];
+  return { ...base, grants, sees: [...sights.filter((sight) => !sight.kinds.includes(MESSAGE_KIND)), ...roomSights(rooms), ...frameworkRoomSights(policy)] };
 }
 
 /**
  * FOLD AN APP'S ROOMS IN: its schema with the message kind, its acts with
- * the three, its policy with their grant and sights. An app without rooms,
- * one already folded, and one that declares a `message` kind of its own
- * (which `graview check` refuses, `room-kind-taken`) come back as they are.
+ * the three a declared room brings and the three every app's conversations
+ * with the AI need, its policy with their grant and sights. One already
+ * folded, and one that declares a `message` kind of its own (which
+ * `graview check` refuses where it declares rooms, `room-kind-taken`, and
+ * warns of where it does not, `ai-room-kind-taken`) come back as they are.
  */
 export function withRooms<A extends GraviewApp<AnySchema>>(app: A): A {
-  const rooms = app.rooms;
-  if (!rooms || Object.keys(rooms).length === 0 || UNFOLDED.has(app)) return app;
+  if (UNFOLDED.has(app) || !app.schema?.tryDefinition) return app;
   if (app.schema.tryDefinition(MESSAGE_KIND)) return app;
+  const rooms = app.rooms ?? {};
   const kind = messageKind(rooms);
   const schema = createSchema([...app.schema.definitions, kind] as never, (app.schema as { readonly computed?: never }).computed) as unknown as A["schema"];
   const taken = new Set((app.mutations ?? []).map((mutation) => mutation.name));
-  const acts = roomActs(rooms, schema as AnySchema).filter((act) => !taken.has(act.name));
+  const acts = [...(Object.keys(rooms).length > 0 ? roomActs(rooms, schema as AnySchema) : []), ...aiRoomActs(schema as AnySchema)].filter((act) => !taken.has(act.name));
   // An act of the app's own by one of these names (`room-act-taken`) is not widened by the rooms' grant.
   const policy = roomsPolicy(app.policy, rooms, schema.kinds as readonly string[], taken);
   const folded = { ...app, schema, mutations: [...(app.mutations ?? []), ...acts], ...(policy ? { policy } : {}) } as A;

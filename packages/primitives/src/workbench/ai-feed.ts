@@ -1,3 +1,4 @@
+import { keepTalk } from "../ai-keeping.js";
 import type { AiInteraction } from "@graview/core/catalog";
 import { useAiDeskState, useGraview } from "@graview/react/provider";
 import { useEffect } from "react";
@@ -15,6 +16,7 @@ export type ActivityShows = "all" | "changes" | "ai";
 /** The interactions this app's desk holds — the page's and the host's, asked for once — or none when AI is off. */
 export function useInteractions(): readonly AiInteraction[] {
   const { ai, aiDesk } = useGraview();
+  keepTalk(aiDesk);
   const { entries } = useAiDeskState(aiDesk);
   const off = ai.off === true;
   useEffect(() => {
