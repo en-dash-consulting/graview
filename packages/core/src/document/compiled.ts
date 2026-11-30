@@ -964,6 +964,8 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
 
   const declared: GraviewApp = {
     name: document.name,
+    // The address it claims (FR-243): a host may give it another.
+    ...(document.address !== undefined ? { address: document.address } : {}),
     schema,
     mutations,
     invariants,

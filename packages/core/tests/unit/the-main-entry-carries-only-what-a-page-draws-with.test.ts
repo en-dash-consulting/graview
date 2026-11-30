@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import * as appAddress from "../../src/app-address.js";
 import * as arrange from "../../src/arrange.js";
 import * as binding from "../../src/binding.js";
 import * as blocks from "../../src/blocks.js";
@@ -66,6 +67,8 @@ const OFF_THE_PAGE = {
   // Roadmap f-app-icons-home-screen: an app on a home screen — its head tags, its manifest and the files a host serves; a face's theme-color.
   // Graview HQ feature:f-one-face-lines-from-frame-views: where a view drawn where the page cannot read shows its records — the one face's and a guest host's, fetched with them.
   "@graview/core/record-boxes": { from: recordBoxes, names: ["holdRecordBoxes", "judgeRecordBoxes", "judgeRecordIds", "MOST_RECORD_BOXES", "RECORD_BOXES", "RECORD_BOXES_ATTRIBUTE", "RECORD_BOXES_MOVED", "recordBoxAt", "recordBoxesMoved", "recordBoxesOf"] },
+  // Graview HQ feature:f-app-declares-its-address (FR-243): an app's claimed address read, written and tidied — the checker's, `graview create`'s and a hub's.
+  "@graview/core/app-address": { from: appAddress, names: ["ADDRESS_PART", "ADDRESS_PART_MOST", "addressPart", "DECLARED_ADDRESS", "formatAppAddress", "isDeclaredAddress", "normalizeAppAddress", "parseAppAddress"] },
   "@graview/core/head": { from: head, names: ["headHtml", "homeScreenOf", "MANIFEST_PATH", "themeColorsOf"] },
   // Roadmap f-playback: the timeline around the past, fetched with it when somebody opens the past.
   "@graview/core/history": { from: history, names: ["declarationSentence", "digestWords", "foldDigests", "typedRowWords", "historyInWords", "makerOf", "makerWords", "restoreBatches", "ticksOf", "typedCounts", "typedRun", "typedSpans", "typingSentence", "typingWords", "unpublished"] },

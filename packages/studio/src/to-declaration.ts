@@ -571,6 +571,8 @@ export function graphToDeclaration(snapshot: GraphSnapshot | Reading, options: D
 
   const declared: GraviewApp<AnySchema> = {
     name: options.name ?? base?.name ?? "Declared in the studio",
+    // The address it claims (FR-243), carried: the studio edits what the app holds, not who it says it is.
+    ...(base?.address !== undefined ? { address: base.address } : {}),
     schema,
     mutations,
     invariants,

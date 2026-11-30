@@ -1,11 +1,12 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
-import { dirname, isAbsolute, relative, resolve } from "node:path";
+import { basename, dirname, isAbsolute, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { LINKED_PACKAGES, LINKED_TYPES, scaffoldProject, validateScaffoldOptions, type ScaffoldOptions } from "../scaffold/index.js";
 import { templateViewSources } from "../scaffold/from-template.js";
 import type { GraviewTemplate } from "../document/graview-template.js";
 import { instantiateTemplate } from "../document/instantiate-template.js";
+import { ADDRESS_PART, addressPart, formatAppAddress } from "../app-address.js";
 
 /**
  * `graview create <dir>`: a product on Graview, started.
@@ -28,6 +29,10 @@ export const CREATE_USAGE = `  graview create <dir> [--name "Field Notes"] [--ki
         --pm pnpm|npm      the package manager (default: whichever ran this)
         --port <n>         the dev server port (default: 5170)
         --accent <#hex>    the brand accent (default: a worked green)
+        --space <slug>     the space in the address the app claims,
+                           @<space>/<app> (default: the git remote's owner,
+                           else the parent folder's name); the app part is
+                           the name, slugged
         --no-install       write the files and stop
         --no-skills        do not install the authoring skills
         --no-git           do not initialize a git repository
@@ -163,8 +168,13 @@ export async function create(argv: readonly string[], io: CreateIo = defaultIo):
   const linkFlag = flag(argv, "--link");
 
   // Everything that can be refused is refused before a directory exists.
+  const name = flag(argv, "--name") || template?.title || fromDirectoryName(dir);
+  const spaceFlag = flag(argv, "--space");
+  const space = spaceFlag ? spaceFlag : defaultSpace(asked, io);
   const base: ScaffoldOptions = {
-    name: flag(argv, "--name") || template?.title || fromDirectoryName(dir),
+    name,
+    // The address the app claims (FR-243): the space, and the app's own name slugged.
+    address: formatAppAddress({ space, app: addressPart(name) || addressPart(basename(asked)) || "app" }),
     ...(template ? { template, templateViews } : {}),
     ...(flag(argv, "--kind") ? { kind: flag(argv, "--kind") } : {}),
     // "Shifts" is what a person types; the slug is what the generator wants.
@@ -176,6 +186,10 @@ export async function create(argv: readonly string[], io: CreateIo = defaultIo):
     range: `^${version}`,
   };
   const problems = [...validateScaffoldOptions(base)];
+  if (spaceFlag !== undefined && !ADDRESS_PART.test(spaceFlag)) {
+    const better = addressPart(spaceFlag);
+    problems.push(`--space ${spaceFlag || "(empty)"} is not a space: lower case letters, digits and dashes, at most 40${better && better !== spaceFlag ? `; try --space ${better}` : ""}`);
+  }
   if (linkFlag !== undefined && linkFlag !== "") {
     const checkout = resolve(process.cwd(), linkFlag);
     if (!existsSync(resolve(checkout, "packages/core"))) {
@@ -244,6 +258,7 @@ export async function create(argv: readonly string[], io: CreateIo = defaultIo):
     written += 1;
   }
   io.stdout(`graview create: ${written} files → ${dir}\n`);
+  io.stdout(`graview create: the app claims ${options.address} (--space chooses another space)\n`);
 
   const install = !argv.includes("--no-install");
   const skills = !argv.includes("--no-skills");
@@ -441,6 +456,20 @@ function originSlug(framework: string): string | undefined {
   if (result.status !== 0) return undefined;
   const match = /github\.com[:/]([^/\s]+\/[^/\s]+?)(?:\.git)?\s*$/.exec(result.stdout);
   return match?.[1];
+}
+
+/**
+ * THE SPACE AN APP CLAIMS when `--space` is unsaid (FR-243): the owner of
+ * the git remote the folder is in — the folder itself when it is already a
+ * repository, else the nearest one that exists above it — else the parent
+ * folder's name, slugged; `local` when neither leaves a word.
+ */
+function defaultSpace(asked: string, io: CreateIo): string {
+  let dir = asked;
+  while (!existsSync(dir) && dirname(dir) !== dir) dir = dirname(dir);
+  const remote = io.ask("git", ["remote", "get-url", "origin"], dir);
+  const owner = remote ? /[:/]([^/:\s]+)\/[^/\s]+?(?:\.git)?\/?\s*$/.exec(remote.trim())?.[1] : undefined;
+  return (owner && addressPart(owner)) || addressPart(basename(dirname(asked))) || "local";
 }
 
 function fromDirectoryName(dir: string): string {

@@ -158,6 +158,11 @@ try {
    */
   report.npm.checkSaid = checkerSentence(run("npm", ["run", "check"], app));
 
+  // The address the app claims and where the checkout keeps it (FR-243): written by create, and the check above passed on them.
+  report.npm.address = /^\s*address: "([^"]+)",$/m.exec(readFileSync(resolve(app, "src/domain/app.ts"), "utf8"))?.[1] ?? null;
+  report.npm.entry = manifest.graview ?? null;
+  report.npm.describedWithAddress = run("npx", ["graview", "describe", "./dist/domain/app.js"], app).split("\n")[0] ?? null;
+
   // The check also FAILS when it should: an edge to a kind nobody declared
   // is what the whole gate exists for.
   const schemaPath = resolve(app, "src/domain/schema.ts");
@@ -762,6 +767,13 @@ report.verdict = {
   itInstalledFromTheTarballsWithNpm: report.npm.installed === true && report.npm.lockfile === true,
   itsOwnVerifyPassed: report.npm.verified === true,
   theCheckerActuallySpoke: typeof report.npm.checkSaid === "string" && report.npm.checkSaid.includes("no problems found"),
+  // graview create writes the address and the entry, and graview check passes on what it wrote (FR-243).
+  theAddressIsWrittenAndChecks:
+    /^@[a-z0-9-]+\/field-notes$/.test(report.npm.address ?? "") &&
+    report.npm.entry?.entry === "./dist/domain/app.js" &&
+    report.npm.entry?.data === "./data" &&
+    (report.npm.checkSaid ?? "").includes("no problems found") &&
+    (report.npm.describedWithAddress ?? "").startsWith(`Field Notes (${report.npm.address})`),
   anEdgeToAnUndeclaredKindFailsTsc: report.npm.brokenSchemaTypechecked === false,
   theDeclarationLoadsOutsideABundler: report.npm.docsWritten === true && report.npm.docsNameTheActs === true,
   theSkillsLandedForBothAssistants: report.npm.skills === true,

@@ -1147,6 +1147,10 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
       --pm pnpm|npm      the package manager (default: whichever ran this)
       --port &lt;n&gt;         the dev server port (default: 5170)
       --accent &lt;#hex&gt;    the brand accent (default: a worked green)
+      --space &lt;slug&gt;     the space in the address the app claims,
+                         @&lt;space&gt;/&lt;app&gt; (default: the git remote's owner,
+                         else the parent folder's name); the app part is
+                         the name, slugged
       --no-install       write the files and stop
       --no-skills        do not install the authoring skills
       --no-git           do not initialize a git repository

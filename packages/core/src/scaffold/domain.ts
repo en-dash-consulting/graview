@@ -238,7 +238,13 @@ import { ${ids.schemaVar}, type ${ids.SchemaType} } from "./schema.js";
  */
 export const ${ids.appVar} = defineApp({
   name: "${escapeString(ids.name)}",
-  schema: ${ids.schemaVar},
+${ids.address !== undefined ? `  /*
+   * The address this app claims, @<space>/<app>: the local hub lists it
+   * there, and two checkouts that claim it are one app. A host of many
+   * apps may give it another.
+   */
+  address: "${ids.address}",
+` : ""}  schema: ${ids.schemaVar},
   mutations,
   invariants,
   brand: ${ids.brandVar},

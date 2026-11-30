@@ -61,6 +61,36 @@ describe("graview create", () => {
     expect(t.ran).toEqual([]);
   });
 
+  it("graview create writes the address and the entry, and graview check passes on what it wrote", async () => {
+    const t = io();
+    expect(await create(["notes", "--name", "Field Notes", "--space", "neumo", "--pm", "npm", "--no-install", "--no-git"], t.handle)).toBe(0);
+    expect(readFileSync(resolve(scratch, "notes/src/domain/app.ts"), "utf8")).toContain('  address: "@neumo/field-notes",');
+    expect(JSON.parse(readFileSync(resolve(scratch, "notes/package.json"), "utf8")).graview).toEqual({ entry: "./dist/domain/app.js", data: "./data" });
+    expect(t.out()).toContain("the app claims @neumo/field-notes");
+    // The check over what it wrote is smoke:create's (theAddressIsWrittenAndChecks): it needs an install.
+  });
+
+  it("claims the git remote's owner as the space when --space is unsaid, else the parent folder's", async () => {
+    const remote: CreateIo = { ...io().handle, ask: (command, args) => (command === "git" && args[1] === "get-url" ? "git@github.com:Neumo-Labs/pricing.git\n" : undefined) };
+    await create(["pricing", "--no-install", "--no-git"], remote);
+    expect(readFileSync(resolve(scratch, "pricing/src/domain/app.ts"), "utf8")).toContain('address: "@neumo-labs/pricing"');
+    mkdirSync(resolve(scratch, "Work Shop"));
+    await create(["Work Shop/notes", "--no-install", "--no-git"], io().handle);
+    expect(readFileSync(resolve(scratch, "Work Shop/notes/src/domain/app.ts"), "utf8")).toContain('address: "@work-shop/notes"');
+  });
+
+  it("refuses a space that is not one, with the space it should be", async () => {
+    const t = io();
+    expect(await create(["notes", "--space", "Neumo Labs", "--no-install", "--no-git"], t.handle)).toBe(2);
+    expect(t.err()).toContain("try --space neumo-labs");
+  });
+
+  it("writes where the app is at a workspace's root too", async () => {
+    await create(["shop", "--workspace", "--space", "neumo", "--pm", "pnpm", "--no-install", "--no-git"], io().handle);
+    expect(JSON.parse(readFileSync(resolve(scratch, "shop/package.json"), "utf8")).graview).toEqual({ entry: "./app/dist/domain/app.js", data: "./app/data" });
+    expect(JSON.parse(readFileSync(resolve(scratch, "shop/app/package.json"), "utf8")).graview).toEqual({ entry: "./dist/domain/app.js", data: "./data" });
+  });
+
   it("takes the name from the directory when none is given", async () => {
     const t = io();
     await create(["my-field-notes", "--no-install"], t.handle);

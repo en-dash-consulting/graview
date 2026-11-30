@@ -184,6 +184,7 @@ export function toDocument<S extends AnySchema>(folded: GraviewApp<S>): ToDocume
     format: FORMAT,
     formatVersion: FORMAT_VERSION,
     name: app.name,
+    ...(app.address !== undefined ? { address: app.address } : {}),
     ...(app.version ? { version: app.version } : {}),
     kinds,
     ...(schema.computed ? { computed: structuredClone(schema.computed) } : {}),

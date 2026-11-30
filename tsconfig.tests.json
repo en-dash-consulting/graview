@@ -23,6 +23,7 @@
       "@graview/core/revisions": ["./packages/core/src/revisions.ts"],
       "@graview/core/head": ["./packages/core/src/head.ts"],
       "@graview/core/record-boxes": ["./packages/core/src/record-boxes.ts"],
+      "@graview/core/app-address": ["./packages/core/src/app-address.ts"],
       "@graview/core/shown": ["./packages/core/src/shown.ts"],
       "@graview/core/markdown": ["./packages/core/src/markdown.ts"],
       "@graview/core/seat": ["./packages/core/src/seat.ts"],

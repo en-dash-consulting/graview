@@ -59,6 +59,7 @@ import {
   checkForms,
   checkPublishing,
   checkTidying,
+  checkAddress,
 } from "./check/index.js";
 import type { CheckContext, Finding } from "./check/context.js";
 import { checkContextOf } from "./check/context-of.js";
@@ -116,6 +117,8 @@ export function checkApp<S extends AnySchema>(given: GraviewApp<S>, options: Che
   const add = (f: Finding) => findings.push(f);
   const ctx: CheckContext<S> = checkContextOf(app, add, options.views);
 
+  // The address the app claims first (FR-243): who the app says it is, before what it holds.
+  checkAddress(ctx);
   checkRoutes(ctx);
   checkShippedLenses(ctx);
   checkBlankInstallation(ctx);
