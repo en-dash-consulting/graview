@@ -1,0 +1,1298 @@
+{
+  "at": "2026-11-30T16:21:04.078Z",
+  "engines": [
+    "chromium",
+    "webkit",
+    "firefox"
+  ],
+  "checks": {
+    "atRestOnlyOneLabelPerSpaceShows": {
+      "ok": true,
+      "runs": {
+        "chromium desk": {
+          "labels": [
+            {
+              "kind": "space",
+              "space": "club",
+              "app": null,
+              "text": "club"
+            },
+            {
+              "kind": "space",
+              "space": "home",
+              "app": null,
+              "text": "home"
+            }
+          ],
+          "ok": true
+        },
+        "chromium phone": {
+          "labels": [
+            {
+              "kind": "space",
+              "space": "club",
+              "app": null,
+              "text": "club"
+            },
+            {
+              "kind": "space",
+              "space": "home",
+              "app": null,
+              "text": "home"
+            }
+          ],
+          "ok": true
+        },
+        "webkit desk": {
+          "labels": [
+            {
+              "kind": "space",
+              "space": "club",
+              "app": null,
+              "text": "club"
+            },
+            {
+              "kind": "space",
+              "space": "home",
+              "app": null,
+              "text": "home"
+            }
+          ],
+          "ok": true
+        },
+        "webkit phone": {
+          "labels": [
+            {
+              "kind": "space",
+              "space": "club",
+              "app": null,
+              "text": "club"
+            },
+            {
+              "kind": "space",
+              "space": "home",
+              "app": null,
+              "text": "home"
+            }
+          ],
+          "ok": true
+        },
+        "firefox desk": {
+          "said": "This engine drew no WebGL here: the page is the index alone, with no labels to count.",
+          "drawn": false,
+          "ok": true
+        },
+        "firefox phone": {
+          "said": "This engine drew no WebGL here: the page is the index alone, with no labels to count.",
+          "drawn": false,
+          "ok": true
+        }
+      }
+    },
+    "findAcrossAppsShowsHitsWithTheirApp": {
+      "ok": true,
+      "runs": {
+        "chromium desk": {
+          "inBox": "find",
+          "groups": [
+            {
+              "app": "Fixtures",
+              "count": 5,
+              "hits": [
+                {
+                  "href": "/@club/fixtures/matches/match-0",
+                  "text": "Hollis Cup final"
+                },
+                {
+                  "href": "/@club/fixtures/matches/match-6",
+                  "text": "Hollis Cup final (2)"
+                },
+                {
+                  "href": "/@club/fixtures/matches/match-12",
+                  "text": "Hollis Cup final (3)"
+                },
+                {
+                  "href": "/@club/fixtures/matches/match-3",
+                  "text": "Hollis Cup semi-final"
+                },
+                {
+                  "href": "/@club/fixtures/matches/match-9",
+                  "text": "Hollis Cup semi-final (2)"
+                }
+              ]
+            },
+            {
+              "app": "Roster",
+              "count": 4,
+              "hits": [
+                {
+                  "href": "/@club/roster/players/player-0",
+                  "text": "Ann Hollis"
+                },
+                {
+                  "href": "/@club/roster/players/player-18",
+                  "text": "Eli Hollis"
+                },
+                {
+                  "href": "/@club/roster/players/player-7",
+                  "text": "Hal Hollis"
+                },
+                {
+                  "href": "/@club/roster/players/player-25",
+                  "text": "Lou Hollis"
+                }
+              ]
+            },
+            {
+              "app": "Kitchen",
+              "count": 1,
+              "hits": [
+                {
+                  "href": "/@home/kitchen/recipes/recipe-0",
+                  "text": "Mrs Hollis's apple pie"
+                }
+              ]
+            }
+          ],
+          "ok": true
+        },
+        "chromium phone": {
+          "inBox": "find",
+          "groups": [
+            {
+              "app": "Fixtures",
+              "count": 5,
+              "hits": [
+                {
+                  "href": "/@club/fixtures/matches/match-0",
+                  "text": "Hollis Cup final"
+                },
+                {
+                  "href": "/@club/fixtures/matches/match-6",
+                  "text": "Hollis Cup final (2)"
+                },
+                {
+                  "href": "/@club/fixtures/matches/match-12",
+                  "text": "Hollis Cup final (3)"
+                },
+                {
+                  "href": "/@club/fixtures/matches/match-3",
+                  "text": "Hollis Cup semi-final"
+                },
+                {
+                  "href": "/@club/fixtures/matches/match-9",
+                  "text": "Hollis Cup semi-final (2)"
+                }
+              ]
+            },
+            {
+              "app": "Roster",
+              "count": 4,
+              "hits": [
+                {
+                  "href": "/@club/roster/players/player-0",
+                  "text": "Ann Hollis"
+                },
+                {
+                  "href": "/@club/roster/players/player-18",
+                  "text": "Eli Hollis"
+                },
+                {
+                  "href": "/@club/roster/players/player-7",
+                  "text": "Hal Hollis"
+                },
+                {
+                  "href": "/@club/roster/players/player-25",
+                  "text": "Lou Hollis"
+                }
+              ]
+            },
+            {
+              "app": "Kitchen",
+              "count": 1,
+              "hits": [
+                {
+                  "href": "/@home/kitchen/recipes/recipe-0",
+                  "text": "Mrs Hollis's apple pie"
+                }
+              ]
+            }
+          ],
+          "ok": true
+        },
+        "webkit desk": {
+          "inBox": "find",
+          "groups": [
+            {
+              "app": "Fixtures",
+              "count": 5,
+              "hits": [
+                {
+                  "href": "/@club/fixtures/matches/match-0",
+                  "text": "Hollis Cup final"
+                },
+                {
+                  "href": "/@club/fixtures/matches/match-6",
+                  "text": "Hollis Cup final (2)"
+                },
+                {
+                  "href": "/@club/fixtures/matches/match-12",
+                  "text": "Hollis Cup final (3)"
+                },
+                {
+                  "href": "/@club/fixtures/matches/match-3",
+                  "text": "Hollis Cup semi-final"
+                },
+                {
+                  "href": "/@club/fixtures/matches/match-9",
+                  "text": "Hollis Cup semi-final (2)"
+                }
+              ]
+            },
+            {
+              "app": "Roster",
+              "count": 4,
+              "hits": [
+                {
+                  "href": "/@club/roster/players/player-0",
+                  "text": "Ann Hollis"
+                },
+                {
+                  "href": "/@club/roster/players/player-18",
+                  "text": "Eli Hollis"
+                },
+                {
+                  "href": "/@club/roster/players/player-7",
+                  "text": "Hal Hollis"
+                },
+                {
+                  "href": "/@club/roster/players/player-25",
+                  "text": "Lou Hollis"
+                }
+              ]
+            },
+            {
+              "app": "Kitchen",
+              "count": 1,
+              "hits": [
+                {
+                  "href": "/@home/kitchen/recipes/recipe-0",
+                  "text": "Mrs Hollis's apple pie"
+                }
+              ]
+            }
+          ],
+          "ok": true
+        },
+        "webkit phone": {
+          "inBox": "find",
+          "groups": [
+            {
+              "app": "Fixtures",
+              "count": 5,
+              "hits": [
+                {
+                  "href": "/@club/fixtures/matches/match-0",
+                  "text": "Hollis Cup final"
+                },
+                {
+                  "href": "/@club/fixtures/matches/match-6",
+                  "text": "Hollis Cup final (2)"
+                },
+                {
+                  "href": "/@club/fixtures/matches/match-12",
+                  "text": "Hollis Cup final (3)"
+                },
+                {
+                  "href": "/@club/fixtures/matches/match-3",
+                  "text": "Hollis Cup semi-final"
+                },
+                {
+                  "href": "/@club/fixtures/matches/match-9",
+                  "text": "Hollis Cup semi-final (2)"
+                }
+              ]
+            },
+            {
+              "app": "Roster",
+              "count": 4,
+              "hits": [
+                {
+                  "href": "/@club/roster/players/player-0",
+                  "text": "Ann Hollis"
+                },
+                {
+                  "href": "/@club/roster/players/player-18",
+                  "text": "Eli Hollis"
+                },
+                {
+                  "href": "/@club/roster/players/player-7",
+                  "text": "Hal Hollis"
+                },
+                {
+                  "href": "/@club/roster/players/player-25",
+                  "text": "Lou Hollis"
+                }
+              ]
+            },
+            {
+              "app": "Kitchen",
+              "count": 1,
+              "hits": [
+                {
+                  "href": "/@home/kitchen/recipes/recipe-0",
+                  "text": "Mrs Hollis's apple pie"
+                }
+              ]
+            }
+          ],
+          "ok": true
+        },
+        "firefox desk": {
+          "inBox": "find",
+          "groups": [
+            {
+              "app": "Fixtures",
+              "count": 5,
+              "hits": [
+                {
+                  "href": "/@club/fixtures/matches/match-0",
+                  "text": "Hollis Cup final"
+                },
+                {
+                  "href": "/@club/fixtures/matches/match-6",
+                  "text": "Hollis Cup final (2)"
+                },
+                {
+                  "href": "/@club/fixtures/matches/match-12",
+                  "text": "Hollis Cup final (3)"
+                },
+                {
+                  "href": "/@club/fixtures/matches/match-3",
+                  "text": "Hollis Cup semi-final"
+                },
+                {
+                  "href": "/@club/fixtures/matches/match-9",
+                  "text": "Hollis Cup semi-final (2)"
+                }
+              ]
+            },
+            {
+              "app": "Roster",
+              "count": 4,
+              "hits": [
+                {
+                  "href": "/@club/roster/players/player-0",
+                  "text": "Ann Hollis"
+                },
+                {
+                  "href": "/@club/roster/players/player-18",
+                  "text": "Eli Hollis"
+                },
+                {
+                  "href": "/@club/roster/players/player-7",
+                  "text": "Hal Hollis"
+                },
+                {
+                  "href": "/@club/roster/players/player-25",
+                  "text": "Lou Hollis"
+                }
+              ]
+            },
+            {
+              "app": "Kitchen",
+              "count": 1,
+              "hits": [
+                {
+                  "href": "/@home/kitchen/recipes/recipe-0",
+                  "text": "Mrs Hollis's apple pie"
+                }
+              ]
+            }
+          ],
+          "ok": true
+        },
+        "firefox phone": {
+          "inBox": "find",
+          "groups": [
+            {
+              "app": "Fixtures",
+              "count": 5,
+              "hits": [
+                {
+                  "href": "/@club/fixtures/matches/match-0",
+                  "text": "Hollis Cup final"
+                },
+                {
+                  "href": "/@club/fixtures/matches/match-6",
+                  "text": "Hollis Cup final (2)"
+                },
+                {
+                  "href": "/@club/fixtures/matches/match-12",
+                  "text": "Hollis Cup final (3)"
+                },
+                {
+                  "href": "/@club/fixtures/matches/match-3",
+                  "text": "Hollis Cup semi-final"
+                },
+                {
+                  "href": "/@club/fixtures/matches/match-9",
+                  "text": "Hollis Cup semi-final (2)"
+                }
+              ]
+            },
+            {
+              "app": "Roster",
+              "count": 4,
+              "hits": [
+                {
+                  "href": "/@club/roster/players/player-0",
+                  "text": "Ann Hollis"
+                },
+                {
+                  "href": "/@club/roster/players/player-18",
+                  "text": "Eli Hollis"
+                },
+                {
+                  "href": "/@club/roster/players/player-7",
+                  "text": "Hal Hollis"
+                },
+                {
+                  "href": "/@club/roster/players/player-25",
+                  "text": "Lou Hollis"
+                }
+              ]
+            },
+            {
+              "app": "Kitchen",
+              "count": 1,
+              "hits": [
+                {
+                  "href": "/@home/kitchen/recipes/recipe-0",
+                  "text": "Mrs Hollis's apple pie"
+                }
+              ]
+            }
+          ],
+          "ok": true
+        }
+      }
+    },
+    "whileASearchIsOnEveryAppWithMatchesIsLabeledWithItsCount": {
+      "ok": true,
+      "runs": {
+        "chromium desk": {
+          "atHome": [
+            {
+              "kind": "app",
+              "space": "club",
+              "app": "@club/fixtures",
+              "text": "Fixtures5 found"
+            },
+            {
+              "kind": "app",
+              "space": "club",
+              "app": "@club/roster",
+              "text": "Roster4 found"
+            },
+            {
+              "kind": "app",
+              "space": "home",
+              "app": "@home/kitchen",
+              "text": "Kitchen1 found"
+            }
+          ],
+          "far": [
+            {
+              "kind": "app",
+              "space": "club",
+              "app": "@club/fixtures",
+              "text": "Fixtures5 found"
+            },
+            {
+              "kind": "app",
+              "space": "club",
+              "app": "@club/roster",
+              "text": "Roster4 found"
+            },
+            {
+              "kind": "app",
+              "space": "home",
+              "app": "@home/kitchen",
+              "text": "Kitchen1 found"
+            }
+          ],
+          "ok": true
+        },
+        "chromium phone": {
+          "atHome": [
+            {
+              "kind": "app",
+              "space": "club",
+              "app": "@club/fixtures",
+              "text": "Fixtures5 found"
+            },
+            {
+              "kind": "app",
+              "space": "club",
+              "app": "@club/roster",
+              "text": "Roster4 found"
+            },
+            {
+              "kind": "app",
+              "space": "home",
+              "app": "@home/kitchen",
+              "text": "Kitchen1 found"
+            }
+          ],
+          "far": [
+            {
+              "kind": "app",
+              "space": "club",
+              "app": "@club/fixtures",
+              "text": "Fixtures5 found"
+            },
+            {
+              "kind": "app",
+              "space": "club",
+              "app": "@club/roster",
+              "text": "Roster4 found"
+            },
+            {
+              "kind": "app",
+              "space": "home",
+              "app": "@home/kitchen",
+              "text": "Kitchen1 found"
+            }
+          ],
+          "ok": true
+        },
+        "webkit desk": {
+          "atHome": [
+            {
+              "kind": "app",
+              "space": "club",
+              "app": "@club/fixtures",
+              "text": "Fixtures5 found"
+            },
+            {
+              "kind": "app",
+              "space": "club",
+              "app": "@club/roster",
+              "text": "Roster4 found"
+            },
+            {
+              "kind": "app",
+              "space": "home",
+              "app": "@home/kitchen",
+              "text": "Kitchen1 found"
+            }
+          ],
+          "far": [
+            {
+              "kind": "app",
+              "space": "club",
+              "app": "@club/fixtures",
+              "text": "Fixtures5 found"
+            },
+            {
+              "kind": "app",
+              "space": "club",
+              "app": "@club/roster",
+              "text": "Roster4 found"
+            },
+            {
+              "kind": "app",
+              "space": "home",
+              "app": "@home/kitchen",
+              "text": "Kitchen1 found"
+            }
+          ],
+          "ok": true
+        },
+        "webkit phone": {
+          "atHome": [
+            {
+              "kind": "app",
+              "space": "club",
+              "app": "@club/fixtures",
+              "text": "Fixtures5 found"
+            },
+            {
+              "kind": "app",
+              "space": "club",
+              "app": "@club/roster",
+              "text": "Roster4 found"
+            },
+            {
+              "kind": "app",
+              "space": "home",
+              "app": "@home/kitchen",
+              "text": "Kitchen1 found"
+            }
+          ],
+          "far": [
+            {
+              "kind": "app",
+              "space": "club",
+              "app": "@club/fixtures",
+              "text": "Fixtures5 found"
+            },
+            {
+              "kind": "app",
+              "space": "club",
+              "app": "@club/roster",
+              "text": "Roster4 found"
+            },
+            {
+              "kind": "app",
+              "space": "home",
+              "app": "@home/kitchen",
+              "text": "Kitchen1 found"
+            }
+          ],
+          "ok": true
+        }
+      }
+    },
+    "escapeClearsTheSearchOnceNothingIsSelected": {
+      "ok": true,
+      "runs": {
+        "chromium desk": {
+          "steps": [
+            {
+              "crumbs": [
+                "Everything",
+                "club"
+              ],
+              "searching": true,
+              "box": "Hollis"
+            },
+            {
+              "crumbs": [
+                "Everything"
+              ],
+              "searching": true,
+              "box": "Hollis"
+            },
+            {
+              "crumbs": [
+                "Everything"
+              ],
+              "searching": false,
+              "box": ""
+            }
+          ],
+          "ok": true
+        },
+        "chromium phone": {
+          "steps": [
+            {
+              "crumbs": [
+                "Everything",
+                "club"
+              ],
+              "searching": true,
+              "box": "Hollis"
+            },
+            {
+              "crumbs": [
+                "Everything"
+              ],
+              "searching": true,
+              "box": "Hollis"
+            },
+            {
+              "crumbs": [
+                "Everything"
+              ],
+              "searching": false,
+              "box": ""
+            }
+          ],
+          "ok": true
+        },
+        "webkit desk": {
+          "steps": [
+            {
+              "crumbs": [
+                "Everything",
+                "club"
+              ],
+              "searching": true,
+              "box": "Hollis"
+            },
+            {
+              "crumbs": [
+                "Everything"
+              ],
+              "searching": true,
+              "box": "Hollis"
+            },
+            {
+              "crumbs": [
+                "Everything"
+              ],
+              "searching": false,
+              "box": ""
+            }
+          ],
+          "ok": true
+        },
+        "webkit phone": {
+          "steps": [
+            {
+              "crumbs": [
+                "Everything",
+                "club"
+              ],
+              "searching": true,
+              "box": "Hollis"
+            },
+            {
+              "crumbs": [
+                "Everything"
+              ],
+              "searching": true,
+              "box": "Hollis"
+            },
+            {
+              "crumbs": [
+                "Everything"
+              ],
+              "searching": false,
+              "box": ""
+            }
+          ],
+          "ok": true
+        },
+        "firefox desk": {
+          "steps": [
+            {
+              "crumbs": [
+                "Everything",
+                "club"
+              ],
+              "searching": true,
+              "box": "Hollis"
+            },
+            {
+              "crumbs": [
+                "Everything"
+              ],
+              "searching": true,
+              "box": "Hollis"
+            },
+            {
+              "crumbs": [
+                "Everything"
+              ],
+              "searching": false,
+              "box": ""
+            }
+          ],
+          "ok": true
+        },
+        "firefox phone": {
+          "steps": [
+            {
+              "crumbs": [
+                "Everything",
+                "club"
+              ],
+              "searching": true,
+              "box": "Hollis"
+            },
+            {
+              "crumbs": [
+                "Everything"
+              ],
+              "searching": true,
+              "box": "Hollis"
+            },
+            {
+              "crumbs": [
+                "Everything"
+              ],
+              "searching": false,
+              "box": ""
+            }
+          ],
+          "ok": true
+        }
+      }
+    },
+    "aHiddenFieldNeverAppears": {
+      "ok": true,
+      "runs": {
+        "chromium desk": {
+          "foundHidden": 0,
+          "answers": 4,
+          "sent": 0,
+          "inPage": false,
+          "ok": true
+        },
+        "chromium phone": {
+          "foundHidden": 0,
+          "answers": 4,
+          "sent": 0,
+          "inPage": false,
+          "ok": true
+        },
+        "webkit desk": {
+          "foundHidden": 0,
+          "answers": 4,
+          "sent": 0,
+          "inPage": false,
+          "ok": true
+        },
+        "webkit phone": {
+          "foundHidden": 0,
+          "answers": 4,
+          "sent": 0,
+          "inPage": false,
+          "ok": true
+        },
+        "firefox desk": {
+          "foundHidden": 0,
+          "answers": 4,
+          "sent": 0,
+          "inPage": false,
+          "ok": true
+        },
+        "firefox phone": {
+          "foundHidden": 0,
+          "answers": 4,
+          "sent": 0,
+          "inPage": false,
+          "ok": true
+        }
+      }
+    },
+    "aDragMovesTheGrabbedAppAsFarAsThePointer": {
+      "ok": true,
+      "runs": {
+        "chromium desk": {
+          "moved": {
+            "x": 80.00000000000023,
+            "y": 39.99999999999977
+          },
+          "ok": true
+        },
+        "chromium phone": {
+          "moved": {
+            "x": 80,
+            "y": 39.99999999999983
+          },
+          "ok": true
+        },
+        "webkit desk": {
+          "moved": {
+            "x": 80.00000000000023,
+            "y": 40
+          },
+          "ok": true
+        },
+        "webkit phone": {
+          "moved": {
+            "x": 80,
+            "y": 40
+          },
+          "ok": true
+        },
+        "firefox desk": {
+          "said": "This engine drew no WebGL here.",
+          "drawn": false,
+          "ok": true
+        },
+        "firefox phone": {
+          "said": "This engine drew no WebGL here.",
+          "drawn": false,
+          "ok": true
+        }
+      }
+    },
+    "enteringAnAppOpensItsOwnPageOnTheHub": {
+      "ok": true,
+      "runs": {
+        "chromium desk": {
+          "at": {
+            "x": 951.2384498498892,
+            "y": 489.86465172005694,
+            "depth": 1328.7628970341511
+          },
+          "again": {
+            "x": 710,
+            "y": 455.5,
+            "depth": 171.19506590923632
+          },
+          "chosen": [
+            "Everything",
+            "club",
+            "Fixtures"
+          ],
+          "opened": {
+            "origin": "http://127.0.0.1:37013",
+            "path": "/",
+            "title": "Fixtures",
+            "failed": null
+          },
+          "ok": true
+        },
+        "chromium phone": {
+          "at": {
+            "x": 265.7902265271241,
+            "y": 344.31281093789346,
+            "depth": 2580.90973213131
+          },
+          "again": {
+            "x": 195,
+            "y": 212.625,
+            "depth": 354.3676870139122
+          },
+          "chosen": [
+            "Everything",
+            "club",
+            "Fixtures"
+          ],
+          "opened": {
+            "origin": "http://127.0.0.1:37013",
+            "path": "/",
+            "title": "Fixtures",
+            "failed": null
+          },
+          "ok": true
+        },
+        "webkit desk": {
+          "at": {
+            "x": 951.2384498498889,
+            "y": 489.8646517200571,
+            "depth": 1328.7628970341507
+          },
+          "again": {
+            "x": 709.9999999999999,
+            "y": 455.5,
+            "depth": 171.19506590923638
+          },
+          "chosen": [
+            "Everything",
+            "club",
+            "Fixtures"
+          ],
+          "opened": {
+            "origin": "http://127.0.0.1:37013",
+            "path": "/",
+            "title": "Fixtures",
+            "failed": null
+          },
+          "ok": true
+        },
+        "webkit phone": {
+          "at": {
+            "x": 265.7902265271241,
+            "y": 344.60968593789363,
+            "depth": 2580.9097321313106
+          },
+          "again": {
+            "x": 195,
+            "y": 212.625,
+            "depth": 354.3676870139122
+          },
+          "chosen": [
+            "Everything",
+            "club",
+            "Fixtures"
+          ],
+          "opened": {
+            "origin": "http://127.0.0.1:37013",
+            "path": "/",
+            "title": "Fixtures",
+            "failed": null
+          },
+          "ok": true
+        },
+        "firefox desk": {
+          "said": "This engine drew no WebGL here.",
+          "drawn": false,
+          "ok": true
+        },
+        "firefox phone": {
+          "said": "This engine drew no WebGL here.",
+          "drawn": false,
+          "ok": true
+        }
+      }
+    },
+    "theKeyboardAloneOpensAnApp": {
+      "ok": true,
+      "runs": {
+        "chromium desk": {
+          "onRow": "app:@home/kitchen",
+          "afterEnter": "detail-heading",
+          "onOpen": "open",
+          "app": {
+            "origin": "http://127.0.0.1:40799",
+            "path": "/",
+            "title": "Kitchen",
+            "failed": null
+          },
+          "ok": true
+        },
+        "webkit desk": {
+          "onRow": "app:@home/kitchen",
+          "afterEnter": "detail-heading",
+          "onOpen": "open",
+          "app": {
+            "origin": "http://127.0.0.1:40799",
+            "path": "/",
+            "title": "Kitchen",
+            "failed": null
+          },
+          "ok": true
+        },
+        "firefox desk": {
+          "onRow": "app:@home/kitchen",
+          "afterEnter": "detail-heading",
+          "onOpen": "open",
+          "app": {
+            "origin": "http://127.0.0.1:40799",
+            "path": "/",
+            "title": "Kitchen",
+            "failed": null
+          },
+          "ok": true
+        }
+      }
+    },
+    "theKeyboardAloneOpensARecord": {
+      "ok": true,
+      "runs": {
+        "chromium desk": {
+          "onRecord": "record:player-0",
+          "label": "Ann Hollis",
+          "record": {
+            "origin": "http://127.0.0.1:34669",
+            "path": "/players/player-0",
+            "title": "Roster",
+            "failed": null
+          },
+          "shows": true,
+          "ok": true
+        },
+        "webkit desk": {
+          "onRecord": "record:player-0",
+          "label": "Ann Hollis",
+          "record": {
+            "origin": "http://127.0.0.1:34669",
+            "path": "/players/player-0",
+            "title": "Roster",
+            "failed": null
+          },
+          "shows": true,
+          "ok": true
+        },
+        "firefox desk": {
+          "onRecord": "record:player-0",
+          "label": "Ann Hollis",
+          "record": {
+            "origin": "http://127.0.0.1:34669",
+            "path": "/players/player-0",
+            "title": "Roster",
+            "failed": null
+          },
+          "shows": true,
+          "ok": true
+        }
+      }
+    },
+    "withReducedMotionAClickArrivesWithoutAGlide": {
+      "ok": true,
+      "runs": {
+        "chromium desk": {
+          "gliding": false,
+          "at": {
+            "x": 710,
+            "y": 455.4999999999999,
+            "depth": 285.55768492069956
+          },
+          "middle": {
+            "x": 710,
+            "y": 455.4999999999999,
+            "depth": 285.55768492069956
+          },
+          "centered": 0,
+          "ok": true
+        },
+        "chromium phone": {
+          "gliding": false,
+          "at": {
+            "x": 195,
+            "y": 212.625,
+            "depth": 539.406170486022
+          },
+          "middle": {
+            "x": 195,
+            "y": 212.625,
+            "depth": 539.406170486022
+          },
+          "centered": 0,
+          "ok": true
+        },
+        "webkit desk": {
+          "gliding": false,
+          "at": {
+            "x": 710,
+            "y": 455.4999999999999,
+            "depth": 285.55768492069956
+          },
+          "middle": {
+            "x": 710,
+            "y": 455.4999999999999,
+            "depth": 285.55768492069956
+          },
+          "centered": 0,
+          "ok": true
+        },
+        "webkit phone": {
+          "gliding": false,
+          "at": {
+            "x": 195.00000000000006,
+            "y": 212.62499999999994,
+            "depth": 537.0307368084073
+          },
+          "middle": {
+            "x": 195.00000000000006,
+            "y": 212.62499999999994,
+            "depth": 537.0307368084073
+          },
+          "centered": 0,
+          "ok": true
+        },
+        "firefox desk": {
+          "said": "This engine drew no WebGL here.",
+          "drawn": false,
+          "ok": true
+        },
+        "firefox phone": {
+          "said": "This engine drew no WebGL here.",
+          "drawn": false,
+          "ok": true
+        }
+      }
+    },
+    "withWebGLOffTheIndexFindAndEveryPanelWorkFromTheKeyboardAndThreeIsNeverLoaded": {
+      "ok": true,
+      "runs": {
+        "chromium desk": {
+          "space": false,
+          "onRow": "app:@club/fixtures",
+          "heading": "detail-heading",
+          "hitKey": "hit:/@club/fixtures/matches/match-0",
+          "overflow": 0,
+          "three": null,
+          "fetchedSpace": [],
+          "ok": true
+        },
+        "chromium phone": {
+          "space": false,
+          "onRow": "app:@club/fixtures",
+          "heading": "detail-heading",
+          "hitKey": "hit:/@club/fixtures/matches/match-0",
+          "overflow": 0,
+          "three": null,
+          "fetchedSpace": [],
+          "ok": true
+        },
+        "webkit desk": {
+          "space": false,
+          "onRow": "app:@club/fixtures",
+          "heading": "detail-heading",
+          "hitKey": "hit:/@club/fixtures/matches/match-0",
+          "overflow": 0,
+          "three": null,
+          "fetchedSpace": [],
+          "ok": true
+        },
+        "webkit phone": {
+          "space": false,
+          "onRow": "app:@club/fixtures",
+          "heading": "detail-heading",
+          "hitKey": "hit:/@club/fixtures/matches/match-0",
+          "overflow": 0,
+          "three": null,
+          "fetchedSpace": [],
+          "ok": true
+        },
+        "firefox desk": {
+          "space": false,
+          "onRow": "app:@club/fixtures",
+          "heading": "detail-heading",
+          "hitKey": "hit:/@club/fixtures/matches/match-0",
+          "overflow": 0,
+          "three": null,
+          "fetchedSpace": [],
+          "ok": true
+        },
+        "firefox phone": {
+          "space": false,
+          "onRow": "app:@club/fixtures",
+          "heading": "detail-heading",
+          "hitKey": "hit:/@club/fixtures/matches/match-0",
+          "overflow": 0,
+          "three": null,
+          "fetchedSpace": [],
+          "ok": true
+        }
+      }
+    },
+    "noPageThrew": {
+      "errors": [],
+      "ok": true
+    }
+  },
+  "passed": true,
+  "hubLog": [
+    "listening on http://127.0.0.1:5231",
+    "opened @club/fixtures from <scratch>/apps/club/fixtures on http://127.0.0.1:37013 (only a seed)",
+    "opened @home/kitchen from <scratch>/apps/home/kitchen on http://127.0.0.1:40799 (only a seed)",
+    "opened @club/roster from <scratch>/apps/club/roster on http://127.0.0.1:34669 (only a seed)",
+    "stopped"
+  ],
+  "timing": {
+    "wall": 52,
+    "cpu": 45.3,
+    "serverStartup": 0,
+    "servers": [],
+    "beforeFirstBrowser": 1730,
+    "browsers": 3,
+    "browserLaunch": 1118,
+    "fixedWaits": 9400,
+    "fixedWaitCount": 46,
+    "fixedWaitSites": [
+      {
+        "at": "verify-graverse.mjs:120",
+        "ms": 4800,
+        "count": 32
+      },
+      {
+        "at": "verify-graverse.mjs:346",
+        "ms": 3000,
+        "count": 6
+      },
+      {
+        "at": "verify-graverse.mjs:220",
+        "ms": 1200,
+        "count": 4
+      },
+      {
+        "at": "verify-graverse.mjs:269",
+        "ms": 400,
+        "count": 4
+      }
+    ],
+    "settledWaits": 0,
+    "settledWaitCount": 0,
+    "settledWaitSites": [],
+    "worker": 0
+  }
+}
