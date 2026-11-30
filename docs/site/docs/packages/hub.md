@@ -6,7 +6,7 @@
 pnpm add @graview/hub
 ```
 
-Entry points: `@graview/hub`, `@graview/hub/cli`
+Entry points: `@graview/hub`, `@graview/hub/cli`, `@graview/hub/runtime`, `@graview/hub/runtime/in-app`
 
 ## What it is
 
@@ -45,7 +45,8 @@ Explicit, always: `graview hub add`, or **Register with local hub** in the profi
 | `/` | The apps registered here, each linked |
 | `/@<space>/<app>/` | The app's own page: through the `serve` or `preview` that holds its store, or served by the hub when nobody does. It never opens a store another process holds. |
 | `/@<space>/<app>/mcp` | The app's own tools, as `graview mcp` gives them, over Streamable HTTP, acting under the app's rules and what its seat may see |
-| `/mcp` | The hub's own tools: `describe_universe` lists the apps, `open_app` says where one opens and where its tools are |
+| `/mcp` | The hub's own tools: `describe_universe`, `find_everywhere` and `route` across every app registered here, each app asked as the seat the hub holds there, and `open_app`, which says where one opens and where its tools are |
+| `/universe/describe`, `/universe/find`, `/universe/route` | The same three answers as JSON, for a page |
 | `/hub/apps`, `/hub/health` | Registering, removing and listing; health |
 
 It listens on 127.0.0.1 only and answers only this machine's user: a program sends the hub's key as `Authorization: Bearer`, and a page is given a cookie, good until the hub stops, for opening the address `graview hub start` printed. An app's own server sends the key only once the listener at the lock's address has proved it holds it.
@@ -56,17 +57,38 @@ An app served on `localhost` is told to the hub at `127.0.0.1` when it listens t
 claude mcp add --transport http graview http://127.0.0.1:4977/mcp --header "Authorization: Bearer $(cat ~/.graview/hub-key)"
 ```
 
+### The universe: `@graview/hub/runtime`
+
+Reaches no `node:` builtin, so it runs in a Worker as it runs on a laptop.
+
+```ts
+import { describeUniverse, findEverywhere, route, universeTools, type UniverseHost } from "@graview/hub/runtime";
+
+const found = await findEverywhere(host, { person }, "florist status=open price>10");
+```
+
+A host supplies only what is its own: which apps a seat reaches, the seat it holds in each, the shapes it keeps, how a question reaches an app's store, the limits it sets, and, if it has one, a tie-break for route. The framework owns the rest: the query, pruning, the order apps are asked in, deadlines, merging, the cursor, route's matching, and every sentence an answer says.
+
+- `describeUniverse`: every app's shape at once, trimmed to the seat, and what the seat sees of each now, a bounded number of apps at a time.
+- `findEverywhere` (and `findEverywhereStream`): words, `kind:`, field conditions (`status=open`, `price>10`, `due<=2026-12-01`), `app:` and `space:`; every field that matched; slow and refused apps named, never dropped; a cursor that never widens reach.
+- `route`: which app, which record, which act a sentence is about. It changes nothing.
+- `universeTools`: the three as tools, for an MCP endpoint.
+
+### The in-app end: `@graview/hub/runtime/in-app`
+
+`answerInApp(store, app, principal, question)` answers one question as one seat, through the seat's own view of the store, inside the question's own budget. It imports none of the fan-out, so an app's server carries only it. `graview serve` and `graview preview` answer it at `POST /graview/universe`.
+
 ### The main entry
 
-For a host or a test that runs the hub in its own process: `startHub`, `registerFolder`, `listApps`, `readRegistry` and the rest. `./cli` is `hub(argv)` and `HUB_USAGE`.
+For a host or a test that runs the hub in its own process: `startHub`, `registerFolder`, `listApps`, `readRegistry` and the rest. `./cli` is `hub(argv)` and `HUB_USAGE`. `LocalUniverseHost` is the universe over this machine's registry.
 
 License: Elastic License 2.0.
 
-## What it exports (28)
+## What it exports (31)
 
 Read off the package's own barrel, so this is what is there today.
 
-`addCheckout`, `addressOfPath`, `currentOf`, `emptyRegistry`, `formatAddress`, `gitFacts`, `hasStore`, `holderOf`, `HUB_PERSON`, `HUB_PORT`, `hubFiles`, `hubHome`, `hubPathOf`, `listApps`, `parseAddress`, `readCheckout`, `readRegistry`, `registerFolder`, `removeFrom`, `sayApp`, `slugOf`, `startHub`, `stateOf`, `storeOf`, `unregister`, `useCheckout`, `useFolder`, `writeRegistry`
+`addCheckout`, `addressOfPath`, `currentOf`, `emptyRegistry`, `formatAddress`, `gitFacts`, `hasStore`, `holderOf`, `HUB_PERSON`, `HUB_PORT`, `hubFiles`, `hubHome`, `hubPathOf`, `hubPerson`, `listApps`, `LocalUniverseHost`, `parseAddress`, `readCheckout`, `readRegistry`, `registerFolder`, `removeFrom`, `sayApp`, `seatInApp`, `slugOf`, `startHub`, `stateOf`, `storeOf`, `unregister`, `useCheckout`, `useFolder`, `writeRegistry`
 
 ---
 

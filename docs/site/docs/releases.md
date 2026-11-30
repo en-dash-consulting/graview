@@ -4,6 +4,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.2.19`](https://graview.dev/docs/releases.html#v0-2-19)
 - [`0.2.18`](https://graview.dev/docs/releases.html#v0-2-18)
 - [`0.2.17`](https://graview.dev/docs/releases.html#v0-2-17)
 - [`0.2.16`](https://graview.dev/docs/releases.html#v0-2-16)
@@ -95,9 +96,26 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
-## 0.2.18
+## 0.2.19
 
 Published November 30, 2026 · the current version
+
+An app can say where it lives, and a local hub keeps every app on your machine in one place: open any of them at its address, let an agent use each one's own tools, and find or route across all of them at once.
+
+- **An app declares its address.** A declaration may say `address: "@<space>/<app>"` beside its name, in code or in a document. `graview check` refuses one that is not an address and says the one it should be, and warns of a relation that names the app's own address. `graview create` writes one, and `graview describe` leads with it. An app that declares none is unchanged.
+- **The local hub (experimental).** A new package, `@graview/hub`, and `graview hub start`, `stop`, `status`, `add`, `remove`, `use`, `list` and `open`. The hub runs on 127.0.0.1 and answers only this machine's user. It keeps the apps a person registered by their address, two checkouts of one app under one address, and opens each at `/@<space>/<app>/`: through the `serve` or `preview` that holds its store, or by serving it itself when nobody does. It never opens a store another process holds.
+- **Register with local hub.** A new item in the person's menu of `graview preview`'s page and of a dev server with `devHub()`. `graview serve --hub` registers as it starts, and a running hub that lists an app is told where its serve answers.
+- **An agent gets each app's own tools at `/@<space>/<app>/mcp`**, the same tools `graview mcp` gives, acting under that app's rules and what its seat may see.
+- **Find and route across every app (experimental).** The hub's `/mcp` answers `describe_universe`, `find_everywhere` and `route`, and `/universe/*` answers the same for a page. Each app is asked as the seat the person holds there, so nothing a sight keeps from them reaches an answer. A slow or refused app is named, never dropped. `@graview/hub/runtime` is the same universe for any host, Graview Cloud among them, and `graview serve` and `graview preview` answer its questions at `POST /graview/universe`.
+- **Every Find box takes comparisons**: `price>500`, `price<=500`, `due<2026-12-01` and `status=open`.
+
+**Before you upgrade:** Breaks: a dev server's doors no longer take the cookie an earlier version gave a page, so open the address the dev server prints once more. `graview serve` tells a running local hub that lists the app where it answers. In a Find box, `key=value` is now a condition on that field, like `key:value`, rather than words, and `>`, `<`, `>=` and `<=` compare. A hosted page carries 0.3 KB more up front. Gains, all additive: `address` on the declaration and `@graview/core/app-address`, the `address-shape` and `address-self` check finding codes, the new package `@graview/hub` (with `./cli`, `./runtime` and `./runtime/in-app`) and `graview hub`, `POST /graview/universe` on a serve or preview (410 where the host hands no answerer), `mcpFetchHandler` on `@graview/tools`, and the hub's doors on `@graview/ship`, `@graview/ship/dev` and `@graview/ship/browser`. Ops and primitives, stored formats and derived tool names and input schemas are unchanged.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.2.19) · [The full changelog for 0.2.19](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0219)
+
+## 0.2.18
+
+Published November 30, 2026
 
 People talk inside an app, and every conversation is kept in its graph: rooms and threads on a record with replies folded under each message, @mentions, a Conversations place, a chat with the host's staff, and each conversation with the AI kept privately for whoever asked it.
 
