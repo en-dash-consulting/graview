@@ -115,6 +115,8 @@ const NOT_ON_THE_RUNTIME: Readonly<Record<string, string>> = {
   localHub: "node:fs",
   askLocalHub: "node:fs",
   localHubDoor: "node:fs",
+  provenHub: "node:fs",
+  HUB_HEALTH_PATH: "the local hub's, on this machine",
   HUB_APPS_PATH: "the local hub's, on this machine",
   NO_LOCAL_HUB: "the local hub's, on this machine",
   checkoutOf: "node:fs",

@@ -1,4 +1,4 @@
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -25,9 +25,11 @@ export { sameOrigin };
  * keeps in `~/.graview/door-key` (readable by them alone), said only in the
  * terminal the dev server runs in, as the address to open
  * (`http://localhost:5173/?graview_door=<key>`). Opening it once trades the
- * key for a cookie only this server's own pages send (`HttpOnly`,
- * `SameSite=Strict`), and the address is tidied. The key is never written
- * into anything the server serves.
+ * key for a cookie (`HttpOnly`, `SameSite=Strict`), and the address is
+ * tidied. The cookie holds a value made from the key, never the key itself
+ * (`doorCookieValue`): a browser sends a host's cookies to every port of it,
+ * so what the cookie holds opens these doors and nothing else this key
+ * opens. The key is never written into anything the server serves.
  */
 
 /** The query parameter the printed address carries the key in, and the cookie it is traded for. */
@@ -84,9 +86,41 @@ export function doorKey(): string {
   return key;
 }
 
+/** What the door's cookie holds: made from the key, and good for the dev doors alone. */
+export function doorCookieValue(key: string = doorKey()): string {
+  return createHmac("sha256", key).update("graview-door-cookie").digest("base64url");
+}
+
 /** The `Cookie` header a page holds once it has been let in — what a harness or a test sends to be the page. */
 export function doorCookie(key: string = doorKey()): string {
-  return `${DOOR_COOKIE}=${key}`;
+  return `${DOOR_COOKIE}=${doorCookieValue(key)}`;
+}
+
+/**
+ * THE LOCAL HUB'S OWN KEY, made from the door's key and used by the hub
+ * alone: as the bearer token a program sends it, and in the address
+ * `graview hub start` prints. The hub's key is kept to the hub, so nothing
+ * that holds a dev door's cookie, or the door's key, is let into the hub.
+ */
+export function hubKey(key: string = doorKey()): string {
+  return createHmac("sha256", key).update("graview-hub").digest("base64url");
+}
+
+/** The query parameter the hub's printed address carries its key in. */
+export const HUB_KEY_PARAM = "graview_hub";
+
+/** Where the hub's key is written for a program to read (`$(cat …)`): beside the door's key, theirs alone to read. */
+export function hubKeyFile(home: string = graviewHome()): string {
+  return join(home, "hub-key");
+}
+
+/**
+ * What a hub answers a challenge with: proof it holds the hub's key, for a
+ * nonce its caller chose and the port it listens on, so a caller sends the
+ * key only to the hub it asked.
+ */
+export function hubProof(nonce: string, port: number, key: string = hubKey()): string {
+  return createHmac("sha256", key).update(`graview-hub:${port}:${nonce}`).digest("base64url");
 }
 
 /** Whether a key given is the key, compared in constant time: the door's, and `graview serve`'s run key. */
@@ -145,7 +179,7 @@ export function fromThisApp(req: IncomingMessage): boolean {
   const hosts = doorHosts();
   if (!loopbackHost(req.headers.host, hosts) || !sameOrigin(req.headers, hosts)) return false;
   const given = cookieOf(req, DOOR_COOKIE);
-  return given !== undefined && same(given, doorKey());
+  return given !== undefined && same(given, doorCookieValue());
 }
 
 /** What a door says to a request without the key: where the key is. */
@@ -173,7 +207,7 @@ export function probeWithoutKey(req: IncomingMessage): boolean {
  * without it. Anything else passes.
  */
 export function doorLogin(req: IncomingMessage, res: ServerResponse, next: () => void): void {
-  if (!tradeKey(req, res, { param: DOOR_KEY_PARAM, cookie: DOOR_COOKIE, key: doorKey(), value: doorKey(), maxAge: 31536000 })) next();
+  if (!tradeKey(req, res, { param: DOOR_KEY_PARAM, cookie: DOOR_COOKIE, key: doorKey(), value: doorCookieValue(), maxAge: 31536000 })) next();
 }
 
 /**

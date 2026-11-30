@@ -1,6 +1,7 @@
+import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
-import { doorKey, graviewHome } from "./door.js";
+import { graviewHome, hubKey, hubProof, sameKey } from "./door.js";
 import { heldBy } from "./store-hold.js";
 
 /*
@@ -10,9 +11,14 @@ import { heldBy } from "./store-hold.js";
  * machine that knows the apps a person registered with it. `graview serve`,
  * `graview preview` and the dev server are the app's own servers: they find
  * the hub by its lock in Graview's folder (`~/.graview/hub.lock`, the same
- * shape a store's hold has), and speak to it with the key this machine's
- * user keeps there (`door-key`), which no page is ever handed. A page asks
- * its own server, and its server asks the hub.
+ * shape a store's hold has), and speak to it with the hub's own key, made
+ * from the one this machine's user keeps there (`door-key`) and used for
+ * the hub alone (`hubKey`), which no page is ever handed. A page asks its
+ * own server, and its server asks the hub.
+ *
+ * The hub's key goes only to the hub: before any key is sent, the listener
+ * at the lock's address proves it holds it, for a nonce chosen here
+ * (`/hub/health?nonce=`, `provenHub`).
  */
 
 /** The hub's lock: who runs it and where it answers, in a store hold's shape. */
@@ -29,9 +35,12 @@ export function hubLockFile(home: string = graviewHome()): string {
   return join(home, HUB_LOCK);
 }
 
+/** Where a hub answers a challenge: `?nonce=<what the caller chose>`, with proof it holds the hub's key. */
+export const HUB_HEALTH_PATH = "/hub/health";
+
 /** The hub running on this machine, by its lock: where it answers, or null when none runs. */
 export function localHub(home?: string): { readonly url: string; readonly pid: number } | null {
-  const holder = heldBy(hubLockFile(home));
+  const holder = heldBy(hubLockFile(home), { ownProcessesOnly: true });
   // Only ever this machine's loopback: the key is never sent anywhere a lock might name.
   if (!holder?.url || !/^http:\/\/127\.0\.0\.1:\d+$/.test(holder.url)) return null;
   return { url: holder.url, pid: holder.pid };
@@ -63,15 +72,39 @@ export interface LocalHubAnswer {
   readonly body: { readonly said?: string; readonly registered?: boolean; readonly address?: string; readonly error?: string } & Record<string, unknown>;
 }
 
-/** One request to the local hub, with this machine's key. Null when no hub runs. */
+/**
+ * Whether the listener at a hub's address is the hub: asked, with no
+ * credential, to prove it holds the hub's key for a nonce chosen here.
+ */
+export async function provenHub(url: string, options: { readonly fetch?: typeof fetch; readonly key?: string } = {}): Promise<boolean> {
+  const send = options.fetch ?? fetch;
+  const nonce = randomBytes(24).toString("base64url");
+  try {
+    const answered = await send(`${url}${HUB_HEALTH_PATH}?nonce=${nonce}`, { method: "GET", redirect: "manual", signal: AbortSignal.timeout(5_000) });
+    if (answered.status !== 200) return false;
+    const body = (await answered.json()) as { proof?: unknown };
+    return typeof body.proof === "string" && sameKey(body.proof, hubProof(nonce, Number(new URL(url).port), options.key ?? hubKey()));
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * One request to the local hub, with the hub's key. Null when no hub runs,
+ * or when what answers at its address cannot prove it is the hub: the key
+ * is sent only to a listener that already holds it.
+ */
 export async function askLocalHub(method: "GET" | "POST" | "DELETE", path: string, body?: unknown, options: { readonly home?: string; readonly fetch?: typeof fetch } = {}): Promise<LocalHubAnswer | null> {
   const hub = localHub(options.home);
   if (!hub) return null;
   const send = options.fetch ?? fetch;
+  const key = hubKey();
+  if (!(await provenHub(hub.url, { fetch: send, key }))) return null;
   try {
     const answered = await send(`${hub.url}${path}`, {
       method,
-      headers: { authorization: `Bearer ${doorKey()}`, ...(body === undefined ? {} : { "content-type": "application/json" }) },
+      redirect: "manual",
+      headers: { authorization: `Bearer ${key}`, ...(body === undefined ? {} : { "content-type": "application/json" }) },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       signal: AbortSignal.timeout(15_000),
     });
@@ -109,7 +142,7 @@ export function checkoutOf(entry: string, cwd: string = process.cwd()): { readon
  * THE DOOR A PAGE KNOCKS AT TO REGISTER ITS APP (the "Register with local
  * hub" menu item): GET says whether the app is registered, POST registers
  * it, DELETE removes it. Answered by the app's own server, which asks the
- * hub with the key; the page is never handed it. With no hub running, the
+ * hub with the hub's key; the page is never handed it. With no hub running, the
  * answer says how to start one.
  */
 export async function localHubDoor(method: string, checkout: LocalHubCheckout, options: { readonly home?: string; readonly fetch?: typeof fetch } = {}): Promise<{ readonly status: number; readonly body: Record<string, unknown> }> {

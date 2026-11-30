@@ -17,7 +17,7 @@ import {
 } from "@graview/core";
 import { DOOR_CLOSED, DOOR_LOCKED, fromThisApp, openDoors, probeWithoutKey, readBody, sendJson, type DevServerPlugin } from "./door.js";
 
-export { cookieOf, DOOR_CLOSED, DOOR_COOKIE, DOOR_KEY_PARAM, DOOR_LOCKED, doorCookie, doorKey, doorKeyFile, doorLogin, fromThisApp, graviewHome, loopbackHost, openDoors, sameKey, sameOrigin, tradeKey } from "./door.js";
+export { cookieOf, DOOR_CLOSED, DOOR_COOKIE, DOOR_KEY_PARAM, DOOR_LOCKED, doorCookie, doorCookieValue, doorKey, doorKeyFile, doorLogin, fromThisApp, graviewHome, HUB_KEY_PARAM, hubKey, hubKeyFile, hubProof, loopbackHost, openDoors, sameKey, sameOrigin, tradeKey } from "./door.js";
 export type { DevServer, DevServerPlugin } from "./door.js";
 
 /**

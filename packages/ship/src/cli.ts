@@ -367,9 +367,14 @@ export async function serve(argv: readonly string[]): Promise<number> {
     },
   });
   hold.serving(served.url);
-  // The local hub (FR-242): told where this app answers, so it reads the store through this server and never takes its hold.
+  /*
+   * The local hub (FR-242): told where this app answers, so it reads the store through this server and never takes its hold.
+   * Told at the address it listens on, 127.0.0.1 by default: the hub's page is on 127.0.0.1 too, and a browser counts
+   * localhost as another site, so a link from the hub to "localhost" would not carry this server's cookie on its way in.
+   */
+  const holderUrl = host === "127.0.0.1" ? served.url.replace(/^http:\/\/localhost:/, "http://127.0.0.1:") : served.url;
   const hubSaid = await tellLocalHub(
-    { ...checkoutOf(entryArg(argv, 0)!), ...((backend.adapter as { root?: string }).root !== undefined ? { data: backend.where } : {}), holder: { command: "serve", url: served.url, ...(key !== undefined ? { key } : {}), pid: process.pid } },
+    { ...checkoutOf(entryArg(argv, 0)!), ...((backend.adapter as { root?: string }).root !== undefined ? { data: backend.where } : {}), holder: { command: "serve", url: holderUrl, ...(key !== undefined ? { key } : {}), pid: process.pid } },
     argv.includes("--hub"),
   );
   // The declared connections, kept in step beside the store: credentials from the environment, cursors beside the data.
@@ -406,7 +411,9 @@ export async function serve(argv: readonly string[]): Promise<number> {
  * (`serve --hub`), the checkout is registered and the hub's sentence said.
  * Otherwise a running hub that already lists the checkout is told where it
  * answers, and one that does not is named in the line that registers it.
- * No hub running: nothing, or how to start one when asked to register.
+ * No hub running, or none that proves it is the hub: nothing, or how to
+ * start one when asked to register. The hub's key goes only to a listener
+ * that has proved it holds it (`askLocalHub`).
  */
 export async function tellLocalHub(checkout: LocalHubCheckout, register: boolean): Promise<string | undefined> {
   if (register) {

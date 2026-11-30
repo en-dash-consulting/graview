@@ -27,7 +27,7 @@ import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { engineName, launchEngine } from "./lib/engine.mjs";
 import { admit, keyedFetch, scrub } from "./lib/serve-key.mjs";
 import { portFor } from "./lib/ports.mjs";
@@ -51,6 +51,9 @@ if (!existsSync(resolve(repoRoot, "packages/graview/dist/preview/index.html")) |
 const scratch = realpathSync(mkdtempSync(join(tmpdir(), "graview-verify-hub-")));
 const home = join(scratch, "home");
 const KEY = `verify-hub-${Math.random().toString(36).slice(2)}-0123456789`;
+// The hub asks for its own key, made from the door's; the door's key itself does not open it.
+const { hubKey, HUB_KEY_PARAM } = await import(pathToFileURL(resolve(repoRoot, "packages/ship/dist/dev.js")).href);
+const HUB_KEY = hubKey(KEY);
 const env = { ...process.env, GRAVIEW_HOME: home, GRAVIEW_DOOR_KEY: KEY };
 const checkout = join(scratch, "school", "trips");
 mkdirSync(checkout, { recursive: true });
@@ -66,7 +69,7 @@ const graview = (...args) => {
   return { code: ran.status, said: `${ran.stdout ?? ""}${ran.stderr ?? ""}` };
 };
 const hubBase = `http://127.0.0.1:${portFor("hub")}`;
-const hubAsk = (path, init = {}) => fetch(`${hubBase}${path}`, { ...init, headers: { authorization: `Bearer ${KEY}`, ...(init.headers ?? {}) } });
+const hubAsk = (path, init = {}) => fetch(`${hubBase}${path}`, { ...init, headers: { authorization: `Bearer ${HUB_KEY}`, ...(init.headers ?? {}) } });
 
 await vacant(portFor("hub"), portFor("hub-preview"));
 const previewBase = `http://127.0.0.1:${portFor("hub-preview")}`;
@@ -146,8 +149,9 @@ try {
   {
     const bare = await fetch(`${hubBase}/hub/health`).then((answered) => answered.status, () => 0);
     const apps = await fetch(`${hubBase}/hub/apps`, { method: "POST", body: JSON.stringify({ path: checkout }) }).then((answered) => answered.status, () => 0);
+    const doorKeyItself = await fetch(`${hubBase}/hub/health`, { headers: { authorization: `Bearer ${KEY}` } }).then((answered) => answered.status, () => 0);
     const lock = JSON.parse(readFileSync(join(home, "hub.lock"), "utf8"));
-    report.checks.theHubListensOnLoopbackOnlyAndRefusesARequestWithoutTheKey = { bare, apps, at: lock.url, ok: bare === 401 && apps === 401 && new URL(lock.url).hostname === "127.0.0.1" };
+    report.checks.theHubListensOnLoopbackOnlyAndRefusesARequestWithoutTheKey = { bare, apps, doorKeyItself, at: lock.url, ok: bare === 401 && apps === 401 && doorKeyItself === 401 && new URL(lock.url).hostname === "127.0.0.1" };
   }
 
   /* ---- registered from the page's menu */
@@ -175,7 +179,7 @@ try {
   {
     const hubPage = await browser.newPage({ viewport: { width: 1280, height: 900 }, colorScheme: "light" });
     hubPage.on("pageerror", (error) => errors.push(`hub: ${error.message}`));
-    await hubPage.goto(`${hubBase}/?graview_door=${encodeURIComponent(KEY)}`, { waitUntil: "load" });
+    await hubPage.goto(`${hubBase}/?${HUB_KEY_PARAM}=${encodeURIComponent(HUB_KEY)}`, { waitUntil: "load" });
     const listed = await hubPage.$$eval("li a", (links) => links.map((one) => [one.textContent, one.getAttribute("href")]));
     const tidied = new URL(hubPage.url()).search === "";
     await hubPage.locator("li a", { hasText: "Field trips" }).click();
@@ -232,7 +236,7 @@ try {
 }
 
 // What was said names the scratch folder, which is this machine's: kept out of the verdict.
-const verdict = JSON.stringify(report, null, 2).replaceAll(scratch, "<scratch>").replaceAll(KEY, "<key>");
+const verdict = JSON.stringify(report, null, 2).replaceAll(scratch, "<scratch>").replaceAll(HUB_KEY, "<hub key>").replaceAll(KEY, "<key>");
 mkdirSync(resolve(repoRoot, "docs"), { recursive: true });
 writeFileSync(resolve(repoRoot, "docs/hub.json"), `${verdict}\n`);
 for (const [name, check] of Object.entries(report.checks)) process.stdout.write(`${check.ok ? "ok  " : "FAIL"} ${name}\n`);

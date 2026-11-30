@@ -1,14 +1,15 @@
-import { createHash, randomBytes } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { createHmac, randomBytes } from "node:crypto";
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import { createMemoryAdapter, unseatedSnapshot, type AnySchema, type GraviewApp, type Principal, type Store } from "@graview/core";
 import { readSnapshot } from "@graview/core/snapshot";
-import { cookieOf, DOOR_KEY_PARAM, doorKey, loopbackHost, sameKey, sameOrigin, tradeKey } from "@graview/ship/dev";
+import { cookieOf, HUB_KEY_PARAM, hubKey, hubKeyFile, hubProof, loopbackHost, sameKey, sameOrigin, tradeKey } from "@graview/ship/dev";
 import {
   bundleAppForPage,
   createFileAdapter,
+  HUB_HEALTH_PATH,
   heldBy,
   holdStore,
   keyedAddress,
@@ -32,10 +33,11 @@ import { addressOfPath, readRegistry, realOf, type Registry } from "./registry.j
 
 /*
  * THE LOCAL HUB'S SERVER (FR-242). One process, on 127.0.0.1 only, that
- * answers only this machine's user: every request carries the key kept in
- * Graview's folder (`door-key`), as a bearer token from a program or as the
- * cookie a page is given for opening the address `graview hub start`
- * printed. It opens each registered app at `/@<space>/<app>/`, through the
+ * answers only this machine's user: every request carries the hub's own
+ * key (`hubKey`, made from the one kept in Graview's folder and written
+ * beside it as `hub-key`), as a bearer token from a program, or the cookie a
+ * page is given for opening the address `graview hub start` printed. The
+ * hub's key is kept to the hub: a dev door's key or cookie does not open it. It opens each registered app at `/@<space>/<app>/`, through the
  * app's own `serve` or `preview` when one holds its store, or by serving the
  * current checkout itself when nobody does; it never opens a store another
  * process holds. And it gives an agent each app's own tools at
@@ -72,8 +74,19 @@ interface Opened {
   readonly app: GraviewApp<AnySchema>;
 }
 
-const LOCKED = "This hub answers only this machine's user: open the address graview hub start printed (it carries the key), or send the key kept in Graview's folder (door-key) as Authorization: Bearer.";
+const LOCKED = "This hub answers only this machine's user: open the address graview hub start printed (it carries the key), or send the key kept in Graview's folder (hub-key) as Authorization: Bearer.";
 const MAX_BODY = 64 * 1024;
+
+/** Whether two addresses are one server on this machine: `localhost` and 127.0.0.1 are one host here, at one port. */
+function sameServer(a: string, b: string): boolean {
+  try {
+    const [one, two] = [new URL(a), new URL(b)];
+    const host = (url: URL) => (url.hostname === "localhost" ? "127.0.0.1" : url.hostname);
+    return one.protocol === two.protocol && one.port === two.port && host(one) === host(two);
+  } catch {
+    return a === b;
+  }
+}
 
 const escapeHtml = (text: string): string => text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
 
@@ -143,16 +156,21 @@ function agentIn(person: Principal): Principal {
 export async function startHub(options: HubOptions = {}): Promise<RunningHub | { readonly heldBy: StoreHolder }> {
   const files = hubFiles(options.home);
   const say = options.say ?? (() => {});
-  const lock = holdStore(files.lock, "hub");
+  // The hub always runs as this user: a lock whose process is not one of this user's is stale, and taken over.
+  const lock = holdStore(files.lock, "hub", { ownProcessesOnly: true });
   if ("heldBy" in lock) return { heldBy: lock.heldBy };
-  const key = doorKey();
+  const key = hubKey();
   /*
-   * The page's cookie holds a value made from the key, never the key, and is
-   * named for the hub's port: a browser sends a cookie to every port of a
-   * host, and no other server on this machine should be handed it.
+   * The page's cookie holds a value made from the key and this run's own
+   * nonce, never the key, and lasts the browser's session: it is good for
+   * this hub process alone and dies with it. A browser sends a host's
+   * cookies to every port of it, so other servers on this machine may see
+   * it; naming it for the hub's port only keeps two hubs' cookies apart.
    */
-  const cookieValue = createHash("sha256").update(`graview-hub-cookie:${key}`).digest("base64url");
+  const run = randomBytes(32).toString("base64url");
+  const cookieValue = createHmac("sha256", key).update(`graview-hub-cookie:${run}`).digest("base64url");
   let cookieName = "graview_hub";
+  let listeningPort = 0;
   /** Opens in flight, by address: a second request for an app being opened waits for the first. */
   const opening = new Map<AppAddress, Promise<Opened | { readonly refused: string; readonly status: number }>>();
 
@@ -205,7 +223,7 @@ export async function startHub(options: HubOptions = {}): Promise<RunningHub | {
     if (mine && (holder === null || ours)) return { url: mine.preview.url, ...(mine.preview.key !== undefined ? { key: mine.preview.key } : {}), command: "hub", app: mine.preview.app };
     if (holder && !ours) {
       const said = told.get(current.path);
-      if (said && said.pid === holder.pid && said.command === holder.command && (holder.url === undefined || holder.url === said.url)) {
+      if (said && said.pid === holder.pid && said.command === holder.command && (holder.url === undefined || sameServer(holder.url, said.url))) {
         const checkout = await currentCheckout(registered);
         if (!checkout.app) return { refused: `${address}: ${stateOf(checkout).said ?? "its declaration could not be read"}`, status: 503 };
         return { url: said.url, ...(said.key !== undefined ? { key: said.key } : {}), command: said.command, app: checkout.app as GraviewApp<AnySchema> };
@@ -313,7 +331,17 @@ export async function startHub(options: HubOptions = {}): Promise<RunningHub | {
       send(res, 403, { error: "This hub answers only pages it serves itself, at this machine's loopback address." });
       return false;
     }
-    if ((req.method === "GET" || req.method === "HEAD") && tradeKey(req, res, { param: DOOR_KEY_PARAM, cookie: cookieName, key, value: cookieValue, maxAge: 31536000 })) return false;
+    // A caller's challenge, before it sends any key: proof this hub holds the key, for the nonce it chose, and nothing else.
+    if (req.method === "GET") {
+      const asked = new URL(req.url ?? "/", "http://hub.invalid");
+      const nonce = asked.searchParams.get("nonce");
+      if (asked.pathname === HUB_HEALTH_PATH && nonce !== null) {
+        if (!/^[\w-]{16,128}$/.test(nonce)) send(res, 400, { error: "A nonce is 16 to 128 letters, digits, - or _." });
+        else send(res, 200, { proof: hubProof(nonce, listeningPort, key) });
+        return false;
+      }
+    }
+    if ((req.method === "GET" || req.method === "HEAD") && tradeKey(req, res, { param: HUB_KEY_PARAM, cookie: cookieName, key, value: cookieValue })) return false;
     const bearer = /^Bearer\s+(.+)$/i.exec(req.headers.authorization ?? "")?.[1]?.trim();
     if (bearer !== undefined && sameKey(bearer, key)) return true;
     const cookie = cookieOf(req, cookieName);
@@ -328,7 +356,7 @@ export async function startHub(options: HubOptions = {}): Promise<RunningHub | {
     const path = decodeURIComponent(url.pathname);
     const method = req.method ?? "GET";
 
-    if (path === "/hub/health") return send(res, 200, { ok: true, pid: process.pid, apps: Object.keys(readRegistry(files.registry).apps).length });
+    if (path === HUB_HEALTH_PATH) return send(res, 200, { ok: true, pid: process.pid, apps: Object.keys(readRegistry(files.registry).apps).length });
 
     if (path === "/hub/apps") {
       if (method === "GET") {
@@ -453,8 +481,18 @@ export async function startHub(options: HubOptions = {}): Promise<RunningHub | {
     throw error;
   }
   const port = (server.address() as AddressInfo).port;
+  // The hub's key, written for a program to read (the agents' line says `$(cat …)`): this user's alone.
+  try {
+    const file = hubKeyFile(files.home);
+    mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
+    writeFileSync(file, `${key}\n`, { mode: 0o600 });
+    chmodSync(file, 0o600);
+  } catch (error) {
+    say(`could not write the hub's key beside the door's: ${error instanceof Error ? error.message : String(error)}`);
+  }
   hubUrl = `http://127.0.0.1:${port}`;
   cookieName = `graview_hub_${port}`;
+  listeningPort = port;
   lock.serving(hubUrl);
   say(`listening on ${hubUrl}`);
   return {

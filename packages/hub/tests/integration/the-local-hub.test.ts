@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { createFileAdapter, heldBy, holdFileOf, holdStore, hubLockFile, localHubDoor, NO_LOCAL_HUB, serveStore } from "@graview/ship";
 import { compileDocument } from "@graview/core/check";
+import { doorCookie, hubKey, hubKeyFile, hubProof } from "@graview/ship/dev";
 import { hub } from "@graview/hub/cli";
 import { hubHome, listApps, readRegistry, registerFolder, startHub, useFolder, type RunningHub } from "@graview/hub";
 
@@ -49,7 +50,8 @@ const quiet = () => {
 };
 
 const registry = () => join(home, "hub.json");
-const keyed = { authorization: `Bearer ${KEY}` };
+const HUB_KEY = hubKey(KEY);
+const keyed = { authorization: `Bearer ${HUB_KEY}` };
 
 /** A raw request, for the headers fetch will not let a test set. */
 function raw(url: string, headers: Record<string, string>): Promise<number> {
@@ -111,13 +113,80 @@ describe("the local hub", () => {
       expect(await raw(`${running.url}/hub/health`, { host: `elsewhere.example:${running.port}`, ...keyed })).toBe(403);
       expect(await raw(`${running.url}/hub/health`, { origin: "https://elsewhere.example", ...keyed })).toBe(403);
       // The address it prints carries the key, which a page trades for a cookie and is sent on without it.
-      const traded = await fetch(`${running.url}/?graview_door=${KEY}`, { redirect: "manual" });
+      const traded = await fetch(`${running.url}/?graview_hub=${HUB_KEY}`, { redirect: "manual" });
       expect(traded.status).toBe(303);
       expect(traded.headers.get("location")).toBe("/");
       expect(traded.headers.get("set-cookie")).toMatch(/HttpOnly; SameSite=Strict/);
     } finally {
       await running.close();
     }
+  });
+
+  it("the hub's key is kept to the hub: the door's key and the door's cookie do not open it, the hub's key does", async () => {
+    const running = (await startHub({ port: 0 })) as RunningHub;
+    try {
+      expect(HUB_KEY).not.toBe(KEY);
+      expect((await fetch(`${running.url}/hub/health`, { headers: { authorization: `Bearer ${KEY}` } })).status).toBe(401);
+      expect((await fetch(`${running.url}/hub/health`, { headers: { cookie: doorCookie(KEY) } })).status).toBe(401);
+      expect((await fetch(`${running.url}/?graview_door=${KEY}`, { redirect: "manual" })).status).toBe(401);
+      expect((await fetch(`${running.url}/hub/health`, { headers: keyed })).status).toBe(200);
+      // Written beside the door's key for the agents' line, this user's alone.
+      expect(readFileSync(hubKeyFile(home), "utf8").trim()).toBe(HUB_KEY);
+    } finally {
+      await running.close();
+    }
+  });
+
+  it("hub open and hub status print no key for a lock whose listener does not answer as the hub", async () => {
+    const { createServer } = await import("node:http");
+    const other = createServer((_req, res) => res.end("{}"));
+    await new Promise<void>((done) => other.listen(0, "127.0.0.1", () => done()));
+    const at = `http://127.0.0.1:${(other.address() as { port: number }).port}`;
+    writeFileSync(hubLockFile(), JSON.stringify({ command: "hub", pid: process.pid, url: at, since: new Date().toISOString() }));
+    try {
+      quiet();
+      expect(await hub(["open"])).toBe(1);
+      expect(await hub(["status"])).toBe(1);
+      vi.restoreAllMocks();
+      expect(said.join("")).not.toContain(HUB_KEY);
+      expect(said.join("")).not.toContain("Authorization");
+    } finally {
+      rmSync(hubLockFile(), { force: true });
+      await new Promise<void>((done) => other.close(() => done()));
+    }
+  });
+
+  it("the hub proves it holds its key for a caller's nonce, and says nothing else without the key", async () => {
+    const running = (await startHub({ port: 0 })) as RunningHub;
+    try {
+      const nonce = "a-nonce-the-caller-chose-0123456789";
+      const answered = await fetch(`${running.url}/hub/health?nonce=${nonce}`);
+      expect(answered.status).toBe(200);
+      expect(await answered.json()).toEqual({ proof: hubProof(nonce, running.port, HUB_KEY) });
+      expect((await fetch(`${running.url}/hub/health?nonce=short`)).status).toBe(400);
+    } finally {
+      await running.close();
+    }
+  });
+
+  it("the hub's cookie is good for one run of the hub alone, and lasts the browser's session", async () => {
+    const cookieOfRun = async (): Promise<string> => {
+      const running = (await startHub({ port: 0 })) as RunningHub;
+      try {
+        const traded = await fetch(`${running.url}/?graview_hub=${HUB_KEY}`, { redirect: "manual" });
+        const set = traded.headers.get("set-cookie") ?? "";
+        expect(set).not.toMatch(/Max-Age|Expires/i);
+        const pair = set.split(";")[0]!;
+        expect(pair.split("=")[1]).not.toBe(HUB_KEY);
+        expect((await fetch(`${running.url}/hub/health`, { headers: { cookie: pair } })).status).toBe(200);
+        return pair.split("=")[1]!;
+      } finally {
+        await running.close();
+      }
+    };
+    const first = await cookieOfRun();
+    const second = await cookieOfRun();
+    expect(second).not.toBe(first);
   });
 
   it("a second hub start says where the running hub is and starts nothing", async () => {
@@ -238,8 +307,9 @@ describe("the local hub", () => {
     const { unseatedSnapshot } = await import("@graview/core");
     const { readSnapshot } = await import("@graview/core/snapshot");
     const served = await serveStore({ app: compiled.app as never, adapter: createFileAdapter(data), seed: unseatedSnapshot(readSnapshot(SEED).snapshot as never) as never, port: 0, host: "127.0.0.1", trustSeatHeaders: true, ownOrigin: true, key: "the-serve-runs-key-0123456789", where: data });
+    // The hold says the address serveStore names (localhost); graview serve tells the hub the 127.0.0.1 it listens on.
     const url = `http://127.0.0.1:${served.port}`;
-    hold.serving(url);
+    hold.serving(served.url);
     const running = (await startHub({ port: 0 })) as RunningHub;
     try {
       // Before the serve says where it answers, the hub refuses rather than opening the store a second time.
@@ -258,7 +328,7 @@ describe("the local hub", () => {
       expect(acted.body.result?.isError).not.toBe(true);
       expect(served.store.graph.allNodes().some((node) => (node as { name?: string }).name === "Ms Okafor")).toBe(true);
       expect(served.store.log.all().at(-1)?.author).toMatchObject({ kind: "agent", id: "hub-agent" });
-      expect(heldBy(holdFileOf(data, "folder"))).toMatchObject({ command: "serve", url });
+      expect(heldBy(holdFileOf(data, "folder"))).toMatchObject({ command: "serve", url: served.url });
       // The serve draws no page: the hub says so rather than sending a person to it.
       const page = await fetch(`${running.url}/@school/served/`, { headers: keyed });
       expect(await page.text()).toContain("is served by graview serve on");

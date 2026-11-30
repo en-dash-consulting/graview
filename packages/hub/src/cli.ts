@@ -2,8 +2,8 @@ import { spawn } from "node:child_process";
 import { mkdirSync, openSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { localHub } from "@graview/ship";
-import { DOOR_KEY_PARAM, doorKey, doorKeyFile } from "@graview/ship/dev";
+import { localHub, provenHub } from "@graview/ship";
+import { HUB_KEY_PARAM, hubKey, hubKeyFile } from "@graview/ship/dev";
 import { parseAddress } from "./address.js";
 import { listApps, sayApp } from "./apps.js";
 import { HUB_PORT, hubFiles } from "./home.js";
@@ -24,8 +24,8 @@ export const HUB_USAGE = `  graview hub start [--port <n>]
       told) that opens each registered app at /@<space>/<app>/ and gives an
       agent each app's own tools at /@<space>/<app>/mcp, acting under that
       app's own rules and what its seat may see. It answers only this
-      machine's user: the address it prints carries the key kept in
-      ~/.graview/door-key, and an agent sends that key as a bearer token.
+      machine's user: the address it prints carries the hub's own key, kept
+      in ~/.graview/hub-key, and an agent sends that key as a bearer token.
       Experimental. A second start says where the running hub is.
 
   graview hub stop | status | list [--json] | open [<address>]
@@ -62,8 +62,8 @@ const out = (text: string) => process.stdout.write(text);
 const err = (text: string) => process.stderr.write(text);
 
 /** The line that gives an agent the hub's tools. */
-export function mcpLine(url: string): string {
-  return `claude mcp add --transport http graview ${url}/mcp --header "Authorization: Bearer $(cat ${doorKeyFile()})"`;
+export function mcpLine(url: string, home?: string): string {
+  return `claude mcp add --transport http graview ${url}/mcp --header "Authorization: Bearer $(cat ${hubKeyFile(home)})"`;
 }
 
 const positional = (argv: readonly string[]): string | undefined => {
@@ -88,9 +88,22 @@ async function waitFor<T>(check: () => T | null | undefined | Promise<T | null |
   }
 }
 
+/** The hub its lock names, once the listener there has proved it is the hub: nothing that prints or sends its key trusts the lock alone. */
+async function provedHub(home: string): Promise<{ readonly url: string; readonly pid: number } | null> {
+  const hub = localHub(home);
+  return hub && (await provenHub(hub.url)) ? hub : null;
+}
+
+const NOT_THE_HUB = (hub: { readonly url: string; readonly pid: number }, lock: string) =>
+  `graview hub: the lock names pid ${hub.pid} at ${hub.url}, which does not answer as this user's hub. Stop that process, or remove ${lock} if it is not a hub, and try again.\n`;
+
 async function start(argv: readonly string[], tool: HubTool): Promise<number> {
   const files = hubFiles();
   const running = localHub(files.home);
+  if (running && !(await provenHub(running.url))) {
+    err(NOT_THE_HUB(running, files.lock));
+    return 1;
+  }
   if (running) {
     out(`graview hub: the local hub already runs at ${running.url} (pid ${running.pid}); nothing was started. graview hub status lists its apps.\n`);
     return 0;
@@ -123,8 +136,8 @@ async function start(argv: readonly string[], tool: HubTool): Promise<number> {
   const apps = Object.keys(readRegistry(files.registry).apps).length;
   out(
     `graview hub: running at ${hub.url} (pid ${hub.pid})\n` +
-      `  open: ${hub.url}/?${DOOR_KEY_PARAM}=${doorKey()}\n` +
-      `  agents: ${mcpLine(hub.url)}\n` +
+      `  open: ${hub.url}/?${HUB_KEY_PARAM}=${hubKey()}\n` +
+      `  agents: ${mcpLine(hub.url, files.home)}\n` +
       `  apps: ${apps} registered (graview hub list); its log is ${files.log}\n`,
   );
   return 0;
@@ -132,7 +145,12 @@ async function start(argv: readonly string[], tool: HubTool): Promise<number> {
 
 async function stop(): Promise<number> {
   const files = hubFiles();
-  const hub = localHub(files.home);
+  const named = localHub(files.home);
+  const hub = named && (await provenHub(named.url)) ? named : null;
+  if (named && !hub) {
+    err(NOT_THE_HUB(named, files.lock));
+    return 1;
+  }
   if (!hub) {
     out("graview hub: no local hub is running.\n");
     return 1;
@@ -161,7 +179,7 @@ async function list(argv: readonly string[]): Promise<number> {
 
 async function status(): Promise<number> {
   const files = hubFiles();
-  const hub = localHub(files.home);
+  const hub = await provedHub(files.home);
   const apps = await listApps(readRegistry(files.registry));
   if (!hub) {
     out(`graview hub: no local hub is running. Start one with graview hub start.\n${apps.length > 0 ? `  ${apps.length} app${apps.length === 1 ? " is" : "s are"} registered (graview hub list).\n` : ""}`);
@@ -169,7 +187,7 @@ async function status(): Promise<number> {
   }
   out(
     `graview hub: running at ${hub.url} (pid ${hub.pid})\n` +
-      `  agents: ${mcpLine(hub.url)}\n` +
+      `  agents: ${mcpLine(hub.url, files.home)}\n` +
       (apps.length === 0 ? "  no apps are registered: graview hub add <folder>\n" : apps.map(sayApp).join("")),
   );
   return 0;
@@ -177,7 +195,7 @@ async function status(): Promise<number> {
 
 async function open(argv: readonly string[]): Promise<number> {
   const files = hubFiles();
-  const hub = localHub(files.home);
+  const hub = await provedHub(files.home);
   if (!hub) {
     out("graview hub: no local hub is running, so there is nothing to open. Start one with graview hub start.\n");
     return 1;
@@ -193,7 +211,7 @@ async function open(argv: readonly string[]): Promise<number> {
     path = `/${parsed.address}/`;
   }
   // Printed, not handed to a browser on its command line, where another account on this machine could read the key.
-  out(`${hub.url}${path}?${DOOR_KEY_PARAM}=${doorKey()}\n`);
+  out(`${hub.url}${path}?${HUB_KEY_PARAM}=${hubKey()}\n`);
   return 0;
 }
 

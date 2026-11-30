@@ -83,7 +83,7 @@ export type { ServeOptions, ServedStore } from "./serve.js";
 export { backendFrom, holdBackend, preview, serve, SERVE_USAGE, shots, connectionsFileOf, frictionFileOf, learnedFileOf, toldFileOf, subscriptionsFileOf, syncSeed } from "./cli.js";
 export { heldBy, holdFileOf, holdStore, sayHeld } from "./store-hold.js";
 // The local hub (FR-242), as an app's own server finds it and speaks to it; the hub itself is @graview/hub.
-export { askLocalHub, checkoutOf, HUB_APPS_PATH, HUB_LOCK, hubLockFile, localHub, localHubDoor, NO_LOCAL_HUB } from "./local-hub.js";
+export { askLocalHub, checkoutOf, HUB_APPS_PATH, HUB_HEALTH_PATH, HUB_LOCK, hubLockFile, localHub, localHubDoor, NO_LOCAL_HUB, provenHub } from "./local-hub.js";
 export type { LocalHubAnswer, LocalHubCheckout, LocalHubHolder } from "./local-hub.js";
 export { graviewHome } from "./door.js";
 export { keyedAddress } from "./serve-preview.js";

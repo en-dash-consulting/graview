@@ -25,7 +25,8 @@ test and harness names one, so a person's own is never touched):
 | `hub.json` | The registry: each app by its address (`@<space>/<app>`), with its checkouts and the one that is current |
 | `hub.lock` | Who runs the hub and where it answers, in a store hold's shape; a lock left by a process that died is taken over |
 | `hub/hub.log` | What the hub did |
-| `door-key` | This machine's user's key, which the dev servers' doors already ask for; the hub asks for it too |
+| `door-key` | This machine's user's key, which the dev servers' doors ask for |
+| `hub-key` | The hub's own key, made from `door-key` and written when the hub starts; the hub asks for this one, and nothing else does |
 
 ## Registering
 
@@ -48,11 +49,18 @@ with no shared history is refused, unless `--same-app` says it is a copy.
 | `/hub/apps`, `/hub/health` | Registering, removing and listing; health |
 
 It listens on 127.0.0.1 only and answers only this machine's user: a
-program sends the key as `Authorization: Bearer`, and a page is given a
-cookie for opening the address `graview hub start` printed.
+program sends the hub's key as `Authorization: Bearer`, and a page is given
+a cookie, good until the hub stops, for opening the address `graview hub
+start` printed. An app's own server sends the key only once the listener
+at the lock's address has proved it holds it.
+
+An app served on `localhost` is told to the hub at `127.0.0.1` when it
+listens there (`graview serve` and `graview preview` do by default): a
+browser counts the two names as different sites, and a link from the hub's
+page would otherwise arrive without the app's cookie.
 
 ```sh
-claude mcp add --transport http graview http://127.0.0.1:4977/mcp --header "Authorization: Bearer $(cat ~/.graview/door-key)"
+claude mcp add --transport http graview http://127.0.0.1:4977/mcp --header "Authorization: Bearer $(cat ~/.graview/hub-key)"
 ```
 
 ## The main entry
