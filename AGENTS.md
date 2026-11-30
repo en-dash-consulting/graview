@@ -7,7 +7,7 @@ the framework derives the spatial scene, the routed pages, the legal actions,
 the agent tool surface and the accessibility labels from that declaration.
 
 `graview` is the tool a person installs. `@graview/*` is the framework a
-product imports. All fifteen packages share one version.
+product imports. All sixteen packages share one version.
 
 ## How work flows
 
@@ -21,7 +21,7 @@ by hand. Read both before your first commit.
 
 ```
 packages/
-  graview/         graview              the one CLI: create, check, types, doctor, docs, describe, lens, figure, serve, preview, shots, mcp, skills, hub
+  graview/         graview              the one CLI: create, check, types, doctor, docs, describe, lens, figure, serve, preview, shots, mcp, skills, hub; carries the preview page and the Graverse page, built
   create-graview/  create-graview       `npm create graview` — a three-line door to `graview create`
   core/            @graview/core        schema, graph, invariants, op log, adapters, the checker, the scaffolder
   layout/          @graview/layout      positions and planes — headless, pure
@@ -36,6 +36,7 @@ packages/
   guest/           @graview/guest       a view somebody else wrote, in a sandboxed frame that can only ask
   skills/          @graview/skills      the authoring skills an assistant installs into a product
   hub/             @graview/hub         the local hub: one process that knows the apps registered on this machine, opens each at its address, and finds and routes across them (./runtime, no node: builtin) (experimental)
+  graverse/        @graview/graverse    the Graverse page: every app a hub reaches as one space, a plain page that works from the keyboard and without WebGL, and a lazy ./space drawing that carries three (experimental)
 apps/
   todo/            THE EXAMPLE — the one the docs teach from
   seedbed/         the garden: opens planted (Start empty or ?empty=1 for a blank graph), and the chapters on docs/site
@@ -71,6 +72,13 @@ These are pinned by tests, not by convention:
   page carries `@graview/hub` (`NO_PAGE_CARRIES`, `scripts/lib/bundle-budget.mjs`).
   Ship does not import the hub: `graview` hands `answerInApp` to `serve`
   and `preview` (`HandlerOptions.universe`).
+- **No app's page carries `@graview/graverse` or `three`.** The Graverse
+  page is the hub's, built into `graview`'s `dist/graverse/`
+  (`scripts/build-graverse-page.mjs`); `three` is reached only from its
+  lazy `./space` entry, which the page fetches where WebGL is there. Both
+  are in `NO_PAGE_CARRIES` (`scripts/lib/bundle-budget.mjs`), and a test
+  walks everything the embed depends on
+  (`tests/no-app-page-carries-the-graverse.test.ts`).
 - **Products never install zod.** `@graview/core` re-exports `z`; a second
   copy makes every kind's fields a nominally different type and tsc exhausts
   its heap instead of saying so.
@@ -268,7 +276,7 @@ conflicts with nothing counts. Without one, the run fails and says to
 dispatch Nightly on main (`gh workflow run nightly.yml --ref main`) and
 re-run it. The `publish` job **waits in the `npm` environment for its
 required reviewer to approve it once in GitHub** — that one approval releases
-all fifteen packages; Nick approves it, and nothing else needs him. It then
+all sixteen packages; Nick approves it, and nothing else needs him. It then
 asks the gate again (`release-state.mjs --gate`), builds, tests, publishes
 each package by npm trusted publishing (`scripts/release-publish.mjs`), tags
 `<name>@<version>` and writes a GitHub release each. Re-running the job

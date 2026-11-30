@@ -141,6 +141,10 @@ export default defineConfig({
       "@graview/hub/runtime/in-app": fileURLToPath(new URL("./packages/hub/src/runtime/in-app.ts", import.meta.url)),
       "@graview/hub/runtime": fileURLToPath(new URL("./packages/hub/src/runtime/index.ts", import.meta.url)),
       "@graview/hub": src("hub"),
+      "@graview/graverse/space": fileURLToPath(new URL("./packages/graverse/src/space.ts", import.meta.url)),
+      "@graview/graverse/layout": fileURLToPath(new URL("./packages/graverse/src/layout.ts", import.meta.url)),
+      "@graview/graverse/camera": fileURLToPath(new URL("./packages/graverse/src/camera.ts", import.meta.url)),
+      "@graview/graverse": src("graverse"),
       // The subpaths first, or the bare-name alias swallows them.
       "@graview/todo/ui": fileURLToPath(new URL("./apps/todo/src/ui/app.tsx", import.meta.url)),
       "@graview/todo/open": fileURLToPath(new URL("./apps/todo/src/open.ts", import.meta.url)),

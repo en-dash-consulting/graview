@@ -13,9 +13,9 @@
  *   choosing the item again registers the app (the menu then offers
  *   "Remove from local hub"), and `graview hub list` lists it, held by the
  *   preview;
- *   the hub, opened at the address it printed, lists the app, and opening
- *   it there lands on the app's own page, through the preview that holds
- *   its store, the hold still the preview's;
+ *   the hub, opened at the address it printed, lists the app on its page
+ *   (the Graverse), and opening it there lands on the app's own page,
+ *   through the preview that holds its store, the hold still the preview's;
  *   the hub answers nothing without the key;
  *   and `graview hub stop` stops it and lets go of its lock.
  *
@@ -180,9 +180,13 @@ try {
     const hubPage = await browser.newPage({ viewport: { width: 1280, height: 900 }, colorScheme: "light" });
     hubPage.on("pageerror", (error) => errors.push(`hub: ${error.message}`));
     await hubPage.goto(`${hubBase}/?${HUB_KEY_PARAM}=${encodeURIComponent(HUB_KEY)}`, { waitUntil: "load" });
-    const listed = await hubPage.$$eval("li a", (links) => links.map((one) => [one.textContent, one.getAttribute("href")]));
+    // The hub's page is the Graverse (FR-245): each app is a row of its index, chosen, then opened.
+    await hubPage.waitForFunction(() => document.querySelector(".gv")?.dataset.graverse === "ready", null, { timeout: 30_000 });
     const tidied = new URL(hubPage.url()).search === "";
-    await hubPage.locator("li a", { hasText: "Field trips" }).click();
+    await hubPage.locator(".gv-list .gv-row.app", { hasText: "Field trips" }).click();
+    await hubPage.waitForSelector(".gv-detail:not([hidden]) a.gv-open");
+    const listed = await hubPage.$$eval(".gv-detail a.gv-open", (links) => links.map((one) => [one.textContent.replace(/^Open /, ""), one.getAttribute("href")]));
+    await hubPage.locator(".gv-detail a.gv-open").click();
     await hubPage.waitForFunction(() => window.__graviewReady === true || typeof window.__graviewFailed === "string", null, { timeout: 60_000 }).catch(async (error) => {
       throw new Error(`${error.message}\n  at ${hubPage.url()}: ${(await hubPage.content()).slice(0, 400)}`);
     });

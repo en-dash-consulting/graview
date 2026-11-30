@@ -154,6 +154,51 @@ describe("the hub finds across its apps", () => {
     }
   });
 
+  it("hands the Graverse page one app's records live, as the seat, and nothing its sight keeps", async () => {
+    const running = (await startHub({ port: 0 })) as RunningHub;
+    try {
+      const cloud = await post(`${running.url}/universe/cloud`, { app: "@club/roster" });
+      expect(cloud.status).toBe(200);
+      const answer = cloud.body as { kinds: { kind: string; count: number; path: string }[]; points: { id: string; k: number; label: string }[]; beyond: number };
+      expect(answer.kinds).toEqual([{ kind: "player", count: 2, path: "/players" }]);
+      expect(answer.points.map((point) => point.label).sort()).toEqual(["Ann Hollis", "Bo Fenwick"]);
+      expect(answer.beyond).toBe(0);
+      // The parent's sight keeps the phone numbers: not one reaches the page.
+      expect(JSON.stringify(cloud.body)).not.toContain("900731");
+      // An app the hub does not reach is refused, and nothing of it is said.
+      const unknown = await post(`${running.url}/universe/cloud`, { app: "@club/nowhere" });
+      expect(unknown.status).toBe(403);
+      expect(unknown.body["refused"]).toBe("No app at @club/nowhere is in reach.");
+      const asked = await fetch(`${running.url}/universe/cloud`, { headers: keyed() });
+      expect(asked.status).toBe(405);
+    } finally {
+      await running.close();
+    }
+  });
+
+  it("serves the Graverse page at its own address, its files under /graverse/, and nothing outside its folder", async () => {
+    const page = join(scratch, "graverse-page");
+    mkdirSync(page, { recursive: true });
+    writeFileSync(join(page, "index.html"), "<!doctype html><title>Graverse</title><main id=graverse></main>");
+    writeFileSync(join(page, "page.js"), "export {};");
+    writeFileSync(join(scratch, "secret.js"), "export const secret = 1;");
+    const running = (await startHub({ port: 0, graverse: page })) as RunningHub;
+    try {
+      const root = await fetch(`${running.url}/`, { headers: keyed() });
+      expect(root.status).toBe(200);
+      expect(root.headers.get("content-type")).toMatch(/^text\/html/);
+      expect(await root.text()).toContain("<title>Graverse</title>");
+      const script = await fetch(`${running.url}/graverse/page.js`, { headers: keyed() });
+      expect(script.headers.get("content-type")).toMatch(/^text\/javascript/);
+      expect((await fetch(`${running.url}/graverse/..%2Fsecret.js`, { headers: keyed() })).status).toBe(404);
+      expect((await fetch(`${running.url}/graverse/missing.js`, { headers: keyed() })).status).toBe(404);
+      // The page, like everything the hub serves, is this machine's user's alone.
+      expect((await fetch(`${running.url}/`)).status).toBe(401);
+    } finally {
+      await running.close();
+    }
+  });
+
   it("names an app that answers too slowly and keeps the others' answers", async () => {
     let server: Server | undefined;
     try {

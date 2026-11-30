@@ -1,8 +1,8 @@
 import { createHmac, randomBytes } from "node:crypto";
-import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
-import { dirname, resolve } from "node:path";
+import { dirname, extname, resolve, sep } from "node:path";
 import { createMemoryAdapter, unseatedSnapshot, type AnySchema, type GraviewApp, type Principal, type Store } from "@graview/core";
 import { readSnapshot } from "@graview/core/snapshot";
 import { cookieOf, HUB_KEY_PARAM, hubKey, hubKeyFile, hubProof, loopbackHost, sameKey, sameOrigin, tradeKey } from "@graview/ship/dev";
@@ -31,6 +31,7 @@ import { registerFolder, unregister } from "./register.js";
 import { addressOfPath, readRegistry, realOf, type Registry } from "./registry.js";
 import { describeUniverse } from "./runtime/describe.js";
 import { findEverywhere, findEverywhereStream } from "./runtime/find.js";
+import { appCloud } from "./runtime/cloud.js";
 import { answerInApp } from "./runtime/in-app.js";
 import { route as routeSaid } from "./runtime/route.js";
 import { universeTools } from "./runtime/tools.js";
@@ -57,6 +58,8 @@ export interface HubOptions {
   readonly port?: number;
   /** The page `graview preview` serves, which the hub serves an app with when nobody else does. */
   readonly preview?: { readonly page: string; readonly splash?: Parameters<typeof servePreview>[0]["splash"]; readonly splashPage?: SplashPageRenderer };
+  /** The Graverse page, built (`graview` carries it in `dist/graverse/`): the hub serves it at `/`. Without it, `/` lists the apps plainly. */
+  readonly graverse?: string;
   /** Where the hub says what it did. */
   readonly say?: (line: string) => void;
   /** The universe's limits other than the local ones: a test's short deadline. */
@@ -146,6 +149,21 @@ async function requestOf(req: IncomingMessage, url: string): Promise<Request> {
   for (const [name, value] of Object.entries(req.headers)) if (typeof value === "string") headers.set(name, value);
   const method = req.method ?? "GET";
   return new Request(url, { method, headers, ...(method === "GET" || method === "HEAD" ? {} : { body: Buffer.concat(chunks) }) });
+}
+
+const PAGE_TYPES: Readonly<Record<string, string>> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json", ".svg": "image/svg+xml" };
+
+/** One file of the Graverse page, from its folder and never outside it. */
+function servePage(folder: string, name: string): { readonly body: Buffer; readonly type: string } | null {
+  const root = resolve(folder);
+  const file = resolve(root, name);
+  if (!file.startsWith(`${root}${sep}`) || !PAGE_TYPES[extname(file)]) return null;
+  try {
+    if (!existsSync(file) || !statSync(file).isFile()) return null;
+    return { body: readFileSync(file), type: PAGE_TYPES[extname(file)]! };
+  } catch {
+    return null;
+  }
 }
 
 /** The person every app is opened for, and the seat they hold in one app. */
@@ -444,6 +462,20 @@ export async function startHub(options: HubOptions = {}): Promise<RunningHub | {
 
     if (path === "/mcp") return writeFetch(res, await hubMcp(await requestOf(req, `${hubUrl}${req.url ?? "/"}`)));
 
+    if (path === "/universe/cloud") {
+      if (method !== "POST") return send(res, 405, { refused: "An app's cloud is POSTed for, as JSON: { app }." });
+      let body: Record<string, unknown>;
+      try {
+        body = await readJson(req);
+      } catch (error) {
+        return send(res, 400, { refused: error instanceof Error ? error.message : String(error) });
+      }
+      const app = typeof body["app"] === "string" ? (body["app"] as string).trim().slice(0, 200) : "";
+      if (!app) return send(res, 400, { refused: "Say which app: { app: \"@space/app\" }." });
+      const answer = await appCloud(universe, seatFor("web"), app);
+      return send(res, isRefused(answer) ? (answer.retryAfterMs !== undefined ? 429 : 403) : 200, answer);
+    }
+
     if (path === "/universe/describe" || path === "/universe/find" || path === "/universe/route") {
       if (method !== "POST") return send(res, 405, { refused: "A question of the universe is POSTed, as JSON." });
       let body: Record<string, unknown>;
@@ -503,6 +535,15 @@ export async function startHub(options: HubOptions = {}): Promise<RunningHub | {
       // The app's own page, on its own server: the hub hands the address with that server's key, which the browser trades for a cookie there.
       res.writeHead(303, { location: keyedAddress(`${opened.url}${rest === "/" ? "/" : rest}`, opened.key), "cache-control": "no-store", "referrer-policy": "no-referrer" });
       return void res.end();
+    }
+
+    if (options.graverse && (method === "GET" || method === "HEAD") && (path === "/" || path.startsWith("/graverse/"))) {
+      const served = servePage(options.graverse, path === "/" ? "index.html" : path.slice("/graverse/".length));
+      if (served) {
+        res.writeHead(200, { "content-type": served.type, "cache-control": path === "/" ? "no-store" : "no-cache", "content-length": served.body.length, "x-content-type-options": "nosniff", "referrer-policy": "no-referrer" });
+        return void res.end(method === "HEAD" ? undefined : served.body);
+      }
+      if (path !== "/") return send(res, 404, { error: `The Graverse page has nothing at ${path}.` });
     }
 
     if (path === "/" && (method === "GET" || method === "HEAD")) {

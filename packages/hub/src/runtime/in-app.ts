@@ -1,5 +1,5 @@
 import "@graview/core/field-sight";
-import { isArchived, isoToday, labelOf, recordPath, touchedOf, type AnySchema, type GraviewApp, type LinkedViewer, type Principal, type Store, type Why } from "@graview/core";
+import { isArchived, isoToday, kindPath, labelOf, recordPath, touchedOf, type AnySchema, type GraviewApp, type LinkedViewer, type Principal, type Store, type Why } from "@graview/core";
 import { argumentsNeverShown, mutationToolSchema } from "@graview/core/json-schema";
 import { readLinkedRecord } from "@graview/core/linked";
 import { conditionWords, fold, fragmentOf, search } from "@graview/core/search";
@@ -418,7 +418,7 @@ function mayRunIn(store: Store<AnySchema>, principal: Principal, asks: readonly 
 function cloud(store: Store<AnySchema>, principal: Principal, most: number, spent: Spent): AppCloud {
   const view = viewOf(store, principal);
   const kinds = seenKinds(store, principal);
-  const counted = kinds.map((kind) => ({ kind, count: view.graph.count(kind) }));
+  const counted = kinds.map((kind) => ({ kind, count: view.graph.count(kind), path: kindPath(view.schema, kind) }));
   const index = new Map(kinds.map((kind, k) => [kind, k]));
   const all = kinds.flatMap((kind) => view.graph.nodesOfKind(kind as never) as unknown as Node[]);
   const stamp = (node: Node) => touchedOf(node).updatedAt ?? touchedOf(node).createdAt ?? "";
