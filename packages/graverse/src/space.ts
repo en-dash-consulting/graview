@@ -385,7 +385,8 @@ export function mountSpace(stage: HTMLElement, host: SpaceHost): Space | null {
       return;
     }
     const picked = pick(at.x, at.y);
-    drag = { x: at.x, y: at.y, grab: picked?.at ?? pointUnder(cam, view(), at.x, at.y, cam.target), turn: event.button !== 0 || event.altKey || event.shiftKey, moved: 0, button: event.button };
+    drag = { x: at.x, y: at.y, // The pressed pixel itself, at the depth of what it pressed: a drag holds that point, and a turn swings about it.
+      grab: pointUnder(cam, view(), at.x, at.y, picked?.at ?? cam.target), turn: event.button !== 0 || event.altKey || event.shiftKey, moved: 0, button: event.button };
   });
   canvas.addEventListener("pointermove", (event) => {
     const at = local(event);
@@ -416,6 +417,12 @@ export function mountSpace(stage: HTMLElement, host: SpaceHost): Space | null {
   });
   const release = (event: PointerEvent) => {
     pointers.delete(event.pointerId);
+    // One finger lifted from a pinch: the other carries on as a fresh drag from where it is, never a jump.
+    if (pointers.size === 1 && drag?.pinch) {
+      const [left] = [...pointers.values()] as [{ x: number; y: number }];
+      drag = { x: left.x, y: left.y, grab: pointUnder(cam, view(), left.x, left.y, drag.pinch.anchor), turn: false, moved: 99, button: 0 };
+      return;
+    }
     const was = drag;
     if (pointers.size > 0) return;
     drag = null;
@@ -593,6 +600,8 @@ export function mountSpace(stage: HTMLElement, host: SpaceHost): Space | null {
   observer.observe(stage);
 
   let last = 0;
+  /** The apps asked for their records on this approach. */
+  const approached = new Set<AppAddress>();
   /** The picture still sliding aside for a panel. */
   let sliding = false;
   function tick(now: number): void {
@@ -655,7 +664,12 @@ export function mountSpace(stage: HTMLElement, host: SpaceHost): Space | null {
       const dim = searching && found === 0;
       const cloud = state.clouds.get(address);
       // The camera came near: the app's records are asked for, live, as this seat.
-      if (drawn.placed.readable && cloud === undefined && near < 9) host.ask(address);
+      // Asked once each approach: one refused or slow is asked again when the camera has gone and come back.
+      if (near > 12) approached.delete(address);
+      else if (drawn.placed.readable && near < 9 && !approached.has(address) && (cloud === undefined || (typeof cloud === "object" && "refused" in cloud))) {
+        approached.add(address);
+        host.ask(address);
+      }
       if (cloud && typeof cloud === "object" && "points" in cloud && !drawn.cloud) drawCloud(drawn, cloud);
       const chosen = state.chosen.app === address;
       // One object becoming another: the point of light gives way to the records as they arrive and as the camera nears.

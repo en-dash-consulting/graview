@@ -18,6 +18,7 @@
  *   nothing is chosen;
  *   a field the seat's sight keeps (a player's phone) never reaches the page,
  *   whatever is found or opened;
+ *   a drag pressed off an app's middle moves it exactly as far as the pointer;
  *   choosing an app in the drawing and choosing it again enters it: its own
  *   page, on the hub;
  *   with reduced motion, a choice arrives without a glide;
@@ -182,7 +183,7 @@ try {
 
         /* ---- at rest */
         {
-          const { page } = await openHub(context, where);
+          const { page, responses } = await openHub(context, where);
           const space = await drawn(page);
           await settle(page);
           if (space) {
@@ -245,7 +246,9 @@ try {
           await page.locator("[data-key='app:@club/roster']").click();
           await page.waitForSelector("[data-key^='record:']", { timeout: 20_000 });
           const html = await page.content();
-          claim("aHiddenFieldNeverAppears", where, { foundHidden, inPage: html.includes(HIDDEN) || html.includes(HIDDEN.slice(-6)), ok: foundHidden === 0 && !html.includes(HIDDEN) && !html.includes(HIDDEN.slice(-6)) });
+          // Not drawn, and not sent: no answer the hub gave this page carries it either (the find's query aside, which is the person's own words).
+          const sent = responses.filter((text) => text.includes(HIDDEN) || text.replace(/"query":"[^"]*"/g, "").includes(HIDDEN.slice(-6))).length;
+          claim("aHiddenFieldNeverAppears", where, { foundHidden, answers: responses.length, sent, inPage: html.includes(HIDDEN) || html.includes(HIDDEN.slice(-6)), ok: foundHidden === 0 && sent === 0 && responses.length > 0 && !html.includes(HIDDEN) && !html.includes(HIDDEN.slice(-6)) });
           await settle(page);
           await shoot(page, `${engine}-${width}-app`);
 
@@ -255,6 +258,20 @@ try {
             await page.keyboard.press("Escape");
             await page.keyboard.press("Escape");
             await settle(page);
+            /* ---- a drag pressed off an app's middle moves the app as far as the pointer, and the pressed point stays under it */
+            {
+              const from = await page.evaluate(() => window.__graverse.project("@home/kitchen"));
+              const press = { x: from.x + 5, y: from.y - 4 };
+              await page.mouse.move(press.x, press.y);
+              await page.mouse.down();
+              for (let i = 1; i <= 8; i++) await page.mouse.move(press.x + (i * 80) / 8, press.y + (i * 40) / 8);
+              await page.mouse.up();
+              await page.waitForTimeout(100);
+              const to = await page.evaluate(() => window.__graverse.project("@home/kitchen"));
+              const moved = { x: to.x - from.x, y: to.y - from.y };
+              claim("aDragMovesTheGrabbedAppAsFarAsThePointer", where, { moved, ok: Math.abs(moved.x - 80) <= 2 && Math.abs(moved.y - 40) <= 2 });
+              await settle(page);
+            }
             const at = await page.evaluate(() => window.__graverse.project("@club/fixtures"));
             await page.mouse.click(at.x, at.y);
             await settle(page);
@@ -263,6 +280,11 @@ try {
             await page.mouse.click(again.x, again.y);
             const opened = await landed(page);
             claim("enteringAnAppOpensItsOwnPageOnTheHub", where, { at, again, chosen, opened, ok: chosen.includes("Fixtures") && opened.failed === null && opened.title === "Fixtures" && opened.origin !== hubBase });
+          } else {
+            // Said, never silently missing: Chromium must draw; another engine without WebGL here has no drawing to enter.
+            const said = { said: "This engine drew no WebGL here.", drawn: false, ok: engine !== "chromium" };
+            claim("aDragMovesTheGrabbedAppAsFarAsThePointer", where, said);
+            claim("enteringAnAppOpensItsOwnPageOnTheHub", where, said);
           }
           await page.close();
         }
@@ -312,9 +334,9 @@ try {
             const next = await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done({ gliding: window.__graverse.gliding(), at: window.__graverse.project("@home/kitchen"), middle: window.__graverse.middle() })))));
             const centered = Math.hypot(next.at.x - next.middle.x, next.at.y - next.middle.y);
             claim("withReducedMotionAClickArrivesWithoutAGlide", where, { ...next, centered, ok: next.gliding === false && centered <= 2 });
-          }
+          } else claim("withReducedMotionAClickArrivesWithoutAGlide", where, { said: "WebGL answered, but the page drew nothing.", ok: false });
           await still.close();
-        }
+        } else claim("withReducedMotionAClickArrivesWithoutAGlide", where, { said: "This engine drew no WebGL here.", drawn: false, ok: engine !== "chromium" });
 
         /* ---- WebGL off: the index, find and every panel from the keyboard, and three never loaded */
         {

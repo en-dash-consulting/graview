@@ -129,8 +129,12 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
   const terms = () => (search ? termsOf(search.query).filter((term) => !/^[a-z][\w-]*(?:>=|<=|[:=<>])/i.test(term)) : []);
   const highlight = (text: string) => {
     const words = terms().filter((term) => term.length > 1);
-    const safe = esc(text);
-    return words.length === 0 ? safe : safe.replace(new RegExp(`(${words.map((word) => reEsc(esc(word))).join("|")})`, "gi"), "<mark>$1</mark>");
+    if (words.length === 0) return esc(text);
+    // Split the text as written, then escape each piece: a term never matches inside an escaped character.
+    return text
+      .split(new RegExp(`(${words.map(reEsc).join("|")})`, "gi"))
+      .map((piece, i) => (i % 2 === 1 ? `<mark>${esc(piece)}</mark>` : esc(piece)))
+      .join("");
   };
   const matches = (): Map<AppAddress, number> | null => (search ? new Map(search.groups.map((group) => [group.app.address, group.total])) : null);
 
@@ -145,7 +149,9 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
 
   function askCloud(address: AppAddress): void {
     const app = appOf(address);
-    if (!app || !readable(app) || clouds.has(address)) return;
+    const had = clouds.get(address);
+    // A cloud asked, or come, is not asked again; one refused or slow is, the next time it is chosen or approached.
+    if (!app || !readable(app) || had === "asking" || (had && "points" in had)) return;
     clouds.set(address, "asking");
     void client.cloud(address).then(
       (answer) => {
@@ -154,7 +160,11 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
         render();
         space?.changed();
       },
-      () => clouds.set(address, { refused: `${app.app.name} could not be read.` }),
+      () => {
+        clouds.set(address, { refused: `${app.app.name} could not be read.` });
+        if (destroyed) return;
+        render();
+      },
     );
   }
 
