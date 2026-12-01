@@ -34,11 +34,11 @@ Where WebGL is there (`canDrawSpace`), the page fetches its drawing, `@graview/g
 
 Elastic License 2.0
 
-## What it exports (3)
+## What it exports (4)
 
 Read off the package's own barrel, so this is what is there today.
 
-`canDrawSpace`, `hubClient`, `mountGraverse`
+`canDrawSpace`, `hubClient`, `mountGraverse`, `NAMES_KEY`
 
 ---
 
