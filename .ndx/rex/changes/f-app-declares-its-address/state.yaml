@@ -1,7 +1,8 @@
 schema: "rex/v2"
 items:
   "8470bb41-8900-4d1b-af7f-8f92d53b12a5":
-    status: "in_progress"
+    status: "completed"
     startedAt: "2026-11-30T12:44:59.000Z"
-    resolutionDetail: "The declaration, its check, create and the helpers on branch build/an-app-declares-its-address; the address mapped to a checkout follows in the hub's pull request (FR-242)."
-    lastModified: "2026-11-30T12:44:59.000Z"
+    completedAt: "2026-11-30T18:30:26.000Z"
+    lastModified: "2026-11-30T18:30:26.000Z"
+    resolutionDetail: "Shipped in 0.2.19: `address` on the declaration, its check (`address-shape`, `address-self`), `graview create` writing one and `graview describe` leading with it (#740, batch #743)."

@@ -1,6 +1,8 @@
 schema: "rex/v2"
 items:
   "f9d7fa36-d6f4-4b25-8e8e-47ad48ade2e2":
-    status: "in_progress"
+    status: "completed"
     startedAt: "2026-11-30T15:00:00.000Z"
-    lastModified: "2026-11-30T15:54:25.000Z"
+    completedAt: "2026-11-30T18:30:26.000Z"
+    lastModified: "2026-11-30T18:30:26.000Z"
+    resolutionDetail: "Shipped in 0.2.19: `@graview/graverse`, the Graverse page at the hub's own address, searchable across every app and usable without WebGL and from the keyboard (#744, batch #743)."

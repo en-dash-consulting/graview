@@ -1,6 +1,8 @@
 schema: "rex/v2"
 items:
   "d91b54d7-a413-4b9b-a92b-e0301855d4fc":
-    status: "in_progress"
+    status: "completed"
     startedAt: "2026-11-30T12:45:00.000Z"
-    lastModified: "2026-11-30T13:02:29.000Z"
+    completedAt: "2026-11-30T18:30:26.000Z"
+    lastModified: "2026-11-30T18:30:26.000Z"
+    resolutionDetail: "Shipped in 0.2.19: `describe_universe`, `find_everywhere` and `route` on the hub's `/mcp` and `/universe/*`, each app asked as the person's seat there, `@graview/hub/runtime` for any host, and comparisons in every Find box (#742, batch #743)."

@@ -1,6 +1,8 @@
 schema: "rex/v2"
 items:
   "87a20439-ce8b-4136-925b-2ab93d3afb32":
-    status: "in_progress"
+    status: "completed"
     startedAt: "2026-11-30T13:00:00.000Z"
-    lastModified: "2026-11-30T13:00:00.000Z"
+    completedAt: "2026-11-30T18:30:26.000Z"
+    lastModified: "2026-11-30T18:30:26.000Z"
+    resolutionDetail: "Shipped in 0.2.19: \"Register with local hub\" in the person's menu of `graview preview` and a dev server with `devHub()`, and `graview serve --hub` (#741, batch #743)."
