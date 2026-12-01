@@ -1,0 +1,7 @@
+{
+  "budget": "a hosted page handed a compiled app",
+  "minified": 7850,
+  "gzipped": 2800,
+  "note": "Raised with the 0.2.21 batch together (2026-12-01): Talk to the app, where a message says what it is and names the records it touches and a host supplies talk (#753), Talk's panel docked beside every face, loaded when it opens, and the Map receding what a thread did not touch (#754), and a long list that arranges once, redraws only the rows an act changed and draws its first screen first (#756, #757). 7,826 / 2,774 B over, measured against main; held to 7850 / 2800 for the spread between builds of the same tree. Measured at 701,323 / 244,596 B against 693,497 / 241,822 B.",
+  "changeset": "a-host-supplies-talk-and-each-message-says-what-it-is.md"
+}

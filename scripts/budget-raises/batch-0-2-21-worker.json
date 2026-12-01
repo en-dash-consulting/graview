@@ -1,0 +1,5 @@
+{
+  "budget": "Cloud's worker",
+  "bytes": 16200,
+  "note": "Raised with the 0.2.21 batch together (2026-12-01): Talk to the app, where a message says what it is and names the records it touches and a host supplies talk (#753), Talk's panel docked beside every face, loaded when it opens, and the Map receding what a thread did not touch (#754), and a long list that arranges once, redraws only the rows an act changed and draws its first screen first (#756, #757). 16,136 B over, measured against main, almost all of it the message acts and the host's talk setup the store needs as it opens; held to 16,200 for the spread between builds. Measured at 3,012,843 B against 2,996,707 B."
+}

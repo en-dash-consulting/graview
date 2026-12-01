@@ -1,0 +1,6 @@
+{
+  "budget": "embed with the studio handed in",
+  "minified": 21000,
+  "gzipped": 7950,
+  "note": "Raised with the 0.2.21 batch together (2026-12-01): Talk to the app, where a message says what it is and names the records it touches and a host supplies talk (#753), Talk's panel docked beside every face, loaded when it opens, and the Map receding what a thread did not touch (#754), and a long list that arranges once, redraws only the rows an act changed and draws its first screen first (#756, #757). 20,957 / 7,924 B over, measured against main; held to 21000 / 7950 for the spread between builds of the same tree. Measured at 2,151,016 / 759,096 B against 2,130,059 / 751,172 B."
+}
