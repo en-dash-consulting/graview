@@ -238,6 +238,8 @@ export function MessageRow({ context, message, acts, reply, first }: { readonly 
   const [menu, setMenu] = useState(false);
   const held = useRef<{ timer: ReturnType<typeof setTimeout>; x: number; y: number } | null>(null);
   const opened = useRef(false);
+  // Which edit is open: a save that waits for the readers lands only if the editor it came from is still the open one.
+  const editRound = useRef(0);
   const isEditing = editing === message.id;
   const acting = !message.removed && !isEditing;
   const canCopy = typeof navigator !== "undefined" && !!navigator.clipboard;
@@ -326,9 +328,12 @@ export function MessageRow({ context, message, acts, reply, first }: { readonly 
             label={`Edit your message from ${when}`}
             onSave={(body) => {
               // What the message names is read again, by readers fetched as it is said (`readTalk`); a failed fetch still saves it.
+              const round = editRound.current;
               void readTalk()
                 .catch(() => undefined)
                 .then(() => {
+                  // Put away while the readers were fetched: Cancel means the edit is not kept.
+                  if (editRound.current !== round) return;
                   if (act("edit-message", { id: message.id, body })) {
                     setEditing(null);
                     backTo(message.id);
@@ -336,6 +341,7 @@ export function MessageRow({ context, message, acts, reply, first }: { readonly 
                 });
             }}
             onCancel={() => {
+              editRound.current += 1;
               setEditing(null);
               backTo(message.id);
             }}
