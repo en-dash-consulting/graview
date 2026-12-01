@@ -81,7 +81,12 @@ const nounOf = (definition) => (definition.noun ?? definition.kind).toLowerCase(
  */
 export function planJobs({ app, core }) {
   const moduleKinds = new Set(Object.values(app.modules ?? {}).flatMap((module) => module.kinds ?? []));
-  const definitions = app.schema.definitions.filter((definition) => !moduleKinds.has(definition.kind));
+  /*
+   * The framework's own kinds — a room's messages — have no list or page of
+   * their own (`isFrameworkKind`): a message is said in its room, not made
+   * from a Messages page, and asking for that link was a dead end on every run.
+   */
+  const definitions = app.schema.definitions.filter((definition) => !moduleKinds.has(definition.kind) && !core.isFrameworkKind?.(definition));
   const declared = app.mutations ?? [];
   const derived = core.deriveMutations(app.schema, declared);
   const acts = [...declared, ...derived];

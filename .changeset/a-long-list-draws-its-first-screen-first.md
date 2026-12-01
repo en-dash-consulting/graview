@@ -1,0 +1,7 @@
+---
+"@graview/pages": patch
+---
+
+A long list draws its first screen first. Following the link to the gauntlet's two thousand talks, the heading came only once every row had been drawn: nearly three seconds at a quarter of a desk's speed, and past the ten seconds a person walking the app waits on a slower machine. A list of more than 150 rows now draws its first 60 with its head and the rest 200 at a time in the frames after, and only the rows draw again each frame, not the page around them. The list says it is busy (`aria-busy`) until every row is in, so the page is not said drawn, nor read whole by a screen reader, before then; every row still ends in the document. End, an arrow off the last row drawn, Shift with either, and a jump in the list's index draw the rest first; Cmd-A chooses every record whether or not its row is drawn yet, and a row drawn after comes chosen. On the gauntlet's talks at a quarter of a desk's speed, the heading came in about 0.9 seconds instead of 2.9, and every row was in by about 3.7.
+
+Compatibility: the declaration, check finding codes, ops, primitives, stored formats, the wire and derived tool names and input schemas — unchanged. The face: the same list, its first screen sooner and its last rows a moment later, busy until they are in. What breaks for a host: nothing; a host that counts a long list's rows waits for `aria-busy` to come off it, as it waits for `data-graview-drawn`.
