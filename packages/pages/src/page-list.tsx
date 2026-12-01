@@ -1,4 +1,4 @@
-import { AppLink, ArrangeBar, CHOOSING_CSS, Files, focusInto, pageSays, prefetchSeveral, SeveralBarDoor, SkipLinks, useChoosing, useEndsAboveItsList } from "@graview/primitives/pages";
+import { AppLink, ArrangeBar, CHOOSING_CSS, Files, focusInto, pageSays, prefetchSeveral, SeveralBarDoor, SkipLinks, useChoosing, useEndsAboveItsList, type Choosing } from "@graview/primitives/pages";
 import { exportShownList, shownListSaid, useShownListExport } from "./list-export.js";
 import { admitArrangement, arrangeable, formatArrangement, listGroup, listOpening, parseArrangement, throughEdges, withWorkedOut } from "@graview/core/arrange";
 import { shownList } from "@graview/core/shown";
@@ -24,7 +24,7 @@ import { readableFields } from "@graview/core/words";
 import { fieldSpecOf, firstPicture, withComputed } from "@graview/core/blocks";
 import { PageOfItsOwn, bleeds, bleedsFull, isDefaultView, listPageViewOf, useGraviewIfAny, type ViewProps } from "@graview/react/provider";
 import { ViewBoundary } from "@graview/react/drawing";
-import { useCallback, useId, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { memo, useCallback, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { kindFacts, kindMap } from "./facts.js";
 import { DerivedForm } from "./form.js";
@@ -197,15 +197,24 @@ function ListOfView<S extends AnySchema>({ context, kind, view: View }: { readon
  */
 export function ListPage<S extends AnySchema>({ context, kind, opening, row: ownRowOf, layout = "list", description, bare }: ListPageProps<S>) {
   const { store, brand, invariantContext } = context;
-  useStoreTick(store);
+  /*
+   * WHAT A PRESS ON A BOX DOES NOT CHANGE IS NOT WORKED OUT AGAIN. Choosing
+   * the second of three talks out of two thousand took 1.5 seconds on a slow
+   * machine: every press sorted the list again and drew every row. The
+   * arranged list, the rule check and the acts offered are kept while the
+   * records (the store's tick), the address and the page's context stay;
+   * the rows are kept too, and a box chosen redraws itself (`ChooseBox`).
+   */
+  const tick = useStoreTick(store);
   const [search, setSearch] = useSearchParams();
+  const addressSaid = search.toString();
   const listId = `list-${useId().replace(/:/g, "")}`;
   const definition = store.schema.tryDefinition(kind);
   // The live records, unless the address asks for the archived (`?archived=true` or `all`, FR-173).
   const askedArchived = archivedFrom(search.get("archived"));
   const all = store.graph.nodesOfKind(kind, { archived: askedArchived });
   const relations = kindMap(store).relations.filter((relation) => relation.from === kind || relation.to === kind);
-  const flagged = new Set(store.violations(invariantContext).flatMap((violation) => violation.nodeIds));
+  const flagged = useMemo(() => new Set(store.violations(invariantContext).flatMap((violation) => violation.nodeIds)), [store, tick, invariantContext]); // eslint-disable-line react-hooks/exhaustive-deps
   /*
    * ARRANGED THROUGH THE SHARED MODULE, in the shared words. `sort`, `filter`,
    * `group` and `q` in the search are the same grammar a lens carries in its
@@ -217,7 +226,7 @@ export function ListPage<S extends AnySchema>({ context, kind, opening, row: own
    */
   // Its kind's own, through each relation the far end's choices (`became.stage`), and what it works out to sort by (a rank).
   // When each record was made and touched, only to a seat told them (`offersTouches`).
-  const offers = withWorkedOut(store.schema, throughEdges(store.schema, arrangeable(store.schema, kind, { touched: offersTouches(store) })));
+  const offers = useMemo(() => withWorkedOut(store.schema, throughEdges(store.schema, arrangeable(store.schema, kind, { touched: offersTouches(store) }))), [store, tick, kind]); // eslint-disable-line react-hooks/exhaustive-deps
   const edgeKinds = relations.map((relation) => relation.edgeKind);
   const asked = arrangementFromSearch(search, offers, edgeKinds);
   // What the address says, or — saying nothing — how the design opens the list, or a large list's meaningful order.
@@ -252,7 +261,8 @@ export function ListPage<S extends AnySchema>({ context, kind, opening, row: own
    * person who presses it (`?open=done`), and stands open when the list is
    * narrowed to find something.
    */
-  const shown = shownList({
+  const openingSaid = opening === undefined ? "" : JSON.stringify(opening);
+  const shown = useMemo(() => shownList({
     schema: store.schema,
     graph: store.graph,
     kind,
@@ -264,7 +274,7 @@ export function ListPage<S extends AnySchema>({ context, kind, opening, row: own
     ...(typeof invariantContext?.["today"] === "string" ? { today: invariantContext["today"] as string } : {}),
     timeZone: store.appTimeZone,
     opened: openedGroups,
-  });
+  }), [store, tick, kind, addressSaid, context, openingSaid, offers, flagged]); // eslint-disable-line react-hooks/exhaustive-deps
   const { showingPast, arranged } = shown;
   const groupsDrawn = shown.groups;
   /*
@@ -321,18 +331,26 @@ export function ListPage<S extends AnySchema>({ context, kind, opening, row: own
    * nobody to hand it to yet, is withheld in the scene and was offered here
    * as a live form whose picker was empty and whose submit could only refuse.
    */
-  const facts = kindFacts(store, kind as string, {
-    ...(principal ? { principal } : {}),
-    ...(context.invariantContext ? { context: context.invariantContext } : {}),
-  });
-  const creators = facts.actions.affordances
-    .map((affordance) => ({
-      affordance,
-      mutation: store.allMutations().find((m) => m.name === affordance.mutation),
-    }))
-    .filter((entry): entry is { affordance: typeof entry.affordance; mutation: NonNullable<typeof entry.mutation> } =>
-      entry.mutation !== undefined,
-    );
+  const facts = useMemo(
+    () =>
+      kindFacts(store, kind as string, {
+        ...(principal ? { principal } : {}),
+        ...(context.invariantContext ? { context: context.invariantContext } : {}),
+      }),
+    [store, tick, kind, principal, context.invariantContext], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const creators = useMemo(
+    () =>
+      facts.actions.affordances
+        .map((affordance) => ({
+          affordance,
+          mutation: store.allMutations().find((m) => m.name === affordance.mutation),
+        }))
+        .filter((entry): entry is { affordance: typeof entry.affordance; mutation: NonNullable<typeof entry.mutation> } =>
+          entry.mutation !== undefined,
+        ),
+    [store, facts],
+  );
   const withheld = facts.actions.withheld;
   /*
    * WHICH BEGINNINGS STAND OPEN, per kind: every one where there is nothing
@@ -384,7 +402,26 @@ export function ListPage<S extends AnySchema>({ context, kind, opening, row: own
   };
   // A glance's choice is drawn as a chip (`Glance`): a field the declaration makes a choice of values.
   const isChoice = (key: string) => fieldSpecOf((definition?.fields as { shape?: Record<string, unknown> } | undefined)?.shape?.[key])?.type === "enum";
-  const row = (node: (typeof members)[number]) => {
+  /*
+   * A ROW DRAWN ONCE IS KEPT while it shows the same record: after an act on
+   * three of two thousand, the three are drawn again, not the rest. Only the
+   * framework's own row, of a kind with nothing worked out from other
+   * records (a computed field may read them), says no more than its record:
+   * a design's row and a declared one may read the graph, and are drawn
+   * every time. Anything else the rows read — the address, the page's
+   * context, whether boxes are offered, whether the list is large — starts
+   * the keeping over.
+   */
+  const keepsRows = !ownRowOf && !RowView && !(definition as { computed?: object } | undefined)?.computed;
+  const row = (node: (typeof members)[number]): ReactNode => {
+    if (!keepsRows) return drawRow(node);
+    const kept = keptRows.get(node);
+    if (kept && kept.flagged === flagged.has(node.id)) return kept.drawn;
+    const drawn = drawRow(node);
+    keptRows.set(node, { flagged: flagged.has(node.id), drawn });
+    return drawn;
+  };
+  const drawRow = (node: (typeof members)[number]) => {
     const label = labelOf(definition, node);
     if (ownRowOf) {
       return (
@@ -499,14 +536,19 @@ export function ListPage<S extends AnySchema>({ context, kind, opening, row: own
           return /\p{L}/u.test(first) ? first : "#";
         }
       : undefined;
-  const sections = sectionOf
-    ? members.reduce<{ key: string; nodes: (typeof members)[number][] }[]>((out, node) => {
-        const key = sectionOf(node);
-        if (out.at(-1)?.key === key) out.at(-1)!.nodes.push(node);
-        else out.push({ key, nodes: [node] });
-        return out;
-      }, [])
-    : undefined;
+  // Worked out with the list it sections, not again at each press on a box.
+  const sections = useMemo(
+    () =>
+      sectionOf
+        ? members.reduce<{ key: string; nodes: (typeof members)[number][] }[]>((out, node) => {
+            const key = sectionOf(node);
+            if (out.at(-1)?.key === key) out.at(-1)!.nodes.push(node);
+            else out.push({ key, nodes: [node] });
+            return out;
+          }, [])
+        : undefined,
+    [shown, sectionOf === undefined, sortOffer?.key, sortOffer?.about, dated], // eslint-disable-line react-hooks/exhaustive-deps
+  );
   /*
    * SEVERAL AT ONCE: a box at each row's start chooses it, and the bar over
    * the face acts on every one chosen as one change (`useChoosing`, the
@@ -516,20 +558,21 @@ export function ListPage<S extends AnySchema>({ context, kind, opening, row: own
   // The records in the order they are drawn — by group, by section, else as arranged — which a range and Cmd/Ctrl-A read.
   // A large list's sections keep its order, so what is drawn is what `shownList` says is shown.
   const drawn = shown.nodes;
-  const order = useMemo(() => drawn.map((node) => node.id), [drawn.map((node) => node.id).join("\n")]); // eslint-disable-line react-hooks/exhaustive-deps
+  const orderSaid = useMemo(() => drawn.map((node) => node.id).join("\n"), [drawn]);
+  const order = useMemo(() => (orderSaid === "" ? [] : orderSaid.split("\n")), [orderSaid]);
   const choosing = useChoosing(order);
+  const boxes = useBoxes(choosing);
   // The records' own mark, for the skips into them.
   const skipAt = useId();
-  const choosable = (principal ? store.permittedMutations(principal) : store.permittedMutations()).some((mutation) => {
-    const kinds = mutation.subject?.kinds as readonly string[] | "*" | undefined;
-    return kinds !== undefined && (kinds === "*" || kinds.includes(kind));
-  });
-  const box = (node: (typeof members)[number], label: string) =>
-    choosable ? (
-      <span className="graview-choose-at">
-        <input {...choosing.boxProps(node.id, label)} onPointerEnter={prefetchSeveral} onFocus={prefetchSeveral} />
-      </span>
-    ) : null;
+  const choosable = useMemo(
+    () =>
+      (principal ? store.permittedMutations(principal) : store.permittedMutations()).some((mutation) => {
+        const kinds = mutation.subject?.kinds as readonly string[] | "*" | undefined;
+        return kinds !== undefined && (kinds === "*" || kinds.includes(kind));
+      }),
+    [store, tick, principal, kind], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const box = (node: (typeof members)[number], label: string) => (choosable ? <ChooseBox id={node.id} label={label} boxes={boxes} /> : null);
   const chooseAt = (id: string) => (choosable ? { "data-graview-choose": id } : {});
   const acted = useCallback(
     (still: readonly string[]) => {
@@ -565,6 +608,168 @@ export function ListPage<S extends AnySchema>({ context, kind, opening, row: own
    * Words said twice carry their far end ("What this is about: tasks").
    */
   const saidTwice = new Set(roads.map((road) => (road.words ?? "").toLowerCase()).filter((words, at, all) => words && all.indexOf(words) !== at));
+  // The rows kept (`row`), started over when anything but the records changes — a design's opening, and the day, which a repeating date's "next Tuesday" reads, among it.
+  const day = new Date().toDateString();
+  const keptRows = useMemo(() => new WeakMap<object, { readonly flagged: boolean; readonly drawn: ReactNode }>(), [addressSaid, context, store, kind, ownRowOf, layout, choosable, boxes, large, openingSaid, day]); // eslint-disable-line react-hooks/exhaustive-deps
+  /*
+   * THE ROWS, KEPT ACROSS A PRESS ON A BOX: drawn again when what they show
+   * changes — the records, the address, the page's context, the acts this
+   * seat may take — and not when one more is chosen, which redraws its box.
+   */
+  const rowsDrawn = useMemo(
+    () => (
+        members.length === 0 && typed.words ? (
+          /* Honest about nothing: what was searched, and the way forward below — the name already in it. */
+          <p style={lede} data-testid="none-yet">
+            Nothing here is called “{typed.words}”.{" "}
+            <span style={quiet} data-testid="list-searched">
+              {describeSearched(store.schema, { kinds: [kind], past: showingPast })}
+            </span>{" "}
+            <Link to="?" style={link}>
+              Show every one
+            </Link>
+          </p>
+        ) : members.length === 0 ? (
+          <p style={lede} data-testid="none-yet">
+            {arrangement.filter?.length || arrangement.query ? "None of them." : "None yet"}
+            {!arrangement.filter?.length && !arrangement.query && creators.length > 0
+              ? ` — the first one starts above, with “${creators[0]?.mutation.title ?? creators[0]?.mutation.name}”.`
+              : !arrangement.filter?.length && !arrangement.query
+                ? "."
+                : ""}
+            {arrangement.filter?.length || arrangement.query ? (
+              <>
+                {" "}
+                <Link to="?" style={link}>
+                  Show every one
+                </Link>
+              </>
+            ) : null}
+          </p>
+        ) : arranged.grouped && grouping ? (
+          <div style={{ display: "grid", gap: "1rem" }} data-testid="records" data-grouped={grouping}>
+            {groupsDrawn.map((group) => {
+              if (!group.closed) {
+                return (
+                  <section key={group.key || "-"} style={{ display: "grid", gap: 0 }} data-testid="list-group">
+                    <h2 className="graview-group-head">
+                      {group.label} <span>{group.nodes.length}</span>
+                    </h2>
+                    <ul style={rowsStyle} className={rowsClass} data-graview-rows="">{group.nodes.map(row)}</ul>
+                  </section>
+                );
+              }
+              /*
+               * A CLOSED GROUP IS A DISCLOSURE: its heading a button that says
+               * what it holds and how many ("done · 12 requests"), expanded or
+               * not, the rows it controls drawn once it opens.
+               */
+              const shut = isShut(group);
+              const rowsId = `${listId}-${anchor(group.key || "none")}`;
+              return (
+                <section key={group.key || "-"} style={{ display: "grid", gap: 0 }} data-testid="list-group" data-closed={shut ? "shut" : "open"}>
+                  <h2 className="graview-group-head">
+                    <button
+                      type="button"
+                      className="graview-group-toggle"
+                      aria-expanded={!shut}
+                      aria-controls={rowsId}
+                      data-testid="list-group-toggle"
+                      onClick={() => toggleGroup(group.value)}
+                    >
+                      <span aria-hidden="true">{shut ? "▸" : "▾"}</span>
+                      {group.label} <span>· {group.nodes.length}</span>
+                      <span style={visuallyHidden}> {group.nodes.length === 1 ? nounOf(definition, kind) : plural.toLowerCase()}</span>
+                    </button>
+                  </h2>
+                  <ul id={rowsId} style={shut ? { ...rowsStyle, display: "none" } : rowsStyle} className={rowsClass} data-graview-rows="" hidden={shut}>
+                    {shut ? null : group.nodes.map(row)}
+                  </ul>
+                </section>
+              );
+            })}
+          </div>
+        ) : sections && sections.length > 1 ? (
+          <div style={{ display: "grid", gap: 14 }} data-testid="records" data-sectioned={sortOffer?.type === "date" ? "year" : "letter"}>
+            <nav
+              aria-label="Jump to"
+              data-testid="list-index"
+                            // Wrapped to as many quiet lines as it needs: an entry is never cut at the edge.
+              style={{ ...quiet, display: "flex", flexWrap: "wrap", gap: sortOffer?.type === "date" ? "0 10px" : "0 4px", lineHeight: 1.3 }}
+            >
+              {sections.map((section) => (
+                <a
+                  key={section.key}
+                  href={`#${anchor(section.key)}`}
+                  onClick={(event) => {
+                    // A jump within the page, not a new address: the router keeps the list's own.
+                    event.preventDefault();
+                    document.getElementById(anchor(section.key))?.scrollIntoView({ block: "start" });
+                  }}
+                  style={{ ...plain, minWidth: 24, justifyContent: "center" }}
+                >
+                  {section.key}
+                </a>
+              ))}
+            </nav>
+            {sections.map((section) => (
+              <section key={section.key} data-testid="list-section" aria-labelledby={anchor(section.key)} style={{ display: "grid", gap: 0 }}>
+                <h2 id={anchor(section.key)} className="graview-group-head">
+                  {section.key}
+                </h2>
+                <ul style={rowsStyle} className={rowsClass} data-graview-rows="">{section.nodes.map(row)}</ul>
+              </section>
+            ))}
+          </div>
+        ) : (
+          <ul style={rowsStyle} className={rowsClass} data-testid="records" data-graview-rows="">
+            {members.map(row)}
+          </ul>
+        )
+    ),
+    [shown, flagged, tick, addressSaid, context, store, kind, ownRowOf, layout, choosable, creators, boxes], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  /* The forms that begin a record, kept across a press on a box: drawn again when the acts, the records, the address or what stands open change. */
+  const beginnings = useMemo(
+    () => (
+      creators.length > 0 ? (
+          /*
+           * ADDING ONE IS ONE QUIET ACT, in the act's own words beside the
+           * heading; the form opens here, under the head, when it is asked
+           * for. A full form at the foot of every list took nearly the room
+           * of the list. It stands open where there is nothing yet, and when
+           * the words found nothing and the name is already in it.
+           */
+          <div style={{ display: "contents" }} data-testid="beginnings">
+            {creators.map(({ affordance, mutation }) => {
+              const prefilled = Boolean(startsWith[mutation.name] && members.length === 0);
+              return (
+                <BeginningForm
+                  key={affordance.id}
+                  name={mutation.name}
+                  id={`${beginId}-${mutation.name}`}
+                  description={mutation.description}
+                  open={beginsOpen(mutation.name)}
+                  onClose={() => setBegins(mutation.name, false)}
+                >
+                  {/* The candidates the derivation narrowed, not every node. */}
+                  <DerivedForm
+                    key={prefilled ? `${mutation.name}|${typed.words}` : mutation.name}
+                    store={store}
+                    mutation={mutation}
+                    prefilled={affordance.args}
+                    open={affordance.open}
+                    {...(prefilled ? { initial: { [startsWith[mutation.name]!]: typed.words } } : {})}
+                    {...(context.principal ? { principal: context.principal } : {})}
+                  />
+                </BeginningForm>
+              );
+            })}
+          </div>
+        ) : null
+    ),
+    [creators, begun, tick, addressSaid, context, store, kind, members.length], // eslint-disable-line react-hooks/exhaustive-deps
+  );
   const Frame = bare ? BareFrame : PageMain;
   return (
     <Frame context={context}>
@@ -695,41 +900,7 @@ export function ListPage<S extends AnySchema>({ context, kind, opening, row: own
           ) : null}
         </header>
 
-        {creators.length > 0 ? (
-          /*
-           * ADDING ONE IS ONE QUIET ACT, in the act's own words beside the
-           * heading; the form opens here, under the head, when it is asked
-           * for. A full form at the foot of every list took nearly the room
-           * of the list. It stands open where there is nothing yet, and when
-           * the words found nothing and the name is already in it.
-           */
-          <div style={{ display: "contents" }} data-testid="beginnings">
-            {creators.map(({ affordance, mutation }) => {
-              const prefilled = Boolean(startsWith[mutation.name] && members.length === 0);
-              return (
-                <BeginningForm
-                  key={affordance.id}
-                  name={mutation.name}
-                  id={`${beginId}-${mutation.name}`}
-                  description={mutation.description}
-                  open={beginsOpen(mutation.name)}
-                  onClose={() => setBegins(mutation.name, false)}
-                >
-                  {/* The candidates the derivation narrowed, not every node. */}
-                  <DerivedForm
-                    key={prefilled ? `${mutation.name}|${typed.words}` : mutation.name}
-                    store={store}
-                    mutation={mutation}
-                    prefilled={affordance.args}
-                    open={affordance.open}
-                    {...(prefilled ? { initial: { [startsWith[mutation.name]!]: typed.words } } : {})}
-                    {...(context.principal ? { principal: context.principal } : {})}
-                  />
-                </BeginningForm>
-              );
-            })}
-          </div>
-        ) : null}
+        {beginnings}
 
         {asked.dropped.length > 0 ? (
           <p style={{ ...quiet, margin: 0 }} data-testid="list-dropped">
@@ -774,114 +945,7 @@ export function ListPage<S extends AnySchema>({ context, kind, opening, row: own
               }
             : {})}
         >
-        {members.length === 0 && typed.words ? (
-          /* Honest about nothing: what was searched, and the way forward below — the name already in it. */
-          <p style={lede} data-testid="none-yet">
-            Nothing here is called “{typed.words}”.{" "}
-            <span style={quiet} data-testid="list-searched">
-              {describeSearched(store.schema, { kinds: [kind], past: showingPast })}
-            </span>{" "}
-            <Link to="?" style={link}>
-              Show every one
-            </Link>
-          </p>
-        ) : members.length === 0 ? (
-          <p style={lede} data-testid="none-yet">
-            {arrangement.filter?.length || arrangement.query ? "None of them." : "None yet"}
-            {!arrangement.filter?.length && !arrangement.query && creators.length > 0
-              ? ` — the first one starts above, with “${creators[0]?.mutation.title ?? creators[0]?.mutation.name}”.`
-              : !arrangement.filter?.length && !arrangement.query
-                ? "."
-                : ""}
-            {arrangement.filter?.length || arrangement.query ? (
-              <>
-                {" "}
-                <Link to="?" style={link}>
-                  Show every one
-                </Link>
-              </>
-            ) : null}
-          </p>
-        ) : arranged.grouped && grouping ? (
-          <div style={{ display: "grid", gap: "1rem" }} data-testid="records" data-grouped={grouping}>
-            {groupsDrawn.map((group) => {
-              if (!group.closed) {
-                return (
-                  <section key={group.key || "-"} style={{ display: "grid", gap: 0 }} data-testid="list-group">
-                    <h2 className="graview-group-head">
-                      {group.label} <span>{group.nodes.length}</span>
-                    </h2>
-                    <ul style={rowsStyle} className={rowsClass} data-graview-rows="">{group.nodes.map(row)}</ul>
-                  </section>
-                );
-              }
-              /*
-               * A CLOSED GROUP IS A DISCLOSURE: its heading a button that says
-               * what it holds and how many ("done · 12 requests"), expanded or
-               * not, the rows it controls drawn once it opens.
-               */
-              const shut = isShut(group);
-              const rowsId = `${listId}-${anchor(group.key || "none")}`;
-              return (
-                <section key={group.key || "-"} style={{ display: "grid", gap: 0 }} data-testid="list-group" data-closed={shut ? "shut" : "open"}>
-                  <h2 className="graview-group-head">
-                    <button
-                      type="button"
-                      className="graview-group-toggle"
-                      aria-expanded={!shut}
-                      aria-controls={rowsId}
-                      data-testid="list-group-toggle"
-                      onClick={() => toggleGroup(group.value)}
-                    >
-                      <span aria-hidden="true">{shut ? "▸" : "▾"}</span>
-                      {group.label} <span>· {group.nodes.length}</span>
-                      <span style={visuallyHidden}> {group.nodes.length === 1 ? nounOf(definition, kind) : plural.toLowerCase()}</span>
-                    </button>
-                  </h2>
-                  <ul id={rowsId} style={shut ? { ...rowsStyle, display: "none" } : rowsStyle} className={rowsClass} data-graview-rows="" hidden={shut}>
-                    {shut ? null : group.nodes.map(row)}
-                  </ul>
-                </section>
-              );
-            })}
-          </div>
-        ) : sections && sections.length > 1 ? (
-          <div style={{ display: "grid", gap: 14 }} data-testid="records" data-sectioned={sortOffer?.type === "date" ? "year" : "letter"}>
-            <nav
-              aria-label="Jump to"
-              data-testid="list-index"
-                            // Wrapped to as many quiet lines as it needs: an entry is never cut at the edge.
-              style={{ ...quiet, display: "flex", flexWrap: "wrap", gap: sortOffer?.type === "date" ? "0 10px" : "0 4px", lineHeight: 1.3 }}
-            >
-              {sections.map((section) => (
-                <a
-                  key={section.key}
-                  href={`#${anchor(section.key)}`}
-                  onClick={(event) => {
-                    // A jump within the page, not a new address: the router keeps the list's own.
-                    event.preventDefault();
-                    document.getElementById(anchor(section.key))?.scrollIntoView({ block: "start" });
-                  }}
-                  style={{ ...plain, minWidth: 24, justifyContent: "center" }}
-                >
-                  {section.key}
-                </a>
-              ))}
-            </nav>
-            {sections.map((section) => (
-              <section key={section.key} data-testid="list-section" aria-labelledby={anchor(section.key)} style={{ display: "grid", gap: 0 }}>
-                <h2 id={anchor(section.key)} className="graview-group-head">
-                  {section.key}
-                </h2>
-                <ul style={rowsStyle} className={rowsClass} data-graview-rows="">{section.nodes.map(row)}</ul>
-              </section>
-            ))}
-          </div>
-        ) : (
-          <ul style={rowsStyle} className={rowsClass} data-testid="records" data-graview-rows="">
-            {members.map(row)}
-          </ul>
-        )}
+          {rowsDrawn}
         </div>
         {choosable ? (
           <SeveralBarDoor
@@ -917,6 +981,50 @@ export function ListPage<S extends AnySchema>({ context, kind, opening, row: own
 
 /** Words a screen reader says and a sighted reader does not need: the noun after a closed group's count. */
 const visuallyHidden: React.CSSProperties = { position: "absolute", width: 1, height: 1, padding: 0, margin: -1, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap", border: 0 };
+
+/** The list's choice, held where its boxes read it: each box redraws when its own state changes, not when another's does. */
+interface Boxes {
+  readonly latest: { current: Choosing };
+  readonly subscribe: (listener: () => void) => () => void;
+  readonly notify: () => void;
+}
+
+function useBoxes(choosing: Choosing): Boxes {
+  const latest = useRef(choosing);
+  latest.current = choosing;
+  const [boxes] = useState<Boxes>(() => {
+    const listeners = new Set<() => void>();
+    return {
+      latest,
+      subscribe: (listener) => {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+      notify: () => {
+        for (const listener of listeners) listener();
+      },
+    };
+  });
+  // After every draw of the list: a box whose state is not what it drew draws again.
+  useLayoutEffect(() => boxes.notify());
+  return boxes;
+}
+
+/** One row's box: checked, and the boxes' one Tab stop, as the list's choice says — drawn again only when either changes for this row. */
+const ChooseBox = memo(function ChooseBox({ id, label, boxes }: { readonly id: string; readonly label: string; readonly boxes: Boxes }) {
+  const stateOf = () => {
+    const props = boxes.latest.current.boxProps(id, label);
+    return `${props.checked ? 1 : 0}|${props.tabIndex}`;
+  };
+  useSyncExternalStore(boxes.subscribe, stateOf, stateOf);
+  const props = boxes.latest.current.boxProps(id, label);
+  return (
+    <span className="graview-choose-at">
+      {/* The press goes to the choice as it is now, not as it was when this row was drawn. */}
+      <input {...props} onClick={(event) => boxes.latest.current.boxProps(id, label).onClick?.(event)} onPointerEnter={prefetchSeveral} onFocus={prefetchSeveral} />
+    </span>
+  );
+});
 
 /** The bar stands at the foot of the embed the list is drawn in, or of the window. */
 const anchorOf = (): HTMLElement | null => document.querySelector<HTMLElement>("[data-graview-choosable]")?.closest<HTMLElement>("[data-embed-content]") ?? null;
