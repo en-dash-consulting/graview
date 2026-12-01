@@ -1,5 +1,35 @@
 # @graview/pages
 
+## 0.2.20
+
+### Patch Changes
+
+- d1166a6: A host can turn chat off where it opens the store: `chat: false` on a `Store` (`StoreOptions.chat`), in `openStore`'s and `openRemote`'s `storeOptions`, on `createStoreHandler`, or on `mount` and `<Embed>` when they make the store from the app; a server with chat off says so in its state, and `openRemote` opens the page's store the same way. The store then has no act that posts, edits or removes a message, and the face routes and offers no room, no record's thread, no Conversations (`/~conversations` is routed only while chat is on), no talk count on the city and nothing on the bell, and an agent's tools listed from the app (`toolDefinitions` with `chat: false`) leave the three acts out; `chatOn(store)`, `roomsOn(store)` and `talkOn(store)` on `@graview/core` say it. `ROOMS_MODULE`, which said `enabledModules` did this and never could, is gone. What was said stays in the graph, drawn again once chat is back. The conversations an app keeps with its AI are not chat: they are kept whenever the AI answers, and not offered as chat while it is off. A support chat (`support`) is the host's own, offered while it is given. Seats share one reading of the store again in an app nobody has talked in: the sights the framework folds into every app keep nothing until a message is said (`hidesFrom`). A preview of several calls, told to a seat, names the problems of a record it would make again. An app's own message kind no longer takes over the framework's kept conversations: a store will not open such a declaration over them, and `graview check` and the studio, told what the app holds (`held` on `CheckOptions`, `CompileOptions` and `createStudio`), say `ai-room-kind-taken` as an error. The graview-chat skill says how to turn chat off. With the rest of the 0.2.20 batch, a hosted page carries 1.7 KB more up front (1,743 / 620 bytes, measured against main), and 1.7 KB more handed a compiled app (1,734 / 645); 1,994 bytes more before either face draws.
+  
+  Compatibility: the declaration — unchanged. Check finding codes — `ai-room-kind-taken` is an error where `held` shows the app keeps conversations with its AI, a warning otherwise as before. What breaks for a host: a store opened with an app's own `message` kind over the framework's kept conversations throws. Ops, primitives, stored formats, the wire and derived tool names and input schemas — unchanged. The JavaScript API: `ROOMS_MODULE` is removed (it turned nothing off); additive otherwise (`chatOn`, `roomsOn`, `talkOn` on `@graview/core`; `isKeptTalk`, `keptTalkIn`, `KEPT_TALK_TAKEN` on `@graview/core/rooms`; `isRoomAct`; `chat` on `StoreOptions`, `createStoreHandler`, `toolDefinitions` and the embed's options; `held` on `CheckOptions`, `CompileOptions` and `createStudio`). What Graview Cloud does: open its stores with `chat: false` where its `chat` flag is off (a page over `openRemote` follows the server; a stateless tool list passes `chat: false` to `toolDefinitions`), in place of stripping the message acts, and pass `held` when it checks a change to an app that has records.
+- 7726056: A room reads as a conversation, not a form (Graview HQ feature:f-room-page-looks-like-chat). Every app's default room page, a record's comments and the Conversations place are drawn as a chat, in the app's own tokens, light and dark:
+  
+  - A room's page fills the screen under the bar: its title and what it is for at the top, what was said below with the newest at the bottom, kept in sight as it arrives, and the composer on the bottom edge. A reader who scrolled back is not moved; "1 new message" brings them down. On a phone the composer stands above the level control, and above the keyboard while one is up.
+  - The composer is one line that grows with its text to a cap and then scrolls, Send an icon at its end; Enter sends and Shift+Enter starts a new line, as before.
+  - A run of messages from one person within five minutes stands under one picture and name; the picture is the one on the person's record where its kind keeps one, else their initials on the app's tint, and the reader's own is filled with the accent and named "You". A day is said once where it changes: "Today", "Yesterday", the weekday this week, else the date, in the app's locale.
+  - Reply, Edit, Remove and Copy text are out of sight until a message is pointed at, reached by the keyboard, tapped or held: Reply and "⋯" stand over its corner, and "⋯" opens a menu the arrow keys move in and Escape closes. A message whose menu took the keyboard gives it back to the message, never to the page's body.
+  - A mention of the reader is marked as theirs and the message tinted; a mention of anybody else is the accent, as before.
+  - Replies still fold under the message they answer ("2 replies · 1 new"), opened in place at a desk and in a sheet from the foot on a phone.
+  - An empty room says so in one line ("No messages yet. Say the first thing in Household.") and, at a desk, the keyboard waits in the field.
+  - A record's comments take the same look and stay compact under the page; the Conversations place shows the last speaker's picture beside each row.
+  - Sending a message no longer floats "Take back" over the field: a message is removed from its own menu, and ⌘Z still takes the send back.
+  
+  Held by unit tests (`a-room-reads-as-a-conversation`, `a-reply-folds-under-the-message-it-answers`) and the rooms harness's new claims `newestAtTheBottomAndPinned`, `theComposerStaysAtTheBottomAndGrows`, `messagesGroupByPerson`, `theMessageMenuIsQuietUntilAsked`, `aMentionOfMeStandsOut` and `onAPhoneTheComposerSitsAboveTheKeyboard`; `editAndRemoveOwn`, `keyboardOnly` and `aPhone` now reach Edit and Remove through the menu and close a phone's sheet. An app that styled the room page by its old structure reads it again: the message's `data-testid`s stay, Edit and Remove are rendered only while the menu is open, and a message says it may be edited or removed by `data-editable` and `data-removable`.
+  
+  Compatibility: ops and primitives, stored formats, the wire, the declaration and check finding codes, and derived tool names and input schemas — unchanged. What Graview Cloud does: nothing; its rooms take the new look as they are.
+- Updated dependencies [d1166a6]
+- Updated dependencies [49d7f55]
+  - @graview/core@0.2.20
+  - @graview/tools@0.2.20
+  - @graview/layout@0.2.20
+  - @graview/primitives@0.2.20
+  - @graview/react@0.2.20
+
 ## 0.2.19
 
 ### Patch Changes
