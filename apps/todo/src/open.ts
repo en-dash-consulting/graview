@@ -61,13 +61,19 @@ export async function open(): Promise<OpenedApp> {
    * off passes `chat: false`.
    */
   const chatOff = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("chat") === "off";
+  /*
+   * TALK, AS A HOST SUPPLIES IT (Graview HQ feature:f-talk-to-the-app):
+   * `?talk=on` opens the store with the host's standard rooms beside the
+   * app's own — a room to the owners for requests and reports among them.
+   */
+  const talkOn = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("talk") === "on";
   const opened = await openStore({
     app: todoApp,
     adapter: createBrowserAdapter(),
     scope: todoApp.name,
     seed: example,
     fresh: browserStartsFresh(),
-    storeOptions: { invariantOptions: { context: { today: today() } }, ...(chatOff ? { chat: false } : {}) },
+    storeOptions: { invariantOptions: { context: { today: today() } }, ...(chatOff ? { chat: false } : {}), ...(talkOn ? { talk: true } : {}) },
   });
   forgetFreshParam();
   return {

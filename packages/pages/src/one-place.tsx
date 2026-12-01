@@ -11,6 +11,7 @@ import { pluralOf } from "./page-typography.js";
 import { kindOfSlug, recordPath, pluralSlug } from "./registry.js";
 import { OneFaceContext, type OneFace } from "./one-place-control.js";
 import { HeldHere } from "./held-element.js";
+import { talkDockWidth, talkSheetHeight } from "./talk-door.js";
 import { BOARD_ASPECT, boardFaceWidth, boardsInTheirPlaces, sameFit, titleThatFits, frameOrigin, frameSpacing, ONE_FACE_BOX, smallWindow, CITY, LEVEL_NAMES, nearestThatWay, PAGE, PANEL, panelBox, panelRange, panelStoreKey, PHONE, type Box, type PageWhere, type TitleFit, type View } from "./one-place-geometry.js";
 
 /**
@@ -48,7 +49,8 @@ import { BOARD_ASPECT, boardFaceWidth, boardsInTheirPlaces, sameFit, titleThatFi
 const OnePlaceCity = lazyPart(retryingImport(() => import("./one-place-city.js").then((module) => ({ default: module.OnePlaceCity }))), { under: true });
 
 const lessMotion = (): boolean => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-const windowSize = () => ({ width: document.documentElement.clientWidth || window.innerWidth, height: window.innerHeight });
+/* The window, less the Talk panel docked at its right (or its sheet over a phone's foot) (Graview HQ feature:f-talk-to-the-app): the page, the city and the boards lay out beside it, never under it. */
+const windowSize = () => ({ width: (document.documentElement.clientWidth || window.innerWidth) - talkDockWidth(), height: window.innerHeight - talkSheetHeight() });
 /** The box the one face is held to (`inBox`): its own size, inside its edges. */
 const boxSize = (box: HTMLElement) => ({ width: box.clientWidth, height: box.clientHeight });
 
@@ -745,7 +747,7 @@ export function OnePlace<S extends AnySchema>({
       // In a box, only while the keyboard is in it: on somebody else's page a key pressed elsewhere is that page's, and moves no face in it.
       if (frame.current && !(event.target instanceof Node && frame.current.contains(event.target))) return;
       // Where the keys mean something of their own — a menu, a list to type into, a grid — they are theirs.
-      if (target instanceof Element && target.closest('[role="menu"], [role="listbox"], [role="combobox"], [role="grid"], [role="textbox"], [role="spinbutton"], [role="tree"]')) return;
+      if (target instanceof Element && target.closest('[role="menu"], [role="listbox"], [role="combobox"], [role="grid"], [role="textbox"], [role="spinbutton"], [role="tree"], [data-testid="talk-panel"]')) return;
       if (document.querySelector("[data-graview-overlay]:not([hidden])")) return;
       const level = latest.current.now.level;
       // 1, 2 and 3: Page, Nearby and City. [ and ]: down and up a level — unless the keys were turned off in the legend.
@@ -1339,7 +1341,7 @@ function Altitude({
   const stopTips = [PAGE, PANEL, CITY].map((stop) => intent.on(stop === level ? tip : `${LEVEL_NAMES[stop]} (${LEVEL_KEYS[stop]})`));
   const keys = (stop: number): string => [LEVEL_KEYS[stop], stop === level + 1 ? "] Alt+ArrowUp" : stop === level - 1 ? "[ Alt+ArrowDown Escape" : ""].filter(Boolean).join(" ");
   return (
-    <div ref={box} role="region" aria-label="Where you are" data-testid="altitude" data-graview-one-face-level={level} data-graview-foot="" style={{ position: "fixed", left: 16, right: 16, bottom: 16, zIndex: ONE_FACE_LAYERS.control, display: "flex", flexWrap: "wrap-reverse", alignItems: "flex-end", gap: 8, pointerEvents: "none" }}>
+    <div ref={box} role="region" aria-label="Where you are" data-testid="altitude" data-graview-one-face-level={level} data-graview-foot="" style={{ position: "fixed", left: 16, right: "calc(16px + var(--graview-talk-dock, 0px))", bottom: "calc(16px + var(--graview-talk-sheet, 0px))", zIndex: ONE_FACE_LAYERS.control, display: "flex", flexWrap: "wrap-reverse", alignItems: "flex-end", gap: 8, pointerEvents: "none" }}>
       {/* The legend over the control, in the same column: the room the camera keeps at the foot is theirs together. */}
       <div data-graview-one-face-dock="" style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: keyOpen && !small ? 30 : 8, pointerEvents: "none" }}>
       {keyOpen ? <CityKey close={() => setKeyOpen(false)} /> : null}

@@ -11,6 +11,7 @@ import type { OnePlaceCityProps } from "./one-place.js";
 import { placeSigns } from "./one-place-signs.js";
 import { pluralOf } from "./page-typography.js";
 import { wantThread } from "./thread-wanted.js";
+import { talkSheetHeight, useTalkDock, useTalkState } from "./talk-door.js";
 
 /*
  * THE CITY UNDER THE PAGE, AND ONE CAMERA OVER BOTH
@@ -298,6 +299,8 @@ export function OnePlaceCity({ where, out, frame, sheet, connected, boards, curr
    * no building, no place in the city's layout.
    */
   const talk = useTalkAbout(store as unknown as Store<AnySchema>, principal?.roles, principal?.id);
+  // What the thread chosen in Talk touched: its badges lit with its buildings (Graview HQ feature:f-talk-to-the-app).
+  const { lit: talkLit, open: talkOpen } = useTalkState(useTalkDock());
   const talkEls = useRef(new Map<string, HTMLElement>());
   const talkLayer = useRef<HTMLDivElement>(null);
   const talkSizes = useRef(new WeakMap<HTMLElement, { readonly width: number; readonly height: number }>());
@@ -1485,6 +1488,8 @@ export function OnePlaceCity({ where, out, frame, sheet, connected, boards, curr
 
       // Moving to another place at a level above the page: the camera flies there and stays at that level.
       if (rest !== PAGE && !move && !asking.scrubbing && anchor && placeKey !== lastPlace && !settling && calm && holder.querySelector("[data-graview-settled]") && drawnSince(placeKey, now)) {
+        // The same place in a window of another size (the Talk panel docked or put away, the window resized): the camera refits at the level it is at.
+        const samePlace = lastPlace?.startsWith(`${keyOf(at.where)}|`) === true;
         lastPlace = placeKey;
         /*
          * A RECORD OPENED BESIDE THE CITY WHERE IT IS SEEN IS LIT WHERE IT
@@ -1499,7 +1504,7 @@ export function OnePlaceCity({ where, out, frame, sheet, connected, boards, curr
           standAll(world, zoomNow, LEVEL_LIVE, shownAt(rest), rest);
         } else {
           // Chosen at the city — a Find result, a link — a page lands beside the city, as a view chosen there does.
-          moveTo(cam, rest === CITY ? PANEL : rest, anchor, now);
+          moveTo(cam, rest === CITY && !samePlace ? PANEL : rest, anchor, now);
         }
       }
 
@@ -1708,7 +1713,8 @@ export function OnePlaceCity({ where, out, frame, sheet, connected, boards, curr
       const button = fab.current;
       if (button) {
         const lift = phone ? (a <= PANEL ? ease(a) : 1 - ease(clamp01(a - PANEL))) : 0;
-        button.style.bottom = `${(16 + lift * Math.max(0, at.view.height - panel.y + 10 - 16)).toFixed(2)}px`;
+        // Over the Talk sheet where one stands at the foot (Graview HQ feature:f-talk-to-the-app): the face is laid out above it.
+        button.style.bottom = `${(16 + talkSheetHeight() + lift * Math.max(0, at.view.height - panel.y + 10 - 16)).toFixed(2)}px`;
       }
 
       /* THE LINES, from this frame's numbers. */
@@ -2421,6 +2427,7 @@ export function OnePlaceCity({ where, out, frame, sheet, connected, boards, curr
               }}
               data-graview-talk={one.id}
               data-count={one.count}
+              {...(talkOpen && talkLit.includes(one.id) ? { "data-lit": "" } : {})}
               className="graview-one-place-talk"
               aria-label={`${one.count} ${one.count === 1 ? "message" : "messages"} about ${one.name}: read them`}
               title={`${one.count} ${one.count === 1 ? "message" : "messages"} about ${one.name}`}

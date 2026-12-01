@@ -7,6 +7,7 @@ import { lazyModule } from "@graview/react/provider";
 import { createPortal } from "react-dom";
 import { useBarFind } from "@graview/primitives/pages";
 import { PagesInbox } from "./pages-activity.js";
+import { TalkButton } from "./talk-door.js";
 import type { PageContext } from "./page-context.js";
 import { useStoreTick } from "./page-context.js";
 import { kindOfSlug, type PageRegistry } from "./registry.js";
@@ -217,6 +218,8 @@ function Fallbacks<S extends AnySchema>({
         </div>
       ) : null}
       {!undoPlaced && !without.has("undo") ? <WayBack context={context} docked at={location.pathname + location.search} /> : null}
+      {/* Talk, beside the inbox, wherever the face offers it (Graview HQ feature:f-talk-to-the-app). */}
+      {bar?.own ? <TalkButton own={bar.own} /> : null}
       {/* The inbox goes with the way back, and stays wherever the app gives a seat: Activity holds it. */}
       {bar?.own && (!without.has("undo") || context.seat !== undefined) ? <PagesInbox context={context} own={bar.own} /> : null}
     </>

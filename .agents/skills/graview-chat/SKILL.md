@@ -54,6 +54,13 @@ removes it. `mentions: false` reads `@Name` as plain words. Every key is in
   see, newest first, what is new marked (`conversationsOf`). A record
   something is said about has a count on its building at Nearby and on the
   Map that opens its thread (`talkAbout`).
+- **Talk, beside every face.** Talk on the bar opens one panel docked
+  beside the Page, Nearby or the Map (a sheet on a phone): every
+  conversation the reader may see, narrowed to theirs, the AI's, people's
+  or requests, and to the record they are on. Its one composer guesses
+  where the words go — the AI, the owners, a room — and offers the others
+  in a tap; a conversation chosen lights the records it touched on the
+  Map, and a record's page lists the threads elsewhere that named it.
 - **Mentions and unread.** `@Nora` tells Nora through the subscriptions'
   hook (`onSubscriptionMatch`, `when.on: "mentioned"`), where a host sends
   an email or a push. What a person has not read is counted on the bell

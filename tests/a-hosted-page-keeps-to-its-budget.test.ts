@@ -384,6 +384,32 @@ describe("a hosted page", () => {
     }
   });
 
+  /*
+   * TALK LOADS WHEN IT OPENS (Graview HQ feature:f-talk-to-the-app). The
+   * pages face draws the door — "Talk" on the bar, the badges on rows —
+   * and nothing else of it: the panel, the room it takes from the window and
+   * the light it casts on the Map are one chunk, fetched with the first
+   * press, never with the face.
+   */
+  it("fetches Talk's panel and the light it casts on the Map when Talk is first opened, never with the pages face", () => {
+    const { outputs } = (measured as unknown as { metafile: { outputs: Record<string, { entryPoint?: string; inputs: Record<string, unknown>; imports: { path: string; kind: string }[] }> } }).metafile;
+    const closure = (from: string) => {
+      const found = new Set([from]);
+      for (const file of found) for (const one of outputs[file]!.imports) if (one.kind === "import-statement" && outputs[one.path]) found.add(one.path);
+      return found;
+    };
+    const holding = (module: string) => Object.keys(outputs).filter((file) => Object.keys(outputs[file]!.inputs).some((input) => input.endsWith(module)));
+    const face = new Set(Object.keys(outputs).filter((file) => outputs[file]!.entryPoint?.endsWith("embed/src/pages-content.tsx") || outputs[file]!.entryPoint === "<stdin>").flatMap((file) => [...closure(file)]));
+    expect(face.size).toBeGreaterThan(1);
+    for (const module of ["pages/src/talk-panel.tsx", "pages/src/talk-light.tsx"]) {
+      expect(holding(module).length, module).toBeGreaterThan(0);
+      expect(holding(module).filter((file) => face.has(file)), module).toEqual([]);
+    }
+    expect(measured.whenAsked.doors.map((door) => door.module)).toContain("pages/src/talk-panel.tsx");
+    // The door is drawn with the face.
+    expect(holding("pages/src/talk-door.tsx").some((file) => face.has(file))).toBe(true);
+  });
+
   it("fetches the seat's model — its framing, a host's turn with the read tools and the reading of its answer — with the first ask a model answers, never up front (FR-160)", () => {
     expect(Object.keys(measured.upFront.modules)).not.toContain("tools/src/seat-model.ts");
     expect(measured.whenAsked.doors.map((door) => door.module)).toContain("tools/src/seat-model.ts");
