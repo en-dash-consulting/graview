@@ -210,6 +210,8 @@ function made<S extends AnySchema>(
     ...given("policy", declared ? declared.policy : store.policy),
     ...given("modules", declared?.modules ?? inside.declaredModules),
     ...given("enabledModules", inside.startingModules),
+    // Chat as the host said it, so the past draws no talk where the present does not (Graview HQ feature:f-host-turns-chat-off).
+    ...(store.chat ? {} : { chat: false }),
     ...given("timeZone", store.timeZone),
     appTimeZone: store.appTimeZone ?? null,
     intelligence: store.intelligence,

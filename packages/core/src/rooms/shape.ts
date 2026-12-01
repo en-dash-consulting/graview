@@ -95,8 +95,29 @@ export type AiDoor = "menu" | "seat" | "better";
 /** Whom a conversation with the AI is shared with, beyond whoever asked it: the roles that may change everything in the app, or everybody. */
 export type ConversationShare = "editors" | "everyone";
 
-/** The module a room's kind and acts are in, so a host may turn rooms off for an installation (`enabledModules`) as it turns off any module. */
-export const ROOMS_MODULE = "rooms";
+/**
+ * CHAT, ON OR OFF, AS ITS HOST SAYS (Graview HQ feature:f-host-turns-chat-off).
+ * A store opened with `chat: false` (`StoreOptions.chat`; `openStore`'s and
+ * `openRemote`'s `storeOptions`, `createStoreHandler`'s `chat`, `chat: false`
+ * on `mount` and `<Embed>` where they make the store) has none of the three
+ * acts of an app's rooms (`post-message`, `edit-message`, `remove-message`),
+ * and the face offers and routes no room, no thread, no Conversations and
+ * no talk on a record or the bell (`chatOn`). What was said stays in the
+ * graph. The conversations the app keeps with its AI are the AI's to keep,
+ * kept whenever the host lends the app a model, and not offered as chat
+ * while it is off. A support chat is the host's own (`support`), given or
+ * not apart from this.
+ */
+export interface ChatSwitched {
+  /** False where the store's host turned chat off. */
+  readonly chat?: boolean;
+}
+
+/** Whether chat is on for this store: unless its host opened it with `chat: false`. */
+export const chatOn = (store: ChatSwitched): boolean => store.chat !== false;
+
+/** Whether an act is one of the three of an app's rooms, which a store with chat off does not have. */
+export const isRoomAct = (name: string): boolean => name === POST_MESSAGE || name === EDIT_MESSAGE || name === REMOVE_MESSAGE;
 
 /** The most an app declares, and the longest a message is: a message is talk, not a document. */
 export const MOST_ROOMS = 24;

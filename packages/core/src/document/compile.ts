@@ -99,6 +99,12 @@ export interface CompileOptions {
    * or an argument that app lacks. Unsaid, such a name is held to its shape.
    */
   readonly resolveFarApp?: FarAppResolver;
+  /**
+   * What the app already holds, where this document is a change to one
+   * that has records (its store's graph): read by the checked compile, as
+   * `CheckOptions.held` is (`ai-room-kind-taken`).
+   */
+  readonly held?: { nodesOfKind(kind: string): readonly unknown[] };
 }
 
 const BUILTIN_REFS = new Set(["subject", "now", "today", "me"]);

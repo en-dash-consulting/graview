@@ -196,7 +196,7 @@ export interface PagesEmbedHandle {
  * The first render is synchronous, so what comes back is already on the page.
  */
 export function mount<S extends AnySchema>(element: HTMLElement, options: PagesEmbedOptions<S>): PagesEmbedHandle {
-  const store = options.store ?? options.remote?.store ?? storeOf(options.app, options.seed);
+  const store = options.store ?? options.remote?.store ?? storeOf(options.app, options.seed, options.chat === false ? { chat: false } : {});
   const board = options.notices ?? createNoticeBoard();
   // This mount's own way to the timeline (Roadmap f-host-opens-history): closed with it.
   const door = createHistoryDoor();

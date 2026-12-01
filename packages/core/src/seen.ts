@@ -1,4 +1,5 @@
-import { isPlaceless } from "./rooms/kind.js";
+import { isPlaceless, isRoomsOwn } from "./rooms/kind.js";
+import { MESSAGE_KIND } from "./rooms/shape.js";
 import type { AnyGraphNode, GraphEdge, GraphNodeBase, GraphReader, GraphSnapshot } from "./graph/types.js";
 import type { Violation } from "./invariants/types.js";
 import { batchesOf, undoneIn, type Epoch, type LogReading, type OperationLog } from "./ops/log.js";
@@ -39,7 +40,35 @@ function turnedOff(store: Judged, principal: Principal): ReadonlySet<string> {
  */
 export function hidesFrom(store: Judged, principal: Principal): boolean {
   if (isSystem(principal)) return false;
-  return (store.policy?.sees?.length ?? 0) > 0 || turnedOff(store, principal).size > 0 || anyBound(store);
+  return sightsKeep(store) || turnedOff(store, principal).size > 0 || anyBound(store);
+}
+
+/**
+ * WHETHER THE POLICY'S SIGHTS KEEP ANYTHING NOW. A sight the app declared
+ * does. The sights the framework folds into every app over its own talk
+ * (`withRooms`: everybody sees everything else, and a message by its room
+ * or its asker) keep nothing until there is talk: while no message is in
+ * the graph or ever was in its log, every seat is served the store's own
+ * answers and they may share one reading of it, as before the framework
+ * kept talk (Graview HQ feature:f-host-turns-chat-off). A message once
+ * said keeps the seat a sighted one, taken back or not: the log still
+ * holds what was said.
+ */
+function sightsKeep(store: Judged): boolean {
+  const sees = store.policy?.sees;
+  if (!sees || sees.length === 0) return false;
+  if (!sees.every(isRoomsOwn)) return true;
+  return talkHeld(store);
+}
+
+/** Whether any message is in the graph, or was ever in the log. */
+function talkHeld(store: Judged): boolean {
+  // Counted as the graph keeps them, never walked: asked on every read.
+  const graph = store.graph as { count?(kind: string): number; nodesOfKind?(kind: string): readonly unknown[] };
+  const held = graph.count ? graph.count(MESSAGE_KIND) : graph.nodesOfKind?.(MESSAGE_KIND).length;
+  if (held === undefined || held > 0) return true;
+  const records = recordsOf(store.log);
+  return records.held(MESSAGE_KIND);
 }
 
 /*
@@ -960,7 +989,8 @@ export function seatView<T extends Viewed>(store: T, principal: Principal): T {
    * store as it is while nothing is kept (`open`), and is judged once
    * something is.
    */
-  if (!hidesFrom(store, principal) && !hasPeople(store)) return store;
+  // Nor while the only sights are the framework's over its talk (`sightsKeep`): a view held before the first message would serve it after.
+  if (!hidesFrom(store, principal) && !hasPeople(store) && (store.policy?.sees?.length ?? 0) === 0) return store;
   const key = viewKey(principal, "head");
   const views = viewsOf(store);
   const held = views.get(key);

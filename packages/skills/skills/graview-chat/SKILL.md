@@ -98,6 +98,18 @@ app, the place and record, the person and their roles, what they last
 could not do (the friction digest) and the version — so staff never ask.
 Without `support`, nothing shows.
 
+## Turning chat off
+
+A host turns chat off where it opens the store: `chat: false` on a
+`Store`, in `openStore`'s and `openRemote`'s `storeOptions`, on
+`createStoreHandler`, or on `mount` and `<Embed>` when they make the store
+from the app. Open both the server's store and the page's with it. The
+store then has no message act, and the face routes and offers no room,
+no thread, no Conversations and no talk on the city or the bell
+(`chatOn(store)`). What was said stays in the graph, drawn again once chat
+is back. The conversations kept with the AI are not chat: they are kept
+whenever the AI answers. `support` is separate: given, it shows.
+
 ## Then find out whether it worked
 
 ```sh

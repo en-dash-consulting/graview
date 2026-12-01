@@ -28,7 +28,7 @@ const RoomsPage = lazyPart(() => import("./chat.js").then((module) => ({ default
 const ConversationsPage = lazyPart(() => import("./chat.js").then((module) => ({ default: module.ConversationsPage })));
 const RecordThreads = lazyPart(() => import("./chat.js").then((module) => ({ default: module.RecordThreads })), { under: true });
 const SupportPanel = lazyPart(() => import("./support-panel.js").then((module) => ({ default: module.SupportPanel })), { under: true });
-import { keepRecentFriction, roomsOfSchema, whenSupportOpened } from "@graview/core";
+import { keepRecentFriction, roomsOn, talkOn, whenSupportOpened } from "@graview/core";
 type HostNotificationLike = NonNullable<GraviewContextValue<AnySchema>["notifications"]>[number];
 import { roomReadsFor, useRoomReads } from "./room-reads.js";
 import { SupportHereContext, supportRowLabel, supportThreadOf, useSupportThread, type SupportHere } from "./support-door.js";
@@ -104,6 +104,14 @@ function RecordLinks<S extends AnySchema>({ context, children }: { readonly cont
 export type PageComponent<S extends AnySchema> = ComponentType<{ context: PageContext<S> }>;
 
 export interface PagesAppProps<S extends AnySchema> {
+  /**
+   * The store, seat and the rest this face draws. Chat follows the store
+   * (Graview HQ feature:f-host-turns-chat-off): opened with `chat: false`
+   * (`StoreOptions.chat`), it has no act that posts a message, and
+   * this face routes and offers no room, thread, Conversations or talk on
+   * the city or the bell (`chatOn`). A support chat (`context.support`) is
+   * the host's own, offered while it is given.
+   */
   readonly context: PageContext<S>;
   readonly registry?: PageRegistry<S, PageComponent<S>>;
   /** Mount path when the scene owns "/" — e.g. "/pages". */
@@ -309,8 +317,9 @@ function KindSwitch<S extends AnySchema>({
   const Component = (Registered ?? Fallback) as PageComponent<S>;
   // A record of a kind a room is about has its thread under its page, whoever designed the page (Graview HQ feature:f-chat-rooms).
   // And a record something is said about in one of the framework's own rooms (an ask of the inline AI): read there too (Graview HQ feature:f-conversations-in-the-graph).
-  const rooms = roomsOfSchema(context.store.schema);
-  const id = page === "record" && (rooms || context.store.schema.tryDefinition("message")) ? decodeURIComponent(params["id"] ?? "") : undefined;
+  // Neither, where the host turned chat off (Graview HQ feature:f-host-turns-chat-off).
+  const rooms = roomsOn(context.store);
+  const id = page === "record" && talkOn(context.store) ? decodeURIComponent(params["id"] ?? "") : undefined;
   const threaded = id !== undefined && kind !== undefined && (Object.values(rooms ?? {}).some((room: { readonly about?: string }) => room.about === kind) || (context.store.graph.nodesOfKind("message" as never) as unknown as readonly { readonly about?: string; readonly room?: string; readonly asker?: string; readonly shared?: string }[]).some((one) => one.about === id && (!one.room?.startsWith("~") || one.shared !== undefined || (one.asker !== undefined && one.asker === context.principal?.id))));
   const node = threaded ? context.store.graph.getNode(id) : undefined;
   return (
@@ -702,10 +711,11 @@ export function PagesRoutes<S extends AnySchema>({
         {placesOf(inside).some((place) => place.as === OVERVIEW_SLUG) || onTheOneFace(inside) ? null : <Route path={OVERVIEW_PATH} element={<Navigate to="/" replace />} />}
         <Route path="/places/:as" element={<DefaultPlacePage context={inside} />} />
         {/* Where the app's people talk (Graview HQ feature:f-chat-rooms): each room at its address word, and the rooms together — under `~`, the framework's own, so no kind's list (a venue's Rooms) is shadowed. */}
-        {roomsOfSchema(inside.store.schema) ? <Route path="/~rooms" element={<Suspense fallback={null}><RoomsPage context={inside as unknown as PageContext<AnySchema>} /></Suspense>} /> : null}
-        {roomsOfSchema(inside.store.schema) ? <Route path="/~rooms/:room" element={<Suspense fallback={null}><RoomPage context={inside as unknown as PageContext<AnySchema>} /></Suspense>} /> : null}
+        {/* None of them where the host turned chat off (Graview HQ feature:f-host-turns-chat-off): not routed, so not offered either. */}
+        {roomsOn(inside.store) ? <Route path="/~rooms" element={<Suspense fallback={null}><RoomsPage context={inside as unknown as PageContext<AnySchema>} /></Suspense>} /> : null}
+        {roomsOn(inside.store) ? <Route path="/~rooms/:room" element={<Suspense fallback={null}><RoomPage context={inside as unknown as PageContext<AnySchema>} /></Suspense>} /> : null}
         {/* Every conversation this reader may see, rooms and records' threads together, newest first (Graview HQ feature:f-conversations-in-the-graph). */}
-        {roomsOfSchema(inside.store.schema) || inside.store.schema.tryDefinition("message") ? <Route path="/~conversations" element={<Suspense fallback={null}><ConversationsPage context={inside as unknown as PageContext<AnySchema>} /></Suspense>} /> : null}
+        {talkOn(inside.store) ? <Route path="/~conversations" element={<Suspense fallback={null}><ConversationsPage context={inside as unknown as PageContext<AnySchema>} /></Suspense>} /> : null}
         <Route path="/:slug" element={<KindSwitch context={inside} registry={registry} page="list" />} />
         <Route
           path="/:slug/:id"
@@ -891,7 +901,7 @@ export function PagesApp<S extends AnySchema>({
       {/* Always drawn, so a path a host first hands after the face opened (a handle's setPath) is gone to, not taken for where it began. */}
       <Reported onNavigate={onNavigate} path={path} />
       {steering ? <Steered steering={steering} /> : null}
-      {roomsOfSchema(context.store.schema) || given.support ? <RoomNotices context={context as unknown as PageContext<AnySchema>} onNotices={setRoomNotices} /> : null}
+      {roomsOn(context.store) || given.support ? <RoomNotices context={context as unknown as PageContext<AnySchema>} onNotices={setRoomNotices} /> : null}
       {supportOpen && given.support ? (
         <Suspense fallback={null}>
           <SupportPanel context={context as unknown as PageContext<AnySchema>} support={given.support} onClose={() => setSupportOpen(false)} />
@@ -1010,7 +1020,7 @@ function RoomNotices({ context, onNotices }: { readonly context: PageContext<Any
   const [tick, setTick] = useState(0);
   useEffect(() => context.store.subscribe(() => setTick((n) => n + 1)), [context.store]);
   const [work, setWork] = useState<typeof import("./room-notices.js") | null>(null);
-  const rooms = roomsOfSchema(context.store.schema);
+  const rooms = roomsOn(context.store);
   useEffect(() => {
     if (rooms) void import("./room-notices.js").then(setWork, () => undefined);
   }, [Boolean(rooms)]);

@@ -43,6 +43,8 @@ export function answerSeenBy<
     readonly resolves?: readonly Violation[];
     readonly violationsAfter?: readonly Violation[];
     readonly ops?: readonly Operation[];
+    /** False on a preview of several calls (`previewAll`): its ops are what the change would be, never kept. */
+    readonly kept?: boolean;
   },
 >(store: Judged & { allInvariants(): readonly InvariantDefinition[] }, principal: Principal, answer: A): A {
   if (!hidesFrom(store, principal)) return answer;
@@ -133,7 +135,15 @@ export function answerSeenBy<
    * `@graview/core/lines`', which a seat's tools load before they answer;
    * without it, nothing judged over the whole graph is said.
    */
-  if (answer.violationsAfter) Object.assign(out, judgedForASeat ? judgedForASeat(store as never, seenBy(store as never, principal), !!answer.ops, (out["primitives"] ?? []) as readonly Primitive[]) : { introduces: [], resolves: [], violationsAfter: [] });
+  /*
+   * A preview of several calls (`previewAll`) carries the ops the change
+   * would be, marked `kept: false`: nothing of it is in the seat's world
+   * yet, so it is put on, as a single call's preview is — never taken back
+   * from a world that does not hold it, which judged a record it would make
+   * as never there and said none of the problems naming it.
+   */
+  const made = answer.ops !== undefined && answer.kept !== false;
+  if (answer.violationsAfter) Object.assign(out, judgedForASeat ? judgedForASeat(store as never, seenBy(store as never, principal), made, (out["primitives"] ?? []) as readonly Primitive[]) : { introduces: [], resolves: [], violationsAfter: [] });
   return out as A;
 }
 

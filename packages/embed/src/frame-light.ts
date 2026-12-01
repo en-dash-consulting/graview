@@ -8,8 +8,13 @@ import { useEffect, useState } from "react";
  * the bar, the notices and the first look.
  */
 
-/** A store from a declaration and a seed: the app's own policy, in memory. */
-export function storeOf<S extends AnySchema>(app: GraviewApp<S>, seed: { readonly nodes: readonly unknown[]; readonly edges: readonly unknown[] } | undefined): Store<S> {
+/**
+ * A store from a declaration and a seed: the app's own policy, in memory.
+ * With `chat: false`, chat off (Graview HQ feature:f-host-turns-chat-off):
+ * no act that posts, edits or removes a message, and nothing of chat drawn
+ * or routed.
+ */
+export function storeOf<S extends AnySchema>(app: GraviewApp<S>, seed: { readonly nodes: readonly unknown[]; readonly edges: readonly unknown[] } | undefined, options: { readonly chat?: boolean } = {}): Store<S> {
   // Made from what a page was handed: never read as a host's own store (`offersTouches`).
   return markServed(new Store<S>({
     schema: app.schema,
@@ -18,6 +23,7 @@ export function storeOf<S extends AnySchema>(app: GraviewApp<S>, seed: { readonl
     ...(seed ? { snapshot: seed as never } : {}),
     ...(app.policy ? { policy: app.policy } : {}), ...(app.publishing ? { publishing: app.publishing } : {}), ...(app.tidying ? { tidying: app.tidying } : {}),
     ...(app.intelligence ? { intelligence: app.intelligence } : {}),
+    ...(options.chat === false ? { chat: false } : {}),
     // The app's day: today() is the date in its zone, as a server's store reads it (Roadmap f-app-time-zone).
     ...(app.brand?.timeZone ? { timeZone: app.brand.timeZone } : {}),
   } as never));
