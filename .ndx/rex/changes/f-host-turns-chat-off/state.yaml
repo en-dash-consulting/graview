@@ -1,7 +1,8 @@
 schema: "rex/v2"
 items:
   "9d2ac443-8235-4d99-953a-61f7eeb83806":
-    status: "in_progress"
+    status: "completed"
     startedAt: "2026-12-01T03:30:00.000Z"
-    lastModified: "2026-12-01T05:00:00.000Z"
-    resolutionDetail: "Built on build/a-host-turns-chat-off: the rooms module made real, chat off routes and draws nothing of chat, seats share the store again where nobody has talked, previews of several calls name records they would make, an app's own message kind refused over kept conversations."
+    completedAt: "2026-12-01T12:00:00.000Z"
+    lastModified: "2026-12-01T12:00:00.000Z"
+    resolutionDetail: "Shipped in 0.2.20: `chat: false` where the store is opened turns chat off for an app, the rooms module is real, and an app's own message kind is refused over kept conversations (#748, batch #751)."

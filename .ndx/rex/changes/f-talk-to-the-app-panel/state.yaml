@@ -1,6 +1,8 @@
 schema: "rex/v2"
 items:
   "c8173a58-e916-47cd-8c64-ff1f170aa923":
-    status: "in_progress"
+    status: "completed"
     startedAt: "2026-12-01T06:40:00.000Z"
-    lastModified: "2026-12-01T06:40:00.000Z"
+    completedAt: "2026-12-01T18:00:00.000Z"
+    lastModified: "2026-12-01T18:00:00.000Z"
+    resolutionDetail: "Shipped in 0.2.21: Talk on the bar opens a panel docked beside every face, a chosen conversation lights what it touched on the Map, and loads when it opens (#754, batch #758)."
