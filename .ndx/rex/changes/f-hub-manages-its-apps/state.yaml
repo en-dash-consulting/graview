@@ -1,6 +1,8 @@
 schema: "rex/v2"
 items:
   "6822962c-879b-488c-afac-8d72381a5f9e":
-    status: "in_progress"
+    status: "completed"
     startedAt: "2026-11-30T21:30:00.000Z"
-    lastModified: "2026-11-30T21:30:00.000Z"
+    completedAt: "2026-12-01T12:00:00.000Z"
+    lastModified: "2026-12-01T12:00:00.000Z"
+    resolutionDetail: "Shipped in 0.2.20: the Graverse page lists the apps on this machine to remove or switch checkout, adds a folder, and finds Graview apps with a scan that reads only manifests; an app with no address is named by its project (#746, #752, batch #751)."
