@@ -160,6 +160,28 @@ describe("the panel", () => {
   });
 });
 
+describe("a conversation with the owners", () => {
+  it("is answered from the panel's composer as a reply, so whoever asked sees the answer", async () => {
+    const store = said(open(roomy, { talk: true }));
+    store.apply({ name: "post-message", args: { room: "owners", body: "Please add a field for the van's plate.", intent: "request" } }, { author: sam });
+    const face = await draw(store, "/tasks", nora);
+    await press(face.querySelector('[data-testid="talk-open"]'));
+    await press(document.querySelector('[data-testid="talk-conversation"][data-key="owners"]'));
+    const field = document.querySelector<HTMLTextAreaElement>('[data-testid="talk-field"]')!;
+    const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
+    await act(async () => {
+      set.call(field, "Added it, see the task page.");
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(document.querySelector('[data-testid="talk-way-owners"]')?.getAttribute("aria-pressed")).toBe("true");
+    await act(async () => field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
+    await settle();
+    expect(document.querySelector('[data-testid="talk-said"]')?.textContent).toMatch(/^Answered in /);
+    const seenBySam = store.seenBy(sam).graph.nodesOfKind("message" as never) as unknown as readonly { readonly body: string; readonly replyTo?: string }[];
+    expect(seenBySam.find((one) => one.body === "Added it, see the task page.")?.replyTo).toBeDefined();
+  });
+});
+
 describe("a record's page", () => {
   it("lists the threads elsewhere that named it, as the seat may read them", async () => {
     const store = said(open(roomy));

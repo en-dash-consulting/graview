@@ -1,6 +1,6 @@
 import { roomsOn, type AnySchema, type Store } from "@graview/core";
 import { toolStyle } from "@graview/primitives/pages";
-import { createContext, useContext, useSyncExternalStore, type CSSProperties } from "react";
+import { createContext, useCallback, useContext, useSyncExternalStore, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 
 /*
@@ -57,7 +57,8 @@ export function createTalkDock(): TalkDock {
     },
     open(opening = {}) {
       const chosen = opening.chosen !== undefined ? opening.chosen : state.chosen;
-      set({ open: true, chosen, lit: chosen === state.chosen ? state.lit : [], about: opening.about !== undefined ? opening.about : state.about, asked: state.asked + 1 });
+      // About the record it was opened for, or — unsaid — the one the page is on.
+      set({ open: true, chosen, lit: chosen === state.chosen ? state.lit : [], about: opening.about ?? null, asked: state.asked + 1 });
     },
     close() {
       set({ ...CLOSED, asked: state.asked });
@@ -206,10 +207,12 @@ type CountedMessage = { readonly room: string; readonly about?: string; readonly
 export function talkCountsOf(store: Store<AnySchema>, roles: readonly string[] | undefined, person: string | undefined): ReadonlyMap<string, number> {
   const counts = new Map<string, number>();
   const rooms = roomsOn(store);
+  // Read as the seat is served the app: nothing on a record, or in a room, it may not see.
+  const graph = person !== undefined && typeof store.seenBy === "function" ? store.seenBy({ kind: "human", id: person, ...(roles ? { roles } : {}) } as never).graph : store.graph;
   if (!rooms && !store.schema.tryDefinition("message" as never)) return counts;
   if (store.chat === false) return counts;
-  for (const one of store.graph.nodesOfKind("message" as never) as unknown as readonly CountedMessage[]) {
-    if (one.removed || typeof one.about !== "string") continue;
+  for (const one of graph.nodesOfKind("message" as never) as unknown as readonly CountedMessage[]) {
+    if (one.removed || typeof one.about !== "string" || !graph.getNode(one.about)) continue;
     if (one.room.startsWith("~")) {
       if (one.shared === undefined && (person === undefined || one.asker !== person)) continue;
     } else if (!rooms?.[one.room]) continue;
@@ -220,19 +223,22 @@ export function talkCountsOf(store: Store<AnySchema>, roles: readonly string[] |
   return counts;
 }
 
-const TICKS = new WeakMap<object, { key: string; counts: ReadonlyMap<string, number> }>();
+const TICKS = new WeakMap<object, Map<string, { readonly length: number; readonly counts: ReadonlyMap<string, number> }>>();
 /** The counts, as the store moves: one reading per store and seat, shared by every row that asks. */
 export function useTalkCounts(store: Store<AnySchema>, roles: readonly string[] | undefined, person: string | undefined): ReadonlyMap<string, number> {
   const seat = `${(roles ?? []).join(",")}|${person ?? ""}`;
   const read = () => {
-    const held = TICKS.get(store);
-    const key = `${store.batches().length}|${seat}`;
-    if (held && held.key === key) return held.counts;
+    let bySeat = TICKS.get(store);
+    if (!bySeat) TICKS.set(store, (bySeat = new Map()));
+    const length = store.batches().length;
+    const held = bySeat.get(seat);
+    if (held && held.length === length) return held.counts;
     const counts = talkCountsOf(store, roles, person);
-    TICKS.set(store, { key, counts });
+    bySeat.set(seat, { length, counts });
     return counts;
   };
-  return useSyncExternalStore((listener) => store.subscribe(listener), read, read);
+  const subscribe = useCallback((listener: () => void) => store.subscribe(listener), [store]);
+  return useSyncExternalStore(subscribe, read, read);
 }
 
 /**

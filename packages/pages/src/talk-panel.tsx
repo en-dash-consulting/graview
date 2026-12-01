@@ -1,5 +1,5 @@
 import { excerpt, labelOf, layer, type AnySchema, type MessageRecord, type Principal } from "@graview/core";
-import { allMessages, conversationsOf, editorRolesOf, frameworkRoomTitle, guessIntent, INTENT_LABELS, isFrameworkRoom, LONGEST_MESSAGE, mayPostIn, mentionablesOf, roomKey, threadRoomsFor, threadTouchpoints, threadsTouching, type Conversation, type Intent, type ResolvedRoom } from "@graview/core/rooms";
+import { allMessages, conversationsOf, editorRolesOf, frameworkRoomTitle, guessIntent, INTENT_LABELS, isFrameworkRoom, LONGEST_MESSAGE, mayPostIn, mentionablesOf, roomKey, threadRoomsFor, threadRootOf, threadTouchpoints, threadsTouching, type Conversation, type Intent, type ResolvedRoom } from "@graview/core/rooms";
 import { openQuickAsk, useQuickAskDrawn } from "@graview/primitives/pages";
 import { useGraviewIfAny } from "@graview/react/provider";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
@@ -168,6 +168,8 @@ export function TalkPanel({ context, dock }: { readonly context: PageContext<Any
   const chosenHeading = useRef<HTMLHeadingElement>(null);
   const [filter, setFilter] = useState<Filter>("all");
   const [aboutOnly, setAboutOnly] = useState(state.about !== null);
+  // Opened about a record (its badge, a thread that named it), the list is narrowed to it; opened from the bar, it is not.
+  useEffect(() => setAboutOnly(state.about !== null), [state.asked]);
   const here = useRecordHere(context, state.about);
   const rooms = roomsHere(store);
   const owners = useMemo(() => new Set(rooms.filter((room) => room.to === "owners").map((room) => room.id)), [rooms.map((room) => room.id).join(",")]);
@@ -177,9 +179,8 @@ export function TalkPanel({ context, dock }: { readonly context: PageContext<Any
   /* THE PANEL TAKES ITS ROOM AT THE RIGHT on a desk, and gives it back when it closes. */
   const sheetTall = sheet ? sheetHeightFor(windowHeight) : 0;
   useLayoutEffect(() => {
-    if (boxed) return;
-    setTalkDockWidth(docked);
-    setTalkSheetHeight(sheetTall);
+    setTalkDockWidth(boxed ? 0 : docked);
+    setTalkSheetHeight(boxed ? 0 : sheetTall);
   }, [docked, sheetTall, boxed]);
   useEffect(
     () => () => {
@@ -220,7 +221,7 @@ export function TalkPanel({ context, dock }: { readonly context: PageContext<Any
     const active = document.activeElement;
     if (active && active !== document.body && panel.current?.contains(active) && active.isConnected) return;
     if (state.chosen) chosenHeading.current?.focus({ preventScroll: true });
-    else (panel.current?.querySelector<HTMLElement>(`[data-testid="talk-conversation"][data-key="${CSS.escape(was ?? "")}"]`) ?? panel.current?.querySelector<HTMLElement>('[data-testid="talk-filter-all"]'))?.focus({ preventScroll: true });
+    else (panel.current?.querySelector<HTMLElement>(`[data-testid="talk-conversation"][data-key="${typeof CSS !== "undefined" && CSS.escape ? CSS.escape(was ?? "") : ""}"]`) ?? panel.current?.querySelector<HTMLElement>('[data-testid="talk-filter-all"]'))?.focus({ preventScroll: true });
   }, [state.chosen]);
 
   /* WHAT THE CHOSEN CONVERSATION TOUCHED, lit on the Map and marked on the Page, as it moves — only what this seat may see. */
@@ -228,12 +229,14 @@ export function TalkPanel({ context, dock }: { readonly context: PageContext<Any
     dock.light(state.chosen ? threadTouchpoints(store as never, state.chosen, principal).all : []);
   }, [state.chosen, store, tick, me]);
 
+  // What the seat is served: a conversation on a record it may not see is never listed, nor its name.
+  const seen = useMemo(() => (typeof store.seenBy === "function" ? store.seenBy(principal).graph : store.graph), [store, tick, me]);
   const list = useMemo(() => {
-    const all = conversationsOf(store.graph as never, { rooms, ...(me !== undefined ? { person: me } : {}), ...(principal.roles ? { roles: principal.roles } : {}), readUpTo: reads, people, titleOf: frameworkRoomTitle });
-    const messages = allMessages(store.graph as never);
+    const all = conversationsOf(seen as never, { rooms, ...(me !== undefined ? { person: me } : {}), ...(principal.roles ? { roles: principal.roles } : {}), readUpTo: reads, people, titleOf: frameworkRoomTitle });
+    const messages = allMessages(seen as never);
     const touching = aboutOnly && here ? new Set(threadsTouching(store as never, here.id, principal).map((one) => one.conversation)) : null;
     return all.filter((one) => {
-      if (one.about !== undefined && !store.graph.getNode(one.about)) return false;
+      if (one.about !== undefined && !seen.getNode(one.about)) return false;
       if (touching && !touching.has(one.key) && one.about !== here?.id) return false;
       const read = readConversation(
         messages.filter((message) => roomKey(message.room, message.about) === one.key),
@@ -241,7 +244,7 @@ export function TalkPanel({ context, dock }: { readonly context: PageContext<Any
       );
       return kept(filter, one, read, owners);
     });
-  }, [store, tick, reads, filter, aboutOnly, here?.id, me, owners]);
+  }, [seen, store, tick, reads, filter, aboutOnly, here?.id, me, owners]);
 
   const chosen = state.chosen ? conversationAt(state.chosen, rooms, store) : null;
   const close = () => dock.close();
@@ -355,6 +358,14 @@ function conversationAt(key: string, rooms: readonly ResolvedRoom[], store: Page
   return { room, ...(about !== undefined ? { about } : {}), title: name ? `${room.title} on ${name}` : room.title, readOnly: !declared };
 }
 
+/** The message the latest thread in a room began with, as the store reads it: what an answer there replies to. */
+function lastThreadOf(store: PageContext<AnySchema>["store"], room: string): string | undefined {
+  const messages = allMessages(store.graph as never).filter((one) => one.room === room && !one.removed);
+  const last = messages.at(-1);
+  if (!last) return undefined;
+  return threadRootOf(last, new Map(messages.map((one) => [one.id, one] as const)));
+}
+
 /** The records a conversation touched, in words: "Touches Book the van and 2 more", as lit on the Map. */
 function touchedWords(lit: readonly string[], store: PageContext<AnySchema>["store"]): string {
   const names = lit.flatMap((id) => {
@@ -412,6 +423,8 @@ function TalkComposer({ context, dock, rooms, chosen, here, field }: { readonly 
   const asks = useQuickAskDrawn(desk);
   const [text, setText] = useState("");
   const [picked, setPicked] = useState<Way | null>(null);
+  // Another conversation chosen: a way tapped for the last one is not carried over.
+  useEffect(() => setPicked(null), [chosen?.room.id, chosen?.about]);
   const [said, setSaid] = useState<{ readonly words: string; readonly bad?: boolean } | null>(null);
   const hint = useId();
   const whyId = useId();
@@ -423,7 +436,8 @@ function TalkComposer({ context, dock, rooms, chosen, here, field }: { readonly 
 
   /* THE WAYS HERE, each with where it posts — or why this seat cannot use it. */
   const ways = useMemo<readonly WayHere[]>(() => {
-    const owner = rooms.find((room) => room.to === "owners" && mayPostIn(room, principal.roles));
+    // In a conversation with the owners, the words go on in it; else to the app's room for them.
+    const owner = chosen && chosen.room.to === "owners" && mayPostIn(chosen.room, principal.roles) ? chosen.room : rooms.find((room) => room.to === "owners" && mayPostIn(room, principal.roles));
     const threadRoom = here ? rooms.find((room) => threadRoomsFor(Object.fromEntries(rooms.map((one) => [one.id, one])), store.graph.getNode(here.id)?.kind as string | undefined).includes(room.id) && mayPostIn(room, principal.roles)) : undefined;
     const whole = rooms.find((room) => !room.about && room.to === undefined && mayPostIn(room, principal.roles));
     const inChosen = chosen && !chosen.readOnly && chosen.room.to === undefined && mayPostIn(chosen.room, principal.roles) ? chosen : null;
@@ -466,10 +480,16 @@ function TalkComposer({ context, dock, rooms, chosen, here, field }: { readonly 
       } else {
         const room = target.room!;
         const intentSent = sentIntent(target.way);
-        store.apply({ name: "post-message", args: { room: room.id, ...(target.about !== undefined ? { about: target.about } : {}), body, intent: intentSent } }, context.principal ? { author: context.principal } : {});
+        /*
+         * WORDS SAID IN A CONVERSATION WITH THE OWNERS ANSWER IT: a reply to
+         * the request it holds last, so whoever asked sees the answer — a
+         * message of its own there would begin another, seen by its sayer.
+         */
+        const replyTo = chosen && chosen.room.id === room.id && room.to === "owners" ? lastThreadOf(store, room.id) : undefined;
+        store.apply({ name: "post-message", args: { room: room.id, ...(target.about !== undefined ? { about: target.about } : {}), body, intent: intentSent, ...(replyTo ? { replyTo } : {}) } }, context.principal ? { author: context.principal } : {});
         const key = roomKey(room.id, target.about);
         dock.choose(key, threadTouchpoints(store as never, key, principal).all);
-        setSaid({ words: target.way === "owners" ? `Sent to the owners as ${intentSent === "report" ? "a problem report" : "a request"}. You will hear back here.` : `Said in ${room.title}${target.about !== undefined && here && target.about === here.id ? ` on ${here.name}` : ""}.` });
+        setSaid({ words: replyTo ? `Answered in ${room.title}.` : target.way === "owners" ? `Sent to the owners as ${intentSent === "report" ? "a problem report" : "a request"}. You will hear back here.` : `Said in ${room.title}${target.about !== undefined && here && target.about === here.id ? ` on ${here.name}` : ""}.` });
       }
       setText("");
       setPicked(null);

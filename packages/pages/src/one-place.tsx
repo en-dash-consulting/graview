@@ -747,7 +747,7 @@ export function OnePlace<S extends AnySchema>({
       // In a box, only while the keyboard is in it: on somebody else's page a key pressed elsewhere is that page's, and moves no face in it.
       if (frame.current && !(event.target instanceof Node && frame.current.contains(event.target))) return;
       // Where the keys mean something of their own — a menu, a list to type into, a grid — they are theirs.
-      if (target instanceof Element && target.closest('[role="menu"], [role="listbox"], [role="combobox"], [role="grid"], [role="textbox"], [role="spinbutton"], [role="tree"]')) return;
+      if (target instanceof Element && target.closest('[role="menu"], [role="listbox"], [role="combobox"], [role="grid"], [role="textbox"], [role="spinbutton"], [role="tree"], [data-testid="talk-panel"]')) return;
       if (document.querySelector("[data-graview-overlay]:not([hidden])")) return;
       const level = latest.current.now.level;
       // 1, 2 and 3: Page, Nearby and City. [ and ]: down and up a level — unless the keys were turned off in the legend.
