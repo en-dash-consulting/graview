@@ -29,9 +29,11 @@ export function actingAs(principal: Principal): Principal {
  * seat's kind, id and name — an agent as itself — with the roles it acts
  * with, bounded by the person it acts for (`actingAs`). `MutationContext.by`.
  */
-export function actingSeat(principal: Principal): { readonly kind: string; readonly id?: string; readonly name?: string; readonly roles: readonly string[]; readonly system?: boolean; readonly person?: { readonly id?: string; readonly name?: string } } {
+export function actingSeat(principal: Principal): { readonly kind: string; readonly id?: string; readonly name?: string; readonly roles: readonly string[]; readonly system?: boolean; readonly visitor?: boolean; readonly person?: { readonly id?: string; readonly name?: string } } {
   const person = principal.onBehalfOf;
+  const visitor = principal.kind === "visitor" || principal.shared === true || person?.kind === "visitor" || person?.shared === true;
   return {
+    ...(visitor ? { visitor: true } : {}),
     ...(principal.kind === "system" && principal.onBehalfOf === undefined ? { system: true } : {}),
     kind: principal.kind,
     ...(principal.id !== undefined ? { id: principal.id } : {}),

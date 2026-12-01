@@ -103,12 +103,20 @@ function labelFor(ctx: ArrangeContext, node: ArrangeNode): string {
   return labelOf(ctx.schema.tryDefinition(node.kind), asRecord(node));
 }
 
+/*
+ * One collator for every comparison: `localeCompare` with options builds
+ * one each call, and sorting two thousand talks by name spent most of its
+ * time building them.
+ */
+let collator: Intl.Collator | undefined;
+const compareWords = (a: string, b: string): number => (collator ??= new Intl.Collator(undefined, { numeric: true, sensitivity: "base" })).compare(a, b);
+
 const compare = (a: unknown, b: unknown): number => {
   if (a === undefined || a === null) return b === undefined || b === null ? 0 : 1;
   if (b === undefined || b === null) return -1;
   if (typeof a === "number" && typeof b === "number") return a - b;
   if (typeof a === "boolean" && typeof b === "boolean") return a === b ? 0 : a ? 1 : -1;
-  return String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: "base" });
+  return compareWords(String(a), String(b));
 };
 
 /** What a node sorts by, for a key: its label, a field, or its first far end's label. */

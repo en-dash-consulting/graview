@@ -244,7 +244,8 @@ describe("a hosted page", () => {
     // 1201 KB with the second part of the 0.2.18 batch together (2026-11-30): replies folded under their message, the Conversations place and a record's talk badge, and every conversation with the AI kept privately in the graph — the message kind, its rooms, acts and a policy folded into every app: the scene face measured 1_228_706 B, 9_123 over the 1191 KB ceiling before it.
     // 1202 KB with the 0.2.19 batch together (2026-11-30): an app's declared address kept by the compiled document, and Find's comparisons in core's query, measured against main: the scene face measured 1_230_292 B, 1_064 more than main and 469 over the 1201 KB ceiling before it.
     // 1204 KB with the 0.2.20 batch together (2026-12-01): a host turning chat off and the store's chat, rooms and talk read through `chatOn`, `roomsOn` and `talkOn`, the room page drawn as a chat, and security and reliability fixes, measured against main: the scene face measured 1_232_286 B, 1_994 more than main and 1_439 over the 1202 KB ceiling before it.
-    for (const [face, one] of Object.entries(measured.beforeDrawn)) expect(holdBytes({ name: `a hosted page before its ${face} face draws`, minified: one.minified, budget: { minified: 1204 * 1024 - 1 } })).toEqual([]);
+    // 1220 KB with the 0.2.21 batch together (2026-12-01): Talk to the app, its message acts and a host's talk, Talk's door beside every face, and a long list drawing its first screen first, measured against main: the scene face measured 1_240_229 B and the pages face 1_248_316 B, 15_421 over the 1204 KB ceiling before it.
+    for (const [face, one] of Object.entries(measured.beforeDrawn)) expect(holdBytes({ name: `a hosted page before its ${face} face draws`, minified: one.minified, budget: { minified: 1220 * 1024 - 1 } })).toEqual([]);
   });
 
   it("fetches the inspector's pane, and the seat's tools behind it, when an act is first wanted or the page is idle, not with the scene", () => {
@@ -382,6 +383,32 @@ describe("a hosted page", () => {
       expect(Object.keys(measured.upFront.modules), module).not.toContain(module);
       expect(measured.whenAsked.doors.map((door) => door.module), module).toContain(module);
     }
+  });
+
+  /*
+   * TALK LOADS WHEN IT OPENS (Graview HQ feature:f-talk-to-the-app). The
+   * pages face draws the door — "Talk" on the bar, the badges on rows —
+   * and nothing else of it: the panel, the room it takes from the window and
+   * the light it casts on the Map are one chunk, fetched with the first
+   * press, never with the face.
+   */
+  it("fetches Talk's panel and the light it casts on the Map when Talk is first opened, never with the pages face", () => {
+    const { outputs } = (measured as unknown as { metafile: { outputs: Record<string, { entryPoint?: string; inputs: Record<string, unknown>; imports: { path: string; kind: string }[] }> } }).metafile;
+    const closure = (from: string) => {
+      const found = new Set([from]);
+      for (const file of found) for (const one of outputs[file]!.imports) if (one.kind === "import-statement" && outputs[one.path]) found.add(one.path);
+      return found;
+    };
+    const holding = (module: string) => Object.keys(outputs).filter((file) => Object.keys(outputs[file]!.inputs).some((input) => input.endsWith(module)));
+    const face = new Set(Object.keys(outputs).filter((file) => outputs[file]!.entryPoint?.endsWith("embed/src/pages-content.tsx") || outputs[file]!.entryPoint === "<stdin>").flatMap((file) => [...closure(file)]));
+    expect(face.size).toBeGreaterThan(1);
+    for (const module of ["pages/src/talk-panel.tsx", "pages/src/talk-light.tsx"]) {
+      expect(holding(module).length, module).toBeGreaterThan(0);
+      expect(holding(module).filter((file) => face.has(file)), module).toEqual([]);
+    }
+    expect(measured.whenAsked.doors.map((door) => door.module)).toContain("pages/src/talk-panel.tsx");
+    // The door is drawn with the face.
+    expect(holding("pages/src/talk-door.tsx").some((file) => face.has(file))).toBe(true);
   });
 
   it("fetches the seat's model — its framing, a host's turn with the read tools and the reading of its answer — with the first ask a model answers, never up front (FR-160)", () => {

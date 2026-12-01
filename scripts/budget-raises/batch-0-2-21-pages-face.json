@@ -1,0 +1,6 @@
+{
+  "budget": "the pages face alone",
+  "minified": 30000,
+  "gzipped": 10650,
+  "note": "Raised with the 0.2.21 batch together (2026-12-01): Talk to the app, where a message says what it is and names the records it touches and a host supplies talk (#753), Talk's panel docked beside every face, loaded when it opens, and the Map receding what a thread did not touch (#754), and a long list that arranges once, redraws only the rows an act changed and draws its first screen first (#756, #757). 29,900 / 10,594 B over, measured against main; held to 30000 / 10650 for the spread between builds of the same tree. Measured at 884,857 / 324,331 B against 854,957 / 313,737 B."
+}

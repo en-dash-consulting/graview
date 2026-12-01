@@ -28,7 +28,12 @@ const RoomsPage = lazyPart(() => import("./chat.js").then((module) => ({ default
 const ConversationsPage = lazyPart(() => import("./chat.js").then((module) => ({ default: module.ConversationsPage })));
 const RecordThreads = lazyPart(() => import("./chat.js").then((module) => ({ default: module.RecordThreads })), { under: true });
 const SupportPanel = lazyPart(() => import("./support-panel.js").then((module) => ({ default: module.SupportPanel })), { under: true });
-import { keepRecentFriction, roomsOn, talkOn, whenSupportOpened } from "@graview/core";
+// The docked Talk panel (Graview HQ feature:f-talk-to-the-app): fetched when it is first opened, never on a page's first load.
+const TalkPanel = lazyPart(() => import("./talk-panel.js").then((module) => ({ default: module.TalkPanel })), { under: true });
+// And the light it casts on the Map, in the panel's chunk: fetched with it, kept once it is put away.
+const TalkLight = lazyPart(() => import("./talk-panel.js").then((module) => ({ default: module.TalkLight })), { under: true });
+import { createTalkDock, talkOffered, TalkBadgeLook, TalkDockContext, useTalkState, type TalkDock } from "./talk-door.js";
+import { keepRecentFriction, roomsOn, talkOn, threadRoomsFor, whenSupportOpened } from "@graview/core";
 type HostNotificationLike = NonNullable<GraviewContextValue<AnySchema>["notifications"]>[number];
 import { roomReadsFor, useRoomReads } from "./room-reads.js";
 import { SupportHereContext, supportRowLabel, supportThreadOf, useSupportThread, type SupportHere } from "./support-door.js";
@@ -320,7 +325,8 @@ function KindSwitch<S extends AnySchema>({
   // Neither, where the host turned chat off (Graview HQ feature:f-host-turns-chat-off).
   const rooms = roomsOn(context.store);
   const id = page === "record" && talkOn(context.store) ? decodeURIComponent(params["id"] ?? "") : undefined;
-  const threaded = id !== undefined && kind !== undefined && (Object.values(rooms ?? {}).some((room: { readonly about?: string }) => room.about === kind) || (context.store.graph.nodesOfKind("message" as never) as unknown as readonly { readonly about?: string; readonly room?: string; readonly asker?: string; readonly shared?: string }[]).some((one) => one.about === id && (!one.room?.startsWith("~") || one.shared !== undefined || (one.asker !== undefined && one.asker === context.principal?.id))));
+  // With Talk offered, every record's page lists the threads that touched it (Graview HQ feature:f-talk-to-the-app).
+  const threaded = id !== undefined && kind !== undefined && (threadRoomsFor(rooms, kind).length > 0 || talkOffered(context.store as never) || (context.store.graph.nodesOfKind("message" as never) as unknown as readonly { readonly about?: string; readonly room?: string; readonly asker?: string; readonly shared?: string }[]).some((one) => one.about === id && (!one.room?.startsWith("~") || one.shared !== undefined || (one.asker !== undefined && one.asker === context.principal?.id))));
   const node = threaded ? context.store.graph.getNode(id) : undefined;
   return (
     <>
@@ -895,6 +901,13 @@ export function PagesApp<S extends AnySchema>({
   useState(() => (given.support ? keepRecentFriction(given.store as object) : undefined));
   // A bar above this face (an embed's) offers the row too, and opens this face's panel.
   useEffect(() => (given.support ? whenSupportOpened(given.support, () => setSupportOpen(true)) : undefined), [given.support]);
+  /*
+   * TALK, DOCKED BESIDE WHICHEVER FACE (Graview HQ feature:f-talk-to-the-app):
+   * one panel for the face's life, offered where chat is on and the app has
+   * a room — its own or its host's (`talk`).
+   */
+  const [dockMade] = useState(createTalkDock);
+  const talkDock = talkOffered(context.store as never) ? dockMade : null;
   const notifications = useMemo(() => (roomNotices.length > 0 ? [...(outer?.notifications ?? []), ...roomNotices] : undefined), [roomNotices, outer?.notifications]);
   const routed = (
     <>
@@ -902,6 +915,7 @@ export function PagesApp<S extends AnySchema>({
       <Reported onNavigate={onNavigate} path={path} />
       {steering ? <Steered steering={steering} /> : null}
       {roomsOn(context.store) || given.support ? <RoomNotices context={context as unknown as PageContext<AnySchema>} onNotices={setRoomNotices} /> : null}
+      {talkDock ? <TalkHost context={context as unknown as PageContext<AnySchema>} dock={talkDock} /> : null}
       {supportOpen && given.support ? (
         <Suspense fallback={null}>
           <SupportPanel context={context as unknown as PageContext<AnySchema>} support={given.support} onClose={() => setSupportOpen(false)} />
@@ -978,7 +992,8 @@ export function PagesApp<S extends AnySchema>({
   /* Always held, so a reel handed, changed or taken away moves only the value: the views under it are pushed again, never mounted afresh (HQ f-reel-mount-tests-and-frames). */
   const hosted = <HostReelContext.Provider value={context.reel ?? reelAround}>{stateHeld}</HostReelContext.Provider>;
   const linked = hrefOf === undefined ? hosted : <HrefOfContext.Provider value={hrefOf}>{hosted}</HrefOfContext.Provider>;
-  const filed = supportHere ? <SupportHereContext.Provider value={supportHere}>{linked}</SupportHereContext.Provider> : linked;
+  const supported = supportHere ? <SupportHereContext.Provider value={supportHere}>{linked}</SupportHereContext.Provider> : linked;
+  const filed = <TalkDockContext.Provider value={talkDock}>{supported}</TalkDockContext.Provider>;
   if (initialPath !== undefined) {
     /*
      * THE TEST ROUTER CARRIES THE BASENAME TOO, OR THE TESTS ARE A LIE.
@@ -1040,4 +1055,30 @@ function SupportCount({ here, onCount }: { readonly here: SupportHere; readonly 
   const { unseen } = useSupportThread(supportThreadOf(here.support));
   useEffect(() => onCount(unseen), [unseen]);
   return null;
+}
+
+/**
+ * The Talk panel while it is open, fetched the first time it is; the light
+ * on what its chosen thread touched, from then on, so a building lit fades
+ * back as it went when the panel is put away; and the badges' look always.
+ */
+function TalkHost({ context, dock }: { readonly context: PageContext<AnySchema>; readonly dock: TalkDock }) {
+  const { open } = useTalkState(dock);
+  const opened = useRef(false);
+  if (open) opened.current = true;
+  return (
+    <>
+      <TalkBadgeLook />
+      {opened.current ? (
+        <Suspense fallback={null}>
+          <TalkLight />
+        </Suspense>
+      ) : null}
+      {open ? (
+        <Suspense fallback={null}>
+          <TalkPanel context={context} dock={dock} />
+        </Suspense>
+      ) : null}
+    </>
+  );
 }

@@ -17,6 +17,8 @@ export interface ActingSeat {
   readonly system?: boolean;
   /** For an agent acting for a person: that person, by id and name, as the seat was handed them. */
   readonly person?: { readonly id?: string; readonly name?: string } | undefined;
+  /** Somebody who never joined the app: a visitor, the shared signed-out seat, or an agent acting for either (Graview HQ feature:f-talk-to-the-app). */
+  readonly visitor?: boolean;
 }
 
 export interface MutationContext<S extends AnySchema> {

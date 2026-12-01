@@ -1334,7 +1334,7 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
       seq: cursorAt(peer.cursor),
       ops: [],
       ...wire.servedOf(seat),
-      state: { version: options.version ?? 1, snapshot: seen.snapshot(), ...openedLog(seat), migrated: [...(options.migrated ?? [])], enabledModules: wire.enabledModules(), ...(store.chat ? {} : { chat: false as const }) },
+      state: { version: options.version ?? 1, snapshot: seen.snapshot(), ...openedLog(seat), migrated: [...(options.migrated ?? [])], enabledModules: wire.enabledModules(), ...(store.chat ? {} : { chat: false as const }), ...(store.talk ? { talk: store.talk } : {}) },
     } as LiveServerMessage);
   };
 
@@ -1590,6 +1590,7 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
                 migrated: [...(options.migrated ?? [])],
                 enabledModules: wire.enabledModules(),
                 ...(store.chat ? {} : { chat: false as const }),
+                ...(store.talk ? { talk: store.talk } : {}),
               },
             });
           } else {
@@ -1792,6 +1793,8 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
         enabledModules: wire.enabledModules(),
         // Chat off, where the host turned it off (Graview HQ feature:f-host-turns-chat-off): the page opens its store the same way.
         ...(store.chat ? {} : { chat: false as const }),
+        // The host's rooms (Graview HQ feature:f-talk-to-the-app): the page folds the same ones in.
+        ...(store.talk ? { talk: store.talk } : {}),
       });
     },
     since(seq, asked) {
