@@ -1,6 +1,8 @@
 schema: "rex/v2"
 items:
   "11bf65c4-0847-47dd-b549-f55d12a4b7c3":
-    status: "in_progress"
+    status: "completed"
     startedAt: "2026-11-30T13:00:00.000Z"
-    lastModified: "2026-11-30T13:00:00.000Z"
+    completedAt: "2026-11-30T18:30:26.000Z"
+    lastModified: "2026-11-30T18:30:26.000Z"
+    resolutionDetail: "Shipped in 0.2.19: `@graview/hub` and `graview hub`, each registered app opened at `/@<space>/<app>/` and its own tools at `/@<space>/<app>/mcp` (#741, batch #743)."
