@@ -1,6 +1,6 @@
 {
-  "at": "2026-12-01T05:55:16.645Z",
-  "scratch": "/var/folders/46/sw5shzmn5tzck4z7_lslsw1w0000gn/T/graview-smoke-82siXD",
+  "at": "2026-12-01T06:44:38.369Z",
+  "scratch": "/var/folders/46/sw5shzmn5tzck4z7_lslsw1w0000gn/T/graview-smoke-kgfavd",
   "steps": {
     "packed": [
       "@graview/core",

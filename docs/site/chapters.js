@@ -3072,7 +3072,7 @@ ${h.text}`}:(m||g==="user")&&u.push({role:g,content:h.text})}return{turn:{system
 [data-graview-chat] .gv-list>.gv-day:first-child{margin-top:0}
 [data-graview-chat] .gv-box{display:flex;align-items:flex-end;gap:4px;padding:3px 3px 3px 14px;border:1px solid var(--graview-edge-bright);border-radius:12px;background:var(--graview-panel,var(--graview-ground));transition:border-color .12s,box-shadow .12s}
 [data-graview-chat] .gv-box:focus-within{border-color:var(--graview-accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--graview-accent) 22%,transparent)}
-[data-graview-chat] .gv-field{flex:1 1 auto;min-width:0;box-sizing:border-box;margin:0;padding:9px 0;border:none;outline:none;background:transparent;color:var(--graview-ink);font:inherit;font-size:var(--graview-text-body);line-height:1.45;resize:none;overflow-y:auto;max-height:12rem}
+[data-graview-chat] .gv-field{flex:1 1 auto;width:0;min-width:0;box-sizing:border-box;margin:0;padding:9px 0;border:none;outline:none;background:transparent;color:var(--graview-ink);font:inherit;font-size:var(--graview-text-body);line-height:1.45;resize:none;overflow-y:auto;max-height:12rem}
 [data-graview-chat] .gv-field::placeholder{color:var(--graview-ink-muted);opacity:1}
 [data-graview-chat] .gv-send{box-shadow:none;flex:none;display:grid;place-items:center;width:44px;height:40px;border:none;border-radius:9px;background:var(--graview-accent);color:var(--graview-accent-ink);cursor:pointer}
 [data-graview-chat] .gv-send:disabled{background:transparent;color:var(--graview-ink-muted);cursor:default;opacity:.7}

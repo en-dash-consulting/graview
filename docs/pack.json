@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-01T05:55:08.416Z",
+  "at": "2026-12-01T06:44:29.135Z",
   "packages": {
     "@graview/core": {
       "files": 1868,
@@ -13,7 +13,7 @@
     },
     "@graview/embed": {
       "files": 63,
-      "tarballBytes": 115688,
+      "tarballBytes": 115687,
       "ok": true
     },
     "@graview/graverse": {
@@ -23,7 +23,7 @@
     },
     "graview": {
       "files": 259,
-      "tarballBytes": 1314229,
+      "tarballBytes": 1314701,
       "ok": true
     },
     "@graview/guest": {
@@ -33,7 +33,7 @@
     },
     "@graview/hub": {
       "files": 111,
-      "tarballBytes": 137567,
+      "tarballBytes": 139468,
       "ok": true
     },
     "@graview/layout": {
@@ -43,7 +43,7 @@
     },
     "@graview/pages": {
       "files": 231,
-      "tarballBytes": 494271,
+      "tarballBytes": 494274,
       "ok": true
     },
     "@graview/primitives": {
@@ -78,7 +78,7 @@
     },
     "@graview/tools": {
       "files": 351,
-      "tarballBytes": 595086,
+      "tarballBytes": 595085,
       "ok": true
     }
   },
@@ -90,7 +90,7 @@
       "name": "the pages face alone",
       "load": "first",
       "minified": 854875,
-      "gzipped": 313686,
+      "gzipped": 313687,
       "chunks": 57,
       "budget": {
         "minified": 854957,
@@ -189,8 +189,8 @@
     {
       "name": "every face",
       "load": "all",
-      "minified": 3610890,
-      "gzipped": 1315171,
+      "minified": 3610898,
+      "gzipped": 1315179,
       "chunks": 241,
       "budget": {
         "minified": 3611048,
@@ -219,7 +219,7 @@
       "name": "embed with the studio handed in",
       "load": "first",
       "minified": 2129977,
-      "gzipped": 751136,
+      "gzipped": 751124,
       "chunks": 106,
       "budget": {
         "minified": 2130059,

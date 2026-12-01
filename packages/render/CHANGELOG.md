@@ -4,8 +4,8 @@
 
 ### Patch Changes
 
-- Updated dependencies [d1166a6]
-- Updated dependencies [49d7f55]
+- Updated dependencies [078d3d1]
+- Updated dependencies [078d3d1]
   - @graview/core@0.2.20
   - @graview/layout@0.2.20
 

@@ -4,7 +4,7 @@
 
 ### Patch Changes
 
-- Updated dependencies [cfae315]
+- Updated dependencies [078d3d1]
   - graview@0.2.20
 
 ## 0.2.19
