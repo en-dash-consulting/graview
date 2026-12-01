@@ -468,6 +468,8 @@ export function conditionHolds(ctx: ArrangeContext, node: ArrangeNode, condition
     // A date that repeats is judged by its next occurrence.
     const value = dateOn(fields(node), condition.key, ctx.today ?? isoToday(ctx.timeZone));
     const type = fieldType(shape[condition.key]);
+    // A field with no value holds no value asked for: `price:undefined` is not a way to find the records without one.
+    if (value === undefined || value === null) return false;
     if (type === "date") {
       const [op, date] = condition.value.split(":");
       if (typeof value !== "string" || !date) return false;
@@ -491,7 +493,7 @@ export function conditionHolds(ctx: ArrangeContext, node: ArrangeNode, condition
   // An edge: tied to this node, to anything, or to nothing — or to a record whose choice is the value (`became.stage`).
   const [edge, field] = condition.key.split(".");
   const ends = farEnds(ctx.graph, node.id, edge!);
-  if (field) return ends.some((end) => String(fields(end)[field]) === condition.value);
+  if (field) return ends.some((end) => fields(end)[field] !== undefined && fields(end)[field] !== null && String(fields(end)[field]) === condition.value);
   if (condition.value === "*") return ends.length > 0;
   if (condition.value === "none") return ends.length === 0;
   return ends.some((end) => end.id === condition.value);

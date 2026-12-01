@@ -201,7 +201,8 @@ function sightsOf(app: GraviewApp): ShapeSights | undefined {
   const named = new Set<string>(policy.roles ?? []);
   for (const grant of policy.grants ?? []) if (grant.roles !== "*") for (const role of grant.roles) named.add(role);
   for (const sight of policy.sees ?? []) if (sight.roles !== "*") for (const role of sight.roles) named.add(role);
-  const roles: Record<string, RoleSight> = {};
+  // No prototype: a role is only ever one the policy names.
+  const roles: Record<string, RoleSight> = Object.create(null) as Record<string, RoleSight>;
   for (const role of [...named].sort()) roles[role] = roleSight(app, { kind: "human", id: "~shape", roles: [role] });
   return { roles, none: roleSight(app, { kind: "human", id: "~shape", roles: [] }) };
 }
@@ -265,7 +266,8 @@ export function shapeRead(text: string): AppShape | null {
 
 /** What a principal sees of a declaration, from the shape's own table: the roles it holds add up, and an agent sees what both it and its person may. */
 function sightFor(sights: ShapeSights, principal: Principal): RoleSight {
-  const own = (principal.roles ?? []).map((role) => sights.roles[role] ?? sights.none);
+  // A role the table does not know (a host's own, or none the declaration names) grants nothing beyond what every seat is granted.
+  const own = (principal.roles ?? []).map((role) => (Object.hasOwn(sights.roles, role) ? sights.roles[role]! : sights.none));
   const mine: RoleSight =
     own.length === 0
       ? sights.none
