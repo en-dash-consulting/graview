@@ -8,6 +8,7 @@ in each under that app's own rules. Experimental.
 graview hub start               # on 127.0.0.1:4977; prints the address to open and the line for an agent
 graview hub add .               # register this checkout, at the address its declaration says
 graview hub list                # each app, whether it can be read now, and its checkouts
+graview hub scan ~/projects     # the Graview apps in a folder, found by their manifests; --add registers them
 graview hub open @neumo/pricing # print (and open) where an app opens
 graview hub stop
 ```
@@ -38,6 +39,32 @@ the first when the two share git history, and the first stays current until
 `graview hub use` chooses another; a folder that declares the same address
 with no shared history is refused, unless `--same-app` says it is a copy.
 
+## Finding the apps on this machine
+
+`graview hub scan [<folder>…]`, and "Find Graview apps on this machine" on
+the hub's page, walk the folders named (the home folder unless named), six
+folders deep unless told, past `node_modules`, hidden folders, `Library` and
+build output, never following a link or leaving the disk it started on, and
+stop at a time limit, at a count of folders, or when canceled. A folder is
+an app when its `package.json` names a `graview` entry, or depends on
+Graview beside a declaration where the scaffold puts one
+(`src/domain/app.ts`), or when its `app.json` is a Graview document; each app
+of a monorepo is listed. The scan reads those small files and the address
+and name a declaration's text says, and never runs an app's code: adding
+one, which a person presses for (or `--add`), does, as `graview hub add`
+does. What it found is listed with the address each would land at, those
+not registered first.
+
+## Managing them from the page
+
+"Apps on this machine", at the end of the Graverse's index, lists the apps
+registered and each checkout of them: remove an app or one checkout, or make
+another checkout current. Its "Add a folder" looks at a folder first (by its
+manifests, as a scan does) and says the address it lands at before anything
+is written: for an app that declares no address, a space to choose; for a
+second checkout of an app already here, that it is added beside it, or, with
+no shared history, a box to say it is a copy.
+
 ## What it serves
 
 | Path | What |
@@ -48,12 +75,17 @@ with no shared history is refused, unless `--same-app` says it is a copy.
 | `/mcp` | The hub's own tools: `describe_universe`, `find_everywhere` and `route` across every app registered here, each app asked as the seat the hub holds there, and `open_app`, which says where one opens and where its tools are |
 | `/universe/describe`, `/universe/find`, `/universe/route` | The same three answers as JSON, for a page |
 | `/universe/cloud` | One app's records as the seat sees them, for the Graverse to draw as the camera comes near (`appCloud`): asked live, capped, never kept |
-| `/hub/apps`, `/hub/health` | Registering, removing and listing; health |
+| `/hub/apps`, `/hub/health` | Registering (a whole path), removing and listing; health |
+| `/hub/look`, `/hub/use` | A folder looked at before it is added, by its manifests alone; another checkout made current |
+| `/hub/scan` | A scan for the apps on this machine, a line of JSON at a time (NDJSON) as it walks; it stops when its asker hangs up |
 
 It listens on 127.0.0.1 only and answers only this machine's user: a
 program sends the hub's key as `Authorization: Bearer`, and a page is given
 a cookie, good until the hub stops, for opening the address `graview hub
-start` printed. An app's own server sends the key only once the listener
+start` printed. Every route above is admitted the same way. A browser that
+opens the bare address without the key is shown a short page saying to run
+`graview hub open`, and nothing about the hub or its apps; a program that
+asks for JSON is answered in JSON. An app's own server sends the key only once the listener
 at the lock's address has proved it holds it.
 
 An app served on `localhost` is told to the hub at `127.0.0.1` when it

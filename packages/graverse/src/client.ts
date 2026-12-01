@@ -1,4 +1,4 @@
-import type { AppAddress, AppCloud, EverywhereEvent, Refused, UniverseDescription } from "@graview/hub/runtime";
+import type { AppAddress, AppCloud, EverywhereEvent, FolderLook, ManagedApp, Refused, ScanEvent, UniverseDescription } from "@graview/hub/runtime";
 
 /*
  * WHAT THE PAGE ASKS THE HUB (Graview HQ feature:f-graverse-page): the
@@ -8,10 +8,29 @@ import type { AppAddress, AppCloud, EverywhereEvent, Refused, UniverseDescriptio
  * holds a key.
  */
 
+/** What the hub said to a change of its apps: done or not, in a sentence. */
+export interface HubSaid {
+  readonly ok: boolean;
+  readonly said: string;
+  readonly address?: AppAddress;
+}
+
 export interface GraverseClient {
   describe(options?: { readonly after?: string }): Promise<UniverseDescription | Refused>;
   cloud(app: AppAddress, signal?: AbortSignal): Promise<AppCloud | Refused>;
   find(query: string, options?: { readonly cursor?: string; readonly signal?: AbortSignal }): AsyncIterable<EverywhereEvent>;
+  /** The apps registered with the hub, and their checkouts. */
+  apps(): Promise<{ readonly apps: readonly ManagedApp[]; readonly home?: string } | Refused>;
+  /** A folder looked at before it is added: the address it lands at. Nothing is written. */
+  look(path: string, options?: { readonly space?: string; readonly signal?: AbortSignal }): Promise<FolderLook | Refused>;
+  /** Registers a folder: this reads and runs its declaration, on the hub. */
+  add(path: string, options?: { readonly space?: string; readonly sameApp?: boolean }): Promise<HubSaid>;
+  /** Removes an app by its address, or one checkout of it by its folder. */
+  remove(target: { readonly address: AppAddress } | { readonly path: string }): Promise<HubSaid>;
+  /** Makes a checkout the current one of its app. */
+  use(path: string): Promise<HubSaid>;
+  /** Finds the Graview apps in the folders named, one line at a time; the signal stops it. */
+  scan(roots: readonly string[], signal?: AbortSignal): AsyncIterable<ScanEvent>;
 }
 
 const refusedOf = (status: number, body: unknown): Refused =>
@@ -26,6 +45,44 @@ async function post<T>(fetcher: typeof fetch, url: string, body: unknown, signal
   } catch (error) {
     if (signal?.aborted) throw error;
     return { refused: "The hub could not be reached. Is it still running? graview hub status says." };
+  }
+}
+
+const UNREACHED = "The hub could not be reached. Is it still running? graview hub status says.";
+
+/** One line of JSON at a time from a response, as each arrives; a line may arrive in pieces. */
+async function* linesOf<T>(answered: Response): AsyncIterable<T> {
+  const reader = answered.body!.getReader();
+  const decoder = new TextDecoder();
+  let held = "";
+  for (;;) {
+    let chunk: ReadableStreamReadResult<Uint8Array>;
+    try {
+      chunk = await reader.read();
+    } catch {
+      return;
+    }
+    held += decoder.decode(chunk.value ?? new Uint8Array(), { stream: !chunk.done });
+    let line: number;
+    while ((line = held.indexOf("\n")) !== -1) {
+      const text = held.slice(0, line).trim();
+      held = held.slice(line + 1);
+      if (text) yield JSON.parse(text) as T;
+    }
+    if (chunk.done) break;
+  }
+  if (held.trim()) yield JSON.parse(held) as T;
+}
+
+/** A change asked of the hub, its answer said in a sentence. */
+async function change(fetcher: typeof fetch, url: string, init: RequestInit): Promise<HubSaid> {
+  try {
+    const answered = await fetcher(url, { ...init, credentials: "same-origin" });
+    const body = (await answered.json().catch(() => null)) as { said?: unknown; address?: unknown } | null;
+    const said = typeof body?.said === "string" ? body.said : `The hub answered ${answered.status}.`;
+    return { ok: answered.ok, said, ...(typeof body?.address === "string" ? { address: body.address as AppAddress } : {}) };
+  } catch {
+    return { ok: false, said: UNREACHED };
   }
 }
 
@@ -76,6 +133,45 @@ export function hubClient(base = "", fetcher: typeof fetch = (...args) => fetch(
         if (chunk.done) break;
       }
       if (held.trim()) yield JSON.parse(held) as EverywhereEvent;
+    },
+    async apps() {
+      try {
+        const answered = await fetcher(at("/hub/apps"), { headers: { accept: "application/json" }, credentials: "same-origin" });
+        const body = (await answered.json().catch(() => null)) as { apps?: ManagedApp[]; home?: unknown } | null;
+        return answered.ok && Array.isArray(body?.apps) ? { apps: body.apps, ...(typeof body.home === "string" ? { home: body.home } : {}) } : { refused: `The hub answered ${answered.status}.` };
+      } catch {
+        return { refused: UNREACHED };
+      }
+    },
+    async look(path, options = {}) {
+      try {
+        const answered = await fetcher(at("/hub/look"), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ path, ...(options.space ? { space: options.space } : {}) }), credentials: "same-origin", ...(options.signal ? { signal: options.signal } : {}) });
+        const body = (await answered.json().catch(() => null)) as (FolderLook | { refused?: string; said?: string }) | null;
+        if (answered.ok && body && "address" in body) return body;
+        return { refused: (body && "refused" in body && body.refused) || (body && "said" in body && body.said) || `The hub answered ${answered.status}.` };
+      } catch (error) {
+        if (options.signal?.aborted) throw error;
+        return { refused: UNREACHED };
+      }
+    },
+    add: (path, options = {}) => change(fetcher, at("/hub/apps"), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ path, ...(options.space ? { space: options.space } : {}), ...(options.sameApp ? { sameApp: true } : {}) }) }),
+    remove: (target) => change(fetcher, at(`/hub/apps?${"address" in target ? `address=${encodeURIComponent(target.address)}` : `path=${encodeURIComponent(target.path)}`}`), { method: "DELETE" }),
+    use: (path) => change(fetcher, at("/hub/use"), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ path }) }),
+    async *scan(roots, signal) {
+      let answered: Response;
+      try {
+        answered = await fetcher(at("/hub/scan"), { method: "POST", headers: { "content-type": "application/json", accept: "application/x-ndjson" }, body: JSON.stringify({ roots }), credentials: "same-origin", ...(signal ? { signal } : {}) });
+      } catch {
+        if (signal?.aborted) return;
+        yield { type: "refused", root: "", said: UNREACHED };
+        return;
+      }
+      if (!answered.ok || !answered.body) {
+        const body = (await answered.json().catch(() => null)) as { said?: string } | null;
+        yield { type: "refused", root: "", said: body?.said ?? `The hub answered ${answered.status}.` };
+        return;
+      }
+      yield* linesOf<ScanEvent>(answered);
     },
   };
 }

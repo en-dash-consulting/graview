@@ -24,15 +24,23 @@
  *   with reduced motion, a choice arrives without a glide;
  *   with WebGL off, the index, find and every panel work from the keyboard,
  *   and three is never loaded;
+ *   "Apps on this machine" (Graview HQ feature:f-hub-manages-its-apps),
+ *   from the keyboard at a desk and by pointer on a phone: a folder is
+ *   looked at before it is added and lands at the address it said, in the
+ *   space chosen for one that declares none; a second checkout is added,
+ *   made current and removed; an app is removed; a scan lists the apps it
+ *   finds, those not registered first, and adds one with a press; a scan is
+ *   canceled; and the hub's bare address, opened without the key, says what
+ *   to run and nothing else;
  *   and nothing on any page threw.
  *
  *   node scripts/verify-graverse.mjs [--engine=chromium|webkit|firefox] [--quick]
  *
  * `--quick` is Chromium alone. GRAVERSE_SHOTS=<folder> also photographs
- * the page at rest, finding, with an app chosen and with WebGL off, at
- * 1440 and 390 wide. Writes docs/graverse.json.
+ * the page at rest, finding, with an app chosen, with WebGL off, and the
+ * apps on this machine managed and scanned for, at 1440 and 390 wide. Writes docs/graverse.json.
  */
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -74,6 +82,21 @@ const SPACES = ["club", "home"];
 graview("hub", "add", apps["@club/roster"], "--roles", "parent");
 graview("hub", "add", apps["@club/fixtures"]);
 graview("hub", "add", apps["@home/kitchen"]);
+/*
+ * The apps on this machine not registered yet, for the panel to add and a
+ * scan to find: a notebook that declares no address, and a second checkout
+ * of the kitchen (a clone, sharing its history). And a wide folder for a
+ * scan to be canceled in.
+ */
+const more = join(scratch, "more");
+const NOTES = join(more, "notes");
+mkdirSync(NOTES, { recursive: true });
+writeFileSync(join(NOTES, "app.json"), `${JSON.stringify({ format: "graview-document", formatVersion: 1, name: "Notes", kinds: { note: { noun: "note", plural: "notes", label: "{title}", fields: { title: { type: "string", required: true } } } } }, null, 2)}\n`);
+const KITCHEN_2 = join(more, "kitchen-2");
+execFileSync("git", ["clone", "-q", apps["@home/kitchen"], KITCHEN_2], { stdio: "pipe" });
+const WIDE = join(scratch, "wide");
+for (let i = 0; i < 6000; i++) mkdirSync(join(WIDE, `folder-${i}`, "a", "b"), { recursive: true });
+const registered = () => Object.fromEntries((JSON.parse(graview("hub", "list", "--json").said).apps ?? []).map((app) => [app.address, app.checkouts.map((one) => ({ path: one.path, current: one.current }))]));
 
 const hubBase = `http://127.0.0.1:${portFor("graverse")}`;
 await vacant(portFor("graverse"));
@@ -262,14 +285,16 @@ try {
             {
               const from = await page.evaluate(() => window.__graverse.project("@home/kitchen"));
               const press = { x: from.x + 5, y: from.y - 4 };
+              // Toward the middle of the screen, so the pointer never leaves the window, where an engine stops telling the page where it is.
+              const by = { x: from.x > viewport.width / 2 ? -80 : 80, y: from.y > viewport.height / 2 ? -40 : 40 };
               await page.mouse.move(press.x, press.y);
               await page.mouse.down();
-              for (let i = 1; i <= 8; i++) await page.mouse.move(press.x + (i * 80) / 8, press.y + (i * 40) / 8);
+              for (let i = 1; i <= 8; i++) await page.mouse.move(press.x + (i * by.x) / 8, press.y + (i * by.y) / 8);
               await page.mouse.up();
               await page.waitForTimeout(100);
               const to = await page.evaluate(() => window.__graverse.project("@home/kitchen"));
               const moved = { x: to.x - from.x, y: to.y - from.y };
-              claim("aDragMovesTheGrabbedAppAsFarAsThePointer", where, { moved, ok: Math.abs(moved.x - 80) <= 2 && Math.abs(moved.y - 40) <= 2 });
+              claim("aDragMovesTheGrabbedAppAsFarAsThePointer", where, { moved, by, ok: Math.abs(moved.x - by.x) <= 2 && Math.abs(moved.y - by.y) <= 2 });
               await settle(page);
             }
             const at = await page.evaluate(() => window.__graverse.project("@club/fixtures"));
@@ -375,6 +400,178 @@ try {
             ok: space === false && onRow !== null && heading === "detail-heading" && hitKey !== null && overflow <= 0 && three === null && fetchedSpace.length === 0,
           });
           await flat.close();
+        }
+        /* ---- apps on this machine: from the keyboard at a desk, by pointer on a phone */
+        {
+          const how = width === "desk" ? "keyboard" : "pointer";
+          const { page } = await openHub(context, `${where} manage`);
+          await settle(page).catch(() => {});
+          const at = (key) => page.locator(`[data-key="${key}"]`);
+          /** Tabs to the control keyed `key`, forward or back, whichever way it lies from where the keyboard is. */
+          const keyTo = async (key) => {
+            const back = await page.evaluate((wanted) => {
+              const target = document.querySelector(`[data-key="${CSS.escape(wanted)}"]`);
+              const active = document.activeElement;
+              return !!target && !!active && active !== document.body && !!(target.compareDocumentPosition(active) & Node.DOCUMENT_POSITION_FOLLOWING);
+            }, key);
+            for (let i = 0; i < 160; i++) {
+              if ((await focusedKey(page)) === key) return key;
+              await page.keyboard.press(back ? `Shift+${TAB}` : TAB);
+            }
+            return null;
+          };
+          /** Presses the control keyed `key`: tabbed to and Enter, or pointed at. */
+          const pressOn = async (key) => {
+            if (how === "keyboard") {
+              const reached = await keyTo(key);
+              if (reached === null) throw new Error(`the keyboard never reached ${key}`);
+              await page.keyboard.press("Enter");
+            } else await at(key).click();
+          };
+          /** Writes into the field keyed `key`: tabbed to and typed, or pointed at and filled. */
+          const write = async (key, text) => {
+            if (how === "keyboard") {
+              if ((await keyTo(key)) === null) throw new Error(`the keyboard never reached ${key}`);
+              await page.keyboard.press("ControlOrMeta+a");
+              await page.keyboard.type(text);
+            } else {
+              await at(key).click();
+              await at(key).fill(text);
+            }
+          };
+          const said = () => page.locator("[data-testid='manage-said']").textContent();
+          const waitSaid = (pattern) => page.waitForFunction((source) => new RegExp(source).test(document.querySelector("[data-testid='manage-said']")?.textContent ?? ""), pattern.source, { timeout: 30_000 });
+          const lookSays = (pattern) =>
+            page.waitForFunction((source) => new RegExp(source).test(document.querySelector("[data-testid='look']")?.textContent ?? ""), pattern.source, { timeout: 15_000 }).catch(async (error) => {
+              throw new Error(`${error.message}: the look said ${JSON.stringify(await page.locator("[data-testid='look']").textContent())}, the box held ${JSON.stringify(await at("manage-path").inputValue())}`);
+            });
+          const indexed = (address) => page.locator(`.gv-listed [data-key="app:${address}"]`).count();
+
+          await page.evaluate(() => document.activeElement?.blur());
+          await pressOn("manage-toggle");
+          await page.waitForSelector("[data-testid='managed'] li", { timeout: 15_000 });
+          const managedAtFirst = await page.$$eval("[data-testid='managed'] .gv-managed-app", (items) => items.map((one) => one.dataset.address));
+          await shoot(page, `${engine}-${width}-manage`);
+
+          /* a folder that declares no address: looked at, its space chosen, added */
+          await write("manage-path", NOTES);
+          await lookSays(/lands at @more\/notes/);
+          const firstLook = await page.locator("[data-testid='look']").textContent();
+          await write("manage-space", "home");
+          await lookSays(/lands at @home\/notes/);
+          const chosenLook = await page.locator("[data-testid='look']").textContent();
+          await shoot(page, `${engine}-${width}-manage-look`);
+          await pressOn("manage-add");
+          await waitSaid(/Registered/);
+          const addedSaid = await said();
+          await page.waitForSelector('.gv-listed [data-key="app:@home/notes"]', { timeout: 20_000 });
+          const afterAdd = registered();
+          claim("aFolderIsLookedAtThenAddedAtTheAddressItSaidFromThePage", where, {
+            how,
+            managedAtFirst,
+            firstLook,
+            chosenLook,
+            addedSaid,
+            indexed: await indexed("@home/notes"),
+            registered: Object.keys(afterAdd),
+            ok: managedAtFirst.length === 3 && /Notes/.test(firstLook ?? "") && /@home\/notes/.test(chosenLook ?? "") && /Registered/.test(addedSaid ?? "") && "@home/notes" in afterAdd && (await indexed("@home/notes")) === 1,
+          });
+
+          /* a second checkout: added beside the first, made current, removed */
+          await write("manage-path", KITCHEN_2);
+          await lookSays(/Another checkout of @home\/kitchen/);
+          const besideLook = await page.locator("[data-testid='look']").textContent();
+          await pressOn("manage-add");
+          await waitSaid(/another checkout/);
+          const twoCheckouts = registered()["@home/kitchen"];
+          await pressOn(`use:${KITCHEN_2}`);
+          await waitSaid(/now the current checkout/);
+          const madeCurrent = registered()["@home/kitchen"];
+          await pressOn(`remove:${KITCHEN_2}`);
+          await waitSaid(/Removed the checkout/);
+          const oneAgain = registered()["@home/kitchen"];
+          claim("aSecondCheckoutIsAddedMadeCurrentAndRemovedFromThePage", where, {
+            how,
+            besideLook,
+            twoCheckouts,
+            madeCurrent,
+            oneAgain,
+            ok:
+              /Another checkout of @home\/kitchen/.test(besideLook ?? "") &&
+              twoCheckouts?.length === 2 &&
+              madeCurrent?.find((one) => one.path === KITCHEN_2)?.current === true &&
+              oneAgain?.length === 1 &&
+              oneAgain[0].current === true &&
+              oneAgain[0].path === apps["@home/kitchen"],
+          });
+
+          /* an app removed: gone from the hub and from the index */
+          await pressOn(`remove:${NOTES}`);
+          await waitSaid(/Removed @home\/notes/);
+          await page.waitForFunction(() => !document.querySelector('.gv-listed [data-key="app:@home/notes"]'), null, { timeout: 20_000 });
+          const afterRemove = registered();
+          claim("anAppIsRemovedFromThePage", where, { how, said: await said(), registered: Object.keys(afterRemove), ok: !("@home/notes" in afterRemove) && Object.keys(afterRemove).length === 3 && (await indexed("@home/notes")) === 0 });
+
+          /* a scan: what it finds listed, those not registered first, one added with a press */
+          await write("scan-roots", `${join(scratch, "apps")}, ${more}`);
+          await pressOn("scan-go");
+          await page.waitForFunction(() => document.querySelector("[data-testid='manage']")?.dataset.scan === "done", null, { timeout: 60_000 });
+          const results = await page.$$eval("[data-testid='found'] li", (items) => items.map((one) => ({ address: one.dataset.address, registered: one.dataset.registered ?? null, path: one.dataset.path })));
+          const scanSaid = await page.locator("[data-testid='scan-progress']").textContent();
+          await shoot(page, `${engine}-${width}-scan`);
+          const firstRegistered = results.findIndex((one) => one.registered !== null);
+          const unregisteredFirst = firstRegistered === -1 || results.slice(firstRegistered).every((one) => one.registered !== null);
+          await pressOn(`found-add:${NOTES}`);
+          await waitSaid(/Registered/);
+          await page.waitForFunction((path) => document.querySelector(`[data-testid='found'] li[data-path="${path}"]`)?.dataset.registered !== undefined, NOTES, { timeout: 20_000 });
+          await page.waitForSelector('.gv-listed [data-key="app:@more/notes"]', { timeout: 20_000 });
+          const scanAdded = registered();
+          claim("aScanListsTheAppsOnThisMachineAndAddsOneWithAPress", where, {
+            how,
+            results: results.map((one) => ({ address: one.address, registered: one.registered })),
+            scanSaid,
+            unregisteredFirst,
+            added: Object.keys(scanAdded),
+            ok:
+              results.length === 5 &&
+              unregisteredFirst &&
+              results.filter((one) => one.registered === null).map((one) => one.path).sort().join() === [KITCHEN_2, NOTES].sort().join() &&
+              results.filter((one) => one.registered !== null).length === 3 &&
+              /found 5 Graview apps/.test(scanSaid ?? "") &&
+              "@more/notes" in scanAdded,
+          });
+          // As it was: the notebook removed again.
+          await pressOn(`remove:${NOTES}`);
+          await waitSaid(/Removed @more\/notes/);
+
+          /* a scan canceled: it stops, and says so */
+          await write("scan-roots", WIDE);
+          await pressOn("scan-go");
+          if (how === "keyboard") {
+            // The keyboard is on Cancel the moment the scan starts.
+            await page.waitForFunction(() => document.activeElement?.dataset?.key === "scan-cancel", null, { timeout: 10_000 });
+            await page.keyboard.press("Enter");
+          } else await at("scan-cancel").click();
+          await page.waitForFunction(() => document.querySelector("[data-testid='manage']")?.dataset.scan === "done", null, { timeout: 30_000 });
+          const canceled = await page.locator("[data-testid='scan-progress']").textContent();
+          claim("aScanIsCanceledFromThePage", where, { how, said: canceled, ok: /It was stopped|The scan was stopped/.test(canceled ?? "") });
+          await page.close();
+        }
+
+        /* ---- the bare address, opened without the key: what to run, and nothing else */
+        if (width === "desk") {
+          const bare = await browser.newContext({ viewport, colorScheme: "dark" });
+          const page = await bare.newPage();
+          const answered = await page.goto(`${hubBase}/`, { waitUntil: "load" });
+          const text = await page.evaluate(() => document.body.innerText);
+          const html = await page.content();
+          claim("theBareAddressWithoutTheKeySaysWhatToRunAndNothingElse", where, {
+            status: answered?.status(),
+            text,
+            ok: answered?.status() === 401 && text.includes("graview hub open") && !html.includes(HUB_KEY) && !/Roster|Fixtures|Kitchen|@club|@home/.test(html),
+          });
+          await shoot(page, `${engine}-${width}-bare`);
+          await bare.close();
         }
         await context.close();
       }

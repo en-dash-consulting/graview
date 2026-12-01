@@ -1,5 +1,6 @@
 import type { AppAddress, AppCloud, DescribedApp, EverywhereAnswer, EverywhereGroup, Refused, UniverseDescription, UniverseHit } from "@graview/hub/runtime";
 import { hubClient, type GraverseClient } from "./client.js";
+import type { Manage } from "./manage.js";
 import { universeLayout, type UniverseLayout } from "./layout.js";
 import { STYLE } from "./style.js";
 import { agoWords, counted, nounOf, pluralOf, sentence, termsOf, withoutTerm } from "./words.js";
@@ -21,7 +22,8 @@ import type { Space, SpaceHost, Chosen } from "./space-host.js";
  * The first pass changes nothing: it reads and navigates.
  */
 
-export type { GraverseClient } from "./client.js";
+export type { GraverseClient, HubSaid } from "./client.js";
+export type { Manage, ManageOptions } from "./manage.js";
 export { hubClient } from "./client.js";
 export type { Chosen, Space, SpaceHost, SpaceView } from "./space-host.js";
 
@@ -67,6 +69,9 @@ export function canDrawSpace(): boolean {
   }
 }
 
+/** The head of "Apps on this machine", drawn with the index from the first; its body is fetched the first time it is opened. */
+const MANAGE_HEAD = `<h3 id="gv-manage-h">Apps on this machine</h3><button type="button" class="gv-act gv-disclose" aria-expanded="false" aria-controls="gv-manage-body" data-key="manage-toggle">Add, remove or find apps</button>`;
+
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, html = ""): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
   for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, value);
@@ -96,7 +101,7 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
           <label class="sr-only" for="gv-q">Find anything, in any field of any app</label>
           <input id="gv-q" type="search" placeholder="Find anything, in any app" autocomplete="off" spellcheck="false" enterkeyhint="search">
         </form>
-        <div class="gv-list" aria-live="polite"></div>
+        <div class="gv-list"><div class="gv-listed" aria-live="polite"></div></div>
       </section>
       <section class="gv-detail" aria-label="Chosen" hidden></section>
     </div>
@@ -107,7 +112,7 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
   const crumbs = $<HTMLElement>(".gv-crumbs");
   const pill = $<HTMLElement>(".gv-pill");
   const input = $<HTMLInputElement>("#gv-q");
-  const list = $<HTMLElement>(".gv-list");
+  const list = $<HTMLElement>(".gv-listed");
   const detail = $<HTMLElement>(".gv-detail");
   const hint = $<HTMLElement>(".gv-hint");
 
@@ -120,7 +125,29 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
   let typing: ReturnType<typeof setTimeout> | undefined;
   const clouds = new Map<AppAddress, AppCloud | Refused | "asking">();
   let space: Space | null = null;
+  let mountSpace: ((stage: HTMLElement, host: SpaceHost) => Space | null) | null = null;
   let destroyed = false;
+  /*
+   * The apps on this machine, managed at the end of the index: made once,
+   * and kept across every drawing of the index. Its head is here from the
+   * first; its body (./manage) is fetched the first time it is opened.
+   */
+  const manageAt = el("section", { class: "gv-manage", "aria-labelledby": "gv-manage-h", "data-testid": "manage" }, MANAGE_HEAD);
+  $<HTMLElement>(".gv-list").append(manageAt);
+  const manageToggle = manageAt.querySelector<HTMLButtonElement>(".gv-disclose")!;
+  let manage: Promise<Manage | null> | null = null;
+  const manageBody = (): Promise<Manage | null> =>
+    (manage ??= import("./manage.js").then(
+      ({ mountManage }) => (destroyed ? null : mountManage(manageAt, { client, changed: () => reload() })),
+      () => null,
+    ));
+  async function openManage(open: boolean, focus: boolean): Promise<void> {
+    manageToggle.setAttribute("aria-expanded", String(open));
+    const body = await manageBody();
+    if (open) body?.show(focus);
+    else body?.hide();
+  }
+  manageToggle.addEventListener("click", () => void openManage(manageToggle.getAttribute("aria-expanded") !== "true", true));
 
   const appOf = (address: AppAddress | undefined): DescribedApp | undefined => description?.apps.find((one) => one.app.address === address);
   const readable = (app: DescribedApp) => app.state === "ready" || app.state === "seed-only";
@@ -174,6 +201,7 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
       refused = answer.refused;
       return;
     }
+    refused = null;
     // The apps whose facts were not asked yet are asked next, a few calls at most.
     for (let more = 0; answer.next && more < 4; more++) {
       const next: UniverseDescription | Refused = await client.describe({ after: answer.next });
@@ -183,6 +211,27 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
     }
     description = answer;
     layout = universeLayout(answer, { today: today() });
+  }
+
+  /**
+   * The apps registered changed (added, removed, another checkout made
+   * current): the universe is described again, and the drawing made again
+   * when the apps in it are not the ones it was drawn with.
+   */
+  async function reload(): Promise<void> {
+    const before = (description?.apps ?? []).map((one) => one.app.address).join(" ");
+    await describe();
+    if (destroyed) return;
+    for (const [address, cloud] of clouds) if (cloud !== "asking") clouds.delete(address);
+    if (chosen.app && !appOf(chosen.app)) chosen = {};
+    else if (chosen.space && !(description?.apps ?? []).some((one) => one.app.space === chosen.space)) chosen = {};
+    render();
+    const after = (description?.apps ?? []).map((one) => one.app.address).join(" ");
+    if (space && mountSpace && after !== before) {
+      space.destroy();
+      space = mountSpace(stage, host);
+    }
+    space?.changed();
   }
 
   function find(query: string, cursor?: string): void {
@@ -268,6 +317,7 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
     shell.classList.toggle("searching", search !== null);
     shell.classList.toggle("chosen", chosen.app !== undefined || chosen.space !== undefined);
     shell.dataset["graverse"] = description ? "ready" : refused ? "refused" : "loading";
+    manageAt.hidden = search !== null || description === null;
     renderCrumbs();
     renderPill();
     renderList();
@@ -337,7 +387,7 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
     }
     if (search) return renderFound(search);
     if (description.apps.length === 0) {
-      list.append(el("p", { class: "gv-said" }, "No apps are registered yet. Run <code>graview hub add &lt;folder&gt;</code>, or choose Register with local hub in an app's menu."));
+      list.append(el("p", { class: "gv-said" }, "No apps are registered yet. Add a folder or find the apps on this machine below, run <code>graview hub add &lt;folder&gt;</code>, or choose Register with local hub in an app's menu."));
       return;
     }
     // Where to start, once: what the universe says asks for attention.
@@ -610,14 +660,17 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
   const ready = (async () => {
     render();
     await describe();
+    // With no app registered yet, the way to add one is open.
+    if ((description as UniverseDescription | null)?.apps.length === 0) void openManage(true, false);
     render();
     if (destroyed || !description || options.space === false || !canDrawSpace()) return;
     try {
-      const { mountSpace } = await import("./space.js");
+      const mount = (await import("./space.js")).mountSpace;
+      mountSpace = mount;
       if (destroyed) return;
       // The panels take their places beside the drawing before it measures what they cover.
       shell.classList.remove("flat");
-      space = mountSpace(stage, host);
+      space = mount(stage, host);
     } catch {
       space = null;
     }
@@ -638,6 +691,7 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
       clearTimeout(typing);
       document.removeEventListener("keydown", onKey);
       space?.destroy();
+      void manage?.then((body) => body?.destroy());
       shell.remove();
     },
   };

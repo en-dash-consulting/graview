@@ -1,0 +1,25 @@
+---
+id: "6822962c-879b-488c-afac-8d72381a5f9e"
+type: "change"
+title: "The hub manages its apps from its page: add a folder looked at first, remove an app or a checkout, make another current, and find the Graview apps on this machine"
+slug: "f-hub-manages-its-apps"
+intent: "From HQ feature:f-hub-manages-its-apps (target 0.2.20). Nick, trying the Graverse page locally: the hub's page should have controls to add and remove folders, and to scan for every Graview app on the machine. A quiet \"Apps on this machine\" panel at the end of the Graverse's index: add a folder (looked at by its manifests first, the address it lands at said before anything is written, a space for one that declares none, a note for a second checkout), remove an app or one checkout, make another checkout current, and \"Find Graview apps on this machine\": a scan on the hub, admitted as its other routes are, over the folders a person names, depth- time- and count-bounded, past node_modules, hidden folders, Library and build output, following no link, streamed and cancelable, reading manifests only and never running an app's code; each found app added with one press. graview hub scan prints the same. The bare hub address without the key shows a page that says to run graview hub open, and nothing else."
+acceptanceCriteria:
+  - "a scan finds each app by its manifests: documents, apps in code, and each app of a monorepo"
+  - "a scan never imports or runs an app's code"
+  - "a scan goes no deeper than it is told, and past node_modules, dot-folders, a Library and build output"
+  - "a scan follows no link: a loop of links ends, and an app reached only by a link out of the root is not found"
+  - "a scan stops when it is canceled, and says so"
+  - "every new route is refused without the key, and from another origin or host even with it"
+  - "a browser at the bare address is told what to run, and nothing of the hub or its apps"
+  - "a folder is looked at before it is added: the address it lands at, the space chosen for one that declares none, and a second checkout"
+  - "graview hub scan prints the apps a scan finds, unregistered first, and --add registers them"
+  - "verify graverse: aFolderIsLookedAtThenAddedAtTheAddressItSaidFromThePage, aSecondCheckoutIsAddedMadeCurrentAndRemovedFromThePage, anAppIsRemovedFromThePage, aScanListsTheAppsOnThisMachineAndAddsOneWithAPress, aScanIsCanceledFromThePage, theBareAddressWithoutTheKeySaysWhatToRunAndNothingElse (keyboard at a desk, pointer on a phone)"
+priority: "high"
+tags:
+  - "graview"
+  - "hub"
+  - "graverse"
+  - "hq:feature:f-hub-manages-its-apps"
+source: "Graview HQ feature:f-hub-manages-its-apps; Nick 2026-11-30, trying the Graverse page locally"
+---

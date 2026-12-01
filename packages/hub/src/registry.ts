@@ -75,7 +75,17 @@ export function addressOfPath(registry: Registry, path: string): AppAddress | un
 }
 
 /** Whether two checkouts share history: one root commit in common. */
-const sharesHistory = (a: readonly string[] | undefined, b: readonly string[] | undefined): boolean => (a ?? []).some((root) => (b ?? []).includes(root));
+export const sharesHistory = (a: readonly string[] | undefined, b: readonly string[] | undefined): boolean => (a ?? []).some((root) => (b ?? []).includes(root));
+
+/**
+ * The address a folder is given when its app declares none: `@<space>/<folder>`,
+ * the space as said, else the git remote's owner, else the parent folder's name.
+ */
+export function folderAddress(path: string, name: string, space?: string): { readonly address: AppAddress; readonly space: string } | undefined {
+  const spaceSlug = slugOf(space ?? remoteOwner(path) ?? basename(dirname(path)));
+  const app = slugOf(basename(path)) || slugOf(name);
+  return spaceSlug && app ? { address: formatAddress(spaceSlug, app), space: spaceSlug } : undefined;
+}
 
 export interface AddOptions {
   /** The space for an app that declares no address. The git remote's owner, else the parent folder's name, when unsaid. */
@@ -112,10 +122,9 @@ export function addCheckout(registry: Registry, checkout: Checkout, options: Add
     address = parsed.address;
     declared = true;
   } else {
-    const space = slugOf(options.space ?? remoteOwner(checkout.path) ?? basename(dirname(checkout.path)));
-    const app = slugOf(basename(checkout.path)) || slugOf(checkout.name);
-    if (!space || !app) return { refused: `${checkout.path} declares no address, and none could be made from its folder: say one with --space.` };
-    address = formatAddress(space, app);
+    const made = folderAddress(checkout.path, checkout.name, options.space);
+    if (!made) return { refused: `${checkout.path} declares no address, and none could be made from its folder: say one with --space.` };
+    address = made.address;
     declared = false;
   }
   const entry: RegisteredCheckout = { path: checkout.path, entry: checkout.entry, data: checkout.data, added: now };

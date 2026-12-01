@@ -1202,7 +1202,8 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
 graview hub stop | status | list [--json] | open [&lt;address&gt;]
 graview hub add [&lt;folder&gt;] [--space &lt;s&gt;] [--same-app] [--as &lt;id&gt;] [--roles a,b]
 graview hub remove &lt;address | folder&gt;
-graview hub use &lt;folder&gt;</code></pre></div>
+graview hub use &lt;folder&gt;
+graview hub scan [&lt;folder&gt;…] [--depth &lt;n&gt;] [--add] [--json]</code></pre></div>
       <p>The local hub (experimental): one process on 127.0.0.1 that knows the apps registered on this machine, opens each at <code>/@&lt;space&gt;/&lt;app&gt;/</code> through the server that holds its store, and gives an agent each app's own tools at <code>/@&lt;space&gt;/&lt;app&gt;/mcp</code>. <code>add</code> registers a checkout by the address its declaration says; a second checkout of that address is added beside the first when the two share git history. Registering works without the hub running, and from an app's own page with Register with local hub.</p>
     </section>
     <section id="cli-lens" aria-labelledby="h-cli-lens">
