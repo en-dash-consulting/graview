@@ -192,9 +192,13 @@ describe("a scan for Graview apps", () => {
     write(join(tree, "real", "app.json"), DOCUMENT("Real", "@x/real"));
     write(join(tree, "examples", "kept", "app.json"), DOCUMENT("An example", "@x/example"));
     for (const folder of ["docs", "fixtures", "__fixtures__", "test", "tests", "e2e", "tmp", "coverage", "out", "build", ".claude"]) write(join(tree, "real", folder, "inner", "app.json"), DOCUMENT(`In ${folder}`, `@x/in-${folder.replace(/[^a-z0-9]/g, "")}`));
+    // An app called fixtures is an app: a folder of a skipped name is looked at itself, and only what is below it walked past.
+    write(join(tree, "club", "fixtures", "app.json"), DOCUMENT("Fixtures", "@club/fixtures"));
+    write(join(tree, "club", "fixtures", "deeper", "app.json"), DOCUMENT("Below fixtures", "@x/below"));
     const { found } = await scan({ roots: [tree], home: scratch, tempDirs: [] });
-    expect(found.map((one) => one.name).sort()).toEqual(["An example", "Real"]);
+    expect(found.map((one) => one.name).sort()).toEqual(["An example", "Fixtures", "Real"]);
     for (const folder of ["docs", "fixtures", "__fixtures__", "test", "tests", "e2e", "tmp", "node_modules", "dist"]) expect(Object.keys(SCAN_SKIPS)).toContain(folder);
+    expect(SCAN_SKIPS["node_modules"]!.itselfLookedAt).toBe(false);
     expect(Object.keys(SCAN_SKIPS)).not.toContain("apps");
     expect(Object.keys(SCAN_SKIPS)).not.toContain("examples");
     // Named as a root, a skipped folder is looked through.

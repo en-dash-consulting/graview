@@ -535,7 +535,8 @@ try {
           const kitchenRow = `[data-testid='found'] > li[data-path="${apps["@home/kitchen"]}"]`;
           const alsoAtFirst = await page.evaluate((row) => {
             const details = document.querySelector(`${row} [data-testid='found-also']`);
-            return details ? { open: details.open, summary: details.querySelector("summary")?.textContent ?? null, shown: details.querySelector("ul")?.getBoundingClientRect().height ?? 0 } : null;
+            const list = details?.querySelector("ul");
+            return details ? { open: details.open, summary: details.querySelector("summary")?.textContent ?? null, listShown: !!list && list.checkVisibility() } : null;
           }, kitchenRow);
           await pressOn(`found-also:${apps["@home/kitchen"]}`);
           await page.waitForFunction((row) => document.querySelector(`${row} [data-testid='found-also']`)?.open === true, kitchenRow, { timeout: 10_000 });
@@ -550,7 +551,7 @@ try {
               results.filter((one) => one.address === "@home/kitchen").length === 1 &&
               !results.some((one) => [KITCHEN_2, KITCHEN_WALK, FIXTURE].includes(one.path)) &&
               alsoAtFirst?.open === false &&
-              alsoAtFirst.shown === 0 &&
+              alsoAtFirst.listShown === false &&
               /Also in 2 other checkouts/.test(alsoAtFirst.summary ?? "") &&
               alsoOpened.length === 2 &&
               alsoOpened.some((one) => one.includes("kitchen-2")) &&

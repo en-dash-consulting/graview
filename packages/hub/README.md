@@ -51,9 +51,11 @@ in `SCAN_SKIPS`, wherever they are below a folder named: dependencies
 `build`, `out`, `target`, `DerivedData`, `__pycache__`, `coverage`),
 documentation and tests with their fixtures (`docs`, `fixtures`,
 `__fixtures__`, `test`, `tests`, `e2e`), scratch files (`tmp`), and the
-system's and other programs' own (`Library`, `AppData`). `apps` and
-`examples` are looked through. A skipped folder is looked through when it
-is named itself: `graview hub scan ~/work/app/tests`. A folder is
+system's and other programs' own (`Library`, `AppData`). A folder called
+`docs`, `fixtures`, `tests` or `tmp` is still looked at as an app itself
+(an app may be called `fixtures`); only what is below it is walked past.
+`apps` and `examples` are looked through. A skipped folder is looked
+through when it is named itself: `graview hub scan ~/work/app/tests`. A folder is
 an app when its `package.json` names a `graview` entry, or depends on
 Graview beside a declaration where the scaffold puts one
 (`src/domain/app.ts`), or when its `app.json` is a Graview document; each app

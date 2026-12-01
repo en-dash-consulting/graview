@@ -33,6 +33,17 @@ const DOCUMENT_BYTES = 1024 * 1024;
 /** The most of a declaration's text read for the address and name it says. */
 const SOURCE_BYTES = 512 * 1024;
 
+/** A folder a scan walks past, and why. */
+export interface ScanSkip {
+  readonly why: string;
+  /**
+   * Whether a folder of the name is still looked at as an app itself, only
+   * what is below it walked past: an app may be called `fixtures` or `docs`,
+   * where nobody calls one `node_modules`.
+   */
+  readonly itselfLookedAt: boolean;
+}
+
 /**
  * FOLDERS A SCAN WALKS PAST, wherever they are below a root, and why: what
  * lives in them is somebody's dependency, a build's output, a test's fixture
@@ -41,29 +52,28 @@ const SOURCE_BYTES = 512 * 1024;
  * when a person names it as a root (`graview hub scan ~/work/app/tests`):
  * the list holds only below the folders named.
  */
-export const SCAN_SKIPS: Readonly<Record<string, string>> = {
-  node_modules: "dependencies",
-  bower_components: "dependencies",
-  Pods: "dependencies",
-  venv: "dependencies",
-  __pycache__: "a build's output",
-  dist: "a build's output",
-  build: "a build's output",
-  out: "a build's output",
-  target: "a build's output",
-  DerivedData: "a build's output",
-  coverage: "a test run's output",
-  docs: "documentation and its examples, which a test or a site builds from",
-  fixtures: "a test's fixtures",
-  __fixtures__: "a test's fixtures",
-  test: "tests and their fixtures",
-  tests: "tests and their fixtures",
-  e2e: "tests and their fixtures",
-  tmp: "scratch files",
-  Library: "the system's and other programs' own files",
-  AppData: "the system's and other programs' own files",
+export const SCAN_SKIPS: Readonly<Record<string, ScanSkip>> = {
+  node_modules: { why: "dependencies", itselfLookedAt: false },
+  bower_components: { why: "dependencies", itselfLookedAt: false },
+  Pods: { why: "dependencies", itselfLookedAt: false },
+  venv: { why: "dependencies", itselfLookedAt: false },
+  __pycache__: { why: "a build's output", itselfLookedAt: false },
+  dist: { why: "a build's output", itselfLookedAt: false },
+  build: { why: "a build's output", itselfLookedAt: false },
+  out: { why: "a build's output", itselfLookedAt: false },
+  target: { why: "a build's output", itselfLookedAt: false },
+  DerivedData: { why: "a build's output", itselfLookedAt: false },
+  coverage: { why: "a test run's output", itselfLookedAt: false },
+  docs: { why: "documentation and its examples, which a test or a site builds from", itselfLookedAt: true },
+  fixtures: { why: "a test's fixtures", itselfLookedAt: true },
+  __fixtures__: { why: "a test's fixtures", itselfLookedAt: true },
+  test: { why: "tests and their fixtures", itselfLookedAt: true },
+  tests: { why: "tests and their fixtures", itselfLookedAt: true },
+  e2e: { why: "tests and their fixtures", itselfLookedAt: true },
+  tmp: { why: "scratch files", itselfLookedAt: true },
+  Library: { why: "the system's and other programs' own files", itselfLookedAt: false },
+  AppData: { why: "the system's and other programs' own files", itselfLookedAt: false },
 };
-const NEVER = new Set(Object.keys(SCAN_SKIPS));
 /** Folders of the system itself, at the top of the disk. */
 const SYSTEM = new Set(["System", "Applications", "Volumes", "Network", "cores", "private", "proc", "sys", "dev", "bin", "sbin", "usr", "etc", "opt", "var", "tmp", "boot", "lib", "lib64", "run", "snap", "Windows", "Program Files", "Program Files (x86)", "ProgramData"]);
 /** Folders that are one thing to the system, not folders of a person's work. */
@@ -519,7 +529,8 @@ export async function* scanForApps(options: ScanOptions = {}): AsyncGenerator<Sc
   let stopped: "time" | "folders" | "canceled" | undefined;
   let lastProgress = Date.now();
   const seen = new Set<string>();
-  const queue: { readonly path: string; readonly depth: number; readonly dev: number }[] = roots.map((one) => ({ ...one, depth: 0 }));
+  /** Folders still to read; one `below` is false for is looked at as an app itself, and nothing under it is walked. */
+  const queue: { readonly path: string; readonly depth: number; readonly dev: number; readonly below?: false }[] = roots.map((one) => ({ ...one, depth: 0 }));
   for (let at = 0; at < queue.length; at++) {
     if (options.signal?.aborted) {
       stopped = "canceled";
@@ -566,14 +577,16 @@ export async function* scanForApps(options: ScanOptions = {}): AsyncGenerator<Sc
         yield { type: "found", app: appOf(group.id, group.members) };
       }
     }
-    if (folder.depth < depth) {
+    if (folder.depth < depth && folder.below !== false) {
       for (const entry of entries) {
         // A link is never followed: isDirectory is false for one, whatever it points at.
         if (!entry.isDirectory()) continue;
         const name = entry.name;
-        if (name.startsWith(".") || NEVER.has(name) || BUNDLE.test(name)) continue;
+        if (name.startsWith(".") || BUNDLE.test(name)) continue;
         if (folder.path === sep && SYSTEM.has(name)) continue;
-        queue.push({ path: join(folder.path, name), depth: folder.depth + 1, dev: folder.dev });
+        const skip = Object.hasOwn(SCAN_SKIPS, name) ? SCAN_SKIPS[name] : undefined;
+        if (skip && !skip.itselfLookedAt) continue;
+        queue.push({ path: join(folder.path, name), depth: folder.depth + 1, dev: folder.dev, ...(skip ? { below: false as const } : {}) });
       }
     }
     if (folders % every === 0 || Date.now() - lastProgress > 250) {

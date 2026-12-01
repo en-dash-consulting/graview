@@ -20,7 +20,7 @@ export type { Registered, RegisterRequest } from "./register.js";
 export { addCheckout, addressOfPath, emptyRegistry, folderAddress, HUB_PERSON, readRegistry, removeFrom, useCheckout, writeRegistry } from "./registry.js";
 export type { AddOptions, Added, RegisteredApp, RegisteredCheckout, Registry } from "./registry.js";
 export { folderAsked, lookAtFolder, SCAN_SKIPS, scanForApps } from "./scan.js";
-export type { LookOptions, ScanOptions } from "./scan.js";
+export type { LookOptions, ScanOptions, ScanSkip } from "./scan.js";
 export { startHub } from "./server.js";
 export { hubPerson, LocalUniverseHost, seatInApp } from "./universe.js";
 export type { AnswersAt, LocalUniverseOptions } from "./universe.js";
