@@ -8,8 +8,8 @@ import { createPortal } from "react-dom";
  * the docked conversations panel — one button on the bar, "Talk" — and what
  * the face shares while it is open: which conversation is chosen and the
  * records it touched, which the Map lights and the Page marks. Small and
- * drawn with the page; the panel itself (`talk-panel.tsx`) is fetched when
- * it is first opened.
+ * drawn with the page; the panel itself (`talk-panel.tsx`) and the light it
+ * casts on the Map (`talk-light.tsx`) are fetched when it is first opened.
  */
 
 /** What the panel holds open, read by every face beside it. */
@@ -93,62 +93,16 @@ export function useTalkState(dock: TalkDock | null): TalkState {
 export const talkOffered = (store: Store<AnySchema>): boolean => Object.keys(roomsOn(store) ?? {}).length > 0;
 
 /*
- * HOW WIDE THE PANEL STANDS AT THE WINDOW'S RIGHT, on a desk: the face
- * beside it lays out in what is left, so nothing it draws stands under the
- * panel. None on a phone, where the panel is a sheet over the foot.
+ * THE ROOM THE PANEL TAKES, read by the faces beside it: its width at the
+ * window's right on a desk, its height over a phone's foot, or 0 while it
+ * is put away. Written by the panel itself (`talk-light.tsx`, fetched with
+ * it); read here, so a face lays out beside it without fetching the panel.
  */
-export const TALK_DOCK_WIDTH = 384;
-/** At most this share of the window: a narrow desk keeps the most of its face. */
-const MOST_OF_THE_WINDOW = 0.42;
-/** Below this width the panel is a sheet from the foot. */
-export const TALK_SHEET_BELOW = 760;
-
-let docked = 0;
+export const talkRoom = { dock: 0, sheet: 0 };
 /** The width the docked panel takes from the window's right, or 0. */
-export const talkDockWidth = (): number => docked;
-/** The width a panel docks at in a window this wide: none below a desk's. */
-export const dockWidthFor = (windowWidth: number): number => (windowWidth < TALK_SHEET_BELOW ? 0 : Math.round(Math.min(TALK_DOCK_WIDTH, windowWidth * MOST_OF_THE_WINDOW)));
-
-/**
- * THE PANEL TAKES ITS ROOM, OR GIVES IT BACK: said on the document — the
- * page in the window's flow keeps clear of it (`--graview-talk-dock`) — and
- * told as a resize, so a face that lays itself out from the window's size
- * (the one face's page, city and boards) lays out in what is left.
- */
-export function setTalkDockWidth(width: number): void {
-  if (width === docked || typeof document === "undefined") return;
-  docked = width;
-  const root = document.documentElement;
-  if (width > 0) {
-    root.style.setProperty("--graview-talk-dock", `${width}px`);
-    root.setAttribute("data-graview-talk-docked", "");
-  } else {
-    root.style.removeProperty("--graview-talk-dock");
-    root.removeAttribute("data-graview-talk-docked");
-  }
-  window.dispatchEvent(new Event("resize"));
-}
-
-let sheetHeight = 0;
+export const talkDockWidth = (): number => talkRoom.dock;
 /** How tall the Talk sheet stands over a phone's foot, or 0: the face above it lays out in what is left. */
-export const talkSheetHeight = (): number => sheetHeight;
-/** The sheet's height on a phone this tall: a little over half, the city and the level control above it. */
-export const sheetHeightFor = (windowHeight: number): number => Math.round(Math.max(240, Math.min(windowHeight * 0.55, windowHeight - 160)));
-
-/** The sheet takes the window's foot, or gives it back: the page in the flow keeps clear of it, and the face lays out above it. */
-export function setTalkSheetHeight(height: number): void {
-  if (height === sheetHeight || typeof document === "undefined") return;
-  sheetHeight = height;
-  const root = document.documentElement;
-  if (height > 0) {
-    root.style.setProperty("--graview-talk-sheet", `${height}px`);
-    root.setAttribute("data-graview-talk-sheet", "");
-  } else {
-    root.style.removeProperty("--graview-talk-sheet");
-    root.removeAttribute("data-graview-talk-sheet");
-  }
-  window.dispatchEvent(new Event("resize"));
-}
+export const talkSheetHeight = (): number => talkRoom.sheet;
 
 /** The panel's mark: two speech bubbles, one answering the other. */
 export function TalkMark({ size = 18 }: { readonly size?: number }) {
@@ -276,55 +230,27 @@ export function TalkBadge({ id, name, count, style }: { readonly id: string; rea
   );
 }
 
+/*
+ * A RECORD'S TALK BADGE, as it looks before Talk is first opened: on a row
+ * and at Nearby alike. And how a building on the Map fades as it is lit or
+ * receded, written before anything is lit, so the first light that the
+ * panel casts fades in rather than snapping — the same building, never one
+ * drawn in its place. What lights a thread's records — the Map's
+ * buildings, a lit badge, a row marked — is fetched with the panel
+ * (`talk-light.tsx`).
+ */
 /** How long the Map takes to light a thread's records and dim the rest, or give them back. */
 export const LIGHT_MS = 360;
 
-/**
- * THE RULES THAT LIGHT A THREAD'S RECORDS, wherever the face draws them.
- * Always written while Talk is offered, so a building's fade and its roof's
- * color move continuously both ways — the same building, never one drawn in
- * its place — and no box moves: lit changes paint, not geometry.
- */
-const TALK_LIGHT_CSS = `
+const TALK_BADGE_CSS = `
 .graview-talk-badge{position:relative;display:inline-flex;align-items:center;gap:3px;box-sizing:border-box;min-width:24px;min-height:24px;margin:0 0 0 .5em;padding:1px 6px 1px 5px;vertical-align:baseline;border:1px solid var(--graview-edge);border-radius:999px;background:var(--graview-panel,Canvas);color:var(--graview-ink);font:inherit;font-size:.75rem;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer}
 .graview-talk-badge svg{color:var(--graview-ink-muted)}
 .graview-talk-badge:hover{border-color:var(--graview-accent)}
 .graview-talk-badge:focus-visible{outline:2px solid var(--graview-accent);outline-offset:1px}
-.graview-talk-badge[data-lit],.graview-one-place-talk[data-lit]{border-color:var(--graview-accent);background:var(--graview-accent);color:var(--graview-accent-ink)}
-.graview-talk-badge[data-lit] svg,.graview-one-place-talk[data-lit] svg{color:currentColor}
 [data-testid="one-place-city"] .graview-building{transition:opacity ${LIGHT_MS}ms cubic-bezier(.33,0,.2,1)}
 [data-testid="one-place-city"] .graview-building polygon{transition:fill ${LIGHT_MS}ms cubic-bezier(.33,0,.2,1),stroke ${LIGHT_MS}ms}
 @media (prefers-reduced-motion:reduce){[data-testid="one-place-city"] .graview-building,[data-testid="one-place-city"] .graview-building polygon{transition:none}}
-html[data-graview-talk-docked] body{padding-inline-end:var(--graview-talk-dock,0px);box-sizing:border-box}
-html[data-graview-talk-sheet] body{padding-bottom:var(--graview-talk-sheet,0px);box-sizing:border-box}
 `;
 
-/** The rules for one set of lit records: each one's building lit in the accent, every other building quiet; each one's row or picture marked. */
-export function lightCss(lit: readonly string[]): string {
-  if (lit.length === 0) return "";
-  const ids = lit.map((id) => (typeof CSS !== "undefined" && CSS.escape ? CSS.escape(id) : id.replace(/["\\]/g, "\\$&")));
-  const building = ids.map((id) => `[data-graview-building="${id}"]`).join(",");
-  const row = ids.flatMap((id) => [`[data-graview-record="${id}"]`, `[data-graview-pick="${id}"]`]).join(",");
-  const lit0 = ids.map((id) => `[data-testid="one-place-city"] .graview-building[data-graview-building="${id}"]`);
-  return `
-[data-testid="one-place-city"] .graview-building:not(${building}){opacity:.3}
-${lit0.map((one) => `${one} polygon`).join(",")}{stroke:var(--graview-ink);stroke-width:1.2;stroke-opacity:1}
-${lit0.map((one) => `${one} .graview-iso-roof`).join(",")}{fill:var(--graview-accent)}
-${lit0.map((one) => `${one} .graview-iso-left`).join(",")}{fill:color-mix(in srgb,var(--graview-accent) 55%,black)}
-${lit0.map((one) => `${one} .graview-iso-right`).join(",")}{fill:color-mix(in srgb,var(--graview-accent) 72%,black)}
-:is(${row}):not(.graview-building){outline:2px solid var(--graview-accent);outline-offset:2px;border-radius:var(--graview-radius-sm,8px)}
-`;
-}
-
-/** The light, on the document, for as long as the face offers Talk: what the chosen thread touched lit, the rest quiet. */
-export function TalkLight() {
-  const dock = useTalkDock();
-  const { lit, open } = useTalkState(dock);
-  if (!dock) return null;
-  return (
-    <style data-graview-talk-light={open && lit.length > 0 ? lit.length : 0}>
-      {TALK_LIGHT_CSS}
-      {open ? lightCss(lit) : ""}
-    </style>
-  );
-}
+/** The badges' look, on the document for as long as the face offers Talk. */
+export const TalkBadgeLook = () => <style data-graview-talk-badges="">{TALK_BADGE_CSS}</style>;

@@ -10,7 +10,10 @@ import { SMALL, quiet } from "./page-typography.js";
 import { kindOfSlug } from "./registry.js";
 import { roomReadsFor, useRoomReads } from "./room-reads.js";
 import { useLocation } from "./routing.js";
-import { dockWidthFor, setTalkDockWidth, setTalkSheetHeight, sheetHeightFor, TALK_SHEET_BELOW, TalkMark, useTalkState, type TalkDock } from "./talk-door.js";
+import { TalkMark, useTalkState, type TalkDock } from "./talk-door.js";
+import { dockWidthFor, setTalkDockWidth, setTalkSheetHeight, sheetHeightFor, TALK_SHEET_BELOW } from "./talk-light.js";
+// Fetched with the panel, in its chunk: the light it casts on the Map, which stays once it is put away.
+export { TalkLight } from "./talk-light.js";
 
 /*
  * TALK, DOCKED BESIDE ANY FACE (Graview HQ feature:f-talk-to-the-app).

@@ -6,7 +6,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { PagesApp } from "../../src/index.js";
-import { dockWidthFor, lightCss, talkCountsOf, talkOffered } from "../../src/talk-door.js";
+import { talkCountsOf, talkOffered } from "../../src/talk-door.js";
+import { dockWidthFor, lightCss } from "../../src/talk-light.js";
 
 /*
  * TALK, DOCKED BESIDE THE FACE (Graview HQ feature:f-talk-to-the-app).
@@ -215,5 +216,12 @@ describe("the parts", () => {
   it("lights nothing when nothing is lit", () => {
     expect(lightCss([])).toBe("");
     expect(lightCss(["a\"b"])).toContain('a\\"b');
+  });
+
+  it("recedes every building the thread did not touch as far as the kit's emphasis dims what is not lit, and leaves what it touched at full strength", () => {
+    const css = lightCss(["t-book"]);
+    const unlit = css.split("\n").find((line) => line.includes(':not([data-graview-building="t-book"])'))!;
+    expect(unlit).toContain("opacity:var(--graview-kit-dim");
+    expect(css.split("\n").filter((line) => line.includes('[data-graview-building="t-book"] ') && /[{;]opacity:/.test(line))).toEqual([]);
   });
 });

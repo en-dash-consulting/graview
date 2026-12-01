@@ -980,6 +980,8 @@ try {
         deposit: building("t-deposit"),
         keys: building("t-keys"),
         paint: building("t-paint"),
+        // How far the kit says anything recedes while something else is lit: what a building the thread did not touch keeps.
+        dim: Number(getComputedStyle(document.documentElement).getPropertyValue("--graview-kit-dim").trim() || 0.12),
         badge: document.querySelector('[data-graview-talk="t-book"]')?.hasAttribute("data-lit") ?? false,
       };
     });
@@ -994,7 +996,7 @@ try {
       lit,
       frames: { count: frames.length, between, sameElement: frames.every((one) => one.same), first: frames[0]?.opacity, last: frames.at(-1)?.opacity },
       after,
-      ok: stayed === "2.000" && lit.light === 3 && /Book the van/.test(lit.touched ?? "") && [lit.book, lit.deposit, lit.keys].every((one) => one && one.opacity > 0.99) && lit.paint && lit.paint.opacity < 0.35 && lit.book.roof === lit.deposit.roof && lit.badge && frames.every((one) => one.same) && between > 0 && after.paint > 0.99 && after.light === 0,
+      ok: stayed === "2.000" && lit.light === 3 && /Book the van/.test(lit.touched ?? "") && [lit.book, lit.deposit, lit.keys].every((one) => one && one.opacity > 0.99) && lit.paint && Math.abs(lit.paint.opacity - lit.dim) < 0.02 && lit.paint.opacity < 0.2 && lit.book.roof === lit.deposit.roof && lit.badge && frames.every((one) => one.same) && between > 0 && after.paint > 0.99 && after.light === 0,
     };
     await page.close();
   }

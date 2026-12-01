@@ -30,7 +30,9 @@ const RecordThreads = lazyPart(() => import("./chat.js").then((module) => ({ def
 const SupportPanel = lazyPart(() => import("./support-panel.js").then((module) => ({ default: module.SupportPanel })), { under: true });
 // The docked Talk panel (Graview HQ feature:f-talk-to-the-app): fetched when it is first opened, never on a page's first load.
 const TalkPanel = lazyPart(() => import("./talk-panel.js").then((module) => ({ default: module.TalkPanel })), { under: true });
-import { createTalkDock, talkOffered, TalkDockContext, TalkLight, useTalkState, type TalkDock } from "./talk-door.js";
+// And the light it casts on the Map, in the panel's chunk: fetched with it, kept once it is put away.
+const TalkLight = lazyPart(() => import("./talk-panel.js").then((module) => ({ default: module.TalkLight })), { under: true });
+import { createTalkDock, talkOffered, TalkBadgeLook, TalkDockContext, useTalkState, type TalkDock } from "./talk-door.js";
 import { keepRecentFriction, roomsOn, talkOn, threadRoomsFor, whenSupportOpened } from "@graview/core";
 type HostNotificationLike = NonNullable<GraviewContextValue<AnySchema>["notifications"]>[number];
 import { roomReadsFor, useRoomReads } from "./room-reads.js";
@@ -1055,12 +1057,23 @@ function SupportCount({ here, onCount }: { readonly here: SupportHere; readonly 
   return null;
 }
 
-/** The Talk panel while it is open, fetched the first time it is; and the light on what its chosen thread touched. */
+/**
+ * The Talk panel while it is open, fetched the first time it is; the light
+ * on what its chosen thread touched, from then on, so a building lit fades
+ * back as it went when the panel is put away; and the badges' look always.
+ */
 function TalkHost({ context, dock }: { readonly context: PageContext<AnySchema>; readonly dock: TalkDock }) {
   const { open } = useTalkState(dock);
+  const opened = useRef(false);
+  if (open) opened.current = true;
   return (
     <>
-      <TalkLight />
+      <TalkBadgeLook />
+      {opened.current ? (
+        <Suspense fallback={null}>
+          <TalkLight />
+        </Suspense>
+      ) : null}
       {open ? (
         <Suspense fallback={null}>
           <TalkPanel context={context} dock={dock} />
