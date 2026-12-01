@@ -1,7 +1,7 @@
 import { supportRowLabel, useSupportHere } from "./support-door.js";
 import { AppBar, barPlaceAt, barPlaces, focusInto, Profile, SkipLinks, StandingDot, standingWords, toolStyle, useFavicon, useThemeColor } from "@graview/primitives/pages";
 import { PagesInbox } from "./pages-activity.js";
-import { assetSrc, faviconHref, pagesTitle, pluralLabel, roomsOfSchema, sceneTitle } from "@graview/core";
+import { assetSrc, faviconHref, pagesTitle, pluralLabel, roomsOn, sceneTitle, talkOn } from "@graview/core";
 import type { AnySchema } from "@graview/core";
 import { Link, useHref, useLocation, useNavigate, useSearchParams } from "react-router";
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -149,9 +149,10 @@ function OwnBar<S extends AnySchema>({ context }: { readonly context: PageContex
    * THE APP'S ROOMS, IN THE PERSON'S MENU (Graview HQ feature:f-chat-rooms):
    * each app-wide room this seat may read, a press away. Not on the bar: a
    * room is no picture standing in the city. A thread is on its record's
-   * page, and what is new in any of them waits on the bell.
+   * page, and what is new in any of them waits on the bell. None of it
+   * where the host turned chat off (Graview HQ feature:f-host-turns-chat-off).
    */
-  const rooms = roomsOfSchema(store.schema);
+  const rooms = roomsOn(store);
   const roles = context.principal?.roles ?? [];
   const talk = Object.entries(rooms ?? {})
     .filter(([, room]) => !room.about && (room.read === undefined || room.read.some((role) => roles.includes(role))))
@@ -159,7 +160,7 @@ function OwnBar<S extends AnySchema>({ context }: { readonly context: PageContex
   // Every conversation together, the rooms' and the records' threads, first (Graview HQ feature:f-conversations-in-the-graph).
   // An app that declares no room has it once this person has a conversation with the AI of their own, or one shared with them.
   const me = context.principal?.id;
-  const talksWithTheAi = !rooms && (store.graph.nodesOfKind("message" as never) as unknown as readonly { readonly room?: string; readonly asker?: string; readonly shared?: string; readonly removed?: boolean }[]).some((one) => !one.removed && one.room?.startsWith("~") && (one.shared !== undefined || (me !== undefined && one.asker === me)));
+  const talksWithTheAi = !rooms && talkOn(store) && (store.graph.nodesOfKind("message" as never) as unknown as readonly { readonly room?: string; readonly asker?: string; readonly shared?: string; readonly removed?: boolean }[]).some((one) => !one.removed && one.room?.startsWith("~") && (one.shared !== undefined || (me !== undefined && one.asker === me)));
   if (rooms || talksWithTheAi) talk.unshift({ label: "Conversations", onSelect: () => navigate("/~conversations") });
   const arrangement = context.views?.arrangement?.();
   const here = `${location.pathname}${location.search}`;

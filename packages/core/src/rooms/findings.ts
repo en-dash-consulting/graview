@@ -60,6 +60,8 @@ export interface RoomWorld {
   readonly people: boolean;
   /** The titles the app's own places stand under (its lists and named views), lowercased. */
   readonly titles?: readonly string[];
+  /** How many of the framework's kept conversations' messages the app already holds (`CheckOptions.held`): a kind of its own by that name would take them over. */
+  readonly keptTalk?: number;
 }
 
 const ADDRESS = /^[a-z][a-z0-9-]*$/;
@@ -72,7 +74,17 @@ export function roomFindings(rooms: AppRooms | undefined, world: RoomWorld): Roo
   const reserved = FRAMEWORK_ROOMS.map((room) => `"${room}" (${frameworkRoomTitle(room)})`).join(" and ");
   for (const act of AI_ROOM_ACTS) if (world.acts.includes(act)) out.push({ code: "ai-act-taken", severity: "error", message: `The app declares an act "${act}", which the framework gives every app to keep its conversations with the AI.`, fix: "Give your act another name." });
   if (entries.length === 0) {
-    if (world.kinds.includes(MESSAGE_KIND)) out.push({ code: "ai-room-kind-taken", severity: "warning", message: `The app declares a kind "${MESSAGE_KIND}", the name of the framework's own kind its conversations with the AI are kept as, in the rooms ${reserved}; they are kept on the page alone.`, fix: "Give your kind another name, so what people ask the app's AI is kept with the app." });
+    if (world.kinds.includes(MESSAGE_KIND)) {
+      /*
+       * AN ERROR ONCE THE APP HOLDS THEM (Graview HQ feature:f-host-turns-chat-off):
+       * the app already keeps conversations with its AI as the framework's
+       * kind, and a kind of its own by that name would take them over. A
+       * store refuses to open so (`refuseKeptTalkTaken`); this says it first.
+       */
+      const kept = world.keptTalk ?? 0;
+      if (kept > 0) out.push({ code: "ai-room-kind-taken", severity: "error", message: `The app declares a kind "${MESSAGE_KIND}", the name of the framework's own kind it already keeps ${kept === 1 ? "a message" : `${kept} messages`} of its conversations with the AI as, in the rooms ${reserved}; they would be read as the app's own records, and are not.`, fix: "Give your kind another name: the conversations the app keeps with its AI stay the framework's." });
+      else out.push({ code: "ai-room-kind-taken", severity: "warning", message: `The app declares a kind "${MESSAGE_KIND}", the name of the framework's own kind its conversations with the AI are kept as, in the rooms ${reserved}; they are kept on the page alone.`, fix: "Give your kind another name, so what people ask the app's AI is kept with the app." });
+    }
     return out;
   }
   if (entries.length > MOST_ROOMS) out.push({ code: "rooms-too-many", severity: "error", message: `The app declares ${entries.length} rooms; it may declare ${MOST_ROOMS}.`, fix: "Keep the rooms people talk in; a thread on a kind is one room however many records it is on." });
@@ -130,10 +142,10 @@ export function roomWorldOfApp(app: GraviewApp<AnySchema>): RoomWorld {
 }
 
 /** Every finding about a TypeScript app's rooms. */
-export const appRoomFindings = (app: GraviewApp<AnySchema>): RoomFinding[] => roomFindings(unfoldedApp(app).rooms, roomWorldOfApp(app));
+export const appRoomFindings = (app: GraviewApp<AnySchema>, keptTalk = 0): RoomFinding[] => roomFindings(unfoldedApp(app).rooms, { ...roomWorldOfApp(app), keptTalk });
 
 /** Every finding about a document's rooms, judged against the document's own kinds, roles and acts. */
-export function documentRoomFindings(document: { readonly rooms?: unknown; readonly kinds?: Readonly<Record<string, { readonly people?: boolean }>>; readonly acts?: Readonly<Record<string, unknown>>; readonly roles?: readonly string[]; readonly policy?: { readonly roles?: readonly string[]; readonly grants?: readonly { readonly roles: readonly string[] | "*" }[] } }): { readonly severity: "error" | "warning" | "note"; readonly code: string; readonly path: string; readonly message: string; readonly fix: string }[] {
+export function documentRoomFindings(document: { readonly rooms?: unknown; readonly kinds?: Readonly<Record<string, { readonly people?: boolean }>>; readonly acts?: Readonly<Record<string, unknown>>; readonly roles?: readonly string[]; readonly policy?: { readonly roles?: readonly string[]; readonly grants?: readonly { readonly roles: readonly string[] | "*" }[] } }, keptTalk = 0): { readonly severity: "error" | "warning" | "note"; readonly code: string; readonly path: string; readonly message: string; readonly fix: string }[] {
   const rooms = (document.rooms ?? {}) as AppRooms;
   if (typeof rooms !== "object" || rooms === null) return [];
   const policy = document.policy;
@@ -143,6 +155,7 @@ export function documentRoomFindings(document: { readonly rooms?: unknown; reado
     roles,
     acts: Object.keys(document.acts ?? {}),
     people: Object.values(document.kinds ?? {}).some((kind) => kind?.people === true),
+    keptTalk,
   });
   return findings.map((finding) => ({
     severity: finding.severity,

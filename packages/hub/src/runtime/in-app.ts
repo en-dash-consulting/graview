@@ -288,7 +288,7 @@ function find(store: Store<AnySchema>, principal: Principal, question: Extract<A
     }
   });
   const query = [question.words, ...question.conditions.map((condition) => conditionWords({ key: condition.key, value: condition.value, ...(condition.op && condition.op !== "=" ? { op: condition.op } : {}) }))].filter(Boolean).join(" ");
-  const result = kinds.length === 0 ? null : search(store, query, { principal, kinds, limit: question.limit, today, archived: "all" });
+  const result = kinds.length === 0 ? null : search(store, query, { principal, kinds, limit: question.limit, today, archived: "all", everyCondition: true });
   const hits: InAppHit[] = [];
   for (const hit of result?.hits ?? []) {
     if (hit.about !== "node") continue;

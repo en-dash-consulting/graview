@@ -1,5 +1,6 @@
 import { isPlaceless } from "./rooms/kind.js";
-import { isAiRoomAct } from "./rooms/shape.js";
+import { isAiRoomAct, isRoomAct } from "./rooms/shape.js";
+import { refuseKeptTalkTaken } from "./rooms/held.js";
 import { judgedOnTouches } from "./graph/touched.js";
 import { everBound, hidesFrom, readingOf, seatLens, seenBy, seesEveryRecord, seesId, toldTouches, type SeenOptions } from "./seen.js";
 import { offersTouches, servedTold, TOLD_TO, UNSEATED } from "./served-touches.js";
@@ -177,6 +178,15 @@ export interface StoreOptions<S extends AnySchema> {
    */
   readonly modules?: ModuleMap;
   readonly enabledModules?: readonly string[];
+  /**
+   * CHAT, AS THE HOST SAYS (Graview HQ feature:f-host-turns-chat-off).
+   * `false`: the store has none of the acts of the app's rooms
+   * (`post-message`, `edit-message`, `remove-message`), and a face over it
+   * offers and routes nothing of chat (`chatOn`). What was said is kept.
+   * The conversations kept with the AI are not chat, and are kept still.
+   * Unsaid, chat is on.
+   */
+  readonly chat?: boolean;
   /**
    * The app's declared intelligence providers, so an AGENT is held to the
    * allowlist it was declared with.
@@ -664,6 +674,8 @@ export class Store<S extends AnySchema> {
   private readonly by: Author | Principal;
   private readonly declaredModules: ModuleMap | undefined;
   private readonly startingModules: readonly string[] | undefined;
+  /** Whether chat is on: unless the host opened the store with `chat: false` (`chatOn`). */
+  readonly chat: boolean;
   /** The projection, and the log it was read from: its length and its last op. */
   private projected: { readonly projection: ModuleProjection; readonly length: number; readonly last: string | undefined; readonly said: readonly string[] | undefined } | undefined;
   private readonly nextId: () => string;
@@ -739,6 +751,7 @@ export class Store<S extends AnySchema> {
     }
     this.declaredModules = options.modules;
     this.startingModules = options.enabledModules;
+    this.chat = options.chat !== false;
     this.nextId = options.ids ?? (() => `op${++this.opCount}`);
     this.now = options.now ?? (() => new Date().toISOString());
     this.validate = options.validate ?? true;
@@ -801,6 +814,9 @@ export class Store<S extends AnySchema> {
       );
       this.graph = Graph.from(options.schema, options.snapshot ?? { nodes: [], edges: [] }, validate);
     }
+
+    // An app's own `message` kind never opens over the framework's kept conversations as its own records (Graview HQ feature:f-host-turns-chat-off).
+    refuseKeptTalkTaken(options.schema, this.graph as never, this.log.all());
 
     // Whom each seat was ever bound to, so who touched a record is said as the person by whatever reads the graph (`personSaidFor`).
     this.graph.everBound = () => everBound(this as never);
@@ -983,6 +999,9 @@ export class Store<S extends AnySchema> {
     }
     // A refusal is a result: the mutation exists, and this workspace has its
     // module off — which is a different sentence from "unknown".
+    if (!this.chat && isRoomAct(found.name) && !this.modules.disabledMutations.has(found.name)) {
+      throw new GraphError(`Mutation "${name}" is part of chat, which this app's host has turned off`, "Chat is off here: nothing can be posted, edited or removed in a room.");
+    }
     if (this.mutationDisabled(found)) {
       throw new GraphError(
         `Mutation "${name}" belongs to a module this workspace has turned off`,
@@ -1079,9 +1098,10 @@ export class Store<S extends AnySchema> {
     return name === call.name && args === call.args ? call : { ...call, name, args };
   }
 
-  /** Off by module, or a derived act of a kind the workspace has off. */
+  /** Off by module, a derived act of a kind the workspace has off, or a room's act where the host turned chat off. */
   private mutationDisabled(mutation: AnyMutationDefinition<S>): boolean {
     if (this.modules.disabledMutations.has(mutation.name)) return true;
+    if (!this.chat && isRoomAct(mutation.name)) return true;
     return mutation.derived !== undefined && this.modules.disabledKinds.has(mutation.derived.kind);
   }
 

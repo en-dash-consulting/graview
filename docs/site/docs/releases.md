@@ -4,6 +4,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.2.20`](https://graview.dev/docs/releases.html#v0-2-20)
 - [`0.2.19`](https://graview.dev/docs/releases.html#v0-2-19)
 - [`0.2.18`](https://graview.dev/docs/releases.html#v0-2-18)
 - [`0.2.17`](https://graview.dev/docs/releases.html#v0-2-17)
@@ -96,9 +97,27 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
+## 0.2.20
+
+Published December 1, 2026 · the current version
+
+A room now reads like a chat, a host can turn chat off for an app, and the local hub manages its apps from its own page and finds the Graview apps on your machine.
+
+- **The room page looks like a chat.** A room fills the screen under the bar, newest message at the bottom and kept in sight, with "1 new message" for a reader who scrolled back. The composer sits on the bottom edge and grows with its text, and on a phone it stands above the keyboard. A run of messages from one person stands under one picture and name, and a day is said once where it changes. Reply, Edit, Remove and Copy text stay out of sight until a message is pointed at, reached by the keyboard, tapped or held. A mention of the reader stands out. A record's comments and the Conversations place take the same look.
+- **A host can turn chat off.** `chat: false` where the store is opened (`openStore`, `openRemote`, `createStoreHandler`, `mount` and `<Embed>`) leaves the app with no act that posts a message, and its pages route and offer no room, thread or Conversations, no talk on the city and nothing on the bell. What was said stays in the graph. A host's own support chat is still offered. `chatOn`, `roomsOn` and `talkOn` say whether chat is on.
+- **An app's own message kind no longer takes over the framework's kept conversations.** `graview check` and the studio, told what the app holds, say `ai-room-kind-taken` as an error.
+- **The hub manages its apps.** At the end of the Graverse page, "Apps on this machine" lists each app and its checkouts: remove one, or make another checkout current. "Add a folder" says where a folder lands before anything is written.
+- **The hub finds the Graview apps on your machine.** "Find Graview apps on this machine" and `graview hub scan` walk the folders you name, read only small manifest files, never run an app's code, and list an app in several checkouts of one repository once. Each is added with one press, or with `--add`.
+- **An app that declares no address is named by its project**, not by the folder its declaration sits in: `north-pole/src/domain` lands at `@<owner>/north-pole`, and a scan shows a registered checkout at the address the hub keeps it under.
+- **Security and reliability fixes.**
+
+**Before you upgrade:** Breaks: a store opened with an app's own `message` kind over the conversations the framework keeps with its AI now refuses to open. `ROOMS_MODULE` is removed (it turned nothing off). A host that opens a store with `chat: false` gets no message acts and no chat on the page, and `/graview/state` from a server with chat off may carry `chat: false`, which `openRemote` follows. `POST /hub/apps` refuses a relative path, and `graview hub add` names an app that declares no address by its project, so one whose declaration sits in a subfolder (`src/domain`, `app/`) or whose name ends in `-graview` lands at a different address; apps registered already keep theirs. With `everyCondition` asked of `search`, and in a find asked of an app, Find drops a kind that cannot apply every condition the question names; a search box keeps its looser reading. A hosted page carries 1.7 KB more up front. Gains, all additive: `chat` on `StoreOptions`, `createStoreHandler`, `toolDefinitions` and the embed's options; `chatOn`, `roomsOn` and `talkOn` on `@graview/core`; `isKeptTalk`, `keptTalkIn` and `KEPT_TALK_TAKEN` on `@graview/core/rooms`; `held` on `CheckOptions`, `CompileOptions` and `createStudio`; `everyCondition` on `search`; `scanForApps`, `SCAN_SKIPS`, `lookAtFolder`, `folderAsked` and `folderAddress` on `@graview/hub`; `POST /hub/look`, `/hub/use` and `/hub/scan`, `home` on `GET /hub/apps`, and `graview hub scan`. Ops and primitives, stored formats and derived tool names and input schemas are unchanged.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.2.20) · [The full changelog for 0.2.20](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0220)
+
 ## 0.2.19
 
-Published November 30, 2026 · the current version
+Published November 30, 2026
 
 An app can say where it lives, and a local hub keeps every app on your machine in one place: open any of them at its address, see them all in one space on the Graverse page, let an agent use each one's own tools, and find or route across all of them at once.
 

@@ -55,13 +55,19 @@ export async function open(): Promise<OpenedApp> {
     const remote = await openRemote({ app: todoApp, url: server, principal });
     return { opened: { store: remote.store } as unknown as OpenedStore<TodoSchema>, principal, brand: thingsBrand, remembers: false, presence: createBroadcastPresence(todoApp.name) };
   }
+  /*
+   * CHAT, AS THE HOST SAYS (Graview HQ feature:f-host-turns-chat-off):
+   * `?chat=off` opens the store with chat off, as a host that keeps chat
+   * off passes `chat: false`.
+   */
+  const chatOff = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("chat") === "off";
   const opened = await openStore({
     app: todoApp,
     adapter: createBrowserAdapter(),
     scope: todoApp.name,
     seed: example,
     fresh: browserStartsFresh(),
-    storeOptions: { invariantOptions: { context: { today: today() } } },
+    storeOptions: { invariantOptions: { context: { today: today() } }, ...(chatOff ? { chat: false } : {}) },
   });
   forgetFreshParam();
   return {

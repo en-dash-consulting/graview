@@ -511,6 +511,20 @@ export interface FrameOptions<S extends AnySchema = AnySchema> {
    */
   readonly support?: SupportDeclaration;
   /**
+   * CHAT, ON OR OFF (Graview HQ feature:f-host-turns-chat-off). `false` makes
+   * the store this face makes from `app` with chat off: it has no act that
+   * posts, edits or removes a message, and the face routes and offers no
+   * room, no record's thread, no Conversations, no talk on the city or the
+   * bell. A store the host hands in (`store`, `remote`) says it itself:
+   * open it with `chat: false` (`StoreOptions.chat`, `openStore`'s and
+   * `openRemote`'s `storeOptions`, `createStoreHandler`'s `chat`). Unsaid,
+   * chat is on wherever the app declares rooms or keeps a conversation. What the app keeps of its conversations with the AI is
+   * kept whenever the AI answers, chat or none — never offered as chat
+   * while it is off. A support chat (`support`) is the host's own: given, it
+   * is offered whether or not chat is on.
+   */
+  readonly chat?: boolean;
+  /**
    * WHERE THE READER'S "NOT NOW" IS KEPT, on either face: what this person
    * put out of sight in the Suggested tray (`Dismissal`), as `{ list,
    * dismiss, onChange? }` over the host's storage, beside what else it
@@ -787,7 +801,7 @@ export function useFrame<S extends AnySchema>(props: FrameOptions<S>) {
    * seat change made a fresh store from the seed, and a React host that sat
    * somebody else down lost every edit and the history with them.
    */
-  const store = useMemo(() => props.store ?? props.remote?.store ?? storeOf(app, seed), [props.store, props.remote, app, seed]);
+  const store = useMemo(() => props.store ?? props.remote?.store ?? storeOf(app, seed, props.chat === false ? { chat: false } : {}), [props.store, props.remote, app, seed, props.chat]);
   const presence = props.presence ?? props.remote?.presence;
   const told = props.hostContext?.theme;
   const followed = useHostScheme(askedScheme === "auto" && told === undefined, brand?.scheme);

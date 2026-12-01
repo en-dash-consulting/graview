@@ -1,0 +1,5 @@
+{
+  "budget": "Cloud's worker",
+  "bytes": 5000,
+  "note": "Raised with the 0.2.20 batch together (2026-12-01): the room page drawn as a chat, its message rows and look in the lazy chat chunk (#747), a host turning chat off with `chat: false` and the store's chat, rooms and talk read through `chatOn`, `roomsOn` and `talkOn` (#748), security and reliability fixes (#750), and the local hub managing its apps and finding them on this machine (#746). 5,181 more than main (4,713 over), held to 5,000 for the spread between builds. Measured at 2,996,420 B against 2,991,707 B."
+}

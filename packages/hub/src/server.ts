@@ -2,6 +2,7 @@ import { createHmac, randomBytes } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
+import { homedir } from "node:os";
 import { dirname, extname, resolve, sep } from "node:path";
 import { createMemoryAdapter, unseatedSnapshot, type AnySchema, type GraviewApp, type Principal, type Store } from "@graview/core";
 import { readSnapshot } from "@graview/core/snapshot";
@@ -27,9 +28,10 @@ import { parseAddress, type AppAddress } from "./address.js";
 import { currentCheckout, currentOf, hubPathOf, listApps, type ListedApp } from "./apps.js";
 import { stateOf, storeOf } from "./checkout.js";
 import { hubFiles } from "./home.js";
-import { registerFolder, unregister } from "./register.js";
+import { registerFolder, unregister, useFolder } from "./register.js";
 import { addressOfPath, readRegistry, realOf, type Registry } from "./registry.js";
 import { describeUniverse } from "./runtime/describe.js";
+import { folderAsked, lookAtFolder, scanForApps } from "./scan.js";
 import { findEverywhere, findEverywhereStream } from "./runtime/find.js";
 import { appCloud } from "./runtime/cloud.js";
 import { answerInApp } from "./runtime/in-app.js";
@@ -112,6 +114,12 @@ function sendHtml(res: ServerResponse, status: number, title: string, body: stri
 <style>:root{color-scheme:light dark}body{font:16px/1.5 system-ui,sans-serif;margin:0 auto;max-width:44rem;padding:1.5rem 1rem}code{font:14px ui-monospace,monospace}li{margin:.5rem 0}.said{opacity:.75}</style></head><body>${body}</body></html>`;
   res.writeHead(status, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "content-length": Buffer.byteLength(html) });
   res.end(html);
+}
+
+/** Whether a request is a browser's for a page, rather than a program's for JSON. */
+function wantsPage(req: IncomingMessage): boolean {
+  const accept = req.headers.accept ?? "";
+  return accept.includes("text/html") && !accept.includes("application/json");
 }
 
 function readJson(req: IncomingMessage): Promise<Record<string, unknown>> {
@@ -397,8 +405,48 @@ export async function startHub(options: HubOptions = {}): Promise<RunningHub | {
     if (bearer !== undefined && sameKey(bearer, key)) return true;
     const cookie = cookieOf(req, cookieName);
     if (cookie !== undefined && sameKey(cookie, cookieValue)) return true;
+    // A browser opening the bare address is told, in a page, what to run; nothing about the hub or its apps is said.
+    if ((req.method === "GET" || req.method === "HEAD") && wantsPage(req)) {
+      sendHtml(res, 401, "Graview hub", `<h1>Graview hub</h1><p>This hub answers only this machine's user, from the address that carries its key.</p><p>To open it, run this in a terminal and open the address it prints:</p><p><code>graview hub open</code></p>`);
+      return false;
+    }
     send(res, 401, { error: LOCKED });
     return false;
+  }
+
+  /** Scans running now: a few at once, each stopped when its asker goes. */
+  let scanning = 0;
+
+  /**
+   * A SCAN FOR THE GRAVIEW APPS ON THIS MACHINE, its progress streamed a line
+   * at a time to a page that asks for lines (NDJSON), and stopped the moment
+   * the asker hangs up: a page's Cancel closes the request.
+   */
+  async function scan(req: IncomingMessage, res: ServerResponse, body: Record<string, unknown>): Promise<void> {
+    if (scanning >= 2) return send(res, 429, { said: "Two scans are running already: wait for one to finish, or cancel it." });
+    const roots = Array.isArray(body["roots"]) ? (body["roots"] as unknown[]).filter((root): root is string => typeof root === "string" && root.trim() !== "").slice(0, 16).map((root) => root.slice(0, 4_000)) : undefined;
+    const depth = typeof body["depth"] === "number" && Number.isFinite(body["depth"]) ? (body["depth"] as number) : undefined;
+    const control = new AbortController();
+    res.on("close", () => control.abort());
+    const events = scanForApps({ ...(roots && roots.length > 0 ? { roots } : {}), ...(depth !== undefined ? { depth } : {}), registry: readRegistry(files.registry), signal: control.signal });
+    scanning++;
+    try {
+      if ((req.headers.accept ?? "").includes("application/x-ndjson")) {
+        res.writeHead(200, { "content-type": "application/x-ndjson", "cache-control": "no-store", "x-content-type-options": "nosniff" });
+        for await (const event of events) {
+          if (control.signal.aborted) break;
+          res.write(`${JSON.stringify(event)}\n`);
+        }
+        return void res.end();
+      }
+      const all = [];
+      for await (const event of events) all.push(event);
+      // An app found again in another checkout replaces what was said of it.
+      const apps = new Map(all.flatMap((event) => (event.type === "found" ? [[event.app.group ?? event.app.path, event.app] as const] : [])));
+      return send(res, 200, { apps: [...apps.values()], refused: all.filter((event) => event.type === "refused"), done: all.find((event) => event.type === "done") });
+    } finally {
+      scanning--;
+    }
   }
 
   async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
@@ -416,7 +464,8 @@ export async function startHub(options: HubOptions = {}): Promise<RunningHub | {
           const address = addressOfPath(readRegistry(files.registry), asked);
           return send(res, 200, { registered: address !== undefined, ...(address ? { address } : {}) });
         }
-        return send(res, 200, { apps: await listApps(readRegistry(files.registry)) });
+        // The person's home folder too, so the page can write a folder in it as ~/….
+        return send(res, 200, { apps: await listApps(readRegistry(files.registry)), home: homedir() });
       }
       if (method === "POST") {
         let body: Record<string, unknown>;
@@ -426,8 +475,11 @@ export async function startHub(options: HubOptions = {}): Promise<RunningHub | {
           return send(res, 400, { said: error instanceof Error ? error.message : String(error), registered: false });
         }
         const text = (key: string) => (typeof body[key] === "string" ? (body[key] as string) : undefined);
-        const folder = text("path");
-        if (!folder) return send(res, 400, { said: "Say which folder to register: { path }.", registered: false });
+        const said = text("path");
+        if (!said) return send(res, 400, { said: "Say which folder to register: { path }.", registered: false });
+        const asked = folderAsked(said);
+        if ("refused" in asked) return send(res, 400, { said: asked.refused, registered: false });
+        const folder = asked.path;
         const roles = Array.isArray(body["roles"]) ? (body["roles"] as unknown[]).filter((role): role is string => typeof role === "string") : undefined;
         const registered = await registerFolder(files.registry, {
           path: folder,
@@ -458,6 +510,29 @@ export async function startHub(options: HubOptions = {}): Promise<RunningHub | {
         return send(res, removed.ok ? 200 : 404, { said: removed.said, registered: false });
       }
       return send(res, 405, { said: "GET lists the apps, POST registers one, DELETE removes one." });
+    }
+
+    if (path === "/hub/look" || path === "/hub/use" || path === "/hub/scan") {
+      if (method !== "POST") return send(res, 405, { said: "This is POSTed, as JSON." });
+      let body: Record<string, unknown>;
+      try {
+        body = await readJson(req);
+      } catch (error) {
+        return send(res, 400, { said: error instanceof Error ? error.message : String(error) });
+      }
+      const said = (key: string, most = 4_000) => (typeof body[key] === "string" ? (body[key] as string).slice(0, most) : undefined);
+      if (path === "/hub/look") {
+        const look = lookAtFolder(said("path") ?? "", { registry: readRegistry(files.registry), ...(said("space", 80) ? { space: said("space", 80)! } : {}) });
+        return send(res, "refused" in look ? 404 : 200, look);
+      }
+      if (path === "/hub/use") {
+        const asked = folderAsked(said("path") ?? "");
+        if ("refused" in asked) return send(res, 400, { said: asked.refused });
+        const used = useFolder(files.registry, asked.path);
+        if (used.ok) say(used.said);
+        return send(res, used.ok ? 200 : 404, used);
+      }
+      return scan(req, res, body);
     }
 
     if (path === "/mcp") return writeFetch(res, await hubMcp(await requestOf(req, `${hubUrl}${req.url ?? "/"}`)));

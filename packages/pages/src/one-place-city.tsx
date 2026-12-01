@@ -1,4 +1,4 @@
-import { isFrameworkKind, labelOf, ONE_FACE_LAYERS, roomsOfSchema, type AnySchema, type Store } from "@graview/core";
+import { isFrameworkKind, labelOf, ONE_FACE_LAYERS, roomsOfSchema, talkOn, type AnySchema, type Store } from "@graview/core";
 import { RECORD_BOXES_ATTRIBUTE, RECORD_BOXES_MOVED, recordBoxesOf } from "@graview/core/record-boxes";
 import { EMPTY_VIEW, toUrl, withOverview, type ViewState } from "@graview/layout/view";
 import { Scene, type SceneCamera } from "@graview/react";
@@ -2457,8 +2457,9 @@ interface Talked {
  */
 function useTalkAbout(store: Store<AnySchema>, roles: readonly string[] | undefined, person: string | undefined): readonly Talked[] {
   const read = (): string => {
+    // No talk on the city where the host turned chat off (Graview HQ feature:f-host-turns-chat-off).
+    if (!talkOn(store)) return "";
     const rooms = roomsOfSchema(store.schema) ?? {};
-    if (!store.schema.tryDefinition("message")) return "";
     const counts = new Map<string, number>();
     for (const one of store.graph.nodesOfKind("message" as never) as unknown as readonly { readonly room: string; readonly about?: string; readonly removed?: boolean; readonly asker?: string; readonly shared?: string }[]) {
       if (one.removed || typeof one.about !== "string") continue;

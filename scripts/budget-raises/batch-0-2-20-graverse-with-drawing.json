@@ -1,0 +1,6 @@
+{
+  "budget": "the Graverse page with its drawing",
+  "minified": 10300,
+  "gzipped": 3850,
+  "note": "Raised with the 0.2.20 batch together (2026-12-01): the room page drawn as a chat, its message rows and look in the lazy chat chunk (#747), a host turning chat off with `chat: false` and the store's chat, rooms and talk read through `chatOn`, `roomsOn` and `talkOn` (#748), security and reliability fixes (#750), and the local hub managing its apps and finding them on this machine (#746). 17,843 / 6,153 B more than main (10,104 / 3,728 over); held to 10300 / 3850 for the spread between builds of the same tree. Measured at 625,104 / 165,728 B against 615,000 / 162,000 B."
+}

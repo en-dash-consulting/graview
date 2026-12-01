@@ -10,7 +10,7 @@ Entry points: `@graview/graverse`, `@graview/graverse/space`, `@graview/graverse
 
 ## What it is
 
-The Graverse: every app the local hub reaches, drawn as one space, found across from one box, and opened at its own page through the hub. Read and navigate; nothing here changes an app. Experimental.
+The Graverse: every app the local hub reaches, drawn as one space, found across from one box, and opened at its own page through the hub. Read and navigate; nothing here changes an app, though its last part changes which apps the hub knows. Experimental.
 
 ```sh
 graview hub start      # prints the address to open; the Graverse is the hub's own page
@@ -23,6 +23,8 @@ The `graview` tool carries this page, built, in `dist/graverse/`, and the hub se
 `mountGraverse(element)` draws the plain page: the index of spaces and apps, the search box, the matches grouped by app with every field that matched, a breadcrumb, where to start, and the detail of what is chosen, with an app's records changed lately. It is the whole page with WebGL off, and the whole page from the keyboard: Tab to an app, Enter to choose it, Tab to Open. `/` finds, and Escape steps back along the breadcrumb, then clears the search once nothing is chosen.
 
 It asks the hub three things (`hubClient`): the universe described (`POST /universe/describe`), a find read one app's answer at a time as each arrives (`POST /universe/find`, lines of JSON), and one app's cloud, its records as the seat sees them, asked live when the camera comes near (`POST /universe/cloud`). Records are never kept by the hub for the page.
+
+At the end of the index, "Apps on this machine" manages which apps the hub knows: each registered app and its checkouts, to remove one or make another current; a folder to add, looked at first so the address it lands at is said before anything is written; and "Find Graview apps on this machine", a scan whose findings arrive as it walks, each added with one press. Its body, fetched the first time it is opened, asks the hub's `/hub/apps`, `/hub/look`, `/hub/use` and `/hub/scan`; looking and scanning read manifests alone, and only adding runs an app's declaration, on the hub.
 
 Where WebGL is there (`canDrawSpace`), the page fetches its drawing, `@graview/graverse/space` (`mountSpace`), which is the only module that imports `three`. Spaces are faint grounds; an app far away is one point of light, as bright as it is recent; come near and its records gather into its kinds where its city map puts them (`cityMap` from `@graview/core/city`). At rest one label per space shows; while a search is on, every app with matches is labeled with its count.
 

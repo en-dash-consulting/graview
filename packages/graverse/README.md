@@ -2,7 +2,8 @@
 
 The Graverse: every app the local hub reaches, drawn as one space, found
 across from one box, and opened at its own page through the hub. Read and
-navigate; nothing here changes an app. Experimental.
+navigate; nothing here changes an app, though its last part changes which
+apps the hub knows. Experimental.
 
 ```sh
 graview hub start      # prints the address to open; the Graverse is the hub's own page
@@ -27,6 +28,15 @@ It asks the hub three things (`hubClient`): the universe described
 arrives (`POST /universe/find`, lines of JSON), and one app's cloud, its
 records as the seat sees them, asked live when the camera comes near
 (`POST /universe/cloud`). Records are never kept by the hub for the page.
+
+At the end of the index, "Apps on this machine" manages which apps the hub
+knows: each registered app and its checkouts, to remove one or make another
+current; a folder to add, looked at first so the address it lands at is said
+before anything is written; and "Find Graview apps on this machine", a scan
+whose findings arrive as it walks, each added with one press. Its body,
+fetched the first time it is opened, asks the hub's
+`/hub/apps`, `/hub/look`, `/hub/use` and `/hub/scan`; looking and scanning
+read manifests alone, and only adding runs an app's declaration, on the hub.
 
 Where WebGL is there (`canDrawSpace`), the page fetches its drawing,
 `@graview/graverse/space` (`mountSpace`), which is the only module that

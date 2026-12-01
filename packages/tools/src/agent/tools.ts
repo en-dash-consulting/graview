@@ -3,6 +3,7 @@ import {
   actSpelledAs,
   isBindingAct,
   isAiRoomAct,
+  isRoomAct,
   PERSON_SEAT,
   touchesSaid,
   FIELD_SIGHT,
@@ -887,6 +888,8 @@ export interface ToolDefinitionsOptions {
   readonly readOnly?: boolean;
   /** The modules this workspace has on, when the app declares modules; every one otherwise. */
   readonly enabledModules?: readonly string[];
+  /** False where the host turned chat off (`StoreOptions.chat`): no act of the app's rooms, as the store has none. */
+  readonly chat?: boolean;
   /** List `draft_view` ("draw"), or it and `keep_lens` ("keep"), as a runtime given `drafts` (with `drafts.keep`) lists them. */
   readonly drafts?: "draw" | "keep";
   /** List `subscribe`, `unsubscribe` and `list_subscriptions`, as a runtime given `subscriptions` lists them. */
@@ -921,7 +924,7 @@ export function toolDefinitions<S extends AnySchema>(
   const modules = resolveModules(app.modules, options.enabledModules);
   const nobody = keptFromEveryPerson(app.schema as AnySchema, app.policy as never, principal, modules.disabledKinds);
   const acts = every.filter(
-    (act) => !modules.disabledMutations.has(act.name) && !(act.derived !== undefined && modules.disabledKinds.has(act.derived.kind)),
+    (act) => !modules.disabledMutations.has(act.name) && !(act.derived !== undefined && modules.disabledKinds.has(act.derived.kind)) && (options.chat !== false || !isRoomAct(act.name)),
   );
   // As the store narrows: declared acts by the policy, derived ones through the acts they ride.
   const permitted = new Set([

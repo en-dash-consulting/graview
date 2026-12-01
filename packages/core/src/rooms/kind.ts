@@ -12,7 +12,7 @@ import { createSchema, type AnySchema } from "../schema/schema.js";
 import { defineNode, labelOf, withArticle } from "../schema/define-node.js";
 import type { AnyNodeDefinition } from "../schema/types.js";
 import { excerpt } from "../excerpt.js";
-import { AI_ROOM_ACTS, ASKS_ROOM, DESIGN_ROOM, EDIT_MESSAGE, FRAMEWORK_ROOMS, isFrameworkRoom, KEEP_AI_TURN, LONGEST_MESSAGE, MESSAGE_KIND, POST_MESSAGE, REMOVE_MESSAGE, ROOM_ACTS, SETTLE_AI_TURN, SHARE_CONVERSATION, type AppRooms, type MessageRecord, type RoomDeclaration } from "./shape.js";
+import { AI_ROOM_ACTS, ASKS_ROOM, chatOn, DESIGN_ROOM, EDIT_MESSAGE, FRAMEWORK_ROOMS, isFrameworkRoom, KEEP_AI_TURN, LONGEST_MESSAGE, MESSAGE_KIND, POST_MESSAGE, REMOVE_MESSAGE, ROOM_ACTS, SETTLE_AI_TURN, SHARE_CONVERSATION, type AppRooms, type ChatSwitched, type MessageRecord, type RoomDeclaration } from "./shape.js";
 
 /*
  * AN APP WITH ROOMS IS GIVEN WHAT THEY NEED, from the declaration alone
@@ -87,6 +87,12 @@ export const roomsOfSchema = (schema: AnySchema): AppRooms | undefined => {
   const definition = schema.tryDefinition(MESSAGE_KIND);
   return definition ? ROOMS_OF_KIND.get(definition) : undefined;
 };
+
+/** The app's rooms, unless its host turned chat off for this store (`chatOn`): what a page draws a room, a thread or the bell for. */
+export const roomsOn = (store: ChatSwitched & { readonly schema: AnySchema }): AppRooms | undefined => (chatOn(store) ? roomsOfSchema(store.schema) : undefined);
+
+/** Whether a page offers this store's conversations at all — the rooms' and those kept with the AI, in Conversations, on a record and on the bell: the app keeps talk, and chat is on. */
+export const talkOn = (store: ChatSwitched & { readonly schema: AnySchema }): boolean => chatOn(store) && store.schema.tryDefinition(MESSAGE_KIND) !== undefined;
 
 /** The framework's message kind, for these rooms. */
 export function messageKind(rooms: AppRooms): AnyNodeDefinition {
@@ -503,10 +509,13 @@ export function roomsPolicy(policy: Policy | undefined, rooms: AppRooms, kinds: 
 /**
  * FOLD AN APP'S ROOMS IN: its schema with the message kind, its acts with
  * the three a declared room brings and the three every app's conversations
- * with the AI need, its policy with their grant and sights. One already
- * folded, and one that declares a `message` kind of its own (which
- * `graview check` refuses where it declares rooms, `room-kind-taken`, and
- * warns of where it does not, `ai-room-kind-taken`) come back as they are.
+ * with the AI need, and its policy with their grant and sights (a host
+ * turns chat off where it opens the store, `chat: false`). One already folded, and one
+ * that declares a `message` kind of its own (which `graview check` refuses
+ * where it declares rooms, `room-kind-taken`, and warns of where it does
+ * not, `ai-room-kind-taken`) come back as they are — and a store will not
+ * open such an app over the conversations the framework already keeps for
+ * it, nor read them as the app's own records (`refuseKeptTalkTaken`).
  */
 export function withRooms<A extends GraviewApp<AnySchema>>(app: A): A {
   if (UNFOLDED.has(app) || !app.schema?.tryDefinition) return app;

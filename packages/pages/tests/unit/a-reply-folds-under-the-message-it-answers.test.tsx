@@ -134,7 +134,7 @@ describe("a room", () => {
     const page = await draw(open(), "/~rooms/household", '[data-testid="room-page"] [data-testid="composer-field"]');
     const field = page.querySelector<HTMLTextAreaElement>('[data-testid="room-page"] [data-testid="composer-field"]')!;
     expect(field.placeholder).toBe("Message Household");
-    expect(page.querySelector('[data-testid="chat-empty"]')?.textContent).toBe("No messages yet.");
+    expect(page.querySelector('[data-testid="chat-empty"]')?.textContent).toBe("No messages yet. Say the first thing in Household.");
   });
 });
 

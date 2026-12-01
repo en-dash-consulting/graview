@@ -120,6 +120,8 @@ export interface Records {
    * horizon, and the seat view judges it as one of the kind its id names.
    */
   readonly knowsAll: boolean;
+  /** Whether the log ever held a record of this kind: added, or removed behind its checkpoint. */
+  held(kind: string): boolean;
 }
 
 /** A log as `recordsOf` reads it: its ops, and, for an `OperationLog`, the seq it has reached (FR-23). */
@@ -144,6 +146,8 @@ interface Index {
   end: number;
   read: Operation[];
   readonly kinds: Map<string, string>;
+  /** How many of the records it read are of each kind. */
+  readonly counts: Map<string, number>;
   readonly creators: Map<string, string>;
   readonly entries: Entry[];
   readonly records: Records;
@@ -161,7 +165,9 @@ function indexFrom(base: number, checkpoint: Epoch | undefined): Index {
   const kinds = new Map<string, string>(Object.entries(checkpoint?.removed ?? {}));
   const creators = new Map<string, string>(Object.entries(checkpoint?.creators ?? {}));
   const knowsAll = base === 0 || checkpoint?.removed !== undefined;
-  return { base, end: base, read: [], kinds, creators, entries: [], records: { kindOf: (id) => kinds.get(id), creatorOf: (id) => creators.get(id), knowsAll } };
+  const counts = new Map<string, number>();
+  for (const kind of kinds.values()) counts.set(kind, (counts.get(kind) ?? 0) + 1);
+  return { base, end: base, read: [], kinds, counts, creators, entries: [], records: { kindOf: (id) => kinds.get(id), creatorOf: (id) => creators.get(id), knowsAll, held: (kind) => (counts.get(kind) ?? 0) > 0 } };
 }
 
 /** Reads one op into the index: the kind of each record it first adds or removes, and who first made one. */
@@ -172,6 +178,7 @@ function readInto(index: Index, op: Operation): void {
     const { id, kind } = primitive.node;
     if (!index.kinds.has(id)) {
       index.kinds.set(id, kind);
+      index.counts.set(kind, (index.counts.get(kind) ?? 0) + 1);
       index.entries.push({ seq, id, creator: false });
     }
     if (primitive.op !== "add-node" || index.creators.has(id) || op.undoes !== undefined) continue;
@@ -188,6 +195,10 @@ function readInto(index: Index, op: Operation): void {
 function cutBack(index: Index, seq: number): void {
   while (index.entries.length > 0 && index.entries.at(-1)!.seq >= seq) {
     const entry = index.entries.pop()!;
+    if (!entry.creator) {
+      const kind = index.kinds.get(entry.id);
+      if (kind !== undefined) index.counts.set(kind, (index.counts.get(kind) ?? 1) - 1);
+    }
     (entry.creator ? index.creators : index.kinds).delete(entry.id);
   }
   index.read.length = seq - index.base;
@@ -325,4 +336,18 @@ export function sees(
       ? graph.out(node.id, sight.via).some(mine) || graph.in(node.id, sight.via).some(mine)
       : mine(node) || graph.out(node.id).some(mine) || graph.in(node.id).some(mine) || records?.creatorOf(node.id) === me;
   });
+}
+
+/**
+ * WHETHER A SEAT'S SIGHT KEEPS A FIELD OF A KIND ON EVERY RECORD: no sight
+ * that may show it a record of the kind shows the field. A condition on such
+ * a field is a condition on a field the kind does not have, for that seat.
+ */
+export function keptOnEveryRecord(policy: Policy | undefined, principal: Principal, kind: string, field: string): boolean {
+  const sees = policy?.sees ?? [];
+  if (sees.length === 0 || isSystem(principal)) return false;
+  const acting = actingAs(principal);
+  const showing = sees.filter((sight) => sight.kinds.includes(kind) && grantsTo(sight, acting));
+  if (showing.length === 0) return false;
+  return !showing.some((sight) => (sight.fields === undefined || sight.fields.includes(field)) && !(sight.hide ?? []).includes(field));
 }

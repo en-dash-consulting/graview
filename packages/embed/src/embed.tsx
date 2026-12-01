@@ -1059,7 +1059,7 @@ function swapped<S extends AnySchema>({ path: _path, stop: _stop, ...options }: 
  * render is synchronous, so what comes back is already on the page.
  */
 export function mount<S extends AnySchema>(element: HTMLElement, options: EmbedOptions<S>): EmbedHandle {
-  let store: Store<AnySchema> = (options.store ?? options.remote?.store ?? storeOf(options.app, options.seed)) as never;
+  let store: Store<AnySchema> = (options.store ?? options.remote?.store ?? storeOf(options.app, options.seed, options.chat === false ? { chat: false } : {})) as never;
   const board = options.notices ?? createNoticeBoard();
   // This mount's own way to the timeline (Roadmap f-host-opens-history): closed with it.
   const historyDoor = createHistoryDoor();
