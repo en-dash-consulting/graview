@@ -43,7 +43,7 @@ with no shared history is refused, unless `--same-app` says it is a copy.
 
 `graview hub scan [<folder>…]`, and "Find Graview apps on this machine" on
 the hub's page, walk the folders named (the home folder unless named), six
-folders deep unless told, past `node_modules`, hidden folders, `Library` and
+folders deep unless told, past `node_modules`, hidden folders, the Library folder and
 build output, never following a link or leaving the disk it started on, and
 stop at a time limit, at a count of folders, or when canceled. A folder is
 an app when its `package.json` names a `graview` entry, or depends on
