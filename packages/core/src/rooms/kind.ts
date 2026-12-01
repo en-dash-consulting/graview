@@ -178,7 +178,7 @@ function messageNamed(ctx: MutationContext<AnySchema>, id: string): MessageRecor
 
 /** Whether a message is the acting seat's own: its author is the seat, or the person the seat acts as. */
 const ownMessage = (ctx: MutationContext<AnySchema>, message: MessageRecord): boolean =>
-  (ctx.by?.id !== undefined && message.author === ctx.by.id) || (ctx.me !== undefined && message.author === ctx.me);
+  (ctx.by?.id !== undefined && message.author === ctx.by.id) || (ctx.by?.kind !== "agent" && ctx.me !== undefined && message.author === ctx.me) || (ctx.by?.kind === "agent" && message.author === authorOf(ctx));
 
 /** A body as it is kept: trimmed at its ends, never empty, never longer than a message is. */
 function bodyOf(body: string): string {
@@ -189,7 +189,7 @@ function bodyOf(body: string): string {
 }
 
 /** Whether a seat is a visitor: somebody who never joined the app, or an agent acting for one. */
-const isVisitorSeat = (by: ActingSeat | undefined): boolean => by?.kind === "visitor";
+const isVisitorSeat = (by: ActingSeat | undefined): boolean => by?.visitor === true || by?.kind === "visitor";
 
 /** What a message said to the owners is: a request or a report, never talk. */
 const toOwnersIntent = (intent: Intent): Intent => (intent === "report" ? "report" : "request");
@@ -197,7 +197,12 @@ const toOwnersIntent = (intent: Intent): Intent => (intent === "report" ? "repor
 /** Who a message is by: the acting seat as itself — an agent by its own id, or its name, never as the person it acts for. */
 function authorOf(ctx: MutationContext<AnySchema>): string {
   const by = ctx.by;
-  if (by?.kind === "agent") return by.id ?? (by.name ? `agent:${by.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "agent"}` : "agent");
+  if (by?.kind === "agent") {
+    if (by.id !== undefined) return by.id;
+    // An agent with no id of its own is itself for the person it acts for: two people's agents of one name are two authors.
+    const name = (by.name ?? "agent").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "agent";
+    return `agent:${name}${by.person?.id !== undefined ? `@${by.person.id}` : ""}`;
+  }
   return by?.id ?? ctx.me ?? by?.kind ?? "someone";
 }
 

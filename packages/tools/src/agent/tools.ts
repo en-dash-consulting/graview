@@ -4,7 +4,7 @@ import {
   isBindingAct,
   isAiRoomAct,
   isRoomAct,
-  withTalk,
+  talkedParts,
   type TalkSwitch,
   PERSON_SEAT,
   touchesSaid,
@@ -920,7 +920,7 @@ export function toolDefinitions<S extends AnySchema>(
   options: ToolDefinitionsOptions = {},
 ): { readonly definitions: readonly ToolDefinition[]; readonly hash: string } {
   // The host's rooms folded in, as the store it opens with them has them (Graview HQ feature:f-talk-to-the-app).
-  const app = options.talk ? (withTalk(given as never, options.talk) as unknown as typeof given) : given;
+  const app = options.talk ? { ...given, ...talkedParts({ schema: given.schema as AnySchema, mutations: given.mutations as never, policy: given.policy, talk: options.talk }) } as unknown as typeof given : given;
   // A name the framework keeps for an act of its own is never an app's, as the store keeps it (`binding-act-taken`).
   // Neither the host's binding acts nor what keeps a conversation with the AI is an agent's tool (feature:f-conversations-in-the-graph).
   const declared = ((app.mutations ?? []) as unknown as readonly AnyMutationDefinition[]).filter((act) => !isBindingAct(act.name) && !isAiRoomAct(act.name));

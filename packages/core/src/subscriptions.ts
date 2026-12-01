@@ -31,7 +31,7 @@
  */
 import { MESSAGE_KIND } from "./rooms/shape.js";
 import { mentionablesOf, mentionsIn } from "./rooms/read.js";
-import { mentionsOnIn } from "./rooms/kind.js";
+import { mentionsOnIn, roomsOfSchema } from "./rooms/kind.js";
 import { parseExpr, type Expr } from "./document/expr/parse.js";
 import { evaluateExpr, ExprEvalError, type KindShape } from "./document/expr/evaluate.js";
 import { shapesOfSchema } from "./document/rules.js";
@@ -610,11 +610,13 @@ function matchOne(store: Store<AnySchema>, seen: Store<AnySchema>, subscription:
     }
     case "requested": {
       // A message the subscriber may read that is a request or a report now and was not before (Graview HQ feature:f-talk-to-the-app).
+      // Said in a room to the owners: talk elsewhere that reads like a request is not sent to them.
+      const owners = roomsOfSchema(store.schema) ?? {};
       const asked = (intent: unknown): boolean => intent === "request" || intent === "report";
       const sent = touched.filter((id) => {
         if (kindOf(id) !== MESSAGE_KIND) return false;
-        const now = seen.graph.getNode(id) as unknown as { readonly intent?: string; readonly removed?: boolean } | undefined;
-        if (!now || now.removed || !asked(now.intent)) return false;
+        const now = seen.graph.getNode(id) as unknown as { readonly intent?: string; readonly room?: string; readonly removed?: boolean } | undefined;
+        if (!now || now.removed || !asked(now.intent) || owners[now.room ?? ""]?.to !== "owners") return false;
         const before = nodeBefore(nodeAfter(store, id, last), id, primitives) as { readonly intent?: string } | undefined;
         return !before || !asked(before.intent);
       });

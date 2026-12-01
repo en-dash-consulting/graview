@@ -16,7 +16,7 @@ export interface IntentContext {
 /** A host's guess, asked before the app's own: a model's, say. Undefined, or anything not an intent, leaves it to the app. */
 export type IntentGuesser = (text: string, context: IntentContext) => Intent | undefined | Promise<Intent | undefined>;
 
-const REPORT = /\b(bug|broken|breaks|crash(?:es|ed)?|error|wrong|fails?|failed|doesn'?t work|does not work|doesn'?t|does not|won'?t|can'?t|cannot|not working|nothing happens|does nothing)\b/i;
+const REPORT = /\b(bug|broken|breaks|crash(?:es|ed)?|error|fails?|failed|doesn'?t|does not|not working|nothing happens|does nothing)\b/i;
 const REQUEST = /(^|\s)@owners?\b|\bplease (add|make|let|give|allow|change|remove|create)\b|\bcould (you|the owners?) (add|make|let|give|allow)\b/i;
 const CHANGE = /\b(can|could|should) (we|the app|this app|it) (have|add|show|get|be|look|use|let)\b|\bi wish (this|the app|it)\b|\bit would be (nice|great|good|better) (if|to)\b|\bwhat if (we|the app|this)\b|\b(add|need) a (field|column|kind|view|page|choice)\b/i;
 const QUESTION_START = /^(who|what|when|where|which|why|how|is|are|was|were|do|does|did|can|could|should|will|would|has|have)\b/i;

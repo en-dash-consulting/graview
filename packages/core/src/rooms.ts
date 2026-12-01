@@ -29,7 +29,7 @@ export type { IntentContext, IntentGuesser } from "./rooms/intent.js";
 export { touchesIn } from "./rooms/touches.js";
 export { threadTouchpoints, threadsTouching, touchpointsOf } from "./rooms/touchpoints.js";
 export type { TalkStore, ThreadTouch, Touchpoints, TouchKind } from "./rooms/touchpoints.js";
-export { COMMENTS_ROOM, EVERYONE_ROOM, OWNERS_ROOM, STANDARD_ROOMS, talkedParts, talkOptionsOf, talkRooms } from "./rooms/talk.js";
+export { COMMENTS_ROOM, EVERYONE_ROOM, OWNERS_ROOM, STANDARD_ROOMS, talkOptionsOf, talkRooms } from "./rooms/talk.js";
 export type { TalkOptions, TalkSettings, TalkSwitch } from "./rooms/talk-shape.js";
 export { AI_ROOM_ACTS, ASKS_ROOM, DESIGN_ROOM, FRAMEWORK_ROOMS, frameworkRoomTitle, isFrameworkRoom, KEEP_AI_TURN, SETTLE_AI_TURN, SHARE_CONVERSATION } from "./rooms/shape.js";
 export type { AiDoor, ConversationShare, FrameworkRoom } from "./rooms/shape.js";
@@ -37,7 +37,7 @@ export { EDIT_MESSAGE, LONGEST_MESSAGE, LONGEST_ROOM_TITLE, MESSAGE_KIND, MOST_R
 export type { AppRooms, MessageRecord, RoomDeclaration } from "./rooms/shape.js";
 export { isKeptTalk, keptTalkIn, KEPT_TALK_TAKEN } from "./rooms/held.js";
 export { aiRoomActs, foldedAppOfSchema, foldRooms, editorRolesOf, frameworkRoomSights, isPlaceless, messageKind, roomActs, roomSights, isRoomsOwn, roomsFolded, roomsPolicy, ROOMS_GRANT, unfoldedApp, withoutTalk, withRooms, mentionsOnIn } from "./rooms/kind.js";
-export { allMessages, appRooms, conversationsOf, hasRooms, mayEdit, mayPostIn, mayReadAiTurn, mayReadRoom, mayRemove, mentionablesOf, mentionsIn, messagesIn, readUpToOf, roomsOf, roomWords, talkAbout, threadKey, threadOf, threadRootOf, threadsIn, threadsOf, unreadFor } from "./rooms/read.js";
+export { allMessages, appRooms, conversationsOf, hasRooms, isVisitorPrincipal, mayEdit, mayPostIn, mayReadToOwners, talkSeenBy, mayReadAiTurn, mayReadRoom, mayRemove, mentionablesOf, mentionsIn, messagesIn, readUpToOf, roomsOf, roomWords, talkAbout, threadKey, threadOf, threadRootOf, threadsIn, threadsOf, unreadFor } from "./rooms/read.js";
 export type { Conversation, ConversationsOptions, Mentionable, MessageThread, ReadUpTo, ResolvedRoom, Unread } from "./rooms/read.js";
 export { appRoomFindings, documentRoomFindings, roomFindings, roomWorldOfApp } from "./rooms/findings.js";
 export type { RoomActsOptions } from "./rooms/kind.js";

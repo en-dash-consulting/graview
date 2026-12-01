@@ -66,6 +66,7 @@ describe("the app's own guess at what a message is", () => {
     ["The map is broken on my phone", "report"],
     ["@Sam did you see this one?", "discussion"],
     ["Nice find today", "discussion"],
+    ["I can't make Tuesday", "discussion"],
   ] as const)("reads %j as %s", (text, intent) => {
     expect(guessIntent(text, { acts })).toBe(intent);
   });
@@ -107,12 +108,15 @@ describe("a message's intent", () => {
     const told: SubscriptionMatch[] = [];
     const stop = watchSubscriptions(store, { subscriptions, onSubscriptionMatch: (match) => void told.push(match), typingQuietMs: 0 });
     post(store, sam, { room: "everyone", body: "Nice find" });
+    // Talk elsewhere that reads like a request is not sent to the owners.
+    post(store, sam, { room: "everyone", body: "This button does nothing" });
     expect(told).toHaveLength(0);
     post(store, sam, { room: "owners", body: "The map does not load" });
     expect(told).toHaveLength(1);
     expect(told[0]!.records.map((one) => one.kind)).toEqual(["message"]);
-    store.apply({ name: "set-message-intent", args: { id: last(store, "everyone").id, intent: "request" } }, { author: sam });
-    expect(told).toHaveLength(2);
+    // A report switched to a request was sent already: the owners are not told twice.
+    store.apply({ name: "set-message-intent", args: { id: last(store, "owners").id, intent: "request" } }, { author: sam });
+    expect(told).toHaveLength(1);
     stop();
   });
 });
@@ -161,6 +165,8 @@ describe("touchpoints", () => {
     expect(touchpointsOf(said, store, gus).all).toEqual(["rex"]);
     expect(threadsTouching(store, "hidden", gus)).toEqual([]);
     expect(threadsTouching(store, "hidden", sam)).toHaveLength(1);
+    // Handed a seat but no way to serve it, nothing at all.
+    expect(touchpointsOf(said, { graph: store.graph, schema: store.schema }, sam).all).toEqual([]);
   });
 });
 
@@ -174,5 +180,8 @@ describe("an agent", () => {
     post(store, ai, { room: "everyone", body: "Sam asked me to say hello" });
     expect(last(store, "everyone").author).not.toBe("user:sam");
     expect(last(store, "everyone").authorKind).toBe("agent");
+    // And its own to edit, never Sam's.
+    store.apply({ name: "edit-message", args: { id: last(store, "everyone").id, body: "Sam asked me to say hi" } }, { author: ai });
+    expect(() => store.apply({ name: "edit-message", args: { id: last(store, "everyone").id, body: "mine" } }, { author: sam })).toThrow();
   });
 });

@@ -33,8 +33,9 @@ export type SubscriptionWhen =
   | { readonly on: "mentioned" }
   /**
    * A request or a problem report is sent to the app's owners (Graview HQ
-   * feature:f-talk-to-the-app): a message whose `intent` is `request` or
-   * `report` is said, or switched to one, where the subscriber may read it.
+   * feature:f-talk-to-the-app): a message in a room to the owners
+   * (`to: "owners"`) whose `intent` is `request` or `report` is said, or
+   * switched to one, where the subscriber may read it.
    * A host subscribes its owners to this; the framework does not know who
    * they are.
    */

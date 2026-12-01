@@ -2,6 +2,7 @@ import { isPlaceless } from "./rooms/kind.js";
 import { isAiRoomAct, isRoomAct } from "./rooms/shape.js";
 import { refuseKeptTalkTaken } from "./rooms/held.js";
 import { talkedParts, talkOptionsOf } from "./rooms/talk.js";
+import { talkOfSchema } from "./rooms/kind.js";
 import type { TalkOptions, TalkSwitch } from "./rooms/talk-shape.js";
 import { judgedOnTouches } from "./graph/touched.js";
 import { everBound, hidesFrom, readingOf, seatLens, seenBy, seesEveryRecord, seesId, toldTouches, type SeenOptions } from "./seen.js";
@@ -746,7 +747,8 @@ export class Store<S extends AnySchema> {
   constructor(handed: StoreOptions<S>) {
     // The host's rooms folded in where it supplied talk (Graview HQ feature:f-talk-to-the-app): the schema, acts and policy of `withTalk`.
     const options = talkedParts(handed as never) as StoreOptions<S>;
-    this.talk = talkOptionsOf(handed.talk);
+    // Said to the page only where the rooms were folded in: a schema no fold made has none to offer.
+    this.talk = talkOfSchema(options.schema) !== undefined ? talkOptionsOf(handed.talk) : undefined;
     this.pastEvery = Math.max(1, options.pastEvery ?? 64);
     this.past = options.past;
     this.schema = options.schema;

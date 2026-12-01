@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { createSchema, declareInstallation, roomsOfSchema, threadRoomsFor, withTalk, defineApp, defineMutation, defineNode, Store, z, type AnySchema, type GraviewApp, type Principal } from "../../src/index.js";
+import { createSchema, declareInstallation, roomsOfSchema, talkOfSchema, threadRoomsFor, withTalk, defineApp, defineMutation, defineNode, Store, z, type AnySchema, type GraviewApp, type Principal } from "../../src/index.js";
 import { toDocument } from "../../src/document/index.js";
 import { checkApp } from "../../src/check.js";
-import { messagesIn, roomsOf, STANDARD_ROOMS, talkRooms } from "../../src/rooms.js";
+import { editorRolesOf, isVisitorPrincipal, mayPostIn, messagesIn, roomsOf, STANDARD_ROOMS, talkRooms, talkSeenBy } from "../../src/rooms.js";
 
 /*
  * A HOST SUPPLIES THE STANDARD ROOMS WITH ONE SWITCH (Graview HQ
@@ -158,5 +158,47 @@ describe("visitors", () => {
     expect(() => post(store, stranger, { room: "comments", about: "task:van", body: "hi" })).toThrow();
     post(store, stranger, { room: "owners", body: "The map does not load" });
     expect(messagesIn(store.seenBy(nora).graph as never, "owners").map((one) => one.intent)).toEqual(["report"]);
+  });
+
+  it("include the shared signed-out seat and an agent acting for a visitor", () => {
+    const store = open(plain(), { talk: { visitors: "limited" } });
+    const signedOut: Principal = { kind: "human", id: "anonymous", name: "Anyone", roles: ["member"], shared: true };
+    const forStranger: Principal = { kind: "agent", id: "agent:x", name: "X", roles: [], onBehalfOf: stranger };
+    expect(() => post(store, signedOut, { room: "everyone", body: "hi" })).toThrow(/visitor/);
+    expect(() => post(store, forStranger, { room: "everyone", body: "hi" })).toThrow(/visitor/);
+    expect(isVisitorPrincipal(signedOut) && isVisitorPrincipal(forStranger) && !isVisitorPrincipal(sam)).toBe(true);
+    const owners = roomsOfSchema(store.schema)!["owners"]!;
+    expect(mayPostIn(owners, [], talkOfSchema(store.schema))).toBe(true);
+    expect(mayPostIn(roomsOfSchema(store.schema)!["everyone"]!, [], talkOfSchema(store.schema))).toBe(false);
+  });
+});
+
+describe("a page handed the whole graph", () => {
+  it("shows a conversation with the owners only to whoever began it and the owners", () => {
+    const store = open(plain(), { talk: true });
+    post(store, sam, { room: "owners", body: "Please add a plate field" });
+    const rooms = roomsOfSchema(store.schema);
+    const editors = editorRolesOf(store.policy);
+    expect(messagesIn(talkSeenBy(store.graph, rooms, sam, editors) as never, "owners")).toHaveLength(1);
+    expect(messagesIn(talkSeenBy(store.graph, rooms, nora, editors) as never, "owners")).toHaveLength(1);
+    expect(messagesIn(talkSeenBy(store.graph, rooms, ada, editors) as never, "owners")).toHaveLength(0);
+  });
+
+  it("is not told of talk by a store whose schema no fold made", () => {
+    const bare = new Store<AnySchema>({ schema: createSchema([task]), talk: true });
+    expect(bare.talk).toBeUndefined();
+  });
+});
+
+describe("a host that folds the rooms in itself", () => {
+  it("still tells the page, and a page lookup of another's conversation with the owners finds nothing", () => {
+    const talked = withTalk(plain(), true);
+    const store = open(talked, { talk: true });
+    expect(store.talk).toEqual({});
+    post(store, sam, { room: "owners", body: "Please add a plate field" });
+    const id = messagesIn(store.graph as never, "owners")[0]!.id;
+    const editors = editorRolesOf(store.policy);
+    expect(talkSeenBy(store.graph, roomsOfSchema(store.schema), ada, editors).getNode(id)).toBeUndefined();
+    expect(talkSeenBy(store.graph, roomsOfSchema(store.schema), sam, editors).getNode(id)).toBeDefined();
   });
 });

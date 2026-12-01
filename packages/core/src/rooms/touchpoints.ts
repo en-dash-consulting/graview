@@ -41,7 +41,9 @@ export interface TalkStore {
 }
 
 /** The store as a seat is served it; the store itself with no seat. */
-const viewOf = (store: TalkStore, seat: Principal | undefined): GraphLike => (seat && store.seenBy ? store.seenBy(seat).graph : store.graph);
+const NOTHING: GraphLike = { getNode: () => undefined, nodesOfKind: () => [] };
+/** Handed a seat but no way to serve it, nothing: a seat is never told what its sight was not asked of. */
+const viewOf = (store: TalkStore, seat: Principal | undefined): GraphLike => (seat ? (store.seenBy ? store.seenBy(seat).graph : NOTHING) : store.graph);
 
 /** The records each batch changed, from the log, kept per log for as long as the log does not grow. */
 const BATCHES = new WeakMap<object, { readonly length: number; readonly byBatch: ReadonlyMap<string, readonly string[]> }>();

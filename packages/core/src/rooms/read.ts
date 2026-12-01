@@ -2,6 +2,8 @@ import type { GraviewApp } from "../app.js";
 import { labelOf } from "../schema/define-node.js";
 import type { AnySchema } from "../schema/schema.js";
 import { unfoldedApp } from "./kind.js";
+import type { Principal } from "../permissions/types.js";
+import type { TalkSettings } from "./talk-shape.js";
 import { isFrameworkRoom, MESSAGE_KIND, roomKey, type AppRooms, type MessageRecord, type RoomDeclaration } from "./shape.js";
 
 /*
@@ -37,10 +39,57 @@ export const threadOf = (app: Pick<GraviewApp<AnySchema>, "rooms">, record: { re
 /** Whether a seat holding these roles may read a room, by what the room says (its sight says it again, on the store). */
 export const mayReadRoom = (room: RoomDeclaration, roles: readonly string[] | undefined): boolean => room.read === undefined || (roles ?? []).some((role) => room.read!.includes(role));
 
-/** Whether a seat holding these roles may post in a room: its `post`, else its `read`, else anybody. */
-export function mayPostIn(room: RoomDeclaration, roles: readonly string[] | undefined): boolean {
+/**
+ * Whether a seat holding these roles may post in a room: its `post`, else
+ * its `read`, else anybody. A visitor where the host supplied talk
+ * (`asVisitor`, the host's `talkOfSchema`) only in a room to the owners, and
+ * only where the host lets visitors in (Graview HQ feature:f-talk-to-the-app).
+ */
+export function mayPostIn(room: RoomDeclaration, roles: readonly string[] | undefined, asVisitor?: TalkSettings): boolean {
+  if (asVisitor) return asVisitor.visitors === "limited" && room.to === "owners";
   const allowed = room.post ?? room.read;
   return allowed === undefined || (roles ?? []).some((role) => allowed.includes(role));
+}
+
+/** Whether a seat is somebody who never joined the app: a visitor, the shared signed-out seat, or an agent acting for either. */
+export const isVisitorPrincipal = (seat: Principal | undefined): boolean =>
+  seat !== undefined && (seat.kind === "visitor" || seat.shared === true || seat.onBehalfOf?.kind === "visitor" || seat.onBehalfOf?.shared === true);
+
+/**
+ * Whether a reader is shown a message of a room to the owners (`to:
+ * "owners"`): whoever began its conversation, or one of the app's editors
+ * (`editorRolesOf`). Its store's sight says it again; this holds the same on
+ * a page handed the whole graph. A message of any other room is shown.
+ */
+export function mayReadToOwners(room: RoomDeclaration | undefined, message: Pick<MessageRecord, "asker">, reader: { readonly id?: string | undefined; readonly roles?: readonly string[] | undefined }, editors: readonly string[] | "*"): boolean {
+  if (room?.to !== "owners") return true;
+  if (reader.id !== undefined && message.asker === reader.id) return true;
+  return editors === "*" || (reader.roles ?? []).some((role) => editors.includes(role));
+}
+
+/**
+ * A GRAPH'S TALK AS A READER IS SHOWN IT: the graph with the messages of a
+ * room to the owners left out where the reader neither began their
+ * conversation nor is one of the app's editors (`mayReadToOwners`). Every
+ * other record, and every other room's messages, as handed.
+ */
+export function talkSeenBy<G extends { nodesOfKind(kind: string): readonly unknown[] }>(graph: G, rooms: AppRooms | undefined, reader: { readonly id?: string | undefined; readonly roles?: readonly string[] | undefined }, editors: readonly string[] | "*"): G {
+  const owners = Object.entries(rooms ?? {}).filter(([, room]) => room.to === "owners");
+  if (owners.length === 0) return graph;
+  const shown = (message: MessageRecord) => mayReadToOwners(rooms?.[message.room], message, reader, editors);
+  return new Proxy(graph, {
+    get(target, key, receiver) {
+      if (key === "nodesOfKind") return (kind: string) => (kind === MESSAGE_KIND ? (target.nodesOfKind(kind) as MessageRecord[]).filter(shown) : target.nodesOfKind(kind));
+      if (key === "getNode" && typeof (target as { getNode?: unknown }).getNode === "function") {
+        return (id: string) => {
+          const node = (target as unknown as { getNode(id: string): unknown }).getNode(id) as MessageRecord | undefined;
+          return node && node.kind === MESSAGE_KIND && !shown(node) ? undefined : node;
+        };
+      }
+      const value = Reflect.get(target, key, receiver) as unknown;
+      return typeof value === "function" ? (value as (...args: unknown[]) => unknown).bind(target) : value;
+    },
+  });
 }
 
 /** Whether a seat may remove a message: its own, or anybody's for a role the room lets moderate. */

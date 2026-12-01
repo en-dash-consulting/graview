@@ -1,5 +1,5 @@
-import { excerpt, labelOf, recordPath, roomsOfSchema, threadRoomsFor, type AnySchema, type MessageRecord, type Principal, type Store } from "@graview/core";
-import { allMessages, conversationsOf, frameworkRoomTitle, mayPostIn, mayReadAiTurn, mayReadRoom, mentionablesOf, messagesIn, roomKey, roomsOf, roomWords, threadKey, threadsIn, LONGEST_MESSAGE, type ResolvedRoom } from "@graview/core/rooms";
+import { excerpt, labelOf, recordPath, roomsOfSchema, talkOfSchema, threadRoomsFor, type AnySchema, type MessageRecord, type Principal, type Store } from "@graview/core";
+import { allMessages, conversationsOf, editorRolesOf, frameworkRoomTitle, isVisitorPrincipal, mayPostIn, mayReadToOwners, talkSeenBy, mayReadAiTurn, mayReadRoom, mentionablesOf, messagesIn, roomKey, roomsOf, roomWords, threadKey, threadsIn, LONGEST_MESSAGE, type ResolvedRoom } from "@graview/core/rooms";
 import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { CHAT_CSS, NARROW } from "./chat-look.js";
 import { authorWords, Avatar, quoted, CloseIcon, continues, dayOf, dayWords, DownIcon, MessageRow, momentWords, nameOf, SendIcon, sends, timeWords, useGrows, type MessageActs } from "./chat-message.js";
@@ -30,6 +30,9 @@ function roomsHere(store: Store<AnySchema>): readonly ResolvedRoom[] {
   return rooms ? roomsOf({ rooms }) : [];
 }
 
+/** What the host lets a visitor say, where the reader is one and the host supplied talk (Graview HQ feature:f-talk-to-the-app); undefined for anybody else. */
+const visitorTalk = (context: PageContext<AnySchema>) => (isVisitorPrincipal(context.principal) ? talkOfSchema(context.store.schema) : undefined);
+
 /** A page of talk takes the column's whole measure, however little has been said: the field to write in is never a sliver. */
 const FULL: CSSProperties = { width: "100%", boxSizing: "border-box" };
 
@@ -45,8 +48,13 @@ function useRoom(context: PageContext<AnySchema>, room: string, about: string | 
   const tick = useStoreTick(context.store);
   const store = context.store;
   const me = context.principal?.id;
-  // A conversation with the AI is its asker's until it is shared, whatever store the page was handed.
-  const messages = useMemo(() => messagesIn(store.graph as never, room, about).filter((one) => mayReadAiTurn(one, me)), [store, tick, room, about, me]);
+  const roles = context.principal?.roles;
+  // A conversation with the AI is its asker's until it is shared, and one with the owners its asker's and theirs (Graview HQ feature:f-talk-to-the-app), whatever store the page was handed.
+  const messages = useMemo(() => {
+    const declared = roomsOfSchema(store.schema)?.[room];
+    const editors = declared?.to === "owners" ? editorRolesOf(store.policy) : "*";
+    return messagesIn(store.graph as never, room, about).filter((one) => mayReadAiTurn(one, me) && mayReadToOwners(declared, one, { id: me, roles }, editors));
+  }, [store, tick, room, about, me, roles]);
   const people = useMemo(() => mentionablesOf(store.graph as never, store.schema), [store, tick]);
   return { messages, people };
 }
@@ -114,7 +122,7 @@ export function ChatLog({ context, room, about, label, fill, empty, readOnly }: 
   const [below, setBelow] = useState(0);
   const [away, setAway] = useState(false);
   const threads = useMemo(() => threadsIn(messages), [messages]);
-  const posts = !readOnly && mayPostIn(room, principal.roles);
+  const posts = !readOnly && mayPostIn(room, principal.roles, visitorTalk(context));
   const key = roomKey(room.id, about);
   const lastRoot = threads.at(-1)?.root;
   const total = messages.length;
@@ -377,7 +385,7 @@ export function Composer({ context, room, about, label, placeholder, replyTo, fo
     // Each ask a number of its own: asked again, the keyboard goes there again.
   }, [focus]);
   useGrows(area, text);
-  if (!mayPostIn(room, principal.roles)) {
+  if (!mayPostIn(room, principal.roles, visitorTalk(context))) {
     const who = room.post ?? room.read ?? [];
     return (
       <p data-testid="composer-closed" style={{ ...quiet, margin: 0, ...style }}>
@@ -706,7 +714,7 @@ export function ConversationsPage({ context }: { readonly context: PageContext<A
   const store = context.store;
   const rooms = roomsHere(store);
   const people = useMemo(() => mentionablesOf(store.graph as never, store.schema), [store, tick]);
-  const list = conversationsOf(store.graph as never, { rooms, ...(principal.id !== undefined ? { person: principal.id } : {}), ...(principal.roles ? { roles: principal.roles } : {}), readUpTo: reads, people, titleOf: frameworkRoomTitle });
+  const list = conversationsOf(talkSeenBy(store.graph, roomsOfSchema(store.schema), principal, editorRolesOf(store.policy)) as never, { rooms, ...(principal.id !== undefined ? { person: principal.id } : {}), ...(principal.roles ? { roles: principal.roles } : {}), readUpTo: reads, people, titleOf: frameworkRoomTitle });
   useEffect(() => {
     if (typeof document !== "undefined") document.title = `Conversations · ${context.brand?.name ?? "Graview"}`;
   }, []);

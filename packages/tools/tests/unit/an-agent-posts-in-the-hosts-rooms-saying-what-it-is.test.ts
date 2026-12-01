@@ -29,3 +29,12 @@ describe("an agent's tools where the host supplies talk", () => {
     expect(toolDefinitions(app as never, bot, { talk: true, chat: false }).definitions.some((one) => /post.message/.test(one.name))).toBe(false);
   });
 });
+
+describe("an app with rooms of its own", () => {
+  it("lists them beside the host's in post-message", () => {
+    const own = defineApp({ name: "dinos", schema: createSchema([creature]), mutations: [markSeen] as never, rooms: { dig: { title: "Dig site" } } });
+    const tool = toolDefinitions(own as never, bot, { talk: true }).definitions.find((one) => /post.message/.test(one.name));
+    expect(JSON.stringify(tool)).toContain('"dig"');
+    expect(JSON.stringify(tool)).toContain('"owners"');
+  });
+});

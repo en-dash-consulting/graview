@@ -541,7 +541,7 @@ export type { AppRooms, Intent, MessageRecord, RoomDeclaration } from "./rooms/s
 // The one switch a host turns talk on with (Graview HQ feature:f-talk-to-the-app): its shape here, the rooms and the reading on `@graview/core/rooms`.
 export type { TalkOptions, TalkSwitch } from "./rooms/talk-shape.js";
 export { talkOfSchema } from "./rooms/kind.js";
-export { withTalk } from "./rooms/talk.js";
+export { talkedParts, withTalk } from "./rooms/talk.js";
 export { threadRoomsFor } from "./rooms/shape.js";
 export type { ActingSeat } from "./mutations/types.js";
 // What a page reads a store's rooms from, before it fetches `@graview/core/rooms` to draw one; and keeping the last few things its person could not do, for their own support thread.
