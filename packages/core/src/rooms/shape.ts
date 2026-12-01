@@ -33,7 +33,12 @@ export interface RoomDeclaration {
   readonly title: string;
   /** A sentence under the title: what the room is for. */
   readonly description?: string;
-  /** A thread on each record of this kind, rather than one room for the whole app. */
+  /**
+   * A thread on each record of this kind, rather than one room for the whole
+   * app. `"*"`: a thread on any record of a kind that has no thread of its
+   * own (`threadRoomsFor`) — what the host's standard set brings
+   * (`talk`, Graview HQ feature:f-talk-to-the-app).
+   */
   readonly about?: string;
   /** The roles that may read it. Unsaid, whoever may see the app (or the record, for a thread). */
   readonly read?: readonly string[];
@@ -43,6 +48,27 @@ export interface RoomDeclaration {
   readonly moderate?: readonly string[];
   /** Whether `@Name` in a message tells that person. On unless false. */
   readonly mentions?: boolean;
+  /**
+   * TO THE OWNERS (Graview HQ feature:f-talk-to-the-app): each conversation
+   * begun here is seen by whoever began it and by the app's editors (the
+   * roles a grant of every act names), nobody else. A request or a report
+   * is said here.
+   */
+  readonly to?: "owners";
+}
+
+/** A thread on any record (`RoomDeclaration.about`): of every kind that has no thread of its own. */
+export const ANY_RECORD = "*";
+
+/**
+ * THE THREADS A RECORD OF A KIND HAS, by room id: each room declared about
+ * the kind; where there is none, each about any record (`"*"`). One rule,
+ * so a declared thread is never doubled by the host's standard one.
+ */
+export function threadRoomsFor(rooms: AppRooms | undefined, kind: string | undefined): readonly string[] {
+  if (!rooms || kind === undefined || kind === MESSAGE_KIND) return [];
+  const own = Object.keys(rooms).filter((id) => rooms[id]!.about === kind);
+  return own.length > 0 ? own : Object.keys(rooms).filter((id) => rooms[id]!.about === ANY_RECORD);
 }
 
 /** An app's rooms, by address word. */
@@ -56,6 +82,8 @@ export const POST_MESSAGE = "post-message";
 export const EDIT_MESSAGE = "edit-message";
 export const REMOVE_MESSAGE = "remove-message";
 export const ROOM_ACTS = [POST_MESSAGE, EDIT_MESSAGE, REMOVE_MESSAGE] as const;
+/** Switch what a message is (its `intent`): its author's, a moderator's or the host's (Graview HQ feature:f-talk-to-the-app). */
+export const SET_MESSAGE_INTENT = "set-message-intent";
 
 /**
  * THE FRAMEWORK'S OWN ROOMS (Graview HQ feature:f-conversations-in-the-graph):
@@ -84,10 +112,32 @@ export const frameworkRoomTitle = (room: string): string | undefined => (isFrame
 export const KEEP_AI_TURN = "keep-ai-turn";
 export const SETTLE_AI_TURN = "settle-ai-turn";
 export const SHARE_CONVERSATION = "share-conversation";
-export const AI_ROOM_ACTS = [KEEP_AI_TURN, SETTLE_AI_TURN, SHARE_CONVERSATION] as const;
+export const AI_ROOM_ACTS = [KEEP_AI_TURN, SETTLE_AI_TURN, SHARE_CONVERSATION, SET_MESSAGE_INTENT] as const;
 
 /** Whether an act is one of those: kept by the page's AI desk and the conversation's own controls, never offered among an app's acts or an agent's tools. */
-export const isAiRoomAct = (name: string | undefined): boolean => name === KEEP_AI_TURN || name === SETTLE_AI_TURN || name === SHARE_CONVERSATION;
+export const isAiRoomAct = (name: string | undefined): boolean => name === KEEP_AI_TURN || name === SETTLE_AI_TURN || name === SHARE_CONVERSATION || name === SET_MESSAGE_INTENT;
+
+/**
+ * WHAT A MESSAGE IS (Graview HQ feature:f-talk-to-the-app): a question for
+ * the app to answer, something to do, a change to the app, a request to its
+ * owners, a report of something wrong, or talk between people. Kept on each
+ * message (`intent`); its author, a moderator or the host switches it.
+ */
+export const INTENTS = ["answer", "act", "change", "request", "report", "discussion"] as const;
+export type Intent = (typeof INTENTS)[number];
+
+/** Each intent in plain words, as a person reads it on a message and on its switch. */
+export const INTENT_LABELS: Readonly<Record<Intent, string>> = {
+  answer: "A question",
+  act: "Something to do",
+  change: "A change to the app",
+  request: "A request to the owners",
+  report: "A problem report",
+  discussion: "Talk",
+};
+
+/** Whether a value is one of the intents. */
+export const isIntent = (value: unknown): value is Intent => typeof value === "string" && (INTENTS as readonly string[]).includes(value);
 
 /** Which door a conversation with the AI came through: the inline AI's menu, the seat, or "Better UI". */
 export type AiDoor = "menu" | "seat" | "better";
@@ -165,6 +215,10 @@ export interface MessageRecord {
   readonly entry?: string;
   /** Whom the conversation is shared with beyond its asker; unsaid, nobody else. */
   readonly shared?: ConversationShare;
+  /** What the message is (`INTENTS`): the app's guess when it was posted, or what its author or the host switched it to. */
+  readonly intent?: Intent;
+  /** The records it names: each `@` mention of a record and each link to one in its body, read when it was said (and again when it is edited). */
+  readonly touches?: readonly string[];
 }
 
 /** Where a room's messages are, said as one key: the room alone, or the room and the record a thread is on. */

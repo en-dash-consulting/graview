@@ -28,6 +28,7 @@ import {
   type WireRefusal,
   EMPTY_DIFF,
   markServed,
+  type TalkOptions,
 } from "@graview/core";
 import type { ServedStops } from "@graview/core/tidying";
 import type { StorageLike } from "./browser-adapter.js";
@@ -87,6 +88,8 @@ export interface RemoteState {
   readonly enabledModules?: readonly string[];
   /** False where the server's host turned chat off (Graview HQ feature:f-host-turns-chat-off); absent, on. */
   readonly chat?: false;
+  /** The rooms the server's host supplied (Graview HQ feature:f-talk-to-the-app); absent, none. */
+  readonly talk?: TalkOptions;
   /** Where the server's log begins, when it was compacted (FR-23). */
   readonly horizon?: number;
   /** The stops standing that this log may not hold, as this seat may be told (`servedStops`); absent where there are none, or from a server before them. */
@@ -684,6 +687,8 @@ async function opening<S extends AnySchema>(
     ...(enabledModules ? { enabledModules } : {}),
     // Chat as the server has it (Graview HQ feature:f-host-turns-chat-off): off there, off here, so the page offers nothing the server refuses.
     ...(state.chat === false ? { chat: false } : {}),
+    // The host's rooms as the server has them (Graview HQ feature:f-talk-to-the-app): the same message kind, acts and sights here.
+    ...(state.talk ? { talk: state.talk } : {}),
     ...(app.intelligence ? { intelligence: app.intelligence } : {}),
     // The app's day, as the server's store reads it (Roadmap f-app-time-zone): the browser and the server agree on today().
     ...(app.brand?.timeZone ? { timeZone: app.brand.timeZone } : {}),

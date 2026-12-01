@@ -14,7 +14,7 @@ const pagesViews = <S extends AnySchema>(schema: S, specs: Parameters<typeof reg
   registerViewSpecs(registerDefaultViews(schema, createViews(schema)), schema, specs) as unknown as ReactViewRegistry<S>;
 import { flushSync } from "react-dom";
 import { createNoticeBoard, frameworkVoice, NoticeBoardContext, type Notice, type NoticeHandle } from "@graview/primitives/frame";
-import { barLeaves, FaceBoundary, FrameBar, FrameFirstLook, FrameNotices, hostBarOf, InBarSlot, rootStyle, hostBarProps, type HostBar, placeOfPath, providerProps, storeOf, titleBelow, useErrorReport, useFrame, useIntrinsicHeight, useReady, useSteering, useViews, type EmbedHostContext, type FrameOptions } from "./frame.js";
+import { barLeaves, FaceBoundary, FrameBar, FrameFirstLook, FrameNotices, hostBarOf, InBarSlot, rootStyle, hostBarProps, type HostBar, placeOfPath, providerProps, storeOf, titleBelow, storeSwitches, useErrorReport, useFrame, useIntrinsicHeight, useReady, useSteering, useViews, type EmbedHostContext, type FrameOptions } from "./frame.js";
 import { addressOf, pathWithin } from "@graview/core";
 import { appKeyOf, BarFindContext, type AppMenuRow, type BarFind, type BarScheme, type BarShare, type BarStatus } from "@graview/primitives/frame";
 
@@ -196,7 +196,7 @@ export interface PagesEmbedHandle {
  * The first render is synchronous, so what comes back is already on the page.
  */
 export function mount<S extends AnySchema>(element: HTMLElement, options: PagesEmbedOptions<S>): PagesEmbedHandle {
-  const store = options.store ?? options.remote?.store ?? storeOf(options.app, options.seed, options.chat === false ? { chat: false } : {});
+  const store = options.store ?? options.remote?.store ?? storeOf(options.app, options.seed, storeSwitches(options));
   const board = options.notices ?? createNoticeBoard();
   // This mount's own way to the timeline (Roadmap f-host-opens-history): closed with it.
   const door = createHistoryDoor();
