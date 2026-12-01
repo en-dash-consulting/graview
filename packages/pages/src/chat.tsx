@@ -48,13 +48,14 @@ function useRoom(context: PageContext<AnySchema>, room: string, about: string | 
   const tick = useStoreTick(context.store);
   const store = context.store;
   const me = context.principal?.id;
-  const roles = context.principal?.roles;
+  // Said as one string, so a principal handed again with the same roles keeps the messages as they were.
+  const roleWords = (context.principal?.roles ?? []).join("\u0000");
   // A conversation with the AI is its asker's until it is shared, and one with the owners its asker's and theirs (Graview HQ feature:f-talk-to-the-app), whatever store the page was handed.
   const messages = useMemo(() => {
     const declared = roomsOfSchema(store.schema)?.[room];
     const editors = declared?.to === "owners" ? editorRolesOf(store.policy) : "*";
-    return messagesIn(store.graph as never, room, about).filter((one) => mayReadAiTurn(one, me) && mayReadToOwners(declared, one, { id: me, roles }, editors));
-  }, [store, tick, room, about, me, roles]);
+    return messagesIn(store.graph as never, room, about).filter((one) => mayReadAiTurn(one, me) && mayReadToOwners(declared, one, { id: me, roles: roleWords === "" ? [] : roleWords.split("\u0000") }, editors));
+  }, [store, tick, room, about, me, roleWords]);
   const people = useMemo(() => mentionablesOf(store.graph as never, store.schema), [store, tick]);
   return { messages, people };
 }
