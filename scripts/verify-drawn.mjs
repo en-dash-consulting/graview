@@ -252,8 +252,8 @@ async function buildHost() {
         const drafts = ${JSON.stringify(DRAFTS)};
         const params = new URLSearchParams(location.search);
         const asked = drafts[params.get("draft") ?? ""];
-        // Pages and the Scene as one face (?one=1).
-        const one = params.has("one") ? { sceneUnderPages: true } : {};
+        // Pages and the Scene as one face (?one=1); without it the routed face with its Scene, said outright since an embed is the one face unless told otherwise.
+        const one = params.has("one") ? { sceneUnderPages: true } : { sceneUnderPages: false };
         // The pages alone (?alone=1), under Cloud's base (?base=1), with a frame guest on a feature's page (?guest=late|silent).
         const alone = params.has("alone");
         const based = params.has("base") ? { basePath: ${JSON.stringify(BASE)} } : {};
