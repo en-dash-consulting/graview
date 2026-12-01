@@ -452,9 +452,9 @@ interface Member {
   readonly scratch?: string;
 }
 
-/** The checkout shown first: a repository's own before a linked worktree, one not scratch before one that is, then the first found. */
+/** The checkout shown first: a repository's own before a linked worktree, then one registered already, then one not scratch, then the first found. */
 const firstOf = (members: readonly Member[]): Member =>
-  [...members].sort((a, b) => Number(a.linked) - Number(b.linked) || Number(a.scratch !== undefined) - Number(b.scratch !== undefined))[0]!;
+  [...members].sort((a, b) => Number(a.linked) - Number(b.linked) || Number(a.look.registered === undefined) - Number(b.look.registered === undefined) || Number(a.scratch !== undefined) - Number(b.scratch !== undefined))[0]!;
 
 /** An app found, as one `found` event says it: its first checkout, with the others beside it. */
 function appOf(group: string, members: readonly Member[]): FolderLook {

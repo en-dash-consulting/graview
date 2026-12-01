@@ -83,6 +83,9 @@
   "gauntlet": {
     "whole": 719
   },
+  "graverse": {
+    "quick": 17
+  },
   "growing": {
     "whole": 213
   },
@@ -91,6 +94,9 @@
   },
   "hosted": {
     "whole": 5
+  },
+  "hub": {
+    "quick": 4
   },
   "inline-ai": {
     "whole": 56

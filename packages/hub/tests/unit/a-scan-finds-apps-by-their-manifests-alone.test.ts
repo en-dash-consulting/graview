@@ -260,6 +260,14 @@ describe("a repository and its worktrees in a scan", () => {
     expect(todo.at(-1)).toMatchObject({ path: join(repo, "apps", "todo"), checkouts: [{ path: join(work, "graview-feature", "apps", "todo"), worktree: true }] });
   });
 
+  it("shows the clone registered already first, of two clones", async () => {
+    const registry = { ...emptyRegistry(), apps: { "@mono/todo": { declared: true, checkouts: [{ path: join(work, "graview-clone", "apps", "todo"), entry: "app.json", data: "data", added: "2026-12-01T00:00:00Z", current: true as const }] } } };
+    const { found } = await scan({ roots: [join(work, "graview"), join(work, "graview-clone")], home: scratch, tempDirs: [], registry });
+    const todo = found.find((one) => one.name === "Todo")!;
+    expect(todo).toMatchObject({ path: join(work, "graview-clone", "apps", "todo"), registered: "@mono/todo" });
+    expect(todo.checkouts?.map((one) => one.path)).toEqual([join(repo, "apps", "todo")]);
+  });
+
   it("marks a copy that sits in a temporary folder, or is named like a scratch copy, without hiding it", async () => {
     const tmpNamed = join(work, "tmp-todo");
     write(join(tmpNamed, "app.json"), DOCUMENT("Tmp todo", "@x/tmp-todo"));
