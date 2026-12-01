@@ -1,6 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { createSchema, defineApp, defineMutation, defineNode, z, type Principal } from "@graview/core";
+import { readTalk } from "@graview/core/rooms";
 import { toolDefinitions } from "../../src/index.js";
+
+// A message's readers are fetched as somebody says one (`readTalk`): here, before the agent says the first.
+beforeAll(() => readTalk());
 
 /*
  * AN AGENT POSTS IN THE HOST'S ROOMS, SAYING WHAT IT IS (Graview HQ

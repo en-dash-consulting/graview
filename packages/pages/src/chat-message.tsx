@@ -1,5 +1,5 @@
 import { fileSrc, isFileValue, isImage, labelOf, localeFor, momentAsRead, safeFileHref, timeAsRead, timeZoneFor, weekdayAsRead, type AnySchema, type MessageRecord, type Store } from "@graview/core";
-import { mayEdit, mayRemove, mentionsIn, LONGEST_MESSAGE, type Mentionable, type ResolvedRoom } from "@graview/core/rooms";
+import { mayEdit, mayRemove, mentionsIn, readTalk, LONGEST_MESSAGE, type Mentionable, type ResolvedRoom } from "@graview/core/rooms";
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { PageContext } from "./page-context.js";
 import { GROUPED_WITHIN_MS } from "./chat-look.js";
@@ -325,10 +325,15 @@ export function MessageRow({ context, message, acts, reply, first }: { readonly 
             body={message.body}
             label={`Edit your message from ${when}`}
             onSave={(body) => {
-              if (act("edit-message", { id: message.id, body })) {
-                setEditing(null);
-                backTo(message.id);
-              }
+              // What the message names is read again, by readers fetched as it is said (`readTalk`); a failed fetch still saves it.
+              void readTalk()
+                .catch(() => undefined)
+                .then(() => {
+                  if (act("edit-message", { id: message.id, body })) {
+                    setEditing(null);
+                    backTo(message.id);
+                  }
+                });
             }}
             onCancel={() => {
               setEditing(null);

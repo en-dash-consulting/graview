@@ -93,6 +93,8 @@ export interface AiKeeper {
   interactionsOf(graph: never): readonly AiInteraction[];
   seatTurnCall(graph: never, turn: SeatTurnKept, options?: { readonly agent?: string | undefined; readonly asker?: string | undefined }): { readonly name: string; readonly args: Record<string, unknown> };
   seatTurnsOf(graph: never, asker?: string): readonly { readonly role: "person" | "seat"; readonly text: string }[];
+  /** What a kept message is and what it names, fetched before a turn is kept (`@graview/core/rooms`'s `readTalk`); a failed fetch still keeps it. */
+  ready?(): Promise<unknown>;
 }
 
 const EMPTY: AiDeskState = { entries: [], ghost: null, loaded: false };
@@ -192,10 +194,11 @@ export function createAiDesk(host: () => AiInteractionHost | undefined, graph: (
       // Nobody signed in, or nothing to hand the keeping to: the host's keep, as before.
       if (!keepsFor(held) || !loader) return handToHost(entry);
       once(() => then(async () => {
-        const { interactionTurn } = await catalog().catch((error: unknown) => {
+        const { interactionTurn, ready } = await catalog().catch((error: unknown) => {
           handToHost(entry);
           throw error;
         });
+        await ready?.().catch(() => undefined);
         const now = graph() ?? held;
         const call = interactionTurn(now.store, local.find((one) => one.id === entry.id) ?? entry, { agent: now.agent });
         if (!call) return;
@@ -230,7 +233,8 @@ export function createAiDesk(host: () => AiInteractionHost | undefined, graph: (
       const held = graph();
       if (!keepsFor(held) || !loader || !turn.ask.trim()) return;
       once(() => then(async () => {
-        const { seatTurnCall } = await catalog();
+        const { seatTurnCall, ready } = await catalog();
+        await ready?.().catch(() => undefined);
         const now = graph() ?? held;
         const call = seatTurnCall(seenGraph(now) as never, turn, { agent: now.agent, asker: now.principal?.id });
         now.store.apply(call, { author: aiFor(now.principal, now.agent), intent: "Kept a conversation with the AI" });

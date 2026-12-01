@@ -1,7 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { createSchema, declareInstallation, defineApp, defineMutation, defineNode, memorySubscriptions, Store, z, type AnySchema, type Principal, type SubscriptionMatch } from "../../src/index.js";
 import { watchSubscriptions } from "../../src/subscriptions.js";
-import { guessIntent, INTENT_LABELS, INTENTS, intentFor, messagesIn, threadKey, threadsTouching, threadTouchpoints, touchpointsOf, type MessageRecord } from "../../src/rooms.js";
+import { guessIntent, INTENT_LABELS, INTENTS, intentFor, messagesIn, threadKey, threadsTouching, threadTouchpoints, touchpointsOf, type MessageRecord, readTalk } from "../../src/rooms.js";
+
+// A message's readers are fetched as somebody says one (`readTalk`): here, before the first is said.
+beforeAll(() => readTalk());
 
 /*
  * EACH MESSAGE SAYS WHAT IT IS AND WHAT IT TOUCHED (Graview HQ

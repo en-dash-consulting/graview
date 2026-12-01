@@ -13,8 +13,8 @@ import { defineNode, labelOf, withArticle } from "../schema/define-node.js";
 import type { AnyNodeDefinition } from "../schema/types.js";
 import { excerpt } from "../excerpt.js";
 import { AI_ROOM_ACTS, ANY_RECORD, ASKS_ROOM, chatOn, DESIGN_ROOM, EDIT_MESSAGE, FRAMEWORK_ROOMS, INTENTS, isFrameworkRoom, KEEP_AI_TURN, LONGEST_MESSAGE, MESSAGE_KIND, POST_MESSAGE, REMOVE_MESSAGE, ROOM_ACTS, SET_MESSAGE_INTENT, SETTLE_AI_TURN, SHARE_CONVERSATION, threadRoomsFor, type AppRooms, type ChatSwitched, type Intent, type MessageRecord, type RoomDeclaration } from "./shape.js";
-import { guessIntent, type IntentContext } from "./intent.js";
-import { touchesIn } from "./touches.js";
+import type { IntentContext } from "./intent.js";
+import { talkReading } from "./reading.js";
 import type { TalkSettings } from "./talk-shape.js";
 
 /*
@@ -257,8 +257,10 @@ export function roomActs(rooms: AppRooms, schema?: AnySchema, options: RoomActsO
       const answered = args.replyTo !== undefined ? messageNamed(ctx as never, args.replyTo) : undefined;
       if (answered && (answered.room !== args.room || (answered.about ?? undefined) !== about)) throw new ActRefusal("A reply answers a message in the same room, or the same thread.", "invalid");
       const body = bodyOf(args.body);
-      const guessed = args.intent ?? guessIntent(body, { acts: options.acts?.() ?? [] });
-      const intent = room.to === "owners" ? toOwnersIntent(guessed) : guessed;
+      // Read once the page fetched the readers (`readTalk`); before, a message is kept without a guess, and its touches are read when asked.
+      const reading = talkReading();
+      const guessed = args.intent ?? reading?.guessIntent(body, { acts: options.acts?.() ?? [] });
+      const intent = room.to === "owners" ? toOwnersIntent(guessed ?? "request") : guessed;
       // Visitors, where the host supplied the rooms (`talk.visitors`): kept out unless it lets them send the owners a request or a report.
       if (talk && isVisitorSeat(ctx.by)) {
         if (talk.visitors !== "limited") throw new ActRefusal("Visitors may not post here.", "forbidden");
@@ -269,7 +271,7 @@ export function roomActs(rooms: AppRooms, schema?: AnySchema, options: RoomActsO
       if (room.to === "owners" && answered && !ownersSide(ctx as never, rooms, asker)) throw new ActRefusal("Only whoever began it, or the app's owners, may answer a conversation with the owners.", "forbidden");
       const by = ctx.by;
       const author = authorOf(ctx as never);
-      const touches = touchesIn(body, ctx.graph as never, (schema ?? ctx.schema) as AnySchema, about);
+      const touches = reading?.touchesIn(body, ctx.graph as never, (schema ?? ctx.schema) as AnySchema, about) ?? [];
       ctx.addNode({
         // Unguessable, so an id asked for or stepped past says nothing of a room the seat may not read.
         id: ctx.freshId(`${args.room}-${unguessable()}`, MESSAGE_KIND),
@@ -283,7 +285,7 @@ export function roomActs(rooms: AppRooms, schema?: AnySchema, options: RoomActsO
         at: ctx.now ?? new Date().toISOString(),
         ...(args.replyTo !== undefined ? { replyTo: args.replyTo } : {}),
         ...(asker !== undefined ? { asker } : {}),
-        intent,
+        ...(intent !== undefined ? { intent } : {}),
         ...(touches.length > 0 ? { touches } : {}),
       } as never);
     },
@@ -302,7 +304,7 @@ export function roomActs(rooms: AppRooms, schema?: AnySchema, options: RoomActsO
       if (!ownMessage(ctx as never, message)) throw new ActRefusal("Only whoever said it may edit a message.", "forbidden");
       const body = bodyOf(args.body);
       if (body === message.body) return;
-      const touches = touchesIn(body, ctx.graph as never, (schema ?? ctx.schema) as AnySchema, message.about);
+      const touches = talkReading()?.touchesIn(body, ctx.graph as never, (schema ?? ctx.schema) as AnySchema, message.about) ?? [];
       ctx.patchNode(args.id, { body, editedAt: ctx.now ?? new Date().toISOString(), touches: touches.length > 0 ? touches : undefined });
     },
   });
@@ -436,13 +438,14 @@ export function aiRoomActs(schema?: AnySchema, rooms: AppRooms = {}, acts?: () =
       };
       // What the person asked for: as the page said it, else "Better UI" asks a change, else the app's own guess.
       const ask = turnBody(args.ask, "(asked)");
-      const intent: Intent = args.intent ?? (args.room === DESIGN_ROOM || args.door === "better" ? "change" : guessIntent(ask, { acts: acts?.() ?? [] }));
-      const touches = touchesIn(ask, ctx.graph as never, (schema ?? ctx.schema) as AnySchema, about);
+      const reading = talkReading();
+      const intent: Intent | undefined = args.intent ?? (args.room === DESIGN_ROOM || args.door === "better" ? "change" : reading?.guessIntent(ask, { acts: acts?.() ?? [] }));
+      const touches = reading?.touchesIn(ask, ctx.graph as never, (schema ?? ctx.schema) as AnySchema, about) ?? [];
       ctx.addNode({
         ...common,
         id: askId,
         body: ask,
-        intent,
+        ...(intent !== undefined ? { intent } : {}),
         ...(touches.length > 0 ? { touches } : {}),
         author: asker ?? "someone",
         ...(person?.name ? { authorName: person.name } : {}),

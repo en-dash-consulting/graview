@@ -1,5 +1,5 @@
 import { excerpt, labelOf, recordPath, roomsOfSchema, talkOfSchema, threadRoomsFor, type AnySchema, type MessageRecord, type Principal, type Store } from "@graview/core";
-import { allMessages, conversationsOf, editorRolesOf, frameworkRoomTitle, isVisitorPrincipal, mayPostIn, mayReadToOwners, talkSeenBy, mayReadAiTurn, mayReadRoom, mentionablesOf, messagesIn, roomKey, roomsOf, roomWords, threadKey, threadsIn, LONGEST_MESSAGE, type ResolvedRoom } from "@graview/core/rooms";
+import { allMessages, conversationsOf, editorRolesOf, frameworkRoomTitle, isVisitorPrincipal, mayPostIn, mayReadToOwners, talkSeenBy, mayReadAiTurn, mayReadRoom, mentionablesOf, messagesIn, readTalk, roomKey, roomsOf, roomWords, threadKey, threadsIn, LONGEST_MESSAGE, type ResolvedRoom } from "@graview/core/rooms";
 import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { CHAT_CSS, NARROW } from "./chat-look.js";
 import { authorWords, Avatar, quoted, CloseIcon, continues, dayOf, dayWords, DownIcon, MessageRow, momentWords, nameOf, SendIcon, sends, timeWords, useGrows, type MessageActs } from "./chat-message.js";
@@ -379,6 +379,8 @@ export function Composer({ context, room, about, label, placeholder, replyTo, fo
   const [text, setText] = useState("");
   const [said, setSaid] = useState<string | null>(null);
   const area = useRef<HTMLTextAreaElement>(null);
+  /** A message on its way: pressed again before it lands, it is not said twice. */
+  const sending = useRef(false);
   const id = useId();
   const hint = `${id}-hint`;
   useEffect(() => {
@@ -395,15 +397,23 @@ export function Composer({ context, room, about, label, placeholder, replyTo, fo
     );
   }
   const send = () => {
-    if (text.trim() === "") return;
-    try {
-      context.store.apply({ name: "post-message", args: { room: room.id, ...(about ? { about } : {}), body: text, ...(replyTo ? { replyTo } : {}) } }, context.principal ? { author: context.principal } : {});
-      setText("");
-      setSaid(null);
-      onSent?.();
-    } catch (error) {
-      setSaid(refusalWords(error));
-    }
+    if (text.trim() === "" || sending.current) return;
+    sending.current = true;
+    const body = text;
+    // What the message is and what it names are read as it is said, by readers fetched only now (`readTalk`); a failed fetch still posts it.
+    void readTalk()
+      .catch(() => undefined)
+      .then(() => {
+        sending.current = false;
+        try {
+          context.store.apply({ name: "post-message", args: { room: room.id, ...(about ? { about } : {}), body, ...(replyTo ? { replyTo } : {}) } }, context.principal ? { author: context.principal } : {});
+          setText((now) => (now === body ? "" : now));
+          setSaid(null);
+          onSent?.();
+        } catch (error) {
+          setSaid(refusalWords(error));
+        }
+      });
   };
   const reply = replyTo !== undefined;
   return (

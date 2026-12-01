@@ -18,7 +18,8 @@
  *
  * TALK TO THE APP (Graview HQ feature:f-talk-to-the-app): the rooms a host
  * supplies with one switch (`talk`, `STANDARD_ROOMS`, `talkRooms`; `withTalk` is on `@graview/core`), what each
- * message is (`INTENTS`, `INTENT_LABELS`, `guessIntent`, `intentFor`) and
+ * message is (`INTENTS`, `INTENT_LABELS`, `guessIntent`, `intentFor`; fetched
+ * when a page first says something, `readTalk`) and
  * what a message or a thread touched (`touchpointsOf`, `threadTouchpoints`,
  * `threadsTouching`).
  */
@@ -27,6 +28,8 @@ export type { Intent } from "./rooms/shape.js";
 export { guessIntent, intentFor } from "./rooms/intent.js";
 export type { IntentContext, IntentGuesser } from "./rooms/intent.js";
 export { touchesIn } from "./rooms/touches.js";
+export { readTalk, talkReading } from "./rooms/reading.js";
+export type { TalkReading } from "./rooms/reading.js";
 export { threadTouchpoints, threadsTouching, touchpointsOf } from "./rooms/touchpoints.js";
 export type { TalkStore, ThreadTouch, Touchpoints, TouchKind } from "./rooms/touchpoints.js";
 export { COMMENTS_ROOM, EVERYONE_ROOM, OWNERS_ROOM, STANDARD_ROOMS, talkOptionsOf, talkRooms } from "./rooms/talk.js";

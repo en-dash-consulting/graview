@@ -270,6 +270,12 @@ describe("a hosted page", () => {
     expect(Object.keys(measured.upFront.modules).filter((module) => module.startsWith("core/src/cli/"))).toEqual([]);
   });
 
+  it("reads what a message is and what it names only when somebody says one: the intent guess and the mention and link reader are fetched as a message is posted, never with the page", () => {
+    for (const page of [measured, handed]) {
+      expect(Object.keys(page.upFront.modules).filter((module) => module === "core/src/rooms/intent.ts" || module === "core/src/rooms/touches.ts")).toEqual([]);
+    }
+  });
+
   it("names the package each input of the metafile belongs to", () => {
     expect(packageOf("packages/core/src/store.ts")).toBe("@graview/core");
     expect(packageOf("../../node_modules/.pnpm/zod@4.6.5/node_modules/zod/v4/core/schemas.js")).toBe("zod");

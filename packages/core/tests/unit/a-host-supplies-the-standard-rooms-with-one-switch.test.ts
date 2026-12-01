@@ -1,8 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { createSchema, declareInstallation, roomsOfSchema, talkOfSchema, threadRoomsFor, withTalk, defineApp, defineMutation, defineNode, Store, z, type AnySchema, type GraviewApp, type Principal } from "../../src/index.js";
 import { toDocument } from "../../src/document/index.js";
 import { checkApp } from "../../src/check.js";
-import { editorRolesOf, isVisitorPrincipal, mayPostIn, messagesIn, roomsOf, STANDARD_ROOMS, talkRooms, talkSeenBy } from "../../src/rooms.js";
+import { editorRolesOf, isVisitorPrincipal, mayPostIn, messagesIn, roomsOf, STANDARD_ROOMS, talkRooms, talkSeenBy, readTalk } from "../../src/rooms.js";
+
+// A message's readers are fetched as somebody says one (`readTalk`): here, before the first is said.
+beforeAll(() => readTalk());
 
 /*
  * A HOST SUPPLIES THE STANDARD ROOMS WITH ONE SWITCH (Graview HQ
