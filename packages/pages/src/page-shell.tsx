@@ -1,4 +1,5 @@
 import { supportRowLabel, useSupportHere } from "./support-door.js";
+import { TalkButton } from "./talk-door.js";
 import { AppBar, barPlaceAt, barPlaces, focusInto, Profile, SkipLinks, StandingDot, standingWords, toolStyle, useFavicon, useThemeColor } from "@graview/primitives/pages";
 import { PagesInbox } from "./pages-activity.js";
 import { assetSrc, faviconHref, pagesTitle, pluralLabel, roomsOn, sceneTitle, talkOn } from "@graview/core";
@@ -235,6 +236,8 @@ function OwnBar<S extends AnySchema>({ context }: { readonly context: PageContex
               * the bar: one that is is handed the bar's own slot, and its face controls draw the
               * inbox there, so drawing it here too put two side by side on todo's routed face.
               */}
+            {/* Talk: every conversation here, docked beside the face (Graview HQ feature:f-talk-to-the-app). */}
+            {toldFind ? null : <TalkButton />}
             {toldFind ? null : <PagesInbox context={context} />}
             {/* Who you are — and, for whoever keeps the app, the way into its own declaration (`studio`), as on the Scene's own face. */}
             {context.views ? <Profile {...(context.signature ? { signature: true } : {})} {...(context.studio !== undefined ? { keeping: context.studio } : {})} {...(support || talk.length > 0 ? { hostActions: [...talk, ...(support ? [{ label: supportRowLabel(support.support.title), onSelect: support.open }] : [])] } : {})} /> : null}

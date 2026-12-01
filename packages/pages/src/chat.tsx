@@ -1,5 +1,5 @@
 import { excerpt, labelOf, recordPath, roomsOfSchema, talkOfSchema, threadRoomsFor, type AnySchema, type MessageRecord, type Principal, type Store } from "@graview/core";
-import { allMessages, conversationsOf, editorRolesOf, frameworkRoomTitle, isVisitorPrincipal, mayPostIn, mayReadToOwners, talkSeenBy, mayReadAiTurn, mayReadRoom, mentionablesOf, messagesIn, roomKey, roomsOf, roomWords, threadKey, threadsIn, LONGEST_MESSAGE, type ResolvedRoom } from "@graview/core/rooms";
+import { allMessages, conversationsOf, editorRolesOf, threadsTouching, type TouchKind, frameworkRoomTitle, isVisitorPrincipal, mayPostIn, mayReadToOwners, talkSeenBy, mayReadAiTurn, mayReadRoom, mentionablesOf, messagesIn, roomKey, roomsOf, roomWords, threadKey, threadsIn, LONGEST_MESSAGE, type ResolvedRoom } from "@graview/core/rooms";
 import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { CHAT_CSS, NARROW } from "./chat-look.js";
 import { authorWords, Avatar, quoted, CloseIcon, continues, dayOf, dayWords, DownIcon, MessageRow, momentWords, nameOf, SendIcon, sends, timeWords, useGrows, type MessageActs } from "./chat-message.js";
@@ -9,6 +9,7 @@ import { PageMain } from "./page-shell.js";
 import { SMALL, h1, h2, lede, quiet } from "./page-typography.js";
 import { roomReadsFor, useRoomReads } from "./room-reads.js";
 import { threadWanted, wantThread } from "./thread-wanted.js";
+import { useTalkDock } from "./talk-door.js";
 
 /*
  * A ROOM, DRAWN (Graview HQ feature:f-chat-rooms): what was said, live as
@@ -25,7 +26,7 @@ export { MessageBody } from "./chat-message.js";
 const ANYONE: Principal = { kind: "human" };
 
 /** The rooms the store's app declares, each with its defaults. */
-function roomsHere(store: Store<AnySchema>): readonly ResolvedRoom[] {
+export function roomsHere(store: Store<AnySchema>): readonly ResolvedRoom[] {
   const rooms = roomsOfSchema(store.schema);
   return rooms ? roomsOf({ rooms }) : [];
 }
@@ -37,7 +38,7 @@ const visitorTalk = (context: PageContext<AnySchema>) => (isVisitorPrincipal(con
 const FULL: CSSProperties = { width: "100%", boxSizing: "border-box" };
 
 /** When something was last said, at a glance: the time today, "Yesterday", the weekday this week, else the day. */
-function glanceWords(at: string): string {
+export function glanceWords(at: string): string {
   const day = dayOf(at);
   const words = dayWords(day);
   return words === "Today" ? timeWords(at) : words;
@@ -82,7 +83,7 @@ function useNarrow(): boolean {
 }
 
 /** The look, once per log: rules keyed to `data-graview-chat`, so a design's own sheet can set any of them. */
-const Look = () => <style>{CHAT_CSS}</style>;
+export const Look = () => <style>{CHAT_CSS}</style>;
 
 /**
  * THE LOG OF A ROOM OR A THREAD (Graview HQ feature:f-room-page-looks-like-chat):
@@ -612,7 +613,7 @@ export function RoomsPage({ context }: { readonly context: PageContext<AnySchema
 }
 
 /** A room the app does not declare, as a log reads it: one of the framework's own ("Questions to the AI", "Design changes"), read here, posted in where it is kept. */
-const frameworkRoom = (id: string): ResolvedRoom => ({ id, title: frameworkRoomTitle(id) ?? roomWords(id), mentions: false });
+export const frameworkRoom = (id: string): ResolvedRoom => ({ id, title: frameworkRoomTitle(id) ?? roomWords(id), mentions: false });
 
 /**
  * THE THREADS UNDER A RECORD'S PAGE: each room declared about its kind,
@@ -633,8 +634,9 @@ export function RecordThreads({ context, record }: { readonly context: PageConte
     return [...new Set(allMessages(context.store.graph as never).flatMap((one) => (one.about === record.id && !known.has(one.room) && mayReadAiTurn(one, principal.id) ? [one.room] : [])))].map(frameworkRoom);
   }, [context.store, tick, record.id, principal.id]);
   const node = context.store.graph.getNode(record.id);
-  if (!node || rooms.length + others.length === 0) return null;
+  if (!node) return null;
   const name = labelOf(context.store.schema.tryDefinition(record.kind) as never, node as never);
+  const own = new Set([...rooms, ...others].map((room) => roomKey(room.id, record.id)));
   return (
     <>
       {rooms.map((room) => (
@@ -643,7 +645,68 @@ export function RecordThreads({ context, record }: { readonly context: PageConte
       {others.map((room) => (
         <Thread key={room.id} context={context} room={room} record={record.id} name={name} readOnly />
       ))}
+      <TouchedBy context={context} record={record.id} name={name} own={own} tick={tick} />
     </>
+  );
+}
+
+/** How a thread touched a record, in words. */
+const VIA_WORDS: Readonly<Record<TouchKind, string>> = { about: "said about it", mentioned: "names it", changed: "the AI changed it" };
+
+/**
+ * THE THREADS THAT TOUCHED A RECORD, ON ITS PAGE (Graview HQ
+ * feature:f-talk-to-the-app): every conversation elsewhere that named it
+ * or in which the AI changed it — its own thread is above — newest first,
+ * as this seat may read them. A press opens Talk on that conversation,
+ * and the Map lights what it touched.
+ */
+function TouchedBy({ context, record, own, tick }: { readonly context: PageContext<AnySchema>; readonly record: string; readonly name: string; readonly own: ReadonlySet<string>; readonly tick: number }) {
+  const dock = useTalkDock();
+  const heading = useId();
+  const held = useRef<HTMLElement>(null);
+  const lined = useLinedUpWithThePage(held);
+  const principal = context.principal ?? ANYONE;
+  const store = context.store;
+  const touching = useMemo(() => threadsTouching(store as never, record, principal).filter((one) => !own.has(one.conversation)), [store, tick, record, principal, own]);
+  if (!dock || touching.length === 0) return null;
+  const rooms = roomsHere(store);
+  return (
+    <section ref={held} aria-labelledby={heading} data-testid="record-touched-by" data-graview-chat="" data-about={record} style={{ ...THREAD_BOX, ...lined }}>
+      <h2 id={heading} style={h2}>
+        Talked about elsewhere
+      </h2>
+      <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 2 }}>
+        {touching.map((one) => {
+          const root = store.graph.getNode(one.root) as unknown as MessageRecord | undefined;
+          const on = one.about !== undefined ? store.graph.getNode(one.about) : undefined;
+          const title = on ? labelOf(store.schema.tryDefinition(on.kind as string) as never, on as never) : (rooms.find((room) => room.id === one.room)?.title ?? frameworkRoomTitle(one.room) ?? roomWords(one.room));
+          return (
+            <li key={one.key} className="gv-conversation">
+              <button
+                type="button"
+                data-testid="touched-by"
+                data-key={one.key}
+                data-conversation={one.conversation}
+                aria-label={`${title}: ${one.via.map((via) => VIA_WORDS[via]).join(", ")}. Open in Talk`}
+                onClick={() => dock.open({ chosen: one.conversation, about: record })}
+                style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto", gap: "0 12px", width: "calc(100% + 20px)", boxSizing: "border-box", margin: "0 -10px", padding: "8px 10px", minHeight: 48, border: "none", borderRadius: "var(--graview-radius-sm, 8px)", background: "none", color: "var(--graview-ink)", font: "inherit", textAlign: "start", cursor: "pointer" }}
+              >
+                <span style={{ display: "grid", minWidth: 0 }}>
+                  <span style={{ fontWeight: 600, overflowWrap: "anywhere" }}>{title}</span>
+                  <span style={{ ...quiet, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    {one.via.map((via) => VIA_WORDS[via]).join(" · ")}
+                    {root ? ` — ${excerpt(root.body, 100)}` : ""}
+                  </span>
+                </span>
+                <time dateTime={one.lastAt} title={momentWords(one.lastAt)} style={{ ...quiet, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
+                  {glanceWords(one.lastAt)}
+                </time>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 

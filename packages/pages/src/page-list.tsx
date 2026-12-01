@@ -29,6 +29,7 @@ import { Link, useParams, useSearchParams } from "react-router";
 import { kindFacts, kindMap } from "./facts.js";
 import { DerivedForm } from "./form.js";
 import { WithheldActs } from "./withheld-acts.js";
+import { TalkBadge, useTalkCounts } from "./talk-door.js";
 import { kindOfSlug, pluralSlug, recordPath } from "./registry.js";
 import { type PageContext, useStoreTick } from "./page-context.js";
 import { addressAsksForTheList, BUILT_IN, DefaultPlacePage, listOpensAs, pathOfPlace, placeKey, placesOf } from "./page-places.js";
@@ -384,13 +385,22 @@ export function ListPage<S extends AnySchema>({ context, kind, opening, row: own
   };
   // A glance's choice is drawn as a chip (`Glance`): a field the declaration makes a choice of values.
   const isChoice = (key: string) => fieldSpecOf((definition?.fields as { shape?: Record<string, unknown> } | undefined)?.shape?.[key])?.type === "enum";
+  // How much is said about each record, on its row (Graview HQ feature:f-talk-to-the-app).
+  const talkCounts = useTalkCounts(store as never, context.principal?.roles, context.principal?.id);
   const row = (node: (typeof members)[number]) => {
     const label = labelOf(definition, node);
+    const talked = talkCounts.get(node.id) ?? 0;
     if (ownRowOf) {
       return (
-        <li key={node.id} data-testid="record-row" data-graview-record={node.id} style={{ minWidth: 0 }} {...chooseAt(node.id)}>
+        <li key={node.id} data-testid="record-row" data-graview-record={node.id} style={{ minWidth: 0, ...(talked > 0 ? { position: "relative" } : {}) }} {...chooseAt(node.id)}>
           {box(node, label)}
           {ownRowOf(node as NodeOfSchema<S>, { label, href: recordPath(store.schema, kind, node.id), flagged: flagged.has(node.id), glance: glance(unsaid(node), definition, label) })}
+          {/* A design's own row keeps its layout: the talk count stands on its corner. */}
+          {talked > 0 ? (
+            <span style={{ position: "absolute", top: -8, insetInlineEnd: -6, zIndex: LOCAL_LAYERS.raised, lineHeight: 0 }}>
+              <TalkBadge id={node.id} name={label} count={talked} style={{ margin: 0, boxShadow: "0 1px 2px rgba(0,0,0,0.2)" }} />
+            </span>
+          ) : null}
         </li>
       );
     }
@@ -414,6 +424,7 @@ export function ListPage<S extends AnySchema>({ context, kind, opening, row: own
               <Glance runs={facts} />
             </span>
           ) : null}
+          {talked > 0 ? <TalkBadge id={node.id} name={label} count={talked} /> : null}
           {/* The line is the link: stretched over the row, named by the record, under any link the row itself draws. */}
           <StretchedRowLink to={recordPath(store.schema, kind, node.id)} label={flagged.has(node.id) ? `${label} — implicated in a problem` : label} />
         </li>
@@ -446,11 +457,12 @@ export function ListPage<S extends AnySchema>({ context, kind, opening, row: own
         ) : (
           title
         )}
-        {said || app ? (
+        {said || app || talked > 0 ? (
           <span className="graview-row-glance">
             <Glance runs={runs} />
             {said && app ? " · " : null}
             {app ? <AppLink address={app} /> : null}
+            {talked > 0 ? <TalkBadge id={node.id} name={label} count={talked} /> : null}
           </span>
         ) : null}
         {why ? <WhyLine why={why} /> : null}

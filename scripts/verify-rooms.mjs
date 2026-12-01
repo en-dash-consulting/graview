@@ -34,6 +34,15 @@
  * a mention of the reader marked stronger than one of anybody else; and
  * on a phone the composer above the keyboard.
  *
+ * And (Graview HQ feature:f-talk-to-the-app): Talk docks beside the Page,
+ * Nearby and the Map — at the right on a desk, the face laid out beside it,
+ * a sheet from the foot on a phone — and the keyboard goes in and back; a
+ * thread chosen lights on the Map what it touched and quiets the rest, the
+ * same buildings fading both ways; the one composer guesses where words go
+ * and offers the other ways in one tap, a way it cannot use greyed with
+ * why; a record lists the threads elsewhere that named it; and with chat
+ * off there is no Talk at all.
+ *
  *   node scripts/verify-rooms.mjs [--engine=chromium|webkit|firefox] [--quick]
  *
  * Writes docs/rooms.json; with ROOMS_SHOTS=<dir>, photographs into it.
@@ -832,6 +841,256 @@ try {
       room,
       ok: threadWhileOn && store.held === 2 && store.off && store.acts.length === 0 && !record.thread && !record.said && record.named && support && menuRead && menuTalk.length === 0 && bellNotices.length === 0 && badges === 0 && !conversations.page && !conversations.said && !room.page && !room.said,
     };
+    await page.close();
+  }
+
+  /* ------------------------- Talk, docked beside every face (Graview HQ feature:f-talk-to-the-app) */
+  // Things opened with the host's standard rooms beside its own (`?talk=on` is Things' `talk: true`): a room to the owners among them.
+  const TALK = "talk=on";
+  const talkAt = (path, more = "") => `${at("todo")}${path}?${DAY}&fresh=1&${TALK}&as=user-sam${more}`;
+  /* A Thinking slot the page is lent, so "Ask the AI" is a way here. */
+  const LEND_AI = () => {
+    window.__todoAi = { name: "stub", thinking: { model: "stub", think: async () => ({ text: JSON.stringify({ answer: "Two tasks are due today.", pick: [] }) }) } };
+  };
+  const panelBox = (page) => page.evaluate(() => {
+    const panel = document.querySelector('[data-testid="talk-panel"]');
+    if (!panel) return null;
+    const r = panel.getBoundingClientRect();
+    return { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height), tag: panel.tagName.toLowerCase(), docked: panel.getAttribute("data-docked"), named: document.getElementById(panel.getAttribute("aria-labelledby") ?? "")?.textContent ?? null };
+  });
+  const focusIn = (page) => page.evaluate(() => ({ inPanel: document.querySelector('[data-testid="talk-panel"]')?.contains(document.activeElement) ?? false, on: document.activeElement?.getAttribute("data-testid") ?? document.activeElement?.tagName.toLowerCase() ?? null, body: document.activeElement === document.body }));
+  /* What of the face stands under the panel at this level: the page's own box and the level control. */
+  const clearOfThePanel = (page) => page.evaluate(() => {
+    const panel = document.querySelector('[data-testid="talk-panel"]')?.getBoundingClientRect();
+    if (!panel) return { under: ["no panel"] };
+    const under = [];
+    const shown = (el) => {
+      const r = el.getBoundingClientRect();
+      const style = getComputedStyle(el);
+      return r.width > 0 && r.height > 0 && style.visibility !== "hidden" && Number(style.opacity || 1) > 0.5 && r.right > 0 && r.left < window.innerWidth;
+    };
+    const sheet = document.querySelector("[data-graview-standing-on]");
+    const pageBox = sheet && getComputedStyle(sheet).display !== "contents" ? sheet : document.querySelector("main, [data-graview-one-face-page]");
+    // The page — as it stands at each level — and the control that moves a level: what the face lays out beside the panel. (A board or a district off the face's own edge was cut by the window's before; the panel stands where that edge was.)
+    const parts = [pageBox, document.querySelector("[data-testid='altitude'] [data-graview-one-face-dock]")].filter(Boolean);
+    for (const el of parts) {
+      if (!shown(el)) continue;
+      const r = el.getBoundingClientRect();
+      const overlaps = r.right > panel.left + 1 && r.left < panel.right - 1 && r.bottom > panel.top + 1 && r.top < panel.bottom - 1;
+      if (overlaps) under.push(el.getAttribute("data-graview-board") ?? el.getAttribute("data-testid") ?? el.className ?? el.tagName);
+    }
+    return { under };
+  });
+
+  reach("talkDocksBesideEveryFace");
+  {
+    const faces = {};
+    for (const [name, viewport] of [["desk", { width: 1440, height: 900 }], ["phone", { width: 390, height: 844 }]]) {
+      const page = await browser.newPage({ viewport });
+      page.on("pageerror", (error) => errors.push(`talk ${name}: ${error.message}`));
+      await page.goto(talkAt("/tasks/t-book"), { waitUntil: "load", timeout: 90_000 });
+      await ready(page);
+      const door = page.locator('[data-testid="talk-open"]');
+      const offered = (await door.count()) === 1 && (await door.getAttribute("aria-label")) === "Talk";
+      await door.click();
+      await page.waitForSelector('[data-testid="talk-panel"]', { timeout: 15_000 });
+      await page.waitForTimeout(500);
+      const opened = { box: await panelBox(page), focus: await focusIn(page) };
+      const levels = {};
+      for (const [level, word] of [[0, "page"], [1, "nearby"], [2, "map"]]) {
+        // It opens at the Page: the city is fetched only once the face rises.
+        if (level > 0) await toLevel(page, level);
+        levels[word] = { box: await panelBox(page), ...(await clearOfThePanel(page)), overflows: await overflows(page) };
+        await shot(page, `talk-${word}-${name}`);
+      }
+      await toLevel(page, 0);
+      // The keyboard reaches everything in it, in order, and never leaves it on the page's body.
+      await page.locator('[data-testid="talk-close"]').focus();
+      const reached = [];
+      for (let presses = 0; presses < 14; presses++) {
+        await page.keyboard.press("Tab");
+        const at0 = await focusIn(page);
+        if (!at0.inPanel) break;
+        reached.push(at0.on);
+      }
+      // A way this seat cannot use is greyed, and says why in words: no AI is lent here.
+      const greyed = await page.evaluate(() => ({ ai: document.querySelector('[data-testid="talk-way-ai"]')?.getAttribute("aria-disabled") === "true", why: document.querySelector('[data-testid="talk-why-ai"]')?.textContent ?? null }));
+      // Escape closes it, and the keyboard goes back to where it came from.
+      await page.locator('[data-testid="talk-field"]').focus();
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(400);
+      const closed = { gone: (await page.locator('[data-testid="talk-panel"]').count()) === 0, focus: await keyboard(page), given: await page.evaluate(() => getComputedStyle(document.body).paddingRight) };
+      faces[name] = { offered, opened, levels, reached, greyed, closed };
+      await page.close();
+    }
+    const desk = faces.desk;
+    const phone = faces.phone;
+    const sideOk = desk.opened.box?.tag === "aside" && desk.opened.box.named === "Talk" && desk.opened.box.docked === "side" && desk.opened.box.x + desk.opened.box.width === 1440;
+    const sheetOk = phone.opened.box?.docked === "sheet" && phone.opened.box.y + phone.opened.box.height === 844 && phone.opened.box.width === 390;
+    const everyFace = (face) => ["page", "nearby", "map"].every((word) => face.levels[word].box !== null && face.levels[word].under.length === 0 && !face.levels[word].overflows);
+    const keys = (face) => ["talk-filter-all", "talk-filter-requests", "talk-field"].every((one) => face.reached.includes(one));
+    report.checks.talkDocksBesideEveryFace = {
+      ...faces,
+      ok: [desk, phone].every((face) => face.offered && face.opened.focus.inPanel && everyFace(face) && keys(face) && face.greyed.ai && /no AI/.test(face.greyed.why ?? "") && face.closed.gone && face.closed.focus.on === "talk-open" && face.closed.given === "0px") && sideOk && sheetOk,
+    };
+  }
+
+  reach("aThreadLightsWhatItTouchedOnTheMap");
+  {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    page.on("pageerror", (error) => errors.push(`talk lit: ${error.message}`));
+    await page.goto(talkAt("/tasks/t-book"), { waitUntil: "load", timeout: 90_000 });
+    await ready(page);
+    const THREAD = '[data-testid="record-thread"][data-about="t-book"]';
+    await page.waitForSelector(`${THREAD} [data-testid="composer-field"]`, { timeout: 30_000 });
+    await write(page, THREAD, "Booked for Saturday. Then @Pay the deposit and @Hand back the keys.");
+    await said(page, "Booked for Saturday.", THREAD);
+    await toLevel(page, 2);
+    await page.click('[data-testid="talk-open"]');
+    await page.waitForSelector('[data-testid="talk-conversation"][data-about="t-book"]', { timeout: 15_000 });
+    // The face laid out beside the panel stays at the Map.
+    await page.waitForTimeout(1200);
+    const stayed = await page.evaluate(() => document.querySelector('[data-testid="one-place-city"]')?.getAttribute("data-graview-altitude-now"));
+    // The building that will dim, held before the thread is chosen: the same element is the one that fades.
+    await page.evaluate(() => (window.__dimmed = document.querySelector('[data-testid="one-place-city"] .graview-building[data-graview-building="t-paint"]')));
+    await page.click('[data-testid="talk-conversation"][data-about="t-book"]');
+    const frames = await page.evaluate(() => new Promise((done) => {
+      const seen = [];
+      const start = performance.now();
+      const step = () => {
+        const el = document.querySelector('[data-testid="one-place-city"] .graview-building[data-graview-building="t-paint"]');
+        seen.push({ same: el === window.__dimmed, opacity: Number(getComputedStyle(el).opacity) });
+        if (performance.now() - start < 700) requestAnimationFrame(step);
+        else done(seen);
+      };
+      requestAnimationFrame(step);
+    }));
+    await page.waitForTimeout(300);
+    const lit = await page.evaluate(() => {
+      const accent = getComputedStyle(document.documentElement).getPropertyValue("--graview-accent").trim();
+      const building = (id) => {
+        const el = document.querySelector(`[data-testid="one-place-city"] .graview-building[data-graview-building="${id}"]`);
+        return el ? { opacity: Number(getComputedStyle(el).opacity), roof: getComputedStyle(el.querySelector(".graview-iso-roof") ?? el.querySelector("polygon")).fill } : null;
+      };
+      return {
+        light: Number(document.querySelector("[data-graview-talk-light]")?.getAttribute("data-graview-talk-light") ?? 0),
+        touched: document.querySelector('[data-testid="talk-touched"]')?.textContent ?? null,
+        accent,
+        book: building("t-book"),
+        deposit: building("t-deposit"),
+        keys: building("t-keys"),
+        paint: building("t-paint"),
+        badge: document.querySelector('[data-graview-talk="t-book"]')?.hasAttribute("data-lit") ?? false,
+      };
+    });
+    await shot(page, "talk-map-lit-desk");
+    // Back to the list: the same buildings come back, as they went.
+    await page.click('[data-testid="talk-back"]');
+    await page.waitForTimeout(700);
+    const after = await page.evaluate(() => ({ paint: Number(getComputedStyle(document.querySelector('[data-testid="one-place-city"] .graview-building[data-graview-building="t-paint"]')).opacity), light: Number(document.querySelector("[data-graview-talk-light]")?.getAttribute("data-graview-talk-light") ?? 0) }));
+    const between = frames.filter((one) => one.opacity > 0.31 && one.opacity < 0.99).length;
+    report.checks.aThreadLightsWhatItTouchedOnTheMap = {
+      stayed,
+      lit,
+      frames: { count: frames.length, between, sameElement: frames.every((one) => one.same), first: frames[0]?.opacity, last: frames.at(-1)?.opacity },
+      after,
+      ok: stayed === "2.000" && lit.light === 3 && /Book the van/.test(lit.touched ?? "") && [lit.book, lit.deposit, lit.keys].every((one) => one && one.opacity > 0.99) && lit.paint && lit.paint.opacity < 0.35 && lit.book.roof === lit.deposit.roof && lit.badge && frames.every((one) => one.same) && between > 0 && after.paint > 0.99 && after.light === 0,
+    };
+    await page.close();
+  }
+
+  reach("theComposerGuessesAndOffersTheOtherIntents");
+  {
+    const guesses = {};
+    for (const [name, viewport] of [["desk", { width: 1440, height: 900 }], ["phone", { width: 390, height: 844 }]]) {
+      const page = await browser.newPage({ viewport });
+      page.on("pageerror", (error) => errors.push(`talk guess ${name}: ${error.message}`));
+      await page.addInitScript(LEND_AI);
+      await page.goto(talkAt("/tasks"), { waitUntil: "load", timeout: 90_000 });
+      await ready(page);
+      await page.click('[data-testid="talk-open"]');
+      await page.waitForSelector('[data-testid="talk-field"]', { timeout: 15_000 });
+      const ways = () => page.$$eval('[data-testid^="talk-way-"]', (all) => Object.fromEntries(all.map((one) => [one.getAttribute("data-testid").replace("talk-way-", ""), { pressed: one.getAttribute("aria-pressed") === "true", greyed: one.getAttribute("aria-disabled") === "true", label: one.textContent }])));
+      const read = {};
+      for (const [key, words] of [["question", "How many tasks are due today?"], ["report", "This button does nothing when I press it"], ["talk", "@Nora did you see the van?"]]) {
+        await page.fill('[data-testid="talk-field"]', words);
+        await page.waitForTimeout(150);
+        read[key] = { ways: await ways(), says: await page.textContent('[data-testid="talk-guess"]') };
+      }
+      // One tap sends it elsewhere: a question told to the owners instead.
+      await page.fill('[data-testid="talk-field"]', "Could the list say who is driving?");
+      await page.waitForTimeout(150);
+      const before = await ways();
+      await page.click('[data-testid="talk-way-owners"]');
+      const switched = { ways: await ways(), says: await page.textContent('[data-testid="talk-guess"]'), focus: (await focusIn(page)).on };
+      await shot(page, `talk-intent-switch-${name}`);
+      await page.keyboard.press("Enter");
+      await page.waitForTimeout(500);
+      const sent = { said: await page.textContent('[data-testid="talk-said"]').catch(() => null), chosen: await page.getAttribute('[data-testid="talk-chosen"]', "data-key").catch(() => null) };
+      guesses[name] = { read, before, switched, sent };
+      await page.close();
+    }
+    const holds = (one) =>
+      one.read.question.ways.ai.pressed && one.read.report.ways.owners.pressed && one.read.talk.ways.people.pressed &&
+      Object.values(one.read.question.ways).filter((way) => !way.greyed).length === 3 && /question/.test(one.read.question.says ?? "") &&
+      !one.before.owners.pressed && one.switched.ways.owners.pressed && one.switched.focus === "talk-field" && /owners/.test(one.sent.said ?? "") && one.sent.chosen === "owners";
+    report.checks.theComposerGuessesAndOffersTheOtherIntents = { ...guesses, ok: holds(guesses.desk) && holds(guesses.phone) };
+  }
+
+  reach("aRecordListsTheThreadsThatTouchedIt");
+  {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    page.on("pageerror", (error) => errors.push(`talk touched: ${error.message}`));
+    await page.addInitScript(() => {
+      const watch = (window.__graviewWatch ??= {});
+      const handed = watch.store;
+      watch.store = (store) => {
+        handed?.(store);
+        (window.__talkStores ??= []).push(store);
+      };
+    });
+    await page.goto(talkAt("/tasks/t-deposit"), { waitUntil: "load", timeout: 90_000 });
+    await ready(page);
+    // Said about the van, naming the deposit; and in the household room, naming nothing.
+    await page.evaluate(() => {
+      const store = window.__talkStores.findLast((one) => one.schema.kinds.includes("message"));
+      const nora = { kind: "human", id: "user-nora", name: "Nora", roles: ["member"] };
+      store.apply({ name: "post-message", args: { room: "task-talk", about: "t-book", body: "The van is booked once @Pay the deposit is done." } }, { author: nora });
+      store.apply({ name: "post-message", args: { room: "household", body: "Bins go out tonight." } }, { author: nora });
+    });
+    const listed = await page.waitForSelector('[data-testid="record-touched-by"] [data-testid="touched-by"]', { timeout: 15_000 }).then(() => true, () => false);
+    const rows = await page.$$eval('[data-testid="touched-by"]', (all) => all.map((one) => ({ conversation: one.getAttribute("data-conversation"), says: one.getAttribute("aria-label") })));
+    const heading = await page.textContent('[data-testid="record-touched-by"] h2').catch(() => null);
+    await page.locator('[data-testid="record-touched-by"]').scrollIntoViewIfNeeded().catch(() => undefined);
+    await shot(page, "talk-record-touched-by-desk");
+    await page.click('[data-testid="touched-by"]');
+    await page.waitForSelector('[data-testid="talk-chosen"]', { timeout: 15_000 });
+    await page.waitForTimeout(300);
+    const opened = { chosen: await page.getAttribute('[data-testid="talk-chosen"]', "data-key"), lit: Number(await page.getAttribute("[data-graview-talk-light]", "data-graview-talk-light")), focus: await focusIn(page) };
+    report.checks.aRecordListsTheThreadsThatTouchedIt = {
+      listed,
+      heading,
+      rows,
+      opened,
+      ok: listed && heading === "Talked about elsewhere" && rows.length === 1 && rows[0].conversation === "task-talk@t-book" && /names it/.test(rows[0].says ?? "") && opened.chosen === "task-talk@t-book" && opened.lit === 2 && opened.focus.inPanel,
+    };
+    await page.close();
+  }
+
+  reach("withTalkOffNoTalkIsOffered");
+  {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    page.on("pageerror", (error) => errors.push(`talk off: ${error.message}`));
+    await page.addInitScript(SUPPORT);
+    await page.goto(`${at("todo")}/tasks?${DAY}&fresh=1&chat=off&as=user-sam`, { waitUntil: "load", timeout: 90_000 });
+    await ready(page);
+    const page0 = await page.evaluate(() => ({ door: document.querySelectorAll('[data-testid="talk-open"]').length, badges: document.querySelectorAll('[data-testid="talk-badge"]').length, panel: document.querySelectorAll('[data-testid="talk-panel"]').length, light: document.querySelectorAll("[data-graview-talk-light]").length }));
+    await toLevel(page, 2);
+    const map = await page.evaluate(() => ({ door: document.querySelectorAll('[data-testid="talk-open"]').length, badges: document.querySelectorAll("[data-graview-talk]").length }));
+    await page.click('[data-testid="profile-button"]');
+    const support = await page.getByRole("button", { name: "Chat with Things support" }).or(page.getByRole("link", { name: "Chat with Things support" })).first().waitFor({ state: "visible", timeout: 10_000 }).then(() => true, () => false);
+    await page.keyboard.press("Escape");
+    report.checks.withTalkOffNoTalkIsOffered = { page: page0, map, support, ok: page0.door === 0 && page0.badges === 0 && page0.panel === 0 && page0.light === 0 && map.door === 0 && map.badges === 0 && support };
     await page.close();
   }
 

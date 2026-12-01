@@ -1,0 +1,561 @@
+import { excerpt, labelOf, layer, type AnySchema, type MessageRecord, type Principal } from "@graview/core";
+import { allMessages, conversationsOf, editorRolesOf, frameworkRoomTitle, guessIntent, INTENT_LABELS, isFrameworkRoom, LONGEST_MESSAGE, mayPostIn, mentionablesOf, roomKey, threadRoomsFor, threadTouchpoints, threadsTouching, type Conversation, type Intent, type ResolvedRoom } from "@graview/core/rooms";
+import { openQuickAsk, useQuickAskDrawn } from "@graview/primitives/pages";
+import { useGraviewIfAny } from "@graview/react/provider";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { Avatar, CloseIcon, momentWords, nameOf, SendIcon, sends, useGrows } from "./chat-message.js";
+import { ChatLog, frameworkRoom, glanceWords, Look, roomsHere } from "./chat.js";
+import { useStoreTick, type PageContext } from "./page-context.js";
+import { SMALL, quiet } from "./page-typography.js";
+import { kindOfSlug } from "./registry.js";
+import { roomReadsFor, useRoomReads } from "./room-reads.js";
+import { useLocation } from "./routing.js";
+import { dockWidthFor, setTalkDockWidth, setTalkSheetHeight, sheetHeightFor, TALK_SHEET_BELOW, TalkMark, useTalkState, type TalkDock } from "./talk-door.js";
+
+/*
+ * TALK, DOCKED BESIDE ANY FACE (Graview HQ feature:f-talk-to-the-app).
+ *
+ * One panel at the window's right on a desk — the page, the city and its
+ * boards lay out in what is left — and a sheet from the foot on a phone. It
+ * lists every conversation this seat may read: the rooms, the threads on
+ * records, its own questions to the AI, and what it asked of the owners —
+ * newest first, what is new marked — narrowed by what was said (the AI,
+ * people, requests) and by the record it is about. Choosing one reads it
+ * here, in the same conversation look as a room's page, and lights on the
+ * Map the records it touched.
+ *
+ * ONE COMPOSER AT ITS FOOT: the app guesses what the words are and where
+ * they go — a question to the AI, a request or a report to the owners, or
+ * talk with people — and shows the guess as a one-tap switch to the
+ * others. A way this seat cannot use stands greyed, with why in words.
+ *
+ * A complementary landmark: the keyboard moves in when it opens and back
+ * to where it came from when it closes, Escape closes it, and everything
+ * in it is reached by the keyboard.
+ */
+
+const ANYONE: Principal = { kind: "human" };
+
+/** What the list is narrowed to: everything, the reader's own, the AI's, people's, or requests and reports. */
+type Filter = "all" | "mine" | "ai" | "people" | "requests";
+const FILTERS: readonly { readonly value: Filter; readonly label: string }[] = [
+  { value: "all", label: "All" },
+  { value: "mine", label: "Mine" },
+  { value: "ai", label: "AI" },
+  { value: "people", label: "People" },
+  { value: "requests", label: "Requests" },
+];
+
+/** Where a message goes: to the app's AI, to its owners, or to people in a room or a thread. */
+type Way = "ai" | "owners" | "people";
+
+/** One way, as the switch draws it: its words, where it posts, and — greyed — why not. */
+interface WayHere {
+  readonly way: Way;
+  readonly label: string;
+  readonly room?: ResolvedRoom;
+  readonly about?: string;
+  readonly why?: string;
+}
+
+/** Which intents each way carries. */
+const WAY_OF: Readonly<Record<Intent, Way>> = { answer: "ai", act: "ai", change: "ai", request: "owners", report: "owners", discussion: "people" };
+
+/** The intents a conversation's messages carry, and whether the reader said any of it. */
+function readConversation(messages: readonly MessageRecord[], me: string | undefined): { readonly intents: ReadonlySet<string>; readonly mine: boolean } {
+  return { intents: new Set(messages.flatMap((one) => (one.intent ? [one.intent] : []))), mine: me !== undefined && messages.some((one) => one.author === me || one.asker === me) };
+}
+
+/** Whether a conversation is kept by the given filter. */
+function kept(filter: Filter, conversation: Conversation, read: ReturnType<typeof readConversation>, owners: ReadonlySet<string>): boolean {
+  if (filter === "all") return true;
+  if (filter === "mine") return read.mine;
+  if (filter === "ai") return isFrameworkRoom(conversation.room) || ["answer", "act", "change"].some((one) => read.intents.has(one));
+  if (filter === "requests") return owners.has(conversation.room) || read.intents.has("request") || read.intents.has("report");
+  return !isFrameworkRoom(conversation.room) && !owners.has(conversation.room);
+}
+
+/** The window's size, as it changes. */
+function useWindowSize(): { readonly width: number; readonly height: number } {
+  const read = () => (typeof window === "undefined" ? { width: 1280, height: 800 } : { width: window.innerWidth, height: window.innerHeight });
+  const [size, setSize] = useState(read);
+  useEffect(() => {
+    const heard = () => setSize((was) => {
+      const next = read();
+      return next.width === was.width && next.height === was.height ? was : next;
+    });
+    window.addEventListener("resize", heard);
+    return () => window.removeEventListener("resize", heard);
+  }, []);
+  return size;
+}
+
+/** Where the app's bar ends: the docked panel stands below it, so the bar keeps the whole width. */
+function useUnderTheBar(): number {
+  const [top, setTop] = useState(0);
+  useLayoutEffect(() => {
+    const measure = () => {
+      const bar = document.querySelector('[data-testid="app-bar"]');
+      const bottom = bar ? Math.max(0, Math.round(bar.getBoundingClientRect().bottom)) : 0;
+      setTop((was) => (was === bottom ? was : bottom));
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    window.addEventListener("scroll", measure, { passive: true });
+    const watch = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    const bar = document.querySelector('[data-testid="app-bar"]');
+    if (bar) watch?.observe(bar);
+    return () => {
+      window.removeEventListener("resize", measure);
+      window.removeEventListener("scroll", measure);
+      watch?.disconnect();
+    };
+  }, []);
+  return top;
+}
+
+/** The record the page is about, by its address: what "About this" narrows to. */
+function useRecordHere(context: PageContext<AnySchema>, asked: string | null): { readonly id: string; readonly name: string } | null {
+  const { pathname } = useLocation();
+  const store = context.store;
+  const segments = pathname.split("/").filter(Boolean);
+  const kind = segments.length === 2 ? kindOfSlug(store.schema, segments[0]!) : undefined;
+  const fromAddress = kind ? decodeURIComponent(segments[1]!) : undefined;
+  const id = asked ?? fromAddress;
+  const node = id ? store.graph.getNode(id) : undefined;
+  if (!node || node.kind === "message") return null;
+  return { id: node.id, name: labelOf(store.schema.tryDefinition(node.kind as string) as never, node as never) };
+}
+
+const visuallyHidden: CSSProperties = { position: "absolute", width: 1, height: 1, margin: -1, padding: 0, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap", border: 0 };
+
+const PANEL_CSS = `
+[data-testid="talk-panel"] .gv-talk-filters{display:flex;flex-wrap:wrap;gap:6px;padding:0 16px 10px}
+[data-testid="talk-panel"] .gv-talk-chip{box-shadow:none;display:inline-flex;align-items:center;min-height:32px;padding:0 12px;border:1px solid var(--graview-edge);border-radius:999px;background:none;color:var(--graview-ink-muted);font:inherit;font-size:var(--graview-text-small);cursor:pointer;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+[data-testid="talk-panel"] .gv-talk-chip[aria-pressed=true]{border-color:transparent;background:color-mix(in srgb,var(--graview-ink) 10%,transparent);color:var(--graview-ink);font-weight:600}
+[data-testid="talk-panel"] .gv-talk-ways .gv-talk-chip[aria-pressed=true]{border-color:color-mix(in srgb,var(--graview-accent) 55%,transparent);background:color-mix(in srgb,var(--graview-accent) 14%,transparent)}
+[data-testid="talk-panel"] .gv-talk-chip:hover{border-color:var(--graview-edge-bright)}
+[data-testid="talk-panel"] .gv-talk-chip:focus-visible{outline:2px solid var(--graview-accent);outline-offset:2px}
+[data-testid="talk-panel"] .gv-talk-chip[aria-disabled=true]{opacity:.5;border-style:dashed;cursor:not-allowed}
+[data-testid="talk-panel"] .gv-talk-row{box-shadow:none;display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:0 10px;align-items:center;width:100%;box-sizing:border-box;min-height:56px;padding:8px 16px;border:none;background:none;color:var(--graview-ink);font:inherit;text-align:start;cursor:pointer}
+[data-testid="talk-panel"] .gv-talk-row:hover{background:var(--gv-chat-hover)}
+[data-testid="talk-panel"] .gv-talk-row:focus-visible{outline:2px solid var(--graview-accent);outline-offset:-2px}
+[data-testid="talk-panel"] .gv-talk-row .gv-avatar{width:32px;height:32px;font-size:.75rem}
+[data-testid="talk-panel"] .gv-talk-ways{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}
+[data-testid="talk-panel"] .gv-talk-said{margin:6px 2px 0;font-size:var(--graview-text-small);color:var(--graview-ink-muted)}
+[data-testid="talk-panel"] .gv-talk-icon{box-shadow:none;display:inline-grid;place-items:center;min-width:44px;height:44px;border:none;border-radius:8px;background:none;color:var(--graview-ink-muted);cursor:pointer}
+[data-testid="talk-panel"] .gv-talk-icon:hover{background:var(--gv-chat-hover);color:var(--graview-ink)}
+[data-testid="talk-panel"] .gv-talk-icon:focus-visible{outline:2px solid var(--graview-accent);outline-offset:-2px}
+[data-testid="talk-panel"] .gv-talk-back{box-shadow:none;display:inline-flex;align-items:center;gap:4px;min-height:36px;padding:0 8px;margin-inline-start:-8px;border:none;border-radius:6px;background:none;color:var(--graview-accent);font:inherit;font-size:var(--graview-text-small);font-weight:600;cursor:pointer}
+[data-testid="talk-panel"] .gv-talk-back:focus-visible{outline:2px solid var(--graview-accent);outline-offset:-2px}
+`;
+
+export function TalkPanel({ context, dock }: { readonly context: PageContext<AnySchema>; readonly dock: TalkDock }) {
+  const state = useTalkState(dock);
+  const tick = useStoreTick(context.store);
+  const store = context.store;
+  const principal = context.principal ?? ANYONE;
+  const me = principal.id;
+  const { width, height: windowHeight } = useWindowSize();
+  const sheet = width < TALK_SHEET_BELOW;
+  // Held to a box of somebody else's page, the panel stands in that box and asks nothing of the host's document.
+  const boxed = context.inBox ?? context.embedded === true;
+  const docked = sheet ? 0 : dockWidthFor(width);
+  const top = useUnderTheBar();
+  const heading = useId();
+  const panel = useRef<HTMLElement>(null);
+  const field = useRef<HTMLTextAreaElement>(null);
+  const chosenHeading = useRef<HTMLHeadingElement>(null);
+  const [filter, setFilter] = useState<Filter>("all");
+  const [aboutOnly, setAboutOnly] = useState(state.about !== null);
+  const here = useRecordHere(context, state.about);
+  const rooms = roomsHere(store);
+  const owners = useMemo(() => new Set(rooms.filter((room) => room.to === "owners").map((room) => room.id)), [rooms.map((room) => room.id).join(",")]);
+  const reads = useRoomReads(roomReadsFor(context.viewerState, me));
+  const people = useMemo(() => mentionablesOf(store.graph as never, store.schema), [store, tick]);
+
+  /* THE PANEL TAKES ITS ROOM AT THE RIGHT on a desk, and gives it back when it closes. */
+  const sheetTall = sheet ? sheetHeightFor(windowHeight) : 0;
+  useLayoutEffect(() => {
+    if (boxed) return;
+    setTalkDockWidth(docked);
+    setTalkSheetHeight(sheetTall);
+  }, [docked, sheetTall, boxed]);
+  useEffect(
+    () => () => {
+      setTalkDockWidth(0);
+      setTalkSheetHeight(0);
+    },
+    [],
+  );
+
+  /* THE KEYBOARD MOVES IN, AND BACK: to where it was when Talk opened, or to Talk on the bar — never left on the page's body. */
+  const cameFrom = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const was = document.activeElement as HTMLElement | null;
+    if (was && was !== document.body && !panel.current?.contains(was)) cameFrom.current = was;
+    const into = state.chosen ? chosenHeading.current : field.current;
+    (into ?? panel.current?.querySelector<HTMLElement>("h2"))?.focus({ preventScroll: true });
+    // Each time Talk is asked open, again too.
+  }, [state.asked]);
+  useEffect(
+    () => () => {
+      const back = cameFrom.current;
+      if (back && back.isConnected && typeof back.focus === "function") back.focus({ preventScroll: true });
+      else document.querySelector<HTMLElement>('[data-testid="talk-open"]')?.focus({ preventScroll: true });
+    },
+    [],
+  );
+
+  /*
+   * CHOOSING MOVES THE KEYBOARD WITH IT: a row pressed is gone, and the
+   * conversation's heading has the keyboard; Back puts it on the row it
+   * came from. The field keeps it when it was there (a message sent).
+   */
+  const lastChosen = useRef<string | null>(state.chosen);
+  useLayoutEffect(() => {
+    const was = lastChosen.current;
+    lastChosen.current = state.chosen;
+    if (was === state.chosen) return;
+    const active = document.activeElement;
+    if (active && active !== document.body && panel.current?.contains(active) && active.isConnected) return;
+    if (state.chosen) chosenHeading.current?.focus({ preventScroll: true });
+    else (panel.current?.querySelector<HTMLElement>(`[data-testid="talk-conversation"][data-key="${CSS.escape(was ?? "")}"]`) ?? panel.current?.querySelector<HTMLElement>('[data-testid="talk-filter-all"]'))?.focus({ preventScroll: true });
+  }, [state.chosen]);
+
+  /* WHAT THE CHOSEN CONVERSATION TOUCHED, lit on the Map and marked on the Page, as it moves — only what this seat may see. */
+  useEffect(() => {
+    dock.light(state.chosen ? threadTouchpoints(store as never, state.chosen, principal).all : []);
+  }, [state.chosen, store, tick, me]);
+
+  const list = useMemo(() => {
+    const all = conversationsOf(store.graph as never, { rooms, ...(me !== undefined ? { person: me } : {}), ...(principal.roles ? { roles: principal.roles } : {}), readUpTo: reads, people, titleOf: frameworkRoomTitle });
+    const messages = allMessages(store.graph as never);
+    const touching = aboutOnly && here ? new Set(threadsTouching(store as never, here.id, principal).map((one) => one.conversation)) : null;
+    return all.filter((one) => {
+      if (one.about !== undefined && !store.graph.getNode(one.about)) return false;
+      if (touching && !touching.has(one.key) && one.about !== here?.id) return false;
+      const read = readConversation(
+        messages.filter((message) => roomKey(message.room, message.about) === one.key),
+        me,
+      );
+      return kept(filter, one, read, owners);
+    });
+  }, [store, tick, reads, filter, aboutOnly, here?.id, me, owners]);
+
+  const chosen = state.chosen ? conversationAt(state.chosen, rooms, store) : null;
+  const close = () => dock.close();
+  const onKey = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.key !== "Escape" || event.defaultPrevented) return;
+    event.preventDefault();
+    event.stopPropagation();
+    close();
+  };
+
+  const style: CSSProperties = sheet
+    ? { position: "fixed", insetInline: 0, bottom: 0, height: sheetTall, borderRadius: "16px 16px 0 0", borderTop: "1px solid var(--graview-edge)", boxShadow: "var(--graview-lift-high, 0 -8px 32px rgb(0 0 0 / .24))" }
+    : { position: "fixed", insetInlineEnd: 0, top, bottom: 0, width: docked, borderInlineStart: "1px solid var(--graview-edge)" };
+  return (
+    <aside
+      ref={panel}
+      id="graview-talk-panel"
+      aria-labelledby={heading}
+      data-testid="talk-panel"
+      data-graview-chat=""
+      data-graview-offstage=""
+      data-docked={sheet ? "sheet" : "side"}
+      // A phone's sheet is laid over the page's foot on purpose; the page scrolls clear of it.
+      {...(sheet ? { "data-graview-overlay": "" } : {})}
+      onKeyDown={onKey}
+      style={{ ...style, zIndex: layer("dialog"), boxSizing: "border-box", display: "flex", flexDirection: "column", minHeight: 0, background: "var(--graview-ground)", color: "var(--graview-ink)", fontFamily: "var(--graview-font-body, system-ui)", overflow: "hidden" }}
+    >
+      <Look />
+      <style>{PANEL_CSS}</style>
+      <header style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 8px 8px 16px" }}>
+        <span aria-hidden="true" style={{ display: "inline-grid", color: "var(--graview-ink-muted)" }}>
+          <TalkMark size={18} />
+        </span>
+        <h2 id={heading} tabIndex={-1} style={{ margin: 0, flex: "1 1 auto", fontSize: "var(--graview-text-body)", fontWeight: 600, outline: "none" }}>
+          Talk
+        </h2>
+        <button type="button" className="gv-talk-icon" data-testid="talk-close" aria-label="Close Talk" title="Close (Esc)" onClick={close}>
+          <CloseIcon />
+        </button>
+      </header>
+      {chosen ? (
+        <div style={{ display: "flex", flexDirection: "column", flex: "1 1 auto", minHeight: 0, padding: "0 16px" }}>
+          <div style={{ display: "grid", gap: 2, paddingBottom: 6, borderBottom: "1px solid var(--gv-chat-line)" }}>
+            <button type="button" className="gv-talk-back" data-testid="talk-back" onClick={() => dock.choose(null, [])}>
+              <span aria-hidden="true">‹</span> All conversations
+            </button>
+            <h3 ref={chosenHeading} tabIndex={-1} data-testid="talk-chosen" data-key={state.chosen ?? ""} style={{ margin: 0, fontSize: "var(--graview-text-body)", outline: "none", overflowWrap: "anywhere" }}>
+              {chosen.title}
+            </h3>
+            {state.lit.length > 0 ? (
+              <p data-testid="talk-touched" style={{ ...quiet, margin: 0, fontSize: SMALL }}>
+                {touchedWords(state.lit, store)}
+              </p>
+            ) : null}
+          </div>
+          <ChatLog key={state.chosen} context={context} room={chosen.room} {...(chosen.about !== undefined ? { about: chosen.about } : {})} label={`Messages in ${chosen.title}`} empty="Nothing said here yet." fill {...(chosen.readOnly ? { readOnly: true } : {})} />
+        </div>
+      ) : (
+        <>
+          <div className="gv-talk-filters" role="group" aria-label="Show">
+            {FILTERS.map((one) => (
+              <button key={one.value} type="button" className="gv-talk-chip" data-testid={`talk-filter-${one.value}`} aria-pressed={filter === one.value} onClick={() => setFilter(one.value)}>
+                {one.label}
+              </button>
+            ))}
+            {here ? (
+              <button type="button" className="gv-talk-chip" data-testid="talk-filter-about" aria-pressed={aboutOnly} title={`Only what touched ${here.name}`} onClick={() => setAboutOnly((was) => !was)}>
+                About {here.name}
+              </button>
+            ) : null}
+          </div>
+          <div style={{ flex: "1 1 auto", minHeight: 0, overflowY: "auto", overscrollBehavior: "contain", borderTop: "1px solid var(--gv-chat-line)" }} tabIndex={-1}>
+            {list.length === 0 ? (
+              <p data-testid="talk-empty" style={{ ...quiet, margin: 0, padding: "16px" }}>
+                {aboutOnly && here ? `Nothing has been said about ${here.name} yet.` : filter === "all" ? "Nothing said yet. Say something below." : "Nothing here yet."}
+              </p>
+            ) : (
+              <ul aria-label="Conversations, newest first" style={{ listStyle: "none", margin: 0, padding: "4px 0" }}>
+                {list.map((one) => (
+                  <li key={one.key}>
+                    <ConversationRow context={context} conversation={one} people={people} onChoose={() => dock.choose(one.key, threadTouchpoints(store as never, one.key, principal).all)} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </>
+      )}
+      <TalkComposer context={context} dock={dock} rooms={rooms} chosen={chosen} here={here} field={field} />
+    </aside>
+  );
+}
+
+/** A conversation as the panel reads it: its room, the record it is on, its title, and whether this panel only reads it. */
+interface ChosenConversation {
+  readonly room: ResolvedRoom;
+  readonly about?: string;
+  readonly title: string;
+  readonly readOnly: boolean;
+}
+
+function conversationAt(key: string, rooms: readonly ResolvedRoom[], store: PageContext<AnySchema>["store"]): ChosenConversation | null {
+  const at = key.indexOf("@");
+  const roomId = at >= 0 ? key.slice(0, at) : key;
+  const about = at >= 0 ? key.slice(at + 1) : undefined;
+  const declared = rooms.find((room) => room.id === roomId);
+  const room = declared ?? frameworkRoom(roomId);
+  const node = about !== undefined ? store.graph.getNode(about) : undefined;
+  if (about !== undefined && !node) return null;
+  const name = node ? labelOf(store.schema.tryDefinition(node.kind as string) as never, node as never) : undefined;
+  return { room, ...(about !== undefined ? { about } : {}), title: name ? `${room.title} on ${name}` : room.title, readOnly: !declared };
+}
+
+/** The records a conversation touched, in words: "Touches Book the van and 2 more", as lit on the Map. */
+function touchedWords(lit: readonly string[], store: PageContext<AnySchema>["store"]): string {
+  const names = lit.flatMap((id) => {
+    const node = store.graph.getNode(id);
+    return node ? [labelOf(store.schema.tryDefinition(node.kind as string) as never, node as never)] : [];
+  });
+  if (names.length === 0) return "";
+  const shown = names.slice(0, 2).join(", ");
+  return names.length > 2 ? `Touches ${shown} and ${names.length - 2} more · lit on the Map` : `Touches ${shown} · lit on the Map`;
+}
+
+function ConversationRow({ context, conversation: one, people, onChoose }: { readonly context: PageContext<AnySchema>; readonly conversation: Conversation; readonly people: ReturnType<typeof mentionablesOf>; readonly onChoose: () => void }) {
+  const store = context.store;
+  const me = context.principal?.id;
+  const record = one.about !== undefined ? store.graph.getNode(one.about) : undefined;
+  const recordName = record ? labelOf(store.schema.tryDefinition(record.kind as string) as never, record as never) : undefined;
+  const mine = one.last.author === me;
+  const who = mine ? "You" : (people.find((person) => person.id === one.last.author)?.name ?? one.last.authorName ?? "Someone");
+  const intent = one.last.intent;
+  return (
+    <button type="button" className="gv-talk-row" data-testid="talk-conversation" data-key={one.key} data-room={one.room} {...(one.about ? { "data-about": one.about } : {})} {...(one.unread > 0 ? { "data-unread": String(one.unread) } : {})} onClick={onChoose}>
+      <Avatar context={context} person={one.last.author} name={mine ? nameOf(one.last, store) : who} {...(mine ? { mine } : {})} />
+      <span style={{ display: "grid", minWidth: 0 }}>
+        <span style={{ fontWeight: one.unread > 0 ? 700 : 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{recordName ?? one.title}</span>
+        <span style={{ ...quiet, fontSize: SMALL, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", ...(one.unread > 0 ? { color: "var(--graview-ink)" } : {}) }}>
+          {recordName ? `${one.title} · ` : ""}
+          {intent && intent !== "discussion" ? `${INTENT_LABELS[intent]} · ` : ""}
+          {who}: {excerpt(one.last.body, 100)}
+        </span>
+      </span>
+      <span style={{ display: "grid", justifyItems: "end", gap: 2, alignSelf: "start", paddingTop: 2 }}>
+        <time dateTime={one.lastAt} title={momentWords(one.lastAt)} style={{ ...quiet, fontSize: SMALL, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums", ...(one.unread > 0 ? { color: "var(--graview-accent)", fontWeight: 600 } : {}) }}>
+          {glanceWords(one.lastAt)}
+        </time>
+        {one.unread > 0 ? (
+          <span data-testid="talk-unread" style={{ fontSize: SMALL, fontWeight: 600, color: "var(--graview-accent)", whiteSpace: "nowrap" }}>
+            {one.mentions > 0 ? `${one.unread} new · you` : `${one.unread} new`}
+          </span>
+        ) : null}
+      </span>
+    </button>
+  );
+}
+
+/**
+ * THE ONE COMPOSER: a field, the ways the words could go — the app's guess
+ * pressed, the others a tap away — and, for a way this seat cannot use,
+ * why, in words. What happened is said once it is sent.
+ */
+function TalkComposer({ context, dock, rooms, chosen, here, field }: { readonly context: PageContext<AnySchema>; readonly dock: TalkDock; readonly rooms: readonly ResolvedRoom[]; readonly chosen: ChosenConversation | null; readonly here: { readonly id: string; readonly name: string } | null; readonly field: { current: HTMLTextAreaElement | null } }) {
+  const store = context.store;
+  const principal = context.principal ?? ANYONE;
+  const graview = useGraviewIfAny();
+  const desk = graview?.aiDesk;
+  const asks = useQuickAskDrawn(desk);
+  const [text, setText] = useState("");
+  const [picked, setPicked] = useState<Way | null>(null);
+  const [said, setSaid] = useState<{ readonly words: string; readonly bad?: boolean } | null>(null);
+  const hint = useId();
+  const whyId = useId();
+  useGrows(field, text);
+  const visitor = principal.kind === "visitor";
+  const editors = editorRolesOf(store.policy);
+  const edits = editors === "*" || (principal.roles ?? []).some((role) => editors.includes(role));
+  const acts = useMemo(() => store.permittedMutations(principal).map((act) => ({ name: act.name, title: act.title })), [store, principal]);
+
+  /* THE WAYS HERE, each with where it posts — or why this seat cannot use it. */
+  const ways = useMemo<readonly WayHere[]>(() => {
+    const owner = rooms.find((room) => room.to === "owners" && mayPostIn(room, principal.roles));
+    const threadRoom = here ? rooms.find((room) => threadRoomsFor(Object.fromEntries(rooms.map((one) => [one.id, one])), store.graph.getNode(here.id)?.kind as string | undefined).includes(room.id) && mayPostIn(room, principal.roles)) : undefined;
+    const whole = rooms.find((room) => !room.about && room.to === undefined && mayPostIn(room, principal.roles));
+    const inChosen = chosen && !chosen.readOnly && chosen.room.to === undefined && mayPostIn(chosen.room, principal.roles) ? chosen : null;
+    const people: WayHere = visitor
+      ? { way: "people", label: "Talk with people", why: "visitors may only send the owners a request or a report" }
+      : inChosen
+        ? { way: "people", label: "Say it here", room: inChosen.room, ...(inChosen.about !== undefined ? { about: inChosen.about } : {}) }
+        : threadRoom && here
+          ? { way: "people", label: `Comment on ${here.name}`, room: threadRoom, about: here.id }
+          : whole
+            ? { way: "people", label: `Say it in ${whole.title}`, room: whole }
+            : { way: "people", label: "Talk with people", why: "there is no room here you may post in" };
+    const ai: WayHere = asks && desk ? { way: "ai", label: "Ask the AI" } : { way: "ai", label: "Ask the AI", why: "this app has no AI" };
+    const toOwners: WayHere = owner ? { way: "owners", label: "Tell the owners", room: owner } : { way: "owners", label: "Tell the owners", why: rooms.some((room) => room.to === "owners") ? "only some people may write to the owners" : "this app has no way to reach its owners" };
+    return [ai, toOwners, people];
+  }, [rooms, principal, here?.id, chosen, visitor, asks, desk, store]);
+
+  /* THE GUESS: what the words are, and the way it sends them, unless a tap chose another. */
+  const intent: Intent = guessIntent(text, { acts });
+  const guessedWay = ((): Way => {
+    const way = intent === "change" && !edits ? "owners" : WAY_OF[intent];
+    // In a conversation, talk goes on where it is: its own way, unless the words plainly ask the AI or the owners.
+    if (chosen && intent === "discussion") return chosen.room.to === "owners" ? "owners" : chosen.readOnly ? "ai" : "people";
+    return way;
+  })();
+  const usable = (way: Way) => ways.find((one) => one.way === way && one.why === undefined);
+  const fallback = (["people", "owners", "ai"] as const).find((way) => usable(way));
+  const way = (picked && usable(picked) ? picked : usable(guessedWay) ? guessedWay : fallback) ?? null;
+  const target = way ? ways.find((one) => one.way === way)! : null;
+  const greyed = ways.filter((one) => one.why !== undefined);
+  const sentIntent = (to: Way): Intent => (to === "owners" ? (intent === "report" ? "report" : "request") : to === "people" ? "discussion" : intent === "act" || intent === "change" ? intent : "answer");
+
+  const send = () => {
+    const body = text.trim();
+    if (body === "" || !target || target.why) return;
+    try {
+      if (target.way === "ai") {
+        openQuickAsk(desk!, { asked: body, ...(here ? { pointed: { on: here.id, about: [here.id] } } : {}), returnTo: field.current });
+        setSaid({ words: "Asked the AI. Its answer opens beside the page, and is kept here under Questions to the AI." });
+      } else {
+        const room = target.room!;
+        const intentSent = sentIntent(target.way);
+        store.apply({ name: "post-message", args: { room: room.id, ...(target.about !== undefined ? { about: target.about } : {}), body, intent: intentSent } }, context.principal ? { author: context.principal } : {});
+        const key = roomKey(room.id, target.about);
+        dock.choose(key, threadTouchpoints(store as never, key, principal).all);
+        setSaid({ words: target.way === "owners" ? `Sent to the owners as ${intentSent === "report" ? "a problem report" : "a request"}. You will hear back here.` : `Said in ${room.title}${target.about !== undefined && here && target.about === here.id ? ` on ${here.name}` : ""}.` });
+      }
+      setText("");
+      setPicked(null);
+    } catch (error) {
+      setSaid({ words: `That was not sent: ${error instanceof Error ? error.message : String(error)}`, bad: true });
+    }
+  };
+
+  return (
+    <form
+      data-testid="talk-composer"
+      aria-label="Say something"
+      style={{ position: "relative", display: "grid", padding: "10px 16px max(12px, env(safe-area-inset-bottom, 0px))", borderTop: "1px solid var(--gv-chat-line)", background: "var(--graview-ground)" }}
+      onSubmit={(event) => {
+        event.preventDefault();
+        send();
+        field.current?.focus({ preventScroll: true });
+      }}
+    >
+      <div className="gv-talk-ways" role="group" aria-label="Where it goes" data-testid="talk-ways" data-guess={intent}>
+        {ways.map((one) => (
+          <button
+            key={one.way}
+            type="button"
+            className="gv-talk-chip"
+            data-testid={`talk-way-${one.way}`}
+            aria-pressed={way === one.way}
+            {...(one.why ? { "aria-disabled": true, "aria-describedby": `${whyId}-${one.way}`, title: one.why } : {})}
+            onClick={() => {
+              if (one.why) return;
+              setPicked(one.way);
+              field.current?.focus({ preventScroll: true });
+            }}
+          >
+            {one.label}
+          </button>
+        ))}
+      </div>
+      <div className="gv-box">
+        <textarea
+          ref={field}
+          className="gv-field"
+          data-testid="talk-field"
+          aria-label={target ? `Say something — ${target.label}` : "Say something"}
+          aria-describedby={hint}
+          value={text}
+          maxLength={LONGEST_MESSAGE}
+          rows={1}
+          enterKeyHint="send"
+          placeholder={chosen ? "Say something here…" : "Ask, tell, or say anything…"}
+          onChange={(event) => {
+            setText(event.target.value);
+            if (said) setSaid(null);
+          }}
+          onKeyDown={(event) => {
+            if (sends(event)) {
+              event.preventDefault();
+              send();
+            }
+          }}
+        />
+        <button type="submit" className="gv-send" data-testid="talk-send" aria-label={target ? `Send — ${target.label}` : "Send"} title="Send" disabled={text.trim() === "" || !target}>
+          <SendIcon />
+        </button>
+      </div>
+      <p id={hint} data-testid="talk-guess" className="gv-talk-said" aria-live="polite">
+        {text.trim() === "" ? "" : `Reads as ${INTENT_LABELS[intent].toLowerCase().replace(/^talk$/, "talk with people")}${picked && picked === way ? "" : " — the app’s guess"}. Goes to: ${target?.label ?? "nowhere here"}.`}
+      </p>
+      {greyed.length > 0 ? (
+        <p data-testid="talk-why" className="gv-talk-said" style={{ marginTop: 0 }}>
+          {greyed.map((one, at) => (
+            <span key={one.way} id={`${whyId}-${one.way}`} data-testid={`talk-why-${one.way}`}>
+              {at === 0 ? "Not here: " : " · "}
+              {one.label} — {one.why}
+            </span>
+          ))}
+        </p>
+      ) : null}
+      {said ? (
+        <p role={said.bad ? "alert" : "status"} data-testid="talk-said" className="gv-talk-said" style={said.bad ? { color: "var(--graview-bad)" } : { color: "var(--graview-ink)" }}>
+          {said.words}
+        </p>
+      ) : null}
+      <span style={visuallyHidden}>Enter sends. Shift and Enter starts a new line. Escape closes Talk.</span>
+    </form>
+  );
+}
+
+export default TalkPanel;
