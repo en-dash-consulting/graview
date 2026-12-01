@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-01T07:41:07.495Z",
+  "at": "2026-12-01T09:46:08.354Z",
   "engine": "chromium",
   "checks": {
     "twoSeatsSeeEachOtherLive": {
@@ -50,7 +50,7 @@
     "unreadCounts": {
       "bell": "Inbox — 1 needs you: 1 rule broken",
       "listed": [
-        "1 new in Household, unreadSam: Bins go out tonight.Dec 1, 7:41 AM"
+        "1 new in Household, unreadSam: Bins go out tonight.Dec 1, 9:46 AM"
       ],
       "afterReading": [],
       "ok": true
@@ -58,7 +58,7 @@
     "aMentionReachesTheirNotices": {
       "bell": "Inbox — 2 need you: 1 rule broken",
       "listed": [
-        "Sam mentioned you in Household, unreadSam: @Nora can you take the van back on Monday?Dec 1, 7:41 AM"
+        "Sam mentioned you in Household, unreadSam: @Nora can you take the van back on Monday?Dec 1, 9:46 AM"
       ],
       "shownAsMention": [
         "@Nora:user-nora"
@@ -72,14 +72,14 @@
         {
           "key": "household",
           "unread": "1",
-          "at": "2026-12-01T07:41:27.598Z",
-          "text": "SHouseholdSam: @Nora can you take the van back on Monday?7:41 AM1 new · mentions you"
+          "at": "2026-12-01T09:46:28.746Z",
+          "text": "SHouseholdSam: @Nora can you take the van back on Monday?9:46 AM1 new · mentions you"
         },
         {
           "key": "task-talk@t-book",
           "unread": null,
-          "at": "2026-12-01T07:41:19.985Z",
-          "text": "NBook the vanComments · You: Then Saturday it is.7:41 AM"
+          "at": "2026-12-01T09:46:20.938Z",
+          "text": "NBook the vanComments · You: Then Saturday it is.9:46 AM"
         }
       ],
       "newestFirst": true,
@@ -308,9 +308,9 @@
     },
     "theMessageMenuIsQuietUntilAsked": {
       "quietly": {
-        "id": "message:household-34b7537913",
+        "id": "message:household-1ede35d8ef",
         "tools": "0",
-        "says": "7:41 AM\n\nI'll take them.",
+        "says": "9:46 AM\n\nI'll take them.",
         "menus": 0,
         "wordsOnButtons": 0
       },
@@ -457,7 +457,7 @@
         ],
         "version": "0.2.20",
         "friction": [],
-        "at": "2026-12-01T07:42:04.661Z"
+        "at": "2026-12-01T09:47:06.400Z"
       },
       "reply": true,
       "panel": {
@@ -495,7 +495,7 @@
         ],
         "version": "0.2.20",
         "friction": [],
-        "at": "2026-12-01T07:42:08.044Z"
+        "at": "2026-12-01T09:47:09.819Z"
       },
       "reply": true,
       "panel": {
@@ -610,7 +610,7 @@
           "talk-way-people",
           "talk-field"
         ],
-        "greyed": {
+        "grayed": {
           "ai": true,
           "why": "Not here: Ask the AI — this app has no AI"
         },
@@ -694,7 +694,7 @@
           "talk-way-people",
           "talk-field"
         ],
-        "greyed": {
+        "grayed": {
           "ai": true,
           "why": "Not here: Ask the AI — this app has no AI"
         },
@@ -728,17 +728,18 @@
           "roof": "rgb(79, 70, 229)"
         },
         "paint": {
-          "opacity": 0.3,
+          "opacity": 0.12,
           "roof": "oklab(0.701167 -0.000721532 -0.019659)"
         },
+        "dim": 0.12,
         "badge": true
       },
       "frames": {
         "count": 43,
-        "between": 17,
+        "between": 9,
         "sameElement": true,
         "first": 1,
-        "last": 0.3
+        "last": 0.12
       },
       "after": {
         "paint": 1,
@@ -753,17 +754,17 @@
             "ways": {
               "ai": {
                 "pressed": true,
-                "greyed": false,
+                "grayed": false,
                 "label": "Ask the AI"
               },
               "owners": {
                 "pressed": false,
-                "greyed": false,
+                "grayed": false,
                 "label": "Tell the owners"
               },
               "people": {
                 "pressed": false,
-                "greyed": false,
+                "grayed": false,
                 "label": "Say it in Household"
               }
             },
@@ -773,17 +774,17 @@
             "ways": {
               "ai": {
                 "pressed": false,
-                "greyed": false,
+                "grayed": false,
                 "label": "Ask the AI"
               },
               "owners": {
                 "pressed": true,
-                "greyed": false,
+                "grayed": false,
                 "label": "Tell the owners"
               },
               "people": {
                 "pressed": false,
-                "greyed": false,
+                "grayed": false,
                 "label": "Say it in Household"
               }
             },
@@ -793,17 +794,17 @@
             "ways": {
               "ai": {
                 "pressed": false,
-                "greyed": false,
+                "grayed": false,
                 "label": "Ask the AI"
               },
               "owners": {
                 "pressed": false,
-                "greyed": false,
+                "grayed": false,
                 "label": "Tell the owners"
               },
               "people": {
                 "pressed": true,
-                "greyed": false,
+                "grayed": false,
                 "label": "Say it in Household"
               }
             },
@@ -813,17 +814,17 @@
         "before": {
           "ai": {
             "pressed": true,
-            "greyed": false,
+            "grayed": false,
             "label": "Ask the AI"
           },
           "owners": {
             "pressed": false,
-            "greyed": false,
+            "grayed": false,
             "label": "Tell the owners"
           },
           "people": {
             "pressed": false,
-            "greyed": false,
+            "grayed": false,
             "label": "Say it in Household"
           }
         },
@@ -831,17 +832,17 @@
           "ways": {
             "ai": {
               "pressed": false,
-              "greyed": false,
+              "grayed": false,
               "label": "Ask the AI"
             },
             "owners": {
               "pressed": true,
-              "greyed": false,
+              "grayed": false,
               "label": "Tell the owners"
             },
             "people": {
               "pressed": false,
-              "greyed": false,
+              "grayed": false,
               "label": "Say it in Household"
             }
           },
@@ -859,17 +860,17 @@
             "ways": {
               "ai": {
                 "pressed": true,
-                "greyed": false,
+                "grayed": false,
                 "label": "Ask the AI"
               },
               "owners": {
                 "pressed": false,
-                "greyed": false,
+                "grayed": false,
                 "label": "Tell the owners"
               },
               "people": {
                 "pressed": false,
-                "greyed": false,
+                "grayed": false,
                 "label": "Say it in Household"
               }
             },
@@ -879,17 +880,17 @@
             "ways": {
               "ai": {
                 "pressed": false,
-                "greyed": false,
+                "grayed": false,
                 "label": "Ask the AI"
               },
               "owners": {
                 "pressed": true,
-                "greyed": false,
+                "grayed": false,
                 "label": "Tell the owners"
               },
               "people": {
                 "pressed": false,
-                "greyed": false,
+                "grayed": false,
                 "label": "Say it in Household"
               }
             },
@@ -899,17 +900,17 @@
             "ways": {
               "ai": {
                 "pressed": false,
-                "greyed": false,
+                "grayed": false,
                 "label": "Ask the AI"
               },
               "owners": {
                 "pressed": false,
-                "greyed": false,
+                "grayed": false,
                 "label": "Tell the owners"
               },
               "people": {
                 "pressed": true,
-                "greyed": false,
+                "grayed": false,
                 "label": "Say it in Household"
               }
             },
@@ -919,17 +920,17 @@
         "before": {
           "ai": {
             "pressed": true,
-            "greyed": false,
+            "grayed": false,
             "label": "Ask the AI"
           },
           "owners": {
             "pressed": false,
-            "greyed": false,
+            "grayed": false,
             "label": "Tell the owners"
           },
           "people": {
             "pressed": false,
-            "greyed": false,
+            "grayed": false,
             "label": "Say it in Household"
           }
         },
@@ -937,17 +938,17 @@
           "ways": {
             "ai": {
               "pressed": false,
-              "greyed": false,
+              "grayed": false,
               "label": "Ask the AI"
             },
             "owners": {
               "pressed": true,
-              "greyed": false,
+              "grayed": false,
               "label": "Tell the owners"
             },
             "people": {
               "pressed": false,
-              "greyed": false,
+              "grayed": false,
               "label": "Say it in Household"
             }
           },
@@ -1016,26 +1017,26 @@
   "pageErrors": [],
   "passed": true,
   "timing": {
-    "wall": 117,
-    "cpu": 34.4,
+    "wall": 118,
+    "cpu": 36.2,
     "serverStartup": 0,
     "servers": [
       {
         "name": "todo",
         "port": 5193,
-        "ms": 31,
+        "ms": 26,
         "borrowed": true
       },
       {
         "name": "gauntlet",
         "port": 5191,
-        "ms": 30,
+        "ms": 28,
         "borrowed": true
       }
     ],
-    "beforeFirstBrowser": 460,
+    "beforeFirstBrowser": 462,
     "browsers": 1,
-    "browserLaunch": 44,
+    "browserLaunch": 47,
     "fixedWaits": 56150,
     "fixedWaitCount": 90,
     "fixedWaitSites": [
@@ -1055,7 +1056,7 @@
         "count": 1
       },
       {
-        "at": "verify-rooms.mjs:1124",
+        "at": "verify-rooms.mjs:1126",
         "ms": 1500,
         "count": 1
       },
@@ -1090,12 +1091,12 @@
         "count": 2
       },
       {
-        "at": "verify-rooms.mjs:1028",
+        "at": "verify-rooms.mjs:1030",
         "ms": 1000,
         "count": 2
       },
       {
-        "at": "verify-rooms.mjs:1017",
+        "at": "verify-rooms.mjs:1019",
         "ms": 900,
         "count": 6
       }

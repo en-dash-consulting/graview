@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-01T07:39:32.228Z",
+  "at": "2026-12-01T09:44:08.291Z",
   "parts": [
     "chromium",
     "webkit"
@@ -1058,7 +1058,7 @@
               },
               "focused": "aggregate:album",
               "before": 0,
-              "after": 177,
+              "after": 175,
               "card": {
                 "x": 206,
                 "y": 418,
@@ -2110,7 +2110,7 @@
                 },
                 {
                   "label": "pinch",
-                  "frames": 66,
+                  "frames": 68,
                   "medianMs": 16.7,
                   "worstMs": 16.8,
                   "ok": true
