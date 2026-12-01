@@ -1,4 +1,4 @@
-import type { FolderLook, ManagedApp, ScanEvent } from "@graview/hub/runtime";
+import type { AppAddress, FolderLook, ManagedApp, ScanEvent } from "@graview/hub/runtime";
 import type { GraverseClient } from "./client.js";
 
 /*
@@ -65,6 +65,11 @@ const MANAGE_STYLE = `
 .gv-found-what{flex:1 1 100%;min-width:0}
 .gv-found .gv-ask{margin-top:0}
 .gv-added{display:inline;margin:0}
+.gv-also{margin:4px 0 0;color:var(--gv-faint);font-size:0.75rem}
+.gv-also summary{cursor:pointer;width:max-content;max-width:100%}
+.gv-also summary:focus-visible{outline:1px solid rgba(200,212,245,.7);outline-offset:2px}
+.gv-also ul{margin:2px 0 0 14px}
+.gv-found .gv-also li{display:block;padding:2px 0;border:0}
 @media (max-width:720px){.gv-field input{font-size:1rem}}
 `;
 
@@ -238,7 +243,11 @@ export function mountManage(element: HTMLElement, options: ManageOptions): Manag
     home = answer.home ?? home;
     // What was found is said again against what is registered now.
     const registered = new Map(apps.flatMap((app) => app.checkouts.map((checkout) => [checkout.path, app.address] as const)));
-    found = found.map(({ registered: _was, ...one }) => (registered.has(one.path) ? { ...one, registered: registered.get(one.path)! } : one));
+    const marked = <T extends { readonly path: string; readonly registered?: AppAddress }>({ registered: _was, ...one }: T): T => (registered.has(one.path) ? ({ ...one, registered: registered.get(one.path)! } as T) : (one as T));
+    found = found.map((one) => {
+      const app = marked(one);
+      return app.checkouts ? { ...app, checkouts: app.checkouts.map(marked) } : app;
+    });
     keeping(
       () => {
         drawManaged();
@@ -329,13 +338,24 @@ export function mountManage(element: HTMLElement, options: ManageOptions): Manag
   /* ── a scan ───────────────────────────────────────────────────────── */
 
   function drawFound(): void {
+    // A list of other checkouts a person opened stays open as the list is drawn again.
+    const opened = new Set([...foundList.querySelectorAll<HTMLDetailsElement>("details[open]")].map((one) => one.closest("li")?.dataset["path"]));
     foundList.innerHTML = "";
     // Those not registered first, then by address.
     const ordered = [...found].sort((a, b) => Number(a.registered !== undefined) - Number(b.registered !== undefined) || a.address.localeCompare(b.address) || a.path.localeCompare(b.path));
     for (const app of ordered) {
       const li = el("li", { "data-path": app.path, "data-address": app.address, ...(app.registered ? { "data-registered": app.registered } : {}) });
       const note = app.registered ? "" : !app.declared || app.beside || (app.kind === "code" && !app.built) ? `<span class="gv-quiet">${esc(lookWords(app))}</span>` : "";
-      li.append(el("div", { class: "gv-found-what" }, `<span class="t">${esc(app.name ?? app.path.split("/").pop() ?? app.path)}</span> <code>${esc(app.address)}</code><span class="gv-path" title="${esc(app.path)}">${esc(shown(app.path))}</span>${note}`));
+      const others = app.checkouts ?? [];
+      const branch = (one: { readonly branch?: string }) => (one.branch ? ` <i>${esc(one.branch)}</i>` : "");
+      const scratch = app.scratch ? `<span class="gv-quiet" data-scratch>${esc(app.scratch)}</span>` : "";
+      const also =
+        others.length > 0
+          ? `<details class="gv-also" data-testid="found-also"><summary data-key="found-also:${esc(app.path)}">Also in ${others.length === 1 ? "1 other checkout" : `${others.length.toLocaleString("en-US")} other checkouts`}</summary><ul>${others
+              .map((one) => `<li><span class="gv-path" title="${esc(one.path)}">${esc(shown(one.path))}${branch(one)}${one.worktree ? " <i>worktree</i>" : ""}${one.registered ? " <i>registered</i>" : ""}${one.scratch ? " <i>scratch</i>" : ""}</span></li>`)
+              .join("")}</ul></details>`
+          : "";
+      li.append(el("div", { class: "gv-found-what" }, `<span class="t">${esc(app.name ?? app.path.split("/").pop() ?? app.path)}</span> <code>${esc(app.address)}</code><span class="gv-path" title="${esc(app.path)}">${esc(shown(app.path))}${branch(app)}</span>${note}${scratch}${also}`));
       if (app.registered) li.append(el("span", { class: "gv-quiet gv-added" }, "Registered"));
       else {
         const copy = app.beside !== undefined && !app.beside.sharesHistory;
@@ -357,6 +377,7 @@ export function mountManage(element: HTMLElement, options: ManageOptions): Manag
           li.append(space);
         }
       }
+      if (opened.has(app.path)) li.querySelector("details")?.setAttribute("open", "");
       foundList.append(li);
     }
   }
@@ -397,7 +418,11 @@ export function mountManage(element: HTMLElement, options: ManageOptions): Manag
       for await (const event of client.scan(roots.length > 0 ? roots : ["~"], control.signal) as AsyncIterable<ScanEvent>) {
         if (destroyed) return;
         if (event.type === "found") {
-          found.push(event.app);
+          // An app found again in another checkout replaces what was said of it.
+          const group = event.app.group;
+          const at = group === undefined ? -1 : found.findIndex((one) => one.group === group);
+          if (at >= 0) found[at] = event.app;
+          else found.push(event.app);
           drawFoundSoon();
         } else if (event.type === "progress") progress.textContent = `Looked in ${counted(event.folders, "folder")} so far, ${counted(found.length, "app")} found: now in ${shown(event.at)}`;
         else if (event.type === "refused") refused.push(event.root ? `${shown(event.root)}: ${event.said}` : event.said);

@@ -170,9 +170,12 @@ describe("the hub manages its apps", () => {
       expect(answered.headers.get("content-type")).toMatch(/x-ndjson/);
       const events = (await answered.text()).trim().split("\n").map((line) => JSON.parse(line) as ScanEvent);
       expect(events[0]).toMatchObject({ type: "looking", roots: [work] });
-      expect(events.at(-1)).toMatchObject({ type: "done", found: 3 });
+      // The clone shares the original's history: one app, with the clone beside it.
+      expect(events.at(-1)).toMatchObject({ type: "done", found: 2, checkouts: 1 });
       const found = events.flatMap((event) => (event.type === "found" ? [event.app] : []));
-      expect(found.find((one) => one.path === trips)?.registered).toBe("@school/trips");
+      const tripsFound = found.filter((one) => one.path === trips).at(-1);
+      expect(tripsFound?.registered).toBe("@school/trips");
+      expect(tripsFound?.checkouts).toEqual([expect.objectContaining({ path: tripsCopy, worktree: false })]);
       expect(found.find((one) => one.path === garden)?.registered).toBeUndefined();
     } finally {
       await fetch(`${running.url}/hub/apps?address=@school/trips`, { method: "DELETE", headers: keyed });
@@ -210,11 +213,13 @@ describe("graview hub scan", () => {
     expect(printed).toContain("@school/trips");
     expect(printed).toContain("@home/garden");
     expect(printed).toContain(trips);
+    expect(printed).toContain(`also in 1 other checkout: ${tripsCopy}`);
     expect(readRegistry(join(home, "hub.json")).apps).toEqual({});
     quiet();
     expect(await hub(["scan", join(work, "school"), "--add"])).toBe(0);
     vi.restoreAllMocks();
     expect(Object.keys(readRegistry(join(home, "hub.json")).apps)).toEqual(["@school/trips"]);
-    expect(readRegistry(join(home, "hub.json")).apps["@school/trips"]!.checkouts).toHaveLength(2);
+    // The app is registered once, by its first checkout; the clone beside it is added by naming it.
+    expect(readRegistry(join(home, "hub.json")).apps["@school/trips"]!.checkouts.map((one) => one.path)).toEqual([trips]);
   });
 });

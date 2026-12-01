@@ -94,6 +94,16 @@ mkdirSync(NOTES, { recursive: true });
 writeFileSync(join(NOTES, "app.json"), `${JSON.stringify({ format: "graview-document", formatVersion: 1, name: "Notes", kinds: { note: { noun: "note", plural: "notes", label: "{title}", fields: { title: { type: "string", required: true } } } } }, null, 2)}\n`);
 const KITCHEN_2 = join(more, "kitchen-2");
 execFileSync("git", ["clone", "-q", apps["@home/kitchen"], KITCHEN_2], { stdio: "pipe" });
+/*
+ * A linked worktree of the kitchen, as a walk leaves one, and a test's
+ * fixture under docs/: a scan lists the kitchen once, with its clone and its
+ * worktree beside it, and never the fixture.
+ */
+const KITCHEN_WALK = join(more, "kitchen-walk3");
+execFileSync("git", ["-C", apps["@home/kitchen"], "worktree", "add", "-q", "-b", "walk3", KITCHEN_WALK], { stdio: "pipe" });
+const FIXTURE = join(more, "docs", "fixture");
+mkdirSync(FIXTURE, { recursive: true });
+writeFileSync(join(FIXTURE, "app.json"), `${JSON.stringify({ format: "graview-document", formatVersion: 1, name: "A fixture", address: "@fixtures/fixture", kinds: { note: { noun: "note", plural: "notes", label: "{title}", fields: { title: { type: "string" } } } } }, null, 2)}\n`);
 const WIDE = join(scratch, "wide");
 for (let i = 0; i < 6000; i++) mkdirSync(join(WIDE, `folder-${i}`, "a", "b"), { recursive: true });
 const registered = () => Object.fromEntries((JSON.parse(graview("hub", "list", "--json").said).apps ?? []).map((app) => [app.address, app.checkouts.map((one) => ({ path: one.path, current: one.current }))]));
@@ -516,11 +526,37 @@ try {
           await write("scan-roots", `${join(scratch, "apps")}, ${more}`);
           await pressOn("scan-go");
           await page.waitForFunction(() => document.querySelector("[data-testid='manage']")?.dataset.scan === "done", null, { timeout: 60_000 });
-          const results = await page.$$eval("[data-testid='found'] li", (items) => items.map((one) => ({ address: one.dataset.address, registered: one.dataset.registered ?? null, path: one.dataset.path })));
+          const results = await page.$$eval("[data-testid='found'] > li", (items) => items.map((one) => ({ address: one.dataset.address, registered: one.dataset.registered ?? null, path: one.dataset.path })));
           const scanSaid = await page.locator("[data-testid='scan-progress']").textContent();
           await shoot(page, `${engine}-${width}-scan`);
           const firstRegistered = results.findIndex((one) => one.registered !== null);
           const unregisteredFirst = firstRegistered === -1 || results.slice(firstRegistered).every((one) => one.registered !== null);
+          /* a repository and its worktrees: one app, its other checkouts collapsed beside it */
+          const kitchenRow = `[data-testid='found'] > li[data-path="${apps["@home/kitchen"]}"]`;
+          const alsoAtFirst = await page.evaluate((row) => {
+            const details = document.querySelector(`${row} [data-testid='found-also']`);
+            return details ? { open: details.open, summary: details.querySelector("summary")?.textContent ?? null, shown: details.querySelector("ul")?.getBoundingClientRect().height ?? 0 } : null;
+          }, kitchenRow);
+          await pressOn(`found-also:${apps["@home/kitchen"]}`);
+          await page.waitForFunction((row) => document.querySelector(`${row} [data-testid='found-also']`)?.open === true, kitchenRow, { timeout: 10_000 });
+          const alsoOpened = await page.$$eval(`${kitchenRow} [data-testid='found-also'] li`, (items) => items.map((one) => one.textContent ?? ""));
+          await shoot(page, `${engine}-${width}-scan-checkouts`);
+          claim("aRepoAndItsWorktreesAreOneAppInTheScan", where, {
+            how,
+            listed: results.map((one) => one.path),
+            alsoAtFirst,
+            alsoOpened,
+            ok:
+              results.filter((one) => one.address === "@home/kitchen").length === 1 &&
+              !results.some((one) => [KITCHEN_2, KITCHEN_WALK, FIXTURE].includes(one.path)) &&
+              alsoAtFirst?.open === false &&
+              alsoAtFirst.shown === 0 &&
+              /Also in 2 other checkouts/.test(alsoAtFirst.summary ?? "") &&
+              alsoOpened.length === 2 &&
+              alsoOpened.some((one) => one.includes("kitchen-2")) &&
+              alsoOpened.some((one) => one.includes("kitchen-walk3") && one.includes("worktree") && one.includes("walk3")),
+          });
+
           await pressOn(`found-add:${NOTES}`);
           await waitSaid(/Registered/);
           await page.waitForFunction((path) => document.querySelector(`[data-testid='found'] li[data-path="${path}"]`)?.dataset.registered !== undefined, NOTES, { timeout: 20_000 });
@@ -533,11 +569,11 @@ try {
             unregisteredFirst,
             added: Object.keys(scanAdded),
             ok:
-              results.length === 5 &&
+              results.length === 4 &&
               unregisteredFirst &&
-              results.filter((one) => one.registered === null).map((one) => one.path).sort().join() === [KITCHEN_2, NOTES].sort().join() &&
+              results.filter((one) => one.registered === null).map((one) => one.path).join() === NOTES &&
               results.filter((one) => one.registered !== null).length === 3 &&
-              /found 5 Graview apps/.test(scanSaid ?? "") &&
+              /found 4 Graview apps, and 2 other checkouts of them/.test(scanSaid ?? "") &&
               "@more/notes" in scanAdded,
           });
           // As it was: the notebook removed again.

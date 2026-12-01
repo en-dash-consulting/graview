@@ -1,4 +1,5 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync, existsSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -24,7 +25,7 @@ vi.mock("@graview/core/cli", async (actual) => {
   };
 });
 
-const { lookAtFolder, scanForApps } = await import("../../src/scan.js");
+const { lookAtFolder, scanForApps, SCAN_SKIPS } = await import("../../src/scan.js");
 const { emptyRegistry } = await import("../../src/registry.js");
 
 const scratch = realpathSync(mkdtempSync(join(tmpdir(), "graview-hub-scan-")));
@@ -46,7 +47,10 @@ function codeApp(folder: string, options: { readonly address?: string; readonly 
 async function scan(options: Parameters<typeof scanForApps>[0]): Promise<{ readonly events: ScanEvent[]; readonly found: FolderLook[]; readonly done: Extract<ScanEvent, { type: "done" }> }> {
   const events: ScanEvent[] = [];
   for await (const event of scanForApps(options)) events.push(event);
-  const found = events.flatMap((event) => (event.type === "found" ? [event.app] : []));
+  // An app found again in another checkout replaces what was said of it, as the CLI and the page read it.
+  const byGroup = new Map<string, FolderLook>();
+  for (const event of events) if (event.type === "found") byGroup.set(event.app.group ?? event.app.path, event.app);
+  const found = [...byGroup.values()];
   return { events, found, done: events.find((event): event is Extract<ScanEvent, { type: "done" }> => event.type === "done")! };
 }
 
@@ -181,5 +185,88 @@ describe("a scan for Graview apps", () => {
   it("gives an app that declares no address the space a person chose", () => {
     expect(lookAtFolder(join(root, "mono", "apps", "garden"), { registry: emptyRegistry(), space: "Kitchen Table" })).toMatchObject({ address: "@kitchen-table/garden", space: "kitchen-table", declared: false });
     expect(lookAtFolder(join(root, "plain"), { registry: emptyRegistry() })).toMatchObject({ refused: expect.stringMatching(/no Graview app/) });
+  });
+
+  it("walks past documentation, test fixtures and scratch folders, and lists the skips it keeps", async () => {
+    const tree = join(scratch, "skips");
+    write(join(tree, "real", "app.json"), DOCUMENT("Real", "@x/real"));
+    write(join(tree, "examples", "kept", "app.json"), DOCUMENT("An example", "@x/example"));
+    for (const folder of ["docs", "fixtures", "__fixtures__", "test", "tests", "e2e", "tmp", "coverage", "out", "build", ".claude"]) write(join(tree, "real", folder, "inner", "app.json"), DOCUMENT(`In ${folder}`, `@x/in-${folder.replace(/[^a-z0-9]/g, "")}`));
+    const { found } = await scan({ roots: [tree], home: scratch, tempDirs: [] });
+    expect(found.map((one) => one.name).sort()).toEqual(["An example", "Real"]);
+    for (const folder of ["docs", "fixtures", "__fixtures__", "test", "tests", "e2e", "tmp", "node_modules", "dist"]) expect(Object.keys(SCAN_SKIPS)).toContain(folder);
+    expect(Object.keys(SCAN_SKIPS)).not.toContain("apps");
+    expect(Object.keys(SCAN_SKIPS)).not.toContain("examples");
+    // Named as a root, a skipped folder is looked through.
+    const named = await scan({ roots: [join(tree, "real", "docs")], home: scratch, tempDirs: [] });
+    expect(named.found.map((one) => one.name)).toEqual(["In docs"]);
+  });
+});
+
+describe("a repository and its worktrees in a scan", () => {
+  const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-c", "user.email=scan@example.com", "-c", "user.name=Scan", "-c", "init.defaultBranch=main", "-c", "commit.gpgsign=false", ...args], { cwd, stdio: "pipe", env: { ...process.env, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null" } });
+  const work = join(scratch, "machine");
+  const repo = join(work, "graview");
+
+  beforeAll(() => {
+    // A repository of two apps, and a fixture under docs/ a test builds from.
+    write(join(repo, "apps", "todo", "app.json"), DOCUMENT("Todo", "@mono/todo"));
+    write(join(repo, "apps", "garden", "app.json"), DOCUMENT("Garden"));
+    write(join(repo, "docs", "fixtures", "app.json"), DOCUMENT("A fixture", "@x/fixture"));
+    // An app inside a dependency of one of them.
+    write(join(repo, "apps", "todo", "node_modules", "dep", "app.json"), DOCUMENT("A dependency's", "@x/dep"));
+    git(repo, "init", "-q");
+    git(repo, "add", "-A");
+    git(repo, "commit", "-q", "-m", "first");
+    // Two linked worktrees beside it, one named like a walk's copy, and a clone sharing its history.
+    git(repo, "worktree", "add", "-q", "-b", "feature", join(work, "graview-feature"));
+    git(repo, "worktree", "add", "-q", "-b", "walk", join(work, "graview-walk12"));
+    git(work, "clone", "-q", repo, join(work, "graview-clone"));
+    // A repository of its own that declares the same address and shares no history: a different app.
+    const other = join(work, "elsewhere");
+    write(join(other, "apps", "todo", "app.json"), DOCUMENT("Todo", "@mono/todo"));
+    git(other, "init", "-q");
+    git(other, "add", "-A");
+    git(other, "commit", "-q", "-m", "unrelated");
+  });
+
+  it("lists each app once, its repository's own checkout first and the worktrees and clones beside it, and no fixture", async () => {
+    const { found, done } = await scan({ roots: [work], home: scratch, tempDirs: [] });
+    const names = found.map((one) => `${one.name} ${one.path}`).sort();
+    expect(names).toEqual([`Garden ${join(repo, "apps", "garden")}`, `Todo ${join(repo, "apps", "todo")}`, `Todo ${join(work, "elsewhere", "apps", "todo")}`].sort());
+    const todo = found.find((one) => one.path === join(repo, "apps", "todo"))!;
+    expect(todo.worktree).toBeUndefined();
+    expect(todo.branch).toBe("main");
+    expect(todo.scratch).toBeUndefined();
+    const others = Object.fromEntries((todo.checkouts ?? []).map((one) => [one.path, one]));
+    expect(Object.keys(others).sort()).toEqual([join(work, "graview-clone", "apps", "todo"), join(work, "graview-feature", "apps", "todo"), join(work, "graview-walk12", "apps", "todo")].sort());
+    expect(others[join(work, "graview-feature", "apps", "todo")]).toMatchObject({ worktree: true, branch: "feature" });
+    expect(others[join(work, "graview-clone", "apps", "todo")]).toMatchObject({ worktree: false });
+    expect(others[join(work, "graview-walk12", "apps", "todo")]).toMatchObject({ worktree: true, scratch: expect.stringMatching(/scratch copy/) });
+    expect(found.find((one) => one.path === join(work, "elsewhere", "apps", "todo"))!.checkouts).toBeUndefined();
+    for (const name of ["A fixture", "A dependency's"]) expect(found.map((one) => one.name)).not.toContain(name);
+    expect(done).toMatchObject({ found: 3, checkouts: 6 });
+    expect(done.said).toMatch(/found 3 Graview apps, and 6 other checkouts of them/);
+  });
+
+  it("shows the repository's own checkout first even when a worktree is found before it", async () => {
+    // Named first, the worktree's folders are walked first.
+    const events: ScanEvent[] = [];
+    for await (const event of scanForApps({ roots: [join(work, "graview-feature"), repo], home: scratch, tempDirs: [] })) events.push(event);
+    const todo = events.flatMap((event) => (event.type === "found" && event.app.name === "Todo" ? [event.app] : []));
+    expect(todo[0]!.path).toBe(join(work, "graview-feature", "apps", "todo"));
+    expect(todo[0]!.worktree).toBe(true);
+    expect(new Set(todo.map((one) => one.group)).size).toBe(1);
+    expect(todo.at(-1)).toMatchObject({ path: join(repo, "apps", "todo"), checkouts: [{ path: join(work, "graview-feature", "apps", "todo"), worktree: true }] });
+  });
+
+  it("marks a copy that sits in a temporary folder, or is named like a scratch copy, without hiding it", async () => {
+    const tmpNamed = join(work, "tmp-todo");
+    write(join(tmpNamed, "app.json"), DOCUMENT("Tmp todo", "@x/tmp-todo"));
+    const { found } = await scan({ roots: [work], home: scratch, tempDirs: [] });
+    expect(found.find((one) => one.path === tmpNamed)).toMatchObject({ scratch: expect.stringMatching(/scratch copy/) });
+    const inTemp = await scan({ roots: [join(work, "elsewhere")], home: scratch, tempDirs: [work] });
+    expect(inTemp.found[0]).toMatchObject({ scratch: expect.stringMatching(/temporary folder/) });
+    rmSync(tmpNamed, { recursive: true, force: true });
   });
 });

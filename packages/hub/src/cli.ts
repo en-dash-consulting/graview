@@ -244,7 +244,15 @@ const positionals = (argv: readonly string[]): string[] => {
 };
 
 /** A found app's line: its address, its name, its folder, and what adding it does. */
-const sayFound = (app: FolderLook): string => `    ${app.address}  ${app.name ?? "(no name said)"} — ${app.path}${app.kind === "code" && !app.built ? " (not built)" : ""}\n${app.registered || app.declared ? "" : `      declares no address: it lands at ${app.address} (--space on add chooses another)\n`}`;
+const sayFound = (app: FolderLook): string => {
+  const others = app.checkouts ?? [];
+  return (
+    `    ${app.address}  ${app.name ?? "(no name said)"} — ${app.path}${app.branch ? ` (${app.branch})` : ""}${app.kind === "code" && !app.built ? " (not built)" : ""}\n` +
+    (app.registered || app.declared ? "" : `      declares no address: it lands at ${app.address} (--space on add chooses another)\n`) +
+    (app.scratch ? `      ${app.scratch}\n` : "") +
+    (others.length > 0 ? `      also in ${others.length === 1 ? "1 other checkout" : `${others.length} other checkouts`}: ${others.map((one) => `${one.path}${one.branch ? ` (${one.branch})` : ""}`).join(", ")}\n` : "")
+  );
+};
 
 async function scan(argv: readonly string[]): Promise<number> {
   const files = hubFiles();
@@ -255,16 +263,18 @@ async function scan(argv: readonly string[]): Promise<number> {
     return 2;
   }
   const roots = positionals(argv).map((root) => (root.startsWith("~") || isAbsolute(root) ? root : resolve(root)));
-  const found: FolderLook[] = [];
+  // An app found again in another checkout replaces what was said of it.
+  const byGroup = new Map<string, FolderLook>();
   const refused: string[] = [];
   let done = "";
   const json = argv.includes("--json");
   for await (const event of scanForApps({ ...(roots.length > 0 ? { roots } : {}), ...(depth !== undefined ? { depth } : {}), registry: readRegistry(files.registry) })) {
-    if (event.type === "found") found.push(event.app);
+    if (event.type === "found") byGroup.set(event.app.group ?? event.app.path, event.app);
     else if (event.type === "refused") refused.push(`${event.root}: ${event.said}`);
     else if (event.type === "looking" && !json) err(`graview hub: looking in ${event.roots.join(", ")}, ${event.depth} folders deep…\n`);
     else if (event.type === "done") done = event.said;
   }
+  const found = [...byGroup.values()];
   // Those not registered first, then by address.
   found.sort((a, b) => Number(a.registered !== undefined) - Number(b.registered !== undefined) || a.address.localeCompare(b.address) || a.path.localeCompare(b.path));
   if (json) {

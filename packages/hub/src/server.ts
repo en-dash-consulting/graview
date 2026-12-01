@@ -441,7 +441,9 @@ export async function startHub(options: HubOptions = {}): Promise<RunningHub | {
       }
       const all = [];
       for await (const event of events) all.push(event);
-      return send(res, 200, { apps: all.flatMap((event) => (event.type === "found" ? [event.app] : [])), refused: all.filter((event) => event.type === "refused"), done: all.find((event) => event.type === "done") });
+      // An app found again in another checkout replaces what was said of it.
+      const apps = new Map(all.flatMap((event) => (event.type === "found" ? [[event.app.group ?? event.app.path, event.app] as const] : [])));
+      return send(res, 200, { apps: [...apps.values()], refused: all.filter((event) => event.type === "refused"), done: all.find((event) => event.type === "done") });
     } finally {
       scanning--;
     }

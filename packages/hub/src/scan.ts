@@ -1,11 +1,12 @@
 import { closeSync, constants, fstatSync, lstatSync, openSync, readSync, realpathSync, statSync } from "node:fs";
 import { readdir } from "node:fs/promises";
-import { homedir } from "node:os";
-import { basename, isAbsolute, join, normalize, relative, resolve, sep } from "node:path";
+import { spawnSync } from "node:child_process";
+import { homedir, tmpdir } from "node:os";
+import { basename, dirname, isAbsolute, join, normalize, relative, resolve, sep } from "node:path";
 import { parseAddress, type AppAddress } from "./address.js";
 import { gitFacts } from "./checkout.js";
 import { addressOfPath, folderAddress, sharesHistory, type Registry } from "./registry.js";
-import type { FolderLook, ScanEvent } from "./runtime/manage.js";
+import type { FolderLook, FoundCheckout, ScanEvent } from "./runtime/manage.js";
 
 /*
  * FINDING THE GRAVIEW APPS ON THIS MACHINE (Graview HQ
@@ -32,8 +33,37 @@ const DOCUMENT_BYTES = 1024 * 1024;
 /** The most of a declaration's text read for the address and name it says. */
 const SOURCE_BYTES = 512 * 1024;
 
-/** Folders no app lives in, wherever they are. */
-const NEVER = new Set(["node_modules", "bower_components", "Library", "dist", "build", "out", "coverage", "target", "__pycache__", "Pods", "DerivedData", "AppData", "venv"]);
+/**
+ * FOLDERS A SCAN WALKS PAST, wherever they are below a root, and why: what
+ * lives in them is somebody's dependency, a build's output, a test's fixture
+ * or a scratch file, never a person's app. Hidden folders (`.git`, `.claude`,
+ * `.config`) are walked past too. A folder on this list is looked through
+ * when a person names it as a root (`graview hub scan ~/work/app/tests`):
+ * the list holds only below the folders named.
+ */
+export const SCAN_SKIPS: Readonly<Record<string, string>> = {
+  node_modules: "dependencies",
+  bower_components: "dependencies",
+  Pods: "dependencies",
+  venv: "dependencies",
+  __pycache__: "a build's output",
+  dist: "a build's output",
+  build: "a build's output",
+  out: "a build's output",
+  target: "a build's output",
+  DerivedData: "a build's output",
+  coverage: "a test run's output",
+  docs: "documentation and its examples, which a test or a site builds from",
+  fixtures: "a test's fixtures",
+  __fixtures__: "a test's fixtures",
+  test: "tests and their fixtures",
+  tests: "tests and their fixtures",
+  e2e: "tests and their fixtures",
+  tmp: "scratch files",
+  Library: "the system's and other programs' own files",
+  AppData: "the system's and other programs' own files",
+};
+const NEVER = new Set(Object.keys(SCAN_SKIPS));
 /** Folders of the system itself, at the top of the disk. */
 const SYSTEM = new Set(["System", "Applications", "Volumes", "Network", "cores", "private", "proc", "sys", "dev", "bin", "sbin", "usr", "etc", "opt", "var", "tmp", "boot", "lib", "lib64", "run", "snap", "Windows", "Program Files", "Program Files (x86)", "ProgramData"]);
 /** Folders that are one thing to the system, not folders of a person's work. */
@@ -269,6 +299,131 @@ function lookAt(path: string, options: LookOptions): FolderLook | { readonly ref
   };
 }
 
+/*
+ * ONE APP, SEVERAL CHECKOUTS. Each linked worktree of a repository, and each
+ * clone sharing its history, holds the same apps at the same places in it:
+ * the registry's rule (shared history ⇒ the same app) is the scan's too. A
+ * checkout is read from git's own files, never by running git per folder: a
+ * `.git` folder is a repository's own checkout, a `.git` file saying
+ * `gitdir: …` whose folder has a `commondir` is a linked worktree of the
+ * repository that `commondir` names. Clones are told apart from one another
+ * by their root commits, asked of git once for each repository, not each
+ * folder.
+ */
+
+/** The checkout a folder is in: its top, the repository it belongs to, and whether it is a linked worktree. */
+interface InRepository {
+  readonly top: string;
+  /** The repository's own `.git` folder, shared by its linked worktrees. */
+  readonly common: string;
+  readonly linked: boolean;
+  /** The folder git keeps this checkout's HEAD in. */
+  readonly gitDir: string;
+}
+
+/** The checkout `path` is in, walking up from it, or undefined outside one; what is learned on the way is kept. */
+function repositoryOf(path: string, known: Map<string, InRepository | null>): InRepository | undefined {
+  const walked: string[] = [];
+  let found: InRepository | null = null;
+  for (let at = path; ; ) {
+    const kept = known.get(at);
+    if (kept !== undefined) {
+      found = kept;
+      break;
+    }
+    walked.push(at);
+    const dotGit = join(at, ".git");
+    let facts;
+    try {
+      facts = lstatSync(dotGit);
+    } catch {
+      facts = undefined;
+    }
+    if (facts?.isDirectory()) {
+      let common = dotGit;
+      try {
+        common = realpathSync(dotGit);
+      } catch {
+        // Gone between the look and now: its name stands for it.
+      }
+      found = { top: at, common, linked: false, gitDir: dotGit };
+      break;
+    }
+    if (facts?.isFile()) {
+      const said = readSmall(dotGit, 4096);
+      const gitDir = typeof said === "string" && said !== "absent" && said !== "too-large" && said !== "unreadable" ? /^gitdir:\s*(.+)$/m.exec(said)?.[1]?.trim() : undefined;
+      if (gitDir !== undefined) {
+        const dir = resolve(at, gitDir);
+        const commonSaid = readSmall(join(dir, "commondir"), 4096);
+        const linked = commonSaid !== "absent" && commonSaid !== "too-large" && commonSaid !== "unreadable" && commonSaid.trim() !== "";
+        let common = linked ? resolve(dir, commonSaid.trim()) : dir;
+        try {
+          common = realpathSync(common);
+        } catch {
+          // A worktree whose repository is gone: its own name stands for it.
+        }
+        found = { top: at, common, linked, gitDir: dir };
+      }
+      break;
+    }
+    const up = dirname(at);
+    if (up === at) break;
+    at = up;
+  }
+  for (const one of walked) known.set(one, found);
+  return found ?? undefined;
+}
+
+/** The branch a checkout is on, from its HEAD file. */
+function branchOf(repository: InRepository): string | undefined {
+  const head = readSmall(join(repository.gitDir, "HEAD"), 4096);
+  if (head === "absent" || head === "too-large" || head === "unreadable") return undefined;
+  return text(/^ref:\s*refs\/heads\/(.+)$/m.exec(head)?.[1]);
+}
+
+/** What one repository's history is known by: its root commits, asked of git once, or the repository's own folder when git cannot say. */
+function historyOf(common: string, known: Map<string, string>): string {
+  let said = known.get(common);
+  if (said === undefined) {
+    const ran = spawnSync("git", ["--git-dir", common, "rev-list", "--max-parents=0", "HEAD"], { encoding: "utf8", timeout: 5000, stdio: ["ignore", "pipe", "ignore"] });
+    const roots = ran.status === 0 ? ran.stdout.split("\n").map((line) => line.trim()).filter(Boolean).sort() : [];
+    said = roots.length > 0 ? `roots:${roots.join(",")}` : `repo:${common}`;
+    known.set(common, said);
+  }
+  return said;
+}
+
+/** The temporary folders of this machine, where a copy is scratch by where it sits. */
+const TEMP_DIRS = (): string[] => {
+  const dirs = new Set<string>();
+  for (const dir of [tmpdir(), "/tmp", "/private/tmp", "/var/folders", "/private/var/folders"]) {
+    dirs.add(dir);
+    try {
+      dirs.add(realpathSync(dir));
+    } catch {
+      // Not on this machine.
+    }
+  }
+  return [...dirs];
+};
+
+/** Folder names a person gives a copy made to try something: a walk's, a batch's, a temporary one. */
+const SCRATCH_NAMES: readonly { readonly test: RegExp; readonly said: string }[] = [
+  { test: /walk\d+/i, said: "a walk's copy" },
+  { test: /-batch-/i, said: "a batch's copy" },
+  { test: /^tmp/i, said: "a temporary copy" },
+];
+
+/** Why a checkout looks like a scratch copy, by its folder's name, its checkout's name, or where it sits. */
+function scratchOf(path: string, top: string | undefined, temps: readonly string[]): string | undefined {
+  for (const name of new Set([basename(path), ...(top ? [basename(top)] : [])])) {
+    const hit = SCRATCH_NAMES.find((one) => one.test.test(name));
+    if (hit) return `Looks like a scratch copy: ${name} is named like ${hit.said}.`;
+  }
+  if (temps.some((dir) => path === dir || path.startsWith(`${dir}${sep}`))) return "Looks like a scratch copy: it sits in a temporary folder.";
+  return undefined;
+}
+
 export interface ScanOptions {
   /** The folders to look in: the person's home folder unless told. `~` is the home folder. */
   readonly roots?: readonly string[];
@@ -285,6 +440,36 @@ export interface ScanOptions {
   readonly home?: string;
   /** How many folders between two progress events: 200 unless told. */
   readonly progressEvery?: number;
+  /** The folders where a copy is scratch by where it sits: this machine's temporary folders unless told. */
+  readonly tempDirs?: readonly string[];
+}
+
+/** One checkout of a found app, as the scan holds it while it walks. */
+interface Member {
+  readonly look: FolderLook;
+  readonly linked: boolean;
+  readonly branch?: string;
+  readonly scratch?: string;
+}
+
+/** The checkout shown first: a repository's own before a linked worktree, one not scratch before one that is, then the first found. */
+const firstOf = (members: readonly Member[]): Member =>
+  [...members].sort((a, b) => Number(a.linked) - Number(b.linked) || Number(a.scratch !== undefined) - Number(b.scratch !== undefined))[0]!;
+
+/** An app found, as one `found` event says it: its first checkout, with the others beside it. */
+function appOf(group: string, members: readonly Member[]): FolderLook {
+  const first = firstOf(members);
+  const others: FoundCheckout[] = members
+    .filter((one) => one !== first)
+    .map((one) => ({ path: one.look.path, worktree: one.linked, ...(one.branch ? { branch: one.branch } : {}), ...(one.look.registered ? { registered: one.look.registered } : {}), ...(one.scratch ? { scratch: one.scratch } : {}) }));
+  return {
+    ...first.look,
+    group,
+    ...(first.linked ? { worktree: true } : {}),
+    ...(first.branch ? { branch: first.branch } : {}),
+    ...(first.scratch ? { scratch: first.scratch } : {}),
+    ...(others.length > 0 ? { checkouts: others } : {}),
+  };
 }
 
 /** Folders of the system's own, refused as a root: no app of a person's is kept there. */
@@ -326,7 +511,11 @@ export async function* scanForApps(options: ScanOptions = {}): AsyncGenerator<Sc
   yield { type: "looking", roots: roots.map((one) => one.path), depth };
 
   let folders = 0;
-  let found = 0;
+  const temps = options.tempDirs ?? TEMP_DIRS();
+  const repositories = new Map<string, InRepository | null>();
+  const histories = new Map<string, string>();
+  /** The apps found, by what makes two checkouts one app: shared history and the same place in it, or the folder itself outside a repository. */
+  const groups = new Map<string, { readonly id: string; readonly members: Member[] }>();
   let stopped: "time" | "folders" | "canceled" | undefined;
   let lastProgress = Date.now();
   const seen = new Set<string>();
@@ -366,8 +555,15 @@ export async function* scanForApps(options: ScanOptions = {}): AsyncGenerator<Sc
     if (entries.some((entry) => (entry.name === "package.json" || entry.name === "app.json") && entry.isFile())) {
       const look = lookAt(folder.path, { registry, home });
       if (!("refused" in look)) {
-        found++;
-        yield { type: "found", app: look };
+        const repository = repositoryOf(folder.path, repositories);
+        const key = repository ? `${historyOf(repository.common, histories)}\u0000${relative(repository.top, folder.path)}` : `folder:${folder.path}`;
+        const branch = repository ? branchOf(repository) : undefined;
+        const scratch = scratchOf(folder.path, repository?.top, temps);
+        const member: Member = { look, linked: repository?.linked ?? false, ...(branch ? { branch } : {}), ...(scratch ? { scratch } : {}) };
+        let group = groups.get(key);
+        if (!group) groups.set(key, (group = { id: folder.path, members: [] }));
+        group.members.push(member);
+        yield { type: "found", app: appOf(group.id, group.members) };
       }
     }
     if (folder.depth < depth) {
@@ -390,7 +586,10 @@ export async function* scanForApps(options: ScanOptions = {}): AsyncGenerator<Sc
       at = -1;
     }
   }
+  const found = groups.size;
+  const checkouts = [...groups.values()].reduce((sum, group) => sum + group.members.length - 1, 0);
   const counted = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
   const why = stopped === "canceled" ? " It was stopped." : stopped === "time" ? " It stopped at its time limit: name a folder nearer the apps to look further." : stopped === "folders" ? " It stopped at its limit of folders: name a folder nearer the apps to look further." : "";
-  yield { type: "done", folders, found, ...(stopped ? { stopped } : {}), said: `Looked in ${counted(folders, "folder")} and found ${counted(found, "Graview app")}.${why}` };
+  const beside = checkouts > 0 ? `, and ${counted(checkouts, "other checkout")} of ${found === 1 ? "it" : "them"}` : "";
+  yield { type: "done", folders, found, ...(checkouts > 0 ? { checkouts } : {}), ...(stopped ? { stopped } : {}), said: `Looked in ${counted(folders, "folder")} and found ${counted(found, "Graview app")}${beside}.${why}` };
 }
