@@ -97,6 +97,15 @@ background:radial-gradient(120% 90% at 55% 40%,#0d111d 0%,#070910 55%,#030408 10
 .gv-hint b{font-weight:400;color:var(--gv-dim)}
 .gv-tip{position:absolute;pointer-events:none;padding:5px 9px;background:rgba(8,10,18,.94);border:1px solid var(--gv-hair);border-radius:3px;font-size:0.75rem;max-width:320px}
 .gv-tip span{color:var(--gv-dim)}
+/* Apps on this machine: the quiet end of the index. */
+.gv-manage{margin-top:26px}
+.gv-manage[hidden],.gv-manage [hidden]{display:none}
+.gv .gv-act{background:none;border:0;padding:3px 0;cursor:pointer;color:var(--gv-dim);text-decoration:underline;text-decoration-color:rgba(170,185,220,.35);text-underline-offset:3px;font-size:0.75rem;white-space:nowrap}
+.gv .gv-act:hover{color:var(--gv-ink);text-decoration-color:currentColor}
+.gv .gv-disclose{font-size:0.8125rem;text-decoration:none;padding:4px 0}
+.gv-disclose::before{content:"+";display:inline-block;width:1.1em;color:var(--gv-faint)}
+.gv-disclose[aria-expanded=true]::before{content:"–"}
+.gv-acts{display:flex;gap:12px}
 /* With nothing drawn (no WebGL, or before the drawing comes), the page is a page: the index and the detail side by side, in the middle. */
 .gv.flat{overflow-y:auto}
 .gv.flat .gv-stage,.gv.flat .gv-veil,.gv.flat .gv-hint{display:none}

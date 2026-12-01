@@ -5,6 +5,7 @@
  * alone is `@graview/hub/runtime/in-app`.
  */
 export type * from "./types.js";
+export type * from "./manage.js";
 export { isRefused, LOCAL_LIMITS } from "./types.js";
 export { actsOf, declarationStore, routable, shapeOf, shapeRead, shapeSeenBy, SHAPE } from "./shape.js";
 export type { ActSummary, AppShape, KindShape, KindSummary, RoleSight, RouteSummary, ShapeSights } from "./shape.js";

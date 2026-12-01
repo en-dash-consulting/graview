@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { mkdirSync, openSync, readFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { dirname, isAbsolute, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { localHub, provenHub } from "@graview/ship";
 import { HUB_KEY_PARAM, hubKey, hubKeyFile } from "@graview/ship/dev";
@@ -9,6 +9,8 @@ import { listApps, sayApp } from "./apps.js";
 import { HUB_PORT, hubFiles } from "./home.js";
 import { registerFolder, unregister, useFolder } from "./register.js";
 import { readRegistry } from "./registry.js";
+import type { FolderLook } from "./runtime/manage.js";
+import { scanForApps } from "./scan.js";
 
 /**
  * `graview hub` — the local hub (FR-242, experimental).
@@ -46,6 +48,16 @@ export const HUB_USAGE = `  graview hub start [--port <n>]
       @<space>/<folder> (--space, else the git remote's owner or the parent
       folder) and told the line to declare it. Nothing here needs the hub
       running; Graview's folder is ~/.graview, or GRAVIEW_HOME.
+
+  graview hub scan [<folder>…] [--depth <n>] [--add] [--json]
+      Finds the Graview apps in the folders named (your home folder unless
+      named), six folders deep unless told, past node_modules, dot-folders,
+      Library and build output, following no link. It reads each folder's
+      package.json and app.json and never runs an app's code; it lists each
+      app found, those not registered first, with the address it would
+      land at. --add registers each one not registered, which reads and
+      runs its declaration as add does. The hub's page does the same from
+      "Find Graview apps on this machine".
 `;
 
 /** What the dispatcher hands: the page the hub serves an app with when nobody else does. */
@@ -72,7 +84,7 @@ const positional = (argv: readonly string[]): string | undefined => {
   for (let at = 0; at < argv.length; at++) {
     const arg = argv[at]!;
     if (arg.startsWith("--")) {
-      if (!["--same-app", "--json"].includes(arg)) at++;
+      if (!["--same-app", "--json", "--add"].includes(arg)) at++;
       continue;
     }
     return arg;
@@ -217,6 +229,77 @@ async function open(argv: readonly string[]): Promise<number> {
   return 0;
 }
 
+/** Every positional argument: the folders a scan looks in. */
+const positionals = (argv: readonly string[]): string[] => {
+  const found: string[] = [];
+  for (let at = 0; at < argv.length; at++) {
+    const arg = argv[at]!;
+    if (arg.startsWith("--")) {
+      if (!["--same-app", "--json", "--add"].includes(arg)) at++;
+      continue;
+    }
+    found.push(arg);
+  }
+  return found;
+};
+
+/** A found app's line: its address, its name, its folder, and what adding it does. */
+const sayFound = (app: FolderLook): string => {
+  const others = app.checkouts ?? [];
+  return (
+    `    ${app.address}  ${app.name ?? "(no name said)"} — ${app.path}${app.branch ? ` (${app.branch})` : ""}${app.kind === "code" && !app.built ? " (not built)" : ""}\n` +
+    (app.registered || app.declared ? "" : `      declares no address: it lands at ${app.address} (--space on add chooses another)\n`) +
+    (app.scratch ? `      ${app.scratch}\n` : "") +
+    (others.length > 0 ? `      also in ${others.length === 1 ? "1 other checkout" : `${others.length} other checkouts`}: ${others.map((one) => `${one.path}${one.branch ? ` (${one.branch})` : ""}`).join(", ")}\n` : "")
+  );
+};
+
+async function scan(argv: readonly string[]): Promise<number> {
+  const files = hubFiles();
+  const depthSaid = flag(argv, "--depth");
+  const depth = depthSaid === undefined ? undefined : Number(depthSaid);
+  if (depth !== undefined && (!Number.isInteger(depth) || depth < 0 || depth > 12)) {
+    err(`graview hub: --depth takes a number from 0 to 12 (got ${JSON.stringify(depthSaid)})\n`);
+    return 2;
+  }
+  const roots = positionals(argv).map((root) => (root.startsWith("~") || isAbsolute(root) ? root : resolve(root)));
+  // An app found again in another checkout replaces what was said of it.
+  const byGroup = new Map<string, FolderLook>();
+  const refused: string[] = [];
+  let done = "";
+  const json = argv.includes("--json");
+  for await (const event of scanForApps({ ...(roots.length > 0 ? { roots } : {}), ...(depth !== undefined ? { depth } : {}), registry: readRegistry(files.registry) })) {
+    if (event.type === "found") byGroup.set(event.app.group ?? event.app.path, event.app);
+    else if (event.type === "refused") refused.push(`${event.root}: ${event.said}`);
+    else if (event.type === "looking" && !json) err(`graview hub: looking in ${event.roots.join(", ")}, ${event.depth} folders deep…\n`);
+    else if (event.type === "done") done = event.said;
+  }
+  const found = [...byGroup.values()];
+  // Those not registered first, then by address.
+  found.sort((a, b) => Number(a.registered !== undefined) - Number(b.registered !== undefined) || a.address.localeCompare(b.address) || a.path.localeCompare(b.path));
+  if (json) {
+    out(`${JSON.stringify({ apps: found, refused, said: done }, null, 2)}\n`);
+    return refused.length > 0 && found.length === 0 ? 1 : 0;
+  }
+  for (const line of refused) err(`graview hub: ${line}\n`);
+  const fresh = found.filter((app) => app.registered === undefined);
+  const known = found.filter((app) => app.registered !== undefined);
+  out(`graview hub: ${done}\n`);
+  if (fresh.length > 0) out(`  not registered\n${fresh.map(sayFound).join("")}`);
+  if (known.length > 0) out(`  registered already\n${known.map(sayFound).join("")}`);
+  if (!argv.includes("--add")) {
+    if (fresh.length > 0) out(`  graview hub scan --add registers the ${fresh.length === 1 ? "one" : fresh.length} not registered (it reads and runs each one's declaration), or graview hub add <folder> registers one.\n`);
+    return refused.length > 0 && found.length === 0 ? 1 : 0;
+  }
+  let failed = 0;
+  for (const app of fresh) {
+    const added = await registerFolder(files.registry, { path: app.path });
+    if (!added.ok) failed++;
+    (added.ok ? out : err)(`graview hub: ${added.said}\n`);
+  }
+  return failed > 0 ? 1 : 0;
+}
+
 /** `graview hub <command>`. */
 export async function hub(argv: readonly string[], tool: HubTool = {}): Promise<number> {
   const [command, ...rest] = argv;
@@ -232,6 +315,8 @@ export async function hub(argv: readonly string[], tool: HubTool = {}): Promise<
         return await list(rest);
       case "open":
         return await open(rest);
+      case "scan":
+        return await scan(rest);
       case "add": {
         const roles = flag(rest, "--roles");
         const added = await registerFolder(hubFiles().registry, {

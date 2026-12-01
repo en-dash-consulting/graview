@@ -429,6 +429,7 @@ graview hub stop | status | list [--json] | open [<address>]
 graview hub add [<folder>] [--space <s>] [--same-app] [--as <id>] [--roles a,b]
 graview hub remove <address | folder>
 graview hub use <folder>
+graview hub scan [<folder>…] [--depth <n>] [--add] [--json]
 ```
 
 The local hub (experimental): one process on 127.0.0.1 that knows the apps registered on this machine, opens each at `/@<space>/<app>/` through the server that holds its store, and gives an agent each app's own tools at `/@<space>/<app>/mcp`. `add` registers a checkout by the address its declaration says; a second checkout of that address is added beside the first when the two share git history. Registering works without the hub running, and from an app's own page with Register with local hub.
@@ -3024,7 +3025,7 @@ Entry points: `@graview/graverse`, `@graview/graverse/space`, `@graview/graverse
 
 ## What it is
 
-The Graverse: every app the local hub reaches, drawn as one space, found across from one box, and opened at its own page through the hub. Read and navigate; nothing here changes an app. Experimental.
+The Graverse: every app the local hub reaches, drawn as one space, found across from one box, and opened at its own page through the hub. Read and navigate; nothing here changes an app, though its last part changes which apps the hub knows. Experimental.
 
 ```sh
 graview hub start      # prints the address to open; the Graverse is the hub's own page
@@ -3037,6 +3038,8 @@ The `graview` tool carries this page, built, in `dist/graverse/`, and the hub se
 `mountGraverse(element)` draws the plain page: the index of spaces and apps, the search box, the matches grouped by app with every field that matched, a breadcrumb, where to start, and the detail of what is chosen, with an app's records changed lately. It is the whole page with WebGL off, and the whole page from the keyboard: Tab to an app, Enter to choose it, Tab to Open. `/` finds, and Escape steps back along the breadcrumb, then clears the search once nothing is chosen.
 
 It asks the hub three things (`hubClient`): the universe described (`POST /universe/describe`), a find read one app's answer at a time as each arrives (`POST /universe/find`, lines of JSON), and one app's cloud, its records as the seat sees them, asked live when the camera comes near (`POST /universe/cloud`). Records are never kept by the hub for the page.
+
+At the end of the index, "Apps on this machine" manages which apps the hub knows: each registered app and its checkouts, to remove one or make another current; a folder to add, looked at first so the address it lands at is said before anything is written; and "Find Graview apps on this machine", a scan whose findings arrive as it walks, each added with one press. Its body, fetched the first time it is opened, asks the hub's `/hub/apps`, `/hub/look`, `/hub/use` and `/hub/scan`; looking and scanning read manifests alone, and only adding runs an app's declaration, on the hub.
 
 Where WebGL is there (`canDrawSpace`), the page fetches its drawing, `@graview/graverse/space` (`mountSpace`), which is the only module that imports `three`. Spaces are faint grounds; an app far away is one point of light, as bright as it is recent; come near and its records gather into its kinds where its city map puts them (`cityMap` from `@graview/core/city`). At rest one label per space shows; while a search is on, every app with matches is labeled with its count.
 
@@ -3618,6 +3621,7 @@ The local hub: one process on this machine that knows the Graview apps a person 
 graview hub start               # on 127.0.0.1:4977; prints the address to open and the line for an agent
 graview hub add .               # register this checkout, at the address its declaration says
 graview hub list                # each app, whether it can be read now, and its checkouts
+graview hub scan ~/projects     # the Graview apps in a folder, found by their manifests; --add registers them
 graview hub open @neumo/pricing # print (and open) where an app opens
 graview hub stop
 ```
@@ -3640,6 +3644,16 @@ Graview's folder is `~/.graview`, or the folder `GRAVIEW_HOME` names (every test
 
 Explicit, always: `graview hub add`, or **Register with local hub** in the profile menu of an app's own page (`graview preview`, or a dev server with `devHub()` from `@graview/ship/dev`). `graview serve --hub` registers as it starts. A second checkout of an address already registered is added beside the first when the two share git history, and the first stays current until `graview hub use` chooses another; a folder that declares the same address with no shared history is refused, unless `--same-app` says it is a copy.
 
+### Finding the apps on this machine
+
+`graview hub scan [<folder>…]`, and "Find Graview apps on this machine" on the hub's page, walk the folders named (the home folder unless named), six folders deep unless told, never following a link or leaving the disk it started on, and stop at a time limit, at a count of folders, or when canceled. They walk past hidden folders (`.git`, `.claude`) and the folders in `SCAN_SKIPS`, wherever they are below a folder named: dependencies (`node_modules`, `bower_components`, CocoaPods' Pods folder, `venv`), build output (`dist`, `build`, `out`, `target`, Xcode's DerivedData folder, `__pycache__`, `coverage`), documentation and tests with their fixtures (`docs`, `fixtures`, `__fixtures__`, `test`, `tests`, `e2e`), scratch files (`tmp`), and the system's and other programs' own (the Library and AppData folders). A folder called `docs`, `fixtures`, `tests` or `tmp` is still looked at as an app itself (an app may be called `fixtures`); only what is below it is walked past. `apps` and `examples` are looked through. A skipped folder is looked through when it is named itself: `graview hub scan ~/work/app/tests`. A folder is an app when its `package.json` names a `graview` entry, or depends on Graview beside a declaration where the scaffold puts one (`src/domain/app.ts`), or when its `app.json` is a Graview document; each app of a monorepo is listed. The scan reads those small files and the address and name a declaration's text says, and never runs an app's code: adding one, which a person presses for (or `--add`), does, as `graview hub add` does. What it found is listed with the address each would land at, those not registered first.
+
+An app in several checkouts of one repository is listed once. Linked worktrees, and clones sharing the repository's history, hold the same app at the same place in them, the registry's rule for one app (shared history) is the scan's, and the repository's own checkout is listed first with the others beside it ("also in 2 other checkouts", collapsed on the page); adding it registers that one, and another is added by naming its folder. The scan reads this from git's own files, a `.git` folder or the `gitdir:` a linked worktree's `.git` file names, and asks git for a repository's root commits once, not once a folder. A checkout named like a walk's or a batch's copy (`walk3`, `-batch-`, `tmp…`), or sitting in a temporary folder, is marked "looks like a scratch copy", and listed all the same.
+
+### Managing them from the page
+
+"Apps on this machine", at the end of the Graverse's index, lists the apps registered and each checkout of them: remove an app or one checkout, or make another checkout current. Its "Add a folder" looks at a folder first (by its manifests, as a scan does) and says the address it lands at before anything is written: for an app that declares no address, a space to choose; for a second checkout of an app already here, that it is added beside it, or, with no shared history, a box to say it is a copy.
+
 ### What it serves
 
 | Path | What |
@@ -3650,9 +3664,11 @@ Explicit, always: `graview hub add`, or **Register with local hub** in the profi
 | `/mcp` | The hub's own tools: `describe_universe`, `find_everywhere` and `route` across every app registered here, each app asked as the seat the hub holds there, and `open_app`, which says where one opens and where its tools are |
 | `/universe/describe`, `/universe/find`, `/universe/route` | The same three answers as JSON, for a page |
 | `/universe/cloud` | One app's records as the seat sees them, for the Graverse to draw as the camera comes near (`appCloud`): asked live, capped, never kept |
-| `/hub/apps`, `/hub/health` | Registering, removing and listing; health |
+| `/hub/apps`, `/hub/health` | Registering (a whole path), removing and listing; health |
+| `/hub/look`, `/hub/use` | A folder looked at before it is added, by its manifests alone; another checkout made current |
+| `/hub/scan` | A scan for the apps on this machine, a line of JSON at a time (NDJSON) as it walks; it stops when its asker hangs up |
 
-It listens on 127.0.0.1 only and answers only this machine's user: a program sends the hub's key as `Authorization: Bearer`, and a page is given a cookie, good until the hub stops, for opening the address `graview hub start` printed. An app's own server sends the key only once the listener at the lock's address has proved it holds it.
+It listens on 127.0.0.1 only and answers only this machine's user: a program sends the hub's key as `Authorization: Bearer`, and a page is given a cookie, good until the hub stops, for opening the address `graview hub start` printed. Every route above is admitted the same way. A browser that opens the bare address without the key is shown a short page saying to run `graview hub open`, and nothing about the hub or its apps; a program that asks for JSON is answered in JSON. An app's own server sends the key only once the listener at the lock's address has proved it holds it.
 
 An app served on `localhost` is told to the hub at `127.0.0.1` when it listens there (`graview serve` and `graview preview` do by default): a browser counts the two names as different sites, and a link from the hub's page would otherwise arrive without the app's cookie.
 
@@ -3688,11 +3704,11 @@ For a host or a test that runs the hub in its own process: `startHub`, `register
 
 License: Elastic License 2.0.
 
-## What it exports (31)
+## What it exports (36)
 
 Read off the package's own barrel, so this is what is there today.
 
-`addCheckout`, `addressOfPath`, `currentOf`, `emptyRegistry`, `formatAddress`, `gitFacts`, `hasStore`, `holderOf`, `HUB_PERSON`, `HUB_PORT`, `hubFiles`, `hubHome`, `hubPathOf`, `hubPerson`, `listApps`, `LocalUniverseHost`, `parseAddress`, `readCheckout`, `readRegistry`, `registerFolder`, `removeFrom`, `sayApp`, `seatInApp`, `slugOf`, `startHub`, `stateOf`, `storeOf`, `unregister`, `useCheckout`, `useFolder`, `writeRegistry`
+`addCheckout`, `addressOfPath`, `currentOf`, `emptyRegistry`, `folderAddress`, `folderAsked`, `formatAddress`, `gitFacts`, `hasStore`, `holderOf`, `HUB_PERSON`, `HUB_PORT`, `hubFiles`, `hubHome`, `hubPathOf`, `hubPerson`, `listApps`, `LocalUniverseHost`, `lookAtFolder`, `parseAddress`, `readCheckout`, `readRegistry`, `registerFolder`, `removeFrom`, `sayApp`, `SCAN_SKIPS`, `scanForApps`, `seatInApp`, `slugOf`, `startHub`, `stateOf`, `storeOf`, `unregister`, `useCheckout`, `useFolder`, `writeRegistry`
 
 ---
 

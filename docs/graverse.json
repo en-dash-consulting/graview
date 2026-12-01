@@ -1,5 +1,5 @@
 {
-  "at": "2026-11-30T16:21:04.078Z",
+  "at": "2026-12-01T05:29:25.214Z",
   "engines": [
     "chromium",
     "webkit",
@@ -874,28 +874,44 @@
       "runs": {
         "chromium desk": {
           "moved": {
-            "x": 80.00000000000023,
-            "y": 39.99999999999977
+            "x": -79.99999999999977,
+            "y": -40.00000000000023
+          },
+          "by": {
+            "x": -80,
+            "y": -40
           },
           "ok": true
         },
         "chromium phone": {
           "moved": {
-            "x": 80,
+            "x": -79.99998474121094,
             "y": 39.99999999999983
+          },
+          "by": {
+            "x": -80,
+            "y": 40
           },
           "ok": true
         },
         "webkit desk": {
           "moved": {
-            "x": 80.00000000000023,
-            "y": 40
+            "x": -80,
+            "y": -39.99999999999994
+          },
+          "by": {
+            "x": -80,
+            "y": -40
           },
           "ok": true
         },
         "webkit phone": {
           "moved": {
-            "x": 80,
+            "x": -79.99999999999994,
+            "y": 40
+          },
+          "by": {
+            "x": -80,
             "y": 40
           },
           "ok": true
@@ -917,9 +933,9 @@
       "runs": {
         "chromium desk": {
           "at": {
-            "x": 951.2384498498892,
-            "y": 489.86465172005694,
-            "depth": 1328.7628970341511
+            "x": 800.6996811679386,
+            "y": 414.59526737908186,
+            "depth": 1328.7628970341502
           },
           "again": {
             "x": 710,
@@ -932,7 +948,7 @@
             "Fixtures"
           ],
           "opened": {
-            "origin": "http://127.0.0.1:37013",
+            "origin": "http://127.0.0.1:34217",
             "path": "/",
             "title": "Fixtures",
             "failed": null
@@ -941,9 +957,9 @@
         },
         "chromium phone": {
           "at": {
-            "x": 265.7902265271241,
-            "y": 344.31281093789346,
-            "depth": 2580.90973213131
+            "x": 110.66128852584157,
+            "y": 309.26593593789346,
+            "depth": 2580.9097321313093
           },
           "again": {
             "x": 195,
@@ -956,7 +972,7 @@
             "Fixtures"
           ],
           "opened": {
-            "origin": "http://127.0.0.1:37013",
+            "origin": "http://127.0.0.1:34217",
             "path": "/",
             "title": "Fixtures",
             "failed": null
@@ -965,9 +981,9 @@
         },
         "webkit desk": {
           "at": {
-            "x": 951.2384498498889,
-            "y": 489.8646517200571,
-            "depth": 1328.7628970341507
+            "x": 800.6996811679386,
+            "y": 414.59526737908214,
+            "depth": 1328.7628970341514
           },
           "again": {
             "x": 709.9999999999999,
@@ -980,7 +996,7 @@
             "Fixtures"
           ],
           "opened": {
-            "origin": "http://127.0.0.1:37013",
+            "origin": "http://127.0.0.1:34217",
             "path": "/",
             "title": "Fixtures",
             "failed": null
@@ -989,9 +1005,9 @@
         },
         "webkit phone": {
           "at": {
-            "x": 265.7902265271241,
-            "y": 344.60968593789363,
-            "depth": 2580.9097321313106
+            "x": 110.6612737315919,
+            "y": 310.10968593789363,
+            "depth": 2580.909732131311
           },
           "again": {
             "x": 195,
@@ -1004,7 +1020,7 @@
             "Fixtures"
           ],
           "opened": {
-            "origin": "http://127.0.0.1:37013",
+            "origin": "http://127.0.0.1:34217",
             "path": "/",
             "title": "Fixtures",
             "failed": null
@@ -1031,7 +1047,7 @@
           "afterEnter": "detail-heading",
           "onOpen": "open",
           "app": {
-            "origin": "http://127.0.0.1:40799",
+            "origin": "http://127.0.0.1:34939",
             "path": "/",
             "title": "Kitchen",
             "failed": null
@@ -1043,7 +1059,7 @@
           "afterEnter": "detail-heading",
           "onOpen": "open",
           "app": {
-            "origin": "http://127.0.0.1:40799",
+            "origin": "http://127.0.0.1:34939",
             "path": "/",
             "title": "Kitchen",
             "failed": null
@@ -1055,7 +1071,7 @@
           "afterEnter": "detail-heading",
           "onOpen": "open",
           "app": {
-            "origin": "http://127.0.0.1:40799",
+            "origin": "http://127.0.0.1:34939",
             "path": "/",
             "title": "Kitchen",
             "failed": null
@@ -1071,7 +1087,7 @@
           "onRecord": "record:player-0",
           "label": "Ann Hollis",
           "record": {
-            "origin": "http://127.0.0.1:34669",
+            "origin": "http://127.0.0.1:38199",
             "path": "/players/player-0",
             "title": "Roster",
             "failed": null
@@ -1083,7 +1099,7 @@
           "onRecord": "record:player-0",
           "label": "Ann Hollis",
           "record": {
-            "origin": "http://127.0.0.1:34669",
+            "origin": "http://127.0.0.1:38199",
             "path": "/players/player-0",
             "title": "Roster",
             "failed": null
@@ -1095,7 +1111,7 @@
           "onRecord": "record:player-0",
           "label": "Ann Hollis",
           "record": {
-            "origin": "http://127.0.0.1:34669",
+            "origin": "http://127.0.0.1:38199",
             "path": "/players/player-0",
             "title": "Roster",
             "failed": null
@@ -1245,6 +1261,740 @@
         }
       }
     },
+    "aFolderIsLookedAtThenAddedAtTheAddressItSaidFromThePage": {
+      "ok": true,
+      "runs": {
+        "chromium desk": {
+          "how": "keyboard",
+          "managedAtFirst": [
+            "@club/fixtures",
+            "@club/roster",
+            "@home/kitchen"
+          ],
+          "firstLook": "Notes, a document app. It declares no address, so it lands at @more/notes. Choose another space below if you like.",
+          "chosenLook": "Notes, a document app. It declares no address, so it lands at @home/notes. Choose another space below if you like.",
+          "addedSaid": "Registered <scratch>/more/notes as @home/notes. It declares no address; add \"address\": \"@home/notes\" to its declaration so it is the same on every machine.",
+          "indexed": 1,
+          "registered": [
+            "@club/fixtures",
+            "@club/roster",
+            "@home/kitchen",
+            "@home/notes"
+          ],
+          "ok": true
+        },
+        "chromium phone": {
+          "how": "pointer",
+          "managedAtFirst": [
+            "@club/fixtures",
+            "@club/roster",
+            "@home/kitchen"
+          ],
+          "firstLook": "Notes, a document app. It declares no address, so it lands at @more/notes. Choose another space below if you like.",
+          "chosenLook": "Notes, a document app. It declares no address, so it lands at @home/notes. Choose another space below if you like.",
+          "addedSaid": "Registered <scratch>/more/notes as @home/notes. It declares no address; add \"address\": \"@home/notes\" to its declaration so it is the same on every machine.",
+          "indexed": 1,
+          "registered": [
+            "@club/fixtures",
+            "@club/roster",
+            "@home/kitchen",
+            "@home/notes"
+          ],
+          "ok": true
+        },
+        "webkit desk": {
+          "how": "keyboard",
+          "managedAtFirst": [
+            "@club/fixtures",
+            "@club/roster",
+            "@home/kitchen"
+          ],
+          "firstLook": "Notes, a document app. It declares no address, so it lands at @more/notes. Choose another space below if you like.",
+          "chosenLook": "Notes, a document app. It declares no address, so it lands at @home/notes. Choose another space below if you like.",
+          "addedSaid": "Registered <scratch>/more/notes as @home/notes. It declares no address; add \"address\": \"@home/notes\" to its declaration so it is the same on every machine.",
+          "indexed": 1,
+          "registered": [
+            "@club/fixtures",
+            "@club/roster",
+            "@home/kitchen",
+            "@home/notes"
+          ],
+          "ok": true
+        },
+        "webkit phone": {
+          "how": "pointer",
+          "managedAtFirst": [
+            "@club/fixtures",
+            "@club/roster",
+            "@home/kitchen"
+          ],
+          "firstLook": "Notes, a document app. It declares no address, so it lands at @more/notes. Choose another space below if you like.",
+          "chosenLook": "Notes, a document app. It declares no address, so it lands at @home/notes. Choose another space below if you like.",
+          "addedSaid": "Registered <scratch>/more/notes as @home/notes. It declares no address; add \"address\": \"@home/notes\" to its declaration so it is the same on every machine.",
+          "indexed": 1,
+          "registered": [
+            "@club/fixtures",
+            "@club/roster",
+            "@home/kitchen",
+            "@home/notes"
+          ],
+          "ok": true
+        },
+        "firefox desk": {
+          "how": "keyboard",
+          "managedAtFirst": [
+            "@club/fixtures",
+            "@club/roster",
+            "@home/kitchen"
+          ],
+          "firstLook": "Notes, a document app. It declares no address, so it lands at @more/notes. Choose another space below if you like.",
+          "chosenLook": "Notes, a document app. It declares no address, so it lands at @home/notes. Choose another space below if you like.",
+          "addedSaid": "Registered <scratch>/more/notes as @home/notes. It declares no address; add \"address\": \"@home/notes\" to its declaration so it is the same on every machine.",
+          "indexed": 1,
+          "registered": [
+            "@club/fixtures",
+            "@club/roster",
+            "@home/kitchen",
+            "@home/notes"
+          ],
+          "ok": true
+        },
+        "firefox phone": {
+          "how": "pointer",
+          "managedAtFirst": [
+            "@club/fixtures",
+            "@club/roster",
+            "@home/kitchen"
+          ],
+          "firstLook": "Notes, a document app. It declares no address, so it lands at @more/notes. Choose another space below if you like.",
+          "chosenLook": "Notes, a document app. It declares no address, so it lands at @home/notes. Choose another space below if you like.",
+          "addedSaid": "Registered <scratch>/more/notes as @home/notes. It declares no address; add \"address\": \"@home/notes\" to its declaration so it is the same on every machine.",
+          "indexed": 1,
+          "registered": [
+            "@club/fixtures",
+            "@club/roster",
+            "@home/kitchen",
+            "@home/notes"
+          ],
+          "ok": true
+        }
+      }
+    },
+    "aSecondCheckoutIsAddedMadeCurrentAndRemovedFromThePage": {
+      "ok": true,
+      "runs": {
+        "chromium desk": {
+          "how": "keyboard",
+          "besideLook": "Kitchen, a document app. Another checkout of @home/kitchen: it is added beside the one at <scratch>/apps/home/kitchen, which stays current.",
+          "twoCheckouts": [
+            {
+              "path": "<scratch>/apps/home/kitchen",
+              "current": true
+            },
+            {
+              "path": "<scratch>/more/kitchen-2",
+              "current": false
+            }
+          ],
+          "madeCurrent": [
+            {
+              "path": "<scratch>/apps/home/kitchen",
+              "current": false
+            },
+            {
+              "path": "<scratch>/more/kitchen-2",
+              "current": true
+            }
+          ],
+          "oneAgain": [
+            {
+              "path": "<scratch>/apps/home/kitchen",
+              "current": true
+            }
+          ],
+          "ok": true
+        },
+        "chromium phone": {
+          "how": "pointer",
+          "besideLook": "Kitchen, a document app. Another checkout of @home/kitchen: it is added beside the one at <scratch>/apps/home/kitchen, which stays current.",
+          "twoCheckouts": [
+            {
+              "path": "<scratch>/apps/home/kitchen",
+              "current": true
+            },
+            {
+              "path": "<scratch>/more/kitchen-2",
+              "current": false
+            }
+          ],
+          "madeCurrent": [
+            {
+              "path": "<scratch>/apps/home/kitchen",
+              "current": false
+            },
+            {
+              "path": "<scratch>/more/kitchen-2",
+              "current": true
+            }
+          ],
+          "oneAgain": [
+            {
+              "path": "<scratch>/apps/home/kitchen",
+              "current": true
+            }
+          ],
+          "ok": true
+        },
+        "webkit desk": {
+          "how": "keyboard",
+          "besideLook": "Kitchen, a document app. Another checkout of @home/kitchen: it is added beside the one at <scratch>/apps/home/kitchen, which stays current.",
+          "twoCheckouts": [
+            {
+              "path": "<scratch>/apps/home/kitchen",
+              "current": true
+            },
+            {
+              "path": "<scratch>/more/kitchen-2",
+              "current": false
+            }
+          ],
+          "madeCurrent": [
+            {
+              "path": "<scratch>/apps/home/kitchen",
+              "current": false
+            },
+            {
+              "path": "<scratch>/more/kitchen-2",
+              "current": true
+            }
+          ],
+          "oneAgain": [
+            {
+              "path": "<scratch>/apps/home/kitchen",
+              "current": true
+            }
+          ],
+          "ok": true
+        },
+        "webkit phone": {
+          "how": "pointer",
+          "besideLook": "Kitchen, a document app. Another checkout of @home/kitchen: it is added beside the one at <scratch>/apps/home/kitchen, which stays current.",
+          "twoCheckouts": [
+            {
+              "path": "<scratch>/apps/home/kitchen",
+              "current": true
+            },
+            {
+              "path": "<scratch>/more/kitchen-2",
+              "current": false
+            }
+          ],
+          "madeCurrent": [
+            {
+              "path": "<scratch>/apps/home/kitchen",
+              "current": false
+            },
+            {
+              "path": "<scratch>/more/kitchen-2",
+              "current": true
+            }
+          ],
+          "oneAgain": [
+            {
+              "path": "<scratch>/apps/home/kitchen",
+              "current": true
+            }
+          ],
+          "ok": true
+        },
+        "firefox desk": {
+          "how": "keyboard",
+          "besideLook": "Kitchen, a document app. Another checkout of @home/kitchen: it is added beside the one at <scratch>/apps/home/kitchen, which stays current.",
+          "twoCheckouts": [
+            {
+              "path": "<scratch>/apps/home/kitchen",
+              "current": true
+            },
+            {
+              "path": "<scratch>/more/kitchen-2",
+              "current": false
+            }
+          ],
+          "madeCurrent": [
+            {
+              "path": "<scratch>/apps/home/kitchen",
+              "current": false
+            },
+            {
+              "path": "<scratch>/more/kitchen-2",
+              "current": true
+            }
+          ],
+          "oneAgain": [
+            {
+              "path": "<scratch>/apps/home/kitchen",
+              "current": true
+            }
+          ],
+          "ok": true
+        },
+        "firefox phone": {
+          "how": "pointer",
+          "besideLook": "Kitchen, a document app. Another checkout of @home/kitchen: it is added beside the one at <scratch>/apps/home/kitchen, which stays current.",
+          "twoCheckouts": [
+            {
+              "path": "<scratch>/apps/home/kitchen",
+              "current": true
+            },
+            {
+              "path": "<scratch>/more/kitchen-2",
+              "current": false
+            }
+          ],
+          "madeCurrent": [
+            {
+              "path": "<scratch>/apps/home/kitchen",
+              "current": false
+            },
+            {
+              "path": "<scratch>/more/kitchen-2",
+              "current": true
+            }
+          ],
+          "oneAgain": [
+            {
+              "path": "<scratch>/apps/home/kitchen",
+              "current": true
+            }
+          ],
+          "ok": true
+        }
+      }
+    },
+    "anAppIsRemovedFromThePage": {
+      "ok": true,
+      "runs": {
+        "chromium desk": {
+          "how": "keyboard",
+          "said": "Removed @home/notes (<scratch>/more/notes) from the local hub. Its data is untouched.",
+          "registered": [
+            "@club/fixtures",
+            "@club/roster",
+            "@home/kitchen"
+          ],
+          "ok": true
+        },
+        "chromium phone": {
+          "how": "pointer",
+          "said": "Removed @home/notes (<scratch>/more/notes) from the local hub. Its data is untouched.",
+          "registered": [
+            "@club/fixtures",
+            "@club/roster",
+            "@home/kitchen"
+          ],
+          "ok": true
+        },
+        "webkit desk": {
+          "how": "keyboard",
+          "said": "Removed @home/notes (<scratch>/more/notes) from the local hub. Its data is untouched.",
+          "registered": [
+            "@club/fixtures",
+            "@club/roster",
+            "@home/kitchen"
+          ],
+          "ok": true
+        },
+        "webkit phone": {
+          "how": "pointer",
+          "said": "Removed @home/notes (<scratch>/more/notes) from the local hub. Its data is untouched.",
+          "registered": [
+            "@club/fixtures",
+            "@club/roster",
+            "@home/kitchen"
+          ],
+          "ok": true
+        },
+        "firefox desk": {
+          "how": "keyboard",
+          "said": "Removed @home/notes (<scratch>/more/notes) from the local hub. Its data is untouched.",
+          "registered": [
+            "@club/fixtures",
+            "@club/roster",
+            "@home/kitchen"
+          ],
+          "ok": true
+        },
+        "firefox phone": {
+          "how": "pointer",
+          "said": "Removed @home/notes (<scratch>/more/notes) from the local hub. Its data is untouched.",
+          "registered": [
+            "@club/fixtures",
+            "@club/roster",
+            "@home/kitchen"
+          ],
+          "ok": true
+        }
+      }
+    },
+    "aRepoAndItsWorktreesAreOneAppInTheScan": {
+      "ok": true,
+      "runs": {
+        "chromium desk": {
+          "how": "keyboard",
+          "listed": [
+            "<scratch>/more/notes",
+            "<scratch>/apps/club/fixtures",
+            "<scratch>/apps/club/roster",
+            "<scratch>/apps/home/kitchen"
+          ],
+          "alsoAtFirst": {
+            "open": false,
+            "summary": "Also in 2 other checkouts",
+            "listShown": false
+          },
+          "alsoOpened": [
+            "<scratch>/more/kitchen-2 main scratch",
+            "<scratch>/more/kitchen-walk3 walk3 worktree scratch"
+          ],
+          "ok": true
+        },
+        "chromium phone": {
+          "how": "pointer",
+          "listed": [
+            "<scratch>/more/notes",
+            "<scratch>/apps/club/fixtures",
+            "<scratch>/apps/club/roster",
+            "<scratch>/apps/home/kitchen"
+          ],
+          "alsoAtFirst": {
+            "open": false,
+            "summary": "Also in 2 other checkouts",
+            "listShown": false
+          },
+          "alsoOpened": [
+            "<scratch>/more/kitchen-2 main scratch",
+            "<scratch>/more/kitchen-walk3 walk3 worktree scratch"
+          ],
+          "ok": true
+        },
+        "webkit desk": {
+          "how": "keyboard",
+          "listed": [
+            "<scratch>/more/notes",
+            "<scratch>/apps/club/fixtures",
+            "<scratch>/apps/club/roster",
+            "<scratch>/apps/home/kitchen"
+          ],
+          "alsoAtFirst": {
+            "open": false,
+            "summary": "Also in 2 other checkouts",
+            "listShown": false
+          },
+          "alsoOpened": [
+            "<scratch>/more/kitchen-2 main scratch",
+            "<scratch>/more/kitchen-walk3 walk3 worktree scratch"
+          ],
+          "ok": true
+        },
+        "webkit phone": {
+          "how": "pointer",
+          "listed": [
+            "<scratch>/more/notes",
+            "<scratch>/apps/club/fixtures",
+            "<scratch>/apps/club/roster",
+            "<scratch>/apps/home/kitchen"
+          ],
+          "alsoAtFirst": {
+            "open": false,
+            "summary": "Also in 2 other checkouts",
+            "listShown": false
+          },
+          "alsoOpened": [
+            "<scratch>/more/kitchen-2 main scratch",
+            "<scratch>/more/kitchen-walk3 walk3 worktree scratch"
+          ],
+          "ok": true
+        },
+        "firefox desk": {
+          "how": "keyboard",
+          "listed": [
+            "<scratch>/more/notes",
+            "<scratch>/apps/club/fixtures",
+            "<scratch>/apps/club/roster",
+            "<scratch>/apps/home/kitchen"
+          ],
+          "alsoAtFirst": {
+            "open": false,
+            "summary": "Also in 2 other checkouts",
+            "listShown": false
+          },
+          "alsoOpened": [
+            "<scratch>/more/kitchen-2 main scratch",
+            "<scratch>/more/kitchen-walk3 walk3 worktree scratch"
+          ],
+          "ok": true
+        },
+        "firefox phone": {
+          "how": "pointer",
+          "listed": [
+            "<scratch>/more/notes",
+            "<scratch>/apps/club/fixtures",
+            "<scratch>/apps/club/roster",
+            "<scratch>/apps/home/kitchen"
+          ],
+          "alsoAtFirst": {
+            "open": false,
+            "summary": "Also in 2 other checkouts",
+            "listShown": false
+          },
+          "alsoOpened": [
+            "<scratch>/more/kitchen-2 main scratch",
+            "<scratch>/more/kitchen-walk3 walk3 worktree scratch"
+          ],
+          "ok": true
+        }
+      }
+    },
+    "aScanListsTheAppsOnThisMachineAndAddsOneWithAPress": {
+      "ok": true,
+      "runs": {
+        "chromium desk": {
+          "how": "keyboard",
+          "results": [
+            {
+              "address": "@more/notes",
+              "registered": null
+            },
+            {
+              "address": "@club/fixtures",
+              "registered": "@club/fixtures"
+            },
+            {
+              "address": "@club/roster",
+              "registered": "@club/roster"
+            },
+            {
+              "address": "@home/kitchen",
+              "registered": "@home/kitchen"
+            }
+          ],
+          "scanSaid": "Looked in 11 folders and found 4 Graview apps, and 2 other checkouts of them. One is not registered yet.",
+          "unregisteredFirst": true,
+          "added": [
+            "@club/fixtures",
+            "@club/roster",
+            "@home/kitchen",
+            "@more/notes"
+          ],
+          "ok": true
+        },
+        "chromium phone": {
+          "how": "pointer",
+          "results": [
+            {
+              "address": "@more/notes",
+              "registered": null
+            },
+            {
+              "address": "@club/fixtures",
+              "registered": "@club/fixtures"
+            },
+            {
+              "address": "@club/roster",
+              "registered": "@club/roster"
+            },
+            {
+              "address": "@home/kitchen",
+              "registered": "@home/kitchen"
+            }
+          ],
+          "scanSaid": "Looked in 11 folders and found 4 Graview apps, and 2 other checkouts of them. One is not registered yet.",
+          "unregisteredFirst": true,
+          "added": [
+            "@club/fixtures",
+            "@club/roster",
+            "@home/kitchen",
+            "@more/notes"
+          ],
+          "ok": true
+        },
+        "webkit desk": {
+          "how": "keyboard",
+          "results": [
+            {
+              "address": "@more/notes",
+              "registered": null
+            },
+            {
+              "address": "@club/fixtures",
+              "registered": "@club/fixtures"
+            },
+            {
+              "address": "@club/roster",
+              "registered": "@club/roster"
+            },
+            {
+              "address": "@home/kitchen",
+              "registered": "@home/kitchen"
+            }
+          ],
+          "scanSaid": "Looked in 11 folders and found 4 Graview apps, and 2 other checkouts of them. One is not registered yet.",
+          "unregisteredFirst": true,
+          "added": [
+            "@club/fixtures",
+            "@club/roster",
+            "@home/kitchen",
+            "@more/notes"
+          ],
+          "ok": true
+        },
+        "webkit phone": {
+          "how": "pointer",
+          "results": [
+            {
+              "address": "@more/notes",
+              "registered": null
+            },
+            {
+              "address": "@club/fixtures",
+              "registered": "@club/fixtures"
+            },
+            {
+              "address": "@club/roster",
+              "registered": "@club/roster"
+            },
+            {
+              "address": "@home/kitchen",
+              "registered": "@home/kitchen"
+            }
+          ],
+          "scanSaid": "Looked in 11 folders and found 4 Graview apps, and 2 other checkouts of them. One is not registered yet.",
+          "unregisteredFirst": true,
+          "added": [
+            "@club/fixtures",
+            "@club/roster",
+            "@home/kitchen",
+            "@more/notes"
+          ],
+          "ok": true
+        },
+        "firefox desk": {
+          "how": "keyboard",
+          "results": [
+            {
+              "address": "@more/notes",
+              "registered": null
+            },
+            {
+              "address": "@club/fixtures",
+              "registered": "@club/fixtures"
+            },
+            {
+              "address": "@club/roster",
+              "registered": "@club/roster"
+            },
+            {
+              "address": "@home/kitchen",
+              "registered": "@home/kitchen"
+            }
+          ],
+          "scanSaid": "Looked in 11 folders and found 4 Graview apps, and 2 other checkouts of them. One is not registered yet.",
+          "unregisteredFirst": true,
+          "added": [
+            "@club/fixtures",
+            "@club/roster",
+            "@home/kitchen",
+            "@more/notes"
+          ],
+          "ok": true
+        },
+        "firefox phone": {
+          "how": "pointer",
+          "results": [
+            {
+              "address": "@more/notes",
+              "registered": null
+            },
+            {
+              "address": "@club/fixtures",
+              "registered": "@club/fixtures"
+            },
+            {
+              "address": "@club/roster",
+              "registered": "@club/roster"
+            },
+            {
+              "address": "@home/kitchen",
+              "registered": "@home/kitchen"
+            }
+          ],
+          "scanSaid": "Looked in 11 folders and found 4 Graview apps, and 2 other checkouts of them. One is not registered yet.",
+          "unregisteredFirst": true,
+          "added": [
+            "@club/fixtures",
+            "@club/roster",
+            "@home/kitchen",
+            "@more/notes"
+          ],
+          "ok": true
+        }
+      }
+    },
+    "aScanIsCanceledFromThePage": {
+      "ok": true,
+      "runs": {
+        "chromium desk": {
+          "how": "keyboard",
+          "said": "The scan was stopped.",
+          "ok": true
+        },
+        "chromium phone": {
+          "how": "pointer",
+          "said": "The scan was stopped.",
+          "ok": true
+        },
+        "webkit desk": {
+          "how": "keyboard",
+          "said": "The scan was stopped.",
+          "ok": true
+        },
+        "webkit phone": {
+          "how": "pointer",
+          "said": "The scan was stopped.",
+          "ok": true
+        },
+        "firefox desk": {
+          "how": "keyboard",
+          "said": "The scan was stopped.",
+          "ok": true
+        },
+        "firefox phone": {
+          "how": "pointer",
+          "said": "The scan was stopped.",
+          "ok": true
+        }
+      }
+    },
+    "theBareAddressWithoutTheKeySaysWhatToRunAndNothingElse": {
+      "ok": true,
+      "runs": {
+        "chromium desk": {
+          "status": 401,
+          "text": "Graview hub\n\nThis hub answers only this machine's user, from the address that carries its key.\n\nTo open it, run this in a terminal and open the address it prints:\n\ngraview hub open",
+          "ok": true
+        },
+        "webkit desk": {
+          "status": 401,
+          "text": "Graview hub\n\nThis hub answers only this machine's user, from the address that carries its key.\n\nTo open it, run this in a terminal and open the address it prints:\n\ngraview hub open",
+          "ok": true
+        },
+        "firefox desk": {
+          "status": 401,
+          "text": "Graview hub\n\nThis hub answers only this machine's user, from the address that carries its key.\n\nTo open it, run this in a terminal and open the address it prints:\n\ngraview hub open",
+          "ok": true
+        }
+      }
+    },
     "noPageThrew": {
       "errors": [],
       "ok": true
@@ -1252,40 +2002,55 @@
   },
   "passed": true,
   "hubLog": [
-    "listening on http://127.0.0.1:5231",
-    "opened @club/fixtures from <scratch>/apps/club/fixtures on http://127.0.0.1:37013 (only a seed)",
-    "opened @home/kitchen from <scratch>/apps/home/kitchen on http://127.0.0.1:40799 (only a seed)",
-    "opened @club/roster from <scratch>/apps/club/roster on http://127.0.0.1:34669 (only a seed)",
+    "<scratch>/more/kitchen-2 is now the current checkout of @home/kitchen.",
+    "Removed the checkout <scratch>/more/kitchen-2 of @home/kitchen; <scratch>/apps/home/kitchen is current.",
+    "Removed @home/notes (<scratch>/more/notes) from the local hub. Its data is untouched.",
+    "Registered <scratch>/more/notes as @more/notes. It declares no address; add \"address\": \"@more/notes\" to its declaration so it is the same on every machine.",
+    "Removed @more/notes (<scratch>/more/notes) from the local hub. Its data is untouched.",
+    "Registered <scratch>/more/notes as @home/notes. It declares no address; add \"address\": \"@home/notes\" to its declaration so it is the same on every machine.",
+    "@home/kitchen is already here at <scratch>/apps/home/kitchen. Added <scratch>/more/kitchen-2 (main) as another checkout; <scratch>/apps/home/kitchen stays current. graview hub use <scratch>/more/kitchen-2 switches.",
+    "<scratch>/more/kitchen-2 is now the current checkout of @home/kitchen.",
+    "Removed the checkout <scratch>/more/kitchen-2 of @home/kitchen; <scratch>/apps/home/kitchen is current.",
+    "Removed @home/notes (<scratch>/more/notes) from the local hub. Its data is untouched.",
+    "Registered <scratch>/more/notes as @more/notes. It declares no address; add \"address\": \"@more/notes\" to its declaration so it is the same on every machine.",
+    "Removed @more/notes (<scratch>/more/notes) from the local hub. Its data is untouched.",
+    "Registered <scratch>/more/notes as @home/notes. It declares no address; add \"address\": \"@home/notes\" to its declaration so it is the same on every machine.",
+    "@home/kitchen is already here at <scratch>/apps/home/kitchen. Added <scratch>/more/kitchen-2 (main) as another checkout; <scratch>/apps/home/kitchen stays current. graview hub use <scratch>/more/kitchen-2 switches.",
+    "<scratch>/more/kitchen-2 is now the current checkout of @home/kitchen.",
+    "Removed the checkout <scratch>/more/kitchen-2 of @home/kitchen; <scratch>/apps/home/kitchen is current.",
+    "Removed @home/notes (<scratch>/more/notes) from the local hub. Its data is untouched.",
+    "Registered <scratch>/more/notes as @more/notes. It declares no address; add \"address\": \"@more/notes\" to its declaration so it is the same on every machine.",
+    "Removed @more/notes (<scratch>/more/notes) from the local hub. Its data is untouched.",
     "stopped"
   ],
   "timing": {
-    "wall": 52,
-    "cpu": 45.3,
+    "wall": 82,
+    "cpu": 78.9,
     "serverStartup": 0,
     "servers": [],
-    "beforeFirstBrowser": 1730,
+    "beforeFirstBrowser": 2258,
     "browsers": 3,
-    "browserLaunch": 1118,
-    "fixedWaits": 9400,
-    "fixedWaitCount": 46,
+    "browserLaunch": 978,
+    "fixedWaits": 10300,
+    "fixedWaitCount": 52,
     "fixedWaitSites": [
       {
-        "at": "verify-graverse.mjs:120",
-        "ms": 4800,
-        "count": 32
+        "at": "verify-graverse.mjs:153",
+        "ms": 5700,
+        "count": 38
       },
       {
-        "at": "verify-graverse.mjs:346",
+        "at": "verify-graverse.mjs:381",
         "ms": 3000,
         "count": 6
       },
       {
-        "at": "verify-graverse.mjs:220",
+        "at": "verify-graverse.mjs:253",
         "ms": 1200,
         "count": 4
       },
       {
-        "at": "verify-graverse.mjs:269",
+        "at": "verify-graverse.mjs:304",
         "ms": 400,
         "count": 4
       }
