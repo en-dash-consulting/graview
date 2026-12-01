@@ -137,7 +137,7 @@ describe("the panel", () => {
     expect(document.querySelector("[data-graview-talk-light]")?.getAttribute("data-graview-talk-light")).toBe("0");
   });
 
-  it("guesses where words go, and greys a way the seat cannot use with why", async () => {
+  it("guesses where words go, and grays a way the seat cannot use with why", async () => {
     const face = await draw(said(open(roomy, { talk: true })), "/tasks");
     await press(face.querySelector('[data-testid="talk-open"]'));
     const field = document.querySelector<HTMLTextAreaElement>('[data-testid="talk-field"]')!;
@@ -153,7 +153,7 @@ describe("the panel", () => {
     expect(pressed()).toBe("talk-way-owners");
     await type("@Nora did you see the van?");
     expect(pressed()).toBe("talk-way-people");
-    // No AI is lent this page: asking it is greyed, and says why.
+    // No AI is lent this page: asking it is grayed, and says why.
     expect(document.querySelector('[data-testid="talk-way-ai"]')?.getAttribute("aria-disabled")).toBe("true");
     expect(document.querySelector('[data-testid="talk-why-ai"]')?.textContent).toMatch(/no AI/);
     // One tap sends it to the owners instead.

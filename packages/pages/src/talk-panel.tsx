@@ -27,7 +27,7 @@ import { dockWidthFor, setTalkDockWidth, setTalkSheetHeight, sheetHeightFor, TAL
  * ONE COMPOSER AT ITS FOOT: the app guesses what the words are and where
  * they go — a question to the AI, a request or a report to the owners, or
  * talk with people — and shows the guess as a one-tap switch to the
- * others. A way this seat cannot use stands greyed, with why in words.
+ * others. A way this seat cannot use stands grayed, with why in words.
  *
  * A complementary landmark: the keyboard moves in when it opens and back
  * to where it came from when it closes, Escape closes it, and everything
@@ -49,7 +49,7 @@ const FILTERS: readonly { readonly value: Filter; readonly label: string }[] = [
 /** Where a message goes: to the app's AI, to its owners, or to people in a room or a thread. */
 type Way = "ai" | "owners" | "people";
 
-/** One way, as the switch draws it: its words, where it posts, and — greyed — why not. */
+/** One way, as the switch draws it: its words, where it posts, and — grayed — why not. */
 interface WayHere {
   readonly way: Way;
   readonly label: string;
@@ -468,7 +468,7 @@ function TalkComposer({ context, dock, rooms, chosen, here, field }: { readonly 
   const fallback = (["people", "owners", "ai"] as const).find((way) => usable(way));
   const way = (picked && usable(picked) ? picked : usable(guessedWay) ? guessedWay : fallback) ?? null;
   const target = way ? ways.find((one) => one.way === way)! : null;
-  const greyed = ways.filter((one) => one.why !== undefined);
+  const grayed = ways.filter((one) => one.why !== undefined);
   const sentIntent = (to: Way): Intent => (to === "owners" ? (intent === "report" ? "report" : "request") : to === "people" ? "discussion" : intent === "act" || intent === "change" ? intent : "answer");
 
   const send = () => {
@@ -559,9 +559,9 @@ function TalkComposer({ context, dock, rooms, chosen, here, field }: { readonly 
       <p id={hint} data-testid="talk-guess" className="gv-talk-said" aria-live="polite">
         {text.trim() === "" ? "" : `Reads as ${INTENT_LABELS[intent].toLowerCase().replace(/^talk$/, "talk with people")}${picked && picked === way ? "" : " — the app’s guess"}. Goes to: ${target?.label ?? "nowhere here"}.`}
       </p>
-      {greyed.length > 0 ? (
+      {grayed.length > 0 ? (
         <p data-testid="talk-why" className="gv-talk-said" style={{ marginTop: 0 }}>
-          {greyed.map((one, at) => (
+          {grayed.map((one, at) => (
             <span key={one.way} id={`${whyId}-${one.way}`} data-testid={`talk-why-${one.way}`}>
               {at === 0 ? "Not here: " : " · "}
               {one.label} — {one.why}

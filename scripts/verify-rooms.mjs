@@ -39,7 +39,7 @@
  * a sheet from the foot on a phone — and the keyboard goes in and back; a
  * thread chosen lights on the Map what it touched and quiets the rest, the
  * same buildings fading both ways; the one composer guesses where words go
- * and offers the other ways in one tap, a way it cannot use greyed with
+ * and offers the other ways in one tap, a way it cannot use grayed with
  * why; a record lists the threads elsewhere that named it; and with chat
  * off there is no Talk at all.
  *
@@ -913,14 +913,14 @@ try {
         if (!at0.inPanel) break;
         reached.push(at0.on);
       }
-      // A way this seat cannot use is greyed, and says why in words: no AI is lent here.
-      const greyed = await page.evaluate(() => ({ ai: document.querySelector('[data-testid="talk-way-ai"]')?.getAttribute("aria-disabled") === "true", why: document.querySelector('[data-testid="talk-why-ai"]')?.textContent ?? null }));
+      // A way this seat cannot use is grayed, and says why in words: no AI is lent here.
+      const grayed = await page.evaluate(() => ({ ai: document.querySelector('[data-testid="talk-way-ai"]')?.getAttribute("aria-disabled") === "true", why: document.querySelector('[data-testid="talk-why-ai"]')?.textContent ?? null }));
       // Escape closes it, and the keyboard goes back to where it came from.
       await page.locator('[data-testid="talk-field"]').focus();
       await page.keyboard.press("Escape");
       await page.waitForTimeout(400);
       const closed = { gone: (await page.locator('[data-testid="talk-panel"]').count()) === 0, focus: await keyboard(page), given: await page.evaluate(() => getComputedStyle(document.body).paddingRight) };
-      faces[name] = { offered, opened, levels, reached, greyed, closed };
+      faces[name] = { offered, opened, levels, reached, grayed, closed };
       await page.close();
     }
     const desk = faces.desk;
@@ -931,7 +931,7 @@ try {
     const keys = (face) => ["talk-filter-all", "talk-filter-requests", "talk-field"].every((one) => face.reached.includes(one));
     report.checks.talkDocksBesideEveryFace = {
       ...faces,
-      ok: [desk, phone].every((face) => face.offered && face.opened.focus.inPanel && everyFace(face) && keys(face) && face.greyed.ai && /no AI/.test(face.greyed.why ?? "") && face.closed.gone && face.closed.focus.on === "talk-open" && face.closed.given === "0px") && sideOk && sheetOk,
+      ok: [desk, phone].every((face) => face.offered && face.opened.focus.inPanel && everyFace(face) && keys(face) && face.grayed.ai && /no AI/.test(face.grayed.why ?? "") && face.closed.gone && face.closed.focus.on === "talk-open" && face.closed.given === "0px") && sideOk && sheetOk,
     };
   }
 
@@ -1010,7 +1010,7 @@ try {
       await ready(page);
       await page.click('[data-testid="talk-open"]');
       await page.waitForSelector('[data-testid="talk-field"]', { timeout: 15_000 });
-      const ways = () => page.$$eval('[data-testid^="talk-way-"]', (all) => Object.fromEntries(all.map((one) => [one.getAttribute("data-testid").replace("talk-way-", ""), { pressed: one.getAttribute("aria-pressed") === "true", greyed: one.getAttribute("aria-disabled") === "true", label: one.textContent }])));
+      const ways = () => page.$$eval('[data-testid^="talk-way-"]', (all) => Object.fromEntries(all.map((one) => [one.getAttribute("data-testid").replace("talk-way-", ""), { pressed: one.getAttribute("aria-pressed") === "true", grayed: one.getAttribute("aria-disabled") === "true", label: one.textContent }])));
       const read = {};
       for (const [key, words] of [["question", "How many tasks are due today?"], ["report", "This button does nothing when I press it"], ["talk", "@Nora did you see the van?"]]) {
         await page.fill('[data-testid="talk-field"]', words);
@@ -1032,7 +1032,7 @@ try {
     }
     const holds = (one) =>
       one.read.question.ways.ai.pressed && one.read.report.ways.owners.pressed && one.read.talk.ways.people.pressed &&
-      Object.values(one.read.question.ways).filter((way) => !way.greyed).length === 3 && /question/.test(one.read.question.says ?? "") &&
+      Object.values(one.read.question.ways).filter((way) => !way.grayed).length === 3 && /question/.test(one.read.question.says ?? "") &&
       !one.before.owners.pressed && one.switched.ways.owners.pressed && one.switched.focus === "talk-field" && /owners/.test(one.sent.said ?? "") && one.sent.chosen === "owners";
     report.checks.theComposerGuessesAndOffersTheOtherIntents = { ...guesses, ok: holds(guesses.desk) && holds(guesses.phone) };
   }
