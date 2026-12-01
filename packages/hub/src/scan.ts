@@ -267,9 +267,12 @@ function lookAt(path: string, options: LookOptions): FolderLook | { readonly ref
   if ("none" in found) return { refused: `${path} holds no Graview app: ${found.none}.` };
   // An app in code is read for its address once it is built, so one not built lands where its folder says until it is added again.
   const sayable = found.kind === "document" || found.built ? found.address : undefined;
+  const registered = addressOfPath(options.registry, path);
   let address: AppAddress;
   let space: string | undefined;
-  if (sayable !== undefined) {
+  // A folder registered already is said at the address the hub keeps it under, whatever it would be given now.
+  if (registered !== undefined) address = registered;
+  else if (sayable !== undefined) {
     const parsed = parseAddress(sayable);
     if (!parsed) return { refused: `${path} declares the address ${JSON.stringify(sayable)}, which is not @<space>/<app> in lower-case letters, digits and dashes.` };
     address = parsed.address;
@@ -279,7 +282,6 @@ function lookAt(path: string, options: LookOptions): FolderLook | { readonly ref
     address = made.address;
     space = made.space;
   }
-  const registered = addressOfPath(options.registry, path);
   const there = registered === undefined ? options.registry.apps[address] : undefined;
   const current = there ? (there.checkouts.find((one) => one.current) ?? there.checkouts[0]) : undefined;
   const beside = current ? { address, path: current.path, sharesHistory: sharesHistory(gitFacts(path)?.roots, gitFacts(current.path)?.roots) } : undefined;
