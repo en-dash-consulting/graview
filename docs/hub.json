@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-01T05:16:13.351Z",
+  "at": "2026-12-01T05:29:18.790Z",
   "engine": "chromium",
   "checks": {
     "withNoHubRunningTheItemSaysHowToStartOne": {
@@ -11,9 +11,9 @@
     },
     "aSecondHubStartSaysWhereTheRunningHubIsAndStartsNothing": {
       "first": [
-        "graview hub: running at http://127.0.0.1:6839 (pid 34962)"
+        "graview hub: running at http://127.0.0.1:5229 (pid 4803)"
       ],
-      "second": "graview hub: the local hub already runs at http://127.0.0.1:6839 (pid 34962); nothing was started. graview hub status lists its apps.",
+      "second": "graview hub: the local hub already runs at http://127.0.0.1:5229 (pid 4803); nothing was started. graview hub status lists its apps.",
       "health": 200,
       "ok": true
     },
@@ -21,7 +21,7 @@
       "bare": 401,
       "apps": 401,
       "doorKeyItself": 401,
-      "at": "http://127.0.0.1:6839",
+      "at": "http://127.0.0.1:5229",
       "ok": true
     },
     "registerWithLocalHubAddsTheApp": {
@@ -52,7 +52,7 @@
         ]
       ],
       "tidied": true,
-      "landed": "http://127.0.0.1:6840/",
+      "landed": "http://127.0.0.1:5230/",
       "drawn": {
         "failed": null,
         "title": "Field trips"
@@ -65,7 +65,7 @@
     },
     "removeFromLocalHubAndStopLetGo": {
       "heard": "Removed @school/trips (<scratch>/school/trips) from the local hub. Its data is untouched.",
-      "stopped": "graview hub: stopped the hub at http://127.0.0.1:6839.",
+      "stopped": "graview hub: stopped the hub at http://127.0.0.1:5229.",
       "status": 1,
       "lock": false,
       "ok": true
@@ -77,20 +77,20 @@
   },
   "passed": true,
   "hubLog": [
-    "listening on http://127.0.0.1:6839",
-    "@school/trips answers at http://127.0.0.1:6840 (a preview, pid 34579)",
+    "listening on http://127.0.0.1:5229",
+    "@school/trips answers at http://127.0.0.1:5230 (a preview, pid 4728)",
     "Registered <scratch>/school/trips as @school/trips. It declares no address; add \"address\": \"@school/trips\" to its declaration so it is the same on every machine.",
     "Removed @school/trips (<scratch>/school/trips) from the local hub. Its data is untouched.",
     "stopped"
   ],
   "timing": {
-    "wall": 4,
-    "cpu": 4.1,
+    "wall": 5,
+    "cpu": 3.2,
     "serverStartup": 0,
     "servers": [],
-    "beforeFirstBrowser": 728,
+    "beforeFirstBrowser": 708,
     "browsers": 1,
-    "browserLaunch": 97,
+    "browserLaunch": 124,
     "fixedWaits": 0,
     "fixedWaitCount": 0,
     "fixedWaitSites": [],
