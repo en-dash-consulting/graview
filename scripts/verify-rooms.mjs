@@ -21,6 +21,14 @@
  * something is said about has a count on its building at Nearby and on the
  * Map that opens its thread.
  *
+ * And (Graview HQ feature:f-room-page-looks-like-chat): a room reads as a
+ * conversation — newest at the bottom and kept in sight, "1 new message"
+ * when the reader has scrolled back; the composer on the bottom edge,
+ * growing with its text; a run from one person under one name; Reply,
+ * Edit and Remove out of sight until a message is pointed at or reached;
+ * a mention of the reader marked stronger than one of anybody else; and
+ * on a phone the composer above the keyboard.
+ *
  *   node scripts/verify-rooms.mjs [--engine=chromium|webkit|firefox] [--quick]
  *
  * Writes docs/rooms.json; with ROOMS_SHOTS=<dir>, photographs into it.
@@ -119,7 +127,7 @@ const ready = async (page) => {
   await page.waitForFunction(() => "__todoReady" in window, undefined, { timeout: 90_000 });
   await page.waitForTimeout(800);
 };
-const bodies = (page, within = "") => page.$$eval(`${within} [data-testid="message"]`, (all) => all.map((one) => ({ id: one.getAttribute("data-message-id"), body: one.querySelector('[data-testid="message-body"]')?.textContent ?? null, removed: one.hasAttribute("data-removed"), edited: /\(edited\)/.test(one.textContent ?? ""), edit: one.querySelector('[data-testid="message-edit"]') !== null })));
+const bodies = (page, within = "") => page.$$eval(`${within} [data-testid="message"]`, (all) => all.map((one) => ({ id: one.getAttribute("data-message-id"), body: one.querySelector('[data-testid="message-body"]')?.textContent ?? null, removed: one.hasAttribute("data-removed"), edited: /\(edited\)/.test(one.textContent ?? ""), edit: one.hasAttribute("data-editable") })));
 const said = (page, text, within = "", timeout = 15_000) => page.waitForFunction(([words, scope]) => [...document.querySelectorAll(`${scope} [data-testid="message-body"]`)].some((one) => one.textContent?.includes(words)), [text, within], { timeout }).then(() => true, () => false);
 const keyboard = (page) => page.evaluate(() => ({ body: document.activeElement === document.body || document.activeElement === null, on: document.activeElement?.getAttribute("data-testid") ?? document.activeElement?.tagName.toLowerCase() ?? null }));
 const overflows = (page) => page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
@@ -128,6 +136,12 @@ const write = async (page, within, text) => {
   await field.click();
   await field.fill(text);
   await field.press("Enter");
+};
+/* A message's menu, opened from its "⋯", and one of its rows pressed. */
+const fromMenu = async (page, message, row) => {
+  await page.hover(message);
+  await page.click(`${message} > .gv-tools [data-testid="message-more"]`);
+  await page.click(`${message} [data-testid="message-menu"] [data-testid="${row}"]`);
 };
 const visible = (page, selector) => page.evaluate((sel) => [...document.querySelectorAll(sel)].some((one) => one instanceof HTMLElement && getComputedStyle(one).visibility === "visible" && one.getBoundingClientRect().width > 0), selector);
 /* To a level of the one face: its stop where the control shows the three, else the level's key. */
@@ -218,13 +232,13 @@ try {
   const before = await bodies(sam, THREAD);
   const noraMessage = before.find((one) => one.body?.includes("Saturday morning"));
   const samMessage = before.find((one) => one.body?.includes("drive it"));
-  await sam.click(`${THREAD} [data-message-id="${samMessage.id}"] [data-testid="message-edit"]`);
+  await fromMenu(sam, `${THREAD} [data-message-id="${samMessage.id}"]`, "message-edit");
   const editing = sam.locator(`${THREAD} [data-testid="message-editing"] textarea`);
   await editing.fill("I can drive it back.");
   await editing.press("Enter");
   const editSeen = await said(nora, "I can drive it back.", THREAD);
   const afterEdit = await bodies(nora, THREAD);
-  await sam.click(`${THREAD} [data-message-id="${samMessage.id}"] [data-testid="message-remove"]`);
+  await fromMenu(sam, `${THREAD} [data-message-id="${samMessage.id}"]`, "message-remove");
   const removedSeen = await nora.waitForSelector(`${THREAD} [data-message-id="${samMessage.id}"][data-removed]`, { timeout: 15_000 }).then(() => true, () => false);
   report.checks.editAndRemoveOwn = {
     samMayEditNoras: noraMessage?.edit ?? null,
@@ -395,9 +409,21 @@ try {
   const phoneToggle = phone.locator(`${THREAD} [data-testid="thread-toggle"]`).first();
   const phoneHasReplies = (await phoneToggle.count()) > 0;
   if (phoneHasReplies) await phoneToggle.click();
-  await phone.locator(`${THREAD} [data-testid="thread-replies"]`).first().scrollIntoViewIfNeeded().catch(() => undefined);
+  // On a phone a thread's replies open in a sheet from the foot, the window's width, over the page.
+  const sheet = await phone.waitForSelector('[data-testid="thread-sheet"][open]', { timeout: 5_000 }).then(() => phone.$eval('[data-testid="thread-sheet"]', (one) => ({ box: one.getBoundingClientRect().toJSON(), replies: one.querySelectorAll('[data-testid="message"][data-reply]').length, keyboard: one.contains(document.activeElement) })), () => null);
   const repliesOverflow = await overflows(phone);
   await shot(phone, "thread-replies-phone");
+  await phone.keyboard.press("Escape");
+  const sheetClosed = await phone.waitForFunction(() => document.querySelector('[data-testid="thread-sheet"]') === null, undefined, { timeout: 5_000 }).then(() => true, () => false);
+  // Reply on a phone opens the sheet with the keyboard in the field to reply in.
+  const replyRoot = await phone.$eval(`${THREAD} [data-testid="thread"][data-replies]:not([data-replies="0"])`, (one) => one.getAttribute("data-thread")).catch(() => null);
+  await phone.hover(`${THREAD} [data-message-id="${replyRoot}"]`).catch(() => undefined);
+  await phone.click(`${THREAD} [data-message-id="${replyRoot}"] > .gv-tools [data-testid="message-reply"]`).catch(() => undefined);
+  await phone.waitForSelector('[data-testid="thread-sheet"][open]', { timeout: 5_000 }).catch(() => undefined);
+  await phone.waitForTimeout(300);
+  const replyInSheet = (await keyboard(phone)).on;
+  await phone.keyboard.press("Escape");
+  await phone.waitForTimeout(300);
   await toLevel(phone, 1);
   const phoneBadge = await visible(phone, '[data-graview-talk="t-book"]');
   await shot(phone, "nearby-badge-phone");
@@ -413,10 +439,13 @@ try {
     thread: threadBox,
     threadOverflows,
     phoneHasReplies,
+    sheet,
+    sheetClosed,
+    replyInSheet,
     repliesOverflow,
     phoneBadge,
     conversationsOverflow,
-    ok: phoneSaid && !roomOverflows && !threadOverflows && phoneHasReplies && !repliesOverflow && phoneBadge && !conversationsOverflow && send !== null && send.x + send.width <= 390 && send.width >= 44 && threadBox !== null && threadBox.x >= 0 && threadBox.x + threadBox.width <= 391,
+    ok: phoneSaid && !roomOverflows && !threadOverflows && phoneHasReplies && sheet !== null && sheet.replies > 0 && sheet.keyboard && sheet.box.x === 0 && sheet.box.width === 390 && Math.abs(sheet.box.bottom - 844) < 2 && sheetClosed && replyInSheet === "composer-field" && !repliesOverflow && phoneBadge && !conversationsOverflow && send !== null && send.x + send.width <= 390 && send.width >= 44 && threadBox !== null && threadBox.x >= 0 && threadBox.x + threadBox.width <= 391,
   };
   await phone.close();
 
@@ -439,12 +468,20 @@ try {
   const afterSend = await keyboard(keys);
   // Edit in place, and Escape leaves it as it was.
   const mine = (await bodies(keys, '[data-testid="room-page"]')).filter((one) => one.edit).at(-1);
-  await keys.focus(`[data-testid="room-page"] [data-message-id="${mine.id}"] [data-testid="message-edit"]`);
+  // Edit is behind the message's "⋯": Enter opens its menu with the keyboard on the first row, the arrows move to Edit.
+  await keys.focus(`[data-testid="room-page"] [data-message-id="${mine.id}"] > .gv-tools [data-testid="message-more"]`);
+  await keys.keyboard.press("Enter");
+  await keys.waitForSelector(`[data-message-id="${mine.id}"] [data-testid="message-menu"]`, { timeout: 5_000 });
+  await keys.waitForTimeout(100);
+  const menuFirst = (await keyboard(keys)).on;
+  for (let press = 0; press < 5 && (await keyboard(keys)).on !== "message-edit"; press++) await keys.keyboard.press("ArrowDown");
   await keys.keyboard.press("Enter");
   await keys.waitForSelector('[data-testid="message-editing"] textarea', { timeout: 5_000 });
   const editFocused = await keys.evaluate(() => document.activeElement?.closest('[data-testid="message-editing"]') !== null);
   await keys.keyboard.press("Escape");
   const escaped = (await keys.locator('[data-testid="message-editing"]').count()) === 0;
+  await keys.waitForTimeout(100);
+  const afterEscape = await keyboard(keys);
   // Reply from the keyboard: Enter on Reply puts the keyboard in the reply's field; Enter sends; Escape on an empty field folds the thread and the keyboard goes back to it.
   await keys.focus(`[data-testid="room-page"] [data-message-id="${mine.id}"] [data-testid="message-reply"]`);
   await keys.keyboard.press("Enter");
@@ -462,15 +499,221 @@ try {
     sentByEnter,
     multiline,
     afterSend,
+    menuFirst,
     editFocused,
     escaped,
+    afterEscape,
     replyField,
     repliedByKeys,
     foldedBack,
-    ok: reached && twoLines === "Line one\nline two" && sentByEnter && multiline && !afterSend.body && editFocused && escaped && replyField && repliedByKeys && foldedBack.on === "thread-toggle",
+    ok: reached && twoLines === "Line one\nline two" && sentByEnter && multiline && !afterSend.body && menuFirst === "message-menu-reply" && editFocused && escaped && afterEscape.on === "message" && replyField && repliedByKeys && foldedBack.on === "thread-toggle",
   };
   await keys.close();
   await sam.close();
+
+  /* -------------- the room reads as a conversation (Graview HQ feature:f-room-page-looks-like-chat) */
+  reach("newestAtTheBottomAndPinned");
+  const ROOM = '[data-testid="room-page"]';
+  const LOG = `${ROOM} [data-testid="chat-log"]`;
+  const reader = await opened("user-nora", "/~rooms/household");
+  const talker = await opened("user-sam", "/~rooms/household");
+  await reader.waitForSelector(`${ROOM} [data-testid="composer-field"]`, { timeout: 30_000 });
+  await talker.waitForSelector(`${ROOM} [data-testid="composer-field"]`, { timeout: 30_000 });
+  // Enough said that the log scrolls.
+  for (let n = 1; n <= 16; n++) await write(talker, ROOM, `Line ${n} of the shopping list.`);
+  await said(reader, "Line 16 of the shopping list.", ROOM);
+  await reader.waitForTimeout(500);
+  const atTheEnd = (page) =>
+    page.$eval(LOG, (log) => {
+      const last = [...log.querySelectorAll('[data-testid="message"]')].at(-1)?.getBoundingClientRect();
+      const box = log.getBoundingClientRect();
+      return { gap: Math.round(log.scrollHeight - log.scrollTop - log.clientHeight), scrolls: log.scrollHeight > log.clientHeight + 40, sideways: log.scrollWidth > log.clientWidth, lastInSight: !!last && last.bottom <= box.bottom + 1 && last.top >= box.top };
+    });
+  const whenOpened = await atTheEnd(reader);
+  const tops = await reader.$$eval(`${LOG} [data-testid="thread"] > [data-testid="message"] [data-testid="message-body"]`, (all) => all.map((one) => one.getBoundingClientRect().top));
+  const topToBottom = tops.length > 1 && tops.every((y, i) => i === 0 || y > tops[i - 1]);
+  const lastSaid = await reader.$$eval(`${LOG} [data-testid="thread"] > [data-testid="message"] [data-testid="message-body"]`, (all) => all.at(-1)?.textContent ?? null);
+  // Reading further up, what arrives waits below, counted, and the log stays where the reader is.
+  await reader.$eval(LOG, (log) => log.scrollTo({ top: 0 }));
+  await reader.waitForTimeout(300);
+  await write(talker, ROOM, "Who is taking the bins out?");
+  const jump = await reader.waitForSelector(`${ROOM} [data-testid="chat-jump"]`, { timeout: 10_000 }).then((one) => one.textContent(), () => null);
+  const stayedUp = await reader.$eval(LOG, (log) => log.scrollTop < 40);
+  await shot(reader, "room-jump-desk");
+  await reader.click(`${ROOM} [data-testid="chat-jump"]`);
+  await reader.waitForTimeout(1000);
+  const jumped = await atTheEnd(reader);
+  const afterJump = await keyboard(reader);
+  report.checks.newestAtTheBottomAndPinned = {
+    whenOpened,
+    topToBottom,
+    lastSaid,
+    jump,
+    stayedUp,
+    jumped,
+    afterJump,
+    ok: whenOpened.scrolls && !whenOpened.sideways && whenOpened.gap <= 2 && whenOpened.lastInSight && topToBottom && lastSaid === "Line 16 of the shopping list." && /^1 new message$/.test(jump?.trim() ?? "") && stayedUp && jumped.gap <= 2 && jumped.lastInSight && !afterJump.body,
+  };
+
+  reach("theComposerStaysAtTheBottomAndGrows");
+  const FIELD = `${ROOM} [data-testid="composer-field"]`;
+  const measure = (page) =>
+    page.evaluate(() => {
+      const box = document.querySelector('[data-testid="room-page"] [data-testid="composer"] .gv-box').getBoundingClientRect();
+      const field = document.querySelector('[data-testid="room-page"] [data-testid="composer-field"]');
+      const send = document.querySelector('[data-testid="room-page"] [data-testid="composer-send"]').getBoundingClientRect();
+      return { box: box.toJSON(), field: Math.round(field.getBoundingClientRect().height), cap: parseFloat(getComputedStyle(field).maxHeight), window: innerHeight, sendInside: send.left >= box.left && send.right <= box.right && send.top >= box.top && send.bottom <= box.bottom, sendSays: document.querySelector('[data-testid="room-page"] [data-testid="composer-send"]').getAttribute("aria-label") };
+    });
+  const oneLine = await measure(reader);
+  await reader.click(FIELD);
+  await reader.keyboard.type("One");
+  for (const line of ["two", "three"]) {
+    await reader.keyboard.press("Shift+Enter");
+    await reader.keyboard.type(line);
+  }
+  const threeLines = await measure(reader);
+  for (let n = 0; n < 20; n++) {
+    await reader.keyboard.press("Shift+Enter");
+    await reader.keyboard.type(`more ${n}`);
+  }
+  const many = await measure(reader);
+  await reader.keyboard.press("Enter");
+  await said(reader, "more 19", ROOM);
+  await reader.waitForTimeout(200);
+  const sentBack = await measure(reader);
+  report.checks.theComposerStaysAtTheBottomAndGrows = {
+    oneLine,
+    threeLines,
+    many,
+    sentBack,
+    ok:
+      oneLine.window - oneLine.box.bottom < 48 && oneLine.sendInside && oneLine.sendSays === "Send" && oneLine.field < 52 &&
+      threeLines.field > oneLine.field + 30 && Math.abs(threeLines.box.bottom - oneLine.box.bottom) < 2 &&
+      many.field <= many.cap + 1 && many.field > threeLines.field && Math.abs(many.box.bottom - oneLine.box.bottom) < 2 && many.box.top > 200 &&
+      Math.abs(sentBack.field - oneLine.field) < 2,
+  };
+
+  reach("messagesGroupByPerson");
+  await write(reader, ROOM, "I'll take them.");
+  await said(talker, "I'll take them.", ROOM);
+  await talker.waitForTimeout(300);
+  const groups = await talker.$$eval(`${LOG} [data-testid="thread"] > [data-testid="message"]`, (all) => all.slice(-5).map((one) => ({ body: one.querySelector('[data-testid="message-body"]')?.textContent?.slice(0, 40) ?? null, first: one.hasAttribute("data-first"), author: one.querySelector('[data-testid="message-author"]')?.textContent ?? null, avatar: one.querySelector('[data-testid="message-avatar"]')?.textContent ?? null })));
+  const days = await talker.$$eval(`${LOG} [data-testid="chat-day"]`, (all) => all.map((one) => one.textContent));
+  const [l15, l16, bins, nora1, nora2] = groups;
+  report.checks.messagesGroupByPerson = {
+    groups,
+    days,
+    ok: groups.length === 5 && [l15, l16, bins].every((one) => !one.first && one.author === null && one.avatar === null) && nora1.first && nora1.author === "Nora" && nora1.avatar === "N" && !nora2.first && nora2.author === null && days.at(-1) === "Today",
+  };
+
+  reach("theMessageMenuIsQuietUntilAsked");
+  await reader.mouse.move(2, 2);
+  await reader.waitForTimeout(200);
+  const quietly = await reader.evaluate(() => {
+    const one = [...document.querySelectorAll('[data-testid="room-page"] [data-testid="thread"] > [data-testid="message"][data-mine]')].at(-1);
+    const tools = one.querySelector(":scope > .gv-tools");
+    return { id: one.getAttribute("data-message-id"), tools: tools ? getComputedStyle(tools).opacity : null, says: one.innerText, menus: document.querySelectorAll('[data-testid="message-menu"]').length, wordsOnButtons: [...document.querySelectorAll('[data-testid="room-page"] [data-testid="chat-log"] button')].filter((b) => /^(Reply|Edit|Remove)$/.test(b.textContent.trim())).length };
+  });
+  const MINE = `${LOG} [data-message-id="${quietly.id}"]`;
+  await reader.hover(MINE);
+  await reader.waitForTimeout(150);
+  const onHover = await reader.$eval(`${MINE} > .gv-tools`, (tools) => getComputedStyle(tools).opacity);
+  await reader.click(`${MINE} > .gv-tools [data-testid="message-more"]`);
+  await reader.waitForSelector(`${MINE} [data-testid="message-menu"]`, { timeout: 5_000 });
+  await reader.waitForTimeout(100);
+  const menu = await reader.$eval(`${MINE} [data-testid="message-menu"]`, (one) => {
+    const box = one.getBoundingClientRect();
+    return { role: one.getAttribute("role"), rows: [...one.querySelectorAll('[role="menuitem"]')].map((row) => row.textContent.trim()), inSight: box.top >= 0 && box.bottom <= innerHeight };
+  });
+  const menuKeyboard = (await keyboard(reader)).on;
+  await shot(reader, "menu-desk");
+  await reader.keyboard.press("Escape");
+  await reader.waitForTimeout(150);
+  const menuClosed = (await reader.locator('[data-testid="message-menu"]').count()) === 0;
+  const menuBack = (await keyboard(reader)).on;
+  const THEIRS = `${LOG} [data-testid="thread"] > [data-testid="message"]:not([data-mine])`;
+  const theirsId = await reader.$$eval(THEIRS, (all) => all.at(-1)?.getAttribute("data-message-id"));
+  await reader.hover(`${LOG} [data-message-id="${theirsId}"]`);
+  await reader.click(`${LOG} [data-message-id="${theirsId}"] > .gv-tools [data-testid="message-more"]`);
+  const theirRows = await reader.$$eval(`${LOG} [data-message-id="${theirsId}"] [data-testid="message-menu"] [role="menuitem"]`, (all) => all.map((row) => row.textContent.trim()));
+  // A row that leaves nothing behind to press (Copy text) gives the keyboard back to "⋯", never the page's body.
+  await reader.keyboard.press("End");
+  for (let press = 0; press < 4 && (await keyboard(reader)).on !== "message-copy"; press++) await reader.keyboard.press("ArrowUp");
+  await reader.keyboard.press("Enter");
+  await reader.waitForTimeout(200);
+  const afterCopy = await keyboard(reader);
+  report.checks.theMessageMenuIsQuietUntilAsked = {
+    quietly,
+    onHover,
+    menu,
+    menuKeyboard,
+    menuClosed,
+    menuBack,
+    theirRows,
+    afterCopy,
+    ok: quietly.tools === "0" && !/\b(Reply|Edit|Remove)\b/.test(quietly.says) && quietly.menus === 0 && quietly.wordsOnButtons === 0 && onHover === "1" && menu.role === "menu" && ["Reply", "Edit", "Remove"].every((row) => menu.rows.includes(row)) && menu.inSight && menuKeyboard === "message-menu-reply" && menuClosed && menuBack === "message-more" && theirRows.includes("Reply") && !theirRows.includes("Edit") && !theirRows.includes("Remove") && !afterCopy.body && afterCopy.on === "message-more",
+  };
+
+  reach("aMentionOfMeStandsOut");
+  await write(talker, ROOM, "@Nora the van keys are on the hook.");
+  await said(reader, "the van keys are on the hook.", ROOM);
+  await reader.mouse.move(2, 2);
+  await reader.waitForTimeout(300);
+  const mentionLook = (page) =>
+    page.evaluate(() => {
+      const one = [...document.querySelectorAll('[data-testid="room-page"] [data-testid="message"]')].find((m) => m.textContent.includes("the van keys are on the hook"));
+      const mention = one?.querySelector('[data-testid="mention"]');
+      return { mentionsMe: one?.hasAttribute("data-mentions-me") ?? false, row: one ? getComputedStyle(one).backgroundColor : null, mark: mention ? { says: mention.textContent, me: mention.hasAttribute("data-me"), background: getComputedStyle(mention).backgroundColor } : null };
+    });
+  const toNora = await mentionLook(reader);
+  const toSam = await mentionLook(talker);
+  const clear = (color) => !color || color === "rgba(0, 0, 0, 0)" || color === "transparent";
+  await shot(reader, "mention-desk");
+  report.checks.aMentionOfMeStandsOut = {
+    toNora,
+    toSam,
+    ok: toNora.mentionsMe && toNora.mark?.me === true && toNora.mark.says === "@Nora" && !clear(toNora.row) && !clear(toNora.mark.background) && !toSam.mentionsMe && toSam.mark?.me === false && clear(toSam.mark.background) && clear(toSam.row),
+  };
+  await reader.close();
+  await talker.close();
+
+  reach("onAPhoneTheComposerSitsAboveTheKeyboard");
+  const pocket = await opened("user-sam", "/~rooms/household", { width: 390, height: 844 });
+  await pocket.waitForSelector(`${ROOM} [data-testid="composer-field"]`, { timeout: 30_000 });
+  await pocket.waitForTimeout(800);
+  const where = (page) =>
+    page.evaluate(() => {
+      const box = document.querySelector('[data-testid="room-page"] [data-testid="composer"] .gv-box').getBoundingClientRect();
+      const dock = document.querySelector("[data-graview-one-face-dock]")?.getBoundingClientRect();
+      const log = document.querySelector('[data-testid="room-page"] [data-testid="chat-log"]').getBoundingClientRect();
+      const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+      return { box: box.toJSON(), dock: dock && dock.width > 0 ? dock.toJSON() : null, log: log.toJSON(), window: innerHeight, reachable: !!hit?.closest('[data-testid="composer"]'), overflows: document.documentElement.scrollWidth > innerWidth + 1 };
+    });
+  const resting = await where(pocket);
+  await pocket.click(FIELD);
+  // The keyboard up: the window is what is left above it.
+  await pocket.setViewportSize({ width: 390, height: 844 - 336 });
+  await pocket.waitForTimeout(800);
+  const typing = await where(pocket);
+  const keyboardOn = (await keyboard(pocket)).on;
+  await pocket.keyboard.type("From the bus.");
+  await pocket.keyboard.press("Enter");
+  const sentOnTheBus = await said(pocket, "From the bus.", ROOM);
+  await pocket.waitForTimeout(300);
+  const lastInSight = await pocket.$eval(LOG, (log) => {
+    const last = [...log.querySelectorAll('[data-testid="message"]')].at(-1)?.getBoundingClientRect();
+    return !!last && last.bottom <= log.getBoundingClientRect().bottom + 1;
+  });
+  await shot(pocket, "room-phone-keyboard");
+  report.checks.onAPhoneTheComposerSitsAboveTheKeyboard = {
+    resting,
+    typing,
+    keyboardOn,
+    sentOnTheBus,
+    lastInSight,
+    ok: resting.reachable && !resting.overflows && (resting.dock === null || resting.box.bottom <= resting.dock.top) && resting.window - resting.box.bottom < 140 && typing.reachable && typing.box.bottom <= typing.window && typing.box.top > typing.window / 2 && typing.log.height > 120 && keyboardOn === "composer-field" && sentOnTheBus && lastInSight,
+  };
+  await pocket.close();
 
   /* --------------------------------- the support panel: sent with context, a reply shown */
   reach("supportSendsWithContextAndShowsAReply");

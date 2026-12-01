@@ -1,4 +1,4 @@
-import { layer, type AnySchema } from "@graview/core";
+import { layer, type AnySchema, type Store } from "@graview/core";
 import { FOOT_MOVED, freshChangeOf, lastChangeOf, placeAtTheFoot, takeBackLast, takeBackWords, WAY_BACK_MS } from "@graview/primitives/pages";
 import { inTopLayer } from "@graview/react/provider";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
@@ -24,6 +24,17 @@ function landOnThePage(face: Element | null) {
   if (!(target instanceof HTMLElement)) return;
   if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
   target.focus({ preventScroll: true });
+}
+
+/**
+ * A MESSAGE SENT IS NO CHANGE TO OFFER BACK (Graview HQ
+ * feature:f-room-page-looks-like-chat): in a conversation every Enter would
+ * float "Take back" over the field. What was said is taken back where it
+ * stands, from its own menu; ⌘Z still takes it back.
+ */
+function onlySaid<S extends AnySchema>(store: Store<S>, batch: string): boolean {
+  const ops = store.batches().find((one) => one.id === batch)?.ops ?? [];
+  return ops.length > 0 && ops.every((op) => op.mutation?.name === "post-message");
 }
 
 /** An offer that came with an act: the batch it takes back, the page it came on, and when. */
@@ -54,7 +65,7 @@ function useTakeBack<S extends AnySchema>(context: PageContext<S>, at: string, s
   useEffect(() => {
     const now = freshChangeOf(store, principal, seen.current);
     seen.current = store.batches().length;
-    if (!now) return;
+    if (!now || onlySaid(store, now.batch)) return;
     setOffer({ batch: now.batch, at, when: Date.now() });
     // A new offer is said as it comes: what was taken back before is not said over it.
     setSaid("");

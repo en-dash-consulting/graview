@@ -1,5 +1,5 @@
 {
-  "at": "2026-11-30T05:44:49.276Z",
+  "at": "2026-12-01T04:16:21.316Z",
   "engine": "chromium",
   "checks": {
     "twoSeatsSeeEachOtherLive": {
@@ -18,8 +18,13 @@
     },
     "aThreadOnARecord": {
       "threadSeen": true,
-      "heading": "Talk about it · 1",
-      "composerLabel": "Write about Book the van",
+      "heading": "Comments · 1",
+      "composer": {
+        "placeholder": "Write a comment…",
+        "label": "Comment on Book the van",
+        "labelShown": 0,
+        "hint": "Enter to send · @ to mention"
+      },
       "ok": true
     },
     "editAndRemoveOwn": {
@@ -30,10 +35,22 @@
       "removedSays": "This message was removed.",
       "ok": true
     },
+    "repliesFoldUnderTheirMessage": {
+      "replyFocused": true,
+      "toggleSays": "1 reply · 1 new",
+      "foldedBeforeOpening": 0,
+      "replySeen": true,
+      "secondSeen": true,
+      "filed": {
+        "replies": 2,
+        "aloneAsAThread": false
+      },
+      "ok": true
+    },
     "unreadCounts": {
       "bell": "Inbox — 1 needs you: 1 rule broken",
       "listed": [
-        "1 new in Household, unreadSam: Bins go out tonight.Nov 30, 12:45 AM"
+        "2 new in Household, unreadSam: And the recycling.Nov 30, 11:16 PM"
       ],
       "afterReading": [],
       "ok": true
@@ -41,29 +58,96 @@
     "aMentionReachesTheirNotices": {
       "bell": "Inbox — 2 need you: 1 rule broken",
       "listed": [
-        "Sam mentioned you in Household, unreadSam: @Nora can you take the van back on Monday?Nov 30, 12:45 AM"
+        "Sam mentioned you in Household, unreadSam: @Nora can you take the van back on Monday?Nov 30, 11:16 PM"
       ],
       "shownAsMention": [
         "@Nora:user-nora"
       ],
       "ok": true
     },
+    "conversationsFromThePersonsMenu": {
+      "inMenu": true,
+      "url": "/~conversations",
+      "listed": [
+        {
+          "key": "household",
+          "unread": "1",
+          "at": "2026-12-01T04:16:37.880Z",
+          "text": "SHouseholdSam: @Nora can you take the van back on Monday?11:16 PM1 new · mentions you"
+        },
+        {
+          "key": "task-talk@t-book",
+          "unread": null,
+          "at": "2026-12-01T04:16:31.586Z",
+          "text": "NBook the vanComments · You: Then Saturday it is.11:16 PM"
+        }
+      ],
+      "newestFirst": true,
+      "ok": true
+    },
+    "aRecordsTalkOnItsBuilding": {
+      "nearby": true,
+      "badge": {
+        "count": "3",
+        "label": "3 messages about Book the van: read them",
+        "box": {
+          "x": 221.125,
+          "y": 425.6875,
+          "width": 34.484375,
+          "height": 24,
+          "top": 425.6875,
+          "right": 255.609375,
+          "bottom": 449.6875,
+          "left": 221.125
+        }
+      },
+      "onItsBuilding": true,
+      "onTheMap": true,
+      "opened": true,
+      "threadInSight": true,
+      "keyboardAfter": {
+        "body": false,
+        "on": "h1"
+      },
+      "noMessageDistrict": true,
+      "ok": true
+    },
     "aPhone": {
       "phoneSaid": true,
       "send": {
-        "x": 298.1875,
-        "y": 642.9375,
-        "width": 54.21875,
-        "height": 44
+        "x": 304.40625,
+        "y": 693.796875,
+        "width": 44,
+        "height": 40
       },
       "roomOverflows": false,
       "thread": {
         "x": 17.59375,
-        "y": 415.484375,
+        "y": 414.484375,
         "width": 354.796875,
-        "height": 364.453125
+        "height": 365.59375
       },
       "threadOverflows": false,
+      "phoneHasReplies": true,
+      "sheet": {
+        "box": {
+          "x": 0,
+          "y": 575.953125,
+          "width": 390,
+          "height": 268.046875,
+          "top": 575.953125,
+          "right": 390,
+          "bottom": 844,
+          "left": 0
+        },
+        "replies": 2,
+        "keyboard": true
+      },
+      "sheetClosed": true,
+      "replyInSheet": "composer-field",
+      "repliesOverflow": false,
+      "phoneBadge": true,
+      "conversationsOverflow": false,
       "ok": true
     },
     "keyboardOnly": {
@@ -75,8 +159,280 @@
         "body": false,
         "on": "composer-field"
       },
+      "menuFirst": "message-menu-reply",
       "editFocused": true,
       "escaped": true,
+      "afterEscape": {
+        "body": false,
+        "on": "message"
+      },
+      "replyField": true,
+      "repliedByKeys": true,
+      "foldedBack": {
+        "body": false,
+        "on": "thread-toggle"
+      },
+      "ok": true
+    },
+    "newestAtTheBottomAndPinned": {
+      "whenOpened": {
+        "gap": 0,
+        "scrolls": true,
+        "sideways": false,
+        "lastInSight": true
+      },
+      "topToBottom": true,
+      "lastSaid": "Line 16 of the shopping list.",
+      "jump": "1 new message",
+      "stayedUp": true,
+      "jumped": {
+        "gap": 0,
+        "scrolls": true,
+        "sideways": false,
+        "lastInSight": true
+      },
+      "afterJump": {
+        "body": false,
+        "on": "message"
+      },
+      "ok": true
+    },
+    "theComposerStaysAtTheBottomAndGrows": {
+      "oneLine": {
+        "box": {
+          "x": 360,
+          "y": 816.796875,
+          "width": 720,
+          "height": 49,
+          "top": 816.796875,
+          "right": 1080,
+          "bottom": 865.796875,
+          "left": 360
+        },
+        "field": 41,
+        "cap": 192,
+        "window": 900,
+        "sendInside": true,
+        "sendSays": "Send"
+      },
+      "threeLines": {
+        "box": {
+          "x": 360,
+          "y": 769.796875,
+          "width": 720,
+          "height": 96,
+          "top": 769.796875,
+          "right": 1080,
+          "bottom": 865.796875,
+          "left": 360
+        },
+        "field": 88,
+        "cap": 192,
+        "window": 900,
+        "sendInside": true,
+        "sendSays": "Send"
+      },
+      "many": {
+        "box": {
+          "x": 360,
+          "y": 665.796875,
+          "width": 720,
+          "height": 200,
+          "top": 665.796875,
+          "right": 1080,
+          "bottom": 865.796875,
+          "left": 360
+        },
+        "field": 192,
+        "cap": 192,
+        "window": 900,
+        "sendInside": true,
+        "sendSays": "Send"
+      },
+      "sentBack": {
+        "box": {
+          "x": 360,
+          "y": 816.796875,
+          "width": 720,
+          "height": 49,
+          "top": 816.796875,
+          "right": 1080,
+          "bottom": 865.796875,
+          "left": 360
+        },
+        "field": 41,
+        "cap": 192,
+        "window": 900,
+        "sendInside": true,
+        "sendSays": "Send"
+      },
+      "ok": true
+    },
+    "messagesGroupByPerson": {
+      "groups": [
+        {
+          "body": "Line 15 of the shopping list.",
+          "first": false,
+          "author": null,
+          "avatar": null
+        },
+        {
+          "body": "Line 16 of the shopping list.",
+          "first": false,
+          "author": null,
+          "avatar": null
+        },
+        {
+          "body": "Who is taking the bins out?",
+          "first": false,
+          "author": null,
+          "avatar": null
+        },
+        {
+          "body": "Onetwothreemore 0more 1more 2more 3more ",
+          "first": true,
+          "author": "Nora",
+          "avatar": "N"
+        },
+        {
+          "body": "I'll take them.",
+          "first": false,
+          "author": null,
+          "avatar": null
+        }
+      ],
+      "days": [
+        "Today"
+      ],
+      "ok": true
+    },
+    "theMessageMenuIsQuietUntilAsked": {
+      "quietly": {
+        "id": "message:household-8ae83b9b1e",
+        "tools": "0",
+        "says": "11:17 PM\n\nI'll take them.",
+        "menus": 0,
+        "wordsOnButtons": 0
+      },
+      "onHover": "1",
+      "menu": {
+        "role": "menu",
+        "rows": [
+          "Reply",
+          "Edit",
+          "Copy text",
+          "Remove"
+        ],
+        "inSight": true
+      },
+      "menuKeyboard": "message-menu-reply",
+      "menuClosed": true,
+      "menuBack": "message-more",
+      "theirRows": [
+        "Reply",
+        "Copy text"
+      ],
+      "afterCopy": {
+        "body": false,
+        "on": "message-more"
+      },
+      "ok": true
+    },
+    "aMentionOfMeStandsOut": {
+      "toNora": {
+        "mentionsMe": true,
+        "row": "color(srgb 0.309804 0.27451 0.898039 / 0.1)",
+        "mark": {
+          "says": "@Nora",
+          "me": true,
+          "background": "color(srgb 0.309804 0.27451 0.898039 / 0.28)"
+        }
+      },
+      "toSam": {
+        "mentionsMe": false,
+        "row": "rgba(0, 0, 0, 0)",
+        "mark": {
+          "says": "@Nora",
+          "me": false,
+          "background": "rgba(0, 0, 0, 0)"
+        }
+      },
+      "ok": true
+    },
+    "onAPhoneTheComposerSitsAboveTheKeyboard": {
+      "resting": {
+        "box": {
+          "x": 37.59375,
+          "y": 688.796875,
+          "width": 314.8125,
+          "height": 49,
+          "top": 688.796875,
+          "right": 352.40625,
+          "bottom": 737.796875,
+          "left": 37.59375
+        },
+        "dock": {
+          "x": 16,
+          "y": 780,
+          "width": 298,
+          "height": 48,
+          "top": 780,
+          "right": 314,
+          "bottom": 828,
+          "left": 16
+        },
+        "log": {
+          "x": 27.59375,
+          "y": 190.390625,
+          "width": 334.8125,
+          "height": 490.40625,
+          "top": 190.390625,
+          "right": 362.40625,
+          "bottom": 680.796875,
+          "left": 27.59375
+        },
+        "window": 844,
+        "reachable": true,
+        "overflows": false
+      },
+      "typing": {
+        "box": {
+          "x": 37.59375,
+          "y": 352.796875,
+          "width": 314.8125,
+          "height": 49,
+          "top": 352.796875,
+          "right": 352.40625,
+          "bottom": 401.796875,
+          "left": 37.59375
+        },
+        "dock": {
+          "x": 16,
+          "y": 444,
+          "width": 298,
+          "height": 48,
+          "top": 444,
+          "right": 314,
+          "bottom": 492,
+          "left": 16
+        },
+        "log": {
+          "x": 27.59375,
+          "y": 180.3125,
+          "width": 334.8125,
+          "height": 164.484375,
+          "top": 180.3125,
+          "right": 362.40625,
+          "bottom": 344.796875,
+          "left": 27.59375
+        },
+        "window": 508,
+        "reachable": true,
+        "overflows": false
+      },
+      "keyboardOn": "composer-field",
+      "sentOnTheBus": true,
+      "lastInSight": true,
       "ok": true
     },
     "supportSendsWithContextAndShowsAReply": {
@@ -99,9 +455,9 @@
         "roles": [
           "member"
         ],
-        "version": "0.2.18",
+        "version": "0.2.19",
         "friction": [],
-        "at": "2026-11-30T05:45:15.437Z"
+        "at": "2026-12-01T04:17:09.935Z"
       },
       "reply": true,
       "panel": {
@@ -137,9 +493,9 @@
         "roles": [
           "member"
         ],
-        "version": "0.2.18",
+        "version": "0.2.19",
         "friction": [],
-        "at": "2026-11-30T05:45:18.457Z"
+        "at": "2026-12-01T04:17:13.074Z"
       },
       "reply": true,
       "panel": {
@@ -176,56 +532,86 @@
   "pageErrors": [],
   "passed": true,
   "timing": {
-    "wall": 36,
-    "cpu": 32.7,
+    "wall": 75,
+    "cpu": 48.6,
     "serverStartup": 0,
     "servers": [
       {
         "name": "todo",
-        "port": 6303,
-        "ms": 316,
+        "port": 6503,
+        "ms": 173,
         "borrowed": true
       },
       {
         "name": "gauntlet",
-        "port": 6301,
-        "ms": 175,
+        "port": 6501,
+        "ms": 190,
         "borrowed": true
       }
     ],
-    "beforeFirstBrowser": 2002,
+    "beforeFirstBrowser": 625,
     "browsers": 1,
-    "browserLaunch": 161,
-    "fixedWaits": 14750,
-    "fixedWaitCount": 20,
+    "browserLaunch": 95,
+    "fixedWaits": 29750,
+    "fixedWaitCount": 49,
     "fixedWaitSites": [
       {
-        "at": "verify-rooms.mjs:112",
-        "ms": 10400,
-        "count": 13
+        "at": "verify-rooms.mjs:128",
+        "ms": 15200,
+        "count": 19
       },
       {
-        "at": "verify-rooms.mjs:393",
+        "at": "verify-rooms.mjs:158",
+        "ms": 2700,
+        "count": 3
+      },
+      {
+        "at": "verify-rooms.mjs:787",
         "ms": 1500,
         "count": 1
       },
       {
-        "at": "verify-rooms.mjs:130",
+        "at": "verify-rooms.mjs:372",
+        "ms": 1200,
+        "count": 1
+      },
+      {
+        "at": "verify-rooms.mjs:544",
+        "ms": 1000,
+        "count": 1
+      },
+      {
+        "at": "verify-rooms.mjs:166",
         "ms": 900,
         "count": 3
       },
       {
-        "at": "verify-rooms.mjs:231",
+        "at": "verify-rooms.mjs:302",
         "ms": 800,
         "count": 1
       },
       {
-        "at": "verify-rooms.mjs:247",
+        "at": "verify-rooms.mjs:683",
+        "ms": 800,
+        "count": 1
+      },
+      {
+        "at": "verify-rooms.mjs:696",
+        "ms": 800,
+        "count": 1
+      },
+      {
+        "at": "verify-rooms.mjs:318",
         "ms": 750,
         "count": 1
       },
       {
-        "at": "verify-rooms.mjs:223",
+        "at": "verify-rooms.mjs:525",
+        "ms": 500,
+        "count": 1
+      },
+      {
+        "at": "verify-rooms.mjs:294",
         "ms": 400,
         "count": 1
       }
@@ -233,6 +619,6 @@
     "settledWaits": 0,
     "settledWaitCount": 0,
     "settledWaitSites": [],
-    "worker": 4
+    "worker": 0
   }
 }
