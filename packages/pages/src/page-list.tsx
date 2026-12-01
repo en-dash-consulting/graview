@@ -24,7 +24,8 @@ import { readableFields } from "@graview/core/words";
 import { fieldSpecOf, firstPicture, withComputed } from "@graview/core/blocks";
 import { PageOfItsOwn, bleeds, bleedsFull, isDefaultView, listPageViewOf, useGraviewIfAny, type ViewProps } from "@graview/react/provider";
 import { ViewBoundary } from "@graview/react/drawing";
-import { memo, useCallback, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode } from "react";
+import { memo, startTransition, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { Link, useParams, useSearchParams } from "react-router";
 import { kindFacts, kindMap } from "./facts.js";
 import { DerivedForm } from "./form.js";
@@ -66,6 +67,33 @@ export const ARRANGE_FROM = 8;
  * letters, or the years — jumps through it.
  */
 export const LARGE_LIST = 40;
+
+/*
+ * A LONG LIST DRAWS ITS FIRST SCREEN FIRST. Following the link to two
+ * thousand talks on a slow machine, the heading came only once every row
+ * had been drawn: nearly three seconds at a quarter of the speed, past ten
+ * on the nightly's runner. A list of more than `DRAWN_AT_ONCE` rows draws
+ * `FIRST_SCREEN` of them with its head, and the rest a few at a
+ * time in the frames after, saying it is busy (`aria-busy`, which the
+ * page's own "drawn" waits for) until every row is in. Every row ends in
+ * the document: what a screen reader reads, and what finding in the page
+ * finds, is the whole list.
+ */
+/** How many rows a list draws with its head, before the rest: more than a tall screen shows. */
+export const FIRST_SCREEN = 60;
+/** Up to how many rows a list draws whole at once. */
+export const DRAWN_AT_ONCE = 150;
+/*
+ * HOW MANY MORE ROWS A STEP DRAWS, a step a frame. A step's rows are worked
+ * out a few milliseconds at a time (`startTransition`), a press or a key
+ * taken between; what holds the main thread is putting them in the page,
+ * about a third of a millisecond a row at a quarter of a desk's speed. Two
+ * hundred a step held it 65 to 98 ms each, and on the nightly's runner a
+ * press waited behind them; forty hold it about fifteen. Smaller steps, or
+ * steps run back to back, kept the list busy for so long that a walk ran
+ * out of time.
+ */
+const ROWS_A_STEP = 40;
 
 /** A record's first link to another app (FR-171), in its kind's declared order: what its row names beside its facts. */
 function firstAppLink(node: Readonly<Record<string, unknown>>, definition: AnyNodeDefinition | undefined): string | undefined {
@@ -214,7 +242,8 @@ export function ListPage<S extends AnySchema>({ context, kind, opening, row: own
   // The live records, unless the address asks for the archived (`?archived=true` or `all`, FR-173).
   const askedArchived = archivedFrom(search.get("archived"));
   const all = store.graph.nodesOfKind(kind, { archived: askedArchived });
-  const relations = kindMap(store).relations.filter((relation) => relation.from === kind || relation.to === kind);
+  // Read off every edge in the graph: worked out when the records change, not at each draw of the page.
+  const relations = useMemo(() => kindMap(store).relations.filter((relation) => relation.from === kind || relation.to === kind), [store, tick, kind]); // eslint-disable-line react-hooks/exhaustive-deps
   const flagged = useMemo(() => new Set(store.violations(invariantContext).flatMap((violation) => violation.nodeIds)), [store, tick, invariantContext]); // eslint-disable-line react-hooks/exhaustive-deps
   /*
    * ARRANGED THROUGH THE SHARED MODULE, in the shared words. `sort`, `filter`,
@@ -625,12 +654,78 @@ export function ListPage<S extends AnySchema>({ context, kind, opening, row: own
   const day = new Date().toDateString();
   const keptRows = useMemo(() => new WeakMap<object, { readonly flagged: boolean; readonly talked: number; readonly drawn: ReactNode }>(), [addressSaid, context, store, kind, ownRowOf, layout, choosable, boxes, large, openingSaid, day]); // eslint-disable-line react-hooks/exhaustive-deps
   /*
+   * HOW FAR THE ROWS ARE DRAWN (`FIRST_SCREEN`): a long list starts over at
+   * its first screen when it is another list — another kind, another
+   * arrangement in the address — and is whole for good once every row is
+   * in, so a record added after is drawn at once.
+   */
+  // Opening or shutting a group is not another list: the rows drawn stay drawn. A list that had no records and now has them is.
+  const growing = `${kind}|${[...search].filter(([key]) => key !== "open").map(([key, value]) => `${key}=${value}`).join("&")}|${drawn.length === 0 ? "none" : "some"}`;
+  const startsAt = drawn.length > DRAWN_AT_ONCE ? FIRST_SCREEN : Infinity;
+  // The rows drawn while the list grows, kept so a frame draws only its own; started over with anything else the rows show.
+  const grownRows = useMemo(() => new Map<object, ReactNode>(), [shown, flagged, tick, addressSaid, context, store, kind, ownRowOf, layout, choosable, creators, boxes]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The blocks of rows drawn (`within`), by the part of the list and where in it: one whose rows are the same rows is the same block, across an act on others.
+  const keptBlocks = useMemo(() => new Map<string, { readonly rows: readonly ReactNode[]; readonly drawn: ReactNode; readonly of: object; readonly first: object | undefined }>(), [keptRows]);
+  /*
    * THE ROWS, KEPT ACROSS A PRESS ON A BOX: drawn again when what they show
    * changes — the records, the address, the page's context, the acts this
    * seat may take — and not when one more is chosen, which redraws its box.
+   * Drawn by `GrowingRows`, which holds how far: a frame's rows draw the
+   * rows alone, not the page around them.
    */
-  const rowsDrawn = useMemo(
-    () => (
+  const drawRows = useCallback((limit: number, drawTheRest: () => void): Drawn => {
+    // The first `limit` rows in the order drawn; `cut` once one is left for a later frame.
+    let left = limit;
+    let cut = false;
+    const rowOf = (node: (typeof members)[number]): ReactNode => {
+      let drawnRow = grownRows.get(node);
+      if (drawnRow === undefined) {
+        drawnRow = row(node);
+        grownRows.set(node, drawnRow);
+      }
+      return drawnRow;
+    };
+    /*
+     * The rows in blocks of `ROW_BLOCK`, each kept while its rows are: a
+     * frame's rows are drawn into the last block or two, and React passes
+     * over every block before them as it is, not row by row.
+     */
+    const within = (nodes: readonly (typeof members)[number][], part: string): ReactNode[] => {
+      const out: ReactNode[] = [];
+      for (let at = 0; at < nodes.length; at += ROW_BLOCK) {
+        if (left <= 0) {
+          cut = true;
+          break;
+        }
+        const size = Math.min(ROW_BLOCK, nodes.length - at);
+        const n = Math.min(size, left);
+        if (n < size) cut = true;
+        left -= n;
+        const key = `${part}|${at}`;
+        let block = keptBlocks.get(key);
+        // Drawn already in this list as it is now, and as long: kept without looking at its rows, so a step costs its own rows.
+        if (block !== undefined && block.of === grownRows && block.rows.length === n && block.first === nodes[at]) {
+          out.push(block.drawn);
+          continue;
+        }
+        const rows = nodes.slice(at, at + n).map(rowOf);
+        if (block === undefined || block.rows.length !== rows.length || block.rows.some((one, index) => one !== rows[index])) {
+          block = { rows, drawn: <RowBlock key={at}>{rows}</RowBlock>, of: grownRows, first: nodes[at] };
+        } else {
+          block = { ...block, of: grownRows, first: nodes[at] };
+        }
+        keptBlocks.set(key, block);
+        out.push(block.drawn);
+      }
+      return out;
+    };
+    // A group or a section none of whose rows are drawn yet waits with them.
+    const reached = () => {
+      if (left > 0) return true;
+      cut = true;
+      return false;
+    };
+    const rows = (
         members.length === 0 && typed.words ? (
           /* Honest about nothing: what was searched, and the way forward below — the name already in it. */
           <p style={lede} data-testid="none-yet">
@@ -662,13 +757,15 @@ export function ListPage<S extends AnySchema>({ context, kind, opening, row: own
         ) : arranged.grouped && grouping ? (
           <div style={{ display: "grid", gap: "1rem" }} data-testid="records" data-grouped={grouping}>
             {groupsDrawn.map((group) => {
+              // A group drawn shut has no rows to wait for: its heading stands at once.
+              if (!(group.closed && isShut(group)) && !reached()) return null;
               if (!group.closed) {
                 return (
                   <section key={group.key || "-"} style={{ display: "grid", gap: 0 }} data-testid="list-group">
                     <h2 className="graview-group-head">
                       {group.label} <span>{group.nodes.length}</span>
                     </h2>
-                    <ul style={rowsStyle} className={rowsClass} data-graview-rows="">{group.nodes.map(row)}</ul>
+                    <ul style={rowsStyle} className={rowsClass} data-graview-rows="">{within(group.nodes, `group ${group.key}`)}</ul>
                   </section>
                 );
               }
@@ -696,7 +793,7 @@ export function ListPage<S extends AnySchema>({ context, kind, opening, row: own
                     </button>
                   </h2>
                   <ul id={rowsId} style={shut ? { ...rowsStyle, display: "none" } : rowsStyle} className={rowsClass} data-graview-rows="" hidden={shut}>
-                    {shut ? null : group.nodes.map(row)}
+                    {shut ? null : within(group.nodes, `group ${group.key}`)}
                   </ul>
                 </section>
               );
@@ -717,6 +814,8 @@ export function ListPage<S extends AnySchema>({ context, kind, opening, row: own
                   onClick={(event) => {
                     // A jump within the page, not a new address: the router keeps the list's own.
                     event.preventDefault();
+                    // A section not drawn yet is drawn, with every row before it, before the jump.
+                    drawTheRest();
                     document.getElementById(anchor(section.key))?.scrollIntoView({ block: "start" });
                   }}
                   style={{ ...plain, minWidth: 24, justifyContent: "center" }}
@@ -725,23 +824,23 @@ export function ListPage<S extends AnySchema>({ context, kind, opening, row: own
                 </a>
               ))}
             </nav>
-            {sections.map((section) => (
+            {sections.map((section) => !reached() ? null : (
               <section key={section.key} data-testid="list-section" aria-labelledby={anchor(section.key)} style={{ display: "grid", gap: 0 }}>
                 <h2 id={anchor(section.key)} className="graview-group-head">
                   {section.key}
                 </h2>
-                <ul style={rowsStyle} className={rowsClass} data-graview-rows="">{section.nodes.map(row)}</ul>
+                <ul style={rowsStyle} className={rowsClass} data-graview-rows="">{within(section.nodes, `section ${section.key}`)}</ul>
               </section>
             ))}
           </div>
         ) : (
           <ul style={rowsStyle} className={rowsClass} data-testid="records" data-graview-rows="">
-            {members.map(row)}
+            {within(members, "all")}
           </ul>
         )
-    ),
-    [shown, flagged, tick, addressSaid, context, store, kind, ownRowOf, layout, choosable, creators, boxes], // eslint-disable-line react-hooks/exhaustive-deps
-  );
+    );
+    return { rows, cut };
+  }, [shown, flagged, tick, addressSaid, context, store, kind, ownRowOf, layout, choosable, creators, boxes, grownRows, keptBlocks]); // eslint-disable-line react-hooks/exhaustive-deps
   /* The forms that begin a record, kept across a press on a box: drawn again when the acts, the records, the address or what stands open change. */
   const beginnings = useMemo(
     () => (
@@ -943,13 +1042,22 @@ export function ListPage<S extends AnySchema>({ context, kind, opening, row: own
         <style>{ROWS_CSS}</style>
         {choosable ? <style>{CHOOSING_CSS + LIST_CHOOSING_CSS}</style> : null}
         {/* The rows measure the room they are given, not the window: a list in a narrow embed on a desk stacks as on a phone. */}
+        <GrowingRows draw={drawRows} growing={growing} startsAt={startsAt}>
+        {(rowsDrawn, cut, drawTheRest) => (
         <div
           className="graview-list"
           // Where "Skip to the content" and the list's own skip take the keyboard: its records.
           data-graview-skip-target={skipAt}
+          // Busy until every row is in: the page is not said drawn, nor the list read whole, before.
+          {...(cut ? { "aria-busy": "true" as const } : {})}
           {...(choosable
             ? {
                 ...choosing.listProps,
+                onKeyDown: (event: React.KeyboardEvent<HTMLElement>) => {
+                  // End, or an arrow off the last row drawn, goes to a row the frames have not drawn yet: draw it first.
+                  if (cut && !event.metaKey && !event.ctrlKey && !event.altKey && (event.key === "End" || ((event.key === "ArrowDown" || event.key === "ArrowRight") && pastTheLastDrawn(event.target)))) drawTheRest();
+                  choosing.listProps.onKeyDown(event);
+                },
                 ref: choosing.list as React.RefObject<HTMLDivElement>,
                 tabIndex: -1,
                 "data-graview-choosable": "",
@@ -960,6 +1068,8 @@ export function ListPage<S extends AnySchema>({ context, kind, opening, row: own
         >
           {rowsDrawn}
         </div>
+        )}
+        </GrowingRows>
         {choosable ? (
           <SeveralBarDoor
             store={store as never}
@@ -1038,6 +1148,72 @@ const ChooseBox = memo(function ChooseBox({ id, label, boxes }: { readonly id: s
     </span>
   );
 });
+
+/** How many rows a block holds (`within`): kept whole while its rows are. */
+const ROW_BLOCK = 40;
+
+/** A block of a list's rows, nothing of its own in the page: its rows stand in the list as they would without it. */
+const RowBlock = memo(function RowBlock({ children }: { readonly children: ReactNode }) {
+  return <>{children}</>;
+});
+
+/** A list's rows as far as they are drawn, and whether any is left for a later frame. */
+interface Drawn {
+  readonly rows: ReactNode;
+  readonly cut: boolean;
+}
+
+/**
+ * THE ROWS, A SCREENFUL FIRST (`FIRST_SCREEN`) AND THE REST A FRAME AT A
+ * TIME: how far they are drawn is held here, so a frame's rows draw the
+ * rows and not the page around them — its arranging line counts every
+ * record, and drawing it again each frame cost as much as the rows. Starts
+ * over at the first screen when `growing` (another kind, another
+ * arrangement) moves, and is whole for good once every row is in, so a
+ * record added after is drawn at once.
+ */
+function GrowingRows({ draw, growing, startsAt, children }: { readonly draw: (limit: number, drawTheRest: () => void) => Drawn; readonly growing: string; readonly startsAt: number; readonly children: (rows: ReactNode, cut: boolean, drawTheRest: () => void) => ReactNode }) {
+  const [grown, setGrown] = useState<{ readonly at: string; readonly limit: number }>(() => ({ at: growing, limit: startsAt }));
+  if (grown.at !== growing) setGrown({ at: growing, limit: startsAt });
+  const limit = grown.at === growing ? grown.limit : startsAt;
+  // Every row, now: before a key or a jump goes to one not drawn yet — asked whatever a frame still drawing says.
+  const drawTheRest = useCallback(() => {
+    flushSync(() => setGrown((was) => (was.at === growing && was.limit === Infinity ? was : { at: growing, limit: Infinity })));
+  }, [growing]);
+  const { rows, cut } = useMemo(() => draw(limit, drawTheRest), [draw, limit, drawTheRest]);
+  // The rest, a step a frame once the first screen has painted.
+  useEffect(() => {
+    if (!cut) {
+      if (limit !== Infinity) setGrown({ at: growing, limit: Infinity });
+      return;
+    }
+    let gone = false;
+    const grow = () => {
+      if (gone) return;
+      startTransition(() => setGrown((was) => (was.at === growing ? { at: growing, limit: was.limit + ROWS_A_STEP } : was)));
+    };
+    /*
+     * Each step in a frame of its own, after the last has painted, the rest
+     * of the frame left to a press or a key. Steps run back to back took
+     * the presses' turn on a slow runner.
+     */
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const frame = requestAnimationFrame(() => (timer = setTimeout(grow, 0)));
+    return () => {
+      gone = true;
+      cancelAnimationFrame(frame);
+      if (timer !== undefined) clearTimeout(timer);
+    };
+  }, [cut, limit, growing]);
+  return <>{children(rows, cut, drawTheRest)}</>;
+}
+
+/** Whether the keyboard is on the last row drawn, so the next is one not drawn yet. */
+function pastTheLastDrawn(target: EventTarget | null): boolean {
+  const row = target instanceof Element ? target.closest<HTMLElement>("[data-graview-choose]") : null;
+  const rows = row?.closest(".graview-list")?.querySelectorAll<HTMLElement>("[data-graview-choose]");
+  return row !== null && rows !== undefined && rows[rows.length - 1] === row;
+}
 
 /** The bar stands at the foot of the embed the list is drawn in, or of the window. */
 const anchorOf = (): HTMLElement | null => document.querySelector<HTMLElement>("[data-graview-choosable]")?.closest<HTMLElement>("[data-embed-content]") ?? null;

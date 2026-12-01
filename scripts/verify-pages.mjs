@@ -18,7 +18,7 @@ import { fileURLToPath } from "node:url";
 import { ENGINES, engineName, launchEngine } from "./lib/engine.mjs";
 import { serving } from "./lib/serve.mjs";
 import { stored } from "./lib/stored.mjs";
-import { arrangeByKeyboard, chooseOnTheLine, endClearsTheFoot, FIRST_RECORD_WITHIN, listHead } from "./lib/arranging-line.mjs";
+import { arrangeByKeyboard, chooseOnTheLine, endClearsTheFoot, FIRST_RECORD_WITHIN, listHead, wholeList } from "./lib/arranging-line.mjs";
 import { at, portFor } from "./lib/ports.mjs";
 import { closeAppMenu, openAppMenu } from "./lib/bar.mjs";
 
@@ -857,6 +857,7 @@ async function aLargeListHasAWayThrough() {
     const page = await browser.newPage({ viewport });
     await page.goto(`${at("discography")}/pages/albums`, { waitUntil: "networkidle" });
     await page.waitForSelector('[data-testid="records"]', { timeout: 30_000 });
+    await wholeList(page);
     await page.waitForTimeout(400);
     const read = await page.evaluate(() => {
       const box = document.querySelector('[data-testid="nav-find"]');
@@ -934,6 +935,7 @@ async function aListReadsOnOneScale() {
     for (const path of ["/pages/sessions?group=day&sort=label", "/pages/talks"]) {
       await page.goto(`${at("gauntlet")}${path}`, { waitUntil: "load", timeout: 120_000 });
       await page.waitForSelector('[data-testid="records"] li', { timeout: 120_000 });
+      await wholeList(page, 120_000);
       await page.evaluate((size) => { document.documentElement.style.fontSize = `${size}px`; }, root);
       await page.waitForTimeout(500);
       const read = await page.evaluate((root) => {

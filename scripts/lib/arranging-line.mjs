@@ -62,6 +62,13 @@ export function listHead(page) {
  * fixed at the foot (`data-graview-foot`: the way back, the zoom): the old
  * ask field covered a phone's last row however far the page scrolled.
  */
+/**
+ * Every row of the list in the page: a long list draws its first screen
+ * first and the rest in the frames after, busy (`aria-busy`) until the
+ * last is in (packages/pages/src/page-list.tsx, `FIRST_SCREEN`).
+ */
+export const wholeList = (page, timeout = 60_000) => page.waitForFunction(() => !document.querySelector('.graview-list[aria-busy="true"]'), null, { timeout });
+
 export async function endClearsTheFoot(page) {
   return page.evaluate(async () => {
     // The page's own column, not a host's page around an embed (which goes on under the box).
