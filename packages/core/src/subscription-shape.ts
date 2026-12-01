@@ -30,7 +30,16 @@ export type SubscriptionWhen =
   | { readonly on: "changed"; readonly kind?: string; readonly record?: string }
   | { readonly on: "reaches"; readonly kind: string; readonly condition: string; readonly record?: string }
   /** Somebody else names you in a room's message (`@Name`, Graview HQ feature:f-chat-rooms): every person with a room to be named in is subscribed to this unasked. */
-  | { readonly on: "mentioned" };
+  | { readonly on: "mentioned" }
+  /**
+   * A request or a problem report is sent to the app's owners (Graview HQ
+   * feature:f-talk-to-the-app): a message in a room to the owners
+   * (`to: "owners"`) whose `intent` is `request` or `report` is said, or
+   * switched to one, where the subscriber may read it.
+   * A host subscribes its owners to this; the framework does not know who
+   * they are.
+   */
+  | { readonly on: "requested" };
 
 /**
  * ONE PERSON'S STANDING ASK: `{ who, app, when }`. `who` is whose sight

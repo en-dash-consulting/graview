@@ -1,5 +1,5 @@
 import { excerpt, labelOf, recordPath, roomsOn, type AnySchema, type Principal, type Store } from "@graview/core";
-import { mentionablesOf, mentionsIn, messagesIn, roomsOf, unreadFor, mayReadRoom } from "@graview/core/rooms";
+import { editorRolesOf, mentionablesOf, mentionsIn, messagesIn, roomsOf, talkSeenBy, unreadFor, mayReadRoom } from "@graview/core/rooms";
 
 /*
  * WHAT IS NEW IN THE ROOMS, AS THE BELL SAYS IT (Graview HQ
@@ -25,7 +25,8 @@ export function roomNotices(store: Store<AnySchema>, principal: Principal, readU
   const declared = roomsOn(store);
   if (!declared) return [];
   const rooms = roomsOf({ rooms: declared }).filter((room) => mayReadRoom(room, principal.roles));
-  const graph = store.graph as never;
+  // A conversation with the owners counted only for whoever began it and the owners (Graview HQ feature:f-talk-to-the-app).
+  const graph = talkSeenBy(store.graph, declared, principal, editorRolesOf(store.policy)) as never;
   const people = mentionablesOf(graph, store.schema);
   const unread = unreadFor(principal.id, graph, readUpTo, people);
   const out: RoomNotice[] = [];

@@ -27,6 +27,7 @@ import {
   type KeptViewsMay,
   type VotesOptions,
   withValidProfile,
+  type TalkSwitch,
 } from "@graview/core";
 import { judgeWithLines } from "@graview/core/lines";
 import { holdTypingRuns, matchSubscriptions } from "@graview/core/subscriptions";
@@ -375,6 +376,13 @@ export interface AdapterStoreHandlerOptions<S extends AnySchema> extends Handler
    */
   readonly chat?: boolean;
   /**
+   * TALK, AS THIS HOST SUPPLIES IT (Graview HQ feature:f-talk-to-the-app),
+   * handed to the store it opens: `true` (or `{ rooms, visitors }`) folds
+   * the host's rooms in beside the app's own. A page over it is told and
+   * opens its store the same way (`openRemote`). Unsaid, only the app's own.
+   */
+  readonly talk?: TalkSwitch;
+  /**
    * WHAT THIS HOST SAYS OF VOTES (Roadmap f-votes-shared-seat), handed to
    * the store it opens: a vote on a suggestion from a seat `seatOf` marks
    * `shared` (every signed-out visitor as one) or a `visitor` is refused,
@@ -584,12 +592,12 @@ export async function createStoreHandler<S extends AnySchema>(options: StoreHand
       ...(options.seed ? { seed: options.seed } : {}),
       ...(options.enabledModules ? { enabledModules: options.enabledModules } : {}),
       // What the handler's store lands itself is in a batch no client could have named first.
-      storeOptions: { batchIds: serverBatchIds(), ...(options.votes ? { votes: options.votes } : {}), ...(options.chat === false ? { chat: false } : {}) },
+      storeOptions: { batchIds: serverBatchIds(), ...(options.votes ? { votes: options.votes } : {}), ...(options.chat === false ? { chat: false } : {}), ...(options.talk ? { talk: options.talk } : {}) },
     });
   let opened = (await opening(options.app)) as OpenedStore<AnySchema>;
   // The declaration the open store is on: what it is opened on again when a new one will not open.
   let openedOn: GraviewApp<AnySchema> = options.app as GraviewApp<AnySchema>;
-  const { adapter, seed: _seed, scope: _scope, enabledModules: _modules, votes: _votes, chat: _chat, ...rest } = options;
+  const { adapter, seed: _seed, scope: _scope, enabledModules: _modules, votes: _votes, chat: _chat, talk: _talk, ...rest } = options;
   const { handler, swap } = storeHandler({
     ...rest,
     store: opened.store as unknown as Store<S>,

@@ -1,7 +1,7 @@
 import type { ServedStops } from "@graview/core/tidying";
 import type { Cursor } from "./cursor.js";
 import type { GraphSnapshot } from "./snapshot.js";
-import { WIRE_PROTOCOL, type FieldConflict, type FieldRevision, type Lineage, type MutationCall, type Operation, type Presence, type Principal, type RefusalReason } from "@graview/core";
+import { WIRE_PROTOCOL, type FieldConflict, type FieldRevision, type Lineage, type MutationCall, type Operation, type Presence, type Principal, type RefusalReason, type TalkOptions } from "@graview/core";
 export { REFUSAL_REASONS } from "@graview/core";
 export type { RefusalReason, WireRefusal } from "@graview/core";
 
@@ -158,7 +158,7 @@ export type LiveServerMessage =
       /** Whether this seat is told when each record was made and touched, and by whom (`toldTouches`); absent from a server before them. */
       readonly toldTouches?: boolean;
       /** `horizon`: the seq `log` begins at, when the store was compacted (FR-23); absent, 0. */
-      readonly state?: { readonly version: number; readonly snapshot: GraphSnapshot; readonly log: readonly Operation[]; readonly migrated: readonly string[]; readonly enabledModules?: readonly string[]; readonly chat?: false; readonly horizon?: number };
+      readonly state?: { readonly version: number; readonly snapshot: GraphSnapshot; readonly log: readonly Operation[]; readonly migrated: readonly string[]; readonly enabledModules?: readonly string[]; readonly chat?: false; readonly talk?: TalkOptions; readonly horizon?: number };
     }
   /** A call or undo landed: the ops it made, in the batch they landed in. Every op before them has already been sent. */
   | { readonly t: "ack"; readonly cid: string; readonly seq: Cursor; readonly batch: string; readonly ops: readonly Operation[] }

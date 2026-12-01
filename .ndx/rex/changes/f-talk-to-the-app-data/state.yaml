@@ -1,0 +1,7 @@
+schema: "rex/v2"
+items:
+  "31722f44-795b-4ac8-bd05-d3f2a7611438":
+    status: "in_progress"
+    startedAt: "2026-12-01T06:40:00.000Z"
+    lastModified: "2026-12-01T09:00:00.000Z"
+    resolutionDetail: "Built on build/talk-to-the-app-data: talk on the store and every door that opens one, the standard rooms, intents and touchpoints on @graview/core/rooms, agents posting as themselves, requested subscriptions."

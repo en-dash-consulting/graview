@@ -537,7 +537,12 @@ export type { VisitorFormDeclaration } from "./visitor-form-shape.js";
 export type { AppPurpose, JobDeclaration, JobSort } from "./job-shape.js";
 export type { AppDevices, DeviceScreen } from "./device-shape.js";
 // Graview HQ feature:f-chat-rooms: the shape of a room and a message; reading them is `@graview/core/rooms`.
-export type { AppRooms, MessageRecord, RoomDeclaration } from "./rooms/shape.js";
+export type { AppRooms, Intent, MessageRecord, RoomDeclaration } from "./rooms/shape.js";
+// The one switch a host turns talk on with (Graview HQ feature:f-talk-to-the-app): its shape here, the rooms and the reading on `@graview/core/rooms`.
+export type { TalkOptions, TalkSwitch } from "./rooms/talk-shape.js";
+export { talkOfSchema } from "./rooms/kind.js";
+export { talkedParts, withTalk } from "./rooms/talk.js";
+export { threadRoomsFor } from "./rooms/shape.js";
 export type { ActingSeat } from "./mutations/types.js";
 // What a page reads a store's rooms from, before it fetches `@graview/core/rooms` to draw one; and keeping the last few things its person could not do, for their own support thread.
 export { roomsOfSchema, roomsOn, talkOn } from "./rooms/kind.js";

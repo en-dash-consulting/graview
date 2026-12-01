@@ -1,4 +1,4 @@
-import type { SupportDeclaration } from "@graview/core";
+import type { SupportDeclaration, TalkSwitch } from "@graview/core";
 import type { HistoryHost } from "@graview/core/history";
 import type { DisplayOptionsHost } from "@graview/core";
 import { assetSrc, faviconHref, type Store, type AnySchema, type Brand, type GraviewApp, type HostFiles, type KeptViews, type ResolveApp, type LinkedRecords, type Person, type PresenceChannel, type Principal, type SignIn, type ViewerState, type AppVideo, type SubscriptionStore, type DismissalStore } from "@graview/core";
@@ -10,7 +10,7 @@ import { Component, useCallback, useEffect, useLayoutEffect, useMemo, useRef, us
 import { createPortal } from "react-dom";
 import { fontsLink } from "./fonts.js";
 import { useForkedViews, type ForkedViewDefaults } from "./draft.js";
-import { storeOf, useHostScheme } from "./frame-light.js";
+import { storeOf, storeSwitches, useHostScheme } from "./frame-light.js";
 
 /*
  * THE FRAME EVERY FACE SHARES: the element the embed owns, the theme scoped
@@ -525,6 +525,16 @@ export interface FrameOptions<S extends AnySchema = AnySchema> {
    */
   readonly chat?: boolean;
   /**
+   * TALK, AS THIS HOST SUPPLIES IT (Graview HQ feature:f-talk-to-the-app):
+   * `true` (or `{ rooms, visitors }`) gives the store this face makes from
+   * `app` the host's rooms — a room for everybody, a thread on any record,
+   * a room to the owners — beside the app's own, so no app declares them.
+   * A store the host hands in says it itself (`StoreOptions.talk`,
+   * `openStore`'s and `openRemote`'s `storeOptions`, `createStoreHandler`'s
+   * `talk`). `chat: false` still turns every room off.
+   */
+  readonly talk?: TalkSwitch;
+  /**
    * WHERE THE READER'S "NOT NOW" IS KEPT, on either face: what this person
    * put out of sight in the Suggested tray (`Dismissal`), as `{ list,
    * dismiss, onChange? }` over the host's storage, beside what else it
@@ -711,7 +721,7 @@ function standingIn<S extends AnySchema>(views: ReactViewRegistry<S>, draft: Dra
 }
 
 // The store and the host's scheme are `./frame-light.ts`'s, which a visitor's form takes without the rest of the frame.
-export { hostScheme, storeOf } from "./frame-light.js";
+export { hostScheme, storeOf, storeSwitches } from "./frame-light.js";
 
 /** Element heights, read the one way a ResizeObserver also reads them. */
 const heightOf = (element: Element | null | undefined): number => (element ? element.getBoundingClientRect().height : 0);
@@ -801,7 +811,7 @@ export function useFrame<S extends AnySchema>(props: FrameOptions<S>) {
    * seat change made a fresh store from the seed, and a React host that sat
    * somebody else down lost every edit and the history with them.
    */
-  const store = useMemo(() => props.store ?? props.remote?.store ?? storeOf(app, seed, props.chat === false ? { chat: false } : {}), [props.store, props.remote, app, seed, props.chat]);
+  const store = useMemo(() => props.store ?? props.remote?.store ?? storeOf(app, seed, storeSwitches(props)), [props.store, props.remote, app, seed, props.chat, props.talk]);
   const presence = props.presence ?? props.remote?.presence;
   const told = props.hostContext?.theme;
   const followed = useHostScheme(askedScheme === "auto" && told === undefined, brand?.scheme);

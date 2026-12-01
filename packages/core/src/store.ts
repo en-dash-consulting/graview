@@ -1,6 +1,9 @@
 import { isPlaceless } from "./rooms/kind.js";
 import { isAiRoomAct, isRoomAct } from "./rooms/shape.js";
 import { refuseKeptTalkTaken } from "./rooms/held.js";
+import { talkedParts, talkOptionsOf } from "./rooms/talk.js";
+import { talkOfSchema } from "./rooms/kind.js";
+import type { TalkOptions, TalkSwitch } from "./rooms/talk-shape.js";
 import { judgedOnTouches } from "./graph/touched.js";
 import { everBound, hidesFrom, readingOf, seatLens, seenBy, seesEveryRecord, seesId, toldTouches, type SeenOptions } from "./seen.js";
 import { offersTouches, servedTold, TOLD_TO, UNSEATED } from "./served-touches.js";
@@ -187,6 +190,16 @@ export interface StoreOptions<S extends AnySchema> {
    * Unsaid, chat is on.
    */
   readonly chat?: boolean;
+  /**
+   * TALK, AS THE HOST SUPPLIES IT (Graview HQ feature:f-talk-to-the-app).
+   * `true` (or `{ rooms, visitors }`) folds the host's rooms into the app
+   * this store opens — the standard set unless it names its own: a room for
+   * everybody, a thread on any record, a room to the owners — beside the
+   * app's own, with the acts and sights they need (`withTalk`). Open the
+   * server's store and the page's with the same switch. `chat: false`
+   * still turns every room off. Unsaid, only the app's own rooms.
+   */
+  readonly talk?: TalkSwitch;
   /**
    * The app's declared intelligence providers, so an AGENT is held to the
    * allowlist it was declared with.
@@ -676,6 +689,8 @@ export class Store<S extends AnySchema> {
   private readonly startingModules: readonly string[] | undefined;
   /** Whether chat is on: unless the host opened the store with `chat: false` (`chatOn`). */
   readonly chat: boolean;
+  /** The talk its host supplied (`StoreOptions.talk`), said in full; undefined where it supplied none. */
+  readonly talk: TalkOptions | undefined;
   /** The projection, and the log it was read from: its length and its last op. */
   private projected: { readonly projection: ModuleProjection; readonly length: number; readonly last: string | undefined; readonly said: readonly string[] | undefined } | undefined;
   private readonly nextId: () => string;
@@ -729,7 +744,11 @@ export class Store<S extends AnySchema> {
   private told = 0;
   private readonly listeners = new Set<(diff: GraphDiff<NodeOfSchema<S>>, ops: readonly Operation[]) => void>();
 
-  constructor(options: StoreOptions<S>) {
+  constructor(handed: StoreOptions<S>) {
+    // The host's rooms folded in where it supplied talk (Graview HQ feature:f-talk-to-the-app): the schema, acts and policy of `withTalk`.
+    const options = talkedParts(handed as never) as StoreOptions<S>;
+    // Said to the page only where the rooms were folded in: a schema no fold made has none to offer.
+    this.talk = talkOfSchema(options.schema) !== undefined ? talkOptionsOf(handed.talk) : undefined;
     this.pastEvery = Math.max(1, options.pastEvery ?? 64);
     this.past = options.past;
     this.schema = options.schema;
