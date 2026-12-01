@@ -1,0 +1,6 @@
+{
+  "budget": "the pages face alone",
+  "minified": 1850,
+  "gzipped": 680,
+  "note": "Raised with the 0.2.20 batch together (2026-12-01): the room page drawn as a chat, its message rows and look in the lazy chat chunk (#747), a host turning chat off with `chat: false` and the store's chat, rooms and talk read through `chatOn`, `roomsOn` and `talkOn` (#748), security and reliability fixes (#750), and the local hub managing its apps and finding them on this machine (#746). 1,899 / 742 B more than main (1,768 / 619 over); held to 1850 / 680 for the spread between builds of the same tree. Measured at 854,875 / 313,676 B against 853,107 / 313,057 B."
+}
