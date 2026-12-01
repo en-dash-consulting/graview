@@ -3646,7 +3646,9 @@ Explicit, always: `graview hub add`, or **Register with local hub** in the profi
 
 ### Finding the apps on this machine
 
-`graview hub scan [<folder>…]`, and "Find Graview apps on this machine" on the hub's page, walk the folders named (the home folder unless named), six folders deep unless told, past `node_modules`, hidden folders, the Library folder and build output, never following a link or leaving the disk it started on, and stop at a time limit, at a count of folders, or when canceled. A folder is an app when its `package.json` names a `graview` entry, or depends on Graview beside a declaration where the scaffold puts one (`src/domain/app.ts`), or when its `app.json` is a Graview document; each app of a monorepo is listed. The scan reads those small files and the address and name a declaration's text says, and never runs an app's code: adding one, which a person presses for (or `--add`), does, as `graview hub add` does. What it found is listed with the address each would land at, those not registered first.
+`graview hub scan [<folder>…]`, and "Find Graview apps on this machine" on the hub's page, walk the folders named (the home folder unless named), six folders deep unless told, never following a link or leaving the disk it started on, and stop at a time limit, at a count of folders, or when canceled. They walk past hidden folders (`.git`, `.claude`) and the folders in `SCAN_SKIPS`, wherever they are below a folder named: dependencies (`node_modules`, `bower_components`, `Pods`, `venv`), build output (`dist`, `build`, `out`, `target`, `DerivedData`, `__pycache__`, `coverage`), documentation and tests with their fixtures (`docs`, `fixtures`, `__fixtures__`, `test`, `tests`, `e2e`), scratch files (`tmp`), and the system's and other programs' own (`Library`, `AppData`). `apps` and `examples` are looked through. A skipped folder is looked through when it is named itself: `graview hub scan ~/work/app/tests`. A folder is an app when its `package.json` names a `graview` entry, or depends on Graview beside a declaration where the scaffold puts one (`src/domain/app.ts`), or when its `app.json` is a Graview document; each app of a monorepo is listed. The scan reads those small files and the address and name a declaration's text says, and never runs an app's code: adding one, which a person presses for (or `--add`), does, as `graview hub add` does. What it found is listed with the address each would land at, those not registered first.
+
+An app in several checkouts of one repository is listed once. Linked worktrees, and clones sharing the repository's history, hold the same app at the same place in them, the registry's rule for one app (shared history) is the scan's, and the repository's own checkout is listed first with the others beside it ("also in 2 other checkouts", collapsed on the page); adding it registers that one, and another is added by naming its folder. The scan reads this from git's own files, a `.git` folder or the `gitdir:` a linked worktree's `.git` file names, and asks git for a repository's root commits once, not once a folder. A checkout named like a walk's or a batch's copy (`walk3`, `-batch-`, `tmp…`), or sitting in a temporary folder, is marked "looks like a scratch copy", and listed all the same.
 
 ### Managing them from the page
 
@@ -3702,11 +3704,11 @@ For a host or a test that runs the hub in its own process: `startHub`, `register
 
 License: Elastic License 2.0.
 
-## What it exports (35)
+## What it exports (36)
 
 Read off the package's own barrel, so this is what is there today.
 
-`addCheckout`, `addressOfPath`, `currentOf`, `emptyRegistry`, `folderAddress`, `folderAsked`, `formatAddress`, `gitFacts`, `hasStore`, `holderOf`, `HUB_PERSON`, `HUB_PORT`, `hubFiles`, `hubHome`, `hubPathOf`, `hubPerson`, `listApps`, `LocalUniverseHost`, `lookAtFolder`, `parseAddress`, `readCheckout`, `readRegistry`, `registerFolder`, `removeFrom`, `sayApp`, `scanForApps`, `seatInApp`, `slugOf`, `startHub`, `stateOf`, `storeOf`, `unregister`, `useCheckout`, `useFolder`, `writeRegistry`
+`addCheckout`, `addressOfPath`, `currentOf`, `emptyRegistry`, `folderAddress`, `folderAsked`, `formatAddress`, `gitFacts`, `hasStore`, `holderOf`, `HUB_PERSON`, `HUB_PORT`, `hubFiles`, `hubHome`, `hubPathOf`, `hubPerson`, `listApps`, `LocalUniverseHost`, `lookAtFolder`, `parseAddress`, `readCheckout`, `readRegistry`, `registerFolder`, `removeFrom`, `sayApp`, `SCAN_SKIPS`, `scanForApps`, `seatInApp`, `slugOf`, `startHub`, `stateOf`, `storeOf`, `unregister`, `useCheckout`, `useFolder`, `writeRegistry`
 
 ---
 
