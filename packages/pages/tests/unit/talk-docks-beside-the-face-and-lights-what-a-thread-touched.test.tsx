@@ -25,6 +25,8 @@ const roomy = defineApp({
   schema: createSchema([task, person]),
   mutations: [],
   rooms: { household: { title: "Household" }, "task-talk": { title: "Comments", about: "task" }, keepers: { title: "Keepers", read: ["keeper"] } },
+  // Keepers may do everything: the app's owners, who answer what is said to them.
+  policy: { grants: [{ roles: ["keeper"], mutations: "*" }, { roles: "*", mutations: [] }] },
 });
 const bare = defineApp({ name: "bare", schema: createSchema([task, person]), mutations: [] });
 const sam: Principal = { kind: "human", id: "p-sam", name: "Sam", roles: ["member"] };

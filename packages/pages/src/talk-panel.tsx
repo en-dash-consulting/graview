@@ -1,5 +1,5 @@
-import { excerpt, labelOf, layer, type AnySchema, type MessageRecord, type Principal } from "@graview/core";
-import { allMessages, conversationsOf, editorRolesOf, frameworkRoomTitle, guessIntent, INTENT_LABELS, isFrameworkRoom, LONGEST_MESSAGE, mayPostIn, mentionablesOf, roomKey, threadRoomsFor, threadRootOf, threadTouchpoints, threadsTouching, type Conversation, type Intent, type ResolvedRoom } from "@graview/core/rooms";
+import { excerpt, labelOf, layer, roomsOfSchema, threadRoomsFor, type AnySchema, type MessageRecord, type Principal } from "@graview/core";
+import { allMessages, conversationsOf, editorRolesOf, isVisitorPrincipal, talkSeenBy, frameworkRoomTitle, guessIntent, INTENT_LABELS, isFrameworkRoom, LONGEST_MESSAGE, mayPostIn, mentionablesOf, roomKey, threadRootOf, threadTouchpoints, threadsTouching, type Conversation, type Intent, type ResolvedRoom } from "@graview/core/rooms";
 import { openQuickAsk, useQuickAskDrawn } from "@graview/primitives/pages";
 import { useGraviewIfAny } from "@graview/react/provider";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
@@ -230,7 +230,8 @@ export function TalkPanel({ context, dock }: { readonly context: PageContext<Any
   }, [state.chosen, store, tick, me]);
 
   // What the seat is served: a conversation on a record it may not see is never listed, nor its name.
-  const seen = useMemo(() => (typeof store.seenBy === "function" ? store.seenBy(principal).graph : store.graph), [store, tick, me]);
+  // And a conversation with the owners only to whoever began it and the owners, on a page handed the whole graph too.
+  const seen = useMemo(() => talkSeenBy(typeof store.seenBy === "function" ? store.seenBy(principal).graph : store.graph, roomsOfSchema(store.schema), principal, editorRolesOf(store.policy)), [store, tick, me]);
   const list = useMemo(() => {
     const all = conversationsOf(seen as never, { rooms, ...(me !== undefined ? { person: me } : {}), ...(principal.roles ? { roles: principal.roles } : {}), readUpTo: reads, people, titleOf: frameworkRoomTitle });
     const messages = allMessages(seen as never);
@@ -429,7 +430,7 @@ function TalkComposer({ context, dock, rooms, chosen, here, field }: { readonly 
   const hint = useId();
   const whyId = useId();
   useGrows(field, text);
-  const visitor = principal.kind === "visitor";
+  const visitor = isVisitorPrincipal(principal);
   const editors = editorRolesOf(store.policy);
   const edits = editors === "*" || (principal.roles ?? []).some((role) => editors.includes(role));
   const acts = useMemo(() => store.permittedMutations(principal).map((act) => ({ name: act.name, title: act.title })), [store, principal]);
