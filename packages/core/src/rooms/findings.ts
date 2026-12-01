@@ -3,7 +3,7 @@ import type { AnySchema } from "../schema/schema.js";
 import { rolesOf } from "../permissions/policy.js";
 import type { Policy } from "../permissions/types.js";
 import { unfoldedApp } from "./kind.js";
-import { AI_ROOM_ACTS, FRAMEWORK_ROOMS, frameworkRoomTitle, LONGEST_ROOM_TITLE, MESSAGE_KIND, MOST_ROOMS, ROOM_ACTS, type AppRooms } from "./shape.js";
+import { AI_ROOM_ACTS, ANY_RECORD, FRAMEWORK_ROOMS, frameworkRoomTitle, LONGEST_ROOM_TITLE, MESSAGE_KIND, MOST_ROOMS, ROOM_ACTS, type AppRooms } from "./shape.js";
 
 /*
  * AN APP'S ROOMS, JUDGED (Graview HQ feature:f-chat-rooms), in one
@@ -29,6 +29,7 @@ export type RoomFindingCode =
   | "room-title-taken"
   | "room-title-long"
   | "room-about-unknown"
+  | "room-to-unknown"
   | "room-role-unknown"
   | "room-post-not-read"
   | "room-kind-taken"
@@ -45,7 +46,7 @@ export interface RoomFinding {
   /** Which room, by its address word; none for what is wrong with them all. */
   readonly room?: string;
   /** Which of its keys. */
-  readonly key?: "title" | "about" | "read" | "post" | "moderate" | "mentions";
+  readonly key?: "title" | "about" | "read" | "post" | "moderate" | "mentions" | "to";
   readonly message: string;
   readonly fix: string;
 }
@@ -107,9 +108,12 @@ export function roomFindings(rooms: AppRooms | undefined, world: RoomWorld): Roo
       else titles.set(lower, id);
       if (title.length > LONGEST_ROOM_TITLE) out.push({ code: "room-title-long", severity: "warning", room: id, key: "title", message: `${said} has a title of ${title.length} characters; a title past ${LONGEST_ROOM_TITLE} is cut on a phone's bar.`, fix: "Say it in fewer words, and the rest in its description." });
     }
-    if (room?.about !== undefined && (!world.kinds.includes(room.about) || room.about === MESSAGE_KIND)) {
-      out.push({ code: "room-about-unknown", severity: "error", room: id, key: "about", message: `${said} is a thread on each "${room.about}", which is not a kind of this app.`, fix: `Name one of its kinds: ${quoted(world.kinds.filter((kind) => kind !== MESSAGE_KIND))}, or drop "about" for one room for the whole app.` });
+    // `"*"`: a thread on any record of a kind with no thread of its own (Graview HQ feature:f-talk-to-the-app).
+    if (room?.about !== undefined && room.about !== ANY_RECORD && (!world.kinds.includes(room.about) || room.about === MESSAGE_KIND)) {
+      out.push({ code: "room-about-unknown", severity: "error", room: id, key: "about", message: `${said} is a thread on each "${room.about}", which is not a kind of this app.`, fix: `Name one of its kinds: ${quoted(world.kinds.filter((kind) => kind !== MESSAGE_KIND))}, or "*" for a thread on any record, or drop "about" for one room for the whole app.` });
     }
+    if (room?.to !== undefined && room.to !== "owners") out.push({ code: "room-to-unknown", severity: "error", room: id, key: "to", message: `${said} says it is to ${JSON.stringify(room.to)}; a room is said to "owners" or to nobody in particular.`, fix: `Say "to": "owners" for a room where each conversation is between whoever began it and the app's owners, or drop "to".` });
+    if (room?.to === "owners" && room.about !== undefined) out.push({ code: "room-to-unknown", severity: "error", room: id, key: "about", message: `${said} is to the owners and a thread on a record; a room to the owners is one for the whole app.`, fix: `Drop "about", or drop "to".` });
     for (const key of ["read", "post", "moderate"] as const) {
       const roles = room?.[key];
       if (roles === undefined) continue;

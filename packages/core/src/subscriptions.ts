@@ -132,6 +132,8 @@ export function subscriptionWords(store: Declared, subscription: Pick<Subscripti
       return when.record !== undefined ? `When ${someone} changes “${nameIn(store, when.record)}”` : `When ${someone} changes any of the ${pluralOf(store.schema, when.kind!)}`;
     case "mentioned":
       return "When someone mentions you in a room";
+    case "requested":
+      return `When ${someone} sends the owners a request or a problem report`;
     case "reaches":
       return `When ${when.record !== undefined ? `“${nameIn(store, when.record)}”` : a(when.kind)} reaches ${when.condition}${subscription.alsoMine ? "" : " (by someone else)"}`;
   }
@@ -605,6 +607,18 @@ function matchOne(store: Store<AnySchema>, seen: Store<AnySchema>, subscription:
         return !before || !mentionsIn(before.body ?? "", people).includes(me);
       });
       return named.length > 0 ? records(named) : undefined;
+    }
+    case "requested": {
+      // A message the subscriber may read that is a request or a report now and was not before (Graview HQ feature:f-talk-to-the-app).
+      const asked = (intent: unknown): boolean => intent === "request" || intent === "report";
+      const sent = touched.filter((id) => {
+        if (kindOf(id) !== MESSAGE_KIND) return false;
+        const now = seen.graph.getNode(id) as unknown as { readonly intent?: string; readonly removed?: boolean } | undefined;
+        if (!now || now.removed || !asked(now.intent)) return false;
+        const before = nodeBefore(nodeAfter(store, id, last), id, primitives) as { readonly intent?: string } | undefined;
+        return !before || !asked(before.intent);
+      });
+      return sent.length > 0 ? records(sent) : undefined;
     }
   }
 }

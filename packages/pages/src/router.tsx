@@ -28,7 +28,7 @@ const RoomsPage = lazyPart(() => import("./chat.js").then((module) => ({ default
 const ConversationsPage = lazyPart(() => import("./chat.js").then((module) => ({ default: module.ConversationsPage })));
 const RecordThreads = lazyPart(() => import("./chat.js").then((module) => ({ default: module.RecordThreads })), { under: true });
 const SupportPanel = lazyPart(() => import("./support-panel.js").then((module) => ({ default: module.SupportPanel })), { under: true });
-import { keepRecentFriction, roomsOn, talkOn, whenSupportOpened } from "@graview/core";
+import { keepRecentFriction, roomsOn, talkOn, threadRoomsFor, whenSupportOpened } from "@graview/core";
 type HostNotificationLike = NonNullable<GraviewContextValue<AnySchema>["notifications"]>[number];
 import { roomReadsFor, useRoomReads } from "./room-reads.js";
 import { SupportHereContext, supportRowLabel, supportThreadOf, useSupportThread, type SupportHere } from "./support-door.js";
@@ -320,7 +320,7 @@ function KindSwitch<S extends AnySchema>({
   // Neither, where the host turned chat off (Graview HQ feature:f-host-turns-chat-off).
   const rooms = roomsOn(context.store);
   const id = page === "record" && talkOn(context.store) ? decodeURIComponent(params["id"] ?? "") : undefined;
-  const threaded = id !== undefined && kind !== undefined && (Object.values(rooms ?? {}).some((room: { readonly about?: string }) => room.about === kind) || (context.store.graph.nodesOfKind("message" as never) as unknown as readonly { readonly about?: string; readonly room?: string; readonly asker?: string; readonly shared?: string }[]).some((one) => one.about === id && (!one.room?.startsWith("~") || one.shared !== undefined || (one.asker !== undefined && one.asker === context.principal?.id))));
+  const threaded = id !== undefined && kind !== undefined && (threadRoomsFor(rooms, kind).length > 0 || (context.store.graph.nodesOfKind("message" as never) as unknown as readonly { readonly about?: string; readonly room?: string; readonly asker?: string; readonly shared?: string }[]).some((one) => one.about === id && (!one.room?.startsWith("~") || one.shared !== undefined || (one.asker !== undefined && one.asker === context.principal?.id))));
   const node = threaded ? context.store.graph.getNode(id) : undefined;
   return (
     <>

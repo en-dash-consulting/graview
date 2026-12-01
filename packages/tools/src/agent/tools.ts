@@ -4,6 +4,8 @@ import {
   isBindingAct,
   isAiRoomAct,
   isRoomAct,
+  withTalk,
+  type TalkSwitch,
   PERSON_SEAT,
   touchesSaid,
   FIELD_SIGHT,
@@ -890,6 +892,8 @@ export interface ToolDefinitionsOptions {
   readonly enabledModules?: readonly string[];
   /** False where the host turned chat off (`StoreOptions.chat`): no act of the app's rooms, as the store has none. */
   readonly chat?: boolean;
+  /** The talk the host supplies (`StoreOptions.talk`): its rooms' acts listed as the store opened with it has them (Graview HQ feature:f-talk-to-the-app). */
+  readonly talk?: TalkSwitch;
   /** List `draft_view` ("draw"), or it and `keep_lens` ("keep"), as a runtime given `drafts` (with `drafts.keep`) lists them. */
   readonly drafts?: "draw" | "keep";
   /** List `subscribe`, `unsubscribe` and `list_subscriptions`, as a runtime given `subscriptions` lists them. */
@@ -911,10 +915,12 @@ export interface ToolDefinitionsOptions {
  * moved.
  */
 export function toolDefinitions<S extends AnySchema>(
-  app: Pick<GraviewApp<S>, "schema" | "mutations" | "policy" | "modules" | "publishing">,
+  given: Pick<GraviewApp<S>, "schema" | "mutations" | "policy" | "modules" | "publishing">,
   principal: Principal = { kind: "agent" },
   options: ToolDefinitionsOptions = {},
 ): { readonly definitions: readonly ToolDefinition[]; readonly hash: string } {
+  // The host's rooms folded in, as the store it opens with them has them (Graview HQ feature:f-talk-to-the-app).
+  const app = options.talk ? (withTalk(given as never, options.talk) as unknown as typeof given) : given;
   // A name the framework keeps for an act of its own is never an app's, as the store keeps it (`binding-act-taken`).
   // Neither the host's binding acts nor what keeps a conversation with the AI is an agent's tool (feature:f-conversations-in-the-graph).
   const declared = ((app.mutations ?? []) as unknown as readonly AnyMutationDefinition[]).filter((act) => !isBindingAct(act.name) && !isAiRoomAct(act.name));

@@ -386,7 +386,7 @@ const OUTCOMES = ["offered", "accepted", "partly", "dismissed", "drawn", "failed
  * editors or everybody, or keep it to its asker again. Streamed words are
  * never kept: only a turn once it is over.
  */
-export function aiRoomActs(schema?: AnySchema, rooms: AppRooms = {}): AnyMutationDefinition<AnySchema>[] {
+export function aiRoomActs(schema?: AnySchema, rooms: AppRooms = {}, acts?: () => IntentContext["acts"]): AnyMutationDefinition<AnySchema>[] {
   const keep = defineMutation(KEEP_AI_TURN, {
     title: "Keep a conversation with the AI",
     description: "Keep what somebody asked the app's AI and what it said back, as two messages of a conversation only they see until they share it.",
@@ -431,7 +431,7 @@ export function aiRoomActs(schema?: AnySchema, rooms: AppRooms = {}): AnyMutatio
       };
       // What the person asked for: as the page said it, else "Better UI" asks a change, else the app's own guess.
       const ask = turnBody(args.ask, "(asked)");
-      const intent: Intent = args.intent ?? (args.room === DESIGN_ROOM || args.door === "better" ? "change" : guessIntent(ask));
+      const intent: Intent = args.intent ?? (args.room === DESIGN_ROOM || args.door === "better" ? "change" : guessIntent(ask, { acts: acts?.() ?? [] }));
       const touches = touchesIn(ask, ctx.graph as never, (schema ?? ctx.schema) as AnySchema, about);
       ctx.addNode({
         ...common,
@@ -637,7 +637,7 @@ export function foldRooms<A extends GraviewApp<AnySchema>>(app: A, rooms: AppRoo
   const taken = new Set((app.mutations ?? []).map((mutation) => mutation.name));
   const own = (app.mutations ?? []).map((mutation) => ({ name: mutation.name, title: (mutation as { readonly title?: string }).title }));
   const editors = editorRolesOf(app.policy);
-  const acts = [...(Object.keys(rooms).length > 0 ? roomActs(rooms, schema as AnySchema, { acts: () => own, editors, ...(talk ? { talk } : {}) }) : []), ...aiRoomActs(schema as AnySchema, rooms)].filter((act) => !taken.has(act.name));
+  const acts = [...(Object.keys(rooms).length > 0 ? roomActs(rooms, schema as AnySchema, { acts: () => own, editors, ...(talk ? { talk } : {}) }) : []), ...aiRoomActs(schema as AnySchema, rooms, () => own)].filter((act) => !taken.has(act.name));
   // An act of the app's own by one of these names (`room-act-taken`) is not widened by the rooms' grant.
   const policy = roomsPolicy(app.policy, rooms, schema.kinds as readonly string[], taken);
   const folded = { ...app, schema, mutations: [...(app.mutations ?? []), ...acts], ...(policy ? { policy } : {}) } as A;

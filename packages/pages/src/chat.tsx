@@ -1,4 +1,4 @@
-import { excerpt, labelOf, recordPath, roomsOfSchema, type AnySchema, type MessageRecord, type Principal, type Store } from "@graview/core";
+import { excerpt, labelOf, recordPath, roomsOfSchema, threadRoomsFor, type AnySchema, type MessageRecord, type Principal, type Store } from "@graview/core";
 import { allMessages, conversationsOf, frameworkRoomTitle, mayPostIn, mayReadAiTurn, mayReadRoom, mentionablesOf, messagesIn, roomKey, roomsOf, roomWords, threadKey, threadsIn, LONGEST_MESSAGE, type ResolvedRoom } from "@graview/core/rooms";
 import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { CHAT_CSS, NARROW } from "./chat-look.js";
@@ -616,7 +616,9 @@ export function RecordThreads({ context, record }: { readonly context: PageConte
   const tick = useStoreTick(context.store);
   const principal = context.principal ?? ANYONE;
   const declared = roomsHere(context.store);
-  const rooms = declared.filter((room) => room.about === record.kind && mayReadRoom(room, principal.roles));
+  // Each room about its kind — or, where there is none, a host's thread on any record (Graview HQ feature:f-talk-to-the-app).
+  const threads = threadRoomsFor(roomsOfSchema(context.store.schema), record.kind);
+  const rooms = declared.filter((room) => threads.includes(room.id) && mayReadRoom(room, principal.roles));
   const others = useMemo(() => {
     const known = new Set(declared.map((room) => room.id));
     return [...new Set(allMessages(context.store.graph as never).flatMap((one) => (one.about === record.id && !known.has(one.room) && mayReadAiTurn(one, principal.id) ? [one.room] : [])))].map(frameworkRoom);

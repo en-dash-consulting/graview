@@ -98,6 +98,33 @@ app, the place and record, the person and their roles, what they last
 could not do (the friction digest) and the version — so staff never ask.
 Without `support`, nothing shows.
 
+## Rooms a host supplies, with one switch
+
+A host turns talk on for an app that declares no room: `talk: true`
+where it opens the store (`StoreOptions.talk`, `openStore`'s and
+`openRemote`'s `storeOptions`, `createStoreHandler`, `mount`, `<Embed>`,
+`toolDefinitions`) — the server's and the page's alike. The standard set
+(`STANDARD_ROOMS`) is `everyone` (only where the app has no room for the
+whole app), `comments` (`about: "*"`: a thread on any record of a kind
+with no thread of its own) and `owners` (`to: "owners"`: each
+conversation seen by whoever began it and the app's editors, a request or
+a report). `{ rooms: {...} }` brings the host's own instead; the app's
+rooms keep a word they share, and the declaration stays yours.
+`visitors: "limited"` lets a visitor send the owners a request or a
+report, never a room; unsaid, visitors say nothing. `chat: false` still
+wins.
+
+Each message carries `intent` (`INTENTS`: `answer`, `act`, `change`,
+`request`, `report`, `discussion`; `INTENT_LABELS` says them), guessed
+with no model when it is said (`guessIntent`; `intentFor` asks a host's
+guess first) and switched in one tap by its author or the host;
+and `touches`, the records it names by `@` or a link.
+`touchpointsOf(message, store, seat)`, `threadTouchpoints(store, key,
+seat)` and `threadsTouching(store, recordId, seat)` on
+`@graview/core/rooms` say what was touched, the AI's batch changes
+included, never a record the seat may not see. A host tells its owners of
+requests and reports with a subscription, `when: { on: "requested" }`.
+
 ## Turning chat off
 
 A host turns chat off where it opens the store: `chat: false` on a
