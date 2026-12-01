@@ -1,5 +1,5 @@
-import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
-import { basename, dirname, resolve } from "node:path";
+import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
 import { formatAddress, parseAddress, slugOf, suggestedAddress, type AppAddress } from "./address.js";
 import { remoteOwner, type Checkout } from "./checkout.js";
 
@@ -78,17 +78,82 @@ export function addressOfPath(registry: Registry, path: string): AppAddress | un
 export const sharesHistory = (a: readonly string[] | undefined, b: readonly string[] | undefined): boolean => (a ?? []).some((root) => (b ?? []).includes(root));
 
 /**
- * The address a folder is given when its app declares none: `@<space>/<folder>`,
- * the space as said, else the git remote's owner, else the parent folder's name.
+ * Folder names that say where code sits in a project, never which project:
+ * an app is never called by one of these alone.
+ */
+export const GENERIC_FOLDERS: ReadonlySet<string> = new Set(["app", "src", "domain", "web", "client", "frontend"]);
+
+const isGeneric = (slug: string): boolean => slug === "" || GENERIC_FOLDERS.has(slug);
+
+/** An app's part of an address made from a name: slugged, its scope and a `-graview` suffix taken off. */
+const appPartOf = (name: string): string => slugOf(name.replace(/^@[^/]+\//, "")).replace(/-graview$/, "");
+
+/** The folder of the repository `path` is in, by git's own `.git` (a folder or a worktree's file), walking up. */
+function repositoryTopOf(path: string): string | undefined {
+  for (let at = path; ; at = dirname(at)) {
+    if (existsSync(join(at, ".git"))) return at;
+    if (dirname(at) === at) return undefined;
+  }
+}
+
+/** The name a package.json says, read without trusting it. */
+function packageNameIn(folder: string): string | undefined {
+  const file = join(folder, "package.json");
+  try {
+    if (!existsSync(file) || statSync(file).size > 256 * 1024) return undefined;
+    const name = (JSON.parse(readFileSync(file, "utf8")) as { name?: unknown }).name;
+    return typeof name === "string" ? name : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * THE PROJECT AN APP'S FOLDER BELONGS TO, which names the app: a declaration
+ * in `src/domain` or `app/` is the project's, not a project called `domain`
+ * or `app`. Its package is the nearest folder up from the declaration that
+ * holds a package.json, looked for only up through folders with a generic
+ * name and no higher than the repository's top; its root is that
+ * package's folder, or the repository's top when the package's folder has a
+ * generic name (`homeflow-graview/app` → `homeflow-graview`).
+ */
+export function projectOf(path: string): { readonly root: string; readonly packageName?: string } {
+  const top = repositoryTopOf(path);
+  let pkg: string | undefined;
+  for (let at = path; ; at = dirname(at)) {
+    if (existsSync(join(at, "package.json"))) {
+      pkg = at;
+      break;
+    }
+    if (at === top || !isGeneric(slugOf(basename(at))) || dirname(at) === at) break;
+  }
+  const packageName = pkg !== undefined ? packageNameIn(pkg) : undefined;
+  let root = pkg ?? path;
+  if (isGeneric(slugOf(basename(root)))) {
+    if (top !== undefined) root = top;
+    else while (isGeneric(slugOf(basename(root))) && dirname(root) !== root) root = dirname(root);
+  }
+  return { root, ...(packageName !== undefined ? { packageName } : {}) };
+}
+
+/**
+ * The address a folder is given when its app declares none: `@<space>/<app>`.
+ * The app is named by its project (see `projectOf`): the package.json's name
+ * when it says one that is not generic, else the project's folder, a
+ * `-graview` suffix taken off either, else the app's own name. The space is
+ * as said, else the git remote's owner, else the name of the folder the
+ * project sits in, else `local`.
  */
 export function folderAddress(path: string, name: string, space?: string): { readonly address: AppAddress; readonly space: string } | undefined {
-  const spaceSlug = slugOf(space ?? remoteOwner(path) ?? basename(dirname(path)));
-  const app = slugOf(basename(path)) || slugOf(name);
+  const project = projectOf(path);
+  const spaceSlug = slugOf(space ?? remoteOwner(project.root) ?? basename(dirname(project.root))) || (space === undefined ? "local" : "");
+  const candidates = [project.packageName, basename(project.root), name].filter((one): one is string => one !== undefined).map(appPartOf);
+  const app = candidates.find((one) => !isGeneric(one)) ?? candidates.find((one) => one !== "") ?? "";
   return spaceSlug && app ? { address: formatAddress(spaceSlug, app), space: spaceSlug } : undefined;
 }
 
 export interface AddOptions {
-  /** The space for an app that declares no address. The git remote's owner, else the parent folder's name, when unsaid. */
+  /** The space for an app that declares no address. The git remote's owner, else the name of the folder its project sits in, when unsaid. */
   readonly space?: string;
   /** Register a folder whose history is not shared as another checkout of the same app (a copy). */
   readonly sameApp?: boolean;
@@ -103,7 +168,7 @@ export type Added = { readonly registry: Registry; readonly address: AppAddress;
 
 /**
  * ADDS A CHECKOUT. Its declared address keys it; an app that declares none
- * is given `@<space>/<folder>`, marked undeclared, and told the line to add.
+ * is given `@<space>/<project>` (`folderAddress`), marked undeclared, and told the line to add.
  * A second checkout of an address already here is added beside the first
  * when the two share git history (or `sameApp` says it is a copy), the
  * first staying current; without shared history it is refused, since two

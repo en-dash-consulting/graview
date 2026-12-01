@@ -45,8 +45,9 @@ export const HUB_USAGE = `  graview hub start [--port <n>]
       here is added beside the first when the two share git history (or
       --same-app says it is a copy), and the first stays current; use makes
       another current. An app that declares no address is given
-      @<space>/<folder> (--space, else the git remote's owner or the parent
-      folder) and told the line to declare it. Nothing here needs the hub
+      @<space>/<project> (its package's name or its project's folder, not
+      src or app; --space, else the git remote's owner or the folder the
+      project sits in) and told the line to declare it. Nothing here needs the hub
       running; Graview's folder is ~/.graview, or GRAVIEW_HOME.
 
   graview hub scan [<folder>…] [--depth <n>] [--add] [--json]
