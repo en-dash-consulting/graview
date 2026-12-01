@@ -47,11 +47,11 @@ folders deep unless told, never following a link or leaving the disk it
 started on, and stop at a time limit, at a count of folders, or when
 canceled. They walk past hidden folders (`.git`, `.claude`) and the folders
 in `SCAN_SKIPS`, wherever they are below a folder named: dependencies
-(`node_modules`, `bower_components`, `Pods`, `venv`), build output (`dist`,
-`build`, `out`, `target`, `DerivedData`, `__pycache__`, `coverage`),
+(`node_modules`, `bower_components`, CocoaPods' Pods folder, `venv`), build output (`dist`,
+`build`, `out`, `target`, Xcode's DerivedData folder, `__pycache__`, `coverage`),
 documentation and tests with their fixtures (`docs`, `fixtures`,
 `__fixtures__`, `test`, `tests`, `e2e`), scratch files (`tmp`), and the
-system's and other programs' own (`Library`, `AppData`). A folder called
+system's and other programs' own (the Library and AppData folders). A folder called
 `docs`, `fixtures`, `tests` or `tmp` is still looked at as an app itself
 (an app may be called `fixtures`); only what is below it is walked past.
 `apps` and `examples` are looked through. A skipped folder is looked
