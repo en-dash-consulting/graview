@@ -25,6 +25,7 @@ import { createRequire } from "node:module";
 import { existsSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { wholeList } from "./arranging-line.mjs";
 import { settled } from "./settled.mjs";
 
 /* ------------------------------------------------------------------ */
@@ -1381,9 +1382,21 @@ export const JOBS = {
       if (person.input === "keyboard" && typeof prep.typical === "number") {
         const box = page.locator('[data-testid="arrange-list"] input[data-testid$="-filter-find"]').first();
         if (await appears(box, 3_000)) {
+          /*
+           * THE LIST WHOLE AND THE KEYBOARD IN THE BOX, then the number. Two
+           * thousand talks on a throttled runner were still going into the
+           * page as the list opened, and what the box offers is counted over
+           * all of them: typed at once, the box was gone by the next look,
+           * or offered nothing within three seconds. A person types once
+           * the page has stopped moving and the box has the keyboard, which
+           * the list says (`aria-busy`) and the box shows (focus).
+           */
+          await wholeList(page, 60_000).catch(() => undefined);
+          await page.waitForFunction(() => document.activeElement?.matches('[data-testid="arrange-list"] input[data-testid$="-filter-find"]') === true, null, { timeout: PATIENCE }).catch(() => undefined);
           await person.fill(box, String(prep.typical), `${job.label} ${prep.typical}`);
           const typed = page.locator(`[data-testid="arrange-list"] [data-value="${job.field}:at-most:${prep.typical}"]`).first();
-          if (!(await appears(typed, 3_000))) throw new DeadEnd(`typing ${prep.typical} into "Filter" offers no ${job.label.toLowerCase()} of at most ${prep.typical}`);
+          // What the box offers is worked out over every record: given the patience every other step has.
+          if (!(await appears(typed))) throw new DeadEnd(`typing ${prep.typical} into "Filter" offers no ${job.label.toLowerCase()} of at most ${prep.typical}`);
           const option = (await typed.textContent())?.trim() ?? job.label;
           await person.pick(typed, `"${option}"`);
           await person.settle(300);
