@@ -50,15 +50,19 @@ describe("composeDesign on a plain document with no home", () => {
   const home = edits.find((edit) => edit.op === "set-home") as { blocks: Record<string, unknown>[] } | undefined;
 
   it("proposes a home of a count headline, said in English's plural where the declared one is not a count, and a list per kind, dated kinds first", () => {
+    // The headline for each set of kinds that holds something, the whole first; then what to add first.
     expect(home!.blocks[0]).toEqual({
-      headline: "{count(all('dish')) | words | capital} {all('dish') | plural: 'dish'}, {count(all('moment')) | words} {all('moment') | plural: 'schedule item'} and {count(all('room')) | words} {all('room') | plural: 'room'}.",
+      when: "count(all('dish')) > 0 and count(all('moment')) > 0 and count(all('room')) > 0",
+      show: [{ headline: "{count(all('dish')) | words | capital} {all('dish') | plural: 'dish'}, {count(all('moment')) | words} {all('moment') | plural: 'schedule item'} and {count(all('room')) | words} {all('room') | plural: 'room'}." }],
     });
-    expect(home!.blocks.slice(1)).toEqual([
-      { when: "count(all('moment')) > 0", show: [{ title: "Schedule" }, { list: "all('moment') where not (at < today())", as: "row", sort: "at", limit: 5, empty: "No schedule ahead." }] },
+    expect(home!.blocks[6]).toEqual({ when: "count(all('dish')) > 0 and count(all('moment')) == 0 and count(all('room')) == 0", show: [{ headline: "{count(all('dish')) | words | capital} {all('dish') | plural: 'dish'}." }] });
+    expect(home!.blocks[7]).toEqual({ when: "count(all('dish')) == 0 and count(all('moment')) == 0 and count(all('room')) == 0", show: [{ headline: "Begin by adding a dish." }] });
+    expect(home!.blocks.slice(8)).toEqual([
+      { when: "count(all('moment') where not (at < today())) > 0", show: [{ title: "Schedule" }, { list: "all('moment') where not (at < today())", as: "row", sort: "at", limit: 5 }] },
       { when: "count(all('dish')) > 0", show: [{ title: "Dishes" }, { list: "all('dish')", as: "row", sort: { by: "status", direction: "choices" }, limit: 10 }] },
       { when: "count(all('room')) > 0", show: [{ title: "Rooms" }, { list: "all('room')", as: "row", limit: 10 }] },
     ]);
-    expect(said).toContain("The app has no home of its own, so it opens on how many dishes, schedule and rooms it holds, then a list of its schedule, dishes and rooms, the schedule first, from today on.");
+    expect(said).toContain("The app has no home of its own, so it opens on how many dishes, schedule and rooms it holds, never counting one it has none of, then a list of its schedule, dishes and rooms, each only where it holds some, the schedule first, from today on; with nothing in it yet, it says what to add first.");
   });
 
   it("and an app with nothing in it yet is described as the face draws it: its way in, not a page of noughts", () => {
@@ -184,8 +188,8 @@ describe("the composed home keeps to what each seat sees", () => {
 
   it("counts in its headline only kinds every seat sees — one that holds no role too — and stands each list only where its seat has some to see", () => {
     const { home, as } = seats(office);
-    // Every role sees tasks, but a seat that holds no role sees nothing here: the headline counts nothing, and is the app's name.
-    expect(home.blocks[0]).toEqual({ headline: "Office" });
+    // Every role sees tasks, but a seat that holds no role sees nothing here: the headline counts nothing, and is the app's name while it holds something.
+    expect(home.blocks[0]).toEqual({ when: "(count(all('review')) > 0 or count(all('task')) > 0)", show: [{ headline: "Office" }] });
     expect(as({ kind: "human", id: "u:s", roles: ["staff"] })).not.toMatch(/salary|review/i);
     expect(as({ kind: "human", id: "u:s", roles: ["staff"] })).toMatch(/Tasks/);
     for (const nobody of [{ kind: "human", id: "u:v", roles: [] }, { kind: "agent", id: "a:1" }] as Principal[]) {
@@ -198,7 +202,7 @@ describe("the composed home keeps to what each seat sees", () => {
   it("and counts a kind a sight shows everyone", () => {
     const open = { ...office, policy: { ...office.policy, sees: [{ roles: ["owner"], kinds: ["review"] }, { roles: "*", kinds: ["task"] }] } } as unknown as GraviewDocument;
     const { home, as } = seats(open);
-    expect(home.blocks[0]).toEqual({ headline: "{count(all('task')) | words | capital} {all('task') | plural: 'task'}." });
+    expect(home.blocks[0]).toEqual({ when: "count(all('task')) > 0", show: [{ headline: "{count(all('task')) | words | capital} {all('task') | plural: 'task'}." }] });
     expect(as({ kind: "human", id: "u:v", roles: [] })).toMatch(/One task\./);
   });
 });

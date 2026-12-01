@@ -239,7 +239,12 @@ export function DefaultHomePage<S extends AnySchema>({ context }: { context: Pag
         </p> : null}
       </header>
 
-      {answered.length > 0 ? (
+      {/*
+       * AN EMPTY INSTALLATION IS ITS WAY IN, ALONE (Roadmap f-first-home-leads-with-jobs-not-zeros): no
+       * job with "No designs right now.", no picture of nothing, no row of "none yet" — what to add first,
+       * and where. The bar still opens every list.
+       */}
+      {beginsHere ? null : answered.length > 0 ? (
         <>
           <JobsOnTheHome context={context} answered={answered} />
           {/* What the app holds, after what its people came to do: the standing in a line, the pictures smaller. */}
@@ -258,7 +263,7 @@ export function DefaultHomePage<S extends AnySchema>({ context }: { context: Pag
       )}
 
       {/* THE KINDS, AS ONE ROW OF COUNTS: each the way into its list; the rest of what a kind is, is said there. */}
-      <section style={{ ...rule, display: "grid", gap: 14 }} data-testid="kinds">
+      {beginsHere ? null : <section style={{ ...rule, display: "grid", gap: 14 }} data-testid="kinds">
         <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
           <h2 style={h2}>What is here</h2>
           {relations.length > 0 ? (
@@ -291,7 +296,7 @@ export function DefaultHomePage<S extends AnySchema>({ context }: { context: Pag
             </li>
           ))}
         </ul>
-      </section>
+      </section>}
 
       {recent.length > 0 || kept > 0 ? (
         <section style={{ ...rule, display: "grid", gap: 10 }} data-testid="recently">
