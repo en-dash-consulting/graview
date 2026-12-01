@@ -59,11 +59,8 @@ function kindsNamed(shape: SeenShape, values: readonly string[]): string[] {
   return shape.kinds.filter((kind) => !kind.supplied && values.some((value) => [kind.kind, kind.plural, kind.noun].some((name) => squeeze(name) === squeeze(value)))).map((kind) => kind.kind);
 }
 
-/** Whether a kind holds what a condition names: a field, or a relation (`with.status` reads the relation `with`). */
-const holds = (kind: SeenShape["kinds"][number], key: string): boolean => {
-  const name = key.split(".")[0]!;
-  return kind.fields.some((field) => field.key === name) || kind.relations.some((relation) => relation.name === name);
-};
+/** Whether a kind holds what a condition names: a field, or a relation. A field of the records a relation reaches (`with.status`) narrows no find, so no kind holds it. */
+const holds = (kind: SeenShape["kinds"][number], key: string): boolean => !key.includes(".") && (kind.fields.some((field) => field.key === key) || kind.relations.some((relation) => relation.name === key));
 const CONDITIONS_EVERY_KIND_HOLDS = new Set(["is", "createdAt", "updatedAt"]);
 
 /**
@@ -81,7 +78,7 @@ function kindsThatMatch(shape: SeenShape, query: Parsed): { readonly kinds?: rea
   const kinds = candidates.filter((kind) => keys.every((key) => holds(kind, key))).map((kind) => kind.kind);
   if (kinds.length > 0) return { kinds };
   const missing = keys.find((key) => !candidates.some((kind) => holds(kind, key)))!;
-  return { why: missing ? `keeps no field “${missing.split(".")[0]}”` : `keeps no kind with ${keys.map((key) => `“${key}”`).join(" and ")}` };
+  return { why: missing ? `keeps no field “${missing}”` : `keeps no kind with ${keys.map((key) => `“${key}”`).join(" and ")}` };
 }
 
 /** The answer's sentence: how many, where most, what was left. */

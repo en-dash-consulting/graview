@@ -9,7 +9,7 @@ import { actTitle, humanizeField, isCurrent, labelOf, pluralLabel, pluralOf as p
 import { readableFields, tellApart } from "./schema/reading.js";
 import type { AnySchema } from "./schema/schema.js";
 import type { AnyNodeDefinition } from "./schema/types.js";
-import { FIELD_SIGHT } from "./permissions/sight.js";
+import { FIELD_SIGHT, keptOnEveryRecord } from "./permissions/sight.js";
 import { hidesFrom, seesId, toldTouches } from "./seen.js";
 import type { Store } from "./store.js";
 import { kindPath, onePerPicture, placePath, sharesItsName, type Place } from "./views/types.js";
@@ -224,6 +224,13 @@ export interface SearchOptions {
   readonly kinds?: readonly string[];
   /** Most hits returned; counts are taken before it. 50 when unsaid. */
   readonly limit?: number;
+  /**
+   * A kind that cannot be narrowed by every condition asked (it has no such
+   * field, or none this seat may read) finds nothing, rather than being
+   * searched as though the condition were not said. A box typed into keeps
+   * the looser reading; a question asked of an app holds to this.
+   */
+  readonly everyCondition?: boolean;
   /** The host's base path for the routed face (`/apps/<id>/`): every hit's `address` is under it, as `addressOf` spells it. */
   readonly basePath?: string;
   /**
@@ -737,7 +744,8 @@ export function search<S extends AnySchema>(store: Store<S>, query: string, opti
   const narrowing = parsed.conditions.filter((condition) => condition.key !== "kind");
   const conditions: SearchCondition[] = narrowing.map((condition) => ({
     ...condition,
-    admittedBy: kinds.filter((kind) => arrangeable(schema, kind, { touched: told }).filters.some((offer) => offer.key === condition.key)),
+    // A field the seat's sight keeps on every record of a kind is, for this seat, a field the kind does not have.
+    admittedBy: kinds.filter((kind) => arrangeable(schema, kind, { touched: told }).filters.some((offer) => offer.key === condition.key) && !(condition.key in ((schema.tryDefinition(kind)?.fields.shape ?? {}) as object) && keptOnEveryRecord(store.policy, principal, kind, condition.key))),
   }));
   const fieldConditions = conditions.filter((condition) => condition.key !== "is");
   // `is:flagged`, `is:clear` and `is:past` narrow on their own; `is:any` and `is:current` only say which horizon.
@@ -767,7 +775,9 @@ export function search<S extends AnySchema>(store: Store<S>, query: string, opti
   // And one told none of when each was made and touched is searched as it is served them: none of the four (`toldTouches`).
   const served = (FIELD_SIGHT.keptFrom?.(store, principal) || !told) && store.seenBy(principal).graph;
   const at = (path: string) => addressOf(path, options.basePath === undefined ? {} : { basePath: options.basePath });
-  const ctx: ArrangeContext = { schema, graph: store.graph as unknown as ArrangeGraph, flagged, ...(today ? { today } : {}), ...(store.appTimeZone ? { timeZone: store.appTimeZone } : {}) };
+  // A condition on a link reads the far records as this seat is served them: none it may not see, no field it may not read.
+  const graph = (sighted || served) && fieldConditions.length > 0 ? served || store.seenBy(principal).graph : store.graph;
+  const ctx: ArrangeContext = { schema, graph: graph as unknown as ArrangeGraph, flagged, ...(today ? { today } : {}), ...(store.appTimeZone ? { timeZone: store.appTimeZone } : {}) };
 
   const ranked: Ranked[] = [];
   const byKind: Record<string, number> = {};
@@ -810,6 +820,8 @@ export function search<S extends AnySchema>(store: Store<S>, query: string, opti
     const own = conditions.filter((condition) => condition.key !== "is" && condition.admittedBy.includes(kind));
     // Conditions alone find only in the kinds that can be narrowed by them.
     if (words.length === 0 && own.length === 0 && narrowingIs.length === 0) continue;
+    // Held to every condition, a kind that cannot be narrowed by one of them finds nothing.
+    if (options.everyCondition && own.length < fieldConditions.length) continue;
     /*
      * A CONDITION THAT NAMES A RETIRED STATE ASKS FOR THE PAST. `status:demo`
      * on a discography whose demos are behind the horizon found nothing and

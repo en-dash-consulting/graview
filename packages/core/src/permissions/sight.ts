@@ -326,3 +326,17 @@ export function sees(
       : mine(node) || graph.out(node.id).some(mine) || graph.in(node.id).some(mine) || records?.creatorOf(node.id) === me;
   });
 }
+
+/**
+ * WHETHER A SEAT'S SIGHT KEEPS A FIELD OF A KIND ON EVERY RECORD: no sight
+ * that may show it a record of the kind shows the field. A condition on such
+ * a field is a condition on a field the kind does not have, for that seat.
+ */
+export function keptOnEveryRecord(policy: Policy | undefined, principal: Principal, kind: string, field: string): boolean {
+  const sees = policy?.sees ?? [];
+  if (sees.length === 0 || isSystem(principal)) return false;
+  const acting = actingAs(principal);
+  const showing = sees.filter((sight) => sight.kinds.includes(kind) && grantsTo(sight, acting));
+  if (showing.length === 0) return false;
+  return !showing.some((sight) => (sight.fields === undefined || sight.fields.includes(field)) && !(sight.hide ?? []).includes(field));
+}
