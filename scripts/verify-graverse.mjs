@@ -535,8 +535,9 @@ try {
           const kitchenRow = `[data-testid='found'] > li[data-path="${apps["@home/kitchen"]}"]`;
           const alsoAtFirst = await page.evaluate((row) => {
             const details = document.querySelector(`${row} [data-testid='found-also']`);
+            // Shown is both: a closed details element keeps its list's box in Chromium and Firefox, and WebKit calls a list in one visible.
             const list = details?.querySelector("ul");
-            return details ? { open: details.open, summary: details.querySelector("summary")?.textContent ?? null, listShown: !!list && list.checkVisibility() } : null;
+            return details ? { open: details.open, summary: details.querySelector("summary")?.textContent ?? null, listShown: !!list && list.checkVisibility() && list.getBoundingClientRect().height > 0 } : null;
           }, kitchenRow);
           await pressOn(`found-also:${apps["@home/kitchen"]}`);
           await page.waitForFunction((row) => document.querySelector(`${row} [data-testid='found-also']`)?.open === true, kitchenRow, { timeout: 10_000 });
