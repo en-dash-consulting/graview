@@ -37,7 +37,7 @@ export interface FolderLook {
   readonly path: string;
   /** `code` for an app declared in TypeScript, `document` for one declared as JSON. */
   readonly kind: "code" | "document";
-  /** The address it lands at when added. */
+  /** The address it lands at when added; for a folder registered already, the address the hub keeps it under. */
   readonly address: AppAddress;
   /** Whether the declaration says that address; false when the hub makes it from the folder. */
   readonly declared: boolean;

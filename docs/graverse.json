@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-01T05:29:25.214Z",
+  "at": "2026-12-01T06:19:54.917Z",
   "engines": [
     "chromium",
     "webkit",
@@ -948,7 +948,7 @@
             "Fixtures"
           ],
           "opened": {
-            "origin": "http://127.0.0.1:34217",
+            "origin": "http://127.0.0.1:45035",
             "path": "/",
             "title": "Fixtures",
             "failed": null
@@ -972,7 +972,7 @@
             "Fixtures"
           ],
           "opened": {
-            "origin": "http://127.0.0.1:34217",
+            "origin": "http://127.0.0.1:45035",
             "path": "/",
             "title": "Fixtures",
             "failed": null
@@ -996,7 +996,7 @@
             "Fixtures"
           ],
           "opened": {
-            "origin": "http://127.0.0.1:34217",
+            "origin": "http://127.0.0.1:45035",
             "path": "/",
             "title": "Fixtures",
             "failed": null
@@ -1020,7 +1020,7 @@
             "Fixtures"
           ],
           "opened": {
-            "origin": "http://127.0.0.1:34217",
+            "origin": "http://127.0.0.1:45035",
             "path": "/",
             "title": "Fixtures",
             "failed": null
@@ -1047,7 +1047,7 @@
           "afterEnter": "detail-heading",
           "onOpen": "open",
           "app": {
-            "origin": "http://127.0.0.1:34939",
+            "origin": "http://127.0.0.1:33583",
             "path": "/",
             "title": "Kitchen",
             "failed": null
@@ -1059,7 +1059,7 @@
           "afterEnter": "detail-heading",
           "onOpen": "open",
           "app": {
-            "origin": "http://127.0.0.1:34939",
+            "origin": "http://127.0.0.1:33583",
             "path": "/",
             "title": "Kitchen",
             "failed": null
@@ -1071,7 +1071,7 @@
           "afterEnter": "detail-heading",
           "onOpen": "open",
           "app": {
-            "origin": "http://127.0.0.1:34939",
+            "origin": "http://127.0.0.1:33583",
             "path": "/",
             "title": "Kitchen",
             "failed": null
@@ -1087,7 +1087,7 @@
           "onRecord": "record:player-0",
           "label": "Ann Hollis",
           "record": {
-            "origin": "http://127.0.0.1:38199",
+            "origin": "http://127.0.0.1:41053",
             "path": "/players/player-0",
             "title": "Roster",
             "failed": null
@@ -1099,7 +1099,7 @@
           "onRecord": "record:player-0",
           "label": "Ann Hollis",
           "record": {
-            "origin": "http://127.0.0.1:38199",
+            "origin": "http://127.0.0.1:41053",
             "path": "/players/player-0",
             "title": "Roster",
             "failed": null
@@ -1111,7 +1111,7 @@
           "onRecord": "record:player-0",
           "label": "Ann Hollis",
           "record": {
-            "origin": "http://127.0.0.1:38199",
+            "origin": "http://127.0.0.1:41053",
             "path": "/players/player-0",
             "title": "Roster",
             "failed": null
@@ -2024,13 +2024,13 @@
     "stopped"
   ],
   "timing": {
-    "wall": 82,
-    "cpu": 78.9,
+    "wall": 97,
+    "cpu": 105.1,
     "serverStartup": 0,
     "servers": [],
-    "beforeFirstBrowser": 2258,
+    "beforeFirstBrowser": 3810,
     "browsers": 3,
-    "browserLaunch": 978,
+    "browserLaunch": 1403,
     "fixedWaits": 10300,
     "fixedWaitCount": 52,
     "fixedWaitSites": [
