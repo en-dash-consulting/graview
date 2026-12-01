@@ -6,7 +6,7 @@
 - Start a product: `npm create graview@latest my-app` (Node 22 or later)
 - License: Elastic License 2.0 — source-available, free to build with and to ship products on
 - Source: https://github.com/en-dash-consulting/graview
-- npm: https://www.npmjs.com/package/graview — 16 packages, one version (0.2.20)
+- npm: https://www.npmjs.com/package/graview — 16 packages, one version (0.2.21)
 - Hosted: Graview Cloud, https://graview.cloud (private alpha, invite-only)
 
 ## Questions, answered plainly
@@ -956,6 +956,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.2.21`](https://graview.dev/docs/releases.html#v0-2-21)
 - [`0.2.20`](https://graview.dev/docs/releases.html#v0-2-20)
 - [`0.2.19`](https://graview.dev/docs/releases.html#v0-2-19)
 - [`0.2.18`](https://graview.dev/docs/releases.html#v0-2-18)
@@ -1049,9 +1050,26 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
-## 0.2.20
+## 0.2.21
 
 Published December 1, 2026 · the current version
+
+Talk to the app: a message says what it is and names the records it touches, which light up on the Map; and a long list opens at once and lets a person pick records without waiting.
+
+- **Talk is on the bar.** Wherever chat is on and an app has a room, Talk opens a panel docked beside every face. A conversation chosen there lights the records it touched on the Map and recedes the rest, as far as the kit's emphasis dims what is not lit.
+- **A message says what it is.** Each message carries an intent (a request, a report, a change asked for, a discussion and the like), guessed as it is posted and changeable after, and the records it names with an @mention or a link. A record's row shows how much is said about it.
+- **A host supplies talk with one switch.** `talk: true`, or `{ rooms, visitors }`, where the store is opened folds the standard rooms into the app, so no app declares `rooms` by hand. A room may be about every record (`about: "*"`) or speak only to the app's owners (`to: "owners"`).
+- **Talk loads when it opens.** The panel and its light on the Map arrive with the first press of Talk, not with the page.
+- **A long list opens at once.** A list of thousands draws its first screen with its heading, and the rest within a few seconds, busy (`aria-busy`) until every row is in. End, Shift ranges and Select all work before the last rows arrive.
+- **Picking records on a long list is fast.** The list is arranged once per change, and choosing a record, or an act on a few, redraws only the rows it changed.
+
+**Before you upgrade:** Breaks: an agent with no id of its own now posts as `agent:<its name>@<the person it acts for>`, no longer as that person. A host that counts a long list's rows waits for `aria-busy` to come off the list, as it waits for `data-graview-drawn`. A hosted page carries 7.7 KB more up front. Gains, all additive: `talk` on `StoreOptions`, `openStore`, `openRemote`, `createStoreHandler`, `mount`, `<Embed>` and `toolDefinitions`; a room's `about: "*"` and `to: "owners"`, and the check finding `room-to-unknown`; a message's optional `intent` and `touches` (earlier messages read as before), and an optional `intent` on `post-message` and `keep-ai-turn`; `talk` in the server's state where its host supplies it; `TalkOptions`, `TalkSwitch`, `Intent`, `withTalk`, `talkOfSchema` and `threadRoomsFor` on `@graview/core`; `STANDARD_ROOMS`, `talkRooms`, `INTENTS`, `INTENT_LABELS`, `guessIntent`, `intentFor`, `touchesIn`, `touchpointsOf`, `threadTouchpoints`, `threadsTouching`, `talkSeenBy`, `mayReadToOwners`, `isVisitorPrincipal` and `SET_MESSAGE_INTENT` on `@graview/core/rooms`; `talkedParts` and `visitor` on a mutation's acting seat; `requested` among a subscription's `when`. The declaration otherwise, primitives and stored formats are unchanged. What Graview Cloud does: open the server's store with `talk` from its Conversations setting (`{ visitors: "limited" }` where an app lets visitors in), subscribe each app's owners with `when: { on: "requested" }` for its request inbox, keep its rate limits and moderation for visitors, and drop its Feedback megaphone from `barActions` once it opens stores with `talk`.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.2.21) · [The full changelog for 0.2.21](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0221)
+
+## 0.2.20
+
+Published December 1, 2026
 
 A room now reads like a chat, a host can turn chat off for an app, and the local hub manages its apps from its own page and finds the Graview apps on your machine.
 
@@ -9015,7 +9033,7 @@ Source: https://graview.dev/docs/site.html
 
 # This site is a Graview app
 
-graview.dev is a Graview app: one declaration, [`apps/site/app.json`](https://github.com/en-dash-consulting/graview/blob/main/apps/site/app.json), and 544 records written out of the repository by `node scripts/site-docs.mjs`. Every page the site serves is one of those records, rendered as static HTML by `renderPlace` from `@graview/pages/static` in the site's own design, so a search engine and a model read plain pages, and none of them can say what the records do not.
+graview.dev is a Graview app: one declaration, [`apps/site/app.json`](https://github.com/en-dash-consulting/graview/blob/main/apps/site/app.json), and 545 records written out of the repository by `node scripts/site-docs.mjs`. Every page the site serves is one of those records, rendered as static HTML by `renderPlace` from `@graview/pages/static` in the site's own design, so a search engine and a model read plain pages, and none of them can say what the records do not.
 
 ## The site, running
 
@@ -9040,7 +9058,7 @@ This is that declaration, compiled in your browser by the same compiler `graview
 | `chapter` | A step of the garden, grown: a declaration that passes its own check, opened in a browser on every push. | 16 |
 | `example` | An example app in the repository, described by its own package.json. | 5 |
 | `question` | A question the front page answers plainly, read off its FAQ. | 7 |
-| `release` | A version every package shares, as the releases page says it: when npm published it, what came in it in a few plain lines, and what a host must know before upgrading. Written by hand with the Version packages pull request (apps/site/releases.json). | 97 |
+| `release` | A version every package shares, as the releases page says it: when npm published it, what came in it in a few plain lines, and what a host must know before upgrading. Written by hand with the Version packages pull request (apps/site/releases.json). | 98 |
 | `scaffold` | What graview create writes, read from the generator itself. | 1 |
 
 ## How a page is made
