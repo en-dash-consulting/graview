@@ -85,10 +85,34 @@ export function placeAtTheFoot(element: HTMLElement, anchor: HTMLElement | null)
   element.style.bottom = `calc(${Math.round(lift)}px + env(safe-area-inset-bottom, 0px))`;
 }
 
-/** Places a fixed `element` at the top of `anchor`'s box, at its middle: a banner, over the picture, directly under the bar above it. */
+/** The one face's bar: fixed at the window's top (under a host's strip, where there is one) over the page and the city alike. */
+export const ONE_FACE_BAR = "[data-graview-one-face-bar]";
+
+/**
+ * THE ONE FACE'S BAR OVER A PICTURE, where the picture is drawn on the one
+ * face: the bar inside it (an embed's content holds the face, its bar's slot
+ * among the rest), or the one around it, or — the window's own picture —
+ * the first on the page. None on any other face.
+ */
+export function oneFaceBarOver(anchor: HTMLElement | null): HTMLElement | null {
+  if (typeof document === "undefined") return null;
+  if (!anchor) return document.querySelector<HTMLElement>(ONE_FACE_BAR);
+  return anchor.querySelector<HTMLElement>(ONE_FACE_BAR) ?? anchor.closest<HTMLElement>(ONE_FACE_BAR);
+}
+
+/**
+ * Places a fixed `element` at the top of `anchor`'s box, at its middle: a
+ * banner, over the picture, directly under the bar above it. On the one
+ * face (Graview HQ feature:f-banner-notices-under-bar) the bar is fixed at
+ * the window's top, over a page that scrolls under it, and a host's strip
+ * may stand above the bar: the banner stands under the bar's foot, never
+ * over the bar or its places.
+ */
 export function placeAtTheTop(element: HTMLElement, anchor: HTMLElement | null): void {
   const view = viewport();
   const box: Box = anchor?.getBoundingClientRect() ?? { left: 0, top: 0, right: view.width, bottom: view.height };
+  const bar = oneFaceBarOver(anchor)?.getBoundingClientRect();
+  const under = bar && bar.width > 0 ? Math.max(0, bar.bottom) : 0;
   const left = Math.max(0, box.left);
   const right = Math.min(view.width, box.right);
   const span = Math.max(0, right - left);
@@ -98,5 +122,5 @@ export function placeAtTheTop(element: HTMLElement, anchor: HTMLElement | null):
   element.style.maxWidth = `${Math.max(0, Math.min(560, span - 2 * GAP))}px`;
   const width = element.getBoundingClientRect().width;
   element.style.left = `${Math.round(left + (span - width) / 2)}px`;
-  element.style.top = `${Math.round(Math.max(GAP / 2, box.top + GAP / 2))}px`;
+  element.style.top = `${Math.round(Math.max(GAP / 2, box.top + GAP / 2, under + GAP / 2))}px`;
 }

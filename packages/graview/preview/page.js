@@ -99,9 +99,12 @@ async function whole() {
   const oneFace = opening.searchParams.get("graview-one-face") === "1";
   // The share of a desk's window the one face's panel opens at, as a host hands it (`panel`): `?graview-one-face-panel=0.6`.
   const panel = Number(opening.searchParams.get("graview-one-face-panel") || NaN);
-  if (opening.searchParams.has("graview-one-face") || opening.searchParams.has("graview-one-face-panel")) {
+  // The room a host keeps above the bar for a strip of its own (`hostTop`): `?graview-host-top=48`.
+  const hostTop = Number(opening.searchParams.get("graview-host-top") || NaN);
+  if (["graview-one-face", "graview-one-face-panel", "graview-host-top"].some((name) => opening.searchParams.has(name))) {
     opening.searchParams.delete("graview-one-face");
     opening.searchParams.delete("graview-one-face-panel");
+    opening.searchParams.delete("graview-host-top");
     history.replaceState(history.state, "", `${opening.pathname}${opening.search}${opening.hash}`);
   }
   handle = mount(root, {
@@ -117,7 +120,7 @@ async function whole() {
     heading: 1,
     keptViews,
     // Pages and the Scene as one face (FR-239), as Graview Cloud draws an app that has moved: `?graview-one-face=1` on the address it opens at. Without it the routed face, as an app Cloud has not moved: the embed's own default is the one face.
-    ...(oneFace ? { sceneUnderPages: true, ...(Number.isFinite(panel) ? { panel } : {}) } : { sceneUnderPages: false }),
+    ...(oneFace ? { sceneUnderPages: true, ...(Number.isFinite(panel) ? { panel } : {}), ...(Number.isFinite(hostTop) ? { hostTop } : {}) } : { sceneUnderPages: false }),
     // A view proposed and not kept (`--view` and `--manifest`, FR-187), drawn where it attaches and marked as a draft.
     ...(handed.draftView ? { draftView: handed.draftView } : {}),
   });
