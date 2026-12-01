@@ -24,7 +24,7 @@ import { readableFields } from "@graview/core/words";
 import { fieldSpecOf, firstPicture, withComputed } from "@graview/core/blocks";
 import { PageOfItsOwn, bleeds, bleedsFull, isDefaultView, listPageViewOf, useGraviewIfAny, type ViewProps } from "@graview/react/provider";
 import { ViewBoundary } from "@graview/react/drawing";
-import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode } from "react";
+import { memo, startTransition, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { Link, useParams, useSearchParams } from "react-router";
 import { kindFacts, kindMap } from "./facts.js";
@@ -83,17 +83,16 @@ export const FIRST_SCREEN = 60;
 /** Up to how many rows a list draws whole at once. */
 export const DRAWN_AT_ONCE = 150;
 /*
- * HOW MANY MORE ROWS A STEP DRAWS: as many as fit in `FRAME_BUDGET_MS` of
- * drawing, worked out from how long the last step's took — so a press, a
- * key or a form's button lands between two steps on a slow machine as on a
- * fast one. Two hundred a step held the main thread for 70 to 90 ms each at
- * a quarter of a desk's speed, and longer on the nightly's runner, where a
- * press waited behind them past the four seconds a walk gives it.
+ * HOW MANY MORE ROWS A STEP DRAWS, a step a frame. A step's rows are worked
+ * out a few milliseconds at a time (`startTransition`), a press or a key
+ * taken between; what holds the main thread is putting them in the page,
+ * about a third of a millisecond a row at a quarter of a desk's speed. Two
+ * hundred a step held it 65 to 98 ms each, and on the nightly's runner a
+ * press waited behind them; forty hold it about fifteen. Smaller steps, or
+ * steps run back to back, kept the list busy for so long that a walk ran
+ * out of time.
  */
-const FRAME_BUDGET_MS = 12;
-const ROWS_AT_FIRST = 24;
-const ROWS_A_FRAME_LEAST = 8;
-const ROWS_A_FRAME_MOST = 240;
+const ROWS_A_STEP = 40;
 
 /** A record's first link to another app (FR-171), in its kind's declared order: what its row names beside its facts. */
 function firstAppLink(node: Readonly<Record<string, unknown>>, definition: AnyNodeDefinition | undefined): string | undefined {
@@ -653,7 +652,7 @@ export function ListPage<S extends AnySchema>({ context, kind, opening, row: own
   // The rows drawn while the list grows, kept so a frame draws only its own; started over with anything else the rows show.
   const grownRows = useMemo(() => new Map<object, ReactNode>(), [shown, flagged, tick, addressSaid, context, store, kind, ownRowOf, layout, choosable, creators, boxes]); // eslint-disable-line react-hooks/exhaustive-deps
   // The blocks of rows drawn (`within`), by the part of the list and where in it: one whose rows are the same rows is the same block, across an act on others.
-  const keptBlocks = useMemo(() => new Map<string, { readonly rows: readonly ReactNode[]; readonly drawn: ReactNode }>(), [keptRows]);
+  const keptBlocks = useMemo(() => new Map<string, { readonly rows: readonly ReactNode[]; readonly drawn: ReactNode; readonly of: object; readonly first: object | undefined }>(), [keptRows]);
   /*
    * THE ROWS, KEPT ACROSS A PRESS ON A BOX: drawn again when what they show
    * changes — the records, the address, the page's context, the acts this
@@ -689,13 +688,20 @@ export function ListPage<S extends AnySchema>({ context, kind, opening, row: own
         const n = Math.min(size, left);
         if (n < size) cut = true;
         left -= n;
-        const rows = nodes.slice(at, at + n).map(rowOf);
         const key = `${part}|${at}`;
         let block = keptBlocks.get(key);
-        if (block === undefined || block.rows.length !== rows.length || block.rows.some((one, index) => one !== rows[index])) {
-          block = { rows, drawn: <RowBlock key={at}>{rows}</RowBlock> };
-          keptBlocks.set(key, block);
+        // Drawn already in this list as it is now, and as long: kept without looking at its rows, so a step costs its own rows.
+        if (block !== undefined && block.of === grownRows && block.rows.length === n && block.first === nodes[at]) {
+          out.push(block.drawn);
+          continue;
         }
+        const rows = nodes.slice(at, at + n).map(rowOf);
+        if (block === undefined || block.rows.length !== rows.length || block.rows.some((one, index) => one !== rows[index])) {
+          block = { rows, drawn: <RowBlock key={at}>{rows}</RowBlock>, of: grownRows, first: nodes[at] };
+        } else {
+          block = { ...block, of: grownRows, first: nodes[at] };
+        }
+        keptBlocks.set(key, block);
         out.push(block.drawn);
       }
       return out;
@@ -1162,15 +1168,7 @@ function GrowingRows({ draw, growing, startsAt, children }: { readonly draw: (li
     flushSync(() => setGrown((was) => (was.at === growing && was.limit === Infinity ? was : { at: growing, limit: Infinity })));
   }, [growing]);
   const { rows, cut } = useMemo(() => draw(limit, drawTheRest), [draw, limit, drawTheRest]);
-  // How many rows the next frame draws, and when the frame drawing now began.
-  const pace = useRef({ rows: ROWS_AT_FIRST, began: 0 });
-  useLayoutEffect(() => {
-    const { rows: drew, began } = pace.current;
-    if (began === 0) return;
-    const took = Math.max(1, performance.now() - began);
-    pace.current = { rows: Math.min(ROWS_A_FRAME_MOST, Math.max(ROWS_A_FRAME_LEAST, Math.round((drew * FRAME_BUDGET_MS) / took))), began: 0 };
-  }, [limit]);
-  // The rest, a frame at a time once the first screen has painted, a press or a key landing between any two.
+  // The rest, a step a frame once the first screen has painted.
   useEffect(() => {
     if (!cut) {
       if (limit !== Infinity) setGrown({ at: growing, limit: Infinity });
@@ -1179,42 +1177,22 @@ function GrowingRows({ draw, growing, startsAt, children }: { readonly draw: (li
     let gone = false;
     const grow = () => {
       if (gone) return;
-      const step = pace.current.rows;
-      pace.current = { rows: step, began: performance.now() };
-      // Drawn here and now, so what the step cost is what is measured: its rows, not the wait for its turn.
-      flushSync(() => setGrown((was) => (was.at === growing ? { at: growing, limit: was.limit + step } : was)));
+      startTransition(() => setGrown((was) => (was.at === growing ? { at: growing, limit: was.limit + ROWS_A_STEP } : was)));
     };
     /*
-     * The first step once the first screen has painted; each after it as a
-     * task of its own, straight after the last, so a press or a key waiting
-     * is taken between two — and the browser lays out several steps' rows at
-     * once, not one step's a frame.
+     * Each step in a frame of its own, after the last has painted, the rest
+     * of the frame left to a press or a key. Steps run back to back took
+     * the presses' turn on a slow runner.
      */
     let timer: ReturnType<typeof setTimeout> | undefined;
-    let frame: number | undefined;
-    if (limit === FIRST_SCREEN) frame = requestAnimationFrame(() => (timer = setTimeout(grow, 0)));
-    else nextTask(grow);
+    const frame = requestAnimationFrame(() => (timer = setTimeout(grow, 0)));
     return () => {
       gone = true;
-      if (frame !== undefined) cancelAnimationFrame(frame);
+      cancelAnimationFrame(frame);
       if (timer !== undefined) clearTimeout(timer);
     };
   }, [cut, limit, growing]);
   return <>{children(rows, cut, drawTheRest)}</>;
-}
-
-/** Run `then` as a task of its own, after whatever is waiting — a press, a key — and without the wait a timer is held to. */
-function nextTask(then: () => void): void {
-  if (typeof MessageChannel === "undefined") {
-    setTimeout(then, 0);
-    return;
-  }
-  const channel = new MessageChannel();
-  channel.port1.onmessage = () => {
-    channel.port1.close();
-    then();
-  };
-  channel.port2.postMessage(null);
 }
 
 /** Whether the keyboard is on the last row drawn, so the next is one not drawn yet. */
