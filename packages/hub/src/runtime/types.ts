@@ -98,6 +98,8 @@ export interface ReachedApp {
 
 export interface LocalFacts {
   readonly kind: "local";
+  /** The name of its current checkout's project folder, for a page that shows apps by folder: only shown, never an address. */
+  readonly folder?: string;
   /** Each checkout of this one address; exactly one is current. */
   readonly checkouts: readonly { readonly path: string; readonly branch?: string; readonly current: boolean; readonly held?: "serve" | "preview" | "hub" }[];
   readonly git?: { readonly repo: string; readonly remote: boolean; readonly uncommitted: number; readonly lastCommit?: string };

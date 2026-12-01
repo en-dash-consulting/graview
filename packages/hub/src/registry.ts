@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { formatAddress, parseAddress, slugOf, suggestedAddress, type AppAddress } from "./address.js";
 import { remoteOwner, type Checkout } from "./checkout.js";
@@ -78,12 +78,16 @@ export function addressOfPath(registry: Registry, path: string): AppAddress | un
 export const sharesHistory = (a: readonly string[] | undefined, b: readonly string[] | undefined): boolean => (a ?? []).some((root) => (b ?? []).includes(root));
 
 /**
- * Folder names that say where code sits in a project, never which project:
- * an app is never called by one of these alone.
+ * Folder names that say where code sits in a project, or which framework it
+ * is written with, never which project: an app is never called by one of
+ * these alone.
  */
-export const GENERIC_FOLDERS: ReadonlySet<string> = new Set(["app", "src", "domain", "web", "client", "frontend"]);
+export const GENERIC_FOLDERS: ReadonlySet<string> = new Set(["app", "src", "domain", "web", "client", "frontend", "graview"]);
 
 const isGeneric = (slug: string): boolean => slug === "" || GENERIC_FOLDERS.has(slug);
+
+/** Folder names that hold several projects: an app in one is named by its own folder, and one in a generic folder inside one by the repository. */
+export const COLLECTION_FOLDERS: ReadonlySet<string> = new Set(["apps", "packages"]);
 
 /** An app's part of an address made from a name: slugged, its scope and a `-graview` suffix taken off. */
 const appPartOf = (name: string): string => slugOf(name.replace(/^@[^/]+\//, "")).replace(/-graview$/, "");
@@ -108,19 +112,89 @@ function packageNameIn(folder: string): string | undefined {
   }
 }
 
+/** The nearest folder at or above `path` that holds a package.json, no higher than `top`. */
+function nearestPackageOf(path: string, top: string): string | undefined {
+  for (let at = path; ; at = dirname(at)) {
+    if (existsSync(join(at, "package.json"))) return at;
+    if (at === top || dirname(at) === at) return undefined;
+  }
+}
+
+/**
+ * Where a declaration's project is looked for from: the declaration's folder,
+ * unless it sits in or below a generic folder of the package it is in, when
+ * it is the highest such folder. Whatever is inside a package's `src/` is a
+ * place in its code, never a project of its own
+ * (`pele-dot-wiki/src/footballer/data` is pele-dot-wiki's). Only inside a
+ * repository and a package, so a folder of projects called `src` names none.
+ */
+function startOf(path: string, top: string | undefined): string {
+  if (top === undefined) return path;
+  const pkg = nearestPackageOf(path, top);
+  if (pkg === undefined) return path;
+  let start = path;
+  for (let at = path; at !== pkg && dirname(at) !== at; at = dirname(at)) if (isGeneric(slugOf(basename(at)))) start = at;
+  // A generic folder that holds another app besides this one is a folder of apps: each keeps its own name (`src/kitchen`, `src/garden`).
+  return start !== path && holdsAnotherApp(start, path) ? path : start;
+}
+
+/** Whether an `app.json` is a Graview document, read without trusting it. */
+function isGraviewDocument(file: string): boolean {
+  try {
+    if (!existsSync(file) || statSync(file).size > 4 * 1024 * 1024) return false;
+    return (JSON.parse(readFileSync(file, "utf8")) as { format?: unknown }).format === "graview-document";
+  } catch {
+    return false;
+  }
+}
+
+/** The most folders `holdsAnotherApp` reads: past it, the folder is taken to hold another app, and nothing is hoisted. */
+const LOOKED_AT_MOST = 400;
+
+/**
+ * Whether `folder` holds a Graview declaration (an `app.json` that is a
+ * Graview document, or `src/domain/app.ts`) in any folder but `mine`, looked
+ * for four folders deep and in at most `LOOKED_AT_MOST` folders.
+ */
+function holdsAnotherApp(folder: string, mine: string): boolean {
+  let looked = 0;
+  const walk = (at: string, depth: number): boolean => {
+    if (++looked > LOOKED_AT_MOST) return true;
+    if (at !== mine && (isGraviewDocument(join(at, "app.json")) || existsSync(join(at, "src", "domain", "app.ts")))) return true;
+    if (depth === 0) return false;
+    let names: string[];
+    try {
+      names = readdirSync(at, { withFileTypes: true })
+        .filter((one) => one.isDirectory() && !one.name.startsWith(".") && one.name !== "node_modules")
+        .map((one) => one.name);
+    } catch {
+      return false;
+    }
+    return names.some((name) => {
+      const inner = join(at, name);
+      return inner !== mine && walk(inner, depth - 1);
+    });
+  };
+  return walk(folder, 4);
+}
+
 /**
  * THE PROJECT AN APP'S FOLDER BELONGS TO, which names the app: a declaration
- * in `src/domain` or `app/` is the project's, not a project called `domain`
- * or `app`. Its package is the nearest folder up from the declaration that
- * holds a package.json, looked for only up through folders with a generic
- * name and no higher than the repository's top; its root is that
- * package's folder, or the repository's top when the package's folder has a
- * generic name (`homeflow-graview/app` → `homeflow-graview`).
+ * in `src/domain`, `app/` or `src/<word>/data` is the project's, not a
+ * project called `domain`, `app` or `data`, and one in `<name>/graview` is
+ * `<name>`. Its package is the nearest folder up from where it is looked for
+ * from (`startOf`) that holds a package.json, looked for only up through
+ * folders with a generic name and no higher than the repository's top; its
+ * root is that package's folder, or, when that folder's name is generic, the
+ * first folder above it whose name is neither generic nor a folder of
+ * projects, no higher than the repository's top (`homeflow-graview/app` →
+ * `homeflow-graview`, `mono/apps/web` → `mono`).
  */
 export function projectOf(path: string): { readonly root: string; readonly packageName?: string } {
   const top = repositoryTopOf(path);
+  const start = startOf(path, top);
   let pkg: string | undefined;
-  for (let at = path; ; at = dirname(at)) {
+  for (let at = start; ; at = dirname(at)) {
     if (existsSync(join(at, "package.json"))) {
       pkg = at;
       break;
@@ -128,13 +202,31 @@ export function projectOf(path: string): { readonly root: string; readonly packa
     if (at === top || !isGeneric(slugOf(basename(at))) || dirname(at) === at) break;
   }
   const packageName = pkg !== undefined ? packageNameIn(pkg) : undefined;
-  let root = pkg ?? path;
-  if (isGeneric(slugOf(basename(root)))) {
-    if (top !== undefined) root = top;
-    else while (isGeneric(slugOf(basename(root))) && dirname(root) !== root) root = dirname(root);
-  }
+  const from = pkg ?? start;
+  let root = from;
+  // Up past a generic folder, and past a folder of projects only once a generic one was climbed (`mono/apps/web` is mono's, `mono/apps/kitchen` is kitchen).
+  const climbs = (at: string) => isGeneric(slugOf(basename(at))) || (top !== undefined && at !== from && COLLECTION_FOLDERS.has(slugOf(basename(at))));
+  while (climbs(root) && root !== top && dirname(root) !== root) root = dirname(root);
   return { root, ...(packageName !== undefined ? { packageName } : {}) };
 }
+
+/**
+ * THE FOLDER AN APP IS SHOWN BY when a person asks to see apps by folder: the
+ * name of its project's folder (`projectOf`), never the folder its
+ * declaration happens to sit in (`homeflow-graview/app` is homeflow-graview).
+ * Only shown: an address is never made from it here.
+ */
+export function folderNameOf(path: string, now = Date.now()): string {
+  const kept = folderNames.get(path);
+  if (kept && now - kept.at < FOLDER_NAME_KEPT_MS) return kept.name;
+  const name = basename(projectOf(path).root);
+  folderNames.set(path, { name, at: now });
+  return name;
+}
+
+/** How long a folder's name is kept before it is read again: every list and describe asks, and a project's folders seldom move. */
+const FOLDER_NAME_KEPT_MS = 60_000;
+const folderNames = new Map<string, { readonly name: string; readonly at: number }>();
 
 /**
  * The address a folder is given when its app declares none: `@<space>/<app>`.

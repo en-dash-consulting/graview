@@ -69,6 +69,26 @@ export function canDrawSpace(): boolean {
   }
 }
 
+/** Where this machine remembers whether apps are shown by their folder: a viewer's convenience, never an address. */
+export const NAMES_KEY = "graverse:names";
+
+function rememberedByFolder(): boolean {
+  try {
+    return window.localStorage.getItem(NAMES_KEY) === "folder";
+  } catch {
+    return false;
+  }
+}
+
+function rememberByFolder(on: boolean): void {
+  try {
+    if (on) window.localStorage.setItem(NAMES_KEY, "folder");
+    else window.localStorage.removeItem(NAMES_KEY);
+  } catch {
+    // A browser that keeps nothing still switches, for this visit.
+  }
+}
+
 /** The head of "Apps on this machine", drawn with the index from the first; its body is fetched the first time it is opened. */
 const MANAGE_HEAD = `<h3 id="gv-manage-h">Apps on this machine</h3><button type="button" class="gv-act gv-disclose" aria-expanded="false" aria-controls="gv-manage-body" data-key="manage-toggle">Add, remove or find apps</button>`;
 
@@ -101,6 +121,7 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
           <label class="sr-only" for="gv-q">Find anything, in any field of any app</label>
           <input id="gv-q" type="search" placeholder="Find anything, in any app" autocomplete="off" spellcheck="false" enterkeyhint="search">
         </form>
+        <div class="gv-names"><button type="button" class="gv-act gv-by-folder" role="switch" aria-checked="false" data-key="by-folder" data-testid="by-folder">Show apps by folder</button></div>
         <div class="gv-list"><div class="gv-listed" aria-live="polite"></div></div>
       </section>
       <section class="gv-detail" aria-label="Chosen" hidden></section>
@@ -115,6 +136,7 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
   const list = $<HTMLElement>(".gv-listed");
   const detail = $<HTMLElement>(".gv-detail");
   const hint = $<HTMLElement>(".gv-hint");
+  const byFolderSwitch = $<HTMLButtonElement>(".gv-by-folder");
 
   let description: UniverseDescription | null = null;
   let refused: string | null = null;
@@ -127,6 +149,8 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
   let space: Space | null = null;
   let mountSpace: ((stage: HTMLElement, host: SpaceHost) => Space | null) | null = null;
   let destroyed = false;
+  /** Every app shown by its project's folder rather than its name: only what is shown, never an address. */
+  let byFolder = rememberedByFolder();
   /*
    * The apps on this machine, managed at the end of the index: made once,
    * and kept across every drawing of the index. Its head is here from the
@@ -138,7 +162,7 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
   let manage: Promise<Manage | null> | null = null;
   const manageBody = (): Promise<Manage | null> =>
     (manage ??= import("./manage.js").then(
-      ({ mountManage }) => (destroyed ? null : mountManage(manageAt, { client, changed: () => reload() })),
+      ({ mountManage }) => (destroyed ? null : mountManage(manageAt, { client, changed: () => reload(), byFolder: () => byFolder })),
       () => null,
     ));
   async function openManage(open: boolean, focus: boolean): Promise<void> {
@@ -150,6 +174,32 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
   manageToggle.addEventListener("click", () => void openManage(manageToggle.getAttribute("aria-expanded") !== "true", true));
 
   const appOf = (address: AppAddress | undefined): DescribedApp | undefined => description?.apps.find((one) => one.app.address === address);
+  /** An app's name as the page shows it: its folder's, when the switch says so and the hub said one. */
+  const folderOf = (app: DescribedApp | undefined): string | undefined => (byFolder && app?.host.kind === "local" && app.host.folder ? app.host.folder : undefined);
+  const nameOf = (app: DescribedApp): string => folderOf(app) ?? app.app.name;
+  const nameAt = (address: AppAddress, said: string): string => folderOf(appOf(address)) ?? said;
+  /** The names the drawing labels apps by, made once for each description and switch, not on every frame. */
+  let namesMade: { readonly of: UniverseDescription | null; readonly byFolder: boolean; readonly names: ReadonlyMap<AppAddress, string> | null } | null = null;
+  const names = (): ReadonlyMap<AppAddress, string> | null => {
+    if (namesMade?.of !== description || namesMade.byFolder !== byFolder) {
+      const made = byFolder && description ? new Map(description.apps.flatMap((one) => { const folder = folderOf(one); return folder ? [[one.app.address, folder] as const] : []; })) : null;
+      namesMade = { of: description, byFolder, names: made };
+    }
+    return namesMade.names;
+  };
+
+  function showByFolder(): void {
+    byFolderSwitch.setAttribute("aria-checked", String(byFolder));
+    shell.dataset["names"] = byFolder ? "folder" : "name";
+  }
+  showByFolder();
+  byFolderSwitch.addEventListener("click", () => {
+    byFolder = !byFolder;
+    rememberByFolder(byFolder);
+    showByFolder();
+    update();
+    void manage?.then((body) => body?.redraw());
+  });
   const readable = (app: DescribedApp) => app.state === "ready" || app.state === "seed-only";
   const recordsIn = (app: DescribedApp) => Object.values(app.facts?.counts ?? {}).reduce((sum, n) => sum + n, 0);
   const changedOf = (app: DescribedApp) => app.facts?.changed ?? app.changed;
@@ -188,7 +238,7 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
         space?.changed();
       },
       () => {
-        clouds.set(address, { refused: `${app.app.name} could not be read.` });
+        clouds.set(address, { refused: "Its records could not be read." });
         if (destroyed) return;
         render();
       },
@@ -318,6 +368,8 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
     shell.classList.toggle("chosen", chosen.app !== undefined || chosen.space !== undefined);
     shell.dataset["graverse"] = description ? "ready" : refused ? "refused" : "loading";
     manageAt.hidden = search !== null || description === null;
+    // Offered only when some app has a folder to be shown by: a switch that would change nothing is not shown.
+    byFolderSwitch.parentElement!.hidden = !(description?.apps ?? []).some((one) => one.host.kind === "local" && !!one.host.folder);
     renderCrumbs();
     renderPill();
     renderList();
@@ -336,7 +388,7 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
     const parts: { label: string; to: Chosen | null }[] = [{ label: "Everything", to: {} }];
     const app = appOf(chosen.app);
     if (chosen.space) parts.push({ label: chosen.space, to: { space: chosen.space } });
-    if (app) parts.push({ label: app.app.name, to: { space: app.app.space, app: app.app.address } });
+    if (app) parts.push({ label: nameOf(app), to: { space: app.app.space, app: app.app.address } });
     if (chosen.record) parts.push({ label: chosen.record.label, to: null });
     crumbs.innerHTML = "";
     const ol = el("ol");
@@ -410,7 +462,7 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
     const latest = (space: string) => description!.apps.filter((one) => one.app.space === space).reduce((most, one) => ((changedOf(one) ?? "") > most ? (changedOf(one) ?? "") : most), "");
     spaces.sort((a, b) => latest(b).localeCompare(latest(a)) || a.localeCompare(b));
     for (const name of spaces) {
-      const apps = description.apps.filter((one) => one.app.space === name).sort((a, b) => (changedOf(b) ?? "").localeCompare(changedOf(a) ?? "") || a.app.name.localeCompare(b.app.name));
+      const apps = description.apps.filter((one) => one.app.space === name).sort((a, b) => (changedOf(b) ?? "").localeCompare(changedOf(a) ?? "") || nameOf(a).localeCompare(nameOf(b)));
       const li = el("li");
       const when = latest(name);
       li.append(row(`space:${name}`, `<span class="t">${esc(name)}</span><span class="n">${when ? esc(agoWords(when, today())) : ""}</span>`, () => choose({ space: name }, { focus: "detail" }), `space${chosen.space === name && !chosen.app ? " on" : ""}`));
@@ -421,7 +473,7 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
         item.append(
           row(
             `app:${app.app.address}`,
-            `<span class="t">${esc(app.app.name)}</span><span class="n">${esc(sub)}</span>`,
+            `<span class="t">${esc(nameOf(app))}</span><span class="n">${esc(sub)}</span>`,
             () => choose({ space: app.app.space, app: app.app.address }, { focus: "detail" }),
             `app${chosen.app === app.app.address ? " on" : ""}${readable(app) ? "" : " dark"}`,
           ),
@@ -436,7 +488,7 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
 
   function renderFound(now: Search): void {
     const total = now.groups.reduce((sum, group) => sum + group.total, 0);
-    const apps = now.groups.filter((group) => group.total > 0).sort((a, b) => b.total - a.total || a.app.name.localeCompare(b.app.name));
+    const apps = now.groups.filter((group) => group.total > 0).sort((a, b) => b.total - a.total || nameAt(a.app.address, a.app.name).localeCompare(nameAt(b.app.address, b.app.name)));
     list.append(el("p", { class: "gv-count", "data-testid": "found-count" }, `<b>${total.toLocaleString("en-US")}</b> ${total === 1 ? "match" : "matches"}${total ? ` in ${counted(apps.length, "app")}` : ""}${now.done ? "" : " so far"}`));
     // Each term, to take away; and every term at once.
     const chips = el("div", { class: "gv-chips" });
@@ -461,20 +513,20 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
     }
     for (const group of apps) {
       const app = appOf(group.app.address);
-      const header = el("button", { type: "button", class: "gv-group", "data-key": `group:${group.app.address}` }, `<span>${esc(group.app.name)}</span><span class="n">${group.total.toLocaleString("en-US")}</span>`);
+      const header = el("button", { type: "button", class: "gv-group", "data-key": `group:${group.app.address}` }, `<span>${esc(nameAt(group.app.address, group.app.name))}</span><span class="n">${group.total.toLocaleString("en-US")}</span>`);
       header.addEventListener("click", () => choose({ space: group.app.space, app: group.app.address }, { focus: "detail" }));
       list.append(header);
       const ul = el("ul");
       for (const hit of group.hits) ul.append(hitItem(hit, app));
       list.append(ul);
-      if (group.total > group.hits.length) list.append(el("p", { class: "gv-said" }, `${(group.total - group.hits.length).toLocaleString("en-US")} more in ${esc(group.app.name)}: add a word or a field to narrow it.`));
+      if (group.total > group.hits.length) list.append(el("p", { class: "gv-said" }, `${(group.total - group.hits.length).toLocaleString("en-US")} more in ${esc(nameAt(group.app.address, group.app.name))}: add a word or a field to narrow it.`));
       if (group.more) list.append(el("p", { class: "gv-said" }, esc(group.more)));
     }
     if (now.slow.length > 0 || now.refused.length > 0) {
       list.append(heading("Not answered"));
       const ul = el("ul");
-      for (const one of now.slow) ul.append(el("li", { class: "gv-said" }, `${esc(one.name)} was slow to answer.`));
-      for (const one of now.refused) ul.append(el("li", { class: "gv-said" }, `${esc(one.name)}: ${esc(one.said)}`));
+      for (const one of now.slow) ul.append(el("li", { class: "gv-said" }, `${esc(nameAt(one.address, one.name))} was slow to answer.`));
+      for (const one of now.refused) ul.append(el("li", { class: "gv-said" }, `${esc(nameAt(one.address, one.name))}: ${esc(one.said)}`));
       list.append(ul);
     }
     if (now.done && now.next) {
@@ -508,7 +560,7 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
     if (chosen.record && app) {
       const cloud = clouds.get(app.app.address);
       const record = chosen.record;
-      detail.innerHTML = `<div class="gv-over">${esc(nounOf(app.shape, record.kind))} in ${esc(app.app.name)}</div>${h2(record.label)}${record.at ? `<p>Changed ${esc(agoWords(record.at, today()))}</p>` : ""}`;
+      detail.innerHTML = `<div class="gv-over">${esc(nounOf(app.shape, record.kind))} in ${esc(nameOf(app))}</div>${h2(record.label)}${record.at ? `<p>Changed ${esc(agoWords(record.at, today()))}</p>` : ""}`;
       const open = el("a", { class: "gv-open", href: record.url, "data-key": "open" });
       open.textContent = `Open ${record.label}`;
       detail.append(open);
@@ -542,10 +594,10 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
         if (host.git && host.git.uncommitted > 0) facts.push(`<dt>Git</dt><dd>${esc(counted(host.git.uncommitted, "uncommitted change"))}</dd>`);
       }
       if (app.facts?.store === "seed-only" && !app.said) facts.push(`<dt>Store</dt><dd>Only a seed</dd>`);
-      detail.innerHTML = `<div class="gv-over">App · ${esc(app.app.address)}</div>${h2(app.app.name)}${app.shape?.description ? `<p>${esc(app.shape.description)}</p>` : ""}${app.said || app.refused ? `<p>${esc(sentence(app.refused ?? app.said ?? ""))}</p>` : ""}${facts.length ? `<dl>${facts.join("")}</dl>` : ""}`;
+      detail.innerHTML = `<div class="gv-over">App · ${esc(app.app.address)}</div>${h2(nameOf(app))}${app.shape?.description ? `<p>${esc(app.shape.description)}</p>` : ""}${app.said || app.refused ? `<p>${esc(sentence(app.refused ?? app.said ?? ""))}</p>` : ""}${facts.length ? `<dl>${facts.join("")}</dl>` : ""}`;
       if (readable(app) && !app.refused) {
         const open = el("a", { class: "gv-open", href: app.app.url, "data-key": "open" });
-        open.textContent = `Open ${app.app.name}`;
+        open.textContent = `Open ${nameOf(app)}`;
         detail.append(open);
       }
       const counts = Object.entries(app.facts?.counts ?? {}).filter(([, n]) => n > 0);
@@ -579,7 +631,7 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
     const ul = el("ul");
     for (const one of apps) {
       const li = el("li");
-      li.append(row(`detail-app:${one.app.address}`, `<span class="t">${esc(one.app.name)}</span><span class="n">${readable(one) ? recordsIn(one).toLocaleString("en-US") : "cannot be read"}</span>`, () => choose({ space: one.app.space, app: one.app.address }, { focus: "detail" })));
+      li.append(row(`detail-app:${one.app.address}`, `<span class="t">${esc(nameOf(one))}</span><span class="n">${readable(one) ? recordsIn(one).toLocaleString("en-US") : "cannot be read"}</span>`, () => choose({ space: one.app.space, app: one.app.address }, { focus: "detail" })));
       ul.append(li);
     }
     detail.append(heading("Apps"), ul);
@@ -634,7 +686,7 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
   /* ── the space, when it can be drawn ──────────────────────────────── */
 
   const host: SpaceHost = {
-    view: () => ({ layout: layout!, description: description!, chosen, matches: matches(), hits: new Map((search?.groups ?? []).map((group) => [group.app.address, group.hits])), clouds }),
+    view: () => ({ layout: layout!, description: description!, chosen, matches: matches(), hits: new Map((search?.groups ?? []).map((group) => [group.app.address, group.hits])), clouds, names: names() }),
     choose: (next) => choose(next, { focus: "keep" }),
     open: (url) => go(url),
     ask: (address) => askCloud(address),

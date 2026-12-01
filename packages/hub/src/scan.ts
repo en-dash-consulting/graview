@@ -5,7 +5,7 @@ import { homedir, tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, normalize, relative, resolve, sep } from "node:path";
 import { parseAddress, type AppAddress } from "./address.js";
 import { gitFacts } from "./checkout.js";
-import { addressOfPath, folderAddress, sharesHistory, type Registry } from "./registry.js";
+import { addressOfPath, folderAddress, folderNameOf, sharesHistory, type Registry } from "./registry.js";
 import type { FolderLook, FoundCheckout, ScanEvent } from "./runtime/manage.js";
 
 /*
@@ -304,6 +304,7 @@ function lookAt(path: string, options: LookOptions): FolderLook | { readonly ref
     declared,
     ...(space !== undefined ? { space } : {}),
     ...(found.name !== undefined ? { name: found.name } : {}),
+    folder: folderNameOf(path),
     built: found.built,
     ...(registered ? { registered } : {}),
     ...(beside ? { beside } : {}),

@@ -24,6 +24,10 @@
  *   with reduced motion, a choice arrives without a glide;
  *   with WebGL off, the index, find and every panel work from the keyboard,
  *   and three is never loaded;
+ *   the switch shows every app by its project's folder and back, in the
+ *   index, the breadcrumb, the detail and "Apps on this machine", from the
+ *   keyboard, remembered after a reload, with no address changed (Graview
+ *   HQ feature:f-hub-names-by-package-or-folder);
  *   "Apps on this machine" (Graview HQ feature:f-hub-manages-its-apps),
  *   from the keyboard at a desk and by pointer on a phone: a folder is
  *   looked at before it is added and lands at the address it said, in the
@@ -372,6 +376,100 @@ try {
           } else claim("withReducedMotionAClickArrivesWithoutAGlide", where, { said: "WebGL answered, but the page drew nothing.", ok: false });
           await still.close();
         } else claim("withReducedMotionAClickArrivesWithoutAGlide", where, { said: "This engine drew no WebGL here.", drawn: false, ok: engine !== "chromium" });
+
+        /* ---- the switch: every app by its folder and back, from the keyboard, remembered across a reload, no address changed (on a phone, without WebGL) */
+        {
+          const named = await browser.newContext({ viewport, colorScheme: "dark" });
+          if (width === "phone") await named.addInitScript(NO_WEBGL);
+          const { page } = await openHub(named, `${where} by folder`);
+          const before = registered();
+          const shownNames = () =>
+            page.evaluate(() => ({
+              switched: document.querySelector("[data-testid='by-folder']")?.getAttribute("aria-checked") ?? null,
+              rows: Object.fromEntries([...document.querySelectorAll(".gv-listed [data-key^='app:']")].map((row) => [row.dataset.key.slice(4), row.querySelector(".t")?.textContent ?? null])),
+              managed: Object.fromEntries([...document.querySelectorAll("[data-testid='managed'] .gv-managed-app")].map((one) => [one.dataset.address, { name: one.querySelector(".gv-managed-name .t")?.textContent ?? null, address: one.querySelector(".gv-managed-name code")?.textContent ?? null }])),
+              crumbs: [...document.querySelectorAll(".gv-crumbs button")].map((one) => one.textContent),
+              remembered: (() => {
+                try {
+                  return localStorage.getItem("graverse:names");
+                } catch {
+                  return "unreadable";
+                }
+              })(),
+            }));
+          // From the find box ("/"), the switch is the next stop: a browser that tabs on from the last press never wanders the panel for it.
+          const pressSwitch = async () => {
+            await page.evaluate(() => document.activeElement?.blur());
+            await page.keyboard.press("/");
+            const reached = await tabTo(page, "by-folder", 6);
+            await page.keyboard.press("Enter");
+            return reached;
+          };
+          const openManaged = async () => {
+            await page.locator("[data-key='manage-toggle']").click();
+            await page.waitForSelector("[data-testid='managed'] .gv-managed-app", { timeout: 15_000 });
+          };
+          const FOLDERS = { "@club/roster": "roster", "@club/fixtures": "fixtures", "@home/kitchen": "kitchen-table" };
+          const byFolders = (seen) => ADDRESSES.every((address) => seen.rows[address] === FOLDERS[address] && seen.managed[address]?.name === FOLDERS[address] && seen.managed[address]?.address === address);
+          const byNames = (seen) => ADDRESSES.every((address) => seen.rows[address] === NAMES[address] && seen.managed[address]?.name === NAMES[address] && seen.managed[address]?.address === address);
+          await openManaged();
+          const atFirst = await shownNames();
+          const reachedOn = await pressSwitch();
+          await page.waitForFunction(() => document.querySelector(".gv")?.dataset.names === "folder", null, { timeout: 10_000 });
+          const onFolders = await shownNames();
+          const keyAfter = await focusedKey(page);
+          await shoot(page, `${engine}-${width}-by-folder`);
+          // Remembered on this machine: the page opened again still shows folders.
+          await page.reload({ waitUntil: "load" });
+          await page.waitForFunction(() => document.querySelector(".gv")?.dataset.graverse === "ready", null, { timeout: 30_000 });
+          await openManaged();
+          await page.locator(".gv-listed [data-key='app:@home/kitchen']").click();
+          await page.waitForSelector(".gv-detail:not([hidden]) h2", { timeout: 15_000 });
+          const reloaded = await shownNames();
+          const heading = await page.locator(".gv-detail h2").textContent();
+          await page.keyboard.press("Escape");
+          await page.keyboard.press("Escape");
+          const reachedOff = await pressSwitch();
+          await page.waitForFunction(() => document.querySelector(".gv")?.dataset.names === "name", null, { timeout: 10_000 });
+          const offAgain = await shownNames();
+          await page.reload({ waitUntil: "load" });
+          await page.waitForFunction(() => document.querySelector(".gv")?.dataset.graverse === "ready", null, { timeout: 30_000 });
+          await openManaged();
+          const offReloaded = await shownNames();
+          const after = registered();
+          claim("theSwitchShowsEveryAppByItsFolderAndBackFromTheKeyboardRememberedAfterAReloadAndNoAddressChanges", where, {
+            webgl: width === "phone" ? "off" : "on",
+            atFirst,
+            reachedOn,
+            onFolders,
+            keyAfter,
+            reloaded,
+            heading,
+            offAgain,
+            offReloaded,
+            addresses: { before: Object.keys(before), after: Object.keys(after) },
+            ok:
+              atFirst.switched === "false" &&
+              byNames(atFirst) &&
+              reachedOn === "by-folder" &&
+              onFolders.switched === "true" &&
+              byFolders(onFolders) &&
+              onFolders.remembered === "folder" &&
+              keyAfter === "by-folder" &&
+              reloaded.switched === "true" &&
+              byFolders(reloaded) &&
+              heading === "kitchen-table" &&
+              reloaded.crumbs.includes("kitchen-table") &&
+              reachedOff === "by-folder" &&
+              offAgain.switched === "false" &&
+              byNames(offAgain) &&
+              offReloaded.switched === "false" &&
+              byNames(offReloaded) &&
+              offReloaded.remembered === null &&
+              JSON.stringify(after) === JSON.stringify(before),
+          });
+          await named.close();
+        }
 
         /* ---- WebGL off: the index, find and every panel from the keyboard, and three never loaded */
         {
