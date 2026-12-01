@@ -1,4 +1,4 @@
-import { excerpt, labelOf, recordPath, roomsOfSchema, type AnySchema, type Principal, type Store } from "@graview/core";
+import { excerpt, labelOf, recordPath, roomsOn, type AnySchema, type Principal, type Store } from "@graview/core";
 import { mentionablesOf, mentionsIn, messagesIn, roomsOf, unreadFor, mayReadRoom } from "@graview/core/rooms";
 
 /*
@@ -21,7 +21,8 @@ export interface RoomNotice {
 }
 
 export function roomNotices(store: Store<AnySchema>, principal: Principal, readUpTo: Readonly<Record<string, string>>): readonly RoomNotice[] {
-  const declared = roomsOfSchema(store.schema);
+  // Nothing on the bell where the host turned chat off (Graview HQ feature:f-host-turns-chat-off).
+  const declared = roomsOn(store);
   if (!declared) return [];
   const rooms = roomsOf({ rooms: declared }).filter((room) => mayReadRoom(room, principal.roles));
   const graph = store.graph as never;

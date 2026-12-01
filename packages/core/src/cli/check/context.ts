@@ -52,6 +52,8 @@ export interface CheckContext<S extends AnySchema> {
   readonly invariants: ReadonlyMap<string, NonNullable<GraviewApp<S>["invariants"]>[number]>;
   /** The host's views, when it says them (`CheckOptions.views`): what `view:<name>` in the arrangement may name. */
   readonly views?: readonly HostView[];
+  /** What the app already holds, when the host says it (`CheckOptions.held`). */
+  readonly held?: { nodesOfKind(kind: string): readonly unknown[] };
   add(finding: Finding): void;
 }
 

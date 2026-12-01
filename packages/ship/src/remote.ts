@@ -85,6 +85,8 @@ export interface RemoteState {
   readonly migrated?: readonly string[];
   /** Which modules the server has on (FR-12); absent from a server before it. */
   readonly enabledModules?: readonly string[];
+  /** False where the server's host turned chat off (Graview HQ feature:f-host-turns-chat-off); absent, on. */
+  readonly chat?: false;
   /** Where the server's log begins, when it was compacted (FR-23). */
   readonly horizon?: number;
   /** The stops standing that this log may not hold, as this seat may be told (`servedStops`); absent where there are none, or from a server before them. */
@@ -680,6 +682,8 @@ async function opening<S extends AnySchema>(
     ...(app.policy ? { policy: app.policy } : {}), ...(app.publishing ? { publishing: app.publishing } : {}), ...(app.tidying ? { tidying: app.tidying } : {}),
     ...(app.modules ? { modules: app.modules } : {}),
     ...(enabledModules ? { enabledModules } : {}),
+    // Chat as the server has it (Graview HQ feature:f-host-turns-chat-off): off there, off here, so the page offers nothing the server refuses.
+    ...(state.chat === false ? { chat: false } : {}),
     ...(app.intelligence ? { intelligence: app.intelligence } : {}),
     // The app's day, as the server's store reads it (Roadmap f-app-time-zone): the browser and the server agree on today().
     ...(app.brand?.timeZone ? { timeZone: app.brand.timeZone } : {}),

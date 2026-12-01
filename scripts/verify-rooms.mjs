@@ -21,6 +21,11 @@
  * something is said about has a count on its building at Nearby and on the
  * Map that opens its thread.
  *
+ * And (Graview HQ feature:f-host-turns-chat-off): opened with chat off,
+ * the same store routes no room and no Conversations, draws no thread, no
+ * talk on the city and nothing on the bell, offers no message act, and
+ * keeps what was said; the host's own support chat is still offered.
+ *
  *   node scripts/verify-rooms.mjs [--engine=chromium|webkit|firefox] [--quick]
  *
  * Writes docs/rooms.json; with ROOMS_SHOTS=<dir>, photographs into it.
@@ -510,6 +515,79 @@ try {
       closed,
       back,
       ok: focusedField && /later|while/i.test(later ?? "") && sent?.length === 1 && context.app === "todo" && context.place === "/tasks/t-book" && context.record?.id === "t-book" && context.person?.id === "user-sam" && context.roles?.includes("member") && /^\d+\.\d+\.\d+/.test(context.version ?? "") && reply && !panelOverflows && panel !== null && panel.x >= 0 && panel.x + panel.width <= viewport.width + 1 && closed && !back.body,
+    };
+    await page.close();
+  }
+
+  /* --------------------------- with chat off, nothing of chat is drawn or routed */
+  // Graview HQ feature:f-host-turns-chat-off: the host opens the store with chat off (`?chat=off` is Things' `chat: false`).
+  reach("withChatOffNothingOfChatIsDrawnOrRouted");
+  {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    page.on("pageerror", (error) => errors.push(`chat off: ${error.message}`));
+    await page.addInitScript(SUPPORT);
+    await page.addInitScript(() => {
+      const watch = (window.__graviewWatch ??= {});
+      const handed = watch.store;
+      watch.store = (store) => {
+        handed?.(store);
+        (window.__chatStores ??= []).push(store);
+      };
+    });
+    // First with chat on: Nora says something in the room and about the van, kept in this browser.
+    await page.goto(`${at("todo")}/tasks/t-book?${DAY}&fresh=1&as=user-sam`, { waitUntil: "load", timeout: 90_000 });
+    await ready(page);
+    await page.evaluate(() => {
+      const store = window.__chatStores.findLast((one) => one.schema.kinds.includes("message"));
+      const nora = { kind: "human", id: "user-nora", name: "Nora", roles: ["member"] };
+      store.apply({ name: "post-message", args: { room: "household", body: "Bins go out tonight." } }, { author: nora });
+      store.apply({ name: "post-message", args: { room: "task-talk", about: "t-book", body: "Saturday works for the van." } }, { author: nora });
+    });
+    const threadWhileOn = await said(page, "Saturday works for the van.", '[data-testid="record-thread"]');
+    await page.waitForTimeout(1500);
+    // Then the same store, opened with chat off.
+    const offAt = (path) => `${at("todo")}${path}?${DAY}&remember=1&chat=off&as=user-sam`;
+    await page.goto(offAt("/tasks/t-book"), { waitUntil: "load", timeout: 90_000 });
+    await ready(page);
+    await page.waitForTimeout(1200);
+    const store = await page.evaluate(() => {
+      const one = window.__chatStores.findLast((kept) => kept.schema.kinds.includes("message"));
+      return { held: one.graph.nodesOfKind("message").length, acts: one.allMutations().map((act) => act.name).filter((name) => /-message$/.test(name)), off: one.chat === false };
+    });
+    const record = await page.evaluate(() => ({ thread: document.querySelector('[data-testid="record-thread"]') !== null, said: document.body.textContent?.includes("Saturday works for the van.") ?? false, named: document.body.textContent?.includes("Book") ?? false }));
+    await shot(page, "chat-off-record");
+    // The person's menu: no Conversations, no room; the host's own support chat, which it gave, still there.
+    await page.click('[data-testid="profile-button"]');
+    const support = await page.getByRole("button", { name: "Chat with Things support" }).or(page.getByRole("link", { name: "Chat with Things support" })).first().waitFor({ state: "visible", timeout: 10_000 }).then(() => true, () => false);
+    const menu = await page.evaluate(() => [...document.querySelectorAll('[data-testid="host-action"]')].map((one) => one.textContent?.replace(/\s+/g, " ").trim() ?? ""));
+    const menuTalk = menu.filter((one) => /^Conversations$|^Talk in /.test(one));
+    // The menu was read: the support row is among its rows.
+    const menuRead = menu.some((one) => /Chat with Things support/.test(one));
+    await page.keyboard.press("Escape");
+    const bellNotices = (await notices(page)).filter((one) => /Household|Comments|Nora/.test(one));
+    // No talk on the city: no count on the van's building at Nearby.
+    await toLevel(page, 1);
+    const badges = await page.locator("[data-graview-talk]").count();
+    // Not routed: Conversations and the room are no pages here.
+    await page.goto(offAt("/~conversations"), { waitUntil: "load", timeout: 90_000 });
+    await ready(page);
+    const conversations = await page.evaluate(() => ({ page: document.querySelector('[data-testid="conversations-page"]') !== null, said: /Saturday works for the van|Bins go out tonight/.test(document.body.textContent ?? "") }));
+    await page.goto(offAt("/~rooms/household"), { waitUntil: "load", timeout: 90_000 });
+    await ready(page);
+    const room = await page.evaluate(() => ({ page: document.querySelector('[data-testid="room-page"]') !== null, said: document.body.textContent?.includes("Bins go out tonight.") ?? false }));
+    await shot(page, "chat-off-room");
+    report.checks.withChatOffNothingOfChatIsDrawnOrRouted = {
+      threadWhileOn,
+      store,
+      record,
+      support,
+      menuTalk,
+      menuRead,
+      bellNotices,
+      badges,
+      conversations,
+      room,
+      ok: threadWhileOn && store.held === 2 && store.off && store.acts.length === 0 && !record.thread && !record.said && record.named && support && menuRead && menuTalk.length === 0 && bellNotices.length === 0 && badges === 0 && !conversations.page && !conversations.said && !room.page && !room.said,
     };
     await page.close();
   }

@@ -93,6 +93,14 @@ export interface CheckOptions {
    * unsaid, yes. A document's compile judges its own document and says no here.
    */
   readonly design?: boolean;
+  /**
+   * WHAT THE APP ALREADY HOLDS, where the declaration is a change to one
+   * that has records (its store's graph): what a declaration that would
+   * take over records the framework keeps is judged by. A kind of the
+   * app's own named `message` over the conversations with the AI it keeps
+   * is then an error (`ai-room-kind-taken`), not a warning.
+   */
+  readonly held?: { nodesOfKind(kind: string): readonly unknown[] };
 }
 
 /**
@@ -115,7 +123,7 @@ export function checkApp<S extends AnySchema>(given: GraviewApp<S>, options: Che
   if (app !== given && document && !documentOf(app)) rememberDocument(app, document);
   const findings: Finding[] = [];
   const add = (f: Finding) => findings.push(f);
-  const ctx: CheckContext<S> = checkContextOf(app, add, options.views);
+  const ctx: CheckContext<S> = { ...checkContextOf(app, add, options.views), ...(options.held ? { held: options.held } : {}) };
 
   // The address the app claims first (FR-243): who the app says it is, before what it holds.
   checkAddress(ctx);

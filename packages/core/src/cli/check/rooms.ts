@@ -1,4 +1,5 @@
 import { appRoomFindings } from "../../rooms/findings.js";
+import { keptTalkIn } from "../../rooms/held.js";
 import { documentOf } from "../../document/to-document.js";
 import type { AnySchema } from "../../schema/schema.js";
 import type { CheckContext } from "./context.js";
@@ -12,7 +13,7 @@ import type { CheckContext } from "./context.js";
 export function checkRooms<S extends AnySchema>(ctx: CheckContext<S>): void {
   const { app, add } = ctx;
   if (documentOf(app)) return;
-  for (const finding of appRoomFindings(app as never)) {
+  for (const finding of appRoomFindings(app as never, keptTalkIn(ctx.held))) {
     add({
       severity: finding.severity,
       code: finding.code,

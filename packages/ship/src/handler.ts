@@ -367,6 +367,14 @@ export interface AdapterStoreHandlerOptions<S extends AnySchema> extends Handler
    */
   readonly enabledModules?: readonly string[];
   /**
+   * CHAT, AS THIS HOST SAYS (Graview HQ feature:f-host-turns-chat-off),
+   * handed to the store it opens: `false` refuses the acts of the app's
+   * rooms (`post-message`, `edit-message`, `remove-message`). A page over
+   * it is opened with chat off too (`openRemote`'s `storeOptions`, or
+   * `chat: false` on the embed), so it draws none. Unsaid, on.
+   */
+  readonly chat?: boolean;
+  /**
    * WHAT THIS HOST SAYS OF VOTES (Roadmap f-votes-shared-seat), handed to
    * the store it opens: a vote on a suggestion from a seat `seatOf` marks
    * `shared` (every signed-out visitor as one) or a `visitor` is refused,
@@ -576,10 +584,12 @@ export async function createStoreHandler<S extends AnySchema>(options: StoreHand
       ...(options.seed ? { seed: options.seed } : {}),
       ...(options.enabledModules ? { enabledModules: options.enabledModules } : {}),
       // What the handler's store lands itself is in a batch no client could have named first.
-      storeOptions: { batchIds: serverBatchIds(), ...(options.votes ? { votes: options.votes } : {}) },
+      storeOptions: { batchIds: serverBatchIds(), ...(options.votes ? { votes: options.votes } : {}), ...(options.chat === false ? { chat: false } : {}) },
     });
   let opened = (await opening(options.app)) as OpenedStore<AnySchema>;
-  const { adapter, seed: _seed, scope: _scope, enabledModules: _modules, votes: _votes, ...rest } = options;
+  // The declaration the open store is on: what it is opened on again when a new one will not open.
+  let openedOn: GraviewApp<AnySchema> = options.app as GraviewApp<AnySchema>;
+  const { adapter, seed: _seed, scope: _scope, enabledModules: _modules, votes: _votes, chat: _chat, ...rest } = options;
   const { handler, swap } = storeHandler({
     ...rest,
     store: opened.store as unknown as Store<S>,
@@ -613,7 +623,14 @@ export async function createStoreHandler<S extends AnySchema>(options: StoreHand
         if (change.store) return { store: change.store, ...(change.flush ? { flush: change.flush } : {}), migrated: change.migrated ?? [] };
         await opened.flush();
         opened.close();
-        opened = await opening(change.app);
+        try {
+          opened = await opening(change.app);
+          openedOn = change.app as GraviewApp<AnySchema>;
+        } catch (refused) {
+          // A declaration the stored graph will not open on (an app's own message kind over its kept conversations, say) leaves the store on the one it had.
+          opened = await opening(openedOn);
+          throw refused;
+        }
         return { store: opened.store, flush: () => opened.flush(), migrated: opened.migrated.map((op) => op.intent) };
       });
     },

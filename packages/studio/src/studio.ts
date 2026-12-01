@@ -127,6 +127,14 @@ export interface StudioOptions {
    * policy for the signed-in seat's, says the document here.
    */
   readonly document?: GraviewDocument;
+  /**
+   * WHAT THE APP ALREADY HOLDS: its store's graph, where the studio edits
+   * an app that has records. Every change is judged with it (`held` on
+   * `checkApp` and `compileDocument`), so a change the records would not
+   * survive is refused before Apply, not when the store next opens
+   * (`ai-room-kind-taken`, Graview HQ feature:f-host-turns-chat-off).
+   */
+  readonly held?: { nodesOfKind(kind: string): readonly unknown[] };
 }
 
 /**
@@ -178,16 +186,17 @@ export function createStudio<S extends AnySchema>(base: GraviewApp<S>, options: 
    * A change no edit can say has no document to compile: it is judged as
    * the studio's reading, as a TypeScript app is.
    */
+  const holding = options.held ? { held: options.held } : {};
   const judge = (graph: GraphSnapshot): { readonly check: CheckResult; readonly compiled?: CompiledDocument | RefusedDocument; readonly said?: EditOutcome } => {
     if (opened) {
       const said = documentAfter(opened, documentEdits(opened, seed, graph));
       if (said.ok) {
-        const compiled = compileDocument(said.document);
+        const compiled = compileDocument(said.document, holding);
         return { check: verdictOf(base.name, compiled.findings), compiled, said };
       }
-      return { check: checkApp(graphToDeclaration(graph, { base: base, name: base.name })), said };
+      return { check: checkApp(graphToDeclaration(graph, { base: base, name: base.name }), holding), said };
     }
-    return { check: checkApp(graphToDeclaration(graph, { base: base, name: base.name })) };
+    return { check: checkApp(graphToDeclaration(graph, { base: base, name: base.name }), holding) };
   };
   let proposed = 0;
   return {
