@@ -52,10 +52,10 @@ describe("the one face laid out under a host's strip", () => {
     const cut = belowTheStrip(HOST).clipPath!;
     // A shape in the layer's own corner, which is the window's: from the strip's foot down, as wide as anything.
     expect(cut).toMatch(/^polygon\(/);
-    const corners = [...cut.matchAll(/(-?\d+)px (-?\d+)px/g)].map((m) => [Number(m[1]), Number(m[2])]);
-    expect(Math.min(...corners.map(([, y]) => y))).toBe(HOST);
-    expect(Math.min(...corners.map(([x]) => x))).toBeLessThan(-10_000);
-    expect(Math.max(...corners.map(([x]) => x))).toBeGreaterThan(10_000);
+    const corners = [...cut.matchAll(/(-?\d+)px (-?\d+)px/g)].map((m) => ({ x: Number(m[1]), y: Number(m[2]) }));
+    expect(Math.min(...corners.map(({ y }) => y))).toBe(HOST);
+    expect(Math.min(...corners.map(({ x }) => x))).toBeLessThan(-10_000);
+    expect(Math.max(...corners.map(({ x }) => x))).toBeGreaterThan(10_000);
   });
 
   for (const [name, window] of [["a desk", desk], ["a phone", phone]] as const) {
