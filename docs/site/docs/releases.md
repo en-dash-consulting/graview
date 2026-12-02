@@ -4,6 +4,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.2.22`](https://graview.dev/docs/releases.html#v0-2-22)
 - [`0.2.21`](https://graview.dev/docs/releases.html#v0-2-21)
 - [`0.2.20`](https://graview.dev/docs/releases.html#v0-2-20)
 - [`0.2.19`](https://graview.dev/docs/releases.html#v0-2-19)
@@ -98,9 +99,24 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
+## 0.2.22
+
+Published December 2, 2026 · the current version
+
+A host can make room above the one face's bar, banners stand under it, and an app's first home leads with what its people do there instead of a row of zeros.
+
+- **Room above the bar.** A host that keeps a strip at the window's top, such as an announcement, says how tall it stands with `hostTop` on `mount`, `<Embed>` and `@graview/embed/pages`, or with `--graview-host-top`. The bar stands under the strip, and the page, its panel, the boards, the level control and the Map are laid out in the height left. `graview preview` takes `?graview-host-top=48` to try it.
+- **Banners under the bar.** A banner notice on the one face now stands under its bar instead of over it.
+- **A first home that leads with its jobs.** A composed home opens with the first thing its people come to do, never "0 … and 0 …". Its headline counts at most three kinds, and an app with nothing in it opens on what to add first.
+- **The local hub names apps by their project.** An app that declares no address is named by its package, or by its project's folder rather than `app` or `src`. A switch on the Graverse page shows every app by its folder instead.
+
+**Before you upgrade:** Breaks: a composed home changes shape. `homeFromDeclaration` and `composeDesign` now propose a home whose first blocks are `when` conditions each showing a headline, its lists carry no `empty`, and `MOST_COUNTED` is 3 (from 5). A design proposed before this keeps its home until it is composed again. The built-in home of an empty installation no longer draws its jobs, gallery or row of kinds (`data-testid` `jobs`, `after-the-jobs` and `kinds`). A banner on the one face moves below the bar. `graview hub add` gives a different address to some apps that declare none (below a generic folder, or a folder called `graview`); apps already registered keep theirs. A hosted page carries 0.1 KB more up front. Gains, all additive: `FrameOptions.hostTop` and `--graview-host-top`; `MOST_HOME_JOBS` on `@graview/core/compose`; `folder` on `GET /hub/apps`, `/hub/look`, `/hub/scan` and a local app's `host` in `/universe/describe`; `folderNameOf` and `COLLECTION_FOLDERS` on `@graview/hub`; `byFolder` and `redraw` on `@graview/graverse`. The declaration, check finding codes, ops, primitives, stored formats, the wire otherwise, and derived tool names and input schemas are unchanged. What Graview Cloud does: pass `hostTop` as its announcement strip comes and goes, without also pushing the embed down; to bring an app composed before this up to date, propose `composeDesign` again on its document with the composed home removed, or leave it: its home still draws.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.2.22) · [The full changelog for 0.2.22](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0222)
+
 ## 0.2.21
 
-Published December 1, 2026 · the current version
+Published December 1, 2026
 
 Talk to the app: a message says what it is and names the records it touches, which light up on the Map; and a long list opens at once and lets a person pick records without waiting.
 
