@@ -1,6 +1,8 @@
 schema: "rex/v2"
 items:
   "f37f4db6-ca34-4294-a12a-814df0538635":
-    status: "in_progress"
+    status: "completed"
     startedAt: "2026-12-02T07:20:00.000Z"
-    lastModified: "2026-12-02T07:15:00.000Z"
+    completedAt: "2026-12-02T17:30:00.000Z"
+    lastModified: "2026-12-02T17:30:00.000Z"
+    resolutionDetail: "Shipped in 0.2.23: seedbed, rota and the discography open on the one face at `/`, the Scene kept at `/scene/` for the harnesses, and seedbed chapter 9 is \"A page for every plot\" (#769, batch #770)."
