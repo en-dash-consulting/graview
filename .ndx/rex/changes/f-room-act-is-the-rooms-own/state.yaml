@@ -1,6 +1,8 @@
 schema: "rex/v2"
 items:
   "7280f537-f46e-44d9-9958-b8f2a1b3a79f":
-    status: "in_progress"
+    status: "completed"
     startedAt: "2026-12-02T07:20:00.000Z"
-    lastModified: "2026-12-02T07:15:00.000Z"
+    completedAt: "2026-12-02T17:30:00.000Z"
+    lastModified: "2026-12-02T17:30:00.000Z"
+    resolutionDetail: "Shipped in 0.2.23: `isRoomAct` takes the act and judges it by its kind, so with chat off an app whose own `message` kind shares the framework names keeps its own acts and only the framework room acts are taken away (#767, batch #770)."
