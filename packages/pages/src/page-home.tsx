@@ -7,7 +7,7 @@ import { ViewBoundary } from "@graview/react/drawing";
 import { kindMap } from "./facts.js";
 import { pluralSlug } from "./registry.js";
 import { type PageContext, useStoreTick } from "./page-context.js";
-import { drawnInTheGallery, Gallery } from "./page-places.js";
+import { drawnInTheGallery, Gallery, pictureHolds, type GalleryEntry } from "./page-places.js";
 import { answeredJobs, JobsOnTheHome } from "./page-jobs.js";
 import {
   KindMark,
@@ -121,6 +121,14 @@ export function DefaultHomePage<S extends AnySchema>({ context }: { context: Pag
       .filter((node) => isCurrent(store.schema.tryDefinition(kind), node)),
   }));
   const present = counted.filter((entry) => entry.members.length > 0);
+  /*
+   * THE SEAT'S OWN RECORD IS NOT SOMETHING HERE (Roadmap f-built-in-home-few-records-no-zeros). A
+   * member who sees only themselves — the graph holding records their seat may not see — is shown the
+   * way in, an act they may take, never a home of blocks whose beginning names one they may not.
+   */
+  const me = principal ? store.personOf(principal) : undefined;
+  const others = (members: readonly { readonly id: string }[]) => members.some((node) => node.id !== me);
+  const onlyMe = !counted.some((entry) => others(entry.members));
   // An empty installation says where to begin, in the act's own words.
   // The beginning it names is one THIS seat may take.
   const beginning = counted
@@ -135,8 +143,9 @@ export function DefaultHomePage<S extends AnySchema>({ context }: { context: Pag
         ),
     }))
     .find((candidate) => candidate.creator !== undefined);
+  const beginsHere = onlyMe && beginning !== undefined;
   const summary =
-    present.length === 0
+    present.length === 0 || beginsHere
       ? "Nothing here yet."
       : `${present
           // Each kind counted as every face counts it, in the page's locale (W-198): "7,540 inspections".
@@ -153,7 +162,8 @@ export function DefaultHomePage<S extends AnySchema>({ context }: { context: Pag
   const homeName = context.views?.homes?.().at(-1)?.name;
   const hostsHome = homeName !== undefined;
   const HomeView = (builtIn && hostsHome) || fellBack ? undefined : (given as ComponentType<ViewProps<S>> | undefined);
-  const anything = (store.schema.kinds as readonly string[]).some((kind) => store.graph.nodesOfKind(kind as never).length > 0);
+  // Anything this seat may open, from a list it is drawn: not a kind kept from it, and not its own record alone.
+  const anything = liveKinds(store, principal).some((kind) => others(store.graph.nodesOfKind(kind as never)));
   if (HomeView && anything) {
     /*
      * A HOME OF ITS OWN MARKS ITS OWN RECORDS (Roadmap f-problems-in-context).
@@ -207,14 +217,22 @@ export function DefaultHomePage<S extends AnySchema>({ context }: { context: Pag
   const answered = answeredJobs(context);
   const leads = answered.some((one) => one.count > 0);
   /*
+   * A FEW RECORDS SAY ONLY WHAT IS HERE (Roadmap f-built-in-home-few-records-no-zeros): once
+   * anything is, the home stands nothing with nothing in it, as the composed home stands none — no job
+   * with nothing waiting ("No designs right now."), no picture of a kind with none, no chip saying
+   * "none yet". The bar still opens every list.
+   */
+  const pictured = present.length > 0 ? (entry: GalleryEntry) => pictureHolds(context, entry) : undefined;
+  const waiting = present.length > 0 ? answered.filter((one) => one.count > 0) : answered;
+  const chips = present.length > 0 ? present : counted;
+  /*
    * THE PROBLEMS OF WHAT THE HOME DRAWS (Roadmap f-problems-in-context): a
    * rule broken on a record its pictures or its jobs show. One broken on a
    * record the home leaves off is the bar's count's, which opens the whole
    * list; the home says nothing of it, and does not say all rules hold.
    */
-  const drawn = new Set([...drawnInTheGallery(context), ...answered.flatMap((one) => one.ids)]);
+  const drawn = new Set([...drawnInTheGallery(context), ...waiting.flatMap((one) => one.ids)]);
   const here = violations.filter((violation) => violation.nodeIds.some((id) => drawn.has(id)));
-  const beginsHere = present.length === 0 && beginning !== undefined;
   // Said under the headline when there is a beginning, a problem here, or nothing broken anywhere and no job leads.
   const standingCard = beginsHere || here.length > 0 || (violations.length === 0 && !leads);
 
@@ -224,9 +242,9 @@ export function DefaultHomePage<S extends AnySchema>({ context }: { context: Pag
         {/* The app is named once, on the bar (FR-131); the line under its name is said here, where it is about the app. */}
         {brand?.subtitle && brand.subtitleDrawn !== false ? <p style={{ ...quiet, margin: 0 }} data-testid="app-subtitle">{brand.subtitle}</p> : null}
         {/* THE NUMBERS ARE THE HEADLINE: what is here, said once, as big as the page says anything. */}
-        {leads ? null : <PageTitle context={context} data-testid="standing">{summary}</PageTitle>}
+        {leads && !beginsHere ? null : <PageTitle context={context} data-testid="standing">{summary}</PageTitle>}
         {standingCard ? <p style={{ ...lede, display: "grid", gap: 4 }} data-testid="standing-card">
-          {present.length === 0 && beginning ? (
+          {beginsHere && beginning ? (
             <span>
               Begin with “{beginning.creator?.title ?? beginning.creator?.name}”, under{" "}
               <Link to={`/${pluralSlug(store.schema, beginning.entry.kind)}`} style={link}>
@@ -244,9 +262,9 @@ export function DefaultHomePage<S extends AnySchema>({ context }: { context: Pag
        * job with "No designs right now.", no picture of nothing, no row of "none yet" — what to add first,
        * and where. The bar still opens every list.
        */}
-      {beginsHere ? null : answered.length > 0 ? (
+      {beginsHere ? null : waiting.length > 0 ? (
         <>
-          <JobsOnTheHome context={context} answered={answered} />
+          <JobsOnTheHome context={context} answered={waiting} />
           {/* What the app holds, after what its people came to do: the standing in a line, the pictures smaller. */}
           <section style={{ display: "grid", gap: 20 }} data-testid="after-the-jobs">
             {leads ? (
@@ -255,11 +273,11 @@ export function DefaultHomePage<S extends AnySchema>({ context }: { context: Pag
                 {violations.length === 0 ? " All rules hold." : ""}
               </p>
             ) : null}
-            <Gallery context={context} small />
+            <Gallery context={context} small {...(pictured ? { only: pictured } : {})} />
           </section>
         </>
       ) : (
-        <Gallery context={context} />
+        <Gallery context={context} {...(pictured ? { only: pictured } : {})} />
       )}
 
       {/* THE KINDS, AS ONE ROW OF COUNTS: each the way into its list; the rest of what a kind is, is said there. */}
@@ -273,7 +291,7 @@ export function DefaultHomePage<S extends AnySchema>({ context }: { context: Pag
           ) : null}
         </div>
         <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexWrap: "wrap", gap: "8px 10px" }}>
-          {counted.map(({ kind, members }) => (
+          {chips.map(({ kind, members }) => (
             <li key={kind} style={{ maxWidth: "100%" }}>
               <Link
                 to={`/${pluralSlug(store.schema, kind)}`}

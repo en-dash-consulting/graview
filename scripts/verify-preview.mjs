@@ -55,7 +55,7 @@ import { admit, keyedFetch as fetch, scrub } from "./lib/serve-key.mjs";
 import { at, portFor } from "./lib/ports.mjs";
 import { vacant } from "./lib/serve.mjs";
 import { faceShown } from "./lib/bar.mjs";
-import { ADDED, composedStudio, NOTHING_SAID, readHome, ZERO_COUNT } from "./lib/first-home.mjs";
+import { ADDED, composedStudio, NOTHING_SAID, readHome, STUDIO, ZERO_COUNT } from "./lib/first-home.mjs";
 import { seatHeaders } from "../packages/ship/dist/index.js";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -753,12 +753,18 @@ try {
    * 1280. Its home never says a count of nothing ("0 skills", "zero", "none yet") nor stands a section with nothing in it
    * ("Nothing right now.", "No … ahead.", a title over no records); with nothing in it, it says what to add first,
    * named from the declaration; and once its job has a record waiting, the job's question is the page's heading.
+   *
+   * And the same studio as written, with no composed home (Roadmap f-built-in-home-few-records-no-zeros): the built-in
+   * home a TypeScript app, or a document whose owner never took the composer's home, is drawn. With one to three
+   * records it draws no "none yet" chip, no job with nothing waiting and no picture of a kind with nothing in it.
    */
-  {
+  const homes = { composed: await composedStudio(repoRoot), "built-in": STUDIO };
+  const seenOf = {};
+  for (const [which, studio] of Object.entries(homes)) {
     const dir = mkdtempSync(join(tmpdir(), "graview-first-home-"));
     const file = join(dir, "studio.gdd.json");
     const seedFile = join(dir, "studio.seed.json");
-    writeFileSync(file, JSON.stringify(await composedStudio(repoRoot)));
+    writeFileSync(file, JSON.stringify(studio));
     writeFileSync(seedFile, JSON.stringify({ nodes: [], edges: [] }));
     await vacant(portFor("preview-first-home"));
     const homeServer = spawn(process.execPath, [CLI, "preview", file, "--seed", seedFile, "--port", String(portFor("preview-first-home"))], { cwd: repoRoot, stdio: ["ignore", "pipe", "pipe"] });
@@ -767,7 +773,7 @@ try {
     homeServer.stderr.on("data", (chunk) => (homeSaid += chunk));
     const homeBase = at("preview-first-home");
     const stopped = new Promise((done) => homeServer.on("exit", done));
-    const seen = {};
+    const seen = (seenOf[which] = {});
     try {
       const began = Date.now();
       for (;;) {
@@ -776,7 +782,7 @@ try {
         } catch {
           // not listening yet
         }
-        if (Date.now() - began > 30_000 || homeServer.exitCode !== null) throw new Error(`graview preview of the studio did not start:\n${homeSaid}`);
+        if (Date.now() - began > 30_000 || homeServer.exitCode !== null) throw new Error(`graview preview of the ${which} studio did not start:\n${homeSaid}`);
         await new Promise((ready) => setTimeout(ready, 200));
       }
       await admit(homeBase);
@@ -788,7 +794,7 @@ try {
         }
         for (const width of [390, 1280]) {
           const page = await browser.newPage({ viewport: { width, height: 900 }, colorScheme: "light" });
-          page.on("pageerror", (error) => errors.push(`the studio's home with ${records} records at ${width}: ${error.message}`));
+          page.on("pageerror", (error) => errors.push(`the ${which} studio's home with ${records} records at ${width}: ${error.message}`));
           await page.goto(`${homeBase}/`, { waitUntil: "load" });
           await page.waitForFunction(() => window.__graviewReady === true || typeof window.__graviewFailed === "string", null, { timeout: 60_000 });
           await page.waitForSelector("[data-graview-drawn]", { state: "attached", timeout: 60_000 });
@@ -805,30 +811,48 @@ try {
           };
         }
       }
-      const each = Object.values(seen);
-      report.checks.aFirstHomeSaysNoCountOfNothingAt390And1280 = { seen: Object.fromEntries(Object.entries(seen).map(([at, one]) => [at, one.zeroCount])), ok: each.length === 8 && each.every((one) => one.zeroCount === null) };
-      report.checks.aFirstHomeStandsNoSectionWithNothingInIt = {
-        seen: Object.fromEntries(Object.entries(seen).map(([at, one]) => [at, { nothingSaid: one.nothingSaid, empty: one.empty, sections: one.sections }])),
-        ok: each.length === 8 && each.every((one) => one.nothingSaid === null && one.empty.length === 0),
-      };
-      // Empty, the home is its way in alone: what to add first, named by the act that adds it and the list it is under, and none of the built-in home's sections.
-      const begins = [seen["0 at 390"], seen["0 at 1280"]];
-      report.checks.anEmptyAppIsToldWhatToAddFirst = {
-        seen: begins.map((one) => ({ heading: one?.heading, begins: one?.begins, built: one?.built })),
-        ok: begins.every((one) => one?.begins === true && one.built.length === 0),
-      };
-      const led = [seen["3 at 390"], seen["3 at 1280"]];
-      report.checks.aFirstHomeLeadsWithItsJobOnceARecordWaits = {
-        headings: Object.fromEntries(Object.entries(seen).map(([at, one]) => [at, one.heading])),
-        ok: led.every((one) => one?.composed && one.heading === "Which designs are waiting for review?") && seen["1 at 1280"]?.heading === "One tool." && seen["2 at 1280"]?.heading === "One skill and one tool.",
-      };
     } catch (error) {
-      report.checks.aFirstHomeSaysNoCountOfNothingAt390And1280 = { error: String(error?.stack ?? error), seen, ok: false };
+      seen.error = String(error?.stack ?? error);
     } finally {
       homeServer.kill();
       await stopped;
       rmSync(dir, { recursive: true, force: true });
     }
+  }
+  {
+    const seen = seenOf.composed;
+    const each = Object.entries(seen).filter(([at]) => at !== "error").map(([, one]) => one);
+    report.checks.aFirstHomeSaysNoCountOfNothingAt390And1280 = { seen: Object.fromEntries(Object.entries(seen).map(([at, one]) => [at, typeof one === "string" ? one : one.zeroCount])), ok: !seen.error && each.length === 8 && each.every((one) => one.zeroCount === null) };
+    report.checks.aFirstHomeStandsNoSectionWithNothingInIt = {
+      seen: Object.fromEntries(each.map((one, n) => [Object.keys(seen)[n], { nothingSaid: one.nothingSaid, empty: one.empty, sections: one.sections }])),
+      ok: !seen.error && each.length === 8 && each.every((one) => one.nothingSaid === null && one.empty.length === 0),
+    };
+    // Empty, the home is its way in alone: what to add first, named by the act that adds it and the list it is under, and none of the built-in home's sections.
+    const begins = [seen["0 at 390"], seen["0 at 1280"]];
+    report.checks.anEmptyAppIsToldWhatToAddFirst = {
+      seen: begins.map((one) => ({ heading: one?.heading, begins: one?.begins, built: one?.built })),
+      ok: begins.every((one) => one?.begins === true && one.built.length === 0),
+    };
+    const led = [seen["3 at 390"], seen["3 at 1280"]];
+    report.checks.aFirstHomeLeadsWithItsJobOnceARecordWaits = {
+      headings: Object.fromEntries(each.map((one, n) => [Object.keys(seen)[n], one.heading])),
+      ok: led.every((one) => one?.composed && one.heading === "Which designs are waiting for review?") && seen["1 at 1280"]?.heading === "One tool." && seen["2 at 1280"]?.heading === "One skill and one tool.",
+    };
+  }
+  {
+    // The built-in home with one to three records: no chip of none, no job with nothing waiting, no picture of nothing, no count of nothing.
+    const seen = seenOf["built-in"];
+    const few = Object.entries(seen).filter(([at]) => /^[123] at /.test(at)).map(([, one]) => one);
+    report.checks.aBuiltInHomeWithOneToThreeRecordsSaysNoNoneYetAndNoEmptyJob = {
+      seen: Object.fromEntries(Object.entries(seen).map(([at, one]) => [at, typeof one === "string" ? one : { heading: one.heading, chips: one.chips, quietJobs: one.quietJobs, emptyJobs: one.emptyJobs, emptyPictures: one.emptyPictures, zeroCount: one.zeroCount, nothingSaid: one.nothingSaid }])),
+      ok:
+        !seen.error &&
+        few.length === 6 &&
+        few.every((one) => !one.composed && one.chips.length > 0 && one.chips.every((chip) => !/none yet/i.test(chip)) && one.quietJobs === 0 && one.emptyJobs === 0 && one.emptyPictures === 0 && one.zeroCount === null && one.nothingSaid === null) &&
+        // Its job leads once a design waits for review.
+        seen["3 at 390"]?.heading === "Which designs are waiting for review?" &&
+        seen["3 at 1280"]?.heading === "Which designs are waiting for review?",
+    };
   }
 
   report.checks.noPageThrew = { errors, ok: errors.length === 0 };

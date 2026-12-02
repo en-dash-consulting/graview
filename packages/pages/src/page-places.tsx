@@ -311,6 +311,11 @@ export function drawnInTheGallery<S extends AnySchema>(context: PageContext<S>):
   return new Set([...kinds].flatMap((kind) => membersOf(context.store, kind).map((node) => node.id)));
 }
 
+/** Whether a gallery entry's picture holds anything: any current record of any kind it is over (a place's every kind, `kindsOfPlace`). */
+export function pictureHolds<S extends AnySchema>(context: PageContext<S>, entry: GalleryEntry): boolean {
+  return (entry.place ? kindsOfPlace(context, entry.place) : [entry.kind]).some((kind) => membersOf(context.store, kind).length > 0);
+}
+
 /**
  * The scale a picture is drawn at inside its card. The frame's width is
  * measured and the lens is laid out WIDER than the card by this factor, so
@@ -389,10 +394,11 @@ export function GalleryCard<S extends AnySchema>({ context, entry, small = false
   const { ref, width } = useMeasuredWidth(PICTURE_WIDTH_UNMEASURED);
   const near = useNearTheWindow(ref);
   const natural = width / PICTURE_SCALE;
-  const members = membersOf(store, entry.kind);
+  // Empty only where nothing it is over holds a record: a picture over several kinds is not empty while any of them holds one.
+  const empty = !pictureHolds(context, entry);
   const definition = store.schema.tryDefinition(entry.kind);
   const beginning =
-    members.length === 0
+    empty
       ? kindFacts(store, entry.kind, {
           ...(principal ? { principal } : {}),
           ...(context.invariantContext ? { context: context.invariantContext } : {}),
@@ -449,7 +455,7 @@ export function GalleryCard<S extends AnySchema>({ context, entry, small = false
             </SpecLinks.Provider>
           ) : null}
         </span>
-        {members.length === 0 ? (
+        {empty ? (
           <span
             data-testid="picture-empty"
             style={{
@@ -529,9 +535,19 @@ const GALLERY_CSS = `
  * every kind that has none — so no installation lands on an empty page,
  * and the pictures are the biggest thing on it.
  */
-export function Gallery<S extends AnySchema>({ context, small = false }: { context: PageContext<S>; /** Under the jobs (f-design-composer): the same pictures, three across a desk and two a phone, what the app holds after what its people came to do. */ small?: boolean }) {
+export function Gallery<S extends AnySchema>({
+  context,
+  small = false,
+  only,
+}: {
+  context: PageContext<S>;
+  /** Under the jobs (f-design-composer): the same pictures, three across a desk and two a phone, what the app holds after what its people came to do. */
+  small?: boolean;
+  /** The pictures to draw, where not every one: the home with something in it draws none of a kind with nothing (f-built-in-home-few-records-no-zeros). */
+  only?: (entry: GalleryEntry) => boolean;
+}) {
   useStoreTick(context.store);
-  const entries = galleryOf(context);
+  const entries = only ? galleryOf(context).filter(only) : galleryOf(context);
   if (entries.length === 0) return null;
   return (
     <section style={small ? smallCards : cards} data-testid="gallery" {...(small ? { "data-small": "" } : {})}>
