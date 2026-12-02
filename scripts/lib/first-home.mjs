@@ -58,7 +58,7 @@ export const NOTHING_SAID = /nothing right now|\bno [\p{L} ]{1,40} (?:ahead|yet|
 export function readHome() {
   const main = document.querySelector("main") ?? document.body;
   const spec = main.querySelector('[data-graview-spec="home"]');
-  const heading = spec?.querySelector(":scope > .graview-spec-headline") ?? main.querySelector('[data-testid="standing"]');
+  const heading = spec?.querySelector(":scope > .graview-spec-headline") ?? main.querySelector("[data-graview-page-title]") ?? main.querySelector('[data-testid="standing"]');
   const sections = [];
   for (const title of spec?.querySelectorAll(":scope > .graview-spec-title, :scope > .graview-spec-headline") ?? []) {
     let next = title.nextElementSibling;
@@ -68,5 +68,10 @@ export function readHome() {
     if (listing || title.matches(".graview-spec-title")) sections.push({ title: title.textContent.trim(), rows: listing ? listing.querySelectorAll("li").length : 0 });
   }
   const built = ["jobs", "kinds", "after-the-jobs"].filter((id) => main.querySelector(`[data-testid="${id}"]`));
-  return { composed: !!spec, heading: heading?.textContent.trim() ?? null, text: main.innerText, sections, built };
+  // The built-in home's own parts (f-built-in-home-few-records-no-zeros): its row of kinds, each a chip; a job said with nothing waiting, or drawn over no rows; a picture of a kind with nothing in it.
+  const chips = [...main.querySelectorAll('[data-testid="kinds"] li')].map((chip) => chip.innerText.replace(/\s+/g, " ").trim());
+  const quietJobs = main.querySelectorAll('[data-testid="job-quiet"]').length;
+  const emptyJobs = [...main.querySelectorAll('[data-testid="job"]')].filter((job) => job.querySelectorAll('[data-testid="job-row"]').length === 0).length;
+  const emptyPictures = main.querySelectorAll('[data-testid="picture-empty"]').length;
+  return { composed: !!spec, heading: heading?.textContent.trim() ?? null, text: main.innerText, sections, built, chips, quietJobs, emptyJobs, emptyPictures };
 }

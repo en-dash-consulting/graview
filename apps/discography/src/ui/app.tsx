@@ -70,6 +70,8 @@ export function DiscographyApp({
         standing="Everything is in order"
         // Graview's own example, so it signs itself — quietly, in the person's menu.
         signature
+        // The fixture at `/scene/`: its way back to the pages is the app's root.
+        pagesHref="/"
         /*
          * THE APP'S OWN DECLARATION, one press away and in place. The
          * kinds, fields, edges, acts and rules of `src/domain` are a graph
@@ -78,8 +80,8 @@ export function DiscographyApp({
          * that administers where there is one, and to whoever is here where
          * there is not — which is this project, today.
          */
-        studio={<StudioPlace app={discographyApp} />}
-        seat={(onCall) => <Starter onCall={onCall} />}
+        studio={discographyStudio}
+        seat={discographySeat}
         remembers={remembers}
         {...(attachRenderer ? { renderer: "gpu" as const, attachRenderer } : {})}
         syncUrl={syncUrl}
@@ -99,6 +101,13 @@ export function DiscographyApp({
  * ordinary mutation through the derived tool surface — logged, attributed to
  * the seat, reviewable, undoable.
  */
+export function discographySeat(onCall: (call: ToolCall) => void) {
+  return <Starter onCall={onCall} />;
+}
+
+/** The app's own declaration, open in the app: the same on the one face and on the Scene's own. */
+export const discographyStudio = <StudioPlace app={discographyApp} />;
+
 function Starter({ onCall }: { onCall: (call: ToolCall) => void }) {
   const { store } = useGraview<S>();
   const nodes = useGraph();

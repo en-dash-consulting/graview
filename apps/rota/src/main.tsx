@@ -6,9 +6,23 @@ import { PagesApp } from "@graview/pages";
 import { open } from "./open.js";
 import { rotaApp } from "./domain/app.js";
 import { rotaBrand } from "./domain/brand.js";
-import { RotaApp, today } from "./ui/app.js";
+import { RotaApp, rotaSeat, rotaStudio, SEATS, today } from "./ui/app.js";
 import { rotaDesign } from "./ui/design.js";
 import { rotaViews } from "./ui/views.js";
+
+/*
+ * ONE FACE. The roster is one `PagesApp` at `/`, as Things is: every page
+ * stands over the Scene's own city, and one control at the window's foot
+ * moves the page itself from Page to Nearby to Map. `?scene=off` reads the
+ * pages as the routed face alone (`sceneUnderPages: false`).
+ *
+ * `/scene/` is not part of the example. It draws the Scene's own face
+ * (`RotaApp`, in `ui/app.tsx`) only so the harnesses of the Scene's own
+ * hand keep driving it until they are moved onto the one face. Nothing
+ * links a person there.
+ */
+const sceneOwnFace = window.location.pathname === "/scene" || window.location.pathname.startsWith("/scene/");
+const sceneOff = new URLSearchParams(window.location.search).get("scene") === "off";
 
 const sheet = new CSSStyleSheet();
 document.adoptedStyleSheets = [sheet];
@@ -120,24 +134,27 @@ const ai = (import.meta as { env?: { DEV?: boolean } }).env?.DEV ? await aiThrou
 const root = document.getElementById("root");
 if (!root) throw new Error("no #root");
 
-if (window.location.pathname.startsWith("/pages")) {
+if (!sceneOwnFace) {
   createRoot(root).render(
     <PagesApp
-      basename="/pages"
       context={{
         ...(ai ? { ai } : {}),
         store,
         brand: rotaBrand,
         signature: true,
-        sceneHref: "/",
-        // Pages and the Scene as one place (a prototype), asked for with `?city=1`: the routed pages over the Scene's own city.
-        sceneUnderPages: new URLSearchParams(window.location.search).get("city") === "1",
+        // `?scene=off`: the routed face alone, with its switch to the Scene's own face (the fixture at `/scene/`).
+        ...(sceneOff ? { sceneUnderPages: false, sceneHref: "/scene/?scene=off" } : {}),
         invariantContext: { today: today() },
         principal,
         remembers,
-        // The app's pictures on this face too: every named lens a page, the nav the bar.
+        // The app's pictures: every named lens a page and a view on its district, the nav the bar.
         views: rotaViews(),
         settings: rotaApp.settings ?? [],
+        app: rotaApp,
+        // The seats a reader may take, the seat in Activity and the studio under "Keeping this app", as on Things' one face.
+        seats: SEATS,
+        seat: rotaSeat,
+        studio: rotaStudio,
       }}
       registry={rotaDesign(rotaApp.schema)}
     />,

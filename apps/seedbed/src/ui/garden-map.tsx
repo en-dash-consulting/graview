@@ -16,7 +16,7 @@ type S = SeedbedSchema;
  *
  * It is ONE drawing with two homes. `GardenMapView` mounts it in the scene
  * as a lens — every plot, planting and gardener a real pick target, emphasis
- * exposed in the DOM — and the pages face mounts the same drawing on the
+ * exposed in the DOM — and the garden's own home page mounts the same drawing on the
  * home page with each plot a link. Neither home knows the other exists.
  */
 

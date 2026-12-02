@@ -60,7 +60,7 @@ const openProfile = async (page) => {
 };
 
   /* -------------------------------- three pictures of one roster, by name */
-  await open(`/?${DAY}&fresh=1`);
+  await open(`/scene/?${DAY}&fresh=1`);
   await openProfile(page);
   const opened = await page.evaluate(() => ({
     places: [...document.querySelectorAll('[data-testid^="app-place-scene:"]')].map((b) => b.textContent?.trim()),
@@ -89,7 +89,7 @@ const openProfile = async (page) => {
    * link, opened cold.
    */
   const agendaSays = async (within) => {
-    await open(`/?${DAY}&fresh=1#focus=aggregate:shift&in.view=the-fortnight&in.range=agenda${within}`);
+    await open(`/scene/?${DAY}&fresh=1#focus=aggregate:shift&in.view=the-fortnight&in.range=agenda${within}`);
     await page.waitForTimeout(500);
     return page.evaluate(() => ({
       groups: [...document.querySelectorAll('[data-testid="calendar-group"] h3')].map((h) => (h.textContent ?? "").trim()),
@@ -113,7 +113,7 @@ const openProfile = async (page) => {
 
   /* ------------------------------- three seats, and the third is the point */
   const seatSays = async (as) => {
-    await open(`/?${DAY}&fresh=1&as=${as}#focus=aggregate:shift&sel=s-fri-repair`);
+    await open(`/scene/?${DAY}&fresh=1&as=${as}#focus=aggregate:shift&sel=s-fri-repair`);
     // Its acts, as the menu a right-click opens on it says them (the scene draws no strip beside a selection).
     await page.click('[data-graview-pick="s-fri-repair"]', { button: "right" });
     await page.waitForSelector('[data-testid="context-menu"]', { timeout: 10_000 }).catch(() => {});
@@ -171,7 +171,7 @@ const openProfile = async (page) => {
    * on a phone-width window so it is.
    */
   await page.setViewportSize({ width: 900, height: 900 });
-  await open(`/?${DAY}`);
+  await open(`/scene/?${DAY}`);
   await pressPlace(page, "Who is covering what");
   await page.waitForTimeout(1200);
   const headsOnColumns = () =>
@@ -250,10 +250,10 @@ const openProfile = async (page) => {
   await page.setViewportSize({ width: 1560, height: 940 });
 
   /* ------------------ a roster stored before the rule existed still opens */
-  await open(`/?${DAY}&stored=1`);
+  await open(`/scene/?${DAY}&stored=1`);
   const carried = await page.evaluate(() => window.__rotaReady.migrated);
   // Opening again must NOT run it a second time: a migration is once.
-  await open(`/?${DAY}`);
+  await open(`/scene/?${DAY}`);
   const again = await page.evaluate(() => window.__rotaReady.migrated);
   report.checks.aStoredRosterIsCarriedForwardOnce = {
     carried,
@@ -267,7 +267,7 @@ const openProfile = async (page) => {
   };
 
   /* ---------------------------- the studio, over Rota's own declaration */
-  await open(`/?${DAY}&fresh=1`);
+  await open(`/scene/?${DAY}&fresh=1`);
   await openProfile(page);
   await page.click('[data-testid="studio-place"]');
   await page.waitForSelector('[data-testid="studio"]', { timeout: 20_000 });
@@ -322,7 +322,7 @@ const openProfile = async (page) => {
     let keys = null;
     for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
       const list = await browser.newPage({ viewport });
-      await list.goto(`${BASE}/pages/shifts?${DAY}`, { waitUntil: "networkidle" });
+      await list.goto(`${BASE}/shifts?${DAY}`, { waitUntil: "networkidle" });
       await list.waitForSelector('[data-testid="records"]', { timeout: 20_000 });
       await list.waitForTimeout(300);
       heads.push({ width: viewport.width, ...(await listHead(list)) });
@@ -331,7 +331,7 @@ const openProfile = async (page) => {
       await list.close();
     }
     const old = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-    await old.goto(`${BASE}/pages/shifts?${DAY}&show=bare&group=day`, { waitUntil: "networkidle" });
+    await old.goto(`${BASE}/shifts?${DAY}&show=bare&group=day`, { waitUntil: "networkidle" });
     await old.waitForTimeout(400);
     const addressed = await old.evaluate(() => ({
       group: document.querySelector('button[data-testid="arrange-group"]')?.value ?? null,
@@ -355,7 +355,7 @@ const openProfile = async (page) => {
 
   /* ------------------- the routed face, read by a machine, on every route */
   const axeSource = readFileSync(resolve(repoRoot, "node_modules/axe-core/axe.min.js"), "utf8");
-  const routes = ["/pages", "/pages/shifts", "/pages/shifts/s-fri-repair", "/pages/volunteers/v-bo", "/pages/problems"];
+  const routes = ["/", "/shifts", "/shifts/s-fri-repair", "/volunteers/v-bo", "/problems"];
   const findings = {};
   for (const width of [390, 1280]) {
     for (const theme of ["light", "dark"]) {

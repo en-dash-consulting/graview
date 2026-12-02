@@ -82,10 +82,29 @@ describe("the pictures on pages", () => {
     expect(html).toContain("1 note · Something written down.");
   });
 
-  it("says on an empty picture what would fill it, rather than showing a blank frame", () => {
-    const html = draw("/", true, []);
+  it("says on an empty picture what would fill it, rather than showing a blank frame, where the pictures are listed", () => {
+    const html = draw("/places", true, []);
     expect(html).toContain('data-testid="picture-empty"');
     expect(html).toContain("No notes yet");
+  });
+
+  it("leaves a picture of a kind with nothing in it off the home once anything is here (Roadmap f-built-in-home-few-records-no-zeros)", () => {
+    const html = draw("/", true, []);
+    expect(html).not.toContain('data-testid="picture-empty"');
+    expect(html).not.toContain("No notes yet");
+    expect(html).not.toContain("none yet");
+    expect(html).toContain('data-testid="standing">2 tasks.</h2>');
+  });
+
+  it("keeps a picture over several kinds on the home while any of them holds something, and says none of it is empty", () => {
+    const over = registerDefaultViews(schema, createViews(schema))
+      .register("note", { cardinality: "many", fidelity: "full" }, Board, { title: "The desk", over: ["note", "task"] })
+      .register("task", { cardinality: "many", fidelity: "full" }, Board, { title: "The desk", over: ["note", "task"] });
+    // Notes only: the picture is filed under tasks, declared first, which hold nothing.
+    const notesOnly = new Store({ schema, mutations: [], snapshot: { nodes: [{ id: "n1", kind: "note", label: "Milk" }] as never, edges: [] } });
+    const html = renderToStaticMarkup(<PagesApp context={{ store: notesOnly, views: over }} initialPath="/" />);
+    expect(html.match(/data-testid="place-card"/g)).toHaveLength(1);
+    expect(html).not.toContain('data-testid="picture-empty"');
   });
 
   it("puts the kinds under the gallery as one row of counts, with the way to the map when there are relations", () => {

@@ -104,9 +104,11 @@ export function RotaApp({
         standing="Every shift is covered"
         // Graview's own example, so it signs itself — quietly, in the person's menu.
         signature
-        seat={(onCall) => <FillTheGaps onCall={onCall} />}
-        profileHref={(userId) => `/pages/people/${userId}`}
-        studio={<StudioPlace app={rotaApp} />}
+        seat={rotaSeat}
+        profileHref={(userId) => `/people/${userId}`}
+        // The fixture at `/scene/`: its way back to the pages is the app's root.
+        pagesHref="/"
+        studio={rotaStudio}
         remembers={remembers}
         syncUrl={syncUrl}
         renderer={renderer}
@@ -119,6 +121,14 @@ export function RotaApp({
       />
     </GraviewProvider>
   );
+}
+
+/** The app's own declaration, open in the app: the same on the one face and on the Scene's own. */
+export const rotaStudio = <StudioPlace app={rotaApp} />;
+
+/** The seat in Activity, on the one face and on the Scene's own. */
+export function rotaSeat(onCall: (call: ToolCall) => void) {
+  return <FillTheGaps onCall={onCall} />;
 }
 
 /**

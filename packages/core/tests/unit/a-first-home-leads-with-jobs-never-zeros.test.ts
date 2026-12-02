@@ -218,3 +218,39 @@ describe("what the home may hold", () => {
     expect(said.find((part) => part.t === "headline")).toEqual({ t: "headline", text: "Tools", level: 2 });
   });
 });
+
+/*
+ * THE BEGINNING IS ONE THE SEAT MAY TAKE (Roadmap f-built-in-home-few-records-no-zeros). A member whose
+ * seat sees only their own record, the graph holding records it may not see, was described the composed
+ * home's beginning, "Begin by adding a skill", which names an act the seat may not take. The home is the
+ * way in for that seat, as the routed face draws it: an act it may take, judged by what it sees.
+ */
+describe("a seat that sees none of what the graph holds but its own record", () => {
+  const sighted = {
+    ...studio,
+    kinds: { ...studio.kinds, member: { noun: "member", plural: "members", people: true, fields: { name: { type: "string", required: true } } } },
+    roles: ["owner", "helper"],
+    policy: { grants: [{ roles: ["owner"], mutations: "*" }, { roles: ["helper"], mutations: ["add-tool"] }], sees: [{ roles: ["owner"], kinds: ["skill", "design"] }, { roles: "*", kinds: ["tool", "member"] }] },
+  } as unknown as GraviewDocument;
+  const app = compiled(applied(sighted, composeDesign(sighted).edits));
+  const snapshot = { nodes: [{ id: "m1", kind: "member", name: "Hal" }, { id: "s1", kind: "skill", name: "Type" }, { id: "d1", kind: "design", name: "Poster", status: "review" }], edges: [] };
+  const words = (principal: Principal) => {
+    const store = new Store<AnySchema>({ schema: app.schema, mutations: app.mutations ?? [], policy: app.policy!, invariants: app.invariants ?? [], snapshot: structuredClone(snapshot) as never });
+    const described = describePlace(store, principal, "home", { app: app as never });
+    if (!described.ok) throw new Error(described.error);
+    return described.description.parts.map((part) => (part as { text?: string }).text ?? "");
+  };
+
+  it("is described the beginning an act it may take names, not the composed home's", () => {
+    const said = words({ kind: "human", id: "m1", roles: ["helper"] });
+    expect(said).toEqual(["Studio kit", "Nothing here yet.", "Begin with “Add a tool”, under tools."]);
+    expect(said.join(" ")).not.toContain("Begin by adding a skill");
+  });
+
+  it("while the owner, who sees what is there, is described the composed home and no beginning", () => {
+    const said = words(owner);
+    // Skills and designs are not every seat's to see, so the headline counts neither: the app's description, over its job's list.
+    expect(said[0]).toBe("The skills, designs and tools the studio keeps.");
+    expect(said.join(" ")).not.toContain("Begin");
+  });
+});

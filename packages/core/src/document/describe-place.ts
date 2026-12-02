@@ -280,7 +280,24 @@ export function describePlace<S extends AnySchema>(store: Store<S>, principal: P
        * derived home — "Nothing here yet.", and where to begin — until there
        * is anything this seat can see, and this says the same.
        */
-      const anything = (schema.kinds as readonly string[]).some((kind) => graph.nodesOfKind(kind).length > 0);
+      /*
+       * …and a seat that sees only its own record (Roadmap f-built-in-home-few-records-no-zeros), the
+       * graph holding records it may not see, is told the same way in: an act it may take, never a home
+       * whose beginning names one it may not. A kind kept from the seat is no part of what it sees.
+       */
+      // Not a kind kept from this seat (an administered module's it does not administer, one it sees none of) or a disabled module's: the routed home lists neither (FR-174).
+      const kept = new Set([...store.kindsKeptFrom(principal), ...store.modules.disabledKinds]);
+      const hidden = new Set([...(app.pages?.hide ?? []), ...kept]);
+      const shown = orderKinds(schema.kinds as readonly string[], app.pages?.order).filter((kind) => !hidden.has(kind));
+      const me = store.personOf(principal);
+      const current = (kind: string) => graph.nodesOfKind(kind).filter((node) => isCurrent(schema.tryDefinition(kind), node));
+      // Where to begin, in the act's own words: one this seat may take, as the face's home names it.
+      const begins = shown
+        .map((kind) => ({ kind, act: store.allMutations().find((mutation) => (mutation.creates ?? []).includes(kind as never) && store.permits({ name: mutation.name, args: {} }, principal).ok) }))
+        .find((one) => one.act !== undefined);
+      // Nothing the home lists but the seat's own record, and somewhere it may begin: the way in.
+      const beginsHere = begins !== undefined && !shown.some((kind) => current(kind).some((node) => node.id !== me));
+      const anything = (schema.kinds as readonly string[]).some((kind) => !kept.has(kind) && graph.nodesOfKind(kind).some((node) => node.id !== me));
       if (app.home && anything) {
         drawnBy = "blocks";
         // On the routed face the home is the page: its first headline is the page's own h1.
@@ -293,21 +310,11 @@ export function describePlace<S extends AnySchema>(store: Store<S>, principal: P
         }
       } else {
         drawnBy = "derived";
-        // Not a kind kept from this seat (an administered module's it does not administer, one it sees none of) or a disabled module's: the routed home lists neither (FR-174).
-        const kept = store.kindsKeptFrom(principal);
-        const hidden = new Set([...(app.pages?.hide ?? []), ...kept, ...store.modules.disabledKinds]);
-        const shown = orderKinds(schema.kinds as readonly string[], app.pages?.order).filter((kind) => !hidden.has(kind));
         parts.push({ t: "heading", level: 1, text: app.name ?? "Home" });
-        for (const kind of shown) {
-          const count = graph.nodesOfKind(kind).filter((node) => isCurrent(schema.tryDefinition(kind), node)).length;
-          if (count > 0) parts.push({ t: "text", text: `${count} ${kindWord(schema, kind, count)}` });
-        }
-        if (!shown.some((kind) => graph.nodesOfKind(kind).some((node) => isCurrent(schema.tryDefinition(kind), node)))) {
+        const counts = beginsHere ? [] : shown.map((kind) => ({ kind, count: current(kind).length })).filter((one) => one.count > 0);
+        for (const { kind, count } of counts) parts.push({ t: "text", text: `${count} ${kindWord(schema, kind, count)}` });
+        if (counts.length === 0) {
           parts.push({ t: "text", text: "Nothing here yet." });
-          // Where to begin, in the act's own words: one this seat may take, as the face's home names it.
-          const begins = shown
-            .map((kind) => ({ kind, act: store.allMutations().find((mutation) => (mutation.creates ?? []).includes(kind as never) && store.permits({ name: mutation.name, args: {} }, principal).ok) }))
-            .find((one) => one.act !== undefined);
           if (begins) parts.push({ t: "text", text: `Begin with “${begins.act!.title ?? begins.act!.name}”, under ${pluralOf(schema, begins.kind)}.` });
         }
       }

@@ -184,7 +184,7 @@ try {
       return box ? { x: box.x + 12, y: box.y + 8 } : null;
     }, selector);
 
-  await page.goto(`${at("discography-preview")}/?fresh=1#overview=1`, { waitUntil: "load" });
+  await page.goto(`${at("discography-preview")}/scene/?fresh=1#overview=1`, { waitUntil: "load" });
   await page.waitForSelector("[data-graview-view]", { timeout: 120_000 });
   await page.waitForTimeout(1500);
 
@@ -408,7 +408,7 @@ async function measureGpu() {
     /* THE DISCOGRAPHY ON THE GPU PATH, at altitude and at the hub. */
     const page = await canary.newPage({ viewport: { width: 1440, height: 900 } });
     page.on("pageerror", (error) => gpu.pageErrors.push(String(error).slice(0, 200)));
-    await page.goto(`${at("discography-preview")}/?fresh=1&gpu=1#overview=1`, { waitUntil: "load" });
+    await page.goto(`${at("discography-preview")}/scene/?fresh=1&gpu=1#overview=1`, { waitUntil: "load" });
     await page.waitForSelector('[data-graview-stage="gpu"] [data-graview-view]', { timeout: 120_000 });
     await page.waitForTimeout(2000);
     const drawn = () => page.evaluate(() => ({ drawn: window.__graviewGpu?.drawn ?? 0, captures: window.__graviewGpu?.captures ?? 0, onDom: document.querySelectorAll('[data-graview-under-canvas] [data-graview-view]').length }));
@@ -441,7 +441,7 @@ async function measureGpu() {
      */
     const starved = await canary.newPage({ viewport: { width: 1440, height: 900 } });
     starved.on("pageerror", (error) => gpu.pageErrors.push(String(error).slice(0, 200)));
-    await starved.goto(`${at("discography-preview")}/?fresh=1&gpu=1&budget=0#focus=artist%3Atech-n9ne`, { waitUntil: "load" });
+    await starved.goto(`${at("discography-preview")}/scene/?fresh=1&gpu=1&budget=0#focus=artist%3Atech-n9ne`, { waitUntil: "load" });
     await starved.waitForSelector('[data-graview-stage="gpu"] [data-graview-view]', { timeout: 120_000 });
     await starved.waitForTimeout(3000);
     gpu.handedOn = await starved.evaluate(() => {

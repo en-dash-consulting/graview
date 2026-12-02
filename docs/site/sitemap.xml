@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://graview.dev/</loc><lastmod>2026-12-02</lastmod><!-- 5fb6ec758138 --></url>
-  <url><loc>https://graview.dev/progression.html</loc><lastmod>2026-11-30</lastmod><!-- f53c87f5515a --></url>
-  <url><loc>https://graview.dev/tour.html</loc><lastmod>2026-11-26</lastmod><!-- e8793b33a5ce --></url>
+  <url><loc>https://graview.dev/</loc><lastmod>2026-12-02</lastmod><!-- 35ded558ab6b --></url>
+  <url><loc>https://graview.dev/progression.html</loc><lastmod>2026-12-02</lastmod><!-- 72f733326a81 --></url>
+  <url><loc>https://graview.dev/tour.html</loc><lastmod>2026-12-02</lastmod><!-- 162659655af0 --></url>
   <url><loc>https://graview.dev/docs/agents.html</loc><lastmod>2026-11-26</lastmod><!-- 369a7d3a8c31 --></url>
   <url><loc>https://graview.dev/docs/checks.html</loc><lastmod>2026-11-21</lastmod><!-- e5b8c6628068 --></url>
   <url><loc>https://graview.dev/docs/cli.html</loc><lastmod>2026-12-01</lastmod><!-- 5a445feb46e6 --></url>
@@ -32,8 +32,8 @@
   <url><loc>https://graview.dev/docs/recipes/decisions.html</loc><lastmod>2026-10-18</lastmod><!-- b1bf7e2c74d6 --></url>
   <url><loc>https://graview.dev/docs/recipes/dependencies.html</loc><lastmod>2026-10-15</lastmod><!-- d9150a746ffe --></url>
   <url><loc>https://graview.dev/docs/recipes/docs.html</loc><lastmod>2026-10-15</lastmod><!-- ee8dd9450879 --></url>
-  <url><loc>https://graview.dev/docs/releases.html</loc><lastmod>2026-12-02</lastmod><!-- 4118c4770ef0 --></url>
-  <url><loc>https://graview.dev/docs/site.html</loc><lastmod>2026-12-02</lastmod><!-- 65d2d226c3ba --></url>
+  <url><loc>https://graview.dev/docs/releases.html</loc><lastmod>2026-12-02</lastmod><!-- d27ba939a533 --></url>
+  <url><loc>https://graview.dev/docs/site.html</loc><lastmod>2026-12-02</lastmod><!-- b8229106d089 --></url>
   <url><loc>https://graview.dev/docs/skills.html</loc><lastmod>2026-11-26</lastmod><!-- d4078870b4b9 --></url>
   <url><loc>https://graview.dev/docs/skills/graview-agent-seat.html</loc><lastmod>2026-11-26</lastmod><!-- 7f85983f64fa --></url>
   <url><loc>https://graview.dev/docs/skills/graview-brand.html</loc><lastmod>2026-11-26</lastmod><!-- 1cfa4fc0253a --></url>

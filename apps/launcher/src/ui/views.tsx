@@ -177,7 +177,7 @@ function CapabilityView({ node, fidelity, selected, flagged }: ViewProps<S, "cap
 /**
  * The way to the demo that shows it.
  *
- * A link rather than a mount: the stop may be a routed path (`/pages`,
+ * A link rather than a mount: the stop may be a routed path (`/places/overview`,
  * `/embed.html`) or a query the app reads on load (`?chapter=14`,
  * `?server=…`), and only the app at its own port understands all of them.
  * The desk says where and gets out of the way.

@@ -333,7 +333,7 @@ const openProfile = async (page) => {
     const seven = await browser.newPage({ viewport: { width: 1560, height: 940 } });
     const seatErrors = [];
     seven.on("pageerror", (e) => seatErrors.push(String(e).slice(0, 90)));
-    await seven.goto(`${at("seedbed")}/?chapter=7&theme=light#overview=1`, { waitUntil: "load" });
+    await seven.goto(`${at("seedbed")}/scene/?chapter=7&theme=light#overview=1`, { waitUntil: "load" });
     await seven.waitForFunction(() => "__seedbedReady" in window, null, { timeout: 60_000 });
     await seven.waitForTimeout(1400);
     /*

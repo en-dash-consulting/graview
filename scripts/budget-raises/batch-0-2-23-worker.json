@@ -1,0 +1,5 @@
+{
+  "budget": "Cloud's worker",
+  "bytes": 250,
+  "note": "Raised with the 0.2.23 batch together (2026-12-02): with chat off, an app's own message acts stay, judged as the rooms' own or not (#767); the built-in home with one to three records draws no \"none yet\" chip, no quiet job and no empty picture (#768); and the garden, the rota and the discography open on the one face (#769). 164 B over, measured against main; held to 250 for the spread between builds. Measured at 3,014,021 B against 3,013,857 B."
+}

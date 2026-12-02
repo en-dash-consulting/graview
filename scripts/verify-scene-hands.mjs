@@ -181,7 +181,7 @@ let opened = 0;
 async function open(page, hash = "#overview=1") {
   // A new address each time: the same address with another hash is no new page, and the last gesture's choice would stand.
   opened += 1;
-  await arriveWithoutWebfonts(page, `${at("discography")}/?fresh=1&visit=${opened}${hash}`);
+  await arriveWithoutWebfonts(page, `${at("discography")}/scene/?fresh=1&visit=${opened}${hash}`);
   await page.waitForFunction(() => "__graviewReady" in window, null, { timeout: 120_000 });
   // A district chosen or opened brings its panel up, beside the map or as a sheet, and the city is fitted to what it leaves: wait for it.
   if (/[#&](sel|focus)=/.test(hash)) await page.waitForSelector("[data-graview-map-panel]", { timeout: 30_000 }).catch(() => {});

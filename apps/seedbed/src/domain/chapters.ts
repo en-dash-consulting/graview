@@ -64,9 +64,9 @@ export interface Chapter {
   readonly board: boolean;
   /** Whether the garden's own lens — the map — is mounted over the plots instead of the board (chapter 13). */
   readonly map?: boolean;
-  /** Whether the pages face wears the garden's own design, every surface replaced (chapter 13). */
+  /** Whether the pages wear the garden's own design, every surface replaced (chapter 13). */
   readonly design?: boolean;
-  /** For the pages face: photograph at a desk's width rather than a phone's. */
+  /** For a picture of the pages: photograph at a desk's width rather than a phone's. */
   readonly wide?: boolean;
   /** Whether the reach lens — what each role may do — is registered over the people (chapter 14). */
   readonly reach?: boolean;
@@ -74,9 +74,9 @@ export interface Chapter {
   readonly season?: boolean;
   /** Whether the rotation — the years a bed turns through — is over the rotations (chapter 16). */
   readonly rotation?: boolean;
-  /** Which face the picture is of: the scene (default) or the routed pages at phone width. */
+  /** What the picture is of: the Scene's own city (default) or a page on the one face, at phone width. */
   readonly face?: "scene" | "pages";
-  /** For the pages face: the path to photograph. */
+  /** For a picture of a page: the path to photograph. */
   readonly path?: string;
   /**
    * What an older deployment left behind, for the chapter about shipping:
@@ -323,19 +323,19 @@ const chapterEight: Chapter = {
   seats,
 };
 
-/* ------------------------------------------- 9 · an ordinary web app */
+/* ------------------------------------------- 9 · a page for every plot */
 
 const chapterNine: Chapter = {
   n: 9,
-  slug: "the-other-face",
-  title: "An ordinary web app",
-  claim: "The same declaration is also an ordinary web application, routed, at phone width: it lands on a gallery — every kind drawn as a picture until the garden names a lens, then the lens by its name — with a list, a record and a form per kind, the problems, a map of how the kinds fit together, and the seat on every route. Any page can be replaced with one the app writes, in its own words, over the same derivations.",
+  slug: "a-page-for-every-plot",
+  title: "A page for every plot",
+  claim: "Every plot, gardener and planting has an address and a page of its own, routed and readable at phone width: a list, a record and a form per kind, the problems, and the seat on every route, landing on a gallery of the garden's pictures. The page stands on the garden's own map, and the control at its foot rises from the plot to the plots nearby and the whole garden. Any page can be replaced with one the app writes, in its own words, over the same derivations.",
   adds: ["PagesApp from the same store: each page over the garden's own map", "views in the page context: every lens a page at /places, and the assistant with it", "createPageRegistry(schema).register(\"plot\", \"record\", PlotPage) — the plot's page in the garden's words"],
   app: chapterEight.app,
   seed: seedFour,
   stop: "",
   face: "pages",
-  path: "/pages/plots/plot-2",
+  path: "/plots/plot-2",
   remembers: false,
   seat: true,
   pages: true,
@@ -508,7 +508,7 @@ const chapterThirteen: Chapter = {
   seed: chapterEleven.seed,
   stop: "#focus=agg:plot",
   face: "pages",
-  path: "/pages",
+  path: "/",
   wide: true,
   remembers: false,
   seat: true,

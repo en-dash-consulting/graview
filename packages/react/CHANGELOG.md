@@ -1,5 +1,16 @@
 # @graview/react
 
+## 0.2.23
+
+### Patch Changes
+
+- Updated dependencies [55537db]
+- Updated dependencies [32b799a]
+  - @graview/core@0.2.23
+  - @graview/tools@0.2.23
+  - @graview/layout@0.2.23
+  - @graview/render@0.2.23
+
 ## 0.2.22
 
 ### Patch Changes
