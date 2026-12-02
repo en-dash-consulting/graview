@@ -13,7 +13,7 @@ import { PagesApp } from "../../src/index.js";
  * what its people come to do, and draws no home of its own, leads with it:
  * the first job with records waiting is the page's title, with how many and
  * the first of them, each offering the act people take next; a job with
- * nothing waiting is a quiet line; what the app holds follows, smaller. An
+ * nothing waiting is left out; what the app holds follows, smaller. An
  * app with no jobs keeps the home it had.
  */
 const document = {
@@ -86,9 +86,9 @@ describe("the home opens on the jobs", () => {
     await done();
   });
 
-  it("says a job with nothing waiting in one quiet line, and leaves out a job for roles the seat does not hold", async () => {
+  it("leaves out a job with nothing waiting, and a job for roles the seat does not hold (Roadmap f-built-in-home-few-records-no-zeros)", async () => {
     const { all, done } = await rendered(appOf({ jobs }));
-    expect(all('[data-testid="job-quiet"]').map((line) => line.textContent)).toEqual(["What did we finish? No tasks right now."]);
+    expect(all('[data-testid="job-quiet"]')).toEqual([]);
     expect(all('[data-testid="job"]').map((job) => job.getAttribute("data-job"))).toEqual(["late"]);
     await done();
   });
@@ -130,10 +130,12 @@ describe("the home opens on the jobs", () => {
     }
   });
 
-  it("says the standing as the title when no job has anything waiting, the jobs as quiet lines under it", async () => {
+  it("says the standing as the title when no job has anything waiting, the gallery large under it and no job said empty", async () => {
     const { host, all, done } = await rendered(appOf({ jobs: [jobs[1]] }));
     expect(host.querySelector("[data-graview-page-title]")?.getAttribute("data-testid")).toBe("standing");
-    expect(all('[data-testid="job-quiet"]')).toHaveLength(1);
+    expect(all('[data-testid="jobs"]')).toEqual([]);
+    expect(host.querySelector('[data-testid="gallery"]')?.hasAttribute("data-small")).toBe(false);
+    expect(host.textContent).not.toContain("right now");
     await done();
   });
 });

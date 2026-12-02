@@ -1090,8 +1090,8 @@ try {
    * ---- The home opens on the jobs (f-design-composer): the tasks saying what
    * the team comes to do and no home of their own, at a desk and a phone, in
    * both schemes — the first job with records waiting is the page's title,
-   * five of its records each offering the act, a job with nothing waiting one
-   * quiet line, the places after them and smaller, one filled button at most,
+   * five of its records each offering the act, a job with nothing waiting left
+   * out (f-built-in-home-few-records-no-zeros), the places after them and smaller, one filled button at most,
    * nothing spilling sideways. Then the act is taken from the home.
    */
   {
@@ -1152,7 +1152,7 @@ try {
           one.acts === 5 &&
           one.more === "2 more" &&
           one.others.join() === "unassigned" &&
-          one.quiet.join() === "What's due today? No tasks right now." &&
+          one.quiet.length === 0 &&
           one.galleryAfter &&
           one.gallerySmall &&
           one.firstRowInView &&
