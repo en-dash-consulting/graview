@@ -101,7 +101,7 @@ function PagesDrawing<S extends AnySchema>(props: PagesEmbedProps<S>) {
       data-graview-scheme={scheme}
       {...(inBox ? { "data-graview-one-face-box": "" } : {})}
       // Its own stacking context: every layer inside it (the scene's corner control, a panel) is ordered inside it, never over the host's page.
-      style={rootStyle(height, auto, oneFace ? (inBox ? "box" : "window") : false)}
+      style={rootStyle(height, auto, oneFace ? (inBox ? "box" : "window") : false, props.hostTop)}
     >
       <style>{css}</style>
       <ErrorReportContext.Provider value={report}>

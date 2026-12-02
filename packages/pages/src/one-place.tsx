@@ -12,7 +12,7 @@ import { kindOfSlug, recordPath, pluralSlug } from "./registry.js";
 import { OneFaceContext, type OneFace } from "./one-place-control.js";
 import { HeldHere } from "./held-element.js";
 import { talkDockWidth, talkSheetHeight } from "./talk-door.js";
-import { BOARD_ASPECT, boardFaceWidth, boardsInTheirPlaces, sameFit, titleThatFits, frameOrigin, frameSpacing, ONE_FACE_BOX, smallWindow, CITY, LEVEL_NAMES, nearestThatWay, PAGE, PANEL, panelBox, panelRange, panelStoreKey, PHONE, type Box, type PageWhere, type TitleFit, type View } from "./one-place-geometry.js";
+import { BOARD_ASPECT, boardFaceWidth, belowTheStrip, boardsInTheirPlaces, faceView, sameFit, titleThatFits, frameOrigin, frameSpacing, ONE_FACE_BOX, smallWindow, CITY, LEVEL_NAMES, nearestThatWay, PAGE, PANEL, panelBox, panelRange, panelStoreKey, PHONE, type Box, type PageWhere, type TitleFit, type View } from "./one-place-geometry.js";
 
 /**
  * PAGES AND THE SCENE ARE ONE PLACE (Graview HQ feature:f-page-zooms-out-to-the-city).
@@ -104,7 +104,7 @@ export interface OnePlaceCityProps {
   readonly boardLayer: RefObject<HTMLDivElement | null>;
   /** The button that moves a level: a phone's rides above the sheet. */
   readonly fab: RefObject<HTMLDivElement | null>;
-  readonly view: { readonly width: number; readonly height: number; readonly top: number; readonly panel?: number; readonly share?: number };
+  readonly view: { readonly width: number; readonly height: number; readonly top: number; readonly host: number; readonly panel?: number; readonly share?: number };
   readonly lessMotion: boolean;
   /** What an address on the page is: a record, a kind's list, or nothing of the city's. */
   readonly resolve: (pathname: string) => PageWhere | null;
@@ -337,6 +337,16 @@ export function OnePlace<S extends AnySchema>({
    */
   useTheKeyboardLandsSomewhere(barRoot);
   const [barHeight, setBarHeight] = useState(0);
+  /*
+   * THE ROOM A HOST KEEPS ABOVE THE BAR (Graview HQ feature:f-host-top-inset):
+   * `--graview-host-top`, on the document or any element around the face (the
+   * mount's `hostTop` writes it on the embed's), read as the height of an
+   * element sized by it, so any length a host writes is read in pixels, and
+   * read again as it changes. A face held to a box is where its host put the
+   * box, and keeps none.
+   */
+  const hostProbe = useRef<HTMLDivElement | null>(null);
+  const [hostTop, setHostTop] = useState(0);
   useEffect(() => {
     if (!bar || typeof ResizeObserver === "undefined") return;
     const measure = () => setBarHeight(Math.ceil(bar.getBoundingClientRect().height));
@@ -394,7 +404,7 @@ export function OnePlace<S extends AnySchema>({
     }
   }, [panelKey]);
   const share = context.panel;
-  const view = useMemo(() => ({ ...size, top: barHeight, ...(panelSize !== undefined ? { panel: panelSize } : {}), ...(share !== undefined ? { share } : {}) }), [size, barHeight, panelSize, share]);
+  const view = useMemo(() => ({ ...faceView(size, { host: hostTop, bar: barHeight }), ...(panelSize !== undefined ? { panel: panelSize } : {}), ...(share !== undefined ? { share } : {}) }), [size, hostTop, barHeight, panelSize, share]);
   const motion = useRef<Motion>({ level: where.type === "overview" ? CITY : null, scrub: 0, scrubbing: false, held: false, resizing: false });
   // What the camera says: the level rested at or headed for, and whether the page is out of the window.
   const [now, setNow] = useState<{ level: number; away: boolean; moving: boolean }>({ level: PAGE, away: where.type === "overview", moving: false });
@@ -417,6 +427,28 @@ export function OnePlace<S extends AnySchema>({
   // Embedded, held to a box unless its host says otherwise (the embed says `false` where the host's page is the app).
   const inBox = context.inBox ?? context.embedded === true;
   const frame = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    const probe = hostProbe.current;
+    if (inBox || !probe) {
+      setHostTop(0);
+      return;
+    }
+    const measure = () => {
+      const tall = Math.max(0, Math.round(probe.getBoundingClientRect().height));
+      setHostTop((was) => (was === tall ? was : tall));
+    };
+    measure();
+    const watch = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    watch?.observe(probe);
+    return () => watch?.disconnect();
+  }, [inBox]);
+  /* What stands under the bar and places itself from the window (a banner, the Talk panel) is told the room moved. */
+  const hostTopWas = useRef(0);
+  useEffect(() => {
+    if (hostTopWas.current === hostTop) return;
+    hostTopWas.current = hostTop;
+    window.dispatchEvent(new Event("resize"));
+  }, [hostTop]);
   useLayoutEffect(() => {
     const box = inBox ? (sheet.current?.parentElement?.closest<HTMLElement>(`[${ONE_FACE_BOX}]`) ?? null) : null;
     frame.current = box;
@@ -921,7 +953,7 @@ export function OnePlace<S extends AnySchema>({
           ["--graview-one-face-bar" as string]: "0px",
           ...(frameSpacing(false) as CSSProperties),
         }
-      : { display: "contents", ["--graview-one-face-bar" as string]: `${barHeight}px`, ...(frameSpacing(false) as CSSProperties) };
+      : { display: "contents", ["--graview-one-face-bar" as string]: `${view.top}px`, ...(frameSpacing(false) as CSSProperties) };
   const subject = where.type === "record" ? where.id : null;
   const whole = useWholeView(sheet, `${where.type}:${subject ?? ""}`);
 
@@ -945,7 +977,8 @@ export function OnePlace<S extends AnySchema>({
   return (
     <OneFaceContext.Provider value={face}>
       {/* THE APP'S BAR, fixed at the window's top over the page and the city alike: the shell draws it here (`page-shell.tsx`). First in the document, as the derived pages have it, so Tab reaches the bar before the page's own links at every level; its layer, not its place, sets it over the rest. */}
-      <div ref={holdBar} data-testid="one-place-bar" data-graview-one-face-bar="" style={{ position: "fixed", left: 0, right: 0, top: 0, zIndex: ONE_FACE_LAYERS.bar, background: "var(--graview-ground, Canvas)" }} />
+      <div ref={hostProbe} aria-hidden="true" data-graview-host-top="" style={{ position: "fixed", left: 0, top: 0, width: 0, height: "var(--graview-host-top, 0px)", visibility: "hidden", pointerEvents: "none" }} />
+      <div ref={holdBar} data-testid="one-place-bar" data-graview-one-face-bar="" style={{ position: "fixed", left: 0, right: 0, top: view.host, zIndex: ONE_FACE_LAYERS.bar, background: "var(--graview-ground, Canvas)" }} />
       <Suspense fallback={null}>
         <OnePlaceCity where={where} out={now.away} frame={frame} sheet={sheet} connected={connected} boards={standing} current={current} boardEls={boardEls} boardLayer={boardLayer} fab={fab} view={view} lessMotion={lessMotion()} resolve={resolve} openRecord={openRecord} openKind={openKind} onGround={onGround} motion={motion} onAltitude={onAltitude} {...(context.sceneRules ? { sceneRules: context.sceneRules } : {})} />
       </Suspense>
@@ -970,7 +1003,7 @@ export function OnePlace<S extends AnySchema>({
         * a board is drawn over it, never cut by it. Over the page all the
         * same: they follow it in the document, on its layer.
         */}
-      <div ref={boardLayer} role="group" aria-label="The app's views" data-testid="one-place-boards" tabIndex={-1} onKeyDown={boardKeys} hidden={now.level < PANEL && !now.moving} style={{ position: "fixed", left: 0, top: 0, width: 0, height: 0, zIndex: ONE_FACE_LAYERS.page }}>
+      <div ref={boardLayer} role="group" aria-label="The app's views" data-testid="one-place-boards" tabIndex={-1} onKeyDown={boardKeys} hidden={now.level < PANEL && !now.moving} style={{ position: "fixed", left: 0, top: 0, width: 0, height: 0, zIndex: ONE_FACE_LAYERS.page, ...belowTheStrip(view.host) }}>
         {standing.map((board) => (
           <button
             key={board.key}

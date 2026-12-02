@@ -1,5 +1,5 @@
 {
-  "at": "2026-11-13T20:35:43.745Z",
+  "at": "2026-12-01T19:12:40.185Z",
   "engine": "chromium",
   "document": "packages/core/tests/document/fixtures/tasks.gdd.json",
   "checks": {
@@ -434,6 +434,1410 @@
         "inPanel": true,
         "gutter": "16px"
       },
+      "ok": true
+    },
+    "withNoStripTheFaceIsUnchangedOn1280": {
+      "levels": [
+        {
+          "level": 0,
+          "uncut": [],
+          "barTop": 0,
+          "barBottom": 48,
+          "titleTop": 88,
+          "pageTop": null,
+          "cityClip": "none",
+          "above": [],
+          "landed": [
+            {
+              "x": 4,
+              "y": 2,
+              "on": "div[one-place-bar]"
+            },
+            {
+              "x": 320,
+              "y": 2,
+              "on": "div[one-place-bar]"
+            },
+            {
+              "x": 640,
+              "y": 2,
+              "on": "div[one-place-bar]"
+            },
+            {
+              "x": 960,
+              "y": 2,
+              "on": "div[one-place-bar]"
+            },
+            {
+              "x": 1276,
+              "y": 2,
+              "on": "div[one-place-bar]"
+            },
+            {
+              "x": 4,
+              "y": 0,
+              "on": "div[one-place-bar]"
+            },
+            {
+              "x": 320,
+              "y": 0,
+              "on": "div[one-place-bar]"
+            },
+            {
+              "x": 640,
+              "y": 0,
+              "on": "div[one-place-bar]"
+            },
+            {
+              "x": 960,
+              "y": 0,
+              "on": "div[one-place-bar]"
+            },
+            {
+              "x": 1276,
+              "y": 0,
+              "on": "div[one-place-bar]"
+            }
+          ]
+        },
+        {
+          "level": 1,
+          "uncut": [],
+          "barTop": 0,
+          "barBottom": 48,
+          "titleTop": 76,
+          "pageTop": 60,
+          "cityClip": "none",
+          "above": [],
+          "landed": [
+            {
+              "x": 4,
+              "y": 2,
+              "on": "div[one-place-bar]"
+            },
+            {
+              "x": 320,
+              "y": 2,
+              "on": "div[one-place-bar]"
+            },
+            {
+              "x": 640,
+              "y": 2,
+              "on": "div[one-place-bar]"
+            },
+            {
+              "x": 960,
+              "y": 2,
+              "on": "div[one-place-bar]"
+            },
+            {
+              "x": 1276,
+              "y": 2,
+              "on": "div[one-place-bar]"
+            },
+            {
+              "x": 4,
+              "y": 0,
+              "on": "div[one-place-bar]"
+            },
+            {
+              "x": 320,
+              "y": 0,
+              "on": "div[one-place-bar]"
+            },
+            {
+              "x": 640,
+              "y": 0,
+              "on": "div[one-place-bar]"
+            },
+            {
+              "x": 960,
+              "y": 0,
+              "on": "div[one-place-bar]"
+            },
+            {
+              "x": 1276,
+              "y": 0,
+              "on": "div[one-place-bar]"
+            }
+          ]
+        },
+        {
+          "level": 2,
+          "uncut": [],
+          "barTop": 0,
+          "barBottom": 48,
+          "titleTop": 186.2,
+          "pageTop": 184,
+          "cityClip": "none",
+          "above": [],
+          "landed": [
+            {
+              "x": 4,
+              "y": 2,
+              "on": "div[one-place-bar]"
+            },
+            {
+              "x": 320,
+              "y": 2,
+              "on": "div[one-place-bar]"
+            },
+            {
+              "x": 640,
+              "y": 2,
+              "on": "div[one-place-bar]"
+            },
+            {
+              "x": 960,
+              "y": 2,
+              "on": "div[one-place-bar]"
+            },
+            {
+              "x": 1276,
+              "y": 2,
+              "on": "div[one-place-bar]"
+            },
+            {
+              "x": 4,
+              "y": 0,
+              "on": "div[one-place-bar]"
+            },
+            {
+              "x": 320,
+              "y": 0,
+              "on": "div[one-place-bar]"
+            },
+            {
+              "x": 640,
+              "y": 0,
+              "on": "div[one-place-bar]"
+            },
+            {
+              "x": 960,
+              "y": 0,
+              "on": "div[one-place-bar]"
+            },
+            {
+              "x": 1276,
+              "y": 0,
+              "on": "div[one-place-bar]"
+            }
+          ]
+        }
+      ],
+      "ok": true
+    },
+    "nothingOfTheFaceIsDrawnUnderTheHostsStripOn1280": {
+      "strip": 48,
+      "levels": [
+        {
+          "level": 0,
+          "uncut": [],
+          "barTop": 48,
+          "barBottom": 96,
+          "titleTop": 136,
+          "pageTop": null,
+          "cityClip": "inset(48px 0px 0px)",
+          "above": [],
+          "landed": [],
+          "ok": true
+        },
+        {
+          "level": 1,
+          "uncut": [],
+          "barTop": 48,
+          "barBottom": 96,
+          "titleTop": 124,
+          "pageTop": 108,
+          "cityClip": "inset(48px 0px 0px)",
+          "above": [],
+          "landed": [],
+          "ok": true
+        },
+        {
+          "level": 2,
+          "uncut": [],
+          "barTop": 48,
+          "barBottom": 96,
+          "titleTop": 210.2,
+          "pageTop": 208,
+          "cityClip": "inset(48px 0px 0px)",
+          "above": [],
+          "landed": [],
+          "ok": true
+        }
+      ],
+      "panel": {
+        "without": 60,
+        "barFootWithout": 48,
+        "with": 108,
+        "barFootWith": 96,
+        "laidOutInTheHeightLeft": true
+      },
+      "ok": true
+    },
+    "aBannerStandsUnderTheBarOn1280": {
+      "runs": [
+        {
+          "strip": 0,
+          "level": 0,
+          "barTop": 0,
+          "barBottom": 48,
+          "bannerTop": 56,
+          "bannerBottom": 102,
+          "controls": {
+            "name": {
+              "drawn": true,
+              "inside": true,
+              "lands": true,
+              "inSlot": true,
+              "ok": true
+            },
+            "places": {
+              "drawn": true,
+              "inside": true,
+              "lands": true,
+              "inSlot": true,
+              "ok": true
+            },
+            "find": {
+              "drawn": true,
+              "inside": true,
+              "lands": true,
+              "inSlot": true,
+              "ok": true
+            },
+            "notices": {
+              "drawn": false,
+              "ok": false
+            },
+            "share": {
+              "drawn": false,
+              "ok": false
+            },
+            "person": {
+              "drawn": true,
+              "inside": true,
+              "lands": true,
+              "inSlot": true,
+              "ok": true
+            }
+          },
+          "ok": true
+        },
+        {
+          "strip": 0,
+          "level": 1,
+          "barTop": 0,
+          "barBottom": 48,
+          "bannerTop": 56,
+          "bannerBottom": 102,
+          "controls": {
+            "name": {
+              "drawn": true,
+              "inside": true,
+              "lands": true,
+              "inSlot": true,
+              "ok": true
+            },
+            "places": {
+              "drawn": true,
+              "inside": true,
+              "lands": true,
+              "inSlot": true,
+              "ok": true
+            },
+            "find": {
+              "drawn": true,
+              "inside": true,
+              "lands": true,
+              "inSlot": true,
+              "ok": true
+            },
+            "notices": {
+              "drawn": false,
+              "ok": false
+            },
+            "share": {
+              "drawn": false,
+              "ok": false
+            },
+            "person": {
+              "drawn": true,
+              "inside": true,
+              "lands": true,
+              "inSlot": true,
+              "ok": true
+            }
+          },
+          "ok": true
+        },
+        {
+          "strip": 48,
+          "level": 0,
+          "barTop": 48,
+          "barBottom": 96,
+          "bannerTop": 104,
+          "bannerBottom": 150,
+          "controls": {
+            "name": {
+              "drawn": true,
+              "inside": true,
+              "lands": true,
+              "inSlot": true,
+              "ok": true
+            },
+            "places": {
+              "drawn": true,
+              "inside": true,
+              "lands": true,
+              "inSlot": true,
+              "ok": true
+            },
+            "find": {
+              "drawn": true,
+              "inside": true,
+              "lands": true,
+              "inSlot": true,
+              "ok": true
+            },
+            "notices": {
+              "drawn": false,
+              "ok": false
+            },
+            "share": {
+              "drawn": false,
+              "ok": false
+            },
+            "person": {
+              "drawn": true,
+              "inside": true,
+              "lands": true,
+              "inSlot": true,
+              "ok": true
+            }
+          },
+          "ok": true
+        },
+        {
+          "strip": 48,
+          "level": 1,
+          "barTop": 48,
+          "barBottom": 96,
+          "bannerTop": 104,
+          "bannerBottom": 150,
+          "controls": {
+            "name": {
+              "drawn": true,
+              "inside": true,
+              "lands": true,
+              "inSlot": true,
+              "ok": true
+            },
+            "places": {
+              "drawn": true,
+              "inside": true,
+              "lands": true,
+              "inSlot": true,
+              "ok": true
+            },
+            "find": {
+              "drawn": true,
+              "inside": true,
+              "lands": true,
+              "inSlot": true,
+              "ok": true
+            },
+            "notices": {
+              "drawn": false,
+              "ok": false
+            },
+            "share": {
+              "drawn": false,
+              "ok": false
+            },
+            "person": {
+              "drawn": true,
+              "inside": true,
+              "lands": true,
+              "inSlot": true,
+              "ok": true
+            }
+          },
+          "ok": true
+        }
+      ],
+      "ok": true
+    },
+    "withNoStripTheFaceIsUnchangedOn390": {
+      "levels": [
+        {
+          "level": 0,
+          "uncut": [],
+          "barTop": 0,
+          "barBottom": 93,
+          "titleTop": 133,
+          "pageTop": null,
+          "cityClip": "none",
+          "above": [],
+          "landed": [
+            {
+              "x": 4,
+              "y": 2,
+              "on": "div[one-place-bar]"
+            },
+            {
+              "x": 98,
+              "y": 2,
+              "on": "div[one-place-bar]"
+            },
+            {
+              "x": 195,
+              "y": 2,
+              "on": "div[one-place-bar]"
+            },
+            {
+              "x": 293,
+              "y": 2,
+              "on": "div[one-place-bar]"
+            },
+            {
+              "x": 386,
+              "y": 2,
+              "on": "div[one-place-bar]"
+            },
+            {
+              "x": 4,
+              "y": 0,
+              "on": "div[one-place-bar]"
+            },
+            {
+              "x": 98,
+              "y": 0,
+              "on": "div[one-place-bar]"
+            },
+            {
+              "x": 195,
+              "y": 0,
+              "on": "div[one-place-bar]"
+            },
+            {
+              "x": 293,
+              "y": 0,
+              "on": "div[one-place-bar]"
+            },
+            {
+              "x": 386,
+              "y": 0,
+              "on": "div[one-place-bar]"
+            }
+          ]
+        },
+        {
+          "level": 1,
+          "uncut": [],
+          "barTop": 0,
+          "barBottom": 93,
+          "titleTop": 409,
+          "pageTop": 393,
+          "cityClip": "none",
+          "above": [],
+          "landed": [
+            {
+              "x": 4,
+              "y": 2,
+              "on": "div[one-place-bar]"
+            },
+            {
+              "x": 98,
+              "y": 2,
+              "on": "div[one-place-bar]"
+            },
+            {
+              "x": 195,
+              "y": 2,
+              "on": "div[one-place-bar]"
+            },
+            {
+              "x": 293,
+              "y": 2,
+              "on": "div[one-place-bar]"
+            },
+            {
+              "x": 386,
+              "y": 2,
+              "on": "div[one-place-bar]"
+            },
+            {
+              "x": 4,
+              "y": 0,
+              "on": "div[one-place-bar]"
+            },
+            {
+              "x": 98,
+              "y": 0,
+              "on": "div[one-place-bar]"
+            },
+            {
+              "x": 195,
+              "y": 0,
+              "on": "div[one-place-bar]"
+            },
+            {
+              "x": 293,
+              "y": 0,
+              "on": "div[one-place-bar]"
+            },
+            {
+              "x": 386,
+              "y": 0,
+              "on": "div[one-place-bar]"
+            }
+          ]
+        },
+        {
+          "level": 2,
+          "uncut": [],
+          "barTop": 0,
+          "barBottom": 93,
+          "titleTop": 409.5,
+          "pageTop": 406.6,
+          "cityClip": "none",
+          "above": [],
+          "landed": [
+            {
+              "x": 4,
+              "y": 2,
+              "on": "div[one-place-bar]"
+            },
+            {
+              "x": 98,
+              "y": 2,
+              "on": "div[one-place-bar]"
+            },
+            {
+              "x": 195,
+              "y": 2,
+              "on": "div[one-place-bar]"
+            },
+            {
+              "x": 293,
+              "y": 2,
+              "on": "div[one-place-bar]"
+            },
+            {
+              "x": 386,
+              "y": 2,
+              "on": "div[one-place-bar]"
+            },
+            {
+              "x": 4,
+              "y": 0,
+              "on": "div[one-place-bar]"
+            },
+            {
+              "x": 98,
+              "y": 0,
+              "on": "div[one-place-bar]"
+            },
+            {
+              "x": 195,
+              "y": 0,
+              "on": "div[one-place-bar]"
+            },
+            {
+              "x": 293,
+              "y": 0,
+              "on": "div[one-place-bar]"
+            },
+            {
+              "x": 386,
+              "y": 0,
+              "on": "div[one-place-bar]"
+            }
+          ]
+        }
+      ],
+      "ok": true
+    },
+    "nothingOfTheFaceIsDrawnUnderTheHostsStripOn390": {
+      "strip": 48,
+      "levels": [
+        {
+          "level": 0,
+          "uncut": [],
+          "barTop": 48,
+          "barBottom": 141,
+          "titleTop": 181,
+          "pageTop": null,
+          "cityClip": "inset(48px 0px 0px)",
+          "above": [],
+          "landed": [],
+          "ok": true
+        },
+        {
+          "level": 1,
+          "uncut": [],
+          "barTop": 48,
+          "barBottom": 141,
+          "titleTop": 438,
+          "pageTop": 422,
+          "cityClip": "inset(48px 0px 0px)",
+          "above": [],
+          "landed": [],
+          "ok": true
+        },
+        {
+          "level": 2,
+          "uncut": [],
+          "barTop": 48,
+          "barBottom": 141,
+          "titleTop": 492.4,
+          "pageTop": 489.5,
+          "cityClip": "inset(48px 0px 0px)",
+          "above": [],
+          "landed": [],
+          "ok": true
+        }
+      ],
+      "panel": {
+        "without": 393,
+        "barFootWithout": 93,
+        "with": 422,
+        "barFootWith": 141,
+        "laidOutInTheHeightLeft": true
+      },
+      "ok": true
+    },
+    "aBannerStandsUnderTheBarOn390": {
+      "runs": [
+        {
+          "strip": 0,
+          "level": 0,
+          "barTop": 0,
+          "barBottom": 93,
+          "bannerTop": 101,
+          "bannerBottom": 160,
+          "controls": {
+            "name": {
+              "drawn": true,
+              "inside": true,
+              "lands": true,
+              "inSlot": true,
+              "ok": true
+            },
+            "places": {
+              "drawn": true,
+              "inside": true,
+              "lands": true,
+              "inSlot": true,
+              "ok": true
+            },
+            "find": {
+              "drawn": true,
+              "inside": true,
+              "lands": true,
+              "inSlot": true,
+              "ok": true
+            },
+            "notices": {
+              "drawn": false,
+              "ok": false
+            },
+            "share": {
+              "drawn": false,
+              "ok": false
+            },
+            "person": {
+              "drawn": true,
+              "inside": true,
+              "lands": true,
+              "inSlot": true,
+              "ok": true
+            }
+          },
+          "ok": true
+        },
+        {
+          "strip": 0,
+          "level": 1,
+          "barTop": 0,
+          "barBottom": 93,
+          "bannerTop": 101,
+          "bannerBottom": 160,
+          "controls": {
+            "name": {
+              "drawn": true,
+              "inside": true,
+              "lands": true,
+              "inSlot": true,
+              "ok": true
+            },
+            "places": {
+              "drawn": true,
+              "inside": true,
+              "lands": true,
+              "inSlot": true,
+              "ok": true
+            },
+            "find": {
+              "drawn": true,
+              "inside": true,
+              "lands": true,
+              "inSlot": true,
+              "ok": true
+            },
+            "notices": {
+              "drawn": false,
+              "ok": false
+            },
+            "share": {
+              "drawn": false,
+              "ok": false
+            },
+            "person": {
+              "drawn": true,
+              "inside": true,
+              "lands": true,
+              "inSlot": true,
+              "ok": true
+            }
+          },
+          "ok": true
+        },
+        {
+          "strip": 48,
+          "level": 0,
+          "barTop": 48,
+          "barBottom": 141,
+          "bannerTop": 149,
+          "bannerBottom": 208,
+          "controls": {
+            "name": {
+              "drawn": true,
+              "inside": true,
+              "lands": true,
+              "inSlot": true,
+              "ok": true
+            },
+            "places": {
+              "drawn": true,
+              "inside": true,
+              "lands": true,
+              "inSlot": true,
+              "ok": true
+            },
+            "find": {
+              "drawn": true,
+              "inside": true,
+              "lands": true,
+              "inSlot": true,
+              "ok": true
+            },
+            "notices": {
+              "drawn": false,
+              "ok": false
+            },
+            "share": {
+              "drawn": false,
+              "ok": false
+            },
+            "person": {
+              "drawn": true,
+              "inside": true,
+              "lands": true,
+              "inSlot": true,
+              "ok": true
+            }
+          },
+          "ok": true
+        },
+        {
+          "strip": 48,
+          "level": 1,
+          "barTop": 48,
+          "barBottom": 141,
+          "bannerTop": 149,
+          "bannerBottom": 208,
+          "controls": {
+            "name": {
+              "drawn": true,
+              "inside": true,
+              "lands": true,
+              "inSlot": true,
+              "ok": true
+            },
+            "places": {
+              "drawn": true,
+              "inside": true,
+              "lands": true,
+              "inSlot": true,
+              "ok": true
+            },
+            "find": {
+              "drawn": true,
+              "inside": true,
+              "lands": true,
+              "inSlot": true,
+              "ok": true
+            },
+            "notices": {
+              "drawn": false,
+              "ok": false
+            },
+            "share": {
+              "drawn": false,
+              "ok": false
+            },
+            "person": {
+              "drawn": true,
+              "inside": true,
+              "lands": true,
+              "inSlot": true,
+              "ok": true
+            }
+          },
+          "ok": true
+        }
+      ],
+      "ok": true
+    },
+    "theDocsPageShowsNoScenePagesSwitchOnDesk": {
+      "menu": {
+        "opened": true,
+        "faces": 0
+      },
+      "switches": 0,
+      "zoom": 0,
+      "scenes": 0,
+      "said": [],
+      "ok": true
+    },
+    "theBarIsInsideTheBoxAtMapOnDesk": {
+      "box": {
+        "left": 346,
+        "top": 161,
+        "right": 1168,
+        "bottom": 639
+      },
+      "bar": {
+        "left": 346,
+        "top": 161,
+        "right": 1168,
+        "bottom": 209,
+        "width": 822,
+        "inside": true
+      },
+      "ok": true
+    },
+    "nothingOfTheFacePaintsOutsideTheBoxAtMapOnDesk": {
+      "box": {
+        "left": 346,
+        "top": 161,
+        "right": 1168,
+        "bottom": 639
+      },
+      "contain": "layout paint",
+      "leaked": 0,
+      "leaks": [],
+      "outside": [
+        "span",
+        "div"
+      ],
+      "ok": true
+    },
+    "mapWorksInTheBoxOnDesk": {
+      "sheet": {
+        "left": 686,
+        "top": 139,
+        "right": 754,
+        "bottom": 184,
+        "width": 68,
+        "inside": false
+      },
+      "control": {
+        "left": 362,
+        "top": 591,
+        "right": 1152,
+        "bottom": 623,
+        "width": 790,
+        "inside": true
+      },
+      "ok": true
+    },
+    "theBarIsInsideTheBoxAtNearbyOnDesk": {
+      "box": {
+        "left": 346,
+        "top": 161,
+        "right": 1168,
+        "bottom": 639
+      },
+      "bar": {
+        "left": 346,
+        "top": 161,
+        "right": 1168,
+        "bottom": 209,
+        "width": 822,
+        "inside": true
+      },
+      "ok": true
+    },
+    "nothingOfTheFacePaintsOutsideTheBoxAtNearbyOnDesk": {
+      "box": {
+        "left": 346,
+        "top": 161,
+        "right": 1168,
+        "bottom": 639
+      },
+      "contain": "layout paint",
+      "leaked": 0,
+      "leaks": [],
+      "outside": [
+        "span"
+      ],
+      "ok": true
+    },
+    "nearbyWorksInTheBoxOnDesk": {
+      "sheet": {
+        "left": 796,
+        "top": 221,
+        "right": 1156,
+        "bottom": 627,
+        "width": 360,
+        "inside": true
+      },
+      "control": {
+        "left": 362,
+        "top": 591,
+        "right": 1152,
+        "bottom": 623,
+        "width": 790,
+        "inside": true
+      },
+      "ok": true
+    },
+    "theBarIsInsideTheBoxAtPageOnDesk": {
+      "box": {
+        "left": 346,
+        "top": 161,
+        "right": 1168,
+        "bottom": 639
+      },
+      "bar": {
+        "left": 346,
+        "top": 161,
+        "right": 1168,
+        "bottom": 209,
+        "width": 822,
+        "inside": true
+      },
+      "ok": true
+    },
+    "nothingOfTheFacePaintsOutsideTheBoxAtPageOnDesk": {
+      "box": {
+        "left": 346,
+        "top": 161,
+        "right": 1168,
+        "bottom": 639
+      },
+      "contain": "layout paint",
+      "leaked": 0,
+      "leaks": [],
+      "outside": [
+        "span"
+      ],
+      "ok": true
+    },
+    "pageWorksInTheBoxOnDesk": {
+      "sheet": {
+        "left": 346,
+        "top": 209,
+        "right": 1168,
+        "bottom": 639,
+        "width": 822,
+        "inside": true
+      },
+      "control": {
+        "left": 362,
+        "top": 591,
+        "right": 1152,
+        "bottom": 623,
+        "width": 790,
+        "inside": true
+      },
+      "ok": true
+    },
+    "theBoxScrollsItsOwnPageOnDesk": {
+      "before": {
+        "window": 473,
+        "sheet": 0
+      },
+      "after": {
+        "window": 473,
+        "sheet": 240
+      },
+      "ok": true
+    },
+    "theHostPageScrollsWithThePointerOutsideTheBoxOnDesk": {
+      "at": {
+        "x": 640,
+        "y": 120
+      },
+      "before": 473,
+      "after": 773,
+      "ok": true
+    },
+    "theDocsPageShowsNoScenePagesSwitchOnPhone": {
+      "menu": {
+        "opened": true,
+        "faces": 0
+      },
+      "switches": 0,
+      "zoom": 0,
+      "scenes": 0,
+      "said": [],
+      "ok": true
+    },
+    "theBarIsInsideTheBoxAtMapOnPhone": {
+      "box": {
+        "left": 23,
+        "top": 162,
+        "right": 367,
+        "bottom": 580
+      },
+      "bar": {
+        "left": 23,
+        "top": 162,
+        "right": 367,
+        "bottom": 255,
+        "width": 344,
+        "inside": true
+      },
+      "ok": true
+    },
+    "nothingOfTheFacePaintsOutsideTheBoxAtMapOnPhone": {
+      "box": {
+        "left": 23,
+        "top": 162,
+        "right": 367,
+        "bottom": 580
+      },
+      "contain": "layout paint",
+      "leaked": 0,
+      "leaks": [],
+      "outside": [
+        "span",
+        "div"
+      ],
+      "ok": true
+    },
+    "mapWorksInTheBoxOnPhone": {
+      "sheet": {
+        "left": 121,
+        "top": 146,
+        "right": 189,
+        "bottom": 191,
+        "width": 68,
+        "inside": false
+      },
+      "control": {
+        "left": 39,
+        "top": 508,
+        "right": 351,
+        "bottom": 564,
+        "width": 312,
+        "inside": true
+      },
+      "ok": true
+    },
+    "theBarIsInsideTheBoxAtNearbyOnPhone": {
+      "box": {
+        "left": 23,
+        "top": 162,
+        "right": 367,
+        "bottom": 580
+      },
+      "bar": {
+        "left": 23,
+        "top": 162,
+        "right": 367,
+        "bottom": 255,
+        "width": 344,
+        "inside": true
+      },
+      "ok": true
+    },
+    "nothingOfTheFacePaintsOutsideTheBoxAtNearbyOnPhone": {
+      "box": {
+        "left": 23,
+        "top": 162,
+        "right": 367,
+        "bottom": 580
+      },
+      "contain": "layout paint",
+      "leaked": 0,
+      "leaks": [],
+      "outside": [
+        "span"
+      ],
+      "ok": true
+    },
+    "nearbyWorksInTheBoxOnPhone": {
+      "sheet": {
+        "left": 31,
+        "top": 385,
+        "right": 359,
+        "bottom": 572,
+        "width": 328,
+        "inside": true
+      },
+      "control": {
+        "left": 39,
+        "top": 319,
+        "right": 351,
+        "bottom": 375,
+        "width": 312,
+        "inside": true
+      },
+      "ok": true
+    },
+    "theBarIsInsideTheBoxAtPageOnPhone": {
+      "box": {
+        "left": 23,
+        "top": 162,
+        "right": 367,
+        "bottom": 580
+      },
+      "bar": {
+        "left": 23,
+        "top": 162,
+        "right": 367,
+        "bottom": 255,
+        "width": 344,
+        "inside": true
+      },
+      "ok": true
+    },
+    "nothingOfTheFacePaintsOutsideTheBoxAtPageOnPhone": {
+      "box": {
+        "left": 23,
+        "top": 162,
+        "right": 367,
+        "bottom": 580
+      },
+      "contain": "layout paint",
+      "leaked": 0,
+      "leaks": [],
+      "outside": [
+        "span"
+      ],
+      "ok": true
+    },
+    "pageWorksInTheBoxOnPhone": {
+      "sheet": {
+        "left": 23,
+        "top": 255,
+        "right": 367,
+        "bottom": 580,
+        "width": 344,
+        "inside": true
+      },
+      "control": {
+        "left": 39,
+        "top": 508,
+        "right": 351,
+        "bottom": 564,
+        "width": 312,
+        "inside": true
+      },
+      "ok": true
+    },
+    "theBoxScrollsItsOwnPageOnPhone": {
+      "before": {
+        "window": 755,
+        "sheet": 0
+      },
+      "after": {
+        "window": 755,
+        "sheet": 240
+      },
+      "ok": true
+    },
+    "theHostPageScrollsWithThePointerOutsideTheBoxOnPhone": {
+      "at": {
+        "x": 195,
+        "y": 121
+      },
+      "before": 755,
+      "after": 1055,
+      "ok": true
+    },
+    "noRibbonIsFilledAtNearbyInLight": {
+      "bands": 1,
+      "filled": [],
+      "notTheScenes": [],
+      "ok": true
+    },
+    "theCityDrawsAsUnderPagesAppAtNearbyInLight": {
+      "putAside": 3,
+      "elements": {
+        "embed": 201,
+        "pagesApp": 201
+      },
+      "named": {
+        "ribbonBand": {
+          "drawn": true,
+          "same": true
+        },
+        "buildingRoof": {
+          "drawn": true,
+          "same": true
+        },
+        "buildingLeft": {
+          "drawn": true,
+          "same": true
+        },
+        "buildingRight": {
+          "drawn": true,
+          "same": true
+        },
+        "districtName": {
+          "drawn": true,
+          "same": true
+        },
+        "districtNameButton": {
+          "drawn": true,
+          "same": true
+        }
+      },
+      "differ": 0,
+      "first": [],
+      "ok": true
+    },
+    "noRibbonIsFilledAtCityInLight": {
+      "bands": 1,
+      "filled": [],
+      "notTheScenes": [],
+      "ok": true
+    },
+    "theCityDrawsAsUnderPagesAppAtCityInLight": {
+      "putAside": 3,
+      "elements": {
+        "embed": 176,
+        "pagesApp": 176
+      },
+      "named": {
+        "ribbonBand": {
+          "drawn": true,
+          "same": true
+        },
+        "buildingRoof": {
+          "drawn": true,
+          "same": true
+        },
+        "buildingLeft": {
+          "drawn": true,
+          "same": true
+        },
+        "buildingRight": {
+          "drawn": true,
+          "same": true
+        },
+        "districtName": {
+          "drawn": true,
+          "same": true
+        },
+        "districtNameButton": {
+          "drawn": true,
+          "same": true
+        }
+      },
+      "differ": 0,
+      "first": [],
+      "ok": true
+    },
+    "noRibbonIsFilledAtNearbyInDark": {
+      "bands": 1,
+      "filled": [],
+      "notTheScenes": [],
+      "ok": true
+    },
+    "theCityDrawsAsUnderPagesAppAtNearbyInDark": {
+      "putAside": 3,
+      "elements": {
+        "embed": 201,
+        "pagesApp": 201
+      },
+      "named": {
+        "ribbonBand": {
+          "drawn": true,
+          "same": true
+        },
+        "buildingRoof": {
+          "drawn": true,
+          "same": true
+        },
+        "buildingLeft": {
+          "drawn": true,
+          "same": true
+        },
+        "buildingRight": {
+          "drawn": true,
+          "same": true
+        },
+        "districtName": {
+          "drawn": true,
+          "same": true
+        },
+        "districtNameButton": {
+          "drawn": true,
+          "same": true
+        }
+      },
+      "differ": 0,
+      "first": [],
+      "ok": true
+    },
+    "noRibbonIsFilledAtCityInDark": {
+      "bands": 1,
+      "filled": [],
+      "notTheScenes": [],
+      "ok": true
+    },
+    "theCityDrawsAsUnderPagesAppAtCityInDark": {
+      "putAside": 3,
+      "elements": {
+        "embed": 176,
+        "pagesApp": 176
+      },
+      "named": {
+        "ribbonBand": {
+          "drawn": true,
+          "same": true
+        },
+        "buildingRoof": {
+          "drawn": true,
+          "same": true
+        },
+        "buildingLeft": {
+          "drawn": true,
+          "same": true
+        },
+        "buildingRight": {
+          "drawn": true,
+          "same": true
+        },
+        "districtName": {
+          "drawn": true,
+          "same": true
+        },
+        "districtNameButton": {
+          "drawn": true,
+          "same": true
+        }
+      },
+      "differ": 0,
+      "first": [],
       "ok": true
     },
     "noPageThrew": {
