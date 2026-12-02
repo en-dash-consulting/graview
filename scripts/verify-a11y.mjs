@@ -245,9 +245,10 @@ const SCREENS = [
   ...hosted("workshop"),
   // Things is one face at its root; `/scene/` is the Scene's own face, kept for the harnesses of its own hand.
   ...example("todo", ["/", "/tasks", "/tasks/t-deposit", "/problems", "/search?q=the", "/scene/"]),
-  ...example("seedbed", ["/", "/pages"]),
-  ...example("rota", ["/", "/pages"]),
-  ...example("discography", ["/", "/pages"]),
+  // The garden, the roster and the discography are one face at their roots too, each keeping the Scene's own face at `/scene/`.
+  ...example("seedbed", ["/", "/scene/"]),
+  ...example("rota", ["/", "/scene/"]),
+  ...example("discography", ["/", "/scene/"]),
   ...example("launcher", ["/"]),
   ...VIEWS,
 ].filter((screen) => !ONLY || ONLY.includes(screen.group));

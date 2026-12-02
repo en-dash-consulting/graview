@@ -220,7 +220,7 @@ try {
    * forty-eight times. A month per cell, the span drawn across every cell it
    * covers, and the years themselves as stops down into one of them.
    */
-  await page.goto(`${at("seedbed")}/?chapter=16&theme=light#focus=agg:rotation&in.view=the-rotation`, {
+  await page.goto(`${at("seedbed")}/scene/?chapter=16&theme=light#focus=agg:rotation&in.view=the-rotation`, {
     waitUntil: "load",
   });
   await page.waitForFunction(() => "__seedbedReady" in window, null, { timeout: 60_000 });
@@ -309,7 +309,7 @@ try {
   };
 
   /* ------------------------------------- and the rota plans by the quarter */
-  await page.goto(`${at("rota")}/?today=2026-09-14&fresh=1#focus=aggregate:shift&in.view=the-quarter`, {
+  await page.goto(`${at("rota")}/scene/?today=2026-09-14&fresh=1#focus=aggregate:shift&in.view=the-quarter`, {
     waitUntil: "load",
   });
   await page.waitForFunction(() => "__rotaReady" in window, null, { timeout: 60_000 }).catch(() => {});
@@ -344,8 +344,8 @@ try {
    */
   const axeSource = readFileSync(resolve(repoRoot, "node_modules/axe-core/axe.min.js"), "utf8");
   const horizons = [
-    ["the rotation", `${at("seedbed")}/?chapter=16#focus=agg:rotation&in.view=the-rotation`, "__seedbedReady"],
-    ["the quarter", `${at("rota")}/?today=2026-09-14#focus=aggregate:shift&in.view=the-quarter`, "__rotaReady"],
+    ["the rotation", `${at("seedbed")}/scene/?chapter=16#focus=agg:rotation&in.view=the-rotation`, "__seedbedReady"],
+    ["the quarter", `${at("rota")}/scene/?today=2026-09-14#focus=aggregate:shift&in.view=the-quarter`, "__rotaReady"],
   ];
   const violations = {};
   for (const width of [390, 1280]) {
@@ -369,7 +369,7 @@ try {
 
   /* -------- the reader's own text size, and their say about movement */
   const phone = await browser.newPage({ viewport: { width: 390, height: 844 } });
-  await phone.goto(`${at("seedbed")}/?chapter=16#focus=agg:rotation&in.view=the-rotation`, { waitUntil: "load" });
+  await phone.goto(`${at("seedbed")}/scene/?chapter=16#focus=agg:rotation&in.view=the-rotation`, { waitUntil: "load" });
   await phone.waitForSelector('[data-testid="calendar"]', { timeout: 30_000 });
   await phone.evaluate(() => {
     document.documentElement.style.fontSize = "32px";
@@ -406,7 +406,7 @@ try {
   await phone.close();
 
   const still = await browser.newPage({ viewport: { width: 1280, height: 900 }, reducedMotion: "reduce" });
-  await still.goto(`${at("seedbed")}/?chapter=16#focus=agg:rotation&in.view=the-rotation`, { waitUntil: "load" });
+  await still.goto(`${at("seedbed")}/scene/?chapter=16#focus=agg:rotation&in.view=the-rotation`, { waitUntil: "load" });
   await still.waitForSelector('[data-testid="calendar"]', { timeout: 30_000 });
   await still.waitForTimeout(500);
   const motion = await still.evaluate(() => {
@@ -474,7 +474,7 @@ try {
   for (const [width, height] of [[1440, 900], [390, 844]]) {
     const beside = await browser.newPage({ viewport: { width, height } });
     beside.on("pageerror", (error) => errors.push(error.message));
-    await beside.goto(`${at("rota")}/?today=2026-09-14#overview=1&focus=aggregate%3Ashift&in.view=the-week`, { waitUntil: "load" });
+    await beside.goto(`${at("rota")}/scene/?today=2026-09-14#overview=1&focus=aggregate%3Ashift&in.view=the-week`, { waitUntil: "load" });
     await beside.waitForFunction(() => "__rotaReady" in window, null, { timeout: 60_000 });
     await beside.waitForSelector('[data-testid="lens-panel"] [data-graview-lens]', { timeout: 20_000 }).catch(() => undefined);
     await beside.waitForTimeout(1400);
@@ -545,7 +545,7 @@ try {
   ]) {
     const seen = await browser.newPage({ viewport: { width, height: 844 } });
     seen.on("pageerror", (error) => errors.push(error.message));
-    await seen.goto(`${at("rota")}/?today=2026-09-14${hash}`, { waitUntil: "load" });
+    await seen.goto(`${at("rota")}/scene/?today=2026-09-14${hash}`, { waitUntil: "load" });
     await seen.waitForFunction(() => "__rotaReady" in window, null, { timeout: 60_000 });
     await seen.waitForTimeout(1400);
     heads[where] = await seen.evaluate(readTheWeek, scope);
@@ -569,7 +569,7 @@ try {
   for (const [width, height] of [[390, 844], [1440, 900]]) {
     const seen = await browser.newPage({ viewport: { width, height } });
     seen.on("pageerror", (error) => errors.push(error.message));
-    await seen.goto(`${at("rota")}/?today=2026-09-14#overview=1&focus=aggregate%3Ashift&in.view=the-week`, { waitUntil: "load" });
+    await seen.goto(`${at("rota")}/scene/?today=2026-09-14#overview=1&focus=aggregate%3Ashift&in.view=the-week`, { waitUntil: "load" });
     await seen.waitForFunction(() => "__rotaReady" in window, null, { timeout: 60_000 });
     await seen.waitForTimeout(1600);
     marquees[width] = await seen.evaluate(() => {
@@ -609,7 +609,7 @@ try {
   const namesAt = [];
   const ground = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   ground.on("pageerror", (error) => errors.push(error.message));
-  await ground.goto(`${at("rota")}/?today=2026-09-14#overview=1&focus=aggregate%3Ashift&in.view=the-week`, { waitUntil: "load" });
+  await ground.goto(`${at("rota")}/scene/?today=2026-09-14#overview=1&focus=aggregate%3Ashift&in.view=the-week`, { waitUntil: "load" });
   await ground.waitForFunction(() => "__rotaReady" in window, null, { timeout: 60_000 });
   await ground.waitForTimeout(1200);
   for (let step = 0; step < 4; step++) {

@@ -41,7 +41,7 @@ describe("the survey", () => {
     const { APPS, CAPABILITIES, addressOf, surveySnapshot } = await survey();
     expect(Object.fromEntries(APPS.map((entry) => [entry.id, entry.port]))).toEqual({ todo: 5193, rota: 5195, seedbed: 5194 });
     expect(addressOf(APPS[0]!)).toBe("http://localhost:5193");
-    expect(CAPABILITIES.find((one) => one.id === "cap-server-persistence")?.stop).toBe("?server=http://localhost:5196#overview=1");
+    expect(CAPABILITIES.find((one) => one.id === "cap-server-persistence")?.stop).toBe("/places/overview?server=http://localhost:5196");
     expect(surveySnapshot().nodes.find((node) => node["id"] === "todo")?.["port"]).toBe(5193);
   });
 
@@ -52,7 +52,7 @@ describe("the survey", () => {
     expect(Object.fromEntries(APPS.map((entry) => [entry.id, entry.port]))).toEqual({ todo: 5603, rota: 5605, seedbed: 5604 });
     // What liveness probes and what the views link to.
     expect(APPS.map((entry) => addressOf(entry))).toEqual(["http://localhost:5603", "http://localhost:5605", "http://localhost:5604"]);
-    expect(CAPABILITIES.find((one) => one.id === "cap-server-persistence")?.stop).toBe("?server=http://localhost:5606#overview=1");
+    expect(CAPABILITIES.find((one) => one.id === "cap-server-persistence")?.stop).toBe("/places/overview?server=http://localhost:5606");
     const snapshot = surveySnapshot();
     expect(snapshot.nodes.filter((node) => node["kind"] === "app").map((node) => node["port"])).toEqual([5603, 5605, 5604]);
     expect(JSON.stringify(snapshot)).not.toMatch(/localhost:51\d\d/);

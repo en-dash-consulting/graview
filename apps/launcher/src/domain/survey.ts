@@ -125,7 +125,7 @@ export const CAPABILITIES: readonly Capability[] = [
     area: "behavior",
     holds: (app) => (app.invariants ?? []).some((invariant) => (invariant.repairs ?? []).length > 0),
     shownIn: "rota",
-    stop: "#focus=aggregate:shift&sel=s-fri-repair",
+    stop: "/shifts/s-fri-repair",
   },
   {
     id: "cap-universal-edge",
@@ -146,7 +146,7 @@ export const CAPABILITIES: readonly Capability[] = [
     area: "declaration",
     holds: (app) => (app.mutations ?? []).some((mutation) => mutation.subject?.kinds === "*"),
     shownIn: "rota",
-    stop: "#focus=aggregate:volunteer",
+    stop: "/volunteers",
   },
   {
     id: "cap-field-roles",
@@ -168,7 +168,7 @@ export const CAPABILITIES: readonly Capability[] = [
     // registered a view for.
     holds: () => true,
     shownIn: "seedbed",
-    stop: "?chapter=2#overview=1",
+    stop: "/places/overview?chapter=2",
   },
   {
     id: "cap-horizon",
@@ -176,7 +176,7 @@ export const CAPABILITIES: readonly Capability[] = [
     area: "declaration",
     holds: (app) => definitions(app).some((definition) => definition.lifecycle !== undefined),
     shownIn: "seedbed",
-    stop: "?chapter=4#overview=1",
+    stop: "/places/overview?chapter=4",
   },
 
   /* -------------------------------------------- 3 · lenses and places */
@@ -186,7 +186,7 @@ export const CAPABILITIES: readonly Capability[] = [
     area: "lens",
     holds: usesLens("timeline"),
     shownIn: "rota",
-    stop: "#focus=aggregate:shift&in.view=the-week",
+    stop: "/places/the-week",
   },
   {
     id: "cap-calendar",
@@ -204,7 +204,7 @@ export const CAPABILITIES: readonly Capability[] = [
      */
     holds: usesLens("calendar"),
     shownIn: "seedbed",
-    stop: "?chapter=16#focus=agg:rotation&in.view=the-rotation",
+    stop: "/places/the-rotation?chapter=16",
   },
   {
     id: "cap-coverage",
@@ -212,16 +212,16 @@ export const CAPABILITIES: readonly Capability[] = [
     area: "lens",
     holds: usesLens("coverage"),
     shownIn: "rota",
-    stop: "#focus=aggregate:volunteer",
+    stop: "/volunteers",
   },
-  { id: "cap-board", label: "Board lens", area: "lens", holds: usesLens("board"), shownIn: "seedbed", stop: "?chapter=11#overview=1" },
+  { id: "cap-board", label: "Board lens", area: "lens", holds: usesLens("board"), shownIn: "seedbed", stop: "/places/overview?chapter=11" },
   {
     id: "cap-entity-lens",
     label: "A lens binding kinds and edges",
     area: "lens",
     holds: (app) => (app.lenses ?? []).some((lens) => bindsOf(lens) === "entities"),
     shownIn: "rota",
-    stop: "#focus=aggregate:volunteer",
+    stop: "/volunteers",
   },
 
   /* ------------------------------------------- 4 · the routed face */
@@ -244,7 +244,7 @@ export const CAPABILITIES: readonly Capability[] = [
     // a design is a registry, not a field — so it is named where it is.
     holds: () => true,
     shownIn: "rota",
-    stop: "/pages",
+    stop: "/",
   },
 
   /* ------------------------------------ 5 · who may do what, and seats */
@@ -254,7 +254,7 @@ export const CAPABILITIES: readonly Capability[] = [
     area: "declaration",
     holds: (app) => (app.policy?.grants ?? []).length > 0,
     shownIn: "rota",
-    stop: "#focus=aggregate:shift&sel=s-fri-repair&as=user-sam",
+    stop: "/shifts/s-fri-repair?as=user-sam",
   },
   {
     id: "cap-installation",
@@ -262,7 +262,7 @@ export const CAPABILITIES: readonly Capability[] = [
     area: "declaration",
     holds: (app) => (app.schema.kinds as readonly string[]).includes("user"),
     shownIn: "rota",
-    stop: "#overview=1&show=installation",
+    stop: "/people",
   },
   {
     id: "cap-profile",
@@ -280,7 +280,7 @@ export const CAPABILITIES: readonly Capability[] = [
     area: "declaration",
     holds: (app) => app.brand !== undefined,
     shownIn: "rota",
-    stop: "#overview=1",
+    stop: "/places/overview",
   },
   {
     id: "cap-kit",
@@ -288,7 +288,7 @@ export const CAPABILITIES: readonly Capability[] = [
     area: "declaration",
     holds: (app) => app.brand?.kit !== undefined,
     shownIn: "rota",
-    stop: "#focus=aggregate:shift&relation=covered-by",
+    stop: "/places/overview",
   },
   {
     id: "cap-embed",
@@ -319,7 +319,7 @@ export const CAPABILITIES: readonly Capability[] = [
     area: "declaration",
     holds: (app) => app.version !== undefined && (app.migrations ?? []).length > 0,
     shownIn: "rota",
-    stop: "?stored=1#overview=1",
+    stop: "/places/overview?stored=1",
   },
   {
     id: "cap-server-persistence",
@@ -335,7 +335,7 @@ export const CAPABILITIES: readonly Capability[] = [
      */
     holds: (app) => app.version !== undefined && (app.migrations ?? []).length > 0,
     shownIn: "rota",
-    stop: `?server=${addressOf({ port: portOf("served", 5196) })}#overview=1`,
+    stop: `/places/overview?server=${addressOf({ port: portOf("served", 5196) })}`,
     // The desk never starts the server, and never knows its key: the person who did holds the address it printed.
     note: "Start the store with pnpm serve:rota; Rota then asks for the address it printed, which carries that run's key.",
   },
@@ -347,7 +347,7 @@ export const CAPABILITIES: readonly Capability[] = [
     area: "declaration",
     holds: (app) => (app.intelligence ?? []).length > 0,
     shownIn: "seedbed",
-    stop: "?chapter=5#overview=1",
+    stop: "/?chapter=5",
   },
   {
     id: "cap-modules",
@@ -355,7 +355,7 @@ export const CAPABILITIES: readonly Capability[] = [
     area: "declaration",
     holds: (app) => Object.keys(app.modules ?? {}).length > 0,
     shownIn: "rota",
-    stop: "#overview=1&show=installation",
+    stop: "/people",
   },
   {
     id: "cap-studio",
@@ -365,7 +365,7 @@ export const CAPABILITIES: readonly Capability[] = [
     // or wherever nothing is administered at all — which is every app.
     holds: () => true,
     shownIn: "rota",
-    stop: "#overview=1",
+    stop: "/places/overview",
   },
 ];
 

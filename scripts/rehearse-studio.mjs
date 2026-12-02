@@ -212,7 +212,7 @@ try {
     },
     { stored, model: `http://localhost:${MODEL_PORT}/v1` },
   );
-  await page.goto(`http://localhost:${PORT}/?remember=1&graview_door=${doorKey}`, { waitUntil: "load" });
+  await page.goto(`http://localhost:${PORT}/scene/?remember=1&graview_door=${doorKey}`, { waitUntil: "load" });
   await page.waitForFunction(() => "__seedbedReady" in window, null, { timeout: 60_000 });
   const storedEdges = async () => ((await keptInPage(page, "graview:seedbed:snapshot"))?.edges ?? []).length;
   report.debug = { afterSeeding: await storedEdges() };
@@ -297,7 +297,7 @@ try {
   report.debug.rightAfterWriting = await storedEdges().catch(() => "reloading");
   await page.waitForTimeout(1500);
   report.debug.afterTheReload = await storedEdges().catch(() => "reloading");
-  await page.goto(`http://localhost:${PORT}/?remember=1`, { waitUntil: "load" });
+  await page.goto(`http://localhost:${PORT}/scene/?remember=1`, { waitUntil: "load" });
   await page.waitForFunction(() => "__seedbedReady" in window, null, { timeout: 60_000 });
   await page.waitForTimeout(800);
   // Read where the browser adapter keeps it: the garden planted in localStorage above was carried into IndexedDB on its first open.
@@ -316,7 +316,7 @@ try {
   };
 
   // And it judges the stored garden: Mint, sown and never put in a bed, is named by it.
-  await page.goto(`http://localhost:${PORT}/pages/problems?remember=1`, { waitUntil: "load" });
+  await page.goto(`http://localhost:${PORT}/problems?remember=1`, { waitUntil: "load" });
   await page.waitForTimeout(1500);
   const problems = (await page.textContent("main")) ?? "";
   report.checks.theRuleJudgesTheStoredGarden = { said: problems.slice(0, 400), ok: problems.includes("Mint") && problems.includes("grows in = —") };

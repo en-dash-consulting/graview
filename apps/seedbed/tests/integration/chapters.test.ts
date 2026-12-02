@@ -112,13 +112,14 @@ describe("the garden, grown a chapter at a time", () => {
     expect(checkApp(CHAPTERS[7]!.app).findings.map((f) => f.code)).not.toContain("theme-contrast-below-aa");
   });
 
-  it("9 · the other face is the plot's own page, over the derived defaults", async () => {
+  it("9 · a page for every plot: the plot's own page at its own address, over the derived defaults", async () => {
     const { PagesApp } = await import("@graview/pages");
     const { renderToStaticMarkup } = await import("react-dom/server");
     const { createElement } = await import("react");
     const { seedbedPages } = await import("../../src/ui/pages.js");
     const chapter = CHAPTERS[8]!;
     expect(chapter.face).toBe("pages");
+    expect(chapter.path).toBe("/plots/plot-2");
     const store = storeOf(9);
     const html = renderToStaticMarkup(
       createElement(PagesApp as never, {
@@ -134,6 +135,14 @@ describe("the garden, grown a chapter at a time", () => {
       createElement(PagesApp as never, { context: { store }, registry: seedbedPages(store.schema), initialPath: "/gardeners" } as never),
     );
     expect(list).toContain("June");
+  });
+
+  it("no chapter calls the pages another face, or sends a reader to /pages: the garden is one face at its root", () => {
+    for (const chapter of CHAPTERS) {
+      expect(`${chapter.slug} ${chapter.title} ${chapter.claim} ${chapter.adds.join(" ")}`, chapter.slug).not.toMatch(/\b(the )?other face\b|\bpages face\b|\bboth faces\b|\btwo faces\b/i);
+      expect(chapter.slug, chapter.slug).not.toMatch(/other-face/);
+      if (chapter.path !== undefined) expect(chapter.path, chapter.slug).not.toMatch(/^\/pages\b/);
+    }
   });
 
   it("10 · the coverage lens, bound by roles, shows the plot nobody tends", () => {

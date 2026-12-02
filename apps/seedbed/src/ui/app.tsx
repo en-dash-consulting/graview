@@ -156,14 +156,16 @@ export function SeedbedApp({
         {...(garden ? { hostActions: GARDEN_ACTIONS } : {})}
         // Graview's own example, so it signs itself — quietly, in the person's menu.
         signature
+        // The fixture at `/scene/`: its way back to the pages is the app's root.
+        pagesHref="/"
         /*
          * The chapter's own declaration, one press away — the chapter the
          * reader is standing in, not a fixed one. Chapter fifteen IS the
          * studio; every chapter before it can now open one over itself,
          * which is the point the chapter was making.
          */
-        studio={<StudioPlace app={(studio ?? seedbedApp) as never} />}
-        seat={seat ? (onCall) => <StarterGarden onCall={onCall} /> : undefined}
+        studio={seedbedStudio(studio)}
+        seat={seat ? seedbedSeat : undefined}
         remembers={remembers}
         syncUrl={syncUrl}
         renderer={renderer}
@@ -185,6 +187,15 @@ export function SeedbedApp({
  * tool surface — logged, attributed to the seat, reviewable, undoable. No
  * import path, no fixture file, no bypass.
  */
+export function seedbedSeat(onCall: (call: ToolCall) => void) {
+  return <StarterGarden onCall={onCall} />;
+}
+
+/** The declaration the reader is standing in, open in the app: the finished garden's, or a chapter's. */
+export function seedbedStudio(app?: GraviewApp) {
+  return <StudioPlace app={(app ?? seedbedApp) as never} />;
+}
+
 function StarterGarden({ onCall }: { onCall: (call: ToolCall) => void }) {
   const { store } = useGraview<S>();
   const nodes = useGraph();

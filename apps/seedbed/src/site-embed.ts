@@ -94,7 +94,7 @@ export function mountChapter(element: HTMLElement, n: number, face?: EmbedFace, 
     // the overview, a record's page for a record, a kind's list for a kind.
     ...(face ? { face } : chapter.face === "pages" ? { face: "pages" as const } : {}),
     ...(stop ?? chapter.stop ? { stop: (stop ?? chapter.stop)! } : {}),
-    ...(chapter.path ? { path: chapter.path.replace(/^\/pages/, "") || "/" } : onItsPage(stop ?? chapter.stop)),
+    ...(chapter.path ? { path: chapter.path } : onItsPage(stop ?? chapter.stop)),
     ...(chapter.principal ? { principal: chapter.principal } : {}),
     // The page's scheme where it says one: a frame on a night band is dark whatever the reader's setting.
     ...(scheme ? { scheme } : {}),

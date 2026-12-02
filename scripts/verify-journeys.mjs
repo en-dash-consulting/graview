@@ -74,9 +74,12 @@ const FACES = [...new Set(VARIANTS.map(({ face }) => face))];
 const APPS = [
   // Things is one face at its root, and keeps the Scene's own face at `/scene/` for the harnesses of its own hand.
   { dir: "todo", query: { today: "2026-09-01" }, sceneAt: "/scene/", pagesAt: "" },
+  // The garden, the roster and the discography likewise: one face at the root, the Scene's own face at `/scene/`.
   {
     dir: "seedbed",
     query: {},
+    sceneAt: "/scene/",
+    pagesAt: "",
     arrange: (store) => {
       if (store.graph.allNodes().some((node) => node.kind === "plot" && node.label === "Plot 4")) return;
       if (store.graph.allNodes().length > 0) {
@@ -94,8 +97,8 @@ const APPS = [
       store.apply({ name: "adopt-rule", args: {} });
     },
   },
-  { dir: "rota", query: { today: "2026-09-14" } },
-  { dir: "discography", query: {} },
+  { dir: "rota", query: { today: "2026-09-14" }, sceneAt: "/scene/", pagesAt: "" },
+  { dir: "discography", query: {}, sceneAt: "/scene/", pagesAt: "" },
   /*
    * ONE CURRENT AND OVER A THOUSAND PAST (the tenth walk): a rescue team
    * has one callout under way and 1,458 behind it, and on a phone the past
@@ -107,6 +110,8 @@ const APPS = [
     dir: "discography",
     name: "discography-past",
     query: {},
+    sceneAt: "/scene/",
+    pagesAt: "",
     jobs: ["narrow"],
     arrange: (store) => {
       const retired = ["unreleased", "scrapped"];
@@ -246,7 +251,7 @@ async function setUp(browser, entry, declaration) {
     kinds: plan.kinds.map((one) => one.kind),
     arrange: entry.arrange ? entry.arrange.toString() : null,
     remember: Boolean(entry.arrange),
-    /* Where the Scene's own face and the pages are: "/" and "/pages", unless the app says otherwise. */
+    /* Where the Scene's own face and the pages are: "/" and "/pages" for the gauntlet, which has not moved; every example sets its own. */
     sceneAt: entry.sceneAt ?? "/",
     pagesAt: entry.pagesAt ?? "/pages",
   };
