@@ -1,5 +1,7 @@
 schema: "rex/v2"
 items:
   "5055b705-24fc-429f-9b35-a2bcebb7cee4":
-    status: "in_progress"
-    lastModified: "2026-12-01T20:00:00.000Z"
+    status: "completed"
+    completedAt: "2026-12-02T04:30:00.000Z"
+    lastModified: "2026-12-02T04:30:00.000Z"
+    resolutionDetail: "Shipped in 0.2.22: the local hub names an app that declares no address by its package or its project folder, and the Graverse page has a switch to show every app by folder (#763, batch #764)."
