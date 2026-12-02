@@ -1,0 +1,7 @@
+{
+  "budget": "a hosted page",
+  "minified": 150,
+  "gzipped": 60,
+  "note": "Raised with the 0.2.22 batch together (2026-12-01): a host making room above the one face's bar with hostTop, and banner notices standing under that bar (#761), a first home that leads with its jobs and no row of zeros (#762), and the local hub naming an app by its package or its folder, with a switch to see every app by folder (#763). 75 / 40 B over, measured against main; held to 150 / 60 for the spread between builds of the same tree. Measured at 763,594 / 265,698 B against 763,519 / 265,659 B.",
+  "changeset": "a-host-makes-room-above-the-one-faces-bar.md"
+}
