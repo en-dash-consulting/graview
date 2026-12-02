@@ -19,8 +19,13 @@
  * f-composer-covers-cloud-first-design): a row and a glance for every named
  * kind, the record a row's record belongs to (`belongsTo`), an undated list
  * in its choice's order, a dated one from today on, soonest first, five and
- * ten to a list, and a headline of up to five kinds, the most linked first.
+ * ten to a list, and a headline of up to three kinds, the most linked first.
  * The people kind is the members, the framework's to draw, never designed.
+ *
+ * And never a count of nothing or a section with nothing in it (Roadmap
+ * f-first-home-leads-with-jobs-not-zeros): the home leads with the app's
+ * jobs where it says them, counts only kinds that hold something, and an
+ * app with nothing in it yet is told what to add first.
  */
 import { defaultLabelField } from "./document/compiled.js";
 import type { DocumentEdit } from "./document/edit.js";
@@ -35,8 +40,14 @@ export const MOST_HOME_LISTS = 6;
 export const MOST_DATED_LISTED = 5;
 /** The most records a first home's other lists show; the kind's own page has the rest. */
 export const MOST_LISTED = 10;
-/** The most kinds a first home's headline counts. */
-export const MOST_COUNTED = 5;
+/** The most kinds a first home's headline counts: it is said once for each set of them that holds something, so three is seven headlines, and five would be thirty-one. */
+export const MOST_COUNTED = 3;
+/** The most jobs a first home leads with; the rest are a place's, or the derived home's. */
+export const MOST_HOME_JOBS = 3;
+/** The longest a job's records may be written for a first home to lead with it: its condition is said again in the home's own, which an expression's 2,000 characters bound. */
+const MOST_JOB_SOURCE = 400;
+/** The longest an expression may be (the document's limit): a condition longer is not proposed. */
+const MOST_CONDITION = 2000;
 /** The longest a headline's template may be: the document's limit on a template. */
 const MOST_HEADLINE = 300;
 
@@ -207,29 +218,23 @@ function counted(document: GraviewDocument, kind: string, first: boolean, figure
   return `{${count}${figures ? "" : ` | words${first ? " | capital" : ""}`}} {all(${quoted(kind)}) | plural: ${isPlural ? `${quoted(noun)}, ${quoted(plural)}` : quoted(noun)}}`;
 }
 
-/**
- * THE HEADLINE: up to five kinds every seat sees, the most linked first
- * (declaration order among equals), as many as fit the 300 characters a
- * template may be — in words where as many fit, in figures where more do.
- */
-function headlineOf(document: GraviewDocument, kinds: readonly string[]): { readonly headline: string; readonly counts: readonly string[] } {
-  const ranked = kinds
+/** The kinds a headline counts, every seat seeing each whole: the most linked first, declaration order among equals, three at most. */
+function countedKinds(document: GraviewDocument, kinds: readonly string[]): string[] {
+  return kinds
     .filter((kind) => seenWholeByEveryone(document, kind))
     .map((kind, at) => ({ kind, at, links: linksOf(document, kind) }))
     .sort((a, b) => b.links - a.links || a.at - b.at)
     .slice(0, MOST_COUNTED)
     .map((one) => one.kind);
-  const fitting = (figures: boolean) => {
-    for (let n = ranked.length; n > 0; n -= 1) {
-      const counts = ranked.slice(0, n);
-      const headline = `${listed(counts.map((kind, at) => counted(document, kind, at === 0, figures)))}.`;
-      if (headline.length <= MOST_HEADLINE) return { headline, counts };
-    }
-    return undefined;
-  };
-  const inWords = fitting(false);
-  const inFigures = fitting(true);
-  return (inFigures && inFigures.counts.length > (inWords?.counts.length ?? 0) ? inFigures : inWords) ?? { headline: document.name, counts: [] };
+}
+
+/** A headline counting these kinds, each holding something: in words where it fits the 300 characters a template may be, else in figures; undefined where neither fits. */
+function countSentence(document: GraviewDocument, kinds: readonly string[]): string | undefined {
+  for (const figures of [false, true]) {
+    const headline = `${listed(kinds.map((kind, at) => counted(document, kind, at === 0, figures)))}.`;
+    if (headline.length <= MOST_HEADLINE) return headline;
+  }
+  return undefined;
 }
 
 /** The kinds a home may show, in the order the declaration arranges them, less those it hides, the people and those `skip` names. */
@@ -244,16 +249,96 @@ export interface FromDeclarationOptions {
   readonly skip?: ReadonlySet<string>;
 }
 
+/** A job a first home leads with: its question, the records that answer it, and their order. */
+interface HomeJob {
+  readonly ask: string;
+  readonly source: string;
+  readonly sort?: { readonly by: string; readonly direction: "asc" | "desc" };
+}
+
 /**
- * THE HOME A PLAIN DOCUMENT IS GIVEN: one headline counting what it holds
- * ("{…| words | capital} households, {…| words} guests and …") — up to five
- * kinds every seat sees, the most linked first — then each kind's records
- * under its plural, as rows, a list standing only where its seat has some
- * to see, six lists at most. The dated kinds first, each from today on: its
- * records not before today and those with no date, soonest first, five, and
- * "No <plural> ahead." when none is. Every other kind in its choice's
- * declared order (`choiceOfKind`), ten. Undefined where the document
- * declares a home.
+ * THE JOBS A FIRST HOME LEADS WITH (`purpose.jobs`): those for everybody —
+ * a home is drawn for every seat, and a job for some roles is the derived
+ * home's, which knows the seat — over a kind the home may show, written
+ * short enough to say in a condition; three at most, in the order declared.
+ */
+function homeJobs(document: GraviewDocument, shown: readonly string[]): HomeJob[] {
+  const jobs = Array.isArray(document.purpose?.jobs) ? document.purpose.jobs : [];
+  return jobs
+    .filter((job) => (job.roles === undefined || job.roles.length === 0) && shown.includes(job.kind))
+    .map((job): HomeJob => {
+      const source = job.where ? `all(${quoted(job.kind)}) where (${job.where})` : `all(${quoted(job.kind)})`;
+      const sort = typeof job.sort === "string" ? { by: job.sort, direction: "asc" as const } : job.sort ? { by: job.sort.by, direction: job.sort.direction ?? ("asc" as const) } : undefined;
+      return { ask: job.ask, source, ...(sort && sort.by !== "label" ? { sort } : {}) };
+    })
+    // A question with a brace would be read as a template's placeholder: such a job is the derived home's to answer.
+    .filter((job) => job.source.length <= MOST_JOB_SOURCE && !/[{}]/.test(job.ask))
+    .slice(0, MOST_HOME_JOBS);
+}
+
+/** "a household", "an owner": the noun with the article English says before it. */
+const withArticle = (noun: string) => `${/^[aeiou]/i.test(noun) ? "an" : "a"} ${noun}`;
+
+/**
+ * WHAT TO ADD FIRST, NAMED FROM THE DECLARATION: a kind an act creates
+ * before one none does; of those, one others belong to (`belongsTo`: guests
+ * come with a household) that belongs to nothing itself, the one most
+ * belong to first; else the most linked; else the first declared. Said with
+ * the kinds that belong to it: "Begin by adding a household, then its guests."
+ */
+function firstToAdd(document: GraviewDocument, kinds: readonly string[]): string | undefined {
+  const created = new Set(Object.values((document.acts ?? {}) as Readonly<Record<string, { readonly creates?: unknown }>>).flatMap((act) => (typeof act.creates === "string" ? [act.creates] : [])));
+  const owned = new Map<string, string[]>();
+  for (const kind of kinds) {
+    const owner = belongsTo(document, kind);
+    if (owner && kinds.includes(owner.kind)) owned.set(owner.kind, [...(owned.get(owner.kind) ?? []), kind]);
+  }
+  const owns = (kind: string) => (belongsTo(document, kind) === undefined ? (owned.get(kind) ?? []) : []);
+  const first = kinds
+    .map((kind, at) => ({ kind, at, created: created.has(kind), owns: owns(kind).length, links: linksOf(document, kind) }))
+    .sort((a, b) => Number(b.created) - Number(a.created) || b.owns - a.owns || b.links - a.links || a.at - b.at)[0]?.kind;
+  if (first === undefined) return undefined;
+  const then = owns(first).map((kind) => pluralWords(document.kinds, kind).toLowerCase());
+  return `Begin by adding ${withArticle(nounWords(document.kinds, first).toLowerCase())}${then.length > 0 ? `, then its ${listed(then)}` : ""}.`;
+}
+
+/** Every subset of these that holds something, in order, the whole first: what a headline counts when some of them hold nothing. */
+function holdingSubsets<T>(items: readonly T[]): T[][] {
+  const out: T[][] = [];
+  for (let mask = (1 << items.length) - 1; mask > 0; mask -= 1) out.push(items.filter((_, at) => (mask & (1 << at)) !== 0));
+  return out;
+}
+
+const some = (source: string) => `count(${source}) > 0`;
+const none = (source: string) => `count(${source}) == 0`;
+const allOf = (conditions: readonly string[]) => conditions.join(" and ");
+
+/**
+ * THE HOME A PLAIN DOCUMENT IS GIVEN. It never says a count of nothing and
+ * never stands a section with nothing in it (Roadmap
+ * f-first-home-leads-with-jobs-not-zeros: "0 skills, 0 designs, 0 tools…",
+ * then "Nothing right now.", was a near-first app's whole home).
+ *
+ * It leads with one headline, the first of these that holds, each a `when`
+ * the next excludes (the one shown is the page's heading, `resolveBlocks`):
+ *
+ *   - where the app says what its people come to do (`purpose.jobs`, those
+ *     for everybody, three at most), the first job with records waiting:
+ *     its question, then the records that answer it;
+ *   - else what it holds, counting only the kinds that hold something —
+ *     three at most, every seat seeing them whole, the most linked first:
+ *     "Three dishes and one room.";
+ *   - else, where those hold nothing but another kind does, the app's
+ *     description, or its name;
+ *   - and, for an app with nothing in it yet, one line saying what to add
+ *     first, named from the declaration (`firstToAdd`).
+ *
+ * Then each other job with records waiting, under its question; then each
+ * kind's records under its plural, as rows, six lists at most, each standing
+ * only where its seat has some of them to see: the dated kinds first, from
+ * today on — records not before today and those with no date, soonest
+ * first, five; every other kind in its choice's declared order
+ * (`choiceOfKind`), ten. Undefined where the document declares a home.
  */
 export function homeFromDeclaration(document: GraviewDocument, options: FromDeclarationOptions = {}): ComposedPart | undefined {
   if ((document.views as { readonly home?: unknown } | undefined)?.home !== undefined) return undefined;
@@ -261,24 +346,53 @@ export function homeFromDeclaration(document: GraviewDocument, options: FromDecl
   const dated = shown.filter((kind) => dateOfKind(document.kinds[kind]!) !== undefined);
   const kinds = [...dated, ...shown.filter((kind) => !dated.includes(kind))].slice(0, MOST_HOME_LISTS);
   if (kinds.length === 0) return undefined;
-  const { headline, counts } = headlineOf(document, shown);
-  const blocks: unknown[] = [{ headline }];
+  const all = (kind: string) => `all(${quoted(kind)})`;
+  const jobs = homeJobs(document, shown);
+  const counts = countedKinds(document, shown);
+  const jobList = (job: HomeJob) => ({ list: job.source, as: "row", ...(job.sort ? { sort: job.sort } : {}), limit: MOST_DATED_LISTED });
+  const blocks: unknown[] = [];
+  // A condition past what an expression may be (an app of very many kinds, or long jobs) is left out, never the whole home.
+  const stand = (block: { readonly when: string; readonly show: readonly unknown[] }) => {
+    if (block.when.length <= MOST_CONDITION) blocks.push(block);
+  };
+
+  // The lead: the first job with records waiting, its question the headline.
+  jobs.forEach((job, at) => stand({ when: allOf([...jobs.slice(0, at).map((one) => none(one.source)), some(job.source)]), show: [{ headline: job.ask }, jobList(job)] }));
+  // No job waiting: what the app holds, counting only the kinds that hold something.
+  const quiet = jobs.map((job) => none(job.source));
+  for (const holding of holdingSubsets(counts)) {
+    const headline = countSentence(document, holding);
+    if (headline !== undefined) stand({ when: allOf([...quiet, ...counts.map((kind) => (holding.includes(kind) ? some(all(kind)) : none(all(kind))))]), show: [{ headline }] });
+  }
+  // The counted kinds hold nothing and another kind does: the app's description, else its name.
+  const others = shown.filter((kind) => !counts.includes(kind));
+  const plain = (words: unknown) => (typeof words === "string" && words.length > 0 && words.length <= MOST_HEADLINE && !/[{}]/.test(words) ? words : undefined);
+  const named = plain(document.description) ?? plain(document.name);
+  if (others.length > 0 && named !== undefined) stand({ when: allOf([...quiet, ...counts.map((kind) => none(all(kind))), `(${others.map((kind) => some(all(kind))).join(" or ")})`]), show: [{ headline: named }] });
+  // Nothing in it yet: what to add first.
+  const begin = firstToAdd(document, shown);
+  if (begin !== undefined) stand({ when: allOf(shown.map((kind) => none(all(kind)))), show: [{ headline: begin }] });
+
+  // Each other job with records waiting, once one before it has led.
+  jobs.forEach((job, at) => {
+    if (at > 0) stand({ when: `${some(job.source)} and (${jobs.slice(0, at).map((one) => some(one.source)).join(" or ")})`, show: [{ title: job.ask }, jobList(job)] });
+  });
+
   for (const kind of kinds) {
     const spec = document.kinds[kind]!;
     const date = dateOfKind(spec);
     const choice = date ? undefined : choiceOfKind(spec);
-    const all = `all(${quoted(kind)})`;
     // A record with no date is kept (`<` of nothing is false): it is not past, and nothing else lists it.
-    const list = date
-      ? { list: `${all} where not (${date.field} < today())`, as: "row", sort: date.field, limit: MOST_DATED_LISTED, empty: `No ${pluralWords(document.kinds, kind).toLowerCase()} ahead.` }
-      : { list: all, as: "row", ...(choice ? { sort: { by: choice, direction: "choices" } } : {}), limit: MOST_LISTED };
-    blocks.push({ when: `count(${all}) > 0`, show: [{ title: capital(pluralWords(document.kinds, kind)) }, list] });
+    const source = date ? `${all(kind)} where not (${date.field} < today())` : all(kind);
+    const list = date ? { list: source, as: "row", sort: date.field, limit: MOST_DATED_LISTED } : { list: source, as: "row", ...(choice ? { sort: { by: choice, direction: "choices" } } : {}), limit: MOST_LISTED };
+    stand({ when: some(source), show: [{ title: capital(pluralWords(document.kinds, kind)) }, list] });
   }
   const plurals = (list: readonly string[]) => listed(list.map((kind) => pluralWords(document.kinds, kind).toLowerCase()));
   const listedDated = kinds.filter((kind) => dated.includes(kind));
+  const lead = jobs.length > 0 ? `the first of its jobs with records waiting, else ` : "";
   return {
     edit: { op: "set-home", blocks } as DocumentEdit,
-    said: `The app has no home of its own, so it opens on ${counts.length > 0 ? `how many ${plurals(counts)} it holds` : "its name"}, then a list of its ${plurals(kinds)}${listedDated.length > 0 ? `, the ${plurals(listedDated)} first, from today on` : ""}.`,
+    said: `The app has no home of its own, so it opens on ${lead}${counts.length > 0 ? `how many ${plurals(counts)} it holds, never counting one it has none of` : "its name"}, then a list of its ${plurals(kinds)}, each only where it holds some${listedDated.length > 0 ? `, the ${plurals(listedDated)} first, from today on` : ""}; with nothing in it yet, it says what to add first.`,
   };
 }
 

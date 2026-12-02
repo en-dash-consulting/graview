@@ -55,6 +55,7 @@ import { admit, keyedFetch as fetch, scrub } from "./lib/serve-key.mjs";
 import { at, portFor } from "./lib/ports.mjs";
 import { vacant } from "./lib/serve.mjs";
 import { faceShown } from "./lib/bar.mjs";
+import { ADDED, composedStudio, NOTHING_SAID, readHome, ZERO_COUNT } from "./lib/first-home.mjs";
 import { seatHeaders } from "../packages/ship/dist/index.js";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -743,6 +744,90 @@ try {
       report.checks.lightThroughWaterDrawsMovesAndStandsStillForLessMotion = { moving, still, ok };
     } catch (error) {
       report.checks.lightThroughWaterDrawsMovesAndStandsStillForLessMotion = { error: String(error?.stack ?? error), ok: false };
+    }
+  }
+
+  /*
+   * ---- a near-first app's first home (Roadmap f-first-home-leads-with-jobs-not-zeros): a studio's skills, designs and
+   * tools given the design `composeDesign` proposes, opened with no records and then with one, two and three, at 390 and
+   * 1280. Its home never says a count of nothing ("0 skills", "zero", "none yet") nor stands a section with nothing in it
+   * ("Nothing right now.", "No … ahead.", a title over no records); with nothing in it, it says what to add first,
+   * named from the declaration; and once its job has a record waiting, the job's question is the page's heading.
+   */
+  {
+    const dir = mkdtempSync(join(tmpdir(), "graview-first-home-"));
+    const file = join(dir, "studio.gdd.json");
+    const seedFile = join(dir, "studio.seed.json");
+    writeFileSync(file, JSON.stringify(await composedStudio(repoRoot)));
+    writeFileSync(seedFile, JSON.stringify({ nodes: [], edges: [] }));
+    await vacant(portFor("preview-first-home"));
+    const homeServer = spawn(process.execPath, [CLI, "preview", file, "--seed", seedFile, "--port", String(portFor("preview-first-home"))], { cwd: repoRoot, stdio: ["ignore", "pipe", "pipe"] });
+    let homeSaid = "";
+    homeServer.stdout.on("data", (chunk) => (homeSaid += chunk));
+    homeServer.stderr.on("data", (chunk) => (homeSaid += chunk));
+    const homeBase = at("preview-first-home");
+    const stopped = new Promise((done) => homeServer.on("exit", done));
+    const seen = {};
+    try {
+      const began = Date.now();
+      for (;;) {
+        try {
+          if ((await fetch(`${homeBase}/graview/health`)).ok) break;
+        } catch {
+          // not listening yet
+        }
+        if (Date.now() - began > 30_000 || homeServer.exitCode !== null) throw new Error(`graview preview of the studio did not start:\n${homeSaid}`);
+        await new Promise((ready) => setTimeout(ready, 200));
+      }
+      await admit(homeBase);
+      const { principal } = await (await fetch(`${homeBase}/graview/document`)).json();
+      for (let records = 0; records <= ADDED.length; records += 1) {
+        if (records > 0) {
+          const sent = await fetch(`${homeBase}/graview/ops`, { method: "POST", headers: { "content-type": "application/json", ...seatHeaders(principal) }, body: JSON.stringify({ calls: [ADDED[records - 1]] }) });
+          if (!sent.ok) throw new Error(`${ADDED[records - 1].name} was refused: ${sent.status} ${await sent.text()}`);
+        }
+        for (const width of [390, 1280]) {
+          const page = await browser.newPage({ viewport: { width, height: 900 }, colorScheme: "light" });
+          page.on("pageerror", (error) => errors.push(`the studio's home with ${records} records at ${width}: ${error.message}`));
+          await page.goto(`${homeBase}/`, { waitUntil: "load" });
+          await page.waitForFunction(() => window.__graviewReady === true || typeof window.__graviewFailed === "string", null, { timeout: 60_000 });
+          await page.waitForSelector("[data-graview-drawn]", { state: "attached", timeout: 60_000 });
+          await page.waitForTimeout(600);
+          const home = await page.evaluate(readHome);
+          await page.close();
+          seen[`${records} at ${width}`] = {
+            ...home,
+            zeroCount: home.text.match(ZERO_COUNT)?.[0] ?? null,
+            nothingSaid: home.text.match(NOTHING_SAID)?.[0] ?? null,
+            empty: home.sections.filter((section) => section.rows === 0).map((section) => section.title),
+            begins: home.text.includes("Begin with “Add a skill”, under Skills."),
+            text: undefined,
+          };
+        }
+      }
+      const each = Object.values(seen);
+      report.checks.aFirstHomeSaysNoCountOfNothingAt390And1280 = { seen: Object.fromEntries(Object.entries(seen).map(([at, one]) => [at, one.zeroCount])), ok: each.length === 8 && each.every((one) => one.zeroCount === null) };
+      report.checks.aFirstHomeStandsNoSectionWithNothingInIt = {
+        seen: Object.fromEntries(Object.entries(seen).map(([at, one]) => [at, { nothingSaid: one.nothingSaid, empty: one.empty, sections: one.sections }])),
+        ok: each.length === 8 && each.every((one) => one.nothingSaid === null && one.empty.length === 0),
+      };
+      // Empty, the home is its way in alone: what to add first, named by the act that adds it and the list it is under, and none of the built-in home's sections.
+      const begins = [seen["0 at 390"], seen["0 at 1280"]];
+      report.checks.anEmptyAppIsToldWhatToAddFirst = {
+        seen: begins.map((one) => ({ heading: one?.heading, begins: one?.begins, built: one?.built })),
+        ok: begins.every((one) => one?.begins === true && one.built.length === 0),
+      };
+      const led = [seen["3 at 390"], seen["3 at 1280"]];
+      report.checks.aFirstHomeLeadsWithItsJobOnceARecordWaits = {
+        headings: Object.fromEntries(Object.entries(seen).map(([at, one]) => [at, one.heading])),
+        ok: led.every((one) => one?.composed && one.heading === "Which designs are waiting for review?") && seen["1 at 1280"]?.heading === "One tool." && seen["2 at 1280"]?.heading === "One skill and one tool.",
+      };
+    } catch (error) {
+      report.checks.aFirstHomeSaysNoCountOfNothingAt390And1280 = { error: String(error?.stack ?? error), seen, ok: false };
+    } finally {
+      homeServer.kill();
+      await stopped;
+      rmSync(dir, { recursive: true, force: true });
     }
   }
 

@@ -46,7 +46,7 @@ import { compiledForChange, editedForChange, grantedWhatItAdds } from "./compose
 
 export type { DocumentEdit } from "./document/edit.js";
 /** A plain document's first home, a kind's row and its glance, each proposed only where the document has none (Roadmap f-compose-home-from-declaration): what `composeDesign` proposes, one at a time. */
-export { belongsTo, choiceOfKind, glanceFromDeclaration, homeFromDeclaration, MOST_COUNTED, MOST_DATED_LISTED, MOST_HOME_LISTS, MOST_LISTED, rowFromDeclaration } from "./compose-home.js";
+export { belongsTo, choiceOfKind, glanceFromDeclaration, homeFromDeclaration, MOST_COUNTED, MOST_DATED_LISTED, MOST_HOME_JOBS, MOST_HOME_LISTS, MOST_LISTED, rowFromDeclaration } from "./compose-home.js";
 export type { ComposedPart } from "./compose-home.js";
 /** A kind said by its noun and its plural, as the declaration spells them — for a host that writes about a document's kinds (the starter), never from the kind's id alone. */
 export { nounWords, pluralWords } from "./document/policy-words.js";

@@ -40,6 +40,8 @@ export const OWN = {
   "preview-publishing": 5203,
   /** `graview preview` of the org document given an opening screen, for `verify-preview` to see it cover the page until a place has drawn (Roadmap f-splash-in-document). */
   "preview-splash": 5205,
+  /** `graview preview` of a near-first app given the home `composeDesign` proposes, for `verify-preview` to read with no records and with one, two and three (Roadmap f-first-home-leads-with-jobs-not-zeros). */
+  "preview-first-home": 5207,
   /** `graview preview` of the Roadmap's briefs, for `verify-typed-together` to type into one brief from two seats at once (Roadmap f-collab-text). */
   "typed-together": 5252,
   /** `graview preview` of the meetings document, for `verify-date-inputs` to type and pick a meeting's start and end on both faces. */

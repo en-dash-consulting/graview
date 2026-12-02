@@ -560,7 +560,8 @@ function resolveOne(block: SpecBlock, ctx: BlockContext, first: boolean): Unkeye
       // A condition that cannot be judged hides what it guards, like a rule's `when`.
       const judged = judge(block.when, ctx);
       const shown = judged.ok && judged.value === true;
-      return withProblem({ t: "when", shown, blocks: shown ? resolveBlocks(block.show, nested(ctx)) : [] }, judged.ok ? undefined : judged.problem);
+      // A headline in turn (`resolveBlocks`) keeps the page's heading for its own; any other is a level down.
+      return withProblem({ t: "when", shown, blocks: shown ? resolveBlocks(block.show, first ? ctx : nested(ctx)) : [] }, judged.ok ? undefined : judged.problem);
     }
     case "divider":
       return { t: "divider" };
@@ -587,7 +588,21 @@ function resolveOne(block: SpecBlock, ctx: BlockContext, first: boolean): Unkeye
 /** Blocks worked out for one record — or for none. Pure: everything they read is in `ctx`. */
 export function resolveBlocks(blocks: readonly SpecBlock[], ctx: BlockContext): readonly ResolvedBlock[] {
   const first = blocks.findIndex((block) => block.t === "headline");
-  return blocks.map((block, i) => ({ ...resolveOne(block, ctx, i === first), key: block.key }) as ResolvedBlock);
+  /*
+   * HEADLINES IN TURN (Roadmap f-first-home-leads-with-jobs-not-zeros):
+   * with no headline of their own, blocks that open with conditions each
+   * showing one — a composed home's "the first job waiting, else what it
+   * holds, else what to add first" — give the page's heading to the first of
+   * those that holds. Only at the top: a condition after any other block is
+   * a section's.
+   */
+  let open = first === -1 && ctx.firstHeading !== undefined;
+  return blocks.map((block, i) => {
+    const inTurn = open && block.t === "when" && block.show.some((one) => one.t === "headline");
+    const resolved = resolveOne(block, ctx, i === first || inTurn);
+    if (!inTurn || (resolved as { readonly shown?: boolean }).shown === true) open = false;
+    return { ...resolved, key: block.key } as ResolvedBlock;
+  });
 }
 
 /**
