@@ -166,9 +166,6 @@ export interface ChatSwitched {
 /** Whether chat is on for this store: unless its host opened it with `chat: false`. */
 export const chatOn = (store: ChatSwitched): boolean => store.chat !== false;
 
-/** Whether an act is one of the three of an app's rooms, which a store with chat off does not have. */
-export const isRoomAct = (name: string): boolean => name === POST_MESSAGE || name === EDIT_MESSAGE || name === REMOVE_MESSAGE;
-
 /** The most an app declares, and the longest a message is: a message is talk, not a document. */
 export const MOST_ROOMS = 24;
 export const LONGEST_MESSAGE = 4000;

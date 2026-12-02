@@ -1,5 +1,5 @@
-import { isPlaceless } from "./rooms/kind.js";
-import { isAiRoomAct, isRoomAct } from "./rooms/shape.js";
+import { isPlaceless, isRoomAct } from "./rooms/kind.js";
+import { isAiRoomAct } from "./rooms/shape.js";
 import { refuseKeptTalkTaken } from "./rooms/held.js";
 import { talkedParts, talkOptionsOf } from "./rooms/talk.js";
 import { talkOfSchema } from "./rooms/kind.js";
@@ -1018,7 +1018,7 @@ export class Store<S extends AnySchema> {
     }
     // A refusal is a result: the mutation exists, and this workspace has its
     // module off — which is a different sentence from "unknown".
-    if (!this.chat && isRoomAct(found.name) && !this.modules.disabledMutations.has(found.name)) {
+    if (!this.chat && isRoomAct(found) && !this.modules.disabledMutations.has(found.name)) {
       throw new GraphError(`Mutation "${name}" is part of chat, which this app's host has turned off`, "Chat is off here: nothing can be posted, edited or removed in a room.");
     }
     if (this.mutationDisabled(found)) {
@@ -1117,10 +1117,10 @@ export class Store<S extends AnySchema> {
     return name === call.name && args === call.args ? call : { ...call, name, args };
   }
 
-  /** Off by module, a derived act of a kind the workspace has off, or a room's act where the host turned chat off. */
+  /** Off by module, a derived act of a kind the workspace has off, or an act of the framework's rooms where the host turned chat off. */
   private mutationDisabled(mutation: AnyMutationDefinition<S>): boolean {
     if (this.modules.disabledMutations.has(mutation.name)) return true;
-    if (!this.chat && isRoomAct(mutation.name)) return true;
+    if (!this.chat && isRoomAct(mutation)) return true;
     return mutation.derived !== undefined && this.modules.disabledKinds.has(mutation.derived.kind);
   }
 

@@ -551,7 +551,8 @@ export { chatOn } from "./rooms/shape.js";
 export type { ChatSwitched } from "./rooms/shape.js";
 /** Whether a kind's definition is the framework's own — a room's messages, a conversation with the AI — that stands on no list, district or page of the app's. */
 export { isPlaceless as isFrameworkKind } from "./rooms/kind.js";
-export { isAiRoomAct, isRoomAct } from "./rooms/shape.js";
+export { isAiRoomAct } from "./rooms/shape.js";
+export { isRoomAct } from "./rooms/kind.js";
 export { openSupport, supportRowLabel, whenSupportOpened } from "./rooms/support-open.js";
 export { keepRecentFriction } from "./friction-record.js";
 export type { SupportContext, SupportDeclaration, SupportDraft, SupportMessage, SupportReply, SupportTransport } from "./rooms/support.js";
