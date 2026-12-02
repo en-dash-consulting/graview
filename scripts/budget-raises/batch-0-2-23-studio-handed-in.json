@@ -1,0 +1,6 @@
+{
+  "budget": "embed with the studio handed in",
+  "minified": 400,
+  "gzipped": 250,
+  "note": "Raised with the 0.2.23 batch together (2026-12-02): with chat off, an app's own message acts stay, judged as the rooms' own or not (#767); the built-in home with one to three records draws no \"none yet\" chip, no quiet job and no empty picture (#768); and the garden, the rota and the discography open on the one face (#769). 333 / 117 B over, measured against main; held to 400 / 250 for the spread between builds and GitHub's runner, which gzips some 110 B more than the laptop. Measured at 2,152,242 / 759,689 B against 2,151,909 / 759,572 B."
+}
