@@ -1,5 +1,17 @@
 # @graview/tools
 
+## 0.2.23
+
+### Patch Changes
+
+- 32b799a: A store opened with `chat: false` takes only the acts the framework's rooms bring, never an app's own acts that share their names. It refused and hid `post-message`, `edit-message` and `remove-message` by name, so an app that declares a `message` kind of its own (which Graview allows, with the `ai-room-kind-taken` warning) lost its own post and the edit and remove derived for its kind wherever chat was off. `isRoomAct` now asks whether the act is one the rooms folded in (`isRoomsOwn`), and the store, an agent's tools listed from the app (`toolDefinitions` with `chat: false`) and the actions strip all ask it: an app's own message acts are offered and applied with chat off, and the framework's are still refused and hidden. Held by unit tests of core (`chat-off-takes-only-the-frameworks-room-acts`) and of tools (`chat-off-leaves-an-apps-own-message-acts-on-every-surface`).
+  
+  Compatibility: ops and primitives, stored formats, the wire, the declaration and check finding codes, and derived tool names and input schemas — unchanged; with chat off, an app with its own `message` kind lists and runs its own `post-message`, `edit-message` and `remove-message` again. The JavaScript API: `isRoomAct` takes the act (`{ name }`, the definition itself) in place of its name, and answers true only for one of the framework's rooms; a host that passed a name passes the act. What Graview Cloud does: drop the gate that let `chat: false` apply only to apps whose `message` kind is the framework's, and open every app's store with `chat: false` where its `chat` flag is off.
+- Updated dependencies [55537db]
+- Updated dependencies [32b799a]
+  - @graview/core@0.2.23
+  - @graview/ship@0.2.23
+
 ## 0.2.22
 
 ### Patch Changes

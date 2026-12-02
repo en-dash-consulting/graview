@@ -4,6 +4,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.2.23`](https://graview.dev/docs/releases.html#v0-2-23)
 - [`0.2.22`](https://graview.dev/docs/releases.html#v0-2-22)
 - [`0.2.21`](https://graview.dev/docs/releases.html#v0-2-21)
 - [`0.2.20`](https://graview.dev/docs/releases.html#v0-2-20)
@@ -99,9 +100,23 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
-## 0.2.22
+## 0.2.23
 
 Published December 2, 2026 · the current version
+
+A built-in home with a few records says only what is here, an app's own message acts stay when chat is off, and the example apps open on the one face.
+
+- **A few records, no zeros.** The built-in home of an app that holds anything draws a chip only for a kind with records, no job with nothing waiting, and no picture of a kind that holds nothing. A seat that sees only its own person record is shown an act it may take.
+- **Chat off takes only the rooms' acts.** A store opened with `chat: false` removes only the acts the framework's rooms bring. An app that declares its own `message` kind keeps its own `post-message`, `edit-message` and `remove-message`.
+- **The example apps on the one face.** The garden, the rota and the discography open on the one face, as the todo app does, and the garden's ninth chapter is now "A page for every plot".
+
+**Before you upgrade:** Breaks: `isRoomAct` takes the act (`{ name }` or its definition) instead of its name, and answers true only for the framework's rooms. On the built-in home of an app that holds anything, `data-testid` `job-quiet` and `jobs-quiet` are gone, `jobs` is absent when no job has a record waiting, the `kinds` row lists no kind without records, and the `gallery` draws no `picture-empty`. A seat that sees no record but its own person record is drawn the built-in home in place of the app's own home view, and `describePlace` says `drawnBy: "derived"` for it. Gains, all additive: `Gallery` on `@graview/pages` takes an optional `only`; with chat off, an app with its own `message` kind lists and runs its own message acts again. The declaration, check finding codes, ops, primitives, stored formats, the wire, and derived tool names and input schemas are unchanged. What Graview Cloud does: drop the gate that let `chat: false` apply only to apps whose `message` kind is the framework's, and open every app's store with `chat: false` where its `chat` flag is off.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.2.23) · [The full changelog for 0.2.23](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0223)
+
+## 0.2.22
+
+Published December 2, 2026
 
 A host can make room above the one face's bar, banners stand under it, and an app's first home leads with what its people do there instead of a row of zeros.
 

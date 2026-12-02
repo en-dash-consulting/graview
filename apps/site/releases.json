@@ -2,6 +2,14 @@
   "about": "The release records of graview.dev: one per version in packages/core/CHANGELOG.md, newest first, written with the Version packages pull request. A version npm never got says which version carried it (shippedIn) and is said inside that version's section. The date is the day npm published it (UTC). tests/the-releases-page-says-what-each-version-brought.test.ts fails while a version in the changelog has no record here.",
   "releases": [
     {
+      "version": "0.2.23",
+      "date": "2026-12-02",
+      "headline": "A built-in home with a few records says only what is here, an app's own message acts stay when chat is off, and the example apps open on the one face.",
+      "summary": "- **A few records, no zeros.** The built-in home of an app that holds anything draws a chip only for a kind with records, no job with nothing waiting, and no picture of a kind that holds nothing. A seat that sees only its own person record is shown an act it may take.\n- **Chat off takes only the rooms' acts.** A store opened with `chat: false` removes only the acts the framework's rooms bring. An app that declares its own `message` kind keeps its own `post-message`, `edit-message` and `remove-message`.\n- **The example apps on the one face.** The garden, the rota and the discography open on the one face, as the todo app does, and the garden's ninth chapter is now \"A page for every plot\".",
+      "compatibility": "Breaks: `isRoomAct` takes the act (`{ name }` or its definition) instead of its name, and answers true only for the framework's rooms. On the built-in home of an app that holds anything, `data-testid` `job-quiet` and `jobs-quiet` are gone, `jobs` is absent when no job has a record waiting, the `kinds` row lists no kind without records, and the `gallery` draws no `picture-empty`. A seat that sees no record but its own person record is drawn the built-in home in place of the app's own home view, and `describePlace` says `drawnBy: \"derived\"` for it. Gains, all additive: `Gallery` on `@graview/pages` takes an optional `only`; with chat off, an app with its own `message` kind lists and runs its own message acts again. The declaration, check finding codes, ops, primitives, stored formats, the wire, and derived tool names and input schemas are unchanged. What Graview Cloud does: drop the gate that let `chat: false` apply only to apps whose `message` kind is the framework's, and open every app's store with `chat: false` where its `chat` flag is off.",
+      "published": true
+    },
+    {
       "version": "0.2.22",
       "date": "2026-12-02",
       "headline": "A host can make room above the one face's bar, banners stand under it, and an app's first home leads with what its people do there instead of a row of zeros.",
