@@ -160,7 +160,7 @@ try {
     );
     try {
       await page.goto(url, { waitUntil: "load" });
-      if (!stop.startsWith("/pages") && !stop.startsWith("/embed")) {
+      if (!stop.startsWith("/embed")) {
         await page.waitForFunction((flag) => flag in window, READY[entry.id], { timeout: 40_000 });
       }
       await page.waitForTimeout(700);
@@ -357,7 +357,7 @@ try {
    * a link named "Graview" to graview.dev — on the scene and on the pages.
    */
   const signed = {};
-  for (const [face, path] of [["scene", "/?theme=light"], ["pages", "/pages/?theme=light"]]) {
+  for (const [face, path] of [["scene", "/scene/?theme=light"], ["pages", "/?theme=light"]]) {
     await page.goto(`${at("rota")}${path}`, { waitUntil: "load" });
     await page.waitForSelector('[data-testid="profile-button"]', { timeout: 40_000 });
     const before = await page.evaluate(() => ({

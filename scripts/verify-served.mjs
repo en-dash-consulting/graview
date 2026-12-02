@@ -89,7 +89,7 @@ try {
   /** The address `graview serve` printed, as the rota page is handed it. */
   const printed = () => encodeURIComponent(`${SERVER}/?graview_key=${server.key}`);
   const open = async (page, as) => {
-    await page.goto(`${at("rota")}/?today=2026-09-14&server=${printed()}&as=${as}`, { waitUntil: "load" });
+    await page.goto(`${at("rota")}/scene/?today=2026-09-14&server=${printed()}&as=${as}`, { waitUntil: "load" });
     await page.waitForFunction(() => "__rotaReady" in window, null, { timeout: 60_000 });
     await page.waitForTimeout(1000);
   };
@@ -122,7 +122,7 @@ try {
         : (document.querySelector('[data-graview-view="s-fri-repair"]')?.textContent ?? ""),
     );
   // Through the interface: select the uncovered shift and take its repair.
-  await one.goto(`${at("rota")}/pages/shifts/s-fri-repair?today=2026-09-14&server=${printed()}&as=user-jo`, {
+  await one.goto(`${at("rota")}/shifts/s-fri-repair?today=2026-09-14&server=${printed()}&as=user-jo`, {
     waitUntil: "networkidle",
   });
   await one.waitForSelector('[data-testid="record-violations"] [data-graview-repair]', { timeout: 20_000 });

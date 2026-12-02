@@ -20,8 +20,8 @@ import { discographySchema, type DiscographySchema } from "../domain/schema.js";
 type S = DiscographySchema;
 
 /**
- * THE OTHER FACE, IN YOUR OWN WORDS. /pages is an ordinary routed web
- * application derived from the declaration: a list and a record per kind,
+ * THE PAGES, IN YOUR OWN WORDS. The app's root is an ordinary routed web
+ * application, standing over its own city, derived from the declaration: a list and a record per kind,
  * forms from the mutations, a problems page from the rules. Every one of
  * those can be replaced per kind — or per surface: shell, home, problems —
  * with a page you write. This is the song's record page; delete it

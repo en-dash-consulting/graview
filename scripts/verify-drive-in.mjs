@@ -55,8 +55,9 @@ const DESK = { width: 1440, height: 900 };
 const APPS = [
   // Things' root is the one face; its Scene's own face, whose drive-in this reads, is at /scene/.
   { app: "todo", kinds: ["list", "task", "rule", "reason"], member: "user-sam", scene: "/scene" },
-  { app: "discography", kinds: ["album", "song", "era"] },
-  { app: "rota", kinds: ["shift", "volunteer", "location", "rule"] },
+  // The garden, the roster and the discography are one face at their roots too; their Scene's own face is at /scene/.
+  { app: "discography", kinds: ["album", "song", "era"], scene: "/scene" },
+  { app: "rota", kinds: ["shift", "volunteer", "location", "rule"], scene: "/scene" },
 ];
 const AUTHOR = /derived from the declaration|keep as a lens/i;
 

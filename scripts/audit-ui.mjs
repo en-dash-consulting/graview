@@ -231,7 +231,8 @@ const APPS = {
    * battery is measuring a face that looks like something somebody shipped
    * rather than the framework's own defaults.
    */
-  rota: { port: portFor("rota"), ready: "__rotaReady", query: "&today=2026-09-14", states: {
+  // The roster and the garden are one face at their roots too; the states below are their Scene's own face's, at /scene/.
+  rota: { port: portFor("rota"), ready: "__rotaReady", query: "&today=2026-09-14", scene: "/scene", states: {
     week: async () => {},
     fortnight: async (p) => {
       await pressPlace(p, "The fortnight");
@@ -250,14 +251,14 @@ const APPS = {
     /* A shift nobody has taken, selected: the repair asks WHO rather than
        choosing, which is the one thing an organizer would never forgive. */
     gap: async (p) => {
-      await p.goto(`${at("rota")}/?theme=light&today=2026-09-14&fresh=1#focus=aggregate:shift&sel=s-fri-repair`, { waitUntil: "load" });
+      await p.goto(`${at("rota")}/scene/?theme=light&today=2026-09-14&fresh=1#focus=aggregate:shift&sel=s-fri-repair`, { waitUntil: "load" });
       await p.waitForFunction(() => "__rotaReady" in window, null, { timeout: 60_000 });
       await p.waitForTimeout(900);
     },
     /* The seat that may do NOTHING: every act struck through with its own
        sentence, which is what "withheld, not hidden" looks like. */
     viewer: async (p) => {
-      await p.goto(`${at("rota")}/?theme=light&today=2026-09-14&fresh=1&as=user-sam#focus=aggregate:shift&sel=s-fri-repair`, { waitUntil: "load" });
+      await p.goto(`${at("rota")}/scene/?theme=light&today=2026-09-14&fresh=1&as=user-sam#focus=aggregate:shift&sel=s-fri-repair`, { waitUntil: "load" });
       await p.waitForFunction(() => "__rotaReady" in window, null, { timeout: 60_000 });
       await p.waitForTimeout(900);
     },
@@ -271,7 +272,7 @@ const APPS = {
    * `empty=1`: these states are the empty garden's (the city of "none yet",
    * the starter seat, the first gardener), and the garden opens planted now.
    */
-  seedbed: { port: portFor("seedbed"), ready: "__seedbedReady", query: "&empty=1", states: {
+  seedbed: { port: portFor("seedbed"), ready: "__seedbedReady", query: "&empty=1", scene: "/scene", states: {
     /*
      * AT THE READER'S LARGEST TEXT, which is 200% of the browser's own and
      * the size WCAG 1.4.4 asks an interface to survive. Every count in this
@@ -320,7 +321,7 @@ const APPS = {
     empty: async () => {},
     /* THE SEASON: plantings drawn across the days they were in the ground. */
     season: async (p) => {
-      await p.goto(`${at("seedbed")}/?chapter=4&theme=light#overview=1`, { waitUntil: "load" });
+      await p.goto(`${at("seedbed")}/scene/?chapter=4&theme=light#overview=1`, { waitUntil: "load" });
       await p.waitForFunction(() => "__seedbedReady" in window, null, { timeout: 60_000 });
       await p.waitForTimeout(700);
       await pressPlace(p, "The season");
@@ -329,7 +330,7 @@ const APPS = {
     /* THE YEAR: the same season, a month per cell, with each planting drawn
        across every month it was actually in the ground. */
     year: async (p) => {
-      await p.goto(`${at("seedbed")}/?chapter=4&theme=light#overview=1`, { waitUntil: "load" });
+      await p.goto(`${at("seedbed")}/scene/?chapter=4&theme=light#overview=1`, { waitUntil: "load" });
       await p.waitForFunction(() => "__seedbedReady" in window, null, { timeout: 60_000 });
       await p.waitForTimeout(700);
       await pressPlace(p, "The year");
@@ -341,7 +342,7 @@ const APPS = {
      * has the least room for.
      */
     rotation: async (p) => {
-      await p.goto(`${at("seedbed")}/?chapter=16&theme=light#focus=agg:rotation&in.view=the-rotation`, { waitUntil: "load" });
+      await p.goto(`${at("seedbed")}/scene/?chapter=16&theme=light#focus=agg:rotation&in.view=the-rotation`, { waitUntil: "load" });
       await p.waitForFunction(() => "__seedbedReady" in window, null, { timeout: 60_000 });
       await p.waitForTimeout(1100);
     },

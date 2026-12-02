@@ -143,7 +143,7 @@ const APPS = {
     },
   },
   // The garden opens planted now; these states begin from the empty one, so ask for it.
-  seedbed: { port: portFor("seedbed"), ready: "__seedbedReady", query: "&empty=1", states: {
+  seedbed: { port: portFor("seedbed"), ready: "__seedbedReady", query: "&empty=1", scene: "/scene", states: {
     // The empty app's own first screen: a city of districts saying "none yet".
     empty: async () => {},
     /*
@@ -153,7 +153,7 @@ const APPS = {
      */
     rotation: async (page) => {
       const scheme = new URL(page.url()).searchParams.get("theme");
-      await page.goto(`${at("seedbed")}/?chapter=16&theme=${scheme}#focus=agg:rotation&in.view=the-rotation`, { waitUntil: "load" });
+      await page.goto(`${at("seedbed")}/scene/?chapter=16&theme=${scheme}#focus=agg:rotation&in.view=the-rotation`, { waitUntil: "load" });
       await page.waitForFunction(() => "__seedbedReady" in window, null, { timeout: 60_000 });
       await page.waitForTimeout(1100);
     },

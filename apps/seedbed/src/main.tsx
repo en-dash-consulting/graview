@@ -14,11 +14,26 @@ import { createMemoryAdapter, type SettingDeclaration } from "@graview/core";
 import { seedbedApp } from "./domain/app.js";
 import type { SeedbedSchema } from "./domain/schema.js";
 import { chapterFromSearch } from "./domain/chapters.js";
-import { SeedbedApp } from "./ui/app.js";
+import { SeedbedApp, seedbedSeat, seedbedStudio } from "./ui/app.js";
 import { browserEmptyChoice, forgetEmptyParam, openGarden } from "./open.js";
 import { seedbedDesign } from "./ui/design.js";
 import { seedbedViews } from "./ui/views.js";
 import { seedbedPages } from "./ui/pages.js";
+
+/*
+ * ONE FACE. The garden is one `PagesApp` at `/`, as Things is: every page
+ * stands over the Scene's own city, and one control at the window's foot
+ * moves the page itself from Page to Nearby to Map. `?chapter=N` opens the
+ * garden as it stood at that chapter, on the same face. `?scene=off` reads
+ * the pages as the routed face alone (`sceneUnderPages: false`).
+ *
+ * `/scene/` is not part of the example. It draws the Scene's own face
+ * (`SeedbedApp`, in `ui/app.tsx`) only so the harnesses of the Scene's own
+ * hand keep driving it until they are moved onto the one face. Nothing
+ * links a person there.
+ */
+const sceneOwnFace = window.location.pathname === "/scene" || window.location.pathname.startsWith("/scene/");
+const sceneOff = new URLSearchParams(window.location.search).get("scene") === "off";
 
 const sheet = new CSSStyleSheet();
 document.adoptedStyleSheets = [sheet];
@@ -111,22 +126,19 @@ applySettings(((chapter?.app ?? seedbedApp) as { settings?: readonly SettingDecl
  */
 const ai = (window as unknown as { __seedbedAi?: HostAi }).__seedbedAi ?? ((import.meta as { env?: { DEV?: boolean } }).env?.DEV ? await aiThroughDevServer() : undefined);
 
-if (window.location.pathname.startsWith("/pages")) {
-  // The routed, responsive face: same store, same ids, one app.
+if (!sceneOwnFace) {
   createRoot(root).render(
     <PagesApp
-      basename="/pages"
       context={{
         store: opened.store,
         ...(brand ? { brand } : {}),
         signature: true,
         // The seat the chapter puts at the keyboard: the pages withhold by it.
         ...(chapter?.principal ? { principal: chapter.principal } : {}),
-        sceneHref: "/",
-        // Pages and the Scene as one place (a prototype), asked for with `?city=1`: the routed pages over the Scene's own city.
-        sceneUnderPages: new URLSearchParams(window.location.search).get("city") === "1",
+        // `?scene=off`: the routed face alone, with its switch to the Scene's own face (the fixture at `/scene/`).
+        ...(sceneOff ? { sceneUnderPages: false, sceneHref: "/scene/?scene=off" } : {}),
         remembers,
-        // The garden's pictures on this face too, as the chapter stands them up.
+        // The garden's pictures, as the chapter stands them up: every named lens a page and a view on its district.
         views: seedbedViews(opened.store.schema as never, {
           lens: chapter ? chapter.lens : true,
           board: chapter ? chapter.board : true,
@@ -138,6 +150,11 @@ if (window.location.pathname.startsWith("/pages")) {
         }),
         settings: ((chapter?.app ?? seedbedApp) as { settings?: readonly SettingDeclaration[] }).settings ?? [],
         ...(ai ? { ai } : {}),
+        app: (chapter?.app ?? seedbedApp) as never,
+        ...(chapter?.seats ? { seats: chapter.seats } : {}),
+        // The seat in Activity from the chapter that earns it, and the studio over the declaration the reader is standing in.
+        ...(!chapter || chapter.seat ? { seat: seedbedSeat } : {}),
+        studio: seedbedStudio(chapter?.studioOf),
       }}
       // The garden's own plot page, over the derived defaults for the rest.
       {...(!chapter || chapter.pages

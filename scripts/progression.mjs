@@ -110,7 +110,7 @@ try {
     listen(page, entry);
     for (const scheme of ["light", "dark"]) {
       if (chapter.face === "pages") {
-        // The routed face, at phone width: the whole page, as a phone shows it.
+        // A page on the one face, at phone width: the whole page, as a phone shows it.
         const phone = await context.newPage();
         // A phone for the derived face; a desk for a design that earns one.
         await phone.setViewportSize(chapter.wide ? { width: 1280, height: 800 } : { width: 390, height: 844 });
@@ -140,7 +140,8 @@ try {
       const remember = chapter.remembers ? "&remember=1" : "";
       // A stop may name an aggregate by kind; the id is the layout's to mint.
       const stop = chapter.stop.replace(/agg:([a-z-]+)/g, (_, kind) => aggregateId(kind));
-      await page.goto(`http://localhost:${port}/?chapter=${chapter.n}&theme=${scheme}${remember}${stop}`, { waitUntil: "networkidle" });
+      // The garden's root is the one face; these pictures are of the Scene's own city, kept at /scene/.
+      await page.goto(`http://localhost:${port}/scene/?chapter=${chapter.n}&theme=${scheme}${remember}${stop}`, { waitUntil: "networkidle" });
       await page.waitForFunction(() => "__seedbedReady" in window, null, { timeout: 30_000 });
       await page.waitForTimeout(900);
       if (chapter.drive === "activity") {
@@ -400,7 +401,7 @@ report.verdict = {
       return (chapter.seatSees?.offered.length ?? 0) > 0 && !named.some((role) => spoken.has(role));
     }) && report.chapters[6]?.seatSees !== undefined,
   theBrandArrivesInChapterEight: report.chapters[6]?.saw?.wordmark === "Graview" && report.chapters[7]?.saw?.wordmark === "Seedbed",
-  theOtherFaceIsThePlotsOwnPageInChapterNine: report.chapters[8]?.saw?.custom === true && report.chapters[8]?.saw?.fitsAPhone === true && /looked after by|nobody looks after/.test(report.chapters[8]?.saw?.page ?? ""),
+  eachPlotHasAPageOfItsOwnInChapterNine: report.chapters[8]?.saw?.custom === true && report.chapters[8]?.saw?.fitsAPhone === true && /looked after by|nobody looks after/.test(report.chapters[8]?.saw?.page ?? ""),
   theLensShowsWhoTendsWhatInChapterTen: /June/.test(report.chapters[9]?.saw?.focused ?? "") && /Plot 2/.test(report.chapters[9]?.saw?.focused ?? ""),
   theBoardShowsTheEmptyBedInChapterEleven: /nothing sown/i.test(report.chapters[10]?.saw?.focused ?? "") && /Beans/.test(report.chapters[10]?.saw?.focused ?? ""),
   theMigrationIsInTheLogInChapterTwelve: (report.chapters[11]?.saw?.activity ?? []).some((line) => /agreement|migration/i.test(line)),

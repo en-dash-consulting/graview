@@ -63,6 +63,8 @@ const APPS = [
   {
     app: "seedbed",
     port: portFor("seedbed"),
+    // The root is the one face; the Scene's own face, whose lines this reads, is at /scene/.
+    scene: "/scene",
     states: [
       ["at rest", "/?chapter=15&theme=light"],
       ["from altitude", "/?chapter=15&theme=light#overview=1"],
@@ -100,6 +102,8 @@ const APPS = [
      */
     app: "discography",
     port: portFor("discography"),
+    // The root is the one face; the Scene's own face, whose lines this reads, is at /scene/.
+    scene: "/scene",
     states: [],
     record: { id: "artist:skatterman-snug-brim", name: "Skatterman & Snug Brim", sizes: [[1440, 900], [390, 844]] },
     /* A song by one, featuring nine, produced by one, on two releases; and an artist of eleven hundred, chosen and holding the keyboard. */
@@ -111,6 +115,8 @@ const APPS = [
   {
     app: "rota",
     port: portFor("rota"),
+    // The root is the one face; the Scene's own face, whose lines this reads, is at /scene/.
+    scene: "/scene",
     states: [
       ["at rest", "/?theme=light&today=2026-09-14"],
       ["from altitude", "/?theme=light&today=2026-09-14#overview=1"],

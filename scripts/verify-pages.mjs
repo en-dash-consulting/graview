@@ -781,7 +781,7 @@ async function theAssistantOnEveryPage() {
 
 /** Relationships as structure, on seedbed's derived pages: the map, a list grouped by a relation, a record that links the other way round. */
 async function relationshipsAsStructure(bed) {
-  await bed.goto(`${at("seedbed")}/pages/map?chapter=9`, { waitUntil: "networkidle" });
+  await bed.goto(`${at("seedbed")}/map?chapter=9`, { waitUntil: "networkidle" });
   await bed.waitForTimeout(500);
   const map = await bed.evaluate(() => ({
     relations: [...document.querySelectorAll('[data-testid="relation"]')].map((li) => ({
@@ -796,7 +796,7 @@ async function relationshipsAsStructure(bed) {
     ok: map.relations.length >= 2 && map.relations.every((r) => r.marked) && map.relations.some((r) => r.edge === "grows-in" && r.count === 2) && map.kinds >= 3,
   };
   // A list grouped by a relation is a link you can send: opened cold, the same groups.
-  await bed.goto(`${at("seedbed")}/pages/plantings?chapter=9&by=grows-in&past=1`, { waitUntil: "networkidle" });
+  await bed.goto(`${at("seedbed")}/plantings?chapter=9&by=grows-in&past=1`, { waitUntil: "networkidle" });
   await bed.waitForTimeout(500);
   const grouped = await bed.evaluate(() => ({
     groups: [...document.querySelectorAll('[data-testid="list-group"] h2')].map((h) => (h.textContent ?? "").trim()),
@@ -808,7 +808,7 @@ async function relationshipsAsStructure(bed) {
     ok: grouped.groups.length === 2 && grouped.groups.some((g) => g.startsWith("Plot 1")) && grouped.by === "grows-in" && grouped.related,
   };
   // A record links the other way round: the far kind's list, narrowed to it.
-  await bed.goto(`${at("seedbed")}/pages/gardeners/june?chapter=9`, { waitUntil: "networkidle" });
+  await bed.goto(`${at("seedbed")}/gardeners/june?chapter=9`, { waitUntil: "networkidle" });
   await bed.waitForTimeout(500);
   const related = await bed.evaluate(() => document.querySelector('[data-testid="related-all"]')?.getAttribute("href") ?? null);
   await bed.click('[data-testid="related-all"]');
@@ -821,7 +821,7 @@ async function relationshipsAsStructure(bed) {
   report.checks.aRecordLinksTheOtherWayRound = {
     related,
     ...narrowed,
-    ok: related === "/pages/plots?tended-by=june" && narrowed.rows === 1 && narrowed.note !== null && narrowed.note.includes("June"),
+    ok: related === "/plots?tended-by=june" && narrowed.rows === 1 && narrowed.note !== null && narrowed.note.includes("June"),
   };
 }
 
@@ -831,7 +831,7 @@ async function theDerivedListArrangesOnOneQuietLine() {
   let keys = null;
   for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
     const page = await browser.newPage({ viewport });
-    await page.goto(`${at("seedbed")}/pages/plantings?chapter=9&sort=label`, { waitUntil: "networkidle" });
+    await page.goto(`${at("seedbed")}/plantings?chapter=9&sort=label`, { waitUntil: "networkidle" });
     await page.waitForSelector('[data-testid="records"]', { timeout: 20_000 });
     await page.waitForTimeout(300);
     heads.push({ width: viewport.width, ...(await listHead(page)) });
@@ -855,7 +855,7 @@ async function aLargeListHasAWayThrough() {
   const seen = [];
   for (const viewport of [{ width: 1440, height: 900 }, { width: 1280, height: 800 }, { width: 390, height: 844 }]) {
     const page = await browser.newPage({ viewport });
-    await page.goto(`${at("discography")}/pages/albums`, { waitUntil: "networkidle" });
+    await page.goto(`${at("discography")}/albums`, { waitUntil: "networkidle" });
     await page.waitForSelector('[data-testid="records"]', { timeout: 30_000 });
     await wholeList(page);
     await page.waitForTimeout(400);
@@ -1050,7 +1050,7 @@ async function aShortPagesPaperFillsTheWindow() {
   const seen = [];
   for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
     const page = await browser.newPage({ viewport });
-    await page.goto(`${at("seedbed")}/pages/gardeners?chapter=13`, { waitUntil: "networkidle" });
+    await page.goto(`${at("seedbed")}/gardeners?chapter=13`, { waitUntil: "networkidle" });
     await page.waitForSelector('[data-testid="records"]', { timeout: 20_000 });
     await page.waitForTimeout(400);
     const head = await listHead(page);
@@ -1067,7 +1067,7 @@ async function aShortPagesPaperFillsTheWindow() {
 /** Seedbed's map at a phone's width, read for its hygiene. */
 async function theMapOnAPhone() {
   const small = await browser.newPage({ viewport: { width: 390, height: 844 } });
-  await small.goto(`${at("seedbed")}/pages/map?chapter=9`, { waitUntil: "networkidle" });
+  await small.goto(`${at("seedbed")}/map?chapter=9`, { waitUntil: "networkidle" });
   await small.waitForTimeout(400);
   const seen = await hygiene(small);
   await small.close();
@@ -1139,11 +1139,11 @@ async function readGallery(page, path) {
 /** The landing is a gallery at a desk and on a phone, and chapter nine's kinds are drawn though none has a picture. Returns the two readings the bar's own claim is judged from. */
 async function theLandingIsAGallery() {
   const wideDesk = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-  const deskGallery = await readGallery(wideDesk, "/pages?chapter=16");
-  const deskNine = await readGallery(wideDesk, "/pages?chapter=9");
+  const deskGallery = await readGallery(wideDesk, "/?chapter=16");
+  const deskNine = await readGallery(wideDesk, "/?chapter=9");
   await wideDesk.close();
   const narrow = await browser.newPage({ viewport: { width: 390, height: 844 } });
-  const phoneGallery = await readGallery(narrow, "/pages?chapter=16");
+  const phoneGallery = await readGallery(narrow, "/?chapter=16");
   await narrow.close();
   report.checks.theLandingIsAGallery = {
     desk: deskGallery,
@@ -1169,12 +1169,12 @@ async function theLandingIsAGallery() {
 async function aNewPageOpensAtItsTop() {
   /* A new page opens at its top, however far down the gallery the press was. */
   const scroller = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-  await scroller.goto(`${at("seedbed")}/pages?chapter=16`, { waitUntil: "networkidle" });
+  await scroller.goto(`${at("seedbed")}/?chapter=16`, { waitUntil: "networkidle" });
   await scroller.waitForTimeout(500);
   await scroller.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await scroller.waitForTimeout(200);
   const pressedFrom = await scroller.evaluate(() => window.scrollY);
-  await scroller.click('[data-testid="kinds"] a[href="/pages/rules"]');
+  await scroller.click('[data-testid="kinds"] a[href="/rules"]');
   await scroller.waitForTimeout(500);
   const landedAt = await scroller.evaluate(() => ({ path: location.pathname, scrollY: window.scrollY }));
   // And Back is left to the browser, which puts the gallery where it was left.
@@ -1186,7 +1186,7 @@ async function aNewPageOpensAtItsTop() {
     pressedFrom,
     landedAt,
     cameBackTo,
-    ok: pressedFrom > 400 && landedAt.path === "/pages/rules" && landedAt.scrollY === 0 && cameBackTo > 400,
+    ok: pressedFrom > 400 && landedAt.path === "/rules" && landedAt.scrollY === 0 && cameBackTo > 400,
   };
 }
 
@@ -1207,7 +1207,7 @@ async function aRecordPageSaysWhereItIs() {
     try {
       for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
         const page = await own.newPage({ viewport });
-        await page.goto(`${at("seedbed")}/pages/gardeners/june?chapter=9`, { waitUntil: "networkidle" });
+        await page.goto(`${at("seedbed")}/gardeners/june?chapter=9`, { waitUntil: "networkidle" });
         await page.waitForSelector('nav[aria-label="You are here"]', { timeout: 15_000 }).catch(() => {});
         const said = await page.evaluate(() => {
           const trails = [...document.querySelectorAll('nav[aria-label="You are here"]')];
@@ -1226,13 +1226,13 @@ async function aRecordPageSaysWhereItIs() {
             noSideScroll: document.documentElement.scrollWidth <= window.innerWidth + 1,
           };
         });
-        await page.click('nav[aria-label="You are here"] a[href="/pages/gardeners"]').catch(() => {});
+        await page.click('nav[aria-label="You are here"] a[href="/gardeners"]').catch(() => {});
         // The address moves before the list is drawn: wait for the page it went to, not only its path (WebKit read the record's heading still standing).
         await page
-          .waitForFunction(() => location.pathname === "/pages/gardeners" && (document.querySelector("[data-graview-page-title]")?.textContent ?? "").trim() === "Gardeners", undefined, { timeout: 10_000 })
+          .waitForFunction(() => location.pathname === "/gardeners" && (document.querySelector("[data-graview-page-title]")?.textContent ?? "").trim() === "Gardeners", undefined, { timeout: 10_000 })
           .catch(() => {});
         const went = await page.evaluate(() => ({ path: location.pathname, heading: (document.querySelector("[data-graview-page-title]")?.textContent ?? "").trim() }));
-        await page.goto(`${at("seedbed")}/pages/plantings/beans?chapter=9`, { waitUntil: "networkidle" });
+        await page.goto(`${at("seedbed")}/plantings/beans?chapter=9`, { waitUntil: "networkidle" });
         await page.waitForSelector('nav[aria-label="You are here"]', { timeout: 15_000 }).catch(() => {});
         const inSection = await page.evaluate(() => {
           const trail = document.querySelector('nav[aria-label="You are here"]');
@@ -1260,16 +1260,16 @@ async function aRecordPageSaysWhereItIs() {
           one.trails === 1 &&
           one.links.length === 1 &&
           one.links[0].words === "Gardeners" &&
-          one.links[0].href === "/pages/gardeners" &&
+          one.links[0].href === "/gardeners" &&
           one.current === one.heading &&
           one.current.length > 0 &&
           one.currentOutOfSight &&
           one.oneLine &&
           one.noSideScroll &&
-          one.went.path === "/pages/gardeners" &&
+          one.went.path === "/gardeners" &&
           one.went.heading === "Gardeners" &&
           one.inSection.steps.join(" › ") === "The garden › Plantings" &&
-          one.inSection.links.join(" ") === "/pages/plantings" &&
+          one.inSection.links.join(" ") === "/plantings" &&
           one.inSection.current === "Beans" &&
           one.inSection.oneLine,
       ),

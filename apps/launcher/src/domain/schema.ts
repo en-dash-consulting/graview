@@ -71,7 +71,7 @@ export const capability = defineNode("capability", {
      *
      * A list of capabilities with no way to see one is a brochure. Every
      * entry names the app that demonstrates it and the address that opens
-     * it there — `#focus=aggregate:shift&in.view=the-fortnight`, `?chapter=14`
+     * it there — `/places/the-fortnight`, `?chapter=14`
      * — so pressing it is going to look at the thing rather than reading
      * about it.
      */

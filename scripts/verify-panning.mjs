@@ -61,7 +61,8 @@ const BLOCKED_MS = 500;
 const APPS = [
   // Things' root is the one face; the Scene's own city, which this pans, is at /scene/.
   { name: "todo", port: portFor("todo"), ready: "__todoReady", scene: "/scene" },
-  { name: "rota", port: portFor("rota"), ready: "__rotaReady" },
+  // The roster's root is the one face too; its Scene's own city is at /scene/.
+  { name: "rota", port: portFor("rota"), ready: "__rotaReady", scene: "/scene" },
 ];
 
 /*

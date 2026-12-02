@@ -44,9 +44,10 @@ const APPS = [
   { app: "gauntlet", ready: "__graviewReady", query: "as=u-4f1c9a", kinds: ["room", "session", "speaker", "staff", "topic"] },
   // Things' root is the one face; its Scene's own face, whose kind stop this reads, is at /scene/.
   { app: "todo", ready: "__todoReady", query: "", kinds: ["rule", "reason"], scene: "/scene" },
-  { app: "seedbed", ready: "__seedbedReady", query: "", kinds: ["planting", "rotation", "rule"] },
-  { app: "rota", ready: "__rotaReady", query: "", kinds: ["location", "rule"] },
-  { app: "discography", ready: "__graviewReady", query: "", kinds: ["era", "theme"] },
+  // The garden, the roster and the discography are one face at their roots too; their Scene's own face is at /scene/.
+  { app: "seedbed", ready: "__seedbedReady", query: "", kinds: ["planting", "rotation", "rule"], scene: "/scene" },
+  { app: "rota", ready: "__rotaReady", query: "", kinds: ["location", "rule"], scene: "/scene" },
+  { app: "discography", ready: "__graviewReady", query: "", kinds: ["era", "theme"], scene: "/scene" },
 ];
 const SWEEP = QUICK
   ? [

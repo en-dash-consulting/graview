@@ -6,28 +6,26 @@ import { createRoot } from "react-dom/client";
 import { discographyApp } from "./domain/app.js";
 import seed from "./data/seed.json";
 import { discographyBrand } from "./domain/brand.js";
-import { DiscographyApp } from "./ui/app.js";
+import { DiscographyApp, discographySeat, discographyStudio } from "./ui/app.js";
 import { linerNotes } from "./ui/design.js";
 import { discographySchema } from "./domain/schema.js";
 import { views } from "./ui/views.js";
 import { openingSeat, SEATS } from "./ui/seats.js";
 
 /*
- * ONE FACE (a prototype: Pages and the Scene are one place). The routed
- * pages stand over the Scene's own city, and the city is the camera rising
- * from a page, so a person who opens the app's root is sent to that city —
- * `/pages/places/overview`, which stands over the home — rather than to the
- * Scene's face of its own, with its switch and its record "drive-in".
- * `?scene=off` keeps the faces as they were (and the pages' way to the
- * Scene carries it), and a link to a stop in the Scene (`/#focus=…`) is
- * left where it points. A driven browser still gets
- * the Scene's face here: the harnesses of the Scene's own hand drive it
- * until they are moved onto the one face.
+ * ONE FACE. The discography is one `PagesApp` at `/`, as Things is: every
+ * page stands over the Scene's own city, and one control at the window's
+ * foot moves the page itself from Page to Nearby to Map. `?scene=off` reads
+ * the pages as the routed face alone (`sceneUnderPages: false`).
+ *
+ * `/scene/` is not part of the example. It draws the Scene's own face
+ * (`DiscographyApp`, in `ui/app.tsx`) only so the harnesses of the Scene's
+ * own hand — its districts, its drive-in, its GPU capture path — keep
+ * driving it until they are moved onto the one face. Nothing links a
+ * person there.
  */
-if (!window.location.pathname.startsWith("/pages") && !window.location.hash && !navigator.webdriver && new URLSearchParams(window.location.search).get("scene") !== "off") {
-  window.location.replace(`/pages/places/overview${window.location.search}`);
-  await new Promise(() => undefined);
-}
+const sceneOwnFace = window.location.pathname === "/scene" || window.location.pathname.startsWith("/scene/");
+const sceneOff = new URLSearchParams(window.location.search).get("scene") === "off";
 
 const sheet = new CSSStyleSheet();
 document.adoptedStyleSheets = [sheet];
@@ -117,30 +115,31 @@ const opened = await openStore({
 });
 forgetFreshParam();
 
-if (window.location.pathname.startsWith("/pages")) {
-  // The routed, responsive face: same store, same ids, one app.
+if (!sceneOwnFace) {
   createRoot(root).render(
     <PagesApp
-      basename="/pages"
       context={{
         ...(ai ? { ai } : {}),
         store: opened.store,
         brand: discographyBrand,
         signature: true,
-        sceneHref: new URLSearchParams(window.location.search).get("scene") === "off" ? "/?scene=off" : "/",
-        // Pages and the Scene are one place (a prototype): see apps/todo/src/main.tsx. `?scene=off` reads the pages as they were.
-        sceneUnderPages: new URLSearchParams(window.location.search).get("scene") !== "off",
+        // `?scene=off`: the routed face alone, with its switch to the Scene's own face (the fixture at `/scene/`).
+        ...(sceneOff ? { sceneUnderPages: false, sceneHref: "/scene/?scene=off" } : {}),
         remembers: true,
         principal: openingSeat(),
         seats: SEATS,
         /*
-         * THE SAME PICTURES ON BOTH FACES. Handed the registry the scene
-         * draws from, the pages land on a gallery of them — every kind as
+         * THE APP'S PICTURES. Handed the registry the city draws from, the
+         * pages land on a gallery of them — every kind as
          * a card until you title a lens, then the lens by its name — with
          * the map of the kinds and the seat on every route.
          */
         views: views(),
         settings: discographyApp.settings ?? [],
+        app: discographyApp,
+        // The seat in Activity and the studio under "Keeping this app", as on Things' one face.
+        seat: discographySeat,
+        studio: discographyStudio,
       }}
       // Your own pages over the derived ones: see ui/pages.tsx.
       registry={linerNotes(discographySchema)}
