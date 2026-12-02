@@ -19,6 +19,8 @@ export interface LabelState {
   readonly pointed?: { readonly space?: string; readonly app?: AppAddress };
   /** The kinds placed inside each app whose cloud has come. */
   readonly kinds: ReadonlyMap<AppAddress, readonly PlacedKind[]>;
+  /** The name each app is shown by instead of its own, when a person chose to see apps by folder. */
+  readonly names?: ReadonlyMap<AppAddress, string> | null;
 }
 
 export interface Label {
@@ -64,13 +66,13 @@ export function labelsFor(layout: UniverseLayout, camera: CameraState, view: Vie
     const near = distance(eye, app.at) / app.radius;
     if (searching) {
       const found = state.matches!.get(app.address) ?? 0;
-      if (found > 0) out.push({ key: `app:${app.address}`, kind: "app", text: app.name, sub: `${found.toLocaleString("en-US")} found`, space: app.space, app: app.address, x: seen.x, y: seen.y, found: true });
+      if (found > 0) out.push({ key: `app:${app.address}`, kind: "app", text: state.names?.get(app.address) ?? app.name, sub: `${found.toLocaleString("en-US")} found`, space: app.space, app: app.address, x: seen.x, y: seen.y, found: true });
       continue;
     }
     const chosen = state.selected.app === app.address || state.pointed?.app === app.address;
     const inSpace = state.selected.space === app.space || state.pointed?.space === app.space;
     if (chosen || inSpace || near < NAMED_WITHIN) {
-      out.push({ key: `app:${app.address}`, kind: "app", text: app.name, sub: app.readable ? counted(app.records, "record", "records") : "cannot be read now", space: app.space, app: app.address, x: seen.x, y: seen.y });
+      out.push({ key: `app:${app.address}`, kind: "app", text: state.names?.get(app.address) ?? app.name, sub: app.readable ? counted(app.records, "record", "records") : "cannot be read now", space: app.space, app: app.address, x: seen.x, y: seen.y });
     }
     if (state.selected.app === app.address || near < KINDS_WITHIN) {
       for (const kind of state.kinds.get(app.address) ?? []) {

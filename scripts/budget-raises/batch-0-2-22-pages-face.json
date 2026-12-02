@@ -1,0 +1,6 @@
+{
+  "budget": "the pages face alone",
+  "minified": 550,
+  "gzipped": 240,
+  "note": "Raised with the 0.2.22 batch together (2026-12-01): a host making room above the one face's bar with hostTop, and banner notices standing under that bar (#761), a first home that leads with its jobs and no row of zeros (#762), and the local hub naming an app by its package or its folder, with a switch to see every app by folder (#763). 477 / 200 B over, measured against main; held to 550 / 240 for the spread between builds of the same tree. Measured at 885,434 / 324,587 B against 884,957 / 324,387 B."
+}

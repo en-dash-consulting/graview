@@ -21,6 +21,8 @@ export interface ManagedCheckout {
 export interface ManagedApp {
   readonly address: AppAddress;
   readonly name: string;
+  /** The name of its project's folder, for a page that shows apps by folder: only shown, never an address. */
+  readonly folder?: string;
   readonly declared: boolean;
   readonly state: string;
   readonly said?: string;
@@ -45,6 +47,8 @@ export interface FolderLook {
   readonly space?: string;
   /** The app's name, when its manifest or document says one. */
   readonly name?: string;
+  /** The name of its project's folder, for a page that shows apps by folder: only shown, never an address. */
+  readonly folder?: string;
   /** Whether an app in code is built: one that is not is added at the address its folder gives. */
   readonly built: boolean;
   /** The address it is registered under already, when it is. */

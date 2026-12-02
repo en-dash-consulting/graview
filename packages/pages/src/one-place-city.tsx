@@ -6,7 +6,7 @@ import { sceneCss } from "@graview/primitives/scene";
 import { useGraview, useNavigation, useViolations } from "@graview/react/provider";
 import { useOneFace } from "./one-place-control.js";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { aimAt, anchorOf, BOARD_ASPECT, carriedBetween, carriedThrough, frameSpacingAt, boardFaceWidth, framedTogether, homeReadableZoom, boardLeast, boardMost, boardWidthFor, fitBeside, fitCamera, frameOrigin, SIGN_GAP, SIGN_POST, signRoom, cameraBetween, cameraPutting, CITY, cityArea, footOf, leaveFrom, routeLine, LEVEL_LIVE, levelZooms, PAGE, pageBox, PANEL, panelBox, PHONE, project, restingLevel, SHEET_ORIGIN, standingAt, standingCss, unionOf, wordOnScreen, type Box, type Live, type PageWhere, type Point } from "./one-place-geometry.js";
+import { aimAt, anchorOf, belowTheStrip, BOARD_ASPECT, carriedBetween, carriedThrough, frameSpacingAt, boardFaceWidth, framedTogether, homeReadableZoom, boardLeast, boardMost, boardWidthFor, fitBeside, fitCamera, frameOrigin, SIGN_GAP, SIGN_POST, signRoom, cameraBetween, cameraPutting, CITY, cityArea, footOf, leaveFrom, routeLine, LEVEL_LIVE, levelZooms, PAGE, pageBox, PANEL, panelBox, PHONE, project, restingLevel, SHEET_ORIGIN, standingAt, standingCss, unionOf, wordOnScreen, type Box, type Live, type PageWhere, type Point } from "./one-place-geometry.js";
 import type { OnePlaceCityProps } from "./one-place.js";
 import { placeSigns } from "./one-place-signs.js";
 import { pluralOf } from "./page-typography.js";
@@ -2375,7 +2375,8 @@ export function OnePlaceCity({ where, out, frame, sheet, connected, boards, curr
          * in the page — and what of it reaches past the window is inside a
          * box that scrolls, as a phone's sideways row would be.
          */
-        style={{ position: "fixed", inset: 0, zIndex: ONE_FACE_LAYERS.city, display: "none", visibility: "hidden", overflow: "hidden", containerType: "size" }}
+        /* Under a host's strip nothing of the city is drawn (Graview HQ feature:f-host-top-inset): cut at the strip's foot, its places in the window kept as they are. */
+        style={{ position: "fixed", inset: 0, zIndex: ONE_FACE_LAYERS.city, display: "none", visibility: "hidden", overflow: "hidden", containerType: "size", ...(view.host > 0 ? { clipPath: `inset(${view.host}px 0 0 0)` } : {}) }}
       >
         {/* One set of lines on this face: nothing is chosen on the Scene, so it draws no lines of its own from a choice and no outline of one. */}
         {/* The Scene's own zoom and its signs past the edge are not this face's: the control at the foot and the camera are. */}
@@ -2383,16 +2384,16 @@ export function OnePlaceCity({ where, out, frame, sheet, connected, boards, curr
         <style>{CITY_CSS}</style>
         <Scene renderer="dom" blur={false} animate={false} camera={camera} options={sceneOptions} style={{ width: "100%", height: "100%" }} />
       </div>
-      <svg ref={overlay} aria-hidden="true" data-testid="one-place-lines" width={view.width} height={view.height} style={{ position: "fixed", left: 0, top: 0, zIndex: ONE_FACE_LAYERS.marks, pointerEvents: "none", overflow: "visible", opacity: 0 }} />
+      <svg ref={overlay} aria-hidden="true" data-testid="one-place-lines" width={view.width} height={view.height} style={{ position: "fixed", left: 0, top: 0, zIndex: ONE_FACE_LAYERS.marks, pointerEvents: "none", overflow: "visible", opacity: 0, ...belowTheStrip(view.host) }} />
       {/* Each line's end, a ring the keyboard and the pointer reach: that record, in the panel. */}
-      <div ref={rings} hidden role="group" aria-label="What this page shows, on the map" style={{ position: "fixed", left: 0, top: 0, width: 0, height: 0, zIndex: ONE_FACE_LAYERS.marks, opacity: 0 }} />
+      <div ref={rings} hidden role="group" aria-label="What this page shows, on the map" style={{ position: "fixed", left: 0, top: 0, width: 0, height: 0, zIndex: ONE_FACE_LAYERS.marks, opacity: 0, ...belowTheStrip(view.host) }} />
       {/*
         * EACH DISTRICT'S NAME, AND ITS OWN CONTROLS: the name opens the
         * district's list beside the city; its problems, where it has any,
         * are a chip beside it that opens them — what the Scene's district
         * card offered, said by this face where it stands.
         */}
-      <div ref={tagLayer} role="region" aria-label="The districts" data-testid="one-place-names" style={{ position: "fixed", left: 0, top: 0, width: 0, height: 0, zIndex: ONE_FACE_LAYERS.marks }}>
+      <div ref={tagLayer} role="region" aria-label="The districts" data-testid="one-place-names" style={{ position: "fixed", left: 0, top: 0, width: 0, height: 0, zIndex: ONE_FACE_LAYERS.marks, ...belowTheStrip(view.host) }}>
         {districtNames.map((one) => (
           <span
             key={one.kind}
@@ -2416,7 +2417,7 @@ export function OnePlaceCity({ where, out, frame, sheet, connected, boards, curr
         ))}
       </div>
       {talk.length > 0 ? (
-        <div ref={talkLayer} role="group" aria-label="What is said about records" data-testid="one-place-talk" style={{ position: "fixed", left: 0, top: 0, width: 0, height: 0, zIndex: ONE_FACE_LAYERS.marks }}>
+        <div ref={talkLayer} role="group" aria-label="What is said about records" data-testid="one-place-talk" style={{ position: "fixed", left: 0, top: 0, width: 0, height: 0, zIndex: ONE_FACE_LAYERS.marks, ...belowTheStrip(view.host) }}>
           {talk.map((one) => (
             <button
               key={one.id}

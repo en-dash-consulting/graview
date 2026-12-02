@@ -632,13 +632,15 @@ export function SpecPlace({ blocks, heading = 2, firstHeading, slot, view = slot
    */
   const given = useContext(HomeLine);
   const line = given !== null && brand?.subtitle && homeSaysTheLine(blocks, brand.subtitle) ? null : given;
-  const headed = drawn.some((block) => block.t === "headline");
+  const resolved = resolveBlocks(drawn, ctx);
+  // Under the page's heading, whether it is a headline of the blocks' own or one of several said in turn (`resolveBlocks`).
+  const headed = resolved.some((block) => block.t === "headline" || (block.t === "when" && firstHeading !== undefined && block.blocks.some((one) => one.t === "headline" && one.level === firstHeading)));
   return (
     <div className={`graview-spec graview-spec-${slot}`} data-graview-spec={slot}>
       {line !== null && !headed ? line : null}
       <HomeLine.Provider value={headed ? line : null}>
         <Flagged.Provider value={broken}>
-          <SpecBlocks blocks={drawn} ctx={ctx} view={view} />
+          <Viewed blocks={resolved} ctx={ctx} view={view} />
         </Flagged.Provider>
       </HomeLine.Provider>
     </div>

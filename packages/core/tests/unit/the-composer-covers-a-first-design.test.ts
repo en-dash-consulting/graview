@@ -145,14 +145,15 @@ describe("4. a dated section says what is next", () => {
 
   it("keeps records not before today, undated ones too, soonest first", () => {
     const home = homeFromDeclaration(supper)!.edit as unknown as { blocks: Record<string, unknown>[] };
-    expect(home.blocks).toContainEqual({ when: "count(all('slot')) > 0", show: [{ title: "Schedule items" }, { list: "all('slot') where not (at < today())", as: "row", sort: "at", limit: 5, empty: "No schedule items ahead." }] });
+    expect(home.blocks).toContainEqual({ when: "count(all('slot') where not (at < today())) > 0", show: [{ title: "Schedule items" }, { list: "all('slot') where not (at < today())", as: "row", sort: "at", limit: 5 }] });
     const { sections } = homeAs(supper, slots);
     expect(sections["Schedule items"]!.items.map((item) => item.title)).toEqual(["Drinks", "Dinner", "Toast"]);
   });
 
-  it("and says so when nothing is ahead", () => {
-    const { sections } = homeAs(supper, [slots[0]!]);
-    expect(sections["Schedule items"]).toEqual({ items: [], empty: "No schedule items ahead." });
+  it("and stands no section when nothing is ahead (Roadmap f-first-home-leads-with-jobs-not-zeros)", () => {
+    const { sections, text } = homeAs(supper, [slots[0]!]);
+    expect(sections["Schedule items"]).toBeUndefined();
+    expect(text).not.toMatch(/ahead/);
   });
 });
 
@@ -168,25 +169,27 @@ describe("5. a section holds five dated records or ten others", () => {
   });
 });
 
-describe("6. the headline counts up to five kinds, most-linked first, within 300 characters", () => {
-  const headlineOf = (document: GraviewDocument) => ((homeFromDeclaration(document)!.edit as unknown as { blocks: { headline?: string }[] }).blocks[0]!.headline ?? "");
+describe("6. the headline counts up to three kinds, most-linked first, within 300 characters, only those that hold something", () => {
+  // The headline counting every one of them: the first of those said in turn, one for each set of the kinds that hold something.
+  const headlineOf = (document: GraviewDocument) => ((homeFromDeclaration(document)!.edit as unknown as { blocks: { show?: { headline?: string }[] }[] }).blocks[0]!.show?.[0]?.headline ?? "");
   const countedIn = (headline: string) => [...headline.matchAll(/count\(all\('([a-z-]+)'\)\)/g)].map((match) => match[1]!).filter((kind, at, all) => all.indexOf(kind) === at);
 
   it("households first, the kind most linked to, and never the members", () => {
     const headline = headlineOf(supper);
-    expect(countedIn(headline)).toEqual(["household", "guest", "dish", "slot"]);
+    expect(countedIn(headline)).toEqual(["household", "guest", "dish"]);
     expect(headline.length).toBeLessThanOrEqual(300);
     const { text } = homeAs(supper, [riveras, { id: "g1", kind: "guest", name: "Ana", rsvp: "yes" }, { id: "g2", kind: "guest", name: "Ben", rsvp: "no" }, { id: "d1", kind: "dish", name: "Pie" }]);
-    expect(text).toMatch(/^# One household, two guests, one dish and zero schedule items\.$/m);
+    expect(text).toMatch(/^# One household, two guests and one dish\.$/m);
+    // A kind that holds nothing is not counted (Roadmap f-first-home-leads-with-jobs-not-zeros).
+    expect(homeAs(supper, [riveras, { id: "d1", kind: "dish", name: "Pie" }]).text).toMatch(/^# One household and one dish\.$/m);
   });
 
-  it("five at most, in fewer words where five would run past 300 characters", () => {
+  it("three at most, the most linked first", () => {
     const kinds: Record<string, unknown> = {};
     for (const name of ["apple", "bean", "corn", "date", "elder", "fig", "grape"]) kinds[name] = { fields: { name: { type: "string", required: true } }, ...(name === "grape" ? { edges: { on: { to: ["apple", "bean", "corn", "date", "elder", "fig"], cardinality: "many" } } } : {}) };
     const orchard = { ...supper, name: "Orchard", kinds, acts: {}, rules: {} } as unknown as GraviewDocument;
     const headline = headlineOf(orchard);
-    expect(countedIn(headline)).toHaveLength(5);
-    expect(countedIn(headline)[0]).toBe("grape");
+    expect(countedIn(headline)).toEqual(["grape", "apple", "bean"]);
     expect(headline.length).toBeLessThanOrEqual(300);
   });
 

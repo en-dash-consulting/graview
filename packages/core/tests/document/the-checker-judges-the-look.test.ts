@@ -187,8 +187,11 @@ describe("the checker judges the look", () => {
         op: "set-home",
         blocks: [
           { headline: "{count(all('feature'))} features" },
-          { title: "Which features have no area?" },
-          { list: "all('feature') where (count(out('partOf')) == 0)", as: "row", limit: 5, empty: "Nothing right now.", sort: { by: "name", direction: "asc" } },
+          // Standing only while it has records: never a section that says there is nothing (Roadmap f-first-home-leads-with-jobs-not-zeros).
+          {
+            when: "count(all('feature') where (count(out('partOf')) == 0)) > 0",
+            show: [{ title: "Which features have no area?" }, { list: "all('feature') where (count(out('partOf')) == 0)", as: "row", limit: 5, sort: { by: "name", direction: "asc" } }],
+          },
         ],
       },
     ]);

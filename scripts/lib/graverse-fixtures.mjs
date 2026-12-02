@@ -161,7 +161,7 @@ export function writeGraverseApps(scratch) {
   for (const [folder, app] of [
     ["club/roster", roster()],
     ["club/fixtures", fixtures()],
-    ["home/kitchen", kitchen()],
+    ["home/kitchen-table", kitchen()],
   ]) {
     const path = join(scratch, folder);
     mkdirSync(path, { recursive: true });

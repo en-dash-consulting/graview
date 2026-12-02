@@ -2,7 +2,7 @@ import { FRAMEWORK_VERSION, layer } from "@graview/core";
 import { inTopLayer, raiseOverPopovers } from "@graview/react/provider";
 import { useLayoutEffect, useRef, type CSSProperties } from "react";
 import "./frame.js"; // A door: tied to what the page drew first (TIED DOORS, packages/primitives/src/frame.ts).
-import { FOOT_MOVED, placeAtTheFoot, placeAtTheTop } from "./notice-place.js";
+import { FOOT_MOVED, oneFaceBarOver, placeAtTheFoot, placeAtTheTop } from "./notice-place.js";
 import type { HeldNotice, NoticeBoard, NoticeReporting, NoticeTone } from "./notices.js";
 
 /**
@@ -57,12 +57,20 @@ function Stack({ notices, at, anchor, board, report }: { readonly notices: reado
      * it again, and a picture that is a new element is watched in its stead.
      */
     let watched: HTMLElement | null = null;
+    // A banner on the one face stands under its bar: placed again as the bar grows or shrinks (its places wrapping, a phone turned).
+    let watchedBar: HTMLElement | null = null;
     const place = () => {
       const picture = anchor();
       if (picture !== watched) {
         if (watched) grows?.unobserve(watched);
         watched = picture;
         if (picture) grows?.observe(picture);
+      }
+      const bar = at === "top" ? oneFaceBarOver(picture) : null;
+      if (bar !== watchedBar) {
+        if (watchedBar) grows?.unobserve(watchedBar);
+        watchedBar = bar;
+        if (bar) grows?.observe(bar);
       }
       (at === "top" ? placeAtTheTop : placeAtTheFoot)(element, picture);
     };

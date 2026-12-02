@@ -129,4 +129,23 @@ describe("the labels", () => {
     expect(labels.filter((one) => one.kind === "kind").map((one) => one.text).sort()).toEqual(["player", "team"]);
     expect(positionOf(near).y).toBeGreaterThan(0);
   });
+
+  it("names every app by its folder when a person chose to see apps by folder, and by its own name otherwise", () => {
+    const matches = new Map([
+      ["@club/roster", 4],
+      ["@home/kitchen", 1],
+    ] as const);
+    const byName = labelsFor(layout, home, VIEW, { selected: {}, matches, kinds: new Map() });
+    const names = new Map([
+      ["@club/roster" as const, "club-roster-site"],
+      ["@home/kitchen" as const, "kitchen-graview"],
+    ]);
+    const byFolder = labelsFor(layout, home, VIEW, { selected: {}, matches, kinds: new Map(), names });
+    for (const [address, folder] of names) {
+      expect(byFolder.find((one) => one.app === address)?.text).toBe(folder);
+      expect(byName.find((one) => one.app === address)?.text).toBe(layout.apps.find((one) => one.address === address)!.name);
+    }
+    // Only the words change: where each label stands, and what choosing it chooses, are the same.
+    expect(byFolder.map(({ text: _text, ...rest }) => rest)).toEqual(byName.map(({ text: _text, ...rest }) => rest));
+  });
 });

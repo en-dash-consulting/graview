@@ -88,6 +88,88 @@ describe("the address made for an app that declares none", () => {
   });
 });
 
+describe("a declaration deep in its project, or in a folder named for the framework", () => {
+  it("names a declaration nested under src/<word>/data by its project's package, not by its own folder", () => {
+    const repo = join(scratch, "nested", "pele-dot-wiki");
+    write(join(repo, "package.json"), JSON.stringify({ name: "pele-dot-wiki", private: true }));
+    write(join(repo, "src", "footballer", "data", "app.json"), DOCUMENT("Data"));
+    // Another tool's app.json beside it is not another Graview app.
+    write(join(repo, "src", "mobile", "app.json"), JSON.stringify({ expo: { name: "Pelé" } }));
+    git(repo, "init", "-q");
+    git(repo, "remote", "add", "origin", "git@github.com:en-dash-consulting/pele-dot-wiki.git");
+    const data = join(repo, "src", "footballer", "data");
+    expect(look(data)).toMatchObject({ address: "@en-dash-consulting/pele-dot-wiki", declared: false });
+    expect(addressOf(data, "Data")).toBe("@en-dash-consulting/pele-dot-wiki");
+  });
+
+  it("names a declaration under src/ by its project's folder when its package says no name", () => {
+    const repo = join(scratch, "nested", "stadium");
+    write(join(repo, "package.json"), JSON.stringify({ private: true }));
+    write(join(repo, "src", "seats", "model", "app.json"), DOCUMENT("Model"));
+    git(repo, "init", "-q");
+    git(repo, "remote", "add", "origin", "https://github.com/acme/stadium.git");
+    expect(look(join(repo, "src", "seats", "model"))).toMatchObject({ address: "@acme/stadium" });
+  });
+
+  it("names a declaration in a folder called graview by the folder above it, not graview", () => {
+    const repo = join(scratch, "nested", "vafb-atlassian");
+    write(join(repo, "package.json"), JSON.stringify({ name: "vafb-atlassian", private: true }));
+    write(join(repo, "automation-helper", "graview", "app.json"), DOCUMENT("Graview"));
+    git(repo, "init", "-q");
+    git(repo, "remote", "add", "origin", "git@github.com:endotech/vafb-atlassian.git");
+    const folder = join(repo, "automation-helper", "graview");
+    expect(look(folder)).toMatchObject({ address: "@endotech/automation-helper", declared: false });
+    expect(addressOf(folder, "Graview")).toBe("@endotech/automation-helper");
+  });
+
+  it("names a graview folder by the folder above it even when its own package is called graview", () => {
+    const repo = join(scratch, "nested", "ops-tools");
+    write(join(repo, "package.json"), JSON.stringify({ name: "ops-tools", private: true }));
+    write(join(repo, "billing", "graview", "package.json"), JSON.stringify({ name: "graview", graview: { entry: "app.json" } }));
+    write(join(repo, "billing", "graview", "app.json"), DOCUMENT("Graview"));
+    git(repo, "init", "-q");
+    git(repo, "remote", "add", "origin", "https://github.com/acme/ops-tools.git");
+    expect(look(join(repo, "billing", "graview"))).toMatchObject({ address: "@acme/billing" });
+  });
+
+  it("names a monorepo's apps/web by its repository, never apps, while apps/<name> keeps <name>", () => {
+    const repo = join(scratch, "nested", "storefront");
+    write(join(repo, "package.json"), JSON.stringify({ name: "storefront", private: true }));
+    write(join(repo, "apps", "web", "package.json"), JSON.stringify({ name: "@storefront/web", graview: { entry: "app.json" } }));
+    write(join(repo, "apps", "web", "app.json"), DOCUMENT("Web"));
+    write(join(repo, "packages", "graview", "app.json"), DOCUMENT("Graview"));
+    write(join(repo, "apps", "till", "app.json"), DOCUMENT("Till"));
+    git(repo, "init", "-q");
+    git(repo, "remote", "add", "origin", "https://github.com/acme/storefront.git");
+    expect(look(join(repo, "apps", "web"))).toMatchObject({ address: "@acme/storefront" });
+    expect(look(join(repo, "packages", "graview"))).toMatchObject({ address: "@acme/storefront" });
+    expect(look(join(repo, "apps", "till"))).toMatchObject({ address: "@acme/till" });
+  });
+
+  it("keeps each of several apps under one generic folder by its own name, never one address for them all", () => {
+    const repo = join(scratch, "nested", "household");
+    write(join(repo, "package.json"), JSON.stringify({ name: "household", private: true }));
+    write(join(repo, "src", "kitchen", "app.json"), DOCUMENT("Kitchen"));
+    write(join(repo, "src", "garden", "data", "app.json"), DOCUMENT("Garden"));
+    write(join(repo, "graview", "chores", "app.json"), DOCUMENT("Chores"));
+    write(join(repo, "graview", "budget", "app.json"), DOCUMENT("Budget"));
+    git(repo, "init", "-q");
+    git(repo, "remote", "add", "origin", "https://github.com/acme/household.git");
+    expect(look(join(repo, "src", "kitchen"))).toMatchObject({ address: "@acme/kitchen" });
+    expect(look(join(repo, "src", "garden", "data"))).toMatchObject({ address: "@acme/data" });
+    expect(look(join(repo, "graview", "chores"))).toMatchObject({ address: "@acme/chores" });
+    expect(look(join(repo, "graview", "budget"))).toMatchObject({ address: "@acme/budget" });
+  });
+
+  it("keeps a project kept under a folder called src outside any package by its own name", () => {
+    const repo = join(scratch, "nested", "home", "src", "orchard");
+    write(join(repo, "package.json"), JSON.stringify({ name: "orchard" }));
+    write(join(repo, "app.json"), DOCUMENT("Orchard"));
+    git(join(scratch, "nested", "home"), "init", "-q");
+    expect(look(repo)).toMatchObject({ address: "@src/orchard" });
+  });
+});
+
 describe("a folder registered already, in a scan", () => {
   it("is said at the address the hub registered it at, not the one it would be given now", async () => {
     const todo = join(scratch, "registered", "graview", "apps", "todo");

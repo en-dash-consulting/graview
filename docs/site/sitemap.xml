@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://graview.dev/</loc><lastmod>2026-12-01</lastmod><!-- ab6dbcab81a6 --></url>
+  <url><loc>https://graview.dev/</loc><lastmod>2026-12-02</lastmod><!-- 5fb6ec758138 --></url>
   <url><loc>https://graview.dev/progression.html</loc><lastmod>2026-11-30</lastmod><!-- f53c87f5515a --></url>
   <url><loc>https://graview.dev/tour.html</loc><lastmod>2026-11-26</lastmod><!-- e8793b33a5ce --></url>
   <url><loc>https://graview.dev/docs/agents.html</loc><lastmod>2026-11-26</lastmod><!-- 369a7d3a8c31 --></url>
@@ -14,10 +14,10 @@
   <url><loc>https://graview.dev/docs/packages/core.html</loc><lastmod>2026-12-01</lastmod><!-- 719dc6e1e318 --></url>
   <url><loc>https://graview.dev/docs/packages/create-graview.html</loc><lastmod>2026-11-30</lastmod><!-- 33be2f8e21d4 --></url>
   <url><loc>https://graview.dev/docs/packages/embed.html</loc><lastmod>2026-11-30</lastmod><!-- 8ae8efa6727d --></url>
-  <url><loc>https://graview.dev/docs/packages/graverse.html</loc><lastmod>2026-12-01</lastmod><!-- b9c6bbd10a86 --></url>
+  <url><loc>https://graview.dev/docs/packages/graverse.html</loc><lastmod>2026-12-01</lastmod><!-- 1a8ee95bc769 --></url>
   <url><loc>https://graview.dev/docs/packages/graview.html</loc><lastmod>2026-11-30</lastmod><!-- 45feafb84162 --></url>
   <url><loc>https://graview.dev/docs/packages/guest.html</loc><lastmod>2026-11-30</lastmod><!-- baca68d7b36a --></url>
-  <url><loc>https://graview.dev/docs/packages/hub.html</loc><lastmod>2026-12-01</lastmod><!-- 7123f5bb547c --></url>
+  <url><loc>https://graview.dev/docs/packages/hub.html</loc><lastmod>2026-12-01</lastmod><!-- 47b11f870d74 --></url>
   <url><loc>https://graview.dev/docs/packages/layout.html</loc><lastmod>2026-11-30</lastmod><!-- c5086a44d67f --></url>
   <url><loc>https://graview.dev/docs/packages/pages.html</loc><lastmod>2026-11-30</lastmod><!-- 0b64d6a5a78e --></url>
   <url><loc>https://graview.dev/docs/packages/primitives.html</loc><lastmod>2026-11-30</lastmod><!-- 8def67bd917f --></url>
@@ -32,8 +32,8 @@
   <url><loc>https://graview.dev/docs/recipes/decisions.html</loc><lastmod>2026-10-18</lastmod><!-- b1bf7e2c74d6 --></url>
   <url><loc>https://graview.dev/docs/recipes/dependencies.html</loc><lastmod>2026-10-15</lastmod><!-- d9150a746ffe --></url>
   <url><loc>https://graview.dev/docs/recipes/docs.html</loc><lastmod>2026-10-15</lastmod><!-- ee8dd9450879 --></url>
-  <url><loc>https://graview.dev/docs/releases.html</loc><lastmod>2026-12-01</lastmod><!-- 922d4e5ca7a9 --></url>
-  <url><loc>https://graview.dev/docs/site.html</loc><lastmod>2026-12-01</lastmod><!-- 2fac3cfeb25b --></url>
+  <url><loc>https://graview.dev/docs/releases.html</loc><lastmod>2026-12-02</lastmod><!-- 4118c4770ef0 --></url>
+  <url><loc>https://graview.dev/docs/site.html</loc><lastmod>2026-12-02</lastmod><!-- 65d2d226c3ba --></url>
   <url><loc>https://graview.dev/docs/skills.html</loc><lastmod>2026-11-26</lastmod><!-- d4078870b4b9 --></url>
   <url><loc>https://graview.dev/docs/skills/graview-agent-seat.html</loc><lastmod>2026-11-26</lastmod><!-- 7f85983f64fa --></url>
   <url><loc>https://graview.dev/docs/skills/graview-brand.html</loc><lastmod>2026-11-26</lastmod><!-- 1cfa4fc0253a --></url>
@@ -68,5 +68,5 @@
   <url><loc>https://graview.dev/docs/skills/graview-visitor-forms.html</loc><lastmod>2026-11-26</lastmod><!-- 92ae54d5003c --></url>
   <url><loc>https://graview.dev/docs/skills/graview-worker-view.html</loc><lastmod>2026-11-26</lastmod><!-- 948f7b0541ac --></url>
   <url><loc>https://graview.dev/docs/skills/graview-workflows.html</loc><lastmod>2026-11-26</lastmod><!-- adf533060be6 --></url>
-  <url><loc>https://graview.dev/docs/stability.html</loc><lastmod>2026-11-30</lastmod><!-- 9e69005b903b --></url>
+  <url><loc>https://graview.dev/docs/stability.html</loc><lastmod>2026-12-02</lastmod><!-- fa7fcb28b33e --></url>
 </urlset>

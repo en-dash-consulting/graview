@@ -277,6 +277,20 @@ export interface FrameOptions<S extends AnySchema = AnySchema> {
    */
   readonly panel?: number;
   /**
+   * THE ROOM THE HOST KEEPS ABOVE THE ONE FACE'S BAR, in pixels (Graview HQ
+   * feature:f-host-top-inset): the height of a strip of the host's own fixed
+   * at the window's top (a staff announcement), which the face takes room
+   * for rather than drawing under. The bar stands at its foot; the page,
+   * the panel, the Map, the level control and the banners stand under the
+   * bar; and the face lays out in the window's height that is left. Written
+   * on the embed's element as `--graview-host-top`, which a host may set
+   * itself instead — on that element or the document's root, in any length
+   * — and change as its strip comes and goes: the face follows. Read only
+   * where the one face stands against the window (`routing: "address"`); a
+   * face held to a box is wherever its host put the box.
+   */
+  readonly hostTop?: number;
+  /**
    * THE PAGE'S ICON (FR-124): `true` when the host's page IS the app (a
    * hosted app on its own address), so the page wears the brand's
    * favicon while the embed is mounted. Off by default: an embed on
@@ -981,8 +995,12 @@ export function providerProps<S extends AnySchema>(props: FrameOptions<S>, prese
  * the city, the boards, the level control — so each is placed from the
  * box's corner and clipped to it, and none is drawn over the host's page.
  */
-export function rootStyle(height: number | string, auto: boolean, oneFace: false | "window" | "box"): CSSProperties {
-  if (oneFace === "window") return { position: "relative", isolation: "isolate", minHeight: auto ? 0 : height, display: "flex", flexDirection: "column", borderRadius: "var(--graview-radius, 12px)" };
+export function rootStyle(height: number | string, auto: boolean, oneFace: false | "window" | "box", hostTop?: number): CSSProperties {
+  if (oneFace === "window") {
+    // The host's strip above the bar (`hostTop`), said where the one face reads it.
+    const room = hostTop !== undefined && Number.isFinite(hostTop) ? { ["--graview-host-top" as string]: `${Math.max(0, hostTop)}px` } : {};
+    return { position: "relative", isolation: "isolate", minHeight: auto ? 0 : height, display: "flex", flexDirection: "column", borderRadius: "var(--graview-radius, 12px)", ...room };
+  }
   if (oneFace === "box") return { position: "relative", isolation: "isolate", contain: "layout paint", overflow: "clip", height: auto ? AUTO_SCENE_HEIGHT : height, minHeight: auto ? 0 : 320, display: "flex", flexDirection: "column", borderRadius: "var(--graview-radius, 12px)" };
   return { position: "relative", isolation: "isolate", height, minHeight: auto ? 0 : 320, display: "flex", flexDirection: "column", overflow: "hidden", borderRadius: "var(--graview-radius, 12px)" };
 }

@@ -1,0 +1,6 @@
+{
+  "budget": "embed with the studio handed in",
+  "minified": 850,
+  "gzipped": 450,
+  "note": "Raised with the 0.2.22 batch together (2026-12-01): a host making room above the one face's bar with hostTop, and banner notices standing under that bar (#761), a first home that leads with its jobs and no row of zeros (#762), and the local hub naming an app by its package or its folder, with a switch to see every app by folder (#763). 765 / 327 B over, measured against main; held to 850 / 450 for the spread between builds of the same tree. Measured at 2,151,824 / 759,449 B against 2,151,059 / 759,122 B. GitHub's runner gzips some 110 B more than the laptop."
+}

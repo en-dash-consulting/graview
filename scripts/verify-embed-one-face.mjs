@@ -32,6 +32,29 @@
  *   thePanelOptionSetsTheDesksPanel mounted with `panel: 0.6` the page
  *                                   beside the city is 60% of the window
  *                                   (55% unsaid), in the panel's gutter;
+ *   nothingOfTheFaceIsDrawnUnderTheHostsStripOn…  mounted with `hostTop:
+ *                                   48` (Graview HQ f-host-top-inset), at
+ *                                   1280 and 390, at Page, Nearby and Map:
+ *                                   the bar stands at the strip's foot, the
+ *                                   page's first words, the page as a panel,
+ *                                   the boards, the level control and the
+ *                                   city are below it, the city is cut at
+ *                                   it, as is every layer that rides past
+ *                                   the bar while a level moves (its lines,
+ *                                   names, rings, talk and the boards),
+ *                                   nothing of the face's own layers is
+ *                                   what a point in the strip lands on, and
+ *                                   the panel stands to the bar's foot as it
+ *                                   does without a strip, in the height left;
+ *   withNoStripTheFaceIsUnchangedOn…  mounted without it, the bar is at the
+ *                                   window's top and the city is not cut;
+ *   aBannerStandsUnderTheBarOn…     a banner (Graview HQ
+ *                                   f-banner-notices-under-bar), at 1280
+ *                                   and 390, at Page and Nearby, with no
+ *                                   strip and with one: its top is below the
+ *                                   bar's foot, and every control of the bar,
+ *                                   its places among them, is still what a
+ *                                   press at its middle lands on;
  *   noRibbonIsFilledAt…In…          at Nearby and City, in light and dark,
  *                                   every ribbon between districts is drawn
  *                                   with no fill, and a band at rest with
@@ -319,6 +342,177 @@ async function panelOption(browser, url, errors) {
   const asked = await widthAt("&graview-one-face-panel=0.6");
   const unsaid = await widthAt("");
   return { asked, unsaid, ok: Math.abs(asked.width - 768) <= 1 && Math.abs(unsaid.width - 704) <= 1 && asked.inPanel && asked.gutter === "16px" };
+}
+
+/*
+ * A HOST MAKES ROOM ABOVE THE BAR (Graview HQ feature:f-host-top-inset):
+ * mounted with `hostTop: 48`, as Graview Cloud keeps its staff
+ * announcements' strip, nothing of the one face is drawn under the strip at
+ * Page, Nearby and Map; without it the face is as it was.
+ */
+const STRIP = 48;
+/** What the face draws that stands in the window, each found by what marks it. */
+const FACE_LAYERS = '[data-graview-one-face-bar], [data-testid="one-place-city"], [data-testid="one-place-boards"], [data-testid="altitude"], [data-testid="one-place-names"], [data-testid="one-place-lines"], [data-testid="notices-banners"], [data-graview-one-place][data-graview-away]';
+
+async function openWith(browser, url, { name, options }, search, errors) {
+  const context = await browser.newContext({ ...options, colorScheme: "light", reducedMotion: "no-preference" });
+  const page = await context.newPage();
+  page.on("pageerror", (error) => errors.push(`${name} ${search}: ${error.message}`));
+  await page.goto(`${url}/tasks?graview-one-face=1${search}`, { waitUntil: "load" });
+  await page.waitForFunction(() => window.__graviewReady === true, null, { timeout: 60_000 });
+  await page.waitForSelector("[data-graview-one-place]", { timeout: 30_000 });
+  await page.waitForSelector("[data-graview-one-face-bar] [data-graview-app-bar]", { timeout: 30_000 });
+  await page.waitForTimeout(600);
+  return { context, page };
+}
+
+/** Where everything the face draws stands against a strip `strip` tall at the window's top. */
+const underTheStrip = (page, strip) =>
+  page.evaluate(
+    ({ strip, layers }) => {
+      const round = (n) => Math.round(n * 10) / 10;
+      const bar = document.querySelector("[data-graview-one-face-bar]").getBoundingClientRect();
+      const sheet = document.querySelector("[data-graview-one-place]");
+      const away = sheet.hasAttribute("data-graview-away");
+      const title = sheet.querySelector("h1, h2");
+      const city = document.querySelector('[data-testid="one-place-city"]');
+      const drawn = (el) => {
+        const r = el.getBoundingClientRect();
+        const style = getComputedStyle(el);
+        return r.width > 0 && r.height > 0 && style.visibility !== "hidden" && Number(style.opacity) > 0.05;
+      };
+      // What stands in the window: the page as a panel, each board, the level control, each district's name.
+      const standing = [
+        ...(away ? [["page", sheet]] : []),
+        ...[...document.querySelectorAll("[data-graview-board]")].map((el) => [`board ${el.getAttribute("data-graview-board")}`, el]),
+        ["level control", document.querySelector('[data-testid="altitude"]')],
+        ...[...document.querySelectorAll('[data-testid="one-place-names"] > *')].map((el) => [`name ${el.textContent?.trim().slice(0, 24)}`, el]),
+      ].filter(([, el]) => el && drawn(el));
+      const above = standing.map(([what, el]) => ({ what, top: round(el.getBoundingClientRect().top) })).filter((one) => one.top < strip - 0.5);
+      // What a point in the strip lands on: none of the face's own layers.
+      const landed = [];
+      for (const y of [2, strip / 2, strip - 2]) {
+        for (const x of [4, innerWidth / 4, innerWidth / 2, (innerWidth * 3) / 4, innerWidth - 4]) {
+          const hit = document.elementFromPoint(x, y);
+          const layer = hit?.closest(layers);
+          if (layer) landed.push({ x: Math.round(x), y, on: `${layer.tagName.toLowerCase()}[${layer.getAttribute("data-testid") ?? [...layer.attributes].map((a) => a.name).find((a) => a.startsWith("data-graview")) ?? ""}]` });
+        }
+      }
+      // The layers that ride past the bar while a level moves (the city, its lines, rings, names and talk, the boards): each cut at the strip's foot, so nothing of them is drawn over it mid-move either.
+      const riding = ['[data-testid="one-place-city"]', '[data-testid="one-place-lines"]', '[data-testid="one-place-names"]', '[data-testid="one-place-talk"]', '[data-testid="one-place-boards"]', '[aria-label="What this page shows, on the map"]'];
+      const uncut = strip > 0 ? riding.filter((selector) => {
+        const el = document.querySelector(selector);
+        return el && !(getComputedStyle(el).clipPath ?? "").includes(`${strip}px`);
+      }) : [];
+      return {
+        level: Number(sheet.getAttribute("data-graview-one-place")),
+        uncut,
+        barTop: round(bar.top),
+        barBottom: round(bar.bottom),
+        titleTop: title ? round(title.getBoundingClientRect().top) : null,
+        pageTop: away ? round(sheet.getBoundingClientRect().top) : null,
+        cityClip: city ? getComputedStyle(city).clipPath : null,
+        above,
+        landed,
+      };
+    },
+    { strip, layers: FACE_LAYERS },
+  );
+
+async function hostStrip(browser, url, profile, errors) {
+  const checks = {};
+  const on = profile.name === "desk" ? "1280" : "390";
+  // The panel at Nearby without a strip, for the same panel moved down by it.
+  const without = await openWith(browser, url, profile, "", errors);
+  let plainPanel = null;
+  const plain = [];
+  try {
+    for (const [level, key] of [[0, "1"], [1, "2"], [2, "3"]]) {
+      await blur(without.page);
+      await without.page.keyboard.press(key);
+      await restAt(without.page, level);
+      plain.push(await underTheStrip(without.page, 0));
+      if (level === 1) plainPanel = await without.page.evaluate(() => Math.round(document.querySelector("[data-graview-one-place]").getBoundingClientRect().top));
+    }
+  } finally {
+    await without.context.close();
+  }
+  checks[`withNoStripTheFaceIsUnchangedOn${on}`] = { levels: plain, ok: plain.length === 3 && plain.every((one) => one.barTop === 0 && (one.cityClip === null || one.cityClip === "none")) };
+
+  const withStrip = await openWith(browser, url, profile, `&graview-host-top=${STRIP}`, errors);
+  const levels = [];
+  let stripPanel = null;
+  try {
+    for (const [level, key] of [[0, "1"], [1, "2"], [2, "3"]]) {
+      await blur(withStrip.page);
+      await withStrip.page.keyboard.press(key);
+      await restAt(withStrip.page, level);
+      const read = await underTheStrip(withStrip.page, STRIP);
+      if (level === 1) stripPanel = read.pageTop;
+      levels.push({
+        ...read,
+        ok:
+          Math.abs(read.barTop - STRIP) <= 0.5 &&
+          read.above.length === 0 &&
+          read.landed.length === 0 &&
+          read.uncut.length === 0 &&
+          read.cityClip !== null &&
+          read.cityClip.startsWith(`inset(${STRIP}px`) &&
+          (level === 0 ? read.titleTop !== null && read.titleTop >= read.barBottom - 0.5 : read.pageTop !== null && read.pageTop >= read.barBottom - 0.5),
+      });
+    }
+  } finally {
+    await withStrip.context.close();
+  }
+  /*
+   * The panel stands to the bar's foot as it does without a strip, in the
+   * height left under it: a desk's the same gap below it, a phone's sheet
+   * the same share of what is left.
+   */
+  const tall = profile.options.viewport.height;
+  const footWithout = plain[1]?.barBottom ?? 0;
+  const footWith = levels[1]?.barBottom ?? 0;
+  const laidOut =
+    plainPanel !== null && stripPanel !== null && (profile.name === "desk" ? Math.abs(stripPanel - footWith - (plainPanel - footWithout)) <= 1 : Math.abs((stripPanel - footWith) / (tall - footWith) - (plainPanel - footWithout) / (tall - footWithout)) <= 0.01);
+  checks[`nothingOfTheFaceIsDrawnUnderTheHostsStripOn${on}`] = { strip: STRIP, levels, panel: { without: plainPanel, barFootWithout: footWithout, with: stripPanel, barFootWith: footWith, laidOutInTheHeightLeft: laidOut }, ok: levels.length === 3 && levels.every((one) => one.ok) && laidOut };
+  return checks;
+}
+
+/*
+ * A BANNER STANDS UNDER THE BAR (Graview HQ
+ * feature:f-banner-notices-under-bar): Graview Cloud's offline and held
+ * banners covered the bar and its places. At Page and Nearby, with no strip
+ * and with one, a banner's top is below the bar's foot and every control of
+ * the bar is still what a press at its middle lands on.
+ */
+async function bannerUnderTheBar(browser, url, profile, errors) {
+  const on = profile.name === "desk" ? "1280" : "390";
+  const runs = [];
+  for (const search of ["", `&graview-host-top=${STRIP}`]) {
+    const { context, page } = await openWith(browser, url, profile, search, errors);
+    try {
+      await page.evaluate(() => window.__graview.notify({ kind: "banner", sentence: "You're offline. Changes will be sent when you reconnect.", tone: "warn" }));
+      await page.waitForSelector('[data-testid="notices-banners"] [data-testid="notice"]', { timeout: 10_000 });
+      for (const [level, key] of [[0, "1"], [1, "2"]]) {
+        await blur(page);
+        await page.keyboard.press(key);
+        await restAt(page, level);
+        await page.waitForTimeout(200);
+        const placed = await page.evaluate(() => {
+          const bar = document.querySelector("[data-graview-one-face-bar]").getBoundingClientRect();
+          const banner = document.querySelector('[data-testid="notices-banners"]').getBoundingClientRect();
+          return { barTop: Math.round(bar.top), barBottom: Math.round(bar.bottom), bannerTop: Math.round(banner.top), bannerBottom: Math.round(banner.bottom) };
+        });
+        const controls = await barAsSeen(page);
+        // Whatever of the bar a person reaches is drawn here (a narrow bar folds some into a menu): each drawn control is pressable.
+        const drawnControls = Object.values(controls).filter((one) => one.drawn);
+        runs.push({ strip: search ? STRIP : 0, level, ...placed, controls, ok: placed.bannerTop >= placed.barBottom && drawnControls.length >= 3 && drawnControls.every((one) => one.ok) });
+      }
+    } finally {
+      await context.close();
+    }
+  }
+  return { [`aBannerStandsUnderTheBarOn${on}`]: { runs, ok: runs.length === 4 && runs.every((one) => one.ok) } };
 }
 
 /** What the city's styles are read as: every property a sheet of the Scene's, the frame's or the city's own may set on what it draws. */
@@ -656,6 +850,11 @@ try {
   browser = await launchEngine("chromium");
   for (const one of PROFILES) Object.assign(report.checks, await profile(browser, url, one, errors));
   report.checks.thePanelOptionSetsTheDesksPanel = await panelOption(browser, url, errors).catch((error) => ({ error: String(error?.message ?? error), ok: false }));
+  for (const one of PROFILES) {
+    const on = one.name === "desk" ? "1280" : "390";
+    Object.assign(report.checks, await hostStrip(browser, url, one, errors).catch((error) => ({ [`nothingOfTheFaceIsDrawnUnderTheHostsStripOn${on}`]: { error: String(error?.stack ?? error), ok: false } })));
+    Object.assign(report.checks, await bannerUnderTheBar(browser, url, one, errors).catch((error) => ({ [`aBannerStandsUnderTheBarOn${on}`]: { error: String(error?.stack ?? error), ok: false } })));
+  }
   for (const one of PROFILES) Object.assign(report.checks, await boxed(browser, one, errors));
   const compiled = await appFromOrCompile({ document });
   if (!compiled.ok) throw new Error(`${DOCUMENT} does not compile`);

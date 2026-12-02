@@ -163,6 +163,26 @@ describe("the hub manages its apps", () => {
     await fetch(`${running.url}/hub/apps?address=@allotment/garden`, { method: "DELETE", headers: keyed });
   });
 
+  it("hands the page each app's folder beside its name, to show it by, and the address stays its package's", async () => {
+    const project = join(scratch, "elsewhere", "pele-dot-wiki");
+    mkdirSync(join(project, "src", "footballer", "data"), { recursive: true });
+    writeFileSync(join(project, "package.json"), JSON.stringify({ name: "pele", private: true }));
+    writeFileSync(join(project, "src", "footballer", "data", "app.json"), JSON.stringify({ ...DOCUMENT, name: "Pelé" }, null, 2));
+    git(project, "init", "-q");
+    const data = join(project, "src", "footballer", "data");
+    const look = (await (await post(running, "/hub/look", { path: data })).json()) as FolderLook;
+    expect(look).toMatchObject({ address: "@elsewhere/pele", folder: "pele-dot-wiki", declared: false });
+    expect((await post(running, "/hub/apps", { path: data })).status).toBe(200);
+    try {
+      const listed = (await (await fetch(`${running.url}/hub/apps`, { headers: keyed })).json()) as { apps: { address: string; name: string; folder?: string }[] };
+      expect(listed.apps).toEqual([expect.objectContaining({ address: "@elsewhere/pele", name: "Pelé", folder: "pele-dot-wiki" })]);
+      const described = (await (await post(running, "/universe/describe", {})).json()) as { apps: { app: { address: string; name: string }; host: { kind: string; folder?: string } }[] };
+      expect(described.apps).toEqual([expect.objectContaining({ app: expect.objectContaining({ address: "@elsewhere/pele", name: "Pelé" }), host: expect.objectContaining({ kind: "local", folder: "pele-dot-wiki" }) })]);
+    } finally {
+      await fetch(`${running.url}/hub/apps?address=@elsewhere/pele`, { method: "DELETE", headers: keyed });
+    }
+  });
+
   it("streams a scan's progress and findings a line at a time, registered ones said", async () => {
     await post(running, "/hub/apps", { path: trips });
     try {

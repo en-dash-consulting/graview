@@ -350,6 +350,9 @@ function mainKind(document: GraviewDocument): string | undefined {
 
 const isFocal = (block: Block, inRow: boolean): boolean => typeof block["headline"] === "string" || (typeof block["figure"] === "string" && block["emphasis"] === "large" && !inRow);
 
+/** A condition at the home's top showing a headline: one of several said in turn where they follow one another. */
+const leadsInTurn = (block: Block): boolean => typeof block["when"] === "string" && Array.isArray(block["show"]) && (block["show"] as unknown[]).some((one) => !!one && typeof one === "object" && typeof (one as Block)["headline"] === "string");
+
 function homeUnfocused(document: GraviewDocument): Finding[] {
   const home = homeOf(document);
   if (!home) return [];
@@ -357,9 +360,21 @@ function homeUnfocused(document: GraviewDocument): Finding[] {
   let headlines = 0;
   let focal = 0;
   const count = (blocks: readonly unknown[], inRow: boolean) => {
+    let alternative = false;
+    let opening = true;
     for (const raw of blocks) {
       if (!raw || typeof raw !== "object") continue;
       const block = raw as Block;
+      /*
+       * HEADLINES IN TURN: conditions the home opens with, each showing a
+       * headline, are one headline said several ways — a composed home's
+       * "the first job waiting, else what it holds, else what to add first"
+       * — of which one is read (`resolveBlocks` gives it the page's heading).
+       */
+      const leads = opening && !inRow && blocks === home && leadsInTurn(block);
+      if (!leads) opening = false;
+      if (leads && alternative) continue;
+      alternative = leads;
       if (Array.isArray(block["group"])) count(block["group"], block["direction"] === "row");
       else if (Array.isArray(block["show"])) count(block["show"], inRow);
       else if (isFocal(block, inRow)) {
@@ -377,10 +392,16 @@ function homeUnfocused(document: GraviewDocument): Finding[] {
   if (focal === 1) return [];
   // Keep the first focal block; say the others as words, and a large figure at its ordinary size.
   let kept = false;
+  // Headlines in turn, which open the home, are each kept as the first of them is.
+  let opening = true;
   const calm = (blocks: readonly unknown[], inRow: boolean): unknown[] =>
     blocks.map((raw) => {
       if (!raw || typeof raw !== "object") return raw;
       const block = raw as Block;
+      if (blocks === home && !inRow) {
+        if (opening && leadsInTurn(block)) kept = false;
+        else opening = false;
+      }
       if (Array.isArray(block["group"])) return { ...block, group: calm(block["group"], block["direction"] === "row") };
       if (Array.isArray(block["show"])) return { ...block, show: calm(block["show"], inRow) };
       if (!isFocal(block, inRow)) return block;
@@ -608,13 +629,11 @@ function jobFindings(document: GraviewDocument, jobs: readonly DesignJob[]): Fin
   return findings;
 }
 
-/** A job on a declared home: its question, then the first of its records in its order, saying so when there are none. */
+/** A job on a declared home: its question, then the first of its records in its order — standing only while it has some, never a section that says there is nothing (Roadmap f-first-home-leads-with-jobs-not-zeros). */
 function jobBlocks(job: DesignJob): Block[] {
   const sort = typeof job.sort === "string" ? { by: job.sort, direction: "asc" } : job.sort ? { by: job.sort.by, direction: job.sort.direction ?? "asc" } : undefined;
-  return [
-    { title: job.ask },
-    { list: job.where ? `all('${job.kind}') where (${job.where})` : `all('${job.kind}')`, as: "row", limit: 5, empty: "Nothing right now.", ...(sort && sort.by !== "label" ? { sort } : {}) },
-  ];
+  const source = job.where ? `all('${job.kind}') where (${job.where})` : `all('${job.kind}')`;
+  return [{ when: `count(${source}) > 0`, show: [{ title: job.ask }, { list: source, as: "row", limit: 5, ...(sort && sort.by !== "label" ? { sort } : {}) }] }];
 }
 
 /**

@@ -1,0 +1,6 @@
+{
+  "budget": "the Graverse page with its drawing",
+  "minified": 1800,
+  "gzipped": 520,
+  "note": "Raised with the 0.2.22 batch together (2026-12-01): a host making room above the one face's bar with hostTop, and banner notices standing under that bar (#761), a first home that leads with its jobs and no row of zeros (#762), and the local hub naming an app by its package or its folder, with a switch to see every app by folder (#763). 1,748 / 488 B over, measured against main; held to 1800 / 520 for the spread between builds of the same tree. Measured at 627,048 / 166,338 B against 625,300 / 165,850 B."
+}

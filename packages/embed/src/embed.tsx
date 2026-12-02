@@ -661,7 +661,7 @@ function Drawing<S extends AnySchema>(props: EmbedProps<S>) {
       // The one face held to this box: every layer of it is placed from here, and clipped here (`PageContext.inBox`).
       {...(inBox && shown === "pages" ? { "data-graview-one-face-box": "" } : {})}
       // Its own stacking context: every layer inside it (the scene's corner control, a panel) is ordered inside it, never over the host's page.
-      style={rootStyle(height, auto, oneFace && shown === "pages" ? (inBox ? "box" : "window") : false)}
+      style={rootStyle(height, auto, oneFace && shown === "pages" ? (inBox ? "box" : "window") : false, props.hostTop)}
     >
       <style>{css}</style>
       <ErrorReportContext.Provider value={report}>

@@ -35,8 +35,10 @@ export interface Point {
 export interface View {
   readonly width: number;
   readonly height: number;
-  /** How much of the window's top the app's bar holds: it stays there at every level, and nothing moves under it. */
+  /** How much of the window's top the app's bar holds — and above it a host's strip, where there is one (`host`): it stays there at every level, and nothing moves under it. */
   readonly top?: number;
+  /** How much of the window's top a host's strip holds, above the bar (`--graview-host-top`): counted in `top` too. */
+  readonly host?: number;
   /** The panel as the person sized it: its width at a desk, the share of the window under the bar a phone's sheet leaves above it. Unsaid, the default. */
   readonly panel?: number;
   /** The share of a desk's window its panel opens at when the person has sized none (a host's `panel`). Unsaid, `PANEL_SHARE`. */
@@ -220,6 +222,32 @@ export function frameSpacingAt(altitude: number): Readonly<Record<string, string
   const t = Math.max(0, Math.min(1, altitude));
   const at = (page: number, panel: number) => `${Math.round(page + (panel - page) * t)}px`;
   return { "--graview-gutter": at(GUTTER.page, GUTTER.panel), "--graview-frame-top": at(40, GUTTER.panel), "--graview-frame-foot": at(96, 24) };
+}
+
+/**
+ * THE ROOM A HOST KEEPS ABOVE THE BAR (Graview HQ feature:f-host-top-inset).
+ * A host with a strip of its own at the window's top (Graview Cloud's staff
+ * announcements) says how tall it stands, as `--graview-host-top` or the
+ * mount's `hostTop`: the one face lays out under it — the bar at its foot,
+ * the page, the panel, the Map and the boards under the bar — in the
+ * window's height that is left. None, or a value that is no length, is none.
+ */
+export function faceView(window: { readonly width: number; readonly height: number }, room: { readonly host?: number; readonly bar: number }): View & { readonly top: number; readonly host: number } {
+  const host = Number.isFinite(room.host) ? Math.max(0, Math.round(room.host!)) : 0;
+  return { width: window.width, height: window.height, host, top: host + Math.max(0, room.bar) };
+}
+
+/**
+ * NOTHING OF THE FACE UNDER A HOST'S STRIP: what a layer fixed at the
+ * window's corner is cut to — the window below the strip — so the lines,
+ * the boards, the names and the rings, which ride past the bar while a level
+ * moves, are never drawn over the band the host keeps. A shape that reaches
+ * past the layer's own box, since a layer of marks has none. Nothing with no strip.
+ */
+export function belowTheStrip(host: number): { readonly clipPath?: string } {
+  if (!(host > 0)) return {};
+  const far = 100_000;
+  return { clipPath: `polygon(-${far}px ${host}px, ${far}px ${host}px, ${far}px ${far}px, -${far}px ${far}px)` };
 }
 
 /**

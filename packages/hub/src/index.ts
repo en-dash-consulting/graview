@@ -17,7 +17,7 @@ export type { AppState, Checkout, GitFacts } from "./checkout.js";
 export { HUB_PORT, hubFiles, hubHome } from "./home.js";
 export { registerFolder, unregister, useFolder } from "./register.js";
 export type { Registered, RegisterRequest } from "./register.js";
-export { addCheckout, addressOfPath, emptyRegistry, folderAddress, HUB_PERSON, readRegistry, removeFrom, useCheckout, writeRegistry } from "./registry.js";
+export { addCheckout, addressOfPath, COLLECTION_FOLDERS, emptyRegistry, folderAddress, folderNameOf, HUB_PERSON, readRegistry, removeFrom, useCheckout, writeRegistry } from "./registry.js";
 export type { AddOptions, Added, RegisteredApp, RegisteredCheckout, Registry } from "./registry.js";
 export { folderAsked, lookAtFolder, SCAN_SKIPS, scanForApps } from "./scan.js";
 export type { LookOptions, ScanOptions, ScanSkip } from "./scan.js";

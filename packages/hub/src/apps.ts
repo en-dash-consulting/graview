@@ -1,6 +1,6 @@
 import type { AppAddress } from "./address.js";
 import { holderOf, readCheckout, stateOf, type AppState, type Checkout, type GitFacts } from "./checkout.js";
-import type { RegisteredApp, RegisteredCheckout, Registry } from "./registry.js";
+import { folderNameOf, type RegisteredApp, type RegisteredCheckout, type Registry } from "./registry.js";
 
 /*
  * THE APPS AS THE HUB LISTS THEM: each registered address with its state,
@@ -20,6 +20,8 @@ export interface ListedCheckout {
 export interface ListedApp {
   readonly address: AppAddress;
   readonly name: string;
+  /** The name of its current checkout's project folder, for a page that shows apps by folder: only shown, never an address. */
+  readonly folder: string;
   readonly declared: boolean;
   /** Where it opens on the hub. */
   readonly url: string;
@@ -76,6 +78,7 @@ export async function listApps(registry: Registry): Promise<ListedApp[]> {
     listed.push({
       address,
       name: read?.name ?? address,
+      folder: folderNameOf(current.path),
       declared: app.declared,
       url: hubPathOf(address),
       mcp: `${hubPathOf(address)}mcp`,
