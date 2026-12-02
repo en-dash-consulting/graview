@@ -50,6 +50,14 @@ const FRAMEWORK = new WeakSet<object>();
 export const isRoomsOwn = (part: unknown): boolean => typeof part === "object" && part !== null && FRAMEWORK.has(part);
 
 /**
+ * Whether an act is one of the three the framework's rooms bring, which a
+ * store with chat off does not have (Graview HQ
+ * feature:f-room-act-is-the-rooms-own). Told by the act, never by its name:
+ * an app's own `message` kind keeps its post, edit and remove.
+ */
+export const isRoomAct = (act: { readonly name: string }): boolean => isRoomsOwn(act) && (ROOM_ACTS as readonly string[]).includes(act.name);
+
+/**
  * THE APP BEFORE `withRooms`: the one it was folded from, or — for a copy
  * of a folded app (`{ ...app, lenses }`) — the copy without the message
  * kind, the three acts, their grant and their sights. Any other app is

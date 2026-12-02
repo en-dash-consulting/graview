@@ -930,7 +930,7 @@ export function toolDefinitions<S extends AnySchema>(
   const modules = resolveModules(app.modules, options.enabledModules);
   const nobody = keptFromEveryPerson(app.schema as AnySchema, app.policy as never, principal, modules.disabledKinds);
   const acts = every.filter(
-    (act) => !modules.disabledMutations.has(act.name) && !(act.derived !== undefined && modules.disabledKinds.has(act.derived.kind)) && (options.chat !== false || !isRoomAct(act.name)),
+    (act) => !modules.disabledMutations.has(act.name) && !(act.derived !== undefined && modules.disabledKinds.has(act.derived.kind)) && (options.chat !== false || !isRoomAct(act)),
   );
   // As the store narrows: declared acts by the policy, derived ones through the acts they ride.
   const permitted = new Set([
