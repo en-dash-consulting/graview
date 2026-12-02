@@ -24,6 +24,8 @@ export interface SpaceView {
   readonly matches: ReadonlyMap<AppAddress, number> | null;
   readonly hits: ReadonlyMap<AppAddress, readonly UniverseHit[]>;
   readonly clouds: ReadonlyMap<AppAddress, AppCloud | Refused | "asking">;
+  /** The name each app is shown by when a person chose to see apps by folder; null while they are shown by their own names. */
+  readonly names?: ReadonlyMap<AppAddress, string> | null;
 }
 
 export interface SpaceHost {

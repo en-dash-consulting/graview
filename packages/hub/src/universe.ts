@@ -7,7 +7,7 @@ import { createFileAdapter, openStore, previewPrincipal, scopeDirectory, seatHea
 import { parseAddress, type AppAddress } from "./address.js";
 import { currentOf, hubPathOf } from "./apps.js";
 import { hasStore, holderOf, readCheckout, stateOf, storeOf, type Checkout } from "./checkout.js";
-import { readRegistry, type RegisteredApp, type Registry } from "./registry.js";
+import { folderNameOf, readRegistry, type RegisteredApp, type Registry } from "./registry.js";
 import { askOverHttp } from "./runtime/http.js";
 import { answerInApp } from "./runtime/in-app.js";
 import { shapeOf, shapeRead, type AppShape } from "./runtime/shape.js";
@@ -171,6 +171,7 @@ export class LocalUniverseHost implements UniverseHost {
         ...(state.said ? { said: state.said } : {}),
         host: {
           kind: "local",
+          folder: folderNameOf(current.path),
           checkouts: registered.checkouts.map((one) => {
             const holder = holderOf(one);
             return { path: one.path, current: one.path === current.path, ...(holder && (holder.command === "serve" || holder.command === "preview" || holder.command === "hub") ? { held: holder.command } : {}) };

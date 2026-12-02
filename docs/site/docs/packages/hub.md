@@ -99,11 +99,11 @@ For a host or a test that runs the hub in its own process: `startHub`, `register
 
 License: Elastic License 2.0.
 
-## What it exports (36)
+## What it exports (38)
 
 Read off the package's own barrel, so this is what is there today.
 
-`addCheckout`, `addressOfPath`, `currentOf`, `emptyRegistry`, `folderAddress`, `folderAsked`, `formatAddress`, `gitFacts`, `hasStore`, `holderOf`, `HUB_PERSON`, `HUB_PORT`, `hubFiles`, `hubHome`, `hubPathOf`, `hubPerson`, `listApps`, `LocalUniverseHost`, `lookAtFolder`, `parseAddress`, `readCheckout`, `readRegistry`, `registerFolder`, `removeFrom`, `sayApp`, `SCAN_SKIPS`, `scanForApps`, `seatInApp`, `slugOf`, `startHub`, `stateOf`, `storeOf`, `unregister`, `useCheckout`, `useFolder`, `writeRegistry`
+`addCheckout`, `addressOfPath`, `COLLECTION_FOLDERS`, `currentOf`, `emptyRegistry`, `folderAddress`, `folderAsked`, `folderNameOf`, `formatAddress`, `gitFacts`, `hasStore`, `holderOf`, `HUB_PERSON`, `HUB_PORT`, `hubFiles`, `hubHome`, `hubPathOf`, `hubPerson`, `listApps`, `LocalUniverseHost`, `lookAtFolder`, `parseAddress`, `readCheckout`, `readRegistry`, `registerFolder`, `removeFrom`, `sayApp`, `SCAN_SKIPS`, `scanForApps`, `seatInApp`, `slugOf`, `startHub`, `stateOf`, `storeOf`, `unregister`, `useCheckout`, `useFolder`, `writeRegistry`
 
 ---
 

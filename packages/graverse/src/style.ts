@@ -46,6 +46,13 @@ background:radial-gradient(120% 90% at 55% 40%,#0d111d 0%,#070910 55%,#030408 10
 .gv-find input::placeholder{color:var(--gv-faint)}
 .gv-find input:focus{outline:none;border-bottom-color:rgba(200,212,245,.7)}
 .gv.searching .gv-find input{border-bottom-color:var(--gv-warm)}
+.gv-names{display:flex;justify-content:flex-end;margin-top:4px}
+.gv-names[hidden]{display:none}
+.gv .gv-by-folder{text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.gv-by-folder::before{content:"";width:18px;height:10px;border-radius:6px;border:1px solid var(--gv-faint);box-sizing:border-box;background:radial-gradient(circle at 4px 50%,var(--gv-faint) 2.5px,transparent 3px)}
+.gv-by-folder[aria-checked=true]{color:var(--gv-ink)}
+.gv-by-folder[aria-checked=true]::before{border-color:#9fb4ff;background:radial-gradient(circle at 12px 50%,#9fb4ff 2.5px,transparent 3px)}
+.gv-by-folder:focus-visible{outline:1px solid rgba(200,212,245,.7);outline-offset:2px}
 .gv-list{overflow-y:auto;margin-top:6px;padding-right:6px;min-height:0;scrollbar-width:thin;scrollbar-color:#2a3145 transparent}
 .gv h3{margin:18px 0 4px;font:500 0.6562rem/1.2 var(--gv-sans);letter-spacing:.16em;text-transform:uppercase;color:var(--gv-faint)}
 .gv-list ul,.gv-detail ul{list-style:none;margin:0;padding:0}

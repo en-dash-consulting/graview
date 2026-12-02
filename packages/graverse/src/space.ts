@@ -521,6 +521,7 @@ export function mountSpace(stage: HTMLElement, host: SpaceHost): Space | null {
     const labels: (Label | (Omit<Label, "kind"> & { kind: "record"; hit?: boolean; url?: string }))[] = labelsFor(layout, cam, v, {
       selected: { ...(state.chosen.space ? { space: state.chosen.space } : {}), ...(state.chosen.app ? { app: state.chosen.app } : {}) },
       matches: state.matches,
+      ...(state.names ? { names: state.names } : {}),
       ...(pointed ? { pointed: { space: pointed.space, ...(pointed.app ? { app: pointed.app } : {}) } } : {}),
       kinds,
     });

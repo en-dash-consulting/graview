@@ -22,6 +22,8 @@ export interface ManageOptions {
   readonly client: GraverseClient;
   /** The apps registered changed: the page asks the hub again. */
   readonly changed: () => Promise<void> | void;
+  /** Whether apps are shown by their project's folder rather than their own names: only what is shown, never an address. */
+  readonly byFolder?: () => boolean;
 }
 
 export interface Manage {
@@ -30,6 +32,8 @@ export interface Manage {
   hide(): void;
   /** Asks the hub for its apps again. */
   refresh(): Promise<void>;
+  /** Draws what it shows again, as it is: the apps shown by another name. */
+  redraw(): void;
   destroy(): void;
 }
 
@@ -140,6 +144,9 @@ export function mountManage(element: HTMLElement, options: ManageOptions): Manag
   let busy = false;
   let destroyed = false;
 
+  /** An app's name as the panel shows it: its project's folder when the page's switch says so. */
+  const nameOf = (one: { readonly name?: string; readonly folder?: string }, fallback: string): string => (options.byFolder?.() && one.folder ? one.folder : (one.name ?? fallback));
+
   /** A folder as a person reads it: ~/… under their home. */
   const shown = (path: string) => (home && (path === home || path.startsWith(`${home}/`)) ? `~${path.slice(home.length)}` : path);
   const say = (text: string) => {
@@ -179,8 +186,9 @@ export function mountManage(element: HTMLElement, options: ManageOptions): Manag
     }
     const ul = el("ul");
     for (const app of apps) {
+      const name = nameOf(app, app.address);
       const li = el("li", { class: "gv-managed-app", "data-address": app.address });
-      li.append(el("div", { class: "gv-managed-name" }, `<span class="t">${esc(app.name)}</span> <code>${esc(app.address)}</code>`));
+      li.append(el("div", { class: "gv-managed-name" }, `<span class="t">${esc(name)}</span> <code>${esc(app.address)}</code>`));
       const several = app.checkouts.length > 1;
       const checkouts = el("ul", { class: "gv-checkouts" });
       for (const checkout of app.checkouts) {
@@ -188,13 +196,13 @@ export function mountManage(element: HTMLElement, options: ManageOptions): Manag
         item.append(el("span", { class: "gv-path", title: checkout.path }, `${esc(shown(checkout.path))}${checkout.branch ? ` <i>${esc(checkout.branch)}</i>` : ""}${several && checkout.current ? ` <b>current</b>` : ""}`));
         const acts = el("span", { class: "gv-acts" });
         if (several && !checkout.current) {
-          const use = el("button", { type: "button", class: "gv-act", "data-key": `use:${checkout.path}`, "aria-label": `Make ${shown(checkout.path)} the current checkout of ${app.name}` }, "Make current");
+          const use = el("button", { type: "button", class: "gv-act", "data-key": `use:${checkout.path}`, "aria-label": `Make ${shown(checkout.path)} the current checkout of ${name}` }, "Make current");
           use.addEventListener("click", () => void act(() => client.use(checkout.path), `use:${checkout.path}`));
           acts.append(use);
         }
         const remove = el(
           "button",
-          { type: "button", class: "gv-act", "data-key": `remove:${checkout.path}`, "aria-label": several ? `Remove the checkout ${shown(checkout.path)} of ${app.name}` : `Remove ${app.name} from the hub` },
+          { type: "button", class: "gv-act", "data-key": `remove:${checkout.path}`, "aria-label": several ? `Remove the checkout ${shown(checkout.path)} of ${name}` : `Remove ${name} from the hub` },
           several ? "Remove this checkout" : "Remove",
         );
         remove.addEventListener("click", () => void act(() => client.remove({ path: checkout.path }), `remove:${checkout.path}`));
@@ -204,7 +212,7 @@ export function mountManage(element: HTMLElement, options: ManageOptions): Manag
       }
       li.append(checkouts);
       if (several) {
-        const all = el("button", { type: "button", class: "gv-act", "data-key": `remove-app:${app.address}`, "aria-label": `Remove ${app.name} and every checkout of it from the hub` }, "Remove the app");
+        const all = el("button", { type: "button", class: "gv-act", "data-key": `remove-app:${app.address}`, "aria-label": `Remove ${name} and every checkout of it from the hub` }, "Remove the app");
         all.addEventListener("click", () => void act(() => client.remove({ address: app.address }), `remove-app:${app.address}`));
         li.append(all);
       }
@@ -355,18 +363,18 @@ export function mountManage(element: HTMLElement, options: ManageOptions): Manag
               .map((one) => `<li><span class="gv-path" title="${esc(one.path)}">${esc(shown(one.path))}${branch(one)}${one.worktree ? " <i>worktree</i>" : ""}${one.registered ? " <i>registered</i>" : ""}${one.scratch ? " <i>scratch</i>" : ""}</span></li>`)
               .join("")}</ul></details>`
           : "";
-      li.append(el("div", { class: "gv-found-what" }, `<span class="t">${esc(app.name ?? app.path.split("/").pop() ?? app.path)}</span> <code>${esc(app.address)}</code><span class="gv-path" title="${esc(app.path)}">${esc(shown(app.path))}${branch(app)}</span>${note}${scratch}${also}`));
+      li.append(el("div", { class: "gv-found-what" }, `<span class="t">${esc(nameOf(app, app.path.split("/").pop() ?? app.path))}</span> <code>${esc(app.address)}</code><span class="gv-path" title="${esc(app.path)}">${esc(shown(app.path))}${branch(app)}</span>${note}${scratch}${also}`));
       if (app.registered) li.append(el("span", { class: "gv-quiet gv-added" }, "Registered"));
       else {
         const copy = app.beside !== undefined && !app.beside.sharesHistory;
-        const add = el("button", { type: "button", class: "gv-ask", "data-key": `found-add:${app.path}`, "aria-label": `Add ${app.name ?? shown(app.path)} at ${app.address}${copy ? ", as a copy of the same app" : ""}` }, copy ? "Add as a copy" : "Add");
+        const add = el("button", { type: "button", class: "gv-ask", "data-key": `found-add:${app.path}`, "aria-label": `Add ${nameOf(app, shown(app.path))} at ${app.address}${copy ? ", as a copy of the same app" : ""}` }, copy ? "Add as a copy" : "Add");
         add.addEventListener("click", () => {
           say(`Adding ${app.address}: the hub reads its declaration…`);
           void act(() => client.add(app.path, copy ? { sameApp: true } : {}), `found-add:${app.path}`);
         });
         li.append(add);
         if (!app.declared) {
-          const space = el("button", { type: "button", class: "gv-act", "data-key": `found-space:${app.path}`, "aria-label": `Choose the space ${app.name ?? shown(app.path)} lands in` }, "Choose its space");
+          const space = el("button", { type: "button", class: "gv-act", "data-key": `found-space:${app.path}`, "aria-label": `Choose the space ${nameOf(app, shown(app.path))} lands in` }, "Choose its space");
           space.addEventListener("click", () => {
             pathInput.value = app.path;
             spaceInput.value = "";
@@ -466,6 +474,12 @@ export function mountManage(element: HTMLElement, options: ManageOptions): Manag
       body.hidden = true;
     },
     refresh: () => refresh(),
+    redraw() {
+      if (!destroyed) keeping(() => {
+        drawManaged();
+        drawFound();
+      }, () => pathInput);
+    },
     destroy() {
       destroyed = true;
       stopScan();
