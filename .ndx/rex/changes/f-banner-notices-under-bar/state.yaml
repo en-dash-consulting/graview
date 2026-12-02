@@ -1,5 +1,7 @@
 schema: "rex/v2"
 items:
   "8e162fff-49ff-44a8-8241-c7fe56600f5c":
-    status: "in_progress"
-    lastModified: "2026-12-01T18:45:00.000Z"
+    status: "completed"
+    completedAt: "2026-12-02T04:30:00.000Z"
+    lastModified: "2026-12-02T04:30:00.000Z"
+    resolutionDetail: "Shipped in 0.2.22: a banner notice on the one face stands under its bar; other faces keep their place (#761, batch #764)."

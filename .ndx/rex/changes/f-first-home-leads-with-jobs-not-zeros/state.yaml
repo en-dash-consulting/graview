@@ -1,5 +1,7 @@
 schema: "rex/v2"
 items:
   "94adb33f-bfb0-4226-8e69-8c0c512442f6":
-    status: "in_progress"
-    lastModified: "2026-12-01T19:00:00.000Z"
+    status: "completed"
+    completedAt: "2026-12-02T04:30:00.000Z"
+    lastModified: "2026-12-02T04:30:00.000Z"
+    resolutionDetail: "Shipped in 0.2.22: a composed home leads with its jobs as when-conditioned headlines, never a row of zeros, counts at most three kinds, and an empty installation opens on what to add first (#762, batch #764)."

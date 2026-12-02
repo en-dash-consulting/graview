@@ -1,5 +1,7 @@
 schema: "rex/v2"
 items:
   "6be24bee-3991-47e7-88c2-1c7ff7c0831b":
-    status: "in_progress"
-    lastModified: "2026-12-01T18:45:00.000Z"
+    status: "completed"
+    completedAt: "2026-12-02T04:30:00.000Z"
+    lastModified: "2026-12-02T04:30:00.000Z"
+    resolutionDetail: "Shipped in 0.2.22: a host makes room above the one face's bar with `hostTop` on mount, <Embed> and the pages mount, or `--graview-host-top`; the bar, page, panel, Map and level control are laid out in the height left (#761, batch #764)."
