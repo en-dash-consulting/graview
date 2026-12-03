@@ -1,6 +1,8 @@
 schema: "rex/v2"
 items:
   "f9cf1a3e-add1-4296-8bb9-3a7f7eaf8133":
-    status: "in_progress"
+    status: "completed"
     startedAt: "2026-12-03T04:00:00.000Z"
-    lastModified: "2026-12-03T03:55:00.000Z"
+    completedAt: "2026-12-03T13:30:00.000Z"
+    lastModified: "2026-12-03T13:30:00.000Z"
+    resolutionDetail: "Shipped in 0.2.24: Security and reliability fixes; each signed-out visitor's requests in Talk are kept as their own (#775, batch #776)."
