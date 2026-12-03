@@ -64,6 +64,8 @@ export const VIEW_PROBLEM_CODES = [
   "viewer-state-refused",
   /** A part of the host the view needs (its player, its drop, its jumps and file links) could not be loaded. */
   "host-part-not-loaded",
+  /** The view drew more than `maxNodes` at once: what fits stays drawn, the rest is left out, and a notice says so until it fits again. */
+  "view-too-large",
 ] as const;
 
 /** One of `VIEW_PROBLEM_CODES`. */

@@ -80,8 +80,6 @@ export type WorkerViewFailure =
   | "error"
   /** It said ready, then its runtime went `silentMs` without answering the host's heartbeat. */
   | "silent"
-  /** It drew more than `maxNodes`. */
-  | "nodes"
   /** It sent more than `messages` messages in `messageWindowMs`. */
   | "flood"
   /**
@@ -94,7 +92,7 @@ export type WorkerViewFailure =
 export interface WorkerViewLimits extends GuestLimits {
   /** The longest a view's code may be, in bytes as UTF-8. 256 000 by default. */
   readonly maxSourceBytes?: number;
-  /** The most nodes the view may draw at once. 5 000 by default. */
+  /** The most nodes the view may draw at once: past them, what fits stays drawn, the rest is left out and a notice says so (the problem `view-too-large`); the view is not stopped. 25 000 by default. */
   readonly maxNodes?: number;
   /** How long it has to say ready, in milliseconds. 5 000 by default. */
   readonly readyMs?: number;
@@ -135,8 +133,6 @@ function why(reason: WorkerViewFailure, limits: Required<Pick<WorkerViewLimits, 
       return `It failed before it drew anything${detail ? `: ${detail}` : "."}`;
     case "silent":
       return `It stopped answering for ${limits.silentMs.toLocaleString("en-US")} ms.`;
-    case "nodes":
-      return `It drew more than the ${limits.maxNodes.toLocaleString("en-US")} things a view may draw.`;
     case "flood":
       return `It sent more than ${limits.messages} messages in ${limits.messageWindowMs.toLocaleString("en-US")} ms.`;
     case "slow":
@@ -429,7 +425,7 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
    */
   const limits = {
     maxSourceBytes: options.limits?.maxSourceBytes ?? 256_000,
-    maxNodes: options.limits?.maxNodes ?? 5_000,
+    maxNodes: options.limits?.maxNodes ?? 25_000,
     messages: options.limits?.messages ?? 120,
     messageWindowMs: options.limits?.messageWindowMs ?? 1_000,
     pushMs: options.limits?.pushMs ?? 1_000,
@@ -594,6 +590,34 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
     face.append(title, list, note);
     shadow.replaceChildren(face);
   };
+
+  /**
+   * A VIEW TOO LARGE KEEPS THE PAGE (HQ f-worker-view-draws-25000-nodes):
+   * past `maxNodes` the view is not stopped. What it drew up to them stays
+   * drawn and usable, what it drew past them is left out, and a notice above
+   * it says so, until everything it draws fits again. What keeps a large
+   * view from holding the page up is its time (`pushMs`, `drawMs`).
+   */
+  const tooLarge = (() => {
+    let notice: HTMLElement | undefined;
+    return {
+      show() {
+        if (notice || failed) return;
+        const said = `This view is too large to show in full, so only what fits is shown: a view may draw ${limits.maxNodes.toLocaleString("en-US")} things at once.`;
+        notice = document.createElement("p");
+        notice.setAttribute("data-graview-too-large", "");
+        notice.setAttribute("role", "status");
+        notice.style.cssText = "margin:0 0 8px;padding:6px 10px;border-radius:6px;font-size:0.8125rem;font-family:var(--graview-font-body, inherit);color:var(--graview-ink, inherit);background:var(--graview-surface-sunken, rgba(127,127,127,0.12))";
+        notice.textContent = said;
+        shadow.prepend(notice);
+        options.onProblem?.(said, { code: "view-too-large" });
+      },
+      hide() {
+        notice?.remove();
+        notice = undefined;
+      },
+    };
+  })();
 
   /* A draft, proposed and not kept, is refused a relation whose far kind it is never handed as well (HQ f-view-check-refuses-unread-relation-kind): a view kept already is drawn, and the fault said. */
   const findings = options.draft ? checkProposedManifest(manifest, options.store) : checkManifest(manifest, options.store);
@@ -1161,7 +1185,8 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
         options.onProblem?.(said, { code: "image-refused" });
       },
       ...(options.limits?.maxNodes !== undefined ? { maxNodes: options.limits.maxNodes } : {}),
-      onOverBudget: () => fail("nodes"),
+      onOverBudget: () => tooLarge.show(),
+      onWithinBudget: () => tooLarge.hide(),
       send,
       onFieldSet: (field) => reader.filled(field),
       onAttribute: (element, name) => {

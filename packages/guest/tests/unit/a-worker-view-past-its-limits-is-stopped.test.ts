@@ -57,6 +57,7 @@ function started(limits: WorkerViewLimits, runtime: { readonly acks?: boolean | 
   const element = document.createElement("div");
   document.body.appendChild(element);
   const failures: { reason: string; detail?: string; at: number }[] = [];
+  const problems: { said: string; code: string }[] = [];
   const view = mountWorkerView(element, {
     manifest,
     worker: { script },
@@ -64,10 +65,11 @@ function started(limits: WorkerViewLimits, runtime: { readonly acks?: boolean | 
     principal: lin,
     limits: { silentMs: 5_000, ...limits },
     onFailure: (reason, detail) => failures.push({ reason, ...(detail ? { detail } : {}), at: performance.now() }),
+    onProblem: (said, { code }) => problems.push({ said, code }),
   });
   live.push(view);
   const worker = FakeWorker.made.at(-1);
-  if (!worker) return { view, failures };
+  if (!worker) return { view, failures, problems };
   worker.say({ graview: "guest-ready", protocol: GUEST_PROTOCOL });
   const hello = worker.posted[0]!.message as HostHello;
   const port = worker.posted[0]!.transfer[0] as MessagePort;
@@ -81,7 +83,7 @@ function started(limits: WorkerViewLimits, runtime: { readonly acks?: boolean | 
     }
   };
   const say = (message: Record<string, unknown>) => port.postMessage({ ...message, nonce: hello.nonce });
-  return { view, failures, worker, say, pushes, readyAt: performance.now() };
+  return { view, failures, problems, worker, say, pushes, readyAt: performance.now() };
 }
 
 /** The plain face's records, as the region draws them. */
@@ -97,16 +99,27 @@ describe("a worker view past its limits", () => {
     expect(view.element.getAttribute("data-worker-view-failed")).toBe("source");
   });
 
-  it("is stopped when it draws more than maxNodes, and its plain face is drawn in its place", async () => {
-    const { view, failures, worker, say } = started({ maxNodes: 50 });
+  it("is not stopped when it draws more than maxNodes: what fits stays drawn, and a notice says it is too large until it fits again", async () => {
+    const { view, failures, problems, worker, say } = started({ maxNodes: 50 });
     let id = 0;
-    const many = { id: `n${(id += 1)}`, type: 1, element: "ul", attributes: {}, children: Array.from({ length: 100_000 }, () => ({ id: `n${(id += 1)}`, type: 1, element: "li", attributes: {}, children: [] })) };
+    const many = { id: `n${(id += 1)}`, type: 1, element: "ul", attributes: {}, children: Array.from({ length: 200 }, () => ({ id: `n${(id += 1)}`, type: 1, element: "li", attributes: {}, children: [] })) };
     say!({ type: "render", records: [[0, "~", many, 0]] });
-    await until(() => failures.length > 0);
-    expect(failures[0]).toMatchObject({ reason: "nodes", detail: "It drew more than the 50 things a view may draw." });
-    expect(worker!.terminated).toBe(true);
-    expect(face(view)).toContain("The whole thing");
-    expect(view.shadow.querySelectorAll("li").length).toBeLessThan(20);
+    const notice = () => view.shadow.querySelector("[data-graview-too-large]");
+    await until(() => notice() !== null);
+    expect(view.shadow.querySelectorAll("li")).toHaveLength(49);
+    expect(notice()?.textContent).toBe("This view is too large to show in full, so only what fits is shown: a view may draw 50 things at once.");
+    expect(notice()?.getAttribute("role")).toBe("status");
+    expect(problems.filter(({ code }) => code === "view-too-large")).toHaveLength(1);
+    expect(failures).toEqual([]);
+    expect(worker!.terminated).toBe(false);
+    expect(view.element.hasAttribute("data-worker-view-failed")).toBe(false);
+    expect(view.shadow.querySelector("[data-graview-fallback]")).toBeNull();
+    /* The view draws less: once everything it draws fits, the notice goes. */
+    say!({ type: "render", records: [[1, "~", 0], [0, "~", { id: "few", type: 1, element: "ul", attributes: {}, children: [{ id: "one", type: 1, element: "li", attributes: {}, children: [] }] }, 0]] });
+    await until(() => notice() === null);
+    expect(notice()).toBeNull();
+    expect(view.shadow.querySelectorAll("li")).toHaveLength(1);
+    expect(failures).toEqual([]);
   });
 
   it("is stopped as slow when one message holds more to draw than the host may draw in drawMs, and the rest is left undrawn", async () => {

@@ -394,7 +394,7 @@ export async function runWorkerViewHeadless<S extends AnySchema>(options: RunWor
   /* The server's own budget: fixed, never fitted to a device as the page's is (host/device-pace.ts) — a headless run has no device but the host's. */
   const limits = {
     maxSourceBytes: options.limits?.maxSourceBytes ?? 256_000,
-    maxNodes: options.limits?.maxNodes ?? 5_000,
+    maxNodes: options.limits?.maxNodes ?? 25_000,
     messages: options.limits?.messages ?? 120,
     pushMs: options.limits?.pushMs ?? 1_000,
     runMs: options.limits?.runMs ?? 5_000,
