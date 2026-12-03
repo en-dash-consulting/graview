@@ -43,7 +43,7 @@ import { joinRuns, typedRun, typingSentence, typingWords, type TypedRun } from "
 import { joinSpans } from "./text/typing-spans.js";
 import type { TextSplice } from "./text/splice.js";
 import { isWithheld, redact, WITHHELD_AUTHOR } from "./ops/withheld.js";
-import { actingAs, boundPersonOf, seatedIn } from "./permissions/policy.js";
+import { actingAs, meOf, seatedIn, seatPersonOf } from "./permissions/policy.js";
 import { personSeatOf } from "./graph/archived.js";
 import type { Principal } from "./permissions/types.js";
 import { actTitle, fieldWords, humanizeField, labelOf, nounOf, pluralOf, withArticle } from "./schema/define-node.js";
@@ -353,7 +353,9 @@ function matchBatches(any: Store<AnySchema>, batches: readonly (readonly Operati
     const maker = actingAs(by as Principal).id;
     for (const subscription of judged) {
       const who = subscription.who;
-      if (!subscription.alsoMine && maker !== undefined && maker === who.id) continue;
+      // A mention is somebody's own where its seat made it: one profile of an account naming another is news to the other.
+      const own = subscription.when.on === "mentioned" ? seatPersonOf(by) !== undefined && seatPersonOf(by) === seatPersonOf(who) : maker !== undefined && maker === who.id;
+      if (!subscription.alsoMine && own) continue;
       const lens = seatLens(any, who);
       /*
        * THE BATCH AS THE SUBSCRIBER IS SERVED IT. An op that touched what
@@ -714,10 +716,12 @@ export function mentionSubscriptions(store: Store<AnySchema>, ops: readonly Oper
  * THE PERSON A SUBSCRIBER IS, AS A MESSAGE NAMES THEM (Graview HQ
  * feature:f-mention-matches-the-seats-person): the record their seat is
  * bound to (`seatedIn`), else the seat's own id — a seat whose id is the
- * person's record, as in an app that keeps no bindings.
+ * person's record, as in an app that keeps no bindings — as `$me` reads
+ * it (`meOf`): an agent is the person it acts for, and a profile bound to
+ * nobody is nobody.
  */
 function personOf(store: Store<AnySchema>, who: Principal): string | undefined {
-  return boundPersonOf(seatedIn(store.graph, who)) ?? who.id;
+  return meOf(seatedIn(store.graph, who));
 }
 
 /**

@@ -81,6 +81,26 @@ describe("a mention of a person a profile is bound to", () => {
     expect(given.map((one) => [one.who.id, one.who.profile?.id])).toEqual([["acct-family", "prf_nora"]]);
     expect(matchSubscriptions(store, ops, [mentioned(family)], { app: "household" })).toHaveLength(1);
   });
+
+  it("tells one profile of an account when another profile of it names them, and never a profile of its own message", () => {
+    const store = open();
+    const noraAtHome: Principal = { kind: "human", id: "acct-family", roles: ["member"], profile: { id: "prf_nora", name: "Nora" } };
+    const samAtHome: Principal = { kind: "human", id: "acct-family", roles: ["member"], profile: { id: "prf_sam", name: "Sam" } };
+    bindPerson(store, noraAtHome, "user:nora", { author: host });
+    bindPerson(store, samAtHome, "user:sam", { author: host });
+    const told: SubscriptionMatch[] = [];
+    const stop = watchSubscriptions(store, { subscriptions: memorySubscriptions(), app: "household", onSubscriptionMatch: (match) => void told.push(match) });
+    post(store, samAtHome, "@Nora Quinn can you take the van?");
+    post(store, noraAtHome, "Noted, @Nora Quinn");
+    stop();
+    expect(told.map((match) => `${match.subscription.who.id}~${match.subscription.who.profile?.id}`)).toEqual(["acct-family~prf_nora"]);
+  });
+
+  it("is nobody's to a profile bound to no record", () => {
+    const store = household();
+    const unbound: Principal = { kind: "human", id: "user:nora", roles: ["member"], profile: { id: "prf_kid", name: "Kid" } };
+    expect(matchSubscriptions(store, post(store, sam, "@Nora Quinn hello"), [mentioned(unbound)], { app: "household" })).toEqual([]);
+  });
 });
 
 describe("a mention where a seat's id is the person's record", () => {
