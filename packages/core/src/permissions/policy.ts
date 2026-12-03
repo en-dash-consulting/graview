@@ -54,17 +54,21 @@ export function visitorAskerOf(principal: Principal | undefined): string | undef
 /** Whether a principal is somebody who never joined the app: shared, a `visitor`, or an agent acting for either. */
 export const isVisitorSeat = (principal: Principal | undefined): boolean => visitorSeatOf(principal) !== undefined;
 
+/** Whether a principal is on a shared link and not a member (`Principal.linkVisitor`), or an agent acting for one. */
+export const isLinkVisitor = (principal: Principal | undefined): boolean => principal?.linkVisitor === true || principal?.onBehalfOf?.linkVisitor === true;
+
 /**
  * WHO IS ACTING, AS THEMSELVES (Graview HQ feature:f-chat-rooms): the
  * seat's kind, id and name — an agent as itself — with the roles it acts
  * with, bounded by the person it acts for (`actingAs`). `MutationContext.by`.
  */
-export function actingSeat(principal: Principal): { readonly kind: string; readonly id?: string; readonly name?: string; readonly roles: readonly string[]; readonly system?: boolean; readonly visitor?: boolean; readonly visitorAsker?: string; readonly person?: { readonly id?: string; readonly name?: string } } {
+export function actingSeat(principal: Principal): { readonly kind: string; readonly id?: string; readonly name?: string; readonly roles: readonly string[]; readonly system?: boolean; readonly visitor?: boolean; readonly visitorAsker?: string; readonly linkVisitor?: boolean; readonly person?: { readonly id?: string; readonly name?: string } } {
   const person = principal.onBehalfOf;
   const asker = visitorAskerOf(principal);
   return {
     ...(visitorSeatOf(principal) ? { visitor: true } : {}),
     ...(asker ? { visitorAsker: asker } : {}),
+    ...(isLinkVisitor(principal) ? { linkVisitor: true } : {}),
     ...(principal.kind === "system" && principal.onBehalfOf === undefined ? { system: true } : {}),
     kind: principal.kind,
     ...(principal.id !== undefined ? { id: principal.id } : {}),

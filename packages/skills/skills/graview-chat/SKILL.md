@@ -118,8 +118,12 @@ conversation seen by whoever began it and the app's editors, a request or
 a report). `{ rooms: {...} }` brings the host's own instead; the app's
 rooms keep a word they share, and the declaration stays yours.
 `visitors: "limited"` lets a visitor send the owners a request or a
-report, never a room; unsaid, visitors say nothing. `chat: false` still
-wins.
+report, never a room; unsaid, visitors say nothing. A person signed in
+on a shared link who is not a member holds the link's role: the host
+sets `linkVisitor: true` on their principal (the seat headers carry it)
+and Talk holds them to the same limits, their
+requests kept under their own account; a member of that role is not
+held. `chat: false` still wins.
 
 Each message carries `intent` (`INTENTS`: `answer`, `act`, `change`,
 `request`, `report`, `discussion`; `INTENT_LABELS` says them), guessed

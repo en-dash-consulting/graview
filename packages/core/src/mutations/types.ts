@@ -21,6 +21,8 @@ export interface ActingSeat {
   readonly visitor?: boolean;
   /** For a visitor: whom their own talk is kept under, one visitor apart from every other (`visitorAskerOf`); unsaid for a shared seat that names no visitor. */
   readonly visitorAsker?: string;
+  /** On a shared link and not a member, or an agent acting for one (`Principal.linkVisitor`): held to Talk's visitor limits, yet signed in as themselves. */
+  readonly linkVisitor?: boolean;
 }
 
 export interface MutationContext<S extends AnySchema> {

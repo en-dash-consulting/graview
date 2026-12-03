@@ -1,5 +1,5 @@
 import { excerpt, labelOf, recordPath, roomsOfSchema, talkOfSchema, threadRoomsFor, type AnySchema, type MessageRecord, type Principal, type Store } from "@graview/core";
-import { allMessages, askerSeenAs, talkSeatOf, conversationsOf, editorRolesOf, threadsTouching, type TouchKind, frameworkRoomTitle, isVisitorPrincipal, mayPostIn, mayReadToOwners, talkSeenBy, mayReadAiTurn, mayReadRoom, mentionablesOf, messagesIn, roomKey, roomsOf, roomWords, threadKey, threadsIn, LONGEST_MESSAGE, type ResolvedRoom } from "@graview/core/rooms";
+import { allMessages, askerSeenAs, talkSeatOf, conversationsOf, editorRolesOf, threadsTouching, type TouchKind, frameworkRoomTitle, talksAsVisitor, mayPostIn, mayReadToOwners, talkSeenBy, mayReadAiTurn, mayReadRoom, mentionablesOf, messagesIn, roomKey, roomsOf, roomWords, threadKey, threadsIn, LONGEST_MESSAGE, type ResolvedRoom } from "@graview/core/rooms";
 import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { CHAT_CSS, NARROW } from "./chat-look.js";
 import { authorWords, Avatar, quoted, CloseIcon, continues, dayOf, dayWords, DownIcon, MessageRow, momentWords, nameOf, SendIcon, sends, timeWords, useGrows, type MessageActs } from "./chat-message.js";
@@ -31,8 +31,8 @@ export function roomsHere(store: Store<AnySchema>): readonly ResolvedRoom[] {
   return rooms ? roomsOf({ rooms }) : [];
 }
 
-/** What the host lets a visitor say, where the reader is one and the host supplied talk (Graview HQ feature:f-talk-to-the-app); undefined for anybody else. */
-const visitorTalk = (context: PageContext<AnySchema>) => (isVisitorPrincipal(context.principal) ? talkOfSchema(context.store.schema) : undefined);
+/** What the host lets a visitor say, where the reader is one — or on a link and not a member (`linkVisitor`) — and the host supplied talk (Graview HQ feature:f-talk-to-the-app); undefined for anybody else. */
+const visitorTalk = (context: PageContext<AnySchema>) => (talksAsVisitor(context.principal) ? talkOfSchema(context.store.schema) : undefined);
 
 /** A page of talk takes the column's whole measure, however little has been said: the field to write in is never a sliver. */
 const FULL: CSSProperties = { width: "100%", boxSizing: "border-box" };

@@ -278,8 +278,8 @@ export function roomActs(rooms: AppRooms, schema?: AnySchema, options: RoomActsO
       const body = bodyOf(args.body);
       const guessed = args.intent ?? guessIntent(body, { acts: options.acts?.() ?? [] });
       const intent = room.to === "owners" ? toOwnersIntent(guessed) : guessed;
-      // Visitors, where the host supplied the rooms (`talk.visitors`): kept out unless it lets them send the owners a request or a report.
-      if (talk && isVisitorSeat(ctx.by)) {
+      // Visitors, where the host supplied the rooms (`talk.visitors`): kept out unless it lets them send the owners a request or a report. A person on a link who is not a member is one here (`linkVisitor`).
+      if (talk && (isVisitorSeat(ctx.by) || ctx.by?.linkVisitor === true)) {
         if (talk.visitors !== "limited") throw new ActRefusal("Visitors may not post here.", "forbidden");
         if (room.to !== "owners") throw new ActRefusal("A visitor may only send the app's owners a request or a report.", "forbidden");
       }

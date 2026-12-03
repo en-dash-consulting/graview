@@ -2017,7 +2017,7 @@ export function seatHeaders(principal: Principal | undefined): Record<string, st
   if (person?.name) headers[SEAT_HEADERS.forName] = encodeURIComponent(person.name);
   // A visitor's seat, and the one visitor behind it.
   for (const [seat, name] of [[principal, SEAT_HEADERS.visitor], [person, SEAT_HEADERS.forVisitor]] as const) {
-    if (seat && (seat.shared || seat.kind === "visitor")) headers[name] = `${seat.shared ? "s" : ""}${seat.kind === "visitor" ? "v" : ""}:${encodeURIComponent(seat.visitorKey ?? "")}`;
+    if (seat && (seat.shared || seat.kind === "visitor" || seat.linkVisitor)) headers[name] = `${seat.shared ? "s" : ""}${seat.kind === "visitor" ? "v" : ""}${seat.linkVisitor ? "l" : ""}:${encodeURIComponent(seat.visitorKey ?? "")}`;
   }
   return headers;
 }

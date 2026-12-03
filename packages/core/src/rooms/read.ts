@@ -3,7 +3,7 @@ import { labelOf } from "../schema/define-node.js";
 import type { AnySchema } from "../schema/schema.js";
 import { unfoldedApp } from "./kind.js";
 import type { Principal } from "../permissions/types.js";
-import { visitorAskerOf } from "../permissions/policy.js";
+import { isLinkVisitor, visitorAskerOf } from "../permissions/policy.js";
 import type { TalkSettings } from "./talk-shape.js";
 import { isFrameworkRoom, MESSAGE_KIND, roomKey, type AppRooms, type MessageRecord, type RoomDeclaration } from "./shape.js";
 
@@ -55,6 +55,9 @@ export function mayPostIn(room: RoomDeclaration, roles: readonly string[] | unde
 /** Whether a seat is somebody who never joined the app: a visitor, the shared signed-out seat, or an agent acting for either. */
 export const isVisitorPrincipal = (seat: Principal | undefined): boolean =>
   seat !== undefined && (seat.kind === "visitor" || seat.shared === true || seat.onBehalfOf?.kind === "visitor" || seat.onBehalfOf?.shared === true);
+
+/** Whether Talk holds a seat to its visitor limits (`talk.visitors`): a visitor (`isVisitorPrincipal`), or a person on a link who is not a member (`Principal.linkVisitor`). */
+export const talksAsVisitor = (seat: Principal | undefined): boolean => isVisitorPrincipal(seat) || isLinkVisitor(seat);
 
 /**
  * Whether a reader is shown a message of a room to the owners (`to:
