@@ -87,9 +87,10 @@ function gardenHref(how: "empty" | "example", href: string = window.location.hre
  * away in the person menu rather than gone: "Start empty" opens it with
  * nothing in it (and this browser remembers that), and "Load the example
  * garden" plants the example again. Each is a navigation, like "Start
- * fresh": the address says what to open and is tidied once it has.
+ * fresh": the address says what to open and is tidied once it has. The
+ * one face at `/` offers the same two (`hostActions`), as this face does.
  */
-const GARDEN_ACTIONS = [
+export const GARDEN_ACTIONS = [
   { label: "Start empty", onSelect: () => window.location.assign(gardenHref("empty")) },
   { label: "Load the example garden", onSelect: () => window.location.assign(gardenHref("example")) },
 ] as const;

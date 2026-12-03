@@ -239,8 +239,8 @@ function OwnBar<S extends AnySchema>({ context }: { readonly context: PageContex
             {/* Talk: every conversation here, docked beside the face (Graview HQ feature:f-talk-to-the-app). */}
             {toldFind ? null : <TalkButton />}
             {toldFind ? null : <PagesInbox context={context} />}
-            {/* Who you are — and, for whoever keeps the app, the way into its own declaration (`studio`), as on the Scene's own face. */}
-            {context.views ? <Profile {...(context.signature ? { signature: true } : {})} {...(context.studio !== undefined ? { keeping: context.studio } : {})} {...(support || talk.length > 0 ? { hostActions: [...talk, ...(support ? [{ label: supportRowLabel(support.support.title), onSelect: support.open }] : [])] } : {})} /> : null}
+            {/* Who you are — the host's own actions (`hostActions`) and, for whoever keeps the app, the way into its own declaration (`studio`), as on the Scene's own face. */}
+            {context.views ? <Profile {...(context.signature ? { signature: true } : {})} {...(context.studio !== undefined ? { keeping: context.studio } : {})} {...(support || talk.length > 0 || (context.hostActions?.length ?? 0) > 0 ? { hostActions: [...(context.hostActions ?? []), ...talk, ...(support ? [{ label: supportRowLabel(support.support.title), onSelect: support.open }] : [])] } : {})} /> : null}
           </>
         }
       />

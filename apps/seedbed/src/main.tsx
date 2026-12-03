@@ -14,7 +14,7 @@ import { createMemoryAdapter, type SettingDeclaration } from "@graview/core";
 import { seedbedApp } from "./domain/app.js";
 import type { SeedbedSchema } from "./domain/schema.js";
 import { chapterFromSearch } from "./domain/chapters.js";
-import { SeedbedApp, seedbedSeat, seedbedStudio } from "./ui/app.js";
+import { GARDEN_ACTIONS, SeedbedApp, seedbedSeat, seedbedStudio } from "./ui/app.js";
 import { browserEmptyChoice, forgetEmptyParam, openGarden } from "./open.js";
 import { seedbedDesign } from "./ui/design.js";
 import { seedbedViews } from "./ui/views.js";
@@ -155,6 +155,8 @@ if (!sceneOwnFace) {
         // The seat in Activity from the chapter that earns it, and the studio over the declaration the reader is standing in.
         ...(!chapter || chapter.seat ? { seat: seedbedSeat } : {}),
         studio: seedbedStudio(chapter?.studioOf),
+        // The finished garden's own way to an empty one, and back, in the person menu; a chapter's garden is the chapter's.
+        ...(!chapter ? { hostActions: GARDEN_ACTIONS } : {}),
       }}
       // The garden's own plot page, over the derived defaults for the rest.
       {...(!chapter || chapter.pages

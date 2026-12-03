@@ -18,8 +18,9 @@ import { pluralSlug, recordPath } from "./registry.js";
  * it as this seat sees them, the first of them, and on each the act people
  * take next — the record page's own act and form, not a new control. One
  * focal point: the first job with records waiting leads, as the page's
- * title; the others follow smaller; a job with nothing waiting is left off
- * the home once anything is here (f-built-in-home-few-records-no-zeros), and one quiet line only where nothing is, never an empty box.
+ * title; the others follow smaller; a job with nothing waiting is one quiet
+ * line, never an empty box — left off the home only while it holds a few
+ * records (`A_FEW_RECORDS`, f-built-in-home-few-records-no-zeros).
  */
 
 /** How many records a job shows on the home: the leading one a few more. */
