@@ -1,5 +1,5 @@
 import { fileSrc, isFileValue, isImage, labelOf, localeFor, momentAsRead, safeFileHref, timeAsRead, timeZoneFor, weekdayAsRead, type AnySchema, type MessageRecord, type Store } from "@graview/core";
-import { mayEdit, mayRemove, mentionsIn, LONGEST_MESSAGE, type Mentionable, type ResolvedRoom } from "@graview/core/rooms";
+import { mayEdit, mayRemove, mentionsIn, talkSeatOf, LONGEST_MESSAGE, type Mentionable, type ResolvedRoom } from "@graview/core/rooms";
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { PageContext } from "./page-context.js";
 import { GROUPED_WITHIN_MS } from "./chat-look.js";
@@ -232,8 +232,10 @@ export function MessageRow({ context, message, acts, reply, first }: { readonly 
   const name = nameOf(message, context.store);
   const who = mine ? "You" : name;
   const when = timeWords(message.at);
-  const editable = mayEdit(message, { id: me });
-  const removable = mayRemove(room, message, { id: me, roles });
+  // A visitor of a shared seat changes only what was kept under them (`talkSeatOf`).
+  const visitor = talkSeatOf(context.principal).visitor;
+  const editable = mayEdit(message, { id: me, ...(visitor ? { visitor } : {}) });
+  const removable = mayRemove(room, message, { id: me, roles, ...(visitor ? { visitor } : {}) });
   const mentionsMe = namesMe(message, people, me);
   const [menu, setMenu] = useState(false);
   const held = useRef<{ timer: ReturnType<typeof setTimeout>; x: number; y: number } | null>(null);

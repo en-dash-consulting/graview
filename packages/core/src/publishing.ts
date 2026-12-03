@@ -195,7 +195,7 @@ const PUBLISHED_READS = new Set<PropertyKey>(["graph", "log", "snapshot", "batch
  * with the change between the two.
  */
 function servedBehind<T extends Viewed>(store: T, principal: Principal): T {
-  const { seatView, viewsOf, viewKey, diff: diffSnapshots } = kit();
+  const { seatView, viewsOf, viewKey, keepSeat, diff: diffSnapshots } = kit();
   const views = viewsOf(store);
   const key = viewKey(principal, "published");
   const held = views.get(key);
@@ -242,7 +242,7 @@ function servedBehind<T extends Viewed>(store: T, principal: Principal): T {
       }
     },
   });
-  views.set(key, view);
+  keepSeat(views, key, view);
   return view as T;
 }
 

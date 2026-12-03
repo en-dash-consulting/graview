@@ -6,6 +6,7 @@ import { defineMutation } from "../mutations/define-mutation.js";
 import { refTo } from "../mutations/node-ref.js";
 import type { ActingSeat, AnyMutationDefinition, MutationContext } from "../mutations/types.js";
 import { rolesSaid } from "../permissions/policy.js";
+import { membersOnly } from "../permissions/sight.js";
 import type { Grant, Policy, Sight } from "../permissions/types.js";
 import { ActRefusal } from "../refused.js";
 import { createSchema, type AnySchema } from "../schema/schema.js";
@@ -184,9 +185,16 @@ function messageNamed(ctx: MutationContext<AnySchema>, id: string): MessageRecor
   return node;
 }
 
-/** Whether a message is the acting seat's own: its author is the seat, or the person the seat acts as. */
-const ownMessage = (ctx: MutationContext<AnySchema>, message: MessageRecord): boolean =>
-  (ctx.by?.id !== undefined && message.author === ctx.by.id) || (ctx.by?.kind !== "agent" && ctx.me !== undefined && message.author === ctx.me) || (ctx.by?.kind === "agent" && message.author === authorOf(ctx));
+/**
+ * Whether a message is the acting seat's own: its author is the seat, or the
+ * person the seat acts as. A visitor's is one they said, kept under them
+ * (`visitorAsker`).
+ */
+function ownMessage(ctx: MutationContext<AnySchema>, message: MessageRecord): boolean {
+  // Said by this seat, and kept under this one visitor: an owner's answer in their conversation is kept under them too, and is not theirs.
+  if (isVisitorSeat(ctx.by)) return ctx.by?.visitorAsker !== undefined && message.asker === ctx.by.visitorAsker && message.author === authorOf(ctx);
+  return (ctx.by?.id !== undefined && message.author === ctx.by.id) || (ctx.by?.kind !== "agent" && ctx.me !== undefined && message.author === ctx.me) || (ctx.by?.kind === "agent" && message.author === authorOf(ctx));
+}
 
 /** A body as it is kept: trimmed at its ends, never empty, never longer than a message is. */
 function bodyOf(body: string): string {
@@ -198,6 +206,9 @@ function bodyOf(body: string): string {
 
 /** Whether a seat is a visitor: somebody who never joined the app, or an agent acting for one. */
 const isVisitorSeat = (by: ActingSeat | undefined): boolean => by?.visitor === true || by?.kind === "visitor";
+
+/** What a request to the owners from a seat every signed-out visitor shares, naming no one visitor (`Principal.visitorKey`), is answered with. */
+export const SIGN_IN_TO_ASK = "Sign in to send the owners a request.";
 
 /** What a message said to the owners is: a request or a report, never talk. */
 const toOwnersIntent = (intent: Intent): Intent => (intent === "report" ? "report" : "request");
@@ -229,7 +240,7 @@ export function roomActs(rooms: AppRooms, schema?: AnySchema, options: RoomActsO
   const talk = options.talk;
   /** Whether the acting seat is on a conversation with the owners: whoever began it, the app's owners, or the host's own seat. */
   const ownersSide = (ctx: MutationContext<AnySchema>, _rooms: AppRooms, asker: string | undefined): boolean =>
-    ctx.by?.system === true || (asker !== undefined && (askerOf(ctx) === asker || authorOf(ctx) === asker)) || options.editors === "*" || (options.editors ?? []).some((role) => (ctx.by?.roles ?? []).includes(role));
+    ctx.by?.system === true || (asker !== undefined && (askerOf(ctx) === asker || (!isVisitorSeat(ctx.by) && authorOf(ctx) === asker))) || (!isVisitorSeat(ctx.by) && (options.editors === "*" || (options.editors ?? []).some((role) => (ctx.by?.roles ?? []).includes(role))));
   const post = defineMutation(POST_MESSAGE, {
     title: "Post a message",
     description: "Say something in one of the app's rooms, or in the thread on a record.",
@@ -272,8 +283,11 @@ export function roomActs(rooms: AppRooms, schema?: AnySchema, options: RoomActsO
         if (talk.visitors !== "limited") throw new ActRefusal("Visitors may not post here.", "forbidden");
         if (room.to !== "owners") throw new ActRefusal("A visitor may only send the app's owners a request or a report.", "forbidden");
       }
+      // A visitor's request is kept under that one visitor (`visitorAsker`); a seat every signed-out visitor shares, naming none, keeps none.
+      if (room.to === "owners" && isVisitorSeat(ctx.by) && askerOf(ctx as never) === undefined) throw new ActRefusal(SIGN_IN_TO_ASK, "forbidden");
       // Said to the owners: the conversation is its first author's, and seen by them and the owners (`to: "owners"`).
-      const asker = room.to === "owners" ? (answered ? (answered.asker ?? answered.author) : (askerOf(ctx as never) ?? authorOf(ctx as never))) : undefined;
+      // Anywhere else, a visitor's message is kept under them too, so it is theirs alone to change.
+      const asker = room.to === "owners" ? (answered ? (answered.asker ?? answered.author) : (askerOf(ctx as never) ?? authorOf(ctx as never))) : isVisitorSeat(ctx.by) ? ctx.by?.visitorAsker : undefined;
       if (room.to === "owners" && answered && !ownersSide(ctx as never, rooms, asker)) throw new ActRefusal("Only whoever began it, or the app's owners, may answer a conversation with the owners.", "forbidden");
       const by = ctx.by;
       const author = authorOf(ctx as never);
@@ -343,8 +357,9 @@ const justAfter = (at: string): string => {
   return Number.isNaN(time) ? at : new Date(time + 1).toISOString();
 };
 
-/** Who a conversation with the AI is kept for: the account acting, or the person an agent acts for. */
-const askerOf = (ctx: MutationContext<AnySchema>): string | undefined => (ctx.by?.system ? undefined : ctx.by?.person ? ctx.by.person.id : ctx.by?.id);
+/** Who a conversation is kept for: the account acting, or the person an agent acts for; a visitor by the one visitor they are (`visitorAsker`), else nobody. */
+const askerOf = (ctx: MutationContext<AnySchema>): string | undefined =>
+  ctx.by?.system ? undefined : isVisitorSeat(ctx.by) ? ctx.by?.visitorAsker : ctx.by?.person ? ctx.by.person.id : ctx.by?.id;
 
 /** Whether the acting seat is the asker of a conversation: its own account or the person it is bound to, or the host's own seat. */
 const asksIt = (ctx: MutationContext<AnySchema>, message: MessageRecord): boolean =>
@@ -367,7 +382,9 @@ function entryIsFor(ctx: MutationContext<AnySchema>, entry: string | undefined, 
     return true;
   }
   const id = by && typeof by === "object" ? (by as { id?: unknown }).id : undefined;
-  return id === undefined || id === asker;
+  // A visitor's entry names the seat the host served them as; what it is kept under is the visitor (`visitorAsker`).
+  const seat = isVisitorSeat(ctx.by) ? (ctx.by?.person?.id ?? ctx.by?.id) : undefined;
+  return id === undefined || id === asker || (seat !== undefined && id === seat);
 }
 
 /** The opening message of a conversation with the AI: the one it replies to, or itself. */
@@ -564,7 +581,7 @@ function ownersSights(id: string, room: RoomDeclaration, policy: Policy | undefi
   const readers = room.read ? (editors === "*" ? room.read : editors.filter((role) => room.read!.includes(role))) : editors;
   return [
     framework({ roles: "*", kinds: [MESSAGE_KIND], where: { field: "room", is: [id] }, mine: "asker", describe: `A conversation in ${room.title} is seen by whoever began it.` } as Sight),
-    ...(readers === "*" || readers.length > 0 ? [framework({ roles: readers, kinds: [MESSAGE_KIND], where: { field: "room", is: [id] }, describe: `The app's owners read ${room.title}.` } as Sight)] : []),
+    ...(readers === "*" || readers.length > 0 ? [membersOnly(framework({ roles: readers, kinds: [MESSAGE_KIND], where: { field: "room", is: [id] }, describe: `The app's owners read ${room.title}.` } as Sight))] : []),
   ];
 }
 

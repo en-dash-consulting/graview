@@ -1,4 +1,5 @@
-import { roomsOn, type AnySchema, type Store } from "@graview/core";
+import { roomsOn, type AnySchema, type Principal, type Store } from "@graview/core";
+import { askerOfReader } from "./asker-of-reader.js";
 import { toolStyle } from "@graview/primitives/pages";
 import { createContext, useCallback, useContext, useSyncExternalStore, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
@@ -158,17 +159,20 @@ type CountedMessage = { readonly room: string; readonly about?: string; readonly
  * own entry. None where the host turned chat off. What a talk badge counts,
  * on the Page and at Nearby alike.
  */
-export function talkCountsOf(store: Store<AnySchema>, roles: readonly string[] | undefined, person: string | undefined): ReadonlyMap<string, number> {
+export function talkCountsOf(store: Store<AnySchema>, roles: readonly string[] | undefined, person: string | undefined, seat?: Principal): ReadonlyMap<string, number> {
   const counts = new Map<string, number>();
   const rooms = roomsOn(store);
-  // Read as the seat is served the app: nothing on a record, or in a room, it may not see.
-  const graph = person !== undefined && typeof store.seenBy === "function" ? store.seenBy({ kind: "human", id: person, ...(roles ? { roles } : {}) } as never).graph : store.graph;
+  // Read as the seat is served the app: nothing on a record, or in a room, it may not see — the seat itself where it is handed.
+  const reader = seat ?? (person !== undefined ? ({ kind: "human", id: person, ...(roles ? { roles } : {}) } as Principal) : undefined);
+  const graph = reader !== undefined && typeof store.seenBy === "function" ? store.seenBy(reader as never).graph : store.graph;
+  // Whom the reader's own conversations with the AI are kept under: a visitor's one visitor, else the person.
+  const asker = askerOfReader(seat) ?? (seat ? undefined : person);
   if (!rooms && !store.schema.tryDefinition("message" as never)) return counts;
   if (store.chat === false) return counts;
   for (const one of graph.nodesOfKind("message" as never) as unknown as readonly CountedMessage[]) {
     if (one.removed || typeof one.about !== "string" || !graph.getNode(one.about)) continue;
     if (one.room.startsWith("~")) {
-      if (one.shared === undefined && (person === undefined || one.asker !== person)) continue;
+      if (one.shared === undefined && (asker === undefined || one.asker !== asker)) continue;
     } else if (!rooms?.[one.room]) continue;
     const read = rooms?.[one.room]?.read;
     if (read && !(roles ?? []).some((role) => read.includes(role))) continue;
@@ -179,15 +183,15 @@ export function talkCountsOf(store: Store<AnySchema>, roles: readonly string[] |
 
 const TICKS = new WeakMap<object, Map<string, { readonly length: number; readonly counts: ReadonlyMap<string, number> }>>();
 /** The counts, as the store moves: one reading per store and seat, shared by every row that asks. */
-export function useTalkCounts(store: Store<AnySchema>, roles: readonly string[] | undefined, person: string | undefined): ReadonlyMap<string, number> {
-  const seat = `${(roles ?? []).join(",")}|${person ?? ""}`;
+export function useTalkCounts(store: Store<AnySchema>, roles: readonly string[] | undefined, person: string | undefined, principal?: Principal): ReadonlyMap<string, number> {
+  const seat = `${(roles ?? []).join(",")}|${person ?? ""}|${askerOfReader(principal) ?? ""}`;
   const read = () => {
     let bySeat = TICKS.get(store);
     if (!bySeat) TICKS.set(store, (bySeat = new Map()));
     const length = store.batches().length;
     const held = bySeat.get(seat);
     if (held && held.length === length) return held.counts;
-    const counts = talkCountsOf(store, roles, person);
+    const counts = talkCountsOf(store, roles, person, principal);
     bySeat.set(seat, { length, counts });
     return counts;
   };

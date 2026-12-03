@@ -1,7 +1,7 @@
 import type { GraphEdge } from "../graph/types.js";
 import type { Epoch, LogReading } from "../ops/log.js";
 import type { Operation } from "../ops/types.js";
-import { actingAs, grantsTo, isSystem, ownsId } from "./policy.js";
+import { actingAs, grantsTo, isSystem, isVisitorSeat, ownsId, visitorAskerOf } from "./policy.js";
 import type { SeatLens } from "../ops/withheld.js";
 import type { Policy, Principal, Sight } from "./types.js";
 import type { AnySchema } from "../schema/schema.js";
@@ -94,8 +94,33 @@ interface Joined {
 }
 
 /** Whether a sight shows only some of a kind's records by what they hold (`where`, `follows`), as `own` and `via` show only some by whose they are. */
-/** Whether a record's field names the seat (`Sight.mine`): its account, or the person it is bound to. A record that names nobody is nobody's. */
-export const mineBy = (principal: Principal, value: unknown): boolean => typeof value === "string" && ownsId(principal, value);
+/**
+ * Whether a record's field names the seat (`Sight.mine`): its account, or
+ * the person it is bound to — for a visitor, the one visitor behind the seat
+ * (`visitorAskerOf`), never the seat every signed-out visitor shares. A
+ * record that names nobody is nobody's.
+ */
+export function mineBy(principal: Principal, value: unknown): boolean {
+  if (typeof value !== "string") return false;
+  if (!isVisitorSeat(principal)) return ownsId(principal, value);
+  const asker = visitorAskerOf(principal);
+  if (asker !== undefined && value === asker) return true;
+  // A visitor no other shares (a form's, by its own id) is still its own account.
+  const seat = principal.shared === true || principal.kind === "visitor" ? principal : principal.onBehalfOf;
+  return seat?.shared !== true && ownsId(principal, value);
+}
+
+/** The sights only somebody who joined the app is shown by: never a visitor, whatever roles it holds (the app's owners' sight of a room to them). */
+const MEMBERS_ONLY = new WeakSet<object>();
+
+/** Mark a sight as one only somebody who joined the app is shown by. */
+export function membersOnly<T extends object>(sight: T): T {
+  MEMBERS_ONLY.add(sight);
+  return sight;
+}
+
+/** Whether a sight shows this principal anything for its seat alone: a members-only sight shows a visitor nothing. */
+export const admitsSeat = (sight: object, principal: Principal): boolean => !MEMBERS_ONLY.has(sight) || !isVisitorSeat(principal);
 
 export const scopedSight = (sight: Sight): boolean => sight.where !== undefined || sight.follows !== undefined || sight.mine !== undefined;
 
@@ -313,9 +338,10 @@ export function sees(
   // A sight that shows only some fields shows nothing until they can be judged: it fails closed (Roadmap f-field-sight).
   const sights = policy.sees.filter((sight) => sight.kinds.includes(node.kind) && (judged || !partialSight(sight)));
   if (sights.length === 0) return false;
+  const asked = principal;
   principal = actingAs(principal);
   return sights.some((sight) => {
-    if (!grantsTo(sight, principal)) return false;
+    if (!grantsTo(sight, principal) || !admitsSeat(sight, asked)) return false;
     // What the record holds (Graview HQ feature:f-chat-rooms): a value of one field, a record another names. A record gone, or one read without its fields, is not shown by it.
     if (sight.where && !sight.where.is.includes((node as Record<string, unknown>)[sight.where.field])) return false;
     if (sight.follows !== undefined) {

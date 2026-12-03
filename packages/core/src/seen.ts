@@ -9,7 +9,7 @@ import type { FieldWriter, Timeline } from "./ops/served.js";
 import { writersOf, type Writers } from "./ops/writers.js";
 import { isWithheld, namesUnseen, redact, type SeatLens } from "./ops/withheld.js";
 import { labelOf } from "./schema/define-node.js";
-import { actingAs, grantsTo, isSystem, meOf, profileOf, seatedIn, seatPersonOf } from "./permissions/policy.js";
+import { actingAs, grantsTo, isSystem, meOf, profileOf, seatedIn, seatPersonOf, visitorAskerOf } from "./permissions/policy.js";
 import { PERSON_SEAT } from "./graph/archived.js";
 import { isUnset } from "./graph/primitives.js";
 import { seatsKept, takesBindingBack, unseated } from "./binding-served.js";
@@ -596,13 +596,13 @@ export function logSeenBy(store: Judged, principal: Principal): readonly Operati
       // What the old ops read stands: the new ones are judged over it, and what they read is kept with it.
       const ops = [...held.ops, ...redact(added, pinWith(held.judgments))];
       const served: ServedLog = { horizon, off, length, last: all.at(-1), ops, judgments: held.judgments };
-      seats.set(key, served);
+      keepSeat(seats, key, served);
       return ops;
     }
   }
   const judgments: Judgments = { ...fresh(), unnamed };
   const ops = redact(all, pinWith(judgments));
-  seats.set(key, { horizon, off, length, last: all.at(-1), ops, judgments });
+  keepSeat(seats, key, { horizon, off, length, last: all.at(-1), ops, judgments });
   return ops;
 }
 
@@ -632,7 +632,32 @@ const VIEWS = new WeakMap<object, Map<string, unknown>>();
 function seatKey(principal: Principal): string {
   const judged = isSystem(principal) ? principal : actingAs(principal);
   // An agent's own id too: two agents for one person are two seats, and each view answers as its own (`seenFor`, `wouldChange`, `preview`).
-  return `${principal.kind}|${judged.id ?? ""}|${(judged.roles ?? []).join(",")}|${principal.onBehalfOf ? `for:${principal.id ?? ""}` : ""}${profileOf(principal) || meOf(principal) !== actingAs(principal).id ? `|as:${seatPersonOf(principal) ?? ""}>${meOf(principal) ?? ""}` : ""}`;
+  // A visitor's own talk is theirs (`Sight.mine`): two visitors of one shared seat are two seats.
+  const visitor = visitorAskerOf(principal);
+  return `${principal.kind}|${judged.id ?? ""}|${(judged.roles ?? []).join(",")}|${principal.onBehalfOf ? `for:${principal.id ?? ""}` : ""}${profileOf(principal) || meOf(principal) !== actingAs(principal).id ? `|as:${seatPersonOf(principal) ?? ""}>${meOf(principal) ?? ""}` : ""}${visitor !== undefined ? `${VISITOR_PART}${visitor}` : ""}`;
+}
+
+/** What marks a seat's key as one visitor's. */
+const VISITOR_PART = "|visitor:";
+
+/** The most visitors' seats a store keeps what it served at once (a seat at the head and as a reader each count): past it, the one kept longest ago is let go, and served anew when asked again. */
+const MOST_VISITOR_SEATS = 128;
+
+/** Keep what one seat was served, holding the visitors' seats kept to `MOST_VISITOR_SEATS`, so a store open to the world does not keep one for every visitor it ever served. */
+export function keepSeat<V>(seats: Map<string, V>, key: string, value: V): void {
+  // Kept again goes last, so the first let go is the one kept longest ago.
+  seats.delete(key);
+  seats.set(key, value);
+  if (!key.includes(VISITOR_PART)) return;
+  let visitors = 0;
+  for (const one of seats.keys()) if (one.includes(VISITOR_PART)) visitors += 1;
+  for (const one of seats.keys()) {
+    if (visitors <= MOST_VISITOR_SEATS) break;
+    if (one !== key && one.includes(VISITOR_PART)) {
+      seats.delete(one);
+      visitors -= 1;
+    }
+  }
 }
 
 /**
@@ -1261,9 +1286,9 @@ export function seatView<T extends Viewed>(store: T, principal: Principal): T {
       }
     },
   });
-  views.set(key, view);
+  keepSeat(views, key, view);
   return view;
 }
 
 // What the reader's view borrows of this module (`@graview/core/publishing`), lent rather than imported.
-PUBLISHING.kit = { seatView: seatView as never, viewsOf, viewKey, diff: diffSnapshots as never, reads: readsPublished };
+PUBLISHING.kit = { seatView: seatView as never, viewsOf, viewKey, keepSeat, diff: diffSnapshots as never, reads: readsPublished };
