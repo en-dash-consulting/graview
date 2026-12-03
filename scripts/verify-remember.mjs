@@ -198,6 +198,8 @@ try {
    * seat with nothing to answer about. Now a first visit is planted, and an
    * empty garden is one press in the person menu — "Start empty" — which
    * this browser remembers until "Load the example garden" plants it again.
+   * Driven on the one face at `/`, where the garden opens (Graview HQ
+   * feature:f-pages-app-host-actions), not the Scene's own face at `/scene/`.
    */
   const garden = await serving("seedbed", portFor("seedbed"), repoRoot);
   try {
@@ -221,7 +223,7 @@ try {
       await Promise.all([bed.waitForNavigation({ waitUntil: "load" }), bed.locator('[data-testid="host-action"]', { hasText: label }).first().click()]);
       return offered;
     };
-    await bed.goto(`${at("seedbed")}/scene/?theme=light&remember=1`, { waitUntil: "load" });
+    await bed.goto(`${at("seedbed")}/?theme=light&remember=1`, { waitUntil: "load" });
     const planted = await opened();
     const offered = await pressInMenu("Start empty");
     const emptied = await opened();
@@ -231,7 +233,7 @@ try {
     const restored = await opened();
     // The flag itself, from a fresh browser: `?empty=1` opens the garden with nothing in it.
     const flagged = await gardenContext.newPage();
-    await flagged.goto(`${at("seedbed")}/scene/?theme=light&empty=1`, { waitUntil: "load" });
+    await flagged.goto(`${at("seedbed")}/?theme=light&empty=1`, { waitUntil: "load" });
     await flagged.waitForFunction(() => "__seedbedReady" in window, null, { timeout: 120_000 });
     await flagged.waitForTimeout(900);
     const byFlag = {

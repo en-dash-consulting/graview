@@ -4,6 +4,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.2.24`](https://graview.dev/docs/releases.html#v0-2-24)
 - [`0.2.23`](https://graview.dev/docs/releases.html#v0-2-23)
 - [`0.2.22`](https://graview.dev/docs/releases.html#v0-2-22)
 - [`0.2.21`](https://graview.dev/docs/releases.html#v0-2-21)
@@ -100,9 +101,25 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
+## 0.2.24
+
+Published December 3, 2026 · the current version
+
+Talk asks the host's own guess at what words are for, a mention reaches the person an account is bound to, the one face carries a host's actions, and the built-in home says a quiet job again once an app holds real data.
+
+- **Security and reliability fixes** for Talk's requests from signed-out visitors: each visitor's requests are kept as their own, on the page and through a served store alike.
+- **The host's guess in Talk**: a host hands Talk its own intent guesser, asked once the words stand still; the composer shows the app's own guess until it answers and never waits for it.
+- **Mentions for accounts**: a mention reaches a member whose account is bound to the person record named, and they are never told of their own message.
+- **The host's actions on the one face**: a host's own rows stand in the one face's person menu, and the garden can Start empty or load the example from its home again.
+- **Quiet jobs past a few records**: the built-in home of an app holding four or more records says a job with nothing waiting again, such as "What's due today? No tasks right now."; with one to three it stays quiet as in 0.2.23.
+
+**Before you upgrade:** Breaks: a shared seat that names no `visitorKey` is refused when it sends the owners a request ("Sign in to send the owners a request.", `SIGN_IN_TO_ASK`) and is served no conversation with the owners; `mentionSubscriptions` gives `who` as the seat bound to the record named (the account, with its profile) instead of the record's id, and `subscriber` is asked with that seat; on the built-in home of an app holding four or more records, `data-testid` `job-quiet` and `jobs-quiet` are drawn again and `jobs` stands when no job has a record waiting. Gains, all additive: `visitorKeyOf` on `@graview/ship` and `@graview/ship/runtime`, `visitorAskerOf` on `@graview/core`, and `talkSeatOf` and `askerSeenAs` on `@graview/core/rooms`; two seat headers (`x-graview-visitor`, `x-graview-for-visitor`), read only where the host trusts the seat headers; `intentGuesser` on `FrameOptions` and the routed face's context, with `IntentGuesser` on `@graview/core`; `hostActions` on the routed face's context, with `HostAction` on `@graview/primitives/pages`; `talkCountsOf` and `useTalkCounts` take the principal as an optional last argument. A hosted page carries 1.5 KB more up front. Ops and primitives, stored formats, derived tool names and input schemas, and the declaration and check finding codes are unchanged. What Graview Cloud does: pass `visitorKey`, made with `visitorKeyOf`, on the shared seat for every signed-out visitor who may send the owners a request; pass its guesser as `intentGuesser` on `mount`; nothing for mentions.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.2.24) · [The full changelog for 0.2.24](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0224)
+
 ## 0.2.23
 
-Published December 2, 2026 · the current version
+Published December 2, 2026
 
 A built-in home with a few records says only what is here, an app's own message acts stay when chat is off, and the example apps open on the one face.
 

@@ -1,10 +1,11 @@
-import type { SupportDeclaration } from "@graview/core";
+import type { IntentGuesser, SupportDeclaration } from "@graview/core";
 import type { HistoryHost } from "@graview/core/history";
 import type { DisplayOptionsHost } from "@graview/core";
 import { freshAddress, sceneTitle, type AnySchema, type Brand, type GraviewApp, type AppVideo, type HostFiles, type ViewerState, type ResolveApp, type LinkedRecords, type Person, type Principal, type Scheme, type Store, type PresenceChannel, type SettingDeclaration, type SignIn, type SubscriptionStore, type DismissalStore, type KeptViews } from "@graview/core";
 import { useCallback, useRef, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import type { AwaySummary, FieldTyping, KeepLensHost, ProposeChangeHost, ComposeChangeHost, DraftChangeHost, HostMenuItem, MenuSectionSource, OnExport, ReactViewRegistry } from "@graview/react/provider";
 import type { HostAi } from "@graview/tools/frame";
+import type { HostAction } from "@graview/primitives/pages";
 import type { ToolCall } from "@graview/tools";
 import { Onward } from "./onward.js";
 
@@ -240,6 +241,24 @@ export interface PageContext<S extends AnySchema> {
    * Unsaid, nothing shows.
    */
   readonly support?: SupportDeclaration;
+  /**
+   * THE HOST'S OWN ACTIONS, in the person's menu (Graview HQ
+   * feature:f-pages-app-host-actions): each a link (`href`, and `target`
+   * if it opens elsewhere) or a press (`onSelect`), drawn before the menu's
+   * own rows, as the Scene's own face draws a `Shell`'s `hostActions`.
+   * Seedbed's "Start empty" and "Load the example garden" are two. Read
+   * where the face was handed `views`; unsaid, nothing shows.
+   */
+  readonly hostActions?: readonly HostAction[];
+  /**
+   * THE HOST'S GUESS AT WHAT WORDS IN TALK ARE (Graview HQ
+   * feature:f-talk-host-intent-guesser): asked by Talk's composer once the
+   * words stand still, its answer choosing where they go. It may answer
+   * later, decline (anything not an intent), throw or not answer in time;
+   * the composer shows and sends the app's own guess (`guessIntent`) until
+   * it answers, and never waits for it. Unsaid, the app's own guess alone.
+   */
+  readonly intentGuesser?: IntentGuesser;
   /**
    * WHERE THE READER'S "NOT NOW" IS KEPT, for the provider under the pages when `views` is given: what this person
    * put out of sight in the Suggested tray (`Dismissal`), as `{ list,

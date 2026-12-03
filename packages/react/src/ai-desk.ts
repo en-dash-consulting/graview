@@ -1,4 +1,4 @@
-import type { AnySchema, Principal, Store } from "@graview/core";
+import { visitorAskerOf, type AnySchema, type Principal, type Store } from "@graview/core";
 import type { AiInteraction } from "@graview/core/catalog";
 import type { AiInteractionHost } from "@graview/tools/frame";
 import type { Ghost } from "@graview/tools/inline-ai";
@@ -232,7 +232,7 @@ export function createAiDesk(host: () => AiInteractionHost | undefined, graph: (
       once(() => then(async () => {
         const { seatTurnCall } = await catalog();
         const now = graph() ?? held;
-        const call = seatTurnCall(seenGraph(now) as never, turn, { agent: now.agent, asker: now.principal?.id });
+        const call = seatTurnCall(seenGraph(now) as never, turn, { agent: now.agent, asker: now.principal && visitorAskerOf(now.principal) !== undefined ? visitorAskerOf(now.principal) : now.principal?.id });
         now.store.apply(call, { author: aiFor(now.principal, now.agent), intent: "Kept a conversation with the AI" });
       }));
     },

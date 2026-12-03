@@ -2015,5 +2015,9 @@ export function seatHeaders(principal: Principal | undefined): Record<string, st
   if (person?.id) headers[SEAT_HEADERS.for] = person.id;
   if (person?.roles?.length) headers[SEAT_HEADERS.forRoles] = person.roles.join(",");
   if (person?.name) headers[SEAT_HEADERS.forName] = encodeURIComponent(person.name);
+  // A visitor's seat, and the one visitor behind it.
+  for (const [seat, name] of [[principal, SEAT_HEADERS.visitor], [person, SEAT_HEADERS.forVisitor]] as const) {
+    if (seat && (seat.shared || seat.kind === "visitor")) headers[name] = `${seat.shared ? "s" : ""}${seat.kind === "visitor" ? "v" : ""}:${encodeURIComponent(seat.visitorKey ?? "")}`;
+  }
   return headers;
 }

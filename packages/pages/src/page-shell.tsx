@@ -3,6 +3,7 @@ import { TalkButton } from "./talk-door.js";
 import { AppBar, barPlaceAt, barPlaces, focusInto, Profile, SkipLinks, StandingDot, standingWords, toolStyle, useFavicon, useThemeColor } from "@graview/primitives/pages";
 import { PagesInbox } from "./pages-activity.js";
 import { assetSrc, faviconHref, pagesTitle, pluralLabel, roomsOn, sceneTitle, talkOn } from "@graview/core";
+import { askerOfReader } from "./asker-of-reader.js";
 import type { AnySchema } from "@graview/core";
 import { Link, useHref, useLocation, useNavigate, useSearchParams } from "react-router";
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -160,7 +161,8 @@ function OwnBar<S extends AnySchema>({ context }: { readonly context: PageContex
     .map(([id, room]) => ({ label: `Talk in ${room.title}`, onSelect: () => navigate(`/~rooms/${id}`) }));
   // Every conversation together, the rooms' and the records' threads, first (Graview HQ feature:f-conversations-in-the-graph).
   // An app that declares no room has it once this person has a conversation with the AI of their own, or one shared with them.
-  const me = context.principal?.id;
+  // Whom this reader's own conversations with the AI are kept under: a visitor's one visitor, else the seat.
+  const me = askerOfReader(context.principal);
   const talksWithTheAi = !rooms && talkOn(store) && (store.graph.nodesOfKind("message" as never) as unknown as readonly { readonly room?: string; readonly asker?: string; readonly shared?: string; readonly removed?: boolean }[]).some((one) => !one.removed && one.room?.startsWith("~") && (one.shared !== undefined || (me !== undefined && one.asker === me)));
   if (rooms || talksWithTheAi) talk.unshift({ label: "Conversations", onSelect: () => navigate("/~conversations") });
   const arrangement = context.views?.arrangement?.();
@@ -239,8 +241,8 @@ function OwnBar<S extends AnySchema>({ context }: { readonly context: PageContex
             {/* Talk: every conversation here, docked beside the face (Graview HQ feature:f-talk-to-the-app). */}
             {toldFind ? null : <TalkButton />}
             {toldFind ? null : <PagesInbox context={context} />}
-            {/* Who you are — and, for whoever keeps the app, the way into its own declaration (`studio`), as on the Scene's own face. */}
-            {context.views ? <Profile {...(context.signature ? { signature: true } : {})} {...(context.studio !== undefined ? { keeping: context.studio } : {})} {...(support || talk.length > 0 ? { hostActions: [...talk, ...(support ? [{ label: supportRowLabel(support.support.title), onSelect: support.open }] : [])] } : {})} /> : null}
+            {/* Who you are — the host's own actions (`hostActions`) and, for whoever keeps the app, the way into its own declaration (`studio`), as on the Scene's own face. */}
+            {context.views ? <Profile {...(context.signature ? { signature: true } : {})} {...(context.studio !== undefined ? { keeping: context.studio } : {})} {...(support || talk.length > 0 || (context.hostActions?.length ?? 0) > 0 ? { hostActions: [...(context.hostActions ?? []), ...talk, ...(support ? [{ label: supportRowLabel(support.support.title), onSelect: support.open }] : [])] } : {})} /> : null}
           </>
         }
       />

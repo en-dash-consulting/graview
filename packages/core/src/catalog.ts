@@ -1070,7 +1070,8 @@ export function interactionsOf(graph: { nodesOfKind(kind: string): readonly unkn
     try {
       const kept = JSON.parse(said.entry) as AiInteraction;
       // An entry is its asker's: one that names somebody else is not read back as theirs.
-      if (said.asker !== undefined && kept.by?.id !== undefined && kept.by.id !== said.asker) continue;
+      // A visitor's entry names the seat the host served them as; what it is kept under is the visitor (`visitorAskerOf`), and the graph handed is theirs.
+      if (said.asker !== undefined && !said.asker.startsWith("visitor~") && kept.by?.id !== undefined && kept.by.id !== said.asker) continue;
       out.push({ ...kept, outcome: (said.outcome as AiInteraction["outcome"] | undefined) ?? kept.outcome, ...(said.batches ? { batches: said.batches } : {}), ...(said.replyTo ? { thread: said.replyTo } : {}) });
     } catch {
       // A message whose interaction cannot be read is still a message; it is just no entry.

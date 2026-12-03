@@ -1,0 +1,6 @@
+{
+  "budget": "embed with the studio handed in",
+  "minified": 2100,
+  "gzipped": 700,
+  "note": "Raised with the 0.2.24 batch together (2026-12-03): each signed-out visitor's requests in Talk kept as their own and the host's intent guesser (#775), a mention reaching the person an account is bound to (#773), and the one face carrying a host's actions with the built-in home saying a quiet job again past a few records (#774). 1,961 / 575 B over, measured against main; held to 2,100 / 700 for the spread between builds and GitHub's runner, which gzips some 110 B more than the laptop. Measured at 2,154,270 / 760,397 B against 2,152,309 / 759,822 B."
+}

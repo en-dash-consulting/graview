@@ -1,0 +1,6 @@
+{
+  "budget": "every face",
+  "minified": 3100,
+  "gzipped": 1060,
+  "note": "Raised with the 0.2.24 batch together (2026-12-03): each signed-out visitor's requests in Talk kept as their own and the host's intent guesser (#775), a mention reaching the person an account is bound to (#773), and the one face carrying a host's actions with the built-in home saying a quiet job again past a few records (#774). 2,964 / 935 B over, measured against main; held to 3,100 / 1,060 for the spread between builds and GitHub's runner, which gzips some 110 B more than the laptop. Measured at 3,662,482 / 1,334,076 B against 3,659,518 / 1,333,141 B."
+}

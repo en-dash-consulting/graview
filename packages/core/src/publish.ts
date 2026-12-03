@@ -66,6 +66,7 @@ export interface PublishingServed {
     readonly seatView: <T>(store: T, principal: Principal) => T;
     readonly viewsOf: (store: object) => Map<string, unknown>;
     readonly viewKey: (principal: Principal, served: "head" | "published") => string;
+    readonly keepSeat: <V>(seats: Map<string, V>, key: string, value: V) => void;
     readonly diff: (before: never, after: never) => unknown;
     readonly reads: typeof readsPublished;
   };

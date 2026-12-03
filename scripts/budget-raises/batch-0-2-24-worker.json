@@ -1,0 +1,5 @@
+{
+  "budget": "Cloud's worker",
+  "bytes": 2600,
+  "note": "Raised with the 0.2.24 batch together (2026-12-03): each signed-out visitor's requests in Talk kept as their own and the host's intent guesser (#775), a mention reaching the person an account is bound to (#773), and the one face carrying a host's actions with the built-in home saying a quiet job again past a few records (#774). 2,484 B over, measured against main; held to 2,600 for the spread between builds. Measured at 3,016,591 B against 3,014,107 B."
+}

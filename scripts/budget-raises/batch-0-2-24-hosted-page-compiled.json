@@ -1,0 +1,7 @@
+{
+  "budget": "a hosted page handed a compiled app",
+  "minified": 1500,
+  "gzipped": 720,
+  "note": "Raised with the 0.2.24 batch together (2026-12-03): each signed-out visitor's requests in Talk kept as their own and the host's intent guesser (#775), a mention reaching the person an account is bound to (#773), and the one face carrying a host's actions with the built-in home saying a quiet job again past a few records (#774). 1,386 / 562 B over, measured against main; held to 1,500 / 720 for the spread between builds and GitHub's runner, which gzips some 110 B more than the laptop. Measured at 702,883 / 245,244 B against 701,497 / 244,682 B.",
+  "changeset": "each-visitors-requests-are-their-own.md"
+}

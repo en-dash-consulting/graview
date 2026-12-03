@@ -1,5 +1,5 @@
 import { excerpt, labelOf, recordPath, roomsOfSchema, talkOfSchema, threadRoomsFor, type AnySchema, type MessageRecord, type Principal, type Store } from "@graview/core";
-import { allMessages, conversationsOf, editorRolesOf, threadsTouching, type TouchKind, frameworkRoomTitle, isVisitorPrincipal, mayPostIn, mayReadToOwners, talkSeenBy, mayReadAiTurn, mayReadRoom, mentionablesOf, messagesIn, roomKey, roomsOf, roomWords, threadKey, threadsIn, LONGEST_MESSAGE, type ResolvedRoom } from "@graview/core/rooms";
+import { allMessages, askerSeenAs, talkSeatOf, conversationsOf, editorRolesOf, threadsTouching, type TouchKind, frameworkRoomTitle, isVisitorPrincipal, mayPostIn, mayReadToOwners, talkSeenBy, mayReadAiTurn, mayReadRoom, mentionablesOf, messagesIn, roomKey, roomsOf, roomWords, threadKey, threadsIn, LONGEST_MESSAGE, type ResolvedRoom } from "@graview/core/rooms";
 import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { CHAT_CSS, NARROW } from "./chat-look.js";
 import { authorWords, Avatar, quoted, CloseIcon, continues, dayOf, dayWords, DownIcon, MessageRow, momentWords, nameOf, SendIcon, sends, timeWords, useGrows, type MessageActs } from "./chat-message.js";
@@ -49,14 +49,17 @@ function useRoom(context: PageContext<AnySchema>, room: string, about: string | 
   const tick = useStoreTick(context.store);
   const store = context.store;
   const me = context.principal?.id;
+  // Whom this reader's own conversations are kept under: a visitor's one visitor (Graview HQ feature:f-talk-visitor-asker-per-visitor), else the seat.
+  const seat = talkSeatOf(context.principal);
+  const asker = askerSeenAs(seat);
   // Said as one string, so a principal handed again with the same roles keeps the messages as they were.
   const roleWords = (context.principal?.roles ?? []).join("\u0000");
   // A conversation with the AI is its asker's until it is shared, and one with the owners its asker's and theirs (Graview HQ feature:f-talk-to-the-app), whatever store the page was handed.
   const messages = useMemo(() => {
     const declared = roomsOfSchema(store.schema)?.[room];
     const editors = declared?.to === "owners" ? editorRolesOf(store.policy) : "*";
-    return messagesIn(store.graph as never, room, about).filter((one) => mayReadAiTurn(one, me) && mayReadToOwners(declared, one, { id: me, roles: roleWords === "" ? [] : roleWords.split("\u0000") }, editors));
-  }, [store, tick, room, about, me, roleWords]);
+    return messagesIn(store.graph as never, room, about).filter((one) => mayReadAiTurn(one, asker) && mayReadToOwners(declared, one, { id: me, roles: roleWords === "" ? [] : roleWords.split("\u0000"), ...(seat.visitor ? { visitor: seat.visitor } : {}) }, editors));
+  }, [store, tick, room, about, me, asker, roleWords]);
   const people = useMemo(() => mentionablesOf(store.graph as never, store.schema), [store, tick]);
   return { messages, people };
 }
@@ -631,7 +634,7 @@ export function RecordThreads({ context, record }: { readonly context: PageConte
   const rooms = declared.filter((room) => threads.includes(room.id) && mayReadRoom(room, principal.roles));
   const others = useMemo(() => {
     const known = new Set(declared.map((room) => room.id));
-    return [...new Set(allMessages(context.store.graph as never).flatMap((one) => (one.about === record.id && !known.has(one.room) && mayReadAiTurn(one, principal.id) ? [one.room] : [])))].map(frameworkRoom);
+    return [...new Set(allMessages(context.store.graph as never).flatMap((one) => (one.about === record.id && !known.has(one.room) && mayReadAiTurn(one, askerSeenAs(talkSeatOf(principal))) ? [one.room] : [])))].map(frameworkRoom);
   }, [context.store, tick, record.id, principal.id]);
   const node = context.store.graph.getNode(record.id);
   if (!node) return null;
@@ -737,7 +740,7 @@ const THREAD_BOX: CSSProperties = {
 
 function Thread({ context, room, record, name, readOnly }: { readonly context: PageContext<AnySchema>; readonly room: ResolvedRoom; readonly record: string; readonly name: string; readonly readOnly?: boolean }) {
   const heading = useId();
-  const count = messagesIn(context.store.graph as never, room.id, record).filter((one) => !one.removed && mayReadAiTurn(one, context.principal?.id)).length;
+  const count = messagesIn(context.store.graph as never, room.id, record).filter((one) => !one.removed && mayReadAiTurn(one, askerSeenAs(talkSeatOf(context.principal)))).length;
   const held = useRef<HTMLElement>(null);
   const lined = useLinedUpWithThePage(held);
   // Asked for from the city or the list of conversations: brought into sight once the page above it has laid out.
@@ -778,7 +781,7 @@ export function ConversationsPage({ context }: { readonly context: PageContext<A
   const store = context.store;
   const rooms = roomsHere(store);
   const people = useMemo(() => mentionablesOf(store.graph as never, store.schema), [store, tick]);
-  const list = conversationsOf(talkSeenBy(store.graph, roomsOfSchema(store.schema), principal, editorRolesOf(store.policy)) as never, { rooms, ...(principal.id !== undefined ? { person: principal.id } : {}), ...(principal.roles ? { roles: principal.roles } : {}), readUpTo: reads, people, titleOf: frameworkRoomTitle });
+  const list = conversationsOf(talkSeenBy(store.graph, roomsOfSchema(store.schema), principal, editorRolesOf(store.policy)) as never, { rooms, ...(principal.id !== undefined ? { person: principal.id } : {}), ...(talkSeatOf(principal).visitor ? { asker: askerSeenAs(talkSeatOf(principal)) } : {}), ...(principal.roles ? { roles: principal.roles } : {}), readUpTo: reads, people, titleOf: frameworkRoomTitle });
   useEffect(() => {
     if (typeof document !== "undefined") document.title = `Conversations · ${context.brand?.name ?? "Graview"}`;
   }, []);
