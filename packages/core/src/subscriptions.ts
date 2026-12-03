@@ -43,7 +43,8 @@ import { joinRuns, typedRun, typingSentence, typingWords, type TypedRun } from "
 import { joinSpans } from "./text/typing-spans.js";
 import type { TextSplice } from "./text/splice.js";
 import { isWithheld, redact, WITHHELD_AUTHOR } from "./ops/withheld.js";
-import { actingAs } from "./permissions/policy.js";
+import { actingAs, boundPersonOf, seatedIn } from "./permissions/policy.js";
+import { personSeatOf } from "./graph/archived.js";
 import type { Principal } from "./permissions/types.js";
 import { actTitle, fieldWords, humanizeField, labelOf, nounOf, pluralOf, withArticle } from "./schema/define-node.js";
 import type { AnySchema } from "./schema/schema.js";
@@ -596,7 +597,7 @@ function matchOne(store: Store<AnySchema>, seen: Store<AnySchema>, subscription:
     }
     case "mentioned": {
       // A message the subscriber may read that names them now and did not before (Graview HQ feature:f-chat-rooms).
-      const me = subscription.who.id;
+      const me = personOf(store, subscription.who);
       if (me === undefined) return undefined;
       const people = mentionablesOf(seen.graph as never, store.schema);
       const named = touched.filter((id) => {
@@ -701,10 +702,32 @@ export function mentionSubscriptions(store: Store<AnySchema>, ops: readonly Oper
   if (bodies.length === 0) return [];
   const people = mentionablesOf(store.graph as never, store.schema);
   const named = new Set(bodies.flatMap((body) => mentionsIn(body, people)));
-  const already = new Set(listed.filter((one) => one.when.on === "mentioned").map((one) => one.who.id));
+  const already = new Set(listed.filter((one) => one.when.on === "mentioned").map((one) => personOf(store, one.who)));
   return [...named].filter((id) => !already.has(id)).map((id) => {
     // Judged with no roles of its own: a record's fields are the app's, never who a person is. A host that knows their seat says it (`MatchOptions.subscriber`), else a mention reaches them only where anybody may read it.
     const name = people.find((one) => one.id === id)?.name;
-    return { id: `mention:${id}`, who: { kind: "human", id, ...(name ? { name } : {}) }, app: app ?? "app", when: { on: "mentioned" }, at: new Date(0).toISOString() } as Subscription;
+    return { id: `mention:${id}`, who: seatFor(store, id, name), app: app ?? "app", when: { on: "mentioned" }, at: new Date(0).toISOString() } as Subscription;
   });
+}
+
+/**
+ * THE PERSON A SUBSCRIBER IS, AS A MESSAGE NAMES THEM (Graview HQ
+ * feature:f-mention-matches-the-seats-person): the record their seat is
+ * bound to (`seatedIn`), else the seat's own id — a seat whose id is the
+ * person's record, as in an app that keeps no bindings.
+ */
+function personOf(store: Store<AnySchema>, who: Principal): string | undefined {
+  return boundPersonOf(seatedIn(store.graph, who)) ?? who.id;
+}
+
+/**
+ * WHO A MENTIONED RECORD IS TOLD AS: the seat bound to it — an account, or
+ * an account's profile — so what follows is judged as that seat, never as
+ * the record; the record itself where no seat is bound to it.
+ */
+function seatFor(store: Store<AnySchema>, id: string, name: string | undefined): Principal {
+  const seat = personSeatOf(store.graph.getNode(id));
+  if (seat === undefined || store.graph.personBoundTo(seat) !== id) return { kind: "human", id, ...(name ? { name } : {}) };
+  const [account, profile] = seat.split("~") as [string, string | undefined];
+  return { kind: "human", id: account, ...(name ? { name } : {}), ...(profile !== undefined && name ? { profile: { id: profile, name } } : {}) };
 }
