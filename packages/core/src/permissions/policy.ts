@@ -5,7 +5,6 @@ import { listed } from "../capital.js";
 import type { Author, Operation, SeatProfile } from "../ops/types.js";
 import type { Grant, Policy, Principal, Refusal } from "./types.js";
 import { personSeatOf } from "../graph/archived.js";
-import { sha256Hex } from "../integrity.js";
 
 const matches = (allowed: readonly string[] | "*", value: string): boolean =>
   allowed === "*" || allowed.includes(value);
@@ -25,9 +24,6 @@ export function actingAs(principal: Principal): Principal {
   return { ...principal, ...(person.id !== undefined ? { id: person.id } : {}), roles };
 }
 
-/** The longest visitor key a host may hand: a longer one names no visitor. */
-const LONGEST_VISITOR_KEY = 256;
-
 /** The seat a principal is a visitor as: itself where it is shared or a `visitor`, or the one an agent acts for; undefined for anybody who joined. */
 function visitorSeatOf(principal: Principal | undefined): Principal | undefined {
   if (!principal) return undefined;
@@ -41,26 +37,19 @@ function visitorSeatOf(principal: Principal | undefined): Principal | undefined 
  * feature:f-talk-visitor-asker-per-visitor): a request to the owners, a
  * conversation with the AI. The host's key for the one visitor behind the
  * seat (`Principal.visitorKey`), else a seat no one shares by its own id —
- * as `visitor~` and a digest of it, so the key itself is never kept, and
- * no account can be it, since an account holding a `~` owns nothing
- * (`ownsId`). A shared seat that names no visitor is nobody's: undefined,
- * and it is asked to sign in. Undefined for anybody who joined. Worked out
- * once for each principal handed.
+ * as `visitor~<key>`, which no account can be, since an account holding a
+ * `~` owns nothing (`ownsId`). The key is kept as it is handed and read by
+ * the app's owners: the host hands an id that grants nothing, a digest of
+ * its cookie say (`visitorKeyOf` on `@graview/ship`), never the cookie
+ * itself. A shared seat that names no visitor is nobody's: undefined, and it
+ * is asked to sign in. Undefined for anybody who joined.
  */
 export function visitorAskerOf(principal: Principal | undefined): string | undefined {
   const seat = visitorSeatOf(principal);
   if (!seat) return undefined;
-  const held = ASKERS.get(seat);
-  if (held !== undefined) return held === null ? undefined : held;
-  const given = typeof seat.visitorKey === "string" && seat.visitorKey.trim() !== "" && seat.visitorKey.length <= LONGEST_VISITOR_KEY ? seat.visitorKey : undefined;
-  const key = given ?? (seat.shared === true ? undefined : seat.id);
-  const asker = key === undefined || key === "" ? undefined : `visitor~${sha256Hex(key).slice(0, 32)}`;
-  ASKERS.set(seat, asker ?? null);
-  return asker;
+  const key = seat.visitorKey || (seat.shared ? "" : seat.id);
+  return key ? `visitor~${key}` : undefined;
 }
-
-/** Each visitor seat's asker, once worked out: a principal is not changed once handed. */
-const ASKERS = new WeakMap<object, string | null>();
 
 /** Whether a principal is somebody who never joined the app: shared, a `visitor`, or an agent acting for either. */
 export const isVisitorSeat = (principal: Principal | undefined): boolean => visitorSeatOf(principal) !== undefined;
@@ -72,11 +61,10 @@ export const isVisitorSeat = (principal: Principal | undefined): boolean => visi
  */
 export function actingSeat(principal: Principal): { readonly kind: string; readonly id?: string; readonly name?: string; readonly roles: readonly string[]; readonly system?: boolean; readonly visitor?: boolean; readonly visitorAsker?: string; readonly person?: { readonly id?: string; readonly name?: string } } {
   const person = principal.onBehalfOf;
-  const visitor = principal.kind === "visitor" || principal.shared === true || person?.kind === "visitor" || person?.shared === true;
-  const asker = visitor ? visitorAskerOf(principal) : undefined;
+  const asker = visitorAskerOf(principal);
   return {
-    ...(visitor ? { visitor: true } : {}),
-    ...(asker !== undefined ? { visitorAsker: asker } : {}),
+    ...(visitorSeatOf(principal) ? { visitor: true } : {}),
+    ...(asker ? { visitorAsker: asker } : {}),
     ...(principal.kind === "system" && principal.onBehalfOf === undefined ? { system: true } : {}),
     kind: principal.kind,
     ...(principal.id !== undefined ? { id: principal.id } : {}),

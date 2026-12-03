@@ -648,16 +648,8 @@ export function keepSeat<V>(seats: Map<string, V>, key: string, value: V): void 
   // Kept again goes last, so the first let go is the one kept longest ago.
   seats.delete(key);
   seats.set(key, value);
-  if (!key.includes(VISITOR_PART)) return;
-  let visitors = 0;
-  for (const one of seats.keys()) if (one.includes(VISITOR_PART)) visitors += 1;
-  for (const one of seats.keys()) {
-    if (visitors <= MOST_VISITOR_SEATS) break;
-    if (one !== key && one.includes(VISITOR_PART)) {
-      seats.delete(one);
-      visitors -= 1;
-    }
-  }
+  // The visitors' seats kept longest ago, past the most kept.
+  if (key.includes(VISITOR_PART)) for (const one of [...seats.keys()].filter((seat) => seat.includes(VISITOR_PART)).slice(0, -MOST_VISITOR_SEATS)) seats.delete(one);
 }
 
 /**

@@ -42,13 +42,11 @@ const post = (store: Store<AnySchema>, who: Principal, args: Record<string, unkn
 const bodies = (store: Store<AnySchema>, who: Principal) => messagesIn(store.seenBy(who).graph as never, "owners").map((one) => one.body);
 
 describe("a request from a signed-out visitor", () => {
-  it("is kept under that visitor's own key, never the shared seat's id, and not the key itself", () => {
+  it("is kept under that visitor's own key", () => {
     const store = open();
     post(store, first, { room: "owners", body: "Please add a map" });
     const [message] = messagesIn(store.graph as never, "owners");
     expect(message!.asker).toBe(visitorAskerOf(first));
-    expect(message!.asker).not.toBe("anonymous");
-    expect(message!.asker).not.toContain("cookie-first");
     expect(visitorAskerOf(first)).not.toBe(visitorAskerOf(second));
   });
 

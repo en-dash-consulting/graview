@@ -100,15 +100,9 @@ interface Joined {
  * (`visitorAskerOf`), never the seat every signed-out visitor shares. A
  * record that names nobody is nobody's.
  */
-export function mineBy(principal: Principal, value: unknown): boolean {
-  if (typeof value !== "string") return false;
-  if (!isVisitorSeat(principal)) return ownsId(principal, value);
-  const asker = visitorAskerOf(principal);
-  if (asker !== undefined && value === asker) return true;
-  // A visitor no other shares (a form's, by its own id) is still its own account.
-  const seat = principal.shared === true || principal.kind === "visitor" ? principal : principal.onBehalfOf;
-  return seat?.shared !== true && ownsId(principal, value);
-}
+export const mineBy = (principal: Principal, value: unknown): boolean =>
+  // A visitor no other shares (a form's, by its own id) is still its own account too.
+  typeof value === "string" && (value === visitorAskerOf(principal) || (!principal.shared && !principal.onBehalfOf?.shared && ownsId(principal, value)));
 
 /** The sights only somebody who joined the app is shown by: never a visitor, whatever roles it holds (the app's owners' sight of a room to them). */
 const MEMBERS_ONLY = new WeakSet<object>();

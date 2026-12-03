@@ -50,30 +50,14 @@ export function guessIntent(text: string, context: IntentContext = {}): Intent {
   return "discussion";
 }
 
-/** How a composer asks the host's guess (`intentFor`). */
-export interface IntentForOptions {
-  /** How long the host's guess is waited for, in milliseconds: past it, the app's own. Unsaid, as long as it takes. */
-  readonly within?: number;
-}
-
-/**
- * The guess a composer posts with: the host's (a model's), where it gives
- * one, else the app's own. A host's guess that declines (anything not an
- * intent), throws, or is not back `within` the time given leaves it to the
- * app's own (`guessIntent`).
- */
-export async function intentFor(text: string, context: IntentContext = {}, host?: IntentGuesser, options: IntentForOptions = {}): Promise<Intent> {
+/** The guess a composer posts with: the host's (a model's), where it gives one, else the app's own. */
+export async function intentFor(text: string, context: IntentContext = {}, host?: IntentGuesser): Promise<Intent> {
   if (host) {
-    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      const asked = Promise.resolve().then(() => host(text, context));
-      const late = options.within === undefined ? undefined : new Promise<undefined>((resolve) => (timer = setTimeout(() => resolve(undefined), Math.max(0, options.within!))));
-      const guessed = await (late ? Promise.race([asked, late]) : asked);
+      const guessed = await host(text, context);
       if (isIntent(guessed)) return guessed;
     } catch {
       // A host's guess that fails leaves it to the app's own.
-    } finally {
-      if (timer !== undefined) clearTimeout(timer);
     }
   }
   return guessIntent(text, context);

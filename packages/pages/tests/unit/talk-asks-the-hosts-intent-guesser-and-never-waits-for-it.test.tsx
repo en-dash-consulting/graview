@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 import type { Intent, IntentContext, IntentGuesser } from "@graview/core/rooms";
-import { intentFor } from "@graview/core/rooms";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -100,14 +99,5 @@ describe("a host's intent guesser in Talk's composer", () => {
     await draw("Please add a map");
     await wait(HOST_GUESS_PAUSE_MS * 2);
     expect(shown).toBe("request");
-  });
-});
-
-describe("intentFor", () => {
-  it("waits for a host's guess only as long as it is told", async () => {
-    const asked = intentFor("Who has the van keys?", {}, () => new Promise<Intent>(() => {}), { within: 100 });
-    await vi.advanceTimersByTimeAsync(100);
-    await expect(asked).resolves.toBe("answer");
-    await expect(intentFor("Nice find", {}, async (): Promise<Intent> => "report", { within: 100 })).resolves.toBe("report");
   });
 });

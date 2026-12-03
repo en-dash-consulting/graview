@@ -25,7 +25,7 @@
 export { ANY_RECORD, INTENT_LABELS, INTENTS, isIntent, SET_MESSAGE_INTENT } from "./rooms/shape.js";
 export type { Intent } from "./rooms/shape.js";
 export { guessIntent, intentFor } from "./rooms/intent.js";
-export type { IntentContext, IntentForOptions, IntentGuesser } from "./rooms/intent.js";
+export type { IntentContext, IntentGuesser } from "./rooms/intent.js";
 export { touchesIn } from "./rooms/touches.js";
 export { threadTouchpoints, threadsTouching, touchpointsOf } from "./rooms/touchpoints.js";
 export type { TalkStore, ThreadTouch, Touchpoints, TouchKind } from "./rooms/touchpoints.js";
