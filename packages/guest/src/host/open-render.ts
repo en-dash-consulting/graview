@@ -26,10 +26,15 @@ const COMMENT = 8;
 const ROOT_ID = "~";
 
 export interface OpenRendererOptions extends JudgeContext {
-  /** The most nodes a view may have drawn at once. 5 000 by default. */
+  /** The most nodes a view may have drawn at once. 25 000 by default. */
   readonly maxNodes?: number;
-  /** The view went past `maxNodes`. Called once. */
+  /**
+   * The view went past `maxNodes`: what it drew past them is left out, and
+   * the rest stays drawn. Called each time it goes past after it fit.
+   */
   readonly onOverBudget?: () => void;
+  /** Everything the view drew fits again: nothing it drew is left out for `maxNodes`. Called once a batch ends, after `onOverBudget`. */
+  readonly onWithinBudget?: () => void;
   /** An element was made, with its first attributes: the host's chance to set what is its own on it (a button's type, a link's role). */
   readonly decorate?: (element: Element, name: string, namespace: OpenNamespace) => void;
   /** An attribute the view gave was drawn, or taken away. */
@@ -64,6 +69,8 @@ interface Drawn {
   readonly namespace?: OpenNamespace;
   readonly children: Drawn[];
   readonly refused?: true;
+  /** Left out because the view had drawn `maxNodes`. */
+  readonly overBudget?: true;
   readonly text?: true;
   readonly id?: string;
   /** What it was drawn in: another element, where the view moved it. */
@@ -79,7 +86,7 @@ const named = (element: Element) => NAMING.some((name) => (element.getAttribute(
 
 export function createOpenRenderer(into: Node, options: OpenRendererOptions): OpenRenderer {
   const document = (into.ownerDocument ?? into) as Document;
-  const maxNodes = options.maxNodes ?? 5_000;
+  const maxNodes = options.maxNodes ?? 25_000;
   const refused: OpenRefusal[] = [];
   const byId = new Map<string, Drawn>();
   const ids = new WeakMap<Node, string>();
@@ -87,6 +94,11 @@ export function createOpenRenderer(into: Node, options: OpenRendererOptions): Op
   byId.set(ROOT_ID, root);
   let size = 0;
   let over = false;
+  /* How many of what the view drew are left out for maxNodes, still standing in the drawing: once none are, it fits again. */
+  let leftOut = 0;
+  /* How many drawn nodes this batch took out and may yet put back: not counted toward maxNodes, so a view that swaps what it drew at the cap draws the new. */
+  let takenOut = 0;
+  const countOf = (drawn: Drawn): number => (drawn.refused ? 0 : drawn.children.reduce((sum, child) => sum + countOf(child), 1));
   /* The role a view gave an element whose role is drawn only while it has a name: kept here while it has none. */
   const heldRoles = new WeakMap<Element, string>();
   /* What a batch took out, by id, until it ends: put back as it was if the view only moved it. */
@@ -213,7 +225,10 @@ export function createOpenRenderer(into: Node, options: OpenRendererOptions): Op
   };
 
   const forget = (drawn: Drawn) => {
-    if (drawn.refused) return;
+    if (drawn.refused) {
+      if (drawn.overBudget) leftOut -= 1;
+      return;
+    }
     size -= 1;
     if (drawn.id !== undefined) byId.delete(drawn.id);
     for (const child of drawn.children) forget(child);
@@ -224,13 +239,14 @@ export function createOpenRenderer(into: Node, options: OpenRendererOptions): Op
       refuse({ reason: "record" });
       return placeholder();
     }
-    if (size >= maxNodes) {
+    if (size - takenOut >= maxNodes) {
       refuse({ reason: "budget" });
       if (!over) {
         over = true;
         options.onOverBudget?.();
       }
-      return placeholder();
+      leftOut += 1;
+      return { ...placeholder(), overBudget: true };
     }
     const id = raw["id"];
     if (raw["type"] === COMMENT) return placeholder();
@@ -316,6 +332,7 @@ export function createOpenRenderer(into: Node, options: OpenRendererOptions): Op
         let built: Drawn;
         if (moved && moved.parent?.namespace === target.namespace && !isEmptyElement(target.namespace!, target.name!)) {
           detached.delete(raw["id"] as string);
+          takenOut -= countOf(moved);
           moved.parent = target;
           built = moved;
         } else built = build(raw, target);
@@ -331,8 +348,10 @@ export function createOpenRenderer(into: Node, options: OpenRendererOptions): Op
         target.children.splice(index, 1);
         gone.dom.parentNode?.removeChild(gone.dom);
         /* Kept until the batch ends: a node the view moved is taken out and put back in one batch, and is put back as it was drawn. */
-        if (gone.id !== undefined && !gone.refused) detached.set(gone.id, gone);
-        else forget(gone);
+        if (gone.id !== undefined && !gone.refused) {
+          detached.set(gone.id, gone);
+          takenOut += countOf(gone);
+        } else forget(gone);
         return;
       }
       case UPDATE_TEXT: {
@@ -372,7 +391,12 @@ export function createOpenRenderer(into: Node, options: OpenRendererOptions): Op
         /* What was taken out and not put back in this batch is gone. */
         for (const gone of detached.values()) forget(gone);
         detached.clear();
+        takenOut = 0;
         settleReferences();
+        if (over && leftOut === 0) {
+          over = false;
+          options.onWithinBudget?.();
+        }
       }
     },
     get refused() {

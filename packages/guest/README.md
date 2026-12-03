@@ -887,7 +887,7 @@ under `worker-src 'self'`.
 ### Limits, and what is drawn in a view's place
 
 The host caps a view's code (`maxSourceBytes`, 256 000 by default), the
-nodes it draws (`maxNodes`, 5 000), the messages it sends (`messages` in
+messages it sends (`messages` in
 `messageWindowMs`, 120 a second) and the time it takes over each push of
 what it is shown (`pushMs`, 1 000 ms: the view's listeners as its runtime
 times them, and the wait for the runtime to say it drew, as the host times
@@ -895,10 +895,17 @@ it), beside the heartbeat's `silentMs`, and the page's own time drawing
 what the view sends (`drawMs`, 100 ms of any second). Past any of them the worker is
 terminated, the plain face of what the view was shown — its title and each
 record by its label, drawn by the host — is drawn in the region, and
-`onFailure` hears why: `source`, `nodes`, `flood`, `slow`, `silent`,
+`onFailure` hears why: `source`, `flood`, `slow`, `silent`,
 `error` (it threw before it drew), `start` (it never started) or
 `manifest`, with a sentence saying it, once. A host draws its own in its place with `fallback`; the React
 registrations draw whatever the registry drew for the kind before.
+
+A view that draws too much is not stopped. Past the nodes it may draw at
+once (`maxNodes`, 25 000 by default, every element and text counted) what
+it drew stays drawn and usable, what it drew past them is left out, and a
+notice above it says the view is too large to show in full; `onProblem`
+hears `view-too-large`. The notice goes once everything the view draws fits
+again. What keeps a large view from holding the page up is its time.
 
 The time budgets fit the device. `pushMs` and `drawMs` are what a fast
 device is held to: the page measures how long its first view's worker took
@@ -1015,6 +1022,7 @@ view, the relation and the kind — so a host files a standing fault once. The l
 | `press-refused` | A press was refused, and the note beside it could not be drawn. |
 | `viewer-state-refused` | What the view keeps for its viewer (`graview.mine`) could not be read or kept. |
 | `host-part-not-loaded` | A part of the host the view needs (its player, its drop, its jumps) could not be loaded. |
+| `view-too-large` | The view drew more than `maxNodes` at once: what fits stays drawn, the rest is left out, and a notice above it says so until it fits again. |
 
 ### A view with no build
 

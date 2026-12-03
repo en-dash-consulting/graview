@@ -111,6 +111,7 @@ export interface OpenDrawingOptions {
   readonly onRefused?: (refusal: OpenRefusal) => void;
   readonly maxNodes?: number;
   readonly onOverBudget?: () => void;
+  readonly onWithinBudget?: () => void;
   /** Tell the view what the viewer did. */
   readonly send: (message: GuestDomEvent) => void;
   readonly decorate?: (element: Element, name: string, namespace: OpenNamespace) => void;
@@ -195,6 +196,7 @@ export function createOpenDrawing(shadow: ShadowRoot, options: OpenDrawingOption
     ...(options.onRefused ? { onRefused: options.onRefused } : {}),
     ...(options.maxNodes !== undefined ? { maxNodes: options.maxNodes } : {}),
     ...(options.onOverBudget ? { onOverBudget: options.onOverBudget } : {}),
+    ...(options.onWithinBudget ? { onWithinBudget: options.onWithinBudget } : {}),
     decorate: (element, name, namespace) => {
       /* A button presses, and never submits; a field is never filled from what the browser remembers of the viewer. */
       if (namespace === "html" && name === "button") element.setAttribute("type", "button");

@@ -4,12 +4,13 @@
  *
  * Five views over the offers fixture, each past one limit: one spins in
  * its listener for a push, one spins later where no push is waiting, one
- * floods the host with messages, one draws 100 000 nodes, one sends few
+ * floods the host with messages, one sends few
  * messages that each hold thousands of long styles for the host to judge,
  * and one is longer than a view may be. Each is stopped within its limit and an interval of
  * it, its worker terminated, the plain face of what it was shown drawn in
  * its place, and the reason said — while the page's own timer keeps time.
- * A sixth view, well behaved, is kept.
+ * One draws past the nodes a view may draw, and is kept: what fits stays
+ * drawn and a notice says the rest is left out. A well-behaved view is kept.
  *
  * THE BUDGET FITS THE DEVICE (Roadmap f-view-budget-fits-device): the page
  * measures its first worker's start once and gives every view its time
@@ -61,9 +62,9 @@ export async function limitsSuite({ repoRoot, build, browser, claim, report, HOS
      * the draw budget; this one holds the count.
      */
     flood: `let once = false; graview.onProps((props) => { ${draw} if (!once) { once = true; setInterval(() => { for (let j = 0; j < 40; j += 1) graview.act("no-such-act", {}).catch(() => {}); }, 0); } });`,
-    /* 100 000 nodes in one render. */
-    /* A hundred lists of a thousand: the polyfill appends in time proportional to a parent's children, so one list of 100 000 would test the polyfill, not the host. */
-    nodes: `graview.onProps(() => { const lists = []; for (let l = 0; l < 100; l += 1) { const list = document.createElement("ul"); for (let i = 0; i < 1000; i += 1) list.appendChild(document.createElement("li")); lists.push(list); } graview.render(lists); });`,
+    /* 30 030 nodes in one render: past the 25 000 a view may draw at once. */
+    /* Thirty lists of a thousand: the polyfill appends in time proportional to a parent's children, so one list of 30 000 would test the polyfill, not the host. */
+    nodes: `graview.onProps(() => { const lists = []; for (let l = 0; l < 30; l += 1) { const list = document.createElement("ul"); for (let i = 0; i < 1000; i += 1) list.appendChild(document.createElement("li")); lists.push(list); } graview.render(lists); });`,
     /* Few messages and few nodes, but each message thousands of records the host must judge: a long style, set again and again on one element. */
     churn: `let once = false; graview.onProps((props) => { ${draw} if (!once) { once = true; const el = document.createElement("div"); graview.render([el]); const long = "margin: 1px; color: red; ".repeat(150); let n = 0; setInterval(() => { for (let i = 0; i < 2000; i += 1) el.setAttribute("style", long + "padding: " + (n += 1) % 50 + "px"); }, 20); } });`,
     /* Longer than a view may be. */
@@ -149,8 +150,8 @@ for (const [name, script] of Object.entries(window.VIEWS)) {
     worker: { script },
     store,
     principal: lin,
-    /* The 100 000 nodes take their builder longer than a push may: given time, so it is the node cap that stops it. The spinner blocks its heartbeat too: given the heartbeat's default, so it is the push's time — fitted to the device, up to four times the base — that stops it. */
-    limits: name === "nodes" ? { pushMs: 30000, silentMs: 30000 } : name === "spin" ? { pushMs: ${PUSH_MS} } : name === "parts" ? { pushMs: ${PARTS_PUSH_MS}, silentMs: ${SILENT_MS} } : { pushMs: ${PUSH_MS}, silentMs: ${SILENT_MS} },
+    /* The 30 000 nodes take their builder and the page longer than a push and a second's drawing may: given time, so it is the node cap that is judged. The spinner blocks its heartbeat too: given the heartbeat's default, so it is the push's time — fitted to the device, up to four times the base — that stops it. */
+    limits: name === "nodes" ? { pushMs: 30000, silentMs: 30000, drawMs: 30000 } : name === "spin" ? { pushMs: ${PUSH_MS} } : name === "parts" ? { pushMs: ${PARTS_PUSH_MS}, silentMs: ${SILENT_MS} } : { pushMs: ${PUSH_MS}, silentMs: ${SILENT_MS} },
     onFailure: (reason, detail) => (failures[name] = { reason, detail, at: performance.now() - began }),
     onProblem: (said) => (problems[name] ??= []).push(said),
   });
@@ -165,6 +166,7 @@ window.__host = {
   faces: () => Object.fromEntries(Object.entries(mounted).map(([name, view]) => [name, [...view.shadow.querySelectorAll("[data-graview-fallback] li")].map((item) => item.textContent)])),
   notes: () => Object.fromEntries(Object.entries(mounted).map(([name, view]) => [name, view.shadow.querySelector("[data-graview-fallback] p")?.textContent ?? null])),
   drawn: () => Object.fromEntries(Object.entries(mounted).map(([name, view]) => [name, view.shadow.querySelector("[data-graview-view-root] p")?.textContent ?? null])),
+  tooLarge: () => Object.fromEntries(Object.entries(mounted).map(([name, view]) => [name, { notice: view.shadow.querySelector("[data-graview-too-large]")?.textContent ?? null, role: view.shadow.querySelector("[data-graview-too-large]")?.getAttribute("role") ?? null, items: view.shadow.querySelectorAll("li").length }])),
 };
 `,
         resolveDir: repoRoot,
@@ -287,12 +289,12 @@ window.__host = {
     await slowed(tab);
     tab.on("pageerror", (error) => report.pageErrors.push(String(error).slice(0, 200)));
     await tab.goto(`${HOST}/`, { waitUntil: "load" });
-    await tab.waitForFunction(() => ["spin", "later", "flood", "nodes", "long", "churn"].every((name) => window.__host.failures[name]), null, { timeout: 40_000, polling: 250 }).catch(() => {});
+    await tab.waitForFunction(() => ["spin", "later", "flood", "long", "churn"].every((name) => window.__host.failures[name]) && window.__host.tooLarge().nodes.notice !== null, null, { timeout: 40_000, polling: 250 }).catch(() => {});
     await tab.waitForTimeout(500);
     /* A page a view has frozen answers nothing: given 15 s, its silence is the finding. */
     const silent = { failures: {}, running: {}, faces: {}, notes: {}, drawn: {}, pace: {}, pulse: { ticks: 0, longest: Infinity, frozen: true } };
     const host = await Promise.race([
-      tab.evaluate(() => ({ failures: window.__host.failures, problems: window.__host.problems, parts: window.__host.parts(), running: window.__host.running(), faces: window.__host.faces(), notes: window.__host.notes(), drawn: window.__host.drawn(), pace: window.__host.pace(), pulse: window.__host.pulse })),
+      tab.evaluate(() => ({ failures: window.__host.failures, problems: window.__host.problems, tooLarge: window.__host.tooLarge(), parts: window.__host.parts(), running: window.__host.running(), faces: window.__host.faces(), notes: window.__host.notes(), drawn: window.__host.drawn(), pace: window.__host.pace(), pulse: window.__host.pulse })),
       new Promise((done) => setTimeout(() => done(silent), 15_000)),
     ]);
     report.limits = host;
@@ -308,8 +310,13 @@ window.__host = {
     claim(`a view that spins where no push waits is stopped as silent within silentMs (${SILENT_MS} ms), its plain face drawn and the reason said`, later.ok, later.detail);
     const flood = stopped("flood", "flood", 5_000);
     claim("a view that floods the host with messages is stopped, its plain face drawn and the reason said", flood.ok, flood.detail);
-    const nodes = stopped("nodes", "nodes", 5_000);
-    claim("a view that draws 100 000 nodes is stopped at 5 000, its plain face drawn and the reason said (its time per push raised, so the node cap is what stops it)", nodes.ok, nodes.detail);
+    /* A VIEW TOO LARGE KEEPS THE PAGE (HQ f-worker-view-draws-25000-nodes): what fits stays drawn, the rest is left out, and a notice says so; the view is not stopped. */
+    const large = host.tooLarge?.nodes;
+    claim(
+      "a view that draws 30 000 nodes is kept: the first 25 000 stay drawn, the rest is left out, and a notice above it says the view is too large to show in full (its time raised, so the node cap is what is judged)",
+      host.running.nodes === true && !host.failures.nodes && large?.role === "status" && /too large to show in full.*25,000 things/.test(large?.notice ?? "") && large.items > 24_900 && large.items < 25_000 && (host.problems?.nodes ?? []).some((said) => /too large/.test(said)),
+      { running: host.running.nodes, failure: host.failures.nodes, tooLarge: large, problems: host.problems?.nodes },
+    );
     const long = stopped("long", "source", 1_000);
     claim("a view longer than a view may be is never started, its plain face drawn and the reason said", long.ok, long.detail);
     const churn = stopped("churn", "slow", 5_000);

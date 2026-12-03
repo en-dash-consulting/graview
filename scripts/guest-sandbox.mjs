@@ -36,7 +36,8 @@
  *           person's press with what they typed applies
  *           (scripts/lib/guest-writes-suite.mjs).
  *   limits  a view past its limits (FR-94): one spins, one floods, one draws
- *           100 000 nodes, one is too long; each is stopped and the plain
+ *           past the nodes a view may draw (kept, what fits drawn and a
+ *           notice), one is too long; each other is stopped and the plain
  *           face drawn in its place (scripts/lib/guest-limits-suite.mjs).
  *   plain   a view with no build (FR-96): the graview-worker-view skill's
  *           two examples and the package lens, handed over as plain source

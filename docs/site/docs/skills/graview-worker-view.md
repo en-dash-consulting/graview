@@ -71,7 +71,7 @@ An act must be in the manifest. Where every member sees every record, `graview.a
 
 ### Limits
 
-256 kB of source, 5 000 nodes, 120 messages a second, 1 000 ms a push and 100 ms a second of the page's time drawing it; the two times grow up to fourfold on a slow device, the counts never. Past any, the view is stopped and its records' plain face drawn, with why. A `graview.part` (a `<div data-part>`; `{ as: "li" }`) that throws or takes a quarter of the push is a note instead, the rest drawn, why in the console; a slow one rests three pushes, then runs. Name each part apart; a loop's same-named rows go by order. Draw summaries; never spin.
+256 kB of source, 120 messages a second, 1 000 ms a push, 100 ms a second of drawing (times up to 4x on a slow device). Past any, the view stops and its records' plain face is drawn, with why. Past 25 000 nodes what fits is drawn, with a "too large" notice. A `graview.part` (a `<div data-part>`; `{ as: "li" }`) that throws or takes a quarter of the push is a note instead, the rest drawn, why in the console; a slow one rests three pushes, then runs. Name each part apart; a loop's same-named rows go by order. Draw summaries; never spin.
 
 ### Worked examples
 

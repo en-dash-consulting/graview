@@ -49,6 +49,7 @@ describe("the codes a view's problems are said with", () => {
       "press-refused",
       "viewer-state-refused",
       "host-part-not-loaded",
+      "view-too-large",
     ]);
     expect(new Set(VIEW_PROBLEM_CODES).size).toBe(VIEW_PROBLEM_CODES.length);
     for (const code of VIEW_PROBLEM_CODES) expect(code).toMatch(/^[a-z]+(-[a-z]+)*$/);

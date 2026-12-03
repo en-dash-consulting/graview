@@ -1,5 +1,5 @@
 {
-  "at": "2026-11-11T06:03:50.695Z",
+  "at": "2026-12-03T17:16:21.865Z",
   "transport": "limits",
   "engine": "webkit",
   "claims": {
@@ -9,7 +9,7 @@
         "failure": {
           "reason": "slow",
           "detail": "It took longer than 1,000 ms to draw what it was shown.",
-          "at": 1307
+          "at": 1124
         },
         "running": false,
         "face": [
@@ -29,7 +29,7 @@
         "failure": {
           "reason": "silent",
           "detail": "It stopped answering for 1,500 ms.",
-          "at": 1573.0000000000002
+          "at": 1750
         },
         "running": false,
         "face": [
@@ -49,7 +49,7 @@
         "failure": {
           "reason": "flood",
           "detail": "It sent more than 120 messages in 1,000 ms.",
-          "at": 178
+          "at": 79
         },
         "running": false,
         "face": [
@@ -63,24 +63,18 @@
         "note": "This view was stopped. It sent more than 120 messages in 1,000 ms."
       }
     },
-    "a view that draws 100 000 nodes is stopped at 5 000, its plain face drawn and the reason said (its time per push raised, so the node cap is what stops it)": {
+    "a view that draws 30 000 nodes is kept: the first 25 000 stay drawn, the rest is left out, and a notice above it says the view is too large to show in full (its time raised, so the node cap is what is judged)": {
       "ok": true,
       "detail": {
-        "failure": {
-          "reason": "nodes",
-          "detail": "It drew more than the 5,000 things a view may draw.",
-          "at": 1003
+        "running": true,
+        "tooLarge": {
+          "notice": "This view is too large to show in full, so only what fits is shown: a view may draw 25,000 things at once.",
+          "role": "status",
+          "items": 24975
         },
-        "running": false,
-        "face": [
-          "A way in",
-          "The whole thing",
-          "Later on",
-          "Team coaching",
-          "AI strategy sprint",
-          "Copernicus build"
-        ],
-        "note": "This view was stopped. It drew more than the 5,000 things a view may draw."
+        "problems": [
+          "This view is too large to show in full, so only what fits is shown: a view may draw 25,000 things at once."
+        ]
       }
     },
     "a view longer than a view may be is never started, its plain face drawn and the reason said": {
@@ -89,7 +83,7 @@
         "failure": {
           "reason": "source",
           "detail": "Its code is longer than the 256,000 bytes a view may be.",
-          "at": 25
+          "at": 30
         },
         "running": false,
         "face": [
@@ -109,7 +103,7 @@
         "failure": {
           "reason": "slow",
           "detail": "What it drew took this page longer than the 100 ms of any one second a view may take to draw.",
-          "at": 291
+          "at": 212.00000000000006
         },
         "running": false,
         "face": [
@@ -122,9 +116,23 @@
         ],
         "note": "This view was stopped. What it drew took this page longer than the 100 ms of any one second a view may take to draw.",
         "pulse": {
-          "last": 2335,
-          "longest": 114,
-          "ticks": 43
+          "last": 2420,
+          "longest": 206,
+          "ticks": 41,
+          "gaps": [
+            [
+              212,
+              106
+            ],
+            [
+              519,
+              206
+            ],
+            [
+              623,
+              104
+            ]
+          ]
         }
       }
     },
@@ -158,7 +166,7 @@
         ],
         "problems": [
           "The part \"vendors\" of the view \"The packages\" threw, so a note is drawn in its place and the rest of the view is drawn: \"Error: no vendors\"",
-          "The part \"timeline\" of the view \"The packages\" took too long, so a note is drawn in its place and the rest of the view is drawn: \"it took 799 ms, past the 500 ms a part may take of a push, and is left as a note for the next 3 pushes.\""
+          "The part \"timeline\" of the view \"The packages\" took too long, so a note is drawn in its place and the rest of the view is drawn: \"it took 800 ms, past the 500 ms a part may take of a push, and is left as a note for the next 3 pushes.\""
         ]
       }
     },
@@ -174,16 +182,36 @@
         },
         "problems": [
           "The part \"vendors\" of the view \"The packages\" threw, so a note is drawn in its place and the rest of the view is drawn: \"Error: no vendors\"",
-          "The part \"timeline\" of the view \"The packages\" took too long, so a note is drawn in its place and the rest of the view is drawn: \"it took 799 ms, past the 500 ms a part may take of a push, and is left as a note for the next 3 pushes.\""
+          "The part \"timeline\" of the view \"The packages\" took too long, so a note is drawn in its place and the rest of the view is drawn: \"it took 800 ms, past the 500 ms a part may take of a push, and is left as a note for the next 3 pushes.\""
         ]
       }
     },
-    "the page's own timer kept time while views spun, never more than 250 ms between 50 ms ticks": {
+    "the page's own timer kept time while views spun, never more than 250 ms between 50 ms ticks at the reference's pace": {
       "ok": true,
       "detail": {
-        "last": 2335,
-        "longest": 114,
-        "ticks": 43
+        "last": 2420,
+        "longest": 206,
+        "ticks": 41,
+        "gaps": [
+          [
+            212,
+            106
+          ],
+          [
+            519,
+            206
+          ],
+          [
+            623,
+            104
+          ]
+        ],
+        "bound": 270,
+        "machine": {
+          "ms": 100,
+          "reference": 93,
+          "factor": 1.08
+        }
       }
     },
     "a page is at one pace, measured once from its first worker's start — 1 where it started fast — every view on it alike, and a view that spins is stopped as slow at that pace times the base 1,000 ms, the sentence naming the budget it was held to": {
@@ -203,7 +231,7 @@
         "spin": {
           "reason": "slow",
           "detail": "It took longer than 1,000 ms to draw what it was shown.",
-          "at": 1307
+          "at": 1124
         },
         "slow": 0
       }
@@ -358,7 +386,7 @@
         "spin": {
           "reason": "slow",
           "detail": "It took longer than 4,000 ms to draw what it was shown.",
-          "at": 4351
+          "at": 4345
         },
         "running": false,
         "face": [
@@ -378,7 +406,7 @@
         "flood": {
           "reason": "flood",
           "detail": "It sent more than 120 messages in 1,000 ms.",
-          "at": 404
+          "at": 344
         },
         "running": false
       }
@@ -389,44 +417,89 @@
     }
   },
   "pageErrors": [],
+  "machine": {
+    "ms": 100,
+    "reference": 93,
+    "factor": 1.08
+  },
   "limits": {
     "failures": {
       "long": {
         "reason": "source",
         "detail": "Its code is longer than the 256,000 bytes a view may be.",
-        "at": 25
+        "at": 30
       },
       "flood": {
         "reason": "flood",
         "detail": "It sent more than 120 messages in 1,000 ms.",
-        "at": 178
+        "at": 79
       },
       "churn": {
         "reason": "slow",
         "detail": "What it drew took this page longer than the 100 ms of any one second a view may take to draw.",
-        "at": 291
-      },
-      "nodes": {
-        "reason": "nodes",
-        "detail": "It drew more than the 5,000 things a view may draw.",
-        "at": 1003
+        "at": 212.00000000000006
       },
       "spin": {
         "reason": "slow",
         "detail": "It took longer than 1,000 ms to draw what it was shown.",
-        "at": 1307
+        "at": 1124
       },
       "later": {
         "reason": "silent",
         "detail": "It stopped answering for 1,500 ms.",
-        "at": 1573.0000000000002
+        "at": 1750
       }
     },
     "problems": {
+      "nodes": [
+        "This view is too large to show in full, so only what fits is shown: a view may draw 25,000 things at once."
+      ],
       "parts": [
         "The part \"vendors\" of the view \"The packages\" threw, so a note is drawn in its place and the rest of the view is drawn: \"Error: no vendors\"",
-        "The part \"timeline\" of the view \"The packages\" took too long, so a note is drawn in its place and the rest of the view is drawn: \"it took 799 ms, past the 500 ms a part may take of a push, and is left as a note for the next 3 pushes.\""
+        "The part \"timeline\" of the view \"The packages\" took too long, so a note is drawn in its place and the rest of the view is drawn: \"it took 800 ms, past the 500 ms a part may take of a push, and is left as a note for the next 3 pushes.\""
       ]
+    },
+    "tooLarge": {
+      "spin": {
+        "notice": null,
+        "role": null,
+        "items": 6
+      },
+      "later": {
+        "notice": null,
+        "role": null,
+        "items": 6
+      },
+      "flood": {
+        "notice": null,
+        "role": null,
+        "items": 6
+      },
+      "nodes": {
+        "notice": "This view is too large to show in full, so only what fits is shown: a view may draw 25,000 things at once.",
+        "role": "status",
+        "items": 24975
+      },
+      "churn": {
+        "notice": null,
+        "role": null,
+        "items": 6
+      },
+      "long": {
+        "notice": null,
+        "role": null,
+        "items": 6
+      },
+      "good": {
+        "notice": null,
+        "role": null,
+        "items": 0
+      },
+      "parts": {
+        "notice": null,
+        "role": null,
+        "items": 0
+      }
     },
     "parts": {
       "spin": [],
@@ -458,7 +531,7 @@
       "spin": false,
       "later": false,
       "flood": false,
-      "nodes": false,
+      "nodes": true,
       "churn": false,
       "long": false,
       "good": true,
@@ -489,14 +562,7 @@
         "AI strategy sprint",
         "Copernicus build"
       ],
-      "nodes": [
-        "A way in",
-        "The whole thing",
-        "Later on",
-        "Team coaching",
-        "AI strategy sprint",
-        "Copernicus build"
-      ],
+      "nodes": [],
       "churn": [
         "A way in",
         "The whole thing",
@@ -520,7 +586,7 @@
       "spin": "This view was stopped. It took longer than 1,000 ms to draw what it was shown.",
       "later": "This view was stopped. It stopped answering for 1,500 ms.",
       "flood": "This view was stopped. It sent more than 120 messages in 1,000 ms.",
-      "nodes": "This view was stopped. It drew more than the 5,000 things a view may draw.",
+      "nodes": null,
       "churn": "This view was stopped. What it drew took this page longer than the 100 ms of any one second a view may take to draw.",
       "long": "This view was stopped. Its code is longer than the 256,000 bytes a view may be.",
       "good": null,
@@ -547,9 +613,23 @@
       "parts": 1
     },
     "pulse": {
-      "last": 2335,
-      "longest": 114,
-      "ticks": 43
+      "last": 2420,
+      "longest": 206,
+      "ticks": 41,
+      "gaps": [
+        [
+          212,
+          106
+        ],
+        [
+          519,
+          206
+        ],
+        [
+          623,
+          104
+        ]
+      ]
     }
   },
   "policy": {
@@ -666,12 +746,12 @@
       "flood": {
         "reason": "flood",
         "detail": "It sent more than 120 messages in 1,000 ms.",
-        "at": 404
+        "at": 344
       },
       "spin": {
         "reason": "slow",
         "detail": "It took longer than 4,000 ms to draw what it was shown.",
-        "at": 4351
+        "at": 4345
       }
     },
     "pace": {
