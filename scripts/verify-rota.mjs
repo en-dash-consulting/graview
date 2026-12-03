@@ -267,7 +267,8 @@ const openProfile = async (page) => {
   };
 
   /* ---------------------------- the studio, over Rota's own declaration */
-  await open(`/scene/?${DAY}&fresh=1`);
+  // On the one face at `/`, where the roster opens (Graview HQ feature:f-pages-app-host-actions): its person menu carries the studio.
+  await open(`/?${DAY}&fresh=1`);
   await openProfile(page);
   await page.click('[data-testid="studio-place"]');
   await page.waitForSelector('[data-testid="studio"]', { timeout: 20_000 });

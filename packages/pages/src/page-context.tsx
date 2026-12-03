@@ -5,6 +5,7 @@ import { freshAddress, sceneTitle, type AnySchema, type Brand, type GraviewApp, 
 import { useCallback, useRef, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import type { AwaySummary, FieldTyping, KeepLensHost, ProposeChangeHost, ComposeChangeHost, DraftChangeHost, HostMenuItem, MenuSectionSource, OnExport, ReactViewRegistry } from "@graview/react/provider";
 import type { HostAi } from "@graview/tools/frame";
+import type { HostAction } from "@graview/primitives/pages";
 import type { ToolCall } from "@graview/tools";
 import { Onward } from "./onward.js";
 
@@ -240,6 +241,15 @@ export interface PageContext<S extends AnySchema> {
    * Unsaid, nothing shows.
    */
   readonly support?: SupportDeclaration;
+  /**
+   * THE HOST'S OWN ACTIONS, in the person's menu (Graview HQ
+   * feature:f-pages-app-host-actions): each a link (`href`, and `target`
+   * if it opens elsewhere) or a press (`onSelect`), drawn before the menu's
+   * own rows, as the Scene's own face draws a `Shell`'s `hostActions`.
+   * Seedbed's "Start empty" and "Load the example garden" are two. Read
+   * where the face was handed `views`; unsaid, nothing shows.
+   */
+  readonly hostActions?: readonly HostAction[];
   /**
    * WHERE THE READER'S "NOT NOW" IS KEPT, for the provider under the pages when `views` is given: what this person
    * put out of sight in the Suggested tray (`Dismissal`), as `{ list,

@@ -55,7 +55,7 @@ import { admit, keyedFetch as fetch, scrub } from "./lib/serve-key.mjs";
 import { at, portFor } from "./lib/ports.mjs";
 import { vacant } from "./lib/serve.mjs";
 import { faceShown } from "./lib/bar.mjs";
-import { ADDED, composedStudio, NOTHING_SAID, readHome, STUDIO, ZERO_COUNT } from "./lib/first-home.mjs";
+import { A_FEW_RECORDS, ADDED, BUILT_IN_STUDIO, composedStudio, NOTHING_SAID, PAST_A_FEW, readHome, ZERO_COUNT } from "./lib/first-home.mjs";
 import { seatHeaders } from "../packages/ship/dist/index.js";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -756,9 +756,11 @@ try {
    *
    * And the same studio as written, with no composed home (Roadmap f-built-in-home-few-records-no-zeros): the built-in
    * home a TypeScript app, or a document whose owner never took the composer's home, is drawn. With one to three
-   * records it draws no "none yet" chip, no job with nothing waiting and no picture of a kind with nothing in it.
+   * records it draws no "none yet" chip, no job with nothing waiting and no picture of a kind with nothing in it; with
+   * four, past a few (Graview HQ feature:f-built-in-home-quiet-jobs-past-a-few-records), it says its job with nothing
+   * waiting again, in its quiet line under the jobs.
    */
-  const homes = { composed: await composedStudio(repoRoot), "built-in": STUDIO };
+  const homes = { composed: await composedStudio(repoRoot), "built-in": BUILT_IN_STUDIO };
   const seenOf = {};
   for (const [which, studio] of Object.entries(homes)) {
     const dir = mkdtempSync(join(tmpdir(), "graview-first-home-"));
@@ -787,10 +789,12 @@ try {
       }
       await admit(homeBase);
       const { principal } = await (await fetch(`${homeBase}/graview/document`)).json();
-      for (let records = 0; records <= ADDED.length; records += 1) {
+      // The built-in studio is opened with one record past a few as well.
+      const added = which === "built-in" ? [...ADDED, ...PAST_A_FEW] : ADDED;
+      for (let records = 0; records <= added.length; records += 1) {
         if (records > 0) {
-          const sent = await fetch(`${homeBase}/graview/ops`, { method: "POST", headers: { "content-type": "application/json", ...seatHeaders(principal) }, body: JSON.stringify({ calls: [ADDED[records - 1]] }) });
-          if (!sent.ok) throw new Error(`${ADDED[records - 1].name} was refused: ${sent.status} ${await sent.text()}`);
+          const sent = await fetch(`${homeBase}/graview/ops`, { method: "POST", headers: { "content-type": "application/json", ...seatHeaders(principal) }, body: JSON.stringify({ calls: [added[records - 1]] }) });
+          if (!sent.ok) throw new Error(`${added[records - 1].name} was refused: ${sent.status} ${await sent.text()}`);
         }
         for (const width of [390, 1280]) {
           const page = await browser.newPage({ viewport: { width, height: 900 }, colorScheme: "light" });
@@ -852,6 +856,22 @@ try {
         // Its job leads once a design waits for review.
         seen["3 at 390"]?.heading === "Which designs are waiting for review?" &&
         seen["3 at 1280"]?.heading === "Which designs are waiting for review?",
+    };
+    // Past a few records, a job with nothing waiting is information again: said in its quiet line, in the jobs section.
+    const past = [`${A_FEW_RECORDS + 1} at 390`, `${A_FEW_RECORDS + 1} at 1280`].map((at) => seen[at]);
+    report.checks.aBuiltInHomePastAFewRecordsSaysItsQuietJob = {
+      seen: past.map((one) => (one ? { heading: one.heading, quietLines: one.quietLines, jobsSection: one.jobsSection, chips: one.chips } : null)),
+      ok:
+        !seen.error &&
+        past.every(
+          (one) =>
+            one &&
+            !one.composed &&
+            one.jobsSection &&
+            one.quietLines.join() === "Which designs have shipped? No designs right now." &&
+            one.heading === "Which designs are waiting for review?" &&
+            one.chips.every((chip) => !/none yet/i.test(chip)),
+        ),
     };
   }
 

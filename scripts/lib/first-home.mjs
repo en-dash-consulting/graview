@@ -36,6 +36,25 @@ export const ADDED = [
   { name: "add-design", args: { name: "Poster", status: "review" } },
 ];
 
+/**
+ * HOW MANY RECORDS ARE A FEW: `A_FEW_RECORDS` in `packages/pages/src/page-home.tsx`, which `ADDED` walks up to. The
+ * built-in home hides a job with nothing waiting only while it holds one to this many.
+ */
+export const A_FEW_RECORDS = 3;
+
+/**
+ * The studio as written, with no composed home, and a second job no record it is opened with answers — the built-in
+ * home's quiet job (Graview HQ feature:f-built-in-home-quiet-jobs-past-a-few-records): left off while the studio holds
+ * a few records, said in its quiet line once it holds more.
+ */
+export const BUILT_IN_STUDIO = {
+  ...STUDIO,
+  purpose: { jobs: [...STUDIO.purpose.jobs, { name: "shipped", ask: "Which designs have shipped?", kind: "design", where: "status == 'shipped'" }] },
+};
+
+/** The record that takes the built-in studio past a few. */
+export const PAST_A_FEW = [{ name: "add-tool", args: { name: "Linear" } }];
+
 /** The studio given the design `composeDesign` proposes, applied as `editDocument` applies it. */
 export async function composedStudio(repoRoot) {
   const { composeDesign } = await import(resolve(repoRoot, "packages/core/dist/compose.js"));
@@ -70,8 +89,10 @@ export function readHome() {
   const built = ["jobs", "kinds", "after-the-jobs"].filter((id) => main.querySelector(`[data-testid="${id}"]`));
   // The built-in home's own parts (f-built-in-home-few-records-no-zeros): its row of kinds, each a chip; a job said with nothing waiting, or drawn over no rows; a picture of a kind with nothing in it.
   const chips = [...main.querySelectorAll('[data-testid="kinds"] li')].map((chip) => chip.innerText.replace(/\s+/g, " ").trim());
-  const quietJobs = main.querySelectorAll('[data-testid="job-quiet"]').length;
+  const quietLines = [...main.querySelectorAll('[data-testid="job-quiet"]')].map((line) => line.textContent.replace(/\s+/g, " ").trim());
+  const quietJobs = quietLines.length;
+  const jobsSection = main.querySelector('[data-testid="jobs"]') !== null;
   const emptyJobs = [...main.querySelectorAll('[data-testid="job"]')].filter((job) => job.querySelectorAll('[data-testid="job-row"]').length === 0).length;
   const emptyPictures = main.querySelectorAll('[data-testid="picture-empty"]').length;
-  return { composed: !!spec, heading: heading?.textContent.trim() ?? null, text: main.innerText, sections, built, chips, quietJobs, emptyJobs, emptyPictures };
+  return { composed: !!spec, heading: heading?.textContent.trim() ?? null, text: main.innerText, sections, built, chips, quietJobs, quietLines, jobsSection, emptyJobs, emptyPictures };
 }

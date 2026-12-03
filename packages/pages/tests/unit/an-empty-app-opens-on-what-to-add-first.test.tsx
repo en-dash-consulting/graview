@@ -9,6 +9,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { beforeAll, describe, expect, it } from "vitest";
 import { PagesApp } from "../../src/index.js";
+import { A_FEW_RECORDS } from "../../src/page-home.js";
 
 /**
  * AN EMPTY APP OPENS ON WHAT TO ADD FIRST, AND A FEW RECORDS ON WHAT THEY ARE
@@ -61,9 +62,11 @@ async function home(nodes: readonly Record<string, unknown>[], drawn: GraviewApp
   const chips = [...(main?.querySelectorAll('[data-testid="kinds"] li') ?? [])].map((chip) => chip.textContent);
   const jobs = [...(main?.querySelectorAll('[data-testid="job"], [data-testid="job-quiet"]') ?? [])].map((job) => ({ job: job.getAttribute("data-job"), rows: job.querySelectorAll('[data-testid="job-row"]').length }));
   const emptyPictures = main?.querySelectorAll('[data-testid="picture-empty"]').length ?? 0;
+  const quiet = [...(main?.querySelectorAll('[data-testid="job-quiet"]') ?? [])].map((line) => line.textContent);
+  const jobsSection = main?.querySelector('[data-testid="jobs"]') !== null && main?.querySelector('[data-testid="jobs"]') !== undefined;
   await act(async () => root.unmount());
   host.remove();
-  return { said, heading, chips, jobs, emptyPictures };
+  return { said, heading, chips, jobs, emptyPictures, quiet, jobsSection };
 }
 
 const ZERO = /(?:^|[^\d])0\s*\p{L}|\bzero\b|none yet|nothing right now|right now\.|yet\b(?! —)/iu;
@@ -119,6 +122,41 @@ describe("the built-in home of an app with one, two or three records", () => {
     const seen = await home([tool, { id: "d2", kind: "design", name: "Leaflet", status: "review" }], builtIn);
     expect(seen.heading).toBe("Which designs are waiting for review?");
     expect(seen.jobs).toEqual([{ job: "in-review", rows: 1 }]);
+    expect(seen.said).not.toMatch(ZERO);
+  });
+});
+
+/*
+ * A QUIET JOB IS SAID AGAIN PAST A FEW RECORDS (Graview HQ feature:f-built-in-home-quiet-jobs-past-a-few-records).
+ * Hiding a job with nothing waiting is for a nearly empty app: with real data, "No designs right now." is
+ * information. The bound is the few-records rule's own, `A_FEW_RECORDS`.
+ */
+describe("the built-in home's quiet jobs either side of a few records", () => {
+  const records = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `t${i}`, kind: "tool", name: `Tool ${String.fromCharCode(65 + i)}` }));
+
+  it("holds the bound the few-records rule names: three", () => {
+    expect(A_FEW_RECORDS).toBe(3);
+  });
+
+  it("leaves the quiet job off at one to three records", async () => {
+    for (let n = 1; n <= A_FEW_RECORDS; n += 1) {
+      const seen = await home(records(n), builtIn);
+      expect(seen.jobs, `${n} records`).toEqual([]);
+      expect(seen.quiet, `${n} records`).toEqual([]);
+    }
+  });
+
+  it("draws it with its quiet line from four records up, in the jobs section", async () => {
+    for (const n of [A_FEW_RECORDS + 1, A_FEW_RECORDS + 5]) {
+      const seen = await home(records(n), builtIn);
+      expect(seen.quiet, `${n} records`).toEqual(["Which designs are waiting for review? No designs right now."]);
+      expect(seen.jobsSection, `${n} records`).toBe(true);
+    }
+  });
+
+  it("leaves the composed home as it was: no quiet job at four records", async () => {
+    const seen = await home(records(A_FEW_RECORDS + 1));
+    expect(seen.quiet).toEqual([]);
     expect(seen.said).not.toMatch(ZERO);
   });
 });

@@ -71,6 +71,13 @@ export function recently(log: readonly Operation[], rows = 5): { readonly recent
 }
 
 /**
+ * HOW MANY RECORDS ARE A FEW (Roadmap f-built-in-home-few-records-no-zeros): while the built-in home lists one
+ * to this many, it says only what is here — no job with nothing waiting. Past it, a quiet job is said again
+ * (Graview HQ feature:f-built-in-home-quiet-jobs-past-a-few-records).
+ */
+export const A_FEW_RECORDS = 3;
+
+/**
  * THE FRONT PAGE IS THE GALLERY.
  *
  * It opens with the standing as its headline — what this installation holds,
@@ -223,7 +230,14 @@ export function DefaultHomePage<S extends AnySchema>({ context }: { context: Pag
    * "none yet". The bar still opens every list.
    */
   const pictured = present.length > 0 ? (entry: GalleryEntry) => pictureHolds(context, entry) : undefined;
-  const waiting = present.length > 0 ? answered.filter((one) => one.count > 0) : answered;
+  /*
+   * …BUT ONLY WHILE THERE ARE A FEW (Graview HQ feature:f-built-in-home-quiet-jobs-past-a-few-records):
+   * once the app holds more than `A_FEW_RECORDS`, a job with nothing waiting is information — "What's due
+   * today? No tasks right now." — and is said again in its quiet line, under the jobs.
+   */
+  // Counted as the few-records rule counts what is here: not the seat's own record.
+  const held = counted.reduce((sum, entry) => sum + entry.members.filter((node) => node.id !== me).length, 0);
+  const waiting = held > 0 && held <= A_FEW_RECORDS ? answered.filter((one) => one.count > 0) : answered;
   const chips = present.length > 0 ? present : counted;
   /*
    * THE PROBLEMS OF WHAT THE HOME DRAWS (Roadmap f-problems-in-context): a
