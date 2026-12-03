@@ -1,5 +1,14 @@
 # @graview/layout
 
+## 0.2.24
+
+### Patch Changes
+
+- Updated dependencies [e25a4a5]
+- Updated dependencies [e34d509]
+- Updated dependencies [e34d509]
+  - @graview/core@0.2.24
+
 ## 0.2.23
 
 ### Patch Changes

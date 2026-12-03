@@ -1,7 +1,0 @@
----
-"@graview/pages": patch
----
-
-The built-in home says a job with nothing waiting again once the app holds more than a few records, HQ feature:f-built-in-home-quiet-jobs-past-a-few-records. 0.2.23 left a job with nothing waiting off the built-in home at every size, so a busy todo app with nothing due no longer said "What's due today? No tasks right now.". With real data, nothing due is information. The routed face's built-in home now leaves a quiet job off only while the app holds one to three records (`A_FEW_RECORDS`, the bound the few-records rule was written for); from four records up it draws each quiet job in its quiet line under the jobs, and the jobs section stays when no job has a record waiting, with the standing as the title. An empty app, the chips, the pictures and a composed home are unchanged. Held by `an-empty-app-opens-on-what-to-add-first` and `the-home-opens-on-the-jobs` (pages), and `verify-preview` (`aBuiltInHomePastAFewRecordsSaysItsQuietJob`) and `verify-declared` (`theHomeOpensOnTheJobsAtADeskAndAPhoneInBothSchemes`).
-
-Compatibility: on the built-in home of an app holding four or more records, `data-testid` `job-quiet` and `jobs-quiet` are drawn again for a job with nothing waiting, and `data-testid="jobs"` stands when no job has a record waiting; from one to three records the home draws as in 0.2.23. Ops and primitives, stored formats, the wire, derived tool names and input schemas, and the declaration and check finding codes are unchanged. What Graview Cloud does: nothing is required.
