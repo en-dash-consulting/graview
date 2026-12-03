@@ -1,6 +1,8 @@
 schema: "rex/v2"
 items:
   "f2c2c477-910c-4ab5-a44c-7d9180f13848":
-    status: "in_progress"
+    status: "completed"
     startedAt: "2026-12-03T04:00:00.000Z"
-    lastModified: "2026-12-03T03:55:00.000Z"
+    completedAt: "2026-12-03T13:30:00.000Z"
+    lastModified: "2026-12-03T13:30:00.000Z"
+    resolutionDetail: "Shipped in 0.2.24: a host hands Talk its own intent guesser (`intentGuesser` on the frame and page options); Talk shows the app's own guess until the host answers and never waits on it (#775, batch #776)."

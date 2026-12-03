@@ -1,6 +1,8 @@
 schema: "rex/v2"
 items:
   "5d7ae9f5-3955-477d-a1fe-d7ece016bc3e":
-    status: "in_progress"
+    status: "completed"
     startedAt: "2026-12-03T04:00:00.000Z"
-    lastModified: "2026-12-03T03:55:00.000Z"
+    completedAt: "2026-12-03T13:30:00.000Z"
+    lastModified: "2026-12-03T13:30:00.000Z"
+    resolutionDetail: "Shipped in 0.2.24: a mention reaches the member whose account is bound to the person record named; `mentionSubscriptions` asks with the bound seat (#773, batch #776)."

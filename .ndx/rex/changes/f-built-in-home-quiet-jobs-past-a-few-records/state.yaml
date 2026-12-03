@@ -1,6 +1,8 @@
 schema: "rex/v2"
 items:
   "3569b060-a693-46e3-b462-a72464a636f9":
-    status: "in_progress"
+    status: "completed"
     startedAt: "2026-12-03T04:00:00.000Z"
-    lastModified: "2026-12-03T03:55:00.000Z"
+    completedAt: "2026-12-03T13:30:00.000Z"
+    lastModified: "2026-12-03T13:30:00.000Z"
+    resolutionDetail: "Shipped in 0.2.24: the built-in home says its quiet jobs again once an app holds four or more records, the seat's own record not counted (#774, batch #776)."
