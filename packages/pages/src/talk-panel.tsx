@@ -1,5 +1,6 @@
 import { excerpt, labelOf, layer, roomsOfSchema, threadRoomsFor, type AnySchema, type MessageRecord, type Principal } from "@graview/core";
-import { allMessages, conversationsOf, editorRolesOf, isVisitorPrincipal, talkSeenBy, frameworkRoomTitle, guessIntent, INTENT_LABELS, isFrameworkRoom, LONGEST_MESSAGE, mayPostIn, mentionablesOf, roomKey, threadRootOf, threadTouchpoints, threadsTouching, type Conversation, type Intent, type ResolvedRoom } from "@graview/core/rooms";
+import { allMessages, askerSeenAs, talkSeatOf, conversationsOf, editorRolesOf, isVisitorPrincipal, talkSeenBy, frameworkRoomTitle, INTENT_LABELS, isFrameworkRoom, LONGEST_MESSAGE, mayPostIn, mentionablesOf, roomKey, threadRootOf, threadTouchpoints, threadsTouching, type Conversation, type Intent, type ResolvedRoom } from "@graview/core/rooms";
+import { useIntentGuess } from "./intent-guess.js";
 import { openQuickAsk, useQuickAskDrawn } from "@graview/primitives/pages";
 import { useGraviewIfAny } from "@graview/react/provider";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
@@ -65,8 +66,8 @@ interface WayHere {
 const WAY_OF: Readonly<Record<Intent, Way>> = { answer: "ai", act: "ai", change: "ai", request: "owners", report: "owners", discussion: "people" };
 
 /** The intents a conversation's messages carry, and whether the reader said any of it. */
-function readConversation(messages: readonly MessageRecord[], me: string | undefined): { readonly intents: ReadonlySet<string>; readonly mine: boolean } {
-  return { intents: new Set(messages.flatMap((one) => (one.intent ? [one.intent] : []))), mine: me !== undefined && messages.some((one) => one.author === me || one.asker === me) };
+function readConversation(messages: readonly MessageRecord[], me: string | undefined, asker: string | undefined): { readonly intents: ReadonlySet<string>; readonly mine: boolean } {
+  return { intents: new Set(messages.flatMap((one) => (one.intent ? [one.intent] : []))), mine: asker !== undefined && messages.some((one) => one.asker === asker || (asker === me && one.author === me)) };
 }
 
 /** Whether a conversation is kept by the given filter. */
@@ -159,6 +160,8 @@ export function TalkPanel({ context, dock }: { readonly context: PageContext<Any
   const store = context.store;
   const principal = context.principal ?? ANYONE;
   const me = principal.id;
+  // Whom this reader's own conversations are kept under: a visitor's one visitor (Graview HQ feature:f-talk-visitor-asker-per-visitor), else the seat.
+  const asker = askerSeenAs(talkSeatOf(principal));
   const { width, height: windowHeight } = useWindowSize();
   const sheet = width < TALK_SHEET_BELOW;
   // Held to a box of somebody else's page, the panel stands in that box and asks nothing of the host's document.
@@ -234,9 +237,9 @@ export function TalkPanel({ context, dock }: { readonly context: PageContext<Any
 
   // What the seat is served: a conversation on a record it may not see is never listed, nor its name.
   // And a conversation with the owners only to whoever began it and the owners, on a page handed the whole graph too.
-  const seen = useMemo(() => talkSeenBy(typeof store.seenBy === "function" ? store.seenBy(principal).graph : store.graph, roomsOfSchema(store.schema), principal, editorRolesOf(store.policy)), [store, tick, me]);
+  const seen = useMemo(() => talkSeenBy(typeof store.seenBy === "function" ? store.seenBy(principal).graph : store.graph, roomsOfSchema(store.schema), principal, editorRolesOf(store.policy)), [store, tick, me, asker]);
   const list = useMemo(() => {
-    const all = conversationsOf(seen as never, { rooms, ...(me !== undefined ? { person: me } : {}), ...(principal.roles ? { roles: principal.roles } : {}), readUpTo: reads, people, titleOf: frameworkRoomTitle });
+    const all = conversationsOf(seen as never, { rooms, ...(me !== undefined ? { person: me } : {}), ...(asker !== me ? { asker } : {}), ...(principal.roles ? { roles: principal.roles } : {}), readUpTo: reads, people, titleOf: frameworkRoomTitle });
     const messages = allMessages(seen as never);
     const touching = aboutOnly && here ? new Set(threadsTouching(store as never, here.id, principal).map((one) => one.conversation)) : null;
     return all.filter((one) => {
@@ -245,10 +248,11 @@ export function TalkPanel({ context, dock }: { readonly context: PageContext<Any
       const read = readConversation(
         messages.filter((message) => roomKey(message.room, message.about) === one.key),
         me,
+        asker,
       );
       return kept(filter, one, read, owners);
     });
-  }, [seen, store, tick, reads, filter, aboutOnly, here?.id, me, owners]);
+  }, [seen, store, tick, reads, filter, aboutOnly, here?.id, me, asker, owners]);
 
   const chosen = state.chosen ? conversationAt(state.chosen, rooms, store) : null;
   const close = () => dock.close();
@@ -459,8 +463,9 @@ function TalkComposer({ context, dock, rooms, chosen, here, field }: { readonly 
     return [ai, toOwners, people];
   }, [rooms, principal, here?.id, chosen, visitor, asks, desk, store]);
 
-  /* THE GUESS: what the words are, and the way it sends them, unless a tap chose another. */
-  const intent: Intent = guessIntent(text, { acts });
+  /* THE GUESS: what the words are — the host's, where it lends a guesser and has answered, else the app's own — and the way it sends them, unless a tap chose another. */
+  const guessContext = useMemo(() => ({ acts }), [acts]);
+  const intent: Intent = useIntentGuess(text, guessContext, context.intentGuesser);
   const guessedWay = ((): Way => {
     const way = intent === "change" && !edits ? "owners" : WAY_OF[intent];
     // In a conversation, talk goes on where it is: its own way, unless the words plainly ask the AI or the owners.

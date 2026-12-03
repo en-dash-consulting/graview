@@ -79,6 +79,7 @@ export { announcePresence, authoredBy, isClientBatch, liveProtocol, opFormatOf, 
 export type { BatchClaim, LivePeer, LiveProtocol, LiveProtocolOptions, LiveReceived, LiveSocketState, ServedSocket, WireAnswer, WireAsked } from "./live-protocol.js";
 export { MAX_BODY_BYTES, SEAT_HEADERS, seatFromHeaders, serveStore, WIRE } from "./serve.js";
 export { SERVE_KEY, servedAddress } from "./seat-headers.js";
+export { visitorKeyOf } from "./visitor-key.js";
 export type { ServeOptions, ServedStore } from "./serve.js";
 export { backendFrom, holdBackend, preview, serve, SERVE_USAGE, shots, connectionsFileOf, frictionFileOf, learnedFileOf, toldFileOf, subscriptionsFileOf, syncSeed } from "./cli.js";
 export { heldBy, holdFileOf, holdStore, sayHeld } from "./store-hold.js";

@@ -433,7 +433,7 @@ export function ListPage<S extends AnySchema>({ context, kind, opening, row: own
   // A glance's choice is drawn as a chip (`Glance`): a field the declaration makes a choice of values.
   const isChoice = (key: string) => fieldSpecOf((definition?.fields as { shape?: Record<string, unknown> } | undefined)?.shape?.[key])?.type === "enum";
   // How much is said about each record, on its row (Graview HQ feature:f-talk-to-the-app).
-  const talkCounts = useTalkCounts(store as never, context.principal?.roles, context.principal?.id);
+  const talkCounts = useTalkCounts(store as never, context.principal?.roles, context.principal?.id, context.principal);
   /*
    * A ROW DRAWN ONCE IS KEPT while it shows the same record: after an act on
    * three of two thousand, the three are drawn again, not the rest. Only the

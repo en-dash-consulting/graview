@@ -1,4 +1,5 @@
 import { isFrameworkKind, labelOf, ONE_FACE_LAYERS, roomsOfSchema, talkOn, type AnySchema, type Store } from "@graview/core";
+import { askerOfReader } from "./asker-of-reader.js";
 import { RECORD_BOXES_ATTRIBUTE, RECORD_BOXES_MOVED, recordBoxesOf } from "@graview/core/record-boxes";
 import { EMPTY_VIEW, toUrl, withOverview, type ViewState } from "@graview/layout/view";
 import { Scene, type SceneCamera } from "@graview/react";
@@ -298,7 +299,7 @@ export function OnePlaceCity({ where, out, frame, sheet, connected, boards, curr
    * at its thread. The messages take no ground of their own: no district,
    * no building, no place in the city's layout.
    */
-  const talk = useTalkAbout(store as unknown as Store<AnySchema>, principal?.roles, principal?.id);
+  const talk = useTalkAbout(store as unknown as Store<AnySchema>, principal?.roles, askerOfReader(principal));
   // What the thread chosen in Talk touched: its badges lit with its buildings (Graview HQ feature:f-talk-to-the-app).
   const { lit: talkLit, open: talkOpen } = useTalkState(useTalkDock());
   const talkEls = useRef(new Map<string, HTMLElement>());

@@ -98,6 +98,8 @@ export function PagesContent<S extends AnySchema>({
             ...(props.subscriptions ? { subscriptions: props.subscriptions } : {}),
             /* Chat with the host's staff, its panel this face's (Graview HQ feature:f-support-chat). */
             ...(props.support ? { support: props.support } : {}),
+            /* The host's guess at what words in Talk are (Graview HQ feature:f-talk-host-intent-guesser). */
+            ...(props.intentGuesser ? { intentGuesser: props.intentGuesser } : {}),
             /* Where "Not now" is kept, and what was done while the reader was away: the host's, on this face as on the scene. */
             dismissals: props.dismissals,
             whileAway: props.whileAway,

@@ -1,4 +1,5 @@
 import { numberAsRead, pluralLabel, type AnySchema, type Principal, type Store } from "@graview/core";
+import { askerOfReader } from "./asker-of-reader.js";
 import { BrowserRouter, Link, MemoryRouter, Navigate, Route, Routes } from "react-router";
 import { HOME_SLUG, openingOf, OVERVIEW_PATH, OVERVIEW_SLUG, sayIn } from "@graview/core";
 import { narrowedPath } from "@graview/core/navigate";
@@ -326,7 +327,7 @@ function KindSwitch<S extends AnySchema>({
   const rooms = roomsOn(context.store);
   const id = page === "record" && talkOn(context.store) ? decodeURIComponent(params["id"] ?? "") : undefined;
   // With Talk offered, every record's page lists the threads that touched it (Graview HQ feature:f-talk-to-the-app).
-  const threaded = id !== undefined && kind !== undefined && (threadRoomsFor(rooms, kind).length > 0 || talkOffered(context.store as never) || (context.store.graph.nodesOfKind("message" as never) as unknown as readonly { readonly about?: string; readonly room?: string; readonly asker?: string; readonly shared?: string }[]).some((one) => one.about === id && (!one.room?.startsWith("~") || one.shared !== undefined || (one.asker !== undefined && one.asker === context.principal?.id))));
+  const threaded = id !== undefined && kind !== undefined && (threadRoomsFor(rooms, kind).length > 0 || talkOffered(context.store as never) || (context.store.graph.nodesOfKind("message" as never) as unknown as readonly { readonly about?: string; readonly room?: string; readonly asker?: string; readonly shared?: string }[]).some((one) => one.about === id && (!one.room?.startsWith("~") || one.shared !== undefined || (one.asker !== undefined && one.asker === askerOfReader(context.principal)))));
   const node = threaded ? context.store.graph.getNode(id) : undefined;
   return (
     <>

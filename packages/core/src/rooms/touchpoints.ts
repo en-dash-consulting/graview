@@ -1,7 +1,7 @@
 import { writesOf, type Primitive } from "../graph/primitives.js";
 import type { Principal } from "../permissions/types.js";
 import type { AnySchema } from "../schema/schema.js";
-import { allMessages, mayReadAiTurn, threadRootOf } from "./read.js";
+import { allMessages, askerSeenAs, mayReadAiTurn, talkSeatOf, threadRootOf } from "./read.js";
 import { MESSAGE_KIND, roomKey, type MessageRecord } from "./shape.js";
 import { touchesIn } from "./touches.js";
 
@@ -90,7 +90,13 @@ function union(all: readonly Touchpoints[]): Touchpoints {
 
 /** Whether a seat reads a message: served it, and — for a conversation with the AI — its asker or shared with them. */
 const reads = (graph: GraphLike, message: MessageRecord, seat: Principal | undefined): boolean =>
-  graph.getNode(message.id) !== undefined && (seat === undefined || mayReadAiTurn(message, seat.onBehalfOf?.id ?? seat.id));
+  graph.getNode(message.id) !== undefined && (seat === undefined || mayReadAiTurn(message, readerOf(seat)));
+
+/** Whom a seat's own conversations with the AI are kept under: a visitor's one visitor, else the person it acts for, else itself. */
+function readerOf(seat: Principal): string | undefined {
+  const talk = talkSeatOf(seat);
+  return talk.visitor ? askerSeenAs(talk) : (seat.onBehalfOf?.id ?? seat.id);
+}
 
 /**
  * THE RECORDS ONE MESSAGE TOUCHED: what it is about, what it names, and —

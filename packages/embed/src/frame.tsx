@@ -1,4 +1,4 @@
-import type { SupportDeclaration, TalkSwitch } from "@graview/core";
+import type { IntentGuesser, SupportDeclaration, TalkSwitch } from "@graview/core";
 import type { HistoryHost } from "@graview/core/history";
 import type { DisplayOptionsHost } from "@graview/core";
 import { assetSrc, faviconHref, type Store, type AnySchema, type Brand, type GraviewApp, type HostFiles, type KeptViews, type ResolveApp, type LinkedRecords, type Person, type PresenceChannel, type Principal, type SignIn, type ViewerState, type AppVideo, type SubscriptionStore, type DismissalStore } from "@graview/core";
@@ -548,6 +548,17 @@ export interface FrameOptions<S extends AnySchema = AnySchema> {
    * `talk`). `chat: false` still turns every room off.
    */
   readonly talk?: TalkSwitch;
+  /**
+   * THE HOST'S GUESS AT WHAT WORDS IN TALK ARE (Graview HQ
+   * feature:f-talk-host-intent-guesser): `(text, { acts }) => intent`,
+   * async, its answer one of the six intents (`INTENTS`) or anything else
+   * to decline — a model's, say. Talk's composer asks it once the words
+   * stand still and lets its answer choose where they go; until it answers,
+   * and where it declines, throws or takes too long, the app's own guess
+   * (`guessIntent`) stands, and the composer never waits for it
+   * (`intentFor` is its shape). Unsaid, the app's own guess alone.
+   */
+  readonly intentGuesser?: IntentGuesser;
   /**
    * WHERE THE READER'S "NOT NOW" IS KEPT, on either face: what this person
    * put out of sight in the Suggested tray (`Dismissal`), as `{ list,

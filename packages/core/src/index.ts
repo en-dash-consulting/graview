@@ -246,6 +246,7 @@ export type { Dismissal, DismissalStore, Suggestion, SuggestionTally } from "./o
 export type { ActivityRow } from "./ops/digest.js";
 export {
   actingAs,
+  visitorAskerOf,
   meIn,
   meOf,
   seatPersonOf,
@@ -540,6 +541,7 @@ export type { AppDevices, DeviceScreen } from "./device-shape.js";
 export type { AppRooms, Intent, MessageRecord, RoomDeclaration } from "./rooms/shape.js";
 // The one switch a host turns talk on with (Graview HQ feature:f-talk-to-the-app): its shape here, the rooms and the reading on `@graview/core/rooms`.
 export type { TalkOptions, TalkSwitch } from "./rooms/talk-shape.js";
+export type { IntentContext, IntentGuesser } from "./rooms/intent.js";
 export { talkOfSchema } from "./rooms/kind.js";
 export { talkedParts, withTalk } from "./rooms/talk.js";
 export { threadRoomsFor } from "./rooms/shape.js";

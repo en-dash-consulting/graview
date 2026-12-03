@@ -3,6 +3,7 @@ import { labelOf } from "../schema/define-node.js";
 import type { AnySchema } from "../schema/schema.js";
 import { unfoldedApp } from "./kind.js";
 import type { Principal } from "../permissions/types.js";
+import { visitorAskerOf } from "../permissions/policy.js";
 import type { TalkSettings } from "./talk-shape.js";
 import { isFrameworkRoom, MESSAGE_KIND, roomKey, type AppRooms, type MessageRecord, type RoomDeclaration } from "./shape.js";
 
@@ -61,9 +62,12 @@ export const isVisitorPrincipal = (seat: Principal | undefined): boolean =>
  * (`editorRolesOf`). Its store's sight says it again; this holds the same on
  * a page handed the whole graph. A message of any other room is shown.
  */
-export function mayReadToOwners(room: RoomDeclaration | undefined, message: Pick<MessageRecord, "asker">, reader: { readonly id?: string | undefined; readonly roles?: readonly string[] | undefined }, editors: readonly string[] | "*"): boolean {
+export function mayReadToOwners(room: RoomDeclaration | undefined, message: Pick<MessageRecord, "asker">, reader: TalkSeat | Principal, editors: readonly string[] | "*"): boolean {
   if (room?.to !== "owners") return true;
-  if (reader.id !== undefined && message.asker === reader.id) return true;
+  const seat = seatOf(reader);
+  const asker = askerSeenAs(seat);
+  if (asker !== undefined && message.asker === asker) return true;
+  if (seat.visitor) return false;
   return editors === "*" || (reader.roles ?? []).some((role) => editors.includes(role));
 }
 
@@ -73,7 +77,7 @@ export function mayReadToOwners(room: RoomDeclaration | undefined, message: Pick
  * conversation nor is one of the app's editors (`mayReadToOwners`). Every
  * other record, and every other room's messages, as handed.
  */
-export function talkSeenBy<G extends { nodesOfKind(kind: string): readonly unknown[] }>(graph: G, rooms: AppRooms | undefined, reader: { readonly id?: string | undefined; readonly roles?: readonly string[] | undefined }, editors: readonly string[] | "*"): G {
+export function talkSeenBy<G extends { nodesOfKind(kind: string): readonly unknown[] }>(graph: G, rooms: AppRooms | undefined, reader: TalkSeat | Principal, editors: readonly string[] | "*"): G {
   const owners = Object.entries(rooms ?? {}).filter(([, room]) => room.to === "owners");
   if (owners.length === 0) return graph;
   const shown = (message: MessageRecord) => mayReadToOwners(rooms?.[message.room], message, reader, editors);
@@ -93,14 +97,43 @@ export function talkSeenBy<G extends { nodesOfKind(kind: string): readonly unkno
 }
 
 /** Whether a seat may remove a message: its own, or anybody's for a role the room lets moderate. */
-export function mayRemove(room: RoomDeclaration | undefined, message: MessageRecord, seat: { readonly id?: string | undefined; readonly roles?: readonly string[] | undefined }): boolean {
+export function mayRemove(room: RoomDeclaration | undefined, message: MessageRecord, seat: TalkSeat): boolean {
   if (message.removed) return false;
-  if (seat.id !== undefined && message.author === seat.id) return true;
+  if (saidBy(message, seat)) return true;
   return room?.moderate !== undefined && (seat.roles ?? []).some((role) => room.moderate!.includes(role));
 }
 
 /** Whether a seat may edit a message: its own, and not removed. */
-export const mayEdit = (message: MessageRecord, seat: { readonly id?: string | undefined }): boolean => !message.removed && seat.id !== undefined && message.author === seat.id;
+export const mayEdit = (message: MessageRecord, seat: TalkSeat): boolean => !message.removed && saidBy(message, seat);
+
+/** A seat as talk reads it: its id and roles, and — for a visitor — the one visitor it is (`visitorAskerOf`, `talkSeatOf`). */
+export interface TalkSeat {
+  readonly id?: string | undefined;
+  readonly roles?: readonly string[] | undefined;
+  /** For a visitor: whom their own talk is kept under. A visitor without one has said nothing that is theirs. */
+  readonly visitor?: { readonly asker: string | undefined };
+}
+
+/** Whether a message is the seat's own: said by it — and, for a visitor, kept under that one visitor. */
+const saidBy = (message: MessageRecord, seat: TalkSeat): boolean =>
+  seat.id !== undefined && message.author === seat.id && (seat.visitor === undefined || (seat.visitor.asker !== undefined && message.asker === seat.visitor.asker));
+
+/**
+ * WHO A SEAT IS IN TALK (Graview HQ feature:f-talk-visitor-asker-per-visitor):
+ * its id and roles, and for a visitor the one visitor behind it, so a page
+ * shows each visitor of a shared seat their own requests and no other's.
+ */
+export function talkSeatOf(principal: Principal | undefined): TalkSeat {
+  if (!principal) return {};
+  return {
+    ...(principal.id !== undefined ? { id: principal.id } : {}),
+    ...(principal.roles ? { roles: principal.roles } : {}),
+    ...(isVisitorPrincipal(principal) ? { visitor: { asker: visitorAskerOf(principal) } } : {}),
+  };
+}
+
+/** Whom a seat's own conversations are kept under: a visitor's one visitor (none, for a shared seat naming none), else its id. */
+export const askerSeenAs = (seat: TalkSeat): string | undefined => (seat.visitor ? seat.visitor.asker : seat.id);
 
 /** The order messages are read in: when they were said, and by id where two were said at once. */
 const inOrder = (a: MessageRecord, b: MessageRecord): number => (a.at < b.at ? -1 : a.at > b.at ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
@@ -311,6 +344,8 @@ export interface ConversationsOptions {
   readonly rooms?: readonly ResolvedRoom[];
   /** Who is reading, by id and roles: their own messages are never unread. */
   readonly person?: string;
+  /** Whom the reader's own conversations with the AI are kept under, where it is not `person`: a visitor's one visitor (`askerSeenAs`). */
+  readonly asker?: string | undefined;
   readonly roles?: readonly string[];
   readonly readUpTo?: ReadUpTo;
   readonly people?: readonly Mentionable[];
@@ -332,7 +367,7 @@ export function conversationsOf(graph: { nodesOfKind(kind: string): readonly unk
   for (const message of allMessages(graph)) {
     const room = declared.get(message.room);
     if (room && !mayReadRoom(room, options.roles)) continue;
-    if (!mayReadAiTurn(message, options.person)) continue;
+    if (!mayReadAiTurn(message, "asker" in options ? options.asker : options.person)) continue;
     const key = roomKey(message.room, message.about);
     const group = groups.get(key);
     if (group) group.push(message);
@@ -389,3 +424,6 @@ export function readUpToOf(kept: Readonly<Record<string, string>> | undefined): 
 export const hasRooms = (app: Pick<GraviewApp<AnySchema>, "rooms">): boolean => Object.keys(unfoldedApp(app).rooms ?? {}).length > 0;
 
 export type { AppRooms };
+
+/** A reader as talk reads it: a principal as `talkSeatOf` says it, or a seat said already. */
+const seatOf = (reader: TalkSeat | Principal): TalkSeat => ("kind" in reader && typeof reader.kind === "string" ? talkSeatOf(reader) : (reader as TalkSeat));

@@ -516,6 +516,12 @@ export function seatFromHeaders(request: Request, { system = false }: { readonly
   const forId = header(SEAT_HEADERS.for);
   const forRoles = list(header(SEAT_HEADERS.forRoles));
   const forName = decoded(header(SEAT_HEADERS.forName));
+  // A visitor's seat, and the one visitor behind it: what keeps each visitor's own as their own.
+  const visitorOf = (name: string) => {
+    const [flags = "", key] = header(name)?.split(":") ?? [];
+    return { ...(flags.includes("s") ? { shared: true as const } : {}), ...(key ? { visitorKey: decodeURIComponent(key) } : {}) };
+  };
+  const forKind = header(SEAT_HEADERS.forVisitor)?.split(":")[0]?.includes("v") ? ("visitor" as const) : ("human" as const);
   const profile = (id: string, name: string) => {
     const said = header(id);
     return said ? { profile: { id: said, name: decoded(header(name)) ?? "" } } : {};
@@ -526,7 +532,8 @@ export function seatFromHeaders(request: Request, { system = false }: { readonly
     ...(roles ? { roles } : {}),
     ...(name ? { name } : {}),
     ...profile(SEAT_HEADERS.profile, SEAT_HEADERS.profileName),
-    ...(forId ? { onBehalfOf: { kind: "human" as const, id: forId, ...(forRoles ? { roles: forRoles } : {}), ...(forName ? { name: forName } : {}), ...profile(SEAT_HEADERS.forProfile, SEAT_HEADERS.forProfileName) } } : {}),
+    ...visitorOf(SEAT_HEADERS.visitor),
+    ...(forId ? { onBehalfOf: { kind: forKind, ...visitorOf(SEAT_HEADERS.forVisitor), id: forId, ...(forRoles ? { roles: forRoles } : {}), ...(forName ? { name: forName } : {}), ...profile(SEAT_HEADERS.forProfile, SEAT_HEADERS.forProfileName) } } : {}),
   });
 }
 

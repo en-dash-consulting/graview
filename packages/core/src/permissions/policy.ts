@@ -24,16 +24,47 @@ export function actingAs(principal: Principal): Principal {
   return { ...principal, ...(person.id !== undefined ? { id: person.id } : {}), roles };
 }
 
+/** The seat a principal is a visitor as: itself where it is shared or a `visitor`, or the one an agent acts for; undefined for anybody who joined. */
+function visitorSeatOf(principal: Principal | undefined): Principal | undefined {
+  if (!principal) return undefined;
+  if (principal.shared === true || principal.kind === "visitor") return principal;
+  const person = principal.onBehalfOf;
+  return person && (person.shared === true || person.kind === "visitor") ? person : undefined;
+}
+
+/**
+ * WHOM A VISITOR'S OWN TALK IS KEPT UNDER (Graview HQ
+ * feature:f-talk-visitor-asker-per-visitor): a request to the owners, a
+ * conversation with the AI. The host's key for the one visitor behind the
+ * seat (`Principal.visitorKey`), else a seat no one shares by its own id —
+ * as `visitor~<key>`, which no account can be, since an account holding a
+ * `~` owns nothing (`ownsId`). The key is kept as it is handed and read by
+ * the app's owners: the host hands an id that grants nothing, a digest of
+ * its cookie say (`visitorKeyOf` on `@graview/ship`), never the cookie
+ * itself. A shared seat that names no visitor is nobody's: undefined, and it
+ * is asked to sign in. Undefined for anybody who joined.
+ */
+export function visitorAskerOf(principal: Principal | undefined): string | undefined {
+  const seat = visitorSeatOf(principal);
+  if (!seat) return undefined;
+  const key = seat.visitorKey || (seat.shared ? "" : seat.id);
+  return key ? `visitor~${key}` : undefined;
+}
+
+/** Whether a principal is somebody who never joined the app: shared, a `visitor`, or an agent acting for either. */
+export const isVisitorSeat = (principal: Principal | undefined): boolean => visitorSeatOf(principal) !== undefined;
+
 /**
  * WHO IS ACTING, AS THEMSELVES (Graview HQ feature:f-chat-rooms): the
  * seat's kind, id and name — an agent as itself — with the roles it acts
  * with, bounded by the person it acts for (`actingAs`). `MutationContext.by`.
  */
-export function actingSeat(principal: Principal): { readonly kind: string; readonly id?: string; readonly name?: string; readonly roles: readonly string[]; readonly system?: boolean; readonly visitor?: boolean; readonly person?: { readonly id?: string; readonly name?: string } } {
+export function actingSeat(principal: Principal): { readonly kind: string; readonly id?: string; readonly name?: string; readonly roles: readonly string[]; readonly system?: boolean; readonly visitor?: boolean; readonly visitorAsker?: string; readonly person?: { readonly id?: string; readonly name?: string } } {
   const person = principal.onBehalfOf;
-  const visitor = principal.kind === "visitor" || principal.shared === true || person?.kind === "visitor" || person?.shared === true;
+  const asker = visitorAskerOf(principal);
   return {
-    ...(visitor ? { visitor: true } : {}),
+    ...(visitorSeatOf(principal) ? { visitor: true } : {}),
+    ...(asker ? { visitorAsker: asker } : {}),
     ...(principal.kind === "system" && principal.onBehalfOf === undefined ? { system: true } : {}),
     kind: principal.kind,
     ...(principal.id !== undefined ? { id: principal.id } : {}),
