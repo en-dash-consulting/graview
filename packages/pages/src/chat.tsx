@@ -54,12 +54,12 @@ function useRoom(context: PageContext<AnySchema>, room: string, about: string | 
   const asker = askerSeenAs(seat);
   // Said as one string, so a principal handed again with the same roles keeps the messages as they were.
   const roleWords = (context.principal?.roles ?? []).join("\u0000");
-  // A conversation with the AI is its asker's until it is shared, and one with the owners its asker's and theirs (Graview HQ feature:f-talk-to-the-app), whatever store the page was handed.
+  // A conversation with the AI is its asker's until it is shared, and one with the owners its asker's and theirs (Graview HQ feature:f-talk-to-the-app), whatever store the page was handed; a person on a link who is not a member is a visitor to it whatever their roles.
   const messages = useMemo(() => {
     const declared = roomsOfSchema(store.schema)?.[room];
     const editors = declared?.to === "owners" ? editorRolesOf(store.policy) : "*";
-    return messagesIn(store.graph as never, room, about).filter((one) => mayReadAiTurn(one, asker) && mayReadToOwners(declared, one, { id: me, roles: roleWords === "" ? [] : roleWords.split("\u0000"), ...(seat.visitor ? { visitor: seat.visitor } : {}) }, editors));
-  }, [store, tick, room, about, me, asker, roleWords]);
+    return messagesIn(store.graph as never, room, about).filter((one) => mayReadAiTurn(one, asker) && mayReadToOwners(declared, one, { id: me, roles: roleWords === "" ? [] : roleWords.split("\u0000"), ...(seat.visitor ? { visitor: seat.visitor } : {}), ...(seat.linkVisitor ? { linkVisitor: true as const } : {}) }, editors));
+  }, [store, tick, room, about, me, asker, roleWords, seat.linkVisitor]);
   const people = useMemo(() => mentionablesOf(store.graph as never, store.schema), [store, tick]);
   return { messages, people };
 }

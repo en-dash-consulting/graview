@@ -366,9 +366,10 @@ function conversationAt(key: string, rooms: readonly ResolvedRoom[], store: Page
   return { room, ...(about !== undefined ? { about } : {}), title: name ? `${room.title} on ${name}` : room.title, readOnly: !declared };
 }
 
-/** The message the latest thread in a room began with, as the store reads it: what an answer there replies to. */
-function lastThreadOf(store: PageContext<AnySchema>["store"], room: string): string | undefined {
-  const messages = allMessages(store.graph as never).filter((one) => one.room === room && !one.removed);
+/** The message the latest thread in a room began with, as the seat reads it: what an answer there replies to. */
+function lastThreadOf(store: PageContext<AnySchema>["store"], principal: Principal, room: string): string | undefined {
+  const graph = talkSeenBy(typeof store.seenBy === "function" ? store.seenBy(principal).graph : store.graph, roomsOfSchema(store.schema), principal, editorRolesOf(store.policy));
+  const messages = allMessages(graph as never).filter((one) => one.room === room && !one.removed);
   const last = messages.at(-1);
   if (!last) return undefined;
   return threadRootOf(last, new Map(messages.map((one) => [one.id, one] as const)));
@@ -505,7 +506,7 @@ function TalkComposer({ context, dock, rooms, chosen, here, field }: { readonly 
          * the request it holds last, so whoever asked sees the answer — a
          * message of its own there would begin another, seen by its sayer.
          */
-        const replyTo = chosen && chosen.room.id === room.id && room.to === "owners" ? lastThreadOf(store, room.id) : undefined;
+        const replyTo = chosen && chosen.room.id === room.id && room.to === "owners" ? lastThreadOf(store, principal, room.id) : undefined;
         store.apply({ name: "post-message", args: { room: room.id, ...(target.about !== undefined ? { about: target.about } : {}), body, intent: intentSent, ...(replyTo ? { replyTo } : {}) } }, context.principal ? { author: context.principal } : {});
         const key = roomKey(room.id, target.about);
         dock.choose(key, threadTouchpoints(store as never, key, principal).all);

@@ -1,7 +1,8 @@
 import { writesOf, type Primitive } from "../graph/primitives.js";
-import type { Principal } from "../permissions/types.js";
+import type { Policy, Principal } from "../permissions/types.js";
 import type { AnySchema } from "../schema/schema.js";
-import { allMessages, askerSeenAs, mayReadAiTurn, talkSeatOf, threadRootOf } from "./read.js";
+import { editorRolesOf, roomsOfSchema } from "./kind.js";
+import { allMessages, askerSeenAs, mayReadAiTurn, talkSeatOf, talkSeenBy, threadRootOf } from "./read.js";
 import { MESSAGE_KIND, roomKey, type MessageRecord } from "./shape.js";
 import { touchesIn } from "./touches.js";
 
@@ -36,6 +37,8 @@ interface GraphLike {
 export interface TalkStore {
   readonly graph: GraphLike;
   readonly schema?: AnySchema;
+  /** Who the app's owners are (`editorRolesOf`): who reads a room to the owners beside whoever began each conversation. */
+  readonly policy?: Policy;
   readonly log?: { all(): readonly { readonly batch: string; readonly primitives: readonly Primitive[] }[] };
   seenBy?(principal: Principal): { readonly graph: GraphLike };
 }
@@ -43,7 +46,12 @@ export interface TalkStore {
 /** The store as a seat is served it; the store itself with no seat. */
 const NOTHING: GraphLike = { getNode: () => undefined, nodesOfKind: () => [] };
 /** Handed a seat but no way to serve it, nothing: a seat is never told what its sight was not asked of. */
-const viewOf = (store: TalkStore, seat: Principal | undefined): GraphLike => (seat ? (store.seenBy ? store.seenBy(seat).graph : NOTHING) : store.graph);
+const viewOf = (store: TalkStore, seat: Principal | undefined): GraphLike => {
+  if (!seat) return store.graph;
+  if (!store.seenBy) return NOTHING;
+  // A room to the owners as the seat reads it, whatever graph the store serves it (`mayReadToOwners`).
+  return talkSeenBy(store.seenBy(seat).graph, store.schema ? roomsOfSchema(store.schema) : undefined, seat, editorRolesOf(store.policy));
+};
 
 /** The records each batch changed, from the log, kept per log for as long as the log does not grow. */
 const BATCHES = new WeakMap<object, { readonly length: number; readonly byBatch: ReadonlyMap<string, readonly string[]> }>();
