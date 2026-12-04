@@ -1,5 +1,17 @@
 # graview
 
+## 0.2.27
+
+### Patch Changes
+
+- Updated dependencies [86d3444]
+  - @graview/core@0.2.27
+  - @graview/ship@0.2.27
+  - @graview/skills@0.2.27
+  - @graview/guest@0.2.27
+  - @graview/hub@0.2.27
+  - @graview/tools@0.2.27
+
 ## 0.2.26
 
 ### Patch Changes
