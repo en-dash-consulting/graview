@@ -185,6 +185,30 @@ describe("a conversation with the owners", () => {
   });
 });
 
+describe("a request the host marked", () => {
+  it("draws where it stands to whoever asked and to the owners, and never a message the host held back", async () => {
+    const store = said(open(roomy, { talk: true }));
+    store.apply({ name: "post-message", args: { room: "owners", body: "Please add a field for the van's plate.", intent: "request" } }, { author: sam });
+    store.apply({ name: "post-message", args: { room: "owners", body: "Buy cheap watches", intent: "request" } }, { author: sam });
+    const mine = store.graph.nodesOfKind("message" as never) as unknown as readonly { readonly id: string; readonly body: string }[];
+    store.apply({ name: "set-request-status", args: { id: mine.find((one) => one.body.startsWith("Please add"))!.id, status: "planned" } }, { author: { kind: "system" } });
+    store.apply({ name: "hide-message", args: { id: mine.find((one) => one.body === "Buy cheap watches")!.id } }, { author: { kind: "system" } });
+    for (const who of [sam, nora]) {
+      const face = await draw(store, "/tasks", who);
+      await press(face.querySelector('[data-testid="talk-open"]'));
+      const row = document.querySelector('[data-testid="talk-conversation"][data-key="owners"]');
+      expect(row?.getAttribute("data-status")).toBe("planned");
+      expect(row?.textContent).toContain("Planned · ");
+      await press(row);
+      const messages = [...document.querySelectorAll('[data-testid="talk-panel"] [data-testid="message"]')];
+      expect(messages.map((one) => one.querySelector('[data-testid="message-body"]')?.textContent)).toEqual(["Please add a field for the van's plate."]);
+      expect(document.querySelector('[data-testid="talk-panel"] [data-testid="request-status"]')?.textContent).toBe("Planned");
+      await act(async () => root?.unmount());
+      host?.remove();
+    }
+  }, 20_000);
+});
+
 describe("a record's page", () => {
   it("lists the threads elsewhere that named it, as the seat may read them", async () => {
     const store = said(open(roomy));

@@ -70,6 +70,7 @@ function showing(principal: Principal, node: Node, graph: Joined, records?: Pick
     if (!sight.kinds.includes(node.kind) || !grantsTo(sight, acting) || !admitsSeat(sight, principal)) return false;
     // What the record holds (`where`): a field's value, read where the record is read whole.
     if (sight.where && !sight.where.is.includes((node as Record<string, unknown>)[sight.where.field])) return false;
+    if (sight.unless && sight.unless.is.includes((node as Record<string, unknown>)[sight.unless.field])) return false;
     if (sight.mine !== undefined && !mineBy(principal, (node as Record<string, unknown>)[sight.mine])) return false;
     if (!sight.own && !sight.via) return true;
     if (me === undefined) return false;

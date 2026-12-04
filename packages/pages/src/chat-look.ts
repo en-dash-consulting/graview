@@ -43,6 +43,8 @@ export const CHAT_CSS = `
 [data-graview-chat] .gv-msg:hover .gv-side,[data-graview-chat] .gv-msg:focus-within .gv-side{visibility:visible}
 [data-graview-chat] .gv-body{color:var(--graview-ink);line-height:1.5;min-width:0}
 [data-graview-chat] .gv-removed{margin:0;color:var(--graview-ink-muted);font-style:italic}
+[data-graview-chat] .gv-status{display:inline-block;margin:2px 0 0;padding:0 8px;border:1px solid var(--graview-edge);border-radius:999px;font-size:var(--graview-text-small);font-weight:600;color:var(--graview-ink)}
+[data-graview-chat] .gv-status[data-status=done]{border-color:color-mix(in srgb,var(--graview-accent) 55%,transparent);background:color-mix(in srgb,var(--graview-accent) 14%,transparent)}
 [data-graview-chat] .gv-mention{color:var(--graview-accent);font-weight:600}
 [data-graview-chat] .gv-mention[data-me]{color:var(--graview-ink);background:color-mix(in srgb,var(--graview-accent) 28%,transparent);border-radius:3px;padding:0 2px;margin:0 -2px}
 [data-graview-chat] .gv-tools{position:absolute;top:-16px;inset-inline-end:10px;display:flex;gap:2px;padding:2px;background-color:var(--graview-ground);background-image:linear-gradient(var(--graview-panel,transparent),var(--graview-panel,transparent));border:1px solid var(--graview-edge);border-radius:var(--graview-radius-sm,8px);box-shadow:var(--graview-lift-low,0 2px 8px rgb(0 0 0/.12));opacity:0;z-index:${LOCAL_LAYERS.over}}

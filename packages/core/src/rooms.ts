@@ -20,9 +20,10 @@
  * supplies with one switch (`talk`, `STANDARD_ROOMS`, `talkRooms`; `withTalk` is on `@graview/core`), what each
  * message is (`INTENTS`, `INTENT_LABELS`, `guessIntent`, `intentFor`) and
  * what a message or a thread touched (`touchpointsOf`, `threadTouchpoints`,
- * `threadsTouching`).
+ * `threadsTouching`); where a request to the owners stands and what its host
+ * held back there (`SET_REQUEST_STATUS`, `REQUEST_STATUSES`, `HIDE_MESSAGE`).
  */
-export { ANY_RECORD, INTENT_LABELS, INTENTS, isIntent, SET_MESSAGE_INTENT } from "./rooms/shape.js";
+export { ANY_RECORD, HIDE_MESSAGE, INTENT_LABELS, INTENTS, isIntent, REQUEST_STATUS_LABELS, REQUEST_STATUSES, SET_MESSAGE_INTENT, SET_REQUEST_STATUS, type RequestStatus } from "./rooms/shape.js";
 export type { Intent } from "./rooms/shape.js";
 export { guessIntent, intentFor } from "./rooms/intent.js";
 export type { IntentContext, IntentGuesser } from "./rooms/intent.js";

@@ -62,8 +62,10 @@ export const isVisitorPrincipal = (seat: Principal | undefined): boolean =>
  * (`editorRolesOf`). Its store's sight says it again; this holds the same on
  * a page handed the whole graph. A message of any other room is shown.
  */
-export function mayReadToOwners(room: RoomDeclaration | undefined, message: Pick<MessageRecord, "asker">, reader: TalkSeat | Principal, editors: readonly string[] | "*"): boolean {
+export function mayReadToOwners(room: RoomDeclaration | undefined, message: Pick<MessageRecord, "asker" | "hidden">, reader: TalkSeat | Principal, editors: readonly string[] | "*"): boolean {
   if (room?.to !== "owners") return true;
+  // Held back by its host (`hide-message`): shown to nobody, whoever began it and the owners alike.
+  if (message.hidden === true) return false;
   const seat = seatOf(reader);
   const asker = askerSeenAs(seat);
   if (asker !== undefined && message.asker === asker) return true;

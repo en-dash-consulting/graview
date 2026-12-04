@@ -117,6 +117,13 @@ export interface Sight {
    */
   readonly where?: { readonly field: string; readonly is: readonly unknown[] };
   /**
+   * NOT THE RECORDS WHOSE FIELD HOLDS ONE OF THESE VALUES (Graview HQ
+   * feature:f-talk-request-status-and-moderation): `{ kinds: ["message"],
+   * where: { field: "room", is: ["owners"] }, unless: { field: "hidden",
+   * is: [true] } }` shows the owners' room without what its host held back.
+   */
+  readonly unless?: { readonly field: string; readonly is: readonly unknown[] };
+  /**
    * ONLY THE RECORDS WHOSE FIELD NAMES A RECORD THE SEAT SEES, or names
    * none: a thread's message follows the sight of the record it is on
    * (`follows: "about"`), so a seat that may not see the record sees none
