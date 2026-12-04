@@ -6,7 +6,7 @@
 pnpm add @graview/hub
 ```
 
-Entry points: `@graview/hub`, `@graview/hub/cli`, `@graview/hub/runtime`, `@graview/hub/runtime/in-app`
+Entry points: `@graview/hub`, `@graview/hub/cli`, `@graview/hub/runtime`, `@graview/hub/runtime/in-app`, `@graview/hub/runtime/facts`, `@graview/hub/runtime/describe`
 
 ## What it is
 
@@ -92,6 +92,15 @@ A host supplies only what is its own: which apps a seat reaches, the seat it hol
 ### The in-app end: `@graview/hub/runtime/in-app`
 
 `answerInApp(store, app, principal, question)` answers one question as one seat, through the seat's own view of the store, inside the question's own budget. It imports none of the fan-out, so an app's server carries only it. `graview serve` and `graview preview` answer it at `POST /graview/universe`.
+
+Facts, the question `describeUniverse` asks every app, read the budget inside a kind as well as between kinds, read at most 2,000 records of a kind and sketch at most 5,000 labels (`FACTS_MOST`), and say in `more` which kinds they did not reach and which they read only in part.
+
+### Slim entries: `./runtime/facts` and `./runtime/describe`
+
+- `@graview/hub/runtime/facts`: `answerFacts(store, principal, question)`, the facts question alone, with `sketchOf` and `sketchAgreement`. It reaches none of find, route, may-run or linked, for a room that answers only facts.
+- `@graview/hub/runtime/describe`: `describeUniverse`, and `DESCRIBE_UNIVERSE_TOOL` (the tool's name, words and input schema) with `describeUniverseTool(host, seatOf)`, reaching neither find nor route.
+
+A Cloud host's facts (`CloudFacts`) may carry a last-used ISO time, which describe_universe carries in the app's `host` as the host gave it.
 
 ### The main entry
 

@@ -3,7 +3,7 @@ import { Store, type AnySchema, type GraviewApp, type Principal } from "@graview
 import { compileDocumentWithoutCheck } from "@graview/core/document";
 import { answerInApp } from "../../src/runtime/in-app.js";
 import { shapeOf, type AppShape } from "../../src/runtime/shape.js";
-import { LOCAL_LIMITS, type AppAddress, type AppQuestion, type ReachedApp, type Refused, type TieBroken, type UniverseHost, type UniverseLimits, type UniverseSeat } from "../../src/runtime/types.js";
+import { LOCAL_LIMITS, type AppAddress, type CloudFacts, type LocalFacts, type AppQuestion, type ReachedApp, type Refused, type TieBroken, type UniverseHost, type UniverseLimits, type UniverseSeat } from "../../src/runtime/types.js";
 
 /*
  * A UNIVERSE HELD IN ONE PROCESS, for the tests: each app compiled from its
@@ -25,6 +25,8 @@ export interface HeldApp {
   /** The seat this app gives a person, or its refusal. */
   readonly seat?: (person: Principal) => Principal | Refused;
   readonly noShape?: boolean;
+  /** What only the host knows of it; a local checkout when unsaid. */
+  readonly facts?: LocalFacts | CloudFacts;
 }
 
 export function compiled(document: Record<string, unknown>): GraviewApp {
@@ -76,7 +78,7 @@ export function host(
     ...(one.recent ? { recent: one.recent } : {}),
     state: one.state ?? "ready",
     ...(one.said ? { said: one.said } : {}),
-    host: { kind: "local", checkouts: [{ path: "~", current: true }] },
+    host: one.facts ?? { kind: "local", checkouts: [{ path: "~", current: true }] },
   });
   return {
     recorded,

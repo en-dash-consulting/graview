@@ -1126,7 +1126,7 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
       <h1 id="h-what">@graview/hub</h1>
       <p class="lede" style="margin-top: 18px;"><code>@graview/hub</code> is one of the 16 npm packages of Graview, a TypeScript framework that derives an app’s interface, permissions and agent tools from one declaration. The local hub: one process on this machine that knows the Graview apps a person registered, opens each at its address and lets an agent act in each under that app's own rules. Experimental.</p>
       <div class="cta"><div class="cta-line"><code>pnpm add @graview/hub</code><button type="button" class="copy" data-copy="pnpm add @graview/hub">Copy</button></div></div>
-      <p class="sm dim" style="margin-top: 14px;">Entry points: <code>@graview/hub</code>, <code>@graview/hub/cli</code>, <code>@graview/hub/runtime</code>, <code>@graview/hub/runtime/in-app</code></p>
+      <p class="sm dim" style="margin-top: 14px;">Entry points: <code>@graview/hub</code>, <code>@graview/hub/cli</code>, <code>@graview/hub/runtime</code>, <code>@graview/hub/runtime/in-app</code>, <code>@graview/hub/runtime/facts</code>, <code>@graview/hub/runtime/describe</code></p>
     </section>
     <section id="readme" aria-labelledby="h-readme">
       <div class="head"><span class="tick" aria-hidden="true"></span><h2 id="h-readme">What it is</h2></div>
@@ -1168,6 +1168,13 @@ const found = await findEverywhere(host, { person }, "florist status=open price&
 </ul>
 <h3>The in-app end: <code>@graview/hub/runtime/in-app</code></h3>
 <p><code>answerInApp(store, app, principal, question)</code> answers one question as one seat, through the seat's own view of the store, inside the question's own budget. It imports none of the fan-out, so an app's server carries only it. <code>graview serve</code> and <code>graview preview</code> answer it at <code>POST /graview/universe</code>.</p>
+<p>Facts, the question <code>describeUniverse</code> asks every app, read the budget inside a kind as well as between kinds, read at most 2,000 records of a kind and sketch at most 5,000 labels (<code>FACTS_MOST</code>), and say in <code>more</code> which kinds they did not reach and which they read only in part.</p>
+<h3>Slim entries: <code>./runtime/facts</code> and <code>./runtime/describe</code></h3>
+<ul>
+<li><code>@graview/hub/runtime/facts</code>: <code>answerFacts(store, principal, question)</code>, the facts question alone, with <code>sketchOf</code> and <code>sketchAgreement</code>. It reaches none of find, route, may-run or linked, for a room that answers only facts.</li>
+<li><code>@graview/hub/runtime/describe</code>: <code>describeUniverse</code>, and <code>DESCRIBE_UNIVERSE_TOOL</code> (the tool's name, words and input schema) with <code>describeUniverseTool(host, seatOf)</code>, reaching neither find nor route.</li>
+</ul>
+<p>A Cloud host's facts (<code>CloudFacts</code>) may carry a last-used ISO time, which describe_universe carries in the app's <code>host</code> as the host gave it.</p>
 <h3>The main entry</h3>
 <p>For a host or a test that runs the hub in its own process: <code>startHub</code>, <code>registerFolder</code>, <code>listApps</code>, <code>readRegistry</code> and the rest. <code>./cli</code> is <code>hub(argv)</code> and <code>HUB_USAGE</code>. <code>LocalUniverseHost</code> is the universe over this machine's registry.</p>
 <p>License: Elastic License 2.0.</p>

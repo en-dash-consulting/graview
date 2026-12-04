@@ -1,6 +1,6 @@
 import { squeeze } from "@graview/core/search";
 import { admit, askWithin, counted, darkSaid, inOrder, keyOf, named, reachAll, readable, readCursor, seatsIn, writeCursor, type Cursor } from "./fan.js";
-import { sketchAgreement } from "./in-app.js";
+import { sketchAgreement } from "./facts.js";
 import { shapeSeenBy, type AppShape } from "./shape.js";
 import { isRefused, type AppAddress, type AppFacts, type DescribedApp, type Overlap, type Refused, type StartingPoint, type UniverseDescription, type UniverseHost, type UniverseSeat } from "./types.js";
 

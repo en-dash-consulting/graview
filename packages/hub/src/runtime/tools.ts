@@ -1,36 +1,18 @@
-import { describeUniverse } from "./describe.js";
+import { describeUniverseTool } from "./describe-tool.js";
 import { findEverywhere } from "./find.js";
 import { route } from "./route.js";
-import { isRefused, type Refused, type UniverseHost, type UniverseSeat } from "./types.js";
+import { refusal, text, type UniverseTool } from "./tool.js";
+import { isRefused, type UniverseHost, type UniverseSeat } from "./types.js";
+
+export type { UniverseTool, UniverseToolDefinition, UniverseToolResult } from "./tool.js";
 
 /*
  * THE UNIVERSE'S TOOLS, transport-free: their names, what they take, what
  * they say, and the handler each runs. Cloud mounts them on its connector and
  * the local hub on its /mcp, so an agent reads one surface on both. Each is
- * admitted before it reads anything; none acts.
+ * admitted before it reads anything; none acts. describe_universe alone,
+ * its words and its tool, is `./describe-tool.js` (`@graview/hub/runtime/describe`).
  */
-
-export interface UniverseToolResult {
-  /** The answer in sentences, for an agent to read first. */
-  readonly text: string;
-  readonly structured: Readonly<Record<string, unknown>>;
-  readonly isError?: true;
-  /** For a refusal at a limit: when to try again. */
-  readonly retryAfterMs?: number;
-}
-
-export interface UniverseTool<Call = unknown> {
-  readonly name: "describe_universe" | "find_everywhere" | "route";
-  readonly title: string;
-  readonly description: string;
-  readonly inputSchema: Readonly<Record<string, unknown>>;
-  readonly readOnly: true;
-  run(args: Readonly<Record<string, unknown>>, call: Call): Promise<UniverseToolResult>;
-}
-
-const text = (value: unknown, most = 500): string | undefined => (typeof value === "string" && value.trim() !== "" ? value.trim().slice(0, most) : undefined);
-
-const refusal = (refused: Refused): UniverseToolResult => ({ text: refused.refused, structured: { refused: refused.refused, ...(refused.retryAfterMs !== undefined ? { retryAfterMs: refused.retryAfterMs } : {}) }, isError: true, ...(refused.retryAfterMs !== undefined ? { retryAfterMs: refused.retryAfterMs } : {}) });
 
 export interface UniverseToolsOptions {
   /** The host's note on text people wrote, said with every answer that carries any. */
@@ -41,18 +23,7 @@ export interface UniverseToolsOptions {
 export function universeTools<H, Call = unknown>(host: UniverseHost<H>, seatOf: (call: Call) => UniverseSeat<H>, options: UniverseToolsOptions = {}): readonly UniverseTool<Call>[] {
   const said = options.untrusted === undefined ? {} : { untrusted: options.untrusted };
   return [
-    {
-      name: "describe_universe",
-      title: "Describe every app",
-      description:
-        "Every app this person keeps, at once: each one's kinds, fields and acts as they may see them, where apps overlap, where to start, and, for the most recent apps, how many records of each kind they see now. Pass `after` (the cursor it gave) for the facts of the rest, and `space` to keep to one space.",
-      inputSchema: { type: "object", properties: { space: { type: "string", description: "Only this space's apps: `neumo`." }, after: { type: "string", description: "The cursor a previous describe_universe gave." } }, additionalProperties: false },
-      readOnly: true,
-      async run(args, call) {
-        const answer = await describeUniverse(host, seatOf(call), { ...(text(args["space"], 80) ? { space: text(args["space"], 80)! } : {}), ...(text(args["after"], 4_000) ? { after: text(args["after"], 4_000)! } : {}) });
-        return isRefused(answer) ? refusal(answer) : { text: answer.said, structured: answer as unknown as Record<string, unknown> };
-      },
-    },
+    describeUniverseTool(host, seatOf),
     {
       name: "find_everywhere",
       title: "Find in every app",
