@@ -1,4 +1,5 @@
-import { ROOM_ACTS, isAiRoomAct } from "../rooms/shape.js";
+import { isAiRoomAct } from "../rooms/shape.js";
+import { isRoomAct } from "../rooms/kind.js";
 import { dayOfMoment, dayOfMonthAsRead, isoToday, wallIn, zoneFor } from "../days.js";
 import { isAutomated, isStopOp } from "./tidying.js";
 import type { Author, Batch, Operation } from "./types.js";
@@ -101,15 +102,24 @@ const runOf = (batch: Batch): string | undefined => batch.ops.find((op) => op.li
  * actor (`automated`). A batch that is a suggestion or the declining of one
  * is left out — the Suggested tray says those — and does not break a run;
  * so is talk in a room, which the room says, and a conversation with the AI.
+ * Talk in a room is told by the act (`actOf`, the act a logged op names:
+ * `Store.declaredAct`), never by its name: an app's own `message` kind's
+ * post, edit and remove are rows like any other act (Graview HQ
+ * feature:f-message-acts-judged-by-the-act).
  * A person's consecutive runs of typing into one field are one row (`typed`).
  */
-export function foldDigests(batches: readonly Batch[], find: (id: string) => Operation | undefined = () => undefined): ActivityRow[] {
+export function foldDigests(
+  batches: readonly Batch[],
+  find: (id: string) => Operation | undefined = () => undefined,
+  actOf: (name: string) => { readonly name: string } | undefined = () => undefined,
+): ActivityRow[] {
+  const talk = (name: string) => isAiRoomAct(name) || isRoomAct(actOf(name) ?? { name });
   const rows: ActivityRow[] = [];
   for (const batch of batches) {
     if (isSuggestionBatch(batch, find)) continue;
     // Talk in a room is the room's to show, never a row here (Graview HQ feature:f-chat-rooms).
     // And so is a conversation with the AI, which Activity says as the interaction it was (feature:f-conversations-in-the-graph).
-    if (batch.ops.length > 0 && batch.ops.every((op) => op.mutation !== null && ((ROOM_ACTS as readonly string[]).includes(op.mutation.name) || isAiRoomAct(op.mutation.name)))) continue;
+    if (batch.ops.length > 0 && batch.ops.every((op) => op.mutation !== null && talk(op.mutation.name))) continue;
     if (!isAutomated(batch.author)) {
       const into = typedIn(batch);
       const last = rows.at(-1);
