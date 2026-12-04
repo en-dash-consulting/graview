@@ -1,0 +1,5 @@
+{
+  "budget": "Cloud's worker",
+  "bytes": 200,
+  "note": "Raised with the 0.2.26 batch (2026-12-04): Security and reliability fixes for Talk (#788). 104 B over, measured against main; held to 200. Measured at 3,021,411 B against 3,021,307 B."
+}
