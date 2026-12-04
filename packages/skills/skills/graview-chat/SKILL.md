@@ -135,10 +135,14 @@ seat)` and `threadsTouching(store, recordId, seat)` on
 `@graview/core/rooms` say what was touched, the AI's batch changes
 included, never a record the seat may not see. A host tells its owners of
 requests and reports with a subscription, `when: { on: "requested" }`.
-In a room to the owners, the host's seat (or the owners) marks a
-thread `open`, `planned` or `done` (its set-request-status act), drawn in
-Talk to whoever asked and the owners, and hides a message
-(`hide-message`): shown and told to nobody. Neither act is offered.
+In a room to the owners, the host's seat (or the owners: the `owner`
+role, or where the policy names none, a role that may do everything)
+marks a thread `open`, `planned` or `done`
+(`graview:set-request-status`), drawn in Talk to whoever asked and the
+owners, and hides a message (`graview:hide-message`): shown and told to
+nobody. Neither act is offered. The framework names an act it adds
+`graview:<name>`, which no app's act can take, so an app's own act
+named set-request-status stays its own.
 
 ## Turning chat off
 

@@ -3,7 +3,7 @@ import type { AnySchema } from "../schema/schema.js";
 import { rolesOf } from "../permissions/policy.js";
 import type { Policy } from "../permissions/types.js";
 import { unfoldedApp } from "./kind.js";
-import { AI_ROOM_ACTS, ANY_RECORD, FRAMEWORK_ROOMS, frameworkRoomTitle, LONGEST_ROOM_TITLE, MESSAGE_KIND, MOST_ROOMS, ROOM_ACTS, type AppRooms } from "./shape.js";
+import { AI_ROOM_ACTS, ANY_RECORD, FRAMEWORK_ACT_PREFIX, FRAMEWORK_ROOMS, frameworkRoomTitle, isFrameworkActName, LONGEST_ROOM_TITLE, MESSAGE_KIND, MOST_ROOMS, ROOM_ACTS, type AppRooms } from "./shape.js";
 
 /*
  * AN APP'S ROOMS, JUDGED (Graview HQ feature:f-chat-rooms), in one
@@ -20,7 +20,9 @@ import { AI_ROOM_ACTS, ANY_RECORD, FRAMEWORK_ROOMS, frameworkRoomTitle, LONGEST_
  * (a room named like one of the framework's own, `~asks` and `~design`),
  * and — for every app, with rooms or without — `ai-room-kind-taken` (a
  * warning: a kind of the app's own called `message` leaves no room for its
- * conversations with the AI) and `ai-act-taken`.
+ * conversations with the AI) and `ai-act-taken` (an act of the app's own
+ * named like one the framework keeps: a plain name refused since it was
+ * reserved, or any name in the framework's own form, `graview:<name>`).
  */
 
 export type RoomFindingCode =
@@ -73,7 +75,18 @@ export function roomFindings(rooms: AppRooms | undefined, world: RoomWorld): Roo
   const out: RoomFinding[] = [];
   const entries = Object.entries(rooms ?? {});
   const reserved = FRAMEWORK_ROOMS.map((room) => `"${room}" (${frameworkRoomTitle(room)})`).join(" and ");
-  for (const act of AI_ROOM_ACTS) if (world.acts.includes(act)) out.push({ code: "ai-act-taken", severity: "error", message: `The app declares an act "${act}", which the framework gives every app to keep its conversations with the AI.`, fix: "Give your act another name." });
+  /*
+   * ONLY A NAME NO APP COULD ALREADY BE USING (Graview HQ
+   * feature:f-framework-act-names-never-break-apps): the plain names
+   * refused since they were reserved, and any name in the framework's own
+   * form, `graview:<name>`, which every act the framework reserves from
+   * 0.2.27 on takes. A name reserved later never turns an app's own act
+   * into an error.
+   */
+  for (const act of world.acts) {
+    if (isFrameworkActName(act)) out.push({ code: "ai-act-taken", severity: "error", message: `The app declares an act "${act}", named in the framework's own form ("${FRAMEWORK_ACT_PREFIX}<name>"), which only the framework's acts take.`, fix: "Name your act in kebab-case, like \"mark-done\"." });
+    else if ((AI_ROOM_ACTS as readonly string[]).includes(act)) out.push({ code: "ai-act-taken", severity: "error", message: `The app declares an act "${act}", which the framework gives every app to keep its conversations with the AI.`, fix: "Give your act another name." });
+  }
   if (entries.length === 0) {
     if (world.kinds.includes(MESSAGE_KIND)) {
       /*
