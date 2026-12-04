@@ -248,7 +248,8 @@ const SCREENS = [
   // The garden, the roster and the discography are one face at their roots too, each keeping the Scene's own face at `/scene/`.
   ...example("seedbed", ["/", "/scene/"]),
   ...example("rota", ["/", "/scene/"]),
-  ...example("discography", ["/", "/scene/"]),
+  // Its albums too: a page of the app's own paper, under the bar's links (Roadmap f-discography-albums-dark-contrast).
+  ...example("discography", ["/", "/albums", "/scene/"]),
   ...example("launcher", ["/"]),
   ...VIEWS,
 ].filter((screen) => !ONLY || ONLY.includes(screen.group));
@@ -637,6 +638,22 @@ const checks = {
     rules: [...new Set(findings.filter((finding) => !hostedFindings.includes(finding)).map((finding) => finding.rule))],
     ok: scanned.length > 0 && findings.length === hostedFindings.length,
   },
+  /*
+   * THE DISCOGRAPHY'S ALBUMS KEEP THEIR LINKS' CONTRAST (Roadmap
+   * f-discography-albums-dark-contrast): its own paper is lighter than the
+   * ground the accent was derived against, and five links on it read at
+   * 4.11:1 on a dark phone. Scanned at every width and scheme the sweep
+   * takes, and no link there under 4.5:1.
+   */
+  theDiscographysAlbumsKeepTheirLinksContrast: (() => {
+    const albums = scanned.filter((one) => one.screen.startsWith("discography · /albums ·"));
+    const low = findings.filter((finding) => finding.screen.startsWith("discography · /albums ·") && finding.rule === "color-contrast");
+    return {
+      scanned: albums.map((one) => one.screen),
+      low: low.map((finding) => `${finding.screen}: ${finding.target} — ${(finding.summary ?? "").slice(0, 160)}`),
+      ok: ONLY && !ONLY.includes("discography") ? true : albums.length === SWEEP.length && low.length === 0,
+    };
+  })(),
   aFirstLookPassesAxeWithEachHintOpen: {
     hints: hints.length,
     nodes: findings.filter((finding) => finding.screen.includes("first look")).length,

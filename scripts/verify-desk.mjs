@@ -164,13 +164,21 @@ try {
         await page.waitForFunction((flag) => flag in window, READY[entry.id], { timeout: 40_000 });
       }
       await page.waitForTimeout(700);
-      walked[capability.id] = await page.evaluate(() => ({
-        // Something was drawn, and nothing went wrong on the way.
-        drew:
-          document.querySelectorAll("[data-graview-view], [data-graview-embed], main, [data-testid=records]")
-            .length > 0,
-        title: document.title.slice(0, 40),
-      }));
+      walked[capability.id] = await page.evaluate(() => {
+        const mark = document.querySelector('main [data-testid="relation"][data-relation="covered-by"] [data-testid="relation-mark"] path');
+        return {
+          // Something was drawn, and nothing went wrong on the way.
+          drew:
+            document.querySelectorAll("[data-graview-view], [data-graview-embed], main, [data-testid=records]")
+              .length > 0,
+          title: document.title.slice(0, 40),
+          // Where it landed, and what it shows there: a board, a relation as the kit draws it.
+          path: location.pathname,
+          board: document.querySelector('main [data-graview-primitive="board"]') !== null,
+          slots: document.querySelectorAll('main [data-graview-primitive="board"] [data-graview-slot]').length,
+          coveredBy: mark ? getComputedStyle(mark).stroke : null,
+        };
+      });
     } catch (error) {
       walked[capability.id] = { drew: false, why: String(error).slice(0, 120) };
     }
@@ -202,6 +210,22 @@ try {
     note: served.note,
     ok: asked.opened === true && /printed/.test(asked.said ?? "") && asked.focused === "server-address" && asked.keyShown === false && /pnpm serve:rota/.test(served.note ?? ""),
   };
+  /*
+   * THE KIT AND THE BOARD OPEN WHAT THEY NAME, NOT THE MAP (Roadmap
+   * f-discography-albums-dark-contrast): on the one face the overview is the
+   * Map, and both stops had become it. The board's opens the garden's board
+   * with its three plots; the kit's opens the roster's connections, with
+   * covered-by drawn in the kit's own color (#2f7a63).
+   */
+  {
+    const board = walked["cap-board"] ?? {};
+    const kit = walked["cap-kit"] ?? {};
+    report.checks.theKitAndBoardStopsOpenARelationAndABoard = {
+      board: { path: board.path ?? null, board: board.board ?? false, slots: board.slots ?? 0 },
+      kit: { path: kit.path ?? null, coveredBy: kit.coveredBy ?? null },
+      ok: board.path === "/places/what-grows-where" && board.board === true && board.slots === 3 && kit.path === "/map" && kit.coveredBy === "rgb(47, 122, 99)",
+    };
+  }
   report.checks.pressingACapabilityOpensTheDemoThere = {
     walked: Object.keys(walked).length,
     broken: broken.map(([id, seen]) => `${id}: ${seen.why ?? "drew nothing"}`),
