@@ -55,7 +55,7 @@ describe("a conversation shared with the app's editors, on a served store reache
     await served.close();
   });
 
-  it("is not served to a person on a link with an editor role, the same account served as a member first or not", async () => {
+  it("is not served to a person on a link with an editor role, whenever the account is on a link", async () => {
     const { served, read } = await shared();
     expect(await read(otto)).toEqual([]);
     expect(await read(ottoJoined)).toHaveLength(2);

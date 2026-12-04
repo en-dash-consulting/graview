@@ -32,7 +32,7 @@ import type { AnyMutationDefinition, MutationCall } from "./mutations/types.js";
 import { ASKS_ROOM, DESIGN_ROOM, KEEP_AI_TURN, MESSAGE_KIND, SETTLE_AI_TURN } from "./rooms/shape.js";
 import { authorKindOf, type Author, type AuthorKind, type Batch } from "./ops/types.js";
 import { isWithheld } from "./ops/withheld.js";
-import { actingAs, profileOf, seatPersonOf, visitorAskerOf } from "./permissions/policy.js";
+import { actingAs, isSystem, profileOf, seatPersonOf, visitorAskerOf } from "./permissions/policy.js";
 import { editorRolesOf } from "./rooms/kind.js";
 import { mayReadAiTurn, mayReadShared } from "./rooms/read.js";
 import { everBound, namedAuthors, seatLens, touchesSaid } from "./seen.js";
@@ -1073,7 +1073,7 @@ export function interactionsOf(graph: { nodesOfKind(kind: string): readonly unkn
   const asker = reader ? (visitorAskerOf(reader.principal) ?? reader.principal.onBehalfOf?.id ?? reader.principal.id) : undefined;
   for (const said of answersOf(graph).values()) {
     if (!said.entry) continue;
-    if (reader && !(mayReadAiTurn(said as never, asker) && mayReadShared(said, reader.principal, editors))) continue;
+    if (reader && !isSystem(reader.principal) && !(mayReadAiTurn(said as never, asker) && mayReadShared(said, reader.principal, editors))) continue;
     try {
       const kept = JSON.parse(said.entry) as AiInteraction;
       // An entry is its asker's: one that names somebody else is not read back as theirs.

@@ -89,7 +89,7 @@ describe("a conversation with the AI shared with the app's editors", () => {
     const store = shared();
     expect(said(store.seenBy(otto).graph)).toHaveLength(0);
     expect(said(store.seenBy(agentForOtto).graph)).toHaveLength(0);
-    // The same account served as a member first is still served as a person on a link after.
+    // An account is served as a person on a link whenever it is on a link.
     expect(said(store.seenBy(ottoJoined).graph)).toHaveLength(2);
     expect(said(store.seenBy(otto).graph)).toHaveLength(0);
     // Activity, the list of conversations and what is unread, read from the graph the store serves them.

@@ -49,5 +49,10 @@ describe("list_conversations, for a conversation shared with the app's editors",
       expect(await listed(given(shared()), sam)).toBe(1);
       expect(await listed(given(shared()), otto)).toBe(0);
     });
+    it(`reads every one for the host's own seat, ${handed}`, async () => {
+      const store = given(shared());
+      const read = (await createToolRuntime(store, { author: { kind: "system", id: "host" } }).call("list_conversations", {})) as { data: { total: number } };
+      expect(read.data.total).toBe(1);
+    });
   }
 });
