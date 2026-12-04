@@ -94,6 +94,16 @@ harnesses on a laptop; the gates after the batch took about 80 min; the whole
 release about 14 h. Four Nightly runs were canceled because an agent pushed
 after it reported done. The rules below are written against those numbers.
 
+**Before publishing a version that reserves a name an app could already
+use, ask Graview Cloud for a fleet scan of its live apps.** That is a new
+act name the framework gives every app, and any other name an app's own
+declaration could already hold (a kind, a field, a room). An act the
+framework adds takes its own form, `graview:<name>`, which no app's act can
+take (`FRAMEWORK_ACT_PREFIX`); a plain name is reserved only once the scan
+says no live app holds it. 0.2.25 reserved two plain act names, an app
+that already declared one of them stopped compiling, and Cloud's
+production canary rolled back.
+
 ## Where each thing lives
 
 | Thing | Where |
@@ -121,7 +131,8 @@ only for harness, render or focus changes; full harness runs on GitHub, not
 the laptop; no budget raise files on a PR; a `patch` changeset with a
 `Compatibility:` line where a surface is touched; no security mechanism in any
 public text; report failing claims by name; no machine identifiers in the
-tree; en-US.
+tree; en-US; a framework act named `graview:<name>`, and a fleet scan from
+Graview Cloud before a version reserves a name an app could already use.
 
 ## Leases
 

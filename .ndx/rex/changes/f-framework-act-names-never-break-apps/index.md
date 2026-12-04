@@ -1,0 +1,25 @@
+---
+id: "a03e0d71-c2cb-45cd-ae09-df6f2f596ed8"
+type: "change"
+title: "A framework act never takes a name an app already uses"
+slug: "f-framework-act-names-never-break-apps"
+intent: "From HQ feature:f-framework-act-names-never-break-apps. 0.2.25 adds set-request-status and hide-message to AI_ROOM_ACTS, and ai-act-taken is an error, so an app that already declared one of these names for its own kind stopped compiling and Graview Cloud could not take 0.2.25 to production. Ask: reserve framework act names in a form no app can declare, so no existing app collides now or when a future version reserves a new name; let an app's own act by such a name compile and run as the app's, with Talk's request status and hide working under their new names; never turn a plain new reserved name into an error for apps that already declare it; narrow request status and hide to the owners (and the host's seat), as 0.2.25 meant; and make it a process rule that a version reserving a new act name, or any name an app could already use, first asks Graview Cloud for a fleet scan of its live apps."
+acceptanceCriteria:
+  - "Talk's acts on a room to the owners are named graview:set-request-status and graview:hide-message, a form no app's act can take (unit test)"
+  - "An app that declares its own set-request-status and hide-message on its own kind compiles with no error, through graview check and as a document (unit test)"
+  - "Running the app's set-request-status or hide-message runs the app's act, not Talk's, and both are offered among the app's acts (unit test)"
+  - "Talk's request status and hide still work through the new names, run by the host's seat or an owner (unit test)"
+  - "A member whose role has a whole grant but who is no owner is refused both acts (unit test)"
+  - "ai-act-taken still refuses an app's act named in the framework's form and the plain names refused since they were reserved (unit test)"
+  - "docs/process.md says to ask Graview Cloud for a fleet scan before publishing a version that reserves a new name an app could already use"
+priority: "critical"
+tags:
+  - "core"
+  - "ship"
+  - "pages"
+  - "skills"
+  - "talk"
+  - "rooms"
+  - "hq:feature:f-framework-act-names-never-break-apps"
+source: "Graview HQ feature:f-framework-act-names-never-break-apps"
+---

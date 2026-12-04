@@ -425,7 +425,7 @@ const OUTCOMES = ["offered", "accepted", "partly", "dismissed", "drawn", "failed
  * editors or everybody, or keep it to its asker again. Streamed words are
  * never kept: only a turn once it is over.
  */
-export function aiRoomActs(schema?: AnySchema, rooms: AppRooms = {}, acts?: () => IntentContext["acts"], editors: readonly string[] | "*" = "*"): AnyMutationDefinition<AnySchema>[] {
+export function aiRoomActs(schema?: AnySchema, rooms: AppRooms = {}, acts?: () => IntentContext["acts"], editors: readonly string[] | "*" = "*", owners: readonly string[] | "*" = editors): AnyMutationDefinition<AnySchema>[] {
   const keep = defineMutation(KEEP_AI_TURN, {
     title: "Keep a conversation with the AI",
     description: "Keep what somebody asked the app's AI and what it said back, as two messages of a conversation only they see until they share it.",
@@ -560,12 +560,12 @@ export function aiRoomActs(schema?: AnySchema, rooms: AppRooms = {}, acts?: () =
       if (message.intent !== args.intent) ctx.patchNode(args.id, { intent: args.intent });
     },
   });
-  /** A message of a room to the owners, as the host or the owners name it; anybody else is refused. */
+  /** A message of a room to the owners, as the host or the owners name it (`ownerRolesOf`); anybody else is refused, a member whose role may change everything but who is no owner included. */
   const ownersMessage = (ctx: MutationContext<AnySchema>, id: string, what: string, may: string): { readonly message: MessageRecord; readonly room: RoomDeclaration } => {
     const message = messageNamed(ctx, id);
     const room = rooms[message.room];
     if (room?.to !== "owners") throw new ActRefusal(`Only a message in a room to the owners ${what}.`, "invalid");
-    if (!(ctx.by?.system === true || (!talksAsVisitorSeat(ctx.by) && (editors === "*" || editors.some((role) => (ctx.by?.roles ?? []).includes(role)))))) throw new ActRefusal(`Only the app's owners, or its host, may ${may}.`, "forbidden");
+    if (!(ctx.by?.system === true || (!talksAsVisitorSeat(ctx.by) && (owners === "*" || owners.some((role) => (ctx.by?.roles ?? []).includes(role)))))) throw new ActRefusal(`Only the app's owners, or its host, may ${may}.`, "forbidden");
     return { message, room };
   };
   const setStatus = defineMutation(SET_REQUEST_STATUS, {
@@ -635,7 +635,7 @@ export function roomSights(rooms: AppRooms, policy?: Policy): Sight[] {
   } as Sight)]));
 }
 
-/** What a room to the owners shows nobody: a message its host or its owners hid (`hide-message`). */
+/** What a room to the owners shows nobody: a message its host or its owners hid (`graview:hide-message`). */
 const HELD_BACK = { field: "hidden", is: [true] } as const;
 
 /** A room to the owners' sights: each conversation by whoever began it, and by the app's editors (who may also be limited by the room's `read`), never a hidden message. */
@@ -664,6 +664,25 @@ export function editorRolesOf(policy: Policy | undefined): readonly string[] | "
   const whole = policy.grants.filter((grant) => !FRAMEWORK.has(grant) && grant.mutations === "*" && !grant.self && !grant.ownEnd && (grant.kinds === undefined || grant.kinds === "*"));
   if (whole.some((grant) => grant.roles === "*")) return "*";
   return [...new Set(whole.flatMap((grant) => grant.roles as readonly string[]))];
+}
+
+/** The role a host gives an app's owners: `owner`. */
+export const OWNER_ROLE = "owner";
+
+/**
+ * THE APP'S OWNERS (Graview HQ feature:f-framework-act-names-never-break-apps):
+ * who may say where a request to the owners stands and hide a message
+ * there. A seat holding the `owner` role, always; where the policy names
+ * no `owner` role, also the roles that may change everything
+ * (`editorRolesOf`), as an app with a keeper and no owner has. Where the
+ * policy names one, a role that may change everything is no owner: a
+ * "planner" beside an "owner" is refused.
+ */
+export function ownerRolesOf(policy: Policy | undefined): readonly string[] | "*" {
+  const named = new Set([...(policy?.roles ?? []), ...(policy?.grants ?? []).filter((grant) => !FRAMEWORK.has(grant) && grant.roles !== "*").flatMap((grant) => grant.roles as readonly string[])]);
+  if (named.has(OWNER_ROLE)) return [OWNER_ROLE];
+  const editors = editorRolesOf(policy);
+  return editors === "*" ? "*" : [...new Set([OWNER_ROLE, ...editors])];
 }
 
 /**
@@ -730,7 +749,7 @@ export function foldRooms<A extends GraviewApp<AnySchema>>(app: A, rooms: AppRoo
   const taken = new Set((app.mutations ?? []).map((mutation) => mutation.name));
   const own = (app.mutations ?? []).map((mutation) => ({ name: mutation.name, title: (mutation as { readonly title?: string }).title }));
   const editors = editorRolesOf(app.policy);
-  const acts = [...(Object.keys(rooms).length > 0 ? roomActs(rooms, schema as AnySchema, { acts: () => own, editors, ...(talk ? { talk } : {}) }) : []), ...aiRoomActs(schema as AnySchema, rooms, () => own, editors)].filter((act) => !taken.has(act.name));
+  const acts = [...(Object.keys(rooms).length > 0 ? roomActs(rooms, schema as AnySchema, { acts: () => own, editors, ...(talk ? { talk } : {}) }) : []), ...aiRoomActs(schema as AnySchema, rooms, () => own, editors, ownerRolesOf(app.policy))].filter((act) => !taken.has(act.name));
   // An act of the app's own by one of these names (`room-act-taken`) is not widened by the rooms' grant.
   const policy = roomsPolicy(app.policy, rooms, schema.kinds as readonly string[], taken);
   const folded = { ...app, schema, mutations: [...(app.mutations ?? []), ...acts], ...(policy ? { policy } : {}) } as A;

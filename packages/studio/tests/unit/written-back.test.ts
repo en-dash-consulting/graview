@@ -100,7 +100,7 @@ export const app = defineApp({ name: "Field Notes", schema: fieldNotesSchema, mu
     expect(result.findings.filter((f) => f.severity === "error")).toEqual([]);
     // With what every app is given for its conversations with the AI.
     expect(checkout.app.schema.kinds).toEqual(["thing", "message"]);
-    expect((checkout.app.mutations ?? []).map((m) => m.name)).toEqual(["add-thing", "link-thing", "unlink-thing", "close-thing", "keep-ai-turn", "settle-ai-turn", "share-conversation", "set-message-intent", "set-request-status", "hide-message"]);
+    expect((checkout.app.mutations ?? []).map((m) => m.name)).toEqual(["add-thing", "link-thing", "unlink-thing", "close-thing", "keep-ai-turn", "settle-ai-turn", "share-conversation", "set-message-intent", "graview:set-request-status", "graview:hide-message"]);
     expect((checkout.app.invariants ?? []).map((i) => i.name)).toEqual(["labeled-things", "closed-in-order"]);
 
     /*

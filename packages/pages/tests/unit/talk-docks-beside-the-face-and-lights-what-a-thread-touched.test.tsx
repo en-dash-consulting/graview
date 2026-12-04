@@ -191,8 +191,8 @@ describe("a request the host marked", () => {
     store.apply({ name: "post-message", args: { room: "owners", body: "Please add a field for the van's plate.", intent: "request" } }, { author: sam });
     store.apply({ name: "post-message", args: { room: "owners", body: "Buy cheap watches", intent: "request" } }, { author: sam });
     const mine = store.graph.nodesOfKind("message" as never) as unknown as readonly { readonly id: string; readonly body: string }[];
-    store.apply({ name: "set-request-status", args: { id: mine.find((one) => one.body.startsWith("Please add"))!.id, status: "planned" } }, { author: { kind: "system" } });
-    store.apply({ name: "hide-message", args: { id: mine.find((one) => one.body === "Buy cheap watches")!.id } }, { author: { kind: "system" } });
+    store.apply({ name: "graview:set-request-status", args: { id: mine.find((one) => one.body.startsWith("Please add"))!.id, status: "planned" } }, { author: { kind: "system" } });
+    store.apply({ name: "graview:hide-message", args: { id: mine.find((one) => one.body === "Buy cheap watches")!.id } }, { author: { kind: "system" } });
     for (const who of [sam, nora]) {
       const face = await draw(store, "/tasks", who);
       await press(face.querySelector('[data-testid="talk-open"]'));

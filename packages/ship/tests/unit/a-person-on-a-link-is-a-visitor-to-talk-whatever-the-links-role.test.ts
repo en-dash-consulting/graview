@@ -65,7 +65,7 @@ describe("a served store reached through the seat headers", () => {
     const reasonOf = async (response: Response) => ((await response.json()) as { reason?: string }).reason;
     // Somebody else's conversation is not one they can name.
     expect(await reasonOf(await post(omar, { body: "Omar answers Sam", replyTo: idOf("Sam asks for a van field") }))).toBe("missing");
-    const mark = (id: string) => served.handle(new Request("http://store/graview/ops", { method: "POST", headers: { "content-type": "application/json", ...seatHeaders(omar) }, body: JSON.stringify({ seq: -1, calls: [{ name: "set-request-status", args: { id, status: "done" } }] }) }));
+    const mark = (id: string) => served.handle(new Request("http://store/graview/ops", { method: "POST", headers: { "content-type": "application/json", ...seatHeaders(omar) }, body: JSON.stringify({ seq: -1, calls: [{ name: "graview:set-request-status", args: { id, status: "done" } }] }) }));
     expect(await reasonOf(await mark(idOf("Sam asks for a van field")))).toBe("missing");
     // Their own, the owners' act refuses them.
     expect(await reasonOf(await mark(idOf("Omar asks for a map")))).toBe("forbidden");
