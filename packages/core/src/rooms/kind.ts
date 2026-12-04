@@ -687,15 +687,17 @@ export function ownerRolesOf(policy: Policy | undefined): readonly string[] | "*
 
 /**
  * THE SIGHTS OVER THE FRAMEWORK'S ROOMS: a conversation with the AI is its
- * asker's alone; shared, it is seen by the app's editors or by everybody.
- * Nobody else sees it — an owner included — unless it is shared.
+ * asker's alone; shared, it is seen by the app's editors who joined the app
+ * (never a visitor, nor a person on a link who is not a member, whatever
+ * their roles) or by everybody. Nobody else sees it — an owner included —
+ * unless it is shared.
  */
 export function frameworkRoomSights(policy: Policy | undefined): Sight[] {
   const editors = editorRolesOf(policy);
   return [
     framework({ roles: "*", kinds: [MESSAGE_KIND], where: { field: "room", is: [...FRAMEWORK_ROOMS] }, mine: "asker", describe: "A conversation with the AI is seen by whoever asked it." } as Sight),
     framework({ roles: "*", kinds: [MESSAGE_KIND], where: { field: "shared", is: ["everyone"] }, follows: "about", describe: "A conversation with the AI shared with everybody is seen by everybody who may see what it is about." } as Sight),
-    ...(editors === "*" || editors.length > 0 ? [framework({ roles: editors, kinds: [MESSAGE_KIND], where: { field: "shared", is: ["editors"] }, follows: "about", describe: "A conversation with the AI shared with the app's editors is seen by those of them who may see what it is about." } as Sight)] : []),
+    ...(editors === "*" || editors.length > 0 ? [membersOnly(framework({ roles: editors, kinds: [MESSAGE_KIND], where: { field: "shared", is: ["editors"] }, follows: "about", describe: "A conversation with the AI shared with the app's editors is seen by those of them who joined the app and may see what it is about." } as Sight))] : []),
   ];
 }
 

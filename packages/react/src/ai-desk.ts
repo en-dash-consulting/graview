@@ -90,7 +90,7 @@ export interface AiDesk {
 /** What turns an entry into the act that keeps it, and reads entries back: `@graview/core/catalog`'s. */
 export interface AiKeeper {
   interactionTurn(store: Store<AnySchema>, entry: AiInteraction, options?: { readonly agent?: string }): { readonly name: string; readonly args: Record<string, unknown> } | undefined;
-  interactionsOf(graph: never): readonly AiInteraction[];
+  interactionsOf(graph: never, reader?: { readonly principal: Principal; readonly policy?: never }): readonly AiInteraction[];
   seatTurnCall(graph: never, turn: SeatTurnKept, options?: { readonly agent?: string | undefined; readonly asker?: string | undefined }): { readonly name: string; readonly args: Record<string, unknown> };
   seatTurnsOf(graph: never, asker?: string): readonly { readonly role: "person" | "seat"; readonly text: string }[];
 }
@@ -153,7 +153,8 @@ export function createAiDesk(host: () => AiInteractionHost | undefined, graph: (
       (module) => {
         const now = graph();
         if (!now) return;
-        kept = keepsFor(now) ? module.interactionsOf(seenGraph(now) as never) : [];
+        // Read as the person at the keyboard may, whatever graph the page was handed: their own, and what is shared with them.
+        kept = keepsFor(now) ? module.interactionsOf(seenGraph(now) as never, { principal: now.principal ?? { kind: "human" }, policy: now.store.policy as never }) : [];
         draw();
       },
       () => undefined,

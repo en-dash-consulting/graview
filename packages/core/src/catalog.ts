@@ -32,10 +32,12 @@ import type { AnyMutationDefinition, MutationCall } from "./mutations/types.js";
 import { ASKS_ROOM, DESIGN_ROOM, KEEP_AI_TURN, MESSAGE_KIND, SETTLE_AI_TURN } from "./rooms/shape.js";
 import { authorKindOf, type Author, type AuthorKind, type Batch } from "./ops/types.js";
 import { isWithheld } from "./ops/withheld.js";
-import { actingAs, profileOf, seatPersonOf } from "./permissions/policy.js";
+import { actingAs, isSystem, profileOf, seatPersonOf, visitorAskerOf } from "./permissions/policy.js";
+import { editorRolesOf } from "./rooms/kind.js";
+import { mayReadAiTurn, mayReadShared } from "./rooms/read.js";
 import { everBound, namedAuthors, seatLens, touchesSaid } from "./seen.js";
 import { nameOfAuthor } from "./who.js";
-import type { Principal } from "./permissions/types.js";
+import type { Policy, Principal } from "./permissions/types.js";
 import { fieldWords, humanizeField, labelOf, nounOf, pluralOf } from "./schema/define-node.js";
 import type { AnySchema } from "./schema/schema.js";
 import { seatOf } from "./seat-of.js";
@@ -964,7 +966,7 @@ export function mergeInteractions(...lists: readonly (readonly AiInteraction[])[
  */
 
 /** A message of a conversation with the AI, as `interactionsOf` reads it. */
-type Said = { readonly id: string; readonly room?: unknown; readonly authorKind?: string; readonly asker?: string; readonly interaction?: string; readonly outcome?: string; readonly batches?: readonly string[]; readonly entry?: string; readonly replyTo?: string; readonly at?: string };
+type Said = { readonly id: string; readonly room?: unknown; readonly authorKind?: string; readonly asker?: string; readonly shared?: "editors" | "everyone"; readonly interaction?: string; readonly outcome?: string; readonly batches?: readonly string[]; readonly entry?: string; readonly replyTo?: string; readonly at?: string };
 
 const ROOMS_OF_AI: readonly string[] = [ASKS_ROOM, DESIGN_ROOM];
 
@@ -1061,12 +1063,17 @@ const hasAiRooms = (schema: AnySchema): boolean => {
  * EVERY INTERACTION THE GRAPH KEEPS, as Activity draws it, newest first:
  * read back from the AI's messages in the framework's rooms. Handed the
  * seat's view (`store.seenBy(principal).graph`), only the viewer's own and
- * those shared with them.
+ * those shared with them; handed a `reader` too, the same whatever graph a
+ * page was handed: its own (`mayReadAiTurn`), and those shared with it
+ * (`mayReadShared`, the app's editors by `policy`).
  */
-export function interactionsOf(graph: { nodesOfKind(kind: string): readonly unknown[] }): readonly AiInteraction[] {
+export function interactionsOf(graph: { nodesOfKind(kind: string): readonly unknown[] }, reader?: { readonly principal: Principal; readonly policy?: Policy | undefined }): readonly AiInteraction[] {
   const out: AiInteraction[] = [];
+  const editors = reader ? editorRolesOf(reader.policy) : "*";
+  const asker = reader ? (visitorAskerOf(reader.principal) ?? reader.principal.onBehalfOf?.id ?? reader.principal.id) : undefined;
   for (const said of answersOf(graph).values()) {
     if (!said.entry) continue;
+    if (reader && !isSystem(reader.principal) && !(mayReadAiTurn(said as never, asker) && mayReadShared(said, reader.principal, editors))) continue;
     try {
       const kept = JSON.parse(said.entry) as AiInteraction;
       // An entry is its asker's: one that names somebody else is not read back as theirs.

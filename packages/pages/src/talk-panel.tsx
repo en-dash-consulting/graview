@@ -237,7 +237,7 @@ export function TalkPanel({ context, dock }: { readonly context: PageContext<Any
 
   // What the seat is served: a conversation on a record it may not see is never listed, nor its name.
   // And a conversation with the owners only to whoever began it and the owners, on a page handed the whole graph too.
-  const seen = useMemo(() => talkSeenBy(typeof store.seenBy === "function" ? store.seenBy(principal).graph : store.graph, roomsOfSchema(store.schema), principal, editorRolesOf(store.policy)), [store, tick, me, asker]);
+  const seen = useMemo(() => talkSeenBy(typeof store.seenBy === "function" ? store.seenBy(principal).graph : store.graph, roomsOfSchema(store.schema), principal, editorRolesOf(store.policy)), [store, tick, me, asker, (principal.roles ?? []).join("\u0000"), principal.linkVisitor]);
   const list = useMemo(() => {
     const all = conversationsOf(seen as never, { rooms, ...(me !== undefined ? { person: me } : {}), ...(asker !== me ? { asker } : {}), ...(principal.roles ? { roles: principal.roles } : {}), readUpTo: reads, people, titleOf: frameworkRoomTitle });
     const messages = allMessages(seen as never);

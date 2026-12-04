@@ -79,7 +79,7 @@ conversation are `message` records in the framework's own rooms, `~asks`
 `frameworkRoomTitle` from `@graview/core/rooms`). The person's words are
 theirs, the answer the AI's, a follow-up a reply to the first. Each is
 seen only by whoever asked it — the app's owner included — until its
-asker runs `share-conversation` (with the app's editors, or everybody).
+asker runs `share-conversation` (with the app's editors who are members, or everybody).
 Do not name a room of your own with `~` (`room-id-reserved`).
 
 The worked example is `apps/todo/src/domain/app.ts` (a room and a thread
