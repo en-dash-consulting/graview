@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createSchema, defineApp, defineMutation, defineNode, Store, z, type AnySchema, type Principal } from "../../src/index.js";
 import { checkApp, compileDocument } from "../../src/check.js";
+import { foldDigests } from "../../src/history.js";
 import { AI_ROOM_ACTS, HIDE_MESSAGE, messagesIn, SET_REQUEST_STATUS } from "../../src/rooms.js";
 
 /*
@@ -160,5 +161,27 @@ describe("a name the framework still reserves", () => {
       const codes = checkApp(named(name)).findings.filter((finding) => finding.severity === "error").map((finding) => finding.code);
       expect(codes).toContain("ai-act-taken");
     }
+  });
+});
+
+describe("Activity's digest over ops logged under 0.2.25's names", () => {
+  const renamed = (store: Store<AnySchema>, from: string, to: string) =>
+    store.batches().map((batch) => ({ ...batch, ops: batch.ops.map((op) => (op.mutation?.name === from ? { ...op, mutation: { ...op.mutation, name: to } } : op)) }));
+
+  it("leaves Talk's request status, logged under its plain name, to the room where the app declares no act by that name", () => {
+    const plain = defineApp({ name: "plain", schema, mutations: [addRequest] as never });
+    const store = new Store<AnySchema>({ schema: plain.schema, mutations: plain.mutations as never, talk: true });
+    store.apply({ name: "post-message", args: { room: "owners", body: "Please add a region field" } }, { author: vic });
+    store.apply({ name: SET_REQUEST_STATUS, args: { id: messagesIn(store.graph as never, "owners")[0]!.id, status: "planned" } }, { author: host });
+    const rows = foldDigests(renamed(store, SET_REQUEST_STATUS, "set-request-status"), (id) => store.log.get(id), (name) => store.declaredAct(name));
+    expect(rows).toEqual([]);
+  });
+
+  it("lists the app's own act by that name as a row", () => {
+    const store = open();
+    store.apply({ name: "add-data-request", args: { label: "Last quarter's sales" } }, { author: olive });
+    store.apply({ name: "set-request-status", args: { id: asked(store).id, status: "done" } }, { author: olive });
+    const rows = foldDigests(store.batches(), (id) => store.log.get(id), (name) => store.declaredAct(name));
+    expect(rows.flatMap((row) => ("batch" in row ? [row.batch.ops[0]?.mutation?.name] : []))).toContain("set-request-status");
   });
 });
