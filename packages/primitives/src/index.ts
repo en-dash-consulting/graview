@@ -75,6 +75,10 @@ export { hasShape, TextBody, textBlocks, type TextBlock } from "./text-body.js";
 // The quick ask (Roadmap f-quick-ask-framework): ⌘K's bar beside what is selected, and its answer cards, fetched when first opened.
 export { QuickAskDoor } from "./quick-ask-door.js";
 export { openQuickAsk, useQuickAskDrawn } from "./quick-ask-desk.js";
+// What only a page with a model fetches, lent by what draws one (Graview HQ feature:f-embed-smaller-offline-entry).
+export { aiChunksLent, lendAiChunks } from "./ai-chunks.js";
+export type { AiChunks } from "./ai-chunks.js";
+export { EVERY_AI_CHUNK } from "./every-ai-chunk.js";
 export type { QuickAskDoorProps } from "./quick-ask-door.js";
 export type { QuickAskOpening } from "./quick-ask-desk.js";
 export { quickAskOf } from "./quick-ask-setting.js";

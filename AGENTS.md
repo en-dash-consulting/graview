@@ -79,6 +79,15 @@ These are pinned by tests, not by convention:
   are in `NO_PAGE_CARRIES` (`scripts/lib/bundle-budget.mjs`), and a test
   walks everything the embed depends on
   (`tests/no-app-page-carries-the-graverse.test.ts`).
+- **An AI door names no AI module; what draws the AI lends it.** The quick
+  ask, the inline AI, "Make this better", a panel the AI drew, the hover
+  chips and the keeper fetch through `aiChunk` (`primitives/src/ai-chunks.ts`),
+  and `mount`, `<Embed>`, `@graview/embed/pages`, `PagesApp` and the Shell
+  lend `EVERY_AI_CHUNK`. `@graview/embed/offline` lends no AI and no studio,
+  and built as one file it carries none of the modules `OFFLINE_LEAVES_OUT`
+  names (`scripts/lib/bundle-budget.mjs`,
+  `tests/the-offline-embed-carries-only-what-a-reader-sees.test.ts`). A new
+  AI door asks `aiChunk` and joins `AiChunks`, never `import()`s its part.
 - **Products never install zod.** `@graview/core` re-exports `z`; a second
   copy makes every kind's fields a nominally different type and tsc exhausts
   its heap instead of saying so.
@@ -223,7 +232,7 @@ pinned at 1.49.1 on purpose.
   entries listed there (core's `./document`, `./compiled`, `./retry`, `./check`, `./scene`, `./city`, `./provenance`, `./history`, `./past`, `./linked`, `./tidying`, `./catalog`, `./jobs`, `./devices`, `./workflows`, `./compose`, `./composer`, `./traits`, `./subscriptions`, `./friction`, `./learn`, `./told`, `./revisions`, `./head`, `./record-boxes`, `./app-address`,
   `./figures`, `./blocks`, `./describe`, `./arrange`, `./shown`, `./csv`, `./navigate`, `./forms`, `./json-schema`, `./search`, `./words`, `./markdown`, `./field-sight`, `./publishing`, `./binding`, `./typing`, `./seat`, `./typed`, `./sync`, `./import`, `./snapshot`, `./conformance`, `./scaffold`,
   `./lines`, `./testing` and the `./document.schema.json` the build writes; layout's `./view`, `./sizes` and `./view-moves`; guest's `./host/frame`; react's `./provider` and `./drawing`;
-  tools' `./frame`, `./edit`, `./suggest`, `./derive`, `./go`, `./draft`, `./keep`, `./turn`, `./several`, `./inline-ai`, `./reshape` (a seat's words read as a change to the app) and `./tidy` (the app's own actor's judges and `dream`, on no page); embed's `./pages`, `./form` (a visitor's form alone) and `./first-draw` (what a face's first draw opens, for a host's build); pages' `./static` (a place, or the whole app as one file, as static HTML, no React), `./device` (a place on a fixed e-ink screen with what each region does, no React) and `./visitor-form`;
+  tools' `./frame`, `./edit`, `./suggest`, `./derive`, `./go`, `./draft`, `./keep`, `./turn`, `./several`, `./inline-ai`, `./reshape` (a seat's words read as a change to the app) and `./tidy` (the app's own actor's judges and `dream`, on no page); embed's `./pages`, `./form` (a visitor's form alone), `./offline` (an app handed compiled and no model: every face a reader sees, and no studio, compiler or AI, built as one file) and `./first-draw` (what a face's first draw opens, for a host's build); pages' `./static` (a place, or the whole app as one file, as static HTML, no React), `./device` (a place on a fixed e-ink screen with what each region does, no React) and `./visitor-form`;
   hub's `./runtime` (the universe: `UniverseHost`, `describeUniverse`, `findEverywhere`, `route`, `universeTools`, `shapeOf`, `shapeSeenBy`) and `./runtime/in-app` (`answerInApp` alone);
   `./cli`, `./browser`, `./dev`, `./gpu`, `./sqlite` and the rest). `files` is an allowlist and
   `scripts/inspect-pack.mjs` asserts against the real tarball.

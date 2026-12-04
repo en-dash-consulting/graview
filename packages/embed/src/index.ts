@@ -1,4 +1,5 @@
-export { AUTO_SCENE_HEIGHT, Embed, faceOf, mount, mountWhenNear, preload } from "./embed.js";
+export { AUTO_SCENE_HEIGHT, faceOf, mountWhenNear } from "./embed.js";
+export { Embed, mount, preload } from "./every-face.js";
 export type { EmbedDraftView, EmbedHandle, ForkedViewDefaults, EmbedOptions, EmbedProps, EmbedStudio } from "./embed.js";
 export { hostScheme } from "./frame.js";
 export { DRAWN_ATTRIBUTE, PAINTED_ATTRIBUTE } from "./drawn.js";

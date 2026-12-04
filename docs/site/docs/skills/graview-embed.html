@@ -1156,6 +1156,8 @@ handle.setPath("/plots/plot-2"); handle.unmount();</code></pre></div>
 <li><strong>Say your address for a page, or none.</strong> Inside your page the app keeps its pages in memory, so <code>/tasks/t1</code> is no address of yours, and a view's link, a bar's place and the Scene's Open carry no <code>href</code> — a link by its role and the keyboard. Give `hrefOf: (path) =&gt; "/notes?open=" + encodeURIComponent(path)` and they carry yours, so Cmd-click opens your page there; open it on that <code>path</code>.</li>
 </ol>
 <p>A host whose page IS the app — a service that serves it, a chat's widget, the address bar, its own menu, knowing when a place has drawn, a view proposed and not kept, and pictures of places — is <code>graview-host-page</code>.</p>
+<p>An app shipped as one file — compiled on your server, handed in with <code>appFrom</code> (<code>@graview/core/compiled</code>), no model — mounts from <code>@graview/embed/offline</code>: the same <code>mount</code> less <code>ai</code> and <code>studio</code>, every face a reader sees, and a one-file build carries no compiler, checker, studio, AI or agent tools (2.25 MB minified where the whole embed is</p>
+<p>3.6 MB).</p>
 <h3>A view of your own, in a frame</h3>
 <p>The other way round: somebody's HTML page drawn inside the app as a view of a kind or as the home, in a frame sandboxed to scripts alone. Register it with <code>guestView</code> from <code>@graview/guest/host</code>:</p>
 <div class="code" data-scroller><pre><code class="language-ts">views.register("package", { cardinality: "many", fidelity: "full" },

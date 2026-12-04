@@ -620,6 +620,32 @@ and `data-graview-drawn` (`DRAWN_ATTRIBUTE`) on its root — and takes a
 as the whole embed draws one, the worker's host fetched only when a draft
 is handed.
 
+## An app handed whole, as one file
+
+`@graview/embed/offline` is for a host that compiles the app on its server,
+hands it in, and gives no model: an app shipped as one HTML file, mounted
+from its seed. It takes what `mount` takes less `ai` and `studio`, and draws
+every face a reader sees — the scene and the Graview, the routed pages, a
+picture, worker and frame views, the lists — with no studio and no AI:
+
+```ts
+import { mount } from "@graview/embed/offline";
+import { appFrom } from "@graview/core/compiled";
+
+const opened = appFrom(compiled);
+if (opened.ok) mount(root, { app: opened.app, seed, height: "100dvh" });
+```
+
+Bundled as one file, without splitting, every door the embed has is in the
+file. The AI's doors fetch what the page lends them (`lendAiChunks`, which
+`mount`, `<Embed>`, `@graview/embed/pages`, `PagesApp` and the Shell call),
+and this entry lends none, so the file carries no document compiler or
+checker, no quick ask, seat, inline AI or "Make this better", and no agent
+tool surface: about 2.25 MB minified (765 KB gzipped) without React, where
+the whole embed built the same way is 3.6 MB (1.2 MB). A React host draws
+`<Embed>` from it the same way. `@graview/pages` names the routed face
+without the AI too, `PagesAppWithoutAi`.
+
 ## A form for a visitor
 
 `@graview/embed/form` draws one act's form alone — the declaration's

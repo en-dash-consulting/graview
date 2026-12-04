@@ -1,3 +1,5 @@
+import { lendAiChunks } from "./ai-chunks.js";
+import { EVERY_AI_CHUNK } from "./every-ai-chunk.js";
 import { assetSrc, faviconHref, pagesTitle, sceneTitle, type AnySchema, type AppVideo, type HostFiles, type ViewerState, type KeptViews, type ResolveApp } from "@graview/core";
 import { BesideTheMap, HostAssetsContext, HostMenuItems, HostFilesContext, HostReelContext, HostViewerStateContext, KeptViewsProvider, PanFree, Scene, useGraview, useHostAssets, useHostReel, useNavigation, UrlSync, useTheKeyboardLandsSomewhere, type HostMenuItem, type Scheme, type SceneProps } from "@graview/react";
 import type { ToolCall } from "@graview/tools";
@@ -181,6 +183,8 @@ export interface ShellProps {
 }
 
 export function Shell<S extends AnySchema>({ keptViews, menuItems, ...props }: ShellProps) {
+  // The whole-page Shell draws the AI where the host gives a model: its doors fetch what the page lends (`ai-chunks.ts`).
+  lendAiChunks(EVERY_AI_CHUNK);
   const face = keptViews ? (
     <KeptViewsProvider keptViews={keptViews}>
       <ShellFace<S> {...props} />

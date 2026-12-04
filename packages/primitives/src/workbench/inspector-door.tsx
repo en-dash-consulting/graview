@@ -1,3 +1,4 @@
+import { aiChunk } from "../ai-chunks.js";
 import { retryingImport } from "@graview/core/retry";
 import type { AnySchema } from "@graview/core";
 import { outOfViews, recordInView, useMenuPrepare } from "@graview/react/drawing";
@@ -6,7 +7,7 @@ import { hoverChipsOn } from "@graview/tools/frame";
 import { Suspense, useEffect, useRef, useState } from "react";
 
 /* THE HOVER CHIPS, fetched only where the host asked for them (`hover-chips.tsx`). */
-const chips = /* @__PURE__ */ lazyModule(/* @__PURE__ */ retryingImport(() => import("../hover-chips.js")));
+const chips = /* @__PURE__ */ lazyModule(/* @__PURE__ */ retryingImport(aiChunk("hoverChips")));
 const Chips = /* @__PURE__ */ chips.part((module) => <module.HoverChipDoor />, { quiet: true });
 
 /**

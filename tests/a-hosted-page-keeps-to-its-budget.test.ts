@@ -530,7 +530,8 @@ describe("a hosted page's faces", () => {
 
   it("carry no studio's door up front, even where the studio is not stubbed: the embed fetches @graview/studio as its place is first drawn", () => {
     const inputs = (measured as unknown as { metafile: { inputs: Record<string, { imports: { path: string; kind: string }[] }> } }).metafile.inputs;
-    const embed = Object.entries(inputs).find(([input]) => input.endsWith("embed/src/embed.tsx"))![1];
+    // The frame lends its studio from the entry: `@graview/embed`'s `every-face.tsx` (Graview HQ feature:f-embed-smaller-offline-entry).
+    const embed = Object.entries(inputs).find(([input]) => input.endsWith("embed/src/every-face.tsx"))![1];
     const studio = embed.imports.filter((one) => one.path.includes("studio"));
     expect(studio.length).toBeGreaterThan(0);
     expect(studio.every((one) => one.kind === "dynamic-import")).toBe(true);

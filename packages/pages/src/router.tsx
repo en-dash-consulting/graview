@@ -38,7 +38,7 @@ import { keepRecentFriction, roomsOn, talkOn, threadRoomsFor, whenSupportOpened 
 type HostNotificationLike = NonNullable<GraviewContextValue<AnySchema>["notifications"]>[number];
 import { roomReadsFor, useRoomReads } from "./room-reads.js";
 import { SupportHereContext, supportRowLabel, supportThreadOf, useSupportThread, type SupportHere } from "./support-door.js";
-import { appKeyOf, BarFindContext, FirstLookDoor, HeadingsUnder, PastBar, registerReaderLenses, SpecLinks, type BarFind, type FirstLook } from "@graview/primitives/pages";
+import { appKeyOf, BarFindContext, EVERY_AI_CHUNK, FirstLookDoor, HeadingsUnder, lendAiChunks, PastBar, registerReaderLenses, SpecLinks, type BarFind, type FirstLook } from "@graview/primitives/pages";
 
 /** Who reads the face when the host names nobody. */
 const ANYONE = { kind: "human" } as const;
@@ -823,7 +823,18 @@ export const ONE_FACE_ARRIVING = "data-graview-one-face-arriving";
 /** Where a first look finds the controls of a face that owns the page. */
 const thePage = (): Element | null => (typeof document === "undefined" ? null : document.body);
 
-export function PagesApp<S extends AnySchema>({
+/**
+ * THE ROUTED FACE, WITH THE AI WHERE THE HOST GIVES A MODEL: its doors fetch
+ * what this lends (`lendAiChunks`). A page that never offers a model draws
+ * `PagesAppWithoutAi`, and carries none of the AI (`@graview/embed/offline`).
+ */
+export function PagesApp<S extends AnySchema>(props: PagesAppProps<S>) {
+  lendAiChunks(EVERY_AI_CHUNK);
+  return <PagesAppWithoutAi<S> {...props} />;
+}
+
+/** The routed face, lending no AI: what `PagesApp` draws, for an entry that never offers a model (Graview HQ feature:f-embed-smaller-offline-entry). */
+export function PagesAppWithoutAi<S extends AnySchema>({
   context: handed,
   registry,
   basename,

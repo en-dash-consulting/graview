@@ -12,6 +12,11 @@ import { z } from "zod";
 import { DraftDoor, MapPanel, registerDefaultViews } from "../../src/index.js";
 import { useInlineEnv, type InlineEnv } from "../../src/inline-ai-env.js";
 import { drawPanel } from "../../src/inline-ai-menu.js";
+import { lendAiChunks } from "../../src/ai-chunks.js";
+import { EVERY_AI_CHUNK } from "../../src/every-ai-chunk.js";
+
+// These doors are drawn here without the Shell or PagesApp, so the test lends the AI's chunks as a page drawing them itself would.
+lendAiChunks(EVERY_AI_CHUNK);
 
 /*
  * A PANEL DRAWN OVER THE SCENE IS FRAMED AS A PANEL (FR-184). Drawn from

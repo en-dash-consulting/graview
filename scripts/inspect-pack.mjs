@@ -50,6 +50,8 @@ const REQUIRED_IN = {
   // And for a fixed screen — an e-ink reader — with what each region of it does (Roadmap f-eink-display-profile).
   "@graview/pages": [/^dist\/static\.js$/, /^dist\/static\.d\.ts$/, /^dist\/device\.js$/, /^dist\/device\.d\.ts$/],
   "@graview/core": [/^dist\/devices\.js$/, /^dist\/devices\.d\.ts$/],
+  // An app handed whole and no model, mounted from one file (Graview HQ feature:f-embed-smaller-offline-entry): the entry a host builds unsplit.
+  "@graview/embed": [/^dist\/offline\.js$/, /^dist\/offline\.d\.ts$/],
 };
 
 const packDir = mkdtempSync(join(tmpdir(), "graview-pack-"));

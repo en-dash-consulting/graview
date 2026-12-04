@@ -12,7 +12,6 @@ import type { EmbedWhere } from "./where.js";
 import { useDrawnSignal } from "./drawn.js";
 import { draftWaits, fetchDraftHost, Settling, useDraft, type EmbedDraftView } from "./draft.js";
 import { createRoot, type Root } from "react-dom/client";
-import { lendViewPressing } from "@graview/guest/host/pressing";
 import { flushSync } from "react-dom";
 import {
   AUTO_SCENE_HEIGHT,
@@ -78,21 +77,42 @@ function door<P extends object>(load: () => Promise<ComponentType<P>>, options: 
 
 /* Each face draws the framework's own views, so it fetches them beside its own chunk (`frameworkViewDoors`). */
 const withViews = <T,>(face: Promise<T>): Promise<T> => Promise.all([face, fetchFrameworkViews()]).then(([loaded]) => loaded);
+/*
+ * EACH FACE, LENT BY THE ENTRY (Graview HQ feature:f-embed-smaller-offline-entry).
+ * The frame names no face module itself: `@graview/embed` lends every face,
+ * the studio and the AI (`every-face.tsx`), and `@graview/embed/offline`
+ * the faces without them (`offline.tsx`), so a bundle of the one carries
+ * nothing only the other reaches.
+ */
+export interface EmbedParts {
+  readonly scene: () => Promise<{ readonly SceneFace: ComponentType<SceneFaceProps>; readonly SceneKeeping: ComponentType<object> }>;
+  readonly pages: () => Promise<{ readonly PagesContent: ComponentType<PagesContentProps> }>;
+  readonly picture: () => Promise<{ readonly PictureFace: ComponentType<PictureFaceProps> }>;
+  /** The studio, drawn where an embed offers it and the host did not hand it in (`studio.place`): none where the entry offers no studio. */
+  readonly studio?: () => Promise<{ readonly StudioPlace: typeof StudioPlaceType }>;
+}
+let parts: EmbedParts | undefined;
+/** Lend the frame its faces: the entry that defines `mount` does, before anything is drawn. */
+export function lendEmbedParts(lent: EmbedParts): void {
+  parts = lent;
+}
+/* A part asked for before anything was lent is refused as a chunk that did not arrive, never thrown into the embed. */
+const lentPart = <K extends keyof EmbedParts>(name: K, missing: string): ReturnType<NonNullable<EmbedParts[K]>> =>
+  ((parts?.[name] as (() => Promise<unknown>) | undefined)?.() ?? Promise.reject(new Error(missing))) as ReturnType<NonNullable<EmbedParts[K]>>;
+const NO_FACE = "No face is lent to the embed: mount it from @graview/embed or @graview/embed/offline.";
 /* Each chunk asked for again with a URL of its own after it failed (`retryingImport`). */
-const sceneChunk = retryingImport(() => import("./scene-face.js"));
-const pagesChunk = retryingImport(() => import("./pages-content.js"));
-const pictureChunk = retryingImport(() => import("./picture-face.js"));
-const scene = door(() => withViews(sceneChunk().then((face) => face.SceneFace as ComponentType<SceneFaceProps>)), { what: "This view" });
+const sceneChunk = retryingImport(() => lentPart("scene", NO_FACE));
+const pagesChunk = retryingImport(() => lentPart("pages", NO_FACE));
+const pictureChunk = retryingImport(() => lentPart("picture", NO_FACE));
+const scene = door(() => withViews(sceneChunk().then((face) => face.SceneFace)), { what: "This view" });
 // In the person's menu, which says once, at its top, what did not arrive.
-const sceneKeeping = door(() => sceneChunk().then((face) => face.SceneKeeping as ComponentType<object>), { quiet: true });
-const pages = door(() => withViews(pagesChunk().then((face) => face.PagesContent as ComponentType<PagesContentProps>)), { what: "This page" });
-const picture = door(() => withViews(pictureChunk().then((face) => face.PictureFace as ComponentType<PictureFaceProps>)), { what: "This picture" });
+const sceneKeeping = door(() => sceneChunk().then((face) => face.SceneKeeping), { quiet: true });
+const pages = door(() => withViews(pagesChunk().then((face) => face.PagesContent)), { what: "This page" });
+const picture = door(() => withViews(pictureChunk().then((face) => face.PictureFace)), { what: "This picture" });
 const SceneFace = scene.Face;
 const SceneKeeping = sceneKeeping.Face;
 const PagesContent = pages.Face;
 const PictureFace = picture.Face;
-// Pressing a draft's controls before anybody sees it (Roadmap f-make-any-page-better): fetched only when a draft is pressed, and lent here, where the framework it reads with is already up front.
-lendViewPressing(retryingImport(() => import("@graview/guest/headless/pressed-here")));
 
 /**
  * FETCH A FACE BEFORE IT IS DRAWN (FR-57). A host that knows which face it
@@ -202,7 +222,7 @@ function Arriving({ auto, scene }: { readonly auto: boolean; readonly scene: boo
  * simply has no studio in it yet. A host that hands it in (`studio.place`,
  * FR-63) has it drawn in the frame's own render.
  */
-const StudioPlace = lazyModule(retryingImport(() => import("@graview/studio"))).part(
+const StudioPlace = lazyModule(retryingImport(() => lentPart("studio", "This embed offers no studio: hand one in (studio.place)."))).part(
   (studio, props: Parameters<typeof StudioPlaceType>[0]) => <studio.StudioPlace {...props} />,
   // Quiet: the person's menu it sits in says once, at its top, what did not arrive (FR-139).
   { quiet: true },
