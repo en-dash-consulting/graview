@@ -1,5 +1,5 @@
-import { excerpt, labelOf, layer, roomsOfSchema, threadRoomsFor, type AnySchema, type MessageRecord, type Principal } from "@graview/core";
-import { allMessages, askerSeenAs, talkSeatOf, conversationsOf, editorRolesOf, isVisitorPrincipal, talkSeenBy, frameworkRoomTitle, INTENT_LABELS, isFrameworkRoom, LONGEST_MESSAGE, mayPostIn, mentionablesOf, roomKey, threadRootOf, threadTouchpoints, threadsTouching, type Conversation, type Intent, type ResolvedRoom } from "@graview/core/rooms";
+import { excerpt, labelOf, layer, roomsOfSchema, talkOfSchema, threadRoomsFor, type AnySchema, type MessageRecord, type Principal } from "@graview/core";
+import { allMessages, askerSeenAs, talkSeatOf, conversationsOf, editorRolesOf, isVisitorPrincipal, talksAsVisitor, talkSeenBy, frameworkRoomTitle, INTENT_LABELS, isFrameworkRoom, LONGEST_MESSAGE, mayPostIn, mentionablesOf, REQUEST_STATUS_LABELS, roomKey, threadRootOf, threadTouchpoints, threadsTouching, type Conversation, type Intent, type RequestStatus, type ResolvedRoom } from "@graview/core/rooms";
 import { useIntentGuess } from "./intent-guess.js";
 import { openQuickAsk, useQuickAskDrawn } from "@graview/primitives/pages";
 import { useGraviewIfAny } from "@graview/react/provider";
@@ -385,6 +385,15 @@ function touchedWords(lit: readonly string[], store: PageContext<AnySchema>["sto
   return names.length > 2 ? `Touches ${shown} and ${names.length - 2} more · lit on the Map` : `Touches ${shown} · lit on the Map`;
 }
 
+/** Where the request a conversation with the owners last spoke of stands (`set-request-status`), on the message its thread began with; none elsewhere. */
+function requestStatusOf(store: PageContext<AnySchema>["store"], one: Conversation): RequestStatus | undefined {
+  if (roomsOfSchema(store.schema)?.[one.room]?.to !== "owners") return undefined;
+  // What the host held back is nobody's to read: a thread whose first message was hidden begins where its readers see it begin.
+  const messages = allMessages(store.graph as never).filter((message) => message.room === one.room && message.hidden !== true);
+  const byId = new Map(messages.map((message) => [message.id, message] as const));
+  return byId.get(threadRootOf(one.last, byId))?.status;
+}
+
 function ConversationRow({ context, conversation: one, people, onChoose }: { readonly context: PageContext<AnySchema>; readonly conversation: Conversation; readonly people: ReturnType<typeof mentionablesOf>; readonly onChoose: () => void }) {
   const store = context.store;
   const me = context.principal?.id;
@@ -393,14 +402,15 @@ function ConversationRow({ context, conversation: one, people, onChoose }: { rea
   const mine = one.last.author === me;
   const who = mine ? "You" : (people.find((person) => person.id === one.last.author)?.name ?? one.last.authorName ?? "Someone");
   const intent = one.last.intent;
+  const status = requestStatusOf(store, one);
   return (
-    <button type="button" className="gv-talk-row" data-testid="talk-conversation" data-key={one.key} data-room={one.room} {...(one.about ? { "data-about": one.about } : {})} {...(one.unread > 0 ? { "data-unread": String(one.unread) } : {})} onClick={onChoose}>
+    <button type="button" className="gv-talk-row" data-testid="talk-conversation" data-key={one.key} data-room={one.room} {...(one.about ? { "data-about": one.about } : {})} {...(one.unread > 0 ? { "data-unread": String(one.unread) } : {})} {...(status ? { "data-status": status } : {})} onClick={onChoose}>
       <Avatar context={context} person={one.last.author} name={mine ? nameOf(one.last, store) : who} {...(mine ? { mine } : {})} />
       <span style={{ display: "grid", minWidth: 0 }}>
         <span style={{ fontWeight: one.unread > 0 ? 700 : 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{recordName ?? one.title}</span>
         <span style={{ ...quiet, fontSize: SMALL, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", ...(one.unread > 0 ? { color: "var(--graview-ink)" } : {}) }}>
           {recordName ? `${one.title} · ` : ""}
-          {intent && intent !== "discussion" ? `${INTENT_LABELS[intent]} · ` : ""}
+          {status ? `${REQUEST_STATUS_LABELS[status]} · ` : intent && intent !== "discussion" ? `${INTENT_LABELS[intent]} · ` : ""}
           {who}: {excerpt(one.last.body, 100)}
         </span>
       </span>
@@ -437,7 +447,8 @@ function TalkComposer({ context, dock, rooms, chosen, here, field }: { readonly 
   const hint = useId();
   const whyId = useId();
   useGrows(field, text);
-  const visitor = isVisitorPrincipal(principal);
+  // A person on a link who is not a member is held to the visitors' limits only where the host supplied talk, as the store holds them.
+  const visitor = isVisitorPrincipal(principal) || (talksAsVisitor(principal) && talkOfSchema(store.schema) !== undefined);
   const editors = editorRolesOf(store.policy);
   const edits = editors === "*" || (principal.roles ?? []).some((role) => editors.includes(role));
   const acts = useMemo(() => store.permittedMutations(principal).map((act) => ({ name: act.name, title: act.title })), [store, principal]);

@@ -1,5 +1,19 @@
 # @graview/hub
 
+## 0.2.25
+
+### Patch Changes
+
+- 658e74e: The facts describe_universe asks each app for now stop on time, and come in a slim entry. Facts used to read their budget only between kinds and always read the first kind whole, and the label sketch hashed every label 64 times over, so one call on a large app could keep its room busy long past the caller's timeout. Now the budget is read inside a kind too, no kind is read past 2,000 records and a sketch takes at most 5,000 distinct labels, each hashed once (`FACTS_MOST`), and `more` says what was left: the kinds not looked through (`kinds`) and the kinds read only in part (`partly`), whose counts are still whole. `@graview/hub/runtime/facts` is the facts question alone (`answerFacts`, `sketchOf`, `sketchAgreement`), reaching none of find, route, may-run or linked; `@graview/hub/runtime/describe` is `describeUniverse` with the describe_universe tool's words (`DESCRIBE_UNIVERSE_TOOL`) and the tool itself (`describeUniverseTool`), reaching neither find nor route. A Cloud host's facts may say when the app was last used (`lastUsed`), and describe_universe says it with the app.
+  
+  Compatibility: additive. New entries `@graview/hub/runtime/facts` and `@graview/hub/runtime/describe`; new exports `answerFacts`, `FACTS_MOST`, `DESCRIBE_UNIVERSE_TOOL`, `describeUniverseTool` and the type `UniverseToolDefinition`; new optional fields `CloudFacts.lastUsed` and `More.partly`. A sketch is computed differently, so sketches from this version and an earlier one do not agree: a host whose apps answer facts on different versions sees no record overlap between them until both are on this one.
+- Updated dependencies [658e74e]
+- Updated dependencies [658e74e]
+- Updated dependencies [658e74e]
+  - @graview/core@0.2.25
+  - @graview/ship@0.2.25
+  - @graview/tools@0.2.25
+
 ## 0.2.24
 
 ### Patch Changes

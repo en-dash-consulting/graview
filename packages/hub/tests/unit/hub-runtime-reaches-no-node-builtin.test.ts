@@ -8,7 +8,9 @@ import { describe, expect, it } from "vitest";
  * and route's matching are the framework's on both hosts, and Graview Cloud
  * runs them in a Worker and an app room: nothing they reach may be a `node:`
  * builtin. And the in-app end is importable alone, so a room's bundle carries
- * what it runs and none of the fan-out, the merge or the cursor.
+ * what it runs and none of the fan-out, the merge or the cursor. The facts
+ * question and describe_universe each come alone too (Graview HQ
+ * feature:f-universe-facts-bounded-and-slim), reaching neither find nor route.
  */
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -27,8 +29,8 @@ function reached(entry: string): Map<string, string> {
 }
 
 describe.runIf(existsSync(resolve(dist, "index.js")))("hub/runtime", () => {
-  it("reaches no node builtin, from either entry", () => {
-    for (const entry of ["index.js", "in-app.js"]) {
+  it("reaches no node builtin, from any entry", () => {
+    for (const entry of ["index.js", "in-app.js", "facts.js", "describe-tool.js"]) {
       const offenders = [...reached(entry)].flatMap(([file, source]) => [...source.matchAll(/from\s+"(node:[^"]+)"/g)].map((m) => `${file.slice(dist.length + 1)} → ${m[1]}`));
       expect(offenders, entry).toEqual([]);
       for (const [file, source] of reached(entry)) expect(source.startsWith("#!"), file).toBe(false);
@@ -37,6 +39,23 @@ describe.runIf(existsSync(resolve(dist, "index.js")))("hub/runtime", () => {
 
   it("reaches none of the fan-out, the merge or the cursor from the in-app end", () => {
     const files = [...reached("in-app.js").keys()].map((file) => file.slice(dist.length + 1)).sort();
-    expect(files).toEqual(["hash.js", "in-app.js", "shape.js", "words.js"]);
+    expect(files).toEqual(["budget.js", "facts.js", "hash.js", "in-app.js", "shape.js", "words.js"]);
+  });
+
+  it("reaches only the facts question from the facts entry", () => {
+    const files = [...reached("facts.js").keys()].map((file) => file.slice(dist.length + 1)).sort();
+    expect(files).toEqual(["budget.js", "facts.js"]);
+  });
+
+  it("reaches neither find nor route, nor the in-app end, from the describe entry", () => {
+    const files = [...reached("describe-tool.js").keys()].map((file) => file.slice(dist.length + 1)).sort();
+    for (const file of ["find.js", "route.js", "words.js", "in-app.js", "tools.js"]) expect(files, file).not.toContain(file);
+    expect(files).toContain("describe.js");
+  });
+
+  it("names each new entry in the package's exports", () => {
+    const exported = (JSON.parse(readFileSync(resolve(here, "../../package.json"), "utf8")) as { exports: Record<string, { default: string }> }).exports;
+    expect(exported["./runtime/facts"]?.default).toBe("./dist/runtime/facts.js");
+    expect(exported["./runtime/describe"]?.default).toBe("./dist/runtime/describe-tool.js");
   });
 });

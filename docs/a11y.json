@@ -1,5 +1,5 @@
 {
-  "at": "2026-10-24T06:49:08.199Z",
+  "at": "2026-12-04T01:13:27.442Z",
   "tags": [
     "wcag2a",
     "wcag2aa",
@@ -25,8 +25,18 @@
       "rules": [],
       "ok": true
     },
+    "theDiscographysAlbumsKeepTheirLinksContrast": {
+      "scanned": [
+        "discography · /albums · desk · light",
+        "discography · /albums · desk · dark",
+        "discography · /albums · phone · light",
+        "discography · /albums · phone · dark"
+      ],
+      "low": [],
+      "ok": true
+    },
     "aFirstLookPassesAxeWithEachHintOpen": {
-      "hints": 16,
+      "hints": 24,
       "nodes": 0,
       "ok": true
     },
@@ -36,14 +46,16 @@
           "screen": "vendors · first look · scene",
           "anchors": [
             "faces",
-            "problems"
+            "problems",
+            "activity"
           ]
         },
         {
           "screen": "vendors · first look · pages",
           "anchors": [
             "faces",
-            "problems"
+            "problems",
+            "activity"
           ]
         }
       ],
@@ -58,7 +70,7 @@
       "ok": true
     },
     "aHintFitsAPhoneAtTheLargestText": {
-      "hints": 4,
+      "hints": 6,
       "over": [],
       "ok": true
     },
@@ -423,8 +435,8 @@
       "ok": true
     },
     "everyScreenWasScanned": {
-      "scanned": 92,
-      "expected": 92,
+      "scanned": 96,
+      "expected": 96,
       "ok": true
     },
     "noPageThrew": {
@@ -563,83 +575,83 @@
       "nodes": 0
     },
     {
-      "screen": "todo · /pages · desk · light",
+      "screen": "todo · /tasks · desk · light",
       "nodes": 0
     },
     {
-      "screen": "todo · /pages · desk · dark",
+      "screen": "todo · /tasks · desk · dark",
       "nodes": 0
     },
     {
-      "screen": "todo · /pages · phone · light",
+      "screen": "todo · /tasks · phone · light",
       "nodes": 0
     },
     {
-      "screen": "todo · /pages · phone · dark",
+      "screen": "todo · /tasks · phone · dark",
       "nodes": 0
     },
     {
-      "screen": "todo · /pages/tasks · desk · light",
+      "screen": "todo · /tasks/t-deposit · desk · light",
       "nodes": 0
     },
     {
-      "screen": "todo · /pages/tasks · desk · dark",
+      "screen": "todo · /tasks/t-deposit · desk · dark",
       "nodes": 0
     },
     {
-      "screen": "todo · /pages/tasks · phone · light",
+      "screen": "todo · /tasks/t-deposit · phone · light",
       "nodes": 0
     },
     {
-      "screen": "todo · /pages/tasks · phone · dark",
+      "screen": "todo · /tasks/t-deposit · phone · dark",
       "nodes": 0
     },
     {
-      "screen": "todo · /pages/tasks/t-deposit · desk · light",
+      "screen": "todo · /problems · desk · light",
       "nodes": 0
     },
     {
-      "screen": "todo · /pages/tasks/t-deposit · desk · dark",
+      "screen": "todo · /problems · desk · dark",
       "nodes": 0
     },
     {
-      "screen": "todo · /pages/tasks/t-deposit · phone · light",
+      "screen": "todo · /problems · phone · light",
       "nodes": 0
     },
     {
-      "screen": "todo · /pages/tasks/t-deposit · phone · dark",
+      "screen": "todo · /problems · phone · dark",
       "nodes": 0
     },
     {
-      "screen": "todo · /pages/problems · desk · light",
+      "screen": "todo · /search?q=the · desk · light",
       "nodes": 0
     },
     {
-      "screen": "todo · /pages/problems · desk · dark",
+      "screen": "todo · /search?q=the · desk · dark",
       "nodes": 0
     },
     {
-      "screen": "todo · /pages/problems · phone · light",
+      "screen": "todo · /search?q=the · phone · light",
       "nodes": 0
     },
     {
-      "screen": "todo · /pages/problems · phone · dark",
+      "screen": "todo · /search?q=the · phone · dark",
       "nodes": 0
     },
     {
-      "screen": "todo · /pages/search?q=the · desk · light",
+      "screen": "todo · /scene/ · desk · light",
       "nodes": 0
     },
     {
-      "screen": "todo · /pages/search?q=the · desk · dark",
+      "screen": "todo · /scene/ · desk · dark",
       "nodes": 0
     },
     {
-      "screen": "todo · /pages/search?q=the · phone · light",
+      "screen": "todo · /scene/ · phone · light",
       "nodes": 0
     },
     {
-      "screen": "todo · /pages/search?q=the · phone · dark",
+      "screen": "todo · /scene/ · phone · dark",
       "nodes": 0
     },
     {
@@ -659,19 +671,19 @@
       "nodes": 0
     },
     {
-      "screen": "seedbed · /pages · desk · light",
+      "screen": "seedbed · /scene/ · desk · light",
       "nodes": 0
     },
     {
-      "screen": "seedbed · /pages · desk · dark",
+      "screen": "seedbed · /scene/ · desk · dark",
       "nodes": 0
     },
     {
-      "screen": "seedbed · /pages · phone · light",
+      "screen": "seedbed · /scene/ · phone · light",
       "nodes": 0
     },
     {
-      "screen": "seedbed · /pages · phone · dark",
+      "screen": "seedbed · /scene/ · phone · dark",
       "nodes": 0
     },
     {
@@ -691,19 +703,19 @@
       "nodes": 0
     },
     {
-      "screen": "rota · /pages · desk · light",
+      "screen": "rota · /scene/ · desk · light",
       "nodes": 0
     },
     {
-      "screen": "rota · /pages · desk · dark",
+      "screen": "rota · /scene/ · desk · dark",
       "nodes": 0
     },
     {
-      "screen": "rota · /pages · phone · light",
+      "screen": "rota · /scene/ · phone · light",
       "nodes": 0
     },
     {
-      "screen": "rota · /pages · phone · dark",
+      "screen": "rota · /scene/ · phone · dark",
       "nodes": 0
     },
     {
@@ -723,19 +735,35 @@
       "nodes": 0
     },
     {
-      "screen": "discography · /pages · desk · light",
+      "screen": "discography · /albums · desk · light",
       "nodes": 0
     },
     {
-      "screen": "discography · /pages · desk · dark",
+      "screen": "discography · /albums · desk · dark",
       "nodes": 0
     },
     {
-      "screen": "discography · /pages · phone · light",
+      "screen": "discography · /albums · phone · light",
       "nodes": 0
     },
     {
-      "screen": "discography · /pages · phone · dark",
+      "screen": "discography · /albums · phone · dark",
+      "nodes": 0
+    },
+    {
+      "screen": "discography · /scene/ · desk · light",
+      "nodes": 0
+    },
+    {
+      "screen": "discography · /scene/ · desk · dark",
+      "nodes": 0
+    },
+    {
+      "screen": "discography · /scene/ · phone · light",
+      "nodes": 0
+    },
+    {
+      "screen": "discography · /scene/ · phone · dark",
       "nodes": 0
     },
     {
@@ -822,6 +850,14 @@
         "title": "Whether all is in order"
       },
       {
+        "screen": "vendors · first look · scene · desk · light",
+        "anchor": "activity",
+        "covers": false,
+        "fits": true,
+        "keyboardOn": true,
+        "title": "Inbox"
+      },
+      {
         "screen": "vendors · first look · scene · desk · dark",
         "anchor": "faces",
         "covers": false,
@@ -836,6 +872,14 @@
         "fits": true,
         "keyboardOn": true,
         "title": "Whether all is in order"
+      },
+      {
+        "screen": "vendors · first look · scene · desk · dark",
+        "anchor": "activity",
+        "covers": false,
+        "fits": true,
+        "keyboardOn": true,
+        "title": "Inbox"
       },
       {
         "screen": "vendors · first look · scene · phone · light",
@@ -854,6 +898,14 @@
         "title": "Whether all is in order"
       },
       {
+        "screen": "vendors · first look · scene · phone · light",
+        "anchor": "activity",
+        "covers": false,
+        "fits": true,
+        "keyboardOn": true,
+        "title": "Inbox"
+      },
+      {
         "screen": "vendors · first look · scene · phone · dark",
         "anchor": "faces",
         "covers": false,
@@ -868,6 +920,14 @@
         "fits": true,
         "keyboardOn": true,
         "title": "Whether all is in order"
+      },
+      {
+        "screen": "vendors · first look · scene · phone · dark",
+        "anchor": "activity",
+        "covers": false,
+        "fits": true,
+        "keyboardOn": true,
+        "title": "Inbox"
       },
       {
         "screen": "vendors · first look · pages · desk · light",
@@ -886,6 +946,14 @@
         "title": "Whether all is in order"
       },
       {
+        "screen": "vendors · first look · pages · desk · light",
+        "anchor": "activity",
+        "covers": false,
+        "fits": true,
+        "keyboardOn": true,
+        "title": "Inbox"
+      },
+      {
         "screen": "vendors · first look · pages · desk · dark",
         "anchor": "faces",
         "covers": false,
@@ -900,6 +968,14 @@
         "fits": true,
         "keyboardOn": true,
         "title": "Whether all is in order"
+      },
+      {
+        "screen": "vendors · first look · pages · desk · dark",
+        "anchor": "activity",
+        "covers": false,
+        "fits": true,
+        "keyboardOn": true,
+        "title": "Inbox"
       },
       {
         "screen": "vendors · first look · pages · phone · light",
@@ -918,6 +994,14 @@
         "title": "Whether all is in order"
       },
       {
+        "screen": "vendors · first look · pages · phone · light",
+        "anchor": "activity",
+        "covers": false,
+        "fits": true,
+        "keyboardOn": true,
+        "title": "Inbox"
+      },
+      {
         "screen": "vendors · first look · pages · phone · dark",
         "anchor": "faces",
         "covers": false,
@@ -932,6 +1016,14 @@
         "fits": true,
         "keyboardOn": true,
         "title": "Whether all is in order"
+      },
+      {
+        "screen": "vendors · first look · pages · phone · dark",
+        "anchor": "activity",
+        "covers": false,
+        "fits": true,
+        "keyboardOn": true,
+        "title": "Inbox"
       }
     ],
     "largeText": [
@@ -952,6 +1044,14 @@
         "title": "Whether all is in order"
       },
       {
+        "screen": "vendors · first look · scene · phone · largest text",
+        "anchor": "activity",
+        "covers": false,
+        "fits": true,
+        "keyboardOn": true,
+        "title": "Inbox"
+      },
+      {
         "screen": "vendors · first look · pages · phone · largest text",
         "anchor": "faces",
         "covers": false,
@@ -966,6 +1066,14 @@
         "fits": true,
         "keyboardOn": true,
         "title": "Whether all is in order"
+      },
+      {
+        "screen": "vendors · first look · pages · phone · largest text",
+        "anchor": "activity",
+        "covers": false,
+        "fits": true,
+        "keyboardOn": true,
+        "title": "Inbox"
       }
     ]
   },
@@ -1000,7 +1108,7 @@
           "at": "[data-key=\"threat:phishing\"]",
           "key": "threat:phishing",
           "says": "A link holds a <button> a person presses on its own: a screen reader reads the link as one thing and never reaches what is inside.",
-          "fix": "Leave the card plain and put an <a data-record> on its heading, or draw the card as an <li> (it keeps its own meaning).",
+          "fix": "Put an <a> to the card's own record or place on its heading: the card is then a bigger target for a pointer, and the <a> the keyboard's way in.",
           "automatic": false
         },
         {
@@ -1010,7 +1118,7 @@
           "at": "[data-key=\"threat:vpn\"]",
           "key": "threat:vpn",
           "says": "A link holds a <button> a person presses on its own: a screen reader reads the link as one thing and never reaches what is inside.",
-          "fix": "Leave the card plain and put an <a data-record> on its heading, or draw the card as an <li> (it keeps its own meaning).",
+          "fix": "Put an <a> to the card's own record or place on its heading: the card is then a bigger target for a pointer, and the <a> the keyboard's way in.",
           "automatic": false
         }
       ],
@@ -1052,7 +1160,7 @@
           "at": "[data-key=\"threat:phishing\"]",
           "key": "threat:phishing",
           "says": "A link holds a <button> a person presses on its own: a screen reader reads the link as one thing and never reaches what is inside.",
-          "fix": "Leave the card plain and put an <a data-record> on its heading, or draw the card as an <li> (it keeps its own meaning).",
+          "fix": "Put an <a> to the card's own record or place on its heading: the card is then a bigger target for a pointer, and the <a> the keyboard's way in.",
           "automatic": false
         },
         {
@@ -1062,7 +1170,7 @@
           "at": "[data-key=\"threat:vpn\"]",
           "key": "threat:vpn",
           "says": "A link holds a <button> a person presses on its own: a screen reader reads the link as one thing and never reaches what is inside.",
-          "fix": "Leave the card plain and put an <a data-record> on its heading, or draw the card as an <li> (it keeps its own meaning).",
+          "fix": "Put an <a> to the card's own record or place on its heading: the card is then a bigger target for a pointer, and the <a> the keyboard's way in.",
           "automatic": false
         }
       ],
@@ -1104,7 +1212,7 @@
           "at": "[data-key=\"threat:phishing\"]",
           "key": "threat:phishing",
           "says": "A link holds a <button> a person presses on its own: a screen reader reads the link as one thing and never reaches what is inside.",
-          "fix": "Leave the card plain and put an <a data-record> on its heading, or draw the card as an <li> (it keeps its own meaning).",
+          "fix": "Put an <a> to the card's own record or place on its heading: the card is then a bigger target for a pointer, and the <a> the keyboard's way in.",
           "automatic": false
         },
         {
@@ -1114,7 +1222,7 @@
           "at": "[data-key=\"threat:vpn\"]",
           "key": "threat:vpn",
           "says": "A link holds a <button> a person presses on its own: a screen reader reads the link as one thing and never reaches what is inside.",
-          "fix": "Leave the card plain and put an <a data-record> on its heading, or draw the card as an <li> (it keeps its own meaning).",
+          "fix": "Put an <a> to the card's own record or place on its heading: the card is then a bigger target for a pointer, and the <a> the keyboard's way in.",
           "automatic": false
         }
       ],
@@ -1156,7 +1264,7 @@
           "at": "[data-key=\"threat:phishing\"]",
           "key": "threat:phishing",
           "says": "A link holds a <button> a person presses on its own: a screen reader reads the link as one thing and never reaches what is inside.",
-          "fix": "Leave the card plain and put an <a data-record> on its heading, or draw the card as an <li> (it keeps its own meaning).",
+          "fix": "Put an <a> to the card's own record or place on its heading: the card is then a bigger target for a pointer, and the <a> the keyboard's way in.",
           "automatic": false
         },
         {
@@ -1166,7 +1274,7 @@
           "at": "[data-key=\"threat:vpn\"]",
           "key": "threat:vpn",
           "says": "A link holds a <button> a person presses on its own: a screen reader reads the link as one thing and never reaches what is inside.",
-          "fix": "Leave the card plain and put an <a data-record> on its heading, or draw the card as an <li> (it keeps its own meaning).",
+          "fix": "Put an <a> to the card's own record or place on its heading: the card is then a bigger target for a pointer, and the <a> the keyboard's way in.",
           "automatic": false
         }
       ],
@@ -1341,5 +1449,114 @@
       "html": "<button class=\"more\" data-more=\"threat:vpn\" type=\"button\">More</button>"
     }
   ],
-  "passed": true
+  "passed": true,
+  "timing": {
+    "wall": 242,
+    "cpu": 72.5,
+    "serverStartup": 3663,
+    "servers": [
+      {
+        "name": "todo",
+        "port": 5193,
+        "ms": 414,
+        "borrowed": false
+      },
+      {
+        "name": "seedbed",
+        "port": 5194,
+        "ms": 697,
+        "borrowed": false
+      },
+      {
+        "name": "rota",
+        "port": 5195,
+        "ms": 883,
+        "borrowed": false
+      },
+      {
+        "name": "discography",
+        "port": 5197,
+        "ms": 840,
+        "borrowed": false
+      },
+      {
+        "name": "launcher",
+        "port": 5199,
+        "ms": 829,
+        "borrowed": false
+      }
+    ],
+    "beforeFirstBrowser": 5207,
+    "browsers": 1,
+    "browserLaunch": 83,
+    "fixedWaits": 9400,
+    "fixedWaitCount": 50,
+    "fixedWaitSites": [
+      {
+        "at": "verify-a11y.mjs:531",
+        "ms": 4800,
+        "count": 24
+      },
+      {
+        "at": "verify-a11y.mjs:307",
+        "ms": 1800,
+        "count": 12
+      },
+      {
+        "at": "verify-a11y.mjs:589",
+        "ms": 1200,
+        "count": 6
+      },
+      {
+        "at": "verify-a11y.mjs:356",
+        "ms": 800,
+        "count": 4
+      },
+      {
+        "at": "verify-a11y.mjs:367",
+        "ms": 800,
+        "count": 4
+      }
+    ],
+    "settledWaits": 37330,
+    "settledWaitCount": 130,
+    "settledWaitSites": [
+      {
+        "at": "verify-a11y.mjs:265",
+        "ms": 28014,
+        "count": 100
+      },
+      {
+        "at": "verify-a11y.mjs:419",
+        "ms": 2473,
+        "count": 12
+      },
+      {
+        "at": "verify-a11y.mjs:360",
+        "ms": 2006,
+        "count": 4
+      },
+      {
+        "at": "verify-a11y.mjs:382",
+        "ms": 2005,
+        "count": 4
+      },
+      {
+        "at": "verify-a11y.mjs:371",
+        "ms": 1204,
+        "count": 4
+      },
+      {
+        "at": "verify-a11y.mjs:363",
+        "ms": 1025,
+        "count": 4
+      },
+      {
+        "at": "verify-a11y.mjs:597",
+        "ms": 603,
+        "count": 2
+      }
+    ],
+    "worker": 0
+  }
 }

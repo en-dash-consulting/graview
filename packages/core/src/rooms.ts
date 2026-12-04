@@ -20,9 +20,10 @@
  * supplies with one switch (`talk`, `STANDARD_ROOMS`, `talkRooms`; `withTalk` is on `@graview/core`), what each
  * message is (`INTENTS`, `INTENT_LABELS`, `guessIntent`, `intentFor`) and
  * what a message or a thread touched (`touchpointsOf`, `threadTouchpoints`,
- * `threadsTouching`).
+ * `threadsTouching`); where a request to the owners stands and what its host
+ * held back there (`SET_REQUEST_STATUS`, `REQUEST_STATUSES`, `HIDE_MESSAGE`).
  */
-export { ANY_RECORD, INTENT_LABELS, INTENTS, isIntent, SET_MESSAGE_INTENT } from "./rooms/shape.js";
+export { ANY_RECORD, HIDE_MESSAGE, INTENT_LABELS, INTENTS, isIntent, REQUEST_STATUS_LABELS, REQUEST_STATUSES, SET_MESSAGE_INTENT, SET_REQUEST_STATUS, type RequestStatus } from "./rooms/shape.js";
 export type { Intent } from "./rooms/shape.js";
 export { guessIntent, intentFor } from "./rooms/intent.js";
 export type { IntentContext, IntentGuesser } from "./rooms/intent.js";
@@ -37,7 +38,7 @@ export { EDIT_MESSAGE, LONGEST_MESSAGE, LONGEST_ROOM_TITLE, MESSAGE_KIND, MOST_R
 export type { AppRooms, MessageRecord, RoomDeclaration } from "./rooms/shape.js";
 export { isKeptTalk, keptTalkIn, KEPT_TALK_TAKEN } from "./rooms/held.js";
 export { aiRoomActs, foldedAppOfSchema, foldRooms, editorRolesOf, frameworkRoomSights, isPlaceless, messageKind, roomActs, roomSights, isRoomsOwn, roomsFolded, roomsPolicy, ROOMS_GRANT, SIGN_IN_TO_ASK, unfoldedApp, withoutTalk, withRooms, mentionsOnIn } from "./rooms/kind.js";
-export { allMessages, appRooms, askerSeenAs, conversationsOf, hasRooms, isVisitorPrincipal, mayEdit, mayPostIn, mayReadToOwners, talkSeenBy, mayReadAiTurn, mayReadRoom, mayRemove, mentionablesOf, mentionsIn, messagesIn, readUpToOf, roomsOf, roomWords, talkAbout, threadKey, threadOf, threadRootOf, talkSeatOf, threadsIn, threadsOf, unreadFor } from "./rooms/read.js";
+export { allMessages, appRooms, askerSeenAs, conversationsOf, hasRooms, isVisitorPrincipal, mayEdit, mayPostIn, mayReadToOwners, talkSeenBy, talksAsVisitor, mayReadAiTurn, mayReadRoom, mayRemove, mentionablesOf, mentionsIn, messagesIn, readUpToOf, roomsOf, roomWords, talkAbout, threadKey, threadOf, threadRootOf, talkSeatOf, threadsIn, threadsOf, unreadFor } from "./rooms/read.js";
 export type { Conversation, ConversationsOptions, Mentionable, MessageThread, ReadUpTo, ResolvedRoom, TalkSeat, Unread } from "./rooms/read.js";
 export { appRoomFindings, documentRoomFindings, roomFindings, roomWorldOfApp } from "./rooms/findings.js";
 export type { RoomActsOptions } from "./rooms/kind.js";

@@ -22,6 +22,7 @@ import { ROVING_ITEM, useRoving } from "@graview/primitives";
 import type { Affordance, AffordanceSet } from "@graview/tools";
 import { useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useParams } from "@graview/pages";
+import { PAPER } from "../domain/brand.js";
 import type { DiscographySchema } from "../domain/schema.js";
 
 type S = DiscographySchema;
@@ -34,7 +35,7 @@ type Named = { id: string; kind: string; label: string } & Record<string, unknow
  * about what can be done still comes from the derivation.
  */
 const CSS = `
-.ln { --ln-paper: color-mix(in srgb, var(--graview-ground) 88%, #d9c9a3 12%); --ln-line: var(--graview-edge); min-height: 100vh; background: var(--ln-paper); color: var(--graview-ink); font-family: var(--graview-font-body, system-ui); font-size: 1rem; line-height: 1.55; }
+.ln { --ln-paper: color-mix(in srgb, var(--graview-ground) ${Math.round(100 - PAPER.share * 100)}%, ${PAPER.tint} ${Math.round(PAPER.share * 100)}%); --ln-line: var(--graview-edge); min-height: 100vh; background: var(--ln-paper); color: var(--graview-ink); font-family: var(--graview-font-body, system-ui); font-size: 1rem; line-height: 1.55; }
 .ln-top { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.25rem; padding: 0.75rem 1rem; border-bottom: 1px solid var(--ln-line); }
 .ln-mark { font-family: Georgia, "Times New Roman", serif; font-size: 1.375rem; font-weight: 600; color: inherit; text-decoration: none; min-height: 24px; display: inline-flex; align-items: center; }
 .ln-nav { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; min-width: 0; }

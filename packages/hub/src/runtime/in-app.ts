@@ -5,15 +5,17 @@ import { readLinkedRecord } from "@graview/core/linked";
 import { conditionWords, fold, fragmentOf, search } from "@graview/core/search";
 import { mayRunEach, type MayRunAsk } from "@graview/core/seat";
 import { actsOf, routable, shapeOf, shapeSeenBy, type ActSummary, type AppShape, type KindSummary } from "./shape.js";
-import { shortHash } from "./hash.js";
-import type { AppAnswerTo, AppCloud, AppFacts, AppFound, AppMayRun, AppQuestion, AppRouteCandidates, FoundSummary, InAppHit, LinkedAnswer, More, QuestionBudget, RouteAct } from "./types.js";
+import { held, seenKinds, Spent, stopped, viewOf } from "./budget.js";
+import { factsOf, type FactsOptions } from "./facts.js";
+import type { AppAnswerTo, AppCloud, AppFound, AppMayRun, AppQuestion, AppRouteCandidates, FoundSummary, InAppHit, LinkedAnswer, More, QuestionBudget, RouteAct } from "./types.js";
 import { dayNamed, dayOfValue, labelLine, MOST_TRIED, namingWords, RECORD_FLOOR, scoreAct, scoreRecord, wordsOf, workOf } from "./words.js";
 
 /*
  * THE IN-APP END (Graview HQ feature:f-universe-catalog-and-find): one
  * question answered as one seat, where the store is: a local `serve`, the
  * hub's own process, a Cloud app room. It imports none of the fan-out, the
- * merge or the cursor, so a room carries only this.
+ * merge or the cursor, so a room carries only this. A room that answers
+ * only facts imports `./facts.js` (`@graview/hub/runtime/facts`) alone.
  *
  * EVERYTHING IT SAYS IS READ THROUGH THE SEAT'S VIEW (`store.seenBy`), or
  * through core's search as that seat: no id, label, count, sketch, linked
@@ -25,39 +27,12 @@ import { dayNamed, dayOfValue, labelLine, MOST_TRIED, namingWords, RECORD_FLOOR,
  * and `more`, so an app room never holds its writes for a long answer.
  */
 
-export interface InAppOptions {
+export interface InAppOptions extends FactsOptions {
   /** The app's today, YYYY-MM-DD; its own clock's when unsaid. */
   readonly today?: string;
-  /** Whether the store is the app's live one or only its seed. */
-  readonly store?: "live" | "seed-only";
-  /** The clock a budget is kept by; `Date.now` when unsaid. */
-  readonly now?: () => number;
 }
 
 type Node = { readonly id: string; readonly kind: string } & Record<string, unknown>;
-
-/** A budget kept as work is done: records looked at, and time. */
-class Spent {
-  private readonly started: number;
-  looked = 0;
-  constructor(
-    private readonly budget: QuestionBudget,
-    private readonly now: () => number,
-  ) {
-    this.started = now();
-  }
-  get over(): boolean {
-    return (this.budget.records !== undefined && this.looked >= this.budget.records) || (this.budget.ms !== undefined && this.now() - this.started >= this.budget.ms);
-  }
-  /** Whether `count` more records fit, with at least one step always taken. */
-  fits(count: number, first: boolean): boolean {
-    if (first) return true;
-    if (this.budget.records !== undefined && this.looked + count > this.budget.records) return false;
-    return this.budget.ms === undefined || this.now() - this.started < this.budget.ms;
-  }
-}
-
-const stopped = (kinds: readonly string[], noun: string): More => ({ kinds, said: `Stopped at its budget with ${kinds.length} ${kinds.length === 1 ? "kind" : "kinds"} of ${noun} not looked through.` });
 
 const everyAct = new WeakMap<object, readonly ActSummary[]>();
 /** Every act the app has, uncut: a shape keeps 120, and the rest are found here, when the app is opened. */
@@ -74,16 +49,6 @@ const shapeHeld = (app: GraviewApp): AppShape => {
   return shape;
 };
 
-/** The kinds this seat sees at all: the app's kinds its policy keeps none of, in declaration order. */
-function seenKinds(store: Store<AnySchema>, principal: Principal): string[] {
-  const kept = store.kindsKeptFrom(principal);
-  const off = store.modules.disabledKinds;
-  return (store.schema.kinds as readonly string[]).filter((kind) => !kept.has(kind) && !off.has(kind));
-}
-
-/** A seat's view of the store: the whole store for the system seat. */
-const viewOf = (store: Store<AnySchema>, principal: Principal): Store<AnySchema> => (principal.kind === "system" && !principal.onBehalfOf ? store : store.seenBy(principal));
-
 /**
  * ONE QUESTION, ANSWERED AS `principal` OVER `store`: its sights, its policy
  * and its rooms' read rules, as every other read of the app is. Pure and
@@ -96,7 +61,7 @@ export function answerInApp<Q extends AppQuestion>(store: Store<AnySchema>, app:
   const today = options.today ?? isoToday(app.brand?.timeZone);
   switch (question.q) {
     case "facts":
-      return facts(store, principal, spent, options) as AppAnswerTo<Q>;
+      return factsOf(store, principal, spent, options) as AppAnswerTo<Q>;
     case "find":
       return find(store, principal, question, spent, today) as AppAnswerTo<Q>;
     case "route":
@@ -112,95 +77,8 @@ export function answerInApp<Q extends AppQuestion>(store: Store<AnySchema>, app:
   }
 }
 
-/** The most one question may ask of an app, whatever its sender says: the far end holds itself to these. */
-export const MOST = { ms: 10_000, records: 500_000, limit: 200, most: 10_000 } as const;
-const bounded = (value: unknown, most: number, otherwise: number): number => (typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.min(value, most) : otherwise);
-
-/** A question held to `MOST`: its budget, its limit and its most, as a sender may not widen them. */
-function held<Q extends AppQuestion>(question: Q): Q {
-  if (typeof question !== "object" || question === null) throw new Error("A question is an object with a `q`.");
-  const budget = (question.budget ?? {}) as QuestionBudget;
-  const out: Record<string, unknown> = { ...question, budget: { ms: bounded(budget.ms, MOST.ms, MOST.ms), records: bounded(budget.records, MOST.records, MOST.records) } };
-  if ("limit" in question) out["limit"] = bounded(question.limit, MOST.limit, 25);
-  if ("most" in question) out["most"] = bounded(question.most, MOST.most, 3);
-  if ("kinds" in question && question.kinds !== undefined && !(Array.isArray(question.kinds) && question.kinds.every((k) => typeof k === "string"))) throw new Error("A question's kinds are names.");
-  return out as Q;
-}
-
-/* ── facts ────────────────────────────────────────────────────────────── */
-
-const SKETCH = 64;
-const sketchSeeds = Array.from({ length: SKETCH }, (_, i) => `${i}:`);
-
-/** MinHash over a set of labels, folded: two sets' agreement estimates how many labels they share. */
-export function sketchOf(labels: Iterable<string>): number[] {
-  const out = Array.from({ length: SKETCH }, () => 0xffffffff);
-  for (const label of labels) {
-    const folded = fold(label).trim();
-    if (!folded) continue;
-    for (let i = 0; i < SKETCH; i++) {
-      const hash = parseInt(shortHash(sketchSeeds[i] + folded), 16);
-      if (hash < out[i]!) out[i] = hash;
-    }
-  }
-  return out;
-}
-
-/** The share of two sketches that agree: about the Jaccard of their label sets. */
-export function sketchAgreement(a: readonly number[], b: readonly number[]): number {
-  if (a.length !== b.length || a.length === 0) return 0;
-  let same = 0;
-  for (let i = 0; i < a.length; i++) if (a[i] === b[i] && a[i] !== 0xffffffff) same++;
-  return same / a.length;
-}
-
-function facts(store: Store<AnySchema>, principal: Principal, spent: Spent, options: InAppOptions): AppFacts {
-  const view = viewOf(store, principal);
-  const kinds = seenKinds(store, principal);
-  const counts: Record<string, number> = {};
-  const labels: string[] = [];
-  let records = 0;
-  let alone = 0;
-  const left: string[] = [];
-  kinds.forEach((kind, at) => {
-    const nodes = view.graph.nodesOfKind(kind as never) as unknown as Node[];
-    if (left.length > 0 || !spent.fits(nodes.length, at === 0)) {
-      left.push(kind);
-      return;
-    }
-    spent.looked += nodes.length;
-    counts[kind] = nodes.length;
-    const definition = view.schema.tryDefinition(kind);
-    for (const node of nodes) {
-      records++;
-      labels.push(labelOf(definition, node));
-      if (view.graph.neighbors(node.id).length === 0) alone++;
-    }
-  });
-  // What changed last, of what this seat is told: its own log, newest first, as far back as one window.
-  const changedByKind: Record<string, string> = {};
-  let changed: string | undefined;
-  const ops = view.log.all();
-  for (let i = ops.length - 1, n = 0; i >= 0 && n < 512; i--, n++) {
-    const op = ops[i]!;
-    if ((op as { withheld?: boolean }).withheld) continue;
-    changed ??= op.at;
-    for (const id of op.writes) {
-      const kind = (view.graph.getNode(id) as Node | undefined)?.kind;
-      if (kind && kind in counts && !(kind in changedByKind)) changedByKind[kind] = op.at;
-    }
-  }
-  return {
-    seen: kinds,
-    counts,
-    ...(changed ? { changed } : {}),
-    changedByKind,
-    unlinked: records === 0 ? 0 : Math.round((alone / records) * 100) / 100,
-    store: options.store ?? "live",
-    sketch: sketchOf(labels),
-    ...(left.length > 0 ? { more: stopped(left, "records") } : {}),
-  };
-}
+export { MOST } from "./budget.js";
+export { sketchAgreement, sketchOf, type FactsOptions } from "./facts.js";
 
 /* ── find ─────────────────────────────────────────────────────────────── */
 

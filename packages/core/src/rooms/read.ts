@@ -3,7 +3,7 @@ import { labelOf } from "../schema/define-node.js";
 import type { AnySchema } from "../schema/schema.js";
 import { unfoldedApp } from "./kind.js";
 import type { Principal } from "../permissions/types.js";
-import { visitorAskerOf } from "../permissions/policy.js";
+import { isLinkVisitor, visitorAskerOf } from "../permissions/policy.js";
 import type { TalkSettings } from "./talk-shape.js";
 import { isFrameworkRoom, MESSAGE_KIND, roomKey, type AppRooms, type MessageRecord, type RoomDeclaration } from "./shape.js";
 
@@ -56,14 +56,19 @@ export function mayPostIn(room: RoomDeclaration, roles: readonly string[] | unde
 export const isVisitorPrincipal = (seat: Principal | undefined): boolean =>
   seat !== undefined && (seat.kind === "visitor" || seat.shared === true || seat.onBehalfOf?.kind === "visitor" || seat.onBehalfOf?.shared === true);
 
+/** Whether Talk holds a seat to its visitor limits (`talk.visitors`): a visitor (`isVisitorPrincipal`), or a person on a link who is not a member (`Principal.linkVisitor`). */
+export const talksAsVisitor = (seat: Principal | undefined): boolean => isVisitorPrincipal(seat) || isLinkVisitor(seat);
+
 /**
  * Whether a reader is shown a message of a room to the owners (`to:
  * "owners"`): whoever began its conversation, or one of the app's editors
  * (`editorRolesOf`). Its store's sight says it again; this holds the same on
  * a page handed the whole graph. A message of any other room is shown.
  */
-export function mayReadToOwners(room: RoomDeclaration | undefined, message: Pick<MessageRecord, "asker">, reader: TalkSeat | Principal, editors: readonly string[] | "*"): boolean {
+export function mayReadToOwners(room: RoomDeclaration | undefined, message: Pick<MessageRecord, "asker" | "hidden">, reader: TalkSeat | Principal, editors: readonly string[] | "*"): boolean {
   if (room?.to !== "owners") return true;
+  // Held back by its host (`hide-message`): shown to nobody, whoever began it and the owners alike.
+  if (message.hidden === true) return false;
   const seat = seatOf(reader);
   const asker = askerSeenAs(seat);
   if (asker !== undefined && message.asker === asker) return true;

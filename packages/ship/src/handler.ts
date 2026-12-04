@@ -519,7 +519,7 @@ export function seatFromHeaders(request: Request, { system = false }: { readonly
   // A visitor's seat, and the one visitor behind it: what keeps each visitor's own as their own.
   const visitorOf = (name: string) => {
     const [flags = "", key] = header(name)?.split(":") ?? [];
-    return { ...(flags.includes("s") ? { shared: true as const } : {}), ...(key ? { visitorKey: decodeURIComponent(key) } : {}) };
+    return { ...(flags.includes("s") ? { shared: true as const } : {}), ...(flags.includes("l") ? { linkVisitor: true as const } : {}), ...(key ? { visitorKey: decodeURIComponent(key) } : {}) };
   };
   const forKind = header(SEAT_HEADERS.forVisitor)?.split(":")[0]?.includes("v") ? ("visitor" as const) : ("human" as const);
   const profile = (id: string, name: string) => {

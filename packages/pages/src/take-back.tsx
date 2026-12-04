@@ -1,4 +1,4 @@
-import { layer, type AnySchema, type Store } from "@graview/core";
+import { isRoomAct, layer, type AnySchema, type Store } from "@graview/core";
 import { FOOT_MOVED, freshChangeOf, lastChangeOf, placeAtTheFoot, takeBackLast, takeBackWords, WAY_BACK_MS } from "@graview/primitives/pages";
 import { inTopLayer } from "@graview/react/provider";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
@@ -30,11 +30,16 @@ function landOnThePage(face: Element | null) {
  * A MESSAGE SENT IS NO CHANGE TO OFFER BACK (Graview HQ
  * feature:f-room-page-looks-like-chat): in a conversation every Enter would
  * float "Take back" over the field. What was said is taken back where it
- * stands, from its own menu; ⌘Z still takes it back.
+ * stands, from its own menu; ⌘Z still takes it back. A post is told by the
+ * act, never its name (feature:f-message-acts-judged-by-the-act): an app's
+ * own `message` kind's post-message is offered back like any other act.
  */
-function onlySaid<S extends AnySchema>(store: Store<S>, batch: string): boolean {
+export function onlySaid<S extends AnySchema>(store: Store<S>, batch: string): boolean {
   const ops = store.batches().find((one) => one.id === batch)?.ops ?? [];
-  return ops.length > 0 && ops.every((op) => op.mutation?.name === "post-message");
+  return ops.length > 0 && ops.every((op) => {
+    const act = op.mutation?.name === "post-message" ? store.declaredAct(op.mutation.name) : undefined;
+    return act !== undefined && isRoomAct(act);
+  });
 }
 
 /** An offer that came with an act: the batch it takes back, the page it came on, and when. */

@@ -34,7 +34,8 @@ export const SEAT_HEADERS = {
   via: "x-graview-via",
   /**
    * A visitor's seat: `<flags>:<key>`, the flags `s` for a seat no one
-   * person holds (`Principal.shared`) and `v` for a `visitor`, the key the
+   * person holds (`Principal.shared`), `v` for a `visitor` and `l` for a
+   * person on a link who is not a member (`Principal.linkVisitor`), the key the
    * one visitor behind it (`Principal.visitorKey`, URI-encoded); and the
    * same for the person an agent acts for. Believed exactly when the seat
    * is, so a remote store keeps each visitor's own as a store on the page

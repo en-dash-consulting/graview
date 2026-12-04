@@ -1,0 +1,6 @@
+{
+  "budget": "the guest host, before a worker is drawn",
+  "minified": 100,
+  "gzipped": 40,
+  "note": "Raised with the 0.2.25 batch together (2026-12-04): a worker view too large to draw in full keeping what fits with a notice above it (#778), and the host's room acts the guest host shares (#783, #781). 40 / 3 B over, measured against main; held to 100 / 40. Measured at 52,891 / 23,639 B against 52,851 / 23,636 B."
+}

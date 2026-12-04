@@ -1,5 +1,5 @@
 import { fileSrc, isFileValue, isImage, labelOf, localeFor, momentAsRead, safeFileHref, timeAsRead, timeZoneFor, weekdayAsRead, type AnySchema, type MessageRecord, type Store } from "@graview/core";
-import { mayEdit, mayRemove, mentionsIn, talkSeatOf, LONGEST_MESSAGE, type Mentionable, type ResolvedRoom } from "@graview/core/rooms";
+import { mayEdit, mayRemove, mentionsIn, talkSeatOf, LONGEST_MESSAGE, REQUEST_STATUS_LABELS, type Mentionable, type ResolvedRoom } from "@graview/core/rooms";
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { PageContext } from "./page-context.js";
 import { GROUPED_WITHIN_MS } from "./chat-look.js";
@@ -342,6 +342,14 @@ export function MessageRow({ context, message, acts, reply, first }: { readonly 
             <MessageBody body={message.body} people={people} {...(me !== undefined ? { me } : {})} />
           </div>
         )}
+        {/* Where a request to the owners stands, as its host or the owners said it: drawn to whoever asked and to the owners alike. */}
+        {room.to === "owners" && message.status && !message.removed ? (
+          <p data-testid="request-status" data-status={message.status} style={{ margin: 0 }}>
+            <span className="gv-status" data-status={message.status}>
+              {REQUEST_STATUS_LABELS[message.status]}
+            </span>
+          </p>
+        ) : null}
       </div>
       {hasMenu ? (
         <div className="gv-tools" aria-live="off" {...(menu ? { "data-open": "" } : {})}>

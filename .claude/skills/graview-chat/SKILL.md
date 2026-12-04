@@ -118,8 +118,12 @@ conversation seen by whoever began it and the app's editors, a request or
 a report). `{ rooms: {...} }` brings the host's own instead; the app's
 rooms keep a word they share, and the declaration stays yours.
 `visitors: "limited"` lets a visitor send the owners a request or a
-report, never a room; unsaid, visitors say nothing. `chat: false` still
-wins.
+report, never a room; unsaid, visitors say nothing. A person signed in
+on a shared link who is not a member holds the link's role: the host
+sets `linkVisitor: true` on their principal (the seat headers carry it)
+and Talk holds them to the same limits, their
+requests kept under their own account; a member of that role is not
+held. `chat: false` still wins.
 
 Each message carries `intent` (`INTENTS`: `answer`, `act`, `change`,
 `request`, `report`, `discussion`; `INTENT_LABELS` says them), guessed
@@ -131,6 +135,10 @@ seat)` and `threadsTouching(store, recordId, seat)` on
 `@graview/core/rooms` say what was touched, the AI's batch changes
 included, never a record the seat may not see. A host tells its owners of
 requests and reports with a subscription, `when: { on: "requested" }`.
+In a room to the owners, the host's seat (or the owners) marks a
+thread `open`, `planned` or `done` (its set-request-status act), drawn in
+Talk to whoever asked and the owners, and hides a message
+(`hide-message`): shown and told to nobody. Neither act is offered.
 
 ## Turning chat off
 

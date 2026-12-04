@@ -604,8 +604,8 @@ function matchOne(store: Store<AnySchema>, seen: Store<AnySchema>, subscription:
       const people = mentionablesOf(seen.graph as never, store.schema);
       const named = touched.filter((id) => {
         if (kindOf(id) !== MESSAGE_KIND) return false;
-        const now = seen.graph.getNode(id) as unknown as { readonly body?: string; readonly room?: string; readonly removed?: boolean } | undefined;
-        if (!now || now.removed || !mentionsOnIn(store.schema, now.room) || !mentionsIn(now.body ?? "", people).includes(me)) return false;
+        const now = seen.graph.getNode(id) as unknown as { readonly body?: string; readonly room?: string; readonly removed?: boolean; readonly hidden?: boolean } | undefined;
+        if (!now || now.removed || now.hidden || !mentionsOnIn(store.schema, now.room) || !mentionsIn(now.body ?? "", people).includes(me)) return false;
         const before = nodeBefore(nodeAfter(store, id, last), id, primitives) as { readonly body?: string } | undefined;
         return !before || !mentionsIn(before.body ?? "", people).includes(me);
       });
@@ -618,8 +618,8 @@ function matchOne(store: Store<AnySchema>, seen: Store<AnySchema>, subscription:
       const asked = (intent: unknown): boolean => intent === "request" || intent === "report";
       const sent = touched.filter((id) => {
         if (kindOf(id) !== MESSAGE_KIND) return false;
-        const now = seen.graph.getNode(id) as unknown as { readonly intent?: string; readonly room?: string; readonly removed?: boolean } | undefined;
-        if (!now || now.removed || !asked(now.intent) || owners[now.room ?? ""]?.to !== "owners") return false;
+        const now = seen.graph.getNode(id) as unknown as { readonly intent?: string; readonly room?: string; readonly removed?: boolean; readonly hidden?: boolean } | undefined;
+        if (!now || now.removed || now.hidden || !asked(now.intent) || owners[now.room ?? ""]?.to !== "owners") return false;
         const before = nodeBefore(nodeAfter(store, id, last), id, primitives) as { readonly intent?: string } | undefined;
         return !before || !asked(before.intent);
       });

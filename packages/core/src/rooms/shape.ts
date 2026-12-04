@@ -112,10 +112,28 @@ export const frameworkRoomTitle = (room: string): string | undefined => (isFrame
 export const KEEP_AI_TURN = "keep-ai-turn";
 export const SETTLE_AI_TURN = "settle-ai-turn";
 export const SHARE_CONVERSATION = "share-conversation";
-export const AI_ROOM_ACTS = [KEEP_AI_TURN, SETTLE_AI_TURN, SHARE_CONVERSATION, SET_MESSAGE_INTENT] as const;
+/**
+ * THE HOST'S TWO ACTS ON A ROOM TO THE OWNERS (Graview HQ
+ * feature:f-talk-request-status-and-moderation): say where a request stands
+ * (`status` on the message its thread began with: open, planned, done), and
+ * hide a message there (`hidden`) from whoever began the conversation and
+ * from the owners alike, so nobody is told of it. The host's own seat or
+ * the app's owners run them; a visitor or a member who is not an owner is
+ * refused, and neither is offered among an app's acts or an agent's tools.
+ */
+export const SET_REQUEST_STATUS = "set-request-status";
+export const HIDE_MESSAGE = "hide-message";
+export const AI_ROOM_ACTS = [KEEP_AI_TURN, SETTLE_AI_TURN, SHARE_CONVERSATION, SET_MESSAGE_INTENT, SET_REQUEST_STATUS, HIDE_MESSAGE] as const;
 
-/** Whether an act is one of those: kept by the page's AI desk and the conversation's own controls, never offered among an app's acts or an agent's tools. */
-export const isAiRoomAct = (name: string | undefined): boolean => name === KEEP_AI_TURN || name === SETTLE_AI_TURN || name === SHARE_CONVERSATION || name === SET_MESSAGE_INTENT;
+/** Whether an act is one of those: kept by the page's AI desk, the conversation's own controls or the host, never offered among an app's acts or an agent's tools. */
+export const isAiRoomAct = (name: string | undefined): boolean => (AI_ROOM_ACTS as readonly (string | undefined)[]).includes(name);
+
+/** Where a request to the owners stands: just asked, planned by the owners, or done. */
+export const REQUEST_STATUSES = ["open", "planned", "done"] as const;
+export type RequestStatus = (typeof REQUEST_STATUSES)[number];
+
+/** Each status in plain words, as the Talk panel draws it to whoever asked and to the owners. */
+export const REQUEST_STATUS_LABELS: Readonly<Record<RequestStatus, string>> = { open: "Open", planned: "Planned", done: "Done" };
 
 /**
  * WHAT A MESSAGE IS (Graview HQ feature:f-talk-to-the-app): a question for
@@ -216,6 +234,10 @@ export interface MessageRecord {
   readonly intent?: Intent;
   /** The records it names: each `@` mention of a record and each link to one in its body, read when it was said (and again when it is edited). */
   readonly touches?: readonly string[];
+  /** In a room to the owners, on the message a thread began with: where the request stands, as the host or the owners said (`set-request-status`). */
+  readonly status?: RequestStatus;
+  /** In a room to the owners: held back by the host or the owners (`hide-message`), shown to nobody and told to nobody. */
+  readonly hidden?: boolean;
 }
 
 /** Where a room's messages are, said as one key: the room alone, or the room and the record a thread is on. */
