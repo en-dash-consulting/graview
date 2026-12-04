@@ -1,6 +1,6 @@
 import { numberAsRead, pluralLabel, type AnySchema, type Principal, type Store } from "@graview/core";
-import { askerOfReader } from "./asker-of-reader.js";
-import { BrowserRouter, Link, MemoryRouter, Navigate, Route, Routes } from "react-router";
+import { askerOfReader, readsSharedTalk, talkSeenOf } from "./asker-of-reader.js";
+import { BrowserRouter, HashRouter, Link, MemoryRouter, Navigate, Route, Routes } from "react-router";
 import { HOME_SLUG, openingOf, OVERVIEW_PATH, OVERVIEW_SLUG, sayIn } from "@graview/core";
 import { narrowedPath } from "@graview/core/navigate";
 import { revealSection } from "./section.js";
@@ -38,7 +38,7 @@ import { keepRecentFriction, roomsOn, talkOn, threadRoomsFor, whenSupportOpened 
 type HostNotificationLike = NonNullable<GraviewContextValue<AnySchema>["notifications"]>[number];
 import { roomReadsFor, useRoomReads } from "./room-reads.js";
 import { SupportHereContext, supportRowLabel, supportThreadOf, useSupportThread, type SupportHere } from "./support-door.js";
-import { appKeyOf, BarFindContext, FirstLookDoor, HeadingsUnder, PastBar, registerReaderLenses, SpecLinks, type BarFind, type FirstLook } from "@graview/primitives/pages";
+import { appKeyOf, BarFindContext, EVERY_AI_CHUNK, FirstLookDoor, HeadingsUnder, lendAiChunks, PastBar, registerReaderLenses, SpecLinks, type BarFind, type FirstLook } from "@graview/primitives/pages";
 
 /** Who reads the face when the host names nobody. */
 const ANYONE = { kind: "human" } as const;
@@ -130,6 +130,14 @@ export interface PagesAppProps<S extends AnySchema> {
    * renders is what a browser renders.
    */
   readonly initialPath?: string;
+  /**
+   * THE ROUTE IN THE FRAGMENT (Graview HQ feature:f-embed-hash-routing):
+   * the face reads and writes its path after the `#` — `page.html#/tasks/t1`
+   * — so a page served as one file, from `file:` or any address, is linked,
+   * reloaded and gone Back through without a server answering each path.
+   * Its links carry `#/…`. Read where `initialPath` is not given.
+   */
+  readonly hash?: boolean;
   /**
    * TOLD WHERE THE FACE WENT (FR-106): the path, basename-relative with its
    * search and the section it went to (`#shipping-soon`), each time it
@@ -327,7 +335,7 @@ function KindSwitch<S extends AnySchema>({
   const rooms = roomsOn(context.store);
   const id = page === "record" && talkOn(context.store) ? decodeURIComponent(params["id"] ?? "") : undefined;
   // With Talk offered, every record's page lists the threads that touched it (Graview HQ feature:f-talk-to-the-app).
-  const threaded = id !== undefined && kind !== undefined && (threadRoomsFor(rooms, kind).length > 0 || talkOffered(context.store as never) || (context.store.graph.nodesOfKind("message" as never) as unknown as readonly { readonly about?: string; readonly room?: string; readonly asker?: string; readonly shared?: string }[]).some((one) => one.about === id && (!one.room?.startsWith("~") || one.shared !== undefined || (one.asker !== undefined && one.asker === askerOfReader(context.principal)))));
+  const threaded = id !== undefined && kind !== undefined && (threadRoomsFor(rooms, kind).length > 0 || talkOffered(context.store as never) || (talkSeenOf(context.store as never, context.principal) as readonly { readonly about?: string; readonly room?: string; readonly asker?: string; readonly shared?: string }[]).some((one) => one.about === id && (!one.room?.startsWith("~") || readsSharedTalk(one.shared, context.principal) || (one.asker !== undefined && one.asker === askerOfReader(context.principal)))));
   const node = threaded ? context.store.graph.getNode(id) : undefined;
   return (
     <>
@@ -823,11 +831,23 @@ export const ONE_FACE_ARRIVING = "data-graview-one-face-arriving";
 /** Where a first look finds the controls of a face that owns the page. */
 const thePage = (): Element | null => (typeof document === "undefined" ? null : document.body);
 
-export function PagesApp<S extends AnySchema>({
+/**
+ * THE ROUTED FACE, WITH THE AI WHERE THE HOST GIVES A MODEL: its doors fetch
+ * what this lends (`lendAiChunks`). A page that never offers a model draws
+ * `PagesAppWithoutAi`, and carries none of the AI (`@graview/embed/offline`).
+ */
+export function PagesApp<S extends AnySchema>(props: PagesAppProps<S>) {
+  lendAiChunks(EVERY_AI_CHUNK);
+  return <PagesAppWithoutAi<S> {...props} />;
+}
+
+/** The routed face, lending no AI: what `PagesApp` draws, for an entry that never offers a model (Graview HQ feature:f-embed-smaller-offline-entry). */
+export function PagesAppWithoutAi<S extends AnySchema>({
   context: handed,
   registry,
   basename,
   initialPath,
+  hash = false,
   onNavigate,
   path,
   steering,
@@ -1019,6 +1039,7 @@ export function PagesApp<S extends AnySchema>({
       </MemoryRouter>
     );
   }
+  if (hash) return <HashRouter {...(basename === undefined ? {} : { basename })}>{filed}</HashRouter>;
   return <BrowserRouter {...(basename === undefined ? {} : { basename })}>{filed}</BrowserRouter>;
 }
 

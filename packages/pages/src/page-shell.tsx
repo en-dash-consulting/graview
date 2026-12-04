@@ -3,7 +3,7 @@ import { TalkButton } from "./talk-door.js";
 import { AppBar, barPlaceAt, barPlaces, focusInto, Profile, SkipLinks, StandingDot, standingWords, toolStyle, useFavicon, useThemeColor } from "@graview/primitives/pages";
 import { PagesInbox } from "./pages-activity.js";
 import { assetSrc, faviconHref, pagesTitle, pluralLabel, roomsOn, sceneTitle, talkOn } from "@graview/core";
-import { askerOfReader } from "./asker-of-reader.js";
+import { askerOfReader, readsSharedTalk, talkSeenOf } from "./asker-of-reader.js";
 import type { AnySchema } from "@graview/core";
 import { Link, useHref, useLocation, useNavigate, useSearchParams } from "react-router";
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -163,7 +163,7 @@ function OwnBar<S extends AnySchema>({ context }: { readonly context: PageContex
   // An app that declares no room has it once this person has a conversation with the AI of their own, or one shared with them.
   // Whom this reader's own conversations with the AI are kept under: a visitor's one visitor, else the seat.
   const me = askerOfReader(context.principal);
-  const talksWithTheAi = !rooms && talkOn(store) && (store.graph.nodesOfKind("message" as never) as unknown as readonly { readonly room?: string; readonly asker?: string; readonly shared?: string; readonly removed?: boolean }[]).some((one) => !one.removed && one.room?.startsWith("~") && (one.shared !== undefined || (me !== undefined && one.asker === me)));
+  const talksWithTheAi = !rooms && talkOn(store) && (talkSeenOf(store as never, context.principal) as readonly { readonly room?: string; readonly asker?: string; readonly shared?: string; readonly removed?: boolean }[]).some((one) => !one.removed && one.room?.startsWith("~") && (readsSharedTalk(one.shared, context.principal) || (me !== undefined && one.asker === me)));
   if (rooms || talksWithTheAi) talk.unshift({ label: "Conversations", onSelect: () => navigate("/~conversations") });
   const arrangement = context.views?.arrangement?.();
   const here = `${location.pathname}${location.search}`;

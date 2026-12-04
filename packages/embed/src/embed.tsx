@@ -7,12 +7,12 @@ import type { StudioOffered, StudioOnApply, StudioPlace as StudioPlaceType } fro
 import { createNoticeBoard, quickAskOf, type Notice, type NoticeHandle } from "@graview/primitives/frame";
 import { afterFirstDraw, createPartsWatch, ErrorReportContext, GraviewProvider, lazyModule, markLanded, openingView, PageDoorContext, PartsWatchContext, createHistoryDoor, HistoryDoorContext, useNavigation, type AwaySummary, type ErrorReport, type HostNotification, type PageDoor, type PartsWatch, type Scheme, type ReactViewRegistry } from "@graview/react/provider";
 import { AddressBar, atTheBareHome, faceAtAddress, holdsNothing, landing, placed, stopAtAddress, whereTheSceneOpens } from "./address.js";
+import { hashHref, openedInHash, standsAgainstWindow } from "./routing.js";
 import { createContext, createElement, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType } from "react";
 import type { EmbedWhere } from "./where.js";
 import { useDrawnSignal } from "./drawn.js";
 import { draftWaits, fetchDraftHost, Settling, useDraft, type EmbedDraftView } from "./draft.js";
 import { createRoot, type Root } from "react-dom/client";
-import { lendViewPressing } from "@graview/guest/host/pressing";
 import { flushSync } from "react-dom";
 import {
   AUTO_SCENE_HEIGHT,
@@ -78,21 +78,42 @@ function door<P extends object>(load: () => Promise<ComponentType<P>>, options: 
 
 /* Each face draws the framework's own views, so it fetches them beside its own chunk (`frameworkViewDoors`). */
 const withViews = <T,>(face: Promise<T>): Promise<T> => Promise.all([face, fetchFrameworkViews()]).then(([loaded]) => loaded);
+/*
+ * EACH FACE, LENT BY THE ENTRY (Graview HQ feature:f-embed-smaller-offline-entry).
+ * The frame names no face module itself: `@graview/embed` lends every face,
+ * the studio and the AI (`every-face.tsx`), and `@graview/embed/offline`
+ * the faces without them (`offline.tsx`), so a bundle of the one carries
+ * nothing only the other reaches.
+ */
+export interface EmbedParts {
+  readonly scene: () => Promise<{ readonly SceneFace: ComponentType<SceneFaceProps>; readonly SceneKeeping: ComponentType<object> }>;
+  readonly pages: () => Promise<{ readonly PagesContent: ComponentType<PagesContentProps> }>;
+  readonly picture: () => Promise<{ readonly PictureFace: ComponentType<PictureFaceProps> }>;
+  /** The studio, drawn where an embed offers it and the host did not hand it in (`studio.place`): none where the entry offers no studio. */
+  readonly studio?: () => Promise<{ readonly StudioPlace: typeof StudioPlaceType }>;
+}
+let parts: EmbedParts | undefined;
+/** Lend the frame its faces: the entry that defines `mount` does, before anything is drawn. */
+export function lendEmbedParts(lent: EmbedParts): void {
+  parts = lent;
+}
+/* A part asked for before anything was lent is refused as a chunk that did not arrive, never thrown into the embed. */
+const lentPart = <K extends keyof EmbedParts>(name: K, missing: string): ReturnType<NonNullable<EmbedParts[K]>> =>
+  ((parts?.[name] as (() => Promise<unknown>) | undefined)?.() ?? Promise.reject(new Error(missing))) as ReturnType<NonNullable<EmbedParts[K]>>;
+const NO_FACE = "No face is lent to the embed: mount it from @graview/embed or @graview/embed/offline.";
 /* Each chunk asked for again with a URL of its own after it failed (`retryingImport`). */
-const sceneChunk = retryingImport(() => import("./scene-face.js"));
-const pagesChunk = retryingImport(() => import("./pages-content.js"));
-const pictureChunk = retryingImport(() => import("./picture-face.js"));
-const scene = door(() => withViews(sceneChunk().then((face) => face.SceneFace as ComponentType<SceneFaceProps>)), { what: "This view" });
+const sceneChunk = retryingImport(() => lentPart("scene", NO_FACE));
+const pagesChunk = retryingImport(() => lentPart("pages", NO_FACE));
+const pictureChunk = retryingImport(() => lentPart("picture", NO_FACE));
+const scene = door(() => withViews(sceneChunk().then((face) => face.SceneFace)), { what: "This view" });
 // In the person's menu, which says once, at its top, what did not arrive.
-const sceneKeeping = door(() => sceneChunk().then((face) => face.SceneKeeping as ComponentType<object>), { quiet: true });
-const pages = door(() => withViews(pagesChunk().then((face) => face.PagesContent as ComponentType<PagesContentProps>)), { what: "This page" });
-const picture = door(() => withViews(pictureChunk().then((face) => face.PictureFace as ComponentType<PictureFaceProps>)), { what: "This picture" });
+const sceneKeeping = door(() => sceneChunk().then((face) => face.SceneKeeping), { quiet: true });
+const pages = door(() => withViews(pagesChunk().then((face) => face.PagesContent)), { what: "This page" });
+const picture = door(() => withViews(pictureChunk().then((face) => face.PictureFace)), { what: "This picture" });
 const SceneFace = scene.Face;
 const SceneKeeping = sceneKeeping.Face;
 const PagesContent = pages.Face;
 const PictureFace = picture.Face;
-// Pressing a draft's controls before anybody sees it (Roadmap f-make-any-page-better): fetched only when a draft is pressed, and lent here, where the framework it reads with is already up front.
-lendViewPressing(retryingImport(() => import("@graview/guest/headless/pressed-here")));
 
 /**
  * FETCH A FACE BEFORE IT IS DRAWN (FR-57). A host that knows which face it
@@ -202,7 +223,7 @@ function Arriving({ auto, scene }: { readonly auto: boolean; readonly scene: boo
  * simply has no studio in it yet. A host that hands it in (`studio.place`,
  * FR-63) has it drawn in the frame's own render.
  */
-const StudioPlace = lazyModule(retryingImport(() => import("@graview/studio"))).part(
+const StudioPlace = lazyModule(retryingImport(() => lentPart("studio", "This embed offers no studio: hand one in (studio.place)."))).part(
   (studio, props: Parameters<typeof StudioPlaceType>[0]) => <studio.StudioPlace {...props} />,
   // Quiet: the person's menu it sits in says once, at its top, what did not arrive (FR-139).
   { quiet: true },
@@ -423,10 +444,10 @@ function Drawing<S extends AnySchema>(props: EmbedProps<S>) {
    * Scene's own city, so there is no scene face to open on or switch to —
    * the overview is the Map over the home — and only a picture is drawn
    * as itself. Held to the embed's own box unless the host's page is the
-   * app and hands it the address bar (`inBox`).
+   * app and hands it the address bar, or its fragment (`inBox`).
    */
   const oneFace = props.sceneUnderPages !== false;
-  const inBox = oneFace && props.routing !== "address";
+  const inBox = oneFace && !standsAgainstWindow(props.routing);
   const theOne = (face: EmbedFace): EmbedFace => (oneFace && face !== "picture" ? "pages" : face);
   const [opened] = useState<EmbedFace>(() => {
     const given = props.at?.face;
@@ -448,6 +469,8 @@ function Drawing<S extends AnySchema>(props: EmbedProps<S>) {
   const face = homeFirst ? "pages" : theOne(props.face ?? opened);
   const kinds = app.schema.kinds as readonly string[];
   const address = props.routing === "address";
+  // The routed face's path in the fragment (Graview HQ feature:f-embed-hash-routing); the face itself is held as under memory routing.
+  const hashed = props.routing === "hash";
   const at = useMemo(() => (props.at ? settling!.settleAt(props as never, store.seenBy(principal ?? { kind: "human" }) as never, (views as ReactViewRegistry<S>).places()) : undefined), []);
   // The first view only: after it, where the reader goes is theirs. Under address routing, a stop in the fragment is where it starts.
   // Where the declaration says the app opens (FR-80): the first view, and the scene's when the pages leave it holding nothing (FR-157).
@@ -483,7 +506,8 @@ function Drawing<S extends AnySchema>(props: EmbedProps<S>) {
   const pageOf = (path: string | undefined): string => (path === undefined || (isOverview(path) && !oneFace) ? "/" : path);
   // On the one face a stop with no path names the page it opens at: there is no scene to stop in.
   const firstPage = (): string | undefined => props.path ?? (oneFace && !address && !at ? pageOfStop(stop, app.schema, (id) => store.graph.getNode(id)?.kind as string | undefined, (views as ReactViewRegistry<S>).places()) : undefined);
-  pagesAt.current ??= { path: pageOf(at?.path ?? (address ? (face === "pages" ? (pathWithin(window.location.pathname, props.basePath) ?? "/") + window.location.search : "/") : firstPage())), asked: props.path };
+  // Under hash routing the fragment says where it opens (a link, a reload, Back), else the page it would have opened on is written there.
+  pagesAt.current ??= { path: pageOf(hashed ? openedInHash(at?.path ?? firstPage()) : (at?.path ?? (address ? (face === "pages" ? (pathWithin(window.location.pathname, props.basePath) ?? "/") + window.location.search : "/") : firstPage()))), asked: props.path };
   if (props.path !== pagesAt.current.asked) pagesAt.current = { path: pageOf(props.path), asked: props.path };
   const told = useRef(props.onNavigate);
   told.current = props.onNavigate;
@@ -623,17 +647,17 @@ function Drawing<S extends AnySchema>(props: EmbedProps<S>) {
   }, [stop, oneFace, address, app.schema, store, views, toPage]);
   const arrangement = (views as ReactViewRegistry<S>).arrangement?.();
   const onPages = shown === "pages";
-  /* The address a link to a page carries: the host's, where it says one; the app's own under address routing; none under memory routing, where a path of the face is no page of the host's. */
+  /* The address a link to a page carries: the host's, where it says one; the app's own under address routing, `#/…` under hash routing; none under memory routing, where a path of the face is no page of the host's. */
   const hostHref = props.hrefOf;
-  const hrefOf = hostHref ?? (address ? addressAt : undefined);
+  const hrefOf = hostHref ?? (address ? addressAt : hashed ? hashHref : undefined);
   /* The app's link a host's own row of the menu is handed, on either face (Roadmap f-host-context-menu-items): its home on the host's page, else the host's page itself. */
   const homeHref = useRef(hrefOf);
   homeHref.current = hrefOf;
   const menuLink = useCallback(() => new URL(homeHref.current?.("/") ?? `${location.pathname}${location.search}`, location.href).href, []);
   /* Where the scene's preview of a view sends a reader for the whole of it (Roadmap f-view-content-height): its place, or the record's page, on the pages. */
   const pageDoor = useMemo<PageDoor>(
-    () => ({ open: toPage, ...(hostHref ? { href: hostHref } : address ? { href: (path: string) => addressOf(path, props.basePath === undefined ? {} : { basePath: props.basePath }) } : {}) }),
-    [toPage, address, props.basePath, hostHref],
+    () => ({ open: toPage, ...(hostHref ? { href: hostHref } : address ? { href: (path: string) => addressOf(path, props.basePath === undefined ? {} : { basePath: props.basePath }) } : hashed ? { href: hashHref } : {}) }),
+    [toPage, address, hashed, props.basePath, hostHref],
   );
 
   /*

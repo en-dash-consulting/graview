@@ -1,3 +1,4 @@
+import { aiChunk } from "./ai-chunks.js";
 import { counted, layer, type AnySchema, type Principal, type Store, type Via } from "@graview/core";
 import { retryingImport } from "@graview/core/retry";
 import { inTopLayer, lazyModule, useGraviewIfAny } from "@graview/react/provider";
@@ -63,7 +64,7 @@ function outcomeWords(outcome: SeveralOutcome<AnySchema>): string {
  * its own (`suggestsOnOpen`) — else the bar is its acts alone, and no model
  * is asked. Hidden, never disabled, with AI off.
  */
-const SEVERAL_AI = /* @__PURE__ */ lazyModule(retryingImport(() => import("./several-ai.js")));
+const SEVERAL_AI = /* @__PURE__ */ lazyModule(retryingImport(aiChunk("severalAi")));
 const SeveralAiPart = /* @__PURE__ */ SEVERAL_AI.part((module: typeof import("./several-ai.js"), props: SeveralAiProps) => <module.SeveralAi {...props} />, { quiet: true });
 
 function SeveralAiDoor(props: SeveralAiProps) {

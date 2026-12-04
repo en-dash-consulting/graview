@@ -1,3 +1,4 @@
+import { aiChunk } from "./ai-chunks.js";
 import type { AnySchema } from "@graview/core";
 import { alsoWhenSectionsArrive, MenuSections } from "@graview/react/drawing";
 import { useGraview, type MenuSectionSource, type MenuTarget } from "@graview/react/provider";
@@ -39,7 +40,7 @@ let menu: Menu | undefined;
 const heard = /* @__PURE__ */ new Set<() => void>();
 const hear = (listener: () => void) => (heard.add(listener), () => void heard.delete(listener));
 const load = () =>
-  import("./section-menu.js").then((module) => {
+  aiChunk("sectionMenu")().then((module) => {
     menu = module;
     heard.forEach((listener) => listener());
   });

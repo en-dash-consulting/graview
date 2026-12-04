@@ -40,7 +40,10 @@ the project's `pnpm typecheck` covers the embed from day one.
    scrolls inside it, nothing is drawn over the host, and the level keys
    work only while the keyboard is in it. Give the element a height (or
    `height`). Only `routing: "address"`, a host whose page IS the app,
-   stands it against the window (`graview-host-page`). One app bar: the
+   stands it against the window (`graview-host-page`); `routing: "hash"`
+   does the same for a page that is one file (opened from disk, an
+   export), its path after the `#`: links are `#/…`, and Back, Forward
+   and a reload land where the reader was. One app bar: the
    name and its app menu, the place you are on opening the rest, Find,
    one inbox, the people, the standing, the person; `bar: false` drops
    it, `bar: { name: false }` (and `heading: false`) under a product's
@@ -89,10 +92,23 @@ the project's `pnpm typecheck` covers the embed from day one.
     link by its role and the keyboard. Give `hrefOf: (path) =>
     "/notes?open=" + encodeURIComponent(path)` and they carry yours, so
     Cmd-click opens your page there; open it on that `path`.
+11. **Read only? Say so, not with a policy.** `readOnly: true` opens the
+    store it makes read-only: nothing is written, and no act, add form,
+    field to edit or way in is drawn. A worker view's `props.acts` is
+    empty, so its own `data-act` buttons can hide. A role nobody holds
+    instead draws every act to be refused. Hand your own `store` opened
+    with `readOnly: true`.
 
 A host whose page IS the app — a service that serves it, a chat's widget,
 the address bar, its own menu, knowing when a place has drawn, a view
 proposed and not kept, and pictures of places — is `graview-host-page`.
+
+An app shipped as one file — compiled on your server, handed in with
+`appFrom` (`@graview/core/compiled`), no model — mounts from
+`@graview/embed/offline`: the same `mount` less `ai` and `studio`, every
+face a reader sees, and a one-file build carries no compiler, checker,
+studio, AI or agent tools (2.25 MB minified where the whole embed is
+3.6 MB).
 
 ## A view of your own, in a frame
 

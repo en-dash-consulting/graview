@@ -11,6 +11,11 @@ import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { FindBox, QuickAskDoor, registerDefaultViews } from "../../src/index.js";
+import { lendAiChunks } from "../../src/ai-chunks.js";
+import { EVERY_AI_CHUNK } from "../../src/every-ai-chunk.js";
+
+// These doors are drawn here without the Shell or PagesApp, so the test lends the AI's chunks as a page drawing them itself would.
+lendAiChunks(EVERY_AI_CHUNK);
 
 /**
  * THE QUICK ASK (Roadmap f-quick-ask-framework), in place of the Ask box.

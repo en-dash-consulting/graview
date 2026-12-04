@@ -1,8 +1,9 @@
+import { aiChunk } from "./ai-chunks.js";
 import type { AiDesk } from "@graview/react/provider";
 import { retryingImport } from "@graview/core/retry";
 
 /** The keeper, fetched once whoever asks first. */
-const keeper = /* @__PURE__ */ retryingImport(() => import("./ai-keeper.js"));
+const keeper = /* @__PURE__ */ retryingImport(aiChunk("aiKeeper"));
 
 /**
  * HANDS THE APP'S AI DESK THE WAY IT KEEPS WHAT IS SAID TO THE AI IN THE

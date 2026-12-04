@@ -113,9 +113,16 @@ export interface FrameOptions<S extends AnySchema = AnySchema> {
    * app: the routed face reads its route from the address under `basePath`
    * and pushes each page, so a place, a record and the home can be linked,
    * reloaded and shared, and the scene keeps its stop in the fragment, as
-   * the whole-page Shell does.
+   * the whole-page Shell does. `"hash"` is for a host whose page is the app
+   * but answers one address only — a file opened from disk, an export on a
+   * static host (Graview HQ feature:f-embed-hash-routing): the page stands
+   * against the window as under `"address"`, and the routed face keeps its
+   * path in the fragment, `#/tasks/t1`, so Back, Forward and a reload land
+   * where the reader was and a link inside the app carries `#/…`. It
+   * touches nothing of the address outside the fragment; `basePath` is not
+   * read, and the scene, where one is drawn, keeps its stop in memory.
    */
-  readonly routing?: "memory" | "address";
+  readonly routing?: "memory" | "address" | "hash";
   /**
    * Where the app is served under address routing: `/` (the default) or a
    * path of the host's own, `/apps/<id>/`. A trailing slash is the same base.
@@ -131,7 +138,8 @@ export interface FrameOptions<S extends AnySchema = AnySchema> {
    * Under memory routing the face's paths are no addresses of the host's
    * page, so without this those links carry no `href` — a view's link is a
    * link by its role and the keyboard, as on the scene. Under address
-   * routing it is `basePath` and the path unless given.
+   * routing it is `basePath` and the path unless given; under hash routing,
+   * `#` and the path.
    */
   readonly hrefOf?: (path: string) => string | undefined;
   /**
@@ -252,6 +260,8 @@ export interface FrameOptions<S extends AnySchema = AnySchema> {
    *   window. The bar is fixed at the window's top, the page is in the
    *   window's flow and the window scrolls it, so the embed is as tall as
    *   its page, at least `height`.
+   * - `routing: "hash"` — the same, its route in the fragment (Graview HQ
+   *   feature:f-embed-hash-routing).
    * - otherwise, memory routing — an embed in a box on somebody else's page
    *   (a docs chapter, a demo in an article): the one face is held to the
    *   embed's own element, `height` tall (`"auto"` holds it at
@@ -549,6 +559,20 @@ export interface FrameOptions<S extends AnySchema = AnySchema> {
    */
   readonly talk?: TalkSwitch;
   /**
+   * READ ONLY (Graview HQ feature:f-embed-read-only-mount): `true` for a
+   * copy of the app nobody here changes — a file a host exported, a page
+   * shown to anybody with the link. The store this face makes from `app`
+   * takes no act, by anybody (`StoreOptions.readOnly`), and every face
+   * draws none, quietly: no act on a record, a list or a menu, no add form
+   * and no field to edit, and no act struck through or a way in said in
+   * their place. A worker view is told the acts the viewer may take, as
+   * ever (`props.acts`), and they are none, so its own `data-act` buttons
+   * can hide or disable themselves. A store the host hands in (`store`,
+   * `remote`) says it itself: open it with `readOnly: true`
+   * (`StoreOptions.readOnly`). Unsaid, the app takes acts as its policy says.
+   */
+  readonly readOnly?: boolean;
+  /**
    * THE HOST'S GUESS AT WHAT WORDS IN TALK ARE (Graview HQ
    * feature:f-talk-host-intent-guesser): `(text, { acts }) => intent`,
    * async, its answer one of the six intents (`INTENTS`) or anything else
@@ -836,7 +860,7 @@ export function useFrame<S extends AnySchema>(props: FrameOptions<S>) {
    * seat change made a fresh store from the seed, and a React host that sat
    * somebody else down lost every edit and the history with them.
    */
-  const store = useMemo(() => props.store ?? props.remote?.store ?? storeOf(app, seed, storeSwitches(props)), [props.store, props.remote, app, seed, props.chat, props.talk]);
+  const store = useMemo(() => props.store ?? props.remote?.store ?? storeOf(app, seed, storeSwitches(props)), [props.store, props.remote, app, seed, props.chat, props.talk, props.readOnly]);
   const presence = props.presence ?? props.remote?.presence;
   const told = props.hostContext?.theme;
   const followed = useHostScheme(askedScheme === "auto" && told === undefined, brand?.scheme);

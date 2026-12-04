@@ -1,0 +1,6 @@
+{
+  "budget": "the pages face alone",
+  "minified": 3800,
+  "gzipped": 1200,
+  "note": "Raised with the 0.2.28 batch together (2026-12-04): an AI conversation shared with the app's editors read by members (#794), hash routing and a read-only mount (#795), the AI's doors and the faces lent so an offline entry can leave them out (#796), and the first-load bound measured (#797). 3,552 / 1,066 B over, measured against main; held to 3,800 / 1,200. Measured at 893,559 / 327,363 B against 890,007 / 326,297 B."
+}

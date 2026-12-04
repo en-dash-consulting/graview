@@ -1,5 +1,20 @@
 # @graview/tools
 
+## 0.2.28
+
+### Patch Changes
+
+- 20e04c0: Security and reliability fixes. An AI conversation shared with the app's editors is read by the app's members who hold an editor role, and by whoever asked it. A person signed in on a shared link who is not a member (`Principal.linkVisitor`) is not one of the app's editors for it, whatever role the link gives them. This holds on the store, through the seat headers and on a page handed the whole graph alike: the list of conversations, a record's threads, its touchpoints, Activity, an agent's `list_conversations` and the counts on a record. An agent reads with the roles it acts with, bounded by its person's. A conversation shared with everybody is read by everybody. `mayReadShared` on `@graview/core/rooms` says whether a reader is shown one, and `talkSeenBy` leaves out what it does not show. Held by unit tests of the core, ship, tools and the pages (`a-conversation-shared-with-editors-is-read-by-members`).
+  
+  Compatibility: a host sets `linkVisitor` on a principal signed in on a link who is not a member, as 0.2.26 asks; a principal with `linkVisitor`, or a visitor, is served a conversation shared with the app's editors only where it asked it. `talkSeenBy` leaves out a conversation shared with the app's editors for a reader who is neither its asker nor a member holding an editor role. `mayReadToOwners` and `mayReadShared` read an agent's roles bounded by its person's. `mayReadShared` is new on `@graview/core/rooms`; `interactionsOf` on `@graview/core/catalog` takes an optional reader (`{ principal, policy }`) and, handed one, reads back only what that reader may read. The wire, stored formats, ops and primitives, derived tool names and input schemas, the declaration and check finding codes are unchanged.
+- 06fbcb7: An app shipped as one HTML file can keep its page in the address's fragment and be mounted read-only. `mount`'s `routing: "hash"` is for a page that is the app but answers one address only, a file opened from disk or an export on a static host: the one face stands against the window as it does under `routing: "address"`, with the hosted page's margins, rather than held to a box, and the routed face keeps its path after the `#` (`errands.html#/tasks/t1`). A link inside the app is `#/…`, each page is a step Back undoes, a reload opens where the reader was, a `path` the host gives is written into the fragment when it names none, and nothing of the address outside the fragment is touched. `@graview/embed/pages` takes it too, and `PagesApp` takes `hash` for the same router. `mount`'s `readOnly: true` opens the store it makes from `app` read-only (`StoreOptions.readOnly`): every call is refused, by anybody, with a refusal that says `readOnly` and needs no role; no act is offered to a seat or a worker view, whose `props.acts` is then empty so its own `data-act` buttons can hide; and `apply`, `undo`, `applyPrimitives`, `append` and `setEnabledModules` throw. The faces draw no act, add form or field to edit, no field to write a message in and no Talk, no repair on the problems page, and no drawing on a plan, and say nothing in their place: no act struck through, no "Nothing you may do", no refusal when a calendar entry is dropped, and no way in where a host passes `signIn`. A host that granted every act to a role nobody holds, to the same end, drew each act to be refused.
+  
+  Compatibility: additive. `routing: "hash"` and `readOnly` on `mount` and `@graview/embed/pages`'s `mount`, `StoreOptions.readOnly` and `Store.readOnly`, `Refusal.readOnly` and `PagesAppProps.hash` are new and optional; a host that passes none of them sees no change.
+- Updated dependencies [20e04c0]
+- Updated dependencies [06fbcb7]
+  - @graview/core@0.2.28
+  - @graview/ship@0.2.28
+
 ## 0.2.27
 
 ### Patch Changes

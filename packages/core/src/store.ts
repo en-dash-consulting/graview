@@ -191,6 +191,17 @@ export interface StoreOptions<S extends AnySchema> {
    */
   readonly chat?: boolean;
   /**
+   * READ ONLY, AS THE HOST SAYS (Graview HQ feature:f-embed-read-only-mount):
+   * `true` and no act is taken here, by anybody. `permits` refuses every
+   * call (its refusal says `readOnly`, so a face draws nothing of it rather
+   * than a struck act or a way in), `permittedMutations` is empty, so an
+   * agent seat and a worker view are told of no act, and `apply`, `undo`,
+   * `applyPrimitives`, `append` and `setEnabledModules` throw. What another
+   * store sends (`receive`, `rebase`, `adopt`) still lands. Unsaid, the
+   * store takes acts as its policy says.
+   */
+  readonly readOnly?: boolean;
+  /**
    * TALK, AS THE HOST SUPPLIES IT (Graview HQ feature:f-talk-to-the-app).
    * `true` (or `{ rooms, visitors }`) folds the host's rooms into the app
    * this store opens — the standard set unless it names its own: a room for
@@ -264,6 +275,9 @@ export interface PastDeclaration {
 }
 
 /** A change asked of a store of the past (Roadmap f-playback): the past is read, never changed. */
+/** What a read-only store answers every call with (`StoreOptions.readOnly`). */
+const readOnlyRefusal = (mutation: string): Refusal => ({ mutation, wouldNeed: [], message: "Nothing can be changed here.", readOnly: true });
+
 export class PastError extends GraphError {
   constructor(at: PastPoint) {
     super(`This is the app as it stood${at.at ? ` at ${at.at}` : " at the start"}: the past is read, never changed`);
@@ -738,6 +752,8 @@ export class Store<S extends AnySchema> {
   }
   /** Where this store stands in the past, when it is one (`pastOf`): read, never changed. */
   readonly past: PastPoint | undefined;
+  /** Whether no act is taken here at all (`StoreOptions.readOnly`). */
+  readonly readOnly: boolean;
   /** How often `pastOf` keeps a point to fold from, in ops (`StoreOptions.pastEvery`). */
   readonly pastEvery: number;
   /** What `version` reads: each time this store told its subscribers something, or would have. */
@@ -750,6 +766,7 @@ export class Store<S extends AnySchema> {
     // Said to the page only where the rooms were folded in: a schema no fold made has none to offer.
     this.talk = talkOfSchema(options.schema) !== undefined ? talkOptionsOf(handed.talk) : undefined;
     this.pastEvery = Math.max(1, options.pastEvery ?? 64);
+    this.readOnly = handed.readOnly === true;
     this.past = options.past;
     this.schema = options.schema;
     this.invariants = options.invariants ?? [];
@@ -866,6 +883,12 @@ export class Store<S extends AnySchema> {
     if (this.past) throw new PastError(this.past);
   }
 
+  /** Refuses any change to a read-only store (`StoreOptions.readOnly`), as `permits` refuses its calls. */
+  private writable(name: string): void {
+    this.stillNow();
+    if (this.readOnly) throw new PermissionDeniedError(readOnlyRefusal(name));
+  }
+
   /** Winds the default op and batch counters past every id the log holds, and past the horizon (FR-23). */
   private countPastTheLog(): void {
     this.countPast(this.log.all());
@@ -978,7 +1001,7 @@ export class Store<S extends AnySchema> {
    * when the set is the one the store already has.
    */
   setEnabledModules(enabled: readonly string[] | undefined, options: { readonly via?: Via; readonly batch?: string } = {}): Operation | undefined {
-    this.stillNow();
+    this.writable("set-enabled-modules");
     const before = this.modules.enabled;
     const after = resolveModules(this.declaredModules, enabled).enabled;
     const off = [...before].filter((name) => !after.has(name));
@@ -1266,6 +1289,8 @@ export class Store<S extends AnySchema> {
      */
     // The app as it was is read, never changed (Roadmap f-playback): a control asking says so rather than offering a press.
     if (this.past) return { ok: false, refusal: { mutation: call.name, wouldNeed: [], message: "Nothing changes while you look back." } } as ReturnType<typeof permits>;
+    // Nothing is taken here at all (Graview HQ feature:f-embed-read-only-mount): refused quietly, said by no face.
+    if (this.readOnly) return { ok: false, refusal: readOnlyRefusal(call.name) } as ReturnType<typeof permits>;
     const narrowed = this.refusesAgent(call, principal) ?? this.namesTurnedOff(call, principal);
     if (narrowed) return { ok: false, refusal: narrowed } as ReturnType<typeof permits>;
     const mutation = this.mutations.get(call.name) ?? (call.name === PUBLISH ? this.publisher : undefined);
@@ -1767,7 +1792,8 @@ export class Store<S extends AnySchema> {
      */
     const sights = this.policy?.sees ?? [];
     if (sights.length > 0 && !isSystem(principal)) {
-      const creatable = new Set(this.permittedMutations(principal).flatMap((mutation) => mutation.creates ?? []));
+      // What the policy offers, read-only or not: a read-only store keeps nothing more from a seat.
+      const creatable = new Set((this.readOnly ? this.offeredTo(principal) : this.permittedMutations(principal)).flatMap((mutation) => mutation.creates ?? []));
       // A sight that shows only some fields shows nothing until they can be judged, as `sees` says (Roadmap f-field-sight).
       const judged = fieldsJudged(this);
       // Every kind: once a policy says who sees what, a kind no sight names is seen by nobody.
@@ -1787,6 +1813,12 @@ export class Store<S extends AnySchema> {
    * second list to keep in step.
    */
   permittedMutations(principal: Principal = HUMAN): readonly AnyMutationDefinition<S>[] {
+    // A read-only store offers nobody any act (Graview HQ feature:f-embed-read-only-mount): a seat's tools and a worker view's acts are none.
+    return this.readOnly ? [] : this.offeredTo(principal);
+  }
+
+  /** The mutations the policy offers a principal, read-only or not: what a sight's "who may make it sees it" reads. */
+  private offeredTo(principal: Principal): readonly AnyMutationDefinition<S>[] {
     principal = this.seated(principal);
     const all = this.allMutations();
     const declared = permittedMutations(
@@ -2111,7 +2143,7 @@ export class Store<S extends AnySchema> {
     const was = store.rehearsing;
     store.rehearsing = true;
     try {
-      store.stillNow();
+      store.writable(call.name);
       const spelled = store.spelledCall(call);
       store.permittedTo(spelled, as);
       store.declaredTo(spelled, as);
@@ -2312,7 +2344,7 @@ export class Store<S extends AnySchema> {
   private applying(asked: readonly MutationCall[], options: ApplyOptions, context?: InvariantContext): ApplyResult<S> {
     // Each act by the name the store gives it, however the call spelled it.
     const calls = asked.map((call) => this.spelledCall(call));
-    this.stillNow();
+    this.writable(calls[0]?.name ?? "apply");
     const batch = this.ownBatch(options.batch) ?? this.mintBatch("batch");
     const author = withValidProfile(options.author ?? this.by);
     const lineage = this.heldLineage(lineageOf(options.lineage), author, calls);
@@ -2621,7 +2653,7 @@ export class Store<S extends AnySchema> {
    * lands. Subscribers hear one change, and every op undoes like any other.
    */
   append(ops: readonly AppendOp[], options: { readonly batch?: string } = {}): readonly Operation[] {
-    this.stillNow();
+    this.writable("append");
     if (ops.length === 0) return [];
     const taken = new Set(this.log.all().map((op) => op.id));
     let batch: string | undefined;
@@ -2681,7 +2713,7 @@ export class Store<S extends AnySchema> {
    * primitive that does not fit leaves the store as it was and throws.
    */
   applyPrimitives(primitives: readonly Primitive[], options: ApplyOptions = {}): ApplyResult<S> {
-    this.stillNow();
+    this.writable("apply-primitives");
     const batch = this.ownBatch(options.batch) ?? this.mintBatch("batch");
     const author = withValidProfile(options.author ?? this.by);
     const before = this.violations();
@@ -2799,7 +2831,7 @@ export class Store<S extends AnySchema> {
 
   /** `undo` itself, kept apart for the same reason as `applying`. */
   private undoing(batchIds: string | readonly string[], options: ApplyOptions): ApplyResult<S> {
-    this.stillNow();
+    this.writable("undo");
     const ids = typeof batchIds === "string" ? [batchIds] : batchIds;
     const author = withValidProfile(options.author ?? this.by);
     const lifted = DECLINES.lift?.(this, ids, options, author);

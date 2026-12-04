@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-01T19:12:40.185Z",
+  "at": "2026-12-04T18:17:37.131Z",
   "engine": "chromium",
   "document": "packages/core/tests/document/fixtures/tasks.gdd.json",
   "checks": {
@@ -567,8 +567,8 @@
           "uncut": [],
           "barTop": 0,
           "barBottom": 48,
-          "titleTop": 186.2,
-          "pageTop": 184,
+          "titleTop": 185,
+          "pageTop": 182.8,
           "cityClip": "none",
           "above": [],
           "landed": [
@@ -659,8 +659,8 @@
           "uncut": [],
           "barTop": 48,
           "barBottom": 96,
-          "titleTop": 210.2,
-          "pageTop": 208,
+          "titleTop": 209.5,
+          "pageTop": 207.3,
           "cityClip": "inset(48px 0px 0px)",
           "above": [],
           "landed": [],
@@ -1000,8 +1000,8 @@
           "uncut": [],
           "barTop": 0,
           "barBottom": 93,
-          "titleTop": 409.5,
-          "pageTop": 406.6,
+          "titleTop": 457.4,
+          "pageTop": 454.5,
           "cityClip": "none",
           "above": [],
           "landed": [
@@ -1092,8 +1092,8 @@
           "uncut": [],
           "barTop": 48,
           "barBottom": 141,
-          "titleTop": 492.4,
-          "pageTop": 489.5,
+          "titleTop": 481.4,
+          "pageTop": 478.5,
           "cityClip": "inset(48px 0px 0px)",
           "above": [],
           "landed": [],
@@ -1672,6 +1672,100 @@
       "after": 1055,
       "ok": true
     },
+    "aFileWithTheRouteInTheFragmentStandsAsTheHostedPageAt1280": {
+      "address": {
+        "left": 280,
+        "top": 88,
+        "gutter": "20px",
+        "above": "",
+        "held": false
+      },
+      "hash": {
+        "left": 280,
+        "top": 88,
+        "gutter": "20px",
+        "above": "",
+        "held": false
+      },
+      "memory": {
+        "left": 280,
+        "top": 88,
+        "gutter": "20px",
+        "above": "",
+        "held": true
+      },
+      "ok": true
+    },
+    "aFileWritesItsFirstPageIntoTheFragment": {
+      "hash": "#/tasks",
+      "title": "Tasks",
+      "ok": true
+    },
+    "aFilesLinksCarryTheFragment": {
+      "links": [
+        "#/",
+        "#/",
+        "#/tasks",
+        "#/people",
+        "#/places/the-board",
+        "#/map",
+        "#/people",
+        "#/places/the-board",
+        "#/tasks/task-0",
+        "#/tasks/task-1",
+        "#/tasks/task-2",
+        "#/tasks/task-3"
+      ],
+      "count": 32,
+      "ok": true
+    },
+    "aFilesPagesAreStepsBackAndForwardUndo": {
+      "pressed": {
+        "record": "#/tasks/task-0",
+        "hash": "#/tasks/task-0",
+        "title": "Book the venue"
+      },
+      "back": {
+        "hash": "#/tasks",
+        "title": "Tasks"
+      },
+      "forward": {
+        "hash": "#/tasks/task-0",
+        "title": "Book the venue"
+      },
+      "ok": true
+    },
+    "aFileReloadedOpensWhereTheReaderWas": {
+      "was": {
+        "hash": "#/tasks/task-0",
+        "title": "Book the venue"
+      },
+      "reloaded": {
+        "hash": "#/tasks/task-0",
+        "title": "Book the venue"
+      },
+      "ok": true
+    },
+    "aReadOnlyFileDrawsNoActAndNoWayIn": {
+      "readOnly": {
+        "#/tasks": {
+          "title": "Tasks",
+          "said": false,
+          "drawn": []
+        },
+        "#/tasks/task-0": {
+          "title": "Book the venue",
+          "said": false,
+          "drawn": []
+        },
+        "#/": {
+          "title": "The board",
+          "said": false,
+          "drawn": []
+        }
+      },
+      "ok": true
+    },
     "noRibbonIsFilledAtNearbyInLight": {
       "bands": 1,
       "filled": [],
@@ -1845,5 +1939,82 @@
       "ok": true
     }
   },
-  "passed": true
+  "passed": true,
+  "timing": {
+    "wall": 85,
+    "cpu": 9.2,
+    "serverStartup": 0,
+    "servers": [],
+    "beforeFirstBrowser": 427,
+    "browsers": 1,
+    "browserLaunch": 158,
+    "fixedWaits": 35500,
+    "fixedWaitCount": 100,
+    "fixedWaitSites": [
+      {
+        "at": "verify-embed-one-face.mjs:188",
+        "ms": 14400,
+        "count": 48
+      },
+      {
+        "at": "verify-embed-one-face.mjs:393",
+        "ms": 4800,
+        "count": 8
+      },
+      {
+        "at": "verify-embed-one-face.mjs:961",
+        "ms": 3000,
+        "count": 5
+      },
+      {
+        "at": "verify-embed-one-face.mjs:710",
+        "ms": 2400,
+        "count": 8
+      },
+      {
+        "at": "verify-embed-one-face.mjs:328",
+        "ms": 1800,
+        "count": 2
+      },
+      {
+        "at": "verify-embed-one-face.mjs:528",
+        "ms": 1600,
+        "count": 8
+      },
+      {
+        "at": "verify-embed-one-face.mjs:219",
+        "ms": 1500,
+        "count": 6
+      },
+      {
+        "at": "verify-embed-one-face.mjs:243",
+        "ms": 1200,
+        "count": 2
+      },
+      {
+        "at": "verify-embed-one-face.mjs:848",
+        "ms": 1000,
+        "count": 2
+      },
+      {
+        "at": "verify-embed-one-face.mjs:859",
+        "ms": 1000,
+        "count": 2
+      },
+      {
+        "at": "verify-embed-one-face.mjs:970",
+        "ms": 600,
+        "count": 1
+      },
+      {
+        "at": "verify-embed-one-face.mjs:652",
+        "ms": 600,
+        "count": 4
+      }
+    ],
+    "settledWaits": 0,
+    "settledWaitCount": 0,
+    "settledWaitSites": [],
+    "worker": 0
+  }
 }

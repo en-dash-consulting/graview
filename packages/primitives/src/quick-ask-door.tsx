@@ -1,3 +1,4 @@
+import { aiChunk } from "./ai-chunks.js";
 import { retryingImport } from "@graview/core/retry";
 import { lazyModule, useGraview, usePlayback } from "@graview/react/provider";
 import { heldOf, openQuickAsk, tell, useOpening } from "./quick-ask-desk.js";
@@ -31,7 +32,9 @@ import type { QuickAskCardProps } from "./quick-ask.js";
 
 export type { QuickAskOpening } from "./quick-ask-desk.js";
 
-const cardModule = /* @__PURE__ */ lazyModule(retryingImport(() => import("./quick-ask.js")));
+const cardModule = /* @__PURE__ */ lazyModule(retryingImport(aiChunk("quickAsk")));
+/* The plan, fetched once with the card however often the menu preloads it. */
+const planModule = /* @__PURE__ */ retryingImport(aiChunk("quickAskPlan"));
 const Card = /* @__PURE__ */ cardModule.part(
   (module, props: QuickAskCardProps) => {
     const Drawn = module.QuickAskCard as ComponentType<QuickAskCardProps>;
@@ -66,7 +69,7 @@ export function QuickAskDoor({ face, on = true }: QuickAskDoorProps) {
     /* Fetched at the first letter typed in the menu, or once the page is idle: Enter never waits for the card or the plan. */
     held.preload = () => {
       void cardModule.load().catch(() => undefined);
-      void import("./quick-ask-plan.js").catch(() => undefined);
+      void planModule().catch(() => undefined);
     };
     tell(held);
     return () => {

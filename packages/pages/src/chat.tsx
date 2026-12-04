@@ -1,5 +1,5 @@
 import { excerpt, labelOf, recordPath, roomsOfSchema, talkOfSchema, threadRoomsFor, type AnySchema, type MessageRecord, type Principal, type Store } from "@graview/core";
-import { allMessages, askerSeenAs, talkSeatOf, conversationsOf, editorRolesOf, threadsTouching, type TouchKind, frameworkRoomTitle, talksAsVisitor, mayPostIn, mayReadToOwners, talkSeenBy, mayReadAiTurn, mayReadRoom, mentionablesOf, messagesIn, roomKey, roomsOf, roomWords, threadKey, threadsIn, LONGEST_MESSAGE, type ResolvedRoom } from "@graview/core/rooms";
+import { allMessages, askerSeenAs, talkSeatOf, conversationsOf, editorRolesOf, threadsTouching, type TouchKind, frameworkRoomTitle, talksAsVisitor, mayPostIn, mayReadToOwners, mayReadShared, talkSeenBy, mayReadAiTurn, mayReadRoom, mentionablesOf, messagesIn, roomKey, roomsOf, roomWords, threadKey, threadsIn, LONGEST_MESSAGE, type ResolvedRoom } from "@graview/core/rooms";
 import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { CHAT_CSS, NARROW } from "./chat-look.js";
 import { authorWords, Avatar, quoted, CloseIcon, continues, dayOf, dayWords, DownIcon, MessageRow, momentWords, nameOf, SendIcon, sends, timeWords, useGrows, type MessageActs } from "./chat-message.js";
@@ -55,10 +55,12 @@ function useRoom(context: PageContext<AnySchema>, room: string, about: string | 
   // Said as one string, so a principal handed again with the same roles keeps the messages as they were.
   const roleWords = (context.principal?.roles ?? []).join("\u0000");
   // A conversation with the AI is its asker's until it is shared, and one with the owners its asker's and theirs (Graview HQ feature:f-talk-to-the-app), whatever store the page was handed; a person on a link who is not a member is a visitor to it whatever their roles.
+  // One shared with the app's editors is theirs too, for those who joined the app (`mayReadShared`).
   const messages = useMemo(() => {
     const declared = roomsOfSchema(store.schema)?.[room];
-    const editors = declared?.to === "owners" ? editorRolesOf(store.policy) : "*";
-    return messagesIn(store.graph as never, room, about).filter((one) => mayReadAiTurn(one, asker) && mayReadToOwners(declared, one, { id: me, roles: roleWords === "" ? [] : roleWords.split("\u0000"), ...(seat.visitor ? { visitor: seat.visitor } : {}), ...(seat.linkVisitor ? { linkVisitor: true as const } : {}) }, editors));
+    const editors = editorRolesOf(store.policy);
+    const reader = { id: me, roles: roleWords === "" ? [] : roleWords.split("\u0000"), ...(seat.visitor ? { visitor: seat.visitor } : {}), ...(seat.linkVisitor ? { linkVisitor: true as const } : {}) };
+    return messagesIn(store.graph as never, room, about).filter((one) => mayReadAiTurn(one, asker) && mayReadShared(one, reader, editors) && mayReadToOwners(declared, one, reader, declared?.to === "owners" ? editors : "*"));
   }, [store, tick, room, about, me, asker, roleWords, seat.linkVisitor]);
   const people = useMemo(() => mentionablesOf(store.graph as never, store.schema), [store, tick]);
   return { messages, people };
@@ -127,7 +129,8 @@ export function ChatLog({ context, room, about, label, fill, empty, readOnly }: 
   const [below, setBelow] = useState(0);
   const [away, setAway] = useState(false);
   const threads = useMemo(() => threadsIn(messages), [messages]);
-  const posts = !readOnly && mayPostIn(room, principal.roles, visitorTalk(context));
+  // A read-only store takes no message (Graview HQ feature:f-embed-read-only-mount): nothing to reply or post with is drawn.
+  const posts = !readOnly && !context.store.readOnly && mayPostIn(room, principal.roles, visitorTalk(context));
   const key = roomKey(room.id, about);
   const lastRoot = threads.at(-1)?.root;
   const total = messages.length;
@@ -390,6 +393,8 @@ export function Composer({ context, room, about, label, placeholder, replyTo, fo
     // Each ask a number of its own: asked again, the keyboard goes there again.
   }, [focus]);
   useGrows(area, text);
+  // A read-only store takes no message, and says nothing of it (Graview HQ feature:f-embed-read-only-mount).
+  if (context.store.readOnly) return null;
   if (!mayPostIn(room, principal.roles, visitorTalk(context))) {
     const who = room.post ?? room.read ?? [];
     return (
@@ -634,8 +639,8 @@ export function RecordThreads({ context, record }: { readonly context: PageConte
   const rooms = declared.filter((room) => threads.includes(room.id) && mayReadRoom(room, principal.roles));
   const others = useMemo(() => {
     const known = new Set(declared.map((room) => room.id));
-    return [...new Set(allMessages(context.store.graph as never).flatMap((one) => (one.about === record.id && !known.has(one.room) && mayReadAiTurn(one, askerSeenAs(talkSeatOf(principal))) ? [one.room] : [])))].map(frameworkRoom);
-  }, [context.store, tick, record.id, principal.id]);
+    return [...new Set(allMessages(context.store.graph as never).flatMap((one) => (one.about === record.id && !known.has(one.room) && mayReadAiTurn(one, askerSeenAs(talkSeatOf(principal))) && mayReadShared(one, principal, editorRolesOf(context.store.policy)) ? [one.room] : [])))].map(frameworkRoom);
+  }, [context.store, tick, record.id, principal]);
   const node = context.store.graph.getNode(record.id);
   if (!node) return null;
   const name = labelOf(context.store.schema.tryDefinition(record.kind) as never, node as never);
@@ -740,7 +745,7 @@ const THREAD_BOX: CSSProperties = {
 
 function Thread({ context, room, record, name, readOnly }: { readonly context: PageContext<AnySchema>; readonly room: ResolvedRoom; readonly record: string; readonly name: string; readonly readOnly?: boolean }) {
   const heading = useId();
-  const count = messagesIn(context.store.graph as never, room.id, record).filter((one) => !one.removed && mayReadAiTurn(one, askerSeenAs(talkSeatOf(context.principal)))).length;
+  const count = messagesIn(context.store.graph as never, room.id, record).filter((one) => !one.removed && mayReadAiTurn(one, askerSeenAs(talkSeatOf(context.principal))) && mayReadShared(one, context.principal ?? ANYONE, editorRolesOf(context.store.policy))).length;
   const held = useRef<HTMLElement>(null);
   const lined = useLinedUpWithThePage(held);
   // Asked for from the city or the list of conversations: brought into sight once the page above it has laid out.

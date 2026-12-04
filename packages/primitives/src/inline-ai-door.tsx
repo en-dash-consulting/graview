@@ -1,3 +1,4 @@
+import { aiChunk } from "./ai-chunks.js";
 import { retryingImport } from "@graview/core/retry";
 import { lazyModule, useAiDeskState, useGraview, type MenuReadying, type MenuSectionSource, type MenuTarget } from "@graview/react/provider";
 import { inlineAiOn, prefetchesOnRest, suggestsOnOpen } from "@graview/tools/frame";
@@ -16,7 +17,7 @@ import type { InlineAiMenuProps } from "./inline-ai-menu.js";
  * `decide` and `complete` behind them) and did not say AI is off: then
  * there is no section, no tray and no row anywhere — hidden, not disabled.
  */
-const menuModule = /* @__PURE__ */ lazyModule(retryingImport(() => import("./inline-ai-menu.js")));
+const menuModule = /* @__PURE__ */ lazyModule(retryingImport(aiChunk("inlineAiMenu")));
 const Menu = /* @__PURE__ */ menuModule.part(
   (module, props: InlineAiMenuProps) => {
     const Drawn = module.InlineAiMenu as ComponentType<InlineAiMenuProps>;

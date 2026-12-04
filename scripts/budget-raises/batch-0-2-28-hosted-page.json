@@ -1,0 +1,7 @@
+{
+  "budget": "a hosted page",
+  "minified": 2400,
+  "gzipped": 900,
+  "note": "Raised with the 0.2.28 batch together (2026-12-04): an AI conversation shared with the app's editors read by members (#794), hash routing and a read-only mount (#795), the AI's doors and the faces lent so an offline entry can leave them out (#796), and the first-load bound measured (#797). 2,131 / 776 B over, measured against main; held to 2,400 / 900 for the spread between builds and GitHub's runner. Measured at 769,800 / 268,064 B against 767,669 / 267,289 B.",
+  "changeset": "an-app-handed-whole-mounts-without-the-ai-as-one-file.md"
+}

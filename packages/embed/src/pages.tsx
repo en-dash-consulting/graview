@@ -6,6 +6,7 @@ import { draftWaits, fetchDraftHost, Settling, useDraft, type EmbedDraftView } f
 import type { EmbedWhere } from "./where.js";
 import { createRoot, type Root } from "react-dom/client";
 import { PagesContent } from "./pages-content.js";
+import { hashHref, openedInHash, standsAgainstWindow } from "./routing.js";
 import { registerDefaultViews, registerViewSpecs } from "@graview/primitives/pages";
 import { createViews, type ReactViewRegistry } from "@graview/react/provider";
 
@@ -17,6 +18,10 @@ import { createNoticeBoard, frameworkVoice, NoticeBoardContext, type Notice, typ
 import { barLeaves, FaceBoundary, FrameBar, FrameFirstLook, FrameNotices, hostBarOf, InBarSlot, rootStyle, hostBarProps, type HostBar, placeOfPath, providerProps, storeOf, titleBelow, storeSwitches, useErrorReport, useFrame, useIntrinsicHeight, useReady, useSteering, useViews, type EmbedHostContext, type FrameOptions } from "./frame.js";
 import { addressOf, pathWithin } from "@graview/core";
 import { appKeyOf, BarFindContext, type AppMenuRow, type BarFind, type BarScheme, type BarShare, type BarStatus } from "@graview/primitives/frame";
+import { EVERY_AI_CHUNK, lendAiChunks } from "@graview/primitives/frame";
+
+// The routed face draws the AI where the host gives a model: its doors fetch what this entry lends (Graview HQ feature:f-embed-smaller-offline-entry).
+lendAiChunks(EVERY_AI_CHUNK);
 
 /**
  * THE PAGES AND NOTHING ELSE (FR-19). `@graview/embed/pages` mounts the
@@ -75,9 +80,15 @@ function PagesDrawing<S extends AnySchema>(props: PagesEmbedProps<S>) {
   const ready = useReady(props.onReady, "pages");
   useEffect(() => ready("pages"), [ready]);
   const address = props.routing === "address";
+  // The route in the fragment (Graview HQ feature:f-embed-hash-routing): where it opens is the fragment's, else the host's path, written there.
+  const hashed = props.routing === "hash";
+  const [inHash] = useState(() => (hashed ? openedInHash(props.path) : undefined));
+  // The path the face is handed: where the fragment opened it, until the host sends it elsewhere (`setPath`).
+  const [firstPath] = useState(props.path);
+  const handedPath = hashed && props.path === firstPath ? inHash : props.path;
   const base = props.basePath === undefined ? {} : { basePath: props.basePath };
   // Where the routed face is, said by its router, for the bar's tabs; and the bar's presses, taken by it (FR-131).
-  const { at, steering, steer } = useSteering(address && typeof window !== "undefined" ? `${pathWithin(window.location.pathname, props.basePath) ?? "/"}${window.location.search}` : (props.path ?? "/"));
+  const { at, steering, steer } = useSteering(address && typeof window !== "undefined" ? `${pathWithin(window.location.pathname, props.basePath) ?? "/"}${window.location.search}` : (inHash ?? props.path ?? "/"));
   // Said on the root once the page has drawn and settled, and off in the commit that moves or swaps the draft (FR-188).
   // The parts each page waits for until they have drawn, not only until their modules arrived.
   const [parts] = useState(createPartsWatch);
@@ -90,7 +101,7 @@ function PagesDrawing<S extends AnySchema>(props: PagesEmbedProps<S>) {
   const voice = useMemo(() => frameworkVoice(notices), [notices]);
   // Pages and the Scene as one face (FR-239), here only where the host asks: this entry is the routed face alone. The bar stands in the face's slot once the face has drawn it; held to this box unless the host's page is the app.
   const oneFace = props.sceneUnderPages === true;
-  const inBox = oneFace && !address;
+  const inBox = oneFace && !standsAgainstWindow(props.routing);
   const [barSlot, setBarSlot] = useState<HTMLElement | null>(null);
   return (
     <section
@@ -120,8 +131,8 @@ function PagesDrawing<S extends AnySchema>(props: PagesEmbedProps<S>) {
                   history={barLeaves(bar).history !== false}
                   at={at}
                   without={props.pages?.without()}
-                  home={{ ...(props.hrefOf?.("/") !== undefined ? { href: props.hrefOf("/") } : address ? { href: addressOf("/", base) } : {}), go: () => steer("/"), current: at.split("?")[0] === "/" }}
-                  reach={{ ...(props.hrefOf ? { href: props.hrefOf } : address ? { href: (path: string) => addressOf(path, base) } : {}), go: (place) => steer(place.path) }}
+                  home={{ ...(props.hrefOf?.("/") !== undefined ? { href: props.hrefOf("/") } : address ? { href: addressOf("/", base) } : hashed ? { href: hashHref("/") } : {}), go: () => steer("/"), current: at.split("?")[0] === "/" }}
+                  reach={{ ...(props.hrefOf ? { href: props.hrefOf } : address ? { href: (path: string) => addressOf(path, base) } : hashed ? { href: hashHref } : {}), go: (place) => steer(place.path) }}
                   standing={standing}
                   hostActions={props.hostActions}
                   barActions={props.barActions}
@@ -137,7 +148,7 @@ function PagesDrawing<S extends AnySchema>(props: PagesEmbedProps<S>) {
             <BarFindContext.Provider value={barFind}>
               <NoticeBoardContext.Provider value={voice}>
               <FaceBoundary module="@graview/pages" report={report} content>
-                <PagesContent<S> store={store} views={views} presence={presence} auto={auto} brand={brand} steering={steering} scope={scope} scheme={scheme} titleLevel={titleBelow(props.heading ?? 2)} onBarSlot={setBarSlot} props={{ ...props, sceneUnderPages: oneFace }} />
+                <PagesContent<S> store={store} views={views} presence={presence} auto={auto} brand={brand} steering={steering} scope={scope} scheme={scheme} titleLevel={titleBelow(props.heading ?? 2)} onBarSlot={setBarSlot} props={{ ...props, sceneUnderPages: oneFace, ...(handedPath === undefined ? {} : { path: handedPath }) }} />
               </FaceBoundary>
               </NoticeBoardContext.Provider>
             </BarFindContext.Provider>

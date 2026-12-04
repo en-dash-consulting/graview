@@ -1,5 +1,5 @@
 import { roomsOn, type AnySchema, type Principal, type Store } from "@graview/core";
-import { askerOfReader } from "./asker-of-reader.js";
+import { askerOfReader, readsSharedTalk } from "./asker-of-reader.js";
 import { toolStyle } from "@graview/primitives/pages";
 import { createContext, useCallback, useContext, useSyncExternalStore, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
@@ -91,7 +91,8 @@ export function useTalkState(dock: TalkDock | null): TalkState {
  * talk, there is no Talk on the bar and no panel; the host's own support
  * chat ("Chat with …") is the host's either way.
  */
-export const talkOffered = (store: Store<AnySchema>): boolean => Object.keys(roomsOn(store) ?? {}).length > 0;
+// Not on a read-only store, where nothing can be said (Graview HQ feature:f-embed-read-only-mount).
+export const talkOffered = (store: Store<AnySchema>): boolean => !store.readOnly && Object.keys(roomsOn(store) ?? {}).length > 0;
 
 /*
  * THE ROOM THE PANEL TAKES, read by the faces beside it: its width at the
@@ -172,7 +173,7 @@ export function talkCountsOf(store: Store<AnySchema>, roles: readonly string[] |
   for (const one of graph.nodesOfKind("message" as never) as unknown as readonly CountedMessage[]) {
     if (one.removed || typeof one.about !== "string" || !graph.getNode(one.about)) continue;
     if (one.room.startsWith("~")) {
-      if (one.shared === undefined && (asker === undefined || one.asker !== asker)) continue;
+      if (!readsSharedTalk(one.shared, reader) && (asker === undefined || one.asker !== asker)) continue;
     } else if (!rooms?.[one.room]) continue;
     const read = rooms?.[one.room]?.read;
     if (read && !(roles ?? []).some((role) => read.includes(role))) continue;
@@ -184,7 +185,7 @@ export function talkCountsOf(store: Store<AnySchema>, roles: readonly string[] |
 const TICKS = new WeakMap<object, Map<string, { readonly length: number; readonly counts: ReadonlyMap<string, number> }>>();
 /** The counts, as the store moves: one reading per store and seat, shared by every row that asks. */
 export function useTalkCounts(store: Store<AnySchema>, roles: readonly string[] | undefined, person: string | undefined, principal?: Principal): ReadonlyMap<string, number> {
-  const seat = `${(roles ?? []).join(",")}|${person ?? ""}|${askerOfReader(principal) ?? ""}`;
+  const seat = `${(roles ?? []).join(",")}|${person ?? ""}|${askerOfReader(principal) ?? ""}${readsSharedTalk("editors", principal) ? "" : "|link"}`;
   const read = () => {
     let bySeat = TICKS.get(store);
     if (!bySeat) TICKS.set(store, (bySeat = new Map()));

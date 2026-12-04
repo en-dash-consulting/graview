@@ -141,11 +141,29 @@ const PROFILES = [
  * three times slower in its CPU share: the roadmap 3.4 s to its useful
  * paint and 5.2 s to interactive (7.6 s before the work), the tasks 3.4 s
  * (5.1 s before), a switch to a record 55 ms and to the scene 0.8 s.
+ *
+ * THE ROADMAP ON A PHONE IS INTERACTIVE ABOUT TWO SECONDS AFTER IT IS
+ * USEFUL, by design. The face draws from the chunks the head names; the
+ * doors it opens as it first draws (FR-194, `afterTheFace` in
+ * `lib/hosted-page.mjs`) are asked for once those have arrived, so they
+ * take nothing from the face: on a slow 4G that is 1.5 s more on the wire,
+ * and then the home's lenses draw 330 records, a 0.3 s task at a fourth of
+ * the CPU, most of it the page's first layout. The tasks draw sixteen, under
+ * a long task's 50 ms, so theirs is interactive at its useful paint. Over 36
+ * runs of this job on GitHub (2026-12-03 to 12-04) the roadmap's median was
+ * 6,358 ms, p90 6,890 and the slowest 7,171: every run past 6,950 was a slow
+ * runner, its useful paint 4.58–4.64 s against 4.38 s, and the ratio held
+ * (interactive at 1.48–1.55 times useful). 7,000 failed those runners now
+ * and then; 7,750 sits 0.6 s past the slowest and 1.4 s past the median.
+ * The runner's roadmap interactive is about 1.07 times a laptop's (a
+ * median of 6.36 s against 5.97 s on a laptop the same day), so the 7.6 s
+ * a laptop measured before the work is about 8.1 s there (7.6 × 1.07), and
+ * still fails.
  */
 const TIMING_BUDGET = {
   roadmap: {
     desk: { useful: 2_000, interactive: 2_000, record: 300, scene: 300 },
-    phone: { useful: 5_500, interactive: 7_000, record: 500, scene: 2_000 },
+    phone: { useful: 5_500, interactive: 7_750, record: 500, scene: 2_000 },
   },
   tasks: {
     desk: { useful: 2_000, interactive: 2_000, record: 300, scene: 300 },

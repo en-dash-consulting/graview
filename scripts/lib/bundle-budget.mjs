@@ -60,6 +60,53 @@ import { gzipSync } from "node:zlib";
 import { holdBytes } from "./budget-mode.mjs";
 import { graviewSources } from "./graview-sources.mjs";
 
+/**
+ * WHAT THE OFFLINE EMBED LEAVES OUT (Graview HQ feature:f-embed-smaller-offline-entry),
+ * by module: the document compiler and the checker, the AI's desk, seat,
+ * inline AI and composer, and the agent's tool surface it never draws with.
+ * Each is a module of the workspace's sources, from its package's directory,
+ * and each is in `@graview/embed` built the same way, so the claim can fail.
+ */
+export const OFFLINE_LEAVES_OUT = [
+  // The document compiler and the checker.
+  "core/src/document/compile.ts",
+  "core/src/document/upgrade.ts",
+  "core/src/document/to-document.ts",
+  "core/src/document/expr/analyze.ts",
+  "core/src/document/edit.ts",
+  "core/src/check.ts",
+  // The AI's desk: the quick ask's card and its plan, a panel the AI drew.
+  "primitives/src/quick-ask.tsx",
+  "primitives/src/quick-ask-plan.ts",
+  "primitives/src/draft-frame.tsx",
+  // The seat: its conversation, its model and where it takes you.
+  "primitives/src/chat.tsx",
+  "primitives/src/workbench/agent-seat.tsx",
+  "tools/src/conversation.ts",
+  "tools/src/seat-model.ts",
+  "tools/src/go.ts",
+  // The inline AI: its menu, its hover chips, several records asked about, what keeps what was said.
+  "tools/src/inline-ai.ts",
+  "primitives/src/inline-ai-menu.tsx",
+  "primitives/src/hover-chip.tsx",
+  "primitives/src/hover-chips.tsx",
+  "primitives/src/several-ai.tsx",
+  "primitives/src/ai-keeper.ts",
+  // The composer on a page: "Make this better" on a section or a page, and a seat's words read as a change to the app.
+  "primitives/src/section-menu.tsx",
+  "primitives/src/section-better.tsx",
+  "primitives/src/page-better.tsx",
+  "tools/src/design-agent.ts",
+  "tools/src/page-better.ts",
+  "tools/src/reshape.ts",
+  // The agent's tool surface.
+  "tools/src/agent/tools.ts",
+  "tools/src/agent/reads.ts",
+  // A draft's controls pressed headless before anybody sees it.
+  "guest/src/headless/pressed-here.ts",
+  "guest/src/headless/runtime.generated.ts",
+];
+
 /** Bytes, minified and gzipped: each entry's base, before the raises in `scripts/budget-raises/`. */
 export const BASES = [
   {
@@ -751,6 +798,28 @@ export const BASES = [
     lazyLacks: ["@graview/studio"],
   },
   {
+    name: "the offline embed handed a compiled app, as one file",
+    entry: `import { mount } from "@graview/embed/offline"; import { appFrom } from "@graview/core/compiled"; globalThis.a = [mount, appFrom];`,
+    /*
+     * GRAVIEW CLOUD'S ONE-FILE APP (Graview HQ feature:f-embed-smaller-offline-entry):
+     * the embed mounted from a seed, the app its server compiled read with
+     * `appFrom`, no model, built as one file without splitting — so every
+     * door is in it. `@graview/embed` built that way measured 3_597_062 /
+     * 1_214_753 (3.8 MB with React): the studio, the document compiler and
+     * checker, the quick ask, the seat, the inline AI and its drafting, the
+     * agent's tool surface, the headless run of a draft. The offline entry
+     * lends the frame its faces and nothing else (`ai-chunks.ts`,
+     * `embed/src/offline.tsx`): measured at 2_253_183 / 764_753, the budget
+     * just above it. What it must not carry is named module by module.
+     */
+    minified: 2_266_000,
+    gzipped: 769_000,
+    load: "all",
+    split: false,
+    lacks: ["@graview/studio"],
+    lacksModules: OFFLINE_LEAVES_OUT,
+  },
+  {
     name: "a guest view in a frame",
     /*
      * The guest half a frame guest bundles (FR-04): the protocol and the
@@ -1060,13 +1129,14 @@ export const BUDGETS = withRaises(BASES, readRaises());
 const HOSTS_OWN = ["react", "react-dom", "react/jsx-runtime", "react-dom/client"];
 
 /** One entry, bundled and split as a product would bundle it: its size, and the packages in it. */
-export async function bundleSize(repo, entry, load = "all") {
+export async function bundleSize(repo, entry, load = "all", { split = true } = {}) {
   const require = createRequire(join(repo, "package.json"));
   const esbuild = require("esbuild");
   const result = await esbuild.build({
     stdin: { contents: entry, resolveDir: join(repo, "packages", "embed"), loader: "js" },
     bundle: true,
-    splitting: true,
+    // One file, every door inlined, where a budget says `split: false`: a host that ships its app as one file (the offline embed).
+    splitting: split,
     outdir: "out",
     minify: true,
     format: "esm",
@@ -1129,6 +1199,14 @@ export async function bundleSize(repo, entry, load = "all") {
     for (const one of outputs[path].imports) if (one.kind === "import-statement" && outputs[one.path]) reach(one.path);
   };
   reach(entryChunk);
+  /* The workspace's own modules in what it measures, each from its package's directory (`core/src/check.ts`), for a budget that must not carry one. */
+  const modules = new Set();
+  for (const path of loaded) {
+    for (const [input, { bytesInOutput }] of Object.entries(outputs[path].inputs)) {
+      const found = input.match(/(?:^|\/)packages\/([^/]+\/src\/.+)$/);
+      if (found && bytesInOutput > 0) modules.add(found[1]);
+    }
+  }
   return {
     minified: files.reduce((sum, file) => sum + file.contents.length, 0),
     gzipped: files.reduce((sum, file) => sum + gzipSync(file.contents).length, 0),
@@ -1136,6 +1214,7 @@ export async function bundleSize(repo, entry, load = "all") {
     packages: packagesIn(loaded),
     vendors: vendorsIn(loaded),
     lazy: packagesIn(Object.keys(outputs).filter((path) => !statically.has(path))),
+    modules: [...modules].sort(),
   };
 }
 
@@ -1154,8 +1233,12 @@ export const NO_PAGE_CARRIES = ["@graview/hub", "@graview/graverse", "three"];
 export async function measureBudgets(repo, budgets = BUDGETS) {
   const measured = [];
   for (const budget of budgets) {
-    const { packages, vendors, lazy, ...size } = await bundleSize(repo, budget.entry, budget.load ?? "all");
-    const carries = [...(budget.lacks ?? []), ...NO_PAGE_CARRIES.filter((name) => !(budget.own ?? []).includes(name))].filter((name) => packages.includes(name) || vendors.includes(name));
+    const { packages, vendors, lazy, modules, ...size } = await bundleSize(repo, budget.entry, budget.load ?? "all", { split: budget.split ?? true });
+    const carries = [
+      ...[...(budget.lacks ?? []), ...NO_PAGE_CARRIES.filter((name) => !(budget.own ?? []).includes(name))].filter((name) => packages.includes(name) || vendors.includes(name)),
+      // A module it must not carry, named from its package's directory (`lacksModules`).
+      ...(budget.lacksModules ?? []).filter((module) => modules.includes(module)),
+    ];
     // A package that must not wait for a chunk of its own: any module of it fetched later fails the budget.
     const defers = (budget.lazyLacks ?? []).filter((name) => lazy.includes(name));
     // Over its bytes, which a pull request that is not a batch only warns of (`budget-mode.mjs`), or carrying what it must not, which fails everywhere.
