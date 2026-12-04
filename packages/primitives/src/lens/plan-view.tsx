@@ -521,8 +521,9 @@ export function PlanView<S extends AnySchema>({
   const [drawing, setDrawing] = useState<Drawing | null>(null);
 
 
-  const canDraw = options.draw !== undefined;
-  const canPlace = options.place !== undefined;
+  // Nothing is drawn or placed on a read-only store (Graview HQ feature:f-embed-read-only-mount).
+  const canDraw = options.draw !== undefined && !store.readOnly;
+  const canPlace = options.place !== undefined && !store.readOnly;
 
   const onCanvasClick = (event: MouseEvent<SVGSVGElement>) => {
     if (drawing === null) return;

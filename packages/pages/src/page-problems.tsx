@@ -211,6 +211,8 @@ export function Repairs<S extends AnySchema>({
         {repairs.map((repair, at) => {
           const asks = (repair.missing ?? []).length > 0;
           const verdict = store.permits({ name: repair.mutation, args: { ...repair.args } }, principal);
+          // A read-only store offers no repair and says nothing of it (Graview HQ feature:f-embed-read-only-mount).
+          if (!verdict.ok && verdict.refusal.readOnly) return null;
           if (!verdict.ok) {
             return (
               <p

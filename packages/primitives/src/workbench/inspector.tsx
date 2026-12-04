@@ -1313,7 +1313,8 @@ function Pane({ placement }: { readonly placement: InspectorPlacement }) {
           Nothing offered here matches “{query.trim()}”.
         </p>
       ) : null}
-      {(words !== "" && shown.length === 0) || (gain && affordances.length === 0) ? null : affordances.length === 0 && !waiting && selection.length === 0 ? null : affordances.length === 0 && !waiting ? (
+      {/* A read-only store says nothing of the acts it takes none of (Graview HQ feature:f-embed-read-only-mount). */}
+      {(words !== "" && shown.length === 0) || ((gain || store.readOnly) && affordances.length === 0) ? null : affordances.length === 0 && !waiting && selection.length === 0 ? null : affordances.length === 0 && !waiting ? (
         /*
          * An empty action list is a RESULT, not a blank space. Saying which
          * kind has no mutations declaring it as a subject is the same honesty

@@ -147,7 +147,8 @@ function stampOf<S extends AnySchema>(store: Store<S>): string {
 
 function worked<S extends AnySchema>(store: Store<S>, ids: readonly string[], options: SeveralOptions<S>): SeveralActs {
   const nodes = ids.map((id) => store.graph.getNode(id)).filter((node) => node !== undefined);
-  if (nodes.length === 0) return { acts: [], withheld: [] };
+  // A read-only store offers nothing and says nothing of it (Graview HQ feature:f-embed-read-only-mount).
+  if (nodes.length === 0 || store.readOnly) return { acts: [], withheld: [] };
   const principal = options.principal ?? { kind: "human" };
   const set = deriveAffordances(store, nodes.map((node) => node.id), {
     ...options.derive,

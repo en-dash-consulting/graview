@@ -91,7 +91,8 @@ export function useTalkState(dock: TalkDock | null): TalkState {
  * talk, there is no Talk on the bar and no panel; the host's own support
  * chat ("Chat with …") is the host's either way.
  */
-export const talkOffered = (store: Store<AnySchema>): boolean => Object.keys(roomsOn(store) ?? {}).length > 0;
+// Not on a read-only store, where nothing can be said (Graview HQ feature:f-embed-read-only-mount).
+export const talkOffered = (store: Store<AnySchema>): boolean => !store.readOnly && Object.keys(roomsOn(store) ?? {}).length > 0;
 
 /*
  * THE ROOM THE PANEL TAKES, read by the faces beside it: its width at the

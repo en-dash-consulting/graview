@@ -258,7 +258,8 @@ function CalendarView<S extends AnySchema>({
     const call = { name: act.name, args: { [act.arg]: id, [roles.start]: value } };
     const verdict = store.permits(call, principal);
     if (!verdict.ok) {
-      setSaid({ text: verdict.refusal.message, tone: "refused" });
+      // A read-only store moves nothing, quietly (Graview HQ feature:f-embed-read-only-mount).
+      if (!verdict.refusal.readOnly) setSaid({ text: verdict.refusal.message, tone: "refused" });
       return;
     }
     try {

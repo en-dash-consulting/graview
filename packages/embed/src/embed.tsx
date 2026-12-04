@@ -7,6 +7,7 @@ import type { StudioOffered, StudioOnApply, StudioPlace as StudioPlaceType } fro
 import { createNoticeBoard, quickAskOf, type Notice, type NoticeHandle } from "@graview/primitives/frame";
 import { afterFirstDraw, createPartsWatch, ErrorReportContext, GraviewProvider, lazyModule, markLanded, openingView, PageDoorContext, PartsWatchContext, createHistoryDoor, HistoryDoorContext, useNavigation, type AwaySummary, type ErrorReport, type HostNotification, type PageDoor, type PartsWatch, type Scheme, type ReactViewRegistry } from "@graview/react/provider";
 import { AddressBar, atTheBareHome, faceAtAddress, holdsNothing, landing, placed, stopAtAddress, whereTheSceneOpens } from "./address.js";
+import { hashHref, openedInHash, standsAgainstWindow } from "./routing.js";
 import { createContext, createElement, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType } from "react";
 import type { EmbedWhere } from "./where.js";
 import { useDrawnSignal } from "./drawn.js";
@@ -423,10 +424,10 @@ function Drawing<S extends AnySchema>(props: EmbedProps<S>) {
    * Scene's own city, so there is no scene face to open on or switch to —
    * the overview is the Map over the home — and only a picture is drawn
    * as itself. Held to the embed's own box unless the host's page is the
-   * app and hands it the address bar (`inBox`).
+   * app and hands it the address bar, or its fragment (`inBox`).
    */
   const oneFace = props.sceneUnderPages !== false;
-  const inBox = oneFace && props.routing !== "address";
+  const inBox = oneFace && !standsAgainstWindow(props.routing);
   const theOne = (face: EmbedFace): EmbedFace => (oneFace && face !== "picture" ? "pages" : face);
   const [opened] = useState<EmbedFace>(() => {
     const given = props.at?.face;
@@ -448,6 +449,8 @@ function Drawing<S extends AnySchema>(props: EmbedProps<S>) {
   const face = homeFirst ? "pages" : theOne(props.face ?? opened);
   const kinds = app.schema.kinds as readonly string[];
   const address = props.routing === "address";
+  // The routed face's path in the fragment (Graview HQ feature:f-embed-hash-routing); the face itself is held as under memory routing.
+  const hashed = props.routing === "hash";
   const at = useMemo(() => (props.at ? settling!.settleAt(props as never, store.seenBy(principal ?? { kind: "human" }) as never, (views as ReactViewRegistry<S>).places()) : undefined), []);
   // The first view only: after it, where the reader goes is theirs. Under address routing, a stop in the fragment is where it starts.
   // Where the declaration says the app opens (FR-80): the first view, and the scene's when the pages leave it holding nothing (FR-157).
@@ -483,7 +486,8 @@ function Drawing<S extends AnySchema>(props: EmbedProps<S>) {
   const pageOf = (path: string | undefined): string => (path === undefined || (isOverview(path) && !oneFace) ? "/" : path);
   // On the one face a stop with no path names the page it opens at: there is no scene to stop in.
   const firstPage = (): string | undefined => props.path ?? (oneFace && !address && !at ? pageOfStop(stop, app.schema, (id) => store.graph.getNode(id)?.kind as string | undefined, (views as ReactViewRegistry<S>).places()) : undefined);
-  pagesAt.current ??= { path: pageOf(at?.path ?? (address ? (face === "pages" ? (pathWithin(window.location.pathname, props.basePath) ?? "/") + window.location.search : "/") : firstPage())), asked: props.path };
+  // Under hash routing the fragment says where it opens (a link, a reload, Back), else the page it would have opened on is written there.
+  pagesAt.current ??= { path: pageOf(hashed ? openedInHash(at?.path ?? firstPage()) : (at?.path ?? (address ? (face === "pages" ? (pathWithin(window.location.pathname, props.basePath) ?? "/") + window.location.search : "/") : firstPage()))), asked: props.path };
   if (props.path !== pagesAt.current.asked) pagesAt.current = { path: pageOf(props.path), asked: props.path };
   const told = useRef(props.onNavigate);
   told.current = props.onNavigate;
@@ -623,17 +627,17 @@ function Drawing<S extends AnySchema>(props: EmbedProps<S>) {
   }, [stop, oneFace, address, app.schema, store, views, toPage]);
   const arrangement = (views as ReactViewRegistry<S>).arrangement?.();
   const onPages = shown === "pages";
-  /* The address a link to a page carries: the host's, where it says one; the app's own under address routing; none under memory routing, where a path of the face is no page of the host's. */
+  /* The address a link to a page carries: the host's, where it says one; the app's own under address routing, `#/…` under hash routing; none under memory routing, where a path of the face is no page of the host's. */
   const hostHref = props.hrefOf;
-  const hrefOf = hostHref ?? (address ? addressAt : undefined);
+  const hrefOf = hostHref ?? (address ? addressAt : hashed ? hashHref : undefined);
   /* The app's link a host's own row of the menu is handed, on either face (Roadmap f-host-context-menu-items): its home on the host's page, else the host's page itself. */
   const homeHref = useRef(hrefOf);
   homeHref.current = hrefOf;
   const menuLink = useCallback(() => new URL(homeHref.current?.("/") ?? `${location.pathname}${location.search}`, location.href).href, []);
   /* Where the scene's preview of a view sends a reader for the whole of it (Roadmap f-view-content-height): its place, or the record's page, on the pages. */
   const pageDoor = useMemo<PageDoor>(
-    () => ({ open: toPage, ...(hostHref ? { href: hostHref } : address ? { href: (path: string) => addressOf(path, props.basePath === undefined ? {} : { basePath: props.basePath }) } : {}) }),
-    [toPage, address, props.basePath, hostHref],
+    () => ({ open: toPage, ...(hostHref ? { href: hostHref } : address ? { href: (path: string) => addressOf(path, props.basePath === undefined ? {} : { basePath: props.basePath }) } : hashed ? { href: hashHref } : {}) }),
+    [toPage, address, hashed, props.basePath, hostHref],
   );
 
   /*

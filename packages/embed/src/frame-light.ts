@@ -9,15 +9,16 @@ import { useEffect, useState } from "react";
  */
 
 /** What a host said of chat and talk, as a store made from the app is opened with them. */
-export const storeSwitches = (said: { readonly chat?: boolean | undefined; readonly talk?: TalkSwitch | undefined }): { readonly chat?: boolean; readonly talk?: TalkSwitch } => ({ ...(said.chat === false ? { chat: false } : {}), ...(said.talk ? { talk: said.talk } : {}) });
+export const storeSwitches = (said: { readonly chat?: boolean | undefined; readonly talk?: TalkSwitch | undefined; readonly readOnly?: boolean | undefined }): { readonly chat?: boolean; readonly talk?: TalkSwitch; readonly readOnly?: boolean } => ({ ...(said.chat === false ? { chat: false } : {}), ...(said.talk ? { talk: said.talk } : {}), ...(said.readOnly === true ? { readOnly: true } : {}) });
 
 /**
  * A store from a declaration and a seed: the app's own policy, in memory.
  * With `chat: false`, chat off (Graview HQ feature:f-host-turns-chat-off):
  * no act that posts, edits or removes a message, and nothing of chat drawn
- * or routed.
+ * or routed. With `readOnly`, no act at all
+ * (Graview HQ feature:f-embed-read-only-mount).
  */
-export function storeOf<S extends AnySchema>(app: GraviewApp<S>, seed: { readonly nodes: readonly unknown[]; readonly edges: readonly unknown[] } | undefined, options: { readonly chat?: boolean; readonly talk?: TalkSwitch } = {}): Store<S> {
+export function storeOf<S extends AnySchema>(app: GraviewApp<S>, seed: { readonly nodes: readonly unknown[]; readonly edges: readonly unknown[] } | undefined, options: { readonly chat?: boolean; readonly talk?: TalkSwitch; readonly readOnly?: boolean } = {}): Store<S> {
   // Made from what a page was handed: never read as a host's own store (`offersTouches`).
   return markServed(new Store<S>({
     schema: app.schema,
@@ -29,6 +30,8 @@ export function storeOf<S extends AnySchema>(app: GraviewApp<S>, seed: { readonl
     ...(options.chat === false ? { chat: false } : {}),
     // The host's rooms (Graview HQ feature:f-talk-to-the-app), folded in where the store opens.
     ...(options.talk ? { talk: options.talk } : {}),
+    // Read only (Graview HQ feature:f-embed-read-only-mount): no act taken here, by anybody.
+    ...(options.readOnly ? { readOnly: true } : {}),
     // The app's day: today() is the date in its zone, as a server's store reads it (Roadmap f-app-time-zone).
     ...(app.brand?.timeZone ? { timeZone: app.brand.timeZone } : {}),
   } as never));

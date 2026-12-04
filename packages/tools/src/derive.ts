@@ -310,6 +310,8 @@ export function deriveAffordances<S extends AnySchema>(
       asking,
     );
     if (verdict.ok) allowed.push(affordance);
+    // A read-only store refuses everything, and says nothing of it (Graview HQ feature:f-embed-read-only-mount): no act anybody here could gain.
+    else if (verdict.refusal.readOnly) continue;
     else {
       const mine = narrowed(store, affordance, asking);
       if (mine === "done") continue;
