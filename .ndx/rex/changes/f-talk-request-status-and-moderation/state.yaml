@@ -1,5 +1,7 @@
 schema: "rex/v2"
 items:
   "40db7da3-f833-4876-b3bb-e8c4c7fccecb":
-    status: "in_progress"
-    lastModified: "2026-12-03T23:46:00.000Z"
+    status: "completed"
+    completedAt: "2026-12-04T04:30:00.000Z"
+    lastModified: "2026-12-04T04:30:00.000Z"
+    resolutionDetail: "Shipped in 0.2.25: `set-request-status` and `hide-message`, host acts on the owners' room, with the status drawn in the Talk panel (#783, batch #786)."
