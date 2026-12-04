@@ -1,5 +1,5 @@
-import { excerpt, labelOf, layer, roomsOfSchema, threadRoomsFor, type AnySchema, type MessageRecord, type Principal } from "@graview/core";
-import { allMessages, askerSeenAs, talkSeatOf, conversationsOf, editorRolesOf, isVisitorPrincipal, talkSeenBy, frameworkRoomTitle, INTENT_LABELS, isFrameworkRoom, LONGEST_MESSAGE, mayPostIn, mentionablesOf, REQUEST_STATUS_LABELS, roomKey, threadRootOf, threadTouchpoints, threadsTouching, type Conversation, type Intent, type RequestStatus, type ResolvedRoom } from "@graview/core/rooms";
+import { excerpt, labelOf, layer, roomsOfSchema, talkOfSchema, threadRoomsFor, type AnySchema, type MessageRecord, type Principal } from "@graview/core";
+import { allMessages, askerSeenAs, talkSeatOf, conversationsOf, editorRolesOf, isVisitorPrincipal, talksAsVisitor, talkSeenBy, frameworkRoomTitle, INTENT_LABELS, isFrameworkRoom, LONGEST_MESSAGE, mayPostIn, mentionablesOf, REQUEST_STATUS_LABELS, roomKey, threadRootOf, threadTouchpoints, threadsTouching, type Conversation, type Intent, type RequestStatus, type ResolvedRoom } from "@graview/core/rooms";
 import { useIntentGuess } from "./intent-guess.js";
 import { openQuickAsk, useQuickAskDrawn } from "@graview/primitives/pages";
 import { useGraviewIfAny } from "@graview/react/provider";
@@ -447,7 +447,8 @@ function TalkComposer({ context, dock, rooms, chosen, here, field }: { readonly 
   const hint = useId();
   const whyId = useId();
   useGrows(field, text);
-  const visitor = isVisitorPrincipal(principal);
+  // A person on a link who is not a member is held to the visitors' limits only where the host supplied talk, as the store holds them.
+  const visitor = isVisitorPrincipal(principal) || (talksAsVisitor(principal) && talkOfSchema(store.schema) !== undefined);
   const editors = editorRolesOf(store.policy);
   const edits = editors === "*" || (principal.roles ?? []).some((role) => editors.includes(role));
   const acts = useMemo(() => store.permittedMutations(principal).map((act) => ({ name: act.name, title: act.title })), [store, principal]);

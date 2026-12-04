@@ -31,6 +31,15 @@ export interface Principal extends Author {
    * `shared` or a `visitor`.
    */
   readonly visitorKey?: string;
+  /**
+   * ON A SHARED LINK, NOT A MEMBER (Graview HQ
+   * feature:f-talk-link-visitor-principal): a person signed in who holds the
+   * role a link gives and has not joined the app. The host says it; Talk
+   * holds them to `talk.visitors` as it holds a signed-out visitor, and a
+   * member holding the same role is not held to it. They stay who they are
+   * otherwise: their own requests are kept under their own account.
+   */
+  readonly linkVisitor?: true;
 }
 
 /**
