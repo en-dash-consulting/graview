@@ -1,0 +1,6 @@
+{
+  "budget": "the Graverse page, before its drawing",
+  "minified": 100,
+  "gzipped": 50,
+  "note": "Raised with the 0.2.27 batch (2026-12-04): a framework act never takes a name an app already uses, and request status and hide are the owners' only (#791). 5 B minified over, measured against main; held to 100 / 50. Measured at 43,755 / 16,219 B against 43,750 / 16,220 B."
+}

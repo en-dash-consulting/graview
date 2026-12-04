@@ -1,0 +1,6 @@
+{
+  "budget": "every face",
+  "minified": 700,
+  "gzipped": 200,
+  "note": "Raised with the 0.2.27 batch (2026-12-04): a framework act never takes a name an app already uses, and request status and hide are the owners' only (#791). 523 / 87 B over, measured against main; held to 700 / 200. Measured at 3,667,841 / 1,335,988 B against 3,667,318 / 1,335,901 B."
+}

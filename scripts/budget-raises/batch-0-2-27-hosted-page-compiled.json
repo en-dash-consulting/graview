@@ -1,0 +1,7 @@
+{
+  "budget": "a hosted page handed a compiled app",
+  "minified": 300,
+  "gzipped": 100,
+  "note": "Raised with the 0.2.27 batch (2026-12-04): a framework act never takes a name an app already uses, and request status and hide are the owners' only (#791). 185 B minified over, measured against main; held to 300 / 100. Measured at 705,382 / 246,048 B against 705,197 / 246,052 B.",
+  "changeset": "framework-act-names-never-break-an-app.md"
+}

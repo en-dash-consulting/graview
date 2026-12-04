@@ -1,0 +1,6 @@
+{
+  "budget": "embed with the studio handed in",
+  "minified": 700,
+  "gzipped": 200,
+  "note": "Raised with the 0.2.27 batch (2026-12-04): a framework act never takes a name an app already uses, and request status and hide are the owners' only (#791). 574 / 120 B over, measured against main; held to 700 / 200. Measured at 2,157,403 / 761,552 B against 2,156,829 / 761,432 B."
+}
