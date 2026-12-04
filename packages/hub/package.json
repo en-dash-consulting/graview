@@ -30,6 +30,14 @@
     "./runtime/in-app": {
       "types": "./dist/runtime/in-app.d.ts",
       "default": "./dist/runtime/in-app.js"
+    },
+    "./runtime/facts": {
+      "types": "./dist/runtime/facts.d.ts",
+      "default": "./dist/runtime/facts.js"
+    },
+    "./runtime/describe": {
+      "types": "./dist/runtime/describe-tool.d.ts",
+      "default": "./dist/runtime/describe-tool.js"
     }
   },
   "scripts": {

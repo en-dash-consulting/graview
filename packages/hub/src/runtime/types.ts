@@ -120,6 +120,8 @@ export interface CloudFacts {
   readonly via: "member" | "workspace" | "link";
   /** The app's AI is switched off: nothing of it is sent to a model, the tie-break included. */
   readonly aiOff: boolean;
+  /** When the app was last used, as the host counts use, as an ISO time: said as the host gave it. */
+  readonly lastUsed?: string;
 }
 
 /** THE HOST'S BOUNDS FOR ONE SEAT AND ONE CALL. The framework keeps to them; the host chooses them. */
@@ -220,8 +222,10 @@ export type AppAnswer = AppFacts | AppFound | AppRouteCandidates | AppMayRun | A
 
 /** Said on an answer that stopped at its budget: what it did not get to. */
 export interface More {
-  /** The kinds not looked through, when it stopped between kinds. */
+  /** The kinds not looked through at all, when it stopped at its budget. */
   readonly kinds?: readonly string[];
+  /** The kinds read only in part, when it stopped inside a kind or at the most it reads of one: their counts are whole, the rest is from the records read. */
+  readonly partly?: readonly string[];
   readonly said: string;
 }
 
