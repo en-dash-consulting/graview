@@ -386,7 +386,7 @@ function touchedWords(lit: readonly string[], store: PageContext<AnySchema>["sto
   return names.length > 2 ? `Touches ${shown} and ${names.length - 2} more · lit on the Map` : `Touches ${shown} · lit on the Map`;
 }
 
-/** Where the request a conversation with the owners last spoke of stands (`set-request-status`), on the message its thread began with; none elsewhere. */
+/** Where the request a conversation with the owners last spoke of stands (`graview:set-request-status`, `SET_REQUEST_STATUS`), on the message its thread began with; none elsewhere. */
 function requestStatusOf(store: PageContext<AnySchema>["store"], one: Conversation): RequestStatus | undefined {
   if (roomsOfSchema(store.schema)?.[one.room]?.to !== "owners") return undefined;
   // What the host held back is nobody's to read: a thread whose first message was hidden begins where its readers see it begin.

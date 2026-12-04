@@ -4,6 +4,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.2.27`](https://graview.dev/docs/releases.html#v0-2-27)
 - [`0.2.26`](https://graview.dev/docs/releases.html#v0-2-26)
 - [`0.2.25`](https://graview.dev/docs/releases.html#v0-2-25)
 - [`0.2.24`](https://graview.dev/docs/releases.html#v0-2-24)
@@ -103,9 +104,22 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
-## 0.2.26
+## 0.2.27
 
 Published December 4, 2026 · the current version
+
+An app that already has an act named like one Talk added in 0.2.25 compiles again: the framework's own acts now take a name no app can declare.
+
+- **Framework acts in their own form**: Talk's request status and hide are `graview:set-request-status` and `graview:hide-message`, a form an app's act can't take, so an app's own `set-request-status` or `hide-message` compiles and runs as its own. Every act the framework reserves from now on is named this way (`FRAMEWORK_ACT_PREFIX`, `isFrameworkActName`).
+- **Request status and hide are the owners' only**: the host's seat or the `owner` role; where the policy names no `owner` role, a role that may do everything (`ownerRolesOf`).
+
+**Before you upgrade:** Breaks for a host: call Talk's two acts by their new names, `graview:set-request-status` and `graview:hide-message`; where the policy names an `owner` role, a seat that is neither the host's nor an owner is refused them. `ai-act-taken` no longer fires for an app's own `set-request-status` or `hide-message`, and fires for an app act named `graview:<name>`. Ops kept under 0.2.25's names read as before. Gains: `FRAMEWORK_ACT_PREFIX`, `isFrameworkActName`, `OWNER_ROLE` and `ownerRolesOf` on `@graview/core/rooms`.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.2.27) · [The full changelog for 0.2.27](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0227)
+
+## 0.2.26
+
+Published December 4, 2026
 
 Security and reliability fixes for Talk: a person on a shared link who is not a member is a visitor to Talk whatever role the link gives them.
 

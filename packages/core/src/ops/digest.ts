@@ -108,12 +108,20 @@ const runOf = (batch: Batch): string | undefined => batch.ops.find((op) => op.li
  * feature:f-message-acts-judged-by-the-act).
  * A person's consecutive runs of typing into one field are one row (`typed`).
  */
+/**
+ * Talk's acts on a room to the owners as 0.2.25 logged them, before they took
+ * the framework's own form (`graview:set-request-status`, Graview HQ
+ * feature:f-framework-act-names-never-break-apps): still the room's to say,
+ * unless the app declares an act of its own by that name.
+ */
+const TALK_NAMED_BEFORE: ReadonlySet<string> = new Set(["set-request-status", "hide-message"]);
+
 export function foldDigests(
   batches: readonly Batch[],
   find: (id: string) => Operation | undefined = () => undefined,
   actOf: (name: string) => { readonly name: string } | undefined = () => undefined,
 ): ActivityRow[] {
-  const talk = (name: string) => isAiRoomAct(name) || isRoomAct(actOf(name) ?? { name });
+  const talk = (name: string) => isAiRoomAct(name) || (TALK_NAMED_BEFORE.has(name) && actOf(name) === undefined) || isRoomAct(actOf(name) ?? { name });
   const rows: ActivityRow[] = [];
   for (const batch of batches) {
     if (isSuggestionBatch(batch, find)) continue;

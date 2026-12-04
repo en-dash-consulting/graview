@@ -2,6 +2,14 @@
   "about": "The release records of graview.dev: one per version in packages/core/CHANGELOG.md, newest first, written with the Version packages pull request. A version npm never got says which version carried it (shippedIn) and is said inside that version's section. The date is the day npm published it (UTC). tests/the-releases-page-says-what-each-version-brought.test.ts fails while a version in the changelog has no record here.",
   "releases": [
     {
+      "version": "0.2.27",
+      "date": "2026-12-04",
+      "headline": "An app that already has an act named like one Talk added in 0.2.25 compiles again: the framework's own acts now take a name no app can declare.",
+      "summary": "- **Framework acts in their own form**: Talk's request status and hide are `graview:set-request-status` and `graview:hide-message`, a form an app's act can't take, so an app's own `set-request-status` or `hide-message` compiles and runs as its own. Every act the framework reserves from now on is named this way (`FRAMEWORK_ACT_PREFIX`, `isFrameworkActName`).\n- **Request status and hide are the owners' only**: the host's seat or the `owner` role; where the policy names no `owner` role, a role that may do everything (`ownerRolesOf`).",
+      "compatibility": "Breaks for a host: call Talk's two acts by their new names, `graview:set-request-status` and `graview:hide-message`; where the policy names an `owner` role, a seat that is neither the host's nor an owner is refused them. `ai-act-taken` no longer fires for an app's own `set-request-status` or `hide-message`, and fires for an app act named `graview:<name>`. Ops kept under 0.2.25's names read as before. Gains: `FRAMEWORK_ACT_PREFIX`, `isFrameworkActName`, `OWNER_ROLE` and `ownerRolesOf` on `@graview/core/rooms`.",
+      "published": true
+    },
+    {
       "version": "0.2.26",
       "date": "2026-12-04",
       "headline": "Security and reliability fixes for Talk: a person on a shared link who is not a member is a visitor to Talk whatever role the link gives them.",

@@ -6,7 +6,7 @@
 - Start a product: `npm create graview@latest my-app` (Node 22 or later)
 - License: Elastic License 2.0 — source-available, free to build with and to ship products on
 - Source: https://github.com/en-dash-consulting/graview
-- npm: https://www.npmjs.com/package/graview — 16 packages, one version (0.2.26)
+- npm: https://www.npmjs.com/package/graview — 16 packages, one version (0.2.27)
 - Hosted: Graview Cloud, https://graview.cloud (private alpha, invite-only)
 
 ## Questions, answered plainly
@@ -962,6 +962,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.2.27`](https://graview.dev/docs/releases.html#v0-2-27)
 - [`0.2.26`](https://graview.dev/docs/releases.html#v0-2-26)
 - [`0.2.25`](https://graview.dev/docs/releases.html#v0-2-25)
 - [`0.2.24`](https://graview.dev/docs/releases.html#v0-2-24)
@@ -1061,9 +1062,22 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
-## 0.2.26
+## 0.2.27
 
 Published December 4, 2026 · the current version
+
+An app that already has an act named like one Talk added in 0.2.25 compiles again: the framework's own acts now take a name no app can declare.
+
+- **Framework acts in their own form**: Talk's request status and hide are `graview:set-request-status` and `graview:hide-message`, a form an app's act can't take, so an app's own `set-request-status` or `hide-message` compiles and runs as its own. Every act the framework reserves from now on is named this way (`FRAMEWORK_ACT_PREFIX`, `isFrameworkActName`).
+- **Request status and hide are the owners' only**: the host's seat or the `owner` role; where the policy names no `owner` role, a role that may do everything (`ownerRolesOf`).
+
+**Before you upgrade:** Breaks for a host: call Talk's two acts by their new names, `graview:set-request-status` and `graview:hide-message`; where the policy names an `owner` role, a seat that is neither the host's nor an owner is refused them. `ai-act-taken` no longer fires for an app's own `set-request-status` or `hide-message`, and fires for an app act named `graview:<name>`. Ops kept under 0.2.25's names read as before. Gains: `FRAMEWORK_ACT_PREFIX`, `isFrameworkActName`, `OWNER_ROLE` and `ownerRolesOf` on `@graview/core/rooms`.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.2.27) · [The full changelog for 0.2.27](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0227)
+
+## 0.2.26
+
+Published December 4, 2026
 
 Security and reliability fixes for Talk: a person on a shared link who is not a member is a visitor to Talk whatever role the link gives them.
 
@@ -4936,7 +4950,7 @@ The person's menu then says "Chat with Graview" and opens a panel that says repl
 
 A host turns talk on for an app that declares no room: `talk: true` where it opens the store (`StoreOptions.talk`, `openStore`'s and `openRemote`'s `storeOptions`, `createStoreHandler`, `mount`, `<Embed>`, `toolDefinitions`) — the server's and the page's alike. The standard set (`STANDARD_ROOMS`) is `everyone` (only where the app has no room for the whole app), `comments` (`about: "*"`: a thread on any record of a kind with no thread of its own) and `owners` (`to: "owners"`: each conversation seen by whoever began it and the app's editors, a request or a report). `{ rooms: {...} }` brings the host's own instead; the app's rooms keep a word they share, and the declaration stays yours. `visitors: "limited"` lets a visitor send the owners a request or a report, never a room; unsaid, visitors say nothing. A person signed in on a shared link who is not a member holds the link's role: the host sets `linkVisitor: true` on their principal (the seat headers carry it) and Talk takes them as a visitor whatever that role: the same limits, their own requests and the owners' answers in them, kept under their own account; a member of that role is not held. `chat: false` still wins.
 
-Each message carries `intent` (`INTENTS`: `answer`, `act`, `change`, `request`, `report`, `discussion`; `INTENT_LABELS` says them), guessed with no model when it is said (`guessIntent`; `intentFor` asks a host's guess first) and switched in one tap by its author or the host; and `touches`, the records it names by `@` or a link. `touchpointsOf(message, store, seat)`, `threadTouchpoints(store, key, seat)` and `threadsTouching(store, recordId, seat)` on `@graview/core/rooms` say what was touched, the AI's batch changes included, never a record the seat may not see. A host tells its owners of requests and reports with a subscription, `when: { on: "requested" }`. In a room to the owners, the host's seat (or the owners) marks a thread `open`, `planned` or `done` (its set-request-status act), drawn in Talk to whoever asked and the owners, and hides a message (`hide-message`): shown and told to nobody. Neither act is offered.
+Each message carries `intent` (`INTENTS`: `answer`, `act`, `change`, `request`, `report`, `discussion`; `INTENT_LABELS` says them), guessed with no model when it is said (`guessIntent`; `intentFor` asks a host's guess first) and switched in one tap by its author or the host; and `touches`, the records it names by `@` or a link. `touchpointsOf(message, store, seat)`, `threadTouchpoints(store, key, seat)` and `threadsTouching(store, recordId, seat)` on `@graview/core/rooms` say what was touched, the AI's batch changes included, never a record the seat may not see. A host tells its owners of requests and reports with a subscription, `when: { on: "requested" }`. In a room to the owners, the host's seat (or the owners: the `owner` role, or where the policy names none, a role that may do everything) marks a thread `open`, `planned` or `done` (`graview:set-request-status`), drawn in Talk to whoever asked and the owners, and hides a message (`graview:hide-message`): shown and told to nobody. Neither act is offered. The framework names an act it adds `graview:<name>`, which no app's act can take, so an app's own act named set-request-status stays its own.
 
 ### Turning chat off
 
@@ -9129,7 +9143,7 @@ Source: https://graview.dev/docs/site.html
 
 # This site is a Graview app
 
-graview.dev is a Graview app: one declaration, [`apps/site/app.json`](https://github.com/en-dash-consulting/graview/blob/main/apps/site/app.json), and 552 records written out of the repository by `node scripts/site-docs.mjs`. Every page the site serves is one of those records, rendered as static HTML by `renderPlace` from `@graview/pages/static` in the site's own design, so a search engine and a model read plain pages, and none of them can say what the records do not.
+graview.dev is a Graview app: one declaration, [`apps/site/app.json`](https://github.com/en-dash-consulting/graview/blob/main/apps/site/app.json), and 553 records written out of the repository by `node scripts/site-docs.mjs`. Every page the site serves is one of those records, rendered as static HTML by `renderPlace` from `@graview/pages/static` in the site's own design, so a search engine and a model read plain pages, and none of them can say what the records do not.
 
 ## The site, running
 
@@ -9154,7 +9168,7 @@ This is that declaration, compiled in your browser by the same compiler `graview
 | `chapter` | A step of the garden, grown: a declaration that passes its own check, opened in a browser on every push. | 16 |
 | `example` | An example app in the repository, described by its own package.json. | 5 |
 | `question` | A question the front page answers plainly, read off its FAQ. | 7 |
-| `release` | A version every package shares, as the releases page says it: when npm published it, what came in it in a few plain lines, and what a host must know before upgrading. Written by hand with the Version packages pull request (apps/site/releases.json). | 103 |
+| `release` | A version every package shares, as the releases page says it: when npm published it, what came in it in a few plain lines, and what a host must know before upgrading. Written by hand with the Version packages pull request (apps/site/releases.json). | 104 |
 | `scaffold` | What graview create writes, read from the generator itself. | 1 |
 
 ## How a page is made
