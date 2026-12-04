@@ -1,6 +1,6 @@
 {
   "name": "@graview/hub",
-  "version": "0.2.27",
+  "version": "0.2.28",
   "type": "module",
   "description": "The local hub: one process on this machine that knows the Graview apps a person registered, opens each at its address and lets an agent act in each under that app's own rules. Experimental.",
   "keywords": [

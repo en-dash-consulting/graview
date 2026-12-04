@@ -1,5 +1,27 @@
 # @graview/embed
 
+## 0.2.28
+
+### Patch Changes
+
+- 06fbcb7: An app shipped as one HTML file can keep its page in the address's fragment and be mounted read-only. `mount`'s `routing: "hash"` is for a page that is the app but answers one address only, a file opened from disk or an export on a static host: the one face stands against the window as it does under `routing: "address"`, with the hosted page's margins, rather than held to a box, and the routed face keeps its path after the `#` (`errands.html#/tasks/t1`). A link inside the app is `#/…`, each page is a step Back undoes, a reload opens where the reader was, a `path` the host gives is written into the fragment when it names none, and nothing of the address outside the fragment is touched. `@graview/embed/pages` takes it too, and `PagesApp` takes `hash` for the same router. `mount`'s `readOnly: true` opens the store it makes from `app` read-only (`StoreOptions.readOnly`): every call is refused, by anybody, with a refusal that says `readOnly` and needs no role; no act is offered to a seat or a worker view, whose `props.acts` is then empty so its own `data-act` buttons can hide; and `apply`, `undo`, `applyPrimitives`, `append` and `setEnabledModules` throw. The faces draw no act, add form or field to edit, no field to write a message in and no Talk, no repair on the problems page, and no drawing on a plan, and say nothing in their place: no act struck through, no "Nothing you may do", no refusal when a calendar entry is dropped, and no way in where a host passes `signIn`. A host that granted every act to a role nobody holds, to the same end, drew each act to be refused.
+  
+  Compatibility: additive. `routing: "hash"` and `readOnly` on `mount` and `@graview/embed/pages`'s `mount`, `StoreOptions.readOnly` and `Store.readOnly`, `Refusal.readOnly` and `PagesAppProps.hash` are new and optional; a host that passes none of them sees no change.
+- 808f8dd: A host that hands the embed a compiled app and no model can mount it from `@graview/embed/offline`, and a one-file build of it carries no compiler and no AI. Built without splitting, every door the embed has is in the file, so `@graview/embed` with `appFrom` came to 3.6 MB minified (1.2 MB gzipped) before React, and an app shipped as one HTML file paid for the studio, the document compiler and checker, the quick ask, the seat, the inline AI and its drafting, and the agent's tool surface. The offline entry takes what `mount` takes less `ai` and `studio`, draws every face a reader sees (the scene and the Graview, the routed pages, a picture, worker and frame views, the lists), and built the same way is 2.25 MB (765 KB gzipped). The AI's doors now fetch what the page lends them (`lendAiChunks`, `EVERY_AI_CHUNK` on `@graview/primitives`, `/frame` and `/pages`), and `mount`, `<Embed>`, `@graview/embed/pages`, `PagesApp` and the Shell lend it, so nothing changes for them; `PagesAppWithoutAi` on `@graview/pages` is the routed face lending none. A budget holds the one-file build to its size and to carrying none of those modules. The lending is 0.9 KB more up front on a hosted page, and on one handed a compiled app. With the 0.2.28 batch together, a hosted page carries 2.3 KB more up front (2,131 / 776 B minified and gzipped, measured against main), the same handed a compiled app.
+  
+  Compatibility: additive. `@graview/embed/offline` (`mount`, `Embed`, `preload`, `OfflineEmbedOptions`, `OfflineEmbedProps`), `PagesAppWithoutAi` on `@graview/pages`, and `lendAiChunks`, `aiChunksLent`, `EVERY_AI_CHUNK` and the `AiChunks` type on `@graview/primitives` are new. A page that draws an AI door itself, outside the Shell, `PagesApp` and the embed, calls `lendAiChunks(EVERY_AI_CHUNK)` once; without it that door's part waits five seconds for a lending and is then refused as a part that did not arrive, so a product that draws `QuickAskDoor`, `DraftDoor`, `InlineAiSections` or the section door in a scene of its own lends them.
+- Updated dependencies [20e04c0]
+- Updated dependencies [06fbcb7]
+- Updated dependencies [808f8dd]
+  - @graview/core@0.2.28
+  - @graview/pages@0.2.28
+  - @graview/react@0.2.28
+  - @graview/tools@0.2.28
+  - @graview/primitives@0.2.28
+  - @graview/guest@0.2.28
+  - @graview/layout@0.2.28
+  - @graview/studio@0.2.28
+
 ## 0.2.27
 
 ### Patch Changes

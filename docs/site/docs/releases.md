@@ -4,6 +4,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.2.28`](https://graview.dev/docs/releases.html#v0-2-28)
 - [`0.2.27`](https://graview.dev/docs/releases.html#v0-2-27)
 - [`0.2.26`](https://graview.dev/docs/releases.html#v0-2-26)
 - [`0.2.25`](https://graview.dev/docs/releases.html#v0-2-25)
@@ -104,9 +105,25 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
-## 0.2.27
+## 0.2.28
 
 Published December 4, 2026 · the current version
+
+An app shipped as one HTML file can keep its page in the fragment, be read-only, and leave the compiler and the AI out; plus security and reliability fixes.
+
+- **Security and reliability fixes**: an AI conversation shared with the app's editors is read by the app's members who hold an editor role and by whoever asked it, never by a person on a link who is not a member.
+- **Hash routing**: `routing: "hash"` stands the app against the window like address routing, with the page in the fragment, so a one-file page or a `file:` page keeps its place through Back, Forward and reload.
+- **A read-only mount**: `readOnly: true` draws no act, add form or edit field and says nothing in their place; worker views are told the viewer may take no act, and the store refuses every one.
+- **A smaller offline embed**: `@graview/embed/offline` mounts a compiled app with no model and, built as one file, carries no compiler, checker, AI desk, seat, inline AI or agent tools: 2.25 MB minified against 3.6 MB before React.
+- **Steadier checks**: the roadmap's phone interactive bound is set from 36 runs on GitHub's runner, and a guest test waits for what it checks.
+
+**Before you upgrade:** Breaks for a host: a page that draws an AI door itself, outside the Shell, `PagesApp` and the embed, calls `lendAiChunks(EVERY_AI_CHUNK)` once, or that door is refused after five seconds. A host sets `linkVisitor` for a person on a link who is not a member, as 0.2.26 asks. `talkSeenBy` leaves out a conversation shared with the app's editors for a reader who is neither its asker nor a member holding an editor role. Gains: `routing: "hash"` and `readOnly` on `mount`, `StoreOptions.readOnly`, `Store.readOnly`, `Refusal.readOnly`, `PagesAppProps.hash`; `@graview/embed/offline`; `PagesAppWithoutAi`; `lendAiChunks`, `aiChunksLent`, `EVERY_AI_CHUNK`; `mayReadShared`; `interactionsOf` takes an optional reader.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.2.28) · [The full changelog for 0.2.28](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0228)
+
+## 0.2.27
+
+Published December 4, 2026
 
 An app that already has an act named like one Talk added in 0.2.25 compiles again: the framework's own acts now take a name no app can declare.
 

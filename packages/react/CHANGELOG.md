@@ -1,5 +1,19 @@
 # @graview/react
 
+## 0.2.28
+
+### Patch Changes
+
+- 20e04c0: Security and reliability fixes. An AI conversation shared with the app's editors is read by the app's members who hold an editor role, and by whoever asked it. A person signed in on a shared link who is not a member (`Principal.linkVisitor`) is not one of the app's editors for it, whatever role the link gives them. This holds on the store, through the seat headers and on a page handed the whole graph alike: the list of conversations, a record's threads, its touchpoints, Activity, an agent's `list_conversations` and the counts on a record. An agent reads with the roles it acts with, bounded by its person's. A conversation shared with everybody is read by everybody. `mayReadShared` on `@graview/core/rooms` says whether a reader is shown one, and `talkSeenBy` leaves out what it does not show. Held by unit tests of the core, ship, tools and the pages (`a-conversation-shared-with-editors-is-read-by-members`).
+  
+  Compatibility: a host sets `linkVisitor` on a principal signed in on a link who is not a member, as 0.2.26 asks; a principal with `linkVisitor`, or a visitor, is served a conversation shared with the app's editors only where it asked it. `talkSeenBy` leaves out a conversation shared with the app's editors for a reader who is neither its asker nor a member holding an editor role. `mayReadToOwners` and `mayReadShared` read an agent's roles bounded by its person's. `mayReadShared` is new on `@graview/core/rooms`; `interactionsOf` on `@graview/core/catalog` takes an optional reader (`{ principal, policy }`) and, handed one, reads back only what that reader may read. The wire, stored formats, ops and primitives, derived tool names and input schemas, the declaration and check finding codes are unchanged.
+- Updated dependencies [20e04c0]
+- Updated dependencies [06fbcb7]
+  - @graview/core@0.2.28
+  - @graview/tools@0.2.28
+  - @graview/layout@0.2.28
+  - @graview/render@0.2.28
+
 ## 0.2.27
 
 ### Patch Changes
