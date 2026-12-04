@@ -248,7 +248,8 @@ describe("a hosted page", () => {
     // 1223 KB with the 0.2.24 batch together (2026-12-03): each signed-out visitor's requests in Talk kept as their own, the host's intent guesser, a mention reaching the person an account is bound to and the one face carrying a host's actions, measured against main: the pages face measured 1_251_069 B, 1_790 over the 1220 KB ceiling before it.
     // 1224 KB with the 0.2.25 batch together (2026-12-04): a request to the owners carrying its status and a message hidden there, a person on a link held to Talk's visitor limits, and message acts judged by the act, measured against main: the pages face measured 1_253_253 B, 902 over the 1223 KB ceiling before it.
     // 1225 KB with the 0.2.27 batch (2026-12-04): a framework act never taking a name an app already uses, measured against main: the pages face measured 1_253_587 B, 212 over the 1224 KB ceiling before it.
-    for (const [face, one] of Object.entries(measured.beforeDrawn)) expect(holdBytes({ name: `a hosted page before its ${face} face draws`, minified: one.minified, budget: { minified: 1225 * 1024 - 1 } })).toEqual([]);
+    // 1229 KB with the 0.2.28 batch together (2026-12-04): the AI's doors and the faces lent, hash routing and a read-only mount, and a shared conversation read by members, measured against main: the pages face measured 1_257_605 B, 3,206 over the 1225 KB ceiling before it.
+    for (const [face, one] of Object.entries(measured.beforeDrawn)) expect(holdBytes({ name: `a hosted page before its ${face} face draws`, minified: one.minified, budget: { minified: 1229 * 1024 - 1 } })).toEqual([]);
   });
 
   it("fetches the inspector's pane, and the seat's tools behind it, when an act is first wanted or the page is idle, not with the scene", () => {

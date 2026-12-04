@@ -1,0 +1,6 @@
+{
+  "budget": "embed with the studio handed in",
+  "minified": 4600,
+  "gzipped": 1900,
+  "note": "Raised with the 0.2.28 batch together (2026-12-04): an AI conversation shared with the app's editors read by members (#794), hash routing and a read-only mount (#795), the AI's doors and the faces lent so an offline entry can leave them out (#796), and the first-load bound measured (#797). 4,258 / 1,684 B over, measured against main; held to 4,600 / 1,900. Measured at 2,161,787 / 763,316 B against 2,157,529 / 761,632 B."
+}
