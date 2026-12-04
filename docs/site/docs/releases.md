@@ -103,7 +103,7 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 
 ## 0.2.24
 
-Published December 3, 2026 · the current version
+Published December 3, 2026
 
 Talk asks the host's own guess at what words are for, a mention reaches the person an account is bound to, the one face carries a host's actions, and the built-in home says a quiet job again once an app holds real data.
 

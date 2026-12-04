@@ -1,5 +1,14 @@
 # @graview/react
 
+## 0.2.25
+
+### Patch Changes
+
+- @graview/core@0.2.25
+  - @graview/layout@0.2.25
+  - @graview/render@0.2.25
+  - @graview/tools@0.2.25
+
 ## 0.2.24
 
 ### Patch Changes

@@ -1,5 +1,12 @@
 # @graview/graverse
 
+## 0.2.25
+
+### Patch Changes
+
+- @graview/core@0.2.25
+  - @graview/hub@0.2.25
+
 ## 0.2.24
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @graview/ship
 
+## 0.2.25
+
+### Patch Changes
+
+- @graview/core@0.2.25
+
 ## 0.2.24
 
 ### Patch Changes
