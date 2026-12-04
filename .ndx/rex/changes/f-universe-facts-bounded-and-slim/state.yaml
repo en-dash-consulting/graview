@@ -1,5 +1,7 @@
 schema: "rex/v2"
 items:
   "22dc11b8-87d3-48ac-99c2-0e46b9ef86d9":
-    status: "in_progress"
-    lastModified: "2026-12-03T23:46:00.000Z"
+    status: "completed"
+    completedAt: "2026-12-04T04:30:00.000Z"
+    lastModified: "2026-12-04T04:30:00.000Z"
+    resolutionDetail: "Shipped in 0.2.25: the universe's facts stop within budget inside a kind, cap records and sketch labels, and come in `@graview/hub/runtime/facts` with the describe tool on `@graview/hub/runtime/describe`; `CloudFacts.lastUsed` (#782, batch #786)."

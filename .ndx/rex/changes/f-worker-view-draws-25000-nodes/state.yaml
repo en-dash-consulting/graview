@@ -1,6 +1,8 @@
 schema: "rex/v2"
 items:
   "5bbfc9a6-bfcb-47ec-b0b7-5dd53470fc26":
-    status: "in_progress"
+    status: "completed"
     startedAt: "2026-12-03T17:09:10.000Z"
-    lastModified: "2026-12-03T17:09:10.000Z"
+    completedAt: "2026-12-04T04:30:00.000Z"
+    lastModified: "2026-12-04T04:30:00.000Z"
+    resolutionDetail: "Shipped in 0.2.25: a worker view may draw 25,000 nodes; one past it keeps what fits with a notice above it and the problem `view-too-large` (#778, batch #786)."
