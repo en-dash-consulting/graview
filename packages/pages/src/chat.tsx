@@ -127,7 +127,8 @@ export function ChatLog({ context, room, about, label, fill, empty, readOnly }: 
   const [below, setBelow] = useState(0);
   const [away, setAway] = useState(false);
   const threads = useMemo(() => threadsIn(messages), [messages]);
-  const posts = !readOnly && mayPostIn(room, principal.roles, visitorTalk(context));
+  // A read-only store takes no message (Graview HQ feature:f-embed-read-only-mount): nothing to reply or post with is drawn.
+  const posts = !readOnly && !context.store.readOnly && mayPostIn(room, principal.roles, visitorTalk(context));
   const key = roomKey(room.id, about);
   const lastRoot = threads.at(-1)?.root;
   const total = messages.length;
@@ -390,6 +391,8 @@ export function Composer({ context, room, about, label, placeholder, replyTo, fo
     // Each ask a number of its own: asked again, the keyboard goes there again.
   }, [focus]);
   useGrows(area, text);
+  // A read-only store takes no message, and says nothing of it (Graview HQ feature:f-embed-read-only-mount).
+  if (context.store.readOnly) return null;
   if (!mayPostIn(room, principal.roles, visitorTalk(context))) {
     const who = room.post ?? room.read ?? [];
     return (

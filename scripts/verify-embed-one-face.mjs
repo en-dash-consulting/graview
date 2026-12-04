@@ -93,15 +93,42 @@
  *                                   the page, and the window stays;
  *   theHostPageScrollsWithThePointerOutsideTheBox  and a wheel outside the
  *                                   box scrolls the host's page;
+ *
+ * And as one file (Graview HQ feature:f-embed-hash-routing,
+ * f-embed-read-only-mount): `mount` bundled whole into one HTML file, as
+ * Cloud exports an app, opened from disk at the desk:
+ *
+ *   aFileWithTheRouteInTheFragmentStandsAsTheHostedPageAt1280  under
+ *                                   `routing: "hash"` the one face is not
+ *                                   held to a box, and the page's title
+ *                                   stands where the hosted page's does,
+ *                                   from the window's left and top, with
+ *                                   the same gutter and room above it
+ *                                   (memory routing's is said beside it);
+ *   aFileWritesItsFirstPageIntoTheFragment  the host's `path` is written
+ *                                   after the `#`, and drawn;
+ *   aFilesLinksCarryTheFragment     every link in the app is `#/…`;
+ *   aFilesPagesAreStepsBackAndForwardUndo  a record's link pushes its
+ *                                   fragment, Back returns to the list and
+ *                                   Forward to the record;
+ *   aFileReloadedOpensWhereTheReaderWas  a reload opens the record again;
+ *   aReadOnlyFileDrawsNoActAndNoWayIn  mounted `readOnly` with the way
+ *                                   Cloud took before (every act a role's
+ *                                   nobody holds, and a way in), the list,
+ *                                   a record and the home draw no act, add
+ *                                   form, field to edit, struck act or
+ *                                   "Make changes in the app";
  *   noPageThrew.
  *
  *   node scripts/verify-embed-one-face.mjs
  *
  * Writes docs/embed-one-face.json.
  */
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { createMemoryAdapter } from "../packages/core/dist/index.js";
 import { appFromOrCompile } from "../packages/core/dist/compiled.js";
 import { themeBaseCss } from "../packages/primitives/dist/theme.js";
@@ -111,6 +138,7 @@ import { servePreview } from "../packages/ship/dist/index.js";
 import { launchEngine } from "./lib/engine.mjs";
 import { closeAppMenu } from "./lib/bar.mjs";
 import { portFor } from "./lib/ports.mjs";
+import { graviewSources } from "./lib/graview-sources.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const PAGE = resolve(repoRoot, "packages/graview/dist/preview");
@@ -839,6 +867,161 @@ async function boxed(browser, { name, options }, errors) {
   return checks;
 }
 
+/*
+ * THE APP AS ONE FILE (Graview HQ feature:f-embed-hash-routing,
+ * f-embed-read-only-mount): `mount` bundled whole into one HTML file, as
+ * Graview Cloud exports an app, and opened from disk (`file:`). Its query
+ * says how it is mounted: `routing` (`hash` or `memory`), and `readOnly=1`
+ * with the way in Cloud handed before, every act granted to a role nobody
+ * in the file holds (the viewer's, where the reader is the owner).
+ */
+async function oneFile(out) {
+  const require = createRequire(import.meta.url);
+  const esbuild = require("esbuild");
+  const built = await esbuild.build({
+    stdin: {
+      contents: `
+        import { mount } from "@graview/embed";
+        import { compileDocumentWithoutCheck } from "@graview/core/document";
+        import tasks from ${JSON.stringify(resolve(repoRoot, DOCUMENT))};
+        const asked = new URLSearchParams(location.search);
+        const readOnly = asked.get("readOnly") === "1";
+        const document0 = readOnly ? { ...tasks, policy: { ...tasks.policy, grants: [{ roles: ["viewer"], mutations: "*" }] } } : tasks;
+        const compiled = compileDocumentWithoutCheck(document0, { today: () => "2026-09-01" });
+        if (!compiled.ok) throw new Error("the document did not compile");
+        window.__graview = mount(document.getElementById("graview-app"), {
+          app: compiled.app,
+          seed: ${JSON.stringify(tasksSeed())},
+          principal: { kind: "human", id: "p1", roles: ["owner"] },
+          studio: false,
+          fonts: false,
+          face: "pages",
+          path: "/tasks",
+          routing: asked.get("routing") ?? "hash",
+          bar: true,
+          height: "100dvh",
+          heading: 1,
+          sceneUnderPages: true,
+          ...(readOnly ? { readOnly: true, signIn: { label: "Make changes in the app", run: () => {} } } : {}),
+        });
+        window.__graview.drawn().then(() => { window.__graviewReady = true; });
+      `,
+      resolveDir: resolve(repoRoot, "packages/embed"),
+      loader: "js",
+    },
+    bundle: true,
+    write: false,
+    format: "iife",
+    platform: "browser",
+    define: { "process.env.NODE_ENV": '"production"' },
+    jsx: "automatic",
+    loader: { ".json": "json" },
+    plugins: [graviewSources(repoRoot)],
+    logLevel: "silent",
+  });
+  // A closing tag in the bundle's own strings would end the inline script.
+  const script = built.outputFiles[0].text.replace(/<\/script/gi, "<\\/script");
+  const file = join(out, "errands.html");
+  writeFileSync(file, `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Errands</title><style>html,body{margin:0;height:100%}#graview-app{min-height:100dvh}</style></head><body><div id="graview-app"></div><script>${script}</script></body></html>`);
+  return pathToFileURL(file).href;
+}
+
+/** Where the page stands at a desk: its title from the window's left and top, the page's gutter and the room above it, and whether the face is held to a box. */
+const standing = (page) =>
+  page.evaluate(() => {
+    const el = [...document.querySelectorAll("[data-graview-page-title]")].find((one) => one.getBoundingClientRect().width > 0);
+    const r = el?.getBoundingClientRect();
+    const sheet = document.querySelector("[data-graview-one-place]");
+    const said = (name) => (sheet ? getComputedStyle(sheet).getPropertyValue(name).trim() : null);
+    return { left: r ? Math.round(r.left) : null, top: r ? Math.round(r.top) : null, gutter: said("--graview-gutter"), above: said("--graview-frame-top"), held: document.querySelector("[data-graview-embed]")?.hasAttribute("data-graview-one-face-box") ?? null };
+  });
+
+const title = (page) => page.evaluate(() => document.querySelector("[data-graview-page-title]")?.textContent?.trim() ?? null);
+
+/** Nothing on the page that acts, offers a way in or says what is withheld. */
+const actsDrawn = (page) =>
+  page.evaluate(() => ({
+    // What the page says, not the inline script the file carries, which holds the words the host handed.
+    said: [...document.body.children].filter((el) => el.localName !== "script").some((el) => el.textContent.includes("Make changes in the app")),
+    drawn: [...document.querySelectorAll('[data-testid="sign-in"], [data-testid="withheld"], [data-testid="record-actions"], [data-testid="beginnings"], [data-testid^="act-open-"], form[data-testid^="form-"], [data-testid="record-fields"] button')].map((el) => el.getAttribute("data-testid") ?? el.tagName.toLowerCase()),
+  }));
+
+async function asOneFile(browser, url, errors) {
+  const checks = {};
+  const out = mkdtempSync(join(tmpdir(), "graview-one-file-"));
+  const context = await browser.newContext({ ...PROFILES[0].options, colorScheme: "light", reducedMotion: "no-preference" });
+  try {
+    const file = await oneFile(out);
+    const open = async (search, hash) => {
+      const page = await context.newPage();
+      page.on("pageerror", (error) => errors.push(`one file ${search}${hash}: ${error.message}`));
+      await page.goto(`${file}${search}${hash}`, { waitUntil: "load" });
+      await page.waitForFunction(() => window.__graviewReady === true, null, { timeout: 60_000 });
+      await page.waitForSelector("[data-graview-page-title]", { timeout: 30_000 });
+      await page.waitForTimeout(600);
+      return page;
+    };
+
+    // Where the hosted page stands at 1280: Cloud's, under address routing.
+    const hosted = await context.newPage();
+    await hosted.goto(`${url}/tasks?graview-one-face=1`, { waitUntil: "load" });
+    await hosted.waitForFunction(() => window.__graviewReady === true, null, { timeout: 60_000 });
+    await hosted.waitForSelector("[data-graview-page-title]", { timeout: 30_000 });
+    await hosted.waitForTimeout(600);
+    const address = await standing(hosted);
+    await hosted.close();
+
+    const page = await open("?routing=hash", "");
+    const hash = await standing(page);
+    const memoryPage = await open("?routing=memory", "");
+    const memory = await standing(memoryPage);
+    await memoryPage.close();
+    checks.aFileWithTheRouteInTheFragmentStandsAsTheHostedPageAt1280 = { address, hash, memory, ok: hash.held === false && address.left !== null && hash.left === address.left && hash.top === address.top && hash.gutter === address.gutter && hash.above === address.above };
+
+    const opened = { hash: await page.evaluate(() => location.hash), title: await title(page) };
+    const links = await page.evaluate(() => [...document.querySelectorAll("[data-graview-embed] a[href]")].map((link) => link.getAttribute("href")));
+    checks.aFileWritesItsFirstPageIntoTheFragment = { ...opened, ok: opened.hash === "#/tasks" && opened.title === "Tasks" };
+    checks.aFilesLinksCarryTheFragment = { links: links.slice(0, 12), count: links.length, ok: links.length > 0 && links.every((href) => href.startsWith("#/")) };
+
+    const record = await page.evaluate(() => [...document.querySelectorAll('[data-graview-embed] a[href^="#/tasks/"]')].map((link) => link.getAttribute("href"))[0] ?? null);
+    await page.locator(`[data-graview-embed] a[href="${record}"]`).first().click();
+    await page.waitForFunction((want) => location.hash === want, record, { timeout: 10_000 }).catch(() => {});
+    await page.waitForTimeout(400);
+    const pressed = { record, hash: await page.evaluate(() => location.hash), title: await title(page) };
+    await page.goBack();
+    await page.waitForFunction(() => location.hash === "#/tasks", null, { timeout: 10_000 }).catch(() => {});
+    await page.waitForTimeout(400);
+    const back = { hash: await page.evaluate(() => location.hash), title: await title(page) };
+    await page.goForward();
+    await page.waitForFunction((want) => location.hash === want, record, { timeout: 10_000 }).catch(() => {});
+    await page.waitForTimeout(400);
+    const forward = { hash: await page.evaluate(() => location.hash), title: await title(page) };
+    checks.aFilesPagesAreStepsBackAndForwardUndo = { pressed, back, forward, ok: record !== null && pressed.hash === record && pressed.title !== "Tasks" && back.title === "Tasks" && forward.hash === record && forward.title === pressed.title };
+
+    await page.reload({ waitUntil: "load" });
+    await page.waitForFunction(() => window.__graviewReady === true, null, { timeout: 60_000 });
+    await page.waitForSelector("[data-graview-page-title]", { timeout: 30_000 });
+    await page.waitForTimeout(400);
+    const reloaded = { hash: await page.evaluate(() => location.hash), title: await title(page) };
+    checks.aFileReloadedOpensWhereTheReaderWas = { was: forward, reloaded, ok: reloaded.hash === record && reloaded.title === pressed.title };
+    await page.close();
+
+    const readOnly = {};
+    for (const hashed of ["#/tasks", "#/tasks/task-0", "#/"]) {
+      const shown = await open("?routing=hash&readOnly=1", hashed);
+      readOnly[hashed] = { title: await title(shown), ...(await actsDrawn(shown)) };
+      await shown.close();
+    }
+    checks.aReadOnlyFileDrawsNoActAndNoWayIn = { readOnly, ok: Object.values(readOnly).every((one) => one.title !== null && !one.said && one.drawn.length === 0) };
+  } catch (error) {
+    checks.oneFileRan = { error: String(error?.stack ?? error), ok: false };
+  } finally {
+    await context.close();
+    rmSync(out, { recursive: true, force: true });
+  }
+  return checks;
+}
+
 const report = { at: new Date().toISOString(), engine: "chromium", document: DOCUMENT, checks: {} };
 const errors = [];
 let browser;
@@ -856,6 +1039,7 @@ try {
     Object.assign(report.checks, await bannerUnderTheBar(browser, url, one, errors).catch((error) => ({ [`aBannerStandsUnderTheBarOn${on}`]: { error: String(error?.stack ?? error), ok: false } })));
   }
   for (const one of PROFILES) Object.assign(report.checks, await boxed(browser, one, errors));
+  Object.assign(report.checks, await asOneFile(browser, url, errors));
   const compiled = await appFromOrCompile({ document });
   if (!compiled.ok) throw new Error(`${DOCUMENT} does not compile`);
   for (const scheme of ["light", "dark"]) Object.assign(report.checks, await sceneRules(browser, url, scheme, compiled.app, errors));

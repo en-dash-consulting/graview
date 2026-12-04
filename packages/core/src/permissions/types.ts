@@ -202,6 +202,13 @@ export interface Refusal {
    * principal made (W-201): the seat may run the act on its own records.
    */
   readonly onlyWhatYouMade?: true;
+  /**
+   * Refused because no act is taken in this store at all
+   * (`StoreOptions.readOnly`, Graview HQ feature:f-embed-read-only-mount):
+   * nothing anybody could gain, so a face draws nothing of it — no struck
+   * act, no way in.
+   */
+  readonly readOnly?: true;
 }
 
 /**

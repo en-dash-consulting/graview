@@ -1,6 +1,6 @@
 import { numberAsRead, pluralLabel, type AnySchema, type Principal, type Store } from "@graview/core";
 import { askerOfReader } from "./asker-of-reader.js";
-import { BrowserRouter, Link, MemoryRouter, Navigate, Route, Routes } from "react-router";
+import { BrowserRouter, HashRouter, Link, MemoryRouter, Navigate, Route, Routes } from "react-router";
 import { HOME_SLUG, openingOf, OVERVIEW_PATH, OVERVIEW_SLUG, sayIn } from "@graview/core";
 import { narrowedPath } from "@graview/core/navigate";
 import { revealSection } from "./section.js";
@@ -130,6 +130,14 @@ export interface PagesAppProps<S extends AnySchema> {
    * renders is what a browser renders.
    */
   readonly initialPath?: string;
+  /**
+   * THE ROUTE IN THE FRAGMENT (Graview HQ feature:f-embed-hash-routing):
+   * the face reads and writes its path after the `#` — `page.html#/tasks/t1`
+   * — so a page served as one file, from `file:` or any address, is linked,
+   * reloaded and gone Back through without a server answering each path.
+   * Its links carry `#/…`. Read where `initialPath` is not given.
+   */
+  readonly hash?: boolean;
   /**
    * TOLD WHERE THE FACE WENT (FR-106): the path, basename-relative with its
    * search and the section it went to (`#shipping-soon`), each time it
@@ -828,6 +836,7 @@ export function PagesApp<S extends AnySchema>({
   registry,
   basename,
   initialPath,
+  hash = false,
   onNavigate,
   path,
   steering,
@@ -1019,6 +1028,7 @@ export function PagesApp<S extends AnySchema>({
       </MemoryRouter>
     );
   }
+  if (hash) return <HashRouter {...(basename === undefined ? {} : { basename })}>{filed}</HashRouter>;
   return <BrowserRouter {...(basename === undefined ? {} : { basename })}>{filed}</BrowserRouter>;
 }
 
