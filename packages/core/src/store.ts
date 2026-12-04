@@ -1011,6 +1011,15 @@ export class Store<S extends AnySchema> {
     return op;
   }
 
+  /**
+   * The act a logged op names, as this store holds it, or undefined: never
+   * refused for chat or a module being off, so what is already in the log
+   * is judged by the act it was (Graview HQ feature:f-message-acts-judged-by-the-act).
+   */
+  declaredAct(name: string): AnyMutationDefinition<S> | undefined {
+    return this.mutations.get(name) ?? (name === PUBLISH ? this.publisher : undefined);
+  }
+
   mutation(name: string): AnyMutationDefinition<S> {
     const found = this.mutations.get(this.spelled(name)) ?? (name === PUBLISH ? this.publisher : undefined);
     if (!found) {

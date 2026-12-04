@@ -49,7 +49,7 @@ export function whileAway<S extends AnySchema>(store: Store<S>, since: AwaySince
     return op !== undefined && after(op);
   }).length;
   const batches = seen.batches().filter((batch) => batch.ops.length > 0 && after(batch.ops[0]!));
-  const digests = foldDigests(batches, (id) => byId.get(id)).flatMap((row) => ("digest" in row ? [row.digest] : []));
+  const digests = foldDigests(batches, (id) => byId.get(id), (name) => seen.declaredAct(name)).flatMap((row) => ("digest" in row ? [row.digest] : []));
   const tidied = digests.reduce((sum, digest) => sum + digest.things, 0);
   const agreed = waitingNow.reduce((most, one) => Math.max(most, one.tally.for), 0);
   const parts = [

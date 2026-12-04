@@ -146,7 +146,7 @@ export function useRecentChanges(limit = 4): readonly Change[] {
   return useMemo(() => {
       const batches = store.batches();
       const carried = carriedNames(store, batches);
-      return foldDigests(batches, (id) => store.log.get(id))
+      return foldDigests(batches, (id) => store.log.get(id), (name) => store.declaredAct(name))
         .reverse()
         .slice(0, limit)
         .map((row): Change => {
