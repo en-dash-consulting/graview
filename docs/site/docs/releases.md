@@ -4,7 +4,6 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
-- [`0.2.25`](https://graview.dev/docs/releases.html#v0-2-25)
 - [`0.2.24`](https://graview.dev/docs/releases.html#v0-2-24)
 - [`0.2.23`](https://graview.dev/docs/releases.html#v0-2-23)
 - [`0.2.22`](https://graview.dev/docs/releases.html#v0-2-22)
@@ -102,25 +101,9 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
-## 0.2.25
-
-Published December 4, 2026 · the current version
-
-A worker view too large to draw in full keeps the page and may draw 25,000 nodes, a request to the owners says where it stands, a person on a shared link is a visitor to Talk, and the universe's facts stop on time.
-
-- **Large worker views**: a worker view may draw 25,000 nodes at once, up from 5,000. One that draws more is no longer stopped: what fits stays drawn, the rest is left out, and a notice above it says the view is too large to show in full.
-- **Requests that say where they stand**: the host marks a request to the owners open, planned or done, and Talk shows it to whoever asked and to the owners; the host can also hide a message in the owners' room from everyone.
-- **Visitors on a link**: a host can say that a person signed in on a shared link is not a member, and Talk holds them to its visitor limits.
-- **The universe's facts on time**: the facts describe_universe asks each app for stop within their budget inside a kind as well as between kinds, say what they left out, and come in a slim entry of their own.
-- **Message acts judged by the act**: an app's own message kind's posts, edits and removals appear in Activity and are offered back, while talk in the framework's rooms keeps its treatment.
-
-**Before you upgrade:** Breaks: `WorkerViewFailure` no longer has `"nodes"`: a view past `maxNodes` is not stopped, so `onFailure` never hears it; count `onProblem`'s new `view-too-large` instead, and a view that drew between 5,000 and 25,000 nodes is now drawn. An app that declares its own act named `set-request-status` or `hide-message` is now refused by `ai-act-taken`; rename it. `foldDigests` called without its new third argument tells no act as a room's: a host that folds a log with talk in the framework's rooms passes `(name) => store.declaredAct(name)`. A universe sketch is computed differently, so sketches from this version and an earlier one do not agree until both sides are on 0.2.25. Gains, all additive: `Principal.linkVisitor` and `ActingSeat.linkVisitor`, carried over the seat headers; the acts `set-request-status` and `hide-message` (in `AI_ROOM_ACTS`, offered to no one), optional `status` and `hidden` on the `message` kind, the `Sight.unless` key, and `SET_REQUEST_STATUS`, `HIDE_MESSAGE`, `REQUEST_STATUSES`, `REQUEST_STATUS_LABELS`, `RequestStatus` and `talksAsVisitor` on `@graview/core/rooms`; `Store.declaredAct`; the entries `@graview/hub/runtime/facts` (`answerFacts`, `FACTS_MOST`) and `@graview/hub/runtime/describe` (`DESCRIBE_UNIVERSE_TOOL`, `describeUniverseTool`, `UniverseToolDefinition`), and optional `CloudFacts.lastUsed` and `More.partly`. Ops and primitives, stored formats, derived tool names and input schemas, and the declaration and check finding codes are unchanged. What Graview Cloud does: import the describe tool from `@graview/hub/runtime/describe` and facts from `@graview/hub/runtime/facts`, pass `lastUsed` in the host's facts; set `linkVisitor` on the principal of a person on a link who is not a member; set request statuses with `set-request-status` and hide with `hide-message` instead of its own table; treat `view-too-large` as a notice, not a failure.
-
-[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.2.25) · [The full changelog for 0.2.25](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0225)
-
 ## 0.2.24
 
-Published December 3, 2026
+Published December 3, 2026 · the current version
 
 Talk asks the host's own guess at what words are for, a mention reaches the person an account is bound to, the one face carries a host's actions, and the built-in home says a quiet job again once an app holds real data.
 
