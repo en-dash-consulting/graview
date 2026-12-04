@@ -3,7 +3,7 @@ import { labelOf } from "../schema/define-node.js";
 import type { AnySchema } from "../schema/schema.js";
 import { unfoldedApp } from "./kind.js";
 import type { Principal } from "../permissions/types.js";
-import { isLinkVisitor, visitorAskerOf } from "../permissions/policy.js";
+import { actingAs, isLinkVisitor, visitorAskerOf } from "../permissions/policy.js";
 import type { TalkSettings } from "./talk-shape.js";
 import { isFrameworkRoom, MESSAGE_KIND, roomKey, type AppRooms, type MessageRecord, type RoomDeclaration } from "./shape.js";
 
@@ -74,19 +74,47 @@ export function mayReadToOwners(room: RoomDeclaration | undefined, message: Pick
   const asker = askerSeenAs(seat);
   if (asker !== undefined && message.asker === asker) return true;
   if (seat.visitor || seat.linkVisitor) return false;
-  return editors === "*" || (reader.roles ?? []).some((role) => editors.includes(role));
+  return editors === "*" || rolesOf(reader).some((role) => editors.includes(role));
 }
+
+/**
+ * Whether a reader is shown a message of a conversation shared with the
+ * app's editors (`shared: "editors"`): whoever asked it, or one of the
+ * app's editors (`editorRolesOf`) who joined the app — never a visitor, nor
+ * a person on a link who is not a member (`Principal.linkVisitor`),
+ * whatever their roles. Its store's sight says it again; this holds the
+ * same on a page handed the whole graph. Any other message is shown.
+ */
+export function mayReadShared(message: Pick<MessageRecord, "asker" | "shared">, reader: TalkSeat | Principal, editors: readonly string[] | "*"): boolean {
+  if (message.shared !== "editors") return true;
+  const seat = seatOf(reader);
+  const asker = askerSeenAs(seat);
+  if (message.asker !== undefined && (message.asker === asker || (!seat.visitor && message.asker === actingFor(reader)))) return true;
+  if (seat.visitor || seat.linkVisitor) return false;
+  return editors === "*" || rolesOf(reader).some((role) => editors.includes(role));
+}
+
+/** Whom an agent reader acts for: its person's id, whose own conversations it reads. */
+const actingFor = (reader: TalkSeat | Principal): string | undefined => ("kind" in reader && typeof reader.kind === "string" ? (reader as Principal).onBehalfOf?.id : undefined);
+
+/** Whether a reader is kept from some conversation shared with the app's editors (`mayReadShared`). */
+const keptFromShared = (reader: TalkSeat | Principal, editors: readonly string[] | "*"): boolean => {
+  const seat = seatOf(reader);
+  return seat.visitor !== undefined || seat.linkVisitor === true || (editors !== "*" && !rolesOf(reader).some((role) => editors.includes(role)));
+};
 
 /**
  * A GRAPH'S TALK AS A READER IS SHOWN IT: the graph with the messages of a
  * room to the owners left out where the reader neither began their
- * conversation nor is one of the app's editors (`mayReadToOwners`). Every
- * other record, and every other room's messages, as handed.
+ * conversation nor is one of the app's editors (`mayReadToOwners`), and
+ * those of a conversation shared with the app's editors where the reader
+ * neither asked it nor is one of them (`mayReadShared`). Every other
+ * record, and every other room's messages, as handed.
  */
 export function talkSeenBy<G extends { nodesOfKind(kind: string): readonly unknown[] }>(graph: G, rooms: AppRooms | undefined, reader: TalkSeat | Principal, editors: readonly string[] | "*"): G {
   const owners = Object.entries(rooms ?? {}).filter(([, room]) => room.to === "owners");
-  if (owners.length === 0) return graph;
-  const shown = (message: MessageRecord) => mayReadToOwners(rooms?.[message.room], message, reader, editors);
+  if (owners.length === 0 && !keptFromShared(reader, editors)) return graph;
+  const shown = (message: MessageRecord) => mayReadToOwners(rooms?.[message.room], message, reader, editors) && mayReadShared(message, reader, editors);
   return new Proxy(graph, {
     get(target, key, receiver) {
       if (key === "nodesOfKind") return (kind: string) => (kind === MESSAGE_KIND ? (target.nodesOfKind(kind) as MessageRecord[]).filter(shown) : target.nodesOfKind(kind));
@@ -437,3 +465,6 @@ export type { AppRooms };
 
 /** A reader as talk reads it: a principal as `talkSeatOf` says it, or a seat said already. */
 const seatOf = (reader: TalkSeat | Principal): TalkSeat => ("kind" in reader && typeof reader.kind === "string" ? talkSeatOf(reader) : (reader as TalkSeat));
+
+/** The roles a reader reads with: an agent's bounded by its person's (`actingAs`), as the store's sight judges it; a seat said already, its own. */
+const rolesOf = (reader: TalkSeat | Principal): readonly string[] => ("kind" in reader && typeof reader.kind === "string" ? actingAs(reader as Principal).roles : reader.roles) ?? [];

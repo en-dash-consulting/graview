@@ -1,4 +1,5 @@
-import { archivedFrom, isArchived, labelOf, PERSON_SEAT, type AnySchema, type SearchResult, type Store, type Violation } from "@graview/core";
+import { archivedFrom, isArchived, labelOf, PERSON_SEAT, type AnySchema, type Policy, type Principal, type SearchResult, type Store, type Violation } from "@graview/core";
+import { editorRolesOf, mayReadAiTurn, mayReadShared } from "@graview/core/rooms";
 import { computedValues } from "@graview/core/blocks";
 import { changedOnce } from "@graview/core/words";
 import { READ_CHARS, READ_LINKS, READ_PAGE, READ_PROBLEMS, READ_TEXT } from "./bounds.js";
@@ -244,11 +245,16 @@ export interface ConversationRead {
 /**
  * THE CONVERSATIONS WITH THE AI A GRAPH HOLDS, newest first: handed the
  * seat's view, the reader's own and those shared with them — what an agent
- * reads its own past conversations by (`list_conversations`).
+ * reads its own past conversations by (`list_conversations`). Handed a
+ * `reader` too, the same whatever graph its store was handed: its own
+ * (`mayReadAiTurn`), and those shared with it (`mayReadShared`, the app's
+ * editors by `policy`).
  */
-export function conversationsOf(graph: { nodesOfKind(kind: string): readonly unknown[] }): readonly ConversationRead[] {
+export function conversationsOf(graph: { nodesOfKind(kind: string): readonly unknown[] }, reader?: { readonly principal: Principal; readonly asker: string | undefined; readonly policy?: Policy | undefined }): readonly ConversationRead[] {
+  const editors = reader ? editorRolesOf(reader.policy) : "*";
+  const shown = (one: { readonly room: string; readonly asker?: string; readonly shared?: "editors" | "everyone" }): boolean => !reader || (mayReadAiTurn(one, reader.asker) && mayReadShared(one, reader.principal, editors));
   type One = { readonly id: string; readonly room?: unknown; readonly door?: string; readonly asker?: string; readonly replyTo?: string; readonly at: string; readonly body: string; readonly authorKind?: string; readonly removed?: boolean } & { readonly authorName?: string; readonly about?: string; readonly shared?: string; readonly interaction?: string; readonly outcome?: string };
-  const said = (graph.nodesOfKind("message") as readonly One[]).filter((one) => AI_ROOMS.includes(String(one.room)) && !one.removed);
+  const said = (graph.nodesOfKind("message") as readonly One[]).filter((one) => AI_ROOMS.includes(String(one.room)) && !one.removed && shown(one as never));
   const threads = new Map<string, One[]>();
   for (const one of said) {
     const thread = one.replyTo ?? one.id;

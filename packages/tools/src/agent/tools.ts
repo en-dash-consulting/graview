@@ -1211,7 +1211,8 @@ export function createToolRuntime<S extends AnySchema>(
           const { conversationsOf } = await reads();
           // A conversation somebody else shared is their words: read as untrusted, as any record's prose by another is.
           const me = visitorAskerOf(principal) ?? principal.onBehalfOf?.id ?? principal.id;
-          const every = conversationsOf(seen.graph as never).map((one) => (one.asker === me ? one : { ...one, said: one.said.map((said) => ({ ...said, text: { untrusted: true, authoredBy: said.by, text: said.text } })) }));
+          // As the seat may read them, whatever graph its store was handed.
+          const every = conversationsOf(seen.graph as never, { principal, asker: me, policy: store.policy }).map((one) => (one.asker === me ? one : { ...one, said: one.said.map((said) => ({ ...said, text: { untrusted: true, authoredBy: said.by, text: said.text } })) }));
           const offset = Math.max(0, Math.floor(Number(args["offset"] ?? 0)) || 0);
           return { ok: true, data: { conversations: every.slice(offset, offset + 10), total: every.length, ...(offset + 10 < every.length ? { next: offset + 10 } : {}) } };
         }

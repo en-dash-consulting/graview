@@ -1,5 +1,5 @@
-import { isFrameworkKind, labelOf, ONE_FACE_LAYERS, roomsOfSchema, talkOn, type AnySchema, type Store } from "@graview/core";
-import { askerOfReader } from "./asker-of-reader.js";
+import { isFrameworkKind, labelOf, ONE_FACE_LAYERS, roomsOfSchema, talkOn, type AnySchema, type Principal, type Store } from "@graview/core";
+import { askerOfReader, readsSharedTalk, talkSeenOf } from "./asker-of-reader.js";
 import { RECORD_BOXES_ATTRIBUTE, RECORD_BOXES_MOVED, recordBoxesOf } from "@graview/core/record-boxes";
 import { EMPTY_VIEW, toUrl, withOverview, type ViewState } from "@graview/layout/view";
 import { Scene, type SceneCamera } from "@graview/react";
@@ -299,7 +299,7 @@ export function OnePlaceCity({ where, out, frame, sheet, connected, boards, curr
    * at its thread. The messages take no ground of their own: no district,
    * no building, no place in the city's layout.
    */
-  const talk = useTalkAbout(store as unknown as Store<AnySchema>, principal?.roles, askerOfReader(principal));
+  const talk = useTalkAbout(store as unknown as Store<AnySchema>, principal?.roles, askerOfReader(principal), principal);
   // What the thread chosen in Talk touched: its badges lit with its buildings (Graview HQ feature:f-talk-to-the-app).
   const { lit: talkLit, open: talkOpen } = useTalkState(useTalkDock());
   const talkEls = useRef(new Map<string, HTMLElement>());
@@ -2464,17 +2464,17 @@ interface Talked {
  * counted in place, with no fetch of the rooms' own entry. Drawn again
  * only when what it says moves.
  */
-function useTalkAbout(store: Store<AnySchema>, roles: readonly string[] | undefined, person: string | undefined): readonly Talked[] {
+function useTalkAbout(store: Store<AnySchema>, roles: readonly string[] | undefined, person: string | undefined, principal?: Principal): readonly Talked[] {
   const read = (): string => {
     // No talk on the city where the host turned chat off (Graview HQ feature:f-host-turns-chat-off).
     if (!talkOn(store)) return "";
     const rooms = roomsOfSchema(store.schema) ?? {};
     const counts = new Map<string, number>();
-    for (const one of store.graph.nodesOfKind("message" as never) as unknown as readonly { readonly room: string; readonly about?: string; readonly removed?: boolean; readonly asker?: string; readonly shared?: string }[]) {
+    for (const one of talkSeenOf(store as never, principal) as readonly { readonly room: string; readonly about?: string; readonly removed?: boolean; readonly asker?: string; readonly shared?: string }[]) {
       if (one.removed || typeof one.about !== "string") continue;
-      // A conversation with the AI (the framework's rooms, `~asks` and `~design`) is counted for whoever asked it, or once it is shared, whatever store the page was handed.
+      // A conversation with the AI (the framework's rooms, `~asks` and `~design`) is counted for whoever asked it, or once it is shared with them, whatever store the page was handed.
       if (one.room.startsWith("~")) {
-        if (one.shared === undefined && (person === undefined || one.asker !== person)) continue;
+        if (!readsSharedTalk(one.shared, principal) && (person === undefined || one.asker !== person)) continue;
       } else if (!rooms[one.room]) continue;
       // A room the seat's roles do not read is counted for nobody here, whatever store the page was handed.
       const read = rooms[one.room]?.read;
@@ -2492,7 +2492,7 @@ function useTalkAbout(store: Store<AnySchema>, roles: readonly string[] | undefi
     setSaid(read());
     return store.subscribe(() => setSaid(read()));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [store, (roles ?? []).join(","), person]);
+  }, [store, (roles ?? []).join(","), person, readsSharedTalk("editors", principal)]);
   return useMemo(() => {
     if (said === "") return [];
     return (JSON.parse(said) as [string, number, string][]).map(([id, count, name]) => ({ id, count, name }));
