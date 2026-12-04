@@ -1,6 +1,6 @@
 import type { AnySchema, Brand, PresenceChannel, Scheme, Store } from "@graview/core";
 import { basePathOf } from "@graview/core";
-import { PagesApp, type PagesSteering } from "@graview/pages";
+import { PagesAppWithoutAi, type PagesSteering } from "@graview/pages";
 import type { ReactViewRegistry } from "@graview/react/provider";
 import { viewsCss } from "@graview/primitives/pages";
 import { useMemo, useState } from "react";
@@ -79,7 +79,7 @@ export function PagesContent<S extends AnySchema>({
     <div data-embed-content="" style={(auto || oneFace) && !inBox ? { flex: "0 0 auto", background: "var(--graview-ground)" } : { flex: "1 1 auto", minHeight: 0, overflow: "auto", background: "var(--graview-ground)" }}>
       <style>{css}</style>
       <div data-embed-measure="" style={{ display: "flow-root" }}>
-        <PagesApp<S>
+        <PagesAppWithoutAi<S>
           /*
            * THE SAME PICTURES ON THE ROUTED FACE (FR-35): the registry the
            * scene draws from, so a view registered here is the gallery's

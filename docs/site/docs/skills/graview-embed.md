@@ -41,6 +41,10 @@ handle.setPath("/plots/plot-2"); handle.unmount();
 
 A host whose page IS the app — a service that serves it, a chat's widget, the address bar, its own menu, knowing when a place has drawn, a view proposed and not kept, and pictures of places — is `graview-host-page`.
 
+An app shipped as one file — compiled on your server, handed in with `appFrom` (`@graview/core/compiled`), no model — mounts from `@graview/embed/offline`: the same `mount` less `ai` and `studio`, every face a reader sees, and a one-file build carries no compiler, checker, studio, AI or agent tools (2.25 MB minified where the whole embed is
+
+3.6 MB).
+
 ### A view of your own, in a frame
 
 The other way round: somebody's HTML page drawn inside the app as a view of a kind or as the home, in a frame sandboxed to scripts alone. Register it with `guestView` from `@graview/guest/host`:

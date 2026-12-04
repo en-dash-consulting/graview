@@ -47,6 +47,10 @@ export { scenePlacesOf, useScenePlaces, WHOLE_KEY, WHOLE_LABEL, type ScenePlaces
 export type { AppMenuRow, BarAction, BarFace, BarFaces, BarFind, BarGo, BarPlace, BarPlaceGroup, BarScheme, BarShare, BarShareLink, BarStatus, SchemeChoice } from "./app-bar.js";
 export type { HostAction } from "./profile.js";
 export { createNoticeBoard, fetchNotices, frameworkVoice, NoticeBoardContext, Notices, sceneReportWhere, TOAST_MS } from "./notices.js";
+// What only a page with a model fetches, lent by what draws one (Graview HQ feature:f-embed-smaller-offline-entry).
+export { aiChunksLent, lendAiChunks } from "./ai-chunks.js";
+export type { AiChunks } from "./ai-chunks.js";
+export { EVERY_AI_CHUNK } from "./every-ai-chunk.js";
 export { appKeyOf, readerLenses } from "./reader-lenses.js";
 export type { HeldNotice, Notice, NoticeAction, NoticeBoard, NoticeHandle, NoticeReport, NoticeReporting, NoticeTone } from "./notices.js";
 export { Standing, StandingDot, standingWords } from "./workbench/standing.js";

@@ -18,6 +18,10 @@ import { createNoticeBoard, frameworkVoice, NoticeBoardContext, type Notice, typ
 import { barLeaves, FaceBoundary, FrameBar, FrameFirstLook, FrameNotices, hostBarOf, InBarSlot, rootStyle, hostBarProps, type HostBar, placeOfPath, providerProps, storeOf, titleBelow, storeSwitches, useErrorReport, useFrame, useIntrinsicHeight, useReady, useSteering, useViews, type EmbedHostContext, type FrameOptions } from "./frame.js";
 import { addressOf, pathWithin } from "@graview/core";
 import { appKeyOf, BarFindContext, type AppMenuRow, type BarFind, type BarScheme, type BarShare, type BarStatus } from "@graview/primitives/frame";
+import { EVERY_AI_CHUNK, lendAiChunks } from "@graview/primitives/frame";
+
+// The routed face draws the AI where the host gives a model: its doors fetch what this entry lends (Graview HQ feature:f-embed-smaller-offline-entry).
+lendAiChunks(EVERY_AI_CHUNK);
 
 /**
  * THE PAGES AND NOTHING ELSE (FR-19). `@graview/embed/pages` mounts the

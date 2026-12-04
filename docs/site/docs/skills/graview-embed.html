@@ -1157,6 +1157,8 @@ handle.setPath("/plots/plot-2"); handle.unmount();</code></pre></div>
 <li><strong>Read only? Say so, not with a policy.</strong> <code>readOnly: true</code> opens the store it makes read-only: nothing is written, and no act, add form, field to edit or way in is drawn. A worker view's <code>props.acts</code> is empty, so its own <code>data-act</code> buttons can hide. A role nobody holds instead draws every act to be refused. Hand your own <code>store</code> opened with <code>readOnly: true</code>.</li>
 </ol>
 <p>A host whose page IS the app — a service that serves it, a chat's widget, the address bar, its own menu, knowing when a place has drawn, a view proposed and not kept, and pictures of places — is <code>graview-host-page</code>.</p>
+<p>An app shipped as one file — compiled on your server, handed in with <code>appFrom</code> (<code>@graview/core/compiled</code>), no model — mounts from <code>@graview/embed/offline</code>: the same <code>mount</code> less <code>ai</code> and <code>studio</code>, every face a reader sees, and a one-file build carries no compiler, checker, studio, AI or agent tools (2.25 MB minified where the whole embed is</p>
+<p>3.6 MB).</p>
 <h3>A view of your own, in a frame</h3>
 <p>The other way round: somebody's HTML page drawn inside the app as a view of a kind or as the home, in a frame sandboxed to scripts alone. Register it with <code>guestView</code> from <code>@graview/guest/host</code>:</p>
 <div class="code" data-scroller><pre><code class="language-ts">views.register("package", { cardinality: "many", fidelity: "full" },

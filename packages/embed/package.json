@@ -23,6 +23,10 @@
       "types": "./dist/pages.d.ts",
       "default": "./dist/pages.js"
     },
+    "./offline": {
+      "types": "./dist/offline.d.ts",
+      "default": "./dist/offline.js"
+    },
     "./form": {
       "types": "./dist/form.d.ts",
       "default": "./dist/form.js"

@@ -1,3 +1,4 @@
+import { aiChunk } from "./ai-chunks.js";
 import { retryingImport } from "@graview/core/retry";
 import { lazyModule, useGraview } from "@graview/react/provider";
 import { Suspense, useSyncExternalStore, type ComponentType } from "react";
@@ -8,7 +9,7 @@ import type { DraftFrameProps } from "./draft-frame.js";
  * then the frame (`draft-frame.tsx`), fetched when it is first needed — a
  * page whose reader never asks for a view carries none of it.
  */
-const frameModule = /* @__PURE__ */ lazyModule(retryingImport(() => import("./draft-frame.js")));
+const frameModule = /* @__PURE__ */ lazyModule(retryingImport(aiChunk("draftFrame")));
 const Frame = /* @__PURE__ */ frameModule.part(
   (module, props: DraftFrameProps) => {
     const Drawn = module.DraftFrame as ComponentType<DraftFrameProps>;

@@ -1,3 +1,4 @@
+import { aiChunk } from "../ai-chunks.js";
 import { nameOfAuthor, type AnySchema } from "@graview/core";
 import type { AiInteraction } from "@graview/core/catalog";
 import { useGraview } from "@graview/react/provider";
@@ -109,7 +110,7 @@ export function InteractionRow({ entry, undo }: { readonly entry: AiInteraction;
   const again = inlineAiOn(ai);
   const run = (work: (runner: typeof import("../inline-ai-menu.js")) => Promise<unknown>) => {
     setBusy(true);
-    void import("../inline-ai-menu.js").then(work).finally(() => setBusy(false));
+    void aiChunk("inlineAiMenu")().then(work).finally(() => setBusy(false));
   };
   return (
     <li data-testid="activity-interaction" data-interaction={entry.id} data-outcome={entry.outcome} style={ACTIVITY_ROW}>

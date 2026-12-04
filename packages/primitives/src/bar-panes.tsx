@@ -1,3 +1,4 @@
+import { aiChunk } from "./ai-chunks.js";
 import { humanizeField, type AnySchema, type AnyGraphNode, type Violation } from "@graview/core";
 import { retryingImport } from "@graview/core/retry";
 import { lazyModule, useGraview } from "@graview/react/provider";
@@ -32,7 +33,7 @@ export { placeGesture } from "./place-menu.js";
 import "./frame.js"; // A door: tied to what the page drew first (TIED DOORS, packages/primitives/src/frame.ts).
 
 /* The reader's switch for hover chips, fetched with them, only where the host offers them: a page whose host did not ask carries neither. */
-const ChipsSwitch = /* @__PURE__ */ lazyModule(retryingImport(() => import("./hover-chips.js"))).part(
+const ChipsSwitch = /* @__PURE__ */ lazyModule(retryingImport(aiChunk("hoverChips"))).part(
   (module, props: { readonly legend: CSSProperties; readonly style: CSSProperties; readonly choice: (chosen: boolean) => CSSProperties }) => <module.HoverChipsSwitch {...props} />,
   { quiet: true },
 );

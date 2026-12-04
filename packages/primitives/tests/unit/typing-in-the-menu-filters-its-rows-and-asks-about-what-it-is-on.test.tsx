@@ -12,6 +12,11 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { fetchInspector, InlineAiSections, Inspector, QuickAskDoor, registerDefaultViews } from "../../src/index.js";
 import { menuMatches } from "../../src/menu-words.js";
+import { lendAiChunks } from "../../src/ai-chunks.js";
+import { EVERY_AI_CHUNK } from "../../src/every-ai-chunk.js";
+
+// These doors are drawn here without the Shell or PagesApp, so the test lends the AI's chunks as a page drawing them itself would.
+lendAiChunks(EVERY_AI_CHUNK);
 
 beforeAll(() => fetchInspector());
 
