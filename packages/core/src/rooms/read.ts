@@ -62,7 +62,8 @@ export const talksAsVisitor = (seat: Principal | undefined): boolean => isVisito
 /**
  * Whether a reader is shown a message of a room to the owners (`to:
  * "owners"`): whoever began its conversation, or one of the app's editors
- * (`editorRolesOf`). Its store's sight says it again; this holds the same on
+ * (`editorRolesOf`) who joined the app — never a visitor, nor a person on a
+ * link who is not a member (`Principal.linkVisitor`), whatever their roles. Its store's sight says it again; this holds the same on
  * a page handed the whole graph. A message of any other room is shown.
  */
 export function mayReadToOwners(room: RoomDeclaration | undefined, message: Pick<MessageRecord, "asker" | "hidden">, reader: TalkSeat | Principal, editors: readonly string[] | "*"): boolean {
@@ -72,7 +73,7 @@ export function mayReadToOwners(room: RoomDeclaration | undefined, message: Pick
   const seat = seatOf(reader);
   const asker = askerSeenAs(seat);
   if (asker !== undefined && message.asker === asker) return true;
-  if (seat.visitor) return false;
+  if (seat.visitor || seat.linkVisitor) return false;
   return editors === "*" || (reader.roles ?? []).some((role) => editors.includes(role));
 }
 
@@ -101,10 +102,11 @@ export function talkSeenBy<G extends { nodesOfKind(kind: string): readonly unkno
   });
 }
 
-/** Whether a seat may remove a message: its own, or anybody's for a role the room lets moderate. */
+/** Whether a seat may remove a message: its own, or anybody's for a role the room lets moderate — in a room to the owners, only somebody who joined the app. */
 export function mayRemove(room: RoomDeclaration | undefined, message: MessageRecord, seat: TalkSeat): boolean {
   if (message.removed) return false;
   if (saidBy(message, seat)) return true;
+  if (room?.to === "owners" && (seat.visitor || seat.linkVisitor)) return false;
   return room?.moderate !== undefined && (seat.roles ?? []).some((role) => room.moderate!.includes(role));
 }
 
@@ -117,6 +119,8 @@ export interface TalkSeat {
   readonly roles?: readonly string[] | undefined;
   /** For a visitor: whom their own talk is kept under. A visitor without one has said nothing that is theirs. */
   readonly visitor?: { readonly asker: string | undefined };
+  /** On a link and not a member (`Principal.linkVisitor`): a visitor to Talk whatever its roles, its own talk kept under its own account. */
+  readonly linkVisitor?: true;
 }
 
 /** Whether a message is the seat's own: said by it — and, for a visitor, kept under that one visitor. */
@@ -134,6 +138,7 @@ export function talkSeatOf(principal: Principal | undefined): TalkSeat {
     ...(principal.id !== undefined ? { id: principal.id } : {}),
     ...(principal.roles ? { roles: principal.roles } : {}),
     ...(isVisitorPrincipal(principal) ? { visitor: { asker: visitorAskerOf(principal) } } : {}),
+    ...(isLinkVisitor(principal) ? { linkVisitor: true as const } : {}),
   };
 }
 

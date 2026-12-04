@@ -1,7 +1,7 @@
 import type { GraphEdge } from "../graph/types.js";
 import type { Epoch, LogReading } from "../ops/log.js";
 import type { Operation } from "../ops/types.js";
-import { actingAs, grantsTo, isSystem, isVisitorSeat, ownsId, visitorAskerOf } from "./policy.js";
+import { actingAs, grantsTo, isLinkVisitor, isSystem, isVisitorSeat, ownsId, visitorAskerOf } from "./policy.js";
 import type { SeatLens } from "../ops/withheld.js";
 import type { Policy, Principal, Sight } from "./types.js";
 import type { AnySchema } from "../schema/schema.js";
@@ -104,7 +104,7 @@ export const mineBy = (principal: Principal, value: unknown): boolean =>
   // A visitor no other shares (a form's, by its own id) is still its own account too.
   typeof value === "string" && (value === visitorAskerOf(principal) || (!principal.shared && !principal.onBehalfOf?.shared && ownsId(principal, value)));
 
-/** The sights only somebody who joined the app is shown by: never a visitor, whatever roles it holds (the app's owners' sight of a room to them). */
+/** The sights only somebody who joined the app is shown by: never a visitor nor a person on a link who is not a member, whatever roles it holds (the app's owners' sight of a room to them). */
 const MEMBERS_ONLY = new WeakSet<object>();
 
 /** Mark a sight as one only somebody who joined the app is shown by. */
@@ -113,8 +113,8 @@ export function membersOnly<T extends object>(sight: T): T {
   return sight;
 }
 
-/** Whether a sight shows this principal anything for its seat alone: a members-only sight shows a visitor nothing. */
-export const admitsSeat = (sight: object, principal: Principal): boolean => !MEMBERS_ONLY.has(sight) || !isVisitorSeat(principal);
+/** Whether a sight shows this principal anything for its seat alone: a members-only sight shows a visitor, or a person on a link who is not a member (`Principal.linkVisitor`), nothing. */
+export const admitsSeat = (sight: object, principal: Principal): boolean => !MEMBERS_ONLY.has(sight) || (!isVisitorSeat(principal) && !isLinkVisitor(principal));
 
 export const scopedSight = (sight: Sight): boolean => sight.where !== undefined || sight.unless !== undefined || sight.follows !== undefined || sight.mine !== undefined;
 

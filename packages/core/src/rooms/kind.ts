@@ -209,6 +209,13 @@ function bodyOf(body: string): string {
 /** Whether a seat is a visitor: somebody who never joined the app, or an agent acting for one. */
 const isVisitorSeat = (by: ActingSeat | undefined): boolean => by?.visitor === true || by?.kind === "visitor";
 
+/** Whether Talk takes a seat as a visitor: one (`isVisitorSeat`), or a person on a link who is not a member (`linkVisitor`), whatever roles it holds. Never the owners' side. */
+const talksAsVisitorSeat = (by: ActingSeat | undefined): boolean => isVisitorSeat(by) || by?.linkVisitor === true;
+
+/** Whether a seat moderates a room by its roles: in a room to the owners, only the host's seat or somebody who joined the app (`talksAsVisitorSeat`). */
+const moderates = (room: RoomDeclaration | undefined, by: ActingSeat | undefined): boolean =>
+  room?.moderate !== undefined && admits(room.moderate, by) && (room.to !== "owners" || by?.system === true || !talksAsVisitorSeat(by));
+
 /** What a request to the owners from a seat every signed-out visitor shares, naming no one visitor (`Principal.visitorKey`), is answered with. */
 export const SIGN_IN_TO_ASK = "Sign in to send the owners a request.";
 
@@ -242,7 +249,7 @@ export function roomActs(rooms: AppRooms, schema?: AnySchema, options: RoomActsO
   const talk = options.talk;
   /** Whether the acting seat is on a conversation with the owners: whoever began it, the app's owners, or the host's own seat. */
   const ownersSide = (ctx: MutationContext<AnySchema>, _rooms: AppRooms, asker: string | undefined): boolean =>
-    ctx.by?.system === true || (asker !== undefined && (askerOf(ctx) === asker || (!isVisitorSeat(ctx.by) && authorOf(ctx) === asker))) || (!isVisitorSeat(ctx.by) && (options.editors === "*" || (options.editors ?? []).some((role) => (ctx.by?.roles ?? []).includes(role))));
+    ctx.by?.system === true || (asker !== undefined && (askerOf(ctx) === asker || (!isVisitorSeat(ctx.by) && authorOf(ctx) === asker))) || (!talksAsVisitorSeat(ctx.by) && (options.editors === "*" || (options.editors ?? []).some((role) => (ctx.by?.roles ?? []).includes(role))));
   const post = defineMutation(POST_MESSAGE, {
     title: "Post a message",
     description: "Say something in one of the app's rooms, or in the thread on a record.",
@@ -281,7 +288,7 @@ export function roomActs(rooms: AppRooms, schema?: AnySchema, options: RoomActsO
       const guessed = args.intent ?? guessIntent(body, { acts: options.acts?.() ?? [] });
       const intent = room.to === "owners" ? toOwnersIntent(guessed) : guessed;
       // Visitors, where the host supplied the rooms (`talk.visitors`): kept out unless it lets them send the owners a request or a report. A person on a link who is not a member is one here (`linkVisitor`).
-      if (talk && (isVisitorSeat(ctx.by) || ctx.by?.linkVisitor === true)) {
+      if (talk && talksAsVisitorSeat(ctx.by)) {
         if (talk.visitors !== "limited") throw new ActRefusal("Visitors may not post here.", "forbidden");
         if (room.to !== "owners") throw new ActRefusal("A visitor may only send the app's owners a request or a report.", "forbidden");
       }
@@ -343,7 +350,7 @@ export function roomActs(rooms: AppRooms, schema?: AnySchema, options: RoomActsO
       const message = messageNamed(ctx as never, args.id);
       if (message.removed) return;
       const room = rooms[message.room];
-      if (!ownMessage(ctx as never, message) && !(room?.moderate && admits(room.moderate, ctx.by))) {
+      if (!ownMessage(ctx as never, message) && !moderates(room, ctx.by)) {
         throw new ActRefusal(room?.moderate ? `Only whoever said it, or ${rolesSaid(room.moderate)}, may remove a message.` : "Only whoever said it may remove a message.", "forbidden");
       }
       ctx.patchNode(args.id, { body: "", removed: true });
@@ -548,7 +555,7 @@ export function aiRoomActs(schema?: AnySchema, rooms: AppRooms = {}, acts?: () =
       if (message.removed) throw new ActRefusal("That message was removed.", "invalid");
       const room = rooms[message.room];
       const mine = ownMessage(ctx as never, message) || (isFrameworkRoom(message.room) && asksIt(ctx as never, message));
-      if (!mine && ctx.by?.system !== true && !(room?.moderate && admits(room.moderate, ctx.by))) throw new ActRefusal("Only whoever said it, or the app, may say what a message is.", "forbidden");
+      if (!mine && ctx.by?.system !== true && !moderates(room, ctx.by)) throw new ActRefusal("Only whoever said it, or the app, may say what a message is.", "forbidden");
       if (room?.to === "owners" && args.intent !== "request" && args.intent !== "report") throw new ActRefusal(`What is said in ${room.title} is a request or a report.`, "invalid");
       if (message.intent !== args.intent) ctx.patchNode(args.id, { intent: args.intent });
     },
@@ -558,7 +565,7 @@ export function aiRoomActs(schema?: AnySchema, rooms: AppRooms = {}, acts?: () =
     const message = messageNamed(ctx, id);
     const room = rooms[message.room];
     if (room?.to !== "owners") throw new ActRefusal(`Only a message in a room to the owners ${what}.`, "invalid");
-    if (!(ctx.by?.system === true || (!isVisitorSeat(ctx.by) && (editors === "*" || editors.some((role) => (ctx.by?.roles ?? []).includes(role)))))) throw new ActRefusal(`Only the app's owners, or its host, may ${may}.`, "forbidden");
+    if (!(ctx.by?.system === true || (!talksAsVisitorSeat(ctx.by) && (editors === "*" || editors.some((role) => (ctx.by?.roles ?? []).includes(role)))))) throw new ActRefusal(`Only the app's owners, or its host, may ${may}.`, "forbidden");
     return { message, room };
   };
   const setStatus = defineMutation(SET_REQUEST_STATUS, {

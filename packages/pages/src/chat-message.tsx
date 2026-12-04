@@ -233,9 +233,9 @@ export function MessageRow({ context, message, acts, reply, first }: { readonly 
   const who = mine ? "You" : name;
   const when = timeWords(message.at);
   // A visitor of a shared seat changes only what was kept under them (`talkSeatOf`).
-  const visitor = talkSeatOf(context.principal).visitor;
+  const { visitor, linkVisitor } = talkSeatOf(context.principal);
   const editable = mayEdit(message, { id: me, ...(visitor ? { visitor } : {}) });
-  const removable = mayRemove(room, message, { id: me, roles, ...(visitor ? { visitor } : {}) });
+  const removable = mayRemove(room, message, { id: me, roles, ...(visitor ? { visitor } : {}), ...(linkVisitor ? { linkVisitor } : {}) });
   const mentionsMe = namesMe(message, people, me);
   const [menu, setMenu] = useState(false);
   const held = useRef<{ timer: ReturnType<typeof setTimeout>; x: number; y: number } | null>(null);
