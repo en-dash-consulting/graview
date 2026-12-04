@@ -4,6 +4,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.2.26`](https://graview.dev/docs/releases.html#v0-2-26)
 - [`0.2.25`](https://graview.dev/docs/releases.html#v0-2-25)
 - [`0.2.24`](https://graview.dev/docs/releases.html#v0-2-24)
 - [`0.2.23`](https://graview.dev/docs/releases.html#v0-2-23)
@@ -102,9 +103,21 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
-## 0.2.25
+## 0.2.26
 
 Published December 4, 2026 · the current version
+
+Security and reliability fixes for Talk: a person on a shared link who is not a member is a visitor to Talk whatever role the link gives them.
+
+- **Security and reliability fixes** for Talk: a person signed in on a shared link who is not a member (`Principal.linkVisitor`) is a visitor to Talk whatever role the link gives them, on the store, through the seat headers and on a page handed the whole graph alike. Their role still governs everything outside Talk, and a member holding the same role is served as before.
+
+**Before you upgrade:** Breaks: a principal with `linkVisitor` is served Talk as a visitor whatever its role: in a room to the owners it reads and answers only its own conversations, and `set-request-status`, `hide-message` and a room’s `moderate` roles there are refused it (`forbidden`); a room’s `moderate` roles in a room to the owners are not a visitor’s or a shared seat’s either. Gains: `TalkSeat.linkVisitor` on `@graview/core/rooms`, and `TalkStore` takes an optional `policy`. The wire, stored formats, ops and primitives, derived tool names and input schemas, and the declaration and check finding codes are unchanged. What Graview Cloud does: nothing new beyond setting `linkVisitor`, as 0.2.25 asked.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.2.26) · [The full changelog for 0.2.26](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0226)
+
+## 0.2.25
+
+Published December 4, 2026
 
 A worker view too large to draw in full keeps the page and may draw 25,000 nodes, a request to the owners says where it stands, a person on a shared link is a visitor to Talk, and the universe's facts stop on time.
 

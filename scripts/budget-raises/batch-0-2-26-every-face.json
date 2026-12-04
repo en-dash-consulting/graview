@@ -1,0 +1,6 @@
+{
+  "budget": "every face",
+  "minified": 300,
+  "gzipped": 100,
+  "note": "Raised with the 0.2.26 batch (2026-12-04): Security and reliability fixes for Talk (#788). 178 B minified over, measured against main; held to 300 / 100. Measured at 3,667,196 / 1,335,698 B against 3,667,018 / 1,335,801 B."
+}

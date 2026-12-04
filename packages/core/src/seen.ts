@@ -9,7 +9,7 @@ import type { FieldWriter, Timeline } from "./ops/served.js";
 import { writersOf, type Writers } from "./ops/writers.js";
 import { isWithheld, namesUnseen, redact, type SeatLens } from "./ops/withheld.js";
 import { labelOf } from "./schema/define-node.js";
-import { actingAs, grantsTo, isSystem, meOf, profileOf, seatedIn, seatPersonOf, visitorAskerOf } from "./permissions/policy.js";
+import { actingAs, grantsTo, isLinkVisitor, isSystem, meOf, profileOf, seatedIn, seatPersonOf, visitorAskerOf } from "./permissions/policy.js";
 import { PERSON_SEAT } from "./graph/archived.js";
 import { isUnset } from "./graph/primitives.js";
 import { seatsKept, takesBindingBack, unseated } from "./binding-served.js";
@@ -633,8 +633,9 @@ function seatKey(principal: Principal): string {
   const judged = isSystem(principal) ? principal : actingAs(principal);
   // An agent's own id too: two agents for one person are two seats, and each view answers as its own (`seenFor`, `wouldChange`, `preview`).
   // A visitor's own talk is theirs (`Sight.mine`): two visitors of one shared seat are two seats.
+  // A person on a link who is not a member reads Talk as a visitor (`Principal.linkVisitor`): a seat apart from the same account as a member.
   const visitor = visitorAskerOf(principal);
-  return `${principal.kind}|${judged.id ?? ""}|${(judged.roles ?? []).join(",")}|${principal.onBehalfOf ? `for:${principal.id ?? ""}` : ""}${profileOf(principal) || meOf(principal) !== actingAs(principal).id ? `|as:${seatPersonOf(principal) ?? ""}>${meOf(principal) ?? ""}` : ""}${visitor !== undefined ? `${VISITOR_PART}${visitor}` : ""}`;
+  return `${principal.kind}|${judged.id ?? ""}|${(judged.roles ?? []).join(",")}|${principal.onBehalfOf ? `for:${principal.id ?? ""}` : ""}${profileOf(principal) || meOf(principal) !== actingAs(principal).id ? `|as:${seatPersonOf(principal) ?? ""}>${meOf(principal) ?? ""}` : ""}${visitor !== undefined ? `${VISITOR_PART}${visitor}` : ""}${isLinkVisitor(principal) ? "|link" : ""}`;
 }
 
 /** What marks a seat's key as one visitor's. */

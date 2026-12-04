@@ -2,6 +2,14 @@
   "about": "The release records of graview.dev: one per version in packages/core/CHANGELOG.md, newest first, written with the Version packages pull request. A version npm never got says which version carried it (shippedIn) and is said inside that version's section. The date is the day npm published it (UTC). tests/the-releases-page-says-what-each-version-brought.test.ts fails while a version in the changelog has no record here.",
   "releases": [
     {
+      "version": "0.2.26",
+      "date": "2026-12-04",
+      "headline": "Security and reliability fixes for Talk: a person on a shared link who is not a member is a visitor to Talk whatever role the link gives them.",
+      "summary": "- **Security and reliability fixes** for Talk: a person signed in on a shared link who is not a member (`Principal.linkVisitor`) is a visitor to Talk whatever role the link gives them, on the store, through the seat headers and on a page handed the whole graph alike. Their role still governs everything outside Talk, and a member holding the same role is served as before.",
+      "compatibility": "Breaks: a principal with `linkVisitor` is served Talk as a visitor whatever its role: in a room to the owners it reads and answers only its own conversations, and `set-request-status`, `hide-message` and a room’s `moderate` roles there are refused it (`forbidden`); a room’s `moderate` roles in a room to the owners are not a visitor’s or a shared seat’s either. Gains: `TalkSeat.linkVisitor` on `@graview/core/rooms`, and `TalkStore` takes an optional `policy`. The wire, stored formats, ops and primitives, derived tool names and input schemas, and the declaration and check finding codes are unchanged. What Graview Cloud does: nothing new beyond setting `linkVisitor`, as 0.2.25 asked.",
+      "published": true
+    },
+    {
       "version": "0.2.25",
       "date": "2026-12-04",
       "headline": "A worker view too large to draw in full keeps the page and may draw 25,000 nodes, a request to the owners says where it stands, a person on a shared link is a visitor to Talk, and the universe's facts stop on time.",

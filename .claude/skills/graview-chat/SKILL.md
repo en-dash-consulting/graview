@@ -121,9 +121,9 @@ rooms keep a word they share, and the declaration stays yours.
 report, never a room; unsaid, visitors say nothing. A person signed in
 on a shared link who is not a member holds the link's role: the host
 sets `linkVisitor: true` on their principal (the seat headers carry it)
-and Talk holds them to the same limits, their
-requests kept under their own account; a member of that role is not
-held. `chat: false` still wins.
+and Talk takes them as a visitor whatever that role: the same limits,
+their own requests and the owners' answers in them, kept under their
+own account; a member of that role is not held. `chat: false` still wins.
 
 Each message carries `intent` (`INTENTS`: `answer`, `act`, `change`,
 `request`, `report`, `discussion`; `INTENT_LABELS` says them), guessed
