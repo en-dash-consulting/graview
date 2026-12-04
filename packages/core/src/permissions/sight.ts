@@ -116,7 +116,7 @@ export function membersOnly<T extends object>(sight: T): T {
 /** Whether a sight shows this principal anything for its seat alone: a members-only sight shows a visitor nothing. */
 export const admitsSeat = (sight: object, principal: Principal): boolean => !MEMBERS_ONLY.has(sight) || !isVisitorSeat(principal);
 
-export const scopedSight = (sight: Sight): boolean => sight.where !== undefined || sight.follows !== undefined || sight.mine !== undefined;
+export const scopedSight = (sight: Sight): boolean => sight.where !== undefined || sight.unless !== undefined || sight.follows !== undefined || sight.mine !== undefined;
 
 /** The kinds a policy keeps to those its sights name. */
 export function sightedKinds(policy: Policy | undefined): ReadonlySet<string> {
@@ -338,6 +338,7 @@ export function sees(
     if (!grantsTo(sight, principal) || !admitsSeat(sight, asked)) return false;
     // What the record holds (Graview HQ feature:f-chat-rooms): a value of one field, a record another names. A record gone, or one read without its fields, is not shown by it.
     if (sight.where && !sight.where.is.includes((node as Record<string, unknown>)[sight.where.field])) return false;
+    if (sight.unless && sight.unless.is.includes((node as Record<string, unknown>)[sight.unless.field])) return false;
     if (sight.follows !== undefined) {
       const named = (node as Record<string, unknown>)[sight.follows];
       if (typeof named === "string" && named !== "") {

@@ -131,6 +131,10 @@ seat)` and `threadsTouching(store, recordId, seat)` on
 `@graview/core/rooms` say what was touched, the AI's batch changes
 included, never a record the seat may not see. A host tells its owners of
 requests and reports with a subscription, `when: { on: "requested" }`.
+In a room to the owners, the host's seat (or the owners) marks a
+thread `open`, `planned` or `done` (its set-request-status act), drawn in
+Talk to whoever asked and the owners, and hides a message
+(`hide-message`): shown and told to nobody. Neither act is offered.
 
 ## Turning chat off
 

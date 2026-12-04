@@ -13,7 +13,7 @@ import { createSchema, type AnySchema } from "../schema/schema.js";
 import { defineNode, labelOf, withArticle } from "../schema/define-node.js";
 import type { AnyNodeDefinition } from "../schema/types.js";
 import { excerpt } from "../excerpt.js";
-import { AI_ROOM_ACTS, ANY_RECORD, ASKS_ROOM, chatOn, DESIGN_ROOM, EDIT_MESSAGE, FRAMEWORK_ROOMS, INTENTS, isFrameworkRoom, KEEP_AI_TURN, LONGEST_MESSAGE, MESSAGE_KIND, POST_MESSAGE, REMOVE_MESSAGE, ROOM_ACTS, SET_MESSAGE_INTENT, SETTLE_AI_TURN, SHARE_CONVERSATION, threadRoomsFor, type AppRooms, type ChatSwitched, type Intent, type MessageRecord, type RoomDeclaration } from "./shape.js";
+import { AI_ROOM_ACTS, ANY_RECORD, ASKS_ROOM, chatOn, DESIGN_ROOM, EDIT_MESSAGE, FRAMEWORK_ROOMS, INTENTS, isFrameworkRoom, HIDE_MESSAGE, KEEP_AI_TURN, LONGEST_MESSAGE, MESSAGE_KIND, POST_MESSAGE, REMOVE_MESSAGE, REQUEST_STATUSES, ROOM_ACTS, SET_MESSAGE_INTENT, SET_REQUEST_STATUS, SETTLE_AI_TURN, SHARE_CONVERSATION, threadRoomsFor, type AppRooms, type ChatSwitched, type Intent, type MessageRecord, type RequestStatus, type RoomDeclaration } from "./shape.js";
 import { guessIntent, type IntentContext } from "./intent.js";
 import { touchesIn } from "./touches.js";
 import type { TalkSettings } from "./talk-shape.js";
@@ -145,6 +145,8 @@ export function messageKind(rooms: AppRooms, talk?: TalkSettings): AnyNodeDefini
       shared: z.optional(z.enum(["editors", "everyone"])),
       intent: z.optional(z.enum(INTENTS as unknown as [Intent, ...Intent[]])),
       touches: z.optional(z.array(z.string())),
+      status: z.optional(z.enum(REQUEST_STATUSES as unknown as [RequestStatus, ...RequestStatus[]])),
+      hidden: z.optional(z.boolean()),
     }) as never,
     plural: "Messages",
     display: { glance: ["body", "authorName", "at"] },
@@ -416,7 +418,7 @@ const OUTCOMES = ["offered", "accepted", "partly", "dismissed", "drawn", "failed
  * editors or everybody, or keep it to its asker again. Streamed words are
  * never kept: only a turn once it is over.
  */
-export function aiRoomActs(schema?: AnySchema, rooms: AppRooms = {}, acts?: () => IntentContext["acts"]): AnyMutationDefinition<AnySchema>[] {
+export function aiRoomActs(schema?: AnySchema, rooms: AppRooms = {}, acts?: () => IntentContext["acts"], editors: readonly string[] | "*" = "*"): AnyMutationDefinition<AnySchema>[] {
   const keep = defineMutation(KEEP_AI_TURN, {
     title: "Keep a conversation with the AI",
     description: "Keep what somebody asked the app's AI and what it said back, as two messages of a conversation only they see until they share it.",
@@ -551,8 +553,59 @@ export function aiRoomActs(schema?: AnySchema, rooms: AppRooms = {}, acts?: () =
       if (message.intent !== args.intent) ctx.patchNode(args.id, { intent: args.intent });
     },
   });
-  for (const act of [keep, settle, share, switchIntent]) FRAMEWORK.add(act);
-  return [keep, settle, share, switchIntent] as unknown as AnyMutationDefinition<AnySchema>[];
+  /** A message of a room to the owners, as the host or the owners name it; anybody else is refused. */
+  const ownersMessage = (ctx: MutationContext<AnySchema>, id: string, what: string, may: string): { readonly message: MessageRecord; readonly room: RoomDeclaration } => {
+    const message = messageNamed(ctx, id);
+    const room = rooms[message.room];
+    if (room?.to !== "owners") throw new ActRefusal(`Only a message in a room to the owners ${what}.`, "invalid");
+    if (!(ctx.by?.system === true || (!isVisitorSeat(ctx.by) && (editors === "*" || editors.some((role) => (ctx.by?.roles ?? []).includes(role)))))) throw new ActRefusal(`Only the app's owners, or its host, may ${may}.`, "forbidden");
+    return { message, room };
+  };
+  const setStatus = defineMutation(SET_REQUEST_STATUS, {
+    title: "Say where the request stands",
+    description: "Mark a request to the owners open, planned or done: whoever asked and the owners see it on the conversation. The host's or the owners'.",
+    subject: { kinds: [MESSAGE_KIND], arg: "id" },
+    writes: ["status"],
+    idempotent: true,
+    input: z.object({ id: refTo([MESSAGE_KIND]), status: z.enum(REQUEST_STATUSES as unknown as [RequestStatus, ...RequestStatus[]]) }) as unknown as ClassicType<{ id: string; status: RequestStatus }>,
+    describe: (args) => `Mark the request ${args.status}`,
+    apply(ctx, args) {
+      const { message } = ownersMessage(ctx as never, args.id, "has a status", "say where a request stands");
+      // The status is the thread's: kept on the message it began with, whichever of its messages was named.
+      const opener = threadOpener(ctx as never, message);
+      if (opener.status !== args.status) ctx.patchNode(opener.id, { status: args.status });
+    },
+  });
+  const hide = defineMutation(HIDE_MESSAGE, {
+    title: "Hide the message",
+    description: "Hold back a message in a room to the owners: shown to nobody, whoever said it and the owners alike, and told to nobody. The host's or the owners'; the host's own seat, which still reads it, shows it again with hidden false.",
+    subject: { kinds: [MESSAGE_KIND], arg: "id" },
+    writes: ["hidden"],
+    idempotent: true,
+    input: z.object({ id: refTo([MESSAGE_KIND]), hidden: z.optional(z.boolean()) }) as unknown as ClassicType<{ id: string; hidden?: boolean }>,
+    describe: (args) => (args.hidden === false ? "Show the message again" : "Hide the message"),
+    apply(ctx, args) {
+      const { message } = ownersMessage(ctx as never, args.id, "is hidden", "hide a message");
+      const hidden = args.hidden === false ? undefined : true;
+      if (message.hidden !== hidden) ctx.patchNode(message.id, { hidden });
+    },
+  });
+  const all = [keep, settle, share, switchIntent, setStatus, hide];
+  for (const act of all) FRAMEWORK.add(act);
+  return all as unknown as AnyMutationDefinition<AnySchema>[];
+}
+
+/** The message a thread began with: up the replies from this one, in its room, as far as the seat can read and stopping under a hidden one, so the status stands where whoever asked and the owners see the thread begin. */
+function threadOpener(ctx: MutationContext<AnySchema>, message: MessageRecord): MessageRecord {
+  let at = message;
+  const passed = new Set<string>([at.id]);
+  while (at.replyTo !== undefined && !passed.has(at.replyTo)) {
+    const up = ctx.graph.getNode(at.replyTo) as unknown as MessageRecord | undefined;
+    if (!up || up.kind !== MESSAGE_KIND || up.room !== message.room || up.hidden === true) break;
+    passed.add(up.id);
+    at = up;
+  }
+  return at;
 }
 
 /** The grant that lets the acts be run: each room says who it admits, and the acts hold to it. */
@@ -575,13 +628,16 @@ export function roomSights(rooms: AppRooms, policy?: Policy): Sight[] {
   } as Sight)]));
 }
 
-/** A room to the owners' sights: each conversation by whoever began it, and by the app's editors (who may also be limited by the room's `read`). */
+/** What a room to the owners shows nobody: a message its host or its owners hid (`hide-message`). */
+const HELD_BACK = { field: "hidden", is: [true] } as const;
+
+/** A room to the owners' sights: each conversation by whoever began it, and by the app's editors (who may also be limited by the room's `read`), never a hidden message. */
 function ownersSights(id: string, room: RoomDeclaration, policy: Policy | undefined): Sight[] {
   const editors = editorRolesOf(policy);
   const readers = room.read ? (editors === "*" ? room.read : editors.filter((role) => room.read!.includes(role))) : editors;
   return [
-    framework({ roles: "*", kinds: [MESSAGE_KIND], where: { field: "room", is: [id] }, mine: "asker", describe: `A conversation in ${room.title} is seen by whoever began it.` } as Sight),
-    ...(readers === "*" || readers.length > 0 ? [membersOnly(framework({ roles: readers, kinds: [MESSAGE_KIND], where: { field: "room", is: [id] }, describe: `The app's owners read ${room.title}.` } as Sight))] : []),
+    framework({ roles: "*", kinds: [MESSAGE_KIND], where: { field: "room", is: [id] }, unless: HELD_BACK, mine: "asker", describe: `A conversation in ${room.title} is seen by whoever began it, but for what its host held back.` } as Sight),
+    ...(readers === "*" || readers.length > 0 ? [membersOnly(framework({ roles: readers, kinds: [MESSAGE_KIND], where: { field: "room", is: [id] }, unless: HELD_BACK, describe: `The app's owners read ${room.title}, but for what its host held back.` } as Sight))] : []),
   ];
 }
 
@@ -667,7 +723,7 @@ export function foldRooms<A extends GraviewApp<AnySchema>>(app: A, rooms: AppRoo
   const taken = new Set((app.mutations ?? []).map((mutation) => mutation.name));
   const own = (app.mutations ?? []).map((mutation) => ({ name: mutation.name, title: (mutation as { readonly title?: string }).title }));
   const editors = editorRolesOf(app.policy);
-  const acts = [...(Object.keys(rooms).length > 0 ? roomActs(rooms, schema as AnySchema, { acts: () => own, editors, ...(talk ? { talk } : {}) }) : []), ...aiRoomActs(schema as AnySchema, rooms, () => own)].filter((act) => !taken.has(act.name));
+  const acts = [...(Object.keys(rooms).length > 0 ? roomActs(rooms, schema as AnySchema, { acts: () => own, editors, ...(talk ? { talk } : {}) }) : []), ...aiRoomActs(schema as AnySchema, rooms, () => own, editors)].filter((act) => !taken.has(act.name));
   // An act of the app's own by one of these names (`room-act-taken`) is not widened by the rooms' grant.
   const policy = roomsPolicy(app.policy, rooms, schema.kinds as readonly string[], taken);
   const folded = { ...app, schema, mutations: [...(app.mutations ?? []), ...acts], ...(policy ? { policy } : {}) } as A;

@@ -75,7 +75,7 @@ describe("every app keeps its conversations with the AI", () => {
   it("is given the message kind and the framework's rooms without declaring a room", () => {
     const app = plain();
     expect(app.schema.kinds).toContain(MESSAGE_KIND);
-    expect((app.mutations ?? []).map((act) => act.name)).toEqual(["add-task", KEEP_AI_TURN, SETTLE_AI_TURN, SHARE_CONVERSATION, "set-message-intent"]);
+    expect((app.mutations ?? []).map((act) => act.name)).toEqual(["add-task", KEEP_AI_TURN, SETTLE_AI_TURN, SHARE_CONVERSATION, "set-message-intent", "set-request-status", "hide-message"]);
     // No room of its own is drawn: the page's rooms are the ones the app declared.
     expect(roomsOfSchema(app.schema)).toBeUndefined();
     // The declaration given back is the author's.
