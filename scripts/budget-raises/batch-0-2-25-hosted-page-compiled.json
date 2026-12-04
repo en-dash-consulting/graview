@@ -1,0 +1,7 @@
+{
+  "budget": "a hosted page handed a compiled app",
+  "minified": 2200,
+  "gzipped": 650,
+  "note": "Raised with the 0.2.25 batch together (2026-12-04): the host marking a request to the owners and hiding a message there (#783), a person on a shared link held to Talk's visitor limits (#781), message acts judged by the act (#784), the universe's facts stopping on time in a slim entry (#782) and a worker view too large to draw in full keeping the page (#778). 2,051 / 524 B over, measured against main; held to 2,200 / 650 for the spread between builds and GitHub's runner. Measured at 705,048 / 245,926 B against 702,997 / 245,402 B.",
+  "changeset": "a-request-to-the-owners-carries-its-status.md"
+}
