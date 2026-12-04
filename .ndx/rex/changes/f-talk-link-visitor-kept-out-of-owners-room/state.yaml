@@ -3,4 +3,6 @@ items:
   "80598ffd-9225-4e8a-ab61-19233bf53939":
     status: "completed"
     startedAt: "2026-12-04T05:06:17.000Z"
-    lastModified: "2026-12-04T05:06:17.000Z"
+    completedAt: "2026-12-04T13:01:31.000Z"
+    lastModified: "2026-12-04T13:01:31.000Z"
+    resolutionDetail: "Shipped in 0.2.26: a person on a shared link who is not a member is a visitor to Talk whatever role the link gives them (#788, batch #789)."
