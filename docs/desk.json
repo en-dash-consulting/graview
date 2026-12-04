@@ -1,5 +1,5 @@
 {
-  "at": "2026-10-15T00:54:08.726Z",
+  "at": "2026-12-04T01:09:17.182Z",
   "engine": "chromium",
   "checks": {
     "theListIsThePlatforms": {
@@ -19,9 +19,91 @@
       "unknown": [],
       "ok": true
     },
+    "theServedStopAsksForTheAddressServePrinted": {
+      "said": "Rota could not open the roster: This store answers only a page or a program given the address graview serve printed (it carries this run's key): open that addre",
+      "focused": "server-address",
+      "keyShown": false,
+      "opened": true,
+      "note": "Start the store with pnpm serve:rota; Rota then asks for the address it printed, which carries that run's key.",
+      "ok": true
+    },
+    "theKitAndBoardStopsOpenARelationAndABoard": {
+      "board": {
+        "path": "/places/what-grows-where",
+        "board": true,
+        "slots": 3
+      },
+      "kit": {
+        "path": "/map",
+        "coveredBy": "rgb(47, 122, 99)"
+      },
+      "ok": true
+    },
     "pressingACapabilityOpensTheDemoThere": {
       "walked": 26,
       "broken": [],
+      "ok": true
+    },
+    "theDeskDrawsTheBellWithItsOwnLook": {
+      "bell": {
+        "position": "relative",
+        "width": 30,
+        "height": 30,
+        "styled": true
+      },
+      "ok": true
+    },
+    "openingAnAppByKeyboardKeepsTheKeyboardOnIt": {
+      "kept": {
+        "todo": {
+          "opened": {
+            "nowhere": false,
+            "tag": "main",
+            "inMain": true,
+            "inRoot": true,
+            "outline": "none"
+          },
+          "home": {
+            "nowhere": false,
+            "tag": "main",
+            "inMain": true,
+            "inRoot": true,
+            "outline": "none"
+          }
+        },
+        "rota": {
+          "opened": {
+            "nowhere": false,
+            "tag": "main",
+            "inMain": true,
+            "inRoot": true,
+            "outline": "none"
+          },
+          "home": {
+            "nowhere": false,
+            "tag": "main",
+            "inMain": true,
+            "inRoot": true,
+            "outline": "none"
+          }
+        },
+        "seedbed": {
+          "opened": {
+            "nowhere": false,
+            "tag": "main",
+            "inMain": true,
+            "inRoot": true,
+            "outline": "none"
+          },
+          "home": {
+            "nowhere": false,
+            "tag": "main",
+            "inMain": true,
+            "inRoot": true,
+            "outline": "none"
+          }
+        }
+      },
       "ok": true
     },
     "aCapabilityNobodyShowsIsAProblem": {
@@ -165,5 +247,72 @@
     }
   },
   "pageErrors": [],
-  "passed": true
+  "passed": true,
+  "timing": {
+    "wall": 82,
+    "cpu": 44.6,
+    "serverStartup": 1199,
+    "servers": [
+      {
+        "name": "launcher",
+        "port": 5199,
+        "ms": 25,
+        "borrowed": true
+      },
+      {
+        "name": "rota",
+        "port": 5195,
+        "ms": 31,
+        "borrowed": true
+      },
+      {
+        "name": "seedbed",
+        "port": 5194,
+        "ms": 589,
+        "borrowed": false
+      },
+      {
+        "name": "todo",
+        "port": 5193,
+        "ms": 610,
+        "borrowed": false
+      }
+    ],
+    "beforeFirstBrowser": 2138,
+    "browsers": 1,
+    "browserLaunch": 100,
+    "fixedWaits": 35200,
+    "fixedWaitCount": 34,
+    "fixedWaitSites": [
+      {
+        "at": "verify-desk.mjs:166",
+        "ms": 18200,
+        "count": 26
+      },
+      {
+        "at": "verify-desk.mjs:284",
+        "ms": 7500,
+        "count": 3
+      },
+      {
+        "at": "verify-desk.mjs:292",
+        "ms": 7500,
+        "count": 3
+      },
+      {
+        "at": "verify-desk.mjs:104",
+        "ms": 1200,
+        "count": 1
+      },
+      {
+        "at": "verify-desk.mjs:243",
+        "ms": 800,
+        "count": 1
+      }
+    ],
+    "settledWaits": 0,
+    "settledWaitCount": 0,
+    "settledWaitSites": [],
+    "worker": 0
+  }
 }
