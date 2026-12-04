@@ -1,84 +1,84 @@
 {
-  "at": "2026-12-01T06:44:29.135Z",
+  "at": "2026-12-04T02:05:31.223Z",
   "packages": {
     "@graview/core": {
-      "files": 1868,
-      "tarballBytes": 2463516,
+      "files": 1888,
+      "tarballBytes": 2499895,
       "ok": true
     },
     "create-graview": {
       "files": 11,
-      "tarballBytes": 3661,
+      "tarballBytes": 3662,
       "ok": true
     },
     "@graview/embed": {
       "files": 63,
-      "tarballBytes": 115687,
+      "tarballBytes": 116963,
       "ok": true
     },
     "@graview/graverse": {
       "files": 43,
-      "tarballBytes": 77576,
+      "tarballBytes": 79564,
       "ok": true
     },
     "graview": {
-      "files": 259,
-      "tarballBytes": 1314701,
+      "files": 260,
+      "tarballBytes": 1334428,
       "ok": true
     },
     "@graview/guest": {
       "files": 400,
-      "tarballBytes": 632716,
+      "tarballBytes": 634305,
       "ok": true
     },
     "@graview/hub": {
-      "files": 111,
-      "tarballBytes": 139468,
+      "files": 127,
+      "tarballBytes": 148153,
       "ok": true
     },
     "@graview/layout": {
       "files": 67,
-      "tarballBytes": 110554,
+      "tarballBytes": 110555,
       "ok": true
     },
     "@graview/pages": {
-      "files": 231,
-      "tarballBytes": 494274,
+      "files": 251,
+      "tarballBytes": 537210,
       "ok": true
     },
     "@graview/primitives": {
       "files": 790,
-      "tarballBytes": 1124518,
+      "tarballBytes": 1125838,
       "ok": true
     },
     "@graview/react": {
       "files": 351,
-      "tarballBytes": 453806,
+      "tarballBytes": 453883,
       "ok": true
     },
     "@graview/render": {
       "files": 55,
-      "tarballBytes": 63988,
+      "tarballBytes": 63990,
       "ok": true
     },
     "@graview/ship": {
-      "files": 243,
-      "tarballBytes": 387088,
+      "files": 247,
+      "tarballBytes": 389483,
       "ok": true
     },
     "@graview/skills": {
       "files": 50,
-      "tarballBytes": 133406,
+      "tarballBytes": 134373,
       "ok": true
     },
     "@graview/studio": {
       "files": 75,
-      "tarballBytes": 156952,
+      "tarballBytes": 156955,
       "ok": true
     },
     "@graview/tools": {
       "files": 351,
-      "tarballBytes": 595085,
+      "tarballBytes": 595373,
       "ok": true
     }
   },
@@ -89,12 +89,12 @@
     {
       "name": "the pages face alone",
       "load": "first",
-      "minified": 854875,
-      "gzipped": 313687,
+      "minified": 889525,
+      "gzipped": 326063,
       "chunks": 57,
       "budget": {
-        "minified": 854957,
-        "gzipped": 313737
+        "minified": 889707,
+        "gzipped": 326197
       },
       "carries": [],
       "defers": [],
@@ -115,8 +115,8 @@
     {
       "name": "a visitor's form alone",
       "load": "first",
-      "minified": 270316,
-      "gzipped": 97260,
+      "minified": 297600,
+      "gzipped": 106269,
       "chunks": 4,
       "budget": {
         "minified": 306971,
@@ -137,8 +137,8 @@
     {
       "name": "a visitor's form handed a compiled app",
       "load": "first",
-      "minified": 376074,
-      "gzipped": 135416,
+      "minified": 387643,
+      "gzipped": 139646,
       "chunks": 6,
       "budget": {
         "minified": 398598,
@@ -160,8 +160,8 @@
     {
       "name": "embed without the studio",
       "load": "first",
-      "minified": 499406,
-      "gzipped": 175945,
+      "minified": 510754,
+      "gzipped": 179992,
       "chunks": 10,
       "budget": {
         "minified": 727953,
@@ -189,12 +189,12 @@
     {
       "name": "every face",
       "load": "all",
-      "minified": 3610898,
-      "gzipped": 1315179,
-      "chunks": 241,
+      "minified": 3666769,
+      "gzipped": 1335599,
+      "chunks": 242,
       "budget": {
-        "minified": 3611048,
-        "gzipped": 1315221
+        "minified": 3667018,
+        "gzipped": 1335801
       },
       "carries": [],
       "defers": [],
@@ -218,12 +218,12 @@
     {
       "name": "embed with the studio handed in",
       "load": "first",
-      "minified": 2129977,
-      "gzipped": 751124,
+      "minified": 2156506,
+      "gzipped": 761251,
       "chunks": 106,
       "budget": {
-        "minified": 2130059,
-        "gzipped": 751172
+        "minified": 2156709,
+        "gzipped": 761372
       },
       "carries": [],
       "defers": [],
@@ -279,12 +279,12 @@
     {
       "name": "the guest host, before a worker is drawn",
       "load": "first",
-      "minified": 52799,
-      "gzipped": 23594,
+      "minified": 52891,
+      "gzipped": 23639,
       "chunks": 9,
       "budget": {
-        "minified": 52851,
-        "gzipped": 23636
+        "minified": 52951,
+        "gzipped": 23676
       },
       "carries": [],
       "defers": [],
@@ -300,12 +300,12 @@
     {
       "name": "the guest host, registering a worker view",
       "load": "first",
-      "minified": 67169,
-      "gzipped": 29157,
+      "minified": 67280,
+      "gzipped": 29214,
       "chunks": 14,
       "budget": {
-        "minified": 67215,
-        "gzipped": 29332
+        "minified": 67335,
+        "gzipped": 29372
       },
       "carries": [],
       "defers": [],
@@ -321,12 +321,12 @@
     {
       "name": "the guest host, drawing a worker",
       "load": "first",
-      "minified": 43898,
-      "gzipped": 18240,
+      "minified": 43973,
+      "gzipped": 18281,
       "chunks": 5,
       "budget": {
-        "minified": 43950,
-        "gzipped": 18449
+        "minified": 44030,
+        "gzipped": 18489
       },
       "carries": [],
       "defers": [],
@@ -341,12 +341,12 @@
     {
       "name": "the guest host, drawing a worker view on the open kit",
       "load": "all",
-      "minified": 330008,
-      "gzipped": 127503,
+      "minified": 330892,
+      "gzipped": 127874,
       "chunks": 25,
       "budget": {
-        "minified": 330054,
-        "gzipped": 127580
+        "minified": 331054,
+        "gzipped": 127960
       },
       "carries": [],
       "defers": [],
@@ -378,12 +378,12 @@
     {
       "name": "the Graverse page, before its drawing",
       "load": "first",
-      "minified": 41898,
-      "gzipped": 15649,
+      "minified": 43735,
+      "gzipped": 16215,
       "chunks": 2,
       "budget": {
-        "minified": 42000,
-        "gzipped": 15720
+        "minified": 43750,
+        "gzipped": 16220
       },
       "carries": [],
       "defers": [],
@@ -397,12 +397,12 @@
     {
       "name": "the Graverse page with its drawing",
       "load": "all",
-      "minified": 625104,
-      "gzipped": 165728,
+      "minified": 627096,
+      "gzipped": 166361,
       "chunks": 4,
       "budget": {
-        "minified": 625300,
-        "gzipped": 165850
+        "minified": 627100,
+        "gzipped": 166370
       },
       "carries": [],
       "defers": [],
