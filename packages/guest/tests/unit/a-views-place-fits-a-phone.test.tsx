@@ -54,6 +54,16 @@ async function page(path: string, ...manifests: WorkerViewManifest[]) {
   return host;
 }
 
+/** Let the page run, inside `act` so whatever it renders is flushed, until `found` finds something or `limit` ms have passed. */
+async function until<T>(found: () => T | null, limit = 5_000): Promise<T | null> {
+  const started = Date.now();
+  for (;;) {
+    const there = found();
+    if (there !== null || Date.now() - started > limit) return there;
+    await act(async () => new Promise((settle) => setTimeout(settle, 10)));
+  }
+}
+
 const board: WorkerViewManifest = { name: "board", title: "The board", attach: "deliverable", cardinality: "many" };
 const brief: WorkerViewManifest = { name: "brief", attach: "deliverable", cardinality: "one" };
 const hero: WorkerViewManifest = { name: "hero", attach: "home", cardinality: "many", bleed: true };
@@ -93,8 +103,8 @@ describe("what is drawn in the slot of a view that bleeds and did not draw", () 
   it("is the app's own page, marked as drawn in the view's stead, and the bleed is the view's alone", async () => {
     // A manifest that asks for an act the app does not declare is refused before it starts: the kind's own face is drawn in its place.
     const host = await page("/places/the-board", { ...board, bleed: true, acts: ["no-such-act"] });
-    await act(async () => new Promise((settle) => setTimeout(settle, 20)));
-    const bleed = host.querySelector("[data-graview-bleed]");
+    // The refusal lands, and the fallback is drawn in the bleed's box, sooner on a quiet machine than a loaded one: wait for the marked fallback, not for a time.
+    const bleed = await until(() => host.querySelector("[data-graview-bleed]:has(> [data-worker-view-fallback])"));
     expect(bleed).not.toBeNull();
     expect(host.querySelector('[data-worker-view-place="board"]')).toBeNull();
     // The fallback stands directly in the bleed's box, marked, so the rule that takes the gutter back passes it by.
