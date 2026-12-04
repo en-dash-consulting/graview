@@ -1,6 +1,8 @@
 schema: "rex/v2"
 items:
   "a03e0d71-c2cb-45cd-ae09-df6f2f596ed8":
-    status: "in_progress"
+    status: "completed"
     startedAt: "2026-12-04T13:27:43.000Z"
-    lastModified: "2026-12-04T13:27:43.000Z"
+    completedAt: "2026-12-04T17:10:07.000Z"
+    lastModified: "2026-12-04T17:10:07.000Z"
+    resolutionDetail: "Shipped in 0.2.27: Talk's request status and hide take the framework's own form, graview:set-request-status and graview:hide-message, so an app's own act by either plain name compiles and runs as its own; both acts are the owners' only (#791, batch #792)."
