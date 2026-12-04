@@ -39,3 +39,15 @@ export const discographyBrand: Brand = {
     },
   },
 };
+
+/**
+ * THE LINER NOTES' PAPER: the scheme's ground with a share of a warm tan
+ * mixed in (`color-mix` in sRGB), under every page of the app's own face.
+ * The accent was derived to read on the ground and the panel, and the
+ * framework's links on these pages are drawn in it, so the paper may move
+ * the ground only as far as the accent still holds 4.5:1 on it: at an
+ * eighth of tan the dark paper rose past the panel and five links read at
+ * 4.11:1 (Roadmap f-discography-albums-dark-contrast). A test measures it
+ * in both schemes.
+ */
+export const PAPER = { tint: "#d9c9a3", share: 0.06 } as const;

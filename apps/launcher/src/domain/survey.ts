@@ -214,7 +214,15 @@ export const CAPABILITIES: readonly Capability[] = [
     shownIn: "rota",
     stop: "/volunteers",
   },
-  { id: "cap-board", label: "Board lens", area: "lens", holds: usesLens("board"), shownIn: "seedbed", stop: "/places/overview?chapter=11" },
+  {
+    id: "cap-board",
+    label: "Board lens",
+    area: "lens",
+    holds: usesLens("board"),
+    shownIn: "seedbed",
+    // The board itself, as its place: the overview is the Map on the one face, which shows a board only in passing.
+    stop: "/places/what-grows-where?chapter=11",
+  },
   {
     id: "cap-entity-lens",
     label: "A lens binding kinds and edges",
@@ -288,7 +296,8 @@ export const CAPABILITIES: readonly Capability[] = [
     area: "declaration",
     holds: (app) => app.brand?.kit !== undefined,
     shownIn: "rota",
-    stop: "/places/overview",
+    // Its connections: each relation drawn as the kit draws it, covered-by in the roster's own color. The overview is the Map.
+    stop: "/map",
   },
   {
     id: "cap-embed",
