@@ -56,6 +56,8 @@ views.register("package", { cardinality: "many", fidelity: "full" },
 views.home(guestView({ url: frontUrl, name: "front", reads: { kinds: ["package"] } }));
 ```
 
+Or keep it by a manifest, as a script view's: `registerFrameView(views, { url, manifest })`, `attach` a kind or `"home"`, judged first by `checkFrameView` (`@graview/guest/host/views`). `bleed`, `heading: "own"` and `create: false` (no add forms) say its place as a script view's do (`graview-worker-view`); `guestView` takes them too.
+
 The page needs no build. Inline `@graview/guest/client.js` (or serve it at a path of your own) and connect:
 
 - `GraviewGuest.connect()` returns the guest. `guest.subscribe(fn)` is called with every push of `props`.

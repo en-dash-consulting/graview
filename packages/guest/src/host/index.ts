@@ -16,8 +16,10 @@ export type { GuestBrand } from "./theme.js";
 export type { GuestWorker, GuestWorkerFailure, GuestWorkerSource, MountGuestWorkerOptions } from "./worker.js";
 export type { KitLinks, KitRefusal, KitRefusalReason, KitRenderer, KitRendererOptions } from "./kit.js";
 export type { GuestKitElement, Kit, KitComponent, KitEvent, KitProperty, KitPropertyType, KitTone } from "../kit.js";
-export { guestView } from "./react.js";
-export type { GuestViewOptions } from "./react.js";
+export { guestView, registerFrameView } from "./react.js";
+export type { FrameViewDefinition, GuestViewOptions } from "./react.js";
+/* A frame view's manifest: judged by `checkFrameView` on `@graview/guest/host/views`. */
+export type { FrameViewManifest } from "./manifest.js";
 /*
  * A worker view as a place (FR-91–FR-96) — registering one, and judging
  * what it may be handed, ask and run — is `@graview/guest/host/views`, so a

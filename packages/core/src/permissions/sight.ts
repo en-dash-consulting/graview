@@ -118,6 +118,46 @@ export const admitsSeat = (sight: object, principal: Principal): boolean => !MEM
 
 export const scopedSight = (sight: Sight): boolean => sight.where !== undefined || sight.unless !== undefined || sight.follows !== undefined || sight.mine !== undefined;
 
+/** The role a host gives an app's owners: `owner`. */
+export const OWNER_ROLE = "owner";
+
+const BOUND = new WeakMap<readonly Sight[], ReadonlySet<string>>();
+
+/**
+ * THE KINDS THAT BIND THE APP'S OWNER (Graview HQ
+ * feature:f-sight-binds-the-owner): each a sight with `owner: "bound"`
+ * names. On these the owner is shown a record only by such a sight.
+ */
+export function ownerBoundKinds(policy: Pick<Policy, "sees"> | undefined): ReadonlySet<string> {
+  const sees = policy?.sees ?? [];
+  let kinds = BOUND.get(sees);
+  if (!kinds) BOUND.set(sees, (kinds = new Set(sees.flatMap((sight) => (sight.owner === "bound" ? sight.kinds : [])))));
+  return kinds;
+}
+
+/**
+ * Whether a seat is the app's owner as a sight judges it: it holds the
+ * `owner` role, or acts for somebody who does — whatever roles of its own
+ * it acts with, since what it sees as their own is still the owner's.
+ */
+export const holdsOwner = (principal: Principal): boolean => {
+  if (isSystem(principal)) return false;
+  for (let seat: Principal | undefined = principal; seat; seat = seat.onBehalfOf) if ((seat.roles ?? []).includes(OWNER_ROLE)) return true;
+  return false;
+};
+
+/** Whether the owner's binding holds this seat on a kind: the kind binds the owner, and the seat is the owner. */
+export const heldAsOwner = (policy: Pick<Policy, "sees"> | undefined, principal: Principal, kind: string): boolean => ownerBoundKinds(policy).has(kind) && holdsOwner(principal);
+
+/**
+ * WHETHER A SIGHT MAY SHOW A SEAT RECORDS OF A KIND AT ALL: its roles cover
+ * the seat (`grantsTo`), and where the kind binds the owner and the seat is
+ * the owner, the sight is one that binds them. The one test every reading
+ * of who sees a kind goes by, so the owner's binding is never one surface's.
+ */
+export const sightReaches = (policy: Pick<Policy, "sees"> | undefined, sight: Sight, principal: Principal, kind: string): boolean =>
+  grantsTo(sight, principal) && (sight.owner === "bound" || !heldAsOwner(policy, principal, kind));
+
 /** The kinds a policy keeps to those its sights name. */
 export function sightedKinds(policy: Policy | undefined): ReadonlySet<string> {
   return new Set((policy?.sees ?? []).flatMap((sight) => sight.kinds));
@@ -334,8 +374,10 @@ export function sees(
   if (sights.length === 0) return false;
   const asked = principal;
   principal = actingAs(principal);
+  // The owner held on this kind is shown it only by a sight that binds them, and never for having made it (Graview HQ feature:f-sight-binds-the-owner).
+  const bound = heldAsOwner(policy, asked, node.kind);
   return sights.some((sight) => {
-    if (!grantsTo(sight, principal) || !admitsSeat(sight, asked)) return false;
+    if (!grantsTo(sight, principal) || !admitsSeat(sight, asked) || (bound && sight.owner !== "bound")) return false;
     // What the record holds (Graview HQ feature:f-chat-rooms): a value of one field, a record another names. A record gone, or one read without its fields, is not shown by it.
     if (sight.where && !sight.where.is.includes((node as Record<string, unknown>)[sight.where.field])) return false;
     if (sight.unless && sight.unless.is.includes((node as Record<string, unknown>)[sight.unless.field])) return false;
@@ -355,7 +397,7 @@ export function sees(
     const mine = (other: { readonly id: string }) => ownsId(principal, other.id);
     return sight.via
       ? graph.out(node.id, sight.via).some(mine) || graph.in(node.id, sight.via).some(mine)
-      : mine(node) || graph.out(node.id).some(mine) || graph.in(node.id).some(mine) || records?.creatorOf(node.id) === me;
+      : mine(node) || graph.out(node.id).some(mine) || graph.in(node.id).some(mine) || (!bound && records?.creatorOf(node.id) === me);
   });
 }
 
@@ -368,7 +410,7 @@ export function keptOnEveryRecord(policy: Policy | undefined, principal: Princip
   const sees = policy?.sees ?? [];
   if (sees.length === 0 || isSystem(principal)) return false;
   const acting = actingAs(principal);
-  const showing = sees.filter((sight) => sight.kinds.includes(kind) && grantsTo(sight, acting));
+  const showing = sees.filter((sight) => sight.kinds.includes(kind) && sightReaches(policy, sight, acting, kind));
   if (showing.length === 0) return false;
   return !showing.some((sight) => (sight.fields === undefined || sight.fields.includes(field)) && !(sight.hide ?? []).includes(field));
 }

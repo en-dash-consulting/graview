@@ -11,8 +11,7 @@ import {
   type HostView,
   type LensDeclaration,
   type Principal,
-  type ShippedLensName,
-} from "@graview/core";
+  type ShippedLensName, sightReaches } from "@graview/core";
 import { placesOf } from "@graview/core/seat";
 import { parseExpr, type Expr } from "@graview/core/document";
 import { fieldSpecOf } from "@graview/core/blocks";
@@ -177,7 +176,8 @@ export function draftSight<S extends AnySchema>(app: Pick<GraviewApp<S>, "schema
   const sees = app.policy?.sees;
   if (!sees?.length || isSystem(principal)) return { kinds: all };
   const roles = actingAs(principal).roles ?? [];
-  const granted = new Set(sees.filter((sight) => sight.roles === "*" || roles.some((role) => (sight.roles as readonly string[]).includes(role))).flatMap((sight) => sight.kinds));
+  const reached = (sight: (typeof sees)[number], kind: string) => (sight.roles === "*" || roles.some((role) => (sight.roles as readonly string[]).includes(role))) && sightReaches(app.policy, sight, actingAs(principal), kind);
+  const granted = new Set(sees.flatMap((sight) => sight.kinds.filter((kind) => reached(sight, kind))));
   return { kinds: all.filter((kind) => granted.has(kind)) };
 }
 

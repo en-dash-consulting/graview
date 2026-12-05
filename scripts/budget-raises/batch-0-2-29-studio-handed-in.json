@@ -1,0 +1,6 @@
+{
+  "budget": "embed with the studio handed in",
+  "minified": 4700,
+  "gzipped": 1500,
+  "note": "Raised with the 0.2.29 batch together (2026-12-05): a sight that binds the app's owner (#803), Talk's composer keeping the chosen way and host-lent request actions (#801), frame views that bleed, say their own heading and leave off the add form (#802), and a view's error no longer the page's (#800). 4,348 / 1,303 B over, measured against main; held to 4,700 / 1,500. Measured at 2,166,477 / 764,835 B against 2,162,129 / 763,532 B."
+}

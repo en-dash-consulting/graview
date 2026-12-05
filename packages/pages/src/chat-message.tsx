@@ -1,5 +1,5 @@
-import { fileSrc, isFileValue, isImage, labelOf, localeFor, momentAsRead, safeFileHref, timeAsRead, timeZoneFor, weekdayAsRead, type AnySchema, type MessageRecord, type Store } from "@graview/core";
-import { mayEdit, mayRemove, mentionsIn, talkSeatOf, LONGEST_MESSAGE, REQUEST_STATUS_LABELS, type Mentionable, type ResolvedRoom } from "@graview/core/rooms";
+import { fileSrc, isFileValue, isImage, labelOf, localeFor, momentAsRead, safeFileHref, timeAsRead, timeZoneFor, weekdayAsRead, type AnySchema, type MessageRecord, type RequestAction, type RequestActionResult, type RequestAsked, type Store } from "@graview/core";
+import { answersRequests, mayEdit, mayRemove, mentionsIn, talkSeatOf, LONGEST_MESSAGE, REQUEST_STATUS_LABELS, type Mentionable, type ResolvedRoom } from "@graview/core/rooms";
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { PageContext } from "./page-context.js";
 import { GROUPED_WITHIN_MS } from "./chat-look.js";
@@ -242,6 +242,8 @@ export function MessageRow({ context, message, acts, reply, first }: { readonly 
   const opened = useRef(false);
   const isEditing = editing === message.id;
   const acting = !message.removed && !isEditing;
+  // The host's own actions on a request, beside where it stands: on the message the request began with, to the owners and the host's seat alone.
+  const requestActions = room.to === "owners" && !message.removed && message.replyTo === undefined && (context.requestActions?.length ?? 0) > 0 && answersRequests(context.principal, context.store.policy) ? context.requestActions! : null;
   const canCopy = typeof navigator !== "undefined" && !!navigator.clipboard;
   const hasMenu = acting && (editable || removable || !!onReply || canCopy);
   const said = (
@@ -343,12 +345,17 @@ export function MessageRow({ context, message, acts, reply, first }: { readonly 
           </div>
         )}
         {/* Where a request to the owners stands, as its host or the owners said it: drawn to whoever asked and to the owners alike. */}
-        {room.to === "owners" && message.status && !message.removed ? (
-          <p data-testid="request-status" data-status={message.status} style={{ margin: 0 }}>
-            <span className="gv-status" data-status={message.status}>
-              {REQUEST_STATUS_LABELS[message.status]}
-            </span>
-          </p>
+        {room.to === "owners" && !message.removed && (message.status || requestActions) ? (
+          <div className="gv-request">
+            {message.status ? (
+              <p data-testid="request-status" data-status={message.status} style={{ margin: 0 }}>
+                <span className="gv-status" data-status={message.status}>
+                  {REQUEST_STATUS_LABELS[message.status]}
+                </span>
+              </p>
+            ) : null}
+            {requestActions ? <RequestActions actions={requestActions} request={{ messageId: message.id, said: message.body, askerName: name, intent: message.intent === "report" ? "report" : "request", ...(message.status ? { status: message.status } : {}), room: message.room, ...(message.about !== undefined ? { about: message.about } : {}) }} /> : null}
+          </div>
         ) : null}
       </div>
       {hasMenu ? (
@@ -362,6 +369,52 @@ export function MessageRow({ context, message, acts, reply, first }: { readonly 
         </div>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * THE HOST'S OWN ACTIONS ON A REQUEST (Graview HQ
+ * feature:f-talk-host-request-actions): one quiet button each, and what it
+ * answered said in place — what it did, or why not. Pressed again while it
+ * runs, nothing; it never leaves the keyboard on the page's body.
+ */
+function RequestActions({ actions, request }: { readonly actions: readonly RequestAction[]; readonly request: RequestAsked }) {
+  const [running, setRunning] = useState<string | null>(null);
+  const [result, setResult] = useState<{ readonly id: string; readonly answer: RequestActionResult } | null>(null);
+  const live = useRef(true);
+  useEffect(() => {
+    live.current = true;
+    return () => {
+      live.current = false;
+    };
+  }, []);
+  const run = async (action: RequestAction) => {
+    if (running !== null) return;
+    setRunning(action.id);
+    setResult(null);
+    let answer: RequestActionResult;
+    try {
+      const said = await action.run(request);
+      answer = said && typeof (said as { said?: unknown }).said === "string" ? { said: (said as { said: string }).said } : said && typeof (said as { refused?: unknown }).refused === "string" ? { refused: (said as { refused: string }).refused } : { refused: `${action.label} said nothing back.` };
+    } catch (error) {
+      answer = { refused: error instanceof Error && error.message ? error.message : `${action.label} did not work.` };
+    }
+    if (!live.current) return;
+    setRunning(null);
+    setResult({ id: action.id, answer });
+  };
+  const refused = result !== null && "refused" in result.answer;
+  return (
+    <span data-testid="request-actions" style={{ display: "inline-flex", flexWrap: "wrap", alignItems: "center", gap: "4px 8px" }}>
+      {actions.map((action) => (
+        <button key={action.id} type="button" className="gv-request-act" data-testid={`request-action-${action.id}`} {...(running !== null ? { "aria-disabled": true } : {})} {...(running === action.id ? { "aria-busy": true } : {})} onClick={() => void run(action)}>
+          {action.label}
+        </button>
+      ))}
+      <span className="gv-request-said" data-testid="request-action-said" aria-live="polite" {...(result ? { "data-action": result.id, "data-result": refused ? "refused" : "said" } : {})}>
+        {running !== null ? "Working…" : result ? ("refused" in result.answer ? result.answer.refused : result.answer.said) : ""}
+      </span>
+    </span>
   );
 }
 

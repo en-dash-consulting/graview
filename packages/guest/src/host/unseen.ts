@@ -1,5 +1,5 @@
 /* Only what the store and the policy say: the seat's lens (`seatLens`, `seesId`) would bring the whole seat view into every page that draws a guest. */
-import { actingAs, FIELD_SIGHT, isSystem, type AnySchema, type Principal, type Sight, type Store } from "@graview/core";
+import { actingAs, FIELD_SIGHT, isSystem, sightReaches, type AnySchema, type Principal, type Sight, type Store } from "@graview/core";
 import type { GuestUnseen } from "../protocol.js";
 
 /*
@@ -57,7 +57,7 @@ export function unseenOf<S extends AnySchema>(store: Store<S>, principal: Princi
   const judged = FIELD_SIGHT.on === true || FIELD_SIGHT.served.has(store);
   const acting = actingAs(principal);
   /* The sights that may show this seat some record of a kind, as the store's own `sees` reads them. */
-  const showing = (kind: string) => sights.filter((sight) => sight.kinds.includes(kind) && grants(sight, acting) && ((!sight.own && !sight.via) || acting.id !== undefined) && (judged || !partial(sight)));
+  const showing = (kind: string) => sights.filter((sight) => sight.kinds.includes(kind) && grants(sight, acting) && sightReaches(store.policy, sight, acting, kind) && ((!sight.own && !sight.via) || acting.id !== undefined) && (judged || !partial(sight)));
   const off = store.modules.disabledKinds;
   /* What the store keeps from the seat, as a caller that asked already for this push hands it. */
   const kept = keptAlready ?? store.kindsKeptFrom(principal);

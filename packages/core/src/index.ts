@@ -359,7 +359,7 @@ export { layer, layerProperty, layerVariables, LAYERS, LOCAL_LAYERS, ONE_FACE_LA
 export type { Layer } from "./theme/layers.js";
 export type { Brand, BrandLogo, BrandViewFont, BrandViews, FaviconSpec, Scheme, TextPair, ThemeTokens } from "./theme/types.js";
 export type { Grant, Policy, Principal, Refusal, Sight } from "./permissions/types.js";
-export { FIELD_SIGHT, recordsOf, sees, sightedKinds } from "./permissions/sight.js";
+export { FIELD_SIGHT, ownerBoundKinds, recordsOf, sees, sightedKinds, sightReaches } from "./permissions/sight.js";
 export { writersOf, type Writers } from "./ops/writers.js";
 export type { FieldsKept, RecordedLog, Records } from "./permissions/sight.js";
 export { boundPeopleFor, hidesFrom, toldTouches, touchesSaid, logSeenBy, namedAuthors, seatLens, seenBy, seesId, servesReaders, type SeenOptions } from "./seen.js";
@@ -538,7 +538,7 @@ export type { VisitorFormDeclaration } from "./visitor-form-shape.js";
 export type { AppPurpose, JobDeclaration, JobSort } from "./job-shape.js";
 export type { AppDevices, DeviceScreen } from "./device-shape.js";
 // Graview HQ feature:f-chat-rooms: the shape of a room and a message; reading them is `@graview/core/rooms`.
-export type { AppRooms, Intent, MessageRecord, RequestStatus, RoomDeclaration } from "./rooms/shape.js";
+export type { AppRooms, Intent, MessageRecord, RequestAction, RequestActionResult, RequestAsked, RequestStatus, RoomDeclaration } from "./rooms/shape.js";
 // The one switch a host turns talk on with (Graview HQ feature:f-talk-to-the-app): its shape here, the rooms and the reading on `@graview/core/rooms`.
 export type { TalkOptions, TalkSwitch } from "./rooms/talk-shape.js";
 export type { IntentContext, IntentGuesser } from "./rooms/intent.js";

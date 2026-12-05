@@ -665,6 +665,7 @@ function sightLines(read: Read): string[] {
         ...(str(sight, "via") ? [`via: ${q(str(sight, "via")!)}`] : []),
         ...(list(sight, "fields") ? [`fields: [${list(sight, "fields")!.map(q).join(", ")}]`] : []),
         ...(list(sight, "hide")?.length ? [`hide: [${list(sight, "hide")!.map(q).join(", ")}]`] : []),
+        ...(bool(sight, "bindsOwner") ? ['owner: "bound"'] : []),
         ...(str(sight, "describe") ? [`describe: ${q(str(sight, "describe")!)}`] : []),
       ];
       return `    { ${parts.join(", ")} },`;

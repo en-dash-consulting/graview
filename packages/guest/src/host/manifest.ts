@@ -52,6 +52,9 @@ import { unseenOf, viewKinds } from "./unseen.js";
  *                screen reader only
  *   flows        false: a fixed canvas (a map, a chart) keeps the place's
  *                frame on Pages; left out, its place flows with the page
+ *   create       false: a view that is a place draws none of its kind's add
+ *                forms under it, as a lens's `"create": false` (the kind's
+ *                list and the bar still offer them)
  *   scene        { maxHeight }: the tallest its preview on the Scene is
  *                drawn, in pixels; left out, the box the Scene gives it
  *
@@ -180,6 +183,16 @@ export interface WorkerViewManifest {
    */
   readonly flows?: boolean;
   /**
+   * WHETHER ITS PLACE ENDS WITH THE KIND'S ADD FORMS (HQ
+   * feature:f-frame-view-bleed-and-own-heading). Left out, a titled view's
+   * place on Pages ends with the forms of the acts that make one of its
+   * kind, as a lens's place does. `false` leaves them off, as a lens's
+   * `"create": false` does: under a canvas that spans the window, a form is
+   * what nobody came for. The kind's list page and the bar still offer
+   * them. Only for a view that is a place.
+   */
+  readonly create?: false;
+  /**
    * HOW IT IS DRAWN ON THE SCENE (Roadmap f-view-content-height). A view of
    * a kind's members is drawn there as a card like the Scene's other
    * pictures: its title, as much of the view as fits — at most its content
@@ -300,6 +313,66 @@ function sceneProblems(scene: unknown): readonly string[] {
   return problems;
 }
 
+/**
+ * WHAT A VIEW SAYS OF ITS PLACE, WRONGLY (`bleed`, `heading`, `flows`,
+ * `create`), in sentences: a script view's manifest and a frame view's are
+ * judged by these alike. Empty when they are sound.
+ */
+export function placeProblems(view: Pick<WorkerViewManifest, "attach" | "cardinality" | "title" | "replaces" | "bleed" | "heading" | "flows" | "create">): readonly string[] {
+  const findings: string[] = [];
+  const isPlace = view.attach !== "home" && view.cardinality === "many" && view.title !== undefined;
+  if (view.bleed !== undefined && typeof view.bleed !== "boolean" && view.bleed !== "full") findings.push(`The view's bleed is ${JSON.stringify(view.bleed)}: it is true (edge to edge on a phone, the column on a desk), "full" (the page's whole width at every width, a desk's included), or left out (view-bleed).`);
+  if (view.heading !== undefined && (view.heading !== "own" || view.attach === "home" || (view.cardinality === "many" ? view.title === undefined : view.replaces !== "page"))) findings.push(`The view's heading is "${String(view.heading)}": it is "own" on a view that is a place (a title, cardinality many) or on a view of one record that replaces its page (replaces "page"), or left out.`);
+  if (view.flows !== undefined && typeof view.flows !== "boolean") findings.push(`The view's flows is "${String(view.flows)}": it is false for a view that keeps its place's frame, or left out.`);
+  else if (view.flows === false && !isPlace) findings.push("Only a view that is a place keeps a frame: flows false needs a title and cardinality many on a kind.");
+  if (view.create !== undefined && view.create !== false) findings.push(`The view's create is ${JSON.stringify(view.create)}: it is false for a place that draws none of its kind's add forms under the view, or left out.`);
+  else if (view.create === false && !isPlace) findings.push("Only a view that is a place ends with its kind's add forms: create false needs a title and cardinality many on a kind.");
+  return findings;
+}
+
+/**
+ * A FRAME VIEW AS A HOST KEEPS ONE (HQ feature:f-frame-view-bleed-and-own-heading):
+ * a page somebody wrote, drawn in a sandboxed frame, for a kind or the home
+ * (`registerFrameView`). Its place is said as a script view's is — `bleed`,
+ * `heading`, `create`, `flows` — and judged by the same sentences
+ * (`checkFrameView`). It asks for no act: the frame is its own page.
+ */
+export interface FrameViewManifest {
+  readonly name: string;
+  readonly title?: string;
+  /** The kind it is a picture of, or "home": the front page's body. */
+  readonly attach: string;
+  readonly cardinality: "one" | "many";
+  /** The other kinds and the edges it is shown, beyond its own kind. */
+  readonly reads?: { readonly kinds?: readonly string[]; readonly edges?: readonly string[] };
+  readonly bleed?: boolean | "full";
+  /** "own": a place that says its title to a screen reader only, with no count and no list link over the frame. Only on a view that is a place. */
+  readonly heading?: "own";
+  readonly flows?: boolean;
+  /** false: a place with none of its kind's add forms under the frame. Only on a view that is a place. */
+  readonly create?: false;
+}
+
+/**
+ * WHAT IS WRONG WITH A FRAME VIEW'S MANIFEST, in sentences: a name that is
+ * not a name, a kind or an edge the app does not declare, a place said
+ * wrongly. Empty when it is sound. A host keeps none that says anything here.
+ */
+export function checkFrameView<S extends AnySchema>(manifest: FrameViewManifest, store: Pick<Store<S>, "schema">): readonly string[] {
+  const findings: string[] = [];
+  const kinds = new Set<string>(store.schema.kinds as readonly string[]);
+  const edges = new Set<string>(store.schema.edgeKinds);
+  if (typeof manifest.name !== "string" || !/^[a-z0-9][a-z0-9-]{0,62}$/.test(manifest.name)) findings.push(`The view's name "${String(manifest.name)}" is not lower-case letters, digits and hyphens.`);
+  if (manifest.title !== undefined && (typeof manifest.title !== "string" || manifest.title.trim() === "" || manifest.title.length > 80)) findings.push("The view's title is empty or longer than 80 characters.");
+  if (manifest.attach !== "home" && !kinds.has(manifest.attach)) findings.push(`The view attaches to "${manifest.attach}", which is no kind of this app.`);
+  if (manifest.cardinality !== "one" && manifest.cardinality !== "many") findings.push(`The view's cardinality is "${String(manifest.cardinality)}", not one or many.`);
+  if (manifest.attach === "home" && manifest.cardinality !== "many") findings.push("A view of the home draws many records: its cardinality is many.");
+  findings.push(...placeProblems(manifest));
+  for (const kind of manifest.reads?.kinds ?? []) if (!kinds.has(kind)) findings.push(`The view reads "${kind}", which is no kind of this app.`);
+  for (const edge of manifest.reads?.edges ?? []) if (!edges.has(edge)) findings.push(`The view reads the edge "${edge}", which no kind of this app declares.`);
+  return findings;
+}
+
 /** An act of a manifest, said in full. */
 export function manifestActs(manifest: WorkerViewManifest): readonly ManifestAct[] {
   return (manifest.acts ?? []).map((one) => (typeof one === "string" ? { act: one } : one));
@@ -323,10 +396,7 @@ export function checkManifest<S extends AnySchema>(manifest: WorkerViewManifest,
   if (manifest.replaces !== undefined && manifest.replaces !== "page") findings.push(`The view's replaces is "${String(manifest.replaces)}": the one thing a view replaces is "page", or leave it out to draw the view above the record's own fields.`);
   else if (manifest.replaces === "page" && manifest.attach === "home") findings.push('The home\'s view is the home already: replaces "page" is for a view of a kind, of one record (its page) or of many (its list).');
   if (manifest.gestures !== undefined && typeof manifest.gestures !== "boolean") findings.push(`The view's gestures is "${String(manifest.gestures)}": it is true, or left out.`);
-  if (manifest.bleed !== undefined && typeof manifest.bleed !== "boolean" && manifest.bleed !== "full") findings.push(`The view's bleed is ${JSON.stringify(manifest.bleed)}: it is true (edge to edge on a phone, the column on a desk), "full" (the page's whole width at every width, a desk's included), or left out (view-bleed).`);
-  if (manifest.heading !== undefined && (manifest.heading !== "own" || manifest.attach === "home" || (manifest.cardinality === "many" ? manifest.title === undefined : manifest.replaces !== "page"))) findings.push(`The view's heading is "${String(manifest.heading)}": it is "own" on a view that is a place (a title, cardinality many) or on a view of one record that replaces its page (replaces "page"), or left out.`);
-  if (manifest.flows !== undefined && typeof manifest.flows !== "boolean") findings.push(`The view's flows is "${String(manifest.flows)}": it is false for a view that keeps its place's frame, or left out.`);
-  else if (manifest.flows === false && (manifest.attach === "home" || manifest.cardinality !== "many" || manifest.title === undefined)) findings.push("Only a view that is a place keeps a frame: flows false needs a title and cardinality many on a kind.");
+  findings.push(...placeProblems(manifest));
   findings.push(...sceneProblems(manifest.scene));
   if (manifest.scene !== undefined && (manifest.attach === "home" || manifest.cardinality !== "many")) findings.push("Only a view of a kind's members is drawn on the Scene as a card: scene needs cardinality many on a kind.");
   findings.push(...picturesProblems(manifest.pictures, store, manifest));

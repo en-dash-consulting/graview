@@ -1,5 +1,5 @@
 import "@graview/core/field-sight";
-import { FRAMEWORK_VERSION, humanizeField, isFrameworkKind, linkedRelations, Store, type AnySchema, type GraviewApp, type Principal } from "@graview/core";
+import { FRAMEWORK_VERSION, humanizeField, isFrameworkKind, linkedRelations, sightReaches, Store, type AnySchema, type GraviewApp, type Principal } from "@graview/core";
 import { searchableFields } from "@graview/core/search";
 import { placesOf } from "@graview/core/seat";
 import { describeArg } from "@graview/core/words";
@@ -183,7 +183,7 @@ function roleSight(app: GraviewApp, principal: Principal): RoleSight {
   if (sights.length > 0) {
     const roles = principal.roles ?? [];
     for (const kind of kinds) {
-      const mine = sights.filter((sight) => sight.kinds.includes(kind) && (sight.roles === "*" || roles.some((role) => sight.roles.includes(role))));
+      const mine = sights.filter((sight) => sight.kinds.includes(kind) && (sight.roles === "*" || roles.some((role) => sight.roles.includes(role))) && sightReaches(app.policy, sight, principal, kind));
       const shape = (app.schema.tryDefinition(kind)?.fields as { shape?: Record<string, unknown> } | undefined)?.shape ?? {};
       const keys = [...Object.keys(shape), ...linkedRelations(app.schema.tryDefinition(kind) as never).keys()];
       // Sights add up: a field is the seat's to read when one sight of its roles shows it, on some record.

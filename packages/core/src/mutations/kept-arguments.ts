@@ -1,9 +1,9 @@
 import { MARKS } from "../graph/archived.js";
-import { actingAs, grantsTo, isSystem } from "../permissions/policy.js";
+import { actingAs, isSystem } from "../permissions/policy.js";
 import type { Policy, Principal } from "../permissions/types.js";
 import type { AnySchema } from "../schema/schema.js";
 import type { AnyNodeDefinition } from "../schema/types.js";
-import { FIELD_SIGHT, partialSight } from "../permissions/sight.js";
+import { FIELD_SIGHT, partialSight, sightReaches } from "../permissions/sight.js";
 import type { Judged } from "../permissions/sight.js";
 import { fieldsWrittenBy, subjectKindsOf } from "./derive-edits.js";
 import type { AnyMutationDefinition } from "./types.js";
@@ -58,7 +58,7 @@ export function argumentsNeverShown<S extends AnySchema>(
   const acting = actingAs(principal);
   /** Whether a seat is shown a kind's field on some record: a sight granting it the kind shows it. */
   const shown = (kind: string, field: string): boolean => {
-    const granted = sights.filter((sight) => sight.kinds.includes(kind) && grantsTo(sight, acting));
+    const granted = sights.filter((sight) => sight.kinds.includes(kind) && sightReaches(policy, sight, acting, kind));
     if (!granted.some(partialSight)) return true;
     return MARKS.has(field) || granted.some((sight) => !partialSight(sight) || ((sight.fields === undefined || sight.fields.includes(field)) && !sight.hide?.includes(field)));
   };

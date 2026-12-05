@@ -503,7 +503,7 @@ function dropTrait(c: Composer, name: TraitName, from: string) {
   for (const title of trait.lenses) removeLens(title);
   if (name === "private") {
     for (const sight of [...(c.doc.policy?.sees ?? [])]) {
-      if ((sight.own || sight.via) && c.apply({ op: "remove-sight", roles: sight.roles, kinds: sight.kinds, ...(sight.own ? { own: true } : {}), ...(sight.via ? { via: sight.via } : {}) })) c.left.push({ part: `${sight.kinds.join(", ")}: ${sight.via ? `via ${sight.via}` : "own"}`, what: "sight", from });
+      if ((sight.own || sight.via) && c.apply({ op: "remove-sight", roles: sight.roles, kinds: sight.kinds, ...(sight.own ? { own: true } : {}), ...(sight.via ? { via: sight.via } : {}), ...(sight.owner ? { owner: sight.owner } : {}) })) c.left.push({ part: `${sight.kinds.join(", ")}: ${sight.via ? `via ${sight.via}` : "own"}`, what: "sight", from });
     }
   }
   for (const relation of trait.relations) {
@@ -533,7 +533,7 @@ function dropKind(c: Composer, kind: string, from: string) {
   if (!Object.hasOwn(c.doc.kinds, kind)) return c.said.push(`${c.doc.name} has no kind called ${kind} to leave out.`);
   if (Object.keys(c.doc.kinds).length === 1) return c.said.push(`${c.doc.name} keeps at least one kind, so ${kind} stays.`);
   const sees = c.doc.policy?.sees ?? [];
-  if (sees.length > 0 && sees.every((sight) => sight.kinds.every((k) => k === kind))) for (const sight of [...sees]) c.apply({ op: "remove-sight", roles: sight.roles, kinds: sight.kinds, ...(sight.own ? { own: true } : {}), ...(sight.via ? { via: sight.via } : {}) });
+  if (sees.length > 0 && sees.every((sight) => sight.kinds.every((k) => k === kind))) for (const sight of [...sees]) c.apply({ op: "remove-sight", roles: sight.roles, kinds: sight.kinds, ...(sight.own ? { own: true } : {}), ...(sight.via ? { via: sight.via } : {}), ...(sight.owner ? { owner: sight.owner } : {}) });
   if (c.apply({ op: "remove-kind", kind })) c.left.push({ part: kind, what: "kind", from });
 }
 

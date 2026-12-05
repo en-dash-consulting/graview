@@ -93,6 +93,12 @@ window.__host = {
     await inView("offers", "input").fill("They want the coaching first");
     await inView("offers", "button").click();
     await tab.waitForFunction(() => window.__host.notes().length === 1, null, { timeout: 5_000 }).catch(() => {});
+    /*
+     * The note is in the store as the press is applied; the view says "Noted." only once it has heard what became of
+     * the press and drawn again, a round trip to its worker later. Read at once, WebKit on GitHub's runner found the
+     * note kept and the line still empty (verify.yml run 47398398350): so wait for the line to say something.
+     */
+    await inView("offers", "p[role=note]").filter({ hasText: /\S/ }).waitFor({ timeout: 5_000 }).catch(() => {});
     const notes = await tab.evaluate(() => window.__host.notes());
     const said = await inView("offers", "p[role=note]").textContent().catch(() => null);
     claim("its note, typed and pressed by Lin, is applied as Lin, through the view, and the view says so", notes.length === 1 && notes[0].author === "party:lifelogics" && notes[0].via === "view:offers" && said === "Noted.", { notes, said });

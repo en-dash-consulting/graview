@@ -481,6 +481,7 @@ export function graphToDeclaration(snapshot: GraphSnapshot | Reading, options: D
       ...(str(sight, "via") ? { via: str(sight, "via")! } : {}),
       ...(list(sight, "fields") ? { fields: list(sight, "fields")! } : {}),
       ...(list(sight, "hide")?.length ? { hide: list(sight, "hide")! } : {}),
+      ...(bool(sight, "bindsOwner") ? { owner: "bound" as const } : {}),
       ...(str(sight, "describe") ? { describe: str(sight, "describe")! } : {}),
     }))
     .filter((sight) => sight.kinds.length > 0);

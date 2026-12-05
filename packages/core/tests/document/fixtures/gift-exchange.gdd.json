@@ -1,0 +1,73 @@
+{
+  "format": "graview-document",
+  "formatVersion": 1,
+  "name": "Gift exchange",
+  "description": "Who gives to whom, and what each would like, kept from everybody but the giver: the organizer who runs it included.",
+  "kinds": {
+    "participant": {
+      "noun": "participant",
+      "plural": "participants",
+      "description": "Somebody in the draw: their record's id is their principal's.",
+      "people": true,
+      "fields": {
+        "name": { "type": "string", "required": true }
+      }
+    },
+    "match": {
+      "noun": "match",
+      "plural": "matches",
+      "description": "One giver and the person they give to.",
+      "label": "{note}",
+      "fields": {
+        "note": { "type": "string", "required": true }
+      },
+      "edges": {
+        "givenBy": { "to": ["participant"], "cardinality": "one", "description": "who gives", "inverse": "the match they give in" },
+        "givesTo": { "to": ["participant"], "cardinality": "one", "description": "who receives", "inverse": "the match they receive in" }
+      }
+    },
+    "idea": {
+      "noun": "gift idea",
+      "plural": "gift ideas",
+      "description": "What a giver means to buy.",
+      "label": "{title}",
+      "fields": {
+        "title": { "type": "string", "required": true }
+      },
+      "edges": {
+        "giftFrom": { "to": ["participant"], "cardinality": "one", "description": "who buys it" },
+        "giftFor": { "to": ["participant"], "cardinality": "one", "description": "who it is for" }
+      }
+    }
+  },
+  "acts": {
+    "add-participant": { "title": "Add a participant", "creates": "participant" },
+    "draw": {
+      "title": "Draw a match",
+      "creates": "match",
+      "effects": [
+        { "connect": "givenBy", "from": "$new", "to": "$giver" },
+        { "connect": "givesTo", "from": "$new", "to": "$receiver" }
+      ]
+    },
+    "note-idea": {
+      "title": "Note a gift idea",
+      "creates": "idea",
+      "effects": [
+        { "connect": "giftFrom", "from": "$new", "to": "$giver" },
+        { "connect": "giftFor", "from": "$new", "to": "$receiver" }
+      ]
+    }
+  },
+  "roles": ["owner", "editor", "viewer"],
+  "policy": {
+    "grants": [
+      { "roles": ["owner", "editor"], "mutations": "*" }
+    ],
+    "sees": [
+      { "roles": "*", "kinds": ["participant"] },
+      { "roles": ["owner", "editor", "viewer"], "kinds": ["match"], "via": "givenBy", "owner": "bound" },
+      { "roles": ["owner", "editor", "viewer"], "kinds": ["idea"], "via": "giftFrom", "owner": "bound" }
+    ]
+  }
+}

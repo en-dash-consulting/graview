@@ -111,6 +111,8 @@ export function PagesContent<S extends AnySchema>({
             ...(props.support ? { support: props.support } : {}),
             /* The host's guess at what words in Talk are (Graview HQ feature:f-talk-host-intent-guesser). */
             ...(props.intentGuesser ? { intentGuesser: props.intentGuesser } : {}),
+            /* The host's own actions on a request to the owners, for the owners and its own seat (Graview HQ feature:f-talk-host-request-actions). */
+            ...(props.requestActions ? { requestActions: props.requestActions } : {}),
             /* Where "Not now" is kept, and what was done while the reader was away: the host's, on this face as on the scene. */
             dismissals: props.dismissals,
             whileAway: props.whileAway,

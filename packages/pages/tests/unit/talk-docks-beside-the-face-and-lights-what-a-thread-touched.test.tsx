@@ -15,7 +15,7 @@ import { dockWidthFor, lightCss } from "../../src/talk-light.js";
  * (`talk`); opened from the bar as a complementary landmark that lists
  * every conversation the seat may read; a conversation chosen lights the
  * records it touched; a record's page lists the threads elsewhere that
- * named it; the one composer guesses where words go. Never offered with
+ * named it; the one composer sends where the person put it. Never offered with
  * chat off, or with no room and no talk.
  */
 
@@ -136,30 +136,6 @@ describe("the panel", () => {
     expect(document.querySelector('[data-testid="talk-touched"]')?.textContent).toMatch(/^Touches Book the van, Pay the deposit and 1 more/);
     await press(document.querySelector('[data-testid="talk-back"]'));
     expect(document.querySelector("[data-graview-talk-light]")?.getAttribute("data-graview-talk-light")).toBe("0");
-  });
-
-  it("guesses where words go, and grays a way the seat cannot use with why", async () => {
-    const face = await draw(said(open(roomy, { talk: true })), "/tasks");
-    await press(face.querySelector('[data-testid="talk-open"]'));
-    const field = document.querySelector<HTMLTextAreaElement>('[data-testid="talk-field"]')!;
-    const type = async (words: string) => {
-      const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
-      await act(async () => {
-        set.call(field, words);
-        field.dispatchEvent(new Event("input", { bubbles: true }));
-      });
-    };
-    const pressed = () => document.querySelector('[data-testid^="talk-way-"][aria-pressed="true"]')?.getAttribute("data-testid");
-    await type("This button does nothing");
-    expect(pressed()).toBe("talk-way-owners");
-    await type("@Nora did you see the van?");
-    expect(pressed()).toBe("talk-way-people");
-    // No AI is lent this page: asking it is grayed, and says why.
-    expect(document.querySelector('[data-testid="talk-way-ai"]')?.getAttribute("aria-disabled")).toBe("true");
-    expect(document.querySelector('[data-testid="talk-why-ai"]')?.textContent).toMatch(/no AI/);
-    // One tap sends it to the owners instead.
-    await press(document.querySelector('[data-testid="talk-way-owners"]'));
-    expect(pressed()).toBe("talk-way-owners");
   });
 });
 
