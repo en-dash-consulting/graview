@@ -1,0 +1,7 @@
+{
+  "budget": "a hosted page handed a compiled app",
+  "minified": 1000,
+  "gzipped": 250,
+  "note": "Raised with the 0.2.29 batch together (2026-12-05): a sight that binds the app's owner (#803), Talk's composer keeping the chosen way and host-lent request actions (#801), frame views that bleed, say their own heading and leave off the add form (#802), and a view's error no longer the page's (#800). 796 / 122 B over, measured against main; held to 1,000 / 250. Measured at 708,693 / 247,224 B against 707,897 / 247,102 B.",
+  "changeset": "a-sight-can-bind-the-apps-owner.md"
+}

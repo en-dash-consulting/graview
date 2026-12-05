@@ -1,0 +1,6 @@
+{
+  "budget": "the guest host, drawing a worker view on the open kit",
+  "minified": 800,
+  "gzipped": 300,
+  "note": "Raised with the 0.2.29 batch together (2026-12-05): a sight that binds the app's owner (#803), Talk's composer keeping the chosen way and host-lent request actions (#801), frame views that bleed, say their own heading and leave off the add form (#802), and a view's error no longer the page's (#800). 717 / 209 B over, measured against main; held to 800 / 300. Measured at 331,771 / 128,169 B against 331,054 / 127,960 B."
+}
