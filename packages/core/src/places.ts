@@ -119,6 +119,8 @@ export interface DrawnLens {
   readonly hidden?: boolean;
   /** `false`: its page leaves off the forms that begin its kind (`LensDeclaration.create`). */
   readonly create?: false;
+  /** The roles it is drawn for (`LensDeclaration.roles`); everybody where unsaid. */
+  readonly roles?: readonly string[];
 }
 
 /** A declared lens that does not draw, and why — what `describe` says and `check` explains. */
@@ -227,6 +229,9 @@ function enumValues(schema: AnySchema, kind: string, field: string): readonly st
  * and says why here, so the checker and the describer give the same reason
  * the picture is missing.
  */
+/** Whether a place says its roles as a list of names: what is drawn by role. Anything else is the checker's to say (`place-roles-*`), and draws for everybody. */
+export const rolesSaid = (roles: unknown): roles is readonly string[] => Array.isArray(roles) && roles.every((one) => typeof one === "string");
+
 export function declaredLenses<S extends AnySchema>(app: GraviewApp<S>): DeclaredLenses {
   const drawn: DrawnLens[] = [];
   const undrawn: UndrawnLens[] = [];
@@ -469,7 +474,7 @@ export function declaredLenses<S extends AnySchema>(app: GraviewApp<S>): Declare
     if (create !== undefined && typeof create !== "boolean") {
       findings.push({ severity: "warning", code: "lens-create", path: `${at}.create`, message: `"${title}" says create ${JSON.stringify(create)}, which is neither true nor false, so its page keeps the forms that begin its kind.`, fix: `Say "create": false to leave them off, or drop it.` });
     }
-    drawn.push({ index, lens: lens.name, title, as, kinds: stands, ...(across ? { across } : {}), options, ...(lens.hidden === true ? { hidden: true } : {}), ...(create === false ? { create: false as const } : {}) });
+    drawn.push({ index, lens: lens.name, title, as, kinds: stands, ...(across ? { across } : {}), options, ...(lens.hidden === true ? { hidden: true } : {}), ...(create === false ? { create: false as const } : {}), ...(rolesSaid(lens.roles) ? { roles: lens.roles as readonly string[] } : {}) });
   });
   return { drawn, undrawn, findings };
 }

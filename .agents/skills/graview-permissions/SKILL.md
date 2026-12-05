@@ -107,7 +107,9 @@ yesterday and now the button is gone.
 8. **Say who sees what, for every kind — and which fields.** `sees` keeps
    records (and, with `hide` or `fields`, some of their fields) from seats
    the way grants keep acts. It is a job of its own: the `graview-sight`
-   skill.
+   skill. A place or a view says `roles` to be drawn for those alone. An
+   edit to grants or sights handed the host's views names each view that
+   loses an act or a kind; `graview check` says `view-act-refused`.
 
 9. **Say which kind is the people.** `people: true` on one kind (a
    document's `"people": true`; the installation's `user` says it): a

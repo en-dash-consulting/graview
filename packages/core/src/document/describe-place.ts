@@ -6,6 +6,7 @@ import type { Principal } from "../permissions/types.js";
 import type { Store } from "../store.js";
 import { declaredLenses, orderKinds } from "../places.js";
 import { placesOf, type AppPlace } from "../app-places.js";
+import { seesByRole } from "../views/seen-by-role.js";
 import type { AnySchema } from "../schema/schema.js";
 import { fieldWords, humanizeField, isCurrent, labelOf, pluralOf } from "../schema/define-node.js";
 import { pageSections, readableFields } from "../schema/reading.js";
@@ -109,10 +110,15 @@ export function describePlace<S extends AnySchema>(store: Store<S>, principal: P
   const seen = store.seenBy(principal);
   const schema = seen.schema as AnySchema;
   const graph = seen.graph as unknown as GraphReader;
-  // A titled view of many the host keeps is a place of the app's, by the slug the router gives it.
-  const places = placesOf(app as never, options.views ? { views: options.views } : {});
+  /* Only the host's views this seat is drawn (Graview HQ feature:f-places-and-views-by-role): one said for roles it holds none of is told of nowhere here. */
+  const hostViews = options.views?.filter((view) => seesByRole(view.roles, principal));
+  // A titled view of many the host keeps is a place of the app's, by the slug the router gives it; only the places this seat is drawn.
+  const places = placesOf(app as never, { ...(hostViews ? { views: hostViews } : {}), principal });
   const asked = typeof place === "string" ? place.trim() : place.slug;
-  const found = typeof place === "string" ? places.find((one) => one.slug === asked || one.title === asked || one.address === asked) : places.find((one) => one.slug === place.slug && one.kind === place.kind) ?? place;
+  const samePlace = (one: AppPlace, other: AppPlace) => one.slug === other.slug && one.kind === other.kind;
+  /* A place handed whole is described only where it is one of this seat's, or no place of the app's at all. */
+  const handed = typeof place === "string" ? undefined : places.find((one) => samePlace(one, place)) ?? (placesOf(app as never, options.views ? { views: options.views } : {}).some((one) => samePlace(one, place)) ? undefined : place);
+  const found = typeof place === "string" ? places.find((one) => one.slug === asked || one.title === asked || one.address === asked) : handed;
   const record = !found && typeof place === "string" ? graph.getNode(asked) : undefined;
   // A visitor's form (`forms.<name>`), by its address: `/forms/<name>`, or `forms/<name>`.
   const formName = !found && !record ? /^\/?forms\/(.+)$/.exec(asked)?.[1] : undefined;
@@ -231,7 +237,7 @@ export function describePlace<S extends AnySchema>(store: Store<S>, principal: P
     described = { slug: record.id, title, kind: record.kind, address: recordPath(schema, record.kind, record.id) };
     const page = views[record.kind]?.page;
     /* A view the host keeps of one of its records: at the head, the slot under it; or, replacing the page, alone (Roadmap feature:page-slot-blocks-…). */
-    const view = options.views?.find((one) => one.attach === record.kind && one.cardinality === "one");
+    const view = hostViews?.find((one) => one.attach === record.kind && one.cardinality === "one");
     if (view) parts.push({ t: "view", name: view.name, ...(view.title ? { title: view.title } : {}), ...(view.replaces === "page" ? { replaces: true as const } : {}), ...(view.parts ? { parts: view.parts } : {}) });
     if (view?.replaces === "page") {
       drawnBy = `view:${view.name}`;
@@ -251,7 +257,7 @@ export function describePlace<S extends AnySchema>(store: Store<S>, principal: P
     const lens = at.lens ? declaredLenses(app as never).drawn.find((one) => one.as === at.slug && (at.kind === null || one.kinds.includes(at.kind))) : undefined;
     // Where a kind's records are listed, the acts that make one are offered — unless the lens's page leaves them off (`create: false`): each form said field by field, as this seat is asked it.
     /* A kind's list page a view of many the host keeps replaces (FR-203): the view alone under the heading, and no form but what it offers. */
-    const listView = at.kind !== null && at.view === undefined && !lens ? options.views?.find((one) => one.attach === at.kind && one.cardinality === "many" && one.replaces === "page" && !one.hidden) : undefined;
+    const listView = at.kind !== null && at.view === undefined && !lens ? hostViews?.find((one) => one.attach === at.kind && one.cardinality === "many" && one.replaces === "page" && !one.hidden) : undefined;
     if (at.kind !== null && lens?.create !== false && at.view === undefined && !listView) forms = creatingActs(store, principal, at.kind).map((act) => describeActForm(store, principal, act));
     if (at.view !== undefined && !lens) {
       /*
@@ -260,7 +266,7 @@ export function describePlace<S extends AnySchema>(store: Store<S>, principal: P
        * whether it flows with the page or keeps a frame, as the host said,
        * and what it drew when the host ran it headless.
        */
-      const view = options.views?.find((one) => one.name === at.view);
+      const view = hostViews?.find((one) => one.name === at.view);
       drawnBy = `view:${at.view}`;
       parts.push({ t: "view", name: at.view, title: view?.title ?? at.title, ...(typeof view?.flows === "boolean" ? { flows: view.flows } : {}), ...(view?.parts ? { parts: view.parts } : {}) });
     } else if (at.kind === null) {

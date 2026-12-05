@@ -29,6 +29,7 @@ import { screenGo, screenPlaceOf, type ScreenPlace } from "../device-screens.js"
 import { placesOf } from "../app-places.js";
 import type { GraviewApp } from "../app.js";
 import { compileDocumentWithoutCheck } from "./compile.js";
+import { viewsPolicyBreaks, type ViewPolicyLoss } from "../revisions/policy-views.js";
 import { WORKFLOW_JUDGING } from "../workflows/judging.js";
 import { aliasWord, documentAliasFindings } from "../alias-findings.js";
 import { humanizeField, withArticle } from "../schema/define-node.js";
@@ -127,6 +128,8 @@ export type EditOutcome =
       readonly views?: readonly HostView[];
       /** Each of those views the change reaches: its manifest carried (`moved`), its source still naming an old key (`sourceNames`), or both. */
       readonly carried?: readonly CarriedView[];
+      /** Each of those views a change to the policy or the people takes an act it calls or a kind it reads from, for a role it is drawn for (`viewsPolicyBreaks`), as `said` says it. */
+      readonly policyBreaks?: readonly ViewPolicyLoss[];
     }
   | { readonly ok: false; readonly findings: readonly Finding[] };
 
@@ -4208,6 +4211,21 @@ export function editDocument(document: GraviewDocument, edits: readonly unknown[
     const called = `The view "${view.title ?? view.name}"`;
     if (one.moved.length > 0) editor.said.push(`${called} read ${listOf([...new Set(one.moved.map((move) => move.from))])}; its manifest now reads ${listOf([...new Set(one.moved.map((move) => move.to))])}.`);
     if (one.sourceNames.length > 0) editor.said.push(`${called}'s source still names ${listOf(one.sourceNames)}: change it there too, or the view reads nothing by ${one.sourceNames.length === 1 ? "that name" : "those names"}.`);
+  }
+  /*
+   * WHAT A CHANGE TO WHO MAY DO AND SEE WHAT TAKES FROM THE VIEWS (Graview HQ
+   * feature:f-places-and-views-by-role): each view, by name, that loses an
+   * act it calls or a kind it reads for a role it is drawn for, said in the
+   * preview rather than found when the view is drawn again.
+   */
+  if (editor.lastPolicyEdit >= 0) {
+    const before = compileDocumentWithoutCheck(current);
+    const after = compileDocumentWithoutCheck(editor.doc as GraviewDocument);
+    if (before.ok && after.ok) {
+      const breaks = viewsPolicyBreaks(before.app as never, after.app as never, views);
+      editor.said.push(...breaks.said);
+      if (breaks.views.length > 0) return { ok: true, document: editor.doc as GraviewDocument, said: editor.said, fills: editor.fills, views, carried, policyBreaks: breaks.views };
+    }
   }
   return { ok: true, document: editor.doc as GraviewDocument, said: editor.said, fills: editor.fills, views, carried };
 }

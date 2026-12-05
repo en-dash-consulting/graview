@@ -1,4 +1,4 @@
-import { farKindsRefused, isSystem, isoToday, localeFor, profileOf, timeZoneFor, unhandedEdgeProblems, unhandedEdges, type AnySchema, type FileKind, type Principal, type Store } from "@graview/core";
+import { declaredRolesOf, farKindsRefused, isSystem, rolesListFindings, isoToday, localeFor, profileOf, timeZoneFor, unhandedEdgeProblems, unhandedEdges, type AnySchema, type FileKind, type Principal, type Store } from "@graview/core";
 // What names one standing fault of a view, core's, which a template's views are judged by too.
 export { farKindKey } from "@graview/core";
 import { fileFieldKind } from "./marks.js";
@@ -57,6 +57,14 @@ import { unseenOf, viewKinds } from "./unseen.js";
  *                list and the bar still offer them)
  *   scene        { maxHeight }: the tallest its preview on the Scene is
  *                drawn, in pixels; left out, the box the Scene gives it
+ *   roles        the roles it is drawn for, "visitor" for somebody who
+ *                never joined: a seat holding none of them is not drawn
+ *                it, not offered it and told nothing of it; everybody
+ *                where left out
+ *   present      true: a view that is a place opens full screen, with no
+ *                bar and no place chrome, a slide at a time — each
+ *                element it marks `data-slide` — stepped with the arrow
+ *                keys and Page Up and Down, Escape back to its place
  *
  * What it is handed is the viewer's sight — never more — cut down to the
  * kind it is attached to and what it reads. A record the viewer may not see
@@ -201,6 +209,29 @@ export interface WorkerViewManifest {
    * lower, in pixels (80 to 4000).
    */
   readonly scene?: { readonly maxHeight?: number };
+  /**
+   * WHO IS DRAWN IT (Graview HQ feature:f-places-and-views-by-role): the
+   * roles that see the view, `"visitor"` for somebody who never joined (a
+   * shared seat, a form's visitor, an agent acting for either). A seat
+   * holding none of them is not drawn it — what the kind drew before stands
+   * in its place — is not offered its place in any list, and is told
+   * nothing of it; an agent's `describe_place` is not either. Each role is
+   * one the app declares, or the host refuses the view. Left out, everybody
+   * who may see what it attaches to is drawn it.
+   */
+  readonly roles?: readonly string[];
+  /**
+   * A DECK (Graview HQ feature:f-places-and-views-by-role): `true`, and the
+   * view's place opens full screen — no bar, no title over it, no add form
+   * under it — showing one slide at a time, each element the view marks
+   * `data-slide`. ArrowRight, ArrowDown and PageDown step to the next,
+   * ArrowLeft, ArrowUp and PageUp to the one before, Home and End to the
+   * first and the last; Escape leaves for the place drawn as any is, where
+   * Present opens it again. The slide shown carries
+   * `data-graview-slide-on`. A view that marks no slide is drawn whole, full
+   * screen. Only for a view that is a place.
+   */
+  readonly present?: true;
 }
 
 /** A field files dropped on a view go in (FR-193): a kind, and its image, video or file field. */
@@ -302,6 +333,11 @@ function picturesProblems<S extends AnySchema>(pictures: unknown, store: Store<S
   return problems;
 }
 
+/** What `roles` says wrongly (Graview HQ feature:f-places-and-views-by-role), in sentences: a list of the roles the app declares, or "visitor". Empty when it is sound or left out. */
+function rolesProblems<S extends AnySchema>(roles: unknown, store: Pick<Store<S>, "policy">): readonly string[] {
+  return rolesListFindings(roles, declaredRolesOf({ policy: store.policy }), "The view", "roles").map((finding) => `${finding.message} ${finding.fix}`);
+}
+
 /** What `scene` says wrongly, in sentences; empty when it is sound. */
 function sceneProblems(scene: unknown): readonly string[] {
   if (scene === undefined) return [];
@@ -351,6 +387,8 @@ export interface FrameViewManifest {
   readonly flows?: boolean;
   /** false: a place with none of its kind's add forms under the frame. Only on a view that is a place. */
   readonly create?: false;
+  /** The roles it is drawn for, "visitor" among them (`WorkerViewManifest.roles`); everybody where left out. */
+  readonly roles?: readonly string[];
 }
 
 /**
@@ -358,7 +396,7 @@ export interface FrameViewManifest {
  * not a name, a kind or an edge the app does not declare, a place said
  * wrongly. Empty when it is sound. A host keeps none that says anything here.
  */
-export function checkFrameView<S extends AnySchema>(manifest: FrameViewManifest, store: Pick<Store<S>, "schema">): readonly string[] {
+export function checkFrameView<S extends AnySchema>(manifest: FrameViewManifest, store: Pick<Store<S>, "schema" | "policy">): readonly string[] {
   const findings: string[] = [];
   const kinds = new Set<string>(store.schema.kinds as readonly string[]);
   const edges = new Set<string>(store.schema.edgeKinds);
@@ -368,6 +406,7 @@ export function checkFrameView<S extends AnySchema>(manifest: FrameViewManifest,
   if (manifest.cardinality !== "one" && manifest.cardinality !== "many") findings.push(`The view's cardinality is "${String(manifest.cardinality)}", not one or many.`);
   if (manifest.attach === "home" && manifest.cardinality !== "many") findings.push("A view of the home draws many records: its cardinality is many.");
   findings.push(...placeProblems(manifest));
+  findings.push(...rolesProblems(manifest.roles, store));
   for (const kind of manifest.reads?.kinds ?? []) if (!kinds.has(kind)) findings.push(`The view reads "${kind}", which is no kind of this app.`);
   for (const edge of manifest.reads?.edges ?? []) if (!edges.has(edge)) findings.push(`The view reads the edge "${edge}", which no kind of this app declares.`);
   return findings;
@@ -397,6 +436,9 @@ export function checkManifest<S extends AnySchema>(manifest: WorkerViewManifest,
   else if (manifest.replaces === "page" && manifest.attach === "home") findings.push('The home\'s view is the home already: replaces "page" is for a view of a kind, of one record (its page) or of many (its list).');
   if (manifest.gestures !== undefined && typeof manifest.gestures !== "boolean") findings.push(`The view's gestures is "${String(manifest.gestures)}": it is true, or left out.`);
   findings.push(...placeProblems(manifest));
+  findings.push(...rolesProblems(manifest.roles, store));
+  if (manifest.present !== undefined && manifest.present !== true) findings.push(`The view's present is ${JSON.stringify(manifest.present)}: it is true for a deck that opens full screen a slide at a time, or left out.`);
+  else if (manifest.present === true && !(manifest.attach !== "home" && manifest.cardinality === "many" && manifest.title !== undefined)) findings.push("Only a view that is a place opens full screen: present true needs a title and cardinality many on a kind.");
   findings.push(...sceneProblems(manifest.scene));
   if (manifest.scene !== undefined && (manifest.attach === "home" || manifest.cardinality !== "many")) findings.push("Only a view of a kind's members is drawn on the Scene as a card: scene needs cardinality many on a kind.");
   findings.push(...picturesProblems(manifest.pictures, store, manifest));

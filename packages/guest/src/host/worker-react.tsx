@@ -2,7 +2,7 @@ import type { ViewProblemSaid } from "./problems.js";
 import type { AnySchema, KindOfSchema, PagesArrangement, Principal, SignIn, Store } from "@graview/core";
 import { DefaultDrawnElsewhere, HomeFallsBack, isDefaultView, markAhead, markPreviews, markViewPlace, markReplacesPage, PageOfItsOwn, useGoTo, useGraviewIfAny, useKeptDrawings, useHostAssets, useHostFiles, useHostReel, useHostViewerState, usePlayback, ViewContentHeight, type GoTo, type KeptDrawing, type ReactViewRegistry, type ViewComponent, type ViewProps } from "@graview/react/provider";
 import { setViewPlace } from "@graview/react/drawing";
-import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type ContextType, type ReactNode } from "react";
+import { lazy, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type ContextType, type ReactNode } from "react";
 import type { EmbedHost } from "./embeds.js";
 import type { GuestPlace } from "../protocol.js";
 import type { WorkerViewManifest } from "./manifest.js";
@@ -10,7 +10,11 @@ import type { GuestViewInput } from "./session.js";
 import type { GuestBrand } from "./theme.js";
 import { untilItArrives, viewPressing, workerChunk } from "./arrive.js";
 import type { WorkerView, WorkerViewFailure, WorkerViewLimits } from "./view.js";
+import { retryingImport } from "@graview/core/retry";
 import { codeOf, type WorkerViewCode, type WorkerViewLoad } from "./code-of.js";
+/* A deck's full screen, fetched where a view says `present: true` (Graview HQ feature:f-places-and-views-by-role): no other page carries it. */
+const presentChunk = /* @__PURE__ */ retryingImport(() => import("./present.js"));
+const Presenting = /* @__PURE__ */ lazy(() => presentChunk().then((module) => ({ default: module.Presenting })));
 
 /** A worker view as an app registers it: its manifest, its code, and how far it may go. */
 export interface WorkerViewDefinition {
@@ -433,6 +437,13 @@ export function workerView(definition: WorkerViewDefinition, options: { readonly
         }}
       />
     );
+    /* A deck (`present: true`) on its own place opens full screen, a slide at a time (Graview HQ feature:f-places-and-views-by-role). */
+    if (definition.manifest.present === true && !definition.draft && page !== null && props.mode === "fullscreen" && props.fidelity === "full" && props.cardinality === "many")
+      return (
+        <Suspense fallback={null}>
+          <Presenting title={definition.manifest.title ?? definition.manifest.name}>{mount}</Presenting>
+        </Suspense>
+      );
     if (!Beside) return mount;
     return (
       <div data-worker-view-beside={definition.manifest.name} style={{ display: "grid", gap: 12, minWidth: 0 }}>
@@ -491,7 +502,8 @@ export function registerWorkerView<S extends AnySchema>(views: ReactViewRegistry
     const home = workerView(definition, declared ? { fallback: declared } : { home: !definition.draft });
     // Edge to edge on a phone, where its manifest says so: the pages face takes the gutter back for it.
     // By its name, so the host's tidying keeps it undrawn once deleted, whatever registered after it (FR-202); a draft has none.
-    views.home(markViewPlace(home, { ...(manifest.bleed !== undefined ? { bleed: manifest.bleed } : {}) }) as unknown as ViewComponent<S>, definition.draft ? undefined : { name: manifest.name });
+    // Drawn only for the roles it says (Graview HQ feature:f-places-and-views-by-role): a seat outside them is drawn the home beneath it.
+    views.home(markViewPlace(home, { ...(manifest.bleed !== undefined ? { bleed: manifest.bleed } : {}) }) as unknown as ViewComponent<S>, definition.draft ? undefined : { name: manifest.name, ...(manifest.roles ? { roles: manifest.roles } : {}) });
     return views;
   }
   const cell = { cardinality: manifest.cardinality, fidelity: "full" } as const;
@@ -534,12 +546,18 @@ export function registerWorkerView<S extends AnySchema>(views: ReactViewRegistry
    * to its place, or, for a view of one record, to the record's page.
    */
   markPreviews(view, manifest.scene?.maxHeight !== undefined ? { maxHeight: manifest.scene.maxHeight } : {});
+  /* Drawn only for the roles it says (Graview HQ feature:f-places-and-views-by-role): the registry a seat outside them is drawn passes it over (`viewsSeenBy`). */
+  const roles = manifest.roles ? { roles: manifest.roles } : {};
   // An untitled view is registered by its name too, so the host's tidying keeps it undrawn once deleted (FR-202).
   views.register(
     manifest.attach as KindOfSchema<S>,
     cell,
     view as unknown as ViewComponent<S>,
-    manifest.title ? { title: manifest.title, ...(draft ? {} : { name: manifest.name }), lens: "view", ...(manifest.reads?.kinds?.length ? { reads: manifest.reads.kinds } : {}), ...(manifest.acts?.length ? { acts: manifest.acts.map((one) => (typeof one === "string" ? one : one.act)) } : {}) } : draft ? undefined : { name: manifest.name },
+    manifest.title
+      ? { title: manifest.title, ...(draft ? {} : { name: manifest.name }), lens: "view", ...(manifest.reads?.kinds?.length ? { reads: manifest.reads.kinds } : {}), ...(manifest.acts?.length ? { acts: manifest.acts.map((one) => (typeof one === "string" ? one : one.act)) } : {}), ...roles }
+      : draft
+        ? undefined
+        : { name: manifest.name, ...roles },
   );
   return views;
 }

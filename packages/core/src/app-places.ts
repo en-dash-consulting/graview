@@ -3,6 +3,8 @@ import type { GraviewApp } from "./app.js";
 import { LENSES_THAT_LIST, listsRecords } from "./lenses-that-list.js";
 import { arrangedEntries, bindsOf, declaredLenses, HOME_SLUG, isShippedLens, MOST_STANDING, openingOf, OVERVIEW_PATH, OVERVIEW_SLUG, pagesTitle, sceneTitle, viewReference, type PlaceFinding, type ShippedLensName } from "./places.js";
 import type { AnySchema } from "./schema/schema.js";
+import type { Principal } from "./permissions/types.js";
+import { declaredRolesOf, rolesListFindings, seesByRole, type PlaceRolesFinding } from "./views/seen-by-role.js";
 import { allLabel, nounOf, pluralLabel, pluralOf } from "./schema/define-node.js";
 import { kindPath, onePerPicture, placePath, placeSlug, samePicture, sharesItsName, type HostView, type PagesArrangement, type Place } from "./views/types.js";
 
@@ -200,7 +202,7 @@ export function arrangementFindings<S extends AnySchema>(app: GraviewApp<S>, opt
 export function viewPlaceOf(view: HostView): Place | undefined {
   if (view.attach === "home" || view.cardinality === "one" || !view.title) return undefined;
   // Its acts and what it reads, as the place a page registers for it says them (`registerWorkerView`), so the bar and the seat agree.
-  return { kind: view.attach, title: view.title, as: placeSlug(view.title), name: view.name, lens: "view", ...(view.hidden ? { hidden: true } : {}), ...(view.reads?.kinds?.length ? { reads: view.reads.kinds } : {}), ...(view.acts?.length ? { acts: view.acts.map((one) => (typeof one === "string" ? one : one.act)) } : {}) };
+  return { kind: view.attach, title: view.title, as: placeSlug(view.title), name: view.name, lens: "view", ...(view.hidden ? { hidden: true } : {}), ...(view.reads?.kinds?.length ? { reads: view.reads.kinds } : {}), ...(view.acts?.length ? { acts: view.acts.map((one) => (typeof one === "string" ? one : one.act)) } : {}), ...(view.roles ? { roles: view.roles } : {}) };
 }
 
 /** The places a declaration's lenses make, with any its registered views name, and the host's views it is told of. */
@@ -208,7 +210,7 @@ function placesOfLenses<S extends AnySchema>(app: GraviewApp<S>, views: readonly
   const out: Place[] = [];
   for (const lens of declaredLenses(app).drawn) {
     // One picture over several kinds is a place on each, and says so (`over`): every list names it once.
-    for (const kind of lens.kinds) out.push({ kind, title: lens.title, as: lens.as, ...(lens.across ? { across: lens.across } : {}), ...(lens.kinds.length > 1 ? { over: lens.kinds } : {}), ...(lens.hidden ? { hidden: true } : {}) });
+    for (const kind of lens.kinds) out.push({ kind, title: lens.title, as: lens.as, ...(lens.across ? { across: lens.across } : {}), ...(lens.kinds.length > 1 ? { over: lens.kinds } : {}), ...(lens.hidden ? { hidden: true } : {}), ...(lens.roles ? { roles: lens.roles } : {}) });
   }
   for (const place of [...(app.views?.places?.() ?? []), ...views.flatMap((view) => viewPlaceOf(view) ?? [])]) {
     if (!out.some((held) => held.kind === place.kind && held.as === place.as)) out.push(place);
@@ -253,8 +255,10 @@ export interface AppPlace {
  * titled picture of a kind is a place, `name` its manifest's, listed where
  * `pages.order` names it (`view:<name>`) and first where `pages.first` does.
  */
-export function placesOf<S extends AnySchema>(app: GraviewApp<S>, options: { readonly views?: readonly HostView[] } = {}): readonly AppPlace[] {
-  return placesFrom(app.schema, placesOfLenses(app, options.views), { ...(app.pages ? { pages: app.pages } : {}), lenses: declaredLenses(app).drawn, home: (app.home?.length ?? 0) > 0 });
+export function placesOf<S extends AnySchema>(app: GraviewApp<S>, options: { readonly views?: readonly HostView[]; readonly principal?: Principal } = {}): readonly AppPlace[] {
+  /* Given a seat, only the places it is drawn (Graview HQ feature:f-places-and-views-by-role): one said for roles it holds none of is not listed, nor first. */
+  const lensPlaces = placesOfLenses(app, options.views);
+  return placesFrom(app.schema, options.principal ? lensPlaces.filter((place) => seesByRole(place.roles, options.principal)) : lensPlaces, { ...(app.pages ? { pages: app.pages } : {}), lenses: declaredLenses(app).drawn, home: (app.home?.length ?? 0) > 0 });
 }
 
 /**
@@ -433,4 +437,22 @@ export function duplicateViewFindings<S extends AnySchema>(app: GraviewApp<S>): 
     });
   });
   return findings;
+}
+
+/*
+ * THE ROLES A PLACE OR A VIEW IS SAID FOR, JUDGED (Graview HQ
+ * feature:f-places-and-views-by-role). A roles list names roles the app
+ * declares — its policy's roles, the roles its grants and sights name, a
+ * form's role — or `"visitor"`, somebody who never joined. A role nobody
+ * declares is a typo that hides a place from everybody, so `graview check`
+ * refuses it.
+ */
+
+/** What the declaration's lenses and the host's views say wrongly of the roles they are drawn for. */
+export function placeRolesFindings<S extends AnySchema>(app: GraviewApp<S>, views: readonly HostView[] = []): readonly PlaceRolesFinding[] {
+  const declared = declaredRolesOf(app);
+  const out: PlaceRolesFinding[] = [];
+  (app.lenses ?? []).forEach((lens, index) => out.push(...rolesListFindings((lens as { roles?: unknown }).roles, declared, typeof lens.title === "string" && lens.title ? `"${lens.title}"` : `lenses.${index}`, `lenses.${index}.roles`)));
+  for (const view of views) out.push(...rolesListFindings((view as { roles?: unknown }).roles, declared, `The view "${view.name}"`, `views.${view.name}.roles`));
+  return out;
 }
