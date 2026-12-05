@@ -92,7 +92,14 @@
  *   a record page's slot meets the facts with one line, the facts', and
  *   no band between (Roadmap f-record-page-empty-band-under-page-spec);
  *   and a view that bleeds on a phone keeps each safe area on its own
- *   side, read left to right or right to left (Roadmap f-bleed-phone-rule-rtl).
+ *   side, read left to right or right to left (Roadmap f-bleed-phone-rule-rtl);
+ *   and a frame view — a page in a sandboxed frame — whose manifest says
+ *   `bleed: "full"` spans the window less its safe areas at 390, 1024 and
+ *   1440, its place's flush under the bar and the home's too, with no host
+ *   title, count or list link drawn over it where it says `heading: "own"`
+ *   and no add form under it where it says `create: false`, while a frame
+ *   view that says none of it keeps all three (HQ
+ *   feature:f-frame-view-bleed-and-own-heading).
  *
  *   node scripts/verify-address.mjs [--engine=chromium|webkit|firefox]   (all three by default)
  */
@@ -199,6 +206,22 @@ const DESIGNED_BASE = "/apps/a9";
 /** A home proposed and not kept that bleeds full (`?draft=spread`), and one refused before it starts (`?draft=torn`). */
 const DRAFTED_BASE = "/apps/b1";
 /*
+ * FRAME VIEWS THAT SAY THEIR PLACE (HQ feature:f-frame-view-bleed-and-own-heading):
+ * a place's canvas in a sandboxed frame that spans the window, draws its own
+ * heading and leaves off the add form; one that says none of it; and the
+ * home's body, a frame that spans the window.
+ */
+const FRAMED_BASE = "/apps/b2";
+const CANVAS = { name: "canvas", title: "The canvas", attach: "task", cardinality: "many", bleed: "full", heading: "own", create: false };
+const PLAIN_FRAME = { name: "plain-frame", title: "The plain frame", attach: "task", cardinality: "many" };
+const FRONT_FRAME = { name: "front-frame", attach: "home", cardinality: "many", bleed: "full" };
+/** The frame's page: a band 240 pixels tall, asked for as its height. */
+const FRAME_BAND_PAGE = () => `<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0}.band{height:240px;background:#888}</style></head><body><div class="band"></div>
+<script>${readFileSync(resolve(repoRoot, "packages/guest/client.js"), "utf8").replace(/<\/script/gi, "<\\/script")}</script><script>
+const guest = GraviewGuest.connect();
+guest.subscribe(() => { if (!window.sized) guest.size(240); window.sized = true; });
+</script></body></html>`;
+/*
  * A VISITOR'S FORM AS GRAVIEW CLOUD SERVES IT (FR-201): `@graview/embed/form`
  * over the app its host compiled, read with `appFrom` from
  * `@graview/core/compiled`, never the document compiler.
@@ -239,6 +262,7 @@ async function buildHost() {
         import { mount as mountForm } from "@graview/embed/form";
         import { appFrom, serializeCompiled } from "@graview/core/compiled";
         import { registerWorkerView } from "@graview/guest/host/views";
+        import { registerFrameView } from "@graview/guest/host";
         import { compileDocumentWithoutCheck } from "@graview/core/document";
         import { Store } from "@graview/core";
         import { createPageRegistry } from "@graview/pages";
@@ -261,9 +285,10 @@ async function buildHost() {
         const torn = location.pathname.startsWith("${TORN_BASE}");
         const designed = location.pathname.startsWith("${DESIGNED_BASE}");
         const drafted = location.pathname.startsWith("${DRAFTED_BASE}");
+        const framed = location.pathname.startsWith("${FRAMED_BASE}");
         const asked = new URLSearchParams(location.search);
         const formPage = location.pathname.startsWith("${FORM_BASE}");
-        const compiled = { app: compile(cards ? { ...tasks, lenses: [...tasks.lenses, ${JSON.stringify(BY_STATUS)}] } : kept ? { ...tasks, pages: ${JSON.stringify(VIEWS_PAGES)} } : fitted ? { ...tasks, pages: { first: "home" }, views: ${JSON.stringify(FITTED_VIEWS)} } : spanning ? { ...tasks, pages: { first: "home" }, views: ${JSON.stringify(FITTED_VIEWS)} } : homes || torn || designed || drafted ? { ...tasks, pages: { first: "home" } } : tasks) };
+        const compiled = { app: compile(cards ? { ...tasks, lenses: [...tasks.lenses, ${JSON.stringify(BY_STATUS)}] } : kept ? { ...tasks, pages: ${JSON.stringify(VIEWS_PAGES)} } : fitted ? { ...tasks, pages: { first: "home" }, views: ${JSON.stringify(FITTED_VIEWS)} } : spanning ? { ...tasks, pages: { first: "home" }, views: ${JSON.stringify(FITTED_VIEWS)} } : homes || torn || designed || drafted || framed ? { ...tasks, pages: { first: "home" } } : tasks) };
         const article = location.pathname.startsWith("/article");
         window.__navigated = [];
         /*
@@ -361,7 +386,7 @@ async function buildHost() {
           seed: ${JSON.stringify(SEED)},
           principal: { kind: "human", id: "p1", roles: ["owner"] },
           // As Cloud's shell: the Graview on a desk, the pages on a phone; the kept view's app on the pages at both.
-          face: article || kept || fitted || homes || spanning || torn || designed || drafted ? "pages" : window.innerWidth < 768 ? "pages" : "graview",
+          face: article || kept || fitted || homes || spanning || torn || designed || drafted || framed ? "pages" : window.innerWidth < 768 ? "pages" : "graview",
           // A view the host keeps, registered by its manifest's name as Cloud registers a chat's view.
           ...(kept
             ? {
@@ -421,6 +446,13 @@ async function buildHost() {
                   ),
               }
             : {}),
+          // Frame views that say their place: a canvas that spans, titles itself and leaves off the add form; one that says none of it; the home's (HQ feature:f-frame-view-bleed-and-own-heading).
+          ...(framed
+            ? {
+                views: (schema, registry) =>
+                  [${JSON.stringify(CANVAS)}, ${JSON.stringify(PLAIN_FRAME)}, ${JSON.stringify(FRONT_FRAME)}].reduce((views, manifest) => registerFrameView(views, { manifest, url: "/frame-band.html" }), registry),
+              }
+            : {}),
           // A home proposed and not kept.
           ...(drafted && asked.get("draft") === "spread" ? { draftView: { manifest: ${JSON.stringify(SPREAD)}, source: ${JSON.stringify(BAND_SOURCE)}, author: "Proposed by Claude" } } : {}),
           ...(drafted && asked.get("draft") === "torn" ? { draftView: { manifest: ${JSON.stringify(TORN)}, source: ${JSON.stringify(BAND_SOURCE)}, author: "Proposed by Claude" } } : {}),
@@ -448,7 +480,7 @@ async function buildHost() {
           fonts: false,
           studio: false,
           onNavigate: (path, how) => window.__navigated.push([path, how]),
-          ...(article ? {} : { routing: "address", basePath: cards ? "${CARDS_BASE}/" : kept ? "${VIEWS_BASE}/" : fitted ? "${FITTED_BASE}/" : homes ? "${HOMES_BASE}/" : spanning ? "${SPANNING_BASE}/" : torn ? "${TORN_BASE}/" : designed ? "${DESIGNED_BASE}/" : drafted ? "${DRAFTED_BASE}/" : "${BASE}/" }),
+          ...(article ? {} : { routing: "address", basePath: cards ? "${CARDS_BASE}/" : kept ? "${VIEWS_BASE}/" : fitted ? "${FITTED_BASE}/" : homes ? "${HOMES_BASE}/" : spanning ? "${SPANNING_BASE}/" : torn ? "${TORN_BASE}/" : designed ? "${DESIGNED_BASE}/" : drafted ? "${DRAFTED_BASE}/" : framed ? "${FRAMED_BASE}/" : "${BASE}/" }),
         });
         window.__handle.drawn().then(() => { window.__ready = true; });
         }`,
@@ -476,9 +508,14 @@ async function buildHost() {
       return;
     }
     // Every address under the base is the one page, as a host that owns the page answers it.
-    if ([BASE, SWAP_BASE, CARDS_BASE, VIEWS_BASE, FITTED_BASE, SHELL_BASE, HOMES_BASE, SPANNING_BASE, TORN_BASE, DESIGNED_BASE, DRAFTED_BASE, FORM_BASE].some((base) => path === base || path.startsWith(`${base}/`))) {
+    if ([BASE, SWAP_BASE, CARDS_BASE, VIEWS_BASE, FITTED_BASE, SHELL_BASE, HOMES_BASE, SPANNING_BASE, TORN_BASE, DESIGNED_BASE, DRAFTED_BASE, FRAMED_BASE, FORM_BASE].some((base) => path === base || path.startsWith(`${base}/`))) {
       response.writeHead(200, { "content-type": "text/html" });
       response.end(APP_PAGE);
+      return;
+    }
+    if (path === "/frame-band.html") {
+      response.writeHead(200, { "content-type": "text/html" });
+      response.end(FRAME_BAND_PAGE());
       return;
     }
     if (path === "/article.html" || path === "/swap.html") {
@@ -1338,6 +1375,61 @@ try {
         one.spanningHeldError = String(error?.message ?? error);
       }
       /*
+       * A FRAME VIEW THAT SAYS ITS PLACE (HQ feature:f-frame-view-bleed-and-own-heading):
+       * the frame against the window less its safe areas and its top against
+       * the bar's bottom, what the host drew over it and whether an add form
+       * stands under it — at this size, and at a tablet's 1024 as well.
+       */
+      try {
+        const widths = viewport.width > 1024 ? [viewport.width, 1024] : [viewport.width];
+        const frames = {};
+        for (const width of widths) {
+          if (width !== viewport.width) await tab.setViewportSize({ width, height: viewport.height });
+          const measured = {};
+          for (const [view, path] of [["canvas", "/places/the-canvas"], ["plain-frame", "/places/the-plain-frame"], ["front-frame", "/"]]) {
+            await go(`${FRAMED_BASE}${path}`);
+            await tab.waitForSelector(`[data-guest="${view}"] iframe[data-guest-view-drawn]`, { timeout: 20_000 });
+            await pageSettled(tab, { most: 300 });
+            measured[view] = await tab.evaluate((name) => {
+              const box = document.querySelector(`[data-guest="${name}"] iframe`).getBoundingClientRect();
+              const bar = (document.querySelector("[data-graview-place-line]") ?? document.querySelector("[data-graview-app-bar]"))?.getBoundingClientRect();
+              const probe = document.createElement("div");
+              probe.style.cssText = "position:fixed;left:env(safe-area-inset-left,0px);right:env(safe-area-inset-right,0px);top:0;height:0";
+              document.body.append(probe);
+              const safe = probe.getBoundingClientRect();
+              probe.remove();
+              const title = document.querySelector("[data-graview-page-title]");
+              const titleBox = title?.getBoundingClientRect();
+              /* The window less a scrollbar standing in it, where the face scrolls inside the host's element. */
+              const page = document.querySelector(`[data-guest="${name}"]`).closest("[data-graview-page-spans]")?.getBoundingClientRect();
+              return {
+                page: page ? [Math.round(page.left), Math.round(page.right)] : null,
+                left: Math.round(box.left),
+                right: Math.round(box.right),
+                height: Math.round(box.height),
+                window: window.innerWidth,
+                safe: [Math.round(safe.left), Math.round(safe.right)],
+                top: bar ? Math.round(box.top - bar.bottom) : null,
+                /* Drawn for the eye: a box larger than a pixel either way. */
+                titleSeen: titleBox ? titleBox.width > 1 && titleBox.height > 1 : false,
+                titleSaid: title?.textContent?.trim() ?? null,
+                lede: document.querySelector('[data-testid="place-lede"]') !== null,
+                asList: document.querySelector('[data-testid="place-as-list"]') !== null,
+                addForm: document.querySelector('[data-testid="place-creators"]') !== null,
+                sideScroll: document.documentElement.scrollWidth > window.innerWidth + 1,
+              };
+            }, view);
+          }
+          frames[width] = measured;
+        }
+        one.frames = frames;
+      } catch (error) {
+        one.framesError = String(error?.message ?? error);
+      } finally {
+        /* Back to this size, whatever stopped the measure, so what follows is measured where it says. */
+        await tab.setViewportSize(viewport);
+      }
+      /*
        * A DELETED HOME VIEW NEVER DRAWS (FR-202): registered after the live
        * one, and listed by the host as deleted, the home draws the live one.
        */
@@ -1985,6 +2077,41 @@ try {
   report.checks.aViewThatBleedsFullStartsFlushUnderTheBar = {
     seen: spanningSeen,
     ok: spanningHold((box, view) => box.top !== null && (view === "feature" ? box.top > 0 : box.top === 0)),
+  };
+  /*
+   * HQ feature:f-frame-view-bleed-and-own-heading: a frame view whose manifest says `bleed: "full"` — a place's
+   * and the home's — spans the window less its safe areas at 390, 1024 and 1440, flush under the bar, never
+   * scrolling the page sideways; one that says `heading: "own"` has no title, count or list link drawn over it,
+   * its title said to a screen reader; one that says `create: false` has no add form under it; and a frame
+   * view that says none of it keeps the column, the heading and the form.
+   */
+  const framesSeen = Object.fromEntries(pagesAt.map(([name, one]) => [name, one.framesError ? { error: one.framesError } : one.frames]));
+  const framesWidths = new Set(pagesAt.flatMap(([, one]) => Object.keys(one.frames ?? {})));
+  const framesHold = (test) =>
+    ["390", "1024", "1440"].every((width) => framesWidths.has(width)) &&
+    pagesAt.length === engines.length * SIZES.length &&
+    pagesAt.every(([, one]) => !one.framesError && Object.keys(one.frames ?? {}).length > 0 && Object.values(one.frames).every((views) => ["canvas", "plain-frame", "front-frame"].every((view) => views[view]) && test(views)));
+  const spansTheWindow = (box) =>
+    box.page !== null &&
+    box.page[0] === 0 &&
+    box.page[1] <= box.window &&
+    box.page[1] >= box.window - 20 &&
+    box.left === box.page[0] + box.safe[0] &&
+    box.right === box.page[1] - (box.window - box.safe[1]) &&
+    box.top === 0 &&
+    box.height >= 240 &&
+    !box.sideScroll;
+  report.checks.aFrameViewThatBleedsFullSpansTheWindowAtEveryWidthFlushUnderTheBar = {
+    seen: framesSeen,
+    ok: framesHold((views) => spansTheWindow(views.canvas) && spansTheWindow(views["front-frame"]) && views["plain-frame"].left > views.canvas.left),
+  };
+  report.checks.aFrameViewThatDrawsItsOwnHeadingHasNoHostHeadingOverIt = {
+    seen: framesSeen,
+    ok: framesHold(({ canvas, "plain-frame": plain }) => canvas.titleSaid === "The canvas" && !canvas.titleSeen && !canvas.lede && !canvas.asList && plain.titleSeen && plain.lede && plain.asList),
+  };
+  report.checks.aPlaceWhoseViewLeavesOffTheAddFormDrawsNone = {
+    seen: framesSeen,
+    ok: framesHold(({ canvas, "plain-frame": plain }) => !canvas.addForm && plain.addForm),
   };
   /* The review of pull request 533: what bleeding full takes is the view's alone. */
   const heldSeen = Object.fromEntries(pagesAt.map(([name, one]) => [name, one.spanningHeldError ? { error: one.spanningHeldError } : one.spanningHeld]));

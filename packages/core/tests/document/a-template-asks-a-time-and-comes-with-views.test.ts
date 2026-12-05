@@ -102,6 +102,20 @@ describe("graview check of a template", () => {
     expect(templateFindings(twice).map((f) => f.message)).toEqual(['two views are called "thanksgiving-home"']);
   });
 
+  /* HQ feature:f-frame-view-bleed-and-own-heading: a frame view says its place as a worker view's manifest does, and only a place may say heading, create or flows false. */
+  it("reads a frame view's bleed, heading and create, and refuses heading, create or flows false on a frame view that is no place", () => {
+    const placed = copy();
+    (placed as Record<string, unknown>)["frameViews"] = [{ name: "seating", title: "Seating", kind: "household", cardinality: "many", bleed: "full", heading: "own", create: false, flows: false }];
+    expect(templateFindings(placed)).toEqual([]);
+    expect(readGraviewTemplate(placed).ok).toBe(true);
+    const loose = copy();
+    (loose as Record<string, unknown>)["frameViews"] = [{ name: "seating", kind: "household", cardinality: "one", bleed: true, heading: "own", create: false, flows: false }];
+    expect(templateFindings(loose).map((f) => f.path)).toEqual(["frameViews.0.heading", "frameViews.0.create", "frameViews.0.flows"]);
+    const wrong = copy();
+    (wrong as Record<string, unknown>)["frameViews"] = [{ name: "seating", title: "Seating", kind: "household", cardinality: "many", bleed: "wide", create: true }];
+    expect(readGraviewTemplate(wrong).ok).toBe(false);
+  });
+
   it("refuses a view that reads a relation whose far kind its reads.kinds never hands, as a proposed view is refused", () => {
     const t = copy();
     t.views.push({ name: "dish-list", attach: "dish", cardinality: "many", reads: { edges: ["broughtBy"] } });

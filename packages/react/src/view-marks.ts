@@ -81,6 +81,29 @@ export function markBleeds<V extends object>(view: V, how: true | "full" = true)
   return view;
 }
 
+/**
+ * HOW A VIEW STANDS IN ITS PLACE ON PAGES, said once for a script view's
+ * manifest and a frame view's alike (HQ feature:f-frame-view-bleed-and-own-heading):
+ * `bleed` (`markBleeds`); `heading: "own"`, a view that draws its own
+ * heading, so its place says the title to a screen reader only, with no
+ * count or list link (`ownHeading`); `create: false`, a place that draws
+ * none of the kind's add forms under the view, as a lens's `"create": false`
+ * (`creates`). The pages face reads these marks, whichever host drew the view.
+ */
+export interface ViewPlaceMarks {
+  readonly bleed?: boolean | "full";
+  readonly heading?: "own";
+  readonly create?: false;
+}
+
+/** Marks a view for how it stands in its place. Returns the same component. */
+export function markViewPlace<V extends object>(view: V, marks: ViewPlaceMarks): V {
+  if (marks.bleed === true || marks.bleed === "full") markBleeds(view, marks.bleed);
+  if (marks.heading === "own") (view as { ownHeading?: boolean }).ownHeading = true;
+  if (marks.create === false) (view as { creates?: boolean }).creates = false;
+  return view;
+}
+
 /** Whether a view is drawn edge to edge on a phone: one that bleeds full is too. */
 export function bleeds(view: unknown): boolean {
   const how = typeof view === "function" ? (view as { [BLEEDS]?: true | "full" })[BLEEDS] : undefined;

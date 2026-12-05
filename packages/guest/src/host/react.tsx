@@ -1,6 +1,7 @@
 import type { ViewProblemSaid } from "./problems.js";
-import type { AnySchema } from "@graview/core";
-import { markAhead, PageOfItsOwn, useGoTo, useGraview, useHostAssets, useHostFiles, useHostReel, useKeptDrawings, type KeptDrawing, type ViewComponent, type ViewProps } from "@graview/react/provider";
+import type { AnySchema, KindOfSchema } from "@graview/core";
+import { markAhead, markViewPlace, PageOfItsOwn, useGoTo, useGraview, useHostAssets, useHostFiles, useHostReel, useKeptDrawings, type KeptDrawing, type ReactViewRegistry, type ViewComponent, type ViewProps } from "@graview/react/provider";
+import type { FrameViewManifest } from "./manifest.js";
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { frameChunk, untilItArrives, workerChunk } from "./arrive.js";
 import type { GuestFrame } from "./frame.js";
@@ -76,6 +77,17 @@ export interface GuestViewOptions {
    * tall and scrolling inside itself, for a fixed canvas. `true` by default.
    */
   readonly flows?: boolean;
+  /**
+   * HOW ITS PLACE STANDS ON PAGES (HQ feature:f-frame-view-bleed-and-own-heading),
+   * as a script view's manifest says it (`markViewPlace`): `bleed` true, edge
+   * to edge on a phone; `"full"`, the page's whole width at every width, from
+   * right under the bar where its place says `heading: "own"`.
+   */
+  readonly bleed?: boolean | "full";
+  /** `"own"`: the frame draws its own heading, so its place says the title to a screen reader only, with no count and no list link. A view that is a place. */
+  readonly heading?: "own";
+  /** `false`: its place draws none of the kind's add forms under the frame (a lens's `"create": false`). A view that is a place. */
+  readonly create?: false;
 }
 
 const inputOf = (props: ViewProps<AnySchema>): GuestViewInput => ({
@@ -274,7 +286,49 @@ export function guestView(options: GuestViewOptions): ViewComponent<AnySchema> {
    * for all of its height and been given it.
    */
   (GuestView as { flows?: boolean }).flows = options.flows !== false;
+  /* Edge to edge, its own heading, no add forms under its place: by the marks a script view's manifest sets (HQ feature:f-frame-view-bleed-and-own-heading). */
+  markViewPlace(GuestView, options);
   /* The host's half of a frame, fetched ahead; its document is loaded only where it is drawn. */
   if (options.url) markAhead(GuestView, () => void frameChunk().catch(() => undefined));
   return GuestView;
+}
+
+/** A frame view as a host keeps it: its manifest, and the rest of what `guestView` takes. */
+export interface FrameViewDefinition extends Omit<GuestViewOptions, "name" | "title" | "reads" | "flows" | "bleed" | "heading" | "create" | "worker"> {
+  readonly url: string;
+  readonly manifest: FrameViewManifest;
+}
+
+/**
+ * REGISTER A FRAME VIEW FOR WHAT ITS MANIFEST ATTACHES TO (HQ
+ * feature:f-frame-view-bleed-and-own-heading), as `registerWorkerView`
+ * registers a script view: a kind, in the cell its cardinality says, at
+ * full fidelity, and — given a title — as a named place; or `"home"`, the
+ * home's body, by its name. Its place is said by the manifest's `bleed`,
+ * `heading`, `create` and `flows`, and judged by `checkFrameView` (on
+ * `@graview/guest/host/views`) before a host keeps it. Unlike a script
+ * view, it is registered as `guestView` always was: in place of what drew
+ * the cell before, with no fallback should its frame fail, and a view of
+ * one record is not drawn above the record's own fields.
+ */
+export function registerFrameView<S extends AnySchema>(views: ReactViewRegistry<S>, definition: FrameViewDefinition): ReactViewRegistry<S> {
+  const { manifest, url, ...rest } = definition;
+  const view = guestView({
+    ...rest,
+    url,
+    name: manifest.name,
+    ...(manifest.title !== undefined ? { title: manifest.title } : {}),
+    ...(manifest.reads ? { reads: manifest.reads } : {}),
+    ...(manifest.flows !== undefined ? { flows: manifest.flows } : {}),
+    ...(manifest.bleed !== undefined ? { bleed: manifest.bleed } : {}),
+    ...(manifest.heading !== undefined ? { heading: manifest.heading } : {}),
+    ...(manifest.create !== undefined ? { create: manifest.create } : {}),
+  }) as unknown as ViewComponent<S>;
+  if (manifest.attach === "home") {
+    if (!views.home) throw new Error(`The frame view "${manifest.name}" is the home's body: this registry draws no home.`);
+    views.home(view, { name: manifest.name });
+    return views;
+  }
+  views.register(manifest.attach as KindOfSchema<S>, { cardinality: manifest.cardinality, fidelity: "full" }, view, manifest.title ? { title: manifest.title, name: manifest.name, lens: "view", ...(manifest.reads?.kinds?.length ? { reads: manifest.reads.kinds } : {}) } : { name: manifest.name });
+  return views;
 }

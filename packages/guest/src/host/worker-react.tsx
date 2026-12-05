@@ -1,6 +1,6 @@
 import type { ViewProblemSaid } from "./problems.js";
 import type { AnySchema, KindOfSchema, PagesArrangement, Principal, SignIn, Store } from "@graview/core";
-import { DefaultDrawnElsewhere, HomeFallsBack, isDefaultView, markAhead, markBleeds, markPreviews, markReplacesPage, PageOfItsOwn, useGoTo, useGraviewIfAny, useKeptDrawings, useHostAssets, useHostFiles, useHostReel, useHostViewerState, usePlayback, ViewContentHeight, type GoTo, type KeptDrawing, type ReactViewRegistry, type ViewComponent, type ViewProps } from "@graview/react/provider";
+import { DefaultDrawnElsewhere, HomeFallsBack, isDefaultView, markAhead, markPreviews, markViewPlace, markReplacesPage, PageOfItsOwn, useGoTo, useGraviewIfAny, useKeptDrawings, useHostAssets, useHostFiles, useHostReel, useHostViewerState, usePlayback, ViewContentHeight, type GoTo, type KeptDrawing, type ReactViewRegistry, type ViewComponent, type ViewProps } from "@graview/react/provider";
 import { setViewPlace } from "@graview/react/drawing";
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type ContextType, type ReactNode } from "react";
 import type { EmbedHost } from "./embeds.js";
@@ -491,7 +491,7 @@ export function registerWorkerView<S extends AnySchema>(views: ReactViewRegistry
     const home = workerView(definition, declared ? { fallback: declared } : { home: !definition.draft });
     // Edge to edge on a phone, where its manifest says so: the pages face takes the gutter back for it.
     // By its name, so the host's tidying keeps it undrawn once deleted, whatever registered after it (FR-202); a draft has none.
-    views.home((manifest.bleed === true || manifest.bleed === "full" ? markBleeds(home, manifest.bleed) : home) as unknown as ViewComponent<S>, definition.draft ? undefined : { name: manifest.name });
+    views.home(markViewPlace(home, { ...(manifest.bleed !== undefined ? { bleed: manifest.bleed } : {}) }) as unknown as ViewComponent<S>, definition.draft ? undefined : { name: manifest.name });
     return views;
   }
   const cell = { cardinality: manifest.cardinality, fidelity: "full" } as const;
@@ -515,7 +515,8 @@ export function registerWorkerView<S extends AnySchema>(views: ReactViewRegistry
    */
   const says = (before as { says?: unknown } | undefined)?.says;
   if (one && manifest.replaces !== "page" && typeof says === "function") (view as { says?: unknown }).says = says;
-  if (manifest.bleed === true || manifest.bleed === "full") markBleeds(view, manifest.bleed);
+  /* Edge to edge, its own heading, no add forms under its place: as a frame view's are (`markViewPlace`). */
+  markViewPlace(view, manifest);
   /*
    * A VIEW'S PLACE FLOWS WITH THE PAGE (Roadmap f-view-places-flow), as a
    * place drawn from blocks does: it is drawn in the page's column as long
@@ -525,8 +526,6 @@ export function registerWorkerView<S extends AnySchema>(views: ReactViewRegistry
    * — and for a view whose manifest says `flows: false`, a fixed canvas.
    */
   (view as { flows?: boolean }).flows = manifest.flows !== false;
-  /* A view that draws its own heading (Roadmap f-place-header-repeats-view-title): its place says the title to a screen reader only. */
-  if (manifest.heading === "own") (view as { ownHeading?: boolean }).ownHeading = true;
   /*
    * ON THE SCENE, A PREVIEW (Roadmap f-view-content-height,
    * f-scene-record-view-card): a view is as tall as it draws, so the Scene
