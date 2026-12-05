@@ -61,6 +61,13 @@ describe("a change to who may do and see what, previewed", () => {
     expect(edited.ok && edited.said.some((line) => line.includes("loses"))).toBe(false);
   });
 
+  it("says no view loses what it never had: an act the change adds, which its seats may not run, is not a loss", () => {
+    const acts = (open as { acts: Record<string, unknown> }).acts;
+    const added = { ...open, acts: { ...acts, close: acts["set-status"] }, policy: { grants: [{ roles: ["owner"], mutations: "*" }, { roles: ["viewer"], mutations: ["set-status"] }] } } as GraviewDocument;
+    const calling: HostView = { ...DESK, acts: ["set-status", "close"] };
+    expect(viewsPolicyBreaks(appOf(open), appOf(added), [calling]).views).toEqual([]);
+  });
+
   it("is said in the composer's preview of the change, where the host hands its views", () => {
     const composed = composeAppChange({ document: open, edits: [GRANT_TAKEN], views });
     expect(composed.ok).toBe(true);

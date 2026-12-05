@@ -244,6 +244,8 @@ export interface AppPlace {
   readonly hidden?: boolean;
   /** Where the app opens (`pages.first`). */
   readonly first?: boolean;
+  /** The roles it is drawn for (a lens's or a view's `roles`); everybody where unsaid. */
+  readonly roles?: readonly string[];
 }
 
 /**
@@ -304,6 +306,7 @@ export function placesFrom(
       ...(lens ? { lens: lens.lens } : {}),
       ...(place.name !== undefined ? { view: place.name } : {}),
       ...(place.hidden ? { hidden: true } : {}),
+      ...(place.roles ? { roles: place.roles } : {}),
       ...(opening?.to === "place" && opening.place.as === place.as && (opening.place.kind === place.kind || place.over?.includes(opening.place.kind)) ? { first: true } : {}),
     };
   };

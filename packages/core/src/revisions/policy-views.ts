@@ -74,6 +74,8 @@ function judge(app: Judged) {
   const kinds = new Set(app.schema.kinds as readonly string[]);
   return {
     /** Whether a role may call an act the app has; an act it lacks is the manifest's fault, said by its own checks. */
+    /** Whether the app has an act or a kind at all: only what it had is what a change can take. */
+    has: (name: string, as: "act" | "kind") => (as === "act" ? acts.has(name) : kinds.has(name)),
     calls: (role: string, act: string) => !acts.has(act) || of(role).calls.has(act),
     /** Whether a role is shown a kind the app has. */
     sees: (role: string, kind: string) => !kinds.has(kind) || !of(role).kept.has(kind),
@@ -141,10 +143,12 @@ export function viewsPolicyBreaks(before: Judged, after: Judged, views: readonly
   for (const view of views) {
     const roles = [...new Set([...rolesOfView(before, view), ...rolesOfView(after, view)])];
     const acts = actsOf(view).flatMap((act) => {
+      if (!was.has(act, "act")) return [];
       const lost = roles.filter((role) => was.calls(role, act) && !now.calls(role, act));
       return lost.length > 0 ? [{ act, roles: lost }] : [];
     });
     const kinds = kindsOf(view).flatMap((kind) => {
+      if (!was.has(kind, "kind")) return [];
       const lost = roles.filter((role) => was.sees(role, kind) && !now.sees(role, kind));
       return lost.length > 0 ? [{ kind, roles: lost }] : [];
     });

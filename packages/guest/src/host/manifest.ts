@@ -334,7 +334,7 @@ function picturesProblems<S extends AnySchema>(pictures: unknown, store: Store<S
 }
 
 /** What `roles` says wrongly (Graview HQ feature:f-places-and-views-by-role), in sentences: a list of the roles the app declares, or "visitor". Empty when it is sound or left out. */
-function rolesProblems<S extends AnySchema>(roles: unknown, store: Pick<Store<S>, "policy">): readonly string[] {
+function rolesProblems<S extends AnySchema>(roles: unknown, store: { readonly policy?: Store<S>["policy"] }): readonly string[] {
   return rolesListFindings(roles, declaredRolesOf({ policy: store.policy }), "The view", "roles").map((finding) => `${finding.message} ${finding.fix}`);
 }
 
@@ -396,7 +396,7 @@ export interface FrameViewManifest {
  * not a name, a kind or an edge the app does not declare, a place said
  * wrongly. Empty when it is sound. A host keeps none that says anything here.
  */
-export function checkFrameView<S extends AnySchema>(manifest: FrameViewManifest, store: Pick<Store<S>, "schema" | "policy">): readonly string[] {
+export function checkFrameView<S extends AnySchema>(manifest: FrameViewManifest, store: Pick<Store<S>, "schema"> & { readonly policy?: Store<S>["policy"] }): readonly string[] {
   const findings: string[] = [];
   const kinds = new Set<string>(store.schema.kinds as readonly string[]);
   const edges = new Set<string>(store.schema.edgeKinds);

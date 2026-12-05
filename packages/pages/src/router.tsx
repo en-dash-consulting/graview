@@ -1,7 +1,7 @@
 import { numberAsRead, pluralLabel, type AnySchema, type Principal, type Store } from "@graview/core";
 import { askerOfReader, readsSharedTalk, talkSeenOf } from "./asker-of-reader.js";
 import { BrowserRouter, HashRouter, Link, MemoryRouter, Navigate, Route, Routes } from "react-router";
-import { HOME_SLUG, openingOf, OVERVIEW_PATH, OVERVIEW_SLUG, sayIn, viewsSeenBy } from "@graview/core";
+import { HOME_SLUG, openingOf, OVERVIEW_PATH, OVERVIEW_SLUG, roleSeatKey, sayIn, viewsSeenBy } from "@graview/core";
 import { narrowedPath } from "@graview/core/navigate";
 import { revealSection } from "./section.js";
 import { pluralSlug } from "./registry.js";
@@ -906,12 +906,17 @@ export function PagesAppWithoutAi<S extends AnySchema>({
    * or Find, and an address that names one lands as if there were none.
    */
   const handedViews = given.views;
+  const seatDrawn = useRef(seat);
+  seatDrawn.current = seat;
+  const drawnAs = roleSeatKey(seat);
   const seenViews = useMemo(() => {
     if (!handedViews) return undefined;
-    const seen = viewsSeenBy(handedViews, seat) as typeof handedViews;
+    const seen = viewsSeenBy(handedViews, seatDrawn.current) as typeof handedViews;
     if (seen !== handedViews && hasLanded(handedViews)) markLanded(seen);
     return seen;
-  }, [handedViews, seat]);
+    // By what the seat is drawn by, not the object: a host handing an equal seat anew draws the same registry.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [handedViews, drawnAs]);
   const context = viewed === given.store && seenViews === handedViews ? given : { ...given, store: viewed, ...(seenViews ? { views: seenViews } : {}) };
   useTheWatchKnowsWhatIsUnseen(given.store, given.principal);
   /*

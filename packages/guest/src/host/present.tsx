@@ -44,7 +44,7 @@ const BEFORE = new Set(["ArrowLeft", "ArrowUp", "PageUp"]);
 function typing(event: KeyboardEvent): boolean {
   const at = event.composedPath()[0];
   if (!(at instanceof Element)) return false;
-  return at.matches("input, textarea, select, [contenteditable=''], [contenteditable='true']");
+  return at.matches("input, textarea, select") || (at instanceof HTMLElement && at.isContentEditable);
 }
 
 /** The view's own region and its slides, read where the host drew them. */
@@ -87,6 +87,9 @@ export function Presenting({ title, children }: { readonly title: string; readon
     const has = shadow.adoptedStyleSheets.includes(one);
     if (on && !has) shadow.adoptedStyleSheets = [...shadow.adoptedStyleSheets, one];
     if (!on && has) shadow.adoptedStyleSheets = shadow.adoptedStyleSheets.filter((other) => other !== one);
+    /* The keyboard on something in a slide stepped away from would fall to the page's body: it goes to the deck. */
+    const focused = shadow.activeElement?.closest("[data-slide]");
+    if (on && focused && !focused.hasAttribute("data-graview-slide-on")) element.focus({ preventScroll: true });
   }, [on, at, count]);
 
   useLayoutEffect(() => {
@@ -114,8 +117,8 @@ export function Presenting({ title, children }: { readonly title: string; readon
     }
   }, [on]);
 
-  /* The slides as the view draws them, followed as it draws again. */
-  useEffect(() => {
+  /* The slides as the view draws them, followed as it draws again: marked before the page is painted, so no slide but one is ever seen. */
+  useLayoutEffect(() => {
     const element = dialog.current;
     if (!element) return;
     mark();

@@ -30,7 +30,6 @@ Every view comes with a manifest the host enforces:
 - `acts` lists the acts it may ask for, by name. An entry with `as` and `constants` is another name for the same act with arguments the view cannot change.
 - A view of one record (`cardinality: "one"`) is drawn above the kind's page blocks and the record's own fields, which stay editable. `replaces: "page"` draws it alone, and the page blocks never (`graview-view-specs`). On a view of many, it is its kind's list page (`/<plural>`).
 - `gestures: true` hears wheels, drags, pinches (below). `bleed: true` takes a phone's edges, `"full"` a desk's; `create: false` drops a place's add forms.
-- `roles: ["coach", "visitor"]` draws it for those roles alone, told to nobody else; `present: true` opens a place full screen, a `data-slide` at a time: arrows and Page Up/Down step, Escape leaves.
 - `pictures: true` hands each picture on a record with an address the host made from its bytes, never its path, lets the view place a record's video and open the host's full-screen viewer (`graview-view-drawing`). They share 12 MB: name the kinds it draws, `["circuit"]`, or fields, `{ circuit: "photo" }`; `thumb`, narrower than `width`, a second size.
 
 A manifest that names a kind, an edge or an act the app does not declare is refused before the view starts.

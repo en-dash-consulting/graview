@@ -30,6 +30,7 @@ import { placesOf } from "../app-places.js";
 import type { GraviewApp } from "../app.js";
 import { compileDocumentWithoutCheck } from "./compile.js";
 import { viewsPolicyBreaks, type ViewPolicyLoss } from "../revisions/policy-views.js";
+import { declaredRolesOf, rolesListFindings } from "../views/seen-by-role.js";
 import { WORKFLOW_JUDGING } from "../workflows/judging.js";
 import { aliasWord, documentAliasFindings } from "../alias-findings.js";
 import { humanizeField, withArticle } from "../schema/define-node.js";
@@ -350,6 +351,8 @@ function buildShapes(): Record<EditOp, z.ZodMiniType> {
         options: z.optional(z.record(z.string(), z.unknown())),
         // False: the place's page leaves off the forms that begin its kind.
         create: z.optional(z.boolean()),
+        // The roles drawn the place, "visitor" among them; everybody where unsaid.
+        roles: z.optional(z.array(z.string().check(z.minLength(1), z.maxLength(60))).check(z.minLength(1), z.maxLength(20))),
         at: z.optional(z.int().check(z.gte(0))),
         replace: z.optional(lensTitle),
       }),
@@ -1688,7 +1691,13 @@ class Editor {
       }
     }
     // A lens drawn anew in another's place stays off the lists if that one was.
-    const lens: Doc = { name, title: e.title, ...(e.on !== undefined ? { on: e.on } : {}), ...(e.bindings !== undefined ? { bindings: e.bindings } : {}), ...(e.options !== undefined ? { options: e.options } : {}), ...(was?.["hidden"] === true ? { hidden: true } : {}), ...(was?.["export"] === false ? { export: false } : {}), ...(e.create === false ? { create: false } : {}) };
+    const lens: Doc = { name, title: e.title, ...(e.on !== undefined ? { on: e.on } : {}), ...(e.bindings !== undefined ? { bindings: e.bindings } : {}), ...(e.options !== undefined ? { options: e.options } : {}), ...(was?.["hidden"] === true ? { hidden: true } : {}), ...(was?.["export"] === false ? { export: false } : {}), ...(e.create === false ? { create: false } : {}), ...(Array.isArray(e.roles) ? { roles: e.roles } : Array.isArray(was?.["roles"]) ? { roles: was!["roles"] } : {}) };
+    // Drawn only for roles the app declares (Graview HQ feature:f-places-and-views-by-role): one nobody holds hides the place from everybody.
+    if (Array.isArray(e.roles)) {
+      const declared = declaredRolesOf({ policy: { grants: [], ...(this.doc.policy as object | undefined), ...(Array.isArray(this.doc.roles) ? { roles: this.doc.roles as string[] } : {}) } as never, forms: this.doc.forms as never });
+      const refused = rolesListFindings(e.roles, declared, `"${e.title}"`, "roles")[0];
+      if (refused) return this.failAs(refused.code, i, "roles", refused.message, refused.fix);
+    }
     // A title is an address: one lens a title on a kind.
     const clash = lenses.findIndex((other, index) => index !== at && isObject(other) && typeof other["title"] === "string" && placeSlug(other["title"]) === placeSlug(e.title) && (e.on === undefined || other["on"] === undefined || other["on"] === e.on));
     if (clash >= 0) return this.titleTaken(i, lenses[clash]!);
@@ -4218,7 +4227,7 @@ export function editDocument(document: GraviewDocument, edits: readonly unknown[
    * act it calls or a kind it reads for a role it is drawn for, said in the
    * preview rather than found when the view is drawn again.
    */
-  if (editor.lastPolicyEdit >= 0) {
+  if (editor.lastPolicyEdit >= 0 && views.length > 0) {
     const before = compileDocumentWithoutCheck(current);
     const after = compileDocumentWithoutCheck(editor.doc as GraviewDocument);
     if (before.ok && after.ok) {

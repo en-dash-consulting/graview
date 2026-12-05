@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createViewRegistry, seesByRole, Store, viewsSeenBy, type AnySchema, type GraviewApp, type HostView, type Principal } from "../../src/index.js";
 import { checkApp, compileDocument } from "../../src/check.js";
+import { editDocument } from "../../src/document/index.js";
 import { placesOf } from "../../src/seat.js";
 import { describePlace } from "../../src/describe.js";
 
@@ -153,5 +154,20 @@ describe("graview check and the roles a place is said for", () => {
   it("refuses a host's view naming a role the app does not declare", () => {
     const found = checkApp(app as never, { views: [{ name: "plan", title: "The plan", attach: "task", cardinality: "many", roles: ["client"] }] } as never).findings.filter((one) => one.code === "place-role-undeclared");
     expect(found.map((one) => one.where)).toEqual(["views.plan.roles"]);
+  });
+});
+
+describe("a lens added by an edit, said for roles", () => {
+  const lens = { op: "add-lens", title: "The plan", lens: "blocks", on: "task", options: { blocks: [{ headline: "Plan" }] } };
+
+  it("keeps the roles it is said for", () => {
+    const edited = editDocument(tasks, [{ ...lens, roles: ["owner", "visitor"] }]);
+    expect(edited.ok && (edited.document.lenses as { title?: string; roles?: unknown }[]).find((one) => one.title === "The plan")?.roles).toEqual(["owner", "visitor"]);
+  });
+
+  it("refuses a role the app does not declare", () => {
+    const edited = editDocument(tasks, [{ ...lens, roles: ["client"] }]);
+    expect(edited.ok).toBe(false);
+    expect(!edited.ok && edited.findings[0]?.code).toBe("place-role-undeclared");
   });
 });

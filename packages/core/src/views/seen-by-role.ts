@@ -33,6 +33,16 @@ export function seesByRole(roles: readonly string[] | undefined, principal: Prin
   return roles.includes(VISITOR_SEAT) && isVisitorSeat(principal);
 }
 
+/**
+ * What a seat is drawn by, said once: what `seesByRole` reads of it, so a host that hands an equal seat as a new
+ * object each time is drawn the same registry, never one made again (and every view on it drawn afresh).
+ */
+export function roleSeatKey(principal: Principal | undefined): string {
+  if (!principal) return "";
+  const acting = actingAs(principal);
+  return JSON.stringify([isSystem(principal), isVisitorSeat(principal), [...(acting.roles ?? [])].sort()]);
+}
+
 const fallbacks = (fidelity: Fidelity): readonly Fidelity[] => [fidelity, ...FIDELITIES.filter((one) => one !== fidelity)];
 
 /**

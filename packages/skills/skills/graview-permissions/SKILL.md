@@ -109,7 +109,7 @@ yesterday and now the button is gone.
    the way grants keep acts. It is a job of its own: the `graview-sight`
    skill. A place or a view says `roles` to be drawn for those alone. An
    edit to grants or sights handed the host's views names each view that
-   loses an act or a kind; `graview check` says `view-act-refused`.
+   loses an act or a kind, and the checker handed them names a view the policy refuses.
 
 9. **Say which kind is the people.** `people: true` on one kind (a
    document's `"people": true`; the installation's `user` says it): a

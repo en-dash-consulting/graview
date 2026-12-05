@@ -21,7 +21,7 @@ import type {
   ViewRegistry,
 } from "@graview/core";
 import type { DisplayOptionsHost } from "@graview/core";
-import { memorySubscriptions, openingOf, sayIn, tellTheWatchWhatIsUnseen, viewsSeenBy, type DismissalStore, type Place, type KeptViews, type PagesArrangement, type SubscriptionStore } from "@graview/core";
+import { memorySubscriptions, openingOf, sayIn, tellTheWatchWhatIsUnseen, roleSeatKey, viewsSeenBy, type DismissalStore, type Place, type KeptViews, type PagesArrangement, type SubscriptionStore } from "@graview/core";
 import { NO_AI, type AffordanceProvider, type HostAi } from "@graview/tools/frame";
 import { honorSetting, loadSetting, rememberSetting, type ReaderMemory } from "./settings.js";
 import { createSeatTalk, type ComposeChangeHost, type DraftChangeHost, type KeepLensHost, type ProposeChangeHost, type SeatTalk } from "./seat-talk.js";
@@ -938,11 +938,16 @@ export function GraviewProvider<S extends AnySchema>({
    * the registry every surface under this provider reads, so none of them
    * draws, lists or names one. Where nothing says roles, it is the registry.
    */
+  const seatDrawn = useRef(seatNow);
+  seatDrawn.current = seatNow;
+  const drawnAs = roleSeatKey(seatNow);
   const views = useMemo(() => {
-    const seen = viewsSeenBy(handedViews, seatNow);
+    const seen = viewsSeenBy(handedViews, seatDrawn.current);
     if (seen !== handedViews && hasLanded(handedViews)) markLanded(seen);
     return seen;
-  }, [handedViews, seatNow]);
+    // By what the seat is drawn by, not the object: a host handing an equal seat anew draws the same registry.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [handedViews, drawnAs]);
   /*
    * THE MOMENT DRAWN (Roadmap f-playback): now, or the app as it stood at
    * a moment somebody asked to see — the one store every surface reads, so

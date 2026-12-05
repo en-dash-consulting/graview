@@ -2,7 +2,7 @@ import type { ViewProblemSaid } from "./problems.js";
 import type { AnySchema, KindOfSchema, PagesArrangement, Principal, SignIn, Store } from "@graview/core";
 import { DefaultDrawnElsewhere, HomeFallsBack, isDefaultView, markAhead, markPreviews, markViewPlace, markReplacesPage, PageOfItsOwn, useGoTo, useGraviewIfAny, useKeptDrawings, useHostAssets, useHostFiles, useHostReel, useHostViewerState, usePlayback, ViewContentHeight, type GoTo, type KeptDrawing, type ReactViewRegistry, type ViewComponent, type ViewProps } from "@graview/react/provider";
 import { setViewPlace } from "@graview/react/drawing";
-import { lazy, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type ContextType, type ReactNode } from "react";
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type ContextType, type ReactNode } from "react";
 import type { EmbedHost } from "./embeds.js";
 import type { GuestPlace } from "../protocol.js";
 import type { WorkerViewManifest } from "./manifest.js";
@@ -10,11 +10,9 @@ import type { GuestViewInput } from "./session.js";
 import type { GuestBrand } from "./theme.js";
 import { untilItArrives, viewPressing, workerChunk } from "./arrive.js";
 import type { WorkerView, WorkerViewFailure, WorkerViewLimits } from "./view.js";
-import { retryingImport } from "@graview/core/retry";
 import { codeOf, type WorkerViewCode, type WorkerViewLoad } from "./code-of.js";
-/* A deck's full screen, fetched where a view says `present: true` (Graview HQ feature:f-places-and-views-by-role): no other page carries it. */
-const presentChunk = /* @__PURE__ */ retryingImport(() => import("./present.js"));
-const Presenting = /* @__PURE__ */ lazy(() => presentChunk().then((module) => ({ default: module.Presenting })));
+import { Presenting } from "./present.js";
+
 
 /** A worker view as an app registers it: its manifest, its code, and how far it may go. */
 export interface WorkerViewDefinition {
@@ -439,11 +437,7 @@ export function workerView(definition: WorkerViewDefinition, options: { readonly
     );
     /* A deck (`present: true`) on its own place opens full screen, a slide at a time (Graview HQ feature:f-places-and-views-by-role). */
     if (definition.manifest.present === true && !definition.draft && page !== null && props.mode === "fullscreen" && props.fidelity === "full" && props.cardinality === "many")
-      return (
-        <Suspense fallback={null}>
-          <Presenting title={definition.manifest.title ?? definition.manifest.name}>{mount}</Presenting>
-        </Suspense>
-      );
+      return <Presenting title={definition.manifest.title ?? definition.manifest.name}>{mount}</Presenting>;
     if (!Beside) return mount;
     return (
       <div data-worker-view-beside={definition.manifest.name} style={{ display: "grid", gap: 12, minWidth: 0 }}>

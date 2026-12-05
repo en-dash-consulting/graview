@@ -8,8 +8,9 @@
  * views: "The deck", three slides marked `data-slide`, whose manifest says
  * `present: true`; and "The plan", whose manifest says `roles: ["owner"]`.
  * The deck's place opens full screen over the bar and the place's chrome,
- * one slide at a time, stepped with the arrow keys and Page Up and Down,
- * and Escape leaves it with the keyboard on Present, never on the body.
+ * one slide at a time, stepped with the arrow keys and Page Up and Down —
+ * from a link in a slide too, the keyboard going to the deck — and Escape
+ * leaves it with the keyboard on Present, never on the body.
  * The owner is drawn the plan and offered it; a viewer is neither, and its
  * address draws them no plan.
  *
@@ -54,7 +55,7 @@ const DECK_SOURCE = `graview.style(\`
 graview.onProps((props) => {
   const tasks = props.nodes.filter((node) => node.kind === "task");
   graview.render(graview.html\`<div class="dk">
-    <section class="dk-slide" data-slide data-key="s1"><h2>Where we are</h2><p>\${tasks.length} tasks in all.</p></section>
+    <section class="dk-slide" data-slide data-key="s1"><h2>Where we are</h2><p>\${tasks.length} tasks in all.</p><p><a data-record="t1">The brief</a></p></section>
     <section class="dk-slide" data-slide data-key="s2"><h2>Doing</h2><p>\${tasks.filter((task) => task.status === "doing").map((task) => task.label).join(", ")}</p></section>
     <section class="dk-slide" data-slide data-key="s3"><h2>Next</h2><p>The brief, then the hall.</p></section>
   </div>\`);
@@ -201,6 +202,14 @@ try {
     await page.waitForFunction(() => document.querySelector('[data-testid="present-count"]')?.textContent === "1 / 3", null, { timeout: 10_000 });
     const opened = await deck(page);
     await shot(page, "present-open");
+    // The keyboard on a link in the slide, then a step away from it: it goes to the deck, never to the body.
+    await page.keyboard.press("Tab");
+    const tabbed = await deck(page);
+    await page.keyboard.press("ArrowRight");
+    await page.waitForTimeout(60);
+    const steppedFromALink = await deck(page);
+    await page.keyboard.press("Home");
+    await page.waitForTimeout(60);
     const steps = [];
     for (const key of ["ArrowRight", "ArrowDown", "PageDown", "ArrowLeft", "PageUp", "ArrowUp", "End", "Home"]) {
       await page.keyboard.press(key);
@@ -231,6 +240,8 @@ try {
     const stepped = expected.every(([key, heading], index) => steps[index]?.key === key && steps[index]?.heading === heading && steps[index]?.shownCount === 1 && steps[index]?.keyboard !== "body");
     report.checks.aViewPresentsFullScreenAndStepsWithTheKeys = {
       opened,
+      tabbed: { keyboard: tabbed.keyboard },
+      steppedFromALink: { heading: steppedFromALink.heading, keyboard: steppedFromALink.keyboard },
       steps,
       left,
       again: { open: again.open, keyboard: again.keyboard, heading: again.heading },
@@ -245,6 +256,10 @@ try {
         opened.shown.join() === "true,false,false" &&
         opened.heading === "Where we are" &&
         opened.keyboard === "deck" &&
+        tabbed.keyboard !== "deck" &&
+        tabbed.keyboard !== "body" &&
+        steppedFromALink.heading === "Doing" &&
+        steppedFromALink.keyboard === "deck" &&
         stepped &&
         !left.open &&
         left.keyboard === "present-again" &&
