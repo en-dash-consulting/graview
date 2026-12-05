@@ -1,6 +1,8 @@
 schema: "rex/v2"
 items:
   "13631d51-ecd2-4588-b62a-477c05b9da4e":
-    status: "in_progress"
+    status: "completed"
     startedAt: "2026-12-05T04:44:04.000Z"
-    lastModified: "2026-12-05T04:44:04.000Z"
+    completedAt: "2026-12-05T07:09:17.000Z"
+    lastModified: "2026-12-05T07:09:17.000Z"
+    resolutionDetail: "Shipped in 0.2.29: owner: \"bound\" on a sight keeps a kind's records from the owner and an agent acting for them; graview check says for each sight whether the owner is bound (#803, batch #804)."

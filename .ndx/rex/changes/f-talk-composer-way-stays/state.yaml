@@ -1,6 +1,8 @@
 schema: "rex/v2"
 items:
   "16e1428a-bdfb-445b-a676-074d2bbbcde7":
-    status: "in_progress"
+    status: "completed"
     startedAt: "2026-12-04T19:40:00.000Z"
-    lastModified: "2026-12-05T04:24:42.000Z"
+    completedAt: "2026-12-05T07:09:17.000Z"
+    lastModified: "2026-12-05T07:09:17.000Z"
+    resolutionDetail: "Shipped in 0.2.29: Talk's composer keeps the way the person pressed; a guess only offers one quiet line one tap takes (#801, batch #804)."
