@@ -12,6 +12,7 @@ import { analyzeExpr } from "./expr/analyze.js";
 import { GRAPH_FACTS, type KindShape } from "./expr/evaluate.js";
 import { ExprSyntaxError, parseExpr, type Expr } from "./expr/parse.js";
 import { error, hasErrors, warning, type Finding } from "./findings.js";
+import { asNameTable } from "../own.js";
 import {
   DocumentSpec,
   FieldSpec,
@@ -110,6 +111,27 @@ export interface CompileOptions {
 const BUILTIN_REFS = new Set(["subject", "now", "today", "me"]);
 
 /** Parse and validate without compiling — the document's own sentences, before the framework's. */
+/** The one name no kind, field, role, place or anything else in a document may have: an object cannot hold it as a key like any other. */
+export const PROTO_NAME = "__proto__";
+
+/** Every place a document names `__proto__`, as a key or as a name in a list, each a finding that says so. */
+function protoNames(raw: unknown): Finding[] {
+  const out: Finding[] = [];
+  const walk = (value: unknown, path: readonly string[], depth: number): void => {
+    if (depth > 64 || out.length >= 20) return;
+    if (value === PROTO_NAME) out.push(error("proto-name", path.join("."), `"${PROTO_NAME}" cannot be a name: no kind, field, role or place may be called that`, "choose another name"));
+    else if (Array.isArray(value)) value.forEach((one, at) => walk(one, [...path, String(at)], depth + 1));
+    else if (value !== null && typeof value === "object") {
+      for (const key of Object.keys(value)) {
+        if (key === PROTO_NAME) out.push(error("proto-name", [...path, key].join("."), `"${PROTO_NAME}" cannot be a name: no kind, field, role or place may be called that`, "choose another name"));
+        else walk((value as Record<string, unknown>)[key], [...path, key], depth + 1);
+      }
+    }
+  };
+  walk(raw, [], 0);
+  return out;
+}
+
 export function readDocument(raw: unknown): { readonly document?: GraviewDocument; readonly findings: readonly Finding[] } {
   // Measured as it came, text or a value: one sentence for either too large, and no text that size parsed.
   if ((typeof raw === "string" ? raw : JSON.stringify(raw ?? null)).length > MAX_DOCUMENT_BYTES) {
@@ -122,6 +144,9 @@ export function readDocument(raw: unknown): { readonly document?: GraviewDocumen
       return { findings: [error("not-json", "", `this is not JSON: ${(e as Error).message}`)] };
     }
   }
+  // `__proto__` is no name a document may give: read as an object's key it is dropped or made its prototype, never kept.
+  const proto = protoNames(raw);
+  if (proto.length > 0) return { findings: proto };
   // An older format is upgraded before it is read (upgrade.ts); the host records that as a new version.
   try {
     raw = upgradeDocument(raw).document;
@@ -155,8 +180,30 @@ export function readDocument(raw: unknown): { readonly document?: GraviewDocumen
       }),
     };
   }
-  const document = parsed.data;
+  const document = namedByName(parsed.data);
   return { document, findings: validate(document) };
+}
+
+/**
+ * THE DOCUMENT'S TABLES OF NAMES, holding only what it declares: its kinds,
+ * each kind's fields, relations and computed fields, its acts, views, rooms
+ * and lists. A rule or a template that names `constructor` or `toString`
+ * finds what the document declares by that name, or nothing — never what
+ * every object answers to.
+ */
+function namedByName(document: GraviewDocument): GraviewDocument {
+  const bare = <T>(table: T): T => (table && typeof table === "object" && !Array.isArray(table) ? (asNameTable(table as Readonly<Record<string, unknown>>) as T) : table);
+  const kinds = bare(Object.fromEntries(Object.entries(document.kinds).map(([kind, spec]) => [kind, { ...spec, fields: bare(spec.fields), ...(spec.edges ? { edges: bare(spec.edges) } : {}), ...(spec.computed ? { computed: bare(spec.computed) } : {}) }])));
+  const views = document.views ? bare(Object.fromEntries(Object.entries(document.views).map(([kind, slots]) => [kind, bare(slots)]))) : undefined;
+  const pages = document.pages?.lists ? { ...document.pages, lists: bare(document.pages.lists) } : document.pages;
+  return {
+    ...document,
+    kinds,
+    ...(document.acts ? { acts: bare(document.acts) } : {}),
+    ...(views ? { views } : {}),
+    ...(document.rooms ? { rooms: bare(document.rooms) } : {}),
+    ...(pages ? { pages } : {}),
+  } as GraviewDocument;
 }
 
 const asArray = <T>(v: T | readonly T[] | undefined): readonly T[] => [v ?? []].flat() as readonly T[];

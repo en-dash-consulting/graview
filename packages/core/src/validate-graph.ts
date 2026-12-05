@@ -7,6 +7,7 @@ import type { EvaluateOptions, InvariantDefinition } from "./invariants/types.js
 import { humanizeField, labelOf } from "./schema/define-node.js";
 import { keepsLinked, outOfStep } from "./keep-linked.js";
 import type { AnySchema } from "./schema/schema.js";
+import { own } from "./own.js";
 
 /**
  * STORED DATA, CHECKED AGAINST ITS DECLARATION (FR-21).
@@ -98,7 +99,7 @@ function failingFields(schema: AnySchema, node: unknown): string[] | undefined {
 /** The declared field schema, when the kind's fields are an object of them. */
 function fieldSchema(schema: AnySchema, kind: string, field: string): { safeParse(value: unknown): { success: boolean; data?: unknown } } | undefined {
   const shape = (schema.tryDefinition(kind)?.fields as { shape?: Record<string, unknown> } | undefined)?.shape;
-  return shape?.[field] as never;
+  return own(shape, field) as never;
 }
 
 function named(schema: AnySchema, node: AnyGraphNode): string {

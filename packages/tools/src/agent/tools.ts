@@ -1451,7 +1451,8 @@ function withoutSeats<T>(value: T, said?: <N extends object>(node: N) => N): T {
     });
     return (changed ? out : value) as T;
   }
-  if (value === null || typeof value !== "object" || Object.getPrototypeOf(value) !== Object.prototype) return value;
+  // A plain object, or a table keyed by names that holds nothing every object has (`Object.create(null)`): both are walked.
+  if (value === null || typeof value !== "object" || ![Object.prototype, null].includes(Object.getPrototypeOf(value))) return value;
   // Who made or touched a record, as a model is told it: the person, never the account.
   if (said && (Object.hasOwn(value, "createdBy") || Object.hasOwn(value, "updatedBy"))) value = said(value as object) as T;
   let out: Record<string, unknown> | undefined;

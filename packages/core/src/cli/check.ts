@@ -63,6 +63,7 @@ import {
 } from "./check/index.js";
 import type { CheckContext, Finding } from "./check/context.js";
 import { checkContextOf } from "./check/context-of.js";
+import { checkProtoNames } from "./check/proto-names.js";
 
 export type { Finding, Severity } from "./check/context.js";
 
@@ -125,6 +126,8 @@ export function checkApp<S extends AnySchema>(given: GraviewApp<S>, options: Che
   const add = (f: Finding) => findings.push(f);
   const ctx: CheckContext<S> = { ...checkContextOf(app, add, options.views), ...(options.held ? { held: options.held } : {}) };
 
+  // A name no object can hold as a key, before anything is looked up by one.
+  checkProtoNames(ctx);
   // The address the app claims first (FR-243): who the app says it is, before what it holds.
   checkAddress(ctx);
   checkRoutes(ctx);

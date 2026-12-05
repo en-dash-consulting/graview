@@ -1,6 +1,7 @@
 import type { z } from "zod";
 import { dayZoneFor, isoToday, numberAsRead, wallIn } from "../days.js";
 import { capitalize, nameInPassing } from "../capital.js";
+import { asNameTable } from "../own.js";
 import { humanizeField, humanizeValue } from "./humanize.js";
 import type { FileValue } from "./files.js";
 import type { LinkedRecordRef, LinkedRelation } from "./linked.js";
@@ -22,11 +23,19 @@ export function defineNode<
   F extends z.ZodObject<z.ZodRawShape>,
   const E extends EdgeMap = EmptyEdgeMap,
 >(kind: K, spec: NodeDefinitionSpec<F, E>): NodeDefinition<K, F, E> {
+  // Its tables are looked up by a field's or a relation's name, so none answers to a member every object has.
+  const display = spec.display as { readonly labels?: Readonly<Record<string, string>>; readonly format?: Readonly<Record<string, unknown>> } | undefined;
   return {
     ...spec,
     kind,
-    edges: (spec.edges ?? ({} as E)) as E,
-  };
+    edges: asNameTable((spec.edges ?? {}) as Readonly<Record<string, unknown>>) as E,
+    ...(spec.computed ? { computed: asNameTable(spec.computed) } : {}),
+    ...(spec.fieldAliases ? { fieldAliases: asNameTable(spec.fieldAliases) } : {}),
+    ...(spec.fieldRoles ? { fieldRoles: asNameTable(spec.fieldRoles as Readonly<Record<string, string>>) } : {}),
+    ...(spec.fixed ? { fixed: asNameTable(spec.fixed) } : {}),
+    ...(spec.defaults ? { defaults: asNameTable(spec.defaults) } : {}),
+    ...(display ? { display: { ...display, ...(display.labels ? { labels: asNameTable(display.labels) } : {}), ...(display.format ? { format: asNameTable(display.format) } : {}) } } : {}),
+  } as NodeDefinition<K, F, E>;
 }
 
 /**

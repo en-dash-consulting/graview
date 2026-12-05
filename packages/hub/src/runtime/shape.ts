@@ -103,6 +103,15 @@ const MOST_ACTS = 120;
 
 const SYSTEM: Principal = { kind: "system", id: "route" };
 
+/**
+ * What a table keyed by a kind or a role holds under that name, and only
+ * under it: a kind named `constructor` is a name like any other, never what
+ * every object answers to.
+ */
+export function own<T>(table: Readonly<Record<string, T>> | undefined, name: string): T | undefined {
+  return table !== undefined && Object.hasOwn(table, name) ? table[name] : undefined;
+}
+
 /** The app's store with no records: what its declaration alone says about a seat. */
 const empty = new WeakMap<object, Store<AnySchema>>();
 export function declarationStore(app: GraviewApp): Store<AnySchema> {
@@ -160,7 +169,7 @@ function kindShape(app: GraviewApp, kind: string): KindShape {
     if (arg.type === "date") dates.push(key);
     fields.push({
       key,
-      reading: definition?.display?.labels?.[key] ?? humanizeField(key),
+      reading: own(definition?.display?.labels, key) ?? humanizeField(key),
       type: arg.type,
       ...(arg.type === "choice" ? { choices: [...arg.options] } : {}),
       searchable: searchable.has(key),
@@ -179,7 +188,7 @@ function roleSight(app: GraviewApp, principal: Principal): RoleSight {
   const kept = store.kindsKeptFrom(principal);
   const kinds = ([...app.schema.kinds] as string[]).filter((kind) => !kept.has(kind));
   const sights = app.policy?.sees ?? [];
-  const hidden: Record<string, string[]> = {};
+  const hidden: Record<string, string[]> = Object.create(null) as Record<string, string[]>;
   if (sights.length > 0) {
     const roles = principal.roles ?? [];
     for (const kind of kinds) {
@@ -267,28 +276,28 @@ export function shapeRead(text: string): AppShape | null {
 /** What a principal sees of a declaration, from the shape's own table: the roles it holds add up, and an agent sees what both it and its person may. */
 function sightFor(sights: ShapeSights, principal: Principal): RoleSight {
   // A role the table does not know (a host's own, or none the declaration names) grants nothing beyond what every seat is granted.
-  const own = (principal.roles ?? []).map((role) => (Object.hasOwn(sights.roles, role) ? sights.roles[role]! : sights.none));
+  const held = (principal.roles ?? []).map((role) => own(sights.roles, role) ?? sights.none);
   const mine: RoleSight =
-    own.length === 0
+    held.length === 0
       ? sights.none
       : {
-          kinds: [...new Set(own.flatMap((one) => one.kinds))],
+          kinds: [...new Set(held.flatMap((one) => one.kinds))],
           // A field is kept from a seat only when every role of it that sees the kind is kept from it.
           hidden: Object.fromEntries(
-            [...new Set(own.flatMap((one) => one.kinds))].flatMap((kind) => {
-              const seeing = own.filter((one) => one.kinds.includes(kind));
-              const kept = (seeing[0]?.hidden[kind] ?? []).filter((field) => seeing.every((one) => (one.hidden[kind] ?? []).includes(field)));
+            [...new Set(held.flatMap((one) => one.kinds))].flatMap((kind) => {
+              const seeing = held.filter((one) => one.kinds.includes(kind));
+              const kept = (seeing[0] ? (own(seeing[0].hidden, kind) ?? []) : []).filter((field) => seeing.every((one) => (own(one.hidden, kind) ?? []).includes(field)));
               return kept.length > 0 ? [[kind, kept]] : [];
             }),
           ),
-          acts: [...new Set(own.flatMap((one) => one.acts))],
+          acts: [...new Set(held.flatMap((one) => one.acts))],
         };
   if (!principal.onBehalfOf) return mine;
   const theirs = sightFor(sights, principal.onBehalfOf);
   const kinds = mine.kinds.filter((kind) => theirs.kinds.includes(kind));
   return {
     kinds,
-    hidden: Object.fromEntries(kinds.map((kind) => [kind, [...new Set([...(mine.hidden[kind] ?? []), ...(theirs.hidden[kind] ?? [])])]])),
+    hidden: Object.fromEntries(kinds.map((kind) => [kind, [...new Set([...(own(mine.hidden, kind) ?? []), ...(own(theirs.hidden, kind) ?? [])])]])),
     acts: mine.acts.filter((act) => theirs.acts.includes(act)),
   };
 }
@@ -306,7 +315,7 @@ export function shapeSeenBy(shape: AppShape, principal: Principal): Omit<AppShap
   const seen = sightFor(sights, principal);
   const kinds = new Set(seen.kinds);
   const acts = new Set(seen.acts);
-  const hides = (kind: string, field: string) => (seen.hidden[kind] ?? []).includes(field);
+  const hides = (kind: string, field: string) => (own(seen.hidden, kind) ?? []).includes(field);
   return {
     ...rest,
     kinds: rest.kinds
