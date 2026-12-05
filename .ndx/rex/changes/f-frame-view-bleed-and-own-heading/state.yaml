@@ -1,6 +1,8 @@
 schema: "rex/v2"
 items:
   "226b09cd-0f41-4d3f-a8ce-31ee131eca46":
-    status: "in_progress"
+    status: "completed"
     startedAt: "2026-12-05T04:37:28.000Z"
-    lastModified: "2026-12-05T04:37:28.000Z"
+    completedAt: "2026-12-05T07:09:17.000Z"
+    lastModified: "2026-12-05T07:09:17.000Z"
+    resolutionDetail: "Shipped in 0.2.29: a frame view may bleed to the window, draw its own heading, leave off the add form (create: false) and be the home's body (#802, batch #804)."
