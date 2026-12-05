@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-01T09:46:08.354Z",
+  "at": "2026-12-05T04:36:41.060Z",
   "engine": "chromium",
   "checks": {
     "twoSeatsSeeEachOtherLive": {
@@ -50,7 +50,7 @@
     "unreadCounts": {
       "bell": "Inbox — 1 needs you: 1 rule broken",
       "listed": [
-        "1 new in Household, unreadSam: Bins go out tonight.Dec 1, 9:46 AM"
+        "2 new in Household, unreadSam: And the recycling.Dec 4, 11:36 PM"
       ],
       "afterReading": [],
       "ok": true
@@ -58,7 +58,7 @@
     "aMentionReachesTheirNotices": {
       "bell": "Inbox — 2 need you: 1 rule broken",
       "listed": [
-        "Sam mentioned you in Household, unreadSam: @Nora can you take the van back on Monday?Dec 1, 9:46 AM"
+        "Sam mentioned you in Household, unreadSam: @Nora can you take the van back on Monday?Dec 4, 11:36 PM"
       ],
       "shownAsMention": [
         "@Nora:user-nora"
@@ -72,14 +72,14 @@
         {
           "key": "household",
           "unread": "1",
-          "at": "2026-12-01T09:46:28.746Z",
-          "text": "SHouseholdSam: @Nora can you take the van back on Monday?9:46 AM1 new · mentions you"
+          "at": "2026-12-05T04:36:58.361Z",
+          "text": "SHouseholdSam: @Nora can you take the van back on Monday?11:36 PM1 new · mentions you"
         },
         {
           "key": "task-talk@t-book",
           "unread": null,
-          "at": "2026-12-01T09:46:20.938Z",
-          "text": "NBook the vanComments · You: Then Saturday it is.9:46 AM"
+          "at": "2026-12-05T04:36:52.014Z",
+          "text": "NBook the vanComments · You: Then Saturday it is.11:36 PM"
         }
       ],
       "newestFirst": true,
@@ -91,14 +91,14 @@
         "count": "3",
         "label": "3 messages about Book the van: read them",
         "box": {
-          "x": 220.875,
-          "y": 425.09375,
-          "width": 34,
+          "x": 221.125,
+          "y": 425.6875,
+          "width": 34.484375,
           "height": 24,
-          "top": 425.09375,
-          "right": 254.875,
-          "bottom": 449.09375,
-          "left": 220.875
+          "top": 425.6875,
+          "right": 255.609375,
+          "bottom": 449.6875,
+          "left": 221.125
         }
       },
       "onItsBuilding": true,
@@ -308,9 +308,9 @@
     },
     "theMessageMenuIsQuietUntilAsked": {
       "quietly": {
-        "id": "message:household-1ede35d8ef",
+        "id": "message:household-b0c0e9c941",
         "tools": "0",
-        "says": "9:46 AM\n\nI'll take them.",
+        "says": "11:37 PM\n\nI'll take them.",
         "menus": 0,
         "wordsOnButtons": 0
       },
@@ -455,9 +455,9 @@
         "roles": [
           "member"
         ],
-        "version": "0.2.20",
+        "version": "0.2.28",
         "friction": [],
-        "at": "2026-12-01T09:47:06.400Z"
+        "at": "2026-12-05T04:37:30.403Z"
       },
       "reply": true,
       "panel": {
@@ -493,9 +493,9 @@
         "roles": [
           "member"
         ],
-        "version": "0.2.20",
+        "version": "0.2.28",
         "friction": [],
-        "at": "2026-12-01T09:47:09.819Z"
+        "at": "2026-12-05T04:37:33.299Z"
       },
       "reply": true,
       "panel": {
@@ -605,14 +605,14 @@
           "talk-filter-people",
           "talk-filter-requests",
           "talk-filter-about",
-          "talk-way-ai",
           "talk-way-owners",
           "talk-way-people",
           "talk-field"
         ],
-        "grayed": {
-          "ai": true,
-          "why": "Not here: Ask the AI — this app has no AI"
+        "unusable": {
+          "ai": false,
+          "why": false,
+          "said": false
         },
         "closed": {
           "gone": true,
@@ -689,14 +689,14 @@
           "talk-filter-people",
           "talk-filter-requests",
           "talk-filter-about",
-          "talk-way-ai",
           "talk-way-owners",
           "talk-way-people",
           "talk-field"
         ],
-        "grayed": {
-          "ai": true,
-          "why": "Not here: Ask the AI — this app has no AI"
+        "unusable": {
+          "ai": false,
+          "why": false,
+          "said": false
         },
         "closed": {
           "gone": true,
@@ -747,218 +747,90 @@
       },
       "ok": true
     },
-    "theComposerGuessesAndOffersTheOtherIntents": {
+    "theComposerKeepsTheWayAndOffersTheGuess": {
       "desk": {
+        "opened": "people",
         "read": {
           "question": {
-            "ways": {
-              "ai": {
-                "pressed": true,
-                "grayed": false,
-                "label": "Ask the AI"
-              },
-              "owners": {
-                "pressed": false,
-                "grayed": false,
-                "label": "Tell the owners"
-              },
-              "people": {
-                "pressed": false,
-                "grayed": false,
-                "label": "Say it in Household"
-              }
-            },
-            "says": "Reads as a question — the app’s guess. Goes to: Ask the AI."
-          },
-          "report": {
-            "ways": {
-              "ai": {
-                "pressed": false,
-                "grayed": false,
-                "label": "Ask the AI"
-              },
-              "owners": {
-                "pressed": true,
-                "grayed": false,
-                "label": "Tell the owners"
-              },
-              "people": {
-                "pressed": false,
-                "grayed": false,
-                "label": "Say it in Household"
-              }
-            },
-            "says": "Reads as a problem report — the app’s guess. Goes to: Tell the owners."
-          },
-          "talk": {
-            "ways": {
-              "ai": {
-                "pressed": false,
-                "grayed": false,
-                "label": "Ask the AI"
-              },
-              "owners": {
-                "pressed": false,
-                "grayed": false,
-                "label": "Tell the owners"
-              },
-              "people": {
-                "pressed": true,
-                "grayed": false,
-                "label": "Say it in Household"
-              }
-            },
-            "says": "Reads as talk with people — the app’s guess. Goes to: Say it in Household."
-          }
-        },
-        "before": {
-          "ai": {
-            "pressed": true,
-            "grayed": false,
-            "label": "Ask the AI"
-          },
-          "owners": {
-            "pressed": false,
-            "grayed": false,
-            "label": "Tell the owners"
-          },
-          "people": {
-            "pressed": false,
-            "grayed": false,
-            "label": "Say it in Household"
-          }
-        },
-        "switched": {
-          "ways": {
-            "ai": {
-              "pressed": false,
-              "grayed": false,
-              "label": "Ask the AI"
-            },
-            "owners": {
-              "pressed": true,
-              "grayed": false,
-              "label": "Tell the owners"
-            },
-            "people": {
-              "pressed": false,
-              "grayed": false,
-              "label": "Say it in Household"
+            "asTyped": [
+              "people"
+            ],
+            "pressed": "people",
+            "suggested": {
+              "way": "ai",
+              "words": "Sounds like a question. Ask the AI instead?"
             }
           },
-          "says": "Reads as a question. Goes to: Tell the owners.",
+          "report": {
+            "asTyped": [
+              "people"
+            ],
+            "pressed": "people",
+            "suggested": {
+              "way": "owners",
+              "words": "Sounds like a problem report. Send it to the owners instead?"
+            }
+          },
+          "talk": {
+            "asTyped": [
+              "people"
+            ],
+            "pressed": "people",
+            "suggested": null
+          }
+        },
+        "taken": {
+          "pressed": "owners",
+          "suggested": null,
           "focus": "talk-field"
         },
         "sent": {
-          "said": "Sent to the owners as a request. You will hear back here.",
+          "said": "Sent to the owners as a problem report. You will hear back here.",
           "chosen": "owners"
-        }
+        },
+        "reopened": "owners"
       },
       "phone": {
+        "opened": "people",
         "read": {
           "question": {
-            "ways": {
-              "ai": {
-                "pressed": true,
-                "grayed": false,
-                "label": "Ask the AI"
-              },
-              "owners": {
-                "pressed": false,
-                "grayed": false,
-                "label": "Tell the owners"
-              },
-              "people": {
-                "pressed": false,
-                "grayed": false,
-                "label": "Say it in Household"
-              }
-            },
-            "says": "Reads as a question — the app’s guess. Goes to: Ask the AI."
-          },
-          "report": {
-            "ways": {
-              "ai": {
-                "pressed": false,
-                "grayed": false,
-                "label": "Ask the AI"
-              },
-              "owners": {
-                "pressed": true,
-                "grayed": false,
-                "label": "Tell the owners"
-              },
-              "people": {
-                "pressed": false,
-                "grayed": false,
-                "label": "Say it in Household"
-              }
-            },
-            "says": "Reads as a problem report — the app’s guess. Goes to: Tell the owners."
-          },
-          "talk": {
-            "ways": {
-              "ai": {
-                "pressed": false,
-                "grayed": false,
-                "label": "Ask the AI"
-              },
-              "owners": {
-                "pressed": false,
-                "grayed": false,
-                "label": "Tell the owners"
-              },
-              "people": {
-                "pressed": true,
-                "grayed": false,
-                "label": "Say it in Household"
-              }
-            },
-            "says": "Reads as talk with people — the app’s guess. Goes to: Say it in Household."
-          }
-        },
-        "before": {
-          "ai": {
-            "pressed": true,
-            "grayed": false,
-            "label": "Ask the AI"
-          },
-          "owners": {
-            "pressed": false,
-            "grayed": false,
-            "label": "Tell the owners"
-          },
-          "people": {
-            "pressed": false,
-            "grayed": false,
-            "label": "Say it in Household"
-          }
-        },
-        "switched": {
-          "ways": {
-            "ai": {
-              "pressed": false,
-              "grayed": false,
-              "label": "Ask the AI"
-            },
-            "owners": {
-              "pressed": true,
-              "grayed": false,
-              "label": "Tell the owners"
-            },
-            "people": {
-              "pressed": false,
-              "grayed": false,
-              "label": "Say it in Household"
+            "asTyped": [
+              "people"
+            ],
+            "pressed": "people",
+            "suggested": {
+              "way": "ai",
+              "words": "Sounds like a question. Ask the AI instead?"
             }
           },
-          "says": "Reads as a question. Goes to: Tell the owners.",
+          "report": {
+            "asTyped": [
+              "people"
+            ],
+            "pressed": "people",
+            "suggested": {
+              "way": "owners",
+              "words": "Sounds like a problem report. Send it to the owners instead?"
+            }
+          },
+          "talk": {
+            "asTyped": [
+              "people"
+            ],
+            "pressed": "people",
+            "suggested": null
+          }
+        },
+        "taken": {
+          "pressed": "owners",
+          "suggested": null,
           "focus": "talk-field"
         },
         "sent": {
-          "said": "Sent to the owners as a request. You will hear back here.",
+          "said": "Sent to the owners as a problem report. You will hear back here.",
           "chosen": "owners"
-        }
+        },
+        "reopened": "owners"
       },
       "ok": true
     },
@@ -1017,33 +889,33 @@
   "pageErrors": [],
   "passed": true,
   "timing": {
-    "wall": 118,
-    "cpu": 36.2,
+    "wall": 111,
+    "cpu": 80.8,
     "serverStartup": 0,
     "servers": [
       {
         "name": "todo",
-        "port": 5193,
-        "ms": 26,
+        "port": 5803,
+        "ms": 164,
         "borrowed": true
       },
       {
         "name": "gauntlet",
-        "port": 5191,
-        "ms": 28,
+        "port": 5801,
+        "ms": 163,
         "borrowed": true
       }
     ],
-    "beforeFirstBrowser": 462,
+    "beforeFirstBrowser": 644,
     "browsers": 1,
-    "browserLaunch": 47,
-    "fixedWaits": 56150,
-    "fixedWaitCount": 90,
+    "browserLaunch": 112,
+    "fixedWaits": 62150,
+    "fixedWaitCount": 92,
     "fixedWaitSites": [
       {
         "at": "verify-rooms.mjs:142",
-        "ms": 24000,
-        "count": 30
+        "ms": 25600,
+        "count": 32
       },
       {
         "at": "verify-rooms.mjs:172",
@@ -1051,14 +923,24 @@
         "count": 12
       },
       {
+        "at": "verify-rooms.mjs:1034",
+        "ms": 4200,
+        "count": 6
+      },
+      {
         "at": "verify-rooms.mjs:799",
         "ms": 1500,
         "count": 1
       },
       {
-        "at": "verify-rooms.mjs:1126",
+        "at": "verify-rooms.mjs:1149",
         "ms": 1500,
         "count": 1
+      },
+      {
+        "at": "verify-rooms.mjs:1039",
+        "ms": 1400,
+        "count": 2
       },
       {
         "at": "verify-rooms.mjs:180",
@@ -1089,22 +971,11 @@
         "at": "verify-rooms.mjs:897",
         "ms": 1000,
         "count": 2
-      },
-      {
-        "at": "verify-rooms.mjs:1030",
-        "ms": 1000,
-        "count": 2
-      },
-      {
-        "at": "verify-rooms.mjs:1019",
-        "ms": 900,
-        "count": 6
       }
     ],
     "settledWaits": 0,
     "settledWaitCount": 0,
     "settledWaitSites": [],
-    "worker": 0,
-    "look": "second"
+    "worker": 0
   }
 }

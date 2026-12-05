@@ -1,4 +1,4 @@
-import type { IntentGuesser, SupportDeclaration } from "@graview/core";
+import type { IntentGuesser, RequestAction, SupportDeclaration } from "@graview/core";
 import type { HistoryHost } from "@graview/core/history";
 import type { DisplayOptionsHost } from "@graview/core";
 import { freshAddress, sceneTitle, type AnySchema, type Brand, type GraviewApp, type AppVideo, type HostFiles, type ViewerState, type ResolveApp, type LinkedRecords, type Person, type Principal, type Scheme, type Store, type PresenceChannel, type SettingDeclaration, type SignIn, type SubscriptionStore, type DismissalStore, type KeptViews } from "@graview/core";
@@ -257,8 +257,19 @@ export interface PageContext<S extends AnySchema> {
    * later, decline (anything not an intent), throw or not answer in time;
    * the composer shows and sends the app's own guess (`guessIntent`) until
    * it answers, and never waits for it. Unsaid, the app's own guess alone.
+   * It only suggests: the way the composer sends by is the one the person
+   * chose, and a guess that differs is offered in one quiet line.
    */
   readonly intentGuesser?: IntentGuesser;
+  /**
+   * THE HOST'S OWN ACTIONS ON A REQUEST TO THE OWNERS (Graview HQ
+   * feature:f-talk-host-request-actions): `{ id, label, run }` each
+   * (`RequestAction`), drawn beside where a request stands in a room to the
+   * owners, to the app's owners and the host's own seat alone
+   * (`answersRequests`). `run` is handed the request (`RequestAsked`) and
+   * answers `{ said }` or `{ refused }`, said in place. Unsaid, none.
+   */
+  readonly requestActions?: readonly RequestAction[];
   /**
    * WHERE THE READER'S "NOT NOW" IS KEPT, for the provider under the pages when `views` is given: what this person
    * put out of sight in the Suggested tray (`Dismissal`), as `{ list,

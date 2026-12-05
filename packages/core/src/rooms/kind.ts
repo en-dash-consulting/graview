@@ -686,6 +686,18 @@ export function ownerRolesOf(policy: Policy | undefined): readonly string[] | "*
 }
 
 /**
+ * The app's owners as a store's policy says them, where the framework's
+ * rooms were folded in: the framework's own grants set aside, and a policy
+ * of nothing else read as no policy, as `graview:set-request-status` reads
+ * the app's own (`unfoldedApp`).
+ */
+export function ownerRolesOfFolded(policy: Policy | undefined): readonly string[] | "*" {
+  if (!policy) return ownerRolesOf(undefined);
+  const made = policy.grants.every((grant) => FRAMEWORK.has(grant)) && (policy.sees ?? []).every((sight) => FRAMEWORK.has(sight));
+  return ownerRolesOf(made ? undefined : { ...policy, grants: policy.grants.filter((grant) => !FRAMEWORK.has(grant)) });
+}
+
+/**
  * THE SIGHTS OVER THE FRAMEWORK'S ROOMS: a conversation with the AI is its
  * asker's alone; shared, it is seen by the app's editors who joined the app
  * (never a visitor, nor a person on a link who is not a member, whatever

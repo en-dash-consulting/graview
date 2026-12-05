@@ -1,9 +1,9 @@
 import type { GraviewApp } from "../app.js";
 import { labelOf } from "../schema/define-node.js";
 import type { AnySchema } from "../schema/schema.js";
-import { unfoldedApp } from "./kind.js";
-import type { Principal } from "../permissions/types.js";
-import { actingAs, isLinkVisitor, visitorAskerOf } from "../permissions/policy.js";
+import { ownerRolesOfFolded, unfoldedApp } from "./kind.js";
+import type { Policy, Principal } from "../permissions/types.js";
+import { actingAs, isLinkVisitor, isSystem, visitorAskerOf } from "../permissions/policy.js";
 import type { TalkSettings } from "./talk-shape.js";
 import { isFrameworkRoom, MESSAGE_KIND, roomKey, type AppRooms, type MessageRecord, type RoomDeclaration } from "./shape.js";
 
@@ -58,6 +58,25 @@ export const isVisitorPrincipal = (seat: Principal | undefined): boolean =>
 
 /** Whether Talk holds a seat to its visitor limits (`talk.visitors`): a visitor (`isVisitorPrincipal`), or a person on a link who is not a member (`Principal.linkVisitor`). */
 export const talksAsVisitor = (seat: Principal | undefined): boolean => isVisitorPrincipal(seat) || isLinkVisitor(seat);
+
+/**
+ * WHETHER A SEAT ANSWERS THE APP'S REQUESTS: the host's own seat, or one of
+ * the app's owners (`ownerRolesOf`) who joined the app — the seats
+ * `graview:set-request-status` admits. Never a visitor or a person on a
+ * link who is not a member (`talksAsVisitor`), whatever roles they hold,
+ * and never a member who is no owner. Read with the app's policy or the
+ * store's, the framework's own grants set aside. What a host's request
+ * actions (`RequestAction`) are drawn to.
+ */
+export function answersRequests(seat: Principal | undefined, policy: Policy | undefined): boolean {
+  if (seat === undefined) return false;
+  if (isSystem(seat)) return true;
+  if (talksAsVisitor(seat)) return false;
+  const owners = ownerRolesOfFolded(policy);
+  // An agent's roles bounded by the person it acts for, as the act bounds them.
+  const roles = actingAs(seat).roles ?? [];
+  return owners === "*" || owners.some((role) => roles.includes(role));
+}
 
 /**
  * Whether a reader is shown a message of a room to the owners (`to:
