@@ -7,6 +7,7 @@ import { checkApp } from "../../src/cli/check.js";
 import { describeApp } from "../../src/cli/describe.js";
 import { compileDocument } from "../../src/document/compile-checked.js";
 import { editDocument } from "../../src/document/edit.js";
+import { appFrom, serializeCompiled } from "../../src/document/compiled.js";
 import { search } from "../../src/search.js";
 import { seenBy } from "../../src/seen.js";
 
@@ -149,7 +150,16 @@ describe("names like Object members are ordinary names", () => {
       const edited = editDocument(document.document, [edit]);
       expect(edited.ok, edit.op).toBe(false);
     }
+    // After an edit that replaces the document's kinds, as before it.
+    expect(editDocument(document.document, [{ op: "rename-kind", kind: "thing", to: "zz" }, { op: "set-label", kind: "constructor", label: "{name}" }]).ok).toBe(false);
     for (const key of ["label", "size", "card"]) expect(Object.hasOwn(Object, key), key).toBe(false);
+  });
+
+  it("refuses a compiled app whose document is torn, rather than throwing", () => {
+    for (const document of [undefined, "nope", { name: "x" }]) {
+      const read = appFrom({ ...JSON.parse(JSON.stringify(serializeCompiled(compiledBook()))), document });
+      expect(read.ok).toBe(false);
+    }
   });
 
   it("reads __proto__ said as words, in a description or an option, as words", () => {

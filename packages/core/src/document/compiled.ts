@@ -381,7 +381,7 @@ export function appFrom(compiled: unknown, options: AppFromOptions = {}): Compil
   const handed = compiled as unknown as CompiledApp;
   const respelled = respellDocument(handed.document as GraviewDocument | undefined).document;
   // Its tables of names hold only what it declares, as a compile reads them.
-  const document = respelled ? namedByName(respelled as GraviewDocument) : respelled;
+  const document = isRecord(respelled) && isRecord((respelled as { kinds?: unknown }).kinds) ? namedByName(respelled as GraviewDocument) : respelled;
   const plan: CompiledApp = document === handed.document ? handed : { ...handed, document: document as GraviewDocument };
   const whole =
     isRecord(document) &&

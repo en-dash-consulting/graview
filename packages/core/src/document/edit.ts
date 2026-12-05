@@ -29,7 +29,7 @@ import { screenGo, screenPlaceOf, type ScreenPlace } from "../device-screens.js"
 import { placesOf } from "../app-places.js";
 import type { GraviewApp } from "../app.js";
 import { compileDocumentWithoutCheck } from "./compile.js";
-import { namedByName } from "./named.js";
+import { keepNamesByName, namedByName } from "./named.js";
 import { WORKFLOW_JUDGING } from "../workflows/judging.js";
 import { aliasWord, documentAliasFindings } from "../alias-findings.js";
 import { humanizeField, withArticle } from "../schema/define-node.js";
@@ -4163,6 +4163,8 @@ export function editDocument(document: GraviewDocument, edits: readonly unknown[
     if (editor.findings.length > 0) return;
     if (!isObject(raw)) return editor.findings.push(error("edit", `edits.${i}`, 'an edit is an object like {"op": "add-field", "kind": "vendor", "field": "deposit", "type": "number"}'));
     editor.apply(i, raw);
+    // A table this edit made or replaced is read by name too, by the edits after it.
+    keepNamesByName(editor.doc);
   });
   if (editor.findings.length > 0) return { ok: false, findings: editor.findings };
   // A device's screens follow a place renamed, and leave with one taken away (Roadmap f-device-nav-bar).

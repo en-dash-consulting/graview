@@ -22,3 +22,27 @@ export function namedByName(document: GraviewDocument): GraviewDocument {
     ...(pages ? { pages } : {}),
   } as GraviewDocument;
 }
+
+/**
+ * The same, in place, for a document being edited: a table an edit made or
+ * replaced holds only what it declares too, before the next edit reads it.
+ */
+export function keepNamesByName(document: Record<string, unknown>): void {
+  const bare = (table: unknown) => {
+    if (table && typeof table === "object" && !Array.isArray(table) && Object.getPrototypeOf(table) !== null) Object.setPrototypeOf(table, null);
+  };
+  const kinds = document["kinds"] as Record<string, Record<string, unknown> | undefined> | undefined;
+  bare(kinds);
+  for (const spec of Object.values(kinds ?? {})) {
+    if (!spec || typeof spec !== "object") continue;
+    bare(spec["fields"]);
+    bare(spec["edges"]);
+    bare(spec["computed"]);
+  }
+  bare(document["acts"]);
+  const views = document["views"] as Record<string, unknown> | undefined;
+  bare(views);
+  for (const slots of Object.values(views ?? {})) bare(slots);
+  bare(document["rooms"]);
+  bare((document["pages"] as { lists?: unknown } | undefined)?.lists);
+}
