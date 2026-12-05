@@ -29,6 +29,7 @@ import { screenGo, screenPlaceOf, type ScreenPlace } from "../device-screens.js"
 import { placesOf } from "../app-places.js";
 import type { GraviewApp } from "../app.js";
 import { compileDocumentWithoutCheck } from "./compile.js";
+import { namedByName } from "./named.js";
 import { WORKFLOW_JUDGING } from "../workflows/judging.js";
 import { aliasWord, documentAliasFindings } from "../alias-findings.js";
 import { humanizeField, withArticle } from "../schema/define-node.js";
@@ -4156,7 +4157,8 @@ export function editDocument(document: GraviewDocument, edits: readonly unknown[
   if (edits.length > MAX_EDITS) return { ok: false, findings: [error("edit", "edits", `at most ${MAX_EDITS} edits at once`)] };
   // Edited as this build spells it, so what the edit writes says each key's current name (FR-134).
   const current = respellDocument(document).document;
-  const editor = new Editor(clone(current), current, options);
+  // Its tables of names hold only what it declares, as a compile reads them: an edit naming `constructor` finds that kind or none.
+  const editor = new Editor(namedByName(clone(current)), current, options);
   edits.forEach((raw, i) => {
     if (editor.findings.length > 0) return;
     if (!isObject(raw)) return editor.findings.push(error("edit", `edits.${i}`, 'an edit is an object like {"op": "add-field", "kind": "vendor", "field": "deposit", "type": "number"}'));

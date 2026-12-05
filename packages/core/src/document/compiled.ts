@@ -51,6 +51,7 @@ import { markAmount } from "../schema/amount-mark.js";
 import { DATE_VALUE, ISO_DAY, isMoment, isoToday, TIME_OF_DAY } from "../days.js";
 import type { HomeView, ViewSpecsByKind } from "./views.js";
 import type { DerivesDeclaration } from "../keep-linked.js";
+import { namedByName } from "./named.js";
 
 /*
  * A COMPILED APP, HANDED TO THE PAGE (FR-123).
@@ -378,7 +379,9 @@ export function appFrom(compiled: unknown, options: AppFromOptions = {}): Compil
    * read a setting's `honored` under its old name.
    */
   const handed = compiled as unknown as CompiledApp;
-  const document = respellDocument(handed.document as GraviewDocument | undefined).document;
+  const respelled = respellDocument(handed.document as GraviewDocument | undefined).document;
+  // Its tables of names hold only what it declares, as a compile reads them.
+  const document = respelled ? namedByName(respelled as GraviewDocument) : respelled;
   const plan: CompiledApp = document === handed.document ? handed : { ...handed, document: document as GraviewDocument };
   const whole =
     isRecord(document) &&

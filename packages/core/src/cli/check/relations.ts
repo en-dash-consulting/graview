@@ -244,7 +244,7 @@ export function checkActsFromEnds<S extends AnySchema>(ctx: CheckContext<S>, wri
     for (const [role, field] of Object.entries(definition.fieldRoles ?? {})) {
       const shape = definition.fields.shape as Record<string, unknown>;
       if (role === "label" && field === "label") continue;
-      const problem = roleProblem(role, field, definition.kind, field in shape ? ARG_ROLE_TYPES[describeArg(shape[field]).type] : undefined, Object.keys(shape));
+      const problem = roleProblem(role, field, definition.kind, Object.hasOwn(shape, field) ? ARG_ROLE_TYPES[describeArg(shape[field]).type] : undefined, Object.keys(shape));
       if (problem) {
         add({
           severity: "error",

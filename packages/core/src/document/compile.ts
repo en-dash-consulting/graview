@@ -12,7 +12,7 @@ import { analyzeExpr } from "./expr/analyze.js";
 import { GRAPH_FACTS, type KindShape } from "./expr/evaluate.js";
 import { ExprSyntaxError, parseExpr, type Expr } from "./expr/parse.js";
 import { error, hasErrors, warning, type Finding } from "./findings.js";
-import { asNameTable } from "../own.js";
+import { namedByName } from "./named.js";
 import {
   DocumentSpec,
   FieldSpec,
@@ -114,12 +114,16 @@ const BUILTIN_REFS = new Set(["subject", "now", "today", "me"]);
 /** The one name no kind, field, role, place or anything else in a document may have: an object cannot hold it as a key like any other. */
 export const PROTO_NAME = "__proto__";
 
-/** Every place a document names `__proto__`, as a key or as a name in a list, each a finding that says so. */
+/** Where a document's lists hold names — of kinds, roles, fields, acts, relations — rather than words people read. */
+const NAME_LISTS = new Set(["roles", "kinds", "to", "hide", "fields", "working", "publishers", "role", "mutations", "on", "creates", "kind", "writes", "glance"]);
+
+/** Every place a document names `__proto__`, as a key or as a name, each a finding that says so. A description or an option that says it is words, not a name. */
 function protoNames(raw: unknown): Finding[] {
   const out: Finding[] = [];
+  const named = (path: readonly string[]) => path.some((part, at) => NAME_LISTS.has(part) && path.slice(at + 1).every((rest) => /^\d+$/.test(rest)));
   const walk = (value: unknown, path: readonly string[], depth: number): void => {
-    if (depth > 64 || out.length >= 20) return;
-    if (value === PROTO_NAME) out.push(error("proto-name", path.join("."), `"${PROTO_NAME}" cannot be a name: no kind, field, role or place may be called that`, "choose another name"));
+    if (depth > 512 || out.length >= 20) return;
+    if (value === PROTO_NAME && named(path)) out.push(error("proto-name", path.join("."), `"${PROTO_NAME}" cannot be a name: no kind, field, role or place may be called that`, "choose another name"));
     else if (Array.isArray(value)) value.forEach((one, at) => walk(one, [...path, String(at)], depth + 1));
     else if (value !== null && typeof value === "object") {
       for (const key of Object.keys(value)) {
@@ -184,27 +188,7 @@ export function readDocument(raw: unknown): { readonly document?: GraviewDocumen
   return { document, findings: validate(document) };
 }
 
-/**
- * THE DOCUMENT'S TABLES OF NAMES, holding only what it declares: its kinds,
- * each kind's fields, relations and computed fields, its acts, views, rooms
- * and lists. A rule or a template that names `constructor` or `toString`
- * finds what the document declares by that name, or nothing — never what
- * every object answers to.
- */
-function namedByName(document: GraviewDocument): GraviewDocument {
-  const bare = <T>(table: T): T => (table && typeof table === "object" && !Array.isArray(table) ? (asNameTable(table as Readonly<Record<string, unknown>>) as T) : table);
-  const kinds = bare(Object.fromEntries(Object.entries(document.kinds).map(([kind, spec]) => [kind, { ...spec, fields: bare(spec.fields), ...(spec.edges ? { edges: bare(spec.edges) } : {}), ...(spec.computed ? { computed: bare(spec.computed) } : {}) }])));
-  const views = document.views ? bare(Object.fromEntries(Object.entries(document.views).map(([kind, slots]) => [kind, bare(slots)]))) : undefined;
-  const pages = document.pages?.lists ? { ...document.pages, lists: bare(document.pages.lists) } : document.pages;
-  return {
-    ...document,
-    kinds,
-    ...(document.acts ? { acts: bare(document.acts) } : {}),
-    ...(views ? { views } : {}),
-    ...(document.rooms ? { rooms: bare(document.rooms) } : {}),
-    ...(pages ? { pages } : {}),
-  } as GraviewDocument;
-}
+
 
 const asArray = <T>(v: T | readonly T[] | undefined): readonly T[] => [v ?? []].flat() as readonly T[];
 

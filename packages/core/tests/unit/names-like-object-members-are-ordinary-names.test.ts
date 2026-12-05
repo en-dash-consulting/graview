@@ -136,8 +136,30 @@ describe("names like Object members are ordinary names", () => {
     expect(back.ok && back.document.views).toBeFalsy();
   });
 
+  it("refuses an edit naming a kind called constructor that the document does not declare, as any unknown kind", () => {
+    const base = { format: "graview-document", formatVersion: 1, name: "x", kinds: { thing: { noun: "thing", plural: "things", label: "{name}", fields: { name: { type: "string", required: true } } } } };
+    const document = compileDocument(base);
+    if (!document.ok) throw new Error("the base compiles");
+    for (const edit of [
+      { op: "set-label", kind: "constructor", label: "{name}" },
+      { op: "rename-kind", kind: "constructor", to: "zz" },
+      { op: "add-field", kind: "constructor", field: "size", type: "number" },
+      { op: "set-view", kind: "constructor", slot: "card", blocks: [{ title: "{name}" }] },
+    ]) {
+      const edited = editDocument(document.document, [edit]);
+      expect(edited.ok, edit.op).toBe(false);
+    }
+    for (const key of ["label", "size", "card"]) expect(Object.hasOwn(Object, key), key).toBe(false);
+  });
+
+  it("reads __proto__ said as words, in a description or an option, as words", () => {
+    const words = { ...recordBook, description: "__proto__", kinds: { ...recordBook.kinds, season: { ...recordBook.kinds.season, fields: { ...recordBook.kinds.season.fields, era: { type: "enum", options: ["old", "__proto__"] } } } } };
+    expect(compileDocument(words).findings.filter((f) => f.code === "proto-name")).toEqual([]);
+  });
+
   it("checks an app whose kinds and roles are every member name, with no error that names one", () => {
     const errors = checkApp(members).findings.filter((f) => f.severity === "error");
+    expect(errors.filter((f) => f.code === "inherited-name")).toEqual([]);
     expect(errors.filter((f) => /__proto__|function|\[object/.test(JSON.stringify(f)))).toEqual([]);
     expect(errors.filter((f) => f.code.includes("proto"))).toEqual([]);
   });
