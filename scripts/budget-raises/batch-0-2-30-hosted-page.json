@@ -1,0 +1,7 @@
+{
+  "budget": "a hosted page",
+  "minified": 2000,
+  "gzipped": 600,
+  "note": "Raised with the 0.2.30 batch (2026-12-05): a kind, field, role or place named like an Object member read as a name in the hub and core (#807), whose own-property tables and checks the store, sight, search and compile carry. 1,747 / 477 B over, measured against main; held to 2,000 / 600. Measured at 772,816 / 269,015 B against 771,069 / 268,539 B.",
+  "changeset": "names-like-object-members-are-ordinary-names.md"
+}

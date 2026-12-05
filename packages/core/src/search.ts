@@ -15,6 +15,7 @@ import type { Store } from "./store.js";
 import { kindPath, onePerPicture, placePath, sharesItsName, type Place } from "./views/types.js";
 import { capitalize, listed } from "./capital.js";
 import { markdownWords } from "./excerpt-of.js";
+import { own, nameTable } from "./own.js";
 
 /**
  * SEARCH IS ONE SEAM, and the graph is the result list.
@@ -446,8 +447,8 @@ export function searchableFields(schema: AnySchema, kind: string): readonly { re
     const type = describeArg(field).type;
     // A state is a condition (`done:false`), not a word to find; see textsOf.
     if (type === "boolean") continue;
-    if (type === "unknown" && definition.display?.format?.[key] === undefined) continue;
-    fields.push({ key, reading: definition.display?.labels?.[key] ?? humanizeField(key) });
+    if (type === "unknown" && own(definition.display?.format, key) === undefined) continue;
+    fields.push({ key, reading: own(definition.display?.labels, key) ?? humanizeField(key) });
   }
   return fields;
 }
@@ -780,7 +781,7 @@ export function search<S extends AnySchema>(store: Store<S>, query: string, opti
   const ctx: ArrangeContext = { schema, graph: graph as unknown as ArrangeGraph, flagged, ...(today ? { today } : {}), ...(store.appTimeZone ? { timeZone: store.appTimeZone } : {}) };
 
   const ranked: Ranked[] = [];
-  const byKind: Record<string, number> = {};
+  const byKind = nameTable<number>();
   type Node = { id: string; kind: string } & Record<string, unknown>;
   // What passed the seat's sight, the kinds and the conditions but not the words: where near hits are looked for.
   const misses: { readonly node: Node; readonly kind: string; readonly definition: AnyNodeDefinition | undefined; readonly current: boolean }[] = [];
@@ -788,7 +789,7 @@ export function search<S extends AnySchema>(store: Store<S>, query: string, opti
   const behind: { readonly node: Node; readonly kind: string; readonly definition: AnyNodeDefinition | undefined; readonly why: Why }[] = [];
   const add = (node: Node, kind: string, definition: AnyNodeDefinition | undefined, current: boolean, why: Why, score?: number): void => {
     const label = labelOf(definition, node);
-    byKind[kind] = (byKind[kind] ?? 0) + 1;
+    byKind[kind] = (own(byKind, kind) ?? 0) + 1;
     ranked.push({
       hit: {
         about: "node",
@@ -925,7 +926,7 @@ export function search<S extends AnySchema>(store: Store<S>, query: string, opti
       if (!match) continue;
       const label = pluralLabel(schema, kind);
       const why: Why = { field: match.field, reading: match.field === "plural" ? "Plural" : "Kind", fragment: match.text, strength: match.strength };
-      ranked.push(declared({ about: "kind", kind, label, why, count: byKind[kind] ?? 0, address: at(listPath(schema.tryDefinition(kind), kind)) }, match.strength, label, `kind:${kind}`));
+      ranked.push(declared({ about: "kind", kind, label, why, count: own(byKind, kind) ?? 0, address: at(listPath(schema.tryDefinition(kind), kind)) }, match.strength, label, `kind:${kind}`));
     }
 
     const places = options.places ?? [];

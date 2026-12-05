@@ -5,6 +5,7 @@ import { gridSortProblem } from "./grid-sort.js";
 import { fieldSays } from "./schema/field-words.js";
 import type { AnySchema } from "./schema/schema.js";
 import { kindPath, placeSlug, VIEW_REFERENCE, type PagesArrangement, type Place } from "./views/types.js";
+import { own } from "./own.js";
 
 /**
  * THE LENSES THIS FRAMEWORK SHIPS, AND WHAT EACH ONE TAKES AS DATA (FR-79).
@@ -160,7 +161,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 /** Whether a kind's field holds a number (a number, a whole number, a length of time): what a timeline's axis is laid out in. */
 function isNumberField(schema: AnySchema, kind: string, field: string): boolean {
   const shape = schema.tryDefinition(kind)?.fields.shape as Record<string, unknown> | undefined;
-  let def = defOf(shape?.[field]);
+  let def = defOf(own(shape, field));
   while (def && (def.type === "optional" || def.type === "default" || def.type === "nullable" || def.type === "prefault")) def = defOf(def.innerType);
   return def?.type === "number";
 }
@@ -209,7 +210,7 @@ export function mapTypesOf(schema: AnySchema, kind: string): Record<string, stri
 function enumValues(schema: AnySchema, kind: string, field: string): readonly string[] {
   const shape = schema.tryDefinition(kind)?.fields.shape as Record<string, unknown> | undefined;
   // Read from zod's own definition, through optional and default, rather than through the JSON-schema writer a page need not carry.
-  let def = defOf(shape?.[field]);
+  let def = defOf(own(shape, field));
   while (def && (def.type === "optional" || def.type === "default" || def.type === "nullable" || def.type === "prefault")) def = defOf(def.innerType);
   if (def?.type !== "enum") return [];
   const values = def.entries ? Object.values(def.entries) : (def.values ?? []);

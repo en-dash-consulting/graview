@@ -178,6 +178,6 @@ export function describeArg(schema: unknown): ArgShape {
 /** The declared shape of one named argument of a mutation input object. */
 export function argShape(input: unknown, name: string): ArgShape {
   const shape = (input as { shape?: Record<string, unknown> })?.shape;
-  if (!shape || !(name in shape)) return { type: "unknown" };
+  if (!shape || !Object.hasOwn(shape, name)) return { type: "unknown" };
   return describeArg(shape[name]);
 }

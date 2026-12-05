@@ -35,6 +35,7 @@ import { sayAmount } from "../document/amount.js";
 import { linkedRelations } from "../schema/linked.js";
 import { linkedRelationWords } from "../linked.js";
 import { collaborativeFieldOf } from "../schema/collaborative-of.js";
+import { own } from "../own.js";
 
 /**
  * WHAT THIS APP IS, READ OUT — the rung between `check` and a browser.
@@ -343,7 +344,7 @@ export function describeApp<S extends AnySchema>(
         `${offers.natural ? `; sorted by ${offers.natural.by} unless asked` : ""}.`,
     );
     // How its list opens, where the declaration says (`pages.lists.<kind>.sort` and `.group`).
-    const declared = app.pages?.lists?.[kind];
+    const declared = own(app.pages?.lists, kind);
     const typeOf = (key: string) => {
       const type = offers.sorts.find((offer) => offer.key === key)?.type;
       if (type === "choice" || type === "boolean" || type === "number" || type === "date") return type;

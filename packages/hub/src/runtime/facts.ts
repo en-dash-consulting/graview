@@ -117,7 +117,8 @@ export function factsOf(store: Store<AnySchema>, principal: Principal, spent: Sp
   const view = viewOf(store, principal);
   const kinds = seenKinds(store, principal);
   const perKind = capped(options.recordsPerKind, FACTS_MOST.recordsPerKind);
-  const counts: Record<string, number> = {};
+  // Keyed by kind: a kind named like an Object member is a name like any other.
+  const counts = Object.create(null) as Record<string, number>;
   const labels: string[] = [];
   let records = 0;
   let alone = 0;
@@ -150,7 +151,7 @@ export function factsOf(store: Store<AnySchema>, principal: Principal, spent: Sp
     if (read < nodes.length) partly.push(kind);
   });
   // What changed last, of what this seat is told: its own log, newest first, as far back as one window.
-  const changedByKind: Record<string, string> = {};
+  const changedByKind = Object.create(null) as Record<string, string>;
   let changed: string | undefined;
   const ops = view.log.all();
   for (let i = ops.length - 1, n = 0; i >= 0 && n < 512; i--, n++) {
@@ -159,7 +160,7 @@ export function factsOf(store: Store<AnySchema>, principal: Principal, spent: Sp
     changed ??= op.at;
     for (const id of op.writes) {
       const kind = (view.graph.getNode(id) as Node | undefined)?.kind;
-      if (kind && kind in counts && !(kind in changedByKind)) changedByKind[kind] = op.at;
+      if (kind && Object.hasOwn(counts, kind) && !Object.hasOwn(changedByKind, kind)) changedByKind[kind] = op.at;
     }
   }
   return {

@@ -1,5 +1,6 @@
 import { humanizeValue } from "./humanize.js";
 import type { AnyNodeDefinition } from "./types.js";
+import { own, nameTable } from "../own.js";
 
 /**
  * WHAT EACH OPTION OF A KIND'S CHOICES IS CALLED (Roadmap f-option-labels),
@@ -18,7 +19,7 @@ export function choiceWords(
 ): Readonly<Record<string, Readonly<Record<string, Readonly<Record<string, string>>>>>> {
   type Def = { readonly type?: string; readonly innerType?: unknown; readonly entries?: Record<string, unknown> };
   const defOf = (value: unknown): Def | undefined => (value as { _zod?: { def?: Def } } | undefined)?._zod?.def;
-  const out: Record<string, Record<string, Record<string, string>>> = {};
+  const out = nameTable<Record<string, Record<string, string>>>();
   for (const kind of new Set(kinds)) {
     const definition = schema.tryDefinition(kind);
     const shape = (definition?.fields as { shape?: Record<string, unknown> } | undefined)?.shape ?? {};
@@ -28,8 +29,8 @@ export function choiceWords(
       // A choice that takes several (FR-233) is a list of its options, whose labels are the options'.
       if (def?.type === "array") def = defOf((def as { element?: unknown }).element);
       if (def?.type !== "enum" || !def.entries) continue;
-      const format = definition?.display?.format?.[field];
-      (out[kind] ??= {})[field] = Object.fromEntries(Object.values(def.entries).map((option) => [String(option), format ? format(option) : humanizeValue(String(option))]));
+      const format = own(definition?.display?.format, field);
+      (out[kind] ??= nameTable())[field] = Object.fromEntries(Object.values(def.entries).map((option) => [String(option), format ? format(option) : humanizeValue(String(option))]));
     }
   }
   return out;

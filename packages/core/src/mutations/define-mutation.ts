@@ -16,6 +16,7 @@ import type {
   MutationDefinition,
   MutationDefinitionSpec,
 } from "./types.js";
+import { own } from "../own.js";
 
 export function defineMutation<
   S extends AnySchema,
@@ -104,7 +105,7 @@ export function numbersSpelled(input: unknown, given: unknown): unknown {
   if (!shape || typeof given !== "object" || given === null || Array.isArray(given)) return given;
   let read: Record<string, unknown> | undefined;
   for (const [key, value] of Object.entries(given as Record<string, unknown>)) {
-    if (typeof value !== "string" || !NUMBER_SPELLED.test(value) || bareSchema(shape[key])?.type !== "number") continue;
+    if (typeof value !== "string" || !NUMBER_SPELLED.test(value) || bareSchema(own(shape, key))?.type !== "number") continue;
     const number = Number(value);
     if (!Number.isFinite(number)) continue;
     read ??= { ...(given as Record<string, unknown>) };
@@ -123,7 +124,7 @@ export function numbersSpelled(input: unknown, given: unknown): unknown {
 export function emptyRecordsLeftOut(input: unknown, given: unknown): unknown {
   const shape = (input as { shape?: Record<string, { safeParse?(value: unknown): { success: boolean } }> } | undefined)?.shape;
   if (!shape || typeof given !== "object" || given === null || Array.isArray(given)) return given;
-  const empty = Object.keys(given as Record<string, unknown>).filter((key) => (given as Record<string, unknown>)[key] === "" && nodeRefKinds(shape[key]) !== undefined && shape[key]?.safeParse?.(undefined).success === true);
+  const empty = Object.keys(given as Record<string, unknown>).filter((key) => (given as Record<string, unknown>)[key] === "" && nodeRefKinds(own(shape, key)) !== undefined && own(shape, key)?.safeParse?.(undefined).success === true);
   return empty.length === 0 ? given : Object.fromEntries(Object.entries(given as Record<string, unknown>).filter(([key]) => !empty.includes(key)));
 }
 

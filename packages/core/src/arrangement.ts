@@ -464,7 +464,7 @@ export function conditionHolds(ctx: ArrangeContext, node: ArrangeNode, condition
     if (day === undefined || !date) return false;
     return op === "before" ? day < date : op === "after" ? day > date : day === date;
   }
-  if (condition.key in shape) {
+  if (Object.hasOwn(shape, condition.key)) {
     // A date that repeats is judged by its next occurrence.
     const value = dateOn(fields(node), condition.key, ctx.today ?? isoToday(ctx.timeZone));
     const type = fieldType(shape[condition.key]);
@@ -505,7 +505,7 @@ function comparedHolds(ctx: ArrangeContext, node: ArrangeNode, condition: Condit
     const day = touchedDay(node, condition.key, ctx.timeZone);
     return day !== undefined && compares(day, op, condition.value.slice(0, 10));
   }
-  if (!(condition.key in shape)) return false;
+  if (!Object.hasOwn(shape, condition.key)) return false;
   const value = dateOn(fields(node), condition.key, ctx.today ?? isoToday(ctx.timeZone));
   const type = fieldType(shape[condition.key]);
   if (type === "number") {

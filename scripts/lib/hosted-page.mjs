@@ -736,7 +736,8 @@ const byModuleName = (input) => input.replace(/^.*node_modules\//, "").replace(/
  * but the routes and the lenses.
  */
 export const COMPOSER_ENTRY = `${HOSTED_PAGE_COMPILED_ENTRY}\nglobalThis.composer = () => import("@graview/core/composer");\n`;
-export const COMPOSER_BUDGET = { door: { minified: 330_000, gzipped: 113_000 }, upFront: { minified: 10_000, gzipped: 3_600, zod: 2_048 } };
+// 331_000 minified with the 0.2.30 batch (2026-12-05): names like Object members read as names in core, measured against main at 330_163 / 111_973 behind the door.
+export const COMPOSER_BUDGET = { door: { minified: 331_000, gzipped: 113_000 }, upFront: { minified: 10_000, gzipped: 3_600, zod: 2_048 } };
 export const COMPOSER_LACKS = ["core/src/cli/check.ts", "core/src/document/compile-checked.ts", "core/src/starting-document.ts", "core/src/traits.ts", "core/src/compose.ts"];
 /** The framework's own checks a page's composer asks: every other file under `cli/check/` stays with the host. */
 export const COMPOSER_CHECKS = ["core/src/cli/check/context-of.ts", "core/src/cli/check/context.ts", "core/src/cli/check/lenses.ts", "core/src/cli/check/routes.ts"];

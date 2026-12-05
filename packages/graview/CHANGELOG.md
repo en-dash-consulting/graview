@@ -1,5 +1,17 @@
 # graview
 
+## 0.2.30
+
+### Patch Changes
+
+- Updated dependencies [cebdb2d]
+  - @graview/core@0.2.30
+  - @graview/hub@0.2.30
+  - @graview/tools@0.2.30
+  - @graview/guest@0.2.30
+  - @graview/ship@0.2.30
+  - @graview/skills@0.2.30
+
 ## 0.2.29
 
 ### Patch Changes
