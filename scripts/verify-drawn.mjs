@@ -128,14 +128,20 @@ graview.onProps((props) => graview.render(graview.html\`<h2 class="lead">What we
 <ul id="features">\${props.nodes.map((node) => graview.html\`<li>\${node.label}</li>\`)}</ul>
 <p id="when">\${graview.today} · \${graview.fromToday(graview.today)} · \${graview.fromToday("2000-01-01", { due: true })}</p>
 <p><a id="to-features" data-place="features">Every feature</a></p>\`));`;
-/* A view of the features that draws past what it may (here, ten things) and is stopped: counted as settled, with what is drawn in its place. */
+/*
+ * A view of the features that throws once it is handed its props, before it has drawn anything, and is stopped
+ * ("error"): counted as settled, with what is drawn in its place. Thrown from a task of its own, so the error
+ * leaves the worker (a listener's own throw is caught by the runtime, which carries on). Not by drawing too much:
+ * a view past `maxNodes` keeps what fits and a notice (`view-too-large`, held by guest-sandbox --transport=limits),
+ * and is no longer stopped.
+ */
 const BROKEN_MANIFEST = { name: "broken-board", title: "Broken board", attach: "feature", cardinality: "many", reads: { kinds: ["feature"] } };
-const BROKEN_SOURCE = `graview.onProps((props) => graview.render(graview.html\`<ul>\${Array.from({ length: 40 }, (_, at) => graview.html\`<li>\${at}</li>\`)}</ul>\`));`;
+const BROKEN_SOURCE = `graview.onProps(() => setTimeout(() => { throw new Error("The board could not be drawn"); }));`;
 
 /*
  * VIEWS PROPOSED AND NOT KEPT (FR-187), handed as `mount`'s `draftView` by `?draft=<name>`: the home a
  * chat proposes in place of the kept one of its name, a board of the features at its place, a card on
- * a feature's page, and a board that draws past what it may and is stopped.
+ * a feature's page, and a board that throws before it draws and is stopped.
  */
 const STAGE_SOURCE = `graview.style(".stages{display:grid;grid-template-columns:repeat(3,1fr);gap:8px} .stage{border:1px solid var(--graview-edge);border-radius:8px;padding:8px} h3{margin:0 0 4px;font-size:.875rem}");
 graview.onProps((props) => graview.render(graview.html\`<div class="stages" id="stages">\${["idea", "planned", "building"].map((stage) => graview.html\`<section class="stage"><h3>\${stage}</h3>\${props.nodes.filter((node) => node.stage === stage).map((node) => graview.html\`<p>\${node.label}</p>\`)}</section>\`)}</div>\`));`;
@@ -143,7 +149,7 @@ const DRAFTS = {
   home: { manifest: HOME_MANIFEST, source: `graview.onProps((props) => graview.render(graview.html\`<h2 id="proposed">The front, proposed</h2><ul>\${props.nodes.map((node) => graview.html\`<li>\${node.label}</li>\`)}</ul>\`));`, words: "The front, proposed", address: "/" },
   board: { manifest: { name: "stage-board", title: "Stage board", attach: "feature", cardinality: "many", reads: { kinds: ["feature"] } }, source: STAGE_SOURCE, words: "Printable boards", address: "/places/stage-board" },
   record: { manifest: { name: "feature-card", title: "Feature card", attach: "feature", cardinality: "one", reads: { kinds: ["feature"] } }, source: `graview.onProps((props) => graview.render(graview.html\`<p id="card">\${props.node.label}: \${props.node.stage}</p>\`));`, words: "Printable boards: building", address: "/features/f1" },
-  stopped: { manifest: { name: "stage-board", title: "Stage board", attach: "feature", cardinality: "many", reads: { kinds: ["feature"] } }, source: STAGE_SOURCE, limits: { maxNodes: 4 }, words: null, address: "/places/stage-board" },
+  stopped: { manifest: { name: "stage-board", title: "Stage board", attach: "feature", cardinality: "many", reads: { kinds: ["feature"] } }, source: BROKEN_SOURCE, words: null, address: "/places/stage-board" },
 };
 
 /* A draft that revises the stage board, handed in place of it with `setDraftView`: the same place, other words. */
@@ -287,7 +293,7 @@ async function buildHost() {
         const stageBoard = { manifest: ${JSON.stringify(DRAFTS.board.manifest)}, worker: { source: ${JSON.stringify(STAGE_SOURCE)} } };
         const home = { manifest: ${JSON.stringify(HOME_MANIFEST)}, worker: { source: ${JSON.stringify(HOME_SOURCE)} }, asset: (path) => path };
         window.__failures = [];
-        const broken = { manifest: ${JSON.stringify(BROKEN_MANIFEST)}, worker: { source: ${JSON.stringify(BROKEN_SOURCE)} }, limits: { maxNodes: 10 }, onFailure: (reason) => window.__failures.push(reason) };
+        const broken = { manifest: ${JSON.stringify(BROKEN_MANIFEST)}, worker: { source: ${JSON.stringify(BROKEN_SOURCE)} }, onFailure: (reason) => window.__failures.push(reason) };
         const compiled = compileDocumentWithoutCheck(roadmap, { today: () => "2026-10-19" });
         if (!compiled.ok) window.__failed = compiled.findings.map((finding) => finding.message).join("; ");
         else
@@ -803,7 +809,7 @@ report.checks.aMoveTakesItOffAndTheNextPlacePutsItBackOnceItSettles = {
 };
 report.checks.aViewThatFailsCountsAsSettledWithWhatIsDrawnInItsPlace = {
   seen: seen.failed,
-  ok: every(seen.failed, (one) => one.drawn && one.seen?.failures.includes("nodes") && !one.seen.brokenStillDrawn && !one.seen.busy && /Printable boards/.test(one.seen.text)),
+  ok: every(seen.failed, (one) => one.drawn && one.seen?.failures.includes("error") && !one.seen.brokenStillDrawn && !one.seen.busy && /Printable boards/.test(one.seen.text)),
 };
 report.checks.onDrawnIsToldEachPlaceAsWhereSaysIt = {
   seen: seen.told,
@@ -829,7 +835,7 @@ report.checks.theDraftStandsInForTheKeptViewOfItsName = {
 };
 report.checks.aDraftThatIsStoppedSaysWhyInItsPlace = {
   seen: drafted("stopped").map(({ engine, screen, drawn, stopped, plainFace, words }) => ({ engine, screen, drawn, stopped, plainFace, words })),
-  ok: every(drafted("stopped"), (one) => one.drawn && one.stopped === "nodes" && one.plainFace && /This view was stopped/.test(one.words ?? "")),
+  ok: every(drafted("stopped"), (one) => one.drawn && one.stopped === "error" && one.plainFace && /This view was stopped\. It failed before it drew anything/.test(one.words ?? "")),
 };
 report.checks.nothingOfADraftIsKept = {
   seen: { drafts: seen.drafts.map(({ engine, screen, name, keptAsked, wrote }) => ({ engine, screen, name, keptAsked, wrote })), after: seen.gone },
