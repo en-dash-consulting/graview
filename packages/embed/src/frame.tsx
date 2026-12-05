@@ -1,4 +1,4 @@
-import type { IntentGuesser, SupportDeclaration, TalkSwitch } from "@graview/core";
+import type { IntentGuesser, RequestAction, SupportDeclaration, TalkSwitch } from "@graview/core";
 import type { HistoryHost } from "@graview/core/history";
 import type { DisplayOptionsHost } from "@graview/core";
 import { assetSrc, faviconHref, type Store, type AnySchema, type Brand, type GraviewApp, type HostFiles, type KeptViews, type ResolveApp, type LinkedRecords, type Person, type PresenceChannel, type Principal, type SignIn, type ViewerState, type AppVideo, type SubscriptionStore, type DismissalStore } from "@graview/core";
@@ -580,9 +580,23 @@ export interface FrameOptions<S extends AnySchema = AnySchema> {
    * stand still and lets its answer choose where they go; until it answers,
    * and where it declines, throws or takes too long, the app's own guess
    * (`guessIntent`) stands, and the composer never waits for it
-   * (`intentFor` is its shape). Unsaid, the app's own guess alone.
+   * (`intentFor` is its shape). Unsaid, the app's own guess alone. It
+   * only suggests: the composer sends by the way the person chose, and
+   * offers a guess that differs in one quiet line.
    */
   readonly intentGuesser?: IntentGuesser;
+  /**
+   * THE HOST'S OWN ACTIONS ON A REQUEST TO THE OWNERS (Graview HQ
+   * feature:f-talk-host-request-actions): `[{ id, label, run }]`
+   * (`RequestAction`), drawn in Talk beside where a request to the owners
+   * stands, to the app's owners and the host's own seat alone
+   * (`answersRequests`) — never a visitor, a person on a link or a member
+   * who is no owner. `run(request)` is handed the message the request began
+   * with (`RequestAsked`: `messageId`, `said`, `askerName`, `intent`,
+   * `status`, `room`, `about`) and answers `{ said }` or `{ refused }`,
+   * which Talk says in place. Unsaid, none.
+   */
+  readonly requestActions?: readonly RequestAction[];
   /**
    * WHERE THE READER'S "NOT NOW" IS KEPT, on either face: what this person
    * put out of sight in the Suggested tray (`Dismissal`), as `{ list,

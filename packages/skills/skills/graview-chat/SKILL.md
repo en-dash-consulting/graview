@@ -57,9 +57,10 @@ removes it. `mentions: false` reads `@Name` as plain words. Every key is in
 - **Talk, beside every face.** Talk on the bar opens one panel docked
   beside the Page, Nearby or the Map (a sheet on a phone): every
   conversation the reader may see, narrowed to theirs, the AI's, people's
-  or requests, and to the record they are on. Its one composer guesses
-  where the words go — the AI, the owners, a room — and offers the others
-  in a tap; a conversation chosen lights the records it touched on the
+  or requests, and to the record they are on. Its one composer sends
+  where the person put it (the conversation's way, else the way they last
+  sent by, else the first they may use) and only offers a guess in one
+  line, a tap away; a conversation chosen lights the records it touched on the
   Map, and a record's page lists the threads elsewhere that named it.
 - **Mentions and unread.** `@Nora` tells Nora through the subscriptions'
   hook (`onSubscriptionMatch`, `when.on: "mentioned"`), where a host sends
@@ -140,7 +141,9 @@ role, or where the policy names none, a role that may do everything)
 marks a thread `open`, `planned` or `done`
 (`graview:set-request-status`), drawn in Talk to whoever asked and the
 owners, and hides a message (`graview:hide-message`): shown and told to
-nobody. Neither act is offered. The framework names an act it adds
+nobody. Neither act is offered. A host lends the owners and its seat its
+own actions there, `requestActions: [{ id, label, run }]` on `mount`,
+answered `{ said }` or `{ refused }` in place. The framework names an act it adds
 `graview:<name>`, which no app's act can take, so an app's own act
 named set-request-status stays its own.
 

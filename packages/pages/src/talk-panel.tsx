@@ -1,9 +1,10 @@
 import { excerpt, labelOf, layer, roomsOfSchema, talkOfSchema, threadRoomsFor, type AnySchema, type MessageRecord, type Principal } from "@graview/core";
 import { allMessages, askerSeenAs, talkSeatOf, conversationsOf, editorRolesOf, isVisitorPrincipal, talksAsVisitor, talkSeenBy, frameworkRoomTitle, INTENT_LABELS, isFrameworkRoom, LONGEST_MESSAGE, mayPostIn, mentionablesOf, REQUEST_STATUS_LABELS, roomKey, threadRootOf, threadTouchpoints, threadsTouching, type Conversation, type Intent, type RequestStatus, type ResolvedRoom } from "@graview/core/rooms";
-import { useIntentGuess } from "./intent-guess.js";
+import { HOST_GUESS_PAUSE_MS, useIntentGuess } from "./intent-guess.js";
 import { openQuickAsk, useQuickAskDrawn } from "@graview/primitives/pages";
 import { useGraviewIfAny } from "@graview/react/provider";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { useHref } from "react-router";
 import { Avatar, CloseIcon, momentWords, nameOf, SendIcon, sends, useGrows } from "./chat-message.js";
 import { ChatLog, frameworkRoom, glanceWords, Look, roomsHere } from "./chat.js";
 import { useStoreTick, type PageContext } from "./page-context.js";
@@ -28,10 +29,11 @@ export { TalkLight } from "./talk-light.js";
  * here, in the same conversation look as a room's page, and lights on the
  * Map the records it touched.
  *
- * ONE COMPOSER AT ITS FOOT: the app guesses what the words are and where
- * they go — a question to the AI, a request or a report to the owners, or
- * talk with people — and shows the guess as a one-tap switch to the
- * others. A way this seat cannot use stands grayed, with why in words.
+ * ONE COMPOSER AT ITS FOOT: the words go where the person put them — a
+ * question to the AI, a request or a report to the owners, or talk with
+ * people — and typing never moves that. What the words sound like is only
+ * offered, in one quiet line, a tap away. A way this seat cannot use is not
+ * drawn.
  *
  * A complementary landmark: the keyboard moves in when it opens and back
  * to where it came from when it closes, Escape closes it, and everything
@@ -140,13 +142,15 @@ const PANEL_CSS = `
 [data-testid="talk-panel"] .gv-talk-ways .gv-talk-chip[aria-pressed=true]{border-color:color-mix(in srgb,var(--graview-accent) 55%,transparent);background:color-mix(in srgb,var(--graview-accent) 14%,transparent)}
 [data-testid="talk-panel"] .gv-talk-chip:hover{border-color:var(--graview-edge-bright)}
 [data-testid="talk-panel"] .gv-talk-chip:focus-visible{outline:2px solid var(--graview-accent);outline-offset:2px}
-[data-testid="talk-panel"] .gv-talk-chip[aria-disabled=true]{opacity:.5;border-style:dashed;cursor:not-allowed}
 [data-testid="talk-panel"] .gv-talk-row{box-shadow:none;display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:0 10px;align-items:center;width:100%;box-sizing:border-box;min-height:56px;padding:8px 16px;border:none;background:none;color:var(--graview-ink);font:inherit;text-align:start;cursor:pointer}
 [data-testid="talk-panel"] .gv-talk-row:hover{background:var(--gv-chat-hover)}
 [data-testid="talk-panel"] .gv-talk-row:focus-visible{outline:2px solid var(--graview-accent);outline-offset:-2px}
 [data-testid="talk-panel"] .gv-talk-row .gv-avatar{width:32px;height:32px;font-size:.75rem}
 [data-testid="talk-panel"] .gv-talk-ways{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}
 [data-testid="talk-panel"] .gv-talk-said{margin:6px 2px 0;font-size:var(--graview-text-small);color:var(--graview-ink-muted)}
+[data-testid="talk-panel"] .gv-talk-take{box-shadow:none;display:inline;min-height:0;padding:0;border:none;background:none;color:var(--graview-accent);font:inherit;font-weight:600;cursor:pointer;text-align:start}
+[data-testid="talk-panel"] .gv-talk-take:hover{text-decoration:underline}
+[data-testid="talk-panel"] .gv-talk-take:focus-visible{outline:2px solid var(--graview-accent);outline-offset:2px;border-radius:2px}
 [data-testid="talk-panel"] .gv-talk-icon{box-shadow:none;display:inline-grid;place-items:center;min-width:44px;height:44px;border:none;border-radius:8px;background:none;color:var(--graview-ink-muted);cursor:pointer}
 [data-testid="talk-panel"] .gv-talk-icon:hover{background:var(--gv-chat-hover);color:var(--graview-ink)}
 [data-testid="talk-panel"] .gv-talk-icon:focus-visible{outline:2px solid var(--graview-accent);outline-offset:-2px}
@@ -429,10 +433,57 @@ function ConversationRow({ context, conversation: one, people, onChoose }: { rea
   );
 }
 
+/** Where a person last sent words by, in this app, for the visit: only where the browser keeps nothing. */
+const WAYS_KEPT = new Map<string, Way>();
+
+const isWay = (said: unknown): said is Way => said === "ai" || said === "owners" || said === "people";
+
+/** The way this person last sent by in this app: kept in this browser where it may keep it, else for the visit. */
+function keptWay(key: string): Way | null {
+  try {
+    const browser = globalThis.localStorage;
+    if (browser) {
+      const kept = browser.getItem(key);
+      if (isWay(kept)) return kept;
+    }
+  } catch {
+    // The browser keeps nothing here: the visit's memory says.
+  }
+  return WAYS_KEPT.get(key) ?? null;
+}
+
+function keepWay(key: string, way: Way): void {
+  try {
+    const browser = globalThis.localStorage;
+    if (browser) return browser.setItem(key, way);
+  } catch {
+    // Kept for the visit only.
+  }
+  WAYS_KEPT.set(key, way);
+}
+
+/** How a guess that differs from the pressed way is offered: what the words sound like, and the way it would send them. */
+const SOUNDS_LIKE: Readonly<Record<Intent, string>> = { answer: "a question", act: "something to do", change: "a change to the app", request: "a request", report: "a problem report", discussion: "talk with people" };
+
+/** One quiet offer: "Sounds like a request. Send it to the owners instead?" */
+function offerWords(intent: Intent, to: WayHere): { readonly sounds: string; readonly take: string } {
+  const take = to.way === "ai" ? "Ask the AI instead?" : to.way === "owners" ? "Send it to the owners instead?" : `${to.label} instead?`;
+  return { sounds: `Sounds like ${SOUNDS_LIKE[intent]}.`, take };
+}
+
+/** Words a person names somebody with: the one sign a guess of talk is sure enough to offer. */
+const NAMES_SOMEBODY = /(^|\s)@[\p{L}\p{N}]/u;
+
 /**
- * THE ONE COMPOSER: a field, the ways the words could go — the app's guess
- * pressed, the others a tap away — and, for a way this seat cannot use,
- * why, in words. What happened is said once it is sent.
+ * THE ONE COMPOSER (Graview HQ feature:f-talk-composer-way-stays): a
+ * field, and the ways this seat may send by — the one pressed is chosen,
+ * never guessed: the open conversation's own, else the way this person
+ * last sent by in this app, else the first this seat may use (people for a
+ * member, the owners for a visitor). Typing never moves it. What the words
+ * sound like — the app's guess, or the host's (`intentGuesser`) — only
+ * suggests: where it differs, once the words stand still, one quiet line
+ * offers it and one tap takes it. A way this seat cannot use is not drawn.
+ * What happened is said once it is sent.
  */
 function TalkComposer({ context, dock, rooms, chosen, here, field }: { readonly context: PageContext<AnySchema>; readonly dock: TalkDock; readonly rooms: readonly ResolvedRoom[]; readonly chosen: ChosenConversation | null; readonly here: { readonly id: string; readonly name: string } | null; readonly field: { current: HTMLTextAreaElement | null } }) {
   const store = context.store;
@@ -446,7 +497,6 @@ function TalkComposer({ context, dock, rooms, chosen, here, field }: { readonly 
   useEffect(() => setPicked(null), [chosen?.room.id, chosen?.about]);
   const [said, setSaid] = useState<{ readonly words: string; readonly bad?: boolean } | null>(null);
   const hint = useId();
-  const whyId = useId();
   useGrows(field, text);
   // A person on a link who is not a member is held to the visitors' limits only where the host supplied talk, as the store holds them.
   const visitor = isVisitorPrincipal(principal) || (talksAsVisitor(principal) && talkOfSchema(store.schema) !== undefined);
@@ -454,7 +504,13 @@ function TalkComposer({ context, dock, rooms, chosen, here, field }: { readonly 
   const edits = editors === "*" || (principal.roles ?? []).some((role) => editors.includes(role));
   const acts = useMemo(() => store.permittedMutations(principal).map((act) => ({ name: act.name, title: act.title })), [store, principal]);
 
-  /* THE WAYS HERE, each with where it posts — or why this seat cannot use it. */
+  /* WHERE THE WAY THIS PERSON LAST SENT BY IS KEPT: this app (its address and its name) and this person. */
+  const base = useHref("/").replace(/\/$/, "");
+  const wayKey = `graview:talk-way:${base || "/"}|${context.app?.name ?? context.brand?.name ?? (store.schema.kinds as readonly string[]).join(",")}:${askerSeenAs(talkSeatOf(principal)) ?? principal.id ?? ""}`;
+  const [lastSent, setLastSent] = useState<Way | null>(() => keptWay(wayKey));
+  useEffect(() => setLastSent(keptWay(wayKey)), [wayKey]);
+
+  /* THE WAYS HERE, each with where it posts — or why this seat cannot use it, and then it is not drawn. */
   const ways = useMemo<readonly WayHere[]>(() => {
     // In a conversation with the owners, the words go on in it; else to the app's room for them.
     const owner = chosen && chosen.room.to === "owners" && mayPostIn(chosen.room, principal.roles) ? chosen.room : rooms.find((room) => room.to === "owners" && mayPostIn(room, principal.roles));
@@ -474,21 +530,37 @@ function TalkComposer({ context, dock, rooms, chosen, here, field }: { readonly 
     const toOwners: WayHere = owner ? { way: "owners", label: "Tell the owners", room: owner } : { way: "owners", label: "Tell the owners", why: rooms.some((room) => room.to === "owners") ? "only some people may write to the owners" : "this app has no way to reach its owners" };
     return [ai, toOwners, people];
   }, [rooms, principal, here?.id, chosen, visitor, asks, desk, store]);
+  const usable = ways.filter((one) => one.why === undefined);
+  const mayUse = (way: Way | null): way is Way => way !== null && usable.some((one) => one.way === way);
 
-  /* THE GUESS: what the words are — the host's, where it lends a guesser and has answered, else the app's own — and the way it sends them, unless a tap chose another. */
+  /* THE WAY PRESSED: chosen, never guessed — tapped, else the conversation's own, else the last sent by, else the first this seat may use. */
+  const ownWay: Way | null = chosen ? (chosen.room.to === "owners" ? "owners" : chosen.readOnly ? "ai" : "people") : null;
+  const first = (visitor ? (["owners", "ai", "people"] as const) : (["people", "owners", "ai"] as const)).find((one) => mayUse(one)) ?? null;
+  const way: Way | null = [picked, ownWay, chosen ? null : lastSent, first].find(mayUse) ?? null;
+  const target = way ? ways.find((one) => one.way === way)! : null;
+
+  /* THE GUESS: what the words sound like — the host's, where it lends a guesser and has answered, else the app's own — only ever a suggestion. */
   const guessContext = useMemo(() => ({ acts }), [acts]);
   const intent: Intent = useIntentGuess(text, guessContext, context.intentGuesser);
-  const guessedWay = ((): Way => {
-    const way = intent === "change" && !edits ? "owners" : WAY_OF[intent];
-    // In a conversation, talk goes on where it is: its own way, unless the words plainly ask the AI or the owners.
-    if (chosen && intent === "discussion") return chosen.room.to === "owners" ? "owners" : chosen.readOnly ? "ai" : "people";
-    return way;
-  })();
-  const usable = (way: Way) => ways.find((one) => one.way === way && one.why === undefined);
-  const fallback = (["people", "owners", "ai"] as const).find((way) => usable(way));
-  const way = (picked && usable(picked) ? picked : usable(guessedWay) ? guessedWay : fallback) ?? null;
-  const target = way ? ways.find((one) => one.way === way)! : null;
-  const grayed = ways.filter((one) => one.why !== undefined);
+  // Offered once the words stand still a moment, so the line does not follow them letter by letter.
+  const [still, setStill] = useState("");
+  useEffect(() => {
+    const timer = setTimeout(() => setStill(text), HOST_GUESS_PAUSE_MS);
+    return () => clearTimeout(timer);
+  }, [text]);
+  const guessedWay: Way = intent === "change" && !edits ? "owners" : WAY_OF[intent];
+  // Sure enough to offer: anything but talk, which is offered only where the words name somebody; and in a conversation, talk is where it is.
+  const sure = intent !== "discussion" || (!chosen && NAMES_SOMEBODY.test(text));
+  const offered = text.trim() !== "" && still === text && sure && guessedWay !== way && mayUse(guessedWay) ? ways.find((one) => one.way === guessedWay)! : null;
+  const offer = offered ? offerWords(intent, offered) : null;
+  // The offer taken away under the keyboard (a late guess that agrees): the keyboard goes back to the field, never the page's body.
+  const onOffer = useRef(false);
+  useLayoutEffect(() => {
+    if (offered || !onOffer.current) return;
+    onOffer.current = false;
+    const active = document.activeElement;
+    if (!active || active === document.body || !active.isConnected) field.current?.focus({ preventScroll: true });
+  }, [offered, field]);
   const sentIntent = (to: Way): Intent => (to === "owners" ? (intent === "report" ? "report" : "request") : to === "people" ? "discussion" : intent === "act" || intent === "change" ? intent : "answer");
 
   const send = () => {
@@ -512,6 +584,11 @@ function TalkComposer({ context, dock, rooms, chosen, here, field }: { readonly 
         dock.choose(key, threadTouchpoints(store as never, key, principal).all);
         setSaid({ words: replyTo ? `Answered in ${room.title}.` : target.way === "owners" ? `Sent to the owners as ${intentSent === "report" ? "a problem report" : "a request"}. You will hear back here.` : `Said in ${room.title}${target.about !== undefined && here && target.about === here.id ? ` on ${here.name}` : ""}.` });
       }
+      // The way chosen outside a conversation is the one the composer opens on next time, in this app.
+      if (!chosen) {
+        keepWay(wayKey, target.way);
+        setLastSent(target.way);
+      }
       setText("");
       setPicked(null);
     } catch (error) {
@@ -530,25 +607,25 @@ function TalkComposer({ context, dock, rooms, chosen, here, field }: { readonly 
         field.current?.focus({ preventScroll: true });
       }}
     >
-      <div className="gv-talk-ways" role="group" aria-label="Where it goes" data-testid="talk-ways" data-guess={intent}>
-        {ways.map((one) => (
-          <button
-            key={one.way}
-            type="button"
-            className="gv-talk-chip"
-            data-testid={`talk-way-${one.way}`}
-            aria-pressed={way === one.way}
-            {...(one.why ? { "aria-disabled": true, "aria-describedby": `${whyId}-${one.way}`, title: one.why } : {})}
-            onClick={() => {
-              if (one.why) return;
-              setPicked(one.way);
-              field.current?.focus({ preventScroll: true });
-            }}
-          >
-            {one.label}
-          </button>
-        ))}
-      </div>
+      {usable.length > 0 ? (
+        <div className="gv-talk-ways" role="group" aria-label="Where it goes" data-testid="talk-ways" data-way={way ?? ""}>
+          {usable.map((one) => (
+            <button
+              key={one.way}
+              type="button"
+              className="gv-talk-chip"
+              data-testid={`talk-way-${one.way}`}
+              aria-pressed={way === one.way}
+              onClick={() => {
+                setPicked(one.way);
+                field.current?.focus({ preventScroll: true });
+              }}
+            >
+              {one.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
       <div className="gv-box">
         <textarea
           ref={field}
@@ -560,7 +637,7 @@ function TalkComposer({ context, dock, rooms, chosen, here, field }: { readonly 
           maxLength={LONGEST_MESSAGE}
           rows={1}
           enterKeyHint="send"
-          placeholder={chosen ? "Say something here…" : "Ask, tell, or say anything…"}
+          placeholder={!target ? "Nowhere here takes words from you" : chosen ? "Say something here…" : "Ask, tell, or say anything…"}
           onChange={(event) => {
             setText(event.target.value);
             if (said) setSaid(null);
@@ -576,19 +653,29 @@ function TalkComposer({ context, dock, rooms, chosen, here, field }: { readonly 
           <SendIcon />
         </button>
       </div>
-      <p id={hint} data-testid="talk-guess" className="gv-talk-said" aria-live="polite">
-        {text.trim() === "" ? "" : `Reads as ${INTENT_LABELS[intent].toLowerCase().replace(/^talk$/, "talk with people")}${picked && picked === way ? "" : " — the app’s guess"}. Goes to: ${target?.label ?? "nowhere here"}.`}
+      <p id={hint} className="gv-talk-said" aria-live="polite" style={offer ? undefined : { margin: 0 }}>
+        {offer && offered ? (
+          <span data-testid="talk-suggest" data-way={offered.way} data-guess={intent}>
+            {offer.sounds}{" "}
+            <button
+              type="button"
+              className="gv-talk-take"
+              data-testid="talk-suggest-take"
+              onFocus={() => (onOffer.current = true)}
+              // Left for somewhere else, not taken away: a node removed under the keyboard blurs to nothing.
+              onBlur={(event) => {
+                if (event.relatedTarget) onOffer.current = false;
+              }}
+              onClick={() => {
+                setPicked(offered.way);
+                field.current?.focus({ preventScroll: true });
+              }}
+            >
+              {offer.take}
+            </button>
+          </span>
+        ) : null}
       </p>
-      {grayed.length > 0 ? (
-        <p data-testid="talk-why" className="gv-talk-said" style={{ marginTop: 0 }}>
-          {grayed.map((one, at) => (
-            <span key={one.way} id={`${whyId}-${one.way}`} data-testid={`talk-why-${one.way}`}>
-              {at === 0 ? "Not here: " : " · "}
-              {one.label} — {one.why}
-            </span>
-          ))}
-        </p>
-      ) : null}
       {said ? (
         <p role={said.bad ? "alert" : "status"} data-testid="talk-said" className="gv-talk-said" style={said.bad ? { color: "var(--graview-bad)" } : { color: "var(--graview-ink)" }}>
           {said.words}

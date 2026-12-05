@@ -157,6 +157,45 @@ export type RequestStatus = (typeof REQUEST_STATUSES)[number];
 export const REQUEST_STATUS_LABELS: Readonly<Record<RequestStatus, string>> = { open: "Open", planned: "Planned", done: "Done" };
 
 /**
+ * A HOST'S OWN ACTION ON A REQUEST TO THE OWNERS (Graview HQ
+ * feature:f-talk-host-request-actions): lent by the host (`requestActions`
+ * on `mount`, `<Embed>` and the routed face's context) and drawn beside
+ * where a request stands, to the app's owners and the host's own seat alone
+ * (`answersRequests`) — never to a visitor, a person on a link or a member
+ * who is no owner. `run` is handed the request as its readers see it, and
+ * what it answers is said in place: `said` once done, `refused` where it
+ * was not. A `run` that throws is said as refused. The host knows which
+ * app it lent the action to, so the request names none.
+ */
+export interface RequestAction {
+  /** The action's own name, stable across draws: `send-to-staff`, say. */
+  readonly id: string;
+  /** What its button says: "Send to support", say. */
+  readonly label: string;
+  readonly run: (request: RequestAsked) => RequestActionResult | Promise<RequestActionResult>;
+}
+
+/** A request to the owners, as a request action is handed it: the message its thread began with. */
+export interface RequestAsked {
+  /** The message the thread began with: the one `graview:set-request-status` keeps the status on. */
+  readonly messageId: string;
+  /** Its words. */
+  readonly said: string;
+  /** Who asked, by the name the conversation shows. */
+  readonly askerName?: string;
+  /** A request or a problem report. */
+  readonly intent: "request" | "report";
+  /** Where it stands, when the owners have said. */
+  readonly status?: RequestStatus;
+  /** The room to the owners it was said in, and the record it is on, if any. */
+  readonly room: string;
+  readonly about?: string;
+}
+
+/** What a request action says back: what it did, or why it did not. */
+export type RequestActionResult = { readonly said: string } | { readonly refused: string };
+
+/**
  * WHAT A MESSAGE IS (Graview HQ feature:f-talk-to-the-app): a question for
  * the app to answer, something to do, a change to the app, a request to its
  * owners, a report of something wrong, or talk between people. Kept on each

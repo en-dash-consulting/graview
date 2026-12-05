@@ -913,14 +913,14 @@ try {
         if (!at0.inPanel) break;
         reached.push(at0.on);
       }
-      // A way this seat cannot use is grayed, and says why in words: no AI is lent here.
-      const grayed = await page.evaluate(() => ({ ai: document.querySelector('[data-testid="talk-way-ai"]')?.getAttribute("aria-disabled") === "true", why: document.querySelector('[data-testid="talk-why-ai"]')?.textContent ?? null }));
+      // A way this seat cannot use is not drawn, nor said under the field: no AI is lent here.
+      const unusable = await page.evaluate(() => ({ ai: document.querySelector('[data-testid="talk-way-ai"]') !== null, why: document.querySelector('[data-testid="talk-why"]') !== null, said: /Not here/.test(document.querySelector('[data-testid="talk-composer"]')?.textContent ?? "") }));
       // Escape closes it, and the keyboard goes back to where it came from.
       await page.locator('[data-testid="talk-field"]').focus();
       await page.keyboard.press("Escape");
       await page.waitForTimeout(400);
       const closed = { gone: (await page.locator('[data-testid="talk-panel"]').count()) === 0, focus: await keyboard(page), given: await page.evaluate(() => getComputedStyle(document.body).paddingRight) };
-      faces[name] = { offered, opened, levels, reached, grayed, closed };
+      faces[name] = { offered, opened, levels, reached, unusable, closed };
       await page.close();
     }
     const desk = faces.desk;
@@ -931,7 +931,7 @@ try {
     const keys = (face) => ["talk-filter-all", "talk-filter-requests", "talk-field"].every((one) => face.reached.includes(one));
     report.checks.talkDocksBesideEveryFace = {
       ...faces,
-      ok: [desk, phone].every((face) => face.offered && face.opened.focus.inPanel && everyFace(face) && keys(face) && face.grayed.ai && /no AI/.test(face.grayed.why ?? "") && face.closed.gone && face.closed.focus.on === "talk-open" && face.closed.given === "0px") && sideOk && sheetOk,
+      ok: [desk, phone].every((face) => face.offered && face.opened.focus.inPanel && everyFace(face) && keys(face) && !face.unusable.ai && !face.unusable.why && !face.unusable.said && face.closed.gone && face.closed.focus.on === "talk-open" && face.closed.given === "0px") && sideOk && sheetOk,
     };
   }
 
@@ -1001,42 +1001,65 @@ try {
     await page.close();
   }
 
-  reach("theComposerGuessesAndOffersTheOtherIntents");
+  reach("theComposerKeepsTheWayAndOffersTheGuess");
   {
-    const guesses = {};
+    const kept = {};
     for (const [name, viewport] of [["desk", { width: 1440, height: 900 }], ["phone", { width: 390, height: 844 }]]) {
       const page = await browser.newPage({ viewport });
-      page.on("pageerror", (error) => errors.push(`talk guess ${name}: ${error.message}`));
+      page.on("pageerror", (error) => errors.push(`talk way ${name}: ${error.message}`));
       await page.addInitScript(LEND_AI);
       await page.goto(talkAt("/tasks"), { waitUntil: "load", timeout: 90_000 });
       await ready(page);
+      // Nothing sent before in this browser: the composer opens on the first way a member may use.
+      await page.evaluate(() => {
+        for (const key of Object.keys(localStorage)) if (key.startsWith("graview:talk-way:")) localStorage.removeItem(key);
+      });
       await page.click('[data-testid="talk-open"]');
       await page.waitForSelector('[data-testid="talk-field"]', { timeout: 15_000 });
-      const ways = () => page.$$eval('[data-testid^="talk-way-"]', (all) => Object.fromEntries(all.map((one) => [one.getAttribute("data-testid").replace("talk-way-", ""), { pressed: one.getAttribute("aria-pressed") === "true", grayed: one.getAttribute("aria-disabled") === "true", label: one.textContent }])));
+      const pressed = () => page.$eval('[data-testid="talk-ways"]', (group) => group.querySelector('[aria-pressed="true"]')?.getAttribute("data-testid")?.replace("talk-way-", "") ?? null).catch(() => null);
+      const suggested = () => page.evaluate(() => {
+        const line = document.querySelector('[data-testid="talk-suggest"]');
+        return line ? { way: line.getAttribute("data-way"), words: line.textContent } : null;
+      });
+      const opened = await pressed();
       const read = {};
-      for (const [key, words] of [["question", "How many tasks are due today?"], ["report", "This button does nothing when I press it"], ["talk", "@Nora did you see the van?"]]) {
-        await page.fill('[data-testid="talk-field"]', words);
-        await page.waitForTimeout(150);
-        read[key] = { ways: await ways(), says: await page.textContent('[data-testid="talk-guess"]') };
+      for (const [key, words] of [["question", "How many tasks are due today?"], ["report", "This button does nothing when I press it"], ["talk", "Bins go out tonight"]]) {
+        // Typed a key at a time, as a person types: the way pressed is read after every key.
+        await page.fill('[data-testid="talk-field"]', "");
+        const asTyped = [];
+        for (const letter of words) {
+          await page.type('[data-testid="talk-field"]', letter);
+          asTyped.push(await pressed());
+        }
+        await page.waitForTimeout(700);
+        read[key] = { asTyped: [...new Set(asTyped)], pressed: await pressed(), suggested: await suggested() };
       }
-      // One tap sends it elsewhere: a question told to the owners instead.
-      await page.fill('[data-testid="talk-field"]', "Could the list say who is driving?");
-      await page.waitForTimeout(150);
-      const before = await ways();
-      await page.click('[data-testid="talk-way-owners"]');
-      const switched = { ways: await ways(), says: await page.textContent('[data-testid="talk-guess"]'), focus: (await focusIn(page)).on };
-      await shot(page, `talk-intent-switch-${name}`);
+      // One tap on the line takes what it offers.
+      await page.fill('[data-testid="talk-field"]', "This button does nothing when I press it");
+      await page.waitForTimeout(700);
+      await shot(page, `talk-suggest-${name}`);
+      await page.click('[data-testid="talk-suggest-take"]');
+      const taken = { pressed: await pressed(), suggested: await suggested(), focus: (await focusIn(page)).on };
       await page.keyboard.press("Enter");
       await page.waitForTimeout(500);
       const sent = { said: await page.textContent('[data-testid="talk-said"]').catch(() => null), chosen: await page.getAttribute('[data-testid="talk-chosen"]', "data-key").catch(() => null) };
-      guesses[name] = { read, before, switched, sent };
+      // Opened again: on the way this person last sent by in this app.
+      await page.reload({ waitUntil: "load" });
+      await ready(page);
+      await page.click('[data-testid="talk-open"]');
+      await page.waitForSelector('[data-testid="talk-field"]', { timeout: 15_000 });
+      const reopened = await pressed();
+      kept[name] = { opened, read, taken, sent, reopened };
       await page.close();
     }
     const holds = (one) =>
-      one.read.question.ways.ai.pressed && one.read.report.ways.owners.pressed && one.read.talk.ways.people.pressed &&
-      Object.values(one.read.question.ways).filter((way) => !way.grayed).length === 3 && /question/.test(one.read.question.says ?? "") &&
-      !one.before.owners.pressed && one.switched.ways.owners.pressed && one.switched.focus === "talk-field" && /owners/.test(one.sent.said ?? "") && one.sent.chosen === "owners";
-    report.checks.theComposerGuessesAndOffersTheOtherIntents = { ...guesses, ok: holds(guesses.desk) && holds(guesses.phone) };
+      one.opened === "people" &&
+      ["question", "report", "talk"].every((key) => one.read[key].asTyped.length === 1 && one.read[key].asTyped[0] === "people" && one.read[key].pressed === "people") &&
+      one.read.question.suggested?.way === "ai" && /^Sounds like a question\. Ask the AI instead\?$/.test(one.read.question.suggested.words ?? "") &&
+      one.read.report.suggested?.way === "owners" && one.read.talk.suggested === null &&
+      one.taken.pressed === "owners" && one.taken.suggested === null && one.taken.focus === "talk-field" &&
+      /owners/.test(one.sent.said ?? "") && one.sent.chosen === "owners" && one.reopened === "owners";
+    report.checks.theComposerKeepsTheWayAndOffersTheGuess = { ...kept, ok: holds(kept.desk) && holds(kept.phone) };
   }
 
   reach("aRecordListsTheThreadsThatTouchedIt");
