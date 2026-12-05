@@ -52,7 +52,7 @@ import { MOST_PROPOSED, PROPOSE_CHANGES, proposeChangesMutation } from "./mutati
 import { namesUnseen, redact } from "./ops/withheld.js";
 import { writersBehind } from "./ops/writers.js";
 import { nounOf, withArticle } from "./schema/define-node.js";
-import { behind, FIELD_SIGHT, fieldsJudged, mayKeepField, partialSight, recordsOf, sees } from "./permissions/sight.js";
+import { behind, FIELD_SIGHT, fieldsJudged, mayKeepField, partialSight, recordsOf, sees, sightReaches } from "./permissions/sight.js";
 import { PermissionDeniedError, type Policy, type Principal, type Refusal } from "./permissions/types.js";
 import { checkUndo, UndoBlockedError, undoneInverses, undoPrimitives, type UndoCheck } from "./ops/undo.js";
 import type { AnySchema, NodeOfSchema } from "./schema/schema.js";
@@ -1798,7 +1798,7 @@ export class Store<S extends AnySchema> {
       const judged = fieldsJudged(this);
       // Every kind: once a policy says who sees what, a kind no sight names is seen by nobody.
       for (const kind of this.schema.kinds as readonly string[]) {
-        const seeing = sights.some((sight) => sight.kinds.includes(kind) && grantsTo(sight, principal) && ((!sight.own && !sight.via) || principal.id !== undefined) && (judged || !partialSight(sight)));
+        const seeing = sights.some((sight) => sight.kinds.includes(kind) && sightReaches(this.policy, sight, principal, kind) && ((!sight.own && !sight.via) || principal.id !== undefined) && (judged || !partialSight(sight)));
         if (!seeing && !creatable.has(kind)) kept.add(kind);
       }
     }

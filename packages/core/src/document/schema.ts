@@ -405,7 +405,8 @@ function build() {
    * Who sees which kinds — the framework's `Sight`, one meaning (FR-02).
    * Absent: everyone sees everything. Present: a kind no sight names is seen
    * by nobody but the system (a host that gives its owners everything serves
-   * them as the system, or names them in a sight).
+   * them as the system, or names them in a sight; `owner: "bound"` holds
+   * the owner to the sights that say so).
    */
   // Named as a kind spells its fields (`startsAt`), never as a kind is named.
   const fieldNames = z.optional(some(fieldName, 1));
@@ -420,6 +421,8 @@ function build() {
     fields: fieldNames,
     /** Every field but these of the records it shows: kept from the roles, on every surface, and not theirs to write. */
     hide: fieldNames,
+    /** The app's owner is held to it too: on the kinds it names, the owner sees a record only by a sight that says so (Graview HQ feature:f-sight-binds-the-owner). */
+    owner: z.optional(z.literal("bound")),
   });
 
   const PolicySpec = z.strictObject({

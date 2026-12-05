@@ -6,7 +6,7 @@ import { defineMutation } from "../mutations/define-mutation.js";
 import { refTo } from "../mutations/node-ref.js";
 import type { ActingSeat, AnyMutationDefinition, MutationContext } from "../mutations/types.js";
 import { rolesSaid } from "../permissions/policy.js";
-import { membersOnly } from "../permissions/sight.js";
+import { membersOnly, OWNER_ROLE } from "../permissions/sight.js";
 import type { Grant, Policy, Sight } from "../permissions/types.js";
 import { ActRefusal } from "../refused.js";
 import { createSchema, type AnySchema } from "../schema/schema.js";
@@ -666,8 +666,7 @@ export function editorRolesOf(policy: Policy | undefined): readonly string[] | "
   return [...new Set(whole.flatMap((grant) => grant.roles as readonly string[]))];
 }
 
-/** The role a host gives an app's owners: `owner`. */
-export const OWNER_ROLE = "owner";
+export { OWNER_ROLE };
 
 /**
  * THE APP'S OWNERS (Graview HQ feature:f-framework-act-names-never-break-apps):

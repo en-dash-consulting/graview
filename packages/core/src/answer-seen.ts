@@ -6,7 +6,7 @@ import type { Operation } from "./ops/types.js";
 import { servePrimitives, type FieldWriter } from "./ops/served.js";
 import { writersOf } from "./ops/writers.js";
 import { withoutKeptFields } from "./ops/kept-fields.js";
-import { namesUnseen, redact, WITHHELD_INTENT } from "./ops/withheld.js";
+import { namesUnseen, redact, touchedBy, WITHHELD_INTENT } from "./ops/withheld.js";
 import { actingAs } from "./permissions/policy.js";
 import { recordsOf } from "./permissions/sight.js";
 import type { Principal } from "./permissions/types.js";
@@ -38,6 +38,7 @@ export function answerSeenBy<
     readonly primitives?: readonly unknown[];
     readonly reads?: readonly string[];
     readonly writes?: readonly string[];
+    readonly minted?: readonly (string | undefined)[];
     readonly intent?: string;
     readonly introduces?: readonly Violation[];
     readonly resolves?: readonly Violation[];
@@ -122,8 +123,23 @@ export function answerSeenBy<
   // What a change wrote of a field the seat may not see is no part of what it is told (Roadmap f-field-sight).
   if (lens.kept && out["primitives"]) out["primitives"] = withoutKeptFields(out["primitives"] as readonly Primitive[], lens);
   // Records the seat is served, and no id that names nothing: a hidden record and an absent one are left out alike (FR-55).
-  if (answer.reads) out["reads"] = answer.reads.filter((id) => lens.shows(id) && has(id));
-  if (answer.writes) out["writes"] = answer.writes.filter(lens.shows);
+  /*
+   * And, where its ops are served, only what they say (Graview HQ
+   * feature:f-sight-binds-the-owner): an op withheld says only the records
+   * its served primitives touch, so the people a hidden match joins are not
+   * said beside a change the seat may not see.
+   */
+  const servedOps = out["ops"] as readonly Operation[] | undefined;
+  const said = servedOps ? new Set(servedOps.flatMap((op) => [...op.reads, ...op.writes, ...op.primitives.flatMap(touchedBy)])) : undefined;
+  const told = (id: string) => said === undefined || said.has(id);
+  if (out["diff"] && said) {
+    const diff = out["diff"] as GraphDiff;
+    out["diff"] = { ...diff, touched: diff.touched.filter((id) => said.has(id) || diff.addedNodes.some((node) => node.id === id) || diff.changedNodes.some((change) => change.after.id === id) || diff.removedNodes.some((node) => node.id === id) || diff.addedEdges.some((edge) => edge.from === id || edge.to === id) || diff.removedEdges.some((edge) => edge.from === id || edge.to === id)) };
+  }
+  if (answer.reads) out["reads"] = answer.reads.filter((id) => lens.shows(id) && has(id) && told(id));
+  if (answer.writes) out["writes"] = answer.writes.filter((id) => lens.shows(id) && told(id));
+  // An id minted for a record it may not see is not said either: it is slugged from the record's words.
+  if (answer.minted) out["minted"] = answer.minted.map((id) => (id !== undefined && lens.shows(id) ? id : undefined));
   if (answer.intent !== undefined && namesUnseen(answer.intent, lens.sees)) out["intent"] = WITHHELD_INTENT;
   /*
    * THE RULES IT BROKE OR MENDED, AS THE SEAT JUDGES THEM (FR-55). Judged

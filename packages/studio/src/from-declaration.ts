@@ -293,6 +293,7 @@ export function declarationToGraph<S extends AnySchema>(folded: GraviewApp<S>): 
       ...(sight.via ? { via: sight.via } : {}),
       ...(sight.hide?.length ? { hide: [...sight.hide] } : {}),
       ...(sight.fields ? { fields: [...sight.fields] } : {}),
+      ...(sight.owner === "bound" ? { bindsOwner: true } : {}),
       everyone: sight.roles === "*",
       ...(sight.describe ? { describe: sight.describe } : {}),
     });

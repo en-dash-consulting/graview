@@ -91,7 +91,10 @@ export function toldDoor(options: ToldDoorOptions): (method: string, rest: strin
     if (id === "") return { status: 405, body: { error: "/graview/told is read with GET and added to with POST; a telling is changed with PATCH and deleted with DELETE at /graview/told/<id>.", reason: "invalid" } };
     const telling = await find(id);
     const own = telling !== undefined && personKey(telling.by) === key;
-    if (!telling || (!own && !curator)) return { status: 404, body: { error: "No telling of yours is kept by that id.", reason: "missing" } };
+    // Somebody else's, to one who keeps the app, only where they may see what it is about: a telling about a record kept from them is not there (Graview HQ feature:f-sight-binds-the-owner).
+    const keptApp = typeof options.app === "function" ? options.app() : options.app;
+    const theirsToSee = own || (telling !== undefined && (!keptApp || toldSeenBy([telling], seesId(keptApp as never, seat)).length === 1));
+    if (!telling || (!own && !curator) || !theirsToSee) return { status: 404, body: { error: "No telling of yours is kept by that id.", reason: "missing" } };
     if (method === "DELETE") {
       await options.store.remove(id);
       return { status: 204, body: null };

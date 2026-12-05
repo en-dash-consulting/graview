@@ -166,6 +166,20 @@ export interface Sight {
    * are never hidden.
    */
   readonly hide?: readonly string[];
+  /**
+   * THE APP'S OWNER IS HELD TO IT TOO (Graview HQ
+   * feature:f-sight-binds-the-owner). A host gives its owners — a seat
+   * holding the `owner` role (`OWNER_ROLE`) — a sight of every record
+   * (Graview Cloud does), and sights add up, so a sight that keeps a kind
+   * to each seat's own keeps nothing from the owner. `owner: "bound"` binds
+   * the owner on every kind the sight names: for those kinds a seat
+   * holding the `owner` role, or an agent acting for one, is shown a
+   * record only by a sight that says `owner: "bound"`, and never because
+   * it made the record — the owner who drew the matches sees the one they
+   * give, not the ones they made. Every other seat reads it as any sight.
+   * The host's own seat (the system) is never bound.
+   */
+  readonly owner?: "bound";
   readonly describe?: string;
 }
 

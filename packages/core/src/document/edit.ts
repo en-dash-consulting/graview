@@ -2600,20 +2600,22 @@ class Editor {
   private removePolicyPart(i: number, part: Doc, sight: boolean) {
     const list: Doc[] = (sight ? this.doc.policy?.sees : this.doc.policy?.grants) ?? [];
     const sameSet = (a: unknown, b: unknown) => a === b || (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x) => b.includes(x)));
-    const keys = sight ? ["own", "via"] : ["kinds", "self", "ownEnd", "propose", "describe"];
-    const matches = list.filter(
+    const keys = sight ? ["own", "via", "owner"] : ["kinds", "self", "ownEnd", "propose", "describe"];
+    const matching = list.filter(
       (one) =>
         sameSet(one.roles, part.roles) &&
         (sight ? sameSet(one.kinds, part.kinds) : sameSet(one.mutations, part.mutations)) &&
         keys.every((key) => part[key] === undefined || (typeof part[key] === "boolean" ? (one[key] ?? false) === part[key] : key === "kinds" ? sameSet(one[key] ?? "*", part[key]) : key === "propose" ? sameSet(one[key], part[key]) : one[key] === part[key])),
     );
+    // Twins that differ only in binding the owner: one that does not say owner means the one that does not bind them.
+    const matches = sight && matching.length > 1 && part.owner === undefined ? matching.filter((one) => one.owner === undefined) : matching;
     const what = sight ? "sight" : "grant";
     const say = (one: Doc) => (sight ? `${whoWords(one.roles)} ${sightWords(this.doc, one as SightWords)}` : grantBody(this.doc, one as GrantWords));
     if (matches.length === 0) {
       const there = list.map(say);
       return this.fail(i, "", `no ${what} ${sight ? "shows" : "says"} ${say(part)}${there.length ? `; the ${what}s ${sight ? "show" : "say"} ${there.length > 1 ? `${there.slice(0, -1).join("; ")}; and ${there.at(-1)}` : there[0]}` : `; the app has no ${what}s`}`);
     }
-    if (matches.length > 1) return this.fail(i, "", `${matches.length} ${what}s ${sight ? "show" : "say"} ${say(part)}`, `say ${sight ? "own or via" : "ownEnd, self, kinds or describe"} as the one to remove says them`);
+    if (matches.length > 1) return this.fail(i, "", `${matches.length} ${what}s ${sight ? "show" : "say"} ${say(part)}`, `say ${sight ? "own, via or owner" : "ownEnd, self, kinds or describe"} as the one to remove says them`);
     const gone = matches[0]!;
     list.splice(list.indexOf(gone), 1);
     this.said.push(sight ? sightGone(this.doc, gone as SightWords) : grantGone(this.doc, gone as GrantWords));

@@ -327,13 +327,15 @@ export const sightNode = defineNode("sight", {
     fields: z.array(z.string()).optional(),
     /** Every field but these of what it shows: kept from the roles, and not theirs to write. */
     hide: z.array(z.string()).optional(),
+    /** The app's owner is held to it too (`owner: "bound"`, Graview HQ feature:f-sight-binds-the-owner). */
+    bindsOwner: z.boolean().optional(),
   }),
   edges: {
     "seen-by": { to: ["role"], description: "the roles it lets see", inverse: "what they see", acts: "none" },
     shows: { to: ["kind"], description: "the kinds it shows", inverse: "who sees it", acts: "none" },
   },
   label: (node) => node.label,
-  display: { labels: { own: "their own records only", via: "only what this relation joins to them", everyone: "everybody" } },
+  display: { labels: { own: "their own records only", via: "only what this relation joins to them", everyone: "everybody", bindsOwner: "the app's owner held to it too" } },
 });
 
 export const lensNode = defineNode("lens", {

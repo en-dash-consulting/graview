@@ -86,7 +86,7 @@ export const grantGone = (document: GraviewDocument, grant: GrantWords): string 
 export function sightWords(document: GraviewDocument, sight: SightWords): string {
   const person = peopleKinds(document.kinds)[0];
   const fields = (names: readonly string[]) => listed(names.map((field) => spoken(field)));
-  return `${listed(sight.kinds.map((kind) => pluralWords(document.kinds, kind)))}${sight.own ? ", only their own" : ""}${sight.via ? `, only those ${quoted(sight.via)} joins to their own ${person ? nounWords(document.kinds, person) : "record"}` : ""}${sight.fields ? `, only their ${fields(sight.fields)}` : ""}${sight.hide?.length ? `, without their ${fields(sight.hide)}` : ""}`;
+  return `${listed(sight.kinds.map((kind) => pluralWords(document.kinds, kind)))}${sight.own ? ", only their own" : ""}${sight.via ? `, only those ${quoted(sight.via)} joins to their own ${person ? nounWords(document.kinds, person) : "record"}` : ""}${sight.fields ? `, only their ${fields(sight.fields)}` : ""}${sight.hide?.length ? `, without their ${fields(sight.hide)}` : ""}${sight.owner === "bound" ? ", the app's owner held to it too" : ""}`;
 }
 
 /** A sight, said: "A participant sees matches, only those "givenBy" joins to their own participant." */

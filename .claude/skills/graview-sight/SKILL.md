@@ -35,6 +35,13 @@ to remember.
    see is withheld whole (`sight-hides-required-ref`): let the role see
    the target, or make the field optional.
 
+   **The owner too, where it must be.** A host shows its owners (the
+   `owner` role) every record; sights add up. `owner: "bound"` holds
+   the owner, and an agent for them, to the sights that say it on those
+   kinds, never to what they made:
+   `{ roles: ["owner", "editor"], kinds: ["match"], via: "givenBy", owner: "bound" }`.
+   The host's own seat is never bound.
+
 2. **Hide a field, not only a kind.** A roster: parents see every
    player's name, not their phone:
 
@@ -90,10 +97,8 @@ to remember.
    - An id is served wherever its record is, so it is never minted from a
      field some sight keeps from a role: a tip whose title the public may
      not see is `tip:tip-2`, not `tip:secret-merger-plan` — an act, an
-     import, and a day of a series changed apart alike. An act of your own
-     gets the same from `freshId(name, kind, record?)` when the name quotes
-     an argument for such a field, or a field of the record handed third;
-     a name it builds from anything else is yours to keep clean.
+     import, and a day of a series changed apart alike; your own act gets
+     the same from `freshId(name, kind, record?)`.
    - A record withheld whole — its required reference names a kind the
      seat may not see — is refused as one that is not there, whatever the
      grant says, exactly as an id that names nothing.
@@ -111,8 +116,8 @@ A host says who at a shared screen on the seat: `principal: { ..., profile: { id
 `own`, and a view's `props.me` then read Mia's person, a record of the people
 kind made on her first act, its id `<account>~prf_mia`, so it can only ever be
 that account's. It is a name, not a seat: the roles, grants and `seatOf` stay
-the account's, and everything the account could reach it still reaches. History
-says "Mia (Nick)". Without a profile, nothing changes. A person removed stays
+the account's, and everything the account could reach it still reaches. Without
+a profile, nothing changes. A person removed stays
 removed, and a kind that requires more than a name has none for a profile
 (`people-unmakeable`): `$me` then refuses, and the act is not offered. The seat headers
 carry it only where a host trusts them; else it is the host's `seatOf`.
@@ -128,17 +133,8 @@ A host always reads through `seenBy` and forwards a change through
 `answerSeenBy`, never what a listener is handed.
 
 What a view keeps for that viewer (`graview.mine`, `graview-view-forms`) goes
-where the host says, for the viewer it knows, handed to `mount`, `<Embed>` and
-`PagesApp` as `viewerState`:
-
-```ts
-const viewerState: ViewerState = {
-  read: (view) => fetchMine(view),                    // that view's values, by its name
-  write: (view, key, value) => keepMine(view, key, value), // { ok: true } or { ok: false, sentence }
-};
-```
-
-Keep it out of the record store: it is never history, an export or an agent's.
+where the host says, handed to `mount`, `<Embed>` and `PagesApp` as
+`viewerState` (`{ read(view), write(view, key, value) }`). Keep it out of the record store: it is never history, an export or an agent's.
 
 ## What a view is told it cannot see
 
@@ -176,6 +172,8 @@ pnpm build && npx graview check ./dist/domain/app.js
   that role may not see — its condition, its refusal, a value it sets, or
   what a TypeScript act declares it `reads`. Let the role see the kind,
   keep the act from it, or read only what it sees.
+- `sight-binds-the-owner`, `sight-owner-exempt` and
+  `sight-skips-a-bound-owner`: whether the owner is held to a sight.
 - `rule-says-hidden-fact` (a warning): a rule's message says a fact over a
   kind some role told of it may not see in full. A seat's problems are
   judged over what it sees.
@@ -201,10 +199,8 @@ expect(told(world("555 0101"))).toBe(told(world(undefined)));
   and without a phone number, every read compared
 - `packages/core/tests/unit/an-act-runs-under-its-callers-sight.test.ts` —
   a hidden record, the same comparison for an act's answer
-- `apps/gauntlet/src/domain/policy.ts` — staff kept from the visitor, and
-  where a speaker comes from kept from them too
-- `packages/core/tests/document/fixtures/secret-santa.gdd.json` — a sight
-  via a relation
+- `packages/core/tests/document/fixtures/gift-exchange.gdd.json` — sights
+  via a relation that bind the owner
 
 ## What the check cannot see
 

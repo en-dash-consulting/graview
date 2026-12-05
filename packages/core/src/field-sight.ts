@@ -34,7 +34,7 @@ import type { Operation } from "./ops/types.js";
 import { keptOf, withoutKeptFields } from "./ops/kept-fields.js";
 import { namesUnseen, whole, withhold, type SeatLens } from "./ops/withheld.js";
 import { actingAs, grantsTo, isSystem, ownsId, seatedIn } from "./permissions/policy.js";
-import { admitsSeat, FIELD_SIGHT, mineBy, partialSight, recordsOf, type FieldsKept, type Records } from "./permissions/sight.js";
+import { admitsSeat, FIELD_SIGHT, heldAsOwner, mineBy, partialSight, recordsOf, type FieldsKept, type Records } from "./permissions/sight.js";
 import type { Policy, Principal, Sight } from "./permissions/types.js";
 import { labelOf } from "./schema/define-node.js";
 import type { AnySchema } from "./schema/schema.js";
@@ -62,12 +62,14 @@ export function partialKinds(policy: Policy | undefined): ReadonlySet<string> {
 }
 
 /** Whether one sight shows a principal one record — its kind, its roles, and with `own` or `via`, theirs — as `sees` judges it. */
-function showing(principal: Principal, node: Node, graph: Joined, records?: Pick<Records, "creatorOf">): (sight: Sight) => boolean {
+function showing(policy: Policy, principal: Principal, node: Node, graph: Joined, records?: Pick<Records, "creatorOf">): (sight: Sight) => boolean {
   const acting = actingAs(principal);
   const me = acting.id;
   const mine = (other: { readonly id: string }) => ownsId(principal, other.id);
+  // The owner held on this kind is shown it only by a sight that binds them, and never for having made it, as `sees` says.
+  const bound = heldAsOwner(policy, principal, node.kind);
   return (sight) => {
-    if (!sight.kinds.includes(node.kind) || !grantsTo(sight, acting) || !admitsSeat(sight, principal)) return false;
+    if (!sight.kinds.includes(node.kind) || !grantsTo(sight, acting) || !admitsSeat(sight, principal) || (bound && sight.owner !== "bound")) return false;
     // What the record holds (`where`): a field's value, read where the record is read whole.
     if (sight.where && !sight.where.is.includes((node as Record<string, unknown>)[sight.where.field])) return false;
     if (sight.unless && sight.unless.is.includes((node as Record<string, unknown>)[sight.unless.field])) return false;
@@ -76,7 +78,7 @@ function showing(principal: Principal, node: Node, graph: Joined, records?: Pick
     if (me === undefined) return false;
     return sight.via
       ? graph.out(node.id, sight.via).some(mine) || graph.in(node.id, sight.via).some(mine)
-      : mine(node) || graph.out(node.id).some(mine) || graph.in(node.id).some(mine) || records?.creatorOf(node.id) === me;
+      : mine(node) || graph.out(node.id).some(mine) || graph.in(node.id).some(mine) || (!bound && records?.creatorOf(node.id) === me);
   };
 }
 
@@ -88,7 +90,7 @@ function showing(principal: Principal, node: Node, graph: Joined, records?: Pick
  */
 export function fieldsKept(policy: Policy | undefined, principal: Principal, node: Node, graph: Joined, records?: Pick<Records, "creatorOf">): ((field: string) => boolean) | undefined {
   if (!policy?.sees?.length || isSystem(principal) || !partialKinds(policy).has(node.kind)) return undefined;
-  const shown = policy.sees.filter(showing(principal, node, graph, records));
+  const shown = policy.sees.filter(showing(policy, principal, node, graph, records));
   if (shown.some((sight) => !partial(sight))) return undefined;
   return (field) => !MARKS.has(field) && !shown.some((sight) => (sight.fields === undefined || sight.fields.includes(field)) && !sight.hide?.includes(field));
 }

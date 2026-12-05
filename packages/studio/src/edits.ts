@@ -564,6 +564,7 @@ export function documentEdits(document: GraviewDocument, before: Reading, after:
     ...(str(sight, "via") ? { via: str(sight, "via") } : {}),
     ...fieldsOf(sight, "fields"),
     ...fieldsOf(sight, "hide"),
+    ...(sight["bindsOwner"] === true ? { owner: "bound" } : {}),
   });
   const policyOf = (read: Read) => ({
     grants: read.ofKind("grant").map((g) => grantOf(read, g)).filter((grant) => grant.mutations === "*" || grant.mutations.length > 0 || "propose" in grant),

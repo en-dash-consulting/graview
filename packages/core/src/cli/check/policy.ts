@@ -12,7 +12,9 @@ import { PROPOSE_CHANGES } from "../../mutations/propose-changes.js";
 import { VOTE_SUGGESTION } from "../../mutations/vote-suggestion.js";
 import { TYPE_TEXT } from "../../text/typing-hook.js";
 import { bindingActTaken, bindingUngranted } from "../../binding-ungranted.js";
-import type { Grant } from "../../permissions/types.js";
+import type { Grant, Sight } from "../../permissions/types.js";
+import { OWNER_ROLE, ownerBoundKinds, partialSight, scopedSight } from "../../permissions/sight.js";
+import { isRoomsOwn } from "../../rooms/kind.js";
 
 /**
  * `note` is a QUESTION ASKED OUT LOUD, not a problem.
@@ -224,8 +226,9 @@ export function checkPolicy<S extends AnySchema>(ctx: CheckContext<S>): void {
        * ones it wrote itself. Asked of every role a grant or a sight names,
        * and, when a sight is for everybody, of a seat with no role at all.
        */
+      const ownerBound = ownerBoundKinds({ sees: sights });
       const seesKind = (role: string | undefined, kind: string) =>
-        sights.some((sight) => sight.kinds.includes(kind) && (sight.roles === "*" || (role !== undefined && sight.roles.includes(role))));
+        sights.some((sight) => sight.kinds.includes(kind) && (sight.roles === "*" || (role !== undefined && sight.roles.includes(role))) && (role !== OWNER_ROLE || sight.owner === "bound" || !ownerBound.has(kind)));
       const everyRole: (string | undefined)[] = [
         ...new Set([...rolesOf(app.policy), ...sights.flatMap((sight) => (sight.roles === "*" ? [] : sight.roles))]),
       ].sort();
@@ -251,6 +254,76 @@ export function checkPolicy<S extends AnySchema>(ctx: CheckContext<S>): void {
           }
         }
       }
+      ownerFindings(sights, add);
+    }
+  }
+}
+
+/** Whether a sight keeps a kind to some of its records or fields, rather than showing every record whole. */
+const keepsSome = (sight: Sight): boolean => sight.own === true || sight.via !== undefined || scopedSight(sight) || partialSight(sight);
+
+/** What a sight shows, in a few words: "matches", "matches, only those givenBy joins to their own record". */
+const shownWords = (sight: Sight, kinds: readonly string[] = sight.kinds): string =>
+  `${kinds.map((kind) => `"${kind}"`).join(", ")}${sight.via ? ` only through "${sight.via}"` : sight.own ? " only where it is theirs" : keepsSome(sight) ? " only in part" : ""}`;
+
+/*
+ * WHETHER THE APP'S OWNER IS HELD TO A SIGHT (Graview HQ
+ * feature:f-sight-binds-the-owner). A host gives the seat holding the
+ * `owner` role a sight of every record (Graview Cloud does), and sights add
+ * up, so a sight that names the owner keeps nothing from them unless it
+ * says `owner: "bound"`. Said plainly for each sight that binds the owner,
+ * or names them: bound, exempt, or shown nothing by it.
+ */
+function ownerFindings(sights: readonly Sight[], add: CheckContext<AnySchema>["add"]): void {
+  const bound = ownerBoundKinds({ sees: sights });
+  const namesOwner = (sight: Sight) => sight.roles !== "*" && sight.roles.includes(OWNER_ROLE);
+  const toEverybody = (sight: Sight) => sight.roles === "*";
+  // The framework's own sights over its talk are said by their rooms, not here.
+  for (const sight of sights.filter((one) => !isRoomsOwn(one))) {
+    const named = sight.kinds.filter((kind) => bound.has(kind));
+    if (sight.owner === "bound") {
+      const admits = sight.roles === "*" || sight.roles.includes(OWNER_ROLE);
+      add({
+        severity: "note",
+        code: "sight-binds-the-owner",
+        where: "policy.sees",
+        message: admits
+          ? `The app's owner is bound by the sight of ${shownWords(sight)}: on ${sight.kinds.map((kind) => `"${kind}"`).join(", ")} the owner sees only what a sight that says owner: "bound" admits, never every record and never one for having made it. The host's own seat is not bound.`
+          : `The app's owner is bound by the sight of ${shownWords(sight)}, which is not for the "${OWNER_ROLE}" role: unless a role the owner also holds is named, the owner sees no ${sight.kinds.map((kind) => `"${kind}"`).join(", ")} record by it. The host's own seat is not bound.`,
+        fix: `Nothing to change if that is meant; leave owner out of the sight to let a host show its owners every record.`,
+      });
+      continue;
+    }
+    const unbound = sight.kinds.filter((kind) => !bound.has(kind));
+    // A sight for everybody names the owner too: said quietly, since most such sights are meant to leave the owner every record.
+    if (toEverybody(sight) && keepsSome(sight) && unbound.length > 0) {
+      add({
+        severity: "note",
+        code: "sight-owner-exempt",
+        where: "policy.sees",
+        message: `Is for everybody and keeps ${shownWords(sight, unbound)}, but the owner is exempt: a host that gives its owners every record (Graview Cloud does) still shows the owner every one, since sights add up.`,
+        fix: `Nothing to change if the owner may see them all; say owner: "bound" to hold the owner to it too.`,
+      });
+      continue;
+    }
+    if (!namesOwner(sight)) continue;
+    if (named.length > 0) {
+      add({
+        severity: "warning",
+        code: "sight-skips-a-bound-owner",
+        where: "policy.sees",
+        message: `Names the owner, but shows them no ${named.map((kind) => `"${kind}"`).join(", ")} record: another sight binds the owner on ${named.length === 1 ? "that kind" : "those kinds"}, and then only a sight that says owner: "bound" shows the owner one.`,
+        fix: `Say owner: "bound" on this sight too, or leave "${OWNER_ROLE}" out of its roles.`,
+      });
+    }
+    if (keepsSome(sight) && unbound.length > 0) {
+      add({
+        severity: "warning",
+        code: "sight-owner-exempt",
+        where: "policy.sees",
+        message: `Names the owner and keeps ${shownWords(sight, unbound)}, but the owner is exempt: a host that gives its owners every record (Graview Cloud does) still shows the owner every one, since sights add up.`,
+        fix: `Say owner: "bound" to hold the owner to it, or leave "${OWNER_ROLE}" out of its roles.`,
+      });
     }
   }
 }
