@@ -1,5 +1,16 @@
 # @graview/primitives
 
+## 0.2.30
+
+### Patch Changes
+
+- Updated dependencies [cebdb2d]
+  - @graview/core@0.2.30
+  - @graview/tools@0.2.30
+  - @graview/layout@0.2.30
+  - @graview/react@0.2.30
+  - @graview/render@0.2.30
+
 ## 0.2.29
 
 ### Patch Changes

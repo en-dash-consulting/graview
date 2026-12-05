@@ -4,6 +4,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.2.30`](https://graview.dev/docs/releases.html#v0-2-30)
 - [`0.2.29`](https://graview.dev/docs/releases.html#v0-2-29)
 - [`0.2.28`](https://graview.dev/docs/releases.html#v0-2-28)
 - [`0.2.27`](https://graview.dev/docs/releases.html#v0-2-27)
@@ -106,9 +107,22 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
-## 0.2.29
+## 0.2.30
 
 Published December 5, 2026 · the current version
+
+A kind, role or place may be called constructor or toString like any other name; plus security and reliability fixes.
+
+- **Security and reliability fixes**: a kind, a field, a role or a place named like `constructor`, `toString` or `valueOf` is read as a name like any other in the hub and in core, so a kind named `constructor` no longer breaks `route` and `describe_universe` for everyone who reaches its app.
+- **The checker says it plainly**: `graview check` refuses `__proto__` as a kind, field, role or place name (`proto-name`), and a field or relation declared in TypeScript named like an Object member (`inherited-name`), as a document's already was.
+
+**Before you upgrade:** Breaks for a host: a document naming `__proto__` is refused rather than having the key dropped, and an app declared in TypeScript with a field or relation named like `toString` no longer passes `graview check` (`inherited-name`). Gains: the check codes `proto-name` and `inherited-name`. Ops, stored formats, the wire and derived tool names are unchanged.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.2.30) · [The full changelog for 0.2.30](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0230)
+
+## 0.2.29
+
+Published December 5, 2026
 
 Talk sends where the person put it, an app can keep records from its owner, and a frame view can span the window; plus security and reliability fixes.
 
