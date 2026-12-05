@@ -178,6 +178,15 @@ describe("a worker view past its limits", () => {
     expect(failures[0]).toMatchObject({ reason: "error", detail: "It failed before it drew anything: ReferenceError: grapview is not defined" });
   });
 
+  it("keeps what the view threw from the host page, which it says as the view's own and need not hear again as its own error", async () => {
+    const { failures, worker } = started({});
+    let kept = false;
+    worker!.onerror?.({ message: "Error: The board could not be drawn", preventDefault: () => (kept = true) } as unknown as Event);
+    await until(() => failures.length > 0);
+    expect(failures[0]).toMatchObject({ reason: "error" });
+    expect(kept).toBe(true);
+  });
+
   it("draws what the host says in its place, or nothing, when the host draws its own", async () => {
     const element = document.createElement("div");
     document.body.appendChild(element);

@@ -8,7 +8,7 @@
 # nobody heard until a walk's review a day later. This is the run nobody has
 # to remember, and the release workflow will not publish while it is red.
 #
-# Chromium every night, across ten runners at once; WebKit and Firefox
+# Chromium every night, across eleven runners at once; WebKit and Firefox
 # once a week, through `pnpm engines`, on a runner of their own. `shrunk`, `panning` and `scale` are left out: the GPU capture
 # path needs Chrome Canary, and the other two time frames against a GPU the
 # runner does not have.
@@ -84,6 +84,8 @@ jobs:
           - { renderer: dom, shard: "rota, calendar, desk, remember, studio, watch, who, seat, rehearsal, renderer, address", run: "node scripts/verify-all.mjs --serial rota calendar desk remember studio watch who seat rehearsal renderer address" }
           # The one face joined after its claims were held only on a laptop until 0.2.4: on a runner five of them failed, and nothing nightly said so.
           - { renderer: dom, shard: "one-face, embed-one-face", run: "node scripts/verify-all.mjs --serial one-face embed-one-face" }
+          # drawn and guest joined after 0.2.28 broke three of their claims on main (a view too large is clipped, no longer stopped) and only a hand-dispatched run said so. Each walks its three engines itself, in about four minutes on a runner: a shard of their own, beside the slowest rather than after it.
+          - { renderer: dom, shard: "drawn, guest", run: "node scripts/verify-all.mjs --serial drawn guest" }
           - { renderer: dom, shard: "journeys (gauntlet)", run: "node scripts/verify-journeys.mjs gauntlet" }
           - { renderer: dom, shard: "journeys (todo, seedbed)", run: "node scripts/verify-journeys.mjs todo seedbed" }
           - { renderer: dom, shard: "journeys (rota, discography)", run: "node scripts/verify-journeys.mjs rota discography" }

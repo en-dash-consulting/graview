@@ -182,7 +182,20 @@ window.__host = {
       plugins: [graviewSources(repoRoot)],
     })
   ).outputFiles[0].text;
-  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Limits</title></head><body><main></main><script>window.VIEWS = ${JSON.stringify(scripts).replace(/<\/script/gi, "<\\/script")};</script><script>${pageJs.replace(/<\/script/gi, "<\\/script")}</script></body></html>`;
+  /*
+   * THE VIEW TOO LARGE HAS A PAGE OF ITS OWN. Its time limits are raised so the node cap is what is judged, so
+   * drawing its 25 000 nodes may hold its page as long as that takes: 212 ms on a laptop, 624–755 ms on GitHub's
+   * runners (verify.yml run 47404493767), against 111 ms and 278 ms while the cap was 5 000 and it was stopped
+   * before it drew. On the page whose timer is judged it was the longest gap, and a view held to no time budget
+   * says nothing about whether the host keeps the page's time. So the page at / carries every view but it, and
+   * /large carries it alone.
+   */
+  const pageOf = (title, names) => {
+    const views = Object.fromEntries(Object.entries(scripts).filter(([name]) => names.includes(name)));
+    return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${title}</title></head><body><main></main><script>window.VIEWS = ${JSON.stringify(views).replace(/<\/script/gi, "<\\/script")};</script><script>${pageJs.replace(/<\/script/gi, "<\\/script")}</script></body></html>`;
+  };
+  const html = pageOf("Limits", Object.keys(scripts).filter((name) => name !== "nodes"));
+  const largeHtml = pageOf("Too large", ["nodes"]);
   /*
    * WHAT THE HOST PAGE ALLOWS (FR-102). Two good views on three pages, each
    * served with a Content-Security-Policy: one with exactly what the guest
@@ -251,9 +264,9 @@ window.__host = {
     `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Policy</title></head><body><main></main><script>window.SERVED = ${served}; window.GOOD = ${JSON.stringify(styledView).replace(/<\/script/gi, "<\\/script")};</script><script>${policyJs.replace(/<\/script/gi, "<\\/script")}</script></body></html>`;
 
   const server = createServer((request, response) => {
-    if (request.url === "/") {
+    if (request.url === "/" || request.url === "/large") {
       response.writeHead(200, { "content-type": "text/html" });
-      return response.end(html);
+      return response.end(request.url === "/" ? html : largeHtml);
     }
     const policy = POLICIES[request.url];
     if (policy) {
@@ -289,7 +302,8 @@ window.__host = {
     await slowed(tab);
     tab.on("pageerror", (error) => report.pageErrors.push(String(error).slice(0, 200)));
     await tab.goto(`${HOST}/`, { waitUntil: "load" });
-    await tab.waitForFunction(() => ["spin", "later", "flood", "long", "churn"].every((name) => window.__host.failures[name]) && window.__host.tooLarge().nodes.notice !== null, null, { timeout: 40_000, polling: 250 }).catch(() => {});
+    /* Every view past a limit stopped, the good one drawn and the busy part settled: what the view too large's late notice used to wait out on this page. */
+    await tab.waitForFunction(() => ["spin", "later", "flood", "long", "churn"].every((name) => window.__host.failures[name]) && window.__host.drawn().good === "6 records" && window.__host.parts().parts.some((one) => one.part === "timeline" && (one.failed !== null || one.text === "late")), null, { timeout: 40_000, polling: 250 }).catch(() => {});
     await tab.waitForTimeout(500);
     /* A page a view has frozen answers nothing: given 15 s, its silence is the finding. */
     const silent = { failures: {}, running: {}, faces: {}, notes: {}, drawn: {}, pace: {}, pulse: { ticks: 0, longest: Infinity, frozen: true } };
@@ -298,6 +312,17 @@ window.__host = {
       new Promise((done) => setTimeout(() => done(silent), 15_000)),
     ]);
     report.limits = host;
+    /* The view too large, on its page alone: its notice waited for, then read as the rest are. */
+    const largeTab = await context.newPage();
+    await slowed(largeTab);
+    largeTab.on("pageerror", (error) => report.pageErrors.push(String(error).slice(0, 200)));
+    await largeTab.goto(`${HOST}/large`, { waitUntil: "load" });
+    await largeTab.waitForFunction(() => window.__host.tooLarge().nodes.notice !== null, null, { timeout: 40_000, polling: 250 }).catch(() => {});
+    const largeHost = await Promise.race([
+      largeTab.evaluate(() => ({ failures: window.__host.failures, problems: window.__host.problems, tooLarge: window.__host.tooLarge(), running: window.__host.running() })),
+      new Promise((done) => setTimeout(() => done({ failures: {}, problems: {}, tooLarge: {}, running: {} }), 15_000)),
+    ]);
+    report.tooLarge = largeHost;
     const stopped = (name, reason, within) => {
       const failure = host.failures[name];
       const ok = failure?.reason === reason && failure.at <= within && host.running[name] === false && host.faces[name]?.includes("A way in") && host.faces[name]?.includes("Team coaching") && typeof failure.detail === "string" && host.notes[name]?.includes(failure.detail);
@@ -311,11 +336,11 @@ window.__host = {
     const flood = stopped("flood", "flood", 5_000);
     claim("a view that floods the host with messages is stopped, its plain face drawn and the reason said", flood.ok, flood.detail);
     /* A VIEW TOO LARGE KEEPS THE PAGE (HQ f-worker-view-draws-25000-nodes): what fits stays drawn, the rest is left out, and a notice says so; the view is not stopped. */
-    const large = host.tooLarge?.nodes;
+    const large = largeHost.tooLarge?.nodes;
     claim(
       "a view that draws 30 000 nodes is kept: the first 25 000 stay drawn, the rest is left out, and a notice above it says the view is too large to show in full (its time raised, so the node cap is what is judged)",
-      host.running.nodes === true && !host.failures.nodes && large?.role === "status" && /too large to show in full.*25,000 things/.test(large?.notice ?? "") && large.items > 24_900 && large.items < 25_000 && (host.problems?.nodes ?? []).some((said) => /too large/.test(said)),
-      { running: host.running.nodes, failure: host.failures.nodes, tooLarge: large, problems: host.problems?.nodes },
+      largeHost.running.nodes === true && !largeHost.failures.nodes && large?.role === "status" && /too large to show in full.*25,000 things/.test(large?.notice ?? "") && large.items > 24_900 && large.items < 25_000 && (largeHost.problems?.nodes ?? []).some((said) => /too large/.test(said)),
+      { running: largeHost.running.nodes, failure: largeHost.failures.nodes, tooLarge: large, problems: largeHost.problems?.nodes },
     );
     const long = stopped("long", "source", 1_000);
     claim("a view longer than a view may be is never started, its plain face drawn and the reason said", long.ok, long.detail);

@@ -198,6 +198,11 @@ export function startWorker(window: Window & typeof globalThis, options: StartWo
     silence = window.setTimeout(() => halt("start", `it never said it was ready in ${options.readyMs.toLocaleString("en-US")} ms`), options.readyMs);
     worker.onerror = (event: ErrorEvent) => {
       const said = typeof event.message === "string" && event.message !== "" ? event.message : undefined;
+      /*
+       * What the view threw is the view's, and the host says it (onError, or the start it halts): handled here, it is
+       * not raised again as the host page's own uncaught error, which WebKit and Firefox otherwise do.
+       */
+      event.preventDefault?.();
       if (ready) return void options.onError?.(said ?? "an error");
       window.clearTimeout(silence);
       /* Decided a task later, so a violation the page reports after the error (the order is the engine's) is heard. */
