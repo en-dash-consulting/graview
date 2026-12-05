@@ -1,5 +1,22 @@
 # @graview/guest
 
+## 0.2.29
+
+### Patch Changes
+
+- 50fd6bb: A frame view can span the window, draw its own heading and leave off the add form, as a script view can. A view drawn in a sandboxed frame stood only in the page's column, under its place's title, count and list link, and over the kind's add form, while a script view could say `bleed: "full"` and `heading: "own"`. `guestView` now takes `bleed`, `heading` and `create`, and sets the same marks a script view's manifest sets, so the pages face honors both kinds of view the same way. A host that keeps a frame view by a manifest registers it with `registerFrameView(views, { url, manifest })` (`@graview/guest/host`): `attach` is a kind or `"home"`, so a frame view can be the home's body too. `checkFrameView` (`@graview/guest/host/views`) judges that manifest in the same sentences as `checkManifest`. A script view's manifest and a frame view's both take `create: false`, the word a lens uses: the view's place ends with none of its kind's add forms, and the kind's list and the bar still offer them. Only a view that is a place, with a title and cardinality many, may say it. A template's `frameViews` take `bleed`, `heading`, `create` and `flows`, and `graview check` on a template refuses `heading`, `create` or `flows: false` on a frame view that is not a place.
+  
+  Compatibility: additive. `GuestViewOptions.bleed`, `.heading` and `.create`, `WorkerViewManifest.create`, `registerFrameView`, `checkFrameView`, `placeProblems`, `markViewPlace` (`@graview/react`) and the `FrameViewManifest`, `FrameViewDefinition` and `ViewPlaceMarks` types are new; a view that says none of them is drawn as before.
+- 61bd189: A sight can bind the app's owner. A host shows its owners, the seat holding the `owner` role, every record, and sights add up, so a sight that kept a kind to each seat's own kept nothing from the owner: in a gift exchange the organizer who takes part could find every match their agent drew. `owner: "bound"` on a sight holds the owner, and an agent acting for them, to it: on the kinds it names the owner is shown a record only by a sight that says `owner: "bound"`, whatever other sight names them, and never for having made the record. Every other seat reads it as any sight, and the host's own seat (the system) is never bound. It holds wherever sight already does: `sees`, `seenBy`, the served state, `since`, live, the export, Find and search, an agent's tools, the pages, their counts and what a view is told it cannot see. An owner may not act on a record they may not see, as on one that is not there; the host's seat still may. Security and reliability fixes for what a seat is told of changes and records it may not see. `graview check` says for each sight whether the owner is bound: `sight-binds-the-owner` (a note), `sight-owner-exempt` where a sight names the owner and keeps a kind in part but does not bind them (a note for a sight for everybody), and `sight-skips-a-bound-owner` where a sight names the owner on a kind another binds without binding them itself. A document's sight takes `owner: "bound"`, and the studio keeps it. Held by unit tests of the core, ship, tools, pages and studio (`an-owner-bound-by-sight-sees-only-what-it-admits`). With the 0.2.29 batch together, a hosted page carries 1.0 KB more up front (823 / 243 B minified and gzipped, measured against main), the same handed a compiled app.
+  
+  Compatibility: additive. A sight's `owner` is new, in the declaration and the document format; without it nothing changes. `ownerBoundKinds` and `sightReaches` are new on `@graview/core`. Three check finding codes are new. A withheld op's `reads` and `writes`, and an answer's, keep only the ids its served primitives touch; an answer's `minted` holds no id of a record its seat may not see. The wire, stored formats, ops and primitives, and derived tool names and input schemas are unchanged.
+- 8c1a2a1: An error a worker view throws no longer shows up as the host page's own uncaught error. The host already says it, as the view's: it stops the view as `error` before it has drawn (`onFailure`), or as `start` before it is ready. WebKit and Firefox also raised the same error again on the page, where a host's own error reporting counted a view's fault as the page's. The host now marks the error as handled once it has said it.
+- Updated dependencies [50fd6bb]
+- Updated dependencies [61bd189]
+- Updated dependencies [94bf47a]
+  - @graview/core@0.2.29
+  - @graview/react@0.2.29
+
 ## 0.2.28
 
 ### Patch Changes

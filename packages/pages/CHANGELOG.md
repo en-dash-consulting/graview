@@ -1,5 +1,23 @@
 # @graview/pages
 
+## 0.2.29
+
+### Patch Changes
+
+- 94bf47a: Talk's composer sends where the person put it, and a host can lend the owners an action on a request. The composer used to press the way its guess chose whenever nothing had been tapped, so the pressed chip followed the words as they were typed and moved again when a host's `intentGuesser` answered, and the lines under the field changed with it and listed every way the seat could not use. Now the way pressed is chosen, never guessed: the open conversation's own, else the way this person last sent by in this app (kept in this browser per app and person, for the visit where the browser keeps nothing), else the first the seat may use, people for a member and the owners for a visitor. Typing never moves it. The guess, the app's or the host's, only suggests: once the words stand still and it differs, one quiet line offers it ("Sounds like a request. Send it to the owners instead?") and one tap takes it. A way the seat cannot use is not drawn, and the line saying what the words read as and where they go is gone. Held by `talk-sends-where-the-person-put-it-and-only-suggests-a-guess` in the pages' unit tests and the rooms harness's `theComposerKeepsTheWayAndOffersTheGuess`.
+  
+  A host lends its own actions on a request to the owners with `requestActions: [{ id, label, run }]` on `mount`, `<Embed>` (`FrameOptions`) and the routed face's context (`RequestAction`, on `@graview/core` and `@graview/core/rooms`). Each is drawn beside where the request stands, on the message it began with, to the app's owners and the host's own seat alone, never to a visitor, a person on a link or a member who is no owner (`answersRequests(seat, policy)` on `@graview/core/rooms`, the rule `graview:set-request-status` holds). `run` is handed the request (`RequestAsked`: `messageId`, `said`, `askerName`, `intent`, `status`, `room`, `about`) and answers `{ said }` or `{ refused }`, said in place; one that throws is said as refused. Held by `a-host-lends-the-owners-an-action-on-a-request`.
+  
+  Compatibility: a behavior change on the page: the composer no longer presses the guessed way, so words that sound like a request are sent to the room the composer opened on unless the person taps the offer or another way. `data-testid` `talk-guess`, `talk-why` and `talk-why-<way>` are no longer drawn, a way the seat cannot use has no `talk-way-<way>` chip, and `data-guess` moved from `talk-ways` to the offer (`talk-suggest`, with `talk-suggest-take`). Additive: `requestActions` on `FrameOptions` and the routed face's context, `RequestAction`, `RequestAsked` and `RequestActionResult` on `@graview/core` and `@graview/core/rooms`, and `answersRequests` on `@graview/core/rooms`. `intentGuesser` keeps its shape and is still asked; its answer now suggests rather than sends. The wire, stored formats, ops and primitives, derived tool names and input schemas, and the declaration and check finding codes are unchanged. What Graview Cloud does: pass its request actions as `requestActions` on `mount`; nothing else.
+- Updated dependencies [50fd6bb]
+- Updated dependencies [61bd189]
+- Updated dependencies [94bf47a]
+  - @graview/core@0.2.29
+  - @graview/react@0.2.29
+  - @graview/tools@0.2.29
+  - @graview/primitives@0.2.29
+  - @graview/layout@0.2.29
+
 ## 0.2.28
 
 ### Patch Changes
