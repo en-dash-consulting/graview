@@ -4,7 +4,7 @@ import { argumentsNeverShown, mutationToolSchema } from "@graview/core/json-sche
 import { readLinkedRecord } from "@graview/core/linked";
 import { conditionWords, fold, fragmentOf, search } from "@graview/core/search";
 import { mayRunEach, type MayRunAsk } from "@graview/core/seat";
-import { actsOf, routable, shapeOf, shapeSeenBy, type ActSummary, type AppShape, type KindSummary } from "./shape.js";
+import { actsOf, own, routable, shapeOf, shapeSeenBy, type ActSummary, type AppShape, type KindSummary } from "./shape.js";
 import { held, seenKinds, Spent, stopped, viewOf } from "./budget.js";
 import { factsOf, type FactsOptions } from "./facts.js";
 import type { AppAnswerTo, AppCloud, AppFound, AppMayRun, AppQuestion, AppRouteCandidates, FoundSummary, InAppHit, LinkedAnswer, More, QuestionBudget, RouteAct } from "./types.js";
@@ -101,7 +101,7 @@ function everyWhy(store: Store<AnySchema>, node: Node, label: string, first: Why
     if (!text) continue;
     const tokens = fold(text).split(" ");
     if (!asked.some((word) => tokens.some((token) => token.startsWith(word)))) continue;
-    out.push({ field: key, reading: definition?.display?.labels?.[key] ?? key.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^./, (c) => c.toUpperCase()), fragment: fragmentOf(text, asked), strength: "field" });
+    out.push({ field: key, reading: own(definition?.display?.labels, key) ?? key.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^./, (c) => c.toUpperCase()), fragment: fragmentOf(text, asked), strength: "field" });
   }
   return out;
 }
@@ -120,7 +120,7 @@ function summaryOf(view: Store<AnySchema>, ids: readonly string[]): FoundSummary
     for (const key of Object.keys(definition?.fields.shape ?? {})) {
       if (key === "id" || key === "kind" || hidden.has(key)) continue;
       const value = node[key];
-      const reading = definition?.display?.labels?.[key] ?? key;
+      const reading = own(definition?.display?.labels, key) ?? key;
       if (typeof value === "string" && value !== "" && value.length <= SHORT_TEXT && !/^\d{4}-\d{2}-\d{2}/.test(value)) {
         const at = `${node.kind}\u0000${key}\u0000${value}`;
         const one = values.get(at) ?? { kind: node.kind, field: key, reading, value, count: 0 };
@@ -260,7 +260,7 @@ function routeIn(store: Store<AnySchema>, app: GraviewApp, principal: Principal,
         const field = made?.dates.find((f) => all.includes(f));
         if (field) args[field] = day.day;
       }
-      return { name: one.summary.name, title: one.summary.title, args, needs: required.filter((r) => !(r in args)), takes: all.filter((r) => !(r in args)) };
+      return { name: one.summary.name, title: one.summary.title, args, needs: required.filter((r) => !Object.hasOwn(args, r)), takes: all.filter((r) => !Object.hasOwn(args, r)) };
     });
     // Asked of the store whether this seat may run each, nothing run: a refusal by any rule is never offered.
     const judged = options.length === 0 ? [] : mayRunEach(store, principal, options.map((o): MayRunAsk => ({ act: o.name, args: o.args })));

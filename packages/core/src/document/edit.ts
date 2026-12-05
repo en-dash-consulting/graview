@@ -29,6 +29,7 @@ import { screenGo, screenPlaceOf, type ScreenPlace } from "../device-screens.js"
 import { placesOf } from "../app-places.js";
 import type { GraviewApp } from "../app.js";
 import { compileDocumentWithoutCheck } from "./compile.js";
+import { keepNamesByName, namedByName } from "./named.js";
 import { WORKFLOW_JUDGING } from "../workflows/judging.js";
 import { aliasWord, documentAliasFindings } from "../alias-findings.js";
 import { humanizeField, withArticle } from "../schema/define-node.js";
@@ -80,6 +81,7 @@ const isMoney = (f: Record<string, unknown>): boolean => f["format"] === "money"
 import { capitalize, listed as listOf } from "../capital.js";
 import { quoted } from "./quote.js";
 import { FIRST_GRANT, FIRST_SIGHT, grantBody, grantGone, grantSentence, NO_GRANT_LEFT, NO_SIGHT_LEFT, peopleKinds, peopleSentence, appTidyingSentence, archivesSentence, tidyingSentence, nounWords, pluralWords as pluralOf, sightGone, sightSentence, sightWords, whoWords, type GrantWords, type SightWords } from "./policy-words.js";
+import { own } from "../own.js";
 
 /*
  * STRUCTURAL EDITS — a closed vocabulary for changing what an app declares.
@@ -1628,13 +1630,14 @@ class Editor {
     if (Array.isArray(views[e.kind])) return this.fail(i, "kind", `"${e.kind}" here is the front page's blocks, not a kind's views`);
     const noun = nounOf(this.doc, e.kind);
     if (e.blocks === null) {
-      if (views[e.kind]) delete views[e.kind][e.slot];
-      if (views[e.kind] && Object.keys(views[e.kind]).length === 0) delete views[e.kind];
+      const slots = own(views, e.kind) as Record<string, unknown> | undefined;
+      if (slots) delete slots[e.slot];
+      if (slots && Object.keys(slots).length === 0) delete views[e.kind];
       if (Object.keys(views).length === 0) delete this.doc.views;
       this.said.push(`${capitalize(withA(noun))} ${e.slot} goes back to Graview's own look.`);
       return;
     }
-    (views[e.kind] ??= {})[e.slot] = e.blocks;
+    ((own(views, e.kind) ?? (views[e.kind] = {})) as Record<string, unknown>)[e.slot] = e.blocks;
     if (!this.blocksHold(i, `views.${e.kind}.${e.slot}`)) return;
     this.said.push(`${capitalize(withA(noun))} ${e.slot} gets a look of its own: ${blockWords(e.blocks)}.`);
   }
@@ -1721,7 +1724,7 @@ class Editor {
       follows = "; the app still opens on it";
     }
     // A kind's list that opens as it follows too, or a new title leaves the list opening as nothing.
-    const opener = retitled ? this.doc.pages?.lists?.[(was["on"] as string | undefined) ?? kindsBound(was)[0] ?? ""] : undefined;
+    const opener = retitled ? (own(this.doc.pages?.lists, (was["on"] as string | undefined) ?? kindsBound(was)[0] ?? "") as Doc | undefined) : undefined;
     if (opener && namesLens(opener["opens"], String(was["title"]))) opener["opens"] = e.title;
     // Drawn in the place of one kept off the lists, it is kept off them too: said, so a lens meant to be seen is shown.
     const stays = lens.hidden === true ? `; it stays off the bar and the page list, as "${String(was["title"])}" was, until set-lens-hidden with "hidden": false shows it` : "";
@@ -1921,7 +1924,7 @@ class Editor {
     const plural = pluralWords(this.doc, kind);
     const pages = (this.doc.pages ??= {});
     const lists = (pages.lists ??= {});
-    const list = (lists[kind] ??= {});
+    const list = own(lists, kind) ?? (lists[kind] = {} as NonNullable<(typeof lists)[string]>);
     const was = list.export !== false;
     if (exported) delete list.export;
     else list.export = false;
@@ -2083,7 +2086,7 @@ class Editor {
     // Each kind's list keeps what this edit does not say: its filters, its order, its grouping.
     const listOfKind = (kind: string, part: "filters" | "sort" | "group" | "opens", value: unknown) => {
       const lists = (pages.lists ??= {});
-      const list = (lists[kind] ??= {});
+      const list = own(lists, kind) ?? (lists[kind] = {} as NonNullable<(typeof lists)[string]>);
       if (value === null) delete list[part];
       else list[part] = value;
       if (Object.keys(list).length === 0) delete lists[kind];
@@ -2121,7 +2124,7 @@ class Editor {
    * grouping — and says so. A list left saying nothing is unsaid.
    */
   private listsFollow(kind: string, from: string, to: string | undefined): string[] {
-    const list: Doc | undefined = this.doc.pages?.lists?.[kind];
+    const list: Doc | undefined = own(this.doc.pages?.lists, kind);
     if (!list) return [];
     const out: string[] = [];
     const sort = listSort(list.sort);
@@ -2149,7 +2152,7 @@ class Editor {
 
   /** A field retyped or a choice dropped: the list's order and grouping keep what still holds, and let go of what does not. */
   private listsHold(kind: string, removedOptions: readonly string[] = []): string[] {
-    const list: Doc | undefined = this.doc.pages?.lists?.[kind];
+    const list: Doc | undefined = own(this.doc.pages?.lists, kind);
     if (!list) return [];
     const out: string[] = [];
     if (isObject(list.group) && removedOptions.length > 0) {
@@ -2175,7 +2178,7 @@ class Editor {
   private listsTidied(kind: string) {
     const lists = this.doc.pages?.lists;
     if (!lists) return;
-    if (lists[kind] && Object.keys(lists[kind]).length === 0) delete lists[kind];
+    if (own(lists, kind) && Object.keys(own(lists, kind)!).length === 0) delete lists[kind];
     if (Object.keys(lists).length === 0) delete this.doc.pages.lists;
     if (Object.keys(this.doc.pages).length === 0) delete this.doc.pages;
   }
@@ -4154,11 +4157,14 @@ export function editDocument(document: GraviewDocument, edits: readonly unknown[
   if (edits.length > MAX_EDITS) return { ok: false, findings: [error("edit", "edits", `at most ${MAX_EDITS} edits at once`)] };
   // Edited as this build spells it, so what the edit writes says each key's current name (FR-134).
   const current = respellDocument(document).document;
-  const editor = new Editor(clone(current), current, options);
+  // Its tables of names hold only what it declares, as a compile reads them: an edit naming `constructor` finds that kind or none.
+  const editor = new Editor(namedByName(clone(current)), current, options);
   edits.forEach((raw, i) => {
     if (editor.findings.length > 0) return;
     if (!isObject(raw)) return editor.findings.push(error("edit", `edits.${i}`, 'an edit is an object like {"op": "add-field", "kind": "vendor", "field": "deposit", "type": "number"}'));
     editor.apply(i, raw);
+    // A table this edit made or replaced is read by name too, by the edits after it.
+    keepNamesByName(editor.doc);
   });
   if (editor.findings.length > 0) return { ok: false, findings: editor.findings };
   // A device's screens follow a place renamed, and leave with one taken away (Roadmap f-device-nav-bar).

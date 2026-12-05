@@ -12,6 +12,7 @@ import { analyzeExpr } from "./expr/analyze.js";
 import { GRAPH_FACTS, type KindShape } from "./expr/evaluate.js";
 import { ExprSyntaxError, parseExpr, type Expr } from "./expr/parse.js";
 import { error, hasErrors, warning, type Finding } from "./findings.js";
+import { namedByName } from "./named.js";
 import {
   DocumentSpec,
   FieldSpec,
@@ -110,6 +111,31 @@ export interface CompileOptions {
 const BUILTIN_REFS = new Set(["subject", "now", "today", "me"]);
 
 /** Parse and validate without compiling — the document's own sentences, before the framework's. */
+/** The one name no kind, field, role, place or anything else in a document may have: an object cannot hold it as a key like any other. */
+export const PROTO_NAME = "__proto__";
+
+/** Where a document's lists hold names — of kinds, roles, fields, acts, relations — rather than words people read. */
+const NAME_LISTS = new Set(["roles", "kinds", "to", "hide", "fields", "working", "publishers", "role", "mutations", "on", "creates", "kind", "writes", "glance"]);
+
+/** Every place a document names `__proto__`, as a key or as a name, each a finding that says so. A description or an option that says it is words, not a name. */
+function protoNames(raw: unknown): Finding[] {
+  const out: Finding[] = [];
+  const named = (path: readonly string[]) => path.some((part, at) => NAME_LISTS.has(part) && path.slice(at + 1).every((rest) => /^\d+$/.test(rest)));
+  const walk = (value: unknown, path: readonly string[], depth: number): void => {
+    if (depth > 512 || out.length >= 20) return;
+    if (value === PROTO_NAME && named(path)) out.push(error("proto-name", path.join("."), `"${PROTO_NAME}" cannot be a name: no kind, field, role or place may be called that`, "choose another name"));
+    else if (Array.isArray(value)) value.forEach((one, at) => walk(one, [...path, String(at)], depth + 1));
+    else if (value !== null && typeof value === "object") {
+      for (const key of Object.keys(value)) {
+        if (key === PROTO_NAME) out.push(error("proto-name", [...path, key].join("."), `"${PROTO_NAME}" cannot be a name: no kind, field, role or place may be called that`, "choose another name"));
+        else walk((value as Record<string, unknown>)[key], [...path, key], depth + 1);
+      }
+    }
+  };
+  walk(raw, [], 0);
+  return out;
+}
+
 export function readDocument(raw: unknown): { readonly document?: GraviewDocument; readonly findings: readonly Finding[] } {
   // Measured as it came, text or a value: one sentence for either too large, and no text that size parsed.
   if ((typeof raw === "string" ? raw : JSON.stringify(raw ?? null)).length > MAX_DOCUMENT_BYTES) {
@@ -122,6 +148,9 @@ export function readDocument(raw: unknown): { readonly document?: GraviewDocumen
       return { findings: [error("not-json", "", `this is not JSON: ${(e as Error).message}`)] };
     }
   }
+  // `__proto__` is no name a document may give: read as an object's key it is dropped or made its prototype, never kept.
+  const proto = protoNames(raw);
+  if (proto.length > 0) return { findings: proto };
   // An older format is upgraded before it is read (upgrade.ts); the host records that as a new version.
   try {
     raw = upgradeDocument(raw).document;
@@ -155,9 +184,11 @@ export function readDocument(raw: unknown): { readonly document?: GraviewDocumen
       }),
     };
   }
-  const document = parsed.data;
+  const document = namedByName(parsed.data);
   return { document, findings: validate(document) };
 }
+
+
 
 const asArray = <T>(v: T | readonly T[] | undefined): readonly T[] => [v ?? []].flat() as readonly T[];
 

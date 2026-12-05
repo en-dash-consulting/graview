@@ -6,6 +6,7 @@ import type { Policy, Principal } from "../permissions/types.js";
 import { actingAs, isLinkVisitor, isSystem, visitorAskerOf } from "../permissions/policy.js";
 import type { TalkSettings } from "./talk-shape.js";
 import { isFrameworkRoom, MESSAGE_KIND, roomKey, type AppRooms, type MessageRecord, type RoomDeclaration } from "./shape.js";
+import { own, nameTable } from "../own.js";
 
 /*
  * READING AN APP'S ROOMS (Graview HQ feature:f-chat-rooms): each with its
@@ -333,10 +334,10 @@ export function threadsIn(messages: readonly MessageRecord[]): readonly MessageT
  * past it, and is counted by thread as well (`byThread`).
  */
 export function unreadFor(person: string | undefined, graph: { nodesOfKind(kind: string): readonly unknown[] }, readUpTo: ReadUpTo, people: readonly Mentionable[] = []): Unread {
-  const byRoom: Record<string, number> = {};
-  const byThread: Record<string, number> = {};
-  const mentionsByRoom: Record<string, number> = {};
-  const mentionsByThread: Record<string, number> = {};
+  const byRoom = nameTable<number>();
+  const byThread = nameTable<number>();
+  const mentionsByRoom = nameTable<number>();
+  const mentionsByThread = nameTable<number>();
   let total = 0;
   let mentions = 0;
   const every = allMessages(graph);
@@ -346,18 +347,18 @@ export function unreadFor(person: string | undefined, graph: { nodesOfKind(kind:
     const key = roomKey(message.room, message.about);
     const root = threadRootOf(message, byId);
     const thread = root === message.id ? undefined : threadKey(message.room, message.about, root);
-    const read = readUpTo[thread ?? key];
+    const read = own(readUpTo, thread ?? key);
     if (read !== undefined && message.at <= read) continue;
-    byRoom[key] = (byRoom[key] ?? 0) + 1;
+    byRoom[key] = (own(byRoom, key) ?? 0) + 1;
     total++;
     const named = person !== undefined && mentionsIn(message.body, people).includes(person);
     if (named) {
       mentions++;
-      mentionsByRoom[key] = (mentionsByRoom[key] ?? 0) + 1;
+      mentionsByRoom[key] = (own(mentionsByRoom, key) ?? 0) + 1;
     }
     if (thread !== undefined) {
-      byThread[thread] = (byThread[thread] ?? 0) + 1;
-      if (named) mentionsByThread[thread] = (mentionsByThread[thread] ?? 0) + 1;
+      byThread[thread] = (own(byThread, thread) ?? 0) + 1;
+      if (named) mentionsByThread[thread] = (own(mentionsByThread, thread) ?? 0) + 1;
     }
   }
   return { total, mentions, byRoom, mentionsByRoom, byThread, mentionsByThread };

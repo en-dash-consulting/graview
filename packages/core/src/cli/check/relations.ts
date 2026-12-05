@@ -158,7 +158,7 @@ export function checkActsFromEnds<S extends AnySchema>(ctx: CheckContext<S>, wri
       const readable = Object.keys(shape).filter((key) => key !== "label" && !hidden.has(key));
       for (const key of definition.display?.glance ?? []) {
         // A computed field is a glance's to say too: the surfaces work it out over the seat's graph (FR-83).
-        if (key in shape || Object.prototype.hasOwnProperty.call((definition as { computed?: object }).computed ?? {}, key)) continue;
+        if (Object.hasOwn(shape, key) || Object.prototype.hasOwnProperty.call((definition as { computed?: object }).computed ?? {}, key)) continue;
         add({
           severity: "error",
           code: "glance-unknown-field",
@@ -244,7 +244,7 @@ export function checkActsFromEnds<S extends AnySchema>(ctx: CheckContext<S>, wri
     for (const [role, field] of Object.entries(definition.fieldRoles ?? {})) {
       const shape = definition.fields.shape as Record<string, unknown>;
       if (role === "label" && field === "label") continue;
-      const problem = roleProblem(role, field, definition.kind, field in shape ? ARG_ROLE_TYPES[describeArg(shape[field]).type] : undefined, Object.keys(shape));
+      const problem = roleProblem(role, field, definition.kind, Object.hasOwn(shape, field) ? ARG_ROLE_TYPES[describeArg(shape[field]).type] : undefined, Object.keys(shape));
       if (problem) {
         add({
           severity: "error",

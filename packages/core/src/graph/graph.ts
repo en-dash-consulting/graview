@@ -759,7 +759,7 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
     for (const field of written) {
       // The framework's marks — archived (FR-173), left alone — are not fields: written as they are.
       if (field === "id" || field === "kind" || MARKS.has(field)) continue;
-      const declared = shape[field];
+      const declared = Object.hasOwn(shape, field) ? shape[field] : undefined;
       // A field the kind does not declare is not written, as a parse would strip it.
       if (!declared) {
         delete next[field];

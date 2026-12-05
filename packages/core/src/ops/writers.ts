@@ -3,6 +3,7 @@ import { actingAs } from "../permissions/policy.js";
 import type { Principal } from "../permissions/types.js";
 import type { Epoch } from "./log.js";
 import type { Operation } from "./types.js";
+import { nameTable } from "../own.js";
 
 /**
  * WHO WROTE EACH FIELD'S VALUE, AND WHEN (FR-55).
@@ -161,12 +162,12 @@ export function writersBehind(
   names: (value: unknown) => boolean,
 ): Record<string, Record<string, string>> {
   const writers = writersOf(log);
-  const behind: Record<string, Record<string, string>> = {};
+  const behind = nameTable<Record<string, string>>();
   for (const node of base) {
     for (const field in node) {
       if (!Object.hasOwn(node, field) || field === "id" || field === "kind" || !names((node as Record<string, unknown>)[field])) continue;
       const by = writers.writerAt(node.id, field, seq);
-      if (by !== undefined) (behind[node.id] ??= {})[field] = by;
+      if (by !== undefined) (behind[node.id] ??= nameTable())[field] = by;
     }
   }
   return behind;

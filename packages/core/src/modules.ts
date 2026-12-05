@@ -14,6 +14,8 @@
  * intact. "Module off" is a horizon, not a delete.
  */
 
+import { own } from "./own.js";
+
 export interface ModuleDeclaration {
   readonly description?: string;
   /** Node kinds this module owns. */
@@ -93,9 +95,9 @@ export function resolveModules(
 
   const on = new Set<string>();
   const turnOn = (name: string) => {
-    if (on.has(name) || !(name in modules)) return;
+    if (on.has(name) || !Object.hasOwn(modules, name)) return;
     on.add(name);
-    for (const required of modules[name]?.requires ?? []) turnOn(required);
+    for (const required of own(modules, name)?.requires ?? []) turnOn(required);
   };
   for (const name of enabled) turnOn(name);
   /* A module that declares itself required is on whatever the config says. */
@@ -115,7 +117,7 @@ export function resolveModules(
    * is a union, and the disabled set only holds what nothing enabled wants.
    */
   for (const name of on) {
-    const module = modules[name];
+    const module = own(modules, name);
     for (const kind of module?.kinds ?? []) disabledKinds.delete(kind);
     for (const mutation of module?.mutations ?? []) disabledMutations.delete(mutation);
     for (const invariant of module?.invariants ?? []) disabledInvariants.delete(invariant);

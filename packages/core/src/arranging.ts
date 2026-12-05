@@ -29,6 +29,7 @@ import {
   type Grouping,
   type Sort,
 } from "./arrangement.js";
+import { own } from "./own.js";
 
 /*
  * ARRANGING: what a list, a lens or a band does with an arrangement —
@@ -254,7 +255,7 @@ export function arrange<N extends ArrangeNode>(nodes: readonly N[], arrangement:
   const shape = (definition?.fields.shape ?? {}) as Record<string, unknown>;
   const touched = TOUCHED_OFFERS.find((offer) => offer.key === grouping.by);
   const reading = touched ? touched.label : definition ? readingOf(definition, grouping.by) : humanizeField(grouping.by);
-  const isField = grouping.by in shape || touched !== undefined;
+  const isField = Object.hasOwn(shape, grouping.by) || touched !== undefined;
   const type = touched ? "date" : isField ? fieldType(shape[grouping.by]) : undefined;
   const edgeReading = edgesOf(ctx.schema, first?.kind ?? "").find((offer) => offer.key === grouping.by)?.label;
   // "No due date" for a field; an edge reads as a sentence, so "Without the list it is on".
@@ -287,7 +288,7 @@ export function arrange<N extends ArrangeNode>(nodes: readonly N[], arrangement:
       } else if (type === "boolean") {
         put(value ? "1" : "0", value ? "Yes" : "No", node);
       } else {
-        const format = definition?.display?.format?.[grouping.by];
+        const format = own(definition?.display?.format, grouping.by);
         // A choice's group is headed by its option's label, never its id (Roadmap f-option-labels).
         put(String(value), format ? format(value) : type === "choice" ? humanizeValue(String(value)) : String(value), node);
       }
@@ -300,7 +301,7 @@ export function arrange<N extends ArrangeNode>(nodes: readonly N[], arrangement:
     else put(ends.map((end) => end.id).join(","), ends.map((end) => end.label).join(", "), node);
   }
 
-  const optionOrder = type === "choice" ? describeArgOptions(shape[grouping.by]) : undefined;
+  const optionOrder = type === "choice" ? describeArgOptions(own(shape, grouping.by)) : undefined;
   const orderedGroups = [...groups.entries()]
     .sort(([a, ga], [b, gb]) => {
       if (a === "") return 1;

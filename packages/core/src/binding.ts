@@ -26,6 +26,7 @@ import { humanizeField, labelOf, nounOf, withArticle } from "./schema/define-nod
 import type { AnySchema } from "./schema/schema.js";
 import * as z from "./schema/zod.js";
 import type { ApplyOptions, ApplyResult, Store } from "./store.js";
+import { own, nameTable } from "./own.js";
 
 
 /** A seat as a binding names it: an account's id, or an account's id and a profile's (`seatPersonOf`). */
@@ -440,8 +441,8 @@ function leftBehindBy(store: Held, history: History, seat: string, from: string,
     }
   }
   if (older.size === 0) return none;
-  const relations: Record<string, number> = {};
-  for (const edge of older.values()) relations[edge.kind] = (relations[edge.kind] ?? 0) + 1;
+  const relations = nameTable<number>();
+  for (const edge of older.values()) relations[edge.kind] = (own(relations, edge.kind) ?? 0) + 1;
   const named = (id: string) => {
     const node = store.graph.getNode(id) as Node | undefined;
     return node ? labelOf(store.schema.tryDefinition(node.kind), node as never) : "the record";

@@ -24,6 +24,7 @@ import { editDocument, type DocumentEdit } from "./document/edit.js";
 import { FORMAT, FORMAT_VERSION, type GraviewDocument, type KindSpec } from "./document/schema.js";
 import { humanizeField } from "./schema/define-node.js";
 import { an, DUE_FIELD, hasTrait, isPeopleKind, listedWords, mainKindOf, movingChoices, TRAITS, traitNounOf, traitPluralOf, traitsOfDocument, traitWords, type TraitName } from "./traits.js";
+import { own } from "./own.js";
 
 /**
  * One part of the base to leave out, said as what it is: a kind, a rule
@@ -164,28 +165,28 @@ class Composer {
   }
   freeField(kind: string, ...wanted: string[]): string {
     const spec = this.spec(kind);
-    const taken = (name: string) => spec.fields[name] !== undefined || spec.edges?.[name] !== undefined;
+    const taken = (name: string) => own(spec.fields, name) !== undefined || own(spec.edges, name) !== undefined;
     for (const name of wanted) if (!taken(name)) return name;
     let n = 2;
     while (taken(`${wanted[0]}${n}`)) n += 1;
     return `${wanted[0]}${n}`;
   }
   freeAct(...wanted: string[]): string {
-    for (const name of wanted) if (!this.doc.acts?.[name]) return name;
+    for (const name of wanted) if (!own(this.doc.acts, name)) return name;
     let n = 2;
-    while (this.doc.acts?.[`${wanted[0]}-${n}`]) n += 1;
+    while (own(this.doc.acts, `${wanted[0]}-${n}`)) n += 1;
     return `${wanted[0]}-${n}`;
   }
   freeRule(name: string): string {
-    if (!this.doc.rules?.[name]) return name;
+    if (!own(this.doc.rules, name)) return name;
     let n = 2;
-    while (this.doc.rules?.[`${name}-${n}`]) n += 1;
+    while (own(this.doc.rules, `${name}-${n}`)) n += 1;
     return `${name}-${n}`;
   }
   freeKind(name: string): string {
-    if (!this.doc.kinds[name]) return name;
+    if (!own(this.doc.kinds, name)) return name;
     let n = 2;
-    while (this.doc.kinds[`${name}-${n}`]) n += 1;
+    while (own(this.doc.kinds, `${name}-${n}`)) n += 1;
     return `${name}-${n}`;
   }
   freeTitle(title: string): string {

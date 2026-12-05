@@ -21,6 +21,7 @@ import { CREATED_BY, isTouchedField, judgedOnTouches, TOUCHED_FIELDS, UPDATED_BY
 import { nodeRefKinds } from "./mutations/node-ref.js";
 import { PUBLISHING, readsPublished, type Publishing } from "./publish.js";
 import { SEAT, servedTold } from "./served-touches.js";
+import { own } from "./own.js";
 
 const NOTHING: ReadonlySet<string> = new Set();
 
@@ -282,7 +283,7 @@ function optionalIn(schema: Judged["schema"]): (kind: string, field: string) => 
     let optional = known.get(key);
     if (optional === undefined) {
       const shape = (schema?.tryDefinition(kind)?.fields as { shape?: Record<string, { safeParse?(value: unknown): { success: boolean } }> } | undefined)?.shape;
-      const declared = shape?.[field];
+      const declared = own(shape, field);
       optional = shape !== undefined && (declared === undefined || declared.safeParse?.(undefined).success === true);
       known.set(key, optional);
     }

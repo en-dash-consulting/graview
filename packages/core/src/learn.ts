@@ -30,6 +30,7 @@ import { undoneIn } from "./ops/log.js";
 import type { Author, Operation } from "./ops/types.js";
 import { humanizeField, withArticle } from "./schema/define-node.js";
 import { placeSlug } from "./views/types.js";
+import { own } from "./own.js";
 
 // ── the shapes ──────────────────────────────────────────────────────────────
 
@@ -343,7 +344,7 @@ function dates(ctx: Context): AppSuggestion[] {
     if (writers.size < ctx.minPeople) continue;
     const spec = ctx.document.kinds[kind]!;
     const name = /date$/i.test(field) ? `${field}On` : `${field}Date`;
-    if (spec.fields[name] || spec.edges?.[name]) {
+    if (own(spec.fields, name) || own(spec.edges, name)) {
       ctx.skipped.push({ key: `date:${kind}.${field}`, why: `${kind}'s ${field} holds dates, and ${kind} already has a ${name} to suggest beside it.` });
       continue;
     }
@@ -361,7 +362,7 @@ function dates(ctx: Context): AppSuggestion[] {
 
 /** What keeps an act from being part of one composed act, or nothing: an act that only sets its subject's fields composes. */
 function cannotCompose(document: GraviewDocument, name: string): string | undefined {
-  const act = document.acts?.[name] as Record<string, unknown> | undefined;
+  const act = own(document.acts, name) as Record<string, unknown> | undefined;
   if (!act) return `${name} is not an act the document writes (it is code, or derived from the kinds)`;
   const more = Object.keys(act).filter((key) => !["title", "description", "on", "sets", "writes", "args", "allowedWhen", "refusal"].includes(key));
   if (more.length > 0) return `${name} does more than set its record's fields (${more.join(", ")})`;

@@ -7,6 +7,7 @@ import { valueWords } from "./schema/value-words.js";
 import type { AnySchema } from "./schema/schema.js";
 import type { Store } from "./store.js";
 import { defOf } from "./schema/zod.js";
+import { own } from "./own.js";
 
 /**
  * A STATUS BOARD'S COLUMNS AND ITS MOVES (FR-97).
@@ -36,7 +37,7 @@ export interface Choice {
 export function choiceOf(schema: AnySchema, kind: string, field: string): Choice | undefined {
   // Read from zod's own definition, through optional and default, rather than through the JSON-schema writer a page need not carry.
   const shape = schema.tryDefinition(kind)?.fields.shape as Record<string, unknown> | undefined;
-  let def = defOf(shape?.[field]);
+  let def = defOf(own(shape, field));
   let empty = false;
   let filled = false;
   while (def && (def.type === "optional" || def.type === "default" || def.type === "nullable" || def.type === "prefault")) {
