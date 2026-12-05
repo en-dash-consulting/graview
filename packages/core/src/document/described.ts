@@ -67,6 +67,8 @@ export interface DescribedHostView {
   readonly flows?: boolean;
   /** Kept off the lists by the host; its place is still at its address. */
   readonly hidden?: boolean;
+  /** The roles it is drawn for (its manifest's `roles`): a seat holding none of them is told nothing of it. Everybody where unsaid. */
+  readonly roles?: readonly string[];
   readonly parts?: readonly DescribedPart[];
 }
 

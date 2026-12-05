@@ -25,6 +25,7 @@
  * tools), a person accepts it, and only then is it the declaration.
  */
 import type { GraviewApp } from "./app.js";
+import type { HostView } from "./views/types.js";
 import { designFindings } from "./document/design-findings.js";
 import { editDocument, type DocumentEdit } from "./document/edit.js";
 import { givesRelationAct } from "./document/relation-acts.js";
@@ -341,13 +342,13 @@ export function traitsOf(source: GraviewDocument | GraviewApp<AnySchema>): Trait
  * or a refusal. What a host hands the quick ask (`composeChange`) and applies
  * a plan with; the composer and the checker stay the host's, off every page.
  */
-export function composeAppChange(change: { readonly document: GraviewDocument; readonly edits?: readonly unknown[]; readonly add?: readonly TraitName[]; readonly drop?: readonly string[] }):
+export function composeAppChange(change: { readonly document: GraviewDocument; readonly edits?: readonly unknown[]; readonly add?: readonly TraitName[]; readonly drop?: readonly string[]; /** The host's views: a change to who may do and see what says each one it takes an act or a kind from. */ readonly views?: readonly HostView[] }):
   | { readonly ok: true; readonly document: GraviewDocument; readonly app: GraviewApp<AnySchema>; readonly said: readonly string[] }
   | { readonly ok: false; readonly refused: string } {
   let changed: GraviewDocument;
   let said: string[];
   if (change.edits) {
-    const edited = editedForChange(change.document, change.edits);
+    const edited = editedForChange(change.document, change.edits, change.views);
     if (!edited.ok) return edited;
     changed = edited.document;
     said = edited.said;

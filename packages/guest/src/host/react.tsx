@@ -326,9 +326,9 @@ export function registerFrameView<S extends AnySchema>(views: ReactViewRegistry<
   }) as unknown as ViewComponent<S>;
   if (manifest.attach === "home") {
     if (!views.home) throw new Error(`The frame view "${manifest.name}" is the home's body: this registry draws no home.`);
-    views.home(view, { name: manifest.name });
+    views.home(view, { name: manifest.name, ...(manifest.roles ? { roles: manifest.roles } : {}) });
     return views;
   }
-  views.register(manifest.attach as KindOfSchema<S>, { cardinality: manifest.cardinality, fidelity: "full" }, view, manifest.title ? { title: manifest.title, name: manifest.name, lens: "view", ...(manifest.reads?.kinds?.length ? { reads: manifest.reads.kinds } : {}) } : { name: manifest.name });
+  views.register(manifest.attach as KindOfSchema<S>, { cardinality: manifest.cardinality, fidelity: "full" }, view, { ...(manifest.title ? { title: manifest.title, lens: "view", ...(manifest.reads?.kinds?.length ? { reads: manifest.reads.kinds } : {}) } : {}), name: manifest.name, ...(manifest.roles ? { roles: manifest.roles } : {}) });
   return views;
 }

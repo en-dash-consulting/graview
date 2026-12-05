@@ -45,7 +45,11 @@ to the front page; a lens goes by its slug, `data-place="the-board"`. The
 check and the page read one vocabulary (`placeNamesOf` on
 `@graview/core/navigate`), so a name the check passes the page follows.
 From code, `graview.navigate("offer:7")` and `graview.navigate("overview")`
-go by the same rules.
+go by the same rules. A place or a view whose manifest says `roles:
+["coach", "visitor"]` is a place only to those roles: any other seat is not
+offered it and its address lands nowhere. A view of many that says
+`present: true` opens its place full screen, a `data-slide` at a time:
+arrows and Page Up/Down step, Escape leaves.
 
 In SVG the same `<a data-record>` is a link — a timeline's dot, a map's
 pin — with its address, the keyboard and Enter: `<svg role="group"

@@ -1,5 +1,6 @@
 import type { Completion } from "../intelligence.js";
 import {
+  seesByRole,
   actSpelledAs,
   isBindingAct,
   isAiRoomAct,
@@ -1118,7 +1119,8 @@ export function createToolRuntime<S extends AnySchema>(
       const seen = store.seenBy(principal);
       switch (definition.name) {
         case "search_graph": {
-          const places = typeof options.places === "function" ? options.places() : options.places;
+          /* Only the places this seat is drawn (Graview HQ feature:f-places-and-views-by-role), whatever the host handed. */
+          const places = (typeof options.places === "function" ? options.places() : options.places)?.filter((place) => seesByRole(place.roles, principal));
           const subject = typeof args["subject"] === "string" ? args["subject"] : undefined;
           const asked = search(seen, String(args["query"] ?? ""), {
             principal,

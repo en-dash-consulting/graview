@@ -41,6 +41,8 @@ export interface ViewRegistration<V = unknown> {
   readonly name?: string;
   /** A lens the declaration declares (`ViewMeta.declared`). */
   readonly declared?: boolean;
+  /** The roles it is drawn for (`ViewMeta.roles`); everybody where unsaid. */
+  readonly roles?: readonly string[];
 }
 
 /**
@@ -113,6 +115,14 @@ export interface ViewMeta {
    * lists beside the kind's list (Roadmap f-frame-form-grouped-by-kind).
    */
   readonly acts?: readonly string[];
+  /**
+   * WHO IS DRAWN IT (Graview HQ feature:f-places-and-views-by-role): the
+   * roles that see this view or place, `"visitor"` for somebody who never
+   * joined. A seat that holds none of them is not drawn it, not offered it
+   * and told nothing of it, on every face (`viewsSeenBy`, `seesByRole`).
+   * Everybody where unsaid.
+   */
+  readonly roles?: readonly string[];
 }
 
 /** A named group view: somewhere to go, by name. */
@@ -148,6 +158,8 @@ export interface Place {
   readonly reads?: readonly string[];
   /** The acts it may ask for (`ViewMeta.acts`). */
   readonly acts?: readonly string[];
+  /** The roles it is drawn for (`ViewMeta.roles`); everybody where unsaid. */
+  readonly roles?: readonly string[];
 }
 
 /**
@@ -181,6 +193,8 @@ export interface HostView {
    * carried and a script is not (HQ feature:f-rename-carries-kept-views).
    */
   readonly source?: string;
+  /** The roles it is drawn for, `"visitor"` among them (`ViewMeta.roles`); everybody where unsaid. */
+  readonly roles?: readonly string[];
 }
 
 /** How the arrangement names a host's view: `view:<its manifest name>`. */
@@ -253,6 +267,8 @@ export function placeLabel(place: Pictured & { readonly title: string }, places:
 export interface HomeRegistration<V = unknown> {
   readonly view: V;
   readonly name?: string;
+  /** The roles it is drawn for (`ViewMeta.roles`); everybody where unsaid. */
+  readonly roles?: readonly string[];
 }
 
 export interface ViewRegistry<S extends AnySchema, V = unknown> {
@@ -310,7 +326,7 @@ export interface ViewRegistry<S extends AnySchema, V = unknown> {
    * is every home given, in that order, and the tidied registry's
    * `homeView` is the last one not deleted.
    */
-  home?(view: V | undefined, meta?: { readonly name?: string }): ViewRegistry<S, V>;
+  home?(view: V | undefined, meta?: { readonly name?: string; readonly roles?: readonly string[] }): ViewRegistry<S, V>;
   homeView?(): V | undefined;
   homes?(): readonly HomeRegistration<V>[];
   /**
@@ -363,14 +379,14 @@ export function createViewRegistry<S extends AnySchema, V = unknown>(
     },
     arrangement: () => arranged,
     home(view, meta) {
-      if (view !== undefined) homes.push({ view, ...(meta?.name !== undefined ? { name: meta.name } : {}) });
+      if (view !== undefined) homes.push({ view, ...(meta?.name !== undefined ? { name: meta.name } : {}), ...(meta?.roles ? { roles: meta.roles } : {}) });
       return registry;
     },
     homeView: () => homes.at(-1)?.view,
     homes: () => homes,
     register(kind, cell, view, meta) {
       // One picture over several kinds says so on each registration and each place it makes; one kept off the lists, likewise.
-      const over = { ...(meta?.over?.[1] ? { over: meta.over } : {}), ...(meta?.hidden ? { hidden: true } : {}), ...(meta?.name ? { name: meta.name } : {}), ...(meta?.declared ? { declared: true } : {}) };
+      const over = { ...(meta?.over?.[1] ? { over: meta.over } : {}), ...(meta?.hidden ? { hidden: true } : {}), ...(meta?.name ? { name: meta.name } : {}), ...(meta?.declared ? { declared: true } : {}), ...(meta?.roles ? { roles: meta.roles } : {}) };
       const registration: ViewRegistration<V> = {
         kind,
         cardinality: cell.cardinality,

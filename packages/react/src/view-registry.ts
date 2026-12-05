@@ -162,7 +162,8 @@ export function layerViews<S extends AnySchema>(base: ReactViewRegistry<S>, over
   if (arranged) base.arrange?.(arranged);
   // And the home's own view (FR-81), each as it was given, its name with it (FR-202).
   const homes = over.homes?.() ?? [];
-  if (homes.length > 0) for (const home of homes) base.home?.(home.view, home.name !== undefined ? { name: home.name } : undefined);
+  // Its name and the roles it is drawn for go with it (Graview HQ feature:f-places-and-views-by-role).
+  if (homes.length > 0) for (const home of homes) base.home?.(home.view, home.name !== undefined || home.roles !== undefined ? { ...(home.name !== undefined ? { name: home.name } : {}), ...(home.roles !== undefined ? { roles: home.roles } : {}) } : undefined);
   else {
     const home = over.homeView?.();
     if (home) base.home?.(home);

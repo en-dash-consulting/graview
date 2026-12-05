@@ -16,7 +16,8 @@ import type { AnySchema } from "../../schema/schema.js";
 import type { CheckContext } from "./context.js";
 import { bindsOf, declaredLenses, isShippedLens, mapCoordinatesOf, mapTypesOf, requiredRolesOf } from "../../places.js";
 import { mapProblemOf, mapProblemWords } from "../../map-words.js";
-import { arrangementFindings } from "../../app-places.js";
+import { arrangementFindings, placeRolesFindings } from "../../app-places.js";
+import { viewPolicyRefusals } from "../../revisions/policy-views.js";
 import { arrangeable, listFieldsOf, throughEdges } from "../../arrangement.js";
 import { kindListFindings } from "../../kind-list.js";
 import { fieldOf } from "./context.js";
@@ -416,6 +417,10 @@ export function checkPagesArrangement<S extends AnySchema>(ctx: CheckContext<S>)
   for (const finding of arrangementFindings(ctx.app, ctx.views ? { views: ctx.views } : {})) {
     ctx.add({ severity: finding.severity, code: finding.code, where: finding.path, message: finding.message, fix: finding.fix, ...(finding.edits ? { edits: finding.edits } : {}) });
   }
+  // The roles a place or a view is drawn for: each one the app declares (Graview HQ feature:f-places-and-views-by-role).
+  for (const finding of placeRolesFindings(ctx.app, ctx.views)) ctx.add({ severity: finding.severity, code: finding.code, where: finding.path, message: finding.message, fix: finding.fix });
+  // A host's view the policy refuses an act it calls or a kind it reads, for every seat it is drawn for (Graview HQ feature:f-places-and-views-by-role).
+  for (const one of viewPolicyRefusals(ctx.app as never, ctx.views ?? [])) ctx.add({ severity: "warning", code: one.code, where: `views.${one.view}.${one.at}`, message: one.message, fix: one.fix });
   const kinds = ctx.app.schema.kinds as readonly string[];
   for (const [kind, list] of Object.entries(ctx.app.pages?.lists ?? {})) {
     if (!kinds.includes(kind)) {

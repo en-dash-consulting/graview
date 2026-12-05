@@ -1,5 +1,5 @@
 import "@graview/core/field-sight";
-import { FRAMEWORK_VERSION, humanizeField, isFrameworkKind, linkedRelations, sightReaches, Store, type AnySchema, type GraviewApp, type Principal } from "@graview/core";
+import { FRAMEWORK_VERSION, humanizeField, isFrameworkKind, linkedRelations, seesByRole, sightReaches, Store, type AnySchema, type GraviewApp, type Principal } from "@graview/core";
 import { searchableFields } from "@graview/core/search";
 import { placesOf } from "@graview/core/seat";
 import { describeArg } from "@graview/core/words";
@@ -90,7 +90,7 @@ export interface AppShape extends RouteSummary {
   readonly acts: readonly ActSummary[];
   /** Relations whose targets are other apps: the edges between apps, and what a far step reaches. */
   readonly reachesOut: readonly { readonly kind: string; readonly field: string; readonly address: string; readonly kinds: readonly string[] }[];
-  readonly places: readonly { readonly as: string; readonly title: string; readonly kind?: string }[];
+  readonly places: readonly { readonly as: string; readonly title: string; readonly kind?: string; readonly roles?: readonly string[] }[];
   /** Declares rooms: what is said in them is found as records. */
   readonly rooms: boolean;
   readonly workflows: readonly string[];
@@ -229,7 +229,8 @@ export function shapeOf(app: GraviewApp, options: { readonly document?: string; 
   const reachesOut = kinds.flatMap((kind) => [...linkedRelations(app.schema.tryDefinition(kind.kind) as never)].map(([field, relation]) => ({ kind: kind.kind, field, address: relation.address, kinds: [...relation.kinds] })));
   let places: AppShape["places"] = [];
   try {
-    places = placesOf(app).map((place) => ({ as: place.slug, title: place.title, ...(place.kind ? { kind: place.kind } : {}) }));
+    // With the roles it is drawn for, so a seat outside them is told nothing of it (Graview HQ feature:f-places-and-views-by-role).
+    places = placesOf(app).map((place) => ({ as: place.slug, title: place.title, ...(place.kind ? { kind: place.kind } : {}), ...(place.roles ? { roles: place.roles } : {}) }));
   } catch {
     places = [];
   }
@@ -301,7 +302,9 @@ function sightFor(sights: ShapeSights, principal: Principal): RoleSight {
  * itself is never said.
  */
 export function shapeSeenBy(shape: AppShape, principal: Principal): Omit<AppShape, "sights"> {
-  const { sights, ...rest } = shape;
+  const { sights, ...held } = shape;
+  // Only the places this seat is drawn: one said for roles it holds none of is no place of the app's to it.
+  const rest = held.places.some((place) => place.roles !== undefined) ? { ...held, places: held.places.filter((place) => seesByRole(place.roles, principal)) } : held;
   if (!sights || (principal.kind === "system" && !principal.onBehalfOf)) return rest;
   const seen = sightFor(sights, principal);
   const kinds = new Set(seen.kinds);
