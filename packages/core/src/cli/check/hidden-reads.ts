@@ -1,3 +1,4 @@
+import { OWNER_ROLE, ownerBoundKinds } from "../../permissions/sight.js";
 import { documentOf } from "../../document/to-document.js";
 import { parseExpr, type Expr } from "../../document/expr/parse.js";
 import { perMember } from "../../document/expr/analyze.js";
@@ -189,7 +190,9 @@ export function checkHiddenReads<S extends AnySchema>(ctx: CheckContext<S>): voi
   const schema = app.schema as AnySchema;
   const acts = (documentOf(app)?.acts ?? {}) as Record<string, Record<string, unknown>>;
   /** A role sees a kind when some sight names it for the role, and not only where it is the role's own. */
-  const sees = (role: string, kind: string) => sights.some((sight) => sight.kinds.includes(kind) && (sight.roles === "*" || sight.roles.includes(role)));
+  // The owner, on a kind that binds them, is shown it only by a sight that says so (`owner: "bound"`).
+  const bound = ownerBoundKinds({ sees: sights });
+  const sees = (role: string, kind: string) => sights.some((sight) => sight.kinds.includes(kind) && (sight.roles === "*" || sight.roles.includes(role)) && (role !== OWNER_ROLE || sight.owner === "bound" || !bound.has(kind)));
   const roles = [...new Set([...rolesOf(app.policy), ...sights.flatMap((sight) => (sight.roles === "*" ? [] : sight.roles))])].sort();
   for (const mutation of declaredMutations) {
     const reads = Object.prototype.hasOwnProperty.call(acts, mutation.name) ? documentActReads(acts[mutation.name]!, schema) : new Map<string, Source>();

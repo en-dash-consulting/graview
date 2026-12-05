@@ -1,4 +1,4 @@
-import { pluralLabel, pluralOf, counted, providerCan, type AnySchema, type Beginning, type Principal, type Store } from "@graview/core";
+import { pluralLabel, pluralOf, counted, providerCan, sightReaches, type AnySchema, type Beginning, type Principal, type Store } from "@graview/core";
 import { beginning } from "@graview/core/seat";
 import { kindCardId } from "@graview/layout/view";
 import {
@@ -180,7 +180,7 @@ function BeginInside<S extends AnySchema>({ whenFull, frame, title = "Begin", he
     const kept = store.kindsKeptFrom(principal);
     const sights = store.policy?.sees ?? [];
     const roles: readonly string[] = principal?.roles ?? [];
-    const partly = (kind: string) => sights.length > 0 && !sights.some((sight) => !sight.own && !sight.via && sight.kinds.includes(kind) && (sight.roles === "*" || roles.some((role) => sight.roles.includes(role))));
+    const partly = (kind: string) => sights.length > 0 && !sights.some((sight) => !sight.own && !sight.via && sight.kinds.includes(kind) && (sight.roles === "*" || roles.some((role) => sight.roles.includes(role))) && (!principal || sightReaches(store.policy, sight, principal, kind)));
     return { ...whole, order: whole.order.filter((entry) => !kept.has(entry.kind) && !partly(entry.kind)) };
   }, [store, principal]);
   const counts = useMemo(() => {

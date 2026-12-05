@@ -188,6 +188,12 @@ function servedPrimitive(primitive: Primitive, lens: SeatLens): Primitive | unde
  */
 export function withhold(op: Operation, seeing: SeatLens | ((id: string) => boolean), served?: readonly Primitive[]): Operation {
   const lens = lensOf(seeing);
+  const primitives =
+    served ??
+    op.primitives.flatMap((primitive) => {
+      const one = servedPrimitive(primitive, lens);
+      return one ? [one] : [];
+    });
   const kept = (id: string) => lens.shows(id) && isRecord(lens, id);
   return {
     id: op.id,
@@ -196,12 +202,7 @@ export function withhold(op: Operation, seeing: SeatLens | ((id: string) => bool
     author: WITHHELD_AUTHOR,
     intent: WITHHELD_INTENT,
     mutation: null,
-    primitives:
-      served ??
-      op.primitives.flatMap((primitive) => {
-        const one = servedPrimitive(primitive, lens);
-        return one ? [one] : [];
-      }),
+    primitives,
     reads: op.reads.filter(kept),
     writes: op.writes.filter(kept),
     at: op.at,
@@ -224,7 +225,23 @@ export function redact(ops: readonly Operation[], seeing: SeatLens | ((id: strin
   if (given.hides?.() === false) return [...ops];
   const lens = given.pin?.() ?? given;
   // And no seat a person is bound to, in any op: that is the host's alone (Roadmap f-invite-binds-existing-person).
-  return undoesFollow(judgedOps(ops, lens), lens).map((op) => unseatedOp(op, lens.keepsSeat)).map((op) => (lens.toldTouches?.() === false ? untouchedOp(op) : op));
+  return undoesFollow(judgedOps(ops, lens), lens).map((op) => unseatedOp(op, lens.keepsSeat)).map((op) => (lens.toldTouches?.() === false ? untouchedOp(op) : op)).map(saysOnlyWhatItServes);
+}
+
+/**
+ * A WITHHELD OP SAYS ONLY THE RECORDS ITS SERVED PRIMITIVES TOUCH (Graview
+ * HQ feature:f-sight-binds-the-owner): a record the seat sees that the op
+ * read or wrote only through what is kept — the two people a hidden match
+ * joins — is not said beside it, or the withheld op would say who drew
+ * whom. Judged last, as it leaves: what the seat's lens weighed it by is
+ * the op as withheld.
+ */
+function saysOnlyWhatItServes(op: Operation): Operation {
+  if (op.withheld !== true || (op.reads.length === 0 && op.writes.length === 0)) return op;
+  const touched = new Set(op.primitives.flatMap(touchedBy));
+  const reads = op.reads.filter((id) => touched.has(id));
+  const writes = op.writes.filter((id) => touched.has(id));
+  return reads.length === op.reads.length && writes.length === op.writes.length ? op : { ...op, reads, writes };
 }
 
 /**

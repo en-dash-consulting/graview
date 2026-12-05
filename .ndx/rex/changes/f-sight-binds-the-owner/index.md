@@ -1,0 +1,27 @@
+---
+id: "13631d51-ecd2-4588-b62a-477c05b9da4e"
+type: "change"
+title: "A sight can bind the app's owner"
+slug: "f-sight-binds-the-owner"
+intent: "From HQ feature:f-sight-binds-the-owner. In a gift-exchange app (Secret Santa), the organizer is the app's owner and also takes part. They must not see who drew whom or what was bought for them. The app's author removed the sight that showed the owner every match, and put the owner under the same sight as editors and viewers (matches only via givenBy, gift ideas only via giftFrom). Yet a match between two other people, created by the owner's agent, was still returned to the owner by find. Meanwhile the Matches place drawn as an editor showed \"No matches yet\". It was not possible to tell whether an owner sees every record regardless of sights, or whether a record's creator always sees it. Asked: (1) a way for an app to keep records from its owner, so an owner is bound by a sight that says so; (2) the checker says plainly, when a sight names the owner or the owner is exempt, whether the owner is bound by it. Found: the framework gives the owner no sight of its own; a host appends one for the `owner` role over every kind (Graview Cloud does), and sights add up, so a scoped sight naming the owner keeps nothing from them. A record's maker sees it only under an `own` sight; `via` never shows the maker. The editor seeing no matches is the via sight working: they give in none."
+acceptanceCriteria:
+  - "With owner: \"bound\" on the sights of a kind, the owner and an agent acting for them see on that kind only what those sights admit, beside a host's sight of every record for its owners, through sees, seenBy and its counts (unit test an-owner-bound-by-sight-sees-only-what-it-admits)"
+  - "The bound owner is kept the rest on search, names, a place's description, the served log and an act's answer, a match their own agent draws between two others included (unit test an-owner-bound-by-sight-sees-only-what-it-admits)"
+  - "An own sight that binds the owner does not show them what they made (unit test an-owner-bound-by-sight-sees-only-what-it-admits)"
+  - "The owner is refused an act on a record they may not see as on one that is not there; the host's own seat is not bound and sees and removes every record (unit test an-owner-bound-by-sight-sees-only-what-it-admits)"
+  - "Without owner: \"bound\" nothing changes: the host's sight shows the owner every record (unit test an-owner-bound-by-sight-sees-only-what-it-admits)"
+  - "graview check says sight-binds-the-owner (a note) for each sight that binds the owner, sight-owner-exempt where a scoped sight names the owner and does not bind them, and sight-skips-a-bound-owner where a sight names the owner on a bound kind without binding them (unit test an-owner-bound-by-sight-sees-only-what-it-admits)"
+  - "The served state, since and export send the bound owner only the match they give in (ship unit test an-owner-bound-by-sight-is-served-only-what-it-admits)"
+  - "An owner's agent's search_graph, get_graph, get_node and describe_place answer only what the bound owner sees (tools unit test an-owners-agent-bound-by-sight-finds-only-what-it-admits)"
+  - "A page handed the whole store shows the bound owner only their match (pages unit test a-page-shows-an-owner-bound-by-sight-only-what-it-admits)"
+  - "A document's sight takes owner: \"bound\", an add-sight and remove-sight say and keep it, and the studio carries it through (unit tests an-owner-bound-by-sight-sees-only-what-it-admits, a-sight-that-binds-the-owner-in-the-studio)"
+priority: "high"
+tags:
+  - "sight"
+  - "permissions"
+  - "check"
+  - "skills"
+  - "cloud"
+  - "hq:feature:f-sight-binds-the-owner"
+source: "Graview HQ feature:f-sight-binds-the-owner"
+---
