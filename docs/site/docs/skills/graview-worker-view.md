@@ -29,7 +29,7 @@ Every view comes with a manifest the host enforces:
 - `reads` lists the other kinds and the edges it is shown. Nothing else is handed to it. A view of one reading an edge from its kind to its kind (rock `becomes` rock) is handed the records linked to it. An edge to a kind it is not handed brings nothing, and the check says so.
 - `acts` lists the acts it may ask for, by name. An entry with `as` and `constants` is another name for the same act with arguments the view cannot change.
 - A view of one record (`cardinality: "one"`) is drawn above the kind's page blocks and the record's own fields, which stay editable. `replaces: "page"` draws it alone, and the page blocks never (`graview-view-specs`). On a view of many, it is its kind's list page (`/<plural>`).
-- `gestures: true` hears wheels, drags and pinches (below). `bleed: true` takes the edges on a phone, `"full"` a desk's.
+- `gestures: true` hears wheels, drags, pinches (below). `bleed: true` takes a phone's edges, `"full"` a desk's; `create: false` drops a place's add forms.
 - `pictures: true` hands each picture on a record with an address the host made from its bytes, never its path, lets the view place a record's video and open the host's full-screen viewer (`graview-view-drawing`). They share 12 MB: name the kinds it draws, `["circuit"]`, or fields, `{ circuit: "photo" }`; `thumb`, narrower than `width`, a second size.
 
 A manifest that names a kind, an edge or an act the app does not declare is refused before the view starts.
@@ -57,7 +57,7 @@ To go somewhere, `<a data-record>` or `<a data-place>`; to do something, a `<but
 
 ### Gestures
 
-With `gestures: true`, `graview.on("wheel" | "drag" | "pinch", selector, fn)` hears them over what the selector matches, at most once a frame with the deltas summed. Each carries `x`, `y` from the matched element's top left and its `width`, `height`; a `wheel` adds `deltaX`, `deltaY`, `deltaMode`, `ctrlKey`, `metaKey`, a `drag` `phase`, `pointerId`, `button`, `pressure`, `dx`, `dy`, a `pinch` (a trackpad's Control-wheel too) `phase`, `scale`, `rotation`. The page scrolls everywhere else; say `touch-action: none` on what drags. Without the flag the check says so.
+With `gestures: true`, `graview.on("wheel" | "drag" | "pinch", selector, fn)` hears them over what the selector matches, at most once a frame with the deltas summed. Each carries `x`, `y` from the matched element's top left and its `width`, `height`; a `wheel` adds `deltaX`, `deltaY`, `deltaMode`, `ctrlKey`, `metaKey`, a `drag` `phase`, `pointerId`, `button`, `pressure`, `dx`, `dy`, a `pinch` (a trackpad's Control-wheel too) `phase`, `scale`, `rotation`. The page scrolls everywhere else; say `touch-action: none` on what drags. Unflagged, the check says so.
 
 HTML, SVG and stylesheets, drawn with the app's `--graview-*` tokens so light and dark follow the app's toggle; nothing that loads or escapes. What the host keeps, the tokens, images, a lent face and a `data:` `@font-face` are `graview-view-drawing`. What the host leaves out it lists in `refused`. `summary::marker` and `::-webkit-details-marker` style a disclosure's triangle.
 
@@ -71,7 +71,7 @@ An act must be in the manifest. Where every member sees every record, `graview.a
 
 ### Limits
 
-256 kB of source, 120 messages a second, 1 000 ms a push, 100 ms a second of drawing (times up to 4x on a slow device). Past any, the view stops and its records' plain face is drawn, with why. Past 25 000 nodes what fits is drawn, with a "too large" notice. A `graview.part` (a `<div data-part>`; `{ as: "li" }`) that throws or takes a quarter of the push is a note instead, the rest drawn, why in the console; a slow one rests three pushes, then runs. Name each part apart; a loop's same-named rows go by order. Draw summaries; never spin.
+256 kB of source, 120 messages a second, 1 000 ms a push, 100 ms a second of drawing (4x on a slow device). Past any, the view stops and its records' plain face is drawn, with why. Past 25 000 nodes what fits is drawn, with a "too large" notice. A `graview.part` (a `<div data-part>`; `{ as: "li" }`) that throws or takes a quarter of the push is a note instead, the rest drawn, why in the console; a slow one rests three pushes, then runs. Name each part apart; a loop's same-named rows go by order. Draw summaries; never spin.
 
 ### Worked examples
 

@@ -107,6 +107,11 @@ function buildShapes() {
       cardinality: z.enum(["one", "many"]),
       title: z.string().min(1).max(60).optional(),
       reads: z.object({ kinds: z.array(z.string().min(1)).max(20).optional(), edges: z.array(z.string().min(1)).max(20).optional() }).strict().optional(),
+      /* How its place stands, as a worker view's manifest says it (HQ feature:f-frame-view-bleed-and-own-heading). */
+      bleed: z.union([z.boolean(), z.literal("full")]).optional(),
+      heading: z.literal("own").optional(),
+      create: z.literal(false).optional(),
+      flows: z.boolean().optional(),
     })
     .strict();
 
@@ -381,6 +386,11 @@ function checkViews(template: GraviewTemplate, compiled: CompiledDocument): Find
     const at = `frameViews.${i}`;
     if (!isKind(view.kind)) findings.push(error("view", `${at}.kind`, `"${view.kind}" is not a kind of this template's document`));
     reads(at, view.reads);
+    // Only a place — a title, of many — draws its own heading, keeps a frame or leaves off its kind's add forms, as a worker view's manifest is judged (`placeProblems`).
+    const place = view.cardinality === "many" && view.title !== undefined;
+    if (!place && view.heading !== undefined) findings.push(error("view", `${at}.heading`, 'heading "own" is for a frame view that is a place: a title, and cardinality many'));
+    if (!place && view.create !== undefined) findings.push(error("view", `${at}.create`, "create false is for a frame view that is a place: a title, and cardinality many"));
+    if (!place && view.flows === false) findings.push(error("view", `${at}.flows`, "flows false is for a frame view that is a place: a title, and cardinality many"));
   });
   (template.views ?? []).forEach((view, i) => {
     const at = `views.${i}`;

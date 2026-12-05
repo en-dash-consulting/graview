@@ -172,4 +172,4 @@ export function layerViews<S extends AnySchema>(base: ReactViewRegistry<S>, over
 
 export type { Cardinality, Fidelity, ViewCell };
 
-export { BLEEDS, bleeds, bleedsFull, DEFAULT_VIEW, isDefaultView, markBleeds, markDefaultView, markPreviews, markReplacesPage, PREVIEWS, previewOf, REPLACES_PAGE, replacesPage, type ScenePreviewing } from "./view-marks.js";
+export { BLEEDS, bleeds, bleedsFull, DEFAULT_VIEW, isDefaultView, markBleeds, markDefaultView, markViewPlace, markPreviews, markReplacesPage, PREVIEWS, previewOf, REPLACES_PAGE, replacesPage, type ScenePreviewing, type ViewPlaceMarks } from "./view-marks.js";
