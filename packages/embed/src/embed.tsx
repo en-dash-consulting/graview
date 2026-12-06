@@ -1,6 +1,6 @@
 import { openSupport, supportRowLabel } from "@graview/core";
 import { retryingImport } from "@graview/core/retry";
-import { addressOf, kindPath, OVERVIEW_PATH, pagesTitle, pathWithin, placePath, recordPath, sceneTitle, type AnySchema, type Brand, type GraviewApp, type Person, type Place, type Principal, type Store } from "@graview/core";
+import { addressOf, kindPath, OVERVIEW_PATH, pagesTitle, pathWithin, placePath, recordPath, sceneTitle, roleSeatKey, viewsSeenBy, type AnySchema, type Brand, type GraviewApp, type Person, type Place, type Principal, type Store } from "@graview/core";
 import { EMPTY_VIEW, fromUrl, kindsOf, toUrl, withFocus, withOverview, type ViewState } from "@graview/layout/view";
 import { appKeyOf, BarFindContext, descentTarget, fetchFrameworkViews, fetchNotices, frameworkViewDoors, frameworkVoice, NoticeBoardContext, sceneReportWhere, useWidth, type AppMenuRow, type BarFind, type BarScheme, type BarShare, type BarStatus } from "@graview/primitives/frame";
 import type { StudioOffered, StudioOnApply, StudioPlace as StudioPlaceType } from "@graview/studio";
@@ -419,6 +419,16 @@ function Drawing<S extends AnySchema>(props: EmbedProps<S>) {
   const { rootRef, scope, css, scheme, store, presence, brand, auto, height } = useFrame(props);
   const draft = useDraft(props.draftView);
   const views = useViews<S>(props, frameworkViewDoors, draft.over) as never;
+  /*
+   * THE PLACES THIS SEAT IS DRAWN (Graview HQ feature:f-places-and-views-by-role): what the embed itself works out
+   * from them — where a stop or an address lands, the picture face — reads the registry with the places and views
+   * said for roles it holds none of taken out. The providers under it are handed `views` and take them out themselves.
+   */
+  const seatDrawn = useRef(principal);
+  seatDrawn.current = principal;
+  const drawnAs = roleSeatKey(principal ?? { kind: "human" });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const seen = useMemo(() => viewsSeenBy(views as ReactViewRegistry<S>, seatDrawn.current ?? { kind: "human" }) as ReactViewRegistry<S>, [views, drawnAs]);
   // The parts each place this embed draws waits for until they have drawn (FR-188).
   const [parts] = useState(createPartsWatch);
   /*
@@ -471,7 +481,7 @@ function Drawing<S extends AnySchema>(props: EmbedProps<S>) {
   const address = props.routing === "address";
   // The routed face's path in the fragment (Graview HQ feature:f-embed-hash-routing); the face itself is held as under memory routing.
   const hashed = props.routing === "hash";
-  const at = useMemo(() => (props.at ? settling!.settleAt(props as never, store.seenBy(principal ?? { kind: "human" }) as never, (views as ReactViewRegistry<S>).places()) : undefined), []);
+  const at = useMemo(() => (props.at ? settling!.settleAt(props as never, store.seenBy(principal ?? { kind: "human" }) as never, seen.places()) : undefined), []);
   // The first view only: after it, where the reader goes is theirs. Under address routing, a stop in the fragment is where it starts.
   // Where the declaration says the app opens (FR-80): the first view, and the scene's when the pages leave it holding nothing (FR-157).
   const opens = useMemo(() => openingView(views as ReactViewRegistry<S>, app.schema), [views, app.schema]);
@@ -487,7 +497,7 @@ function Drawing<S extends AnySchema>(props: EmbedProps<S>) {
   const initialView = useMemo(() => {
     const asked = at?.stop ?? (address ? stopAtAddress(props.basePath) : undefined) ?? stop;
     const atTheRoot = face === "scene" && asked === undefined && opens === undefined && (props.path === undefined || isOverview(props.path));
-    return atTheRoot ? whereTheSceneOpens(undefined) : viewFor(face, asked, kinds, (views as ReactViewRegistry<S>).places(), opens);
+    return atTheRoot ? whereTheSceneOpens(undefined) : viewFor(face, asked, kinds, seen.places(), opens);
   }, []);
   // A visit that opened on the scene landed there: the pages, drawn later by a press on Home, open on the home (`hasLanded`).
   const [openedOn] = useState(face);
@@ -505,7 +515,7 @@ function Drawing<S extends AnySchema>(props: EmbedProps<S>) {
   // On the one face the overview's address is the routed face's own: the Map over the home (FR-239).
   const pageOf = (path: string | undefined): string => (path === undefined || (isOverview(path) && !oneFace) ? "/" : path);
   // On the one face a stop with no path names the page it opens at: there is no scene to stop in.
-  const firstPage = (): string | undefined => props.path ?? (oneFace && !address && !at ? pageOfStop(stop, app.schema, (id) => store.graph.getNode(id)?.kind as string | undefined, (views as ReactViewRegistry<S>).places()) : undefined);
+  const firstPage = (): string | undefined => props.path ?? (oneFace && !address && !at ? pageOfStop(stop, app.schema, (id) => store.graph.getNode(id)?.kind as string | undefined, seen.places()) : undefined);
   // Under hash routing the fragment says where it opens (a link, a reload, Back), else the page it would have opened on is written there.
   pagesAt.current ??= { path: pageOf(hashed ? openedInHash(at?.path ?? firstPage()) : (at?.path ?? (address ? (face === "pages" ? (pathWithin(window.location.pathname, props.basePath) ?? "/") + window.location.search : "/") : firstPage()))), asked: props.path };
   if (props.path !== pagesAt.current.asked) pagesAt.current = { path: pageOf(props.path), asked: props.path };
@@ -571,7 +581,7 @@ function Drawing<S extends AnySchema>(props: EmbedProps<S>) {
   const [barFind, setBarFind] = useState<BarFind | null>(null);
   // The one face's bar slot, once the face has drawn it: the bar stands there (FR-239).
   const [barSlot, setBarSlot] = useState<HTMLElement | null>(null);
-  const places = (views as ReactViewRegistry<S>).places();
+  const places = seen.places();
 
   /*
    * MOVING BETWEEN THE OVERVIEW AND A PAGE (FR-132): one press on a tab.
@@ -642,7 +652,7 @@ function Drawing<S extends AnySchema>(props: EmbedProps<S>) {
     if (stopWas.current === stop) return;
     stopWas.current = stop;
     if (!oneFace || address) return;
-    const page = pageOfStop(stop, app.schema, (id) => store.graph.getNode(id)?.kind as string | undefined, (views as ReactViewRegistry<S>).places());
+    const page = pageOfStop(stop, app.schema, (id) => store.graph.getNode(id)?.kind as string | undefined, seen.places());
     if (page) toPage(page);
   }, [stop, oneFace, address, app.schema, store, views, toPage]);
   const arrangement = (views as ReactViewRegistry<S>).arrangement?.();
@@ -748,7 +758,7 @@ function Drawing<S extends AnySchema>(props: EmbedProps<S>) {
         <FaceBoundary key={shown} module={shown === "pages" || shown === "picture" ? "@graview/pages" : "@graview/react"} report={report} content>
           <Suspense fallback={<Arriving auto={auto} scene={shown !== "pages" && shown !== "picture"} />}>
             {shown === "picture" ? (
-              <PictureFace scope={scope} store={store as never} views={views as never} as={(stop ? fromUrl(stop).within?.["view"] : undefined) ?? ""} />
+              <PictureFace scope={scope} store={store as never} views={seen as never} as={(stop ? fromUrl(stop).within?.["view"] : undefined) ?? ""} />
             ) : shown === "pages" ? (
               <PagesContent
                 store={store as never}

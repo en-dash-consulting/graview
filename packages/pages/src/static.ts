@@ -283,7 +283,7 @@ function siteRendered<S extends AnySchema>(store: Store<S>, declaration: Graview
     if (page.found) written.set(address, { title: page.title, main: page.main, place: isPlace });
   };
   // The places, in the order the routed face lists them; then every record this seat may see, kind by kind.
-  for (const place of placesOf(declaration)) write(place, place.address, true);
+  for (const place of placesOf(declaration, { principal: viewer })) write(place, place.address, true);
   for (const kind of schema.kinds as readonly string[]) {
     if (kept.has(kind)) continue;
     for (const node of seen.graph.nodesOfKind(kind)) {

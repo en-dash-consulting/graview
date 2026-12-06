@@ -1,0 +1,7 @@
+{
+  "budget": "a hosted page",
+  "minified": 3200,
+  "gzipped": 1100,
+  "note": "Raised with the 0.2.31 batch (2026-12-06): places and views said by role, the views a policy change breaks, and a deck that presents full screen (#809), which the pages face, the embed, the guest host and the worker carry. 2,866 / 1,000 B over, measured against main; held to 3,200 / 1,100. Measured at 775,935 / 270,138 B against 773,069 / 269,139 B.",
+  "changeset": "a-place-and-a-view-say-which-roles-see-them.md"
+}

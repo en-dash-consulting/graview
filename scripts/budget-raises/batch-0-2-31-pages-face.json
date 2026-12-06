@@ -1,0 +1,6 @@
+{
+  "budget": "the pages face alone",
+  "minified": 3600,
+  "gzipped": 1300,
+  "note": "Raised with the 0.2.31 batch (2026-12-06): places and views said by role, the views a policy change breaks, and a deck that presents full screen (#809), which the pages face, the embed, the guest host and the worker carry. 3,257 / 1,169 B over, measured against main; held to 3,600 / 1,300. Measured at 898,764 / 329,216 B against 895,507 / 328,047 B."
+}

@@ -1,19 +1,19 @@
 {
-  "at": "2026-12-05T18:30:18.142Z",
+  "at": "2026-12-06T13:41:44.397Z",
   "packages": {
     "@graview/core": {
-      "files": 1900,
-      "tarballBytes": 2517915,
+      "files": 1908,
+      "tarballBytes": 2529570,
       "ok": true
     },
     "create-graview": {
       "files": 11,
-      "tarballBytes": 3661,
+      "tarballBytes": 3662,
       "ok": true
     },
     "@graview/embed": {
       "files": 79,
-      "tarballBytes": 124710,
+      "tarballBytes": 124993,
       "ok": true
     },
     "@graview/graverse": {
@@ -23,62 +23,62 @@
     },
     "graview": {
       "files": 260,
-      "tarballBytes": 1338699,
+      "tarballBytes": 1342641,
       "ok": true
     },
     "@graview/guest": {
-      "files": 400,
-      "tarballBytes": 637706,
+      "files": 404,
+      "tarballBytes": 644049,
       "ok": true
     },
     "@graview/hub": {
       "files": 127,
-      "tarballBytes": 148565,
+      "tarballBytes": 148811,
       "ok": true
     },
     "@graview/layout": {
       "files": 67,
-      "tarballBytes": 110554,
+      "tarballBytes": 110555,
       "ok": true
     },
     "@graview/pages": {
       "files": 251,
-      "tarballBytes": 543385,
+      "tarballBytes": 543820,
       "ok": true
     },
     "@graview/primitives": {
       "files": 798,
-      "tarballBytes": 1131236,
+      "tarballBytes": 1131256,
       "ok": true
     },
     "@graview/react": {
       "files": 351,
-      "tarballBytes": 454521,
+      "tarballBytes": 454959,
       "ok": true
     },
     "@graview/render": {
       "files": 55,
-      "tarballBytes": 63988,
+      "tarballBytes": 63990,
       "ok": true
     },
     "@graview/ship": {
       "files": 247,
-      "tarballBytes": 389650,
+      "tarballBytes": 389652,
       "ok": true
     },
     "@graview/skills": {
       "files": 50,
-      "tarballBytes": 135077,
+      "tarballBytes": 135320,
       "ok": true
     },
     "@graview/studio": {
       "files": 75,
-      "tarballBytes": 157267,
+      "tarballBytes": 157269,
       "ok": true
     },
     "@graview/tools": {
       "files": 351,
-      "tarballBytes": 596124,
+      "tarballBytes": 596201,
       "ok": true
     }
   },
@@ -89,12 +89,12 @@
     {
       "name": "the pages face alone",
       "load": "first",
-      "minified": 895354,
-      "gzipped": 327985,
+      "minified": 898764,
+      "gzipped": 329223,
       "chunks": 57,
       "budget": {
-        "minified": 895507,
-        "gzipped": 328047
+        "minified": 899107,
+        "gzipped": 329347
       },
       "carries": [],
       "defers": [],
@@ -116,7 +116,7 @@
       "name": "a visitor's form alone",
       "load": "first",
       "minified": 299719,
-      "gzipped": 106940,
+      "gzipped": 106941,
       "chunks": 4,
       "budget": {
         "minified": 306971,
@@ -138,7 +138,7 @@
       "name": "a visitor's form handed a compiled app",
       "load": "first",
       "minified": 390322,
-      "gzipped": 140556,
+      "gzipped": 140558,
       "chunks": 6,
       "budget": {
         "minified": 398598,
@@ -160,8 +160,8 @@
     {
       "name": "embed without the studio",
       "load": "first",
-      "minified": 515138,
-      "gzipped": 181710,
+      "minified": 518215,
+      "gzipped": 182782,
       "chunks": 10,
       "budget": {
         "minified": 727953,
@@ -189,12 +189,12 @@
     {
       "name": "every face",
       "load": "all",
-      "minified": 3687074,
-      "gzipped": 1342423,
-      "chunks": 242,
+      "minified": 3700928,
+      "gzipped": 1347530,
+      "chunks": 243,
       "budget": {
-        "minified": 3687618,
-        "gzipped": 1342701
+        "minified": 3702118,
+        "gzipped": 1348001
       },
       "carries": [],
       "defers": [],
@@ -218,12 +218,12 @@
     {
       "name": "embed with the studio handed in",
       "load": "first",
-      "minified": 2170048,
-      "gzipped": 766069,
-      "chunks": 106,
+      "minified": 2177573,
+      "gzipped": 769000,
+      "chunks": 107,
       "budget": {
-        "minified": 2170329,
-        "gzipped": 766232
+        "minified": 2178229,
+        "gzipped": 769232
       },
       "carries": [],
       "defers": [],
@@ -245,12 +245,12 @@
     {
       "name": "the offline embed handed a compiled app, as one file",
       "load": "all",
-      "minified": 2264912,
-      "gzipped": 768135,
+      "minified": 2274417,
+      "gzipped": 771008,
       "chunks": 1,
       "budget": {
-        "minified": 2266000,
-        "gzipped": 769000
+        "minified": 2275200,
+        "gzipped": 771300
       },
       "carries": [],
       "defers": [],
@@ -296,12 +296,12 @@
     {
       "name": "the guest host, before a worker is drawn",
       "load": "first",
-      "minified": 53784,
-      "gzipped": 24001,
+      "minified": 55117,
+      "gzipped": 24493,
       "chunks": 9,
       "budget": {
-        "minified": 53851,
-        "gzipped": 24076
+        "minified": 55251,
+        "gzipped": 24576
       },
       "carries": [],
       "defers": [],
@@ -317,12 +317,12 @@
     {
       "name": "the guest host, registering a worker view",
       "load": "first",
-      "minified": 68367,
-      "gzipped": 29631,
+      "minified": 75583,
+      "gzipped": 32146,
       "chunks": 14,
       "budget": {
-        "minified": 68435,
-        "gzipped": 29722
+        "minified": 76135,
+        "gzipped": 32422
       },
       "carries": [],
       "defers": [],
@@ -339,7 +339,7 @@
       "name": "the guest host, drawing a worker",
       "load": "first",
       "minified": 44569,
-      "gzipped": 18514,
+      "gzipped": 18511,
       "chunks": 5,
       "budget": {
         "minified": 44630,
@@ -358,12 +358,12 @@
     {
       "name": "the guest host, drawing a worker view on the open kit",
       "load": "all",
-      "minified": 331881,
-      "gzipped": 128205,
+      "minified": 333751,
+      "gzipped": 128806,
       "chunks": 25,
       "budget": {
-        "minified": 331954,
-        "gzipped": 128310
+        "minified": 333954,
+        "gzipped": 128910
       },
       "carries": [],
       "defers": [],

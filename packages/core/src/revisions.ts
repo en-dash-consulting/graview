@@ -11,7 +11,9 @@
  * new, with the act that repairs each (`problemsMade`); and the records and
  * links an act changed beyond what it was asked (`beyondAsked`); what a
  * view's source pins a day to (`datesPinned`), and the places that draw
- * what a commit touched, with the views to look at (`placesTouched`). Each is
+ * what a commit touched, with the views to look at (`placesTouched`); and
+ * the views a policy refuses an act or a kind, and what a change to it took
+ * from each (`viewsRefusedByPolicy`, `viewsPolicyBreaks`). Each is
  * pure, judges nothing on its own, and is a host's: no page imports it.
  */
 export { compareViewRevision, namesInSelector, selectorsOfStylesheet, stringsOfSource } from "./revisions/view.js";
@@ -27,4 +29,7 @@ export type { DatesPinnedOptions, PinnedDate } from "./revisions/pinned-dates.js
 export { placesTouched } from "./revisions/touched.js";
 export type { PlacesTouched, PlacesTouchedOptions, TouchedPlace, TouchedView } from "./revisions/touched.js";
 export { beyondAsked } from "./revisions/beyond.js";
+// The views a policy refuses an act or a kind, and what a change to it takes from each, by name (Graview HQ feature:f-places-and-views-by-role).
+export { viewsPolicyBreaks, viewsRefusedByPolicy } from "./revisions/policy-views.js";
+export type { ViewPolicyBreaks, ViewPolicyLoss } from "./revisions/policy-views.js";
 export type { ActReach, BeyondAskedOptions, BeyondChange } from "./revisions/beyond.js";

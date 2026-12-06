@@ -140,6 +140,16 @@ export interface LensDeclaration {
    */
   readonly create?: boolean;
   /**
+   * WHO IS DRAWN THIS PLACE (Graview HQ feature:f-places-and-views-by-role):
+   * the roles that see it, `"visitor"` for somebody who never joined. A
+   * seat holding none of them is not drawn it, not offered it and told
+   * nothing of it, on the pages, the static page and `describe_place`.
+   * `graview check` refuses a role the app does not declare. Everybody
+   * where unsaid. Not the roles the lens binds to fields: those are its
+   * `bindings`.
+   */
+  readonly roles?: readonly string[];
+  /**
    * Per kind, each role bound to a field — `"at"` — or to a field and the
    * values that make it true — `{ field: "status", is: ["done"] }`, the
    * shape `lifecycle` reads a state in — or an entity binding.

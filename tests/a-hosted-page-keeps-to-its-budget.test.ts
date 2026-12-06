@@ -251,7 +251,8 @@ describe("a hosted page", () => {
     // 1229 KB with the 0.2.28 batch together (2026-12-04): the AI's doors and the faces lent, hash routing and a read-only mount, and a shared conversation read by members, measured against main: the pages face measured 1_257_605 B, 3,206 over the 1225 KB ceiling before it.
     // 1230 KB with the 0.2.29 batch together (2026-12-05): a sight that binds the owner, Talk's composer and request actions, and frame views' own heading and bleed, measured against main: the pages face measured 1_258_773 B, 278 over the 1229 KB ceiling before it.
     // 1232 KB with the 0.2.30 batch (2026-12-05): names like Object members read as names in the hub and core, measured against main: the pages face measured 1_260_779 B, 1,260 over the 1230 KB ceiling before it.
-    for (const [face, one] of Object.entries(measured.beforeDrawn)) expect(holdBytes({ name: `a hosted page before its ${face} face draws`, minified: one.minified, budget: { minified: 1232 * 1024 - 1 } })).toEqual([]);
+    // 1236 KB with the 0.2.31 batch (2026-12-06): places and views said by role and a deck that presents full screen, measured against main: the pages face measured 1_264_234 B, 2,667 over the 1232 KB ceiling before it.
+    for (const [face, one] of Object.entries(measured.beforeDrawn)) expect(holdBytes({ name: `a hosted page before its ${face} face draws`, minified: one.minified, budget: { minified: 1236 * 1024 - 1 } })).toEqual([]);
   });
 
   it("fetches the inspector's pane, and the seat's tools behind it, when an act is first wanted or the page is idle, not with the scene", () => {

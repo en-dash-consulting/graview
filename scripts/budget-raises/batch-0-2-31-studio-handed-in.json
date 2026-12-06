@@ -1,0 +1,6 @@
+{
+  "budget": "embed with the studio handed in",
+  "minified": 7900,
+  "gzipped": 3000,
+  "note": "Raised with the 0.2.31 batch (2026-12-06): places and views said by role, the views a policy change breaks, and a deck that presents full screen (#809), which the pages face, the embed, the guest host and the worker carry. 7,244 / 2,728 B over, measured against main; held to 7,900 / 3,000. Measured at 2,177,573 / 768,960 B against 2,170,329 / 766,232 B."
+}
