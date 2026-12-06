@@ -1,5 +1,18 @@
 # @graview/studio
 
+## 0.2.31
+
+### Patch Changes
+
+- Updated dependencies [d3defef]
+  - @graview/core@0.2.31
+  - @graview/react@0.2.31
+  - @graview/primitives@0.2.31
+  - @graview/pages@0.2.31
+  - @graview/tools@0.2.31
+  - @graview/layout@0.2.31
+  - @graview/ship@0.2.31
+
 ## 0.2.30
 
 ### Patch Changes

@@ -2,6 +2,14 @@
   "about": "The release records of graview.dev: one per version in packages/core/CHANGELOG.md, newest first, written with the Version packages pull request. A version npm never got says which version carried it (shippedIn) and is said inside that version's section. The date is the day npm published it (UTC). tests/the-releases-page-says-what-each-version-brought.test.ts fails while a version in the changelog has no record here.",
   "releases": [
     {
+      "version": "0.2.31",
+      "date": "2026-12-06",
+      "headline": "A place and a view say which roles see them, a policy change names the views it breaks, and a deck presents full screen.",
+      "summary": "- **Places and views by role**: a declared lens and a view's manifest take `roles`, `\"visitor\"` among them for somebody who never joined. A seat holding none of them is not drawn it, offered it in the bar, the gallery, Find or the home, or told of it, on the pages, an embed, the static pages, `describe_place` and the hub; `placesOf` lists for one seat when handed a `principal`. `graview check` refuses a role the app doesn't declare.\n- **A policy change names the views it breaks**: edited with the host's views handed, a change to who may do and see what says in its preview each view that loses an act it calls or a kind it reads, and for which roles; `checkApp(app, { views })` says the same of the app as it stands.\n- **Present mode**: a view whose manifest says `present: true` opens its place full screen, one `data-slide` at a time, stepped with the arrow, Page, Home and End keys; Escape leaves.",
+      "compatibility": "Breaks for a host: nothing; without `roles` every seat is drawn what it was. A host that lists places for a seat passes `principal` to `placesOf` itself. Gains: `roles` on a lens and on a view manifest, `present` on a view manifest; `seesByRole`, `viewsSeenBy`, `roleSeatKey`, `declaredRolesOf`, `rolesListFindings`, `VISITOR_SEAT` on `@graview/core`, `placeRolesFindings` on `/check`, `viewsRefusedByPolicy` and `viewsPolicyBreaks` on `/revisions`; `composeAppChange` takes `views` and an edit's outcome may carry `policyBreaks`; four check codes (`place-role-undeclared`, `place-roles-shape`, `view-act-refused`, `view-kind-unseen`). The wire, stored formats, ops and derived tool names are unchanged.",
+      "published": true
+    },
+    {
       "version": "0.2.30",
       "date": "2026-12-05",
       "headline": "A kind, role or place may be called constructor or toString like any other name; plus security and reliability fixes.",

@@ -4,6 +4,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.2.31`](https://graview.dev/docs/releases.html#v0-2-31)
 - [`0.2.30`](https://graview.dev/docs/releases.html#v0-2-30)
 - [`0.2.29`](https://graview.dev/docs/releases.html#v0-2-29)
 - [`0.2.28`](https://graview.dev/docs/releases.html#v0-2-28)
@@ -107,9 +108,23 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
+## 0.2.31
+
+Published December 6, 2026 · the current version
+
+A place and a view say which roles see them, a policy change names the views it breaks, and a deck presents full screen.
+
+- **Places and views by role**: a declared lens and a view's manifest take `roles`, `"visitor"` among them for somebody who never joined. A seat holding none of them is not drawn it, offered it in the bar, the gallery, Find or the home, or told of it, on the pages, an embed, the static pages, `describe_place` and the hub; `placesOf` lists for one seat when handed a `principal`. `graview check` refuses a role the app doesn't declare.
+- **A policy change names the views it breaks**: edited with the host's views handed, a change to who may do and see what says in its preview each view that loses an act it calls or a kind it reads, and for which roles; `checkApp(app, { views })` says the same of the app as it stands.
+- **Present mode**: a view whose manifest says `present: true` opens its place full screen, one `data-slide` at a time, stepped with the arrow, Page, Home and End keys; Escape leaves.
+
+**Before you upgrade:** Breaks for a host: nothing; without `roles` every seat is drawn what it was. A host that lists places for a seat passes `principal` to `placesOf` itself. Gains: `roles` on a lens and on a view manifest, `present` on a view manifest; `seesByRole`, `viewsSeenBy`, `roleSeatKey`, `declaredRolesOf`, `rolesListFindings`, `VISITOR_SEAT` on `@graview/core`, `placeRolesFindings` on `/check`, `viewsRefusedByPolicy` and `viewsPolicyBreaks` on `/revisions`; `composeAppChange` takes `views` and an edit's outcome may carry `policyBreaks`; four check codes (`place-role-undeclared`, `place-roles-shape`, `view-act-refused`, `view-kind-unseen`). The wire, stored formats, ops and derived tool names are unchanged.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.2.31) · [The full changelog for 0.2.31](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0231)
+
 ## 0.2.30
 
-Published December 5, 2026 · the current version
+Published December 5, 2026
 
 A kind, role or place may be called constructor or toString like any other name; plus security and reliability fixes.
 

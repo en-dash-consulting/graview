@@ -1,5 +1,12 @@
 # @graview/ship
 
+## 0.2.31
+
+### Patch Changes
+
+- Updated dependencies [d3defef]
+  - @graview/core@0.2.31
+
 ## 0.2.30
 
 ### Patch Changes
