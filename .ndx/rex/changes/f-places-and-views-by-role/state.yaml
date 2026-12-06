@@ -1,5 +1,7 @@
 schema: "rex/v2"
 items:
   "3064a67b-b6a5-4fe1-a0c9-7c7da057c319":
-    status: "in_progress"
-    lastModified: "2026-12-05T14:30:00.000Z"
+    status: "completed"
+    completedAt: "2026-12-06T15:32:32.000Z"
+    lastModified: "2026-12-06T15:32:32.000Z"
+    resolutionDetail: "Shipped in 0.2.31: a lens and a view manifest take roles (visitor among them), honored on the pages, the embed, the static pages, describe_place and the hub; a policy change names the views it breaks (policyBreaks, view-act-refused, view-kind-unseen); present: true opens a view full screen, stepped by the keys (#809, batch #811). The summary-figure flag was left out: feature:f-summary-figure-links-its-records."
