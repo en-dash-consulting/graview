@@ -14,7 +14,7 @@
 export { checkApp, formatFindings } from "./cli/check.js";
 // The names every record keeps of its own, and the code a kind declaring one is refused with (Graview HQ feature:f-record-last-touched), for a host's release gate.
 export { CREATED_AT, CREATED_BY, TOUCHED_FIELD_TAKEN, TOUCHED_FIELDS, UPDATED_AT, UPDATED_BY } from "./graph/touched.js";
-export { arrangementFindings } from "./app-places.js";
+export { arrangementFindings, placeRolesFindings } from "./app-places.js";
 export type { CheckOptions, CheckResult, Finding, Severity } from "./cli/check.js";
 export { compileDocument } from "./document/compile-checked.js";
 // The look judged alone (Roadmap f-design-critic): what `graview check` says of clutter, focus and repetition, with the edits.

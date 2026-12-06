@@ -83,8 +83,11 @@ when the bindings do not (reach; a coverage over its columns).
 
 Any titled place may say `create: false` when it is read, not written (its
 page drops the forms that add one), `hidden: true` to keep it off the
-lists while it stays a link target, and `arrangedBy` in the grammar
-(`{ group: "held-at" }`) for how it opens, held to the bound kind.
+lists while it stays a link target, `roles: ["coach", "visitor"]` to draw
+it only for those roles (any other seat is not offered it nor told of it,
+and the checker refuses a role the app does not declare), and `arrangedBy`
+in the grammar (`{ group: "held-at" }`) for how it opens, held to the
+bound kind.
 
 ## Then find out whether it worked
 
