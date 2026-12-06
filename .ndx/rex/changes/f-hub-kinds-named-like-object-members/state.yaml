@@ -2,4 +2,6 @@ schema: "rex/v2"
 items:
   "e3633109-4aa7-4c7e-af1c-50fa60e5a9ab":
     status: "completed"
-    lastModified: "2026-12-05T17:32:04.000Z"
+    completedAt: "2026-12-06T13:31:13.000Z"
+    lastModified: "2026-12-06T13:31:13.000Z"
+    resolutionDetail: "Shipped in 0.2.30: a kind, role or place may be called constructor or toString like any other name in the hub and core; graview check refuses __proto__ (proto-name) and a TypeScript field named like an inherited member (inherited-name) (#807, batch #808)."
