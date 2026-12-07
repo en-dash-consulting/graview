@@ -18,13 +18,21 @@
  *     after, a kind it read and is not shown after — and in words, for the
  *     change's preview.
  *
- * Pure: two stores judge the before and the after; nothing is kept.
+ * Pure: the policy and the sight judge the before and the after, as a
+ * store with no records would (`seatJudgement`), with no store made; nothing
+ * is kept.
  */
 import type { GraviewApp } from "../app.js";
+import { isBindingAct } from "../binding-served.js";
+import { deriveMutations, derivedVia } from "../mutations/derive-edits.js";
+import type { AnyMutationDefinition } from "../mutations/types.js";
+import { actingAs, isSystem, permits, permittedMutations } from "../permissions/policy.js";
+import { FIELD_SIGHT, partialSight, sightReaches } from "../permissions/sight.js";
 import type { Principal } from "../permissions/types.js";
+import { isPlaceless } from "../rooms/kind.js";
+import { isAiRoomAct } from "../rooms/shape.js";
 import type { AnySchema } from "../schema/schema.js";
 import { humanizeField, withArticle } from "../schema/define-node.js";
-import { Store } from "../store.js";
 import { declaredRolesOf, VISITOR_SEAT } from "../views/seen-by-role.js";
 import type { HostView } from "../views/types.js";
 import type { ViewProblem } from "./problems.js";
@@ -57,16 +65,62 @@ const rolesOfView = (app: Judged, view: HostView): readonly string[] => view.rol
 const actsOf = (view: HostView): readonly string[] => [...new Set((view.acts ?? []).map((one) => (typeof one === "string" ? one : one.act)))];
 const kindsOf = (view: HostView): readonly string[] => [...new Set([...(view.attach === "home" ? [] : [view.attach]), ...(view.reads?.kinds ?? [])])];
 
+/**
+ * WHAT A SEAT MAY CALL AND IS KEPT FROM, AS A STORE WITH NO RECORDS SAYS
+ * IT (Graview HQ feature:f-composer-without-the-store): the acts an app
+ * offers (`Store.allMutations`), those the policy offers a seat
+ * (`Store.permittedMutations`) and the kinds its sight keeps from it
+ * (`Store.kindsKeptFrom`), worked out from the policy and the sight alone.
+ * The composer judges a change's views with it and carries no store; a
+ * test holds it to the store's own answers.
+ */
+export function seatJudgement(app: Judged): {
+  readonly acts: readonly AnyMutationDefinition<AnySchema>[];
+  readonly offered: (seat: Principal) => readonly AnyMutationDefinition<AnySchema>[];
+  readonly kept: (seat: Principal) => ReadonlySet<string>;
+} {
+  // The app's acts and those derived from its kinds, as a store registers them: a binding act is the framework's, never the app's.
+  const declared = (app.mutations ?? []).filter((mutation) => !isBindingAct(mutation.name)) as AnyMutationDefinition<AnySchema>[];
+  const registered = new Map<string, AnyMutationDefinition<AnySchema>>(declared.map((mutation) => [mutation.name, mutation]));
+  for (const mutation of deriveMutations(app.schema, declared)) registered.set(mutation.name, mutation);
+  const all = [...registered.values()];
+  // What keeps a conversation with the AI is the page's AI desk's, offered as no act of the app's.
+  const acts = all.filter((mutation) => !isAiRoomAct(mutation.name));
+  // An act done as `$me` is not a seat's that has no record of its own, where a kind is the people: a seat judged by its role has none.
+  const people = app.schema.definitions.some((definition) => definition.people);
+  const offered = (seat: Principal) => {
+    const policy = app.policy;
+    const derived = acts.filter((mutation) => mutation.derived !== undefined && permits(policy, seat, mutation.name, mutation.derived.kind, derivedVia(app.schema, all, mutation), actingAs(seat).id).ok);
+    return [...permittedMutations(policy, seat, acts.filter((mutation) => !mutation.derived)), ...derived].filter((mutation) => !(mutation.doneAsMe && people));
+  };
+  const kept = (seat: Principal) => {
+    const out = new Set<string>();
+    // The framework's own kinds — a room's messages — are read in their room, on no list.
+    for (const definition of app.schema.definitions) if (isPlaceless(definition)) out.add(definition.kind);
+    const sights = app.policy?.sees ?? [];
+    if (sights.length === 0 || isSystem(seat)) return out;
+    // Who may make a kind sees it; a sight that shows only some fields shows nothing until field sight is loaded.
+    const creatable = new Set(offered(seat).flatMap((mutation) => mutation.creates ?? []));
+    const judged = FIELD_SIGHT.on === true;
+    for (const kind of app.schema.kinds as readonly string[]) {
+      const seeing = sights.some((sight) => sight.kinds.includes(kind) && sightReaches(app.policy, sight, seat, kind) && ((!sight.own && !sight.via) || seat.id !== undefined) && (judged || !partialSight(sight)));
+      if (!seeing && !creatable.has(kind)) out.add(kind);
+    }
+    return out;
+  };
+  return { acts, offered, kept };
+}
+
 /** What each role may call and is shown, judged once per role. */
 function judge(app: Judged) {
-  const store = new Store<AnySchema>({ schema: app.schema, mutations: app.mutations ?? [], ...(app.policy ? { policy: app.policy } : {}) });
-  const acts = new Set(store.allMutations().map((mutation) => mutation.name));
+  const seats = seatJudgement(app);
+  const acts = new Set(seats.acts.map((mutation) => mutation.name));
   const memo = new Map<string, { readonly calls: ReadonlySet<string>; readonly kept: ReadonlySet<string> }>();
   const of = (role: string) => {
     let one = memo.get(role);
     if (!one) {
       const seat = seatOf(role);
-      one = { calls: new Set(store.permittedMutations(seat).map((mutation) => mutation.name)), kept: store.kindsKeptFrom(seat) };
+      one = { calls: new Set(seats.offered(seat).map((mutation) => mutation.name)), kept: seats.kept(seat) };
       memo.set(role, one);
     }
     return one;

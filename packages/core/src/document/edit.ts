@@ -83,7 +83,7 @@ const isMoney = (f: Record<string, unknown>): boolean => f["format"] === "money"
 import { capitalize, listed as listOf } from "../capital.js";
 import { quoted } from "./quote.js";
 import { FIRST_GRANT, FIRST_SIGHT, grantBody, grantGone, grantSentence, NO_GRANT_LEFT, NO_SIGHT_LEFT, peopleKinds, peopleSentence, appTidyingSentence, archivesSentence, tidyingSentence, nounWords, pluralWords as pluralOf, sightGone, sightSentence, sightWords, whoWords, type GrantWords, type SightWords } from "./policy-words.js";
-import { own } from "../own.js";
+import { own, plainData } from "../own.js";
 
 /*
  * STRUCTURAL EDITS — a closed vocabulary for changing what an app declares.
@@ -4165,7 +4165,7 @@ function pruneBlock(doc: Doc, b: Record<string, unknown>, ctx: Kinds, r: Rename,
 export function editDocument(document: GraviewDocument, edits: readonly unknown[], options: EditOptions = {}): EditOutcome {
   if (!Array.isArray(edits)) return { ok: false, findings: [error("edit", "edits", "edits are a list, like [{\"op\": \"add-field\", …}]")] };
   // No edits is no change: the document as it was, in the current spelling (FR-134), and nothing said.
-  if (edits.length === 0) return { ok: true, document: clone(respellDocument(document).document), said: [], fills: [] };
+  if (edits.length === 0) return { ok: true, document: plainData(clone(respellDocument(document).document)), said: [], fills: [] };
   if (edits.length > MAX_EDITS) return { ok: false, findings: [error("edit", "edits", `at most ${MAX_EDITS} edits at once`)] };
   // Edited as this build spells it, so what the edit writes says each key's current name (FR-134).
   const current = respellDocument(document).document;
@@ -4203,7 +4203,7 @@ export function editDocument(document: GraviewDocument, edits: readonly unknown[
   if (editor.toolsMoved.size > 0) {
     editor.said.push(`The tools an agent is offered change: ${listOf([...editor.toolsMoved])}. A conversation that listed them before should list them again.`);
   }
-  if (!options.views) return { ok: true, document: editor.doc as GraviewDocument, said: editor.said, fills: editor.fills };
+  if (!options.views) return { ok: true, document: plainData(editor.doc as GraviewDocument), said: editor.said, fills: editor.fills };
   /*
    * THE KEPT VIEWS FOLLOW THE RENAME (HQ feature:f-rename-carries-kept-views).
    * A view's manifest names the kinds, relations, fields and acts it reads,
@@ -4239,10 +4239,10 @@ export function editDocument(document: GraviewDocument, edits: readonly unknown[
     if (before.ok && after.ok) {
       const breaks = viewsPolicyBreaks(before.app as never, after.app as never, views);
       editor.said.push(...breaks.said);
-      if (breaks.views.length > 0) return { ok: true, document: editor.doc as GraviewDocument, said: editor.said, fills: editor.fills, views, carried, policyBreaks: breaks.views };
+      if (breaks.views.length > 0) return { ok: true, document: plainData(editor.doc as GraviewDocument), said: editor.said, fills: editor.fills, views, carried, policyBreaks: breaks.views };
     }
   }
-  return { ok: true, document: editor.doc as GraviewDocument, said: editor.said, fills: editor.fills, views, carried };
+  return { ok: true, document: plainData(editor.doc as GraviewDocument), said: editor.said, fills: editor.fills, views, carried };
 }
 
 /** A name a change moved: a kind, one kind's field, a relation (one name across the app), or an act. */

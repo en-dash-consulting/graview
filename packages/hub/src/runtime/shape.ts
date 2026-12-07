@@ -112,6 +112,15 @@ export function own<T>(table: Readonly<Record<string, T>> | undefined, name: str
   return table !== undefined && Object.hasOwn(table, name) ? table[name] : undefined;
 }
 
+/**
+ * A table kept by name, handed out as plain data: each key its own, and its
+ * prototype Object's, so what a host is handed crosses a Workers RPC call
+ * (Graview HQ feature:f-public-values-cross-workerd-rpc). It is read with `own`.
+ */
+export function plainTable<T>(table: Readonly<Record<string, T>>): Record<string, T> {
+  return Object.fromEntries(Object.entries(table));
+}
+
 /** The app's store with no records: what its declaration alone says about a seat. */
 const empty = new WeakMap<object, Store<AnySchema>>();
 export function declarationStore(app: GraviewApp): Store<AnySchema> {
@@ -201,7 +210,8 @@ function roleSight(app: GraviewApp, principal: Principal): RoleSight {
       if (kept.length > 0) hidden[kind] = kept;
     }
   }
-  return { kinds, hidden, acts: store.permittedMutations(principal).map((m) => m.name) };
+  // Kept by name, handed out as plain data: a host keeps a shape and hands it across a Workers RPC call.
+  return { kinds, hidden: plainTable(hidden), acts: store.permittedMutations(principal).map((m) => m.name) };
 }
 
 function sightsOf(app: GraviewApp): ShapeSights | undefined {
@@ -213,7 +223,7 @@ function sightsOf(app: GraviewApp): ShapeSights | undefined {
   // No prototype: a role is only ever one the policy names.
   const roles: Record<string, RoleSight> = Object.create(null) as Record<string, RoleSight>;
   for (const role of [...named].sort()) roles[role] = roleSight(app, { kind: "human", id: "~shape", roles: [role] });
-  return { roles, none: roleSight(app, { kind: "human", id: "~shape", roles: [] }) };
+  return { roles: plainTable(roles), none: roleSight(app, { kind: "human", id: "~shape", roles: [] }) };
 }
 
 /**

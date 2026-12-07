@@ -165,9 +165,10 @@ export function factsOf(store: Store<AnySchema>, principal: Principal, spent: Sp
   }
   return {
     seen: kinds,
-    counts,
+    // Counted by name, handed out as plain data: an app room's answer crosses a Workers RPC call (Graview HQ feature:f-public-values-cross-workerd-rpc).
+    counts: Object.fromEntries(Object.entries(counts)),
     ...(changed ? { changed } : {}),
-    changedByKind,
+    changedByKind: Object.fromEntries(Object.entries(changedByKind)),
     unlinked: records === 0 ? 0 : Math.round((alone / records) * 100) / 100,
     store: options.store ?? "live",
     sketch: sketchOf(labels, options.labelsPerSketch),

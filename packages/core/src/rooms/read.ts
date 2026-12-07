@@ -6,7 +6,7 @@ import type { Policy, Principal } from "../permissions/types.js";
 import { actingAs, isLinkVisitor, isSystem, visitorAskerOf } from "../permissions/policy.js";
 import type { TalkSettings } from "./talk-shape.js";
 import { isFrameworkRoom, MESSAGE_KIND, roomKey, type AppRooms, type MessageRecord, type RoomDeclaration } from "./shape.js";
-import { own, nameTable } from "../own.js";
+import { own, nameTable, plainData } from "../own.js";
 
 /*
  * READING AN APP'S ROOMS (Graview HQ feature:f-chat-rooms): each with its
@@ -361,7 +361,8 @@ export function unreadFor(person: string | undefined, graph: { nodesOfKind(kind:
       if (named) mentionsByThread[thread] = (own(mentionsByThread, thread) ?? 0) + 1;
     }
   }
-  return { total, mentions, byRoom, mentionsByRoom, byThread, mentionsByThread };
+  // Counted by name here, handed out as plain data.
+  return { total, mentions, byRoom: plainData(byRoom), mentionsByRoom: plainData(mentionsByRoom), byThread: plainData(byThread), mentionsByThread: plainData(mentionsByThread) };
 }
 
 /** A room's address word, said as words, for a room the app does not declare (one of the framework's own): "inline-ai" is "Inline AI". */
@@ -447,8 +448,8 @@ export function conversationsOf(graph: { nodesOfKind(kind: string): readonly unk
       threads: threadsIn(messages).filter((thread) => thread.replies.some((one) => !one.removed)).length,
       last,
       lastAt: last.at,
-      unread: unread.byRoom[key] ?? 0,
-      mentions: unread.mentionsByRoom[key] ?? 0,
+      unread: own(unread.byRoom, key) ?? 0,
+      mentions: own(unread.mentionsByRoom, key) ?? 0,
     });
   }
   return out.sort((a, b) => (a.lastAt < b.lastAt ? 1 : a.lastAt > b.lastAt ? -1 : a.key < b.key ? -1 : 1));

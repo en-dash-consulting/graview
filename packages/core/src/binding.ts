@@ -26,7 +26,7 @@ import { humanizeField, labelOf, nounOf, withArticle } from "./schema/define-nod
 import type { AnySchema } from "./schema/schema.js";
 import * as z from "./schema/zod.js";
 import type { ApplyOptions, ApplyResult, Store } from "./store.js";
-import { own, nameTable } from "./own.js";
+import { own, nameTable, plainData } from "./own.js";
 
 
 /** A seat as a binding names it: an account's id, or an account's id and a profile's (`seatPersonOf`). */
@@ -451,7 +451,7 @@ function leftBehindBy(store: Held, history: History, seat: string, from: string,
   const them = one ? "it" : "them";
   const each = Object.entries(relations).sort(([a], [b]) => (a < b ? -1 : 1)).map(([relation, count]) => `${humanizeField(relation).toLowerCase()} (${count})`).join(", ");
   const sentence = `${older.size} ${one ? "link" : "links"} on ${named(from)} ${one ? "is" : "are"} older than this app's history, so the move could not tell whether ${named(to)} made ${them} and left ${them} on ${named(from)}: ${each}.`;
-  return { count: older.size, relations, sentence };
+  return { count: older.size, relations: plainData(relations), sentence };
 }
 
 /**
