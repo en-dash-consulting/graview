@@ -7,7 +7,7 @@ import { create, type CreateIo } from "../../src/cli/create.js";
 import { main } from "../../src/cli/index.js";
 import { compileDocument, instantiateTemplate, templateFindings } from "../../src/check.js";
 import { readGraviewTemplate } from "../../src/document/graview-template.js";
-import { mergeAddOn } from "../../src/scaffold/add-on.js";
+import { mergeAddOn, readAddOn } from "../../src/scaffold/add-on.js";
 import { Store } from "../../src/index.js";
 import { mkdirSync } from "node:fs";
 
@@ -90,6 +90,22 @@ describe("graview create --template software-factory", () => {
     expect(existsSync(resolve(project, ".claude/skills"))).toBe(false);
   });
 
+  it("opens on the starter's floor: its view written into views/, drawn as the home and run by the project's check", async () => {
+    const project = await factory();
+    const source = readFileSync(resolve(STARTERS_DIR, "software-factory/views/software-factory/floor.js"), "utf8");
+    expect(readFileSync(resolve(project, "views/floor.js"), "utf8")).toBe(source);
+    const manifest = JSON.parse(readFileSync(resolve(project, "views/floor.manifest.json"), "utf8")) as { name: string; attach: string; reads: { kinds: string[] } };
+    expect(manifest).toMatchObject({ name: "floor", attach: "home", cardinality: "many" });
+    expect(manifest.reads.kinds).toEqual(TRIM_KINDS);
+    const views = readFileSync(resolve(project, "src/ui/views.tsx"), "utf8");
+    expect(views).toContain('import view1Source from "../../views/floor.js?raw";');
+    expect(views).toContain("registerWorkerView(");
+    expect(readFileSync(resolve(project, "src/raw.d.ts"), "utf8")).toContain('declare module "*?raw"');
+    const scripts = (JSON.parse(readFileSync(resolve(project, "package.json"), "utf8")) as { scripts: Record<string, string> }).scripts;
+    expect(scripts["check"]).toContain("graview view check views/floor.js --app ./dist/domain/app.js --manifest views/floor.manifest.json");
+    expect(scripts["verify"]).toMatch(/(pnpm|npm run) check/);
+  });
+
   it("takes the starter by name even beside a folder called that", async () => {
     mkdirSync(resolve(scratch, "software-factory"));
     const t = createIo();
@@ -170,6 +186,27 @@ describe.each(addOns.map((one) => [one.addOn.id, one] as const))("the %s add-on"
     const before = readFileSync(resolve(project, "src/domain/app.json"), "utf8");
     expect(await addOnCommand([id], addOnIo().handle)).toBe(0);
     expect(readFileSync(resolve(project, "src/domain/app.json"), "utf8")).toBe(before);
+  });
+});
+
+describe("the workers add-on and the floor", () => {
+  it("tells the starter's floor to read the leases it brings, once", async () => {
+    const project = await factory();
+    const t = addOnIo();
+    expect(await addOnCommand(["workers"], t.handle)).toBe(0);
+    expect(t.out()).toContain("views/floor.manifest.json");
+    const manifest = JSON.parse(readFileSync(resolve(project, "views/floor.manifest.json"), "utf8")) as { reads: { kinds: string[] } };
+    expect(manifest.reads.kinds).toEqual([...TRIM_KINDS, "lease"]);
+    const before = readFileSync(resolve(project, "views/floor.manifest.json"), "utf8");
+    expect(await addOnCommand(["workers"], addOnIo().handle)).toBe(0);
+    expect(readFileSync(resolve(project, "views/floor.manifest.json"), "utf8")).toBe(before);
+  });
+
+  it("refuses an add-on whose views say anything but what they read", () => {
+    const workers = addOns.find((one) => one.addOn.id === "workers")!.addOn;
+    expect(readAddOn({ ...workers, views: { floor: { reads: { kinds: ["lease"] } } } }).ok).toBe(true);
+    expect(readAddOn({ ...workers, views: { floor: { acts: ["take-lease"] } } }).ok).toBe(false);
+    expect(readAddOn({ ...workers, views: { Floor: { reads: { kinds: ["lease"] } } } }).ok).toBe(false);
   });
 });
 

@@ -23,7 +23,7 @@ import { fileURLToPath } from "node:url";
 import { engineName, launchEngine } from "./lib/engine.mjs";
 import { chooseSteps, partPath } from "./lib/parts.mjs";
 import { frames, settled } from "./lib/settled.mjs";
-import { homeFrames, homeHosts, homeInEngines, homeMap, homePlain } from "./lib/home-checks.mjs";
+import { homeFloor, homeFrames, homeHosts, homeInEngines, homeMap, homePlain } from "./lib/home-checks.mjs";
 
 const require = createRequire(import.meta.url);
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -67,8 +67,8 @@ const arrive = async (page, url) => {
 };
 
 const PAGES = [
-  /* The home: one canvas and the story over it, no live Graview; its own claims are in lib/home-checks.mjs. */
-  { file: "index.html", name: "the page", live: 0, skip: "#story" },
+  /* The home: one canvas and the story over it, then the Software Factory's floor, drawn once it is near (no Graview embed: the page draws the starter's view); its own claims are in lib/home-checks.mjs. */
+  { file: "index.html", name: "the page", live: 0, floor: true, skip: "#story" },
   /* The long tour, moved off the front page: eight feature frames and the first step of the stepper. */
   { file: "tour.html", name: "the tour", live: 9, skip: "#tour" },
   /* Sixteen chapters and the kit's own frame. */
@@ -125,7 +125,7 @@ async function swept(sheet, scheme, width) {
    * judged with fourteen live Graviews on it — their targets, their text,
    * their accessibility tree, their console.
    */
-  const height = sheet.live > 0 ? await page.evaluate(() => document.documentElement.scrollHeight) : 0;
+  const height = sheet.live > 0 || sheet.floor ? await page.evaluate(() => document.documentElement.scrollHeight) : 0;
   const step = Math.max(400, 900 - 100);
   for (let y = 0; y <= height; y += step) {
     // One step per call, as a reader scrolls: a whole sweep inside one
@@ -150,6 +150,8 @@ async function swept(sheet, scheme, width) {
       )
       .catch(() => {});
   }
+  /* The floor, drawn once its section was near: judged by axe with the rest of the page. */
+  if (sheet.floor) await page.waitForSelector("[data-factory-mounted]", { timeout: 20_000 }).catch(() => errors.push("the factory floor never drew"));
   await frames(page, 2);
   await page.evaluate(() => window.scrollTo(0, 0));
   /*
@@ -514,6 +516,7 @@ const steps = chooseSteps([
   { name: "home/map", run: () => homeMap(report, browser, pageAt) },
   { name: "home/plain", run: () => homePlain(report, browser, pageAt) },
   { name: "home/hosts", run: () => homeHosts(report, browser, pageAt) },
+  { name: "home/floor", run: () => homeFloor(report, browser, pageAt) },
   { name: "home/frames", run: () => (ENGINE === "chromium" ? homeFrames(report, browser, pageAt) : undefined) },
 ]);
 

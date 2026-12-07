@@ -39,6 +39,14 @@ export interface AddOn {
   readonly document: Json;
   /** The skill written into the project when it is taken: its directory under `.claude/skills/` and `.agents/skills/`. */
   readonly skill?: string;
+  /**
+   * What the starter's own views read once it is taken, by view name: the
+   * kinds and edges it brings, added to `reads` in the project's
+   * `views/<name>.manifest.json` where that view is there. A view is handed
+   * only what its manifest reads, so this is how a view the starter came
+   * with draws an add-on's records once, and only once, they exist.
+   */
+  readonly views?: Readonly<Record<string, { readonly reads?: { readonly kinds?: readonly string[]; readonly edges?: readonly string[] } }>>;
 }
 
 const isObject = (value: unknown): value is Json => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -68,7 +76,15 @@ export function readAddOn(raw: unknown): { readonly ok: true; readonly addOn: Ad
     const brand = document["brand"];
     if (brand !== undefined && (!isObject(brand) || Object.keys(brand).some((key) => key !== "accents"))) problems.push("document.brand: an add-on brings only the accents of its own kinds");
   }
-  const allowed = new Set(["format", "formatVersion", "id", "starter", "title", "pitch", "requires", "document", "skill"]);
+  const views = raw["views"];
+  if (views !== undefined) {
+    const list = (value: unknown) => value === undefined || (Array.isArray(value) && value.every((one) => typeof one === "string" && one.length > 0));
+    const fine =
+      isObject(views) &&
+      Object.entries(views).every(([name, view]) => KEBAB.test(name) && isObject(view) && Object.keys(view).every((key) => key === "reads") && (view["reads"] === undefined || (isObject(view["reads"]) && Object.keys(view["reads"]).every((key) => key === "kinds" || key === "edges") && list(view["reads"]["kinds"]) && list(view["reads"]["edges"]))));
+    if (!fine) problems.push("views: by view name, the kinds and edges each view reads once it is taken ({ reads: { kinds, edges } })");
+  }
+  const allowed = new Set(["format", "formatVersion", "id", "starter", "title", "pitch", "requires", "document", "skill", "views"]);
   for (const key of Object.keys(raw)) if (!allowed.has(key)) problems.push(`${key}: an add-on has no such key`);
   return problems.length > 0 ? { ok: false, problems } : { ok: true, addOn: raw as unknown as AddOn };
 }
@@ -216,4 +232,22 @@ export function mergeAddOn(document: Json, addOn: AddOn): AddOnMerge | AddOnRefu
   }
 
   return problems.length > 0 ? { ok: false, problems } : { ok: true, document: next, added };
+}
+
+/**
+ * A view's manifest with what an add-on brings it to read: each kind and
+ * edge added once, after those it read already. Unchanged (the same object)
+ * when it read all of them.
+ */
+export function widenViewReads(manifest: Json, reads: { readonly kinds?: readonly string[]; readonly edges?: readonly string[] }): Json {
+  const had = isObject(manifest["reads"]) ? manifest["reads"] : {};
+  const more = (key: "kinds" | "edges") => {
+    const before = Array.isArray(had[key]) ? (had[key] as string[]) : [];
+    const added = (reads[key] ?? []).filter((one) => !before.includes(one));
+    return added.length === 0 ? undefined : [...before, ...added];
+  };
+  const kinds = more("kinds");
+  const edges = more("edges");
+  if (!kinds && !edges) return manifest;
+  return { ...manifest, reads: { ...had, ...(kinds ? { kinds } : {}), ...(edges ? { edges } : {}) } };
 }

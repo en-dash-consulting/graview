@@ -29,6 +29,8 @@ Six kinds, each with the acts that move it and the rules that keep it true:
 - **brief**: a message between workers (`send-brief`, from and to are words: an agent, a team, a person), `take-brief` once acted on.
 - **job** and **job-run**: recurring work with written steps; `log-run` on a job records one run and its outcome.
 
+The app opens on **the floor**, `views/floor.js`: a worker view of the home that draws the loop as a factory line, every slip, crate and truck a record (open requests in the hopper, a crate per feature at its stage, the release being drafted on the truck). `npm run check` runs it with `graview view check`; change it as any worker view (`graview-worker-view`).
+
 Read the declaration before adding to it: it is short enough for one sitting.
 
 ### Add-ons, one command each
@@ -41,7 +43,7 @@ npx graview add-on public-rules   # what may go from here to a public page
 npx graview add-on test-plans     # a plan per release; published means a plan passed
 ```
 
-Each one merges its kinds, fields, acts and rules into `src/domain/app.json`, compiles and checks the result before it writes anything, and writes its own skill into `.claude/skills/` and `.agents/skills/` for the assistant to read from then on. It changes nothing already declared: a name the app already uses for something else is refused, and nothing is written. An add-on that needs another takes it first (dev-sync takes workers). Taking one twice changes nothing.
+Each one merges its kinds, fields, acts and rules into `src/domain/app.json`, compiles and checks the result before it writes anything, and writes its own skill into `.claude/skills/` and `.agents/skills/` for the assistant to read from then on. It changes nothing already declared: a name the app already uses for something else is refused, and nothing is written. An add-on that needs another takes it first (dev-sync takes workers). Taking one twice changes nothing. `workers` also tells the floor to read its leases (`views/floor.manifest.json`), and a robot stands lit at each crate held.
 
 Take an add-on when the project needs it, not before:
 

@@ -184,6 +184,36 @@ describe("what the pages promise each other", () => {
     expect(page).toContain("npx graview add-on workers");
   });
 
+  it("runs the Software Factory starter on the landing page, after the story and before the questions, fetched only when it nears the screen", () => {
+    const landing = read("index.html");
+    const main = landing.slice(landing.indexOf("<main"));
+    const section = /<section id="factory"[\s\S]*?<\/section>/.exec(main)?.[0] ?? "";
+    expect(section).not.toBe("");
+    expect(main.indexOf('<section id="factory"')).toBeGreaterThan(main.indexOf('data-beat="6"'));
+    expect(main.indexOf('<section id="factory"')).toBeLessThan(main.indexOf('<section id="faq"'));
+    expect(section).toContain("data-factory-live");
+    expect(section).toContain('data-copy="npx graview create my-factory --template software-factory"');
+    expect(section).toContain('href="docs/software-factory.html"');
+    // One filled button in sight: the copy. The rest of the section's controls are words in the page's ink.
+    const buttons = [...section.matchAll(/<button\b[^>]*>/g)].map(([tag]) => /class="([^"]*)"/.exec(tag)?.[1] ?? /id="([^"]*)"/.exec(tag)?.[1]);
+    expect(buttons.filter((one) => one === "copy")).toHaveLength(1);
+    expect(buttons.filter((one) => one !== "copy").sort()).toEqual(["factory-card-close", "factory-hold"]);
+    // Not on the first load: the page asks for the bundle by name when the section comes near.
+    expect(landing).not.toMatch(/<script[^>]+factory\.js/);
+    expect(landing).toContain('"factory.js"');
+  });
+
+  it("builds the landing page's floor from the starter and its home view as they stand, in the format this build reads", async () => {
+    const { COMPILED_FORMAT } = await import("@graview/core/compiled");
+    const { createHash } = await import("node:crypto");
+    const text = readFileSync(resolve(repoRoot, "packages/core/starters/software-factory/software-factory.template.json"), "utf8");
+    const view = readFileSync(resolve(repoRoot, "packages/core/starters/software-factory/views/software-factory/floor.js"), "utf8");
+    const first = read("factory.js").split("\n", 1)[0] ?? "";
+    // The starter or its floor changed, or the compiled format moved on: run `pnpm site:factory`.
+    expect(first).toContain(`template=${createHash("sha256").update(text).update("\0").update(view).digest("hex").slice(0, 16)} `);
+    expect(first).toContain(`format=${COMPILED_FORMAT} `);
+  });
+
   it("is deployable to graview.dev as it stands", () => {
     /* GitHub Pages reads these three off the published directory; the
        sitemap lists every page the generator wrote. */

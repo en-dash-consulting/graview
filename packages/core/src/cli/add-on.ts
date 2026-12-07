@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { compileDocument } from "../document/compile-checked.js";
 import { sayFindings } from "../document/findings.js";
 import { isGraviewTemplate } from "../document/graview-template.js";
-import { addOnTaken, mergeAddOn, readAddOn, type AddOn } from "../scaffold/add-on.js";
+import { addOnTaken, mergeAddOn, readAddOn, widenViewReads, type AddOn } from "../scaffold/add-on.js";
 
 /*
  * THE STARTERS THE CLI CARRIES (Graview HQ
@@ -195,6 +195,20 @@ export async function addOnCommand(argv: readonly string[], io: AddOnIo = defaul
     }
   }
   writeFileSync(declaration, `${JSON.stringify(template ? { ...file, document: next } : next, null, 2)}\n`, "utf8");
+  /* The starter's views, told to read what it brought: views/<name>.manifest.json beside the project, where the view is there. */
+  if (!documentFlag) {
+    for (const one of order) {
+      for (const [view, wants] of Object.entries(one.addOn.views ?? {})) {
+        const at = resolve(root, "views", `${view}.manifest.json`);
+        if (!existsSync(at) || !wants.reads) continue;
+        const manifest = JSON.parse(readFileSync(at, "utf8")) as Record<string, unknown>;
+        const widened = widenViewReads(manifest, wants.reads);
+        if (widened === manifest) continue;
+        writeFileSync(at, `${JSON.stringify(widened, null, 2)}\n`, "utf8");
+        written.push(relative(root, at));
+      }
+    }
+  }
   const warnings = compiled.findings.filter((f) => f.severity === "warning");
 
   io.stdout(
@@ -202,7 +216,8 @@ export async function addOnCommand(argv: readonly string[], io: AddOnIo = defaul
       (warnings.length === 0
         ? `graview add-on: ${relative(process.cwd(), declaration) || declaration} compiles and checks clean\n`
         : `graview add-on: ${relative(process.cwd(), declaration) || declaration} compiles, with ${warnings.length} ${warnings.length === 1 ? "warning" : "warnings"}:\n${sayFindings(warnings)}\n`) +
-      (written.length > 0 ? `graview add-on: the skill, for an assistant: ${written.join(", ")}\n` : ""),
+      (written.filter((one) => one.endsWith("SKILL.md")).length > 0 ? `graview add-on: the skill, for an assistant: ${written.filter((one) => one.endsWith("SKILL.md")).join(", ")}\n` : "") +
+      (written.some((one) => one.endsWith(".manifest.json")) ? `graview add-on: the views that now draw it: ${written.filter((one) => one.endsWith(".manifest.json")).join(", ")}\n` : ""),
   );
   return 0;
 }

@@ -28,9 +28,10 @@ const OUT_OF_SCOPE = new RegExp(
     String.raw`^docs/[^/]+\.json$`,
     String.raw`^docs/hosted-page\.`,
     String.raw`^docs/watch/`,
-    // Generated from the tree by `pnpm site:build:all` and `pnpm site:build`; tests/site.test.ts holds them to it.
+    // Generated from the tree by `pnpm site:build:all`, `pnpm site:build` and `pnpm site:factory`; tests/site.test.ts holds them to it.
     String.raw`^docs/site/docs/`,
     String.raw`^docs/site/chapters\.js$`,
+    String.raw`^docs/site/factory\.js$`,
     // Someone else's code and text, vendored as published and pinned by checksum (tests/the-site-serves-its-own-faces-and-three-and-wears-one-chrome.test.ts).
     String.raw`^docs/site/vendor/`,
     String.raw`^docs/site/brand/OFL-`,

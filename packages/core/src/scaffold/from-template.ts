@@ -74,6 +74,21 @@ export function templateViewFiles(template: GraviewTemplate, code: Readonly<Reco
   return files;
 }
 
+/**
+ * What \`import source from "…?raw"\` is to the type checker: a template's
+ * worker views are drawn from their files in \`views/\`, as the bundler hands
+ * a file's text, so the view the app draws is the file \`graview view check\`
+ * runs.
+ */
+export function rawModuleDts(): string {
+  return `// A file's text, as the bundler hands it for an import that ends in ?raw: how ui/views.tsx reads the views in views/.
+declare module "*?raw" {
+  const text: string;
+  export default text;
+}
+`;
+}
+
 export function documentAppTs(ids: Ids): string {
   return `import { Store, type AnySchema, type GraviewApp, type StoreOptions } from "@graview/core";
 import { sayFindings } from "@graview/core/document";
