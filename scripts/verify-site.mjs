@@ -438,7 +438,7 @@ async function chapters() {
  * Scene/Pages switch or the routed Scene's own controls (Up, Close the map,
  * From above, Reset view, the zoom).
  */
-const LIVE_FRAME = /data-graview-(chapter|app|recipe|document)="|data-step-live="/;
+const LIVE_FRAME = /data-graview-(chapter|app|recipe|document)="|data-step-live="|data-factory-live/;
 function livePages(dir = resolve(repoRoot, "docs/site"), at = "") {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = at ? `${at}/${entry.name}` : entry.name;
@@ -463,7 +463,7 @@ async function oneFaceEverywhere() {
         await page.evaluate((to) => window.scrollTo({ top: to, behavior: "instant" }), y);
         await page.waitForTimeout(60);
       }
-      const hosts = '[data-graview-chapter], [data-graview-app], [data-graview-recipe], [data-graview-document], [data-step-live]';
+      const hosts = '[data-graview-chapter], [data-graview-app], [data-graview-recipe], [data-graview-document], [data-step-live], [data-factory-live]';
       await page
         .waitForFunction((hosts) => [...document.querySelectorAll(hosts)].every((el) => el.querySelector("[data-graview-embed]") !== null), hosts, { timeout: 30_000 })
         .catch(() => {});

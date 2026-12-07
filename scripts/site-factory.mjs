@@ -2,10 +2,11 @@
 /**
  * The Software Factory the landing page runs, as one script.
  *
- *   node scripts/site-factory.mjs        (after `pnpm build`)
+ *   node scripts/site-factory.mjs        (pnpm site:factory)
  *
  * Compiles the starter (`packages/core/starters/software-factory/`) with
- * the built checker, hands the compiled app and the starter's example
+ * the checker from the same sources the bundle is built from (never a
+ * `dist` that may be last week's), hands the compiled app and the starter's example
  * records to `apps/site/factory.js`, and bundles that with the offline
  * embed and React into `docs/site/factory.js`: one file, minified, no
  * compiler, no studio and no model in it. Like `chapters.js` it is
@@ -14,7 +15,8 @@
  * on without it.
  */
 import { createHash } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -24,9 +26,30 @@ import { graviewSources } from "./lib/graview-sources.mjs";
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const TEMPLATE = "packages/core/starters/software-factory/software-factory.template.json";
 
-const core = (entry) => import(pathToFileURL(resolve(repoRoot, "packages/core/dist", entry)).href);
-const { compileDocument } = await core("check.js");
-const { serializeCompiled, COMPILED_FORMAT } = await core("compiled.js");
+const require = createRequire(join(repoRoot, "packages/embed/package.json"));
+const esbuild = require("esbuild");
+
+/* The compiler, from source: the compiled app and the page that reads it back come from one tree. */
+const compilerAt = join(mkdtempSync(join(tmpdir(), "graview-site-factory-")), "compiler.mjs");
+await esbuild.build({
+  stdin: {
+    contents: [
+      `export { compileDocument } from "@graview/core/check";`,
+      `export { serializeCompiled, COMPILED_FORMAT } from "@graview/core/compiled";`,
+      `export { withDefaults } from ${JSON.stringify(resolve(repoRoot, "packages/core/src/document/graview-template.ts"))};`,
+    ].join("\n"),
+    resolveDir: resolve(repoRoot, "packages/core"),
+    loader: "js",
+  },
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  outfile: compilerAt,
+  plugins: [graviewSources(repoRoot)],
+  // Core's own `import "./index.js"` door is a page's concern; the compiler here needs none of it.
+  logLevel: "error",
+});
+const { compileDocument, serializeCompiled, COMPILED_FORMAT, withDefaults } = await import(pathToFileURL(compilerAt).href);
 
 const text = readFileSync(resolve(repoRoot, TEMPLATE), "utf8");
 const template = JSON.parse(text);
@@ -36,10 +59,14 @@ if (!compiled.ok) {
   process.exit(1);
 }
 const stamp = { template: createHash("sha256").update(text).digest("hex").slice(0, 16), format: COMPILED_FORMAT };
-const starter = { compiled: serializeCompiled(compiled), seed: { nodes: template.seed.nodes, edges: template.seed.edges }, stamp };
+/*
+ * The examples as `graview create` hands them over: each field's default
+ * filled in, and the anchor kept, so the page moves every date by the days
+ * since it (apps/site/factory.js) and the examples read as recent on any day.
+ */
+const seed = { anchor: template.seed.anchor, nodes: template.seed.nodes.map((node) => withDefaults(node, template.document)), edges: template.seed.edges };
+const starter = { compiled: serializeCompiled(compiled), seed, stamp };
 
-const require = createRequire(join(repoRoot, "packages/embed/package.json"));
-const esbuild = require("esbuild");
 const result = await esbuild.build({
   entryPoints: [resolve(repoRoot, "apps/site/factory.js")],
   // React and the rest resolve from the embed's own dependencies, as a product's bundler would find them.

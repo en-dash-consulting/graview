@@ -1378,10 +1378,11 @@ html.home:root {
 .home .site-foot { position: relative; z-index: 4; background: var(--night); }
 
 /* The factory, running: words on the left, the starter live on the right; one column on a phone. */
-.home .factory { position: relative; z-index: 4; background: var(--night); padding: clamp(56px, 9vw, 110px) max(clamp(16px, 3.6vw, 44px), env(safe-area-inset-right)) 0 max(clamp(16px, 3.6vw, 44px), env(safe-area-inset-left)); }
+/* Above the questions and the footer that follow it, so a menu the live app opens is never painted under them. */
+.home .factory { position: relative; z-index: 5; background: var(--night); padding: clamp(56px, 9vw, 110px) max(clamp(16px, 3.6vw, 44px), env(safe-area-inset-right)) 0 max(clamp(16px, 3.6vw, 44px), env(safe-area-inset-left)); }
 .factory-in { max-width: 1120px; display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); gap: 40px 56px; align-items: start; }
 .factory-words { display: flex; flex-direction: column; gap: 20px; }
-.home .factory h2 { margin: 0; color: #FFFFFF; font-size: clamp(26px, 3vw, 38px); }
+.home .factory-words h2 { margin: 0; color: #FFFFFF; font-size: clamp(26px, 3vw, 38px); }
 /* The words' own rules reach only the words: the live app inside the section keeps its own theme. */
 .factory-words p, .beats { margin: 0; color: var(--ink-2); }
 .beats { list-style: none; padding: 0; display: grid; gap: 14px; }
@@ -1643,8 +1644,8 @@ document.querySelectorAll("[data-copy]").forEach(function (button) {
 <script>
 /*
  * THE FACTORY, WHEN IT IS NEAR. The starter's bundle is the size of an
- * app, so the page asks for it only once the section is within a screen or
- * so, and never for a reader who stops at the story. Once it is there it
+ * app, so the page asks for it only once the section is about to come on
+ * screen, and never for a reader who stops at the story. Once it is there it
  * mounts into the box that has held its place since the page loaded, so
  * nothing below it moves.
  */
@@ -1653,8 +1654,11 @@ document.querySelectorAll("[data-copy]").forEach(function (button) {
   if (!host) return;
   var asked = false;
   function failed() {
-    var wait = host.querySelector(".factory-wait");
-    if (wait) wait.textContent = "The starter did not load here. How the factory works, above, shows what it holds.";
+    host.removeAttribute("data-factory-mounted");
+    var wait = document.createElement("p");
+    wait.className = "factory-wait";
+    wait.textContent = "The starter did not load here. How the factory works, above, shows what it holds.";
+    host.replaceChildren(wait);
   }
   function load() {
     if (asked) return;
@@ -1665,8 +1669,10 @@ document.querySelectorAll("[data-copy]").forEach(function (button) {
       var api = window.graviewFactory;
       if (!api || typeof api.mount !== "function") { failed(); return; }
       try {
-        host.replaceChildren();
+        var wait = host.querySelector(".factory-wait");
         api.mount(host);
+        /* The words go once the app is mounted, so a mount that throws still finds them to say so. */
+        if (wait) wait.remove();
         host.setAttribute("data-factory-mounted", "");
       } catch (error) {
         failed();
@@ -1680,8 +1686,10 @@ document.querySelectorAll("[data-copy]").forEach(function (button) {
     if (!entries.some(function (entry) { return entry.isIntersecting; })) return;
     near.disconnect();
     load();
-  }, { rootMargin: "900px 0px" });
-  near.observe(host);
+    /* Only as the story ends: the section's top within a short reach of the screen's foot, so the bundle is never parsed while the map is still drawing the scenes. */
+  }, { rootMargin: "0px 0px 240px 0px" });
+  /* The section, not the box: on a phone the words come first, and the app loads while they are read. */
+  near.observe(document.getElementById("factory") || host);
 })();
 </script>
 <script src="home.js"></script>

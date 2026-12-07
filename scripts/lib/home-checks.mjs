@@ -202,7 +202,8 @@ export async function homePlain(report, browser, pageAt) {
   await nogl.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight / 2, behavior: "instant" }));
   await frame(nogl);
   await nogl.focus('.cap[data-beat="6"] .copy');
-  await nogl.waitForTimeout(400);
+  /* The page scrolls smoothly to a focused control, and from half way down a page with the factory under the story that is more than 400 ms: wait for the scroll, not a guess. */
+  await nogl.waitForFunction(() => { const box = document.activeElement.getBoundingClientRect(); return box.top >= 0 && box.bottom <= innerHeight; }, null, { timeout: 3_000 }).catch(() => {});
   const plainStill = await nogl.evaluate(() => {
     const box = document.activeElement.getBoundingClientRect();
     return (document.getElementById("story").getAttribute("style") ?? "") === "" && box.top >= 0 && box.bottom <= innerHeight && document.activeElement.classList.contains("copy");
