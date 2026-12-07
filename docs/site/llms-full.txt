@@ -6,7 +6,7 @@
 - Start a product: `npm create graview@latest my-app` (Node 22 or later)
 - License: Elastic License 2.0 — source-available, free to build with and to ship products on
 - Source: https://github.com/en-dash-consulting/graview
-- npm: https://www.npmjs.com/package/graview — 16 packages, one version (0.2.32)
+- npm: https://www.npmjs.com/package/graview — 16 packages, one version (0.2.33)
 - Hosted: Graview Cloud, https://graview.cloud (private alpha, invite-only)
 
 ## Questions, answered plainly
@@ -1074,6 +1074,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.2.33`](https://graview.dev/docs/releases.html#v0-2-33)
 - [`0.2.32`](https://graview.dev/docs/releases.html#v0-2-32)
 - [`0.2.31`](https://graview.dev/docs/releases.html#v0-2-31)
 - [`0.2.30`](https://graview.dev/docs/releases.html#v0-2-30)
@@ -1179,9 +1180,24 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
-## 0.2.32
+## 0.2.33
 
 Published December 7, 2026 · the current version
+
+A Software Factory starter with add-ons taken one command at a time, and the authoring skills as a Claude Code plugin.
+
+- **A Software Factory starter**: `graview create my-factory --template software-factory` makes an app a software project runs its loop in: requests, features, releases, briefs between agents, and jobs with their runs, small enough to read in one sitting. It is one `graview-template` file, the shape Graview Cloud's templates take.
+- **Add-ons, one command each**: `graview add-on workers` (leases so several workers never take the same thing), `dev-sync` (a pass that keeps the app in step with the work), `public-rules` (what may go on a public page) and `test-plans` (a release passes a plan before it is published). Each is checked before it is written, and its skill comes into the project only when it is taken; `graview add-on --list` says which are taken.
+- **The devkit plugin for Claude Code**: `/plugin marketplace add en-dash-consulting/graview`, then install `graview-devkit`, carries every `graview-*` authoring skill at the framework's version. In a project that installed its own skills, the plugin says to follow the project's copy. Graview Cloud is reached through its connector, not the plugin.
+- **graview.dev** has a page for the Software Factory, from nothing to a running app and an add-on.
+
+**Before you upgrade:** Breaks for a host: nothing. Gains: the `graview add-on` command, `software-factory` as a name `--template` takes, and `starters/` in `@graview/core`'s tarball; the `graview-software-factory` skill; a plugin marketplace in the repository (`.claude-plugin/marketplace.json`, `plugins/graview-devkit`), written by the release at each version. Ops, stored formats, the wire, check finding codes and derived tool names are unchanged.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.2.33) · [The full changelog for 0.2.33](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0233)
+
+## 0.2.32
+
+Published December 7, 2026
 
 What core and the hub return crosses a Workers RPC call again, the page composer sheds the store, a lens changes its roles, and fields stay 16px under a finger.
 
@@ -9441,7 +9457,7 @@ Source: https://graview.dev/docs/site.html
 
 # This site is a Graview app
 
-graview.dev is a Graview app: one declaration, [`apps/site/app.json`](https://github.com/en-dash-consulting/graview/blob/main/apps/site/app.json), and 569 records written out of the repository by `node scripts/site-docs.mjs`. Every page the site serves is one of those records, rendered as static HTML by `renderPlace` from `@graview/pages/static` in the site's own design, so a search engine and a model read plain pages, and none of them can say what the records do not.
+graview.dev is a Graview app: one declaration, [`apps/site/app.json`](https://github.com/en-dash-consulting/graview/blob/main/apps/site/app.json), and 570 records written out of the repository by `node scripts/site-docs.mjs`. Every page the site serves is one of those records, rendered as static HTML by `renderPlace` from `@graview/pages/static` in the site's own design, so a search engine and a model read plain pages, and none of them can say what the records do not.
 
 ## The site, running
 
@@ -9466,7 +9482,7 @@ This is that declaration, compiled in your browser by the same compiler `graview
 | `chapter` | A step of the garden, grown: a declaration that passes its own check, opened in a browser on every push. | 16 |
 | `example` | An example app in the repository, described by its own package.json. | 5 |
 | `question` | A question the front page answers plainly, read off its FAQ. | 7 |
-| `release` | A version every package shares, as the releases page says it: when npm published it, what came in it in a few plain lines, and what a host must know before upgrading. Written by hand with the Version packages pull request (apps/site/releases.json). | 109 |
+| `release` | A version every package shares, as the releases page says it: when npm published it, what came in it in a few plain lines, and what a host must know before upgrading. Written by hand with the Version packages pull request (apps/site/releases.json). | 110 |
 | `scaffold` | What graview create writes, read from the generator itself. | 1 |
 | `starter` | A starter the CLI carries by name for graview create --template, and the add-ons graview add-on takes into a project made from it, read from packages/core/starters/. | 1 |
 

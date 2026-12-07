@@ -1,5 +1,13 @@
 # @graview/core
 
+## 0.2.33
+
+### Patch Changes
+
+- 3b6f5f4: The dev kit carries a starter for a Software Factory, an app a software project runs its loop in, and add-ons taken one command at a time. `graview create my-factory --template software-factory` makes a project from a starter the CLI carries by name: one graview-template file (`starters/software-factory/software-factory.template.json` in `@graview/core`, the shape Graview Cloud lists as it stands) with six kinds, requests, features, releases, briefs between workers, jobs and their runs, their acts and the rules that keep them true, and a few example records. `graview add-on <name>` takes one add-on into the project: `workers` (leases, so several workers never take the same thing), `dev-sync` (one pass of the loop as a job, which takes `workers` first), `public-rules` (what may go to a public page) and `test-plans` (a plan per release, and a rule that a published release has passed one). Each merges its kinds, fields, acts and rules into `src/domain/app.json`, is judged by the compiler and the checker before anything is written, changes nothing already declared, and writes its skill into `.claude/skills/` and `.agents/skills/`; a name the app already uses for something else is refused and nothing is written. `--list` says which there are and which are taken. A `--template` that names neither a file nor a starter is refused, naming the starters. The `graview-software-factory` skill tells an assistant the starter and its add-ons exist, and graview.dev has a page for the use case.
+  
+  Compatibility: additive. A new command (`graview add-on`), a new name `--template` takes, and `starters/` in `@graview/core`'s tarball; nothing a host or a stored app holds changes.
+
 ## 0.2.32
 
 ### Patch Changes
