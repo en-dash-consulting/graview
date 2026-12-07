@@ -100,7 +100,7 @@ function children(from, to) {
   while (from.childNodes.length > wanted.length) from.lastChild.remove();
 }
 
-function viewHost(shadow, onRecord) {
+function viewHost(shadow, onRecord, onPlace) {
   const sheet = document.createElement("style");
   const root = document.createElement("div");
   shadow.append(sheet, root);
@@ -122,9 +122,18 @@ function viewHost(shadow, onRecord) {
         link.setAttribute("tabindex", "0");
         link.setAttribute("role", "link");
       }
+      for (const link of root.querySelectorAll("a[data-place]:not([tabindex])")) {
+        link.setAttribute("tabindex", "0");
+        link.setAttribute("role", "link");
+      }
     },
-    // This floor only draws and links: no listener, act or navigation of its own reaches the page.
-    on() {},
+    // A press the view listens for, on what its selector matches: handed the element it matched, as the worker host hands it.
+    on(type, selector, fn) {
+      root.addEventListener(type, (event) => {
+        const hit = event.composedPath().find((el) => el instanceof Element && root.contains(el) && el.matches(selector));
+        if (hit) fn({ type, element: hit, value: hit.value, key: event.key });
+      });
+    },
     act() { return Promise.resolve({ ok: false, reason: "refused", message: "This page only shows the floor." }); },
     navigate(to) { if (typeof to === "string") onRecord(to); },
     get today() { return new Date().toISOString().slice(0, 10); },
@@ -132,10 +141,11 @@ function viewHost(shadow, onRecord) {
   /* A record's link goes where the page says: a click, a tap or Enter on it. */
   const go = (event) => {
     if (event.type === "keydown" && event.key !== "Enter") return;
-    const hit = event.composedPath().find((el) => el instanceof Element && el.hasAttribute("data-record"));
+    const hit = event.composedPath().find((el) => el instanceof Element && (el.hasAttribute("data-record") || el.hasAttribute("data-place")));
     if (!hit) return;
     event.preventDefault();
-    onRecord(hit.getAttribute("data-record"), hit);
+    if (hit.hasAttribute("data-record")) onRecord(hit.getAttribute("data-record"), hit);
+    else onPlace(hit.getAttribute("data-place"), hit.getAttribute("data-filter"), hit);
   };
   root.addEventListener("click", go);
   root.addEventListener("keydown", go);
@@ -174,7 +184,17 @@ function mount(host, options = {}) {
   const stillness = document.createElement("style");
   shadow.append(tokens, stillness);
   let shown;
-  const view = viewHost(shadow, (id, at) => options.onRecord?.(shown?.nodes.find((node) => node.id === id), at));
+  /* A place the view links to, narrowed: on this page, its records as a short list (a kind's list is its plural; a filter is field:value). */
+  const listOf = (place, filter) => {
+    const kind = place.replace(/s$/, "");
+    const [field, value] = (filter ?? "").split(":");
+    return (shown?.nodes ?? []).filter((node) => node.kind === kind && (!field || String(node[field]) === value));
+  };
+  const view = viewHost(
+    shadow,
+    (id, at) => options.onRecord?.(shown?.nodes.find((node) => node.id === id), at, shown),
+    (place, filter, at) => options.onList?.((at.getAttribute("aria-label") ?? place).replace(/: the list$/, ""), listOf(place, filter), at, shown),
+  );
   new Function("graview", starter.view)(view.api);
   const draw = () => {
     shown = workerViewProps(store, principal, { manifest: starter.manifest });

@@ -296,7 +296,7 @@ export async function homeHosts(report, browser, pageAt) {
  */
 export async function homeFloor(report, browser, pageAt) {
   const said = {};
-  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   const fetched = [];
   page.on("request", (r) => { if (r.url().endsWith("/factory.js")) fetched.push(r.url()); });
   await page.goto(pageAt("index.html"), { waitUntil: "load" });
@@ -313,6 +313,18 @@ export async function homeFloor(report, browser, pageAt) {
     : { count: 0, keyed: 0 };
   said.links = links;
   report.criteria.theFloorIsFetchedOnlyNearItsSection = said.fetchedBeforeNear === 0 && drew;
+  /* At a desk, once the section's heading has scrolled past, the whole line is in view: the belt through to the truck and the board. */
+  const inView = (p) =>
+    p.evaluate(() => {
+      window.scrollTo({ top: window.scrollY + document.querySelector(".factory-band").getBoundingClientRect().top, behavior: "instant" });
+      const root = document.querySelector("[data-factory-live] > div").shadowRoot;
+      const svg = [...root.querySelectorAll("svg.fl-floor")].find((one) => one.getBoundingClientRect().width > 0);
+      const truck = [...root.querySelectorAll("a[data-record]")].find((a) => a.getBoundingClientRect().width > 0 && /being drafted/.test(a.getAttribute("aria-label")));
+      const r = svg.getBoundingClientRect(), t = truck?.getBoundingClientRect();
+      return { svgBottom: Math.round(r.bottom), height: innerHeight, truck: Boolean(t && t.top >= 0 && t.bottom <= innerHeight), sideways: document.documentElement.scrollWidth > innerWidth };
+    });
+  said.desk = drew ? await inView(page) : null;
+  report.criteria.atADeskTheWholeFloorIsInViewUnderItsHeading = Boolean(said.desk && said.desk.svgBottom <= said.desk.height && said.desk.truck);
   report.criteria.everyRecordOnTheFloorIsALinkTheKeyboardReaches = links.count >= 20 && links.keyed === links.count;
 
   /* The replay: a line said, then another; held while a pointer is over the floor, and while paused. */
@@ -357,6 +369,8 @@ export async function homeFloor(report, browser, pageAt) {
   await calm.waitForTimeout(7_000);
   const calmLater = await calm.evaluate(() => ({ line: document.getElementById("factory-said").textContent, pause: !document.getElementById("factory-hold").hidden, sideways: document.documentElement.scrollWidth > innerWidth }));
   said.reduced = { drew: calmDrew, first: calmFirst, ...calmLater };
+  said.phone = calmDrew ? await inView(calm) : null;
+  report.criteria.onAPhoneTheFloorShowsTheTruckFirstWithoutScrollingSideways = Boolean(said.phone && said.phone.truck && !said.phone.sideways);
   report.criteria.reducedMotionHoldsTheFloorStill = calmDrew && calmFirst === calmLater.line && !calmLater.pause && !calmLater.sideways;
   await calm.close();
   report.home = { ...(report.home ?? {}), floor: said };

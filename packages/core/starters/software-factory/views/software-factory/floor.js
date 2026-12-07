@@ -11,8 +11,9 @@
 // add-on is taken and its leases are handed to this view, a robot stands
 // lit at each crate somebody holds.
 //
-// Below 900 pixels the floor scrolls sideways in its own box, at a size
-// its crates can still be pressed at. The workers are no records of their
+// Below 900 pixels the line is shown half at a time, at a size its crates
+// can still be pressed at: from building on to the truck first, and the
+// start of the line a press away. Each record is drawn once at any width. The workers are no records of their
 // own: each robot is a name the briefs say, standing for that worker. Every crate, slip,
 // plank, console and light is a link to its record.
 //
@@ -35,11 +36,18 @@ graview.style(`
 .fl{display:grid;gap:var(--graview-space-4,16px);color:var(--graview-ink);font-family:var(--graview-font-body);
   --amb:#d99a00;--grn:#1a9f5b;--red:#d6453d;--hand:"Fraunces",Georgia,"Times New Roman",serif}
 .fl-stage{position:relative}
-.fl-floor{display:block;width:100%;height:auto;overflow:visible}
+.fl-floor{display:block;width:100%;height:auto;max-height:86vh;overflow:visible}
+.fl-narrow{display:none}
+.fl-turn{justify-self:start;font:inherit;font-weight:600;font-size:.95rem;min-height:40px;padding:0 4px;border:0;background:transparent;color:var(--graview-ink);text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+.fl-half.away{display:none}
+.co{transition:opacity .6s ease}.co.off{opacity:0}
+.co-to:hover .hand,.co-to:focus-visible .hand{text-decoration:underline}
+@media (prefers-reduced-motion:reduce){.co{transition:none}}
+/* Below 900 pixels: half the line at a time, at a size its crates can be pressed at, the callouts larger; the end of the line first. */
+@media (max-width:899px){.fl-whole{display:none}.fl-narrow{display:grid;gap:4px}.fl-half .count{font-size:48px}.fl-half .hand{font-size:23px}}
 .fl svg text{font-family:var(--graview-font-body);fill:var(--graview-ink)}
 .fl svg .hand{font-family:var(--hand);font-style:italic;font-size:19px;fill:var(--graview-ink-muted)}
 .fl svg .count{font-family:var(--graview-font-display,var(--graview-font-body));font-weight:800;font-size:40px;letter-spacing:-.03em}
-.fl svg .count.zero{fill:var(--graview-ink-muted);font-weight:400}
 .fl svg .lbl{font-size:13px;font-weight:700;letter-spacing:.14em;fill:var(--graview-ink-muted)}
 .fl svg .tag{font-size:12.5px;font-weight:600}
 .sk{fill:none;stroke:var(--graview-ink);stroke-width:1.3;stroke-linejoin:round;stroke-linecap:round}
@@ -87,12 +95,17 @@ graview.style(`
 @keyframes fl-blink{from{opacity:1}to{opacity:.25}}
 @keyframes fl-drop{from{opacity:0;transform:translateY(-48px)}to{opacity:1;transform:none}}
 @keyframes fl-leave{0%{transform:none}55%{transform:translate(140px,80px);opacity:1}56%{opacity:0}57%{transform:translate(-70px,-40px);opacity:0}100%{transform:none;opacity:1}}
-/* Below 900 pixels the floor keeps the size its crates can be pressed at, and scrolls sideways in its box. */
-@media (max-width:899px){.fl-stage{overflow-x:auto;overscroll-behavior-x:contain}.fl-floor{min-width:760px}}
+
 `);
 
 // What changed since the last push, so a crate that has just arrived drops in and a truck that has just left drives off.
 let before = null;
+// Which half of the line a narrow screen shows: the end (building on to the truck) first.
+let half = "end";
+graview.on("click", ".fl-turn", (event) => {
+  half = event.element.getAttribute("data-half") === "start" ? "start" : "end";
+  if (graview.props) draw(graview.props);
+});
 
 // A box from (x0,y0,z0) to (x1,y1,z1): its top and two near faces, outlined.
 function box(x0, y0, z0, x1, y1, z1, look, extra) {
@@ -142,10 +155,17 @@ function robot(x, y, lit, holding, key, name) {
   </g>`;
 }
 
-// A callout above a station: how many, and what they are, in the floor's own hand.
-function callout(x, y, z, count, words) {
+// A callout above a station: how many, and what they are, in the floor's own hand. None at all is said by none: it fades out, and in again with its count.
+// Where it has a list, the callout is the way to it, narrowed: a target as large as its words, for a crate too small to press on a phone.
+const lastSaid = new Map();
+function callout(key, x, y, z, count, words, list) {
   const p = P(x, y, z);
-  return graview.html`<g><text class="count${count ? "" : " zero"}" x="${n1(p[0])}" y="${n1(p[1])}" text-anchor="middle">${String(count)}</text><text class="hand" x="${n1(p[0])}" y="${n1(p[1] + 22)}" text-anchor="middle">${words}</text></g>`;
+  // Fading out, it keeps saying what it said last, never a zero.
+  if (count) lastSaid.set(key, [count, words]);
+  const [shownCount, shownWords] = count ? [count, words] : lastSaid.get(key) ?? [count, words];
+  const said = graview.html`<text class="count" x="${n1(p[0])}" y="${n1(p[1])}" text-anchor="middle">${String(shownCount)}</text><text class="hand" x="${n1(p[0])}" y="${n1(p[1] + 22)}" text-anchor="middle">${shownWords}</text>`;
+  const inner = count && list ? graview.html`<a class="co-to" data-place="${list.place}" ${list.filter ? graview.html`data-filter="${list.filter}"` : ""} aria-label="${String(count)} ${words}: the list">${said}</a>` : said;
+  return graview.html`<g data-key="co-${key}" class="co ${count ? "on" : "off"}" aria-hidden="${count ? "false" : "true"}">${inner}</g>`;
 }
 
 function more(x, y, z, left) {
@@ -154,7 +174,7 @@ function more(x, y, z, left) {
   return graview.html`<text class="hand" x="${n1(p[0])}" y="${n1(p[1])}" text-anchor="middle">+${String(left)} more</text>`;
 }
 
-graview.onProps((props) => {
+function draw(props) {
   const nodes = props.nodes || [];
   const edges = props.edges || [];
   const of = (kind) => nodes.filter((node) => node.kind === kind);
@@ -185,11 +205,12 @@ graview.onProps((props) => {
   const left = before !== null && published.some((one) => before.get(one.id) !== undefined && before.get(one.id) !== mark(one));
   before = new Map(nodes.map((node) => [node.id, mark(node)]));
 
+  // Each part, with where along the line it stands when it is a record's (so a narrow screen can show half the line and every record once).
   const parts = [];
-  const add = (depth, drawn) => parts.push({ depth, drawn });
+  const add = (depth, drawn, at) => parts.push({ depth, drawn, at });
 
   // THE GROUND, ruled in tiles, and the belt the whole line runs on.
-  const X0 = -2.6, X1 = 20.2, Y0 = -3, Y1 = 2.6;
+  const X0 = -2.4, X1 = 20.2, Y0 = -3, Y1 = 2.5;
   const g0 = P(X0, Y0, 0), g1 = P(X1, Y0, 0), g2 = P(X1, Y1, 0), g3 = P(X0, Y1, 0);
   const rules = [];
   for (let x = X0 + 1; x < X1; x += 1) rules.push(`M${pts([P(x, Y0, 0), P(x, Y1, 0)])}`);
@@ -205,9 +226,9 @@ graview.onProps((props) => {
   open.slice(0, 5).forEach((one, i) => {
     const x = hx - 0.55 + (i % 3) * 0.55, y = -1.25 + Math.floor(i / 3) * 0.45 - 0.2, z = 2.3 + 0.02 * i;
     const slip = box(x - 0.24, y - 0.18, z, x + 0.24, y + 0.18, z + 0.06, "paper", one.type === "bug" ? (() => { const p = P(x + 0.12, y + 0.05, z + 0.06); return graview.html`<circle class="red" cx="${n1(p[0])}" cy="${n1(p[1])}" r="3.5"/>`; })() : "");
-    add(x + y + 1, thing(one, slip, P(x, y, z + 0.1), `${one.label}, ${choice(one, "type")}, open`, fresh(one), 0));
+    add(x + y + 1, thing(one, slip, P(x, y, z + 0.1), `${one.label}, ${choice(one, "type")}, open`, fresh(one), 0), x);
   });
-  add(50, callout(hx - 0.6, -3, 4.7, open.length, open.length === 1 ? "open request" : "open requests"));
+  add(50, callout("open", hx - 0.6, -3, 3.9, open.length, open.length === 1 ? "open request" : "open requests", { place: "requests", filter: "status:open" }), hx);
 
   // THE STATIONS: a crate per feature, at the station of its stage.
   const stations = [
@@ -224,14 +245,14 @@ graview.onProps((props) => {
     shown.slice(0, 3).forEach((one, i) => {
       const x = station.x - 0.75 + 0.75 * i;
       const said = `${one.label}, ${choice(one, "stage")}${one.priority ? ", " + choice(one, "priority") : ""}`;
-      add(x + 0.5, crate(one, x, 0, 0.5, station.look, fresh(one), said, 0));
+      add(x + 0.5, crate(one, x, 0, 0.5, station.look, fresh(one), said, 0), x);
       if (station.stage === "building") {
         const top = P(x, -1.0, 2.2), hand = P(x, 0, 1.45);
         add(x + 0.6, graview.html`<g class="arm d${i}"><path class="sk" style="stroke-width:4" d="M${pts([P(x, -1.2, 1.9), top, hand])}"/><circle class="paper" stroke="currentColor" cx="${n1(top[0])}" cy="${n1(top[1])}" r="4"/><path class="sk spark" style="stroke:var(--amb);stroke-width:2.2" d="M${n1(hand[0] - 9)} ${n1(hand[1] + 4)}l-6 3M${n1(hand[0] + 8)} ${n1(hand[1] + 5)}l7 2M${n1(hand[0])} ${n1(hand[1] + 6)}v7"/></g>`);
       }
     });
-    add(60, callout(station.x, -3, 3.2, station.stage === "shipped" ? shown.length : here.length, station.words));
-    add(60, more(station.x + 1.5, 0.9, 1.4, shown.length - 3));
+    add(60, callout(station.stage, station.x, -3, 2.7, station.stage === "shipped" ? shown.length : here.length, station.words, { place: "features", filter: `stage:${station.stage}` }), station.x);
+    add(60, more(station.x + 1.5, 0.9, 1.4, shown.length - 3), station.x);
   }
 
   // THE DOCK AND THE TRUCK: the release being drafted, loaded with what it ships.
@@ -248,12 +269,12 @@ graview.onProps((props) => {
   const truckMarkup = graview.html`<g class="${left ? "leave" : ""}"><g class="${draft ? "rumble" : ""}">${truck}${wheel(tx - 0.8, 0.7)}${wheel(tx + 0.6, 0.7)}${wheel(tx + 1.4, 0.65)}
     ${draft ? graview.html`<text class="tag" x="${n1(sign[0])}" y="${n1(sign[1])}" text-anchor="middle">${cut(draft.label, 14)}</text>` : ""}</g></g>`;
   // No truck without a release being drafted: the dock stands empty.
-  if (draft) add(tx + 0.2, thing(draft, truckMarkup, P(tx, 0, 2.1), `${draft.label}, a release being drafted, ${loaded.length} of ${listed.length} ${listed.length === 1 ? "feature" : "features"} loaded`, false, 0));
+  if (draft) add(tx + 0.2, thing(draft, truckMarkup, P(tx, 0, 2.1), `${draft.label}, a release being drafted, ${loaded.length} of ${listed.length} ${listed.length === 1 ? "feature" : "features"} loaded`, false, 0), tx);
   loaded.slice(0, 3).forEach((one, i) => {
     const x = tx - 0.8 + 0.6 * i;
-    add(tx + 0.3 + i * 0.01, crate(one, x, 0, 2.0, "grn", fresh(one), `${one.label}, shipped, loaded in ${draft.label}`, 0));
+    add(tx + 0.3 + i * 0.01, crate(one, x, 0, 2.0, "grn", fresh(one), `${one.label}, shipped, loaded in ${draft.label}`, 0), x);
   });
-  add(70, callout(tx, -3, 3.2, loaded.length, draft ? `in ${cut(draft.label, 12)}${listed.length > loaded.length ? `, ${listed.length - loaded.length} to come` : ""}` : "no release drafted"));
+  add(70, callout("truck", tx - 1.8, -3, 2.4, loaded.length, draft ? `on the truck for ${cut(draft.label, 12)}` : "on the truck"), tx);
 
   // THE BOARD: the releases already out, newest on top.
   const bx = 19.2, by = -2.2;
@@ -263,9 +284,9 @@ graview.onProps((props) => {
     const plank = box(bx - 0.9, by, z, bx + 0.9, by + 0.12, z + 0.36, "grn");
     const p = P(bx, by + 0.12, z + 0.1);
     const words = graview.html`<text class="tag" x="${n1(p[0])}" y="${n1(p[1])}" text-anchor="middle" style="fill:#ffffff">${cut(one.label, 10)}</text>`;
-    add(bx + by + 0.1 * i, thing(one, graview.html`${plank}${words}`, P(bx, by, z + 0.4), `${one.label}, published${one.date ? " " + one.date : ""}`, fresh(one), 0));
+    add(bx + by + 0.1 * i, thing(one, graview.html`${plank}${words}`, P(bx, by, z + 0.4), `${one.label}, published${one.date ? " " + one.date : ""}`, fresh(one), 0), bx);
   });
-  add(70, callout(bx, -3, 4.4, published.length, published.length === 1 ? "release out" : "releases out"));
+  add(70, callout("out", bx, -3, 3.8, published.length, published.length === 1 ? "release out" : "releases out", { place: "releases", filter: "state:published" }), bx);
 
   // THE WORKERS: everyone the briefs name, each holding a brief still for them.
   const names = [];
@@ -279,7 +300,7 @@ graview.onProps((props) => {
     const waiting = briefs.find((one) => one.to === name && one.state === "sent");
     const hand = P(x + 0.3, y + 0.2, 0.9);
     const holding = waiting ? thing(waiting, graview.html`<g transform="translate(${n1(hand[0])} ${n1(hand[1])})"><rect class="amb" stroke="currentColor" x="-9" y="-7" width="18" height="13" rx="1.5"/><path class="sk" d="M-5 -2h10M-5 2h6"/></g>`, hand, `${waiting.label}, a brief for ${name}, not yet taken`, fresh(waiting), 0) : "";
-    add(x + y + 0.5, robot(x, y, Boolean(held) || Boolean(waiting), holding, "worker:" + name, held ? `${name} · holds it` : name));
+    add(x + y + 0.5, robot(x, y, Boolean(held) || Boolean(waiting), holding, "worker:" + name, held ? `${name} · holds it` : name), x);
   });
 
   // THE CONSOLES: each job, a light for each of its last runs.
@@ -292,22 +313,34 @@ graview.onProps((props) => {
       return graview.html`<a data-record="${run.id}" data-key="${run.id}" aria-label="${run.label}, ${choice(run, "outcome")}"><circle class="${look}${k === 0 && job.status === "active" ? " blink" : ""}" stroke="currentColor" cx="${n1(p[0])}" cy="${n1(p[1])}" r="4.2"/>${tip(p, run.label)}</a>`;
     });
     const desk = box(x - 0.45, y - 0.45, 0, x + 0.45, y + 0.45, 1.0, job.status === "paused" ? "paper" : "accl");
-    add(x + y, graview.html`<g class="${job.status === "paused" ? "off" : ""}">${thing(job, desk, P(x, y, 1), `${job.label}, ${choice(job, "status")}, ${job.schedule || ""}`, fresh(job), 0)}${lights}</g>`);
+    add(x + y, graview.html`<g class="${job.status === "paused" ? "off" : ""}">${thing(job, desk, P(x, y, 1), `${job.label}, ${choice(job, "status")}, ${job.schedule || ""}`, fresh(job), 0)}${lights}</g>`, x);
   });
 
-  if (jobs.length) add(80, callout(-0.4, 1.75, 2.3, jobs.length, jobs.length === 1 ? "job, last runs lit" : "jobs, last runs lit"));
+  add(80, callout("jobs", -0.4, 1.75, 2.3, jobs.length, jobs.length === 1 ? "job, last runs lit" : "jobs, last runs lit", { place: "jobs" }), -0.4);
   parts.sort((a, b) => a.depth - b.depth);
-  const all = [g0, g1, g2, g3, P(hx - 0.6, -3, 4.7), P(bx, -3, 4.4)];
-  const xs = all.map((p) => p[0]), ys = all.map((p) => p[1]);
-  const vb = [Math.min(...xs) - 16, Math.min(...ys) - 48, Math.max(...xs) - Math.min(...xs) + 32, Math.max(...ys) - Math.min(...ys) + 72].map(n1).join(" ");
-
+  const box2 = (list, pad) => {
+    const xs = list.map((p) => p[0]), ys = list.map((p) => p[1]);
+    return [Math.min(...xs) - pad[3], Math.min(...ys) - pad[0], Math.max(...xs) - Math.min(...xs) + pad[1] + pad[3], Math.max(...ys) - Math.min(...ys) + pad[0] + pad[2]].map(n1).join(" ");
+  };
+  // The whole line, from the top of its tallest callout to the ground's near corner.
+  const whole = box2([g0, g1, g2, g3, P(hx - 0.6, -3, 3.9), P(bx, -3, 3.8)], [44, 8, 4, 8]);
+  // Half the line each, below 900 pixels: from building on to the truck and the board first, and from the start.
+  const SPLIT = 8.7;
+  const ends = box2([P(9.6, 1.6, 0), P(X1, Y0, 0), P(X1, Y1 - 0.6, 0), P(10, -3, 2.7), P(bx, -3, 3.8), P(17, 2.2, 0)], [52, 36, 20, 4]);
+  const starts = box2([P(X0, Y1 - 0.4, 0), P(X0 + 0.4, Y0, 0), P(hx - 0.6, -3, 3.9), P(8.4, -3, 0), P(8.4, 2.2, 0), P(4, -3, 2.7)], [52, 4, 20, 4]);
   const heldCrates = leases.filter((one) => byId.has(one.resource) && byId.get(one.resource).kind === "feature").length;
   const summary = `The factory floor: ${open.length} open requests in the hopper, ${stage("considering").length} features considering, ${stage("planned").length} planned, ${stage("building").length} building, ${stage("shipped").length} shipped, ${draft ? draft.label + " being loaded" : "no release drafted"}, ${published.length} releases out${heldCrates ? `, ${heldCrates} ${heldCrates === 1 ? "crate" : "crates"} held by a worker` : ""}.`;
 
 
+  const drawn = (keep) => parts.filter((part) => part.at === undefined || keep(part.at)).map((part) => part.drawn);
   graview.render(graview.html`<div class="fl">
-    <div class="fl-stage" role="region" tabindex="0" aria-label="The factory floor">
-      <svg class="fl-floor" viewBox="${vb}" role="group" aria-label="${summary}">${groundMarkup}${parts.map((part) => part.drawn)}</svg>
+    <svg class="fl-floor fl-whole" viewBox="${whole}" role="group" aria-label="${summary}">${groundMarkup}${drawn(() => true)}</svg>
+    <div class="fl-narrow">
+      <svg class="fl-floor fl-half${half === "end" ? "" : " away"}" viewBox="${ends}" role="group" aria-label="${summary} From building on to the truck.">${groundMarkup}${drawn((at) => at >= SPLIT)}</svg>
+      <svg class="fl-floor fl-half${half === "start" ? "" : " away"}" viewBox="${starts}" role="group" aria-label="${summary} From the start of the line to planned.">${groundMarkup}${drawn((at) => at < SPLIT)}</svg>
+      <button type="button" class="fl-turn" data-half="${half === "end" ? "start" : "end"}">${half === "end" ? "← From the start" : "On to the truck →"}</button>
     </div>
   </div>`);
-});
+}
+
+graview.onProps(draw);

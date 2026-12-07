@@ -1382,19 +1382,20 @@ html.home:root {
  * starter's own home view full-bleed on a light band, as wide as the story
  * above it, then the command and the two links. One filled button: the Copy.
  */
-.home .factory { position: relative; z-index: 5; background: var(--night); padding: clamp(56px, 9vw, 110px) 0 0; }
+.home .factory { position: relative; z-index: 5; background: var(--night); padding: clamp(36px, 4vw, 56px) 0 0; }
 .factory-words, .factory-foot { padding: 0 max(clamp(16px, 3.6vw, 44px), env(safe-area-inset-right)) 0 max(clamp(16px, 3.6vw, 44px), env(safe-area-inset-left)); }
-.factory-words { max-width: 1120px; display: grid; gap: 16px; }
+.factory-words { max-width: 1240px; display: grid; gap: 12px 48px; grid-template-columns: minmax(0, auto) minmax(0, 56ch); align-items: end; }
+@media (max-width: 900px) { .factory-words { grid-template-columns: minmax(0, 1fr); } }
 .home .factory-words h2 { margin: 0; color: #FFFFFF; font-size: clamp(26px, 3vw, 38px); }
 .factory-words p { margin: 0; max-width: 62ch; color: var(--ink-2); }
 .factory-band {
-  margin-top: clamp(28px, 4vw, 44px); background: var(--paper-light); color: var(--ink-light);
+  margin-top: clamp(20px, 2.5vw, 32px); background: var(--paper-light); color: var(--ink-light);
   /* The site's own tokens are the light ones inside the band, for the card and the line under the floor. */
   color-scheme: light; --ink: #18213A; --ink-2: #343D55; --ink-3: #586174; --pine: #001769; --head: #001769; --focus: #001769; --rule: #DCDCD2;
 }
-.factory-live { position: relative; min-height: clamp(380px, 46vw, 680px); padding: clamp(8px, 2vw, 24px) max(clamp(8px, 2vw, 32px), env(safe-area-inset-right)) 0 max(clamp(8px, 2vw, 32px), env(safe-area-inset-left)); }
+.factory-live { position: relative; min-height: clamp(260px, 46vw, 640px); padding: 8px max(clamp(8px, 2vw, 24px), env(safe-area-inset-right)) 0 max(clamp(8px, 2vw, 24px), env(safe-area-inset-left)); }
 .factory-wait { margin: 0; position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; font-size: 15px; color: var(--ink-light); }
-.factory-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; min-height: 52px; padding: 4px max(clamp(16px, 3.6vw, 44px), env(safe-area-inset-right)) 14px max(clamp(16px, 3.6vw, 44px), env(safe-area-inset-left)); font-size: 15px; }
+.factory-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; min-height: 44px; padding: 0 max(clamp(16px, 3.6vw, 44px), env(safe-area-inset-right)) 10px max(clamp(16px, 3.6vw, 44px), env(safe-area-inset-left)); font-size: 15px; }
 .factory-said { margin: 0; flex: 1 1 260px; color: var(--ink-light); min-height: 1.5em; }
 .factory-hold { font: inherit; font-size: 14px; font-weight: 600; min-height: 36px; padding: 0 2px; border: 0; background: transparent; color: var(--ink-light); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
 .factory-card {
@@ -1408,10 +1409,14 @@ html.home:root {
 .factory-card h3:focus { outline: none; }
 .factory-card h3:focus-visible { outline: 3px solid var(--navy); outline-offset: 3px; }
 .factory-card dl { display: grid; gap: 3px; margin: 0; }
+#factory-card-facts > p { margin: 6px 0 0; font-size: 14px; letter-spacing: 0; text-transform: none; font-weight: 400; }
 .factory-card dl div { display: flex; gap: 10px; }
 .factory-card dt { min-width: 86px; color: var(--ink-3); }
 .factory-card dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
-.factory-card button { position: absolute; top: 8px; right: 8px; width: 36px; height: 36px; border: 0; border-radius: 8px; background: transparent; color: var(--ink-light); font-size: 22px; line-height: 1; cursor: pointer; }
+.factory-card-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.factory-card-list button { font: inherit; font-weight: 600; text-align: left; width: 100%; min-height: 40px; padding: 6px 0; border: 0; border-top: 1px solid var(--rule); background: transparent; color: var(--ink-light); cursor: pointer; }
+.factory-card-list button:hover { text-decoration: underline; }
+#factory-card-close { position: absolute; top: 8px; right: 8px; width: 36px; height: 36px; border: 0; border-radius: 8px; background: transparent; color: var(--ink-light); font-size: 22px; line-height: 1; cursor: pointer; }
 .factory-foot { max-width: 1120px; display: grid; gap: 16px; padding-top: clamp(28px, 4vw, 40px); }
 .factory-foot .cta-line { max-width: 640px; }
 .factory .cta-line code span { white-space: nowrap; }
@@ -1554,7 +1559,7 @@ html:not(.gl) .cap h2 { font-size: clamp(28px, 4.4vw, 46px); }
   <section id="factory" class="factory" aria-labelledby="h-factory">
     <div class="factory-words">
       <h2 id="h-factory">Graview is built in a Graview app.</h2>
-      <p>This is the Software Factory starter, running: every slip, crate and truck is one of its records, each robot a worker its briefs name, and every move one of its acts, taken by a person or an agent. Graview&rsquo;s own releases are planned and booked in an app of this shape.</p>
+      <p>The Software Factory starter, running: every slip, crate and truck is one of its records, and every move one of its acts, taken by a person or an agent. Graview&rsquo;s own releases are planned in an app of this shape.</p>
     </div>
     <div class="factory-band">
       <div class="factory-live" data-factory-live tabindex="-1">
@@ -1562,7 +1567,7 @@ html:not(.gl) .cap h2 { font-size: clamp(28px, 4.4vw, 46px); }
         <aside class="factory-card" id="factory-card" aria-labelledby="factory-card-name" hidden>
           <p id="factory-card-kind"></p>
           <h3 id="factory-card-name" tabindex="-1"></h3>
-          <dl id="factory-card-facts"></dl>
+          <div id="factory-card-facts"></div>
           <button type="button" id="factory-card-close" aria-label="Close this record">&times;</button>
         </aside>
       </div>
@@ -1687,12 +1692,44 @@ document.querySelectorAll("[data-copy]").forEach(function (button) {
     if (!floor) return;
     if (seen && !hovered && !focused && card.hidden && !held && !still) floor.play(); else floor.pause();
   }
+  function open(at) {
+    returnTo = at || returnTo || null;
+    card.hidden = false;
+    run();
+    document.getElementById("factory-card-name").focus();
+  }
+  /* A station's records, from its callout: a short list, each opening its own record here. */
+  function list(title, records, at, shown) {
+    document.getElementById("factory-card-kind").textContent = "On the floor";
+    document.getElementById("factory-card-name").textContent = title;
+    var facts = document.getElementById("factory-card-facts");
+    facts.replaceChildren();
+    var items = document.createElement("ul");
+    items.className = "factory-card-list";
+    records.slice(0, 8).forEach(function (record) {
+      var item = document.createElement("li"), press = document.createElement("button");
+      press.type = "button";
+      press.textContent = record.label;
+      press.addEventListener("click", function () { show(record, null); });
+      item.append(press);
+      items.append(item);
+    });
+    facts.append(items);
+    if (records.length > 8) {
+      var rest = document.createElement("p");
+      rest.textContent = "and " + (records.length - 8) + " more";
+      facts.append(rest);
+    }
+    open(at);
+  }
   function show(record, at) {
     if (!record) return;
     document.getElementById("factory-card-kind").textContent = record.kind.replace(/-/g, " ");
     document.getElementById("factory-card-name").textContent = record.label;
-    var facts = document.getElementById("factory-card-facts");
-    facts.replaceChildren();
+    var holder = document.getElementById("factory-card-facts");
+    holder.replaceChildren();
+    var facts = document.createElement("dl");
+    holder.append(facts);
     Object.keys(record).forEach(function (name) {
       var value = record[name];
       if (["id", "kind", "label", "name"].indexOf(name) !== -1 || value === undefined || value === null || value === "" || typeof value === "object") return;
@@ -1702,10 +1739,7 @@ document.querySelectorAll("[data-copy]").forEach(function (button) {
       row.append(dt, dd);
       facts.append(row);
     });
-    returnTo = at || null;
-    card.hidden = false;
-    run();
-    document.getElementById("factory-card-name").focus();
+    open(at);
   }
   function close() {
     card.hidden = true;
@@ -1713,6 +1747,7 @@ document.querySelectorAll("[data-copy]").forEach(function (button) {
     /* Back to what opened it, or to the floor when the replay has drawn that again since. */
     if (returnTo && returnTo.isConnected && returnTo.focus) returnTo.focus();
     else host.focus();
+    returnTo = null;
   }
   document.getElementById("factory-card-close").addEventListener("click", close);
   card.addEventListener("keydown", function (event) { if (event.key === "Escape") close(); });
@@ -1737,6 +1772,7 @@ document.querySelectorAll("[data-copy]").forEach(function (button) {
         var target = document.createElement("div");
         floor = api.mount(target, {
           onRecord: show,
+          onList: list,
           onSay: function (words) { said.textContent = words; },
         });
         var wait = host.querySelector(".factory-wait");
