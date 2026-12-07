@@ -1004,13 +1004,14 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
   // An app is given the message kind, its acts and their grant and sights — its rooms', and its conversations with the AI — as `defineApp` gives a TypeScript app (Graview HQ feature:f-chat-rooms, feature:f-conversations-in-the-graph).
   const app: GraviewApp = withRooms(declared);
 
-  // `toDocument(app)` gives this document back, byte for byte; `serializeCompiled(…)` this compiled app.
-  rememberDocument(app, document);
-  // And the app before the fold, which the checker and the studio read the author's declaration from.
-  if (app !== declared) rememberDocument(declared, document);
-  PLANS.set(app, plan);
   // Read by name inside, handed out as plain data: a host may copy it across a Workers RPC call (Graview HQ feature:f-public-values-cross-workerd-rpc).
-  return { ok: true, app, document: plainData(document), findings: plan.findings, sights: plainData(document.policy?.sees), kinds: shapes };
+  const handed = plainData(document);
+  // `toDocument(app)` gives this document back, byte for byte; `serializeCompiled(…)` this compiled app.
+  rememberDocument(app, handed);
+  // And the app before the fold, which the checker and the studio read the author's declaration from.
+  if (app !== declared) rememberDocument(declared, handed);
+  PLANS.set(app, plan);
+  return { ok: true, app, document: handed, findings: plan.findings, sights: handed.policy?.sees, kinds: shapes };
 }
 
 /**

@@ -16,7 +16,7 @@ import { holdBytes } from "../scripts/lib/budget-mode.mjs";
  * 150 KB. The composer's door on a hosted page (`COMPOSER_BUDGET`) is
  * measured where the page already carries the store, so it did not see it.
  * The views are judged from the policy and the sight alone now
- * (`seatJudgement`): 492,428 bytes minified and 162,906 gzipped when this
+ * (`seatJudgment`): 492,428 bytes minified and 162,906 gzipped when this
  * was written, 1.8% over 0.2.30's.
  */
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");

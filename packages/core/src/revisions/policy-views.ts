@@ -19,7 +19,7 @@
  *     change's preview.
  *
  * Pure: the policy and the sight judge the before and the after, as a
- * store with no records would (`seatJudgement`), with no store made; nothing
+ * store with no records would (`seatJudgment`), with no store made; nothing
  * is kept.
  */
 import type { GraviewApp } from "../app.js";
@@ -74,7 +74,7 @@ const kindsOf = (view: HostView): readonly string[] => [...new Set([...(view.att
  * The composer judges a change's views with it and carries no store; a
  * test holds it to the store's own answers.
  */
-export function seatJudgement(app: Judged): {
+export function seatJudgment(app: Judged): {
   readonly acts: readonly AnyMutationDefinition<AnySchema>[];
   readonly offered: (seat: Principal) => readonly AnyMutationDefinition<AnySchema>[];
   readonly kept: (seat: Principal) => ReadonlySet<string>;
@@ -113,7 +113,7 @@ export function seatJudgement(app: Judged): {
 
 /** What each role may call and is shown, judged once per role. */
 function judge(app: Judged) {
-  const seats = seatJudgement(app);
+  const seats = seatJudgment(app);
   const acts = new Set(seats.acts.map((mutation) => mutation.name));
   const memo = new Map<string, { readonly calls: ReadonlySet<string>; readonly kept: ReadonlySet<string> }>();
   const of = (role: string) => {

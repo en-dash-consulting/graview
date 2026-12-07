@@ -3,13 +3,13 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { Store, type AnySchema, type GraviewApp, type Principal } from "../../src/index.js";
 import { compileDocumentWithoutCheck } from "../../src/document/index.js";
-import { seatJudgement } from "../../src/revisions/policy-views.js";
+import { seatJudgment } from "../../src/revisions/policy-views.js";
 import { declaredRolesOf, VISITOR_SEAT } from "../../src/views/seen-by-role.js";
 
 /*
  * A SEAT IS JUDGED WITHOUT A STORE AS A STORE JUDGES IT (Graview HQ
  * feature:f-composer-without-the-store). The views a change to the policy
- * breaks are judged from the policy and the sight alone (`seatJudgement`),
+ * breaks are judged from the policy and the sight alone (`seatJudgment`),
  * so the composer carries no store. What it says a seat may call and is
  * kept from is what a store with no records says (`permittedMutations`,
  * `kindsKeptFrom`), for every role of every fixture that declares a policy,
@@ -36,7 +36,7 @@ describe("a seat judged without a store", () => {
   for (const [file, app] of apps) {
     it(`offers and keeps from each seat of ${file} what a store with no records does`, () => {
       const store = new Store<AnySchema>({ schema: app.schema, mutations: app.mutations ?? [], ...(app.policy ? { policy: app.policy } : {}) });
-      const judged = seatJudgement(app);
+      const judged = seatJudgment(app);
       expect(judged.acts.map((mutation) => mutation.name).sort()).toEqual(store.allMutations().map((mutation) => mutation.name).sort());
       for (const role of [undefined, VISITOR_SEAT, ...declaredRolesOf(app)]) {
         const seat = seatOf(role);

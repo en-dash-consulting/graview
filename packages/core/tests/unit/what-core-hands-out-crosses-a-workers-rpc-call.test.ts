@@ -126,4 +126,16 @@ describe("what core hands out crosses a Workers RPC call", () => {
     expect(editDocument(acrossRpc(made.document), [{ op: "set-label", kind: "constructor", label: "{name}" }]).ok).toBe(false);
     expect(editDocument(acrossRpc(made.document), [{ op: "add-field", kind: "toString", field: "size", type: "number" }]).ok).toBe(false);
   });
+
+  it("judges what a document says it was renamed from against a previous version handed as plain data", () => {
+    const thing = { noun: "thing", plural: "things", label: "{name}", fields: { name: { type: "string", required: true } } };
+    const previous = acrossRpc(readDocument({ format: "graview-document", formatVersion: 1, name: "x", kinds: { thing } }).document!);
+    // A kind named constructor, new in this version, says its field was another: there was no constructor before.
+    const added = compileDocument({ format: "graview-document", formatVersion: 1, name: "x", kinds: { thing, constructor: { ...thing, fields: { title: { type: "string", required: true, renamedFrom: "name" } }, label: "{title}" } } }, { previous });
+    expect(added.findings.map((f) => f.code)).toContain("renamed-from-nothing");
+    // A kind that says it was constructor, which the previous version never had.
+    const renamed = compileDocument({ format: "graview-document", formatVersion: 1, name: "x", kinds: { team: { ...thing, renamedFrom: "constructor" } } }, { previous });
+    expect(renamed.ok).toBe(false);
+    expect(renamed.findings.map((f) => f.path)).toContain("kinds.team.renamedFrom");
+  });
 });
