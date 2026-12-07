@@ -97,7 +97,8 @@ export interface BrandViews {
    * each a family and one file, loaded into the page by the view's host from
    * where it lets a face come from — a file the app holds
    * (`/graview/assets/<sha256>.woff2`) or an `https:` address on an origin
-   * it lists for faces (`fonts.origins`) — and named by a view's stylesheet and `css` as any face is.
+   * it lists for faces (`fonts.origins`) — or a web font the host serves, named by its family alone —
+   * and named by a view's stylesheet and `css` as any face is.
    * Judged by `viewFontProblem` on `@graview/core/css`, at most eight, none
    * called what the page already draws in (a system face, Graview's own, one
    * of `typography`'s), and gone from the page when the brand stops lending it.
@@ -109,8 +110,12 @@ export interface BrandViews {
 export interface BrandViewFont {
   /** The name a stylesheet calls it by: letters, digits, spaces and hyphens ("Baloo 2"). */
   readonly family: string;
-  /** A file the app holds (`/graview/assets/<sha256>.woff2`) or an `https:` address of a WOFF2, WOFF, TTF or OTF file. */
-  readonly src: string;
+  /**
+   * A file the app holds (`/graview/assets/<sha256>.woff2`) or an `https:` address of a WOFF2, WOFF, TTF or OTF file.
+   * Left out, the family is one of the web fonts the host serves (`DOCUMENT_FONTS`, Graview's own, the host's own),
+   * which the page loads as it loads the brand's own faces.
+   */
+  readonly src?: string;
   /** Its weight, 1–1000, or a variable face's range, "300 700". 400 by default. */
   readonly weight?: number | string;
   /** "italic" for an italic file. "normal" by default. */

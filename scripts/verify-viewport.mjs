@@ -27,6 +27,14 @@
  * nothing moving; and the window growing by Safari's toolbar, its width
  * the same, moves nothing on the scene.
  *
+ * AND A FIELD UNDER A FINGER IS NEVER UNDER 16PX (HQ f-inputs-16px-on-ios):
+ * iOS Safari zooms the page in on a field whose text is smaller as it takes
+ * the keyboard, and leaves it zoomed. On an iPhone in WebKit (touch, a
+ * coarse pointer) every field the framework draws on the routed face —
+ * a list's filter, Find, Talk's composer, an act's form, a record's page,
+ * the search page, and an embed's — computes 16px or more; and at a desk,
+ * under a mouse, each computes what it did before, the floor taken away.
+ *
  *   node scripts/verify-viewport.mjs [--engine=chromium|webkit]   (both by default)
  *
  * Writes docs/viewport.json.
@@ -194,6 +202,112 @@ async function turnAndMeasure(page, root) {
  * taps on its districts, followed frame by frame; then the window grown by
  * Safari's toolbar, its width the same.
  */
+/** The fields a person types into, as the floor names them (TYPED_FIELDS, @graview/primitives' theme). */
+const TYPED = 'input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="image"]):not([type="hidden"]), select, textarea';
+/**
+ * Every field in sight, in the page and in every shadow root, with the size
+ * its text computes — and, with `bare`, the size it computes once the
+ * floor (a rule that sets max(16px, 1em), under `(pointer: coarse)` or
+ * leaked past it) is taken out of every sheet, which is the size it had
+ * before there was one.
+ */
+function fieldSizes(page, where) {
+  return page.evaluate(({ typed, where }) => {
+    const roots = [document];
+    for (let at = 0; at < roots.length; at++) for (const el of roots[at].querySelectorAll("*")) if (el.shadowRoot) roots.push(el.shadowRoot);
+    const fields = roots.flatMap((root) => [...root.querySelectorAll(typed)]).filter((el) => {
+      const box = el.getBoundingClientRect();
+      const style = getComputedStyle(el);
+      return box.width > 0 && box.height > 0 && style.visibility !== "hidden" && box.bottom > 0 && box.top < innerHeight;
+    });
+    const sizes = () => fields.map((el) => parseFloat(getComputedStyle(el).fontSize));
+    const name = (el) => el.getAttribute("aria-label") || el.getAttribute("placeholder") || el.getAttribute("data-testid") || el.getAttribute("name") || el.tagName.toLowerCase();
+    const sized = sizes();
+    // The floor taken out, to say what each field was without it: every rule under a coarse pointer that sets 16px.
+    const taken = [];
+    const sheets = roots.flatMap((root) => [...(root.styleSheets ?? []), ...(root.adoptedStyleSheets ?? [])]);
+    const strip = (list) => {
+      for (let at = list.cssRules.length - 1; at >= 0; at--) {
+        const rule = list.cssRules[at];
+        // The floor wherever it stands, under a coarse pointer or not: one that leaked past its media query would move a desk's field.
+        if (/max\(16px/.test(rule.cssText) && (rule.media ? /pointer:\s*coarse/.test(rule.media.mediaText) : !rule.cssRules)) {
+          taken.push({ list, at, text: rule.cssText });
+          list.deleteRule(at);
+        } else if (rule.cssRules) strip(rule);
+      }
+    };
+    for (const sheet of sheets) {
+      try {
+        strip(sheet);
+      } catch {
+        // Another origin's sheet (a web font's) is not read; it sets no field's size.
+      }
+    }
+    const bare = sizes();
+    for (const one of taken.reverse()) one.list.insertRule(one.text, one.at);
+    return fields.map((el, at) => ({ where, field: `${el.tagName.toLowerCase()} ${name(el)}`.slice(0, 80), px: sized[at], bare: bare[at] }));
+  }, { typed: TYPED, where });
+}
+
+/** Opens what a person opens on the routed face, measuring the fields in sight at each: the list, Find, Talk, an act's form, a record, the search page. */
+async function walkTheFields(page, base, embed) {
+  const seen = [];
+  const pressFirst = async (selector) => {
+    const one = page.locator(selector).locator("visible=true").first();
+    if ((await one.count()) === 0) return false;
+    await one.click({ timeout: 5_000 }).catch(() => {});
+    await page.waitForTimeout(500);
+    return true;
+  };
+  const away = async () => {
+    await page.keyboard.press("Escape").catch(() => {});
+    await page.waitForTimeout(300);
+  };
+  if (embed) {
+    await arriveWithoutWebfonts(page, `${at("viewport-host")}/?face=pages&height=viewport`);
+    await page.waitForFunction(() => window.__ready === true, null, { timeout: 60_000 });
+  } else {
+    await arriveWithoutWebfonts(page, `${base}/tasks?today=2026-09-01&fresh=1`);
+    await page.waitForSelector('[data-graview-record="t-deposit"]', { timeout: 60_000 });
+  }
+  await page.waitForTimeout(SETTLE);
+  const tag = embed ? "embed" : "todo";
+  seen.push(...(await fieldSizes(page, `${tag} list`)));
+  if (await pressFirst('[data-testid="app-find-open"], [data-testid="app-find"] input, input[data-testid="nav-find"]')) seen.push(...(await fieldSizes(page, `${tag} find`)));
+  await away();
+  if (await pressFirst('[data-testid="talk-open"]')) seen.push(...(await fieldSizes(page, `${tag} talk`)));
+  await away();
+  if (embed) return seen;
+  if (await pressFirst('[data-testid^="act-open-"]')) seen.push(...(await fieldSizes(page, `${tag} act form`)));
+  await away();
+  await arriveWithoutWebfonts(page, `${base}/tasks/t-deposit?today=2026-09-01&fresh=1`);
+  await page.waitForTimeout(SETTLE * 2);
+  seen.push(...(await fieldSizes(page, `${tag} record`)));
+  await arriveWithoutWebfonts(page, `${base}/search?q=the&today=2026-09-01&fresh=1`);
+  await page.waitForTimeout(SETTLE * 2);
+  seen.push(...(await fieldSizes(page, `${tag} search`)));
+  return seen;
+}
+
+/** On an iPhone, every field computes 16px or more; at a desk, every field computes what it did without the floor. */
+async function fieldsUnderAFinger(browser) {
+  for (const [hand, options] of [
+    ["finger", { ...devices["iPhone 13"] }],
+    ["mouse", { viewport: { width: 1280, height: 800 } }],
+  ]) {
+    reach(hand === "finger" ? "aFieldUnderAFingerIsNeverUnder16px" : "aFieldUnderAMouseKeepsItsSize");
+    for (const embed of [false, true]) {
+      const context = await browser.newContext(options);
+      const page = await context.newPage();
+      page.on("pageerror", (error) => errors.push(`webkit fields ${hand}: ${error.message}`));
+      const fields = await walkTheFields(page, at("todo"), embed);
+      const coarse = await page.evaluate(() => matchMedia("(pointer: coarse)").matches);
+      for (const field of fields) seen.fields.push({ hand, coarse, ...field, ok: hand === "finger" ? coarse && field.px >= 16 : !coarse && field.px === field.bare });
+      await context.close();
+    }
+  }
+}
+
 async function onAnIpad(browser, engine) {
   const open = async (device, url, ready, emulated = {}) => {
     const context = await browser.newContext({ ...devices[device], ...emulated });
@@ -395,7 +509,7 @@ function inSight(page) {
 
 const report = { at: new Date().toISOString(), engines, portrait: PORTRAIT, landscape: LANDSCAPE, checks: {} };
 const errors = [];
-const seen = { embed: [], shell: [], zero: [], bar: [], taps: [], toolbar: [] };
+const seen = { embed: [], shell: [], zero: [], bar: [], taps: [], toolbar: [], fields: [] };
 let browser;
 let host;
 let todo;
@@ -454,6 +568,7 @@ try {
     const said = await turnAndMeasure(page, "shell");
     seen.shell.push({ engine, ...said, ok: Object.values(said).every(fills) });
     await context.close();
+    if (engine === "webkit") await fieldsUnderAFinger(browser);
     if (engine === "webkit") await onAnIpad(browser, engine);
     await browser.close();
     browser = undefined;
@@ -474,6 +589,12 @@ if (engines.includes("webkit")) {
   // Every tap one move the one way; a district already in sight chosen with nothing moving.
   report.checks.aTapOnTheSceneMovesTheCameraOnce = { held: seen.taps, ok: every(seen.taps) && seen.taps.some((tap) => tap.inSight) };
   report.checks.theSceneHoldsStillWhenSafarisToolbarCollapses = { held: seen.toolbar, ok: every(seen.toolbar) };
+  // Find, Talk's composer and an act's form among them, or the walk measured too little to say.
+  const finger = seen.fields.filter((one) => one.hand === "finger");
+  const reached = (where) => finger.some((one) => one.where.endsWith(where));
+  report.checks.aFieldUnderAFingerIsNeverUnder16px = { held: finger, reached: { find: reached("find"), talk: reached("talk"), form: reached("act form") }, ok: every(finger) && reached("find") && reached("talk") && reached("act form") };
+  const mouse = seen.fields.filter((one) => one.hand === "mouse");
+  report.checks.aFieldUnderAMouseKeepsItsSize = { held: mouse, ok: every(mouse) && mouse.some((one) => one.where.endsWith("find")) };
 }
 // A run that stopped part way failed the claim it was measuring, by name, and says what stopped it. Of the others, one measured false is false; the rest were not measured to their end, so they are not said to hold.
 if (report.error) {

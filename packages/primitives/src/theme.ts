@@ -260,6 +260,14 @@ function splitSelectors(list: string): string[] {
   return out;
 }
 
+/**
+ * The fields whose text a touch screen holds to 16px: what a person types
+ * into (not a checkbox, a radio, a slider, a color, a file or a button).
+ */
+export const TYPED_FIELDS = 'input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="image"]):not([type="hidden"]), select, textarea';
+/** The least a field's text is under a finger, so iOS does not zoom the page in on it (HQ f-inputs-16px-on-ios). */
+export const FIELD_FLOOR_CSS = `@media (pointer: coarse) { ${TYPED_FIELDS} { font-size: max(16px, 1em) !important; } }`;
+
 export function baseSheet(scheme: Scheme, brand: Brand, options: ThemeCssOptions): string {
   const tokens = brand.schemes[scheme];
   const root = options.scope ?? ":root";
@@ -374,6 +382,17 @@ ${/*
 ${root} [data-graview-scheme-only="${logoScheme(brand, scheme) === "dark" ? "light" : "dark"}"] { display: none; }
 ${logoScheme(brand, scheme) === "dark" ? `${root} [data-graview-logo-fallback="invert"] { filter: invert(1) hue-rotate(180deg); mix-blend-mode: screen; }` : ""}
 code, kbd, samp { font-family: var(--graview-font-mono); }
+${/*
+ * A FIELD IS AT LEAST 16PX UNDER A FINGER (HQ f-inputs-16px-on-ios). iOS
+ * Safari zooms the page in on a field whose text is smaller as it takes the
+ * keyboard, and leaves it zoomed: in an app's Find field that pushed the
+ * fixed Page · Nearby · Map row up the screen. Every field the framework
+ * draws — Find, a form, Talk's composer, an inline edit, a filter, the
+ * studio's — is written at its own size, often 13 or 14px, so the floor is
+ * one rule here, over all of them, on a touch screen alone: under a mouse
+ * nothing moves.
+ */ ""}
+${FIELD_FLOOR_CSS}
 
 ${/*
  * A KIND'S FIGURE fills the box it is given.

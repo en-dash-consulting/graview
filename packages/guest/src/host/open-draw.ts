@@ -52,6 +52,8 @@ export { handedLinks, judgeLink, linkRefusedWords } from "./external-links.js";
  * (cascade.ts, Roadmap f-view-authoring-friction-2026-11). Where the brand
  * asks for it (`brand.views.motion: "fade"`), the root fades out when the record it shows changes and in again once
  * the view has drawn the new one — the one transition the host itself makes, held to the reduced-motion rule above.
+ * A field a view draws is at least 16px under a finger (HQ f-inputs-16px-on-ios), as every field the framework draws
+ * is, so iOS Safari does not zoom the page in on it as it takes the keyboard.
  */
 export const FADE_MS = 180;
 export const REGION_CSS = `
@@ -71,6 +73,7 @@ ${VIEW_LAYERS}
 [data-graview-view-root] a[href]:not([data-graview-link], [href^="#"], [data-file][download])::after { content: " ↗" !important; content: " ↗" / " (opens in a new tab)" !important; }
 [data-graview-view-root][data-graview-motion="fade"] { transition: opacity ${FADE_MS}ms ease !important; }
 [data-graview-view-root][data-graview-fade] { opacity: 0 !important; }
+@media (pointer: coarse) { [data-graview-view-root] :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="image"]):not([type="hidden"]), select, textarea) { font-size: max(16px, 1em) !important; } }
 }
 @layer graview-motion { @media (prefers-reduced-motion: reduce) { [data-graview-view-root], [data-graview-view-root] *, [data-graview-view-root] ::before, [data-graview-view-root] ::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; animation-timeline: auto !important; transition-duration: 1ms !important; scroll-behavior: auto !important; } } }
 `;

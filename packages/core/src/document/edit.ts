@@ -359,7 +359,7 @@ function buildShapes(): Record<EditOp, z.ZodMiniType> {
                 css: z.optional(z.union([z.string().check(z.minLength(1)), z.null()])),
                 motion: z.optional(z.union([z.enum(["none", "fade"]), z.null()])),
                 // The faces it lends its views, whole (Roadmap f-view-authoring-friction-2026-11); judged by `brandFindings` (brand-views-font) as the stylesheet is.
-                fonts: z.optional(z.union([z.array(z.strictObject({ family: z.string().check(z.minLength(1)), src: z.string().check(z.minLength(1)), weight: z.optional(z.union([z.number(), z.string()])), style: z.optional(z.enum(["normal", "italic"])) })), z.null()])),
+                fonts: z.optional(z.union([z.array(z.strictObject({ family: z.string().check(z.minLength(1)), src: z.optional(z.string().check(z.minLength(1))), weight: z.optional(z.union([z.number(), z.string()])), style: z.optional(z.enum(["normal", "italic"])) })), z.null()])),
               }),
             z.null(),
           ])),
