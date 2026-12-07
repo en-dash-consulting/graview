@@ -194,6 +194,9 @@ describe("the workers add-on's leases", () => {
     expect(() => store.apply({ name: "take-lease", args: { id: first, by: "w2", until } }, { author })).toThrow(/held now/);
     expect(() => store.apply({ name: "take-lease", args: { id: second, by: "w2", until } }, { author })).toThrow(/held now/);
     expect(() => store.apply({ name: "renew-lease", args: { id: first, by: "w2", until } }, { author })).toThrow(/not held by w2/);
+    // A held lease cannot be moved to another resource, which would free the duplicate.
+    expect(() => store.apply({ name: "rename-lease", args: { id: first, resource: "elsewhere" } }, { author })).toThrow(/held by w1/);
+    expect(() => store.apply({ name: "edit-lease", args: { id: first, resource: "elsewhere" } }, { author })).toThrow();
     store.apply({ name: "release-lease", args: { id: first, by: "w1" } }, { author });
     store.apply({ name: "take-lease", args: { id: first, by: "w2", until } }, { author });
   });

@@ -32,6 +32,10 @@ it is refused while another worker's hold is live, and exactly one worker wins.
 5. **Release** (`release-lease {by}`) the moment the work is done, so the next
    worker does not wait for the hold to lapse.
 
+Owners and editors are trusted here: removing or archiving a lease, like
+breaking any lock by hand, frees what it held. Never remove, archive or
+merge a lease somebody holds; release your own, and let another's lapse.
+
 ## Check
 
 - `graview check` passes after adding the add-on.

@@ -47,7 +47,7 @@
     "acts": {
       "add-lease": {
         "title": "Add a lease",
-        "description": "Make the lease for a resource nobody has leased before. It starts free; take it with take-lease. Refused when the resource already has a lease, so there is one per resource.",
+        "description": "Make the lease for a resource nobody has leased before; look for its lease first. It starts free: take it with take-lease.",
         "args": {
           "what": {
             "type": "string",
@@ -56,8 +56,6 @@
             "description": "What will be held: a record's id, or a phase such as phase:triage."
           }
         },
-        "allowedWhen": "count(all('lease') where resource == what) == 0",
-        "refusal": "{what} already has a lease; take that one",
         "effects": [
           {
             "create": "lease",
@@ -68,6 +66,16 @@
             }
           }
         ]
+      },
+      "rename-lease": {
+        "title": "Say what it holds",
+        "on": "lease",
+        "writes": [
+          "resource"
+        ],
+        "description": "Change what a free lease is for. Refused while it is held, so a hold is never moved to another resource.",
+        "allowedWhen": "expiresAt == null or expiresAt < now()",
+        "refusal": "{$subject.resource} is held by {holder} until {expiresAt|datetime}"
       },
       "take-lease": {
         "title": "Take",
