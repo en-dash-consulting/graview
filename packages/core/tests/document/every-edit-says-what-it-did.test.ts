@@ -40,6 +40,7 @@ const ONE_OF_EACH: Record<(typeof EDIT_OPS)[number], Record<string, unknown>> = 
   "remove-lens": { op: "remove-lens", title: "The shortlist" },
   "set-lens-hidden": { op: "set-lens-hidden", title: "The shortlist", hidden: true },
   "set-lens-export": { op: "set-lens-export", title: "vendors", export: false },
+  "set-lens-roles": { op: "set-lens-roles", title: "The shortlist", roles: ["visitor"] },
   "set-home": { op: "set-home", blocks: [{ headline: "The wedding" }, { figure: "sum(all('vendor'), quote)", as: "money", currency: "USD", label: "Quoted so far" }] },
   "arrange-pages": { op: "arrange-pages", order: ["vendor", "category"], first: "vendors" },
   "set-computed": { op: "set-computed", kind: "category", name: "spent", expr: "sum(in('fills'), quote)", label: "Quoted" },
@@ -69,7 +70,7 @@ const ONE_OF_EACH: Record<(typeof EDIT_OPS)[number], Record<string, unknown>> = 
   "resume-workflow": { op: "resume-workflow", name: "tidy-vendors" },
 };
 /** An edit that needs something the fixture does not have, and what to do first. */
-const FIRST: Partial<Record<(typeof EDIT_OPS)[number], Record<string, unknown>>> = { "remove-lens": ONE_OF_EACH["add-lens"], "set-lens-hidden": ONE_OF_EACH["add-lens"], "remove-grant": ONE_OF_EACH["add-grant"], "remove-sight": ONE_OF_EACH["add-sight"], "edit-job": ONE_OF_EACH["add-job"], "remove-job": ONE_OF_EACH["add-job"], "move-device-screen": ONE_OF_EACH["add-device-screen"], "remove-device-screen": ONE_OF_EACH["add-device-screen"], "rename-view": { op: "arrange-pages", first: "view:eagles-nest" }, "set-connection": { op: "add-field", kind: "vendor", field: "until", spec: { type: "date" } }, "set-workflow": ONE_OF_EACH["add-workflow"], "remove-workflow": ONE_OF_EACH["add-workflow"], "pause-workflow": ONE_OF_EACH["add-workflow"], "resume-workflow": ONE_OF_EACH["add-workflow"] };
+const FIRST: Partial<Record<(typeof EDIT_OPS)[number], Record<string, unknown>>> = { "remove-lens": ONE_OF_EACH["add-lens"], "set-lens-hidden": ONE_OF_EACH["add-lens"], "set-lens-roles": ONE_OF_EACH["add-lens"], "remove-grant": ONE_OF_EACH["add-grant"], "remove-sight": ONE_OF_EACH["add-sight"], "edit-job": ONE_OF_EACH["add-job"], "remove-job": ONE_OF_EACH["add-job"], "move-device-screen": ONE_OF_EACH["add-device-screen"], "remove-device-screen": ONE_OF_EACH["add-device-screen"], "rename-view": { op: "arrange-pages", first: "view:eagles-nest" }, "set-connection": { op: "add-field", kind: "vendor", field: "until", spec: { type: "date" } }, "set-workflow": ONE_OF_EACH["add-workflow"], "remove-workflow": ONE_OF_EACH["add-workflow"], "pause-workflow": ONE_OF_EACH["add-workflow"], "resume-workflow": ONE_OF_EACH["add-workflow"] };
 
 describe("every edit says what it did", () => {
   it.each(EDIT_OPS.map((op) => [op]))("%s", (op) => {
