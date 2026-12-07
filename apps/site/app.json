@@ -16,7 +16,7 @@
         "design": {
           "type": "enum",
           "required": true,
-          "options": ["landing", "tour", "progression", "missing", "docs-home", "getting-started", "recipes", "recipe", "concepts", "packages", "package", "cli", "agents", "skills", "skill", "checks", "demos", "stability", "releases", "site", "llms", "llms-full", "robots", "sitemap", "start"],
+          "options": ["landing", "tour", "progression", "missing", "docs-home", "getting-started", "use-case", "recipes", "recipe", "concepts", "packages", "package", "cli", "agents", "skills", "skill", "checks", "demos", "stability", "releases", "site", "llms", "llms-full", "robots", "sitemap", "start"],
           "description": "Which of the site's designed pages writes it (apps/site/design.mjs)."
         },
         "format": { "type": "enum", "required": true, "options": ["html", "markdown", "text", "xml"], "description": "What is served at its address." },
@@ -199,14 +199,30 @@
         "dependencies": { "type": "list", "of": "string", "description": "What it depends on." },
         "devDependencies": { "type": "list", "of": "string", "label": "Dev dependencies", "description": "What it develops with." }
       }
+    },
+    "starter": {
+      "noun": "starter",
+      "plural": "starters",
+      "label": "{title}",
+      "description": "A starter the CLI carries by name for graview create --template, and the add-ons graview add-on takes into a project made from it, read from packages/core/starters/.",
+      "glance": ["name", "title", "pitch"],
+      "fields": {
+        "name": { "type": "string", "required": true, "description": "The name --template takes." },
+        "title": { "type": "string", "required": true, "description": "What it is called." },
+        "pitch": { "type": "string", "description": "The one line it says about itself." },
+        "kinds": { "type": "list", "of": "string", "description": "The kinds it starts with: kind = what it is." },
+        "addOns": { "type": "list", "of": "string", "label": "Add-ons", "description": "The add-ons it takes, one command each: name = title: pitch." },
+        "file": { "type": "string", "description": "Where its template file is, in the repository." }
+      }
     }
   },
   "brand": {
     "name": "graview.dev",
-    "accents": { "page": 210, "package": 150, "entry": 125, "skill": 280, "check": 355, "command": 30, "concept": 330, "recipe": 60, "chapter": 90, "example": 180, "question": 240, "release": 305, "scaffold": 10 }
+    "accents": { "page": 210, "package": 150, "entry": 125, "skill": 280, "check": 355, "command": 30, "concept": 330, "recipe": 60, "chapter": 90, "example": 180, "question": 240, "release": 305, "scaffold": 10, "starter": 260 }
   },
   "acts": {
     "add-page": { "creates": "page", "title": "Add a page", "description": "Serve another address." },
+    "add-starter": { "creates": "starter", "title": "Add a starter", "description": "Record a starter the CLI carries." },
     "add-package": { "creates": "package", "title": "Add a package", "description": "Record a package Graview ships." },
     "add-entry": { "creates": "entry", "title": "Add an entry point", "description": "Record a subpath a package exports." },
     "add-skill": { "creates": "skill", "title": "Add a skill", "description": "Record an authoring skill." },

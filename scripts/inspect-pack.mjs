@@ -49,7 +49,8 @@ const REQUIRED_IN = {
   // A place rendered to static HTML off the browser (FR-174): an entry of its own, which nothing on a page imports.
   // And for a fixed screen — an e-ink reader — with what each region of it does (Roadmap f-eink-display-profile).
   "@graview/pages": [/^dist\/static\.js$/, /^dist\/static\.d\.ts$/, /^dist\/device\.js$/, /^dist\/device\.d\.ts$/],
-  "@graview/core": [/^dist\/devices\.js$/, /^dist\/devices\.d\.ts$/],
+  // And the starters `graview create --template <name>` takes by name, with the add-ons `graview add-on` takes (Graview HQ feature:f-software-factory-starter-devkit).
+  "@graview/core": [/^dist\/devices\.js$/, /^dist\/devices\.d\.ts$/, /^starters\/software-factory\/software-factory\.template\.json$/, /^starters\/software-factory\/add-ons\/workers\/add-on\.json$/, /^starters\/software-factory\/add-ons\/workers\/SKILL\.md$/],
   // An app handed whole and no model, mounted from one file (Graview HQ feature:f-embed-smaller-offline-entry): the entry a host builds unsplit.
   "@graview/embed": [/^dist\/offline\.js$/, /^dist\/offline\.d\.ts$/],
 };

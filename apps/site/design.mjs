@@ -312,6 +312,7 @@ function faceSection(r) {
 const RAIL = [
   ["index.html", "Docs home"],
   ["getting-started.html", "Getting started"],
+  ["software-factory.html", "Software Factory"],
   ["recipes.html", "Recipes"],
   ["concepts.html", "Concepts"],
   ["packages.html", "Packages"],
@@ -714,6 +715,44 @@ const DOCS = {
   },
 
   /*
+   * A USE CASE: the starter it is built on, read off its record (the kinds
+   * the template starts with, the add-ons beside it), and the walk from
+   * nothing to a running app, which is the page's Markdown
+   * (`apps/site/pages/<page>.md`). What the page lists is what
+   * `graview create --template` and `graview add-on` will give.
+   */
+  "use-case"(page) {
+    const starter = page.related("about")[0]?.fields;
+    if (!starter) throw new Error(`${page.fields.path} is about no starter`);
+    const pair = (line) => {
+      const at = line.indexOf(" = ");
+      return [line.slice(0, at), line.slice(at + 3)];
+    };
+    const create = `npx graview create my-factory --template ${starter.name}`;
+    const body = page.fields.body ?? "";
+    return (
+      `    <section id="what" aria-labelledby="h-what" style="padding-top: 6px;">\n` +
+      `      <h1 id="h-what">${escape(page.fields.title)}</h1>\n` +
+      `      <p class="lede" style="margin-top: 18px;">${escape(starter.pitch ?? "")} Start from a trim starter that is small enough to read in one sitting, then take add-ons one command at a time as the project needs them.</p>\n` +
+      `      <div class="cta"><div class="cta-line"><code>${escape(create)}</code><button type="button" class="copy" data-copy="${escape(create)}">Copy</button></div>\n` +
+      `      <p class="cta-sub sm dim">Node 22 or later. The starter is one file, <a class="inl" href="${REPOSITORY}/blob/main/${starter.file}"><code>${escape(starter.file)}</code></a>, a <code>graview-template</code> that Graview Cloud reads as it stands.</p></div>\n` +
+      `    </section>\n` +
+      section("starter", "What it starts with",
+        `      <p>${(starter.kinds ?? []).length} kinds, with the acts that move each one and the rules that keep them true:</p>\n` +
+        `      <div class="tablewrap" data-scroller aria-label="The kinds the ${escape(starter.title)} starter declares"><table>\n` +
+        `        <tr><th>Kind</th><th>What it is</th></tr>\n` +
+        (starter.kinds ?? []).map((line) => { const [kind, says] = pair(line); return `        <tr><td><code>${escape(kind)}</code></td><td>${escape(says)}</td></tr>`; }).join("\n") +
+        `\n      </table></div>`) +
+      section("add-ons", "Add-ons, one command each",
+        `      <p>Each one brings its kinds, acts and rules into the declaration, and its skill into the project, only when it is taken. None of it is in the starter.</p>\n` +
+        `      <ul class="cards">\n` +
+        (starter.addOns ?? []).map((line) => { const [name, says] = pair(line); const at = says.indexOf(": "); return `        <li><a href="${REPOSITORY}/tree/main/${starter.file.replace(/[^/]+$/, "")}add-ons/${escape(name)}"><strong><code>graview add-on ${escape(name)}</code></strong><span><b>${escape(says.slice(0, at))}.</b> ${escape(says.slice(at + 2))}</span></a></li>`; }).join("\n") +
+        `\n      </ul>`) +
+      section("walk", (/^#\s+(.*)\n/.exec(body)?.[1] ?? "From nothing to a running app"), render(body.replace(/^#\s+.*\n+/, "")))
+    );
+  },
+
+  /*
    * What a version may change: `docs/stability.md`, the promise a host holds
    * a release to, as a page. Its own first heading is the page's h1.
    */
@@ -805,6 +844,7 @@ const DOCS = {
       section("map", "Where things are",
         `      <ul class="cards">\n` +
         `        <li><a href="getting-started.html"><strong>Getting started</strong><span>One command to a running product, what it writes, and the loop from there.</span></a></li>\n` +
+        `        <li><a href="software-factory.html"><strong>Software Factory</strong><span>Run a software project&rsquo;s loop in an app: a trim starter, then add-ons one command at a time.</span></a></li>\n` +
         `        <li><a href="recipes.html"><strong>Recipes</strong><span>One prompt for your agent, a different task each, and the app it made, live.</span></a></li>\n` +
         `        <li><a href="../tour.html"><strong>The tour</strong><span>Every surface Graview derives from one declaration, each beside a live frame.</span></a></li>\n` +
         `        <li><a href="concepts.html"><strong>Concepts</strong><span>The declaration, and the seven things in it.</span></a></li>\n` +
@@ -875,7 +915,7 @@ function scriptsOf(design) {
 
 /* ── for the crawlers and the models ──────────────────────────────────── */
 
-const START_HERE = ["getting-started.html", "concepts.html", "agents.html", "cli.html", "checks.html", "stability.html", "releases.html", "index.html"];
+const START_HERE = ["getting-started.html", "software-factory.html", "concepts.html", "agents.html", "cli.html", "checks.html", "stability.html", "releases.html", "index.html"];
 const docsPath = (page) => page.fields.path.slice("docs/".length);
 const twinOf = (path) => `${SITE}/docs/${path.replace(/\.html$/, ".md")}`;
 

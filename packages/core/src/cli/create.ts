@@ -7,6 +7,7 @@ import { templateViewSources } from "../scaffold/from-template.js";
 import type { GraviewTemplate } from "../document/graview-template.js";
 import { instantiateTemplate } from "../document/instantiate-template.js";
 import { ADDRESS_PART, addressPart, formatAppAddress } from "../app-address.js";
+import { namedStarter, STARTERS_DIR } from "./add-on.js";
 
 /**
  * `graview create <dir>`: a product on Graview, started.
@@ -42,8 +43,11 @@ export const CREATE_USAGE = `  graview create <dir> [--name "Field Notes"] [--ki
         --merge            write only the files that do not exist yet, and
                            name every collision without touching it
         --force            write into a directory that is not empty
-        --template <file|url>
-                           start from a template made anywhere (Graview
+        --template <name|file|url>
+                           start from a starter the CLI carries, by name
+                           (software-factory: \`graview add-on --list\`
+                           in the project then says what else it takes),
+                           or from a template made anywhere (Graview
                            Cloud's graview-template shape): the project keeps
                            its document as src/domain/app.json and the
                            template as template.json, for \`graview apply
@@ -138,7 +142,18 @@ export async function create(argv: readonly string[], io: CreateIo = defaultIo):
    * acts against that document, its examples against the schema. Only the
    * answers are left open — nobody has been asked anything yet.
    */
-  const templateFlag = flag(argv, "--template");
+  const templateAsked = flag(argv, "--template");
+  /* A starter the CLI carries, by its name, where no file or address is called that. */
+  const templateFlag =
+    templateAsked !== undefined && !/^https?:\/\//.test(templateAsked) && !existsSync(resolve(process.cwd(), templateAsked))
+      ? (namedStarter(templateAsked) ?? templateAsked)
+      : templateAsked;
+  const starter = templateAsked !== undefined && templateFlag !== templateAsked;
+  if (templateAsked && !starter && /^[a-z][a-z0-9-]*$/.test(templateAsked) && !existsSync(resolve(process.cwd(), templateAsked))) {
+    const carried = existsSync(STARTERS_DIR) ? readdirSync(STARTERS_DIR).filter((name) => namedStarter(name)).sort() : [];
+    io.stderr(`graview create: --template ${templateAsked} is neither a file nor a starter the CLI carries${carried.length > 0 ? ` (${carried.join(", ")})` : ""}\n`);
+    return 2;
+  }
   let template: GraviewTemplate | undefined;
   if (templateFlag !== undefined) {
     const read = await readTemplateFrom(templateFlag);
@@ -364,8 +379,11 @@ export async function create(argv: readonly string[], io: CreateIo = defaultIo):
       (template
         ? `Made from the template "${template.title}": its document is src/domain/app.json, and\n` +
           `\`${run} apply-template\` runs its setup into ./data as one batch that one undo takes back\n` +
-          `(answer its questions with \`${run} apply-template ${pm === "pnpm" ? "" : "-- "}--answers '{"${template.questions[0]?.id ?? "question"}": …}'\`).\n` +
+          (template.questions.length > 0
+            ? `(answer its questions with \`${run} apply-template ${pm === "pnpm" ? "" : "-- "}--answers '{"${template.questions[0]!.id}": …}'\`).\n`
+            : `(it asks nothing; \`${run} apply-template ${pm === "pnpm" ? "" : "-- "}--examples\` brings its example records too).\n`) +
           (Object.keys(templateViews).length > 0 ? `It comes with ${Object.keys(templateViews).length === 1 ? "a view" : `${Object.keys(templateViews).length} views`}, in views/: ${Object.keys(templateViews).join(", ")}.\n` : "") +
+          (starter ? `It is a starter, trim on purpose: \`npx graview add-on --list\` says what it takes when you need it, one command each.\n` : "") +
           (viewsLeft.length > 0 ? `${viewsLeft.length === 1 ? "A view it names was" : `${viewsLeft.length} views it names were`} not found beside it and ${viewsLeft.length === 1 ? "is" : "are"} left out: ${viewsLeft.map((left) => `${left.name} (${left.path})`).join(", ")}.\n` : "") +
           "\n"
         : "") +

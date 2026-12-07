@@ -260,6 +260,7 @@
   ],
   "files": [
     "dist",
+    "starters",
     "README.md"
   ],
   "sideEffects": [

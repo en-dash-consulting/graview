@@ -36,8 +36,11 @@ graview create <dir> [--name "Field Notes"] [--kind note] [--plural notes]
       --merge            write only the files that do not exist yet, and
                          name every collision without touching it
       --force            write into a directory that is not empty
-      --template <file|url>
-                         start from a template made anywhere (Graview
+      --template <name|file|url>
+                         start from a starter the CLI carries, by name
+                         (software-factory: `graview add-on --list`
+                         in the project then says what else it takes),
+                         or from a template made anywhere (Graview
                          Cloud's graview-template shape): the project keeps
                          its document as src/domain/app.json and the
                          template as template.json, for `graview apply

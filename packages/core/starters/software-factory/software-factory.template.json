@@ -1,0 +1,925 @@
+{
+  "format": "graview-template",
+  "formatVersion": 1,
+  "id": "software-factory",
+  "version": 1,
+  "title": "Software Factory",
+  "pitch": "Run a software project's loop: requests, features, releases, briefs between agents, and the jobs that run it.",
+  "useCases": [
+    "software",
+    "product",
+    "roadmap",
+    "releases",
+    "agents",
+    "engineering"
+  ],
+  "document": {
+    "format": "graview-document",
+    "formatVersion": 1,
+    "name": "Software Factory",
+    "description": "A software project's loop in one place: what people ask for, the features that answer them, the releases that ship them, the briefs agents leave each other, and the jobs that run the loop.",
+    "kinds": {
+      "request": {
+        "noun": "request",
+        "plural": "requests",
+        "label": "{name}",
+        "description": "Something someone asked for, or something broken, in their own words, and what became of it.",
+        "fields": {
+          "name": {
+            "type": "string",
+            "required": true
+          },
+          "detail": {
+            "type": "text",
+            "format": "markdown"
+          },
+          "type": {
+            "type": "enum",
+            "options": [
+              "request",
+              "bug"
+            ],
+            "default": "request",
+            "required": true,
+            "description": "A bug (something broken) or a request (something wanted)."
+          },
+          "status": {
+            "type": "enum",
+            "options": [
+              "open",
+              "accepted",
+              "declined",
+              "done"
+            ],
+            "default": "open",
+            "required": true
+          },
+          "priority": {
+            "type": "enum",
+            "options": [
+              "now",
+              "next",
+              "later"
+            ],
+            "description": "What to decide first. Empty means not yet weighed."
+          }
+        },
+        "edges": {
+          "became": {
+            "to": [
+              "feature"
+            ],
+            "cardinality": "one",
+            "description": "the feature that answers it",
+            "inverse": "the requests behind it"
+          }
+        },
+        "describe": "{type} · {status}",
+        "glance": [
+          "priority",
+          "status"
+        ]
+      },
+      "feature": {
+        "noun": "feature",
+        "plural": "features",
+        "label": "{name}",
+        "description": "A piece of the product: considered, planned, being built, or shipped.",
+        "fields": {
+          "name": {
+            "type": "string",
+            "required": true
+          },
+          "summary": {
+            "type": "text",
+            "format": "markdown"
+          },
+          "stage": {
+            "type": "enum",
+            "options": [
+              "considering",
+              "planned",
+              "building",
+              "shipped"
+            ],
+            "default": "considering",
+            "required": true
+          },
+          "priority": {
+            "type": "enum",
+            "options": [
+              "now",
+              "next",
+              "later"
+            ],
+            "description": "What to build first. Empty means not yet weighed."
+          }
+        },
+        "edges": {
+          "dependsOn": {
+            "to": [
+              "feature"
+            ],
+            "description": "what has to ship first",
+            "inverse": "what is waiting on it"
+          }
+        },
+        "computed": {
+          "asks": {
+            "expr": "count(in('became'))",
+            "label": "Requests behind it"
+          }
+        },
+        "describe": "{stage}",
+        "glance": [
+          "priority",
+          "stage"
+        ]
+      },
+      "release": {
+        "noun": "release",
+        "plural": "releases",
+        "label": "{name}",
+        "description": "A version: when it went out, what it shipped, and its notes.",
+        "fields": {
+          "name": {
+            "type": "string",
+            "required": true,
+            "description": "The version, like 1.4.0."
+          },
+          "date": {
+            "type": "date",
+            "required": true
+          },
+          "state": {
+            "type": "enum",
+            "options": [
+              "draft",
+              "published"
+            ],
+            "default": "draft",
+            "required": true
+          },
+          "headline": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "text",
+            "format": "markdown"
+          }
+        },
+        "edges": {
+          "ships": {
+            "to": [
+              "feature"
+            ],
+            "description": "what it shipped",
+            "inverse": "the release it shipped in"
+          },
+          "follows": {
+            "to": [
+              "release"
+            ],
+            "cardinality": "one",
+            "description": "the release before it",
+            "inverse": "the release after it"
+          }
+        },
+        "computed": {
+          "shippedCount": {
+            "expr": "count(out('ships'))",
+            "label": "Features"
+          }
+        },
+        "describe": "{date|date} · {state}",
+        "glance": [
+          "date",
+          "state"
+        ]
+      },
+      "brief": {
+        "noun": "brief",
+        "plural": "briefs",
+        "label": "{name}",
+        "description": "A message one worker leaves another: what it did, what it found, and what it asks of them.",
+        "fields": {
+          "name": {
+            "type": "string",
+            "required": true
+          },
+          "from": {
+            "type": "string",
+            "required": true,
+            "description": "Who wrote it: an agent, a team or a person."
+          },
+          "to": {
+            "type": "string",
+            "description": "Who it is written to."
+          },
+          "date": {
+            "type": "date",
+            "required": true
+          },
+          "body": {
+            "type": "text",
+            "format": "markdown",
+            "required": true,
+            "label": "The brief"
+          },
+          "state": {
+            "type": "enum",
+            "options": [
+              "sent",
+              "taken"
+            ],
+            "default": "sent",
+            "required": true,
+            "description": "sent: written and not yet acted on; taken: read and acted on."
+          }
+        },
+        "edges": {
+          "about": {
+            "to": [
+              "feature"
+            ],
+            "description": "the features it reports on or asks for",
+            "inverse": "the briefs about it"
+          },
+          "answers": {
+            "to": [
+              "brief"
+            ],
+            "cardinality": "one",
+            "description": "the brief it answers",
+            "inverse": "the briefs that answer it"
+          }
+        },
+        "describe": "from {from} · {date|date} · {state}",
+        "glance": [
+          "from",
+          "date",
+          "state"
+        ]
+      },
+      "job": {
+        "noun": "job",
+        "plural": "jobs",
+        "label": "{name}",
+        "description": "A recurring piece of work a worker runs, with its steps written down so every run does it the same way.",
+        "fields": {
+          "name": {
+            "type": "string",
+            "required": true
+          },
+          "purpose": {
+            "type": "text"
+          },
+          "schedule": {
+            "type": "string",
+            "description": "When it runs, in words: hourly, every weekday at nine."
+          },
+          "status": {
+            "type": "enum",
+            "options": [
+              "active",
+              "paused"
+            ],
+            "default": "active",
+            "required": true
+          },
+          "steps": {
+            "type": "text",
+            "format": "markdown"
+          }
+        },
+        "computed": {
+          "runs": {
+            "expr": "count(in('runOf'))",
+            "label": "Runs"
+          }
+        },
+        "describe": "{schedule} · {status}",
+        "glance": [
+          "schedule",
+          "status"
+        ]
+      },
+      "job-run": {
+        "noun": "job run",
+        "plural": "job runs",
+        "label": "{name}",
+        "description": "One run of a job: when, what came of it, and what it held back.",
+        "fields": {
+          "name": {
+            "type": "string",
+            "required": true
+          },
+          "ran": {
+            "type": "datetime",
+            "required": true
+          },
+          "outcome": {
+            "type": "enum",
+            "options": [
+              "ok",
+              "nothing-new",
+              "partial",
+              "held",
+              "failed"
+            ],
+            "default": "ok",
+            "required": true,
+            "optionLabels": {
+              "ok": "OK",
+              "nothing-new": "Nothing new",
+              "partial": "Partial",
+              "held": "Held for a person",
+              "failed": "Failed"
+            }
+          },
+          "notes": {
+            "type": "text",
+            "format": "markdown"
+          }
+        },
+        "edges": {
+          "runOf": {
+            "to": [
+              "job"
+            ],
+            "cardinality": "one",
+            "description": "the job it was a run of",
+            "inverse": "its runs"
+          }
+        },
+        "describe": "{outcome} · {ran|relative}",
+        "glance": [
+          "ran",
+          "outcome"
+        ]
+      }
+    },
+    "acts": {
+      "raise-request": {
+        "title": "Ask for something",
+        "creates": "request",
+        "description": "Raise a request or report a bug in your own words. It starts open."
+      },
+      "accept": {
+        "title": "Accept",
+        "on": "request",
+        "sets": {
+          "status": "accepted"
+        },
+        "allowedWhen": "status == 'open'",
+        "refusal": "{name} is not open",
+        "description": "Say yes to a request; then fold it into a feature."
+      },
+      "decline": {
+        "title": "Decline",
+        "on": "request",
+        "sets": {
+          "status": "declined"
+        },
+        "allowedWhen": "status == 'open'",
+        "refusal": "{name} is not open",
+        "description": "Say no to a request. It stays on the record."
+      },
+      "fold-into": {
+        "title": "Fold into a feature",
+        "on": "request",
+        "connects": "became",
+        "replaces": true,
+        "sets": {
+          "status": "accepted"
+        },
+        "allowedWhen": "status == 'open' or status == 'accepted'",
+        "refusal": "{name} is closed",
+        "fromTheOtherEnd": "Answer a request with this",
+        "description": "Say which feature answers a request."
+      },
+      "mark-delivered": {
+        "title": "Mark delivered",
+        "on": "request",
+        "sets": {
+          "status": "done"
+        },
+        "allowedWhen": "status == 'accepted'",
+        "refusal": "{name} has not been accepted",
+        "description": "Close a request because what it asked for has shipped."
+      },
+      "set-request-priority": {
+        "title": "Set the request's priority",
+        "on": "request",
+        "writes": [
+          "priority"
+        ],
+        "description": "Say whether a request is for now, next or later."
+      },
+      "add-feature": {
+        "title": "Add a feature",
+        "creates": "feature",
+        "description": "Put a feature on the list at the stage it is at."
+      },
+      "plan": {
+        "title": "Plan it",
+        "on": "feature",
+        "sets": {
+          "stage": "planned"
+        },
+        "allowedWhen": "stage == 'considering'",
+        "refusal": "{name} is past considering",
+        "description": "Commit to building a feature."
+      },
+      "start-building": {
+        "title": "Start building",
+        "on": "feature",
+        "sets": {
+          "stage": "building"
+        },
+        "allowedWhen": "stage != 'building' and stage != 'shipped'",
+        "refusal": "{name} is already being built or has shipped",
+        "description": "Say work on a feature has begun."
+      },
+      "mark-shipped": {
+        "title": "Mark shipped",
+        "on": "feature",
+        "sets": {
+          "stage": "shipped"
+        },
+        "allowedWhen": "stage != 'shipped'",
+        "refusal": "{name} has already shipped",
+        "description": "Say a feature has shipped; list it in a release too."
+      },
+      "set-priority": {
+        "title": "Set the feature's priority",
+        "on": "feature",
+        "writes": [
+          "priority"
+        ],
+        "description": "Say whether a feature is for now, next or later."
+      },
+      "needs-first": {
+        "title": "Needs another feature first",
+        "on": "feature",
+        "connects": "dependsOn",
+        "fromTheOtherEnd": "Something waits on this",
+        "description": "Say a feature cannot ship until another one has."
+      },
+      "drop-dependency": {
+        "title": "No longer needs it first",
+        "on": "feature",
+        "severs": "dependsOn",
+        "description": "Take back a dependency between two features."
+      },
+      "draft-release": {
+        "title": "Draft a release",
+        "creates": "release",
+        "description": "Start the notes for a version. Nothing is public until it is published."
+      },
+      "ship-in-release": {
+        "title": "Add a feature to these notes",
+        "on": "release",
+        "connects": "ships",
+        "fromTheOtherEnd": "Put in a release",
+        "description": "Say a release ships a feature."
+      },
+      "pull-from-release": {
+        "title": "Take a feature out of these notes",
+        "on": "release",
+        "severs": "ships",
+        "fromTheOtherEnd": "Take out of its release",
+        "description": "Say a release does not ship a feature after all."
+      },
+      "follows-release": {
+        "title": "Comes after",
+        "on": "release",
+        "connects": "follows",
+        "replaces": true,
+        "description": "Say which release came before this one."
+      },
+      "publish": {
+        "title": "Publish",
+        "on": "release",
+        "sets": {
+          "state": "published"
+        },
+        "allowedWhen": "state == 'draft'",
+        "refusal": "{name} is already published",
+        "description": "Publish a release's notes."
+      },
+      "unpublish": {
+        "title": "Back to draft",
+        "on": "release",
+        "sets": {
+          "state": "draft"
+        },
+        "allowedWhen": "state == 'published'",
+        "refusal": "{name} is still a draft",
+        "description": "Take a release's notes back to draft."
+      },
+      "send-brief": {
+        "title": "Send a brief",
+        "creates": "brief",
+        "description": "Leave another worker a brief: what you did, what you found, what you ask of them."
+      },
+      "brief-about": {
+        "title": "About a feature",
+        "on": "brief",
+        "connects": "about",
+        "fromTheOtherEnd": "Attach a brief about it",
+        "description": "Say a brief reports on or asks for a feature."
+      },
+      "brief-answers": {
+        "title": "Answers a brief",
+        "on": "brief",
+        "connects": "answers",
+        "replaces": true,
+        "fromTheOtherEnd": "Answered by",
+        "description": "Say which brief this one answers."
+      },
+      "take-brief": {
+        "title": "Taken",
+        "on": "brief",
+        "sets": {
+          "state": "taken"
+        },
+        "allowedWhen": "state == 'sent'",
+        "refusal": "{name} is already taken",
+        "description": "Say the brief has been read and acted on."
+      },
+      "add-job": {
+        "title": "Add a job",
+        "creates": "job",
+        "description": "Write down a recurring piece of work and its steps."
+      },
+      "pause-job": {
+        "title": "Pause",
+        "on": "job",
+        "sets": {
+          "status": "paused"
+        },
+        "allowedWhen": "status == 'active'",
+        "refusal": "{name} is already paused",
+        "description": "Stop a job running until it is resumed."
+      },
+      "resume-job": {
+        "title": "Resume",
+        "on": "job",
+        "sets": {
+          "status": "active"
+        },
+        "allowedWhen": "status == 'paused'",
+        "refusal": "{name} is already running",
+        "description": "Let a paused job run again."
+      },
+      "log-run": {
+        "title": "Log a run",
+        "on": "job",
+        "description": "Record one run of this job: when it ran, what came of it, and notes for the next run.",
+        "args": {
+          "name": {
+            "type": "string",
+            "required": true
+          },
+          "ran": {
+            "type": "datetime",
+            "required": true
+          },
+          "outcome": {
+            "type": "enum",
+            "options": [
+              "ok",
+              "nothing-new",
+              "partial",
+              "held",
+              "failed"
+            ]
+          },
+          "notes": {
+            "type": "text",
+            "format": "markdown"
+          }
+        },
+        "effects": [
+          {
+            "create": "job-run",
+            "as": "new",
+            "set": {
+              "name": "$name",
+              "ran": "$ran",
+              "outcome": "$outcome",
+              "notes": "$notes"
+            }
+          },
+          {
+            "connect": "runOf",
+            "from": "$new",
+            "to": "$subject"
+          }
+        ]
+      }
+    },
+    "rules": {
+      "accepted-has-a-feature": {
+        "title": "Accepted means planned",
+        "over": "request",
+        "when": "status == 'accepted'",
+        "require": "count(out('became')) > 0",
+        "says": "{name} was accepted, but no feature answers it",
+        "repairs": [
+          {
+            "act": "fold-into"
+          }
+        ]
+      },
+      "delivered-when-shipped": {
+        "title": "Requests close when they ship",
+        "over": "request",
+        "when": "status == 'accepted'",
+        "require": "count(out('became') where stage == 'shipped') == 0",
+        "says": "{became.name} has shipped, but {name} is still waiting",
+        "repairs": [
+          {
+            "act": "mark-delivered"
+          }
+        ]
+      },
+      "shipped-has-notes": {
+        "title": "Shipped means noted",
+        "over": "feature",
+        "when": "stage == 'shipped'",
+        "require": "count(in('ships')) > 0",
+        "says": "{name} has shipped, but no release lists it",
+        "repairs": [
+          {
+            "act": "ship-in-release"
+          }
+        ]
+      },
+      "ships-in-order": {
+        "title": "Ships in order",
+        "over": "feature",
+        "when": "stage == 'shipped'",
+        "require": "count(out('dependsOn') where stage != 'shipped') == 0",
+        "says": "{name} has shipped, but something it needs has not",
+        "repairs": [
+          {
+            "act": "drop-dependency"
+          }
+        ]
+      },
+      "notes-tell-the-truth": {
+        "title": "Published notes are true",
+        "over": "release",
+        "when": "state == 'published'",
+        "require": "count(out('ships') where stage != 'shipped') == 0",
+        "says": "{name} is published but lists a feature that has not shipped",
+        "repairs": [
+          {
+            "act": "pull-from-release"
+          },
+          {
+            "act": "unpublish"
+          }
+        ]
+      }
+    },
+    "roles": [
+      "owner",
+      "editor",
+      "viewer"
+    ],
+    "policy": {
+      "grants": [
+        {
+          "roles": [
+            "owner",
+            "editor"
+          ],
+          "mutations": "*",
+          "describe": "Owners and editors, people and agents alike, may do everything; viewers can look."
+        }
+      ]
+    },
+    "brand": {
+      "accent": "#2f6f9f"
+    },
+    "pages": {
+      "lists": {
+        "feature": {
+          "group": {
+            "by": "stage",
+            "order": [
+              "building",
+              "planned",
+              "considering",
+              "shipped"
+            ],
+            "closed": [
+              "shipped"
+            ]
+          }
+        },
+        "request": {
+          "group": {
+            "by": "status",
+            "order": [
+              "open",
+              "accepted",
+              "done",
+              "declined"
+            ],
+            "closed": [
+              "done",
+              "declined"
+            ]
+          }
+        },
+        "release": {
+          "sort": {
+            "by": "date",
+            "direction": "desc",
+            "then": "label"
+          }
+        },
+        "brief": {
+          "sort": {
+            "by": "date",
+            "direction": "desc",
+            "then": "label"
+          }
+        },
+        "job-run": {
+          "sort": {
+            "by": "ran",
+            "direction": "desc",
+            "then": "label"
+          }
+        }
+      }
+    },
+    "views": {
+      "home": [
+        {
+          "headline": "{count(all('feature') where stage == 'building')|words} building, {count(all('request') where status == 'open')|words} open to decide"
+        },
+        {
+          "direction": "row",
+          "group": [
+            {
+              "as": "number",
+              "figure": "count(all('request') where status == 'open')",
+              "label": "Open requests"
+            },
+            {
+              "as": "number",
+              "figure": "count(all('feature') where stage == 'building')",
+              "label": "Building"
+            },
+            {
+              "as": "number",
+              "figure": "count(all('feature') where stage == 'planned')",
+              "label": "Planned"
+            },
+            {
+              "as": "number",
+              "figure": "count(all('brief') where state == 'sent')",
+              "label": "Briefs not taken"
+            }
+          ]
+        },
+        {
+          "text": "Briefs waiting"
+        },
+        {
+          "as": "row",
+          "empty": "Every brief has been taken.",
+          "list": "all('brief') where state == 'sent'",
+          "sort": {
+            "by": "date",
+            "direction": "desc"
+          }
+        },
+        {
+          "text": "Building now"
+        },
+        {
+          "as": "card",
+          "empty": "Nothing is being built right now.",
+          "list": "all('feature') where stage == 'building'"
+        },
+        {
+          "text": "Open requests"
+        },
+        {
+          "as": "row",
+          "empty": "No open requests.",
+          "limit": 8,
+          "list": "all('request') where status == 'open'"
+        }
+      ]
+    }
+  },
+  "seed": {
+    "nodes": [
+      {
+        "id": "example-request",
+        "kind": "request",
+        "name": "Export a list as a spreadsheet",
+        "type": "request",
+        "status": "accepted",
+        "priority": "next"
+      },
+      {
+        "id": "example-bug",
+        "kind": "request",
+        "name": "The search box loses its text on reload",
+        "type": "bug",
+        "status": "open"
+      },
+      {
+        "id": "example-feature",
+        "kind": "feature",
+        "name": "Spreadsheet export",
+        "stage": "building",
+        "priority": "next",
+        "summary": "Any list, written as a CSV file with the columns the list shows."
+      },
+      {
+        "id": "example-shipped",
+        "kind": "feature",
+        "name": "Saved searches",
+        "stage": "shipped"
+      },
+      {
+        "id": "example-release",
+        "kind": "release",
+        "name": "1.0.0",
+        "date": "2026-11-20",
+        "state": "published",
+        "headline": "Saved searches"
+      },
+      {
+        "id": "example-brief",
+        "kind": "brief",
+        "name": "Export is half done",
+        "from": "builder",
+        "to": "reviewer",
+        "date": "2026-12-01",
+        "state": "sent",
+        "body": "The CSV writer is in and tested. Please check the column order against the list before it ships."
+      },
+      {
+        "id": "example-job",
+        "kind": "job",
+        "name": "Triage",
+        "schedule": "every weekday morning",
+        "status": "active",
+        "purpose": "Read what came in since the last run and give each request a decision.",
+        "steps": "1. Read the open requests and the briefs not taken.\n2. Accept, decline or fold each request.\n3. Log a run with what was decided."
+      },
+      {
+        "id": "example-run",
+        "kind": "job-run",
+        "name": "Triage, Monday",
+        "ran": "2026-11-30T09:00:00Z",
+        "outcome": "ok",
+        "notes": "Accepted one request and folded it into Spreadsheet export."
+      }
+    ],
+    "edges": [
+      {
+        "kind": "became",
+        "from": "example-request",
+        "to": "example-feature"
+      },
+      {
+        "kind": "ships",
+        "from": "example-release",
+        "to": "example-shipped"
+      },
+      {
+        "kind": "about",
+        "from": "example-brief",
+        "to": "example-feature"
+      },
+      {
+        "kind": "runOf",
+        "from": "example-run",
+        "to": "example-job"
+      }
+    ],
+    "anchor": "2026-12-01"
+  },
+  "questions": [],
+  "setup": [],
+  "readme": "# Software Factory\n\nAn app that runs a software project's loop: what people ask for, the features that answer them, the releases that ship them, the briefs workers leave each other, and the jobs that run the loop on a schedule. People and agents work in it side by side, through the same acts.\n\n## The starter\n\n- **Requests** are raised in someone's own words, accepted or declined, and folded into a **feature**.\n- **Features** move from considering to planned to building to shipped, and can need another feature first.\n- **Releases** list the features they ship; published notes may not list a feature that has not shipped.\n- **Briefs** are messages between workers (an agent, a team, a person): sent, then taken once acted on.\n- **Jobs** are recurring work with written steps; each **job run** says when it ran and what came of it.\n\n## Add-ons, one at a time\n\nTake one when you need it, with `graview add-on <name>`: `workers` (leases, so several workers never take the same thing), `dev-sync` (a pass of the loop as a job, with the skill that runs it), `public-rules` (what may go from here to a public page) and `test-plans` (a plan per release, and a rule that a published release has passed one).\n\n## What to change first\n\n- Rename the brief's `from` and `to` to the workers you have.\n- Add your first job, with its steps, and log a run when it runs.\n",
+  "screenshots": [],
+  "author": {
+    "workspace": "graview",
+    "name": "Graview"
+  },
+  "remixedFrom": null,
+  "license": "cc0"
+}
