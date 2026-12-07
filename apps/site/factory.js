@@ -1,29 +1,35 @@
 /*
- * THE SOFTWARE FACTORY, RUNNING, ON THE LANDING PAGE.
+ * THE SOFTWARE FACTORY'S FLOOR, RUNNING, ON THE LANDING PAGE.
  *
- * The entry `scripts/site-factory.mjs` builds into `docs/site/factory.js`:
- * the offline embed (`@graview/embed/offline`: every face a reader sees, no
- * studio, no model) and the Software Factory starter as it stands in
- * `packages/core/starters/software-factory/`, compiled when the site is
- * built and read back here with `appFrom`, so the page carries no compiler.
- * Its records are the starter's own examples. The page fetches this script
- * only when the section nears the screen, and calls `mount` on its element.
+ * The entry `scripts/site-factory.mjs` builds into `docs/site/factory.js`.
+ * It carries the Software Factory starter as it stands in
+ * `packages/core/starters/software-factory/`: the app compiled when the site
+ * is built (read back here with `appFrom`, so no compiler rides along), its
+ * example records, and its home view, `views/software-factory/floor.js`,
+ * the worker view a project made with `graview create --template
+ * software-factory` opens on.
  *
- * Nothing it does leaves the page: the store is in memory, started from the
- * seed, and a reload starts it again.
+ * The page draws that view itself rather than mounting the whole embed: the
+ * records sit in a real store, the props the view is handed are made by the
+ * host's own `workerViewProps`, and the view's script runs against a small
+ * `graview` global that does what the worker host's does for a view that
+ * only draws and links (style, onProps, render, html, part, on). So the
+ * picture is the starter's own view over the starter's own records, at a
+ * fraction of the embed's weight.
+ *
+ * It is live: a replay presses the starter's real acts on a slow timer (a
+ * request comes in and is accepted, a crate moves on, a release ships and
+ * its truck leaves, a brief is left), each said in one line, and starts
+ * again from the examples when it is done. Nothing leaves the page.
  */
+import { Store } from "@graview/core";
 import { appFrom } from "@graview/core/compiled";
-import { mount as mountOffline } from "@graview/embed/offline";
+import { workerViewProps } from "@graview/guest/host/manifest";
 import starter from "graview-site:factory";
 
 const DAY = 86_400_000;
 
-/*
- * The examples' dates moved by the days between the starter's anchor and
- * today, as `graview create` moves them (shiftSeed, in core's template
- * reader, which this page does not carry): a release "last month" stays
- * last month whenever the page is read.
- */
+/* The examples' dates moved by the days since the starter's anchor, as `graview create` moves them. */
 function shifted(seed, document, today = new Date().toISOString().slice(0, 10)) {
   const days = seed.anchor ? Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${seed.anchor}T00:00:00Z`)) / DAY) : 0;
   if (!days) return { nodes: seed.nodes, edges: seed.edges };
@@ -39,31 +45,173 @@ function shifted(seed, document, today = new Date().toISOString().slice(0, 10)) 
     for (const [name, spec] of Object.entries(document.kinds[node.kind]?.fields ?? {})) {
       if (!(name in out)) continue;
       if (spec.type === "date" || spec.type === "datetime") out[name] = move(out[name], spec.type);
-      else if (spec.type === "list" && spec.of === "date" && Array.isArray(out[name])) out[name] = out[name].map((value) => move(value, "date"));
     }
     return out;
   });
   return { nodes, edges: seed.edges };
 }
 
-function mount(element) {
+/* ---- the `graview` global a view is written against, for a view that draws and links ---- */
+
+const MARKUP = Symbol("markup");
+const escape = (value) => String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+const piece = (value) => (value === null || value === undefined || value === false ? "" : Array.isArray(value) ? value.map(piece).join("") : value && value[MARKUP] !== undefined ? value[MARKUP] : escape(value));
+function html(strings, ...values) {
+  let out = strings[0];
+  values.forEach((value, at) => (out += piece(value) + strings[at + 1]));
+  return { [MARKUP]: out };
+}
+
+/* Keep what can be kept, by element and by `data-key`, as the worker host does: a belt mid-turn keeps turning across a push. */
+function morph(from, to) {
+  if (from.nodeType !== to.nodeType || from.nodeName !== to.nodeName) {
+    from.replaceWith(to.cloneNode(true));
+    return;
+  }
+  if (from.nodeType === 3) {
+    if (from.nodeValue !== to.nodeValue) from.nodeValue = to.nodeValue;
+    return;
+  }
+  if (from.nodeType !== 1) return;
+  for (const { name } of [...from.attributes]) if (!to.hasAttribute(name) && name !== "tabindex") from.removeAttribute(name);
+  for (const { name, value } of [...to.attributes]) if (from.getAttribute(name) !== value) from.setAttribute(name, value);
+  children(from, to);
+}
+function children(from, to) {
+  const keyOf = (node) => (node.nodeType === 1 ? node.getAttribute("data-key") : null);
+  const keyed = new Map();
+  for (const child of [...from.childNodes]) if (keyOf(child)) keyed.set(keyOf(child), child);
+  const wanted = [...to.childNodes];
+  let at = 0;
+  for (const next of wanted) {
+    const key = keyOf(next);
+    let have = key ? keyed.get(key) : from.childNodes[at];
+    if (key && have) keyed.delete(key);
+    if (have && key === null && keyOf(have) !== null) have = undefined;
+    if (!have) {
+      from.insertBefore(next.cloneNode(true), from.childNodes[at] ?? null);
+    } else {
+      if (from.childNodes[at] !== have) from.insertBefore(have, from.childNodes[at] ?? null);
+      morph(have, next);
+    }
+    at += 1;
+  }
+  while (from.childNodes.length > wanted.length) from.lastChild.remove();
+}
+
+function viewHost(shadow, onRecord) {
+  const sheet = document.createElement("style");
+  const root = document.createElement("div");
+  shadow.append(sheet, root);
+  let listener;
+  const api = {
+    props: undefined,
+    style(css) { sheet.textContent += `\n${css}`; },
+    onProps(fn) { listener = fn; if (api.props) fn(api.props); },
+    html,
+    part(_name, draw) { try { return draw(); } catch { return ""; } },
+    render(markup) {
+      const made = document.createElement("template");
+      made.innerHTML = typeof markup === "string" ? escape(markup) : piece(markup);
+      const holder = document.createElement("div");
+      holder.append(made.content);
+      children(root, holder);
+      for (const link of root.querySelectorAll("a[data-record]:not([tabindex])")) link.setAttribute("tabindex", "0");
+    },
+    // This floor only draws and links: no listener, act or navigation of its own reaches the page.
+    on() {},
+    act() { return Promise.resolve({ ok: false, reason: "refused", message: "This page only shows the floor." }); },
+    navigate(to) { if (typeof to === "string") onRecord(to); },
+    get today() { return new Date().toISOString().slice(0, 10); },
+  };
+  /* A record's link goes where the page says: a click, a tap or Enter on it. */
+  const go = (event) => {
+    if (event.type === "keydown" && event.key !== "Enter") return;
+    const hit = event.composedPath().find((el) => el instanceof Element && el.hasAttribute("data-record"));
+    if (!hit) return;
+    event.preventDefault();
+    onRecord(hit.getAttribute("data-record"), hit);
+  };
+  root.addEventListener("click", go);
+  root.addEventListener("keydown", go);
+  return { push(props) { api.props = props; listener?.(props); }, api };
+}
+
+/* ---- the floor, its records, and the replay ---- */
+
+const SCRIPT = [
+  { act: "raise-request", args: () => ({ name: "Undo for a deleted note", type: "request" }), made: "ask" },
+  { act: "accept", args: (s) => ({ id: s.ask }) },
+  { act: "fold-into", args: (s) => ({ id: s.ask, to: "feature-calendar" }) },
+  { act: "plan", args: () => ({ id: "feature-calendar" }) },
+  { act: "start-building", args: () => ({ id: "feature-two-step" }) },
+  { act: "mark-shipped", args: () => ({ id: "example-feature" }) },
+  { act: "publish", args: () => ({ id: "release-0-5" }) },
+  { act: "draft-release", args: (_s, today) => ({ name: "0.6.0", date: today, headline: "Shared folders" }), made: "next" },
+  { act: "ship-in-release", args: (s) => ({ id: s.next, to: "feature-shared-folders" }) },
+  { act: "send-brief", args: (_s, today) => ({ name: "0.5.0 is out", from: "builder", to: "planner", date: today, body: "Published with spreadsheet export in it." }), made: "brief" },
+  { act: "log-run", args: () => ({ id: "example-job", name: "Triage, this morning", ran: new Date().toISOString(), outcome: "ok" }) },
+];
+
+function mount(host, options = {}) {
   const built = appFrom(starter.compiled);
   if (!built.ok) throw new Error(`The Software Factory starter does not build: ${built.findings.map((finding) => finding.message).join("; ")}`);
-  return mountOffline(element, {
-    app: built.app,
-    seed: shifted(starter.seed, built.document),
-    // At the app's home, as the site's other frames open.
-    path: "/",
-    // A reader may press any act: it changes only this page's copy, and a reload starts it again.
-    principal: { kind: "human", id: "reader", roles: ["editor"] },
-    label: built.app.name,
-    // The section's own heading is an h2; the app's name is said under it.
-    heading: 3,
-    scheme: "light",
-    // The page serves its own faces; the starter's brand names none.
-    fonts: false,
-    height: "100%",
-  });
+  const app = built.app;
+  const principal = { kind: "human", id: "reader", roles: ["owner"] };
+  const agent = { kind: "agent", id: "builder", roles: ["owner"] };
+  const fresh = () => new Store({ schema: app.schema, mutations: app.mutations ?? [], invariants: app.invariants ?? [], ...(app.policy ? { policy: app.policy } : {}), snapshot: shifted(starter.seed, built.document) });
+  let store = fresh();
+
+  const shadow = host.attachShadow({ mode: "open" });
+  const tokens = document.createElement("style");
+  tokens.textContent = `:host{display:block;color-scheme:light;${starter.tokens}}`;
+  shadow.append(tokens);
+  let shown;
+  const view = viewHost(shadow, (id, at) => options.onRecord?.(shown?.nodes.find((node) => node.id === id), at));
+  new Function("graview", starter.view)(view.api);
+  const draw = () => {
+    shown = workerViewProps(store, principal, { manifest: starter.manifest });
+    view.push(shown);
+  };
+  draw();
+
+  let step = 0;
+  let made = {};
+  let timer;
+  const say = (words) => options.onSay?.(words);
+  const today = () => new Date().toISOString().slice(0, 10);
+  const titleOf = (act) => store.mutation(act).title ?? act;
+  const next = () => {
+    if (step >= SCRIPT.length) {
+      store = fresh();
+      step = 0;
+      made = {};
+      draw();
+      say("Back to the starter's examples, and round again.");
+      return;
+    }
+    const one = SCRIPT[step];
+    step += 1;
+    const call = { name: one.act, args: one.args(made, today()) };
+    const before = new Set(store.graph.allNodes().map((node) => node.id));
+    try {
+      store.apply(call, { author: agent });
+    } catch (error) {
+      // A step the records no longer allow is said as refused, never faked.
+      say(`${titleOf(one.act)}: ${error instanceof Error ? error.message : "refused"}`);
+      return;
+    }
+    const created = store.graph.allNodes().find((node) => !before.has(node.id));
+    if (one.made && created) made[one.made] = created.id;
+    draw();
+    const subject = shown.nodes.find((node) => node.id === (created?.id ?? call.args.id));
+    say(subject ? `${titleOf(one.act)} · ${subject.label}` : titleOf(one.act));
+  };
+  return {
+    play() { if (timer === undefined) timer = setInterval(next, options.every ?? 3200); },
+    pause() { clearInterval(timer); timer = undefined; },
+    step: next,
+  };
 }
 
 window.graviewFactory = { mount, starter: starter.stamp };

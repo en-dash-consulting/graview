@@ -194,20 +194,22 @@ describe("what the pages promise each other", () => {
     expect(section).toContain("data-factory-live");
     expect(section).toContain('data-copy="npx graview create my-factory --template software-factory"');
     expect(section).toContain('href="docs/software-factory.html"');
-    // One filled button in sight: the copy. Everything else in the section is a link in the page's ink.
-    expect(section.match(/<button\b/g)).toHaveLength(1);
+    // One filled button in sight: the copy. The rest of the section's controls are words in the page's ink.
+    expect(section.match(/class="copy"/g)).toHaveLength(1);
+    expect(section).toContain('id="factory-hold"');
     // Not on the first load: the page asks for the bundle by name when the section comes near.
     expect(landing).not.toMatch(/<script[^>]+factory\.js/);
     expect(landing).toContain('"factory.js"');
   });
 
-  it("builds the landing page's factory from the starter as it stands, in the format this build reads", async () => {
+  it("builds the landing page's floor from the starter and its home view as they stand, in the format this build reads", async () => {
     const { COMPILED_FORMAT } = await import("@graview/core/compiled");
     const { createHash } = await import("node:crypto");
     const text = readFileSync(resolve(repoRoot, "packages/core/starters/software-factory/software-factory.template.json"), "utf8");
+    const view = readFileSync(resolve(repoRoot, "packages/core/starters/software-factory/views/software-factory/floor.js"), "utf8");
     const first = read("factory.js").split("\n", 1)[0] ?? "";
-    // A starter changed, or the compiled format moved on: run `pnpm build && pnpm site:factory`.
-    expect(first).toContain(`template=${createHash("sha256").update(text).digest("hex").slice(0, 16)} `);
+    // The starter or its floor changed, or the compiled format moved on: run `pnpm site:factory`.
+    expect(first).toContain(`template=${createHash("sha256").update(text).update("\0").update(view).digest("hex").slice(0, 16)} `);
     expect(first).toContain(`format=${COMPILED_FORMAT} `);
   });
 

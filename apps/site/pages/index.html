@@ -1222,33 +1222,45 @@ html.home:root {
 .qa-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 30px 56px; }
 .home .site-foot { position: relative; z-index: 4; background: var(--night); }
 
-/* The factory, running: words on the left, the starter live on the right; one column on a phone. */
-/* Above the questions and the footer that follow it, so a menu the live app opens is never painted under them. */
-.home .factory { position: relative; z-index: 5; background: var(--night); padding: clamp(56px, 9vw, 110px) max(clamp(16px, 3.6vw, 44px), env(safe-area-inset-right)) 0 max(clamp(16px, 3.6vw, 44px), env(safe-area-inset-left)); }
-.factory-in { max-width: 1120px; display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); gap: 40px 56px; align-items: start; }
-.factory-words { display: flex; flex-direction: column; gap: 20px; }
+/*
+ * The factory floor: the heading and a sentence on the night, then the
+ * starter's own home view full-bleed on a light band, as wide as the story
+ * above it, then the command and the two links. One filled button: the Copy.
+ */
+.home .factory { position: relative; z-index: 5; background: var(--night); padding: clamp(56px, 9vw, 110px) 0 0; }
+.factory-words, .factory-foot { padding: 0 max(clamp(16px, 3.6vw, 44px), env(safe-area-inset-right)) 0 max(clamp(16px, 3.6vw, 44px), env(safe-area-inset-left)); }
+.factory-words { max-width: 1120px; display: grid; gap: 16px; }
 .home .factory-words h2 { margin: 0; color: #FFFFFF; font-size: clamp(26px, 3vw, 38px); }
-/* The words' own rules reach only the words: the live app inside the section keeps its own theme. */
-.factory-words p, .beats { margin: 0; color: var(--ink-2); }
-.beats { list-style: none; padding: 0; display: grid; gap: 14px; }
-.beats strong { color: #FFFFFF; }
-.beats code { font-family: var(--mono); font-size: .88em; color: #FFFFFF; }
-/* The command breaks, where it must, between its two halves, never inside a flag. */
+.factory-words p { margin: 0; max-width: 62ch; color: var(--ink-2); }
+.factory-band {
+  margin-top: clamp(28px, 4vw, 44px); background: var(--paper-light); color: var(--ink-light);
+  /* The site's own tokens are the light ones inside the band, for the card and the line under the floor. */
+  color-scheme: light; --ink: #18213A; --ink-2: #343D55; --ink-3: #586174; --pine: #001769; --head: #001769; --focus: #001769; --rule: #DCDCD2;
+}
+.factory-live { position: relative; min-height: clamp(380px, 46vw, 680px); padding: clamp(8px, 2vw, 24px) max(clamp(8px, 2vw, 32px), env(safe-area-inset-right)) 0 max(clamp(8px, 2vw, 32px), env(safe-area-inset-left)); }
+.factory-wait { margin: 0; position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; font-size: 15px; color: var(--ink-light); }
+.factory-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; min-height: 52px; padding: 4px max(clamp(16px, 3.6vw, 44px), env(safe-area-inset-right)) 14px max(clamp(16px, 3.6vw, 44px), env(safe-area-inset-left)); font-size: 15px; }
+.factory-said { margin: 0; flex: 1 1 260px; color: var(--ink-light); min-height: 1.5em; }
+.factory-hold { font: inherit; font-size: 14px; font-weight: 600; min-height: 36px; padding: 0 2px; border: 0; background: transparent; color: var(--ink-light); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.factory-card {
+  position: absolute; z-index: 2; right: max(12px, env(safe-area-inset-right)); top: 12px; width: min(320px, calc(100% - 24px));
+  padding: 16px 18px 18px; border-radius: 12px; background: #FFFFFF; color: var(--ink-light); font-size: 14.5px; line-height: 1.5;
+  box-shadow: 0 0 0 1px rgba(0, 23, 105, .1), 0 24px 48px -24px rgba(0, 10, 60, .35);
+}
+.factory-card[hidden] { display: none; }
+.factory-card p { margin: 0 36px 4px 0; font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); }
+.factory-card h3 { margin: 0 36px 10px 0; font-family: var(--serif); font-size: 19px; line-height: 1.25; color: var(--ink-light); }
+.factory-card h3:focus { outline: none; }
+.factory-card h3:focus-visible { outline: 3px solid var(--navy); outline-offset: 3px; }
+.factory-card dl { display: grid; gap: 3px; margin: 0; }
+.factory-card dl div { display: flex; gap: 10px; }
+.factory-card dt { min-width: 86px; color: var(--ink-3); }
+.factory-card dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.factory-card button { position: absolute; top: 8px; right: 8px; width: 36px; height: 36px; border: 0; border-radius: 8px; background: transparent; color: var(--ink-light); font-size: 22px; line-height: 1; cursor: pointer; }
+.factory-foot { max-width: 1120px; display: grid; gap: 16px; padding-top: clamp(28px, 4vw, 40px); }
+.factory-foot .cta-line { max-width: 640px; }
 .factory .cta-line code span { white-space: nowrap; }
-.factory-words .links { display: flex; flex-wrap: wrap; gap: 4px 22px; font-size: 15px; font-weight: 600; line-height: 1.4; }
-/* The starter draws in its light scheme on the night page, so the site's own tokens, which the page's
-   few element rules (strong, a) read, are the light ones again inside it. */
-.factory-live {
-  color-scheme: light;
-  --paper: #F7F7F2; --panel: #FFFFFF; --sunk: #EFEFE8; --ink: #18213A; --ink-2: #343D55; --ink-3: #586174;
-  --rule: #DCDCD2; --rule-2: #E8E8E0; --pine: #001769; --pine-2: #22338A; --pine-wash: #E9ECF6;
-  --amber: #8A5A12; --amber-wash: #F4EBDC; --head: #001769; --focus: #001769;
-}
-.factory-live { position: relative; height: clamp(540px, 78vh, 720px); border-radius: 12px; overflow: hidden; background: var(--paper-light); color: var(--ink-light); }
-.factory-wait { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; font-size: 15px; color: var(--ink-light) !important; }
-@media (max-width: 900px) {
-  .factory-in { grid-template-columns: minmax(0, 1fr); }
-}
+.factory-foot .links { display: flex; flex-wrap: wrap; gap: 4px 22px; margin: 0; font-size: 15px; font-weight: 600; line-height: 1.4; }
 
 /* Without the map: the same story, as a page. */
 html:not(.gl) .sheet { margin: 8px auto 0; width: min(720px, calc(100% - 32px)); }
@@ -1377,28 +1389,36 @@ html:not(.gl) .cap h2 { font-size: clamp(28px, 4.4vw, 46px); }
   </div>
 
   <!--
-    THE FACTORY, RUNNING. The Software Factory starter, its own example
-    records, mounted live by the offline embed (docs/site/factory.js, built by
+    THE FACTORY, RUNNING. The Software Factory starter's home view, the
+    floor, over its example records, drawn by docs/site/factory.js (built by
     scripts/site-factory.mjs) only when this section nears the screen, so the
-    story above loads and draws as it did. Without script, or until it loads,
-    the words say everything and the box says what goes in it.
+    story above loads and draws as it did. A replay presses its acts on a
+    slow timer, said one at a time under it. Without script, or until it
+    loads, the words say everything and the band says what goes in it.
   -->
   <section id="factory" class="factory" aria-labelledby="h-factory">
-    <div class="factory-in">
-      <div class="factory-words">
-        <h2 id="h-factory">Graview is built in a Graview app.</h2>
-        <p>Requests come in, somebody decides, agents build, a release ships, and each worker leaves the next one a brief. Every step is a record, and every change is an act that a person or an agent can see and take back. Graview&rsquo;s own releases are planned and booked in an app of this shape.</p>
-        <ul class="beats">
-          <li><strong>Ask.</strong> Requests and bugs in someone&rsquo;s own words, each accepted, declined or folded into the feature that answers it.</li>
-          <li><strong>Hold.</strong> With the <code>workers</code> add-on, a worker takes a lease on what it builds, so two agents never take the same work.</li>
-          <li><strong>Ship.</strong> A release lists the features it ships, and a brief tells whoever works next what was done and what is asked of them.</li>
-        </ul>
-        <div class="cta-line"><code><span>npx graview create my-factory</span> <span>--template software-factory</span></code><button type="button" class="copy" data-copy="npx graview create my-factory --template software-factory">Copy</button></div>
-        <p class="links"><a href="docs/software-factory.html">How the factory works</a><a href="https://github.com/en-dash-consulting/graview/tree/main/plugins/graview-devkit#install">The Claude Code plugin</a></p>
-      </div>
+    <div class="factory-words">
+      <h2 id="h-factory">Graview is built in a Graview app.</h2>
+      <p>This is the Software Factory starter, running: every slip, crate, truck and robot is one of its records, and every move is one of its acts, taken by a person or an agent. Graview&rsquo;s own releases are planned and booked in an app of this shape.</p>
+    </div>
+    <div class="factory-band">
       <div class="factory-live" data-factory-live>
-        <p class="factory-wait">The Software Factory starter, running, with its example records, opens here.</p>
+        <p class="factory-wait">The Software Factory starter&rsquo;s floor, with its example records, opens here.</p>
+        <aside class="factory-card" id="factory-card" aria-labelledby="factory-card-name" hidden>
+          <p id="factory-card-kind"></p>
+          <h3 id="factory-card-name" tabindex="-1"></h3>
+          <dl id="factory-card-facts"></dl>
+          <button type="button" id="factory-card-close" aria-label="Close this record">&times;</button>
+        </aside>
       </div>
+      <div class="factory-line">
+        <p class="factory-said" id="factory-said" aria-live="off"></p>
+        <button type="button" class="factory-hold" id="factory-hold" aria-pressed="false" hidden>Pause</button>
+      </div>
+    </div>
+    <div class="factory-foot">
+      <div class="cta-line"><code><span>npx graview create my-factory</span> <span>--template software-factory</span></code><button type="button" class="copy" data-copy="npx graview create my-factory --template software-factory">Copy</button></div>
+      <p class="links"><a href="docs/software-factory.html">How the factory works</a><a href="https://github.com/en-dash-consulting/graview/tree/main/plugins/graview-devkit#install">The Claude Code plugin</a></p>
     </div>
   </section>
 
@@ -1488,23 +1508,69 @@ document.querySelectorAll("[data-copy]").forEach(function (button) {
 </script>
 <script>
 /*
- * THE FACTORY, WHEN IT IS NEAR. The starter's bundle is the size of an
- * app, so the page asks for it only once the section is about to come on
- * screen, and never for a reader who stops at the story. Once it is there it
- * mounts into the box that has held its place since the page loaded, so
- * nothing below it moves.
+ * THE FACTORY, WHEN IT IS NEAR. The floor's bundle is asked for only once
+ * the section is about to come on screen, and never by a reader who stops
+ * at the story. It draws into the band that has held its place since the
+ * page loaded. The replay runs only while the band is on screen, and stops
+ * while a pointer is over it or the keyboard is in it, or when it is paused;
+ * with reduced motion it never starts, and the floor stands still.
  */
 (function () {
   var host = document.querySelector("[data-factory-live]");
-  if (!host) return;
-  var asked = false;
+  var section = document.getElementById("factory");
+  if (!host || !section) return;
+  var said = document.getElementById("factory-said");
+  var hold = document.getElementById("factory-hold");
+  var card = document.getElementById("factory-card");
+  var asked = false, floor = null, seen = false, over = false, held = false, returnTo = null;
+  var still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   function failed() {
-    host.removeAttribute("data-factory-mounted");
-    var wait = document.createElement("p");
-    wait.className = "factory-wait";
-    wait.textContent = "The starter did not load here. How the factory works, above, shows what it holds.";
-    host.replaceChildren(wait);
+    var wait = host.querySelector(".factory-wait");
+    if (wait) wait.textContent = "The floor did not load here. How the factory works, below, shows what the starter holds.";
   }
+  function run() {
+    if (!floor) return;
+    if (seen && !over && !held && !still) floor.play(); else floor.pause();
+  }
+  function show(record, at) {
+    if (!record) return;
+    document.getElementById("factory-card-kind").textContent = record.kind.replace(/-/g, " ");
+    document.getElementById("factory-card-name").textContent = record.label;
+    var facts = document.getElementById("factory-card-facts");
+    facts.replaceChildren();
+    Object.keys(record).forEach(function (name) {
+      var value = record[name];
+      if (["id", "kind", "label", "name"].indexOf(name) !== -1 || value === undefined || value === null || value === "" || typeof value === "object") return;
+      var row = document.createElement("div"), dt = document.createElement("dt"), dd = document.createElement("dd");
+      dt.textContent = name.replace(/([A-Z])/g, " $1").toLowerCase();
+      dd.textContent = String(value).length > 140 ? String(value).slice(0, 139) + "\u2026" : String(value);
+      row.append(dt, dd);
+      facts.append(row);
+    });
+    returnTo = at || null;
+    card.hidden = false;
+    over = true;
+    run();
+    document.getElementById("factory-card-name").focus();
+  }
+  function close() {
+    card.hidden = true;
+    over = false;
+    run();
+    if (returnTo && returnTo.focus) returnTo.focus();
+  }
+  document.getElementById("factory-card-close").addEventListener("click", close);
+  card.addEventListener("keydown", function (event) { if (event.key === "Escape") close(); });
+  host.addEventListener("pointerenter", function () { over = true; run(); });
+  host.addEventListener("pointerleave", function () { over = !card.hidden; run(); });
+  host.addEventListener("focusin", function () { over = true; run(); });
+  host.addEventListener("focusout", function (event) { if (!host.contains(event.relatedTarget)) { over = !card.hidden; run(); } });
+  hold.addEventListener("click", function () {
+    held = !held;
+    hold.textContent = held ? "Play" : "Pause";
+    hold.setAttribute("aria-pressed", held ? "true" : "false");
+    run();
+  });
   function load() {
     if (asked) return;
     asked = true;
@@ -1514,11 +1580,18 @@ document.querySelectorAll("[data-copy]").forEach(function (button) {
       var api = window.graviewFactory;
       if (!api || typeof api.mount !== "function") { failed(); return; }
       try {
+        var target = document.createElement("div");
+        floor = api.mount(target, {
+          onRecord: show,
+          onSay: function (words) { said.textContent = words; },
+        });
         var wait = host.querySelector(".factory-wait");
-        api.mount(host);
-        /* The words go once the app is mounted, so a mount that throws still finds them to say so. */
         if (wait) wait.remove();
+        host.insertBefore(target, card);
         host.setAttribute("data-factory-mounted", "");
+        said.textContent = still ? "The starter\u2019s example records, standing still." : "The floor moves as the starter\u2019s acts are pressed, one every few seconds.";
+        if (!still) hold.hidden = false;
+        run();
       } catch (error) {
         failed();
       }
@@ -1526,15 +1599,16 @@ document.querySelectorAll("[data-copy]").forEach(function (button) {
     script.onerror = failed;
     document.body.appendChild(script);
   }
-  if (!("IntersectionObserver" in window)) { load(); return; }
-  var near = new IntersectionObserver(function (entries) {
+  if (!("IntersectionObserver" in window)) { load(); seen = true; return; }
+  new IntersectionObserver(function (entries) {
     if (!entries.some(function (entry) { return entry.isIntersecting; })) return;
-    near.disconnect();
     load();
-    /* Only as the story ends: the section's top within a short reach of the screen's foot, so the bundle is never parsed while the map is still drawing the scenes. */
-  }, { rootMargin: "0px 0px 240px 0px" });
-  /* The section, not the box: on a phone the words come first, and the app loads while they are read. */
-  near.observe(document.getElementById("factory") || host);
+  }, { rootMargin: "0px 0px 240px 0px" }).observe(section);
+  /* The replay runs only while the floor is on screen. */
+  new IntersectionObserver(function (entries) {
+    seen = entries.some(function (entry) { return entry.isIntersecting; });
+    run();
+  }).observe(host);
 })();
 </script>
 <script src="home.js"></script>
