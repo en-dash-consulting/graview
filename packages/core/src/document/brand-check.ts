@@ -2,7 +2,8 @@ import { TIME_ZONE_FIX, timeZoneProblem } from "../days.js";
 import { accentProblem, documentSchemes } from "../theme/accent.js";
 import { darkPageFor, groundProblem } from "../theme/ground-check.js";
 import type { Ground } from "../theme/ground.js";
-import { fontProblem } from "../theme/fonts.js";
+import { DOCUMENT_FONTS, fontProblem } from "../theme/fonts.js";
+import { GRAVIEW_FACE } from "../theme/identity.js";
 import { emojiProblem, markProblem } from "../theme/marks.js";
 import { error, warning, type Finding } from "./findings.js";
 import { SPLASH_SHADERS, SPLASH_STYLES, type BrandSpec } from "./schema.js";
@@ -109,7 +110,7 @@ export function cssRefusalsSaid(refused: readonly CssRefusal[]): string {
 }
 export const VIEWS_CSS_FIX = "a view's stylesheet loads nothing and stays in its own tree: no url() but url(#id) on a paint, no @import or @font-face (a face for every view is brand.views.fonts), no :host; the app's own tokens (var(--graview-accent), --graview-panel, --graview-font-display, …) are there to draw with";
 
-export const VIEWS_FONT_FIX = 'say { "family": "Baloo 2", "src": "/graview/assets/<sha256>.woff2" } under a name of its own, with a font file the app holds by its content address, or an https: address on an origin the host lists for faces (fonts.origins); a view\'s own stylesheet then names it as font-family: "Baloo 2"';
+export const VIEWS_FONT_FIX = 'say { "family": "Merriweather" } for a web font the host serves, or { "family": "Baloo 2", "src": "/graview/assets/<sha256>.woff2" } under a name of its own, with a font file the app holds by its content address, or an https: address on an origin the host lists for faces (fonts.origins); a view\'s own stylesheet then names it as font-family: "Baloo 2"';
 
 export function brandFindings(brand: Partial<BrandSpec> | undefined, options: BrandCheckOptions = {}): Finding[] {
   const out: Finding[] = [];
@@ -171,8 +172,10 @@ export function brandFindings(brand: Partial<BrandSpec> | undefined, options: Br
   if (Array.isArray(fonts)) {
     if (fonts.length > VIEW_FONTS_MOST) out.push(error("brand-views-font", `${at}.views.fonts`, `the brand lends its views ${fonts.length} faces, and at most ${VIEW_FONTS_MOST} are loaded`, "keep the faces the views draw in, one file a weight and style"));
     const taken = brandFamilies({ ...options.typography, ...brand.typography });
+    // A face named by its family alone is one the host serves: the list a document's stacks may name, and Graview's own.
+    const served = [...DOCUMENT_FONTS, GRAVIEW_FACE, ...(options.fonts ?? [])];
     fonts.forEach((font, index) => {
-      const problem = viewFontProblem(font, taken);
+      const problem = viewFontProblem(font, taken, served);
       if (problem) out.push(error("brand-views-font", `${at}.views.fonts.${index}`, `the face lent to the views cannot be loaded, because ${problem}`, VIEWS_FONT_FIX));
     });
   }
