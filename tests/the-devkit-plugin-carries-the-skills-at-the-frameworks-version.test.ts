@@ -1,4 +1,5 @@
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -63,6 +64,49 @@ describe("the graview-devkit plugin", () => {
       expect(JSON.parse(readFileSync(join(scratch, "plugins/graview-devkit/.claude-plugin/plugin.json"), "utf8")).version).toBe("9.9.9");
     } finally {
       rmSync(scratch, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("a project's own skills", () => {
+  /*
+   * A plugin's skills are namespaced (`graview-devkit:graview-node-kind`), so
+   * Claude Code offers them beside a project's skill of the same name rather
+   * than choosing one. The plugin's SessionStart hook says which to follow:
+   * the project's, which match the framework it depends on. It is said by
+   * the hook and not in each skill's text, so the plugin's skills stay the
+   * source's byte for byte and under the length the skills are held to.
+   */
+  const hook = (project: string) =>
+    execFileSync("node", [join(root, "plugins/graview-devkit/hooks/project-skills.mjs")], {
+      encoding: "utf8",
+      env: { ...process.env, CLAUDE_PROJECT_DIR: project },
+    });
+
+  it("are named as the ones to follow, at the start of a session in a project that has them", () => {
+    const hooks = read("plugins/graview-devkit/hooks/hooks.json");
+    expect(JSON.stringify(hooks.hooks.SessionStart)).toContain("project-skills.mjs");
+    const project = mkdtempSync(join(tmpdir(), "devkit-project-"));
+    try {
+      for (const name of ["graview-node-kind", "graview-lens"]) {
+        mkdirSync(join(project, ".claude/skills", name), { recursive: true });
+        writeFileSync(join(project, ".claude/skills", name, "SKILL.md"), `---\nname: ${name}\n---\n`);
+      }
+      const said = hook(project);
+      expect(said).toContain("(graview-lens, graview-node-kind)");
+      expect(said).toContain("follow the project's own and not the plugin's");
+    } finally {
+      rmSync(project, { recursive: true, force: true });
+    }
+  });
+
+  it("leave the hook silent in a project without them, and a project that cannot be read does not stop the session", () => {
+    const project = mkdtempSync(join(tmpdir(), "devkit-project-"));
+    try {
+      expect(hook(project)).toBe("");
+      expect(hook(join(project, "not-there"))).toBe("");
+    } finally {
+      rmSync(project, { recursive: true, force: true });
     }
   });
 });
