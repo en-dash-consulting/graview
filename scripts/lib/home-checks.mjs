@@ -329,7 +329,7 @@ export async function homeFloor(report, browser, pageAt) {
 
   /* The replay: a line said, then another; held while a pointer is over the floor, and while paused. */
   const line = () => page.evaluate(() => document.getElementById("factory-said").textContent);
-  await page.mouse.move(2, 2);
+  await page.mouse.move(2, 796); // below the band, on the night under it
   const first = await line();
   await page.waitForTimeout(7_000);
   const moved = await line();
@@ -338,10 +338,10 @@ export async function homeFloor(report, browser, pageAt) {
   const hovered = await line();
   await page.waitForTimeout(7_000);
   const stillHovered = await line();
-  await page.mouse.move(2, 2);
+  await page.mouse.move(2, 796); // below the band, on the night under it
   await page.locator("#factory-hold").click();
   const paused = await line();
-  await page.mouse.move(2, 2);
+  await page.mouse.move(2, 796); // below the band, on the night under it
   await page.waitForTimeout(7_000);
   const stillPaused = await line();
   const animationsHeld = await page.evaluate(() => /animation-play-state:paused/.test([...document.querySelector("[data-factory-live] > div").shadowRoot.querySelectorAll("style")].map((s) => s.textContent).join("")));
