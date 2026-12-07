@@ -3,4 +3,5 @@ items:
   "ee62040f-8cdf-4fe2-8d90-19aa3a644500":
     status: "in_progress"
     startedAt: "2026-12-07T07:05:00.000Z"
-    lastModified: "2026-12-07T07:05:00.000Z"
+    lastModified: "2026-12-07T15:48:04.000Z"
+    resolutionDetail: "The starter, add-ons and docs page shipped in 0.2.33 (#821, batch #822); the graview.dev landing section that shows the use case is still building (#823), so the change stays in progress."
