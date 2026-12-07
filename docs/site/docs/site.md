@@ -1,6 +1,6 @@
 # This site is a Graview app
 
-graview.dev is a Graview app: one declaration, [`apps/site/app.json`](https://github.com/en-dash-consulting/graview/blob/main/apps/site/app.json), and 564 records written out of the repository by `node scripts/site-docs.mjs`. Every page the site serves is one of those records, rendered as static HTML by `renderPlace` from `@graview/pages/static` in the site's own design, so a search engine and a model read plain pages, and none of them can say what the records do not.
+graview.dev is a Graview app: one declaration, [`apps/site/app.json`](https://github.com/en-dash-consulting/graview/blob/main/apps/site/app.json), and 570 records written out of the repository by `node scripts/site-docs.mjs`. Every page the site serves is one of those records, rendered as static HTML by `renderPlace` from `@graview/pages/static` in the site's own design, so a search engine and a model read plain pages, and none of them can say what the records do not.
 
 ## The site, running
 
@@ -10,23 +10,24 @@ This is that declaration, compiled in your browser by the same compiler `graview
 
 ## What it declares
 
-**graview.dev**: Graview's own site and docs as a Graview app: every page graview.dev serves is a record, written out of the repository by scripts/site-docs.mjs and rendered by renderPlace, beside the packages, skills, checks and recipes it is about. 13 kinds, each read out of the tree:
+**graview.dev**: Graview's own site and docs as a Graview app: every page graview.dev serves is a record, written out of the repository by scripts/site-docs.mjs and rendered by renderPlace, beside the packages, skills, checks and recipes it is about. 14 kinds, each read out of the tree:
 
 | Kind | What it is | Records |
 | --- | --- | --- |
-| `page` | An address graview.dev serves: a web page, the Markdown twin beside it, or a file for crawlers and models. | 75 |
+| `page` | An address graview.dev serves: a web page, the Markdown twin beside it, or a file for crawlers and models. | 77 |
 | `package` | An npm package Graview ships, read off its package.json, its README.md and its barrel. | 16 |
 | `entry` | One subpath a package exports, as a product imports it. | 138 |
-| `skill` | An authoring skill an assistant reads before it changes a Graview app, read off its SKILL.md. | 33 |
+| `skill` | An authoring skill an assistant reads before it changes a Graview app, read off its SKILL.md. | 34 |
 | `check` | A thing graview check can say, read out of the checker's source. | 137 |
-| `command` | A graview subcommand, read off the help the CLI prints. | 14 |
+| `command` | A graview subcommand, read off the help the CLI prints. | 15 |
 | `concept` | One of the ideas a Graview declaration is made of: not in the repository, the reason it is shaped the way it is. | 9 |
 | `recipe` | The prompt on the front page with a different task, and the declaration and seed an agent made of it, under docs/site/recipes/. | 4 |
 | `chapter` | A step of the garden, grown: a declaration that passes its own check, opened in a browser on every push. | 16 |
 | `example` | An example app in the repository, described by its own package.json. | 5 |
 | `question` | A question the front page answers plainly, read off its FAQ. | 7 |
-| `release` | A version every package shares, as the releases page says it: when npm published it, what came in it in a few plain lines, and what a host must know before upgrading. Written by hand with the Version packages pull request (apps/site/releases.json). | 109 |
+| `release` | A version every package shares, as the releases page says it: when npm published it, what came in it in a few plain lines, and what a host must know before upgrading. Written by hand with the Version packages pull request (apps/site/releases.json). | 110 |
 | `scaffold` | What graview create writes, read from the generator itself. | 1 |
+| `starter` | A starter the CLI carries by name for graview create --template, and the add-ons graview add-on takes into a project made from it, read from packages/core/starters/. | 1 |
 
 ## How a page is made
 

@@ -1,0 +1,121 @@
+{
+  "format": "graview-add-on",
+  "formatVersion": 1,
+  "id": "test-plans",
+  "starter": "software-factory",
+  "title": "Test plans",
+  "pitch": "A test plan per release: the steps, what should happen, where to test it, and a rule that a published release has passed one.",
+  "document": {
+    "kinds": {
+      "test-plan": {
+        "noun": "test plan",
+        "plural": "test plans",
+        "label": "{name}",
+        "description": "A test plan for a release: the steps, what should happen, and the address to test at.",
+        "fields": {
+          "name": {
+            "type": "string",
+            "required": true
+          },
+          "steps": {
+            "type": "text",
+            "format": "markdown",
+            "description": "What to do, in order."
+          },
+          "expectedResults": {
+            "type": "text",
+            "format": "markdown",
+            "label": "Expected results",
+            "description": "What should happen if the release is good."
+          },
+          "testUrl": {
+            "type": "url",
+            "label": "Test address",
+            "description": "Where to run this plan."
+          },
+          "status": {
+            "type": "enum",
+            "options": [
+              "draft",
+              "ready",
+              "in-progress",
+              "passed",
+              "failed"
+            ],
+            "default": "draft",
+            "required": true,
+            "optionLabels": {
+              "in-progress": "In progress"
+            }
+          }
+        },
+        "edges": {
+          "tests": {
+            "to": [
+              "release"
+            ],
+            "cardinality": "one",
+            "description": "the release this plan tests",
+            "inverse": "its test plans"
+          }
+        },
+        "describe": "{status}",
+        "glance": [
+          "status",
+          "testUrl"
+        ]
+      },
+      "release": {
+        "computed": {
+          "passedPlans": {
+            "expr": "count(in('tests') where status == 'passed')",
+            "label": "Plans passed"
+          }
+        }
+      }
+    },
+    "acts": {
+      "add-test-plan": {
+        "title": "Add a test plan",
+        "creates": "test-plan",
+        "description": "Write the steps that prove a release is good."
+      },
+      "tests-release": {
+        "title": "Tests a release",
+        "on": "test-plan",
+        "connects": "tests",
+        "replaces": true,
+        "fromTheOtherEnd": "Add a test plan for this release",
+        "description": "Say which release this plan tests."
+      },
+      "set-test-plan-status": {
+        "title": "Set the plan's status",
+        "on": "test-plan",
+        "writes": [
+          "status"
+        ],
+        "description": "Say where this test plan stands."
+      }
+    },
+    "rules": {
+      "published-has-passed-a-plan": {
+        "title": "Published means tested",
+        "over": "release",
+        "when": "state == 'published'",
+        "require": "passedPlans > 0",
+        "says": "{name} is published, but no test plan for it has passed",
+        "repairs": [
+          {
+            "act": "unpublish"
+          }
+        ]
+      }
+    },
+    "brand": {
+      "accents": {
+        "test-plan": 200
+      }
+    }
+  },
+  "skill": "factory-test-plans"
+}

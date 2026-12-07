@@ -1,5 +1,12 @@
 # @graview/ship
 
+## 0.2.33
+
+### Patch Changes
+
+- Updated dependencies [3b6f5f4]
+  - @graview/core@0.2.33
+
 ## 0.2.32
 
 ### Patch Changes

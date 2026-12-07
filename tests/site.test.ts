@@ -170,6 +170,20 @@ describe("what the pages promise each other", () => {
     expect(read("docs/index.html")).toContain('href="demos.html"');
   });
 
+  it("shows the Software Factory use case, linked from the landing page, with the starter and every add-on the CLI carries", () => {
+    expect(read("index.html")).toContain('href="docs/software-factory.html"');
+    expect(read("docs/index.html")).toContain('href="software-factory.html"');
+    const page = read("docs/software-factory.html");
+    expect(page).toContain("npx graview create my-factory --template software-factory");
+    const starters = resolve(repoRoot, "packages/core/starters/software-factory");
+    const template = JSON.parse(readFileSync(resolve(starters, "software-factory.template.json"), "utf8")) as { document: { kinds: Record<string, unknown> } };
+    for (const kind of Object.keys(template.document.kinds)) expect(page, kind).toContain(`<code>${kind}</code>`);
+    for (const addOn of readdirSync(resolve(starters, "add-ons"))) expect(page, addOn).toContain(`graview add-on ${addOn}`);
+    // The walk, from nothing to a running app, then an add-on.
+    expect(page).toContain("npm run dev");
+    expect(page).toContain("npx graview add-on workers");
+  });
+
   it("is deployable to graview.dev as it stands", () => {
     /* GitHub Pages reads these three off the published directory; the
        sitemap lists every page the generator wrote. */

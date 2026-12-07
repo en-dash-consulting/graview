@@ -21,7 +21,7 @@ by hand. Read both before your first commit.
 
 ```
 packages/
-  graview/         graview              the one CLI: create, check, types, doctor, docs, describe, lens, figure, serve, preview, shots, mcp, skills, hub; carries the preview page and the Graverse page, built
+  graview/         graview              the one CLI: create, add-on, check, types, doctor, docs, describe, lens, figure, serve, preview, shots, mcp, skills, hub; carries the preview page and the Graverse page, built
   create-graview/  create-graview       `npm create graview` — a three-line door to `graview create`
   core/            @graview/core        schema, graph, invariants, op log, adapters, the checker, the scaffolder
   layout/          @graview/layout      positions and planes — headless, pure
@@ -274,6 +274,19 @@ its Nightly, dispatched on its head after the last push, are the release's
 gates (`scripts/require-changeset.mjs` reads the spent changesets from the
 branch's history, and fails a release PR that leaves one unspent).
 
+**The Claude Code plugin is versioned and written by the release.**
+`.claude-plugin/marketplace.json` lists one plugin, `graview-devkit`
+(`plugins/graview-devkit/`), which carries every `graview-*` skill of
+`packages/skills/skills/` at the framework's version, so
+`/plugin marketplace add en-dash-consulting/graview` gives an assistant the
+skills without a project. Nobody edits it: `scripts/plugin-devkit.mjs`
+writes its `skills/` and its manifest's `version`, `pnpm release:prepare`
+(and `version-packages`) runs it after `changeset version`, and
+`pnpm skills` runs it, so a skill edit carries the plugin in the same PR.
+`tests/the-devkit-plugin-carries-the-skills-at-the-frameworks-version.test.ts`
+fails while it drifts. It is no npm package and carries no MCP server; Cloud
+comes through the Graview Cloud connector.
+
 **Main publishes what it has.** `.github/workflows/release.yml` asks
 `scripts/release-state.mjs` on every push to main (the rules are
 `scripts/lib/release.mjs`'s, held by
@@ -323,7 +336,7 @@ License: Elastic License 2.0, at the root and in every tarball.
 | Path | Purpose |
 |------|---------|
 | `packages/graview/src/index.ts` | The CLI dispatcher — the only place subcommands are wired |
-| `packages/core/src/cli/` | `check`, `create`, `types`, `doctor`, `docs`, `describe`, `lens`, `figure` |
+| `packages/core/src/cli/` | `check`, `create`, `add-on`, `types`, `doctor`, `docs`, `describe`, `lens`, `figure` |
 | `packages/core/src/scaffold/` | What `graview create` writes; `project.ts` holds the manifest and the package lists |
 | `packages/skills/skills/*/SKILL.md` | The authoring skills a product installs |
 | `scripts/verify-all.mjs` | The harness chain: the pool (`lib/pool.mjs`), what each cost (`lib/timing.mjs`), what a change reaches (`lib/changed.mjs`, `lib/coverage.mjs`) |

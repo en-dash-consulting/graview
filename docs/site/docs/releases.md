@@ -4,6 +4,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.2.33`](https://graview.dev/docs/releases.html#v0-2-33)
 - [`0.2.32`](https://graview.dev/docs/releases.html#v0-2-32)
 - [`0.2.31`](https://graview.dev/docs/releases.html#v0-2-31)
 - [`0.2.30`](https://graview.dev/docs/releases.html#v0-2-30)
@@ -109,9 +110,24 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
-## 0.2.32
+## 0.2.33
 
 Published December 7, 2026 · the current version
+
+A Software Factory starter with add-ons taken one command at a time, and the authoring skills as a Claude Code plugin.
+
+- **A Software Factory starter**: `graview create my-factory --template software-factory` makes an app a software project runs its loop in: requests, features, releases, briefs between agents, and jobs with their runs, small enough to read in one sitting. It is one `graview-template` file, the shape Graview Cloud's templates take.
+- **Add-ons, one command each**: `graview add-on workers` (leases so several workers never take the same thing), `dev-sync` (a pass that keeps the app in step with the work), `public-rules` (what may go on a public page) and `test-plans` (a release passes a plan before it is published). Each is checked before it is written, and its skill comes into the project only when it is taken; `graview add-on --list` says which are taken.
+- **The devkit plugin for Claude Code**: `/plugin marketplace add en-dash-consulting/graview`, then install `graview-devkit`, carries every `graview-*` authoring skill at the framework's version. In a project that installed its own skills, the plugin says to follow the project's copy. Graview Cloud is reached through its connector, not the plugin.
+- **graview.dev** has a page for the Software Factory, from nothing to a running app and an add-on.
+
+**Before you upgrade:** Breaks for a host: nothing. Gains: the `graview add-on` command, `software-factory` as a name `--template` takes, and `starters/` in `@graview/core`'s tarball; the `graview-software-factory` skill; a plugin marketplace in the repository (`.claude-plugin/marketplace.json`, `plugins/graview-devkit`), written by the release at each version. Ops, stored formats, the wire, check finding codes and derived tool names are unchanged.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.2.33) · [The full changelog for 0.2.33](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0233)
+
+## 0.2.32
+
+Published December 7, 2026
 
 What core and the hub return crosses a Workers RPC call again, the page composer sheds the store, a lens changes its roles, and fields stay 16px under a finger.
 

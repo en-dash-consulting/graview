@@ -7,7 +7,9 @@
  *
  *   1. `changeset version`: the changesets are spent, the sixteen packages
  *      (one fixed group) take the next version, each changelog its section;
- *      then FRAMEWORK_VERSION is written to match.
+ *      then FRAMEWORK_VERSION is written to match, and the graview-devkit
+ *      Claude Code plugin (`scripts/plugin-devkit.mjs`) takes the version
+ *      and the skills as they stand.
  *   2. The version's release record in apps/site/releases.json: kept when
  *      one is there, otherwise scaffolded from the changesets for a person
  *      to rewrite. A scaffold says `WRITE ME` in its headline and its
@@ -71,6 +73,7 @@ if (!existsSync(join(root, "packages/core/dist"))) fail("Run `pnpm build` first:
 /* 1. The version. */
 step("pnpm", ["exec", "changeset", "version"]);
 step("node", ["scripts/write-framework-version.mjs"]);
+step("node", ["scripts/plugin-devkit.mjs"]);
 const version = versionOf();
 if (version === before) fail(`changeset version left the packages at ${before}.`);
 let taken = false;

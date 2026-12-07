@@ -1098,6 +1098,7 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
     <div class="jump">
       <a href="index.html">Docs home</a>
       <a href="getting-started.html" aria-current="page">Getting started</a>
+      <a href="software-factory.html">Software Factory</a>
       <a href="recipes.html">Recipes</a>
       <a href="concepts.html">Concepts</a>
       <a href="packages.html">Packages</a>
@@ -1148,8 +1149,11 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
       --merge            write only the files that do not exist yet, and
                          name every collision without touching it
       --force            write into a directory that is not empty
-      --template &lt;file|url&gt;
-                         start from a template made anywhere (Graview
+      --template &lt;name|file|url&gt;
+                         start from a starter the CLI carries, by name
+                         (software-factory: `graview add-on --list`
+                         in the project then says what else it takes),
+                         or from a template made anywhere (Graview
                          Cloud's graview-template shape): the project keeps
                          its document as src/domain/app.json and the
                          template as template.json, for `graview apply

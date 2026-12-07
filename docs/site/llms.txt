@@ -6,7 +6,7 @@
 - Start a product: `npm create graview@latest my-app` (Node 22 or later)
 - License: Elastic License 2.0 — source-available, free to build with and to ship products on
 - Source: https://github.com/en-dash-consulting/graview
-- npm: https://www.npmjs.com/package/graview — 16 packages, one version (0.2.32)
+- npm: https://www.npmjs.com/package/graview — 16 packages, one version (0.2.33)
 - Hosted: Graview Cloud, https://graview.cloud (private alpha, invite-only)
 
 Every page below is also a web page (drop the `.md` for the `.html`); [llms-full.txt](https://graview.dev/llms-full.txt) is all of them in one file.
@@ -14,6 +14,7 @@ Every page below is also a web page (drop the `.md` for the `.html`); [llms-full
 ## Start here
 
 - [Getting started](https://graview.dev/docs/getting-started.md): From nothing to a running product on Graview, and the loop from there: declare, check, look, declare more.
+- [Software Factory](https://graview.dev/docs/software-factory.md): Run a software project's loop in a Graview app: requests, features, releases, briefs between agents and the jobs that run it, from a trim starter, with add-ons taken one command at a time.
 - [Concepts](https://graview.dev/docs/concepts.md): The ideas behind a Graview app: one declaration, and the seven things in it — kinds and edges, acts, rules that repair, lenses, who may do what, and the seat for a model.
 - [Working with a model](https://graview.dev/docs/agents.md): The declaration is the interface a person uses and the interface a model uses. What a model gets, how it is narrowed, and what it reads before it writes.
 - [The CLI](https://graview.dev/docs/cli.md): graview create, check, types, docs, describe, lens, figure, serve and skills — what each reads and what each says.
@@ -44,7 +45,7 @@ Every page below is also a web page (drop the `.md` for the `.html`); [llms-full
 
 ## Skills
 
-- [Skills](https://graview.dev/docs/skills.md): The 33 skills that teach an assistant the authoring moves, each ending in a real check.
+- [Skills](https://graview.dev/docs/skills.md): The 34 skills that teach an assistant the authoring moves, each ending in a real check.
 - [graview-agent-seat](https://graview.dev/docs/skills/graview-agent-seat.md): Wire an agent seat into a Graview app that shares the interface's own actions rather than shadowing them, and verify the diffs are identical rather than assuming they are.
 - [graview-brand](https://graview.dev/docs/skills/graview-brand.md): Put an installation's own name, mark, typeface and palette on a Graview app without forking a package, and let graview check measure the contrast rather than trusting it.
 - [graview-chat](https://graview.dev/docs/skills/graview-chat.md): Let the people in a Graview app talk to each other inside it — a room for the whole app, a thread on each record of a kind, mentions that tell the person named, unread counts on the bell — declared as rooms and checked by graview check; and let a host offer “Chat with …” its own staff through a support transport, each message carrying where the person was.
@@ -67,6 +68,7 @@ Every page below is also a web page (drop the `.md` for the `.html`); [llms-full
 - [graview-ship](https://graview.dev/docs/skills/graview-ship.md): Deploy a Graview app — persistence, op-log-native migrations, export and health — with one declaration and one adapter, self-hosted or behind a service.
 - [graview-shipped-lens](https://graview.dev/docs/skills/graview-shipped-lens.md): Declare one of the lenses Graview ships — a calendar, a status board, a coverage, a timeline, a board, a plan, a map, a blocks place — as a titled place with its bindings and options, and read what graview check and add-lens refuse (an option the lens does not take, a lens that cannot draw, a title taken) rather than drawing a lens that quietly ignores a key.
 - [graview-sight](https://graview.dev/docs/skills/graview-sight.md): Say who sees which records of a Graview app, and which of their fields — so a seat is served only what it may see, on every surface at once — verified by graview check and by comparing what a seat is told with a hidden value and without one.
+- [graview-software-factory](https://graview.dev/docs/skills/graview-software-factory.md): Start an app that runs a software project's loop — requests, features, releases, briefs between agents, jobs and their runs — from the trim Software Factory starter, then take add-ons (leases for several workers, the dev-sync loop, public sync rules, test plans) one command at a time, as they are needed.
 - [graview-studio](https://graview.dev/docs/skills/graview-studio.md): Open an app's declaration as a graph in Graview's own interface, change it with ordinary acts, let graview check judge the result before it is applied, migrate a stored graph, and write the declaration back as the files graview create writes.
 - [graview-sync](https://graview.dev/docs/skills/graview-sync.md): Keep a Graview app in step with another system — a graph projected from it as a snapshot, a SyncEngine that sends this app's acts back and holds a field both sides changed, a remote that speaks MCP behind a door on the dev server, and a Google calendar or a Notion database declared as a connection — and verify the first run sends nothing and a conflict is held rather than assuming the two agree.
 - [graview-tidying](https://graview.dev/docs/skills/graview-tidying.md): Tidy a Graview app without losing anything — set records aside (archive, bring back) instead of deleting them, merge a duplicate into the one that stays, and let the app's own actor link and prune by suggestion a person accepts or declines, held to what people said, and suggest changes to the app itself learned from how several people use it — verified with graview check and by undoing it rather than assuming nothing was lost.

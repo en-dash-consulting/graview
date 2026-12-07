@@ -1,0 +1,15 @@
+{
+  "description": "When the project has its own graview-* skills, say that they win over the plugin's.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/project-skills.mjs\""
+          }
+        ]
+      }
+    ]
+  }
+}
