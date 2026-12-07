@@ -4,6 +4,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.2.32`](https://graview.dev/docs/releases.html#v0-2-32)
 - [`0.2.31`](https://graview.dev/docs/releases.html#v0-2-31)
 - [`0.2.30`](https://graview.dev/docs/releases.html#v0-2-30)
 - [`0.2.29`](https://graview.dev/docs/releases.html#v0-2-29)
@@ -108,9 +109,26 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
+## 0.2.32
+
+Published December 7, 2026 · the current version
+
+What core and the hub return crosses a Workers RPC call again, the page composer sheds the store, a lens changes its roles, and fields stay 16px under a finger.
+
+- **Plain values again**: a document, a compiled app, the hub's facts and a shape are plain objects, as before 0.2.30, so a host can send them over a Cloudflare Workers RPC call; names like `constructor` are still read as names inside.
+- **A lighter composer**: `@graview/core/composer` judges the views a policy change breaks from the policy and sight alone, without the store: 495.6 KB minified bundled on its own, down from 636.2 KB in 0.2.31, and a budget now holds it.
+- **Roles on places, finished**: a `set-lens-roles` edit changes which roles see a lens already declared; an edit that takes away a role a lens or a host's view still names is refused, saying which; `placesTouched` handed a `principal` names only the places that seat is drawn.
+- **Talk remembers a reply's way**: the next new message opens on the way a reply in a conversation last went.
+- **Fields at 16px under a finger**: on a touch screen every field the framework and a worker view draw is at least 16px, so iOS no longer zooms the page in on focus; under a mouse nothing changes.
+- **A view's brand font by family alone**: `brand.views.fonts` takes `{ family }` for a web font the host serves; a host passes the families it serves as `fonts`. `view-font-face-host` now says that a host chose to draw none of a view's own faces, and how to lend one instead.
+
+**Before you upgrade:** Breaks for a host: an edit that takes away a role a declared lens or a handed view still names is now refused (`place-role-undeclared`); a field written under 16px is drawn at 16px on a coarse pointer; a host that reads a document's, a compiled app's or the facts' tables by a name it did not get from the table reads it as its own property (`Object.hasOwn`), since the tables are plain objects again. Gains: the `set-lens-roles` edit; `PlacesTouchedOptions.principal` and `TouchedView.roles`; `BrandViewFont.src` is optional for a served family, and `compileDocument` and the edit take the host's served `fonts`; `viewFontAddress` may answer `{ page: true }`. The wire, stored formats, ops, check finding codes and derived tool names are unchanged.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.2.32) · [The full changelog for 0.2.32](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0232)
+
 ## 0.2.31
 
-Published December 6, 2026 · the current version
+Published December 6, 2026
 
 A place and a view say which roles see them, a policy change names the views it breaks, and a deck presents full screen.
 

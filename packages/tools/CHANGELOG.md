@@ -1,5 +1,16 @@
 # @graview/tools
 
+## 0.2.32
+
+### Patch Changes
+
+- Updated dependencies [b0557e0]
+- Updated dependencies [c5aca39]
+- Updated dependencies [518be1b]
+- Updated dependencies [518be1b]
+  - @graview/core@0.2.32
+  - @graview/ship@0.2.32
+
 ## 0.2.31
 
 ### Patch Changes
