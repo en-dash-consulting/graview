@@ -67,8 +67,8 @@ const arrive = async (page, url) => {
 };
 
 const PAGES = [
-  /* The home: one canvas and the story over it, no live Graview; its own claims are in lib/home-checks.mjs. */
-  { file: "index.html", name: "the page", live: 0, skip: "#story" },
+  /* The home: one canvas and the story over it, then the Software Factory starter, live once it is near; its own claims are in lib/home-checks.mjs. */
+  { file: "index.html", name: "the page", live: 1, skip: "#story" },
   /* The long tour, moved off the front page: eight feature frames and the first step of the stepper. */
   { file: "tour.html", name: "the tour", live: 9, skip: "#tour" },
   /* Sixteen chapters and the kit's own frame. */
@@ -144,7 +144,7 @@ async function swept(sheet, scheme, width) {
   if (sheet.live > 0) {
     await page
       .waitForFunction(
-        () => [...document.querySelectorAll("[data-graview-chapter], [data-graview-app], [data-graview-recipe]")].every((el) => el.querySelector("[data-graview-embed]") !== null),
+        () => [...document.querySelectorAll("[data-graview-chapter], [data-graview-app], [data-graview-recipe], [data-factory-live]")].every((el) => el.querySelector("[data-graview-embed]") !== null),
         null,
         { timeout: 20_000 },
       )
