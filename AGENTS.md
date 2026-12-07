@@ -274,6 +274,19 @@ its Nightly, dispatched on its head after the last push, are the release's
 gates (`scripts/require-changeset.mjs` reads the spent changesets from the
 branch's history, and fails a release PR that leaves one unspent).
 
+**The Claude Code plugin is versioned and written by the release.**
+`.claude-plugin/marketplace.json` lists one plugin, `graview-devkit`
+(`plugins/graview-devkit/`), which carries every `graview-*` skill of
+`packages/skills/skills/` at the framework's version, so
+`/plugin marketplace add en-dash-consulting/graview` gives an assistant the
+skills without a project. Nobody edits it: `scripts/plugin-devkit.mjs`
+writes its `skills/` and its manifest's `version`, `pnpm release:prepare`
+(and `version-packages`) runs it after `changeset version`, and
+`pnpm skills` runs it, so a skill edit carries the plugin in the same PR.
+`tests/the-devkit-plugin-carries-the-skills-at-the-frameworks-version.test.ts`
+fails while it drifts. It is no npm package and carries no MCP server; Cloud
+comes through the Graview Cloud connector.
+
 **Main publishes what it has.** `.github/workflows/release.yml` asks
 `scripts/release-state.mjs` on every push to main (the rules are
 `scripts/lib/release.mjs`'s, held by

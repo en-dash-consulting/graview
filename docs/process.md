@@ -48,7 +48,10 @@ flowchart TD
    that is over only warns; the batch fails while it is over),
    and carries the release: `pnpm build && pnpm release:prepare` spends the
    changesets (the fixed group's next version, every changelog), scaffolds
-   the version's record in `apps/site/releases.json` and rebuilds the site.
+   the version's record in `apps/site/releases.json`, writes the
+   `graview-devkit` Claude Code plugin (`plugins/graview-devkit/`, listed by
+   `.claude-plugin/marketplace.json`) at the new version with the skills as
+   they stand (`scripts/plugin-devkit.mjs`), and rebuilds the site.
    A person rewrites the record (a test refuses one that still says
    `WRITE ME`), runs `pnpm site:build:all`, pushes, and dispatches Nightly
    on the batch head after that last push.

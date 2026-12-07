@@ -31,11 +31,24 @@ apps/
   seedbed/     the example that starts EMPTY — a declared graph and no data
   launcher/    the desk — a Graview app whose subject is the other apps
   spike/       platform capability validation, run against a real browser
+plugins/
+  graview-devkit/                   the authoring skills as a Claude Code plugin, at the framework's version
 ```
 
 **The packages are what ships. The apps are examples.** `graview` is the
 tool a person installs; `@graview/*` is the framework a product imports. All
 of them share one version.
+
+**In Claude Code, the skills come as a plugin too.** The repository is its
+own plugin marketplace:
+
+```
+/plugin marketplace add en-dash-consulting/graview
+/plugin install graview-devkit@graview
+```
+
+A project's own copies (`graview skills install .`) match the version it
+depends on, and are the ones followed where both are there.
 
 **Start with `apps/todo`.** Four kinds, ten named mutations, three rules that
 name their own repairs, the timeline lens bound to a task's own fields, a
@@ -208,7 +221,7 @@ pnpm site:build    # the chapters' bundle: apps/seedbed (and the rota's week) �
 pnpm pack:inspect  # what would actually go in each tarball
 pnpm smoke         # install the tarballs into a scratch project and build
 pnpm smoke:create  # graview create → install → its own verify → a real browser
-pnpm skills        # install the authoring skills for Claude Code and Codex
+pnpm skills        # install the authoring skills for Claude Code and Codex, and write the plugin
 pnpm graview:link  # put this checkout's `graview` on PATH (pnpm link --global for packages/graview)
 ```
 
