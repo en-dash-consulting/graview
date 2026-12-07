@@ -203,7 +203,7 @@ async function turnAndMeasure(page, root) {
  * Safari's toolbar, its width the same.
  */
 /** The fields a person types into, as the floor names them (TYPED_FIELDS, @graview/primitives' theme). */
-const TYPED = 'input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="image"]):not([type="hidden"]), select, textarea';
+const TYPED = 'input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"], [type="reset"], [type="image"], [type="hidden"]), select, textarea';
 /**
  * Every field in sight, in the page and in every shadow root, with the size
  * its text computes — and, with `bare`, the size it computes once the

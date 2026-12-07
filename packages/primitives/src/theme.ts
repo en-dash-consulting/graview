@@ -264,7 +264,7 @@ function splitSelectors(list: string): string[] {
  * The fields whose text a touch screen holds to 16px: what a person types
  * into (not a checkbox, a radio, a slider, a color, a file or a button).
  */
-export const TYPED_FIELDS = 'input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="image"]):not([type="hidden"]), select, textarea';
+export const TYPED_FIELDS = 'input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"], [type="reset"], [type="image"], [type="hidden"]), select, textarea';
 /** The least a field's text is under a finger, so iOS does not zoom the page in on it (HQ f-inputs-16px-on-ios). */
 export const FIELD_FLOOR_CSS = `@media (pointer: coarse) { ${TYPED_FIELDS} { font-size: max(16px, 1em) !important; } }`;
 

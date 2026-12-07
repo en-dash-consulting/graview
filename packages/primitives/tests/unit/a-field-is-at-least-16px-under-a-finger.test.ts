@@ -20,7 +20,7 @@ describe("the floor under a field", () => {
     expect(rule).not.toBeNull();
     expect(rule![1]!).toContain("textarea");
     expect(rule![1]!).toContain("select");
-    for (const left of ["checkbox", "radio", "range", "button", "submit", "file"]) expect(rule![1]!).toContain(`:not([type="${left}"])`);
+    for (const left of ["checkbox", "radio", "range", "button", "submit", "file"]) expect(rule![1]!).toContain(`[type="${left}"]`);
   });
 
   it("stays inside an embed's box, never reaching a field of the host's page", () => {
