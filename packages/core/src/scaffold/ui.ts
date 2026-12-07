@@ -1,4 +1,4 @@
-import { type Ids, camel, escapeComment, escapeHtml, escapeJsxText, escapeString } from "./names.js";
+import { type Ids, escapeComment, escapeHtml, escapeJsxText, escapeString } from "./names.js";
 
 /*
  * WHAT A NEW PROJECT DRAWS: the page, the embed, the views the app's city
@@ -107,7 +107,8 @@ mount(document.getElementById("here")!, {
 function templateWorkerViews(ids: Ids): { readonly imports: string; readonly register: (registry: string) => string } {
   const names = ids.workerViews ?? [];
   if (names.length === 0) return { imports: "", register: (registry) => registry };
-  const id = (name: string) => camel(name);
+  // By its place in the list: a view's name may start with a digit, which no identifier may.
+  const id = (name: string) => `view${names.indexOf(name) + 1}`;
   return {
     imports:
       `import { registerWorkerView } from "@graview/guest/host/views";\n` +
@@ -124,7 +125,7 @@ import { ${ids.appVar} } from "../domain/app.js";
 import { ${ids.schemaVar} } from "../domain/schema.js";
 ${worker.imports}
 /**
- * Nothing custom yet, on purpose. \`registerDefaultViews\` renders every kind
+ * ${(ids.workerViews ?? []).length > 0 ? "Nothing custom yet but the views the template came with, on purpose." : "Nothing custom yet, on purpose."} \`registerDefaultViews\` renders every kind
  * at every fidelity from the declaration alone, \`registerViewSpecs\` draws
  * the cards, rows and pages the declaration writes as data (\`viewSpecs\` in
  * domain/app.ts — checked by \`graview check\`), and

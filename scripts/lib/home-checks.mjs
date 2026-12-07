@@ -284,3 +284,80 @@ export async function homeHosts(report, browser, pageAt) {
   report.home = { ...(report.home ?? {}), hosts: reached };
   report.criteria.noPageReachesAnotherSite = Object.values(reached).every((hosts) => hosts.length === 0);
 }
+
+/**
+ * THE SOFTWARE FACTORY'S FLOOR, under the story: the starter's own home view
+ * over its own records, drawn by docs/site/factory.js. It is fetched only
+ * once its section is near; every record it draws is a link a keyboard
+ * reaches; the replay moves it a step at a time, said in a line, and holds
+ * still while a pointer is over it and when it is paused; a record opens
+ * its card from the keyboard, and Escape gives the focus back; and with
+ * reduced motion nothing replays.
+ */
+export async function homeFloor(report, browser, pageAt) {
+  const said = {};
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const fetched = [];
+  page.on("request", (r) => { if (r.url().endsWith("/factory.js")) fetched.push(r.url()); });
+  await page.goto(pageAt("index.html"), { waitUntil: "load" });
+  await page.waitForTimeout(1500);
+  said.fetchedBeforeNear = fetched.length;
+  await page.evaluate(() => document.getElementById("factory").scrollIntoView({ behavior: "instant" }));
+  const drew = await page.waitForSelector("[data-factory-mounted]", { timeout: 20_000 }).then(() => true, () => false);
+  const links = drew
+    ? await page.evaluate(() => {
+        const root = document.querySelector("[data-factory-live] > div")?.shadowRoot;
+        const all = root ? [...root.querySelectorAll("a[data-record]")] : [];
+        return { count: all.length, keyed: all.filter((a) => a.getAttribute("tabindex") === "0" && a.getAttribute("role") === "link" && a.getAttribute("aria-label")).length };
+      })
+    : { count: 0, keyed: 0 };
+  said.links = links;
+  report.criteria.theFloorIsFetchedOnlyNearItsSection = said.fetchedBeforeNear === 0 && drew;
+  report.criteria.everyRecordOnTheFloorIsALinkTheKeyboardReaches = links.count >= 20 && links.keyed === links.count;
+
+  /* The replay: a line said, then another; held while a pointer is over the floor, and while paused. */
+  const line = () => page.evaluate(() => document.getElementById("factory-said").textContent);
+  await page.mouse.move(2, 2);
+  const first = await line();
+  await page.waitForTimeout(7_000);
+  const moved = await line();
+  const box = await page.locator("[data-factory-live]").boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  const hovered = await line();
+  await page.waitForTimeout(7_000);
+  const stillHovered = await line();
+  await page.mouse.move(2, 2);
+  await page.locator("#factory-hold").click();
+  const paused = await line();
+  await page.mouse.move(2, 2);
+  await page.waitForTimeout(7_000);
+  const stillPaused = await line();
+  const animationsHeld = await page.evaluate(() => /animation-play-state:paused/.test([...document.querySelector("[data-factory-live] > div").shadowRoot.querySelectorAll("style")].map((s) => s.textContent).join("")));
+  said.replay = { first, moved, hovered, stillHovered, paused, stillPaused, animationsHeld };
+  report.criteria.theFloorReplaysTheStartersActsAndHoldsStillWhenAskedTo = moved !== first && moved.includes(" · ") && hovered === stillHovered && paused === stillPaused && animationsHeld;
+
+  /* A record from the keyboard: its card, focused; Escape closes it and gives the focus back. */
+  await page.evaluate(() => document.querySelector("[data-factory-live] > div").shadowRoot.querySelector("a[data-record]").focus());
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(200);
+  const card = await page.evaluate(() => ({ shown: !document.getElementById("factory-card").hidden, focus: document.activeElement.id, name: document.getElementById("factory-card-name").textContent }));
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(200);
+  const back = await page.evaluate(() => ({ hidden: document.getElementById("factory-card").hidden, inFloor: document.querySelector("[data-factory-live]").contains(document.activeElement) }));
+  said.card = { ...card, ...back };
+  report.criteria.aRecordOnTheFloorOpensItsCardFromTheKeyboard = card.shown && card.focus === "factory-card-name" && card.name.length > 0 && back.hidden && back.inFloor;
+  await page.close();
+
+  /* Reduced motion: drawn, and still. */
+  const calm = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
+  await calm.goto(pageAt("index.html"), { waitUntil: "load" });
+  await calm.evaluate(() => document.getElementById("factory").scrollIntoView({ behavior: "instant" }));
+  const calmDrew = await calm.waitForSelector("[data-factory-mounted]", { timeout: 20_000 }).then(() => true, () => false);
+  const calmFirst = await calm.evaluate(() => document.getElementById("factory-said").textContent);
+  await calm.waitForTimeout(7_000);
+  const calmLater = await calm.evaluate(() => ({ line: document.getElementById("factory-said").textContent, pause: !document.getElementById("factory-hold").hidden, sideways: document.documentElement.scrollWidth > innerWidth }));
+  said.reduced = { drew: calmDrew, first: calmFirst, ...calmLater };
+  report.criteria.reducedMotionHoldsTheFloorStill = calmDrew && calmFirst === calmLater.line && !calmLater.pause && !calmLater.sideways;
+  await calm.close();
+  report.home = { ...(report.home ?? {}), floor: said };
+}

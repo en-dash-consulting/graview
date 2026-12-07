@@ -1554,10 +1554,10 @@ html:not(.gl) .cap h2 { font-size: clamp(28px, 4.4vw, 46px); }
   <section id="factory" class="factory" aria-labelledby="h-factory">
     <div class="factory-words">
       <h2 id="h-factory">Graview is built in a Graview app.</h2>
-      <p>This is the Software Factory starter, running: every slip, crate, truck and robot is one of its records, and every move is one of its acts, taken by a person or an agent. Graview&rsquo;s own releases are planned and booked in an app of this shape.</p>
+      <p>This is the Software Factory starter, running: every slip, crate and truck is one of its records, each robot a worker its briefs name, and every move one of its acts, taken by a person or an agent. Graview&rsquo;s own releases are planned and booked in an app of this shape.</p>
     </div>
     <div class="factory-band">
-      <div class="factory-live" data-factory-live>
+      <div class="factory-live" data-factory-live tabindex="-1">
         <p class="factory-wait">The Software Factory starter&rsquo;s floor, with its example records, opens here.</p>
         <aside class="factory-card" id="factory-card" aria-labelledby="factory-card-name" hidden>
           <p id="factory-card-kind"></p>
@@ -1568,7 +1568,7 @@ html:not(.gl) .cap h2 { font-size: clamp(28px, 4.4vw, 46px); }
       </div>
       <div class="factory-line">
         <p class="factory-said" id="factory-said" aria-live="off"></p>
-        <button type="button" class="factory-hold" id="factory-hold" aria-pressed="false" hidden>Pause</button>
+        <button type="button" class="factory-hold" id="factory-hold" hidden>Pause</button>
       </div>
     </div>
     <div class="factory-foot">
@@ -1677,7 +1677,7 @@ document.querySelectorAll("[data-copy]").forEach(function (button) {
   var said = document.getElementById("factory-said");
   var hold = document.getElementById("factory-hold");
   var card = document.getElementById("factory-card");
-  var asked = false, floor = null, seen = false, over = false, held = false, returnTo = null;
+  var asked = false, floor = null, seen = false, hovered = false, focused = false, held = false, returnTo = null;
   var still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   function failed() {
     var wait = host.querySelector(".factory-wait");
@@ -1685,7 +1685,7 @@ document.querySelectorAll("[data-copy]").forEach(function (button) {
   }
   function run() {
     if (!floor) return;
-    if (seen && !over && !held && !still) floor.play(); else floor.pause();
+    if (seen && !hovered && !focused && card.hidden && !held && !still) floor.play(); else floor.pause();
   }
   function show(record, at) {
     if (!record) return;
@@ -1704,26 +1704,25 @@ document.querySelectorAll("[data-copy]").forEach(function (button) {
     });
     returnTo = at || null;
     card.hidden = false;
-    over = true;
     run();
     document.getElementById("factory-card-name").focus();
   }
   function close() {
     card.hidden = true;
-    over = false;
     run();
-    if (returnTo && returnTo.focus) returnTo.focus();
+    /* Back to what opened it, or to the floor when the replay has drawn that again since. */
+    if (returnTo && returnTo.isConnected && returnTo.focus) returnTo.focus();
+    else host.focus();
   }
   document.getElementById("factory-card-close").addEventListener("click", close);
   card.addEventListener("keydown", function (event) { if (event.key === "Escape") close(); });
-  host.addEventListener("pointerenter", function () { over = true; run(); });
-  host.addEventListener("pointerleave", function () { over = !card.hidden; run(); });
-  host.addEventListener("focusin", function () { over = true; run(); });
-  host.addEventListener("focusout", function (event) { if (!host.contains(event.relatedTarget)) { over = !card.hidden; run(); } });
+  host.addEventListener("pointerenter", function () { hovered = true; run(); });
+  host.addEventListener("pointerleave", function () { hovered = false; run(); });
+  host.addEventListener("focusin", function () { focused = true; run(); });
+  host.addEventListener("focusout", function (event) { if (!host.contains(event.relatedTarget)) { focused = false; run(); } });
   hold.addEventListener("click", function () {
     held = !held;
     hold.textContent = held ? "Play" : "Pause";
-    hold.setAttribute("aria-pressed", held ? "true" : "false");
     run();
   });
   function load() {

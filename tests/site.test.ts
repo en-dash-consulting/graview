@@ -195,8 +195,9 @@ describe("what the pages promise each other", () => {
     expect(section).toContain('data-copy="npx graview create my-factory --template software-factory"');
     expect(section).toContain('href="docs/software-factory.html"');
     // One filled button in sight: the copy. The rest of the section's controls are words in the page's ink.
-    expect(section.match(/class="copy"/g)).toHaveLength(1);
-    expect(section).toContain('id="factory-hold"');
+    const buttons = [...section.matchAll(/<button\b[^>]*>/g)].map(([tag]) => /class="([^"]*)"/.exec(tag)?.[1] ?? /id="([^"]*)"/.exec(tag)?.[1]);
+    expect(buttons.filter((one) => one === "copy")).toHaveLength(1);
+    expect(buttons.filter((one) => one !== "copy").sort()).toEqual(["factory-card-close", "factory-hold"]);
     // Not on the first load: the page asks for the bundle by name when the section comes near.
     expect(landing).not.toMatch(/<script[^>]+factory\.js/);
     expect(landing).toContain('"factory.js"');

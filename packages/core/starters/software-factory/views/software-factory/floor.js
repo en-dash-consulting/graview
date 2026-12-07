@@ -1,7 +1,7 @@
 // THE FLOOR: the Software Factory's home, drawn as the factory it is.
 //
 // One line, left to right, every piece of it a record: the requests still
-// open fall into the hopper as slips, each feature is a crate on the belt
+// open lie in the hopper as slips, each feature is a crate on the belt
 // at the station of its stage (considering, planned, building, shipped),
 // the release being drafted is the truck at the dock with the features it
 // ships loaded, and the releases already out are the planks of the board
@@ -11,8 +11,9 @@
 // add-on is taken and its leases are handed to this view, a robot stands
 // lit at each crate somebody holds.
 //
-// Below 900 pixels the whole floor is drawn small, and the stations are
-// said again as plain lists under it. Every crate, slip,
+// Below 900 pixels the floor scrolls sideways in its own box, at a size
+// its crates can still be pressed at. The workers are no records of their
+// own: each robot is a name the briefs say, standing for that worker. Every crate, slip,
 // plank, console and light is a link to its record.
 //
 // manifest: {
@@ -67,34 +68,27 @@ graview.style(`
 .tip rect{fill:var(--graview-ink)}.fl svg .tip text{fill:var(--graview-panel,#fff);font-size:13px;font-weight:600}
 .fl a:hover .tip,.fl a:focus-visible .tip{opacity:1}
 .off{opacity:.45}
+/* The floor's own motion runs a few seconds and settles: a belt, an arm or a light never moves on and on by itself. */
 @media (prefers-reduced-motion:no-preference){
-  .flow{animation:fl-flow 1.2s linear infinite}
-  .fall{animation:fl-fall 2.8s linear infinite}
-  .arm{animation:fl-arm 1.4s ease-in-out infinite alternate;transform-box:view-box}
-  .spark{animation:fl-spark .45s steps(2) infinite}
-  .bob{animation:fl-bob 1.3s ease-in-out infinite alternate}
-  .blink{animation:fl-blink 1.2s steps(2) infinite}
-  .rumble{animation:fl-bob .24s linear infinite alternate}
+  .flow{animation:fl-flow 1.2s linear 4}
+  .arm{animation:fl-arm 1.4s ease-in-out 4 alternate;transform-box:view-box}
+  .spark{animation:fl-spark .45s steps(2) 10}
+  .bob{animation:fl-bob 1.3s ease-in-out 4 alternate}
+  .blink{animation:fl-blink 1.2s steps(2) 4}
+  .rumble{animation:fl-bob .24s linear 16 alternate}
   .fresh{animation:fl-drop .8s cubic-bezier(.2,1.3,.4,1) both}
   .leave{animation:fl-leave 3.2s ease-in both}
   .d1{animation-delay:.3s}.d2{animation-delay:.6s}.d3{animation-delay:.9s}.d4{animation-delay:1.2s}.d5{animation-delay:1.5s}
 }
 @keyframes fl-flow{to{stroke-dashoffset:-12}}
-@keyframes fl-fall{0%{transform:translateY(-60px) rotate(-8deg);opacity:0}15%{opacity:1}85%{opacity:1}100%{transform:translateY(10px) rotate(12deg);opacity:0}}
 @keyframes fl-arm{from{transform:translateY(0)}to{transform:translateY(9px)}}
 @keyframes fl-spark{from{opacity:1}to{opacity:.1}}
 @keyframes fl-bob{from{transform:translateY(0)}to{transform:translateY(-2.5px)}}
 @keyframes fl-blink{from{opacity:1}to{opacity:.25}}
 @keyframes fl-drop{from{opacity:0;transform:translateY(-48px)}to{opacity:1;transform:none}}
 @keyframes fl-leave{0%{transform:none}55%{transform:translate(140px,80px);opacity:1}56%{opacity:0}57%{transform:translate(-70px,-40px);opacity:0}100%{transform:none;opacity:1}}
-.fl-tiles{display:none;list-style:none;margin:0;padding:0;gap:var(--graview-space-4,16px);grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr))}
-.fl-tiles h3{margin:0;font-family:var(--graview-font-display,var(--graview-font-body));font-size:1.15rem;display:flex;gap:.5rem;align-items:baseline}
-.fl-tiles h3 b{margin-left:auto;font-size:1.6rem}
-.fl-tiles ul{list-style:none;margin:6px 0 0;padding:0}
-.fl-tiles li a{display:block;padding:6px 0;border-top:1px solid var(--graview-edge);text-decoration:none;font-size:.95rem}
-.fl-tiles li a:hover{text-decoration:underline}
-.fl-empty{color:var(--graview-ink-muted);font-family:var(--hand);font-style:italic}
-@media (max-width:899px){.fl-tiles{display:grid}}
+/* Below 900 pixels the floor keeps the size its crates can be pressed at, and scrolls sideways in its box. */
+@media (max-width:899px){.fl-stage{overflow-x:auto;overscroll-behavior-x:contain}.fl-floor{min-width:760px}}
 `);
 
 // What changed since the last push, so a crate that has just arrived drops in and a truck that has just left drives off.
@@ -204,12 +198,10 @@ graview.onProps((props) => {
   const b0 = P(0.4, 0, 0.5), b1 = P(15.4, 0, 0.5);
   add(-100, box(0.4, -0.45, 0, 15.4, 0.45, 0.5, "belt", graview.html`<path class="flow" d="M${pts([b0, b1])}"/>`));
 
-  // THE HOPPER: the requests still open, as slips, falling in.
+  // THE HOPPER: the requests still open, as slips lying in it.
   const hx = 1.2;
   add(1.2 - 1.2, box(hx - 0.5, -1.7, 0, hx + 0.5, -0.8, 1.6, "dark"));
   add(1.2 - 1.1, box(hx - 0.85, -2.05, 1.6, hx + 0.85, -0.45, 2.3, "paper"));
-  const mouth = P(hx, -1.25, 3.3);
-  add(1.2 - 1.0, graview.html`<g>${[0, 1, 2].map((i) => graview.html`<g transform="translate(${n1(mouth[0] + 14 * (i - 1))} ${n1(mouth[1])})"><g class="fall d${2 * i}"><rect class="paper" stroke="currentColor" x="-8" y="-6" width="16" height="12" rx="1.5"/><path class="sk" d="M-4 -1h8M-4 3h5"/></g></g>`)}</g>`);
   open.slice(0, 5).forEach((one, i) => {
     const x = hx - 0.55 + (i % 3) * 0.55, y = -1.25 + Math.floor(i / 3) * 0.45 - 0.2, z = 2.3 + 0.02 * i;
     const slip = box(x - 0.24, y - 0.18, z, x + 0.24, y + 0.18, z + 0.06, "paper", one.type === "bug" ? (() => { const p = P(x + 0.12, y + 0.05, z + 0.06); return graview.html`<circle class="red" cx="${n1(p[0])}" cy="${n1(p[1])}" r="3.5"/>`; })() : "");
@@ -255,7 +247,8 @@ graview.onProps((props) => {
   const sign = P(tx - 0.1, 0.7, 1.5);
   const truckMarkup = graview.html`<g class="${left ? "leave" : ""}"><g class="${draft ? "rumble" : ""}">${truck}${wheel(tx - 0.8, 0.7)}${wheel(tx + 0.6, 0.7)}${wheel(tx + 1.4, 0.65)}
     ${draft ? graview.html`<text class="tag" x="${n1(sign[0])}" y="${n1(sign[1])}" text-anchor="middle">${cut(draft.label, 14)}</text>` : ""}</g></g>`;
-  add(tx + 0.2, draft ? thing(draft, truckMarkup, P(tx, 0, 2.1), `${draft.label}, a release being drafted, ${loaded.length} of ${listed.length} ${listed.length === 1 ? "feature" : "features"} loaded`, false, 0) : truckMarkup);
+  // No truck without a release being drafted: the dock stands empty.
+  if (draft) add(tx + 0.2, thing(draft, truckMarkup, P(tx, 0, 2.1), `${draft.label}, a release being drafted, ${loaded.length} of ${listed.length} ${listed.length === 1 ? "feature" : "features"} loaded`, false, 0));
   loaded.slice(0, 3).forEach((one, i) => {
     const x = tx - 0.8 + 0.6 * i;
     add(tx + 0.3 + i * 0.01, crate(one, x, 0, 2.0, "grn", fresh(one), `${one.label}, shipped, loaded in ${draft.label}`, 0));
@@ -311,18 +304,10 @@ graview.onProps((props) => {
   const heldCrates = leases.filter((one) => byId.has(one.resource) && byId.get(one.resource).kind === "feature").length;
   const summary = `The factory floor: ${open.length} open requests in the hopper, ${stage("considering").length} features considering, ${stage("planned").length} planned, ${stage("building").length} building, ${stage("shipped").length} shipped, ${draft ? draft.label + " being loaded" : "no release drafted"}, ${published.length} releases out${heldCrates ? `, ${heldCrates} ${heldCrates === 1 ? "crate" : "crates"} held by a worker` : ""}.`;
 
-  const tile = (title, list) => graview.html`<li><h3>${title}<b>${String(list.length)}</b></h3>${list.length ? graview.html`<ul>${list.slice(0, 3).map((one) => graview.html`<li><a data-record="${one.id}" data-key="t-${one.id}">${one.label}</a></li>`)}</ul>${list.length > 3 ? graview.html`<p class="fl-empty">and ${String(list.length - 3)} more</p>` : ""}` : graview.html`<p class="fl-empty">None yet.</p>`}</li>`;
 
   graview.render(graview.html`<div class="fl">
-    <div class="fl-stage">
+    <div class="fl-stage" role="region" tabindex="0" aria-label="The factory floor">
       <svg class="fl-floor" viewBox="${vb}" role="group" aria-label="${summary}">${groundMarkup}${parts.map((part) => part.drawn)}</svg>
     </div>
-    <ul class="fl-tiles" aria-label="The floor, station by station">
-      ${tile("Open requests", open)}
-      ${tile("Considering", stage("considering"))}
-      ${tile("Planned", stage("planned"))}
-      ${tile("Building", stage("building"))}
-      ${tile(draft ? "Loading " + draft.label : "Releases out", draft ? listed : published)}
-    </ul>
   </div>`);
 });

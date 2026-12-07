@@ -18,12 +18,13 @@
  * fraction of the embed's weight.
  *
  * It is live: a replay presses the starter's real acts on a slow timer (a
- * request comes in and is accepted, a crate moves on, a release ships and
+ * request comes in and is folded into a feature, a crate moves on, a release ships and
  * its truck leaves, a brief is left), each said in one line, and starts
  * again from the examples when it is done. Nothing leaves the page.
  */
 import { Store } from "@graview/core";
 import { appFrom } from "@graview/core/compiled";
+// Not one of the package's entries: the site's build resolves it from the framework's sources (scripts/lib/graview-sources.mjs).
 import { workerViewProps } from "@graview/guest/host/manifest";
 import starter from "graview-site:factory";
 
@@ -116,7 +117,11 @@ function viewHost(shadow, onRecord) {
       const holder = document.createElement("div");
       holder.append(made.content);
       children(root, holder);
-      for (const link of root.querySelectorAll("a[data-record]:not([tabindex])")) link.setAttribute("tabindex", "0");
+      // A record's link with no href is made a link the keyboard reaches and a reader hears as one, as the worker host makes it.
+      for (const link of root.querySelectorAll("a[data-record]:not([tabindex])")) {
+        link.setAttribute("tabindex", "0");
+        link.setAttribute("role", "link");
+      }
     },
     // This floor only draws and links: no listener, act or navigation of its own reaches the page.
     on() {},
@@ -141,11 +146,11 @@ function viewHost(shadow, onRecord) {
 
 const SCRIPT = [
   { act: "raise-request", args: () => ({ name: "Undo for a deleted note", type: "request" }), made: "ask" },
-  { act: "accept", args: (s) => ({ id: s.ask }) },
   { act: "fold-into", args: (s) => ({ id: s.ask, to: "feature-calendar" }) },
   { act: "plan", args: () => ({ id: "feature-calendar" }) },
   { act: "start-building", args: () => ({ id: "feature-two-step" }) },
   { act: "mark-shipped", args: () => ({ id: "example-feature" }) },
+  { act: "mark-delivered", args: () => ({ id: "example-request" }) },
   { act: "publish", args: () => ({ id: "release-0-5" }) },
   { act: "draft-release", args: (_s, today) => ({ name: "0.6.0", date: today, headline: "Shared folders" }), made: "next" },
   { act: "ship-in-release", args: (s) => ({ id: s.next, to: "feature-shared-folders" }) },
@@ -165,7 +170,9 @@ function mount(host, options = {}) {
   const shadow = host.attachShadow({ mode: "open" });
   const tokens = document.createElement("style");
   tokens.textContent = `:host{display:block;color-scheme:light;${starter.tokens}}`;
-  shadow.append(tokens);
+  // Held still: every animation the floor runs stops where it is, with the replay.
+  const stillness = document.createElement("style");
+  shadow.append(tokens, stillness);
   let shown;
   const view = viewHost(shadow, (id, at) => options.onRecord?.(shown?.nodes.find((node) => node.id === id), at));
   new Function("graview", starter.view)(view.api);
@@ -208,8 +215,15 @@ function mount(host, options = {}) {
     say(subject ? `${titleOf(one.act)} · ${subject.label}` : titleOf(one.act));
   };
   return {
-    play() { if (timer === undefined) timer = setInterval(next, options.every ?? 3200); },
-    pause() { clearInterval(timer); timer = undefined; },
+    play() {
+      stillness.textContent = "";
+      if (timer === undefined) timer = setInterval(next, options.every ?? 3200);
+    },
+    pause() {
+      stillness.textContent = "*{animation-play-state:paused!important}";
+      clearInterval(timer);
+      timer = undefined;
+    },
     step: next,
   };
 }

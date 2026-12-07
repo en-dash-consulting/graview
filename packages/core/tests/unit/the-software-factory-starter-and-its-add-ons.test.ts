@@ -98,12 +98,12 @@ describe("graview create --template software-factory", () => {
     expect(manifest).toMatchObject({ name: "floor", attach: "home", cardinality: "many" });
     expect(manifest.reads.kinds).toEqual(TRIM_KINDS);
     const views = readFileSync(resolve(project, "src/ui/views.tsx"), "utf8");
-    expect(views).toContain('import floorSource from "../../views/floor.js?raw";');
+    expect(views).toContain('import view1Source from "../../views/floor.js?raw";');
     expect(views).toContain("registerWorkerView(");
     expect(readFileSync(resolve(project, "src/raw.d.ts"), "utf8")).toContain('declare module "*?raw"');
     const scripts = (JSON.parse(readFileSync(resolve(project, "package.json"), "utf8")) as { scripts: Record<string, string> }).scripts;
     expect(scripts["check"]).toContain("graview view check views/floor.js --app ./dist/domain/app.js --manifest views/floor.manifest.json");
-    expect(scripts["verify"]).toContain("check");
+    expect(scripts["verify"]).toMatch(/(pnpm|npm run) check/);
   });
 
   it("takes the starter by name even beside a folder called that", async () => {
