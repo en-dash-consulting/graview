@@ -35,6 +35,7 @@ describe("the framework's sources, one alias per export", () => {
     for (const dir of GRAVIEW_PACKAGES) {
       for (const [specifier, target] of exportsOf(dir)) {
         if (target.startsWith("./dist/") && !target.endsWith(".js")) continue; // a built file, left to ordinary resolution
+        if (specifier.includes("*")) continue; // a pattern, held below by a file under it
         const source = resolveLike(specifier);
         if (!source || !existsSync(source)) missing.push(`${specifier} (${target})`);
         else if (target.endsWith(".js") && target.startsWith("./dist/")) {
@@ -51,6 +52,9 @@ describe("the framework's sources, one alias per export", () => {
     expect(resolveLike("@graview/primitives/pages")).toBe(join(root, "packages/primitives/src/pages.ts"));
     expect(resolveLike("@graview/embed/pages")).toBe(join(root, "packages/embed/src/pages.tsx"));
     expect(resolveLike("@graview/core/not-an-export")).toBeUndefined();
+    // A pattern of files that ship as they are keeps the rest of the specifier, at any depth.
+    const starter = aliases.find((alias) => alias.find.test("@graview/core/starters/software-factory/add-ons/workers/add-on.json"))!;
+    expect("@graview/core/starters/software-factory/add-ons/workers/add-on.json".replace(starter.find, starter.replacement)).toBe(join(root, "packages/core/starters/software-factory/add-ons/workers/add-on.json"));
     // A built file nobody writes in src is the checkout's own build of it, which a linked project's link may not reach; unbuilt (CI's typecheck writes no schema), it is nothing.
     const schema = join(root, "packages/core/dist/document.schema.json");
     expect(resolveLike("@graview/core/document.schema.json")).toBe(existsSync(schema) ? schema : undefined);

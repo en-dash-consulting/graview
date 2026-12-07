@@ -2,6 +2,14 @@
   "about": "The release records of graview.dev: one per version in packages/core/CHANGELOG.md, newest first, written with the Version packages pull request. A version npm never got says which version carried it (shippedIn) and is said inside that version's section. The date is the day npm published it (UTC). tests/the-releases-page-says-what-each-version-brought.test.ts fails while a version in the changelog has no record here.",
   "releases": [
     {
+      "version": "0.2.34",
+      "date": "2026-12-07",
+      "headline": "The Software Factory starter opens on its floor, and every act's tool keeps to what strict coding-agent clients accept.",
+      "summary": "- **The Software Factory floor**: the starter's home is a factory line drawn as a worker view: open requests in the hopper, a crate per feature at its stage, the release being drafted on the truck and the releases already out on a board, every piece a link to its record. Its examples grow to an imaginary product with two dozen requests and a dozen features. On a phone the floor shows half the line at a time, the truck first.\n- **Template views in a created project**: `graview create --template` now draws the worker views a template carries (a home view becomes the opening page), and the project's `check` runs `graview view check` on each. An add-on may say what a starter's view reads once it is taken.\n- **Tool schemas strict clients take**: Cursor, VS Code's Copilot and Gemini refuse a tool whose input schema reaches outside a common subset. A Markdown field's argument no longer carries `contentMediaType` (its description still says it is Markdown), a literal is written as a one-value `enum`, and a discriminated union as `anyOf`; what a call accepts is unchanged.\n- **Starters through the package's exports**: `@graview/core/starters/*` resolves the Software Factory template, its add-ons and its views by package name.\n- **graview.dev** shows the Software Factory on its landing page, running: the floor replays the starter's own acts.",
+      "compatibility": "Breaks for a host: nothing. An app with a Markdown field, a literal or a discriminated union gets a new tool-surface hash, though what each call accepts is the same. A project made from a template with worker views gains `src/raw.d.ts` and a longer `check` script; one made without a template is written as before. `@graview/core` gains the `./starters/*` export. Ops, stored formats, the wire, the declaration and check finding codes are unchanged.",
+      "published": true
+    },
+    {
       "version": "0.2.33",
       "date": "2026-12-07",
       "headline": "A Software Factory starter with add-ons taken one command at a time, and the authoring skills as a Claude Code plugin.",

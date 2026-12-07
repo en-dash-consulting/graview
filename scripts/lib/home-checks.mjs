@@ -202,7 +202,8 @@ export async function homePlain(report, browser, pageAt) {
   await nogl.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight / 2, behavior: "instant" }));
   await frame(nogl);
   await nogl.focus('.cap[data-beat="6"] .copy');
-  await nogl.waitForTimeout(400);
+  /* The page scrolls smoothly to a focused control, and from half way down a page with the factory under the story that is more than 400 ms: wait for the scroll, not a guess. */
+  await nogl.waitForFunction(() => { const box = document.activeElement.getBoundingClientRect(); return box.top >= 0 && box.bottom <= innerHeight; }, null, { timeout: 3_000 }).catch(() => {});
   const plainStill = await nogl.evaluate(() => {
     const box = document.activeElement.getBoundingClientRect();
     return (document.getElementById("story").getAttribute("style") ?? "") === "" && box.top >= 0 && box.bottom <= innerHeight && document.activeElement.classList.contains("copy");
@@ -282,4 +283,95 @@ export async function homeHosts(report, browser, pageAt) {
   }
   report.home = { ...(report.home ?? {}), hosts: reached };
   report.criteria.noPageReachesAnotherSite = Object.values(reached).every((hosts) => hosts.length === 0);
+}
+
+/**
+ * THE SOFTWARE FACTORY'S FLOOR, under the story: the starter's own home view
+ * over its own records, drawn by docs/site/factory.js. It is fetched only
+ * once its section is near; every record it draws is a link a keyboard
+ * reaches; the replay moves it a step at a time, said in a line, and holds
+ * still while a pointer is over it and when it is paused; a record opens
+ * its card from the keyboard, and Escape gives the focus back; and with
+ * reduced motion nothing replays.
+ */
+export async function homeFloor(report, browser, pageAt) {
+  const said = {};
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  const fetched = [];
+  page.on("request", (r) => { if (r.url().endsWith("/factory.js")) fetched.push(r.url()); });
+  await page.goto(pageAt("index.html"), { waitUntil: "load" });
+  await page.waitForTimeout(1500);
+  said.fetchedBeforeNear = fetched.length;
+  await page.evaluate(() => document.getElementById("factory").scrollIntoView({ behavior: "instant" }));
+  const drew = await page.waitForSelector("[data-factory-mounted]", { timeout: 20_000 }).then(() => true, () => false);
+  const links = drew
+    ? await page.evaluate(() => {
+        const root = document.querySelector("[data-factory-live] > div")?.shadowRoot;
+        const all = root ? [...root.querySelectorAll("a[data-record]")] : [];
+        return { count: all.length, keyed: all.filter((a) => a.getAttribute("tabindex") === "0" && a.getAttribute("role") === "link" && a.getAttribute("aria-label")).length };
+      })
+    : { count: 0, keyed: 0 };
+  said.links = links;
+  report.criteria.theFloorIsFetchedOnlyNearItsSection = said.fetchedBeforeNear === 0 && drew;
+  /* At a desk, once the section's heading has scrolled past, the whole line is in view: the belt through to the truck and the board. */
+  const inView = (p) =>
+    p.evaluate(() => {
+      window.scrollTo({ top: window.scrollY + document.querySelector(".factory-band").getBoundingClientRect().top, behavior: "instant" });
+      const root = document.querySelector("[data-factory-live] > div").shadowRoot;
+      const svg = [...root.querySelectorAll("svg.fl-floor")].find((one) => one.getBoundingClientRect().width > 0);
+      const truck = [...root.querySelectorAll("a[data-record]")].find((a) => a.getBoundingClientRect().width > 0 && /being drafted/.test(a.getAttribute("aria-label")));
+      const r = svg.getBoundingClientRect(), t = truck?.getBoundingClientRect();
+      return { svgBottom: Math.round(r.bottom), height: innerHeight, truck: Boolean(t && t.top >= 0 && t.bottom <= innerHeight), sideways: document.documentElement.scrollWidth > innerWidth };
+    });
+  said.desk = drew ? await inView(page) : null;
+  report.criteria.atADeskTheWholeFloorIsInViewUnderItsHeading = Boolean(said.desk && said.desk.svgBottom <= said.desk.height && said.desk.truck);
+  report.criteria.everyRecordOnTheFloorIsALinkTheKeyboardReaches = links.count >= 20 && links.keyed === links.count;
+
+  /* The replay: a line said, then another; held while a pointer is over the floor, and while paused. */
+  const line = () => page.evaluate(() => document.getElementById("factory-said").textContent);
+  await page.mouse.move(2, 796); // below the band, on the night under it
+  const first = await line();
+  await page.waitForTimeout(7_000);
+  const moved = await line();
+  const box = await page.locator("[data-factory-live]").boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  const hovered = await line();
+  await page.waitForTimeout(7_000);
+  const stillHovered = await line();
+  await page.mouse.move(2, 796); // below the band, on the night under it
+  await page.locator("#factory-hold").click();
+  const paused = await line();
+  await page.mouse.move(2, 796); // below the band, on the night under it
+  await page.waitForTimeout(7_000);
+  const stillPaused = await line();
+  const animationsHeld = await page.evaluate(() => /animation-play-state:paused/.test([...document.querySelector("[data-factory-live] > div").shadowRoot.querySelectorAll("style")].map((s) => s.textContent).join("")));
+  said.replay = { first, moved, hovered, stillHovered, paused, stillPaused, animationsHeld };
+  report.criteria.theFloorReplaysTheStartersActsAndHoldsStillWhenAskedTo = moved !== first && moved.includes(" · ") && hovered === stillHovered && paused === stillPaused && animationsHeld;
+
+  /* A record from the keyboard: its card, focused; Escape closes it and gives the focus back. */
+  await page.evaluate(() => document.querySelector("[data-factory-live] > div").shadowRoot.querySelector("a[data-record]").focus());
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(200);
+  const card = await page.evaluate(() => ({ shown: !document.getElementById("factory-card").hidden, focus: document.activeElement.id, name: document.getElementById("factory-card-name").textContent }));
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(200);
+  const back = await page.evaluate(() => ({ hidden: document.getElementById("factory-card").hidden, inFloor: document.querySelector("[data-factory-live]").contains(document.activeElement) }));
+  said.card = { ...card, ...back };
+  report.criteria.aRecordOnTheFloorOpensItsCardFromTheKeyboard = card.shown && card.focus === "factory-card-name" && card.name.length > 0 && back.hidden && back.inFloor;
+  await page.close();
+
+  /* Reduced motion: drawn, and still. */
+  const calm = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
+  await calm.goto(pageAt("index.html"), { waitUntil: "load" });
+  await calm.evaluate(() => document.getElementById("factory").scrollIntoView({ behavior: "instant" }));
+  const calmDrew = await calm.waitForSelector("[data-factory-mounted]", { timeout: 20_000 }).then(() => true, () => false);
+  const calmFirst = await calm.evaluate(() => document.getElementById("factory-said").textContent);
+  await calm.waitForTimeout(7_000);
+  const calmLater = await calm.evaluate(() => ({ line: document.getElementById("factory-said").textContent, pause: !document.getElementById("factory-hold").hidden, sideways: document.documentElement.scrollWidth > innerWidth }));
+  said.reduced = { drew: calmDrew, first: calmFirst, ...calmLater };
+  said.phone = calmDrew ? await inView(calm) : null;
+  report.criteria.onAPhoneTheFloorShowsTheTruckFirstWithoutScrollingSideways = Boolean(said.phone && said.phone.truck && !said.phone.sideways);
+  report.criteria.reducedMotionHoldsTheFloorStill = calmDrew && calmFirst === calmLater.line && !calmLater.pause && !calmLater.sideways;
+  await calm.close();
+  report.home = { ...(report.home ?? {}), floor: said };
 }

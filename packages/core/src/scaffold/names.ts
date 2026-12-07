@@ -112,6 +112,8 @@ export type Ids = {
   gate: string;
   /** Made from a template (FR-08): the declaration is the document in src/domain/app.json. */
   fromTemplate: boolean;
+  /** The worker views the template came with and whose code was found, by name: each drawn by the app and run by its check. */
+  workerViews?: readonly string[];
   /** The address the app claims (FR-243), or none. */
   address: string | undefined;
 };

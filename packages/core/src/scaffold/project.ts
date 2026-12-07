@@ -212,7 +212,8 @@ export function packageJson(ids: Ids, workspace: boolean): string {
       "build:domain": "tsc -p tsconfig.build.json",
       build: `${run} build:domain && vite build`,
       // Each of these builds what it needs, so any one works cold.
-      check: `${run} build:domain && graview check ./dist/domain/app.js`,
+      // A template's worker views (views/) are run too, headless, as graview view check runs them.
+      check: `${run} build:domain && graview check ./dist/domain/app.js${(ids.workerViews ?? []).map((name) => ` && graview view check views/${name}.js --app ./dist/domain/app.js --manifest views/${name}.manifest.json`).join("")}`,
       docs: `${run} build:domain && graview docs ./dist/domain/app.js --out docs`,
       // The store where the data is, and the door an agent comes in by. Both
       // build the declaration first, so either works cold.

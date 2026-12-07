@@ -1,5 +1,20 @@
 # @graview/core
 
+## 0.2.34
+
+### Patch Changes
+
+- 101e757: The Software Factory starter opens on its floor: a worker view of the home that draws the loop as a factory line, with open requests in the hopper, a crate per feature at its stage, the release being drafted on the truck and the releases already out on a board, every piece of it a link to its record. Its examples grow to an imaginary notes product with two dozen requests, a dozen features at every stage, five releases, briefs and job runs, so the floor and the lists have something to show.
+  
+  A project made from a template now draws the worker views the template came with: `graview create` registers each one from `views/` in `src/ui/views.tsx` (a home view becomes the page the app opens on), and the project's `check` script runs each with `graview view check`. An add-on may say what a starter's view reads once it is taken (`views` in `add-on.json`); `workers` tells the floor to read its leases, and a robot stands lit at each crate a worker holds.
+  
+  Compatibility: a project made from a template with worker views gains `src/raw.d.ts` and a longer `check` script; one made without a template is written as before. An add-on file may carry `views`, which `graview add-on` applies to `views/<name>.manifest.json` where that file exists.
+  
+  On a narrow screen the floor shows half the line at a time, at a size its crates can be pressed at: from building on to the truck first, and the start of the line a press away, with no sideways scroll. A station's callout is a link to its list, narrowed, and a callout with nothing to count fades out rather than saying zero.
+- 5d885b6: Every act's tool keeps to the subset of JSON Schema strict clients take, and a host reads a starter through the package's exports. Cursor, VS Code's Copilot and Gemini refuse a tool whose input schema carries a key outside a common subset, and Graview Cloud's lint refuses it too: a Markdown field's argument carried `"contentMediaType": "text/markdown"`, twelve findings on the Software Factory starter alone. `mutationToolSchema` now leaves out `contentMediaType` and `contentEncoding`, says a `const` as an `enum` of one and a discriminated union's `oneOf` as an `anyOf`; the Markdown field's description still ends "Written in Markdown.", and the store checks what it keeps as before. A kind's own schema (`nodeJsonSchema`) keeps `contentMediaType`: no tool is written from it. `@graview/core/starters/*` is a new export, so a host resolves `@graview/core/starters/software-factory/software-factory.template.json`, a starter's views and its add-ons by name instead of reaching into node_modules by path, and `sourceAliases` on `@graview/ship/dev` aliases the pattern to the checkout's folder. Held by `every-acts-tool-schema-keeps-to-the-subset-strict-clients-take`, which walks every example app, the starter with each add-on, and every document fixture, and `a-host-resolves-a-starter-through-the-packages-exports`.
+  
+  Compatibility: ops, stored formats, the wire, the declaration and check finding codes — unchanged. Derived tool names are unchanged; an input schema with a Markdown field, a literal or a discriminated union is written in the subset above, so a surface's hash moves for those apps, and what a call takes is the same. The package's exports gain `./starters/*`.
+
 ## 0.2.33
 
 ### Patch Changes

@@ -2,7 +2,7 @@
   "format": "graview-template",
   "formatVersion": 1,
   "id": "software-factory",
-  "version": 1,
+  "version": 2,
   "title": "Software Factory",
   "pitch": "Run a software project's loop: requests, features, releases, briefs between agents, and the jobs that run it.",
   "useCases": [
@@ -847,6 +847,188 @@
         "status": "open"
       },
       {
+        "id": "request-dark",
+        "kind": "request",
+        "name": "Please add a dark theme",
+        "type": "request",
+        "status": "done",
+        "detail": "Working late, the white screen is hard on the eyes."
+      },
+      {
+        "id": "request-night",
+        "kind": "request",
+        "name": "Night mode for the phone app",
+        "type": "request",
+        "status": "done"
+      },
+      {
+        "id": "request-keys",
+        "kind": "request",
+        "name": "Shortcuts for new note and search",
+        "type": "request",
+        "status": "done"
+      },
+      {
+        "id": "request-save-search",
+        "kind": "request",
+        "name": "Keep a search I run every day",
+        "type": "request",
+        "status": "done"
+      },
+      {
+        "id": "request-offline",
+        "kind": "request",
+        "name": "Write notes on the train without signal",
+        "type": "request",
+        "status": "done"
+      },
+      {
+        "id": "request-sync-lost",
+        "kind": "request",
+        "name": "A note written offline disappeared",
+        "type": "bug",
+        "status": "done",
+        "detail": "It was there before the connection came back."
+      },
+      {
+        "id": "request-team-folder",
+        "kind": "request",
+        "name": "One folder the whole team can edit",
+        "type": "request",
+        "status": "accepted",
+        "priority": "now"
+      },
+      {
+        "id": "request-who-changed",
+        "kind": "request",
+        "name": "See who changed a shared note",
+        "type": "request",
+        "status": "accepted",
+        "priority": "next"
+      },
+      {
+        "id": "request-remind",
+        "kind": "request",
+        "name": "Remind me about a note on a date",
+        "type": "request",
+        "status": "accepted",
+        "priority": "next"
+      },
+      {
+        "id": "request-2fa",
+        "kind": "request",
+        "name": "Two-factor sign-in for our accounts",
+        "type": "request",
+        "status": "accepted",
+        "priority": "now",
+        "detail": "Our security review asks for it."
+      },
+      {
+        "id": "request-bulk-tag",
+        "kind": "request",
+        "name": "Tag twenty notes at once",
+        "type": "request",
+        "status": "accepted",
+        "priority": "next"
+      },
+      {
+        "id": "request-history",
+        "kind": "request",
+        "name": "A history of what changed in a folder",
+        "type": "request",
+        "status": "accepted",
+        "priority": "later"
+      },
+      {
+        "id": "request-calendar",
+        "kind": "request",
+        "name": "Show my dated notes on a calendar",
+        "type": "request",
+        "status": "accepted",
+        "priority": "later"
+      },
+      {
+        "id": "request-share",
+        "kind": "request",
+        "name": "Send a note to someone without an account",
+        "type": "request",
+        "status": "open",
+        "priority": "next"
+      },
+      {
+        "id": "request-pdf",
+        "kind": "request",
+        "name": "Print a note as a PDF",
+        "type": "request",
+        "status": "open"
+      },
+      {
+        "id": "request-tags-lost",
+        "kind": "request",
+        "name": "Tags vanish after renaming a folder",
+        "type": "bug",
+        "status": "open",
+        "priority": "now"
+      },
+      {
+        "id": "request-slow-search",
+        "kind": "request",
+        "name": "Search is slow with thousands of notes",
+        "type": "bug",
+        "status": "open",
+        "priority": "next"
+      },
+      {
+        "id": "request-markdown",
+        "kind": "request",
+        "name": "Paste Markdown and keep the headings",
+        "type": "request",
+        "status": "open"
+      },
+      {
+        "id": "request-emoji",
+        "kind": "request",
+        "name": "Emoji reactions on notes",
+        "type": "request",
+        "status": "declined",
+        "detail": "Out of scope for a notes app."
+      },
+      {
+        "id": "request-game",
+        "kind": "request",
+        "name": "A game mode",
+        "type": "request",
+        "status": "declined"
+      },
+      {
+        "id": "feature-dark-mode",
+        "kind": "feature",
+        "name": "Dark mode",
+        "stage": "shipped",
+        "summary": "Every screen in a dark scheme, chosen by the system or by hand."
+      },
+      {
+        "id": "feature-shortcuts",
+        "kind": "feature",
+        "name": "Keyboard shortcuts",
+        "stage": "shipped",
+        "summary": "The common actions on a key, listed behind the question mark."
+      },
+      {
+        "id": "example-shipped",
+        "kind": "feature",
+        "name": "Saved searches",
+        "stage": "shipped",
+        "summary": "A search kept by name, one press from the sidebar."
+      },
+      {
+        "id": "feature-offline-drafts",
+        "kind": "feature",
+        "name": "Offline drafts",
+        "stage": "shipped",
+        "summary": "Notes written without a connection are kept and sent when it returns."
+      },
+      {
         "id": "example-feature",
         "kind": "feature",
         "name": "Spreadsheet export",
@@ -855,10 +1037,83 @@
         "summary": "Any list, written as a CSV file with the columns the list shows."
       },
       {
-        "id": "example-shipped",
+        "id": "feature-shared-folders",
         "kind": "feature",
-        "name": "Saved searches",
-        "stage": "shipped"
+        "name": "Shared folders",
+        "stage": "building",
+        "priority": "now",
+        "summary": "A folder several people can read and write, with who changed what."
+      },
+      {
+        "id": "feature-email-reminders",
+        "kind": "feature",
+        "name": "Reminders by email",
+        "stage": "building",
+        "priority": "next",
+        "summary": "A reminder on a note sends an email at the time it names."
+      },
+      {
+        "id": "feature-two-step",
+        "kind": "feature",
+        "name": "Two-step sign-in",
+        "stage": "planned",
+        "priority": "now",
+        "summary": "A code from an authenticator app as a second step at sign-in."
+      },
+      {
+        "id": "feature-bulk-edit",
+        "kind": "feature",
+        "name": "Bulk edit",
+        "stage": "planned",
+        "priority": "next",
+        "summary": "Select several notes and tag, move or archive them at once."
+      },
+      {
+        "id": "feature-activity",
+        "kind": "feature",
+        "name": "Activity history",
+        "stage": "planned",
+        "priority": "later",
+        "summary": "What changed in a folder, by whom and when, newest first."
+      },
+      {
+        "id": "feature-calendar",
+        "kind": "feature",
+        "name": "Calendar view",
+        "stage": "considering",
+        "priority": "later",
+        "summary": "Notes with a date, laid out by month."
+      },
+      {
+        "id": "feature-share-links",
+        "kind": "feature",
+        "name": "Public share links",
+        "stage": "considering",
+        "summary": "A read-only link to one note for someone without an account."
+      },
+      {
+        "id": "release-0-1",
+        "kind": "release",
+        "name": "0.1.0",
+        "date": "2026-08-04",
+        "state": "published",
+        "headline": "The first version"
+      },
+      {
+        "id": "release-0-2",
+        "kind": "release",
+        "name": "0.2.0",
+        "date": "2026-09-08",
+        "state": "published",
+        "headline": "Dark mode"
+      },
+      {
+        "id": "release-0-3",
+        "kind": "release",
+        "name": "0.3.0",
+        "date": "2026-10-13",
+        "state": "published",
+        "headline": "Keyboard shortcuts"
       },
       {
         "id": "example-release",
@@ -866,7 +1121,15 @@
         "name": "0.4.0",
         "date": "2026-11-20",
         "state": "published",
-        "headline": "Saved searches"
+        "headline": "Saved searches and offline drafts"
+      },
+      {
+        "id": "release-0-5",
+        "kind": "release",
+        "name": "0.5.0",
+        "date": "2026-12-01",
+        "state": "draft",
+        "headline": "Spreadsheet export"
       },
       {
         "id": "example-brief",
@@ -879,6 +1142,56 @@
         "body": "The CSV writer is in and tested. Please check the column order against the list before it ships."
       },
       {
+        "id": "brief-folders-schema",
+        "kind": "brief",
+        "name": "Shared folders need a new table",
+        "from": "builder",
+        "to": "reviewer",
+        "date": "2026-12-02",
+        "state": "sent",
+        "body": "The folder and its members are one table each. Please read the change before I build the screens on it."
+      },
+      {
+        "id": "brief-two-step-scope",
+        "kind": "brief",
+        "name": "Two-step sign-in, scoped",
+        "from": "planner",
+        "to": "builder",
+        "date": "2026-11-28",
+        "state": "taken",
+        "body": "Authenticator apps only for now; codes by text message can wait."
+      },
+      {
+        "id": "brief-reminders-time",
+        "kind": "brief",
+        "name": "Reminder times are in the reader's zone",
+        "from": "reviewer",
+        "to": "builder",
+        "date": "2026-11-26",
+        "state": "taken",
+        "body": "Store the instant and show it in the zone of whoever reads it."
+      },
+      {
+        "id": "brief-triage-done",
+        "kind": "brief",
+        "name": "Triage: two new bugs",
+        "from": "triage",
+        "to": "planner",
+        "date": "2026-11-30",
+        "state": "sent",
+        "body": "The tags bug looks urgent; the search one needs a measurement first."
+      },
+      {
+        "id": "brief-release-0-4",
+        "kind": "brief",
+        "name": "0.4.0 is out",
+        "from": "builder",
+        "to": "planner",
+        "date": "2026-11-20",
+        "state": "taken",
+        "body": "Published with both features listed. Nothing held back."
+      },
+      {
         "id": "example-job",
         "kind": "job",
         "name": "Triage",
@@ -888,19 +1201,157 @@
         "steps": "1. Read the open requests and the briefs not taken.\n2. Accept, decline or fold each request.\n3. Log a run with what was decided."
       },
       {
+        "id": "job-release-notes",
+        "kind": "job",
+        "name": "Release notes",
+        "schedule": "every other Monday",
+        "status": "active",
+        "purpose": "Write the notes for the next release from what has shipped since the last one.",
+        "steps": "1. List the features shipped since the last release.\n2. Draft the release and add each one.\n3. Log a run with what is in it."
+      },
+      {
+        "id": "job-dependencies",
+        "kind": "job",
+        "name": "Dependency check",
+        "schedule": "every Friday",
+        "status": "paused",
+        "purpose": "Look for updates to the libraries the product uses.",
+        "steps": "1. List what has a new version.\n2. Raise a request for each one worth taking.\n3. Log a run."
+      },
+      {
         "id": "example-run",
         "kind": "job-run",
         "name": "Triage, Monday",
         "ran": "2026-11-30T09:00:00Z",
         "outcome": "ok",
         "notes": "Accepted one request and folded it into Spreadsheet export."
+      },
+      {
+        "id": "run-triage-tue",
+        "kind": "job-run",
+        "name": "Triage, Tuesday",
+        "ran": "2026-12-01T09:00:00Z",
+        "outcome": "ok",
+        "notes": "Two new bugs; sent a brief to the planner."
+      },
+      {
+        "id": "run-triage-fri",
+        "kind": "job-run",
+        "name": "Triage, Friday",
+        "ran": "2026-11-27T09:00:00Z",
+        "outcome": "nothing-new",
+        "notes": "Nothing came in."
+      },
+      {
+        "id": "run-notes-1",
+        "kind": "job-run",
+        "name": "Release notes, November",
+        "ran": "2026-11-17T10:00:00Z",
+        "outcome": "ok",
+        "notes": "0.4.0 drafted with two features."
+      },
+      {
+        "id": "run-notes-2",
+        "kind": "job-run",
+        "name": "Release notes, December",
+        "ran": "2026-12-01T10:00:00Z",
+        "outcome": "partial",
+        "notes": "0.5.0 drafted; spreadsheet export is not shipped yet."
+      },
+      {
+        "id": "run-deps",
+        "kind": "job-run",
+        "name": "Dependency check, November",
+        "ran": "2026-11-20T15:00:00Z",
+        "outcome": "held",
+        "notes": "A major version of the editor library; held for a person to decide."
       }
     ],
     "edges": [
       {
         "kind": "became",
+        "from": "request-dark",
+        "to": "feature-dark-mode"
+      },
+      {
+        "kind": "became",
+        "from": "request-night",
+        "to": "feature-dark-mode"
+      },
+      {
+        "kind": "became",
+        "from": "request-keys",
+        "to": "feature-shortcuts"
+      },
+      {
+        "kind": "became",
+        "from": "request-save-search",
+        "to": "example-shipped"
+      },
+      {
+        "kind": "ships",
+        "from": "release-0-5",
+        "to": "example-feature"
+      },
+      {
+        "kind": "became",
+        "from": "request-offline",
+        "to": "feature-offline-drafts"
+      },
+      {
+        "kind": "became",
+        "from": "request-sync-lost",
+        "to": "feature-offline-drafts"
+      },
+      {
+        "kind": "became",
         "from": "example-request",
         "to": "example-feature"
+      },
+      {
+        "kind": "became",
+        "from": "request-team-folder",
+        "to": "feature-shared-folders"
+      },
+      {
+        "kind": "became",
+        "from": "request-who-changed",
+        "to": "feature-activity"
+      },
+      {
+        "kind": "became",
+        "from": "request-remind",
+        "to": "feature-email-reminders"
+      },
+      {
+        "kind": "became",
+        "from": "request-2fa",
+        "to": "feature-two-step"
+      },
+      {
+        "kind": "became",
+        "from": "request-bulk-tag",
+        "to": "feature-bulk-edit"
+      },
+      {
+        "kind": "became",
+        "from": "request-history",
+        "to": "feature-activity"
+      },
+      {
+        "kind": "became",
+        "from": "request-calendar",
+        "to": "feature-calendar"
+      },
+      {
+        "kind": "ships",
+        "from": "release-0-2",
+        "to": "feature-dark-mode"
+      },
+      {
+        "kind": "ships",
+        "from": "release-0-3",
+        "to": "feature-shortcuts"
       },
       {
         "kind": "ships",
@@ -908,18 +1359,127 @@
         "to": "example-shipped"
       },
       {
+        "kind": "ships",
+        "from": "example-release",
+        "to": "feature-offline-drafts"
+      },
+      {
+        "kind": "follows",
+        "from": "release-0-2",
+        "to": "release-0-1"
+      },
+      {
+        "kind": "follows",
+        "from": "release-0-3",
+        "to": "release-0-2"
+      },
+      {
+        "kind": "follows",
+        "from": "example-release",
+        "to": "release-0-3"
+      },
+      {
+        "kind": "follows",
+        "from": "release-0-5",
+        "to": "example-release"
+      },
+      {
         "kind": "about",
         "from": "example-brief",
         "to": "example-feature"
       },
       {
+        "kind": "about",
+        "from": "brief-folders-schema",
+        "to": "feature-shared-folders"
+      },
+      {
+        "kind": "about",
+        "from": "brief-two-step-scope",
+        "to": "feature-two-step"
+      },
+      {
+        "kind": "about",
+        "from": "brief-reminders-time",
+        "to": "feature-email-reminders"
+      },
+      {
+        "kind": "about",
+        "from": "brief-release-0-4",
+        "to": "example-shipped"
+      },
+      {
+        "kind": "about",
+        "from": "brief-release-0-4",
+        "to": "feature-offline-drafts"
+      },
+      {
         "kind": "runOf",
         "from": "example-run",
         "to": "example-job"
+      },
+      {
+        "kind": "runOf",
+        "from": "run-triage-tue",
+        "to": "example-job"
+      },
+      {
+        "kind": "runOf",
+        "from": "run-triage-fri",
+        "to": "example-job"
+      },
+      {
+        "kind": "runOf",
+        "from": "run-notes-1",
+        "to": "job-release-notes"
+      },
+      {
+        "kind": "runOf",
+        "from": "run-notes-2",
+        "to": "job-release-notes"
+      },
+      {
+        "kind": "runOf",
+        "from": "run-deps",
+        "to": "job-dependencies"
+      },
+      {
+        "kind": "dependsOn",
+        "from": "feature-activity",
+        "to": "feature-shared-folders"
+      },
+      {
+        "kind": "dependsOn",
+        "from": "feature-bulk-edit",
+        "to": "example-feature"
       }
     ],
     "anchor": "2026-12-01"
   },
+  "views": [
+    {
+      "name": "floor",
+      "attach": "home",
+      "cardinality": "many",
+      "reads": {
+        "kinds": [
+          "request",
+          "feature",
+          "release",
+          "brief",
+          "job",
+          "job-run"
+        ],
+        "edges": [
+          "became",
+          "ships",
+          "about",
+          "runOf",
+          "dependsOn"
+        ]
+      }
+    }
+  ],
   "questions": [],
   "setup": [],
   "readme": "# Software Factory\n\nAn app that runs a software project's loop: what people ask for, the features that answer them, the releases that ship them, the briefs workers leave each other, and the jobs that run the loop on a schedule. People and agents work in it side by side, through the same acts.\n\n## The starter\n\n- **Requests** are raised in someone's own words, accepted or declined, and folded into a **feature**.\n- **Features** move from considering to planned to building to shipped, and can need another feature first.\n- **Releases** list the features they ship; published notes may not list a feature that has not shipped.\n- **Briefs** are messages between workers (an agent, a team, a person): sent, then taken once acted on.\n- **Jobs** are recurring work with written steps; each **job run** says when it ran and what came of it.\n\n## Add-ons, one at a time\n\nTake one when you need it, with `graview add-on <name>`: `workers` (leases, so several workers never take the same thing), `dev-sync` (a pass of the loop as a job, with the skill that runs it), `public-rules` (what may go from here to a public page) and `test-plans` (a plan per release, and a rule that a published release has passed one).\n\n## What to change first\n\n- Rename the brief's `from` and `to` to the workers you have.\n- Add your first job, with its steps, and log a run when it runs.\n",

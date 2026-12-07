@@ -1146,6 +1146,7 @@ npm run dev</code></pre></div>
 <li><strong>brief</strong>: a message between workers (<code>send-brief</code>, from and to are words: an agent, a team, a person), <code>take-brief</code> once acted on.</li>
 <li><strong>job</strong> and <strong>job-run</strong>: recurring work with written steps; <code>log-run</code> on a job records one run and its outcome.</li>
 </ul>
+<p>The app opens on <strong>the floor</strong>, <code>views/floor.js</code>: a worker view of the home that draws the loop as a factory line, every slip, crate and truck a record (open requests in the hopper, a crate per feature at its stage, the release being drafted on the truck). <code>npm run check</code> runs it with <code>graview view check</code>; change it as any worker view (<code>graview-worker-view</code>).</p>
 <p>Read the declaration before adding to it: it is short enough for one sitting.</p>
 <h3>Add-ons, one command each</h3>
 <div class="code" data-scroller><pre><code class="language-sh">npx graview add-on --list         # what there is, and what is taken
@@ -1153,7 +1154,7 @@ npx graview add-on workers        # leases: several workers, never the same work
 npx graview add-on dev-sync       # the loop as a job, and a skill that runs a pass
 npx graview add-on public-rules   # what may go from here to a public page
 npx graview add-on test-plans     # a plan per release; published means a plan passed</code></pre></div>
-<p>Each one merges its kinds, fields, acts and rules into <code>src/domain/app.json</code>, compiles and checks the result before it writes anything, and writes its own skill into <code>.claude/skills/</code> and <code>.agents/skills/</code> for the assistant to read from then on. It changes nothing already declared: a name the app already uses for something else is refused, and nothing is written. An add-on that needs another takes it first (dev-sync takes workers). Taking one twice changes nothing.</p>
+<p>Each one merges its kinds, fields, acts and rules into <code>src/domain/app.json</code>, compiles and checks the result before it writes anything, and writes its own skill into <code>.claude/skills/</code> and <code>.agents/skills/</code> for the assistant to read from then on. It changes nothing already declared: a name the app already uses for something else is refused, and nothing is written. An add-on that needs another takes it first (dev-sync takes workers). Taking one twice changes nothing. <code>workers</code> also tells the floor to read its leases (<code>views/floor.manifest.json</code>), and a robot stands lit at each crate held.</p>
 <p>Take an add-on when the project needs it, not before:</p>
 <ul>
 <li><strong>workers</strong> when a second worker (another agent, another session) starts. Its skill teaches take, renew at each step, release.</li>

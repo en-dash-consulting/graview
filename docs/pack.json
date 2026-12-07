@@ -1,9 +1,9 @@
 {
-  "at": "2026-12-07T07:47:49.260Z",
+  "at": "2026-12-07T17:51:48.545Z",
   "packages": {
     "@graview/core": {
-      "files": 1925,
-      "tarballBytes": 2559683,
+      "files": 1926,
+      "tarballBytes": 2575262,
       "ok": true
     },
     "create-graview": {
@@ -13,7 +13,7 @@
     },
     "@graview/embed": {
       "files": 79,
-      "tarballBytes": 125359,
+      "tarballBytes": 125360,
       "ok": true
     },
     "@graview/graverse": {
@@ -23,7 +23,7 @@
     },
     "graview": {
       "files": 260,
-      "tarballBytes": 1342116,
+      "tarballBytes": 1344419,
       "ok": true
     },
     "@graview/guest": {
@@ -63,17 +63,17 @@
     },
     "@graview/ship": {
       "files": 247,
-      "tarballBytes": 389652,
+      "tarballBytes": 389990,
       "ok": true
     },
     "@graview/skills": {
       "files": 51,
-      "tarballBytes": 137230,
+      "tarballBytes": 137422,
       "ok": true
     },
     "@graview/studio": {
       "files": 75,
-      "tarballBytes": 157268,
+      "tarballBytes": 157267,
       "ok": true
     },
     "@graview/tools": {
@@ -90,7 +90,7 @@
       "name": "the pages face alone",
       "load": "first",
       "minified": 900053,
-      "gzipped": 329700,
+      "gzipped": 329729,
       "chunks": 57,
       "budget": {
         "minified": 900307,
@@ -116,7 +116,7 @@
       "name": "a visitor's form alone",
       "load": "first",
       "minified": 301006,
-      "gzipped": 107454,
+      "gzipped": 107458,
       "chunks": 4,
       "budget": {
         "minified": 306971,
@@ -189,12 +189,12 @@
     {
       "name": "every face",
       "load": "all",
-      "minified": 3707042,
-      "gzipped": 1349785,
+      "minified": 3708190,
+      "gzipped": 1350224,
       "chunks": 243,
       "budget": {
-        "minified": 3708118,
-        "gzipped": 1350301
+        "minified": 3708618,
+        "gzipped": 1350501
       },
       "carries": [],
       "defers": [],
@@ -218,12 +218,12 @@
     {
       "name": "embed with the studio handed in",
       "load": "first",
-      "minified": 2182628,
-      "gzipped": 770819,
+      "minified": 2183776,
+      "gzipped": 771185,
       "chunks": 107,
       "budget": {
-        "minified": 2183229,
-        "gzipped": 771132
+        "minified": 2184229,
+        "gzipped": 771332
       },
       "carries": [],
       "defers": [],
@@ -245,8 +245,8 @@
     {
       "name": "the offline embed handed a compiled app, as one file",
       "load": "all",
-      "minified": 2277145,
-      "gzipped": 772054,
+      "minified": 2277158,
+      "gzipped": 772055,
       "chunks": 1,
       "budget": {
         "minified": 2277600,

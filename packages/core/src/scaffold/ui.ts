@@ -103,14 +103,29 @@ mount(document.getElementById("here")!, {
 
 /* ------------------------------------------------------------------- ui */
 
+/** Each worker view a template came with, read from \`views/\` and registered over the registry: a home view becomes the page the app opens on. */
+function templateWorkerViews(ids: Ids): { readonly imports: string; readonly register: (registry: string) => string } {
+  const names = ids.workerViews ?? [];
+  if (names.length === 0) return { imports: "", register: (registry) => registry };
+  // By its place in the list: a view's name may start with a digit, which no identifier may.
+  const id = (name: string) => `view${names.indexOf(name) + 1}`;
+  return {
+    imports:
+      `import { registerWorkerView } from "@graview/guest/host/views";\n` +
+      names.map((name) => `import ${id(name)}Source from "../../views/${name}.js?raw";\nimport ${id(name)}Manifest from "../../views/${name}.manifest.json?raw";\n`).join(""),
+    register: (registry) => names.reduce((within, name) => `registerWorkerView(${within}, { manifest: JSON.parse(${id(name)}Manifest), worker: { source: ${id(name)}Source } })`, registry),
+  };
+}
+
 export function viewsTsx(ids: Ids): string {
+  const worker = templateWorkerViews(ids);
   return `import { createViews } from "@graview/react";
 import { registerDeclaredLenses, registerDefaultViews, registerViewSpecs } from "@graview/primitives";
 import { ${ids.appVar} } from "../domain/app.js";
 import { ${ids.schemaVar} } from "../domain/schema.js";
-
+${worker.imports}
 /**
- * Nothing custom yet, on purpose. \`registerDefaultViews\` renders every kind
+ * ${(ids.workerViews ?? []).length > 0 ? "Nothing custom yet but the views the template came with, on purpose." : "Nothing custom yet, on purpose."} \`registerDefaultViews\` renders every kind
  * at every fidelity from the declaration alone, \`registerViewSpecs\` draws
  * the cards, rows and pages the declaration writes as data (\`viewSpecs\` in
  * domain/app.ts — checked by \`graview check\`), and
@@ -125,7 +140,7 @@ import { ${ids.schemaVar} } from "../domain/schema.js";
  */
 export function views() {
   const own = registerViewSpecs(registerDefaultViews(${ids.schemaVar}, createViews(${ids.schemaVar})), ${ids.schemaVar}, ${ids.appVar}.viewSpecs);
-  return registerDeclaredLenses(own, ${ids.appVar});
+  ${(ids.workerViews ?? []).length > 0 ? `// The views the template came with (views/), each run by \`npm run check\` with \`graview view check\`.\n  return ${worker.register(`registerDeclaredLenses(own, ${ids.appVar})`)};` : `return registerDeclaredLenses(own, ${ids.appVar});`}
 }
 `;
 }

@@ -50,7 +50,7 @@ const REQUIRED_IN = {
   // And for a fixed screen — an e-ink reader — with what each region of it does (Roadmap f-eink-display-profile).
   "@graview/pages": [/^dist\/static\.js$/, /^dist\/static\.d\.ts$/, /^dist\/device\.js$/, /^dist\/device\.d\.ts$/],
   // And the starters `graview create --template <name>` takes by name, with the add-ons `graview add-on` takes (Graview HQ feature:f-software-factory-starter-devkit).
-  "@graview/core": [/^dist\/devices\.js$/, /^dist\/devices\.d\.ts$/, /^starters\/software-factory\/software-factory\.template\.json$/, /^starters\/software-factory\/add-ons\/workers\/add-on\.json$/, /^starters\/software-factory\/add-ons\/workers\/SKILL\.md$/, /^starters\/software-factory\/add-ons\/dev-sync\/add-on\.json$/, /^starters\/software-factory\/add-ons\/dev-sync\/SKILL\.md$/, /^starters\/software-factory\/add-ons\/public-rules\/add-on\.json$/, /^starters\/software-factory\/add-ons\/public-rules\/SKILL\.md$/, /^starters\/software-factory\/add-ons\/test-plans\/add-on\.json$/, /^starters\/software-factory\/add-ons\/test-plans\/SKILL\.md$/],
+  "@graview/core": [/^dist\/devices\.js$/, /^dist\/devices\.d\.ts$/, /^starters\/software-factory\/software-factory\.template\.json$/, /^starters\/software-factory\/views\/software-factory\/floor\.js$/, /^starters\/software-factory\/add-ons\/workers\/add-on\.json$/, /^starters\/software-factory\/add-ons\/workers\/SKILL\.md$/, /^starters\/software-factory\/add-ons\/dev-sync\/add-on\.json$/, /^starters\/software-factory\/add-ons\/dev-sync\/SKILL\.md$/, /^starters\/software-factory\/add-ons\/public-rules\/add-on\.json$/, /^starters\/software-factory\/add-ons\/public-rules\/SKILL\.md$/, /^starters\/software-factory\/add-ons\/test-plans\/add-on\.json$/, /^starters\/software-factory\/add-ons\/test-plans\/SKILL\.md$/],
   // An app handed whole and no model, mounted from one file (Graview HQ feature:f-embed-smaller-offline-entry): the entry a host builds unsplit.
   "@graview/embed": [/^dist\/offline\.js$/, /^dist\/offline\.d\.ts$/],
 };
@@ -176,6 +176,8 @@ for (const one of unpacked) {
   } catch (error) {
     problems.push(`dist/document.schema.json is not there to read (${error.message})`);
   }
+  // The starters a host reads by name (`@graview/core/starters/<name>/…`), as `graview create --template` does, with their views and add-ons.
+  if (manifest.exports?.["./starters/*"] !== "./starters/*") problems.push("exports names no ./starters/*");
   report.documentSchema = { ok: problems.length === 0, ...(problems.length ? { problems } : {}) };
   if (problems.length) failures += 1;
   process.stdout.write(`${problems.length ? "FAIL" : "ok  "} @graview/core/document.schema.json${problems.length ? ` — ${problems.join("; ")}` : ""}\n`);

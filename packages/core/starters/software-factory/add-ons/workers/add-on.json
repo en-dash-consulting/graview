@@ -173,5 +173,14 @@
       }
     }
   },
+  "views": {
+    "floor": {
+      "reads": {
+        "kinds": [
+          "lease"
+        ]
+      }
+    }
+  },
   "skill": "factory-leases"
 }

@@ -1,6 +1,6 @@
 {
   "name": "@graview/core",
-  "version": "0.2.33",
+  "version": "0.2.34",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -229,7 +229,8 @@
       "types": "./dist/typed.d.ts",
       "default": "./dist/typed.js"
     },
-    "./document.schema.json": "./dist/document.schema.json"
+    "./document.schema.json": "./dist/document.schema.json",
+    "./starters/*": "./starters/*"
   },
   "scripts": {
     "build": "tsc -b && node scripts/write-document-schema.mjs"

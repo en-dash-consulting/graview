@@ -6,7 +6,7 @@
 - Start a product: `npm create graview@latest my-app` (Node 22 or later)
 - License: Elastic License 2.0 — source-available, free to build with and to ship products on
 - Source: https://github.com/en-dash-consulting/graview
-- npm: https://www.npmjs.com/package/graview — 16 packages, one version (0.2.33)
+- npm: https://www.npmjs.com/package/graview — 16 packages, one version (0.2.34)
 - Hosted: Graview Cloud, https://graview.cloud (private alpha, invite-only)
 
 ## Questions, answered plainly
@@ -18,6 +18,10 @@ Graview is an agent-native TypeScript framework, made by En Dash, for apps that 
 ### What can I build with Graview?
 
 Apps for anything that is a thing, and the rules between them: scheduling, coverage, planning and operations. A volunteer rota, a tender response, a coaching week, a household’s calendar and a shared garden are built on it, and so are apps over a repository’s docs, decisions and dependencies. Each gets an interface for people, rules that flag a problem and offer the fix, permissions, and a typed tool for every action an agent may take.
+
+### Can I run a software project in Graview?
+
+Yes. `npx graview create my-factory --template software-factory` starts the Software Factory: requests, features, releases, the briefs workers leave each other and the jobs that run the loop, which people and agents work in through the same acts. Add-ons bring the rest one command at a time, such as leases so several agents can build at once without taking the same work.
 
 ### How is Graview different from other app frameworks?
 
@@ -953,7 +957,7 @@ Tools are derived from the declaration (`createToolRuntime`, `graview mcp`), and
 
 - A relation to another app's kind (FR-171) is an argument of the derived `edit-<kind>`, described as a string of at most 300 characters — or an array of at most 200 — with `"x-graview-linked": { address, kinds, cardinality }` and a description saying it is `"<kind>:<id>"`; a seat finds the value with `find_linked` (`relation`, `query`, `of`, `limit`), a read listed only for an app with such a relation, answered through the host's `linkedRecords` as the seat. The tools of an app with no such relation are unchanged.
 
-- A Markdown field's argument (FR-180) is described as the text field's string with `"contentMediaType": "text/markdown"` and its description ending "Written in Markdown."; what it takes is unchanged. A derived edit's history line says a string longer than 60 characters by its start (`excerpt`), not whole.
+- A Markdown field's argument (FR-180) is described as the text field's string with its description ending "Written in Markdown."; what it takes is unchanged. An act's tool leaves out `contentMediaType` and `contentEncoding`, says a `const` as an `enum` of one and a discriminated union's `oneOf` as an `anyOf`, so every tool keeps to the subset of JSON Schema strict clients (Cursor, VS Code's Copilot, Gemini) take; a kind's own schema (`nodeJsonSchema`) still says `"contentMediaType": "text/markdown"`. A derived edit's history line says a string longer than 60 characters by its start (`excerpt`), not whole.
 
 - A phone, a place and a duration field's argument says which with `"x-graview-type": "phone" | "place" | "duration"`, and a duration's `"x-graview-unit": "minutes"`; a field that says nothing of itself is described in words ("A length of time in whole minutes: 90 is 1 h 30 min."). A phone is a string with the phone's `pattern`, a place a string, a duration an `integer` of at least 0: a seat sends 90, never "1h 30m", which is refused as `invalid`. The derived `edit-<kind>` of a declaration that has none of these fields is unchanged.
 - A time field's argument says `"x-graview-type": "time"` and its `HH:MM` `pattern`, described in words where it says nothing of itself ("A time of day on a 24-hour clock, HH:MM with no day and no zone: 15:00 is 3 PM."): a seat sends "15:00", never "3 PM", which is refused as `invalid`.
@@ -1074,6 +1078,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.2.34`](https://graview.dev/docs/releases.html#v0-2-34)
 - [`0.2.33`](https://graview.dev/docs/releases.html#v0-2-33)
 - [`0.2.32`](https://graview.dev/docs/releases.html#v0-2-32)
 - [`0.2.31`](https://graview.dev/docs/releases.html#v0-2-31)
@@ -1180,9 +1185,25 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
-## 0.2.33
+## 0.2.34
 
 Published December 7, 2026 · the current version
+
+The Software Factory starter opens on its floor, and every act's tool keeps to what strict coding-agent clients accept.
+
+- **The Software Factory floor**: the starter's home is a factory line drawn as a worker view: open requests in the hopper, a crate per feature at its stage, the release being drafted on the truck and the releases already out on a board, every piece a link to its record. Its examples grow to an imaginary product with two dozen requests and a dozen features. On a phone the floor shows half the line at a time, the truck first.
+- **Template views in a created project**: `graview create --template` now draws the worker views a template carries (a home view becomes the opening page), and the project's `check` runs `graview view check` on each. An add-on may say what a starter's view reads once it is taken.
+- **Tool schemas strict clients take**: Cursor, VS Code's Copilot and Gemini refuse a tool whose input schema reaches outside a common subset. A Markdown field's argument no longer carries `contentMediaType` (its description still says it is Markdown), a literal is written as a one-value `enum`, and a discriminated union as `anyOf`; what a call accepts is unchanged.
+- **Starters through the package's exports**: `@graview/core/starters/*` resolves the Software Factory template, its add-ons and its views by package name.
+- **graview.dev** shows the Software Factory on its landing page, running: the floor replays the starter's own acts.
+
+**Before you upgrade:** Breaks for a host: nothing. An app with a Markdown field, a literal or a discriminated union gets a new tool-surface hash, though what each call accepts is the same. A project made from a template with worker views gains `src/raw.d.ts` and a longer `check` script; one made without a template is written as before. `@graview/core` gains the `./starters/*` export. Ops, stored formats, the wire, the declaration and check finding codes are unchanged.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.2.34) · [The full changelog for 0.2.34](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0234)
+
+## 0.2.33
+
+Published December 7, 2026
 
 A Software Factory starter with add-ons taken one command at a time, and the authoring skills as a Claude Code plugin.
 
@@ -2888,7 +2909,7 @@ Source: https://graview.dev/docs/packages/core.html
 pnpm add @graview/core
 ```
 
-Entry points: `@graview/core`, `@graview/core/document`, `@graview/core/compiled`, `@graview/core/retry`, `@graview/core/describe`, `@graview/core/figures`, `@graview/core/scene`, `@graview/core/city`, `@graview/core/check`, `@graview/core/blocks`, `@graview/core/arrange`, `@graview/core/shown`, `@graview/core/record-boxes`, `@graview/core/app-address`, `@graview/core/head`, `@graview/core/revisions`, `@graview/core/csv`, `@graview/core/navigate`, `@graview/core/provenance`, `@graview/core/history`, `@graview/core/past`, `@graview/core/linked`, `@graview/core/tidying`, `@graview/core/catalog`, `@graview/core/jobs`, `@graview/core/devices`, `@graview/core/rooms`, `@graview/core/workflows`, `@graview/core/friction`, `@graview/core/css`, `@graview/core/learn`, `@graview/core/told`, `@graview/core/compose`, `@graview/core/composer`, `@graview/core/traits`, `@graview/core/subscriptions`, `@graview/core/markdown`, `@graview/core/words`, `@graview/core/seat`, `@graview/core/binding`, `@graview/core/publishing`, `@graview/core/field-sight`, `@graview/core/typing`, `@graview/core/search`, `@graview/core/forms`, `@graview/core/lines`, `@graview/core/json-schema`, `@graview/core/sync`, `@graview/core/import`, `@graview/core/snapshot`, `@graview/core/conformance`, `@graview/core/sqlite`, `@graview/core/scaffold`, `@graview/core/cli`, `@graview/core/testing`, `@graview/core/typed`, `@graview/core/document.schema.json`
+Entry points: `@graview/core`, `@graview/core/document`, `@graview/core/compiled`, `@graview/core/retry`, `@graview/core/describe`, `@graview/core/figures`, `@graview/core/scene`, `@graview/core/city`, `@graview/core/check`, `@graview/core/blocks`, `@graview/core/arrange`, `@graview/core/shown`, `@graview/core/record-boxes`, `@graview/core/app-address`, `@graview/core/head`, `@graview/core/revisions`, `@graview/core/csv`, `@graview/core/navigate`, `@graview/core/provenance`, `@graview/core/history`, `@graview/core/past`, `@graview/core/linked`, `@graview/core/tidying`, `@graview/core/catalog`, `@graview/core/jobs`, `@graview/core/devices`, `@graview/core/rooms`, `@graview/core/workflows`, `@graview/core/friction`, `@graview/core/css`, `@graview/core/learn`, `@graview/core/told`, `@graview/core/compose`, `@graview/core/composer`, `@graview/core/traits`, `@graview/core/subscriptions`, `@graview/core/markdown`, `@graview/core/words`, `@graview/core/seat`, `@graview/core/binding`, `@graview/core/publishing`, `@graview/core/field-sight`, `@graview/core/typing`, `@graview/core/search`, `@graview/core/forms`, `@graview/core/lines`, `@graview/core/json-schema`, `@graview/core/sync`, `@graview/core/import`, `@graview/core/snapshot`, `@graview/core/conformance`, `@graview/core/sqlite`, `@graview/core/scaffold`, `@graview/core/cli`, `@graview/core/testing`, `@graview/core/typed`, `@graview/core/document.schema.json`, `@graview/core/starters/*`
 
 ## What it is
 
@@ -6922,6 +6943,8 @@ Six kinds, each with the acts that move it and the rules that keep it true:
 - **brief**: a message between workers (`send-brief`, from and to are words: an agent, a team, a person), `take-brief` once acted on.
 - **job** and **job-run**: recurring work with written steps; `log-run` on a job records one run and its outcome.
 
+The app opens on **the floor**, `views/floor.js`: a worker view of the home that draws the loop as a factory line, every slip, crate and truck a record (open requests in the hopper, a crate per feature at its stage, the release being drafted on the truck). `npm run check` runs it with `graview view check`; change it as any worker view (`graview-worker-view`).
+
 Read the declaration before adding to it: it is short enough for one sitting.
 
 ### Add-ons, one command each
@@ -6934,7 +6957,7 @@ npx graview add-on public-rules   # what may go from here to a public page
 npx graview add-on test-plans     # a plan per release; published means a plan passed
 ```
 
-Each one merges its kinds, fields, acts and rules into `src/domain/app.json`, compiles and checks the result before it writes anything, and writes its own skill into `.claude/skills/` and `.agents/skills/` for the assistant to read from then on. It changes nothing already declared: a name the app already uses for something else is refused, and nothing is written. An add-on that needs another takes it first (dev-sync takes workers). Taking one twice changes nothing.
+Each one merges its kinds, fields, acts and rules into `src/domain/app.json`, compiles and checks the result before it writes anything, and writes its own skill into `.claude/skills/` and `.agents/skills/` for the assistant to read from then on. It changes nothing already declared: a name the app already uses for something else is refused, and nothing is written. An add-on that needs another takes it first (dev-sync takes workers). Taking one twice changes nothing. `workers` also tells the floor to read its leases (`views/floor.manifest.json`), and a robot stands lit at each crate held.
 
 Take an add-on when the project needs it, not before:
 
@@ -9457,7 +9480,7 @@ Source: https://graview.dev/docs/site.html
 
 # This site is a Graview app
 
-graview.dev is a Graview app: one declaration, [`apps/site/app.json`](https://github.com/en-dash-consulting/graview/blob/main/apps/site/app.json), and 570 records written out of the repository by `node scripts/site-docs.mjs`. Every page the site serves is one of those records, rendered as static HTML by `renderPlace` from `@graview/pages/static` in the site's own design, so a search engine and a model read plain pages, and none of them can say what the records do not.
+graview.dev is a Graview app: one declaration, [`apps/site/app.json`](https://github.com/en-dash-consulting/graview/blob/main/apps/site/app.json), and 573 records written out of the repository by `node scripts/site-docs.mjs`. Every page the site serves is one of those records, rendered as static HTML by `renderPlace` from `@graview/pages/static` in the site's own design, so a search engine and a model read plain pages, and none of them can say what the records do not.
 
 ## The site, running
 
@@ -9473,7 +9496,7 @@ This is that declaration, compiled in your browser by the same compiler `graview
 | --- | --- | --- |
 | `page` | An address graview.dev serves: a web page, the Markdown twin beside it, or a file for crawlers and models. | 77 |
 | `package` | An npm package Graview ships, read off its package.json, its README.md and its barrel. | 16 |
-| `entry` | One subpath a package exports, as a product imports it. | 138 |
+| `entry` | One subpath a package exports, as a product imports it. | 139 |
 | `skill` | An authoring skill an assistant reads before it changes a Graview app, read off its SKILL.md. | 34 |
 | `check` | A thing graview check can say, read out of the checker's source. | 137 |
 | `command` | A graview subcommand, read off the help the CLI prints. | 15 |
@@ -9481,8 +9504,8 @@ This is that declaration, compiled in your browser by the same compiler `graview
 | `recipe` | The prompt on the front page with a different task, and the declaration and seed an agent made of it, under docs/site/recipes/. | 4 |
 | `chapter` | A step of the garden, grown: a declaration that passes its own check, opened in a browser on every push. | 16 |
 | `example` | An example app in the repository, described by its own package.json. | 5 |
-| `question` | A question the front page answers plainly, read off its FAQ. | 7 |
-| `release` | A version every package shares, as the releases page says it: when npm published it, what came in it in a few plain lines, and what a host must know before upgrading. Written by hand with the Version packages pull request (apps/site/releases.json). | 110 |
+| `question` | A question the front page answers plainly, read off its FAQ. | 8 |
+| `release` | A version every package shares, as the releases page says it: when npm published it, what came in it in a few plain lines, and what a host must know before upgrading. Written by hand with the Version packages pull request (apps/site/releases.json). | 111 |
 | `scaffold` | What graview create writes, read from the generator itself. | 1 |
 | `starter` | A starter the CLI carries by name for graview create --template, and the add-ons graview add-on takes into a project made from it, read from packages/core/starters/. | 1 |
 
