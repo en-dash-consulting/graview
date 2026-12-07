@@ -32,4 +32,14 @@ describe("an embed's theme and fonts", () => {
     expect(fontsLink(brand as never)).toBe("https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Fraunces:wght@400;500;600;700&display=swap");
     expect(fontsLink({ name: "Plain", schemes: { dark: DARK, light: LIGHT } } as never)).toBeNull();
   });
+
+  it("fetches a web font the brand lends its views by family alone, and leaves a face with its own file to the view's host (HQ f-view-brand-fonts)", () => {
+    const brand = {
+      name: "Mill",
+      typography: { body: '"Fraunces", ui-serif' },
+      views: { fonts: [{ family: "merriweather" }, { family: "fraunces" }, { family: "Montserrat" }, { family: "Rock Sans" }, { family: "Baloo 2", src: `/graview/assets/${"a".repeat(64)}.woff2` }] },
+      schemes: { dark: DARK, light: LIGHT },
+    };
+    expect(familiesOf(brand as never)).toEqual(["Fraunces", "Merriweather"]);
+  });
 });

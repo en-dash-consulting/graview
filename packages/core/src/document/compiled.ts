@@ -52,6 +52,7 @@ import { DATE_VALUE, ISO_DAY, isMoment, isoToday, TIME_OF_DAY } from "../days.js
 import type { HomeView, ViewSpecsByKind } from "./views.js";
 import type { DerivesDeclaration } from "../keep-linked.js";
 import { namedByName } from "./named.js";
+import { plainData } from "../own.js";
 
 /*
  * A COMPILED APP, HANDED TO THE PAGE (FR-123).
@@ -356,7 +357,8 @@ const PLANS = new WeakMap<object, CompiledApp>();
 export function serializeCompiled(compiled: CompiledDocument): CompiledApp {
   const plan = PLANS.get(compiled.app);
   if (!plan) throw new Error("this app was not compiled from a document: serializeCompiled takes what compileDocument, compileDocumentWithoutCheck or appFrom returned");
-  return { ...plan, findings: [...compiled.findings] };
+  // As plain data, as JSON is: a host may hand it across a Workers RPC call as well as a page.
+  return plainData({ ...plan, findings: [...compiled.findings] });
 }
 
 const sameNames = (a: Readonly<Record<string, unknown>> | undefined, b: unknown) => isRecord(b) && Object.keys(a ?? {}).length === Object.keys(b).length && Object.keys(a ?? {}).every((name) => Object.hasOwn(b, name));
@@ -1002,12 +1004,14 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
   // An app is given the message kind, its acts and their grant and sights — its rooms', and its conversations with the AI — as `defineApp` gives a TypeScript app (Graview HQ feature:f-chat-rooms, feature:f-conversations-in-the-graph).
   const app: GraviewApp = withRooms(declared);
 
+  // Read by name inside, handed out as plain data: a host may copy it across a Workers RPC call (Graview HQ feature:f-public-values-cross-workerd-rpc).
+  const handed = plainData(document);
   // `toDocument(app)` gives this document back, byte for byte; `serializeCompiled(…)` this compiled app.
-  rememberDocument(app, document);
+  rememberDocument(app, handed);
   // And the app before the fold, which the checker and the studio read the author's declaration from.
-  if (app !== declared) rememberDocument(declared, document);
+  if (app !== declared) rememberDocument(declared, handed);
   PLANS.set(app, plan);
-  return { ok: true, app, document, findings: plan.findings, sights: document.policy?.sees, kinds: shapes };
+  return { ok: true, app, document: handed, findings: plan.findings, sights: handed.policy?.sees, kinds: shapes };
 }
 
 /**

@@ -6,7 +6,7 @@
 - Start a product: `npm create graview@latest my-app` (Node 22 or later)
 - License: Elastic License 2.0 — source-available, free to build with and to ship products on
 - Source: https://github.com/en-dash-consulting/graview
-- npm: https://www.npmjs.com/package/graview — 16 packages, one version (0.2.31)
+- npm: https://www.npmjs.com/package/graview — 16 packages, one version (0.2.32)
 - Hosted: Graview Cloud, https://graview.cloud (private alpha, invite-only)
 
 ## Questions, answered plainly
@@ -963,6 +963,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.2.32`](https://graview.dev/docs/releases.html#v0-2-32)
 - [`0.2.31`](https://graview.dev/docs/releases.html#v0-2-31)
 - [`0.2.30`](https://graview.dev/docs/releases.html#v0-2-30)
 - [`0.2.29`](https://graview.dev/docs/releases.html#v0-2-29)
@@ -1067,9 +1068,26 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
+## 0.2.32
+
+Published December 7, 2026 · the current version
+
+What core and the hub return crosses a Workers RPC call again, the page composer sheds the store, a lens changes its roles, and fields stay 16px under a finger.
+
+- **Plain values again**: a document, a compiled app, the hub's facts and a shape are plain objects, as before 0.2.30, so a host can send them over a Cloudflare Workers RPC call; names like `constructor` are still read as names inside.
+- **A lighter composer**: `@graview/core/composer` judges the views a policy change breaks from the policy and sight alone, without the store: 495.6 KB minified bundled on its own, down from 636.2 KB in 0.2.31, and a budget now holds it.
+- **Roles on places, finished**: a `set-lens-roles` edit changes which roles see a lens already declared; an edit that takes away a role a lens or a host's view still names is refused, saying which; `placesTouched` handed a `principal` names only the places that seat is drawn.
+- **Talk remembers a reply's way**: the next new message opens on the way a reply in a conversation last went.
+- **Fields at 16px under a finger**: on a touch screen every field the framework and a worker view draw is at least 16px, so iOS no longer zooms the page in on focus; under a mouse nothing changes.
+- **A view's brand font by family alone**: `brand.views.fonts` takes `{ family }` for a web font the host serves; a host passes the families it serves as `fonts`. `view-font-face-host` now says that a host chose to draw none of a view's own faces, and how to lend one instead.
+
+**Before you upgrade:** Breaks for a host: an edit that takes away a role a declared lens or a handed view still names is now refused (`place-role-undeclared`); a field written under 16px is drawn at 16px on a coarse pointer; a host that reads a document's, a compiled app's or the facts' tables by a name it did not get from the table reads it as its own property (`Object.hasOwn`), since the tables are plain objects again. Gains: the `set-lens-roles` edit; `PlacesTouchedOptions.principal` and `TouchedView.roles`; `BrandViewFont.src` is optional for a served family, and `compileDocument` and the edit take the host's served `fonts`; `viewFontAddress` may answer `{ page: true }`. The wire, stored formats, ops, check finding codes and derived tool names are unchanged.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.2.32) · [The full changelog for 0.2.32](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0232)
+
 ## 0.2.31
 
-Published December 6, 2026 · the current version
+Published December 6, 2026
 
 A place and a view say which roles see them, a policy change names the views it breaks, and a deck presents full screen.
 
@@ -6235,7 +6253,7 @@ The coach sees "Show the installation" in the person's menu on the app bar and t
 
 **Pointing at a person?** `declareInstallation({ …, required: true })`. An edge into a module the app can turn off earns a `module-edge-leak` warning, and for people the only answer is "it is never off" — an installation without people is a household of one, not a disabled module. Say it once and the checker stops asking.
 
-1. **Say who sees what, for every kind — and which fields.** `sees` keeps records (and, with `hide` or `fields`, some of their fields) from seats the way grants keep acts. It is a job of its own: the `graview-sight` skill. A place or a view says `roles` to be drawn for those alone. An edit to grants or sights handed the host's views names each view that loses an act or a kind, and the checker handed them names a view the policy refuses.
+1. **Say who sees what, for every kind — and which fields.** `sees` keeps records (and, with `hide` or `fields`, some of their fields) from seats the way grants keep acts. It is a job of its own: the `graview-sight` skill. A place or a view says `roles` to be drawn for those alone. A policy edit handed the host's views names each view that loses an act or a kind, and is refused while a lens or view names a role it drops; the checker handed them names a view refused.
 
 1. **Say which kind is the people.** `people: true` on one kind (a document's `"people": true`; the installation's `user` says it): a record of it whose id is a principal's id IS that person. Then: - `{ roles: ["participant"], kinds: ["match"], via: "givenBy" }` shows a seat a match only where `givenBy` joins it to their own record — each Secret Santa giver sees their match, not the one they receive in (`own` would show both). - `{ mutations: ["take-back"], ownEnd: true }` holds a connect or sever to the seat's own end of the link: a voter takes back their own vote. Every link the act touches is held, so a connect on a relation of one that would replace somebody else's is refused. - A document act's `"to": "$me"` (or `"set": { "champion": "$me" }`) is the acting person's record — the tool stops asking who, a seat with no record is refused with a sentence, and only that person can undo it. - A document says each by a named edit, previewed in words: `set-people` (`kind`, `people`), `add-grant` / `remove-grant`, `add-sight` / `remove-sight` (a removal names it by roles and acts or kinds).
 
@@ -6591,7 +6609,7 @@ A **fields** lens binds a kind's own fields onto its roles (`bindings: { task: {
 - **A map** pins each record where it is: `bindings: { trip: { place: "where" } }`, a place field (bound to nothing, the kind's first place field), or `{ stop: { lat: "lat", lng: "lng" } }`, two number fields. The framework never looks a place up: the host keeps the point it found beside the words, `"whereGeo": { "lat": 51.4787, "lng": -0.2956 }`, through the kind's edit act; no form asks for it, a worker view reads it, and a sight that hides the place hides it. Nothing is fetched: the ground is drawn in Web Mercator with lines of latitude and longitude, and a host may hand tiles (`MapTilesContext`). Each pin is a link to its record (pins at one spot are set out around it); Find and the chips arrange its first bound kind; records with no point are said ("2 trips have no place yet"). Over a kind with neither it does not draw: `lens-no-coordinates`. In code, declare the point beside the place: `whereGeo: placeGeoField()`.
 - **A blocks place** is drawn from the closed block set (headline, figure, list — `graview-view-specs`), each record by its own row or card: `{ name: "blocks", title: "What we heard", on: "signal", options: { blocks: [{ list: "all('signal')", group: "type", as: "row" }] } }`. Nothing in it runs; a chat can write it. Write code only for what blocks cannot say: a grid of cells, positions. Its page already has a header: the place's title, then a line (how many it holds), then "All … as a list →". Do not open with a headline repeating either. A first `headline` becomes that line, in place of the count, and is not drawn again; open with `text` for an intro. Groups head with label and count, rows sit on the title's edge, and a row's `{status} · {type} · on {date}` draws its choices as chips.
 
-Any titled place may say `create: false` when it is read, not written (its page drops the forms that add one), `hidden: true` to keep it off the lists while it stays a link target, `roles: ["coach", "visitor"]` to draw it only for those roles (any other seat is not offered it nor told of it, and the checker refuses a role the app does not declare), and `arrangedBy` in the grammar (`{ group: "held-at" }`) for how it opens, held to the bound kind.
+Any titled place may say `create: false` when it is read, not written (its page drops the forms that add one), `hidden: true` to keep it off the lists while it stays a link target, `roles: ["coach", "visitor"]` to draw it only for those roles (any other seat is not offered it nor told of it, and the checker refuses a role the app does not declare; `{ op: "set-lens-roles" }` changes them on a lens already declared, `null` for everybody), and `arrangedBy` in the grammar (`{ group: "held-at" }`) for how it opens, held to the bound kind.
 
 ### Then find out whether it worked
 
@@ -6772,7 +6790,7 @@ The acts: `add-kind`, `rename-kind`, `remove-kind`, `add-field`, `rename-field`,
 
 **Opened on a document** (`createStudio(compileDocument(d).app)`, with `compileDocument` from `@graview/core/check`), the studio hands back a document, not TypeScript. `studio.edits()` is the change as `editDocument`'s own ops (`add-field`, `rename-field`, `set-required`, `set-options`, `add-relation`, `remove-act`, `add-rule`, and a grant, a sight or the people kind as `add-grant`, `remove-grant`, `add-sight`, `remove-sight` and `set-people` …); `studio.document()` is the opened document with them applied, every act, label, brand and money field untouched. `check()`, `would()` and `apply()` judge by compiling that document, and `apply()` hands back `document` with `app` compiled from it. A copied app, or one with its policy swapped, says it: `createStudio(app, { document })`; without one, `whyNoDocument()` says why. A change no op says yet — a relation's cardinality, a lifecycle, a role, retyping a money field — comes back as `documentFindings`, one sentence each, and no document. Ask ahead what it keeps but will not change: `uneditable(document)` is one note per format, unit or list item type (`kinds.vendor.fields.quote`).
 
-Without the studio, `editDocument` covers the rest of a document too: `add-lens` (`replace` retitles; `at` puts one back), `remove-lens`, `{ op: "set-lens-hidden" }` (`hidden: true` keeps a lens off the bar and the page list, still reached by its address, a link or `navigate`), `set-home`, `arrange-pages` (`order`, `hide`, `first`, `scene` and `pages` — the switch's words; `null` clears), `set-computed` (`expr: null` removes it and what reads it), `set-format` (a number's `format` — `money`, `percent`, `duration` — and `unit`, or a text field's `markdown`; `null` clears; said in words, "money in USD — 10000 reads $10,000"), and `set-view` for a kind's slot, `slot: "home"`, or `lens: "<title>"`. Blocks are checked as they are set. A rename reaches lenses, the home, pages and computed expressions through the parser; removing a field or relation a lens draws by is refused, naming the lens. Computed fields are studio nodes, kept on hand-back and written-back TypeScript.
+Without the studio, `editDocument` covers the rest of a document too: `add-lens` (`replace` retitles; `at` puts one back), `remove-lens`, `{ op: "set-lens-hidden" }` (`hidden: true` keeps a lens off the bar and the page list, still reached by its address, a link or `navigate`), `{ op: "set-lens-roles" }` (`roles: ["coach"]` draws it for those alone; `null` for everybody), `set-home`, `arrange-pages` (`order`, `hide`, `first`, `scene` and `pages` — the switch's words; `null` clears), `set-computed` (`expr: null` removes it and what reads it), `set-format` (a number's `format` — `money`, `percent`, `duration` — and `unit`, or a text field's `markdown`; `null` clears; said in words, "money in USD — 10000 reads $10,000"), and `set-view` for a kind's slot, `slot: "home"`, or `lens: "<title>"`. Blocks are checked as they are set. A rename reaches lenses, the home, pages and computed expressions through the parser; removing a field or relation a lens draws by is refused, naming the lens. Computed fields are studio nodes, kept on hand-back and written-back TypeScript.
 
 1. **Write it back.** `studio.files({ schemaVar: "gardenSchema" })` is `src/domain/schema.ts`, `mutations.ts`, `invariants.ts` and, with roles, `policy.ts` — the files `graview create` writes. Shape is what a graph carries: an act the studio declared gets a body from what it says (create, connect, sever, write); an act the checkout wrote keeps the checkout's body under the studio's declaration; a rule the studio declared judges nothing until the checkout gives it an `evaluate`. Read the files before you commit them, and keep a hand-written body where the comment says so.
 
@@ -7016,7 +7034,7 @@ A control of your own keeps its role and state, and every `aria-*`: `<span role=
 
 Shared rules go in `brand.views.css` (`graview-brand`). **The theme wins**: its cascade layer is after the view's own sheets, so its rule wins at any specificity. A view's `!important` and a `style` attribute go past it; a rule on an ancestor is only inherited.
 
-**A web face** the brand lends: `views.fonts: [{ family: "Baloo 2", src: "/graview/assets/<sha256>.woff2", weight: "400 800" }]`, then `font-family: "Baloo 2", var(--graview-font-body)`: an app's file of 2 MB at most, or one on an origin in `fonts.origins`. **The view's own face** is a `data:` font: `@font-face { font-family: "Shout"; src: url(data:font/woff2;base64,…) }`, 50 KB a face, 200 KB a view, decoded; never an address or `local()`. It draws in this view alone; under a lent face's name, the app's draws; a host may refuse it (`ownFaces: false`). Refusals are said, with a code.
+**A web face** the brand lends: `views.fonts: [{ family: "Merriweather" }]` names one the host serves; `{ family: "Baloo 2", src: "/graview/assets/<sha256>.woff2" }` a file of 2 MB at most, or on an origin in `fonts.origins`. **The view's own face** is a `data:` font: `@font-face { font-family: "Shout"; src: url(data:font/woff2;base64,…) }`, 50 KB a face, 200 KB a view, decoded; never an address or `local()`. It draws in this view alone; under a lent face's name, the app's draws. A host may draw none (`ownFaces: false`) and says so: lend it instead. Refusals are said, with a code.
 
 ### Its box, and the gutter
 
@@ -9222,7 +9240,7 @@ Source: https://graview.dev/docs/site.html
 
 # This site is a Graview app
 
-graview.dev is a Graview app: one declaration, [`apps/site/app.json`](https://github.com/en-dash-consulting/graview/blob/main/apps/site/app.json), and 563 records written out of the repository by `node scripts/site-docs.mjs`. Every page the site serves is one of those records, rendered as static HTML by `renderPlace` from `@graview/pages/static` in the site's own design, so a search engine and a model read plain pages, and none of them can say what the records do not.
+graview.dev is a Graview app: one declaration, [`apps/site/app.json`](https://github.com/en-dash-consulting/graview/blob/main/apps/site/app.json), and 564 records written out of the repository by `node scripts/site-docs.mjs`. Every page the site serves is one of those records, rendered as static HTML by `renderPlace` from `@graview/pages/static` in the site's own design, so a search engine and a model read plain pages, and none of them can say what the records do not.
 
 ## The site, running
 
@@ -9247,7 +9265,7 @@ This is that declaration, compiled in your browser by the same compiler `graview
 | `chapter` | A step of the garden, grown: a declaration that passes its own check, opened in a browser on every push. | 16 |
 | `example` | An example app in the repository, described by its own package.json. | 5 |
 | `question` | A question the front page answers plainly, read off its FAQ. | 7 |
-| `release` | A version every package shares, as the releases page says it: when npm published it, what came in it in a few plain lines, and what a host must know before upgrading. Written by hand with the Version packages pull request (apps/site/releases.json). | 108 |
+| `release` | A version every package shares, as the releases page says it: when npm published it, what came in it in a few plain lines, and what a host must know before upgrading. Written by hand with the Version packages pull request (apps/site/releases.json). | 109 |
 | `scaffold` | What graview create writes, read from the generator itself. | 1 |
 
 ## How a page is made

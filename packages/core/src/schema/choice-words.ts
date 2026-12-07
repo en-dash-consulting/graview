@@ -1,6 +1,6 @@
 import { humanizeValue } from "./humanize.js";
 import type { AnyNodeDefinition } from "./types.js";
-import { own, nameTable } from "../own.js";
+import { own, nameTable, plainData } from "../own.js";
 
 /**
  * WHAT EACH OPTION OF A KIND'S CHOICES IS CALLED (Roadmap f-option-labels),
@@ -33,5 +33,6 @@ export function choiceWords(
       (out[kind] ??= nameTable())[field] = Object.fromEntries(Object.values(def.entries).map((option) => [String(option), format ? format(option) : humanizeValue(String(option))]));
     }
   }
-  return out;
+  // Read by name here, handed out as plain data.
+  return plainData(out);
 }

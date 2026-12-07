@@ -1744,7 +1744,7 @@ const STAMPS = /* @__PURE__ */ new WeakMap<object, { readonly length: number; re
 /** The Suggested rows' candidates on what a menu is on (`suggestionCandidates`): an act filled in, never the bare act a row below already offers. */
 function candidatesHere(store: Store<AnySchema>, on: string | undefined, affordances: readonly Affordance[], struck: readonly { readonly label: string }[], nudges: readonly string[], told: readonly { readonly key: string; readonly label: string }[], asks: boolean): MenuSuggestion[] {
   const record = on !== undefined ? (store.graph.getNode(on) as (Record<string, unknown> & { kind: string }) | undefined) : undefined;
-  const acts = filledActs(affordances, record, record ? choiceWords(store.schema, [record.kind])[record.kind] : undefined, record ? nameOf(store, record.id as string) : undefined);
+  const acts = filledActs(affordances, record, record ? Object.entries(choiceWords(store.schema, [record.kind])).find(([kind]) => kind === record.kind)?.[1] : undefined, record ? nameOf(store, record.id as string) : undefined);
   return suggestionCandidates({ nudges, told, acts, asks, rows: [...affordances, ...struck].map((one) => one.label) });
 }
 

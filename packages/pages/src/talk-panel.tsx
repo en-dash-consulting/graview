@@ -584,11 +584,14 @@ function TalkComposer({ context, dock, rooms, chosen, here, field }: { readonly 
         dock.choose(key, threadTouchpoints(store as never, key, principal).all);
         setSaid({ words: replyTo ? `Answered in ${room.title}.` : target.way === "owners" ? `Sent to the owners as ${intentSent === "report" ? "a problem report" : "a request"}. You will hear back here.` : `Said in ${room.title}${target.about !== undefined && here && target.about === here.id ? ` on ${here.name}` : ""}.` });
       }
-      // The way chosen outside a conversation is the one the composer opens on next time, in this app.
-      if (!chosen) {
-        keepWay(wayKey, target.way);
-        setLastSent(target.way);
-      }
+      /*
+       * The way sent by — a new message or a reply in a conversation (HQ
+       * f-talk-reply-remembers-the-way) — is the one the composer opens on
+       * next time a new message is begun, in this app. A conversation open
+       * still presses its own.
+       */
+      keepWay(wayKey, target.way);
+      setLastSent(target.way);
       setText("");
       setPicked(null);
     } catch (error) {

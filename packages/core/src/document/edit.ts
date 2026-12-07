@@ -31,7 +31,7 @@ import type { GraviewApp } from "../app.js";
 import { compileDocumentWithoutCheck } from "./compile.js";
 import { keepNamesByName, namedByName } from "./named.js";
 import { viewsPolicyBreaks, type ViewPolicyLoss } from "../revisions/policy-views.js";
-import { declaredRolesOf, rolesListFindings } from "../views/seen-by-role.js";
+import { declaredRolesOf, rolesListFindings, VISITOR_SEAT } from "../views/seen-by-role.js";
 import { WORKFLOW_JUDGING } from "../workflows/judging.js";
 import { aliasWord, documentAliasFindings } from "../alias-findings.js";
 import { humanizeField, withArticle } from "../schema/define-node.js";
@@ -83,7 +83,7 @@ const isMoney = (f: Record<string, unknown>): boolean => f["format"] === "money"
 import { capitalize, listed as listOf } from "../capital.js";
 import { quoted } from "./quote.js";
 import { FIRST_GRANT, FIRST_SIGHT, grantBody, grantGone, grantSentence, NO_GRANT_LEFT, NO_SIGHT_LEFT, peopleKinds, peopleSentence, appTidyingSentence, archivesSentence, tidyingSentence, nounWords, pluralWords as pluralOf, sightGone, sightSentence, sightWords, whoWords, type GrantWords, type SightWords } from "./policy-words.js";
-import { own } from "../own.js";
+import { own, plainData } from "../own.js";
 
 /*
  * STRUCTURAL EDITS — a closed vocabulary for changing what an app declares.
@@ -174,6 +174,41 @@ export interface EditOptions {
   readonly resolveFarApp?: FarAppResolver;
 }
 
+/** Every role a document declares, as `declaredRolesOf` reads a compiled app: its roles, its grants' and sights', and each visitor form's. */
+function declaredRolesOfDocument(doc: Doc): readonly string[] {
+  const forms = isObject(doc.forms) ? Object.fromEntries(Object.entries(doc.forms as Doc).filter(([, form]) => isObject(form))) : undefined;
+  return declaredRolesOf({ policy: { grants: [], ...(doc.policy as object | undefined), ...(Array.isArray(doc.roles) ? { roles: doc.roles as string[] } : {}) } as never, forms: forms as never });
+}
+
+/**
+ * A ROLE A CHANGE TAKES AWAY WHILE A PLACE STILL NAMES IT (Graview HQ
+ * feature:f-role-removal-refused-while-a-place-names-it): a lens or a view
+ * drawn for a role nobody can hold any more is drawn for nobody, so the
+ * change is refused, naming each, unless it takes the role off them too.
+ */
+function rolesStillNamed(before: Doc, after: Doc, views: readonly HostView[], at: string): readonly Finding[] {
+  const now = declaredRolesOfDocument(after);
+  const gone = declaredRolesOfDocument(before).filter((role) => role !== VISITOR_SEAT && !now.includes(role));
+  const findings: Finding[] = [];
+  for (const role of gone) {
+    const lenses = (Array.isArray(after.lenses) ? (after.lenses as Doc[]) : []).filter((lens) => isObject(lens) && Array.isArray(lens["roles"]) && (lens["roles"] as unknown[]).includes(role)).map((lens) => `the lens "${String(lens["title"] ?? lens["name"])}"`);
+    const named = views.filter((view) => Array.isArray(view.roles) && view.roles.includes(role)).map((view) => `the view "${view.title ?? view.name}"`);
+    const places = [...lenses, ...named];
+    if (places.length === 0) continue;
+    findings.push(
+      error(
+        "place-role-undeclared",
+        at,
+        `this change takes away the role "${role}", which ${listOf(places)} ${places.length === 1 ? "is" : "are"} still drawn for, so ${places.length === 1 ? "it" : "they"} would be drawn for nobody`,
+        lenses.length > 0
+          ? `take "${role}" off ${listOf(lenses)} in the same change ({"op": "set-lens-roles", "title": …, "roles": [...] or null})${named.length > 0 ? `, and off ${listOf(named)}'s manifest first` : ""}, or keep the role`
+          : `take "${role}" off ${listOf(named)}'s manifest first, or keep the role`,
+      ),
+    );
+  }
+  return findings;
+}
+
 /** The ops, for tool schemas and the guide. */
 export const EDIT_OPS = [
   "add-kind",
@@ -210,6 +245,7 @@ export const EDIT_OPS = [
   "remove-lens",
   "set-lens-hidden",
   "set-lens-export",
+  "set-lens-roles",
   "set-home",
   "arrange-pages",
   "set-computed",
@@ -323,7 +359,7 @@ function buildShapes(): Record<EditOp, z.ZodMiniType> {
                 css: z.optional(z.union([z.string().check(z.minLength(1)), z.null()])),
                 motion: z.optional(z.union([z.enum(["none", "fade"]), z.null()])),
                 // The faces it lends its views, whole (Roadmap f-view-authoring-friction-2026-11); judged by `brandFindings` (brand-views-font) as the stylesheet is.
-                fonts: z.optional(z.union([z.array(z.strictObject({ family: z.string().check(z.minLength(1)), src: z.string().check(z.minLength(1)), weight: z.optional(z.union([z.number(), z.string()])), style: z.optional(z.enum(["normal", "italic"])) })), z.null()])),
+                fonts: z.optional(z.union([z.array(z.strictObject({ family: z.string().check(z.minLength(1)), src: z.optional(z.string().check(z.minLength(1))), weight: z.optional(z.union([z.number(), z.string()])), style: z.optional(z.enum(["normal", "italic"])) })), z.null()])),
               }),
             z.null(),
           ])),
@@ -363,6 +399,8 @@ function buildShapes(): Record<EditOp, z.ZodMiniType> {
     "set-lens-hidden": z.strictObject({ op: z.literal("set-lens-hidden"), title: lensTitle, on: z.optional(kindName), hidden: z.boolean() }),
     // Whether a place that lists records offers "Export CSV" (a lens, or a kind's list by its kind or plural): on unless switched off.
     "set-lens-export": z.strictObject({ op: z.literal("set-lens-export"), title: lensTitle, on: z.optional(kindName), export: z.boolean() }),
+    // The roles drawn a declared lens, "visitor" among them, or null for everybody: judged by the edit, as add-lens judges them (place-roles-shape, place-role-undeclared).
+    "set-lens-roles": z.strictObject({ op: z.literal("set-lens-roles"), title: lensTitle, on: z.optional(kindName), roles: z.optional(z.unknown()) }),
     "set-home": z.strictObject({ op: z.literal("set-home"), blocks: z.union([z.array(z.unknown()).check(z.minLength(1)), z.null()]) }),
     "arrange-pages": z.strictObject({
         op: z.literal("arrange-pages"),
@@ -1210,6 +1248,8 @@ class Editor {
         return this.setLensHidden(i, e);
       case "set-lens-export":
         return this.setLensExport(i, e);
+      case "set-lens-roles":
+        return this.setLensRoles(i, e);
       case "set-home":
         return this.setHome(i, e.blocks);
       case "arrange-pages":
@@ -1697,8 +1737,7 @@ class Editor {
     const lens: Doc = { name, title: e.title, ...(e.on !== undefined ? { on: e.on } : {}), ...(e.bindings !== undefined ? { bindings: e.bindings } : {}), ...(e.options !== undefined ? { options: e.options } : {}), ...(was?.["hidden"] === true ? { hidden: true } : {}), ...(was?.["export"] === false ? { export: false } : {}), ...(e.create === false ? { create: false } : {}), ...(Array.isArray(e.roles) ? { roles: e.roles } : Array.isArray(was?.["roles"]) ? { roles: was!["roles"] } : {}) };
     // Drawn only for roles the app declares (Graview HQ feature:f-places-and-views-by-role): one nobody holds hides the place from everybody.
     if (Array.isArray(e.roles)) {
-      const declared = declaredRolesOf({ policy: { grants: [], ...(this.doc.policy as object | undefined), ...(Array.isArray(this.doc.roles) ? { roles: this.doc.roles as string[] } : {}) } as never, forms: this.doc.forms as never });
-      const refused = rolesListFindings(e.roles, declared, `"${e.title}"`, "roles")[0];
+      const refused = rolesListFindings(e.roles, declaredRolesOfDocument(this.doc), `"${e.title}"`, "roles")[0];
       if (refused) return this.failAs(refused.code, i, "roles", refused.message, refused.fix);
     }
     // A title is an address: one lens a title on a kind.
@@ -1929,6 +1968,38 @@ class Editor {
     else lens["export"] = false;
     if (was === e.export) this.said.push(e.export ? `The lens "${title}" already offers Export CSV.` : `The lens "${title}" already offers Export CSV to nobody.`);
     else this.said.push(e.export ? `The lens "${title}" offers Export CSV again.` : `The lens "${title}" offers Export CSV to nobody.`);
+  }
+
+  /**
+   * WHICH ROLES A DECLARED LENS IS DRAWN FOR, set, changed or cleared (Graview
+   * HQ feature:f-set-lens-roles-edit): the lens by its title (and its kind,
+   * with "on", where two share a title), its roles judged as add-lens judges
+   * them. Null draws it for everybody again. A kind's list has no roles of its
+   * own: who sees its records is the policy's sights.
+   */
+  private setLensRoles(i: number, e: Doc) {
+    const kind = e.on === undefined ? this.listNamed(e.title) : undefined;
+    if (kind !== undefined) {
+      const plural = pluralWords(this.doc, kind);
+      return this.failAs("place-roles-shape", i, "title", `the list of ${plural} is drawn for every seat that sees ${plural}, so it takes no roles of its own`, `say who sees ${plural} with a sight ({"op": "add-sight", "roles": [...], "kinds": ["${kind}"]}), or name a lens over ${plural} by its title`);
+    }
+    const index = this.lensIndex(i, e.title, e.on);
+    if (index < 0) return;
+    const lens: Doc = this.doc.lenses[index];
+    const title = String(lens["title"]);
+    const was: readonly string[] | undefined = Array.isArray(lens["roles"]) ? lens["roles"] : undefined;
+    if (e.roles === null) {
+      delete lens["roles"];
+      return void this.said.push(was ? `The lens "${title}" is drawn for everybody again.` : `The lens "${title}" was already drawn for everybody.`);
+    }
+    if (e.roles === undefined) return this.failAs("place-roles-shape", i, "roles", `set-lens-roles says which roles "${title}" is drawn for, and this one says none`, `"roles": ["${declaredRolesOfDocument(this.doc)[0] ?? "member"}"], or "roles": null to draw it for everybody`);
+    const refused = rolesListFindings(e.roles, declaredRolesOfDocument(this.doc), `"${title}"`, "roles")[0];
+    if (refused) return this.failAs(refused.code, i, "roles", refused.message, refused.fix);
+    const roles = [...new Set(e.roles as string[])];
+    lens["roles"] = roles;
+    const who = listOf(roles.map((role) => (role === VISITOR_SEAT ? "visitors" : `"${role}"`)));
+    if (was && was.length === roles.length && was.every((role) => roles.includes(role))) this.said.push(`The lens "${title}" was already drawn only for ${who}.`);
+    else this.said.push(`The lens "${title}" is drawn only for ${who}${was ? "" : "; every other seat is not offered it"}.`);
   }
 
   /** A kind's list offering "Export CSV", or offering it to nobody. */
@@ -4165,7 +4236,7 @@ function pruneBlock(doc: Doc, b: Record<string, unknown>, ctx: Kinds, r: Rename,
 export function editDocument(document: GraviewDocument, edits: readonly unknown[], options: EditOptions = {}): EditOutcome {
   if (!Array.isArray(edits)) return { ok: false, findings: [error("edit", "edits", "edits are a list, like [{\"op\": \"add-field\", …}]")] };
   // No edits is no change: the document as it was, in the current spelling (FR-134), and nothing said.
-  if (edits.length === 0) return { ok: true, document: clone(respellDocument(document).document), said: [], fills: [] };
+  if (edits.length === 0) return { ok: true, document: plainData(clone(respellDocument(document).document)), said: [], fills: [] };
   if (edits.length > MAX_EDITS) return { ok: false, findings: [error("edit", "edits", `at most ${MAX_EDITS} edits at once`)] };
   // Edited as this build spells it, so what the edit writes says each key's current name (FR-134).
   const current = respellDocument(document).document;
@@ -4203,7 +4274,11 @@ export function editDocument(document: GraviewDocument, edits: readonly unknown[
   if (editor.toolsMoved.size > 0) {
     editor.said.push(`The tools an agent is offered change: ${listOf([...editor.toolsMoved])}. A conversation that listed them before should list them again.`);
   }
-  if (!options.views) return { ok: true, document: editor.doc as GraviewDocument, said: editor.said, fills: editor.fills };
+  if (editor.lastPolicyEdit >= 0) {
+    const named = rolesStillNamed(current as Doc, editor.doc, options.views ?? [], `edits.${editor.lastPolicyEdit}`);
+    if (named.length > 0) return { ok: false, findings: named };
+  }
+  if (!options.views) return { ok: true, document: plainData(editor.doc as GraviewDocument), said: editor.said, fills: editor.fills };
   /*
    * THE KEPT VIEWS FOLLOW THE RENAME (HQ feature:f-rename-carries-kept-views).
    * A view's manifest names the kinds, relations, fields and acts it reads,
@@ -4239,10 +4314,10 @@ export function editDocument(document: GraviewDocument, edits: readonly unknown[
     if (before.ok && after.ok) {
       const breaks = viewsPolicyBreaks(before.app as never, after.app as never, views);
       editor.said.push(...breaks.said);
-      if (breaks.views.length > 0) return { ok: true, document: editor.doc as GraviewDocument, said: editor.said, fills: editor.fills, views, carried, policyBreaks: breaks.views };
+      if (breaks.views.length > 0) return { ok: true, document: plainData(editor.doc as GraviewDocument), said: editor.said, fills: editor.fills, views, carried, policyBreaks: breaks.views };
     }
   }
-  return { ok: true, document: editor.doc as GraviewDocument, said: editor.said, fills: editor.fills, views, carried };
+  return { ok: true, document: plainData(editor.doc as GraviewDocument), said: editor.said, fills: editor.fills, views, carried };
 }
 
 /** A name a change moved: a kind, one kind's field, a relation (one name across the app), or an act. */

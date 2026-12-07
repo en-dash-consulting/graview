@@ -13,6 +13,7 @@ import { GRAPH_FACTS, type KindShape } from "./expr/evaluate.js";
 import { ExprSyntaxError, parseExpr, type Expr } from "./expr/parse.js";
 import { error, hasErrors, warning, type Finding } from "./findings.js";
 import { namedByName } from "./named.js";
+import { own, plainData } from "../own.js";
 import {
   DocumentSpec,
   FieldSpec,
@@ -136,7 +137,14 @@ function protoNames(raw: unknown): Finding[] {
   return out;
 }
 
+/** A document read and judged, as plain data for whoever asked (Graview HQ feature:f-public-values-cross-workerd-rpc). */
 export function readDocument(raw: unknown): { readonly document?: GraviewDocument; readonly findings: readonly Finding[] } {
+  const read = readByName(raw);
+  return read.document ? { ...read, document: plainData(read.document) } : read;
+}
+
+/** The same, its tables of names read by name: what the compile and the checker read. */
+export function readByName(raw: unknown): { readonly document?: GraviewDocument; readonly findings: readonly Finding[] } {
   // Measured as it came, text or a value: one sentence for either too large, and no text that size parsed.
   if ((typeof raw === "string" ? raw : JSON.stringify(raw ?? null)).length > MAX_DOCUMENT_BYTES) {
     return { findings: [error("too-large", "", `a document may be at most ${MAX_DOCUMENT_BYTES / 1024} KB`)] };
@@ -675,7 +683,7 @@ function argsOf(act: ActSpec, effects: readonly ActEffect[], document: GraviewDo
  * calls only this does not carry it (FR-57).
  */
 export function compileDocumentWithoutCheck(raw: unknown, options: CompileOptions = {}): CompiledDocument | RefusedDocument {
-  const read = readDocument(raw);
+  const read = readByName(raw);
   if (!read.document || hasErrors(read.findings)) return { ok: false, findings: read.findings };
   const document = read.document;
   const findings: Finding[] = [...read.findings];
@@ -885,11 +893,12 @@ function renamesFromNothing(document: GraviewDocument, previous: GraviewDocument
   const previousEdges = new Set(Object.values(previous.kinds).flatMap((kind) => Object.keys(kind.edges ?? {})));
   for (const [kind, spec] of Object.entries(document.kinds)) {
     const from = (spec as { renamedFrom?: string }).renamedFrom;
-    if (from && !previous.kinds[from]) out.push(error("renamed-from-nothing", `kinds.${kind}.renamedFrom`, `${kind} says it was ${from}, and the previous version has no kind called ${from}`, "name the kind it was, or drop renamedFrom"));
-    const before = previous.kinds[from ?? kind];
+    // Read as names: a previous version handed as plain data answers `constructor` only if it declares one.
+    if (from && !own(previous.kinds, from)) out.push(error("renamed-from-nothing", `kinds.${kind}.renamedFrom`, `${kind} says it was ${from}, and the previous version has no kind called ${from}`, "name the kind it was, or drop renamedFrom"));
+    const before = own(previous.kinds, from ?? kind);
     for (const [field, fieldSpec] of Object.entries(spec.fields)) {
       const was = (fieldSpec as { renamedFrom?: string }).renamedFrom;
-      if (was && !before?.fields[was]) out.push(error("renamed-from-nothing", `kinds.${kind}.fields.${field}.renamedFrom`, `${field} says it was ${was}, and the previous ${from ?? kind} has no field called ${was}`, "name the field it was, or drop renamedFrom"));
+      if (was && !own(before?.fields, was)) out.push(error("renamed-from-nothing", `kinds.${kind}.fields.${field}.renamedFrom`, `${field} says it was ${was}, and the previous ${from ?? kind} has no field called ${was}`, "name the field it was, or drop renamedFrom"));
     }
     for (const [edge, edgeSpec] of Object.entries(spec.edges ?? {})) {
       const was = (edgeSpec as { renamedFrom?: string }).renamedFrom;

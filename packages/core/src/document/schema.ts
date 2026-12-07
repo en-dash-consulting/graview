@@ -532,7 +532,7 @@ function build() {
         css: z.optional(str(1)),
         motion: z.optional(z.enum(["none", "fade"])),
         // The faces it lends its views (Roadmap f-view-authoring-friction-2026-11): each judged by the checker (`brand-views-font`), as the sheet is.
-        fonts: z.optional(z.array(z.strictObject({ family: str(1), src: str(1), weight: z.optional(z.union([z.number(), z.string()])), style: z.optional(z.enum(["normal", "italic"])) }))),
+        fonts: z.optional(z.array(z.strictObject({ family: str(1), src: z.optional(str(1)), weight: z.optional(z.union([z.number(), z.string()])), style: z.optional(z.enum(["normal", "italic"])) }))),
       }),
     ),
   });

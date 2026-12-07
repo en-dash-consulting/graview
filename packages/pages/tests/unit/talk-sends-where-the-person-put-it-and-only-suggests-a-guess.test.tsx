@@ -153,6 +153,31 @@ describe("the way pressed in Talk's composer", { timeout: 30_000 }, () => {
     expect(pressed()).toBe("people");
   });
 
+  it("opens a new message on the way a reply in a conversation was last sent by (HQ f-talk-reply-remembers-the-way)", async () => {
+    const store = open();
+    store.apply({ name: "post-message", args: { room: "household", body: "Bins go out tonight." } }, { author: nora });
+    await openTalk(store, sam);
+    // A new message to the owners: the way kept is theirs.
+    await press(document.querySelector('[data-testid="talk-way-owners"]'));
+    await type("The van needs a plate number");
+    await sendIt();
+    await closeTalk();
+    await openTalk(store, sam);
+    expect(pressed()).toBe("owners");
+    // Then a reply in the household's conversation, by its own way.
+    await press(document.querySelector('[data-testid="talk-conversation"][data-key="household"]'));
+    expect(pressed()).toBe("people");
+    pressedAsTyped = [];
+    await type("I will take them out");
+    await sendIt();
+    expect(messages(store).find((one) => one.body === "I will take them out")?.room).toBe("household");
+    expect(pressedAsTyped.every((one) => one === "people")).toBe(true);
+    await closeTalk();
+    // The next new message opens on the way that reply went.
+    await openTalk(store, sam);
+    expect(pressed()).toBe("people");
+  });
+
   it("is the owners for a visitor, the one way a visitor may use", async () => {
     await openTalk(open(), stranger);
     expect(pressed()).toBe("owners");

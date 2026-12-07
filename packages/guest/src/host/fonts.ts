@@ -54,11 +54,17 @@ const named = (family: unknown) => `The app's face "${String(family)}" for its v
 /** A face whose file answered as something else: not read as a font. */
 const notAFont = (family: string, url: string, type: string) => `${named(family)} is not loaded: ${url} answered ${type || "no type"}, not a font.`;
 
-/** Where the page loads a face from, or why it does not. */
-export function viewFontAddress(font: ViewFont, options: ViewFontsOptions): { readonly url: string } | { readonly refused: string } {
+/**
+ * Where the page loads a face from, or why it does not — or `page`: a face
+ * named by its family alone (HQ f-view-brand-fonts), a web font the host
+ * serves, which the page loads as it loads the brand's own faces, so no file
+ * is lent and the view names it as it names any face in the document.
+ */
+export function viewFontAddress(font: ViewFont, options: ViewFontsOptions): { readonly url: string } | { readonly refused: string } | { readonly page: true } {
   const not = `${named((font as { family?: unknown }).family)} is not loaded`;
   const problem = viewFontProblem(font, brandFamilies(options.typography));
   if (problem) return { refused: `${not}: ${problem}.` };
+  if (font.src === undefined) return { page: true };
   const source = viewFontSource(font.src)!;
   if ("asset" in source) {
     const url = options.asset?.(source.asset);
@@ -190,7 +196,9 @@ export function loadViewFonts(document: Document, fonts: readonly ViewFont[], op
       say(at.refused, { code: "face-not-lent" });
       continue;
     }
-    const isHeld = "asset" in viewFontSource(font.src)!;
+    // A web font the host serves is the page's already, in every shadow tree.
+    if ("page" in at) continue;
+    const isHeld = "asset" in viewFontSource(font.src!)!;
     asks.push({
       key: nameOf(font),
       family: font.family,
@@ -403,6 +411,11 @@ export async function frameFonts(fonts: readonly ViewFont[], options: ViewFontsO
       say(at.refused, { code: "face-not-lent" });
       continue;
     }
+    // A frame's document is not the page's, and a frame loads a face only from the bytes it is handed.
+    if ("page" in at) {
+      say(`${named(font.family)} is not lent to a frame: named by its family alone it is a web font the page loads, and a frame is handed only a face's file (src).`, { code: "face-not-lent" });
+      continue;
+    }
     const key = nameOf(font);
     const files = (names.get(key) ?? []).filter((one) => one.url !== at.url);
     files.push({ font, url: at.url });
@@ -414,7 +427,7 @@ export async function frameFonts(fonts: readonly ViewFont[], options: ViewFontsO
       try {
         for (let at = files.length - 1; at >= 0; at -= 1) {
           const { font, url } = files[at]!;
-          const isHeld = "asset" in viewFontSource(font.src)!;
+          const isHeld = "asset" in viewFontSource(font.src!)!;
           const read = await readHeld(options.fetch, url, signal, isHeld ? "same-origin" : "omit").catch(() => "failed" as const);
           if (signal.aborted) return undefined;
           if (read === "failed") {
@@ -460,7 +473,7 @@ const READINGS_KEPT = 8;
  */
 export function readFrameFonts(window: Window & typeof globalThis, fonts: readonly ViewFont[], options: ViewFontsOptions): FrameFontsReading {
   const served = fonts.map((font) => {
-    const source = viewFontSource(font.src);
+    const source = font.src === undefined ? undefined : viewFontSource(font.src);
     return source && "asset" in source ? (options.asset?.(source.asset) ?? null) : null;
   });
   const key = JSON.stringify([fonts, options.typography ?? null, options.origins ?? [], served]);
@@ -470,7 +483,7 @@ export function readFrameFonts(window: Window & typeof globalThis, fonts: readon
   if (had) return had;
   const said: (readonly [string, ViewProblem])[] = [];
   const waiting = new Set<string>();
-  for (const font of fonts.slice(0, VIEW_FONTS_MOST)) if (!("refused" in viewFontAddress(font, options))) waiting.add(font.family);
+  for (const font of fonts.slice(0, VIEW_FONTS_MOST)) if (!("refused" in viewFontAddress(font, options)) && font.src !== undefined) waiting.add(font.family);
   const read = frameFonts(fonts, { ...options, fetch: window.fetch.bind(window), settled: (family) => waiting.delete(family) }, (one, problem) => said.push([one, problem])).then((lent) => ({ fonts: lent, said }));
   const reading: FrameFontsReading = { read, waiting: () => [...waiting] };
   page.set(key, reading);

@@ -125,3 +125,45 @@ describe("set-brand", () => {
     expect(bare.said).toEqual(["Views are drawn in the app's faces alone, and lend them none of their own."]);
   });
 });
+
+/**
+ * A FACE NAMED BY ITS FAMILY ALONE (Graview HQ feature:f-view-brand-fonts).
+ * An app on a host that serves Merriweather could not lend it to its views:
+ * `{ "family": "Merriweather" }` failed the schema, since a face had to name
+ * a file, and `{ "src": "Merriweather" }` was refused as no file. Now a face
+ * the host serves — the web fonts a document may name, Graview's own, and
+ * the host's own (`compileDocument(…, { fonts })`) — is lent by its family
+ * alone, and the page loads it as it loads the brand's own faces.
+ */
+describe("a face lent by its family alone", () => {
+  it("is taken where the host serves it, and reaches the Brand a page draws from", () => {
+    const result = compiled(withFonts([{ family: "Merriweather" }, { family: "Montserrat", weight: "400 700" }]));
+    expect(result.findings.filter((f) => f.path.startsWith("brand.views"))).toEqual([]);
+    expect(result.ok && (result.app as GraviewApp<AnySchema>).brand?.views).toEqual({ fonts: [{ family: "Merriweather" }, { family: "Montserrat", weight: "400 700" }] });
+  });
+
+  it("is a family the host serves: one it does not is refused by name, and one the host names as its own is taken", () => {
+    const refused = compiled(withFonts([{ family: "Rock Sans" }])).findings.filter((f) => f.code === "brand-views-font");
+    expect(refused.map((f) => [f.path, f.severity])).toEqual([["brand.views.fonts.0", "error"]]);
+    expect(refused[0]!.message).toContain('"Rock Sans" is no web font this host serves');
+    expect(refused[0]!.fix).toContain('{ "family": "Merriweather" }');
+    const served = compileDocument(withFonts([{ family: "Rock Sans" }]), { today: () => "2026-11-06", fonts: ["Rock Sans"] });
+    expect(served.findings.filter((f) => f.code === "brand-views-font")).toEqual([]);
+  });
+
+  it("is said so where src names the served family rather than a file", () => {
+    const findings = compiled(withFonts([{ family: "Merriweather", src: "Merriweather" }])).findings.filter((f) => f.code === "brand-views-font");
+    expect(findings.map((f) => f.message)).toEqual([expect.stringContaining('a face the host serves is named by its family alone, { "family": "Merriweather" }')]);
+  });
+
+  it("is taken by set-brand and said, and a file the app uploaded (/graview/assets/) is taken beside it", () => {
+    const outcome = editDocument(enDash, [{ op: "set-brand", views: { fonts: [{ family: "Merriweather" }, { family: "Montserrat" }, BALOO] } }]);
+    if (!outcome.ok) throw new Error(JSON.stringify(outcome.findings));
+    expect(outcome.document.brand?.views).toEqual({ fonts: [{ family: "Merriweather" }, { family: "Montserrat" }, BALOO] });
+    expect(outcome.said).toEqual(["Views may draw in Merriweather, Montserrat and Baloo 2."]);
+    expect(compiled(outcome.document).findings.filter((f) => f.path.startsWith("brand.views"))).toEqual([]);
+    const unserved = editDocument(enDash, [{ op: "set-brand", views: { fonts: [{ family: "Rock Sans" }] } }]);
+    expect(unserved.ok ? [] : unserved.findings.map((f) => [f.code, f.path])).toEqual([["brand-views-font", "edits.0.views.fonts.0"]]);
+    expect(editDocument(enDash, [{ op: "set-brand", views: { fonts: [{ family: "Rock Sans" }] } }], { fonts: ["Rock Sans"] }).ok).toBe(true);
+  });
+});

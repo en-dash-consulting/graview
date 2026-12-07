@@ -12,8 +12,10 @@
 import type { GraviewApp } from "../app.js";
 import { placesOf } from "../app-places.js";
 import type { Primitive } from "../graph/primitives.js";
+import type { Principal } from "../permissions/types.js";
 import { HOME_SLUG, OVERVIEW_SLUG } from "../places.js";
 import type { AnySchema } from "../schema/schema.js";
+import { seesByRole } from "../views/seen-by-role.js";
 import { datesPinned, type PinnedDate } from "./pinned-dates.js";
 
 /** A view the host keeps, as its manifest says it, and its source where the host has it. */
@@ -28,6 +30,8 @@ export interface TouchedView {
   readonly reads?: { readonly kinds?: readonly string[] };
   /** Its script, read for a day it pins. */
   readonly source?: string;
+  /** The roles it is drawn for (its manifest's `roles`), `"visitor"` among them; everybody where unsaid. */
+  readonly roles?: readonly string[];
 }
 
 export interface PlacesTouchedOptions {
@@ -38,6 +42,13 @@ export interface PlacesTouchedOptions {
   /** The app's today (`store.today() ?? isoToday()`): with it, a view's source is read for a day it pins. */
   readonly today?: string;
   readonly locale?: string;
+  /**
+   * The seat the answer is for: handed one, a lens or a view said for roles
+   * it holds none of is left out of the places and the sentence, as it is
+   * left out of every list of places that seat reads (`placesOf`). Unsaid,
+   * every place is named.
+   */
+  readonly principal?: Principal;
 }
 
 /** A place that draws a record a change touched. */
@@ -96,12 +107,14 @@ function kindsOfDeclaredHome(home: unknown, kinds: readonly string[]): string[] 
  */
 export function placesTouched<S extends AnySchema>(app: GraviewApp<S>, ops: readonly { readonly primitives: readonly Primitive[] }[], options: PlacesTouchedOptions = {}): PlacesTouched {
   const kinds = kindsTouched(ops, options.kindOf ?? (() => undefined));
-  const views = options.views ?? [];
+  const { principal } = options;
+  // Handed a seat, a view it is not drawn is no view of this app's for it (Graview HQ feature:f-places-touched-by-seat).
+  const views = (options.views ?? []).filter((view) => principal === undefined || seesByRole(view.roles, principal));
   const declared = app.schema.kinds as readonly string[];
   const pinnedBy = (view: TouchedView | undefined, title: string) =>
     view?.source !== undefined && options.today !== undefined ? datesPinned(view.source, { today: options.today, title, ...(options.locale ? { locale: options.locale } : {}) }) : [];
   const places: TouchedPlace[] = [];
-  for (const place of placesOf(app, { views })) {
+  for (const place of placesOf(app, { views, ...(principal ? { principal } : {}) })) {
     if (place.slug === OVERVIEW_SLUG) continue;
     let drawn: readonly string[];
     let view: TouchedView | undefined;

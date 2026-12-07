@@ -3,7 +3,7 @@ import { actingAs } from "../permissions/policy.js";
 import type { Principal } from "../permissions/types.js";
 import type { Epoch } from "./log.js";
 import type { Operation } from "./types.js";
-import { nameTable } from "../own.js";
+import { nameTable, plainData } from "../own.js";
 
 /**
  * WHO WROTE EACH FIELD'S VALUE, AND WHEN (FR-55).
@@ -170,5 +170,5 @@ export function writersBehind(
       if (by !== undefined) (behind[node.id] ??= nameTable())[field] = by;
     }
   }
-  return behind;
+  return plainData(behind);
 }

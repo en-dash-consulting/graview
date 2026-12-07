@@ -45,7 +45,7 @@ export function viewFaceRefusedWords(refusal: CssRefusal): string {
     case "lent":
       return `Not loaded: ${named}, since the app lends its views a face by that name (brand.views.fonts), and the app's face is the one drawn: call the view's own something else (view-font-face-lent).`;
     case "host":
-      return `Not loaded: ${named}. This host draws no face a view's own stylesheet declares: a view is drawn in the faces the app lends its views (brand.views.fonts), or in a system stack (view-font-face-host).`;
+      return `Not loaded: ${named}. This host draws no face a view's own stylesheet declares, a data: font included (its choice, ownFaces: false): lend the face from the app instead, in brand.views.fonts — its file uploaded, { "family": …, "src": "/graview/assets/<sha256>.woff2" }, or a web font the host serves by its family alone, { "family": "Merriweather" } — or draw in a system stack (view-font-face-host).`;
     default:
       return `Not drawn: ${named} (view-font-face).`;
   }

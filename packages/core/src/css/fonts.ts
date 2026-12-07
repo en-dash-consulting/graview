@@ -14,6 +14,10 @@
  * (`fonts.origins`, apart from a view's images). The view never names a
  * file itself, so nothing it reads can ride out in a font's address.
  *
+ * A face may also be named by its family alone where it is one of the web
+ * fonts the host serves (`DOCUMENT_FONTS`, Graview's own, the host's own):
+ * the page loads it as it loads the brand's own faces, and no file is lent.
+ *
  * In the document a face is the page's, so it never takes a name the page
  * already draws in: `new FontFace("Arial", …)` replaces Arial in the app's
  * own text. The checker and the page's host judge a face alike.
@@ -98,13 +102,30 @@ export function viewFamilyProblem(family: unknown, taken: readonly string[] = []
   return null;
 }
 
-/** Why a brand may not lend its views this face, or null. `taken`: the families the brand's own stacks name. */
-export function viewFontProblem(font: unknown, taken: readonly string[] = []): string | null {
-  if (typeof font !== "object" || font === null || Array.isArray(font)) return 'a face is { "family": <its name>, "src": <its file> }';
+/**
+ * Why a brand may not lend its views this face, or null. `taken`: the
+ * families the brand's own stacks name. `served`: the web fonts the host
+ * serves (`DOCUMENT_FONTS`, Graview's own and the host's own), against
+ * which a face named by its family alone is held; left out, as where a
+ * page lends what was judged already, it is taken as said.
+ *
+ * A FACE NAMED BY ITS FAMILY ALONE (HQ f-view-brand-fonts): one of the web
+ * fonts the host serves, `{ "family": "Merriweather" }`, is the page's
+ * already, loaded as the brand's own faces are, and no file of the app's.
+ */
+export function viewFontProblem(font: unknown, taken: readonly string[] = [], served?: readonly string[]): string | null {
+  if (typeof font !== "object" || font === null || Array.isArray(font)) return 'a face is { "family": <its name>, "src": <its file> }, or { "family": <a web font the host serves> }';
   const { family, src, weight, style } = font as Record<string, unknown>;
-  const named = viewFamilyProblem(family, taken);
-  if (named) return named;
-  if (typeof src !== "string" || !viewFontSource(src)) return `its src is a file the app holds (/graview/assets/<sha256>.woff2) or an https: address of a WOFF2, WOFF, TTF or OTF file, not ${JSON.stringify(src)}`;
+  if (src === undefined) {
+    const plain = familyNameProblem(family);
+    if (plain) return plain;
+    if (served && !served.some((one) => one.toLowerCase() === (family as string).toLowerCase())) return `"${family as string}" is no web font this host serves, so named by its family alone it loads nothing: give its file as src, or name one the host serves (${served.join(", ")})`;
+  } else {
+    const named = viewFamilyProblem(family, taken);
+    if (named) return named;
+    if (typeof src === "string" && served?.some((one) => one.toLowerCase() === src.trim().toLowerCase())) return `its src names the web font ${JSON.stringify(src)}, not a file: a face the host serves is named by its family alone, { "family": ${JSON.stringify(src.trim())} }`;
+    if (typeof src !== "string" || !viewFontSource(src)) return `its src is a file the app holds (/graview/assets/<sha256>.woff2) or an https: address of a WOFF2, WOFF, TTF or OTF file, not ${JSON.stringify(src)}`;
+  }
   if (weight !== undefined && !weightOk(weight)) return "its weight is a whole number from 1 to 1000, or a range of two (\"300 700\")";
   if (style !== undefined && style !== "normal" && style !== "italic") return 'its style is "normal" or "italic"';
   return null;

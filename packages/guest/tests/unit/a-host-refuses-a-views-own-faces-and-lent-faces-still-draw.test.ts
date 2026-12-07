@@ -112,7 +112,7 @@ describe("a view's own faces, where its host refuses them", () => {
     expect(judged.css).toContain(".title { font-family: Shout, serif; color: red; }");
     expect(judged.css).not.toMatch(/font-face|data:/);
     expect(viewFaceRefusedWords(judged.refused[0]!)).toBe(
-      'Not loaded: the @font-face "Shout". This host draws no face a view\'s own stylesheet declares: a view is drawn in the faces the app lends its views (brand.views.fonts), or in a system stack (view-font-face-host).',
+      'Not loaded: the @font-face "Shout". This host draws no face a view\'s own stylesheet declares, a data: font included (its choice, ownFaces: false): lend the face from the app instead, in brand.views.fonts — its file uploaded, { "family": …, "src": "/graview/assets/<sha256>.woff2" }, or a web font the host serves by its family alone, { "family": "Merriweather" } — or draw in a system stack (view-font-face-host).',
     );
   });
 

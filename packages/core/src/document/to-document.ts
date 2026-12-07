@@ -9,6 +9,7 @@ import { fieldOf } from "./field-spec.js";
 import { linkedRelationOf } from "../schema/linked.js";
 import { isRepeatField, repeatedBy, repeatKey } from "../repeat.js";
 import { isPlacePoint } from "../geo.js";
+import { plainData } from "../own.js";
 import { FORMAT, FORMAT_VERSION, type ComputedSpec, type FieldSpec, type GraviewDocument, type KindSpec, type RuleSpec } from "./schema.js";
 
 /**
@@ -49,7 +50,7 @@ export function toDocument<S extends AnySchema>(folded: GraviewApp<S>): ToDocume
   const remembered = documentOf(folded);
   // The app as its author wrote it: its rooms' message kind, acts, grant and sights are the framework's, folded in again as it compiles (Graview HQ feature:f-chat-rooms).
   const app = unfoldedApp(folded);
-  if (remembered) return { document: remembered, findings: [] };
+  if (remembered) return { document: plainData(remembered), findings: [] };
 
   const findings: Finding[] = [];
   const schema = app.schema as AnySchema;
