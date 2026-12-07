@@ -1,0 +1,58 @@
+import { createRequire } from "node:module";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { gzipSync } from "node:zlib";
+import { beforeAll, describe, expect, it } from "vitest";
+// @ts-expect-error — a plain .mjs module, without types.
+import { holdBytes } from "../scripts/lib/budget-mode.mjs";
+
+/**
+ * THE COMPOSER, BUNDLED ALONE, CARRIES NO STORE (Graview HQ
+ * feature:f-composer-without-the-store). `@graview/core/composer` bundled
+ * on its own for the browser and minified was 483,721 bytes at 0.2.30 and
+ * 636,239 at 0.2.31: judging the views a change to the policy breaks made a
+ * `Store` for each side of the change, and with it the store, the seat's
+ * judging (`seen.ts`), the graph, the op log and what they read, about
+ * 150 KB. The composer's door on a hosted page (`COMPOSER_BUDGET`) is
+ * measured where the page already carries the store, so it did not see it.
+ * The views are judged from the policy and the sight alone now
+ * (`seatJudgment`): 492,428 bytes minified and 162,906 gzipped when this
+ * was written, 1.8% over 0.2.30's.
+ */
+const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const AT_0_2_30 = 483_721;
+const BUDGET = { minified: Math.floor(AT_0_2_30 * 1.02) };
+const NO_STORE = ["packages/core/src/store.ts", "packages/core/src/seen.ts", "packages/core/src/ops/log.ts"];
+
+let bundle: { readonly minified: number; readonly gzipped: number; readonly modules: readonly string[] };
+beforeAll(async () => {
+  const esbuild = createRequire(join(repo, "package.json"))("esbuild");
+  const result = await esbuild.build({
+    entryPoints: [join(repo, "packages/core/src/composer.ts")],
+    bundle: true,
+    format: "esm",
+    platform: "browser",
+    minify: true,
+    metafile: true,
+    write: false,
+    outfile: "composer.js",
+    logLevel: "silent",
+  });
+  const code = result.outputFiles[0].contents as Uint8Array;
+  const modules: string[] = [];
+  for (const output of Object.values(result.metafile.outputs) as { inputs: Record<string, { bytesInOutput: number }> }[]) {
+    for (const [input, { bytesInOutput }] of Object.entries(output.inputs)) if (bytesInOutput > 0) modules.push(input.replace(/^.*?(packages\/)/, "$1"));
+  }
+  bundle = { minified: code.byteLength, gzipped: gzipSync(code).byteLength, modules };
+}, 120_000);
+
+describe("the composer, bundled alone", () => {
+  it("carries no store, no seat's judging and no op log", () => {
+    expect(bundle.modules).toContain("packages/core/src/revisions/policy-views.ts");
+    expect(bundle.modules.filter((module) => NO_STORE.includes(module))).toEqual([]);
+  });
+
+  it(`costs at most 2% over 0.2.30's ${AT_0_2_30.toLocaleString("en-US")} bytes minified`, () => {
+    expect(holdBytes({ name: "the composer, bundled alone", minified: bundle.minified, gzipped: bundle.gzipped, budget: BUDGET })).toEqual([]);
+  });
+});

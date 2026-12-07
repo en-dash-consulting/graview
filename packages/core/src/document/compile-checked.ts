@@ -13,10 +13,11 @@ import { exprTypeFindings } from "./expr-type-findings.js";
 import { brandFindings } from "./brand-check.js";
 import { formatFindings } from "./format-findings.js";
 import { frameworkPath, inDocumentText } from "./framework-path.js";
-import { compileDocumentWithoutCheck, inDocumentWords, readDocument, type CompiledDocument, type CompileOptions, type RefusedDocument } from "./compile.js";
+import { compileDocumentWithoutCheck, inDocumentWords, readByName, type CompiledDocument, type CompileOptions, type RefusedDocument } from "./compile.js";
 import { hasErrors, type Finding } from "./findings.js";
 import { viewBraces, viewKeys } from "./views.js";
 import { withRightNames } from "./right-names.js";
+import { namedByName } from "./named.js";
 import { documentJobFindings } from "../job-findings.js";
 import { devicesShapeFindings, documentDeviceFindings } from "../device-findings.js";
 import { documentWorkflowFindings } from "../workflows/findings.js";
@@ -40,12 +41,14 @@ export function compileDocument(raw: unknown, options: CompileOptions = {}): Com
   const farCheck = options.resolveFarApp ? { resolveFarApp: options.resolveFarApp } : {};
   if (!compiled.ok) {
     // A range and the other end of a link are judged here too (FR-114, FR-115), so a refusal says all of what is wrong.
-    const read = readDocument(raw).document;
+    const read = readByName(raw).document;
     // A name written in the other convention is told its right spelling (`right-names.ts`).
     const named = withRightNames(compiled.findings, raw);
     return { ok: false, findings: read ? [...named, ...actFindings(read), ...derivesFindings(read), ...computedFindings(read), ...exprTypeFindings(read), ...factFindings(read), ...roleFindings(read), ...formatFindings(read), ...linkedFindings(read), ...connectionFindings(read), ...documentJobFindings(read), ...devicesShapeFindings(read.devices), ...documentRoomFindings(read, keptTalkIn(options.held)), ...documentWorkflowFindings(read, farCheck), ...documentAliasFindings(read), ...documentAddressFindings(read)] : named };
   }
-  const { app, document } = compiled;
+  const { app } = compiled;
+  // The document is handed out as plain data; the checks read its tables by name, as the compile did.
+  const document = namedByName(compiled.document);
   // What the brand may hold (FR-124): a mark that could act or load, a face from off the list.
   // A block's key is its own in its view: a face claims it by that key.
   // A relation to another app's kinds (FR-171), said in the checker's words, not the page's.
