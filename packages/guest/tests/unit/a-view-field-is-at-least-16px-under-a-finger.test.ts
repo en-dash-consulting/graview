@@ -11,4 +11,10 @@ describe("a field a worker view draws", () => {
     expect(REGION_CSS).toMatch(/@media \(pointer: coarse\) \{ \[data-graview-view-root\] :is\(input[^{]*select, textarea\) \{ font-size: max\(16px, 1em\) !important; \} \}/);
     expect(REGION_CSS.match(/max\(16px/g)).toHaveLength(1);
   });
+
+  it("breaks between words, so a view that draws the region's sheet as text is not widened by it", () => {
+    // A view's `* { display: inline }` shows the host's <style> as text: its longest word is the least the region is wide.
+    const longest = Math.max(...REGION_CSS.split(/\s+/).map((word) => word.length));
+    expect(longest).toBeLessThan(80);
+  });
 });
