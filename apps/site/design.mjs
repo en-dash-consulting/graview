@@ -533,6 +533,7 @@ const DOCS = {
       `      <h1 id="h-what">The skills</h1>\n` +
       `      <p class="lede" style="margin-top: 18px;">Graview's ${sks.length} skills are instructions an AI coding assistant reads before it writes a Graview app. Each teaches a model one shape of the declaration, and each ends in <code>graview check</code> — reporting what it actually said, rather than claiming the work is done.</p>\n` +
       `      <div class="cta"><div class="cta-line"><code>graview skills install .</code><button type="button" class="copy" data-copy="graview skills install .">Copy</button></div></div>\n` +
+      `      <p class="sm dim">In Claude Code they also come as a plugin, <code>graview-devkit</code>, at the framework's version, for working before there is a project: <code>/plugin marketplace add en-dash-consulting/graview</code>, then <code>/plugin install graview-devkit@graview</code>. Where a project has its own copies, which match the version it depends on, those are the ones followed.</p>\n` +
       `    </section>\n` +
       section("all", "All of them",
         `      <ul class="cards">\n` +

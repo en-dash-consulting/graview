@@ -4847,6 +4847,8 @@ Graview's 34 skills are instructions an AI coding assistant reads before it writ
 graview skills install .
 ```
 
+In Claude Code they also come as a plugin, `graview-devkit`, at the framework's version, for working before there is a project: `/plugin marketplace add en-dash-consulting/graview`, then `/plugin install graview-devkit@graview`. Where a project has its own copies, which match the version it depends on, those are the ones followed.
+
 ## All of them
 
 - [graview-agent-seat](https://graview.dev/docs/skills/graview-agent-seat.html): Wire an agent seat into a Graview app that shares the interface's own actions rather than shadowing them, and verify the diffs are identical rather than assuming they are.

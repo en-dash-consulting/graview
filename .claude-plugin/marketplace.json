@@ -1,0 +1,19 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "graview",
+  "owner": {
+    "name": "En Dash Consulting",
+    "url": "https://graview.dev"
+  },
+  "metadata": {
+    "description": "Claude Code plugins for building with Graview."
+  },
+  "plugins": [
+    {
+      "name": "graview-devkit",
+      "source": "./plugins/graview-devkit",
+      "description": "The Graview authoring skills — add a kind, a lens, an invariant, a view, permissions, sync and the rest, each ending in a real graview check verdict.",
+      "category": "development"
+    }
+  ]
+}
