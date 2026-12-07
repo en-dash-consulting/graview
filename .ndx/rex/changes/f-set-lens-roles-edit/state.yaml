@@ -1,6 +1,8 @@
 schema: "rex/v2"
 items:
   "93dd34eb-5590-41a6-8d3d-c3123099eae2":
-    status: "in_progress"
+    status: "completed"
     startedAt: "2026-12-07T02:20:00.000Z"
-    lastModified: "2026-12-07T02:20:00.000Z"
+    completedAt: "2026-12-07T06:46:41.000Z"
+    lastModified: "2026-12-07T06:46:41.000Z"
+    resolutionDetail: "Shipped in 0.2.32: the set-lens-roles edit sets, changes and clears a declared lens's roles; a kind's list is refused, follow-up feature:f-kind-list-roles (#814, batch #817)."
