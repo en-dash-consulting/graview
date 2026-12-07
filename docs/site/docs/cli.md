@@ -8,6 +8,24 @@ npm install -g graview
 
 Or not at all: a project made by `graview create` has it as a devDependency, so `npx graview check` works from inside one, and `npx graview create` works from nowhere.
 
+## graview add-on
+
+```text
+graview add-on <name> [--dir <project>] [--document <file>] [--list]
+
+    --template software-factory): its kinds, acts and rules merged into
+    src/domain/app.json, judged by the compiler and the checker before
+    anything is written, and its skill written into .claude/skills and
+    .agents/skills. Nothing already declared is changed; an add-on another
+    needs is taken first. The starter alone carries none of it.
+      --list             the add-ons there are, and which are taken
+      --dir <project>    the project (default: here)
+      --document <file>  merge into this document or template instead, and
+                         write no skill
+```
+
+Takes one add-on of the starter a project was made from (graview create
+
 ## graview check
 
 ```text
@@ -50,8 +68,11 @@ graview create <dir> [--name "Field Notes"] [--kind note] [--plural notes]
       --merge            write only the files that do not exist yet, and
                          name every collision without touching it
       --force            write into a directory that is not empty
-      --template <file|url>
-                         start from a template made anywhere (Graview
+      --template <name|file|url>
+                         start from a starter the CLI carries, by name
+                         (software-factory: `graview add-on --list`
+                         in the project then says what else it takes),
+                         or from a template made anywhere (Graview
                          Cloud's graview-template shape): the project keeps
                          its document as src/domain/app.json and the
                          template as template.json, for `graview apply
@@ -182,7 +203,7 @@ graview skills path            where the skill files live
 
 Copies the authoring skills into `.claude/skills` and `.agents/skills`, where Claude Code and Codex look for them; `list` says what ships and `path` says where the files live. `graview create` runs the install for you.
 
-## graview sync
+## graview sync-seed
 
 ```text
 graview sync-seed <entry> --seed <file> [--data <dir> | --sqlite <file>]

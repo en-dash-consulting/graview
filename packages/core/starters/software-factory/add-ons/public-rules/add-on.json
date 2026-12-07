@@ -1,0 +1,142 @@
+{
+  "format": "graview-add-on",
+  "formatVersion": 1,
+  "id": "public-rules",
+  "starter": "software-factory",
+  "title": "Public sync rules",
+  "pitch": "Rules, read in order, for what may go from this app to a public page: bring it over, keep it private, redact it, or ask a person.",
+  "document": {
+    "kinds": {
+      "rule": {
+        "noun": "public rule",
+        "plural": "public rules",
+        "label": "{name}",
+        "description": "One rule for what goes from here to a public page. Every sync, by an agent or a person, reads the active ones in order.",
+        "fields": {
+          "name": {
+            "type": "string",
+            "required": true
+          },
+          "text": {
+            "type": "text",
+            "format": "markdown",
+            "required": true,
+            "label": "The rule"
+          },
+          "appliesTo": {
+            "type": "enum",
+            "options": [
+              "release",
+              "feature",
+              "brief",
+              "request",
+              "any"
+            ],
+            "default": "any",
+            "required": true,
+            "label": "Applies to",
+            "optionLabels": {
+              "any": "Everything",
+              "release": "Releases",
+              "feature": "Features",
+              "brief": "Briefs",
+              "request": "Requests"
+            }
+          },
+          "action": {
+            "type": "enum",
+            "options": [
+              "bring-over",
+              "keep-private",
+              "redact",
+              "ask-a-person"
+            ],
+            "default": "ask-a-person",
+            "required": true,
+            "optionLabels": {
+              "bring-over": "Bring over",
+              "keep-private": "Keep private",
+              "redact": "Redact",
+              "ask-a-person": "Ask a person"
+            }
+          },
+          "order": {
+            "type": "integer",
+            "description": "Lower runs first. A keep-private or ask-a-person rule wins over a bring-over rule."
+          },
+          "status": {
+            "type": "enum",
+            "options": [
+              "active",
+              "retired"
+            ],
+            "default": "active",
+            "required": true
+          },
+          "why": {
+            "type": "text"
+          }
+        },
+        "describe": "{appliesTo} · {action} · {status}",
+        "glance": [
+          "appliesTo",
+          "action",
+          "order",
+          "status"
+        ]
+      },
+      "job": {
+        "edges": {
+          "usesRules": {
+            "to": [
+              "rule"
+            ],
+            "description": "the public rules it follows",
+            "inverse": "the jobs that follow it"
+          }
+        }
+      }
+    },
+    "acts": {
+      "add-rule": {
+        "title": "Add a public rule",
+        "creates": "rule",
+        "description": "Write down one rule for what may go public."
+      },
+      "retire-rule": {
+        "title": "Retire",
+        "on": "rule",
+        "sets": {
+          "status": "retired"
+        },
+        "allowedWhen": "status == 'active'",
+        "refusal": "{name} is already retired",
+        "description": "Stop a rule applying. It stays on the record."
+      },
+      "follows-rules": {
+        "title": "Follows a public rule",
+        "on": "job",
+        "connects": "usesRules",
+        "fromTheOtherEnd": "A job that follows it",
+        "description": "Say a job reads this rule before it brings anything over."
+      }
+    },
+    "brand": {
+      "accents": {
+        "rule": 60
+      }
+    },
+    "pages": {
+      "lists": {
+        "rule": {
+          "sort": {
+            "by": "order",
+            "direction": "asc",
+            "then": "label"
+          }
+        }
+      }
+    }
+  },
+  "skill": "factory-public-sync"
+}

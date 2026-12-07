@@ -85,6 +85,7 @@ describe("the skills package", () => {
       "graview-ship",
       "graview-shipped-lens",
       "graview-sight",
+      "graview-software-factory",
       "graview-studio",
       "graview-sync",
       "graview-tidying",

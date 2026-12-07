@@ -59,6 +59,31 @@ async function scaffolded() {
   };
 }
 
+/**
+ * THE STARTERS THE CLI CARRIES, read off their files: each one's template
+ * (its kinds, with what each is) and the add-ons beside it, so the page
+ * about a use case lists exactly what `graview create --template` and
+ * `graview add-on` will give.
+ */
+function starters() {
+  const root = "packages/core/starters";
+  if (!existsSync(at(root))) return [];
+  return dirsIn(root).filter((dir) => existsSync(at(root, dir, `${dir}.template.json`))).map((dir) => {
+    const template = JSON.parse(readFileSync(at(root, dir, `${dir}.template.json`), "utf8"));
+    const addOns = existsSync(at(root, dir, "add-ons"))
+      ? dirsIn(`${root}/${dir}/add-ons`).map((name) => JSON.parse(readFileSync(at(root, dir, "add-ons", name, "add-on.json"), "utf8")))
+      : [];
+    return {
+      name: template.id,
+      title: template.title,
+      pitch: template.pitch,
+      kinds: Object.entries(template.document.kinds ?? {}).map(([kind, spec]) => `${kind} = ${spec.description ?? ""}`),
+      addOns: addOns.map((addOn) => `${addOn.id} = ${addOn.title}: ${addOn.pitch}`),
+      file: `${root}/${dir}/${dir}.template.json`,
+    };
+  });
+}
+
 /** The example apps, described by their own manifests. This site is not one of them: it has no manifest, and its page is its own. */
 function apps() {
   return dirsIn("apps")
@@ -245,9 +270,11 @@ function commands() {
     .exec(readFileSync(at("packages/ship/src/cli.ts"), "utf8"))?.[1] ?? "";
   const doctor = /export const DOCTOR_USAGE = `([\s\S]*?)\n`;/
     .exec(readFileSync(at("packages/core/src/cli/doctor.ts"), "utf8"))?.[1] ?? "";
+  const addOn = /export const ADD_ON_USAGE = `([\s\S]*?)\n`;/
+    .exec(readFileSync(at("packages/core/src/cli/add-on.ts"), "utf8"))?.[1] ?? "";
   /* Which package answers each: the core help's commands are core's, serve's is ship's, skills' is skills'. */
   const parts = [
-    [body.replace("${CREATE_USAGE}", create).replace("${DOCTOR_USAGE}", doctor), "core"],
+    [body.replace("${CREATE_USAGE}", create).replace("${DOCTOR_USAGE}", doctor).replace("${ADD_ON_USAGE}", addOn), "core"],
     [serve, "ship"],
   ];
 
@@ -256,7 +283,7 @@ function commands() {
   for (const [text, home] of parts) {
     let current = null;
     for (const line of text.replace(/\\`/g, "`").split("\n")) {
-      const start = /^ {2}graview ([a-z]+)\b/.exec(line);
+      const start = /^ {2}graview ([a-z][a-z-]*)\b/.exec(line);
       if (start) {
         if (current) out.push(current);
         current = { name: start[1], home, usage: [line.trim()], blurb: [], table: [], flags: false };
@@ -409,6 +436,7 @@ export async function siteRecords() {
   for (const release of releases()) node("release", release.version, release);
   const made = await scaffolded();
   const scaffold = node("scaffold", "graview-create", { name: "What graview create writes", ...made });
+  for (const starter of starters()) node("starter", starter.name, starter);
 
   /* The pages, an address each. */
   const page = (path, fields, about, under) => {
@@ -427,6 +455,7 @@ export async function siteRecords() {
   hand("404.html", "missing", "Not here");
   docs("index.html", "docs-home", "Documentation", "Graview's documentation: the concepts, the packages, the skills, the CLI and everything the checker can say.", {}, undefined, "index.html");
   docs("getting-started.html", "getting-started", "Getting started", "From nothing to a running product on Graview, and the loop from there: declare, check, look, declare more.", {}, scaffold);
+  docs("software-factory.html", "use-case", "Software Factory", "Run a software project's loop in a Graview app: requests, features, releases, briefs between agents and the jobs that run it, from a trim starter, with add-ons taken one command at a time.", { body: readHand("software-factory.md") }, "starter:software-factory");
   docs("recipes.html", "recipes", "Recipes", "Graview recipes: one prompt to hand an agent, with a different task each, and the app it made, checked on every push and live on its page.");
   for (const recipe of rcps) docs(`recipes/${recipe.slug}.html`, "recipe", recipe.title, `A Graview recipe: ${recipe.blurb}`, { rail: "recipes.html" }, `recipe:${recipe.slug}`, "docs/recipes.html");
   docs("concepts.html", "concepts", "Concepts", "The ideas behind a Graview app: one declaration, and the seven things in it — kinds and edges, acts, rules that repair, lenses, who may do what, and the seat for a model.");

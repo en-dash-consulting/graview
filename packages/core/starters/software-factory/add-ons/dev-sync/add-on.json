@@ -1,0 +1,81 @@
+{
+  "format": "graview-add-on",
+  "formatVersion": 1,
+  "id": "dev-sync",
+  "starter": "software-factory",
+  "title": "The dev-sync loop",
+  "pitch": "One pass of the loop as a job: read what came in, take the work, build it on a branch, ship it and book it back, each pass logged as a run.",
+  "requires": [
+    "workers"
+  ],
+  "document": {
+    "kinds": {
+      "feature": {
+        "fields": {
+          "branch": {
+            "type": "string",
+            "description": "The branch or pull request building it."
+          }
+        }
+      },
+      "job-run": {
+        "fields": {
+          "through": {
+            "type": "datetime",
+            "label": "Read through",
+            "description": "The latest change this run read. The next run reads what changed after it."
+          },
+          "added": {
+            "type": "integer",
+            "min": 0
+          },
+          "updated": {
+            "type": "integer",
+            "min": 0
+          },
+          "heldBack": {
+            "type": "integer",
+            "min": 0,
+            "label": "Held back"
+          }
+        }
+      }
+    },
+    "acts": {
+      "set-branch": {
+        "title": "Name its branch",
+        "on": "feature",
+        "writes": [
+          "branch"
+        ],
+        "description": "Say which branch or pull request is building a feature."
+      },
+      "book-run": {
+        "title": "Book the counts",
+        "on": "job-run",
+        "writes": [
+          "through",
+          "added",
+          "updated",
+          "heldBack"
+        ],
+        "description": "Say what a pass read through, and how many things it added, updated and held back."
+      }
+    },
+    "rules": {
+      "building-names-its-branch": {
+        "title": "Building means a branch",
+        "over": "feature",
+        "when": "stage == 'building'",
+        "require": "present(branch)",
+        "says": "{name} is being built, but no branch is named",
+        "repairs": [
+          {
+            "act": "set-branch"
+          }
+        ]
+      }
+    }
+  },
+  "skill": "factory-dev-sync"
+}

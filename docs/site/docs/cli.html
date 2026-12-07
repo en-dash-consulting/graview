@@ -1098,6 +1098,7 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
     <div class="jump">
       <a href="index.html">Docs home</a>
       <a href="getting-started.html">Getting started</a>
+      <a href="software-factory.html">Software Factory</a>
       <a href="recipes.html">Recipes</a>
       <a href="concepts.html">Concepts</a>
       <a href="packages.html">Packages</a>
@@ -1121,6 +1122,21 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
       <p class="lede" style="margin-top: 18px;"><code>graview</code> is Graview's command line: it starts a product, checks its declaration, writes its agent docs and serves its store. Every subcommand lives in the package whose concern it is: the generator and the checker in <code>@graview/core</code>, <code>serve</code> in <code>@graview/ship</code>, <code>skills</code> in <code>@graview/skills</code>. None of them needs a browser.</p>
       <div class="cta"><div class="cta-line"><code>npm install -g graview</code><button type="button" class="copy" data-copy="npm install -g graview">Copy</button></div>
       <p class="cta-sub sm dim">Or not at all: a project made by <code>graview create</code> has it as a devDependency, so <code>npx graview check</code> works from inside one, and <code>npx graview create</code> works from nowhere.</p></div>
+    </section>
+    <section id="cli-add-on" aria-labelledby="h-cli-add-on">
+      <div class="head"><span class="tick" aria-hidden="true"></span><h2 id="h-cli-add-on">graview add-on</h2></div>
+      <div class="code" data-scroller aria-label="graview add-on, usage"><pre><code class="language-text">graview add-on &lt;name&gt; [--dir &lt;project&gt;] [--document &lt;file&gt;] [--list]
+
+    --template software-factory): its kinds, acts and rules merged into
+    src/domain/app.json, judged by the compiler and the checker before
+    anything is written, and its skill written into .claude/skills and
+    .agents/skills. Nothing already declared is changed; an add-on another
+    needs is taken first. The starter alone carries none of it.
+      --list             the add-ons there are, and which are taken
+      --dir &lt;project&gt;    the project (default: here)
+      --document &lt;file&gt;  merge into this document or template instead, and
+                         write no skill</code></pre></div>
+      <p>Takes one add-on of the starter a project was made from (graview create</p>
     </section>
     <section id="cli-check" aria-labelledby="h-cli-check">
       <div class="head"><span class="tick" aria-hidden="true"></span><h2 id="h-cli-check">graview check</h2></div>
@@ -1160,8 +1176,11 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
       --merge            write only the files that do not exist yet, and
                          name every collision without touching it
       --force            write into a directory that is not empty
-      --template &lt;file|url&gt;
-                         start from a template made anywhere (Graview
+      --template &lt;name|file|url&gt;
+                         start from a starter the CLI carries, by name
+                         (software-factory: `graview add-on --list`
+                         in the project then says what else it takes),
+                         or from a template made anywhere (Graview
                          Cloud's graview-template shape): the project keeps
                          its document as src/domain/app.json and the
                          template as template.json, for `graview apply
@@ -1260,9 +1279,9 @@ graview skills list            what is in this package
 graview skills path            where the skill files live</code></pre></div>
       <p>Copies the authoring skills into <code>.claude/skills</code> and <code>.agents/skills</code>, where Claude Code and Codex look for them; <code>list</code> says what ships and <code>path</code> says where the files live. <code>graview create</code> runs the install for you.</p>
     </section>
-    <section id="cli-sync" aria-labelledby="h-cli-sync">
-      <div class="head"><span class="tick" aria-hidden="true"></span><h2 id="h-cli-sync">graview sync</h2></div>
-      <div class="code" data-scroller aria-label="graview sync, usage"><pre><code class="language-text">graview sync-seed &lt;entry&gt; --seed &lt;file&gt; [--data &lt;dir&gt; | --sqlite &lt;file&gt;]</code></pre></div>
+    <section id="cli-sync-seed" aria-labelledby="h-cli-sync-seed">
+      <div class="head"><span class="tick" aria-hidden="true"></span><h2 id="h-cli-sync-seed">graview sync-seed</h2></div>
+      <div class="code" data-scroller aria-label="graview sync-seed, usage"><pre><code class="language-text">graview sync-seed &lt;entry&gt; --seed &lt;file&gt; [--data &lt;dir&gt; | --sqlite &lt;file&gt;]</code></pre></div>
       <p>[--apply] [--prune] [--json] Diffs the bootstrap seed against the live store and says, as content steps, what would bring the store in step with it: records put, fields patched, ties made. Prints and exits by default; --apply lands the steps as one logged, undoable operation; --prune also drops what the seed no longer has. The seed itself is only ever read at first install — this is how default content moves afterwards, in place of deleting the store.</p>
     </section>
     <section id="cli-types" aria-labelledby="h-cli-types">

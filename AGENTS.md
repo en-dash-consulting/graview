@@ -21,7 +21,7 @@ by hand. Read both before your first commit.
 
 ```
 packages/
-  graview/         graview              the one CLI: create, check, types, doctor, docs, describe, lens, figure, serve, preview, shots, mcp, skills, hub; carries the preview page and the Graverse page, built
+  graview/         graview              the one CLI: create, add-on, check, types, doctor, docs, describe, lens, figure, serve, preview, shots, mcp, skills, hub; carries the preview page and the Graverse page, built
   create-graview/  create-graview       `npm create graview` — a three-line door to `graview create`
   core/            @graview/core        schema, graph, invariants, op log, adapters, the checker, the scaffolder
   layout/          @graview/layout      positions and planes — headless, pure
@@ -323,7 +323,7 @@ License: Elastic License 2.0, at the root and in every tarball.
 | Path | Purpose |
 |------|---------|
 | `packages/graview/src/index.ts` | The CLI dispatcher — the only place subcommands are wired |
-| `packages/core/src/cli/` | `check`, `create`, `types`, `doctor`, `docs`, `describe`, `lens`, `figure` |
+| `packages/core/src/cli/` | `check`, `create`, `add-on`, `types`, `doctor`, `docs`, `describe`, `lens`, `figure` |
 | `packages/core/src/scaffold/` | What `graview create` writes; `project.ts` holds the manifest and the package lists |
 | `packages/skills/skills/*/SKILL.md` | The authoring skills a product installs |
 | `scripts/verify-all.mjs` | The harness chain: the pool (`lib/pool.mjs`), what each cost (`lib/timing.mjs`), what a change reaches (`lib/changed.mjs`, `lib/coverage.mjs`) |

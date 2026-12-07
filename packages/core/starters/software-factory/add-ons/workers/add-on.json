@@ -1,0 +1,177 @@
+{
+  "format": "graview-add-on",
+  "formatVersion": 1,
+  "id": "workers",
+  "starter": "software-factory",
+  "title": "Leases for several workers",
+  "pitch": "A lease per piece of work, taken by one worker at a time, so several agents can run the loop at once without taking the same thing.",
+  "document": {
+    "kinds": {
+      "lease": {
+        "noun": "lease",
+        "plural": "leases",
+        "label": "{resource}",
+        "description": "A worker's hold on one piece of work (a feature, a brief, a request) or a phase (triage, release), so parallel workers never take the same thing. One lease per resource, kept for good.",
+        "fields": {
+          "resource": {
+            "type": "string",
+            "required": true,
+            "description": "What is held: a record's id, or a phase such as phase:triage."
+          },
+          "holder": {
+            "type": "string",
+            "description": "The worker holding it: a name unique to that worker."
+          },
+          "acquiredAt": {
+            "type": "datetime",
+            "label": "Taken at"
+          },
+          "expiresAt": {
+            "type": "datetime",
+            "label": "Held until",
+            "description": "When the hold lapses unless renewed. Past it, anyone may take the lease."
+          },
+          "purpose": {
+            "type": "string",
+            "description": "One line on what the holder is doing with it."
+          }
+        },
+        "describe": "{holder} · until {expiresAt|datetime} · {purpose}",
+        "glance": [
+          "holder",
+          "expiresAt",
+          "purpose"
+        ]
+      }
+    },
+    "acts": {
+      "add-lease": {
+        "title": "Add a lease",
+        "description": "Make the lease for a resource nobody has leased before; look for its lease first. It starts free: take it with take-lease.",
+        "args": {
+          "what": {
+            "type": "string",
+            "required": true,
+            "label": "Resource",
+            "description": "What will be held: a record's id, or a phase such as phase:triage."
+          }
+        },
+        "effects": [
+          {
+            "create": "lease",
+            "as": "new",
+            "set": {
+              "resource": "$what",
+              "expiresAt": "1970-01-01T00:00:00Z"
+            }
+          }
+        ]
+      },
+      "rename-lease": {
+        "title": "Say what it holds",
+        "on": "lease",
+        "writes": [
+          "resource"
+        ],
+        "description": "Change what a free lease is for. Refused while it is held, so a hold is never moved to another resource.",
+        "allowedWhen": "expiresAt == null or expiresAt < now()",
+        "refusal": "{$subject.resource} is held by {holder} until {expiresAt|datetime}"
+      },
+      "take-lease": {
+        "title": "Take",
+        "on": "lease",
+        "description": "The lock. Refused while another worker's hold is live, so exactly one worker wins. Pass by (the worker's unique name), until (when the hold lapses unless renewed) and why.",
+        "args": {
+          "by": {
+            "type": "string",
+            "required": true,
+            "description": "The worker taking it, unique per worker."
+          },
+          "until": {
+            "type": "datetime",
+            "required": true,
+            "description": "When the hold lapses unless renewed."
+          },
+          "why": {
+            "type": "string",
+            "description": "One line on what the holder will do."
+          }
+        },
+        "allowedWhen": "count(all('lease') where resource == $subject.resource and expiresAt != null and expiresAt >= now()) == 0",
+        "refusal": "{resource} is held now; its lease says by whom and until when",
+        "effects": [
+          {
+            "set": {
+              "holder": "$by",
+              "acquiredAt": "$now",
+              "expiresAt": "$until",
+              "purpose": "$why"
+            }
+          }
+        ]
+      },
+      "renew-lease": {
+        "title": "Renew",
+        "on": "lease",
+        "description": "The holder extends its hold. Refused when another worker holds it or the hold has lapsed.",
+        "args": {
+          "by": {
+            "type": "string",
+            "required": true
+          },
+          "until": {
+            "type": "datetime",
+            "required": true
+          }
+        },
+        "allowedWhen": "holder == by and expiresAt >= now()",
+        "refusal": "{resource} is not held by {by} now",
+        "effects": [
+          {
+            "set": {
+              "expiresAt": "$until"
+            }
+          }
+        ]
+      },
+      "release-lease": {
+        "title": "Release",
+        "on": "lease",
+        "description": "The holder frees its lease when done. Its name stays as the last to hold it.",
+        "args": {
+          "by": {
+            "type": "string",
+            "required": true
+          }
+        },
+        "allowedWhen": "holder == by and expiresAt >= now()",
+        "refusal": "{resource} is not held by {by} now",
+        "effects": [
+          {
+            "set": {
+              "expiresAt": "1970-01-01T00:00:00Z",
+              "purpose": "released"
+            }
+          }
+        ]
+      }
+    },
+    "brand": {
+      "accents": {
+        "lease": 350
+      }
+    },
+    "pages": {
+      "lists": {
+        "lease": {
+          "sort": {
+            "by": "expiresAt",
+            "direction": "desc",
+            "then": "label"
+          }
+        }
+      }
+    }
+  },
+  "skill": "factory-leases"
+}

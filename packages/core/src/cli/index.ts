@@ -14,6 +14,7 @@ import { sayFindings } from "../document/findings.js";
 import { isGraviewTemplate } from "../document/graview-template.js";
 import { templateFindings } from "../document/instantiate-template.js";
 import { create, CREATE_USAGE } from "./create.js";
+import { ADD_ON_USAGE, addOnCommand } from "./add-on.js";
 import { doctor, DOCTOR_USAGE } from "./doctor.js";
 import { auditFace, projectRootOf, withFaceFindings } from "./check/face.js";
 export { auditFace, FACE_READS_CONTENT, projectRootOf, withFaceFindings } from "./check/face.js";
@@ -53,6 +54,7 @@ ${CREATE_USAGE}
       A template (a graview-template .json) is read as the document inside it.
 
 ${DOCTOR_USAGE}
+${ADD_ON_USAGE}
   graview docs <entry> [--out <dir>] [--views <module>]
       Writes llms.txt and agents.md next to the entry, or into <dir>.
 
@@ -235,6 +237,7 @@ export async function main(argv: string[]): Promise<number> {
   }
   if (command === "create") return create(argv.slice(1));
   if (command === "doctor") return doctor(argv.slice(1));
+  if (command === "add-on") return addOnCommand(argv.slice(1));
   if (command === "lens") {
     /*
      * A LENS, STARTED. The rules in `graview-lens` are the kind that are

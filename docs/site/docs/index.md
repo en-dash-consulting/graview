@@ -11,13 +11,14 @@ New here? [Getting started](https://graview.dev/docs/getting-started.html) is th
 ## Where things are
 
 - [Getting started](https://graview.dev/docs/getting-started.html): One command to a running product, what it writes, and the loop from there.
+- [Software Factory](https://graview.dev/docs/software-factory.html): Run a software project’s loop in an app: a trim starter, then add-ons one command at a time.
 - [Recipes](https://graview.dev/docs/recipes.html): One prompt for your agent, a different task each, and the app it made, live.
 - [The tour](https://graview.dev/tour.html): Every surface Graview derives from one declaration, each beside a live frame.
 - [Concepts](https://graview.dev/docs/concepts.html): The declaration, and the seven things in it.
 - [Working with a model](https://graview.dev/docs/agents.html): The seat, the typed tools, what a model reads, and the studio.
 - [Live demos](https://graview.dev/docs/demos.html): Every surface of the garden, running on the page, and the example apps.
 - [Packages (16)](https://graview.dev/docs/packages.html): What each ships and what each exports.
-- [Skills (33)](https://graview.dev/docs/skills.html): What your assistant reads before it writes.
+- [Skills (34)](https://graview.dev/docs/skills.html): What your assistant reads before it writes.
 - [The CLI](https://graview.dev/docs/cli.html): create, check, types, docs, describe, lens, figure, serve, skills.
 - [What check says (137)](https://graview.dev/docs/checks.html): Every finding, and how loudly.
 - [Stability](https://graview.dev/docs/stability.html): What a version may change, and what a host can hold it to.
