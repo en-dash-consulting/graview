@@ -151,7 +151,20 @@ async function swept(sheet, scheme, width) {
       .catch(() => {});
   }
   /* The floor, drawn once its section was near: judged by axe with the rest of the page. */
-  if (sheet.floor) await page.waitForSelector("[data-factory-mounted]", { timeout: 20_000 }).catch(() => errors.push("the factory floor never drew"));
+  /*
+   * A jump to the foot of the page can pass the floor's section without a
+   * frame in which it was near, on a runner slow enough to skip that frame,
+   * and then nothing asked for it. A reader scrolls through it; the harness
+   * brings it into view the same way, then waits for it to draw.
+   */
+  if (sheet.floor) {
+    const asked = Date.now();
+    await page.evaluate(() => document.getElementById("factory")?.scrollIntoView({ block: "center" }));
+    await page
+      .waitForSelector("[data-factory-mounted]", { timeout: 45_000 })
+      .then(() => { const took = Date.now() - asked; if (took > 15_000) console.log(`  the factory floor took ${took} ms to draw at ${scheme}/${width}`); })
+      .catch(() => errors.push("the factory floor never drew"));
+  }
   await frames(page, 2);
   await page.evaluate(() => window.scrollTo(0, 0));
   /*
