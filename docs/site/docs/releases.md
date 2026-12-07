@@ -4,6 +4,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.2.34`](https://graview.dev/docs/releases.html#v0-2-34)
 - [`0.2.33`](https://graview.dev/docs/releases.html#v0-2-33)
 - [`0.2.32`](https://graview.dev/docs/releases.html#v0-2-32)
 - [`0.2.31`](https://graview.dev/docs/releases.html#v0-2-31)
@@ -110,9 +111,25 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
-## 0.2.33
+## 0.2.34
 
 Published December 7, 2026 · the current version
+
+The Software Factory starter opens on its floor, and every act's tool keeps to what strict coding-agent clients accept.
+
+- **The Software Factory floor**: the starter's home is a factory line drawn as a worker view: open requests in the hopper, a crate per feature at its stage, the release being drafted on the truck and the releases already out on a board, every piece a link to its record. Its examples grow to an imaginary product with two dozen requests and a dozen features. On a phone the floor shows half the line at a time, the truck first.
+- **Template views in a created project**: `graview create --template` now draws the worker views a template carries (a home view becomes the opening page), and the project's `check` runs `graview view check` on each. An add-on may say what a starter's view reads once it is taken.
+- **Tool schemas strict clients take**: Cursor, VS Code's Copilot and Gemini refuse a tool whose input schema reaches outside a common subset. A Markdown field's argument no longer carries `contentMediaType` (its description still says it is Markdown), a literal is written as a one-value `enum`, and a discriminated union as `anyOf`; what a call accepts is unchanged.
+- **Starters through the package's exports**: `@graview/core/starters/*` resolves the Software Factory template, its add-ons and its views by package name.
+- **graview.dev** shows the Software Factory on its landing page, running: the floor replays the starter's own acts.
+
+**Before you upgrade:** Breaks for a host: nothing. An app with a Markdown field, a literal or a discriminated union gets a new tool-surface hash, though what each call accepts is the same. A project made from a template with worker views gains `src/raw.d.ts` and a longer `check` script; one made without a template is written as before. `@graview/core` gains the `./starters/*` export. Ops, stored formats, the wire, the declaration and check finding codes are unchanged.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.2.34) · [The full changelog for 0.2.34](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0234)
+
+## 0.2.33
+
+Published December 7, 2026
 
 A Software Factory starter with add-ons taken one command at a time, and the authoring skills as a Claude Code plugin.
 

@@ -1,5 +1,11 @@
 # create-graview
 
+## 0.2.34
+
+### Patch Changes
+
+- graview@0.2.34
+
 ## 0.2.33
 
 ### Patch Changes
