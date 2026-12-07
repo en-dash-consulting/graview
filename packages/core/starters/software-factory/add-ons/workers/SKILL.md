@@ -8,8 +8,8 @@ description: Hold a lease before working on anything in this Software Factory ap
 This app has a `lease` kind: one record per resource, kept for good. A
 resource is a record's id (`feature:<id>`, `brief:<id>`, `request:<id>`) or a
 phase nobody may run twice at once (`phase:triage`, `phase:release`, a build
-slot such as `slot:build-1`). Name the lease record after it: `lease:<resource>`
-with `:` written `-` (`feature:f-export` → `lease:feature-f-export`).
+slot such as `slot:build-1`). Its lease is named after it, `lease:<resource>`
+with `:` written `-` (`feature:f-export` → `lease:feature-f-export`); `add-lease` names it so.
 
 The store applies acts one at a time, so `take-lease` is a compare-and-set:
 it is refused while another worker's hold is live, and exactly one worker wins.
@@ -20,8 +20,11 @@ it is refused while another worker's hold is live, and exactly one worker wins.
    machine and a number). Pass it as `by` on every lease act.
 2. **Take.** `take-lease {by, until, why}` on the lease. `until` is a time in
    the future (check today's date first: an `until` in the past lapses the
-   hold at once). If the lease does not exist yet, `add-lease {resource,
-   expiresAt: "1970-01-01T00:00:00Z"}` with id `lease:<resource>`, then take it.
+   hold at once). If the resource has no lease yet, `add-lease {what:
+   "<resource>"}` makes one, free, with the id named as above; then take it.
+   Look for a lease by its resource before adding one; even if two are
+   made, `take-lease` refuses while any lease for the same resource is
+   live, so a resource is never held twice.
 3. **Refused?** Somebody else holds it. Skip that work and take the next
    thing; never wait on a lease, and never break one that is live.
 4. **Renew at every step boundary** (`renew-lease {by, until}`). A hold that
@@ -32,8 +35,8 @@ it is refused while another worker's hold is live, and exactly one worker wins.
 ## Check
 
 - `graview check` passes after adding the add-on.
-- Two workers taking one lease: the second is refused with the holder's name
-  and until when. `graview apply --call take-lease --args '{...}' --preview`
+- Two workers taking one lease: the second is refused, and the lease says
+  who holds it and until when. `graview apply --call take-lease --args '{...}' --preview`
   says which, and writes nothing.
 - The leases list shows every resource, who held it last and until when; a
   lease whose `until` has passed is free.

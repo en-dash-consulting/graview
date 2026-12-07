@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { LINKED_PACKAGES, LINKED_TYPES, scaffoldProject, validateScaffoldOptions, type ScaffoldOptions } from "../scaffold/index.js";
@@ -143,13 +143,14 @@ export async function create(argv: readonly string[], io: CreateIo = defaultIo):
    * answers are left open — nobody has been asked anything yet.
    */
   const templateAsked = flag(argv, "--template");
-  /* A starter the CLI carries, by its name, where no file or address is called that. */
+  /* A starter the CLI carries, by its name, where no file or address is called that (a folder of that name is not a template). */
+  const isFile = (path: string) => existsSync(path) && statSync(path).isFile();
   const templateFlag =
-    templateAsked !== undefined && !/^https?:\/\//.test(templateAsked) && !existsSync(resolve(process.cwd(), templateAsked))
+    templateAsked !== undefined && !/^https?:\/\//.test(templateAsked) && !isFile(resolve(process.cwd(), templateAsked))
       ? (namedStarter(templateAsked) ?? templateAsked)
       : templateAsked;
   const starter = templateAsked !== undefined && templateFlag !== templateAsked;
-  if (templateAsked && !starter && /^[a-z][a-z0-9-]*$/.test(templateAsked) && !existsSync(resolve(process.cwd(), templateAsked))) {
+  if (templateAsked && !starter && /^[a-z][a-z0-9-]*$/.test(templateAsked) && !isFile(resolve(process.cwd(), templateAsked))) {
     const carried = existsSync(STARTERS_DIR) ? readdirSync(STARTERS_DIR).filter((name) => namedStarter(name)).sort() : [];
     io.stderr(`graview create: --template ${templateAsked} is neither a file nor a starter the CLI carries${carried.length > 0 ? ` (${carried.join(", ")})` : ""}\n`);
     return 2;

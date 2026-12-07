@@ -110,6 +110,11 @@
           }
         ]
       }
+    },
+    "brand": {
+      "accents": {
+        "test-plan": 200
+      }
     }
   },
   "skill": "factory-test-plans"

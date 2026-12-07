@@ -17,7 +17,7 @@ export const ADD_ON_FORMAT = "graview-add-on";
 export const ADD_ON_FORMAT_VERSION = 1;
 
 /** What an add-on may bring into a document: nothing else is merged. */
-export const ADD_ON_SECTIONS = ["kinds", "acts", "rules", "pages"] as const;
+export const ADD_ON_SECTIONS = ["kinds", "acts", "rules", "pages", "brand"] as const;
 
 /** The maps on a kind an add-on may add entries to, when the kind is already there. */
 const KIND_MAPS = ["fields", "edges", "computed"] as const;
@@ -65,6 +65,8 @@ export function readAddOn(raw: unknown): { readonly ok: true; readonly addOn: Ad
     for (const key of Object.keys(document)) {
       if (!(ADD_ON_SECTIONS as readonly string[]).includes(key)) problems.push(`document.${key}: an add-on brings only ${ADD_ON_SECTIONS.join(", ")}`);
     }
+    const brand = document["brand"];
+    if (brand !== undefined && (!isObject(brand) || Object.keys(brand).some((key) => key !== "accents"))) problems.push("document.brand: an add-on brings only the accents of its own kinds");
   }
   const allowed = new Set(["format", "formatVersion", "id", "starter", "title", "pitch", "requires", "document", "skill"]);
   for (const key of Object.keys(raw)) if (!allowed.has(key)) problems.push(`${key}: an add-on has no such key`);
@@ -85,6 +87,29 @@ export interface AddOnRefused {
 }
 
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+
+/**
+ * WHETHER A DOCUMENT HAS AN ADD-ON ALREADY: every name it brings is there —
+ * its kinds, their fields, relations and computed values, its acts and its
+ * rules — whatever has been said under them since. An add-on taken and then
+ * reworded in the project is still taken.
+ */
+export function addOnTaken(document: Json, addOn: AddOn): boolean {
+  const kinds = (document["kinds"] ?? {}) as Json;
+  for (const [kind, spec] of Object.entries((addOn.document["kinds"] ?? {}) as Json)) {
+    const there = kinds[kind];
+    if (!isObject(there) || !isObject(spec)) return false;
+    for (const map of KIND_MAPS) {
+      for (const name of Object.keys((spec[map] ?? {}) as Json)) if (!isObject(there[map]) || there[map][name] === undefined) return false;
+    }
+  }
+  for (const section of ["acts", "rules"] as const) {
+    const mine = (document[section] ?? {}) as Json;
+    for (const name of Object.keys((addOn.document[section] ?? {}) as Json)) if (mine[name] === undefined) return false;
+  }
+  return true;
+}
 
 /**
  * THE ADD-ON MERGED INTO A DOCUMENT. A kind the document lacks comes whole;
@@ -110,7 +135,7 @@ export function mergeAddOn(document: Json, addOn: AddOn): AddOnMerge | AddOnRefu
         problems.push(`kinds.${kind}: ${addOn.id} adds to the "${kind}" kind, which this app does not have (it is made for the ${addOn.starter} starter)`);
         continue;
       }
-      kinds[kind] = spec;
+      kinds[kind] = copy(spec);
       added.push(`kind ${kind}`);
       continue;
     }
@@ -120,14 +145,14 @@ export function mergeAddOn(document: Json, addOn: AddOn): AddOnMerge | AddOnRefu
         const map = (there[key] ??= {}) as Json;
         for (const [name, entry] of Object.entries(value)) {
           if (map[name] === undefined) {
-            map[name] = entry;
+            map[name] = copy(entry);
             added.push(`${key === "fields" ? "field" : key === "edges" ? "relation" : "computed"} ${kind}.${name}`);
           } else if (!same(map[name], entry)) {
             problems.push(`kinds.${kind}.${key}.${name}: this app already has one, and it is not the one ${addOn.id} brings`);
           }
         }
       } else if (there[key] === undefined) {
-        there[key] = value;
+        there[key] = copy(value);
         added.push(`${key} of ${kind}`);
       } else if (!same(there[key], value)) {
         problems.push(`kinds.${kind}.${key}: this app already says something else`);
@@ -141,7 +166,7 @@ export function mergeAddOn(document: Json, addOn: AddOn): AddOnMerge | AddOnRefu
     const map = (next[section] ??= {}) as Json;
     for (const [name, entry] of Object.entries(brought)) {
       if (map[name] === undefined) {
-        map[name] = entry;
+        map[name] = copy(entry);
         added.push(`${section === "acts" ? "act" : "rule"} ${name}`);
       } else if (!same(map[name], entry)) {
         problems.push(`${section}.${name}: this app already has one, and it is not the one ${addOn.id} brings`);
@@ -157,7 +182,7 @@ export function mergeAddOn(document: Json, addOn: AddOn): AddOnMerge | AddOnRefu
         const lists = (mine["lists"] ??= {}) as Json;
         for (const [kind, setting] of Object.entries(value)) {
           if (lists[kind] === undefined) {
-            lists[kind] = setting;
+            lists[kind] = copy(setting);
             added.push(`list ${kind}`);
           } else if (!same(lists[kind], setting)) {
             problems.push(`pages.lists.${kind}: this app already sets that list another way`);
@@ -169,10 +194,23 @@ export function mergeAddOn(document: Json, addOn: AddOn): AddOnMerge | AddOnRefu
         if (!same(list, mine[key] ?? [])) added.push(`pages.${key}`);
         mine[key] = list;
       } else if (mine[key] === undefined) {
-        mine[key] = value;
+        mine[key] = copy(value);
         added.push(`pages.${key}`);
       } else if (!same(mine[key], value)) {
         problems.push(`pages.${key}: this app already says something else`);
+      }
+    }
+  }
+
+  /* The accents of its own kinds, where the app has not given them one, so a kind it brings reads as its own color. */
+  const accents = isObject(part["brand"]) ? part["brand"]["accents"] : undefined;
+  if (isObject(accents)) {
+    const brand = (next["brand"] ??= {}) as Json;
+    const mine = (brand["accents"] ??= {}) as Json;
+    for (const [kind, hue] of Object.entries(accents)) {
+      if (mine[kind] === undefined) {
+        mine[kind] = hue;
+        added.push(`accent ${kind}`);
       }
     }
   }

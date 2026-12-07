@@ -703,7 +703,15 @@
       ]
     },
     "brand": {
-      "accent": "#2f6f9f"
+      "accent": "#2f6f9f",
+      "accents": {
+        "request": 28,
+        "feature": 168,
+        "release": 232,
+        "brief": 290,
+        "job": 90,
+        "job-run": 125
+      }
     },
     "pages": {
       "lists": {
@@ -855,7 +863,7 @@
       {
         "id": "example-release",
         "kind": "release",
-        "name": "1.0.0",
+        "name": "0.4.0",
         "date": "2026-11-20",
         "state": "published",
         "headline": "Saved searches"

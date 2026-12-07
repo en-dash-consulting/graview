@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { compileDocument } from "../document/compile-checked.js";
 import { sayFindings } from "../document/findings.js";
 import { isGraviewTemplate } from "../document/graview-template.js";
-import { mergeAddOn, readAddOn, type AddOn } from "../scaffold/add-on.js";
+import { addOnTaken, mergeAddOn, readAddOn, type AddOn } from "../scaffold/add-on.js";
 
 /*
  * THE STARTERS THE CLI CARRIES (Graview HQ
@@ -112,8 +112,7 @@ export async function addOnCommand(argv: readonly string[], io: AddOnIo = defaul
         ? "graview add-on: no add-ons are carried for this project's starter\n"
         : mine
             .map(({ addOn }) => {
-              const merged = mergeAddOn(document, addOn);
-              const taken = merged.ok && merged.added.length === 0;
+              const taken = addOnTaken(document, addOn);
               return `  ${addOn.id.padEnd(14)} ${taken ? "taken  " : "       "} ${addOn.title}: ${addOn.pitch}\n`;
             })
             .join("") + `\nTake one with \`graview add-on <name>\`.\n`,
@@ -121,6 +120,11 @@ export async function addOnCommand(argv: readonly string[], io: AddOnIo = defaul
     return list ? 0 : 2;
   }
 
+  const twice = mine.filter((one, at) => mine.findIndex((other) => other.addOn.id === one.addOn.id) !== at);
+  if (twice.some((one) => one.addOn.id === name)) {
+    io.stderr(`graview add-on: more than one starter has an add-on called "${name}", and this project keeps no template.json to say which it was made from\n`);
+    return 2;
+  }
   const byId = new Map(mine.map((one) => [one.addOn.id, one]));
   const wanted = byId.get(name);
   if (!wanted) {
@@ -152,17 +156,19 @@ export async function addOnCommand(argv: readonly string[], io: AddOnIo = defaul
   const said: string[] = [];
   const skills: (typeof wanted)[] = [];
   for (const one of order) {
+    /* Taken already, by its names: left as the project has it since, reworded or not. */
+    if (addOnTaken(next, one.addOn)) {
+      if (one === wanted) said.push(`${one.addOn.title}: already taken; nothing in the declaration changed`);
+      if (one.addOn.skill && !existsSync(resolve(root, ".claude/skills", one.addOn.skill, "SKILL.md"))) skills.push(one);
+      continue;
+    }
     const merged = mergeAddOn(next, one.addOn);
     if (!merged.ok) {
       io.stderr(`graview add-on: ${one.addOn.id} cannot be taken into ${relative(process.cwd(), declaration) || declaration}:\n${merged.problems.map((p) => `  ${p}\n`).join("")}Nothing was written.\n`);
       return 1;
     }
     next = merged.document;
-    if (merged.added.length > 0) {
-      said.push(`${one === wanted ? "" : `${one.addOn.id} first, which ${name} needs — `}${one.addOn.title}: ${merged.added.join(", ")}`);
-    } else if (one === wanted) {
-      said.push(`${one.addOn.title}: already taken; nothing in the declaration changed`);
-    }
+    said.push(`${one === wanted ? "" : `${one.addOn.id} first, which ${name} needs — `}${one.addOn.title}: ${merged.added.join(", ")}`);
     if (one.addOn.skill) skills.push(one);
   }
 
@@ -172,8 +178,8 @@ export async function addOnCommand(argv: readonly string[], io: AddOnIo = defaul
     io.stderr(`graview add-on: with ${name} taken, the declaration would not compile, so nothing was written:\n${sayFindings(compiled.findings)}\n`);
     return 1;
   }
-  writeFileSync(declaration, `${JSON.stringify(template ? { ...file, document: next } : next, null, 2)}\n`, "utf8");
 
+  /* The skills first, then the declaration: a declaration that names an add-on always has its skill beside it. */
   const written: string[] = [];
   if (!documentFlag) {
     for (const one of skills) {
@@ -188,10 +194,14 @@ export async function addOnCommand(argv: readonly string[], io: AddOnIo = defaul
       }
     }
   }
+  writeFileSync(declaration, `${JSON.stringify(template ? { ...file, document: next } : next, null, 2)}\n`, "utf8");
+  const warnings = compiled.findings.filter((f) => f.severity === "warning");
 
   io.stdout(
     said.map((line) => `graview add-on: ${line}\n`).join("") +
-      `graview add-on: ${relative(process.cwd(), declaration) || declaration} compiles and checks clean\n` +
+      (warnings.length === 0
+        ? `graview add-on: ${relative(process.cwd(), declaration) || declaration} compiles and checks clean\n`
+        : `graview add-on: ${relative(process.cwd(), declaration) || declaration} compiles, with ${warnings.length} ${warnings.length === 1 ? "warning" : "warnings"}:\n${sayFindings(warnings)}\n`) +
       (written.length > 0 ? `graview add-on: the skill, for an assistant: ${written.join(", ")}\n` : ""),
   );
   return 0;

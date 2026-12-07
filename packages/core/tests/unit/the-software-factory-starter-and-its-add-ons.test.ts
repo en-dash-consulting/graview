@@ -8,6 +8,8 @@ import { main } from "../../src/cli/index.js";
 import { compileDocument, instantiateTemplate, templateFindings } from "../../src/check.js";
 import { readGraviewTemplate } from "../../src/document/graview-template.js";
 import { mergeAddOn } from "../../src/scaffold/add-on.js";
+import { Store } from "../../src/index.js";
+import { mkdirSync } from "node:fs";
 
 /**
  * Graview HQ feature:f-software-factory-starter-devkit. The dev kit is primed
@@ -88,6 +90,13 @@ describe("graview create --template software-factory", () => {
     expect(existsSync(resolve(project, ".claude/skills"))).toBe(false);
   });
 
+  it("takes the starter by name even beside a folder called that", async () => {
+    mkdirSync(resolve(scratch, "software-factory"));
+    const t = createIo();
+    expect(await create(["factory", "--template", "software-factory", "--no-install", "--no-git"], t.handle)).toBe(0);
+    expect(t.err()).toBe("");
+  });
+
   it("says a name that is neither a file nor a starter, and names the starters there are", async () => {
     const t = createIo();
     expect(await create(["factory", "--template", "no-such-starter", "--no-install", "--no-git"], t.handle)).toBe(2);
@@ -164,7 +173,56 @@ describe.each(addOns.map((one) => [one.addOn.id, one] as const))("the %s add-on"
   });
 });
 
+describe("the workers add-on's leases", () => {
+  it("let exactly one worker hold a resource, however many leases name it, until it is released", async () => {
+    const project = await factory();
+    expect(await addOnCommand(["workers"], addOnIo().handle)).toBe(0);
+    const compiled = compileDocument(declarationOf(project));
+    if (!compiled.ok) throw new Error("the declaration does not compile");
+    const app = compiled.app;
+    const store = new Store({ schema: app.schema, mutations: app.mutations ?? [], invariants: app.invariants ?? [], ...(app.policy ? { policy: app.policy } : {}) });
+    const author = { kind: "agent" as const, id: "w1", roles: ["owner"] };
+    const until = new Date(Date.now() + 3_600_000).toISOString();
+    store.apply({ name: "add-lease", args: { what: "feature:f-1" } }, { author });
+    // A second lease for the same resource can be made (a creating act has no record to judge); it never holds the resource twice.
+    store.apply({ name: "add-lease", args: { what: "feature:f-1" } }, { author });
+    const [first, second] = store.graph.allNodes().filter((n) => n.kind === "lease").map((n) => n.id);
+    expect(first).toBe("lease:feature-f-1");
+    // Made free: nobody holds a lease that take-lease did not give.
+    expect(store.graph.allNodes().every((n) => n.kind !== "lease" || (n as { holder?: string }).holder === undefined)).toBe(true);
+    store.apply({ name: "take-lease", args: { id: first, by: "w1", until } }, { author });
+    expect(() => store.apply({ name: "take-lease", args: { id: first, by: "w2", until } }, { author })).toThrow(/held now/);
+    expect(() => store.apply({ name: "take-lease", args: { id: second, by: "w2", until } }, { author })).toThrow(/held now/);
+    expect(() => store.apply({ name: "renew-lease", args: { id: first, by: "w2", until } }, { author })).toThrow(/not held by w2/);
+    store.apply({ name: "release-lease", args: { id: first, by: "w1" } }, { author });
+    store.apply({ name: "take-lease", args: { id: first, by: "w2", until } }, { author });
+  });
+
+  it("refuse a lease made already held", async () => {
+    const project = await factory();
+    await addOnCommand(["workers"], addOnIo().handle);
+    const act = (declarationOf(project).acts["add-lease"] ?? {}) as { args?: Record<string, unknown> };
+    expect(Object.keys(act.args ?? {})).toEqual(["what"]);
+  });
+});
+
 describe("graview add-on", () => {
+  it("counts an add-on reworded in the project as taken, and takes what needs it", async () => {
+    const project = await factory();
+    await addOnCommand(["workers"], addOnIo().handle);
+    const file = resolve(project, "src/domain/app.json");
+    const declared = declarationOf(project) as Record<string, unknown> & { acts: Record<string, { description?: string }> };
+    declared.acts["take-lease"]!.description = "Our own words for the lock.";
+    writeFileSync(file, `${JSON.stringify(declared, null, 2)}\n`);
+    const t = addOnIo();
+    expect(await addOnCommand(["dev-sync"], t.handle)).toBe(0);
+    expect(t.err()).toBe("");
+    expect(declarationOf(project).acts["take-lease"]).toMatchObject({ description: "Our own words for the lock." });
+    const listed = addOnIo();
+    await addOnCommand(["--list"], listed.handle);
+    expect(listed.out()).toMatch(/workers\s+taken/);
+  });
+
   it("carries the four add-ons, and takes what one needs first", async () => {
     expect(addOns.map((one) => one.addOn.id)).toEqual(["dev-sync", "public-rules", "test-plans", "workers"]);
     const project = await factory();

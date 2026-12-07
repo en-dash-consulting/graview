@@ -121,6 +121,11 @@
         "description": "Say a job reads this rule before it brings anything over."
       }
     },
+    "brand": {
+      "accents": {
+        "rule": 60
+      }
+    },
     "pages": {
       "lists": {
         "rule": {

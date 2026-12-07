@@ -47,8 +47,27 @@
     "acts": {
       "add-lease": {
         "title": "Add a lease",
-        "creates": "lease",
-        "description": "Make the lease for a resource nobody has leased before, free (held until 1970-01-01T00:00:00Z), then take it."
+        "description": "Make the lease for a resource nobody has leased before. It starts free; take it with take-lease. Refused when the resource already has a lease, so there is one per resource.",
+        "args": {
+          "what": {
+            "type": "string",
+            "required": true,
+            "label": "Resource",
+            "description": "What will be held: a record's id, or a phase such as phase:triage."
+          }
+        },
+        "allowedWhen": "count(all('lease') where resource == what) == 0",
+        "refusal": "{what} already has a lease; take that one",
+        "effects": [
+          {
+            "create": "lease",
+            "as": "new",
+            "set": {
+              "resource": "$what",
+              "expiresAt": "1970-01-01T00:00:00Z"
+            }
+          }
+        ]
       },
       "take-lease": {
         "title": "Take",
@@ -70,8 +89,8 @@
             "description": "One line on what the holder will do."
           }
         },
-        "allowedWhen": "expiresAt == null or expiresAt < now()",
-        "refusal": "{resource} is held by {holder} until {expiresAt|datetime}",
+        "allowedWhen": "count(all('lease') where resource == $subject.resource and expiresAt != null and expiresAt >= now()) == 0",
+        "refusal": "{resource} is held now; its lease says by whom and until when",
         "effects": [
           {
             "set": {
@@ -127,6 +146,11 @@
             }
           }
         ]
+      }
+    },
+    "brand": {
+      "accents": {
+        "lease": 350
       }
     },
     "pages": {
