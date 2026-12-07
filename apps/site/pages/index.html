@@ -1222,6 +1222,33 @@ html.home:root {
 .qa-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 30px 56px; }
 .home .site-foot { position: relative; z-index: 4; background: var(--night); }
 
+/* The factory, running: words on the left, the starter live on the right; one column on a phone. */
+.home .factory { position: relative; z-index: 4; background: var(--night); padding: clamp(56px, 9vw, 110px) max(clamp(16px, 3.6vw, 44px), env(safe-area-inset-right)) 0 max(clamp(16px, 3.6vw, 44px), env(safe-area-inset-left)); }
+.factory-in { max-width: 1120px; display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); gap: 40px 56px; align-items: start; }
+.factory-words { display: flex; flex-direction: column; gap: 20px; }
+.home .factory h2 { margin: 0; color: #FFFFFF; font-size: clamp(26px, 3vw, 38px); }
+/* The words' own rules reach only the words: the live app inside the section keeps its own theme. */
+.factory-words p, .beats { margin: 0; color: var(--ink-2); }
+.beats { list-style: none; padding: 0; display: grid; gap: 14px; }
+.beats strong { color: #FFFFFF; }
+.beats code { font-family: var(--mono); font-size: .88em; color: #FFFFFF; }
+/* The command breaks, where it must, between its two halves, never inside a flag. */
+.factory .cta-line code span { white-space: nowrap; }
+.factory-words .links { display: flex; flex-wrap: wrap; gap: 4px 22px; font-size: 15px; font-weight: 600; line-height: 1.4; }
+/* The starter draws in its light scheme on the night page, so the site's own tokens, which the page's
+   few element rules (strong, a) read, are the light ones again inside it. */
+.factory-live {
+  color-scheme: light;
+  --paper: #F7F7F2; --panel: #FFFFFF; --sunk: #EFEFE8; --ink: #18213A; --ink-2: #343D55; --ink-3: #586174;
+  --rule: #DCDCD2; --rule-2: #E8E8E0; --pine: #001769; --pine-2: #22338A; --pine-wash: #E9ECF6;
+  --amber: #8A5A12; --amber-wash: #F4EBDC; --head: #001769; --focus: #001769;
+}
+.factory-live { position: relative; height: clamp(540px, 78vh, 720px); border-radius: 12px; overflow: hidden; background: var(--paper-light); color: var(--ink-light); }
+.factory-wait { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; font-size: 15px; color: var(--ink-light) !important; }
+@media (max-width: 900px) {
+  .factory-in { grid-template-columns: minmax(0, 1fr); }
+}
+
 /* Without the map: the same story, as a page. */
 html:not(.gl) .sheet { margin: 8px auto 0; width: min(720px, calc(100% - 32px)); }
 html:not(.gl) .scenes { width: min(720px, calc(100% - 32px)); margin: 0 auto; padding: 40px 0 10px; display: grid; gap: 56px; }
@@ -1330,7 +1357,7 @@ html:not(.gl) .cap h2 { font-size: clamp(28px, 4.4vw, 46px); }
             <li><strong data-fact="license">Elastic License 2.0</strong>, source-available</li>
             <li><strong data-fact="version">0.2.33</strong>, pre-1.0</li>
           </ul>
-          <p class="links"><a href="tour.html">See it running on the tour</a><a href="docs/getting-started.html">Getting started</a><a href="docs/software-factory.html">Run a software project</a><a href="https://graview.cloud">Graview Cloud</a></p>
+          <p class="links"><a href="tour.html">See it running on the tour</a><a href="docs/getting-started.html">Getting started</a><a href="https://graview.cloud">Graview Cloud</a></p>
         </div>
       </li>
     </ol>
@@ -1349,6 +1376,32 @@ html:not(.gl) .cap h2 { font-size: clamp(28px, 4.4vw, 46px); }
   </div>
 
   <!--
+    THE FACTORY, RUNNING. The Software Factory starter, its own example
+    records, mounted live by the offline embed (docs/site/factory.js, built by
+    scripts/site-factory.mjs) only when this section nears the screen, so the
+    story above loads and draws as it did. Without script, or until it loads,
+    the words say everything and the box says what goes in it.
+  -->
+  <section id="factory" class="factory" aria-labelledby="h-factory">
+    <div class="factory-in">
+      <div class="factory-words">
+        <h2 id="h-factory">Graview is built in a Graview app.</h2>
+        <p>Requests come in, somebody decides, agents build, a release ships, and each worker leaves the next one a brief. Every step is a record, and every change is an act that a person or an agent can see and take back. Graview&rsquo;s own releases are planned and booked in an app of this shape.</p>
+        <ul class="beats">
+          <li><strong>Ask.</strong> Requests and bugs in someone&rsquo;s own words, each accepted, declined or folded into the feature that answers it.</li>
+          <li><strong>Hold.</strong> With the <code>workers</code> add-on, a worker takes a lease on what it builds, so two agents never take the same work.</li>
+          <li><strong>Ship.</strong> A release lists the features it ships, and a brief tells whoever works next what was done and what is asked of them.</li>
+        </ul>
+        <div class="cta-line"><code><span>npx graview create my-factory</span> <span>--template software-factory</span></code><button type="button" class="copy" data-copy="npx graview create my-factory --template software-factory">Copy</button></div>
+        <p class="links"><a href="docs/software-factory.html">How the factory works</a><a href="https://github.com/en-dash-consulting/graview/tree/main/plugins/graview-devkit#install">The Claude Code plugin</a></p>
+      </div>
+      <div class="factory-live" data-factory-live>
+        <p class="factory-wait">The Software Factory starter, running, with its example records, opens here.</p>
+      </div>
+    </div>
+  </section>
+
+  <!--
     QUESTIONS, ANSWERED PLAINLY. What a person arriving from a search asks
     first. The page's structured data (the FAQPage in its head) and the
     summary at the top of llms.txt are read out of this section by
@@ -1365,6 +1418,10 @@ html:not(.gl) .cap h2 { font-size: clamp(28px, 4.4vw, 46px); }
       <div class="qa">
         <h3>What can I build with Graview?</h3>
         <p>Apps for anything that is a thing, and the rules between them: scheduling, coverage, planning and operations. A volunteer rota, a tender response, a coaching week, a household&rsquo;s calendar and a shared garden are built on it, and so are apps over a repository&rsquo;s docs, decisions and dependencies. Each gets an interface for people, rules that flag a problem and offer the fix, permissions, and a typed tool for every action an agent may take.</p>
+      </div>
+      <div class="qa">
+        <h3>Can I run a software project in Graview?</h3>
+        <p>Yes. <code>npx graview create my-factory --template software-factory</code> starts the Software Factory: requests, features, releases, the briefs workers leave each other and the jobs that run the loop, which people and agents work in through the same acts. Add-ons bring the rest one command at a time, such as leases so several agents can build at once without taking the same work.</p>
       </div>
       <div class="qa">
         <h3>How is Graview different from other app frameworks?</h3>
@@ -1427,6 +1484,50 @@ document.querySelectorAll("[data-copy]").forEach(function (button) {
     navigator.clipboard.writeText(button.dataset.copy).then(function () { done("Copied"); }, function () { done("Select it"); });
   });
 });
+</script>
+<script>
+/*
+ * THE FACTORY, WHEN IT IS NEAR. The starter's bundle is the size of an
+ * app, so the page asks for it only once the section is within a screen or
+ * so, and never for a reader who stops at the story. Once it is there it
+ * mounts into the box that has held its place since the page loaded, so
+ * nothing below it moves.
+ */
+(function () {
+  var host = document.querySelector("[data-factory-live]");
+  if (!host) return;
+  var asked = false;
+  function failed() {
+    var wait = host.querySelector(".factory-wait");
+    if (wait) wait.textContent = "The starter did not load here. How the factory works, above, shows what it holds.";
+  }
+  function load() {
+    if (asked) return;
+    asked = true;
+    var script = document.createElement("script");
+    script.src = "factory.js";
+    script.onload = function () {
+      var api = window.graviewFactory;
+      if (!api || typeof api.mount !== "function") { failed(); return; }
+      try {
+        host.replaceChildren();
+        api.mount(host);
+        host.setAttribute("data-factory-mounted", "");
+      } catch (error) {
+        failed();
+      }
+    };
+    script.onerror = failed;
+    document.body.appendChild(script);
+  }
+  if (!("IntersectionObserver" in window)) { load(); return; }
+  var near = new IntersectionObserver(function (entries) {
+    if (!entries.some(function (entry) { return entry.isIntersecting; })) return;
+    near.disconnect();
+    load();
+  }, { rootMargin: "900px 0px" });
+  near.observe(host);
+})();
 </script>
 <script src="home.js"></script>
 </body>
