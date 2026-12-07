@@ -1,6 +1,8 @@
 schema: "rex/v2"
 items:
   "be55b28c-38ab-4fb0-b40b-734e4bd2382a":
-    status: "in_progress"
+    status: "completed"
     startedAt: "2026-12-07T02:20:00.000Z"
-    lastModified: "2026-12-07T02:20:00.000Z"
+    completedAt: "2026-12-07T06:46:41.000Z"
+    lastModified: "2026-12-07T06:46:41.000Z"
+    resolutionDetail: "Shipped in 0.2.32: the composer judges views from the policy and sight without a Store: 495.6 KB bundled alone, from 636.2 KB, held by the-composer-alone-carries-no-store (#815, batch #817)."

@@ -1,6 +1,8 @@
 schema: "rex/v2"
 items:
   "f53ddcae-e537-4963-b0c1-946b52b14901":
-    status: "in_progress"
+    status: "completed"
     startedAt: "2026-12-07T02:20:00.000Z"
-    lastModified: "2026-12-07T02:20:00.000Z"
+    completedAt: "2026-12-07T06:46:41.000Z"
+    lastModified: "2026-12-07T06:46:41.000Z"
+    resolutionDetail: "Shipped in 0.2.32: brand.views.fonts takes a served family alone; view-font-face-host says a host chose to draw none; an asset src is lent (#816, batch #817)."
