@@ -17,3 +17,20 @@ tags:
   - "hq:feature:f-graview-devkit-plugin"
 source: "Graview HQ feature:f-graview-devkit-plugin"
 ---
+
+## What was decided
+
+- The marketplace is `graview` (`.claude-plugin/marketplace.json`), its one
+  plugin `graview-devkit` at `./plugins/graview-devkit`, installed with
+  `/plugin install graview-devkit@graview`.
+- A project's own skills win through a `SessionStart` hook, not a line in
+  each skill: Claude Code namespaces a plugin's skills
+  (`graview-devkit:graview-node-kind`) and loads both, and the largest skills
+  sit within two characters of the 11,000 ceiling, so a line in the skill
+  text would break the byte-for-byte copy or the ceiling. The hook names the
+  project's copies as the ones to follow; a test runs it.
+- No `/graview-check` command: Claude Code's docs call `commands/` the older
+  form and prefer skills, and a skill of that name would put a skill in the
+  plugin that `packages/skills/skills/` does not have.
+- The README says Cloud comes through the Graview Cloud connector, in words;
+  it has no address until the directory lists it.
