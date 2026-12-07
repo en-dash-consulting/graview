@@ -175,7 +175,7 @@ describe("the field, declared (FR-180)", () => {
   const brief = defineNode("brief", { fields: z.object({ title: z.string(), body: markdownField().optional(), notes: z.string().max(5000).optional() }) });
   const schema = createSchema([brief] as const);
 
-  it("is marked through optional, and says so to a tool", () => {
+  it("is marked through optional, and says so in its kind's schema", () => {
     expect(isMarkdownField(brief.fields.shape.body)).toBe(true);
     expect(isMarkdownField(brief.fields.shape.notes)).toBe(false);
     const json = nodeJsonSchema(brief as never) as { properties: Record<string, Record<string, unknown>> };

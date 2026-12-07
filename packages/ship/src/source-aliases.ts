@@ -21,7 +21,9 @@ import { fileURLToPath } from "node:url";
  * so `@graview/core` never swallows `@graview/core/words` whatever the order,
  * and a built file nobody writes in `src` (`@graview/core/document.schema.json`)
  * to the checkout's own build of it: left to ordinary resolution, a linked
- * project on CI found none (its link reached no built copy). They are listed subpaths first all the same,
+ * project on CI found none (its link reached no built copy). A pattern of
+ * files that ship as they are (`@graview/core/starters/*`) is one alias whose
+ * `find` keeps the rest of the specifier, to the same folder in the checkout. They are listed subpaths first all the same,
  * for a reader and for an app that adds its own prefix aliases after them.
  *
  * Development only. An installed `@graview/ship` carries `dist` and no `src`,
@@ -93,6 +95,12 @@ export function sourceEntries(root: string = thisCheckout()): SourceEntry[] {
         entries.push({ specifier, target, source });
         continue;
       }
+      // A pattern of files that ship as they are (`@graview/core/starters/*`): the folder in the checkout, the rest of the specifier kept.
+      if (subpath.includes("*")) {
+        const folder = join(packages, dir, target.slice(0, target.indexOf("*")));
+        if (target.indexOf("*") === target.length - 1 && existsSync(folder)) entries.push({ specifier, target, source: `${folder}${folder.endsWith("/") ? "" : "/"}*` });
+        continue;
+      }
       const file = join(packages, dir, target);
       entries.push({ specifier, target, source: existsSync(file) ? file : undefined });
     }
@@ -119,5 +127,9 @@ export function sourceAliases(root?: string): SourceAlias[] {
   return sourceEntries(root)
     .filter((entry): entry is SourceEntry & { source: string } => entry.source !== undefined)
     .sort((a, b) => b.specifier.split("/").length - a.specifier.split("/").length || a.specifier.localeCompare(b.specifier))
-    .map((entry) => ({ find: new RegExp(`^${escaped(entry.specifier)}$`), replacement: entry.source }));
+    .map((entry) =>
+      entry.specifier.includes("*")
+        ? { find: new RegExp(`^${escaped(entry.specifier.slice(0, entry.specifier.indexOf("*")))}(.+)$`), replacement: entry.source.replace("*", "$1") }
+        : { find: new RegExp(`^${escaped(entry.specifier)}$`), replacement: entry.source },
+    );
 }

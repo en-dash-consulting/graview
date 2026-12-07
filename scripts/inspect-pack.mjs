@@ -176,6 +176,8 @@ for (const one of unpacked) {
   } catch (error) {
     problems.push(`dist/document.schema.json is not there to read (${error.message})`);
   }
+  // The starters a host reads by name (`@graview/core/starters/<name>/…`), as `graview create --template` does, with their views and add-ons.
+  if (manifest.exports?.["./starters/*"] !== "./starters/*") problems.push("exports names no ./starters/*");
   report.documentSchema = { ok: problems.length === 0, ...(problems.length ? { problems } : {}) };
   if (problems.length) failures += 1;
   process.stdout.write(`${problems.length ? "FAIL" : "ok  "} @graview/core/document.schema.json${problems.length ? ` — ${problems.join("; ")}` : ""}\n`);

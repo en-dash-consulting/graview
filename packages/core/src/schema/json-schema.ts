@@ -84,10 +84,13 @@ export function formatsByName(ctx: { readonly zodSchema: unknown; readonly jsonS
   }
   // Where a place is, kept beside it as `<place>Geo`: a point, as the host found it.
   if (isPoint(ctx.zodSchema)) Object.assign(ctx.jsonSchema, structuredClone(GEO_JSON));
-  // Prose in Markdown (FR-180): a caller writes Markdown, and it is kept as written.
+  /*
+   * Prose in Markdown (FR-180): a caller writes Markdown, and it is kept as
+   * written. A kind's schema says so with `contentMediaType`; an act's tool
+   * leaves that key out (`strictForTools`), so the words are what say it.
+   */
   if (isMarkdownField(ctx.zodSchema)) {
     ctx.jsonSchema["contentMediaType"] = "text/markdown";
-    // Said in words too: not every tool caller reads `contentMediaType`.
     const said = ctx.jsonSchema["description"];
     if (!(typeof said === "string" && said.endsWith("Written in Markdown."))) ctx.jsonSchema["description"] = `${typeof said === "string" && said ? `${said.replace(/\.?$/, ".")} ` : ""}Written in Markdown.`;
   }
@@ -210,9 +213,61 @@ export function mutationToolSchema(mutation: {
     name: mutation.name,
     ...(mutation.title === undefined ? {} : { title: mutation.title }),
     description: mutation.description ?? mutation.title ?? mutation.name,
-    inputSchema: base,
+    inputSchema: strictForTools(base),
     nodeRefs: refs,
   };
+}
+
+/*
+ * AN ACT'S TOOL IS WRITTEN IN THE SUBSET STRICT CLIENTS TAKE. Cursor, VS
+ * Code's Copilot and Gemini refuse a tool whose input schema carries a key
+ * outside a common subset of JSON Schema, and Graview Cloud's lint refuses
+ * it too. `contentMediaType` and `contentEncoding` are left out (a Markdown
+ * field's description says "Written in Markdown.", and the store checks what
+ * it keeps). A `const` is said as an `enum` of one, and a discriminated
+ * union's `oneOf` as an `anyOf` (its options' discriminators already keep
+ * them apart; any other `oneOf` is kept): every client takes those, and
+ * they check the same. A kind's
+ * own schema (`nodeJsonSchema`) keeps all of them: no tool is written from it.
+ */
+const LEFT_OUT_OF_TOOLS = ["contentMediaType", "contentEncoding"] as const;
+const SCHEMA_MAPS = ["properties", "$defs", "definitions", "patternProperties"] as const;
+const SCHEMA_LISTS = ["anyOf", "oneOf", "allOf", "prefixItems"] as const;
+const SCHEMA_ONES = ["items", "additionalProperties", "not", "contains", "if", "then", "else", "propertyNames"] as const;
+
+function strictForTools(schema: JsonSchema): JsonSchema {
+  const out: JsonSchema = {};
+  for (const [key, value] of Object.entries(schema)) {
+    if ((LEFT_OUT_OF_TOOLS as readonly string[]).includes(key)) continue;
+    if (key === "const" && !("enum" in schema)) out["enum"] = [value];
+    else if (key === "oneOf" && Array.isArray(value) && !("anyOf" in schema) && discriminated(value)) out["anyOf"] = value.map((one) => (isSchema(one) ? strictForTools(one) : one));
+    else if ((SCHEMA_MAPS as readonly string[]).includes(key) && isSchema(value)) out[key] = Object.fromEntries(Object.entries(value).map(([name, one]) => [name, isSchema(one) ? strictForTools(one) : one]));
+    else if ((SCHEMA_LISTS as readonly string[]).includes(key) && Array.isArray(value)) out[key] = value.map((one) => (isSchema(one) ? strictForTools(one) : one));
+    else if ((SCHEMA_ONES as readonly string[]).includes(key) && isSchema(value)) out[key] = strictForTools(value);
+    else if (key === "items" && Array.isArray(value)) out[key] = value.map((one) => (isSchema(one) ? strictForTools(one) : one));
+    else out[key] = value;
+  }
+  return out;
+}
+
+const isSchema = (value: unknown): value is JsonSchema => typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** Whether a `oneOf`'s options are kept apart by one required property set to a different value in each, so no value matches two and `anyOf` checks the same. */
+function discriminated(options: readonly unknown[]): boolean {
+  const valueOf = (option: unknown, key: string): unknown => {
+    if (!isSchema(option) || !(option["required"] as unknown[] | undefined)?.includes(key)) return undefined;
+    const property = (option["properties"] as Record<string, JsonSchema> | undefined)?.[key];
+    if (!property) return undefined;
+    if ("const" in property) return property["const"];
+    const values = property["enum"];
+    return Array.isArray(values) && values.length === 1 ? values[0] : undefined;
+  };
+  const first = options[0];
+  if (!isSchema(first) || !isSchema(first["properties"])) return false;
+  return Object.keys(first["properties"]).some((key) => {
+    const values = options.map((option) => valueOf(option, key));
+    return values.every((value) => value !== undefined && (typeof value !== "object" || value === null)) && new Set(values).size === values.length;
+  });
 }
 
 /** How a date repeats, as JSON Schema: what `repeatSchema` checks, said for an agent. */

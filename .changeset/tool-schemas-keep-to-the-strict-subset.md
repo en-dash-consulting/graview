@@ -1,0 +1,8 @@
+---
+"@graview/core": patch
+"@graview/ship": patch
+---
+
+Every act's tool keeps to the subset of JSON Schema strict clients take, and a host reads a starter through the package's exports. Cursor, VS Code's Copilot and Gemini refuse a tool whose input schema carries a key outside a common subset, and Graview Cloud's lint refuses it too: a Markdown field's argument carried `"contentMediaType": "text/markdown"`, twelve findings on the Software Factory starter alone. `mutationToolSchema` now leaves out `contentMediaType` and `contentEncoding`, says a `const` as an `enum` of one and a discriminated union's `oneOf` as an `anyOf`; the Markdown field's description still ends "Written in Markdown.", and the store checks what it keeps as before. A kind's own schema (`nodeJsonSchema`) keeps `contentMediaType`: no tool is written from it. `@graview/core/starters/*` is a new export, so a host resolves `@graview/core/starters/software-factory/software-factory.template.json`, a starter's views and its add-ons by name instead of reaching into node_modules by path, and `sourceAliases` on `@graview/ship/dev` aliases the pattern to the checkout's folder. Held by `every-acts-tool-schema-keeps-to-the-subset-strict-clients-take`, which walks every example app, the starter with each add-on, and every document fixture, and `a-host-resolves-a-starter-through-the-packages-exports`.
+
+Compatibility: ops, stored formats, the wire, the declaration and check finding codes — unchanged. Derived tool names are unchanged; an input schema with a Markdown field, a literal or a discriminated union is written in the subset above, so a surface's hash moves for those apps, and what a call takes is the same. The package's exports gain `./starters/*`.
