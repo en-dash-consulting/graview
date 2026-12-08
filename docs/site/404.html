@@ -1049,8 +1049,6 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
   .lot-figure .bld.near:hover .roof { fill: #5CF0D3; }
   .lot-figure .hub-point { fill: var(--mint); }
   .lot-figure .bld.near .hub-point { fill: var(--navy); }
-  .lot-figure .edge { stroke: var(--ink-3); stroke-width: 1; stroke-linecap: round; }
-  .lot-figure .edge.wanting { stroke: var(--pine); stroke-dasharray: 3 4; stroke-width: 1.4; }
   .lot-figure .plot { fill: none; stroke: var(--pine); stroke-width: 1.2; stroke-dasharray: 4 3; }
   .lot-figure .stake { stroke: var(--pine); stroke-width: 2; stroke-linecap: round; }
   .lot-figure .sign rect { fill: var(--panel); stroke: var(--pine); stroke-width: 1.2; }
@@ -1090,11 +1088,10 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
     <figure class="lot-figure" id="lot-figure" hidden>
       <svg id="lot-city" role="img" aria-labelledby="lot-city-said"><title id="lot-city-said">graview.dev drawn as a city of its pages</title></svg>
       <div class="lot-acts">
-        <button type="button" id="lot-shake">Shake the city</button>
         <button type="button" id="lot-declare">Declare it</button>
       </div>
       <div class="lot-declared" id="lot-declared" hidden></div>
-      <figcaption id="lot-caption">Each building is a page record of the site&rsquo;s declaration, standing in the section it sits under. Shake the city, or your phone, to see the graph it is drawn from.</figcaption>
+      <figcaption id="lot-caption">Each building is a page record of the site&rsquo;s declaration, standing in the section it sits under. Point at one to read which page it is.</figcaption>
     </figure>
   </section>
   <script type="application/json" id="site-pages">[{"path":"index.html","title":"Graview"},{"path":"tour.html","title":"The tour"},{"path":"progression.html","title":"The garden, grown"},{"path":"docs/index.html","title":"Documentation"},{"path":"docs/getting-started.html","title":"Getting started"},{"path":"docs/software-factory.html","title":"Software Factory"},{"path":"docs/recipes.html","title":"Recipes"},{"path":"docs/recipes/docs.html","title":"Your docs, as an app"},{"path":"docs/recipes/decisions.html","title":"Your decisions, as an app"},{"path":"docs/recipes/dependencies.html","title":"Your dependencies, as an upgrade plan"},{"path":"docs/recipes/architecture.html","title":"Your architecture, with a face of its own"},{"path":"docs/concepts.html","title":"Concepts"},{"path":"docs/packages.html","title":"Packages"},{"path":"docs/packages/core.html","title":"@graview/core"},{"path":"docs/packages/create-graview.html","title":"create-graview"},{"path":"docs/packages/embed.html","title":"@graview/embed"},{"path":"docs/packages/graverse.html","title":"@graview/graverse"},{"path":"docs/packages/graview.html","title":"graview"},{"path":"docs/packages/guest.html","title":"@graview/guest"},{"path":"docs/packages/hub.html","title":"@graview/hub"},{"path":"docs/packages/layout.html","title":"@graview/layout"},{"path":"docs/packages/pages.html","title":"@graview/pages"},{"path":"docs/packages/primitives.html","title":"@graview/primitives"},{"path":"docs/packages/react.html","title":"@graview/react"},{"path":"docs/packages/render.html","title":"@graview/render"},{"path":"docs/packages/ship.html","title":"@graview/ship"},{"path":"docs/packages/skills.html","title":"@graview/skills"},{"path":"docs/packages/studio.html","title":"@graview/studio"},{"path":"docs/packages/tools.html","title":"@graview/tools"},{"path":"docs/cli.html","title":"The CLI"},{"path":"docs/agents.html","title":"Working with a model"},{"path":"docs/skills.html","title":"Skills"},{"path":"docs/skills/graview-agent-seat.html","title":"graview-agent-seat"},{"path":"docs/skills/graview-brand.html","title":"graview-brand"},{"path":"docs/skills/graview-chat.html","title":"graview-chat"},{"path":"docs/skills/graview-desk.html","title":"graview-desk"},{"path":"docs/skills/graview-embed.html","title":"graview-embed"},{"path":"docs/skills/graview-host-page.html","title":"graview-host-page"},{"path":"docs/skills/graview-invariant.html","title":"graview-invariant"},{"path":"docs/skills/graview-lens.html","title":"graview-lens"},{"path":"docs/skills/graview-linked-records.html","title":"graview-linked-records"},{"path":"docs/skills/graview-lists.html","title":"graview-lists"},{"path":"docs/skills/graview-locale.html","title":"graview-locale"},{"path":"docs/skills/graview-logo.html","title":"graview-logo"},{"path":"docs/skills/graview-new-app.html","title":"graview-new-app"},{"path":"docs/skills/graview-node-kind.html","title":"graview-node-kind"},{"path":"docs/skills/graview-pages.html","title":"graview-pages"},{"path":"docs/skills/graview-pages-design.html","title":"graview-pages-design"},{"path":"docs/skills/graview-permissions.html","title":"graview-permissions"},{"path":"docs/skills/graview-port-app.html","title":"graview-port-app"},{"path":"docs/skills/graview-seed.html","title":"graview-seed"},{"path":"docs/skills/graview-ship.html","title":"graview-ship"},{"path":"docs/skills/graview-shipped-lens.html","title":"graview-shipped-lens"},{"path":"docs/skills/graview-sight.html","title":"graview-sight"},{"path":"docs/skills/graview-software-factory.html","title":"graview-software-factory"},{"path":"docs/skills/graview-studio.html","title":"graview-studio"},{"path":"docs/skills/graview-sync.html","title":"graview-sync"},{"path":"docs/skills/graview-tidying.html","title":"graview-tidying"},{"path":"docs/skills/graview-todoist.html","title":"graview-todoist"},{"path":"docs/skills/graview-view-drawing.html","title":"graview-view-drawing"},{"path":"docs/skills/graview-view-forms.html","title":"graview-view-forms"},{"path":"docs/skills/graview-view-links.html","title":"graview-view-links"},{"path":"docs/skills/graview-view-specs.html","title":"graview-view-specs"},{"path":"docs/skills/graview-visitor-forms.html","title":"graview-visitor-forms"},{"path":"docs/skills/graview-worker-view.html","title":"graview-worker-view"},{"path":"docs/skills/graview-workflows.html","title":"graview-workflows"},{"path":"docs/checks.html","title":"What check says"},{"path":"docs/demos.html","title":"Live demos"},{"path":"docs/stability.html","title":"Stability"},{"path":"docs/releases.html","title":"Releases"},{"path":"docs/site.html","title":"This site, as an app"}]</script>
@@ -1188,28 +1185,7 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
   });
   all.forEach(function (n) { grow(n.cx, n.cy - n.height - 4); });
 
-  /* ── the graph: the same pages, laid out as the tree of what sits under what ── */
-  var root = nodes.filter(function (n) { return !n.parent; });
-  var leaves = function (n) { return n.children.length ? n.children.reduce(function (s, c) { return s + leaves(c); }, 0) : 1; };
-  var total = root.reduce(function (s, n) { return s + leaves(n); }, 0) + 1;
-  var depthMax = 1;
-  var place = function (n, a0, a1, depth) {
-    n.angle = (a0 + a1) / 2; n.depth = depth; depthMax = Math.max(depthMax, depth);
-    var a = a0;
-    n.children.forEach(function (c) { var w = (a1 - a0) * leaves(c) / leaves(n); place(c, a, a + w, depth + 1); a += w; });
-  };
-  var a = 0;
-  root.forEach(function (n, i) { var w = Math.PI * 2 * leaves(n) / total; if (i === 0 && root.length === 1) { place(n, 0, Math.PI * 2 * (total - 1) / total, 0); } else place(n, a, a + w, 1); a += w; });
-  var gx = (box.x0 + box.x1) / 2, gy = (box.y0 + box.y1) / 2;
-  var rx = (box.x1 - box.x0) * 0.46, ry = Math.max((box.y1 - box.y0) * 0.44, rx * 0.5);
-  var ring = function (depth) { return depth === 0 ? 0 : 0.18 + 0.82 * Math.pow(depth / depthMax, 0.8); };
-  nodes.forEach(function (n) { var k = ring(n.depth); n.gx = gx + Math.cos(n.angle) * rx * k; n.gy = gy + Math.sin(n.angle) * ry * k; });
-  /* The lot in the graph: a node nothing declares, left in the gap the tree leaves for it, its edge still wanting. */
-  var lotAngle = Math.PI * 2 * (total - 0.5) / total;
-  lot.gx = gx + Math.cos(lotAngle) * rx * 1.02; lot.gy = gy + Math.sin(lotAngle) * ry * 1.02;
-  all.forEach(function (n) { grow(n.gx - 10, n.gy - 10); grow(n.gx + 10, n.gy + 10); n.ox = 0; n.oy = 0; n.vx = 0; n.vy = 0; });
-
-  /* ── drawing: one element a page, redrawn between city and graph ───── */
+  /* ── drawing: one element a page ──────────────────────────────────── */
   var el = function (name, attrs, parent) {
     var e = document.createElementNS(NS, name);
     for (var k in attrs) e.setAttribute(k, attrs[k]);
@@ -1217,15 +1193,11 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
     return e;
   };
   var groundLayer = el("g", {});
-  var edgeLayer = el("g", {});
   var cityLayer = el("g", {});
   order.forEach(function (d) {
     var p = [[d.col - 0.15, d.row - 0.15], [d.col + d.side + 0.15, d.row - 0.15], [d.col + d.side + 0.15, d.row + d.side + 0.15], [d.col - 0.15, d.row + d.side + 0.15]]
       .map(function (q) { var v = iso(q[0], q[1]); return v.x + "," + v.y; }).join(" ");
     el("polygon", { points: p, class: "ground" }, groundLayer);
-  });
-  all.forEach(function (n) {
-    if (n.parent) n.edge = el("line", { class: n.lot ? "edge wanting" : "edge" }, edgeLayer);
   });
   var drawOrder = all.slice().sort(function (p, q) { return (p.c + p.r) - (q.c + q.r) || (p.c - q.c); });
   drawOrder.forEach(function (n) {
@@ -1290,41 +1262,33 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
   document.getElementById("lot-near-head").hidden = false;
   svg.querySelector("title").textContent = "graview.dev drawn as a city: " + nodes.length + " pages in " + order.length + " sections, and an empty lot at /" + asked + ".";
 
-  /* ── the frame: m is 0 for the city and 1 for the graph ────────────── */
-  var m = 0, lotRise = 0;
+  /* ── the frame ─────────────────────────────────────────────────────── */
+  var lotRise = 0;
   var ease = function (t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
   var lerp = function (p, q, t) { return p + (q - p) * t; };
   var pt = function (x, y) { return x.toFixed(1) + "," + y.toFixed(1); };
   var draw = function () {
-    groundLayer.setAttribute("opacity", (1 - m).toFixed(3));
     all.forEach(function (n) {
-      var x = lerp(n.cx, n.gx, m) + n.ox * m, y = lerp(n.cy, n.gy, m) + n.oy * m;
-      n.x = x; n.y = y;
-      var half = lerp(0.34, 0.16, m) * CW, h = n.lot ? lotRise * n.height * (1 - m) : n.height * (1 - m);
+      var x = n.cx, y = n.cy;
+      var half = 0.34 * CW, h = n.lot ? lotRise * n.height : n.height;
       var hx = half, hy = half / 2;
       var top = [pt(x, y - hy - h), pt(x + hx, y - h), pt(x, y + hy - h), pt(x - hx, y - h)].join(" ");
       n.roof.setAttribute("points", top);
       n.sl.setAttribute("points", [pt(x - hx, y - h), pt(x, y + hy - h), pt(x, y + hy), pt(x - hx, y)].join(" "));
       n.sr.setAttribute("points", [pt(x + hx, y - h), pt(x, y + hy - h), pt(x, y + hy), pt(x + hx, y)].join(" "));
-      if (n.point) { n.point.setAttribute("cx", x.toFixed(1)); n.point.setAttribute("cy", (y - h).toFixed(1)); n.point.setAttribute("r", lerp(3, 2.2, m).toFixed(2)); }
+      if (n.point) { n.point.setAttribute("cx", x.toFixed(1)); n.point.setAttribute("cy", (y - h).toFixed(1)); n.point.setAttribute("r", "3"); }
       if (n.plot) {
         var ph = 0.42 * CW, pv = ph / 2;
         n.plot.setAttribute("points", [pt(x, y - pv), pt(x + ph, y), pt(x, y + pv), pt(x - ph, y)].join(" "));
-        n.plot.setAttribute("opacity", (1 - lotRise * (1 - m)).toFixed(3));
+        n.plot.setAttribute("opacity", (1 - lotRise).toFixed(3));
       }
     });
-    all.forEach(function (n) {
-      if (!n.edge) return;
-      n.edge.setAttribute("x1", n.x.toFixed(1)); n.edge.setAttribute("y1", n.y.toFixed(1));
-      n.edge.setAttribute("x2", n.parent.x.toFixed(1)); n.edge.setAttribute("y2", n.parent.y.toFixed(1));
-    });
-    edgeLayer.setAttribute("opacity", m.toFixed(3));
-    var top = lot.y - lotRise * lot.height * (1 - m) - 10;
-    stake.setAttribute("x1", lot.x.toFixed(1)); stake.setAttribute("y1", lot.y.toFixed(1));
-    stake.setAttribute("x2", lot.x.toFixed(1)); stake.setAttribute("y2", (top - 22).toFixed(1));
+    var top = lot.cy - lotRise * lot.height - 10;
+    stake.setAttribute("x1", lot.cx.toFixed(1)); stake.setAttribute("y1", lot.cy.toFixed(1));
+    stake.setAttribute("x2", lot.cx.toFixed(1)); stake.setAttribute("y2", (top - 22).toFixed(1));
     var w = signText.getComputedTextLength ? signText.getComputedTextLength() + 16 : 140;
-    signRect.setAttribute("width", w.toFixed(1)); signRect.setAttribute("x", (lot.x - w / 2).toFixed(1)); signRect.setAttribute("y", (top - 42).toFixed(1));
-    signText.setAttribute("x", (lot.x - w / 2 + 8).toFixed(1)); signText.setAttribute("y", (top - 28).toFixed(1));
+    signRect.setAttribute("width", w.toFixed(1)); signRect.setAttribute("x", (lot.cx - w / 2).toFixed(1)); signRect.setAttribute("y", (top - 42).toFixed(1));
+    signText.setAttribute("x", (lot.cx - w / 2 + 8).toFixed(1)); signText.setAttribute("y", (top - 28).toFixed(1));
   };
 
   /* ── the camera: from the lot, out to the whole site ───────────────── */
@@ -1342,103 +1306,18 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
   /* ── time ──────────────────────────────────────────────────────────── */
   var tasks = [];
   var running = false;
-  var last = 0;
-  var springy = false;
   var tick = function (now) {
-    var dt = Math.min(0.05, (now - (last || now)) / 1000); last = now;
     /* A task's `done` may start the next: what it adds joins what is still running, never lost to it. */
     var current = tasks;
     tasks = [];
     var going = current.filter(function (task) { var t = Math.min(1, (now - task.start) / task.ms); task.step(t); if (t >= 1 && task.done) task.done(); return t < 1; });
     tasks = going.concat(tasks);
-    var moving = false;
-    if (springy) all.forEach(function (n) {
-      n.vx += (-90 * n.ox - 7 * n.vx) * dt; n.vy += (-90 * n.oy - 7 * n.vy) * dt;
-      n.ox += n.vx * dt; n.oy += n.vy * dt;
-      if (Math.abs(n.ox) + Math.abs(n.oy) + Math.abs(n.vx) + Math.abs(n.vy) > 0.05) moving = true;
-    });
     draw();
-    if (tasks.length || moving) requestAnimationFrame(tick);
-    else { running = false; last = 0; }
+    if (tasks.length) requestAnimationFrame(tick);
+    else running = false;
   };
   var wake = function () { if (!running) { running = true; requestAnimationFrame(tick); } };
   var animate = function (ms, step, done) { tasks.push({ start: performance.now(), ms: ms, step: step, done: done }); wake(); };
-
-  /* ── the shake: the city comes apart into its graph, and settles back ── */
-  var shakeButton = document.getElementById("lot-shake");
-  var shaking = false, asGraph = false;
-  var shake = function (strength) {
-    if (still) {
-      asGraph = !asGraph; m = asGraph ? 1 : 0; draw();
-      shakeButton.textContent = asGraph ? "Back to the city" : "Show its graph";
-      say(asGraph ? "The same pages as a graph: each one joined to the page it sits under. The dashed line is the one this address is missing." : null);
-      return;
-    }
-    if (shaking) { kick(strength * 0.6); return; }
-    shaking = true; springy = true;
-    shakeButton.setAttribute("aria-disabled", "true");
-    kick(strength);
-    say("The same pages as a graph: each one joined to the page it sits under. The dashed line is the one this address is missing.");
-    animate(900, function (t) { m = ease(t); }, function () {
-      setTimeout(function () {
-        animate(1100, function (t) { m = 1 - ease(t); }, function () { shaking = false; shakeButton.removeAttribute("aria-disabled"); say(null); });
-      }, 2200);
-    });
-  };
-  var kick = function (strength) {
-    all.forEach(function (n) { var a = Math.random() * Math.PI * 2, s = (18 + Math.random() * 22) * strength; n.vx += Math.cos(a) * s * 9; n.vy += Math.sin(a) * s * 9; });
-    wake();
-  };
-  if (still) shakeButton.textContent = "Show its graph";
-
-  /* A phone's shake asks first where the browser wants it to (iOS asks on a press), and is never read before. */
-  var listening = false;
-  var lastShake = 0;
-  var listen = function () {
-    if (listening || still || !("DeviceMotionEvent" in window)) return;
-    listening = true;
-    var prev = null;
-    window.addEventListener("devicemotion", function (e) {
-      var g = e.acceleration && e.acceleration.x != null ? e.acceleration : null;
-      var mag;
-      if (g) mag = Math.sqrt(g.x * g.x + g.y * g.y + g.z * g.z);
-      else if (e.accelerationIncludingGravity) {
-        var a = e.accelerationIncludingGravity;
-        mag = prev ? Math.abs(a.x - prev.x) + Math.abs(a.y - prev.y) + Math.abs(a.z - prev.z) : 0;
-        prev = { x: a.x, y: a.y, z: a.z };
-      }
-      var now = Date.now();
-      if (mag > 16 && now - lastShake > 1200) { lastShake = now; shake(Math.min(2, mag / 16)); }
-    });
-  };
-  if ("DeviceMotionEvent" in window && typeof DeviceMotionEvent.requestPermission !== "function") listen();
-  shakeButton.addEventListener("click", function () {
-    if (shakeButton.getAttribute("aria-disabled") === "true") { kick(0.6); return; }
-    if (!listening && "DeviceMotionEvent" in window && typeof DeviceMotionEvent.requestPermission === "function") {
-      DeviceMotionEvent.requestPermission().then(function (state) { if (state === "granted") listen(); }).catch(function () {});
-    }
-    shake(1);
-  });
-
-  /* A mouse shaken left and right over the city shakes it too. */
-  var turns = [], dir = 0, lastX = null;
-  svg.addEventListener("pointermove", function (e) {
-    if (e.pointerType !== "mouse" || still) return;
-    if (lastX != null) {
-      var dx = e.clientX - lastX;
-      if (Math.abs(dx) > 6) {
-        var d = dx > 0 ? 1 : -1;
-        if (dir && d !== dir) {
-          var now = performance.now();
-          turns.push(now);
-          turns = turns.filter(function (t) { return now - t < 900; });
-          if (turns.length >= 5 && !shaking) { turns = []; shake(1); }
-        }
-        dir = d;
-      }
-    }
-    lastX = e.clientX;
-  });
 
   /* ── declaring it: a building on the lot, on this screen only ──────── */
   var declareButton = document.getElementById("lot-declare");
