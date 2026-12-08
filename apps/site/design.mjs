@@ -1008,7 +1008,14 @@ export function siteDesign({ template, served, today, declaration, data }) {
       const html = template(page.fields.template);
       return withSeo(html, articleOnTheSite(html, `${SITE}/progression.html`, "The garden, grown"));
     },
-    missing: (page) => template(page.fields.template),
+    /* The 404 draws the site as a city of its own pages, so it carries their records: an address and a title each. */
+    missing: (page, site) => {
+      const pages = pagesOf(site)
+        .filter((p) => p.fields.format === "html" && p.fields.design !== "missing")
+        .map((p) => ({ path: p.fields.path, title: p.fields.title }));
+      const json = `<script type="application/json" id="site-pages">${JSON.stringify(pages).replace(/</g, "\\u003c")}</script>`;
+      return template(page.fields.template).replace("<!-- site-pages -->", () => json);
+    },
     start: (page) => page.fields.body ?? "",
 
     /**
