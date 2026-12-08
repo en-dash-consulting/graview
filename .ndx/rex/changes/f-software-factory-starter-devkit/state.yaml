@@ -1,7 +1,8 @@
 schema: "rex/v2"
 items:
   "ee62040f-8cdf-4fe2-8d90-19aa3a644500":
-    status: "in_progress"
+    status: "completed"
     startedAt: "2026-12-07T07:05:00.000Z"
-    lastModified: "2026-12-07T15:48:04.000Z"
-    resolutionDetail: "The starter, add-ons and docs page shipped in 0.2.33 (#821, batch #822); the graview.dev landing section that shows the use case is still building (#823), so the change stays in progress."
+    lastModified: "2026-12-08T02:08:16Z"
+    completedAt: "2026-12-08T02:08:16Z"
+    resolutionDetail: "The starter, add-ons and docs page shipped in 0.2.33 (#821, batch #822); the starter's factory floor view, template views in created projects, the starters export and the graview.dev landing section shipped in 0.2.34 (#823, #825, batch #826)."
