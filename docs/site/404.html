@@ -1036,47 +1036,54 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
 <!-- site-header:end -->
 <main class="page col" id="main" tabindex="-1" lang="en">
   <style>
-  /* The empty lot: the site drawn as a city of its own pages, the address asked for an empty plot in it. */
-  .lot-figure { margin: 0; order: 4; min-width: 0; }
-  .lot-figure svg { display: block; width: 100%; height: auto; max-height: min(560px, 60vh); touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+  /* Drive there: the site drawn as a city of its own pages, the address asked for an empty lot in it, and a lost van on the lot. */
+  .lot-figure { margin: 0; order: 4; min-width: 0; position: relative; }
+  .lot-figure svg { display: block; width: 100%; height: auto; max-height: min(560px, 62vh); touch-action: none; user-select: none; -webkit-user-select: none; cursor: crosshair; }
   .lot-figure .ground { fill: var(--rule-2); }
   .lot-figure .roof { fill: var(--panel); }
   .lot-figure .side-l { fill: var(--sunk); }
   .lot-figure .side-r { fill: var(--rule); }
   .lot-figure .bld polygon { stroke: var(--ink-3); stroke-width: .6; stroke-opacity: .55; stroke-linejoin: round; }
   .lot-figure .bld.near .roof { fill: var(--mint); }
-  .lot-figure .bld:hover .roof, .lot-figure .bld.lit .roof { fill: var(--pine-wash); }
-  .lot-figure .bld.near:hover .roof { fill: #5CF0D3; }
+  .lot-figure .bld.hit .roof { fill: var(--pine-wash); }
+  .lot-figure .bld.near.hit .roof { fill: #5CF0D3; }
   .lot-figure .hub-point { fill: var(--mint); }
   .lot-figure .bld.near .hub-point { fill: var(--navy); }
+  .lot-figure .beacon { stroke: var(--mint); stroke-width: 3; stroke-linecap: round; animation: lot-beacon 1.4s ease-in-out infinite; }
+  @keyframes lot-beacon { 0%, 100% { opacity: .25; } 50% { opacity: .95; } }
   .lot-figure .plot { fill: none; stroke: var(--pine); stroke-width: 1.2; stroke-dasharray: 4 3; }
+  .lot-figure .skid { fill: none; stroke: var(--ink); stroke-opacity: .28; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
   .lot-figure .stake { stroke: var(--pine); stroke-width: 2; stroke-linecap: round; }
   .lot-figure .sign rect { fill: var(--panel); stroke: var(--pine); stroke-width: 1.2; }
   .lot-figure .sign text { fill: var(--ink); font-family: var(--mono); font-size: 11px; font-weight: 600; }
-  .lot-figure .declared .roof { fill: var(--mint); }
-  .lot-figure figcaption { margin-top: 10px; font-family: var(--sans); font-size: 13.5px; line-height: 1.5; color: var(--ink-3); min-height: 3em; }
-  .lot-figure figcaption b { color: var(--ink); font-weight: 600; }
-  .lot-acts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
-  .lot-acts button {
-    font-family: var(--sans); font-size: 14px; font-weight: 600; min-height: 40px; padding: 0 16px;
-    background: transparent; color: var(--pine); border: 1.5px solid var(--pine); border-radius: var(--radius); cursor: pointer;
+  .lot-figure .van-top { fill: var(--mint); stroke: var(--navy); stroke-width: .8; stroke-linejoin: round; }
+  .lot-figure .van-side { fill: var(--navy); stroke: var(--navy); stroke-width: .8; stroke-linejoin: round; }
+  .lot-figure .van-side.lit { fill: #22338A; }
+  .lot-figure .van-light { fill: #FFE9A8; }
+  .lot-figure .van-cab { fill: var(--navy); opacity: .75; }
+  .lot-hud { position: absolute; top: 8px; left: 10px; font-family: var(--mono); font-size: 12.5px; color: var(--ink-3); pointer-events: none; font-variant-numeric: tabular-nums; }
+  .lot-hud b { color: var(--ink); font-size: 15px; font-weight: 700; }
+  .lot-go { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 12px; min-height: 44px; font-family: var(--sans); font-size: 15px; color: var(--ink-2); }
+  .lot-go a {
+    display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: var(--radius);
+    background: var(--mint); color: var(--navy); font-weight: 700; text-decoration: none;
   }
-  .lot-acts button:hover:not([aria-disabled="true"]) { background: var(--pine-wash); }
-  .lot-acts button[aria-disabled="true"] { color: var(--ink-3); border-color: var(--rule); cursor: default; }
-  .lot-acts button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-  .lot-declared { margin: 12px 0 0; font-size: 14px; line-height: 1.55; color: var(--ink-2); }
-  .lot-declared pre { margin: 0 0 8px; padding: 10px 12px; background: var(--sunk); border-radius: var(--radius-sm); font-family: var(--mono); font-size: 12.5px; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); }
-  .lot-near { margin: 22px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; font-family: var(--sans); font-size: 15px; }
+  .lot-go a:hover { background: #5CF0D3; }
+  .lot-go a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .lot-figure figcaption { margin-top: 8px; font-family: var(--sans); font-size: 13.5px; line-height: 1.5; color: var(--ink-3); }
+  .lot-figure kbd { font-family: var(--mono); font-size: 12px; padding: 1px 5px; border: 1px solid var(--rule); border-radius: 3px; background: var(--panel); color: var(--ink-2); }
+  @media (max-width: 1000px) { .lot-figure { margin-top: 22px; } .hero .lot-near-head { order: 5; } .hero .lot-near { order: 6; } }
+  @media (prefers-reduced-motion: reduce) { .lot-figure .beacon { animation: none; opacity: .8; } }
+  .lot-near-head { margin: 26px 0 0; font-family: var(--sans); font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
+  .lot-near { margin: 12px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; font-family: var(--sans); font-size: 15px; }
   .lot-near a { font-weight: 600; }
   .lot-near span { color: var(--ink-3); font-family: var(--mono); font-size: 12.5px; margin-left: 8px; }
-  @media (max-width: 1000px) { .lot-figure { margin-top: 22px; } .hero .lot-near-head { order: 5; } .hero .lot-near { order: 6; } }
-  .lot-near-head { margin: 26px 0 0; font-family: var(--sans); font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
   </style>
   <section id="what" class="hero" aria-labelledby="h-what" style="min-height: 0; align-items: start;">
     <div class="hero-copy">
       <p class="eyebrow"><span class="dot" aria-hidden="true"></span><span>404</span></p>
       <h1 id="h-what">Nothing is declared here.</h1>
-      <p class="lede">No page of graview.dev is declared at <code id="lot-asked">this address</code>. Every page the site does declare is drawn beside this as a building, and yours is the empty lot.</p>
+      <p class="lede">No page of graview.dev is declared at <code id="lot-asked">this address</code>. <span id="lot-lede-city" hidden>Every page the site does declare is a building in this city, and you are the van parked on the empty lot. Drive into a page to go in.</span></p>
       <p class="lot-near-head" id="lot-near-head" hidden>The closest addresses</p>
       <ul class="lot-near" id="lot-near" aria-labelledby="lot-near-head" hidden></ul>
       <p class="hero-links">
@@ -1087,11 +1094,9 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
     </div>
     <figure class="lot-figure" id="lot-figure" hidden>
       <svg id="lot-city" role="img" aria-labelledby="lot-city-said"><title id="lot-city-said">graview.dev drawn as a city of its pages</title></svg>
-      <div class="lot-acts">
-        <button type="button" id="lot-declare">Declare it</button>
-      </div>
-      <div class="lot-declared" id="lot-declared" hidden></div>
-      <figcaption id="lot-caption">Each building is a page record of the site&rsquo;s declaration, standing in the section it sits under. Point at one to read which page it is.</figcaption>
+      <div class="lot-hud" id="lot-hud" aria-hidden="true"></div>
+      <div class="lot-go" id="lot-go" aria-live="polite"></div>
+      <figcaption><kbd>&uarr;</kbd> <kbd>&larr;</kbd> <kbd>&darr;</kbd> <kbd>&rarr;</kbd> or <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> to drive, <kbd>Space</kbd> to drift. On a phone, hold the city where you want to go. The glowing buildings are the closest addresses.</figcaption>
     </figure>
   </section>
   <script type="application/json" id="site-pages">[{"path":"index.html","title":"Graview"},{"path":"tour.html","title":"The tour"},{"path":"progression.html","title":"The garden, grown"},{"path":"docs/index.html","title":"Documentation"},{"path":"docs/getting-started.html","title":"Getting started"},{"path":"docs/software-factory.html","title":"Software Factory"},{"path":"docs/recipes.html","title":"Recipes"},{"path":"docs/recipes/docs.html","title":"Your docs, as an app"},{"path":"docs/recipes/decisions.html","title":"Your decisions, as an app"},{"path":"docs/recipes/dependencies.html","title":"Your dependencies, as an upgrade plan"},{"path":"docs/recipes/architecture.html","title":"Your architecture, with a face of its own"},{"path":"docs/concepts.html","title":"Concepts"},{"path":"docs/packages.html","title":"Packages"},{"path":"docs/packages/core.html","title":"@graview/core"},{"path":"docs/packages/create-graview.html","title":"create-graview"},{"path":"docs/packages/embed.html","title":"@graview/embed"},{"path":"docs/packages/graverse.html","title":"@graview/graverse"},{"path":"docs/packages/graview.html","title":"graview"},{"path":"docs/packages/guest.html","title":"@graview/guest"},{"path":"docs/packages/hub.html","title":"@graview/hub"},{"path":"docs/packages/layout.html","title":"@graview/layout"},{"path":"docs/packages/pages.html","title":"@graview/pages"},{"path":"docs/packages/primitives.html","title":"@graview/primitives"},{"path":"docs/packages/react.html","title":"@graview/react"},{"path":"docs/packages/render.html","title":"@graview/render"},{"path":"docs/packages/ship.html","title":"@graview/ship"},{"path":"docs/packages/skills.html","title":"@graview/skills"},{"path":"docs/packages/studio.html","title":"@graview/studio"},{"path":"docs/packages/tools.html","title":"@graview/tools"},{"path":"docs/cli.html","title":"The CLI"},{"path":"docs/agents.html","title":"Working with a model"},{"path":"docs/skills.html","title":"Skills"},{"path":"docs/skills/graview-agent-seat.html","title":"graview-agent-seat"},{"path":"docs/skills/graview-brand.html","title":"graview-brand"},{"path":"docs/skills/graview-chat.html","title":"graview-chat"},{"path":"docs/skills/graview-desk.html","title":"graview-desk"},{"path":"docs/skills/graview-embed.html","title":"graview-embed"},{"path":"docs/skills/graview-host-page.html","title":"graview-host-page"},{"path":"docs/skills/graview-invariant.html","title":"graview-invariant"},{"path":"docs/skills/graview-lens.html","title":"graview-lens"},{"path":"docs/skills/graview-linked-records.html","title":"graview-linked-records"},{"path":"docs/skills/graview-lists.html","title":"graview-lists"},{"path":"docs/skills/graview-locale.html","title":"graview-locale"},{"path":"docs/skills/graview-logo.html","title":"graview-logo"},{"path":"docs/skills/graview-new-app.html","title":"graview-new-app"},{"path":"docs/skills/graview-node-kind.html","title":"graview-node-kind"},{"path":"docs/skills/graview-pages.html","title":"graview-pages"},{"path":"docs/skills/graview-pages-design.html","title":"graview-pages-design"},{"path":"docs/skills/graview-permissions.html","title":"graview-permissions"},{"path":"docs/skills/graview-port-app.html","title":"graview-port-app"},{"path":"docs/skills/graview-seed.html","title":"graview-seed"},{"path":"docs/skills/graview-ship.html","title":"graview-ship"},{"path":"docs/skills/graview-shipped-lens.html","title":"graview-shipped-lens"},{"path":"docs/skills/graview-sight.html","title":"graview-sight"},{"path":"docs/skills/graview-software-factory.html","title":"graview-software-factory"},{"path":"docs/skills/graview-studio.html","title":"graview-studio"},{"path":"docs/skills/graview-sync.html","title":"graview-sync"},{"path":"docs/skills/graview-tidying.html","title":"graview-tidying"},{"path":"docs/skills/graview-todoist.html","title":"graview-todoist"},{"path":"docs/skills/graview-view-drawing.html","title":"graview-view-drawing"},{"path":"docs/skills/graview-view-forms.html","title":"graview-view-forms"},{"path":"docs/skills/graview-view-links.html","title":"graview-view-links"},{"path":"docs/skills/graview-view-specs.html","title":"graview-view-specs"},{"path":"docs/skills/graview-visitor-forms.html","title":"graview-visitor-forms"},{"path":"docs/skills/graview-worker-view.html","title":"graview-worker-view"},{"path":"docs/skills/graview-workflows.html","title":"graview-workflows"},{"path":"docs/checks.html","title":"What check says"},{"path":"docs/demos.html","title":"Live demos"},{"path":"docs/stability.html","title":"Stability"},{"path":"docs/releases.html","title":"Releases"},{"path":"docs/site.html","title":"This site, as an app"}]</script>
@@ -1100,11 +1105,12 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
   "use strict";
   var data = document.getElementById("site-pages");
   var figure = document.getElementById("lot-figure");
-  if (!data || !figure || !document.createElementNS) return;
+  if (!data || !figure || !document.createElementNS || !window.requestAnimationFrame) return;
   var PAGES = JSON.parse(data.textContent);
   var NS = "http://www.w3.org/2000/svg";
   var svg = document.getElementById("lot-city");
-  var caption = document.getElementById("lot-caption");
+  var hud = document.getElementById("lot-hud");
+  var go = document.getElementById("lot-go");
   var still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   /* ── the address asked for ─────────────────────────────────────────── */
@@ -1128,8 +1134,7 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
   };
   PAGES.forEach(function (page) {
     var d = district(dirOf(page.path));
-    var node = { path: page.path, title: page.title, district: d, children: [] };
-    d.plots.push(node);
+    d.plots.push({ path: page.path, title: page.title, district: d, children: [] });
   });
   var nodes = [];
   order.forEach(function (d) { d.plots.forEach(function (n) { nodes.push(n); }); });
@@ -1141,28 +1146,25 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
       key = dirOf(key);
     }
   };
-  /* Each page's parent: its section's head, and a head's the section above. */
   nodes.forEach(function (n) {
     var parent = n.heads ? (n.heads.key === "" ? null : hubOf(dirOf(n.heads.key))) : hubOf(n.district.key);
-    if (parent === n) parent = null;
-    n.parent = parent;
-    if (parent) parent.children.push(n);
+    if (parent && parent !== n) parent.children.push(n);
   });
 
   /* The lot stands in the deepest section its address is under. */
   var lotKey = dirOf(asked);
   while (lotKey !== "" && !byKey[lotKey]) lotKey = dirOf(lotKey);
-  var lotDistrict = district(lotKey);
-  var lot = { path: asked, title: "/" + asked, district: lotDistrict, children: [], lot: true, parent: hubOf(lotKey) };
-  lotDistrict.plots.push(lot);
+  var lot = { path: asked, title: "/" + asked, lot: true };
+  district(lotKey).plots.push(lot);
 
-  /* Each building's height is how much stands under it: a section's head is as tall as its section. */
+  /* Each building is as tall as what stands under it: a section's head is as tall as its section. */
   var count = function (n) { return n.children.reduce(function (s, c) { return s + 1 + count(c); }, 0); };
   nodes.forEach(function (n) { n.height = 12 + 7 * Math.sqrt(count(n)); });
-  lot.height = 12;
 
-  /* ── the map: districts packed in rows, a street between ───────────── */
+  /* ── the map: districts packed in rows, a street between every plot ── */
   var CW = 40;
+  /* A plot is P cells a side: its building stands in the middle, and the rest is street the van can drive. */
+  var P = 1.75;
   var sides = order.map(function (d) { return Math.ceil(Math.sqrt(d.plots.length)); });
   var area = sides.reduce(function (s, x) { return s + (x + 1) * (x + 1); }, 0);
   var limit = Math.max(Math.max.apply(null, sides), Math.ceil(Math.sqrt(area) * 1.25));
@@ -1171,7 +1173,7 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
     var s = sides[i];
     if (col > 0 && col + s > limit) { col = 0; row += rowDepth + 1; rowDepth = 0; }
     d.col = col; d.row = row; d.side = s;
-    d.plots.forEach(function (n, j) { n.c = col + (j % s) + 0.5; n.r = row + Math.floor(j / s) + 0.5; });
+    d.plots.forEach(function (n, j) { n.c = (col + (j % s) + 0.5) * P; n.r = (row + Math.floor(j / s) + 0.5) * P; });
     col += s + 1; rowDepth = Math.max(rowDepth, s);
   });
   var iso = function (c, r) { return { x: (c - r) * CW / 2, y: (c + r) * CW / 4 }; };
@@ -1179,56 +1181,87 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
   all.forEach(function (n) { var p = iso(n.c, n.r); n.cx = p.x; n.cy = p.y; });
 
   var box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+  var bounds = { c0: Infinity, r0: Infinity, c1: -Infinity, r1: -Infinity };
   var grow = function (x, y) { box.x0 = Math.min(box.x0, x); box.y0 = Math.min(box.y0, y); box.x1 = Math.max(box.x1, x); box.y1 = Math.max(box.y1, y); };
   order.forEach(function (d) {
-    [[d.col, d.row], [d.col + d.side, d.row], [d.col + d.side, d.row + d.side], [d.col, d.row + d.side]].forEach(function (q) { var p = iso(q[0], q[1]); grow(p.x, p.y); });
+    var c0 = d.col * P, r0 = d.row * P, c1 = (d.col + d.side) * P, r1 = (d.row + d.side) * P;
+    bounds.c0 = Math.min(bounds.c0, c0); bounds.r0 = Math.min(bounds.r0, r0);
+    bounds.c1 = Math.max(bounds.c1, c1); bounds.r1 = Math.max(bounds.r1, r1);
+    [[c0, r0], [c1, r0], [c1, r1], [c0, r1]].forEach(function (q) { var p = iso(q[0], q[1]); grow(p.x, p.y); });
   });
-  all.forEach(function (n) { grow(n.cx, n.cy - n.height - 4); });
+  all.forEach(function (n) { grow(n.cx, n.cy - (n.height || 0) - 40); });
+  /* The van may drive a street's width past the city's edge, and no further. */
+  bounds.c0 -= 1; bounds.r0 -= 1; bounds.c1 += 1; bounds.r1 += 1;
 
-  /* ── drawing: one element a page ──────────────────────────────────── */
+  /* ── drawing ───────────────────────────────────────────────────────── */
   var el = function (name, attrs, parent) {
     var e = document.createElementNS(NS, name);
     for (var k in attrs) e.setAttribute(k, attrs[k]);
     (parent || svg).appendChild(e);
     return e;
   };
+  var pt = function (x, y) { return x.toFixed(1) + "," + y.toFixed(1); };
   var groundLayer = el("g", {});
-  var cityLayer = el("g", {});
   order.forEach(function (d) {
-    var p = [[d.col - 0.15, d.row - 0.15], [d.col + d.side + 0.15, d.row - 0.15], [d.col + d.side + 0.15, d.row + d.side + 0.15], [d.col - 0.15, d.row + d.side + 0.15]]
-      .map(function (q) { var v = iso(q[0], q[1]); return v.x + "," + v.y; }).join(" ");
+    var c0 = d.col * P + 0.2, r0 = d.row * P + 0.2, c1 = (d.col + d.side) * P - 0.2, r1 = (d.row + d.side) * P - 0.2;
+    var p = [[c0, r0], [c1, r0], [c1, r1], [c0, r1]]
+      .map(function (q) { var v = iso(q[0], q[1]); return pt(v.x, v.y); }).join(" ");
     el("polygon", { points: p, class: "ground" }, groundLayer);
   });
+  var skidLayer = el("g", {});
+  var cityLayer = el("g", {});
   var drawOrder = all.slice().sort(function (p, q) { return (p.c + p.r) - (q.c + q.r) || (p.c - q.c); });
+  var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
   drawOrder.forEach(function (n) {
+    var x = n.cx, y = n.cy, hx = 0.34 * CW, hy = hx / 2;
     if (n.lot) {
-      n.g = el("g", { class: "bld lot-bld" }, cityLayer);
-      n.plot = el("polygon", { class: "plot" }, n.g);
-    } else {
-      n.g = el("a", { href: "/" + n.path, class: "bld", tabindex: "-1" }, cityLayer);
-      el("title", {}, n.g).textContent = n.title + " — /" + n.path;
-      n.g.addEventListener("pointerenter", function () { say("<b>" + esc(n.title) + "</b> &middot; /" + esc(n.path)); });
-      n.g.addEventListener("pointerleave", function () { say(null); });
+      n.g = el("g", {}, cityLayer);
+      el("polygon", { class: "plot", points: [pt(x, y - 0.21 * CW), pt(x + 0.42 * CW, y), pt(x, y + 0.21 * CW), pt(x - 0.42 * CW, y)].join(" ") }, n.g);
+      return;
     }
-    n.sl = el("polygon", { class: "side-l" }, n.g);
-    n.sr = el("polygon", { class: "side-r" }, n.g);
-    n.roof = el("polygon", { class: "roof" }, n.g);
-    if (n.heads) n.point = el("circle", { class: "hub-point", r: 3 }, n.g);
+    var h = n.height;
+    n.g = el("a", { href: "/" + n.path, class: "bld", tabindex: "-1" }, cityLayer);
+    el("title", {}, n.g).textContent = n.title + " — /" + n.path;
+    el("polygon", { class: "side-l", points: [pt(x - hx, y - h), pt(x, y + hy - h), pt(x, y + hy), pt(x - hx, y)].join(" ") }, n.g);
+    el("polygon", { class: "side-r", points: [pt(x + hx, y - h), pt(x, y + hy - h), pt(x, y + hy), pt(x + hx, y)].join(" ") }, n.g);
+    el("polygon", { class: "roof", points: [pt(x, y - hy - h), pt(x + hx, y - h), pt(x, y + hy - h), pt(x - hx, y - h)].join(" ") }, n.g);
+    if (n.heads) el("circle", { class: "hub-point", r: 3, cx: x, cy: y - h }, n.g);
+    n.wobble = 0; n.wobbleAt = 0;
   });
   /* The stake and the sign stand over everything, so the lot is found. */
   var signLayer = el("g", { class: "sign" });
-  var stake = el("line", { class: "stake" }, signLayer);
-  var signRect = el("rect", { rx: 3, height: 20 }, signLayer);
-  var signText = el("text", {}, signLayer);
+  var signTop = lot.cy - 10;
+  el("line", { class: "stake", x1: lot.cx, y1: lot.cy, x2: lot.cx, y2: signTop - 22 }, signLayer);
+  var signRect = el("rect", { rx: 3, height: 20, y: signTop - 42 }, signLayer);
+  var signText = el("text", { y: signTop - 28 }, signLayer);
   signText.textContent = lot.title.length > 32 ? lot.title.slice(0, 31) + "…" : lot.title;
-  var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
-  var resting = caption.innerHTML;
-  var say = function (html) { caption.innerHTML = html == null ? resting : html; };
+  var placeSign = function () {
+    var w = signText.getComputedTextLength ? signText.getComputedTextLength() + 16 : 140;
+    signRect.setAttribute("width", w.toFixed(1)); signRect.setAttribute("x", (lot.cx - w / 2).toFixed(1));
+    signText.setAttribute("x", (lot.cx - w / 2 + 8).toFixed(1));
+  };
+
+  /* The name of the page the van is passing, over its roof. */
+  var passLayer = el("g", { class: "sign" });
+  var passRect = el("rect", { rx: 3, height: 20 }, passLayer);
+  var passText = el("text", {}, passLayer);
+  var passing = null;
+  var pass = function (n) {
+    if (n === passing) return;
+    passing = n;
+    passLayer.setAttribute("visibility", n ? "visible" : "hidden");
+    if (!n) return;
+    passText.textContent = n.title.length > 30 ? n.title.slice(0, 29) + "…" : n.title;
+    var w = passText.getComputedTextLength ? passText.getComputedTextLength() + 16 : 120, y = n.cy - n.height - 18;
+    passRect.setAttribute("width", w.toFixed(1)); passRect.setAttribute("x", (n.cx - w / 2).toFixed(1)); passRect.setAttribute("y", (y - 20).toFixed(1));
+    passText.setAttribute("x", (n.cx - w / 2 + 8).toFixed(1)); passText.setAttribute("y", (y - 6).toFixed(1));
+  };
+  pass(null);
 
   /* ── the closest addresses, by how few letters separate them ───────── */
   var plain = function (p) { return p.toLowerCase().replace(/\.html$/, "").replace(/(^|\/)index$/, ""); };
   var distance = function (s, t) {
-    var prev = [], cur = [], i, j;
+    var prev = [], cur, i, j;
     for (j = 0; j <= t.length; j++) prev[j] = j;
     for (i = 1; i <= s.length; i++) {
       cur = [i];
@@ -1238,114 +1271,251 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
     return prev[t.length];
   };
   var want = plain(asked), wantLast = want.split("/").pop();
-  var scored = nodes.map(function (n) {
+  var near = nodes.map(function (n) {
     var p = plain(n.path), last = p.split("/").pop();
     var score = distance(want, p) / Math.max(want.length, p.length, 1) + 0.6 * distance(wantLast, last) / Math.max(wantLast.length, last.length, 1);
-    if (wantLast.length > 2 && (last.indexOf(wantLast) >= 0 || wantLast.indexOf(last) >= 0) && last.length > 2) score -= 0.3;
+    if (wantLast.length > 2 && last.length > 2 && (last.indexOf(wantLast) >= 0 || wantLast.indexOf(last) >= 0)) score -= 0.3;
     return { n: n, score: score };
-  }).sort(function (p, q) { return p.score - q.score; });
-  var near = scored.slice(0, 3).map(function (s) { return s.n; });
+  }).sort(function (p, q) { return p.score - q.score; }).slice(0, 3).map(function (s) { return s.n; });
   var list = document.getElementById("lot-near");
   near.forEach(function (n) {
     n.g.classList.add("near");
+    el("line", { class: "beacon", x1: n.cx, y1: n.cy - n.height - 6, x2: n.cx, y2: n.cy - n.height - 34 }, n.g);
     var li = document.createElement("li");
     var link = document.createElement("a");
     link.href = "/" + n.path; link.textContent = n.title;
     var where = document.createElement("span"); where.textContent = "/" + n.path;
     li.appendChild(link); li.appendChild(where); list.appendChild(li);
-    link.addEventListener("pointerenter", function () { n.g.classList.add("lit"); });
-    link.addEventListener("pointerleave", function () { n.g.classList.remove("lit"); });
-    link.addEventListener("focus", function () { n.g.classList.add("lit"); });
-    link.addEventListener("blur", function () { n.g.classList.remove("lit"); });
   });
   list.hidden = false;
   document.getElementById("lot-near-head").hidden = false;
-  svg.querySelector("title").textContent = "graview.dev drawn as a city: " + nodes.length + " pages in " + order.length + " sections, and an empty lot at /" + asked + ".";
+  svg.querySelector("title").textContent = "graview.dev drawn as a city: " + nodes.length + " pages in " + order.length + " sections, an empty lot at /" + asked + ", and a van parked on it.";
 
-  /* ── the frame ─────────────────────────────────────────────────────── */
-  var lotRise = 0;
+  /* ── the van: lost, parked on the lot ──────────────────────────────── */
+  var van = { c: lot.c, r: lot.r, a: Math.PI * 0.25, vx: 0, vy: 0, spin: 0 };
+  var vanG = el("g", {}, cityLayer);
+  var vanSides = [0, 1, 2, 3].map(function () { return el("polygon", { class: "van-side" }, vanG); });
+  var vanTop = el("polygon", { class: "van-top" }, vanG);
+  var vanCab = el("polygon", { class: "van-cab" }, vanG);
+  var vanLights = [el("circle", { class: "van-light", r: 1.6 }, vanG), el("circle", { class: "van-light", r: 1.6 }, vanG)];
+  var VL = 0.24, VW = 0.14, VH = 9;
+  var drawVan = function () {
+    var fc = Math.cos(van.a), fr = Math.sin(van.a), nc = -fr, nr = fc;
+    var corner = function (l, w) { return iso(van.c + fc * l + nc * w, van.r + fr * l + nr * w); };
+    var foot = [corner(VL, -VW), corner(VL, VW), corner(-VL, VW), corner(-VL, -VW)];
+    /* The faces whose outward side points toward the viewer (+c, +r) are the ones seen. */
+    var edges = [[0, 1], [1, 2], [2, 3], [3, 0]];
+    edges.forEach(function (e, i) {
+      var nrm = [[fc, fr], [nc, nr], [-fc, -fr], [-nc, -nr]][i];
+      var seen = nrm[0] + nrm[1] > 0;
+      var p = foot[e[0]], q = foot[e[1]];
+      vanSides[i].setAttribute("visibility", seen ? "visible" : "hidden");
+      vanSides[i].setAttribute("class", nrm[0] > nrm[1] ? "van-side lit" : "van-side");
+      vanSides[i].setAttribute("points", [pt(p.x, p.y), pt(q.x, q.y), pt(q.x, q.y - VH), pt(p.x, p.y - VH)].join(" "));
+    });
+    vanTop.setAttribute("points", foot.map(function (p) { return pt(p.x, p.y - VH); }).join(" "));
+    var cab = [corner(VL, -VW * 0.8), corner(VL, VW * 0.8), corner(VL * 0.35, VW * 0.8), corner(VL * 0.35, -VW * 0.8)];
+    vanCab.setAttribute("points", cab.map(function (p) { return pt(p.x, p.y - VH - 0.5); }).join(" "));
+    [corner(VL + 0.01, -VW * 0.6), corner(VL + 0.01, VW * 0.6)].forEach(function (p, i) { vanLights[i].setAttribute("cx", p.x.toFixed(1)); vanLights[i].setAttribute("cy", (p.y - VH * 0.45).toFixed(1)); });
+    /* Painted in among the buildings, in front of every one behind it. */
+    var depth = van.c + van.r, before = null;
+    for (var i = 0; i < drawOrder.length; i++) if (drawOrder[i].c + drawOrder[i].r > depth + 0.2) { before = drawOrder[i].g; break; }
+    if (vanG.nextSibling !== before) cityLayer.insertBefore(vanG, before);
+  };
+
+  /* ── skid marks ────────────────────────────────────────────────────── */
+  var skidPaths = [el("path", { class: "skid" }, skidLayer), el("path", { class: "skid" }, skidLayer)];
+  var trails = [[], []];
+  var skidding = false;
+  var mark = function (on) {
+    var fc = Math.cos(van.a), fr = Math.sin(van.a), nc = -fr, nr = fc;
+    [-1, 1].forEach(function (side, i) {
+      var p = iso(van.c - fc * VL * 0.7 + nc * VW * side * 0.8, van.r - fr * VL * 0.7 + nr * VW * side * 0.8);
+      if (on) trails[i].push((skidding ? "L" : "M") + pt(p.x, p.y));
+      if (trails[i].length > 900) trails[i].splice(0, 300, trails[i][300].replace(/^L/, "M"));
+      skidPaths[i].setAttribute("d", trails[i].join(""));
+    });
+    skidding = on;
+  };
+
+  /* ── the camera: from the lot, out to the whole site, then after the van ── */
+  var pad = 24;
+  var full = { x: box.x0 - pad, y: box.y0 - pad, w: box.x1 - box.x0 + pad * 2, h: box.y1 - box.y0 + pad * 2 };
+  var aspect = full.h / full.w;
+  var cam = { x: 0, y: 0, w: CW * 5 };
+  var vanAt = function () { return iso(van.c, van.r); };
+  var setCam = function () {
+    var h = cam.w * aspect, sx = shake * (Math.random() - 0.5), sy = shake * (Math.random() - 0.5);
+    svg.setAttribute("viewBox", [cam.x - cam.w / 2 + sx, cam.y - h * 0.55 + sy, cam.w, h].map(function (v) { return v.toFixed(1); }).join(" "));
+  };
+  var start = vanAt();
+  cam.x = start.x; cam.y = start.y;
+  var shake = 0;
+  var mode = still ? "overview" : "intro";
+  var introAt = 0;
   var ease = function (t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
   var lerp = function (p, q, t) { return p + (q - p) * t; };
-  var pt = function (x, y) { return x.toFixed(1) + "," + y.toFixed(1); };
-  var draw = function () {
-    all.forEach(function (n) {
-      var x = n.cx, y = n.cy;
-      var half = 0.34 * CW, h = n.lot ? lotRise * n.height : n.height;
-      var hx = half, hy = half / 2;
-      var top = [pt(x, y - hy - h), pt(x + hx, y - h), pt(x, y + hy - h), pt(x - hx, y - h)].join(" ");
-      n.roof.setAttribute("points", top);
-      n.sl.setAttribute("points", [pt(x - hx, y - h), pt(x, y + hy - h), pt(x, y + hy), pt(x - hx, y)].join(" "));
-      n.sr.setAttribute("points", [pt(x + hx, y - h), pt(x, y + hy - h), pt(x, y + hy), pt(x + hx, y)].join(" "));
-      if (n.point) { n.point.setAttribute("cx", x.toFixed(1)); n.point.setAttribute("cy", (y - h).toFixed(1)); n.point.setAttribute("r", "3"); }
-      if (n.plot) {
-        var ph = 0.42 * CW, pv = ph / 2;
-        n.plot.setAttribute("points", [pt(x, y - pv), pt(x + ph, y), pt(x, y + pv), pt(x - ph, y)].join(" "));
-        n.plot.setAttribute("opacity", (1 - lotRise).toFixed(3));
-      }
-    });
-    var top = lot.cy - lotRise * lot.height - 10;
-    stake.setAttribute("x1", lot.cx.toFixed(1)); stake.setAttribute("y1", lot.cy.toFixed(1));
-    stake.setAttribute("x2", lot.cx.toFixed(1)); stake.setAttribute("y2", (top - 22).toFixed(1));
-    var w = signText.getComputedTextLength ? signText.getComputedTextLength() + 16 : 140;
-    signRect.setAttribute("width", w.toFixed(1)); signRect.setAttribute("x", (lot.cx - w / 2).toFixed(1)); signRect.setAttribute("y", (top - 42).toFixed(1));
-    signText.setAttribute("x", (lot.cx - w / 2 + 8).toFixed(1)); signText.setAttribute("y", (top - 28).toFixed(1));
-  };
-
-  /* ── the camera: from the lot, out to the whole site ───────────────── */
-  var pad = 24;
-  var full = { x: box.x0 - pad, y: box.y0 - pad - 46, w: box.x1 - box.x0 + pad * 2, h: box.y1 - box.y0 + pad * 2 + 46 };
-  var close = { w: CW * 5, h: 0 }; close.h = close.w * full.h / full.w;
-  close.x = lot.cx - close.w / 2; close.y = lot.cy - close.h * 0.62;
-  var view = function (t) {
-    var k = ease(t);
-    svg.setAttribute("viewBox", [lerp(close.x, full.x, k), lerp(close.y, full.y, k), lerp(close.w, full.w, k), lerp(close.h, full.h, k)].map(function (v) { return v.toFixed(1); }).join(" "));
-  };
+  var FOLLOW = CW * 7;
+  if (still) { cam.x = full.x + full.w / 2; cam.y = full.y + full.h * 0.55; cam.w = full.w; }
   svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
   figure.hidden = false;
+  document.getElementById("lot-lede-city").hidden = false;
+  placeSign();
+
+  /* ── input: keys, and a finger or a held mouse to steer toward ─────── */
+  var keys = {};
+  var target = null;
+  var KEYMAP = { ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down", ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right", Space: "drift" };
+  var typing = function () { var a = document.activeElement; return a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable); };
+  var visible = function () { var r = svg.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; };
+  document.addEventListener("keydown", function (e) {
+    if (e.code === "Enter" && arrived && !typing() && !/^(A|BUTTON)$/.test((document.activeElement || {}).tagName || "")) { location.href = arrived.g.getAttribute("href"); return; }
+    var k = KEYMAP[e.code];
+    if (!k || e.metaKey || e.ctrlKey || e.altKey || typing() || !visible()) return;
+    e.preventDefault();
+    keys[k] = true; begin(); wake();
+  });
+  document.addEventListener("keyup", function (e) { var k = KEYMAP[e.code]; if (k) keys[k] = false; });
+  window.addEventListener("blur", function () { keys = {}; target = null; });
+  var toGrid = function (e) {
+    var m = svg.getScreenCTM();
+    if (!m) return null;
+    var p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY;
+    var q = p.matrixTransform(m.inverse());
+    return { c: q.x / CW + 2 * q.y / CW, r: 2 * q.y / CW - q.x / CW };
+  };
+  svg.addEventListener("pointerdown", function (e) {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    try { svg.setPointerCapture(e.pointerId); } catch (x) {}
+    target = toGrid(e); begin(); wake();
+  });
+  svg.addEventListener("pointermove", function (e) { if (target) target = toGrid(e) || target; });
+  var release = function () { target = null; };
+  svg.addEventListener("pointerup", release);
+  svg.addEventListener("pointercancel", release);
+  /* A building is entered by driving into it, never by a click that meant to steer. */
+  svg.addEventListener("click", function (e) { e.preventDefault(); });
+
+  /* ── the clock ─────────────────────────────────────────────────────── */
+  var best = null;
+  try { best = parseFloat(localStorage.getItem("graview-404-best")) || null; } catch (e) {}
+  var startedAt = 0;
+  var said = function (t) { return t.toFixed(1) + " s"; };
+  var showHud = function (now) {
+    var t = startedAt ? (arrivedAt || now) - startedAt : 0;
+    hud.innerHTML = startedAt ? "<b>" + said(t / 1000) + "</b>" + (best ? " &nbsp;best " + said(best) : "") : (window.matchMedia && matchMedia("(pointer: coarse)").matches ? "<b>Hold the city to drive</b>" : "<b>Press \u2191 to drive</b>") + (best ? " &nbsp;best " + said(best) : "");
+  };
+  var begin = function () {
+    if (startedAt) return;
+    startedAt = performance.now();
+    if (mode !== "follow") mode = "follow";
+  };
+
+  /* ── arriving ──────────────────────────────────────────────────────── */
+  var arrived = null, arrivedAt = 0;
+  var arrive = function (n, now) {
+    if (arrived === n) return;
+    if (arrived) arrived.g.classList.remove("hit");
+    arrived = n;
+    n.g.classList.add("hit");
+    if (!arrivedAt) arrivedAt = now;
+    var t = (arrivedAt - startedAt) / 1000;
+    if (startedAt && (!best || t < best)) { best = t; try { localStorage.setItem("graview-404-best", String(t)); } catch (e) {} }
+    go.innerHTML = "<span>" + (startedAt ? "Found in <b>" + said(t) + "</b>: " : "") + "<b>" + esc(n.title) + "</b> </span>";
+    var link = document.createElement("a");
+    link.href = "/" + n.path; link.textContent = "Go in →";
+    go.appendChild(link);
+  };
 
   /* ── time ──────────────────────────────────────────────────────────── */
-  var tasks = [];
-  var running = false;
+  var running = false, last = 0;
+  var R = 0.17;
   var tick = function (now) {
-    /* A task's `done` may start the next: what it adds joins what is still running, never lost to it. */
-    var current = tasks;
-    tasks = [];
-    var going = current.filter(function (task) { var t = Math.min(1, (now - task.start) / task.ms); task.step(t); if (t >= 1 && task.done) task.done(); return t < 1; });
-    tasks = going.concat(tasks);
-    draw();
-    if (tasks.length) requestAnimationFrame(tick);
-    else running = false;
+    var dt = Math.min(0.04, (now - (last || now)) / 1000); last = now;
+    if (!introAt) introAt = now;
+
+    /* The van: a car's grip forward, a slide sideways that Space lets loose. */
+    var fc = Math.cos(van.a), fr = Math.sin(van.a), nc = -fr, nr = fc;
+    var fwd = van.vx * fc + van.vy * fr, side = van.vx * nc + van.vy * nr;
+    var throttle = (keys.up ? 1 : 0) - (keys.down ? 1 : 0), steer = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+    if (target) {
+      var dc = target.c - van.c, dr = target.r - van.r, dist = Math.sqrt(dc * dc + dr * dr);
+      var diff = Math.atan2(dr, dc) - van.a;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      steer = Math.max(-1, Math.min(1, diff * 2.5));
+      throttle = dist > 0.45 ? 1 : (fwd > 0.3 ? -1 : 0);
+    }
+    if (throttle > 0) fwd += 10 * dt;
+    else if (throttle < 0) fwd -= (fwd > 0 ? 16 : 6) * dt;
+    else fwd *= Math.exp(-1.6 * dt);
+    fwd = Math.max(-2.6, Math.min(7, fwd));
+    var grip = keys.drift ? 1.4 : 9;
+    side *= Math.exp(-grip * dt);
+    van.a += steer * 3.4 * dt * Math.max(-1, Math.min(1, fwd / 2.5));
+    fc = Math.cos(van.a); fr = Math.sin(van.a); nc = -fr; nr = fc;
+    van.vx = fc * fwd + nc * side; van.vy = fr * fwd + nr * side;
+    van.c += van.vx * dt; van.r += van.vy * dt;
+
+    /* The city's edge, and its buildings: the van bounces, the building wobbles, and the page is found. */
+    if (van.c < bounds.c0 || van.c > bounds.c1) { van.c = Math.max(bounds.c0, Math.min(bounds.c1, van.c)); van.vx *= -0.4; }
+    if (van.r < bounds.r0 || van.r > bounds.r1) { van.r = Math.max(bounds.r0, Math.min(bounds.r1, van.r)); van.vy *= -0.4; }
+    for (var i = 0; i < nodes.length; i++) {
+      var n = nodes[i], ec = van.c - n.c, er = van.r - n.r, reach = 0.34 + R;
+      if (Math.abs(ec) >= reach || Math.abs(er) >= reach) continue;
+      var pc = reach - Math.abs(ec), pr = reach - Math.abs(er), impact;
+      if (pc < pr) { van.c += ec > 0 ? pc : -pc; impact = Math.abs(van.vx); van.vx *= -0.45; }
+      else { van.r += er > 0 ? pr : -pr; impact = Math.abs(van.vy); van.vy *= -0.45; }
+      if (!still) { n.wobble = Math.min(9, 1.5 + impact * 1.6) * (ec - er > 0 ? 1 : -1); n.wobbleAt = now; shake = Math.min(10, impact * 1.4); }
+      arrive(n, now);
+    }
+
+    /* The nearest page within a street's reach says its name. */
+    var closest = null, closestD = 1.3;
+    for (var j = 0; j < nodes.length; j++) { var dd = Math.hypot(van.c - nodes[j].c, van.r - nodes[j].r); if (dd < closestD) { closestD = dd; closest = nodes[j]; } }
+    pass(startedAt ? closest : null);
+
+    /* Skids where it slides. */
+    var slide = Math.abs(van.vx * nc + van.vy * nr);
+    mark(slide > 0.9 && Math.abs(fwd) > 0.5);
+
+    /* Wobbles die away. */
+    var wobbling = false;
+    nodes.forEach(function (n) {
+      if (!n.wobble) return;
+      var t = (now - n.wobbleAt) / 1000, a = n.wobble * Math.exp(-4 * t) * Math.sin(t * 24);
+      if (t > 1.6) { n.wobble = 0; n.g.removeAttribute("transform"); return; }
+      wobbling = true;
+      n.g.setAttribute("transform", "rotate(" + a.toFixed(2) + " " + n.cx.toFixed(1) + " " + n.cy.toFixed(1) + ")");
+    });
+    shake *= Math.exp(-9 * dt);
+    if (shake < 0.05) shake = 0;
+
+    /* The camera. */
+    var at = vanAt();
+    if (mode === "intro") {
+      var k = ease(Math.max(0, Math.min(1, (now - introAt - 700) / 2600)));
+      cam.x = lerp(start.x, full.x + full.w / 2, k); cam.y = lerp(start.y, full.y + full.h * 0.55, k); cam.w = lerp(CW * 5, full.w, k);
+      if (k >= 1) mode = "overview";
+    } else if (mode === "follow") {
+      var s = still ? 1 : 1 - Math.exp(-3.5 * dt);
+      cam.x = lerp(cam.x, at.x, s); cam.y = lerp(cam.y, at.y, s); cam.w = lerp(cam.w, Math.min(full.w, FOLLOW), s);
+    }
+    drawVan();
+    setCam();
+    showHud(now);
+
+    var moving = Math.abs(van.vx) + Math.abs(van.vy) > 0.02 || throttle || steer;
+    var settling = mode === "intro" || (mode === "follow" && (Math.abs(cam.x - at.x) + Math.abs(cam.y - at.y) > 0.5 || Math.abs(cam.w - Math.min(full.w, FOLLOW)) > 0.5));
+    if (moving || wobbling || shake || settling || target) requestAnimationFrame(tick);
+    else { running = false; last = 0; }
   };
   var wake = function () { if (!running) { running = true; requestAnimationFrame(tick); } };
-  var animate = function (ms, step, done) { tasks.push({ start: performance.now(), ms: ms, step: step, done: done }); wake(); };
-
-  /* ── declaring it: a building on the lot, on this screen only ──────── */
-  var declareButton = document.getElementById("lot-declare");
-  var declared = document.getElementById("lot-declared");
-  declareButton.addEventListener("click", function () {
-    if (declareButton.getAttribute("aria-disabled") === "true") return;
-    declareButton.setAttribute("aria-disabled", "true");
-    declareButton.textContent = "Declared, here";
-    var record = { id: "page:" + asked, kind: "page", path: asked, format: "html" };
-    var pre = document.createElement("pre");
-    pre.textContent = JSON.stringify(record, null, 1).replace(/\n\s*/g, " ");
-    var p = document.createElement("p");
-    p.style.margin = "0";
-    p.innerHTML = "That is the record a page here would need, and the lot now has its building &mdash; on your screen only. The site&rsquo;s records are read out of its repository, so a real one starts as a <a href=\"https://github.com/en-dash-consulting/graview/issues\">request</a>.";
-    declared.appendChild(pre); declared.appendChild(p);
-    declared.hidden = false;
-    lot.g.classList.add("declared");
-    if (still) { lotRise = 1; draw(); return; }
-    animate(900, function (t) { var s = 1.70158; t = t - 1; lotRise = 1 + t * t * ((s + 1) * t + s); });
-  });
-
-  /* ── first frame ───────────────────────────────────────────────────── */
-  draw();
-  if (still) view(1);
-  else {
-    view(0);
-    animate(700, function () {}, function () { animate(2600, function (t) { view(t); }); });
-  }
+  drawVan();
+  setCam();
+  showHud(0);
+  wake();
 })();
   </script>
 </main>
