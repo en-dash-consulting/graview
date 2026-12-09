@@ -159,13 +159,36 @@ change carries, so triage can match them. A build that stops early releases
 both. Between the batch merge and HQ booking, `phase:release` covers every
 feature in the batch.
 
+## The loop sharpens itself
+
+Every loop that works from HQ (the framework's, Graview Cloud's and the iOS
+app's dev-sync) keeps **lessons** there: something in a pass that cost time
+or went wrong, with the evidence, and the change to the process that stops
+it happening again (a skill, a rule, HQ's schema, a script, a harness, or
+Graview itself through a feature).
+
+- **At the end of a pass** each thing that cost time becomes a lesson, or
+  is added to the open one that already covers it, linked to the pass's run
+  and the loop it improves. One that happens again after its fix is reopened.
+- **At the start of a pass** the loop takes one open lesson under a lease,
+  makes the fix, and marks it applied, naming where it landed.
+- **Features are looked at again.** An open feature carries a `revisitBy`
+  date that triage keeps moving; past it, HQ flags the feature until someone
+  re-reads its premise. One only a person can move on waits at **Waiting on
+  Human** (`waitingFor` says what to do), never at Building, and a pass
+  starts with the decisions made since its last run.
+
+HQ's shape is the framework's to change; Cloud and iOS ask for a field by
+brief. `/lessons` on HQ is the list.
+
 ## What Nick decides
 
 - **The npm release**: the one approval of the `publish` job in the `npm`
   environment.
 - **Production for Cloud**: Cloud goes from staging to production on his go.
 - **Product calls**: an ask HQ cannot settle (a priority, a shape, what a
-  release promises) is held and listed for him.
+  release promises) waits for him at Waiting on Human, saying what to
+  decide, and he answers with Go ahead, Not now or Drop it.
 
 Nothing else waits for him. A build merges nothing; the holder of
 `phase:release` merges the builds' PRs into the batch, and the batch and PRD

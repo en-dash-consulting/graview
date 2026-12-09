@@ -21,8 +21,11 @@ keeps the two in step and both in step with git and npm.
 The loop this pass runs is `docs/process.md`; the rules every build follows
 are `.ndx/rex/workflow.md`. Don't restate them in a brief: point at them.
 
-- Branches and PRs, never main. Merge only on a green JSON
-  `statusCheckRollup`. Dispatch `nightly.yml` only on a frozen head (CI
+- Branches and PRs, never main. Merge with
+  `node scripts/merge-when-green.mjs <number>` (run it in the background):
+  it merges only on GitHub's CLEAN with every check green, updates a branch
+  that is behind main, and stops on red. Never write a merge loop of your
+  own. Dispatch `nightly.yml` only on a frozen head (CI
   green, the build has reported, nothing more will be pushed) and only for
   harness, render or focus changes. Nick approves the npm `publish` job;
   nothing else needs him.
@@ -35,6 +38,11 @@ are `.ndx/rex/workflow.md`. Don't restate them in a brief: point at them.
 - Changesets `patch`; budget raises as files; en-US; never "open source";
   no 1.0 prep. Report each harness's failing claim by name.
 - Only remove worktrees this pass made.
+- The Bash tool's shell is zsh, which does not split `$var` into words: run
+  any loop that does (`for p in "a b"; do set -- $p`) under `bash -c`.
+- Only a person can move it on (a decision, a secret, a key, an approval
+  other than npm's)? Then `wait-on-human {id, waitingFor}` at once, saying
+  what to do and how to answer. Never leave such a feature at `building`.
 
 ## Leases: the lock
 
@@ -77,6 +85,21 @@ exactly one worker wins.
 (`find` kind `job-run` linked by `runOf` to `job:framework-dev-sync`); the
 newest run that didn't fail gives `through`, the HQ `seq` it read up to.
 
+**Decisions first.** Features a person decided since `through`
+(`decidedAt` after it: `go-ahead`, `not-now`, `drop-it`) are done as their
+`dispositionNote` says before anything else.
+
+**Sharpen the loop: apply one lesson.** Read the open lessons for this loop
+(`find` kind `lesson`, `status: open`, linked by `lessonFor` to
+`job:framework-dev-sync`, or layer `all`), the costliest first. Take one
+under a lease on `lesson:<id without "lesson:">`, make its fix (an edit to
+this skill, `.ndx/rex/workflow.md`, a script, a harness, or a HQ rule or
+schema change by `propose_change`, previewed), and `apply-lesson
+{id, appliedIn}` naming the PR, commit or HQ version. A fix that needs
+Graview itself is a feature: `lesson-needs` it and build it like any other.
+A lesson already covered elsewhere is `decline-lesson` with why. HQ's
+schema is the framework's to change; Cloud and iOS ask for fields by brief.
+
 ### 1. Triage and correct HQ (hold `phase:triage`)
 
 If the lease is held, skip to step 3 and build only what is already ingested.
@@ -97,7 +120,13 @@ Read what changed since `through` (`history`) and what is open:
   `publish`, with notes per HQ's rules;
 - `building` with no branch, PR, lease or PRD change behind it → back to
   `planned`, said in the run's notes;
-- a stale WHY NOT NOW or a priority the briefs overtook → `set-priority`.
+- a stale WHY NOT NOW or a priority the briefs overtook → `set-priority`;
+- an open feature past its `revisitBy` (HQ flags it), or whose premise a
+  release or a decision has changed → re-read it, then move it on, rewrite
+  it or drop it, and `set-revisit` a new date. Set `revisitBy` on every
+  open feature triage touches (about a month out; sooner for `now`). When a
+  feature ships or is archived, re-read what `dependsOn` it and the
+  requests behind it.
 
 **Sort what is actionable:** anything in the framework layer (`framework`,
 or the framework half of `both`) that is `now` or `next`, plus each ask in a
@@ -154,9 +183,11 @@ When the open PRs are green and reviewed, or something urgent stands:
   changeset merged outside a batch: write its record there, dispatch
   Nightly on `changeset-release/main`, and merge it on green.
 - **Publish waits for Nick.** Nick approves the npm publish job; nothing
-  else needs him. Tell him the run URL. In a loop, renew
-  `phase:release`, save the state in the job-run (`outcome: held`, "awaiting
-  npm approval, run <url>"), and end the pass. The next pass picks up here.
+  else needs him. Tell him the run URL, save the state in the job-run
+  (`outcome: held`, "awaiting npm approval, run <url>"), **release
+  `phase:release` and every feature lease**, and end the pass. The next
+  pass re-takes `phase:release` and picks up here; a hold must never lapse
+  while a person is away.
 - **Once npm has it**, check all 16 packages with `npm view`. Then
   `release-0-1-NN` in the PRD; mark each built change `completed`
   (`completedAt`, `resolutionDetail` naming the PRs). Commit both on a
@@ -184,10 +215,19 @@ Read it back. Each check must hold:
 - Every Cloud brief this pass answered is `taken`.
 - No HQ rule problem was introduced (each act's `problems` and `broke`).
 
-Fix any drift you find. Then add a `job-run` (`ran`, `through` = the `seq`
+Fix any drift you find.
+
+**File what cost time.** For each thing in this pass that went wrong or
+cost time (a retry, a red run, a wrong turn, a refusal, a wait), `find` an
+open lesson that covers it and add to it; otherwise `add-lesson` (`name`,
+`happened` with the evidence, `fix`, `cost`, `where`, `layer`),
+`lesson-for` the loops it improves and `lesson-found-while` the feature
+being built. A lesson that happened again after it was applied is
+`reopen-lesson`. Then add a `job-run` (`ran`, `through` = the `seq`
 you read up to, `outcome` ok | partial | held | nothing-new | failed,
 `added`, `updated`, `heldBack`, and notes listing each item and why), and
-`edit-job` with `lastRun` and `lastResult`.
+`edit-job` with `lastRun` and `lastResult`, and `lesson-found-in` that run
+for each lesson the pass filed or applied.
 
 ## End of pass
 
