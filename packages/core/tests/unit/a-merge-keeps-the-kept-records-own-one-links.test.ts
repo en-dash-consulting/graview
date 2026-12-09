@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { compileDocument } from "../../src/check.js";
-import { createSchema, defineNode, edgeId, Store, type AnySchema, type GraphEdge, type GraviewApp } from "../../src/index.js";
+import { createSchema, defineNode, edgeId, Store, type AnySchema, type GraphEdge, type GraviewApp, type Policy, type Principal } from "../../src/index.js";
 
 /**
  * A MERGE KEEPS THE KEPT RECORD'S OWN ONE-TO-ONE LINKS (Roadmap
@@ -14,7 +14,7 @@ import { createSchema, defineNode, edgeId, Store, type AnySchema, type GraphEdge
  * never doubled, and undo puts both records and every link back.
  */
 
-const area = defineNode("area", { fields: z.object({ label: z.string() }).strict() });
+const area = defineNode("area", { fields: z.object({ label: z.string(), secret: z.boolean().optional() }).strict() });
 const person = defineNode("person", { fields: z.object({ label: z.string() }).strict() });
 const tag = defineNode("tag", { fields: z.object({ label: z.string() }).strict() });
 const feature = defineNode("feature", {
@@ -23,6 +23,7 @@ const feature = defineNode("feature", {
     partOf: { to: ["area"], cardinality: "one" },
     owner: { to: ["person"], cardinality: "one" },
     tagged: { to: ["tag"] },
+    supersedes: { to: ["feature"], cardinality: "one" },
   },
 });
 const brief = defineNode("brief", { fields: z.object({ label: z.string() }).strict(), edges: { about: { to: ["feature"], cardinality: "one" } } });
@@ -103,6 +104,54 @@ describe("a merge keeps the kept record's own one-to-one links", () => {
     const result = merge(store, "f-cloud", "f-ios");
     store.undo(result.batch);
     expect(store.graph.isArchived("f-cloud")).toBe(false);
+    expect(linksOf(store)).toEqual(before);
+  });
+
+  it("takes a link from the kept record to the merged one for no value of its own, and moves the merged one's", () => {
+    const store = new Store({
+      schema,
+      mutations: [],
+      snapshot: {
+        ...structuredClone(seed),
+        nodes: [...seed.nodes, { id: "f-old", kind: "feature", label: "Old drafts" }],
+        edges: [...seed.edges, { kind: "supersedes", from: "f-ios", to: "f-cloud" }, { kind: "supersedes", from: "f-cloud", to: "f-old" }],
+      } as never,
+    });
+    const result = merge(store, "f-cloud", "f-ios");
+    expect(store.graph.out("f-ios", "supersedes").map((n) => n.id)).toEqual(["f-old"]);
+    expect(result.intent).not.toContain("supersedes");
+  });
+
+  it("tells two linked records of one name apart by id", () => {
+    const store = new Store({
+      schema,
+      mutations: [],
+      snapshot: { ...structuredClone(seed), nodes: seed.nodes.map((node) => (node.id === "area-ios" ? { ...node, label: "Cloud" } : node)) } as never,
+    });
+    expect(merge(store, "f-cloud", "f-ios").intent).toBe("Merge Sync drafts (Cloud) into Sync drafts (iOS), dropping its part of Cloud (area-cloud) (Sync drafts (iOS) keeps Cloud (area-ios))");
+  });
+
+  it("decides as the seat sees the kept record: a value it may not see is replaced, never a seen link dropped on its account", () => {
+    const policy: Policy = {
+      roles: ["staff"],
+      grants: [{ roles: "*", mutations: "*" }],
+      sees: [
+        { roles: ["staff"], kinds: ["person", "tag", "feature", "brief"] },
+        { roles: ["staff"], kinds: ["area"], unless: { field: "secret", is: [true] } },
+      ],
+    };
+    const staff: Principal = { kind: "human", id: "s", roles: ["staff"] };
+    const store = new Store({
+      schema,
+      mutations: [],
+      policy,
+      snapshot: { ...structuredClone(seed), nodes: seed.nodes.map((node) => (node.id === "area-ios" ? { ...node, secret: true } : node)) } as never,
+    });
+    const before = linksOf(store);
+    const result = store.apply({ name: "merge-feature", args: { id: "f-cloud", into: "f-ios" } }, { author: staff });
+    expect(result.intent).toBe("Merge Sync drafts (Cloud) into Sync drafts (iOS)");
+    expect(store.graph.out("f-ios", "partOf").map((n) => n.id)).toEqual(["area-cloud"]);
+    store.undo(result.batch, { author: staff });
     expect(linksOf(store)).toEqual(before);
   });
 

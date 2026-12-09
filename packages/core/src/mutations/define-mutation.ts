@@ -436,14 +436,22 @@ export function compileMutation<S extends AnySchema>(
        * kept record's own where it has one: the duplicate's is dropped, never
        * moved over it, so merging a Cloud feature into an iOS one leaves the
        * iOS one where it was. The sentence names what was dropped
-       * (`droppedByMerge`), and undo puts it back with the rest.
+       * (`droppedByMerge`), and undo puts it back with the rest. A link
+       * from the kept record to the merged one is no value of its own: it
+       * becomes a loop no merge keeps.
+       *
+       * Decided as the seat sees the kept record (FR-55), as the sentence is:
+       * a value it may not see is replaced, as a connect replaces one
+       * (`setSingleSource`), so a link it sees never vanishes on account of
+       * one it does not.
        */
       const holdsOne = mergedOneRelations(graph.schema, graph.getNode(gone)?.kind);
-      const heldOne = new Set(graph.outEdges(into).filter((edge) => holdsOne.has(edge.kind)).map((edge) => edge.kind));
+      const heldOne = new Set([...holdsOne].filter((kind) => reader.out(into, kind, { archived: "all" }).some((node) => node.id !== gone)));
       for (const edge of unlink(gone)) {
         if (edge.from === gone && holdsOne.has(edge.kind)) {
           if (heldOne.has(edge.kind)) continue;
           heldOne.add(edge.kind);
+          for (const unseen of graph.outEdges(into)) if (unseen.kind === edge.kind && unseen.to !== gone && unseen.to !== edge.to) primitives.push({ op: "remove-edge", edge: unseen });
         }
         // Moved whole: a link's own id and data (reserved) go with it.
         const next = { ...edge, from: edge.from === gone ? into : edge.from, to: edge.to === gone ? into : edge.to };

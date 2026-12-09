@@ -29,7 +29,8 @@ export function droppedByMerge<N extends GraphNodeBase>(graph: GraphReader<N>, e
   for (const [relation, edge] of Object.entries(edges ?? {})) {
     if (edge.cardinality !== "one") continue;
     const theirs = graph.out(gone, relation, { archived: "all" })[0];
-    const own = graph.out(into, relation, { archived: "all" })[0];
+    // A link from the kept record to the merged one is no value of its own: the merge makes it a loop and keeps none.
+    const own = graph.out(into, relation, { archived: "all" }).find((node) => node.id !== gone);
     if (theirs && own && theirs.id !== own.id && theirs.id !== into) dropped.push({ relation, dropped: theirs, kept: own });
   }
   return dropped;

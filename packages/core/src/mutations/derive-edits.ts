@@ -437,7 +437,12 @@ function perKind<S extends AnySchema>(schema: S, mutations: readonly AnyMutation
           const dropped =
             act === "merge"
               ? droppedByMerge(graph, definition.edges as Readonly<Record<string, EdgeDeclaration>> | undefined, String(args["id"]), String(args["into"]))
-                  .map((one) => `its ${relationInPassing(one.relation)} ${labelOf(schema.tryDefinition(one.dropped.kind), one.dropped as never)} (${said(args["into"])} keeps ${labelOf(schema.tryDefinition(one.kept.kind), one.kept as never)})`)
+                  .map((one) => {
+                    // Two linked records of one name are told apart by id, or the sentence drops what it keeps.
+                    const [dropped, kept] = [one.dropped, one.kept].map((node) => labelOf(schema.tryDefinition(node.kind), node as never));
+                    const link = (label: string | undefined, node: { id: string }) => (dropped === kept ? `${label} (${node.id})` : label);
+                    return `its ${relationInPassing(one.relation)} ${link(dropped, one.dropped)} (${said(args["into"])} keeps ${link(kept, one.kept)})`;
+                  })
                   .join(" and ")
               : "";
           return `${verb} ${said(args["id"])}${act === "merge" ? ` into ${said(args["into"])}` : ""}${dropped ? `, dropping ${dropped}` : ""}${files ? ` and its ${files} file${files > 1 ? "s" : ""}` : ""}`;
