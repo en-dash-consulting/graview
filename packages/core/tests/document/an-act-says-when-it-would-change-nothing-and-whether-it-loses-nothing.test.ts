@@ -75,6 +75,31 @@ describe("an act whose fixed values already hold would change nothing", () => {
     expect(mayRun(s, { kind: "human", id: "nick", roles: ["guest"] }, { act: "book", record: "vendor:bloom" }).answer).toBe("refused");
   });
 
+  it("a first stamp is a change: a record declined by another act, its day never set, is allowed", () => {
+    const { app } = compiled({ "mark-declined": { title: "Mark declined", on: "vendor", sets: { status: "declined" }, description: "Declined, no day." } });
+    const s = new Store<AnySchema>({ schema: app.schema, mutations: app.mutations ?? [] });
+    s.apply({ name: "add-vendor", args: { id: "vendor:bloom", name: "Bloom & Co" } });
+    s.apply({ name: "mark-declined", args: { id: "vendor:bloom" } });
+    expect(mayRun(s, seat, { act: "decline", record: "vendor:bloom" }).answer).toBe("allowed");
+  });
+
+  it("a refusal wins over changing nothing", () => {
+    const { app } = compiled();
+    const policy = { roles: ["guest", "planner"], grants: [{ roles: ["planner"], mutations: "*" }, { roles: ["guest"], mutations: ["add-vendor"] }] };
+    const s = new Store<AnySchema>({ schema: app.schema, mutations: app.mutations ?? [], policy: policy as never });
+    const planner = { kind: "human" as const, id: "ann", roles: ["planner"] };
+    s.apply({ name: "add-vendor", args: { id: "vendor:bloom", name: "Bloom & Co" } }, { author: planner } as never);
+    s.apply({ name: "book", args: { id: "vendor:bloom" } }, { author: planner } as never);
+    expect(mayRun(s, planner, { act: "book", record: "vendor:bloom" }).answer).toBe("unchanged");
+    expect(mayRun(s, { kind: "human", id: "nick", roles: ["guest"] }, { act: "book", record: "vendor:bloom" }).answer).toBe("refused");
+  });
+
+  it("a derived act that would change nothing says so: archive on a record already archived", () => {
+    const s = store();
+    s.apply({ name: "archive-vendor", args: { id: "vendor:bloom" } });
+    expect(mayRun(s, seat, { act: "archive-vendor", record: "vendor:bloom" }).answer).toBe("unchanged");
+  });
+
   it("writing the value a field already holds is unchanged too, and another value is allowed", () => {
     const s = store();
     s.apply({ name: "write-notes", args: { id: "vendor:bloom", words: "Call back" } });

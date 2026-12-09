@@ -140,12 +140,14 @@ yesterday and now the button is gone.
     an agent acting for them gets `propose_changes`, and the change waits
     in the Suggested tray as "Proposed by Ada" until a seat that may run
     it accepts it, as themselves (lineage `proposedBy`), or declines it.
+    Reviewing is running: no grant of its own.
 
 12. **Say when an act may run.** A grant says who; a document act's
     `allowedWhen` says when, and its `refusal` why not. There a bare name
     is the call's argument where it gave one, else the record's field;
     `$subject.status` is the field, `$arg.status` the argument (`graview
-    check`: `act-name-means-both`). `mayRun` says `unchanged` where what
+    check`: `act-name-means-both`); in `where` or `every` a member's own
+    field comes first. `mayRun` says `unchanged` where what
     an act sets already holds. `losesNothing` (no remove, sever or typed
     value written over) is what a host offers in one tap; a declared true
     the act contradicts is `act-loses-nothing`.
@@ -170,9 +172,8 @@ The checker reports `mutation-unreachable-by-any-role` (declared and
 unreachable), `role-may-do-nothing` (a role that can neither run a mutation
 nor see a kind; a viewer that only reads is not reported, since reading is
 the point of it), `grant-unknown-mutation` and
-`grant-unknown-kind`. All four are silent at runtime and obvious at build time,
-and the person who finds them otherwise is the person standing in front of a
-button they cannot press. Report the output. The people have theirs:
+`grant-unknown-kind`: silent at runtime, obvious at build time. Report the
+output. The people have theirs:
 `people-ambiguous` (two kinds say it), `people-unsaid` (a `via`, an `ownEnd`
 or a `$me` and no people kind), `sight-via-misses-people` (a relation that
 never reaches them) and `grant-own-end-without-link`.

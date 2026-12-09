@@ -18,9 +18,9 @@ import type { ActSpec, GraviewDocument } from "./schema.js";
 const asArray = <T>(v: T | readonly T[] | undefined): readonly T[] => [v ?? []].flat() as readonly T[];
 const refOf = (v: unknown): string | undefined => (typeof v === "string" && /^\$[A-Za-z][A-Za-z0-9]*$/.test(v) ? v.slice(1) : undefined);
 
-/** A field whose value is picked, not typed: a choice, a yes or no, or a list of choices. */
-function picked(field: { readonly type: string; readonly options?: readonly unknown[] }): boolean {
-  return field.type === "boolean" || field.type === "enum" || (field.type === "list" && (field.options?.length ?? 0) > 0);
+/** A field whose value is picked, not typed: a choice, or a yes or no. */
+function picked(field: { readonly type: string }): boolean {
+  return field.type === "boolean" || field.type === "enum";
 }
 
 /** What the act loses, each said as the rest of a sentence about it ("removes the record it is on"); none where it loses nothing. */
@@ -49,7 +49,7 @@ export function lossesOf(act: ActSpec, effects: readonly ActEffect[], document: 
     else if ("sever" in e) out.push(`unlinks "${e.sever}"`);
     else if ("replace" in e) out.push(`replaces its ${e.replace.map((r) => `"${r}"`).join(", ")} links`);
     // A relation that holds one link: making another replaces the one there.
-    else if ("connect" in e && Object.values(document.kinds).some((kind) => kind.edges?.[e.connect]?.cardinality === "one")) out.push(`replaces the one "${e.connect}" link a record holds`);
+    else if ("connect" in e && (subject.length > 0 && toward !== "*" ? [...subject, ...toward] : Object.keys(document.kinds)).some((kind) => document.kinds[kind]?.edges?.[e.connect]?.cardinality === "one")) out.push(`replaces the one "${e.connect}" link a record holds`);
     else if ("through" in e) typedOver(e.set, farEnd(document.kinds, e.through, subject)?.kinds ?? "*");
     else if ("set" in e && !("create" in e) && e.set) {
       const target = refOf(e.target ?? "$subject");

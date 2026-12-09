@@ -233,7 +233,9 @@ function changesNothing(mutation: { readonly sets?: Readonly<Record<string, unkn
   const sets = Object.keys(mutation.sets ?? {});
   if (sets.length === 0 || record === undefined) return false;
   const stamps = new Set(mutation.stamps ?? []);
-  return changed.every((one) => one !== "more" && (one.fields.length === 0 || (one.id === record && one.fields.every((field) => stamps.has(field) && !sets.includes(field)))));
+  // A stamp again is no change; a first stamp, on a field that held none, is one.
+  const stampedBefore = (field: string) => made.some((one) => one.op === "patch-node" && one.id === record && !isUnset(one.before[field]) && one.before[field] !== null);
+  return changed.every((one) => one !== "more" && (one.fields.length === 0 || (one.id === record && one.fields.every((field) => stamps.has(field) && !sets.includes(field) && stampedBefore(field)))));
 }
 
 /** A value already held, as a sentence says it: a choice as it is, yes or no, a number, or empty. */
