@@ -1,5 +1,5 @@
 import type { ViewProblem } from "./problems.js";
-import { choiceWords, citedFieldsOf, holdsValue, InvalidArguments, isSystem, sightMayKeep, isoToday, localeFor, offersTouches, PermissionDeniedError, timeZoneFor, unseated, type AnySchema, type Policy, type Principal, type Store } from "@graview/core";
+import { choiceWords, citedFieldsOf, holdsValue, InvalidArguments, isRepeat, isSystem, occurrences, repeatedBy, sightMayKeep, isoToday, localeFor, offersTouches, PermissionDeniedError, timeZoneFor, unseated, type AnySchema, type Policy, type Principal, type Store } from "@graview/core";
 import type { GuestPictureLimits } from "./pictures.js";
 import type { Arrival, Destination } from "./links.js";
 import type { Mine } from "./mine.js";
@@ -273,6 +273,37 @@ export function choicesOf(schema: AnySchema, nodes: readonly unknown[]): Pick<Gu
   const kinds = nodes.flatMap((node) => (isRecord(node) && typeof node["kind"] === "string" ? [node["kind"]] : []));
   const choices = choiceWords(schema as never, kinds);
   return Object.keys(choices).length > 0 ? { choices } : {};
+}
+
+/** How far either side of today a repeating date's occurrences are handed: a month back, three ahead. */
+const OCCURRENCES_BACK = 31;
+const OCCURRENCES_AHEAD = 92;
+/** The most occurrences one series is handed in that window (a daily one has about 124 in it). */
+const OCCURRENCES_MOST = 200;
+
+const plusDays = (day: string, days: number): string => new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+
+/**
+ * THE DAYS EACH REPEATING DATE FALLS ON (HQ feature:f-views-share-derived-logic):
+ * for each record whose date repeats (`startsAt` beside `startsAtRepeat`),
+ * the occurrences core works out — the calendar's own — from a month before
+ * today to three months after, skipped and detached days left out. Nothing
+ * when no record repeats.
+ */
+export function occurrencesFor(nodes: readonly unknown[], today: string): Pick<GuestProps, "occurrences"> {
+  const from = plusDays(today, -OCCURRENCES_BACK);
+  const to = plusDays(today, OCCURRENCES_AHEAD);
+  const out: Record<string, Record<string, readonly string[]>> = {};
+  for (const node of nodes) {
+    if (!isRecord(node) || typeof node["id"] !== "string") continue;
+    for (const [key, rule] of Object.entries(node)) {
+      const field = repeatedBy(key);
+      const start = field === undefined ? undefined : node[field];
+      if (field === undefined || typeof start !== "string" || !isRepeat(rule)) continue;
+      (out[node["id"]] ??= {})[field] = occurrences(start, rule, { from, to, limit: OCCURRENCES_MOST });
+    }
+  }
+  return Object.keys(out).length > 0 ? { occurrences: out } : {};
 }
 
 /**

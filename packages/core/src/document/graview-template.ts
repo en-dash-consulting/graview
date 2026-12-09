@@ -31,6 +31,11 @@ import type { GraviewDocument } from "./schema.js";
  * template may come with views — `frameViews` (pages in a sandboxed frame)
  * and `views` (curated worker views, each its manifest), their code kept
  * beside the template as `views/<template id>/<name>.html` or `.js`.
+ *
+ * And (HQ feature:f-views-share-derived-logic) `sharedViewScript: true`: the
+ * template's worker views share one plain script, kept beside them as
+ * `views/<template id>/_shared.js`, which every worker view of the app runs
+ * before its own — so what several views work out alike is written once.
  */
 
 export const TEMPLATE_FORMAT = "graview-template";
@@ -145,6 +150,7 @@ function buildShapes() {
       seed: SeedSpec.optional(),
       frameViews: z.array(FrameView).max(5).optional(),
       views: z.array(WorkerView).max(5).optional(),
+      sharedViewScript: z.literal(true).optional(),
       questions: z.array(QuestionSpec).max(12),
       setup: z.array(SetupStepSpec).max(50),
       readme: z.string().min(1).max(20_000),

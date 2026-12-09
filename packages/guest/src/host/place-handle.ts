@@ -1,5 +1,5 @@
 import type { ViewPlaceDrawing, ViewPlaceHandle } from "@graview/react/provider";
-import { codeOf, type WorkerViewCode, type WorkerViewLoad } from "./code-of.js";
+import { codeOf, type SharedViewCode, type WorkerViewCode, type WorkerViewLoad } from "./code-of.js";
 import type { WorkerViewManifest } from "./manifest.js";
 import { readTheme } from "./theme.js";
 import type { MountWorkerViewOptions, WorkerView } from "./view.js";
@@ -66,9 +66,12 @@ export function viewPlaceHandle({ element, definition, mounted, optionsFor, draw
       if (!lent) throw new Error("This page cannot press a view's controls.");
       const { pressedHere } = await lent();
       const options = optionsFor({ source });
+      /* Pressed as it is drawn: after the app's shared script, where it has one. */
+      const shared = options.shared === undefined ? undefined : typeof options.shared === "function" ? (await codeOf<SharedViewCode>(options.shared)).source : options.shared.source;
       const ran = await pressedHere({
         manifest: options.manifest,
         source,
+        ...(shared !== undefined ? { shared } : {}),
         store: options.store,
         principal: options.principal,
         ...(options.input ? { input: options.input() } : {}),

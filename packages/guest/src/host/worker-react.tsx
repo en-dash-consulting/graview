@@ -10,7 +10,7 @@ import type { GuestViewInput } from "./session.js";
 import type { GuestBrand } from "./theme.js";
 import { untilItArrives, viewPressing, workerChunk } from "./arrive.js";
 import type { WorkerView, WorkerViewFailure, WorkerViewLimits } from "./view.js";
-import { codeOf, type WorkerViewCode, type WorkerViewLoad } from "./code-of.js";
+import { codeOf, type SharedViewCode, type SharedViewLoad, type WorkerViewCode, type WorkerViewLoad } from "./code-of.js";
 import { Presenting } from "./present.js";
 
 
@@ -26,6 +26,16 @@ export interface WorkerViewDefinition {
    * Code that never arrives is refused `source` and the kind's face drawn.
    */
   readonly worker: WorkerViewCode | WorkerViewLoad;
+  /**
+   * THE APP'S SHARED VIEW SCRIPT (HQ feature:f-views-share-derived-logic):
+   * one plain script, handed alike to every worker view of the app, that
+   * each runs before its own, in the same worker and with the same `graview`
+   * global — or a function answering it, asked when the first such view is
+   * drawn. A definition handed a new one draws its view anew. The host
+   * keeps no history of it: playback draws a past view's code after the
+   * shared script as it is now.
+   */
+  readonly shared?: SharedViewCode | SharedViewLoad;
   readonly limits?: WorkerViewLimits;
   /** Who made it, said under it ("Made by Claude for Nick"). */
   readonly author?: string;
@@ -271,10 +281,12 @@ function WorkerViewMount({ definition: given, store, principal, input, goTo, pla
     const file = definition.file ?? (latest.current.hostFiles?.src ? (href: string) => box.reads.current.hostFiles?.src?.(href) ?? href : undefined);
     /* Code fetched when drawn: asked now, beside the worker's host, not after it (the host judges what arrives, and says so where it does not). */
     if (typeof definition.worker === "function") void codeOf(definition.worker).catch(() => undefined);
+    if (typeof definition.shared === "function") void codeOf<SharedViewCode>(definition.shared).catch(() => undefined);
     type Chunk = Awaited<ReturnType<typeof workerChunk>>;
     const optionsFor = (worker: WorkerViewDefinition["worker"]): Parameters<Chunk["mountWorkerView"]>[1] => ({
         manifest: definition.manifest,
         worker,
+        ...(definition.shared !== undefined ? { shared: definition.shared } : {}),
         store,
         principal,
         input: () => box.reads.current.input?.() ?? {},

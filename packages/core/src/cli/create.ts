@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSyn
 import { basename, dirname, isAbsolute, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { LINKED_PACKAGES, LINKED_TYPES, scaffoldProject, validateScaffoldOptions, type ScaffoldOptions } from "../scaffold/index.js";
-import { templateViewSources } from "../scaffold/from-template.js";
+import { SHARED_VIEW_SCRIPT, templateViewSources } from "../scaffold/from-template.js";
 import type { GraviewTemplate } from "../document/graview-template.js";
 import { instantiateTemplate } from "../document/instantiate-template.js";
 import { ADDRESS_PART, addressPart, formatAppAddress } from "../app-address.js";
@@ -175,6 +175,13 @@ export async function create(argv: readonly string[], io: CreateIo = defaultIo):
   /* The views a template comes with: their code is found beside it, `views/<template id>/<name>.js`, or left out and said so. */
   const templateViews = template && templateFlag ? await readTemplateViews(templateFlag, template) : {};
   const viewsLeft = template ? templateViewSources(template).filter((source) => templateViews[source.name] === undefined) : [];
+  /* Its views run a shared script that is not beside it: each would fail on what it calls, so nothing is written. */
+  if (template?.sharedViewScript && templateViews[SHARED_VIEW_SCRIPT] === undefined) {
+    io.stderr(`graview create: ${template.title}'s views run a script they share, views/${template.id}/${SHARED_VIEW_SCRIPT}.js, which was not found beside ${templateFlag}: without it every view of the app fails on what it calls.\n`);
+    return 2;
+  }
+  /* The views it came with, by name: the script they share is not one. */
+  const viewsCame = Object.keys(templateViews).filter((name) => name !== SHARED_VIEW_SCRIPT);
 
   const { version } = ownManifest();
   const pmFlag = flag(argv, "--pm");
@@ -383,7 +390,7 @@ export async function create(argv: readonly string[], io: CreateIo = defaultIo):
           (template.questions.length > 0
             ? `(answer its questions with \`${run} apply-template ${pm === "pnpm" ? "" : "-- "}--answers '{"${template.questions[0]!.id}": …}'\`).\n`
             : `(it asks nothing; \`${run} apply-template ${pm === "pnpm" ? "" : "-- "}--examples\` brings its example records too).\n`) +
-          (Object.keys(templateViews).length > 0 ? `It comes with ${Object.keys(templateViews).length === 1 ? "a view" : `${Object.keys(templateViews).length} views`}, in views/: ${Object.keys(templateViews).join(", ")}.\n` : "") +
+          (viewsCame.length > 0 ? `It comes with ${viewsCame.length === 1 ? "a view" : `${viewsCame.length} views`}, in views/: ${viewsCame.join(", ")}${templateViews[SHARED_VIEW_SCRIPT] !== undefined ? `, and the script they share, views/${SHARED_VIEW_SCRIPT}.js, which each runs first` : ""}.\n` : "") +
           (starter ? `It is a starter, trim on purpose: \`npx graview add-on --list\` says what it takes when you need it, one command each.\n` : "") +
           (viewsLeft.length > 0 ? `${viewsLeft.length === 1 ? "A view it names was" : `${viewsLeft.length} views it names were`} not found beside it and ${viewsLeft.length === 1 ? "is" : "are"} left out: ${viewsLeft.map((left) => `${left.name} (${left.path})`).join(", ")}.\n` : "") +
           "\n"

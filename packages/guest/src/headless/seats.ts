@@ -130,7 +130,8 @@ export async function runWorkerViewForEachSeat<S extends AnySchema>(options: Run
   for (const { name, principal } of seats) {
     const unseen = unseenOf(store, principal, kinds);
     const fields = Object.fromEntries(Object.entries(unseen?.fields ?? {}).flatMap(([kind, hidden]) => {
-      const read = hidden.filter((field) => names(source, field));
+      /* What the app's shared script reads counts too: the view runs it. */
+      const read = hidden.filter((field) => names(options.shared === undefined ? source : `${options.shared}\n${source}`, field));
       return read.length > 0 ? [[kind, read]] : [];
     }));
     const reads = { kinds: unseen?.kinds ?? [], fields };

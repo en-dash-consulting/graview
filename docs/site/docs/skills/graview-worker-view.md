@@ -30,7 +30,7 @@ Every view comes with a manifest the host enforces:
 - `acts` lists the acts it may ask for, by name. An entry with `as` and `constants` is another name for the same act with arguments the view cannot change.
 - A view of one record (`cardinality: "one"`) is drawn above the kind's page blocks and the record's own fields, which stay editable. `replaces: "page"` draws it alone, and the page blocks never (`graview-view-specs`). On a view of many, it is its kind's list page (`/<plural>`).
 - `gestures: true` hears wheels, drags, pinches (below). `bleed: true` takes a phone's edges, `"full"` a desk's; `create: false` drops a place's add forms.
-- `pictures: true` hands each picture on a record with an address the host made from its bytes, never its path, lets the view place a record's video and open the host's full-screen viewer (`graview-view-drawing`). They share 12 MB: name the kinds it draws, `["circuit"]`, or fields, `{ circuit: "photo" }`; `thumb`, narrower than `width`, a second size.
+- `pictures: true` hands each picture on a record at an address the host made from its bytes, never its path, and lets the view place a record's video: how many, which and what size are `graview-view-drawing`'s.
 
 A manifest that names a kind, an edge or an act the app does not declare is refused before the view starts.
 
@@ -53,17 +53,13 @@ graview.navigate({ place: "features", where: { stage: "building" }, section: "Sh
 
 ### Links and buttons, by default
 
-To go somewhere, `<a data-record>` or `<a data-place>`; to do something, a `<button>` (`data-act` to run an act). Style either freely: the host resets both to the words around them, and your class wins. A `<div>` or `<span>` with only `graview.on("click")` is reached by no keyboard and named nothing; with `role="button"` (checkbox, switch, tab, `aria-pressed`, `aria-expanded`) the host gives it the keyboard and hears Enter or Space as a click. The keyboard shows the host's ring: restyle it with `--graview-focus-color` (a hex or a name), never `outline: none`. `class="graview-sr"` is words for a screen reader alone; an `<svg>` with no role, `aria-label` or `<title>` is hidden from one.
+To go somewhere, `<a data-record="offer:7">`, `<a data-place="the-packages">` or a card with `data-record`, where the viewer may see (an `<a href>` only to an address a record was handed; `graview-view-links`); to do something, a `<button>` (`data-act` to run an act). Style either freely: the host resets both to the words around them, and your class wins. A `<div>` or `<span>` with only `graview.on("click")` is reached by no keyboard and named nothing; with `role="button"` (checkbox, switch, tab, `aria-pressed`, `aria-expanded`) the host gives it the keyboard and hears Enter or Space as a click. The keyboard shows the host's ring: restyle it with `--graview-focus-color` (a hex or a name), never `outline: none`. `class="graview-sr"` is words for a screen reader alone; an `<svg>` with no role, `aria-label` or `<title>` is hidden from one.
 
 ### Gestures
 
-With `gestures: true`, `graview.on("wheel" | "drag" | "pinch", selector, fn)` hears them over what the selector matches, at most once a frame with the deltas summed. Each carries `x`, `y` from the matched element's top left and its `width`, `height`; a `wheel` adds `deltaX`, `deltaY`, `deltaMode`, `ctrlKey`, `metaKey`, a `drag` `phase`, `pointerId`, `button`, `pressure`, `dx`, `dy`, a `pinch` (a trackpad's Control-wheel too) `phase`, `scale`, `rotation`. The page scrolls everywhere else; say `touch-action: none` on what drags. Unflagged, the check says so.
+With `gestures: true`, `graview.on("wheel" | "drag" | "pinch", selector, fn)` hears them over what the selector matches, at most once a frame with the deltas summed. Each carries `x`, `y` in the matched element and its `width`, `height`; a `wheel` its `deltaX`, `deltaY` and keys, a `drag` `phase`, `dx`, `dy`, `pointerId`, a `pinch` (a trackpad's Control-wheel too) `phase`, `scale`, `rotation`. The page scrolls everywhere else; say `touch-action: none` on what drags. Unflagged, the check says so.
 
 HTML, SVG and stylesheets, drawn with the app's `--graview-*` tokens so light and dark follow the app's toggle; nothing that loads or escapes. What the host keeps, the tokens, images, a lent face and a `data:` `@font-face` are `graview-view-drawing`. What the host leaves out it lists in `refused`. `summary::marker` and `::-webkit-details-marker` style a disclosure's triangle.
-
-### Links
-
-`<a data-record="offer:7">`, `<a data-place="the-packages">` and a whole card or row with `data-record` go where the viewer may see, on a click, a tap and Enter. An `<a href>` goes out only to an address a record was handed. Cards, links out and going narrowed are `graview-view-links`.
 
 ### Writes
 
@@ -73,9 +69,13 @@ An act must be in the manifest. Where every member sees every record, `graview.a
 
 256 kB of source, 120 messages a second, 1 000 ms a push, 100 ms a second of drawing (4x on a slow device). Past any, the view stops and its records' plain face is drawn, with why. Past 25 000 nodes what fits is drawn, with a "too large" notice. A `graview.part` (a `<div data-part>`; `{ as: "li" }`) that throws or takes a quarter of the push is a note instead, the rest drawn, why in the console; a slow one rests three pushes, then runs. Name each part apart; a loop's same-named rows go by order. Draw summaries; never spin.
 
+### Shared code
+
+What several views work out alike goes once in the app's shared script, `views/_shared.js` (`shared: { source }` beside `worker`), run first in each view's worker, same `graview`. Read declared values first: computed ones are on the record, a repeating date's days (skips out) `graview.occurrences(node, field)`. See `examples/shared.js`.
+
 ### Worked examples
 
-`examples/offers-list.js` is a list lens: rows linking to records, a note typed in. `examples/front-page.js` is a home: a headline, a figure, an SVG ring, cards. `examples/a-record.js` is a view of one record: its draft read off `props.node`, "Edit draft" prefilled. `examples/a-map-that-pans-and-zooms.js` is an SVG map a wheel and a pinch zoom at the pointer, and a drag pans.
+`examples/offers-list.js` is a list lens: rows linking to records, a note typed in. `examples/front-page.js` is a home: a headline, a figure, an SVG ring, cards. `examples/a-record.js` is a view of one record: its draft read off `props.node`, "Edit draft" prefilled. `examples/a-map-that-pans-and-zooms.js` is an SVG map that zooms at the pointer and pans.
 
 ### Registering it
 
@@ -85,12 +85,12 @@ views: (schema, registry) => registerWorkerView(registry, { manifest, worker: { 
 pages.surface("home", workerHome({ manifest: front, worker: { source: frontSource } }));
 ```
 
-A view with `attach: "home"` given to `registerWorkerView` is the home's own view: the routed home's body, the page the app opens on — full width under the bar on a desk too — and the app's declared home is drawn if it fails. A host with many views hands each one's code as a function (`worker: () => fetch(url).then((r) => r.text()).then((source) => ({ source }))`): the manifest registers the place, and the code is fetched only when the view is first drawn.
+A view with `attach: "home"` given to `registerWorkerView` is the home's own view: the routed home's body, the page the app opens on — full width under the bar on a desk too — and the app's declared home is drawn if it fails. A host with many views hands each one's code as a function (`worker: () => fetch(url).then(…)`, answering `{ source }`): the manifest registers the place, and the code is fetched when first drawn.
 
 ### Then find out whether it worked
 
 1. `graview check` the app the view names. `checkManifest(manifest, store)` and `checkViewSource(source)` from `@graview/guest/host/views` must both say nothing.
-2. Run it headless, with no network, as each seat, over a seed: `graview view check view.js --app <app> --manifest manifest.json --seed <seed.json> --seats` (or `--roles <role>`, one). It says what it drew, or why it will not do: `error` (what it threw), `nodes`, `flood`, `slow`, `act` (an act its manifest does not name), `manifest` or `source`. A view of one record runs over the first of its kind the seat sees, or `--record <id>`. It presses each control (`graview-view-forms`). So does `runWorkerViewForEachSeat` (`guest/headless`).
+2. Run it headless, with no network, as each seat, over a seed: `graview view check view.js --app <app> --manifest manifest.json --seed <seed.json> --seats` (`--roles <role>`, one; `--shared views/_shared.js`). It says what it drew, or why it will not do: `error` (what it threw), `nodes`, `flood`, `slow`, `act` (an act its manifest does not name), `manifest` or `source`. A view of one record runs over the first of its kind the seat sees, or `--record <id>`. It presses each control (`graview-view-forms`). So does `runWorkerViewForEachSeat` (`guest/headless`).
 3. Open the place as that member, as a page and on the Map. Is anything shown that they should not see? Does the region carry no `data-worker-view-failed`? `start` there means it never ran: the note under the plain face names what the page's Content-Security-Policy lacks (`worker-src blob:`).
 4. Toggle to dark: does it restyle?
 5. Follow each link, and tap each card on a phone, as `graview-view-links` says. A view that writes is pressed as `graview-view-forms` says.

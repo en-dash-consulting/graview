@@ -45,11 +45,18 @@ export function templateJson(template: GraviewTemplate): string {
   return `${JSON.stringify(template, null, 2)}\n`;
 }
 
-/** Where a template keeps a view's code beside it: `views/<template id>/<name>.html` for a frame view, `.js` for a curated one. */
+/** The name an app's shared view script is kept under beside its views (`views/_shared.js`): no view's name starts with `_`, so none can take it. */
+export const SHARED_VIEW_SCRIPT = "_shared";
+
+/**
+ * Where a template keeps a view's code beside it: `views/<template id>/<name>.html` for a frame view, `.js` for a curated one —
+ * and, where it says `sharedViewScript`, the script its worker views share, `views/<template id>/_shared.js`.
+ */
 export function templateViewSources(template: GraviewTemplate): readonly { readonly name: string; readonly path: string }[] {
   return [
     ...(template.frameViews ?? []).map((view) => ({ name: view.name, path: `views/${template.id}/${view.name}.html` })),
     ...(template.views ?? []).map((view) => ({ name: view.name, path: `views/${template.id}/${view.name}.js` })),
+    ...(template.sharedViewScript ? [{ name: SHARED_VIEW_SCRIPT, path: `views/${template.id}/${SHARED_VIEW_SCRIPT}.js` }] : []),
   ];
 }
 
@@ -71,6 +78,9 @@ export function templateViewFiles(template: GraviewTemplate, code: Readonly<Reco
     if (source === undefined) continue;
     files.push({ path: `views/${view.name}.js`, contents: source }, { path: `views/${view.name}.manifest.json`, contents: `${JSON.stringify(view, null, 2)}\n` });
   }
+  /* The script its worker views share, where it has one: views/_shared.js, which every view runs first. */
+  const shared = template.sharedViewScript ? code[SHARED_VIEW_SCRIPT] : undefined;
+  if (shared !== undefined) files.push({ path: `views/${SHARED_VIEW_SCRIPT}.js`, contents: shared });
   return files;
 }
 

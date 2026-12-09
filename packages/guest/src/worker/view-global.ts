@@ -151,6 +151,13 @@ export interface GraviewView {
   /** The record's cited fields that hold a value with nothing cited, as the host judged them; `[]` for none. */
   uncited(node: GuestNode | undefined): readonly string[];
   /**
+   * THE DAYS A RECORD'S DATE FALLS ON (HQ feature:f-views-share-derived-logic):
+   * where it repeats, each occurrence the host worked out (`props.occurrences`)
+   * from a month before today to three months after, skips left out; where
+   * it does not, the date itself; `[]` for no date.
+   */
+  occurrences(node: GuestNode | undefined, field: string): readonly string[];
+  /**
    * WHAT THE VIEW KEEPS FOR WHOEVER IS LOOKING AT IT: strings of at most
    * 4 KB, by key, its own and no other view's, never the graph's. `props.mine`
    * holds them at draw time; a `set` the host would not keep rejects with
@@ -683,6 +690,13 @@ export function createViewRuntime(io: ViewIo): ViewRuntime {
     },
     uncited(node: GuestNode | undefined) {
       return node ? (current?.uncited?.[node.id] ?? []) : [];
+    },
+    occurrences(node: GuestNode | undefined, field: string) {
+      if (!node) return [];
+      const worked = current?.occurrences?.[node.id]?.[field];
+      if (worked) return worked;
+      const own = node[field];
+      return typeof own === "string" && /^\d{4}-\d{2}-\d{2}/.test(own) ? [own] : [];
     },
     get refused() {
       return refusedLast;
