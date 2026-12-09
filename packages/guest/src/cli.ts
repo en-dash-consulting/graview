@@ -28,6 +28,7 @@ export const VIEW_USAGE = `  graview view check <view.js> --app <app> --manifest
                      [--width <px>] [--press <selector> [--type name=value]…]
                      [--audit [--browser]] [--no-presses] [--json]
                      [--seats [owner,<role>,visitor]] [--standing]
+                     [--kept <kept.js> [--kept-manifest <manifest.json>]]
       run a worker view once, headless, with no network, seated as one
       member (the system, unless --as or --roles say who), and say what it
       drew, or why it will not do; a view of one record is run over the
@@ -55,7 +56,10 @@ export const VIEW_USAGE = `  graview view check <view.js> --app <app> --manifest
       app's owner — never for one of the seats; a check is of a view
       proposed, and refuses one that reads a relation whose far kind its
       manifest lacks: --standing judges a view already kept, which says it
-      among its problems instead
+      among its problems instead; --kept judges a revision of a kept view on
+      the controls it adds or changes: a control that fails the same way in
+      the kept version (its source, and its manifest where it differs) is
+      said as KEPT, among the problems, and fails nothing
 `;
 
 function flag(argv: readonly string[], name: string): string | undefined {
@@ -97,6 +101,10 @@ export async function view(argv: readonly string[]): Promise<number> {
   const pressAt = flag(argv, "--press");
   const typed = Object.fromEntries(argv.flatMap((one, at) => (one === "--type" && argv[at + 1]?.includes("=") ? [[argv[at + 1]!.slice(0, argv[at + 1]!.indexOf("=")), argv[at + 1]!.slice(argv[at + 1]!.indexOf("=") + 1)]] : [])));
   const manifest = readJson(manifestAt) as WorkerViewManifest;
+  /* The version kept before this one (HQ f-view-select-prefill): what failed there already is said, not failed. */
+  const keptAt = flag(argv, "--kept");
+  const keptManifestAt = flag(argv, "--kept-manifest");
+  const kept = keptAt ? { kept: { source: readFileSync(resolve(process.cwd(), keptAt), "utf8"), ...(keptManifestAt ? { manifest: readJson(keptManifestAt) as WorkerViewManifest } : {}) } } : {};
   /* As each seat (Roadmap f-view-check-draws-for-each-seat): the policy's, or the ones named. */
   if (argv.includes("--seats")) {
     const { runWorkerViewForEachSeat, seatsOfPolicy } = await import("./headless/seats.js");
@@ -121,6 +129,7 @@ export async function view(argv: readonly string[]): Promise<number> {
       ...(app.brand?.views ? { brand: { views: app.brand.views } } : {}),
       ...(width ? { width: Number(width) } : {}),
       ...(argv.includes("--no-presses") ? {} : { presses: (await import("./headless/presses.js")).checkPresses }),
+      ...kept,
     });
     if (argv.includes("--json")) process.stdout.write(`${JSON.stringify({ ok: checked.ok, seats: checked.seats.map(({ result: _result, ...seat }) => seat) }, null, 2)}\n`);
     else process.stdout.write(checked.text);
@@ -164,6 +173,7 @@ export async function view(argv: readonly string[]): Promise<number> {
     ...(inBrowser ? { drawing: true } : {}),
     /* Every control, pressed (Roadmap f-views-work-end-to-end): a view whose Save does nothing is not one to keep. */
     ...(argv.includes("--no-presses") ? {} : { presses: (await import("./headless/presses.js")).checkPresses }),
+    ...kept,
   });
   let audit = result.ok ? result.audit : undefined;
   if (inBrowser && result.ok && result.drawing) {

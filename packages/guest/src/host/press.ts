@@ -1,6 +1,8 @@
-import type { AnySchema, Principal, Store } from "@graview/core";
+import { choiceWords, isFrameworkKind, type AnySchema, type Principal, type Store } from "@graview/core";
 import type { ManifestAct, WorkerViewManifest } from "./manifest.js";
+import { refKindsOf } from "./marks.js";
 import { clicksItself, focusable, isKeyControl, isPress, takesRole } from "./pressable.js";
+import { plainNode } from "./session.js";
 import { declaredValues, entryFor, refuse, type Judged, type Prefilled, type Press, type PressedField } from "./writes.js";
 
 /*
@@ -115,7 +117,20 @@ export function createPressReader(trusted: (event: Event) => boolean = (event) =
           continue;
         }
         if (field.localName === "select") {
-          fields.push({ name: field.name, value: field.value, typed: mine, empty: field.value === "" && !mine, chosen: true });
+          /*
+           * A select the host filled from the record (a relation's records, an
+           * enum's choices) goes as picked, unchanged or not, only back where
+           * it came from — and only while every option it holds is one the host
+           * made, or a blank: one the view drew into it since makes it the view's.
+           */
+          const select = field as unknown as HTMLSelectElement;
+          const from = mine ? origins.get(field) : undefined;
+          const hosts = !from || [...select.options].every((option) => HOST_OPTIONS.has(option) || option.value === "");
+          if (from && !hosts) {
+            fields.push({ name: field.name, value: field.value, typed: false, empty: false, chosen: true });
+            continue;
+          }
+          fields.push({ name: field.name, value: field.value, typed: mine, empty: field.value === "" && !mine, chosen: true, ...(from ? { from } : {}) });
           continue;
         }
         if (field.type === "checkbox") {
@@ -290,6 +305,9 @@ export function createSaver(options: SaverOptions): Saver {
   };
 }
 
+/** The options the host made in a select it filled: a press goes as the person's only while every option is one of these, or a blank the view drew before. */
+const HOST_OPTIONS = new WeakSet<Element>();
+
 /** A text field the host may fill: a textarea, or an input that holds words or a number. */
 const FILLABLE = new Set(["text", "search", "email", "url", "tel", "number"]);
 
@@ -307,7 +325,51 @@ export function fillPrefills(
   reader: PressReader,
   done: WeakSet<Element>,
   valueOf: (asked: { readonly record: string; readonly field: string; readonly acts: readonly string[] }) => string | undefined,
+  selectOf?: (asked: { readonly record: string; readonly field: string; readonly arg: string; readonly acts: readonly string[] }) => SelectFill | undefined,
 ): void {
+  /* The record a field is bound to, and the acts beside it: `data-record` on it or around it, else the one record every act in its fieldset is bound to. */
+  const boundOf = (field: Element) => {
+    const scope = field.closest("fieldset, [role='group']") ?? root;
+    const acts = [...scope.querySelectorAll("[data-act]")];
+    const around = field.closest("[data-record]");
+    const records = new Set(acts.map((act) => act.closest("[data-record]")?.getAttribute("data-record")).filter((id): id is string => typeof id === "string"));
+    const record = around && root.contains(around) ? around.getAttribute("data-record") : records.size === 1 ? [...records][0] : undefined;
+    return record ? { record, acts: acts.map((act) => act.getAttribute("data-act") ?? "") } : undefined;
+  };
+  if (selectOf) for (const one of root.querySelectorAll("select[data-prefill]")) {
+    const select = one as HTMLSelectElement;
+    if (done.has(select) || select.multiple) continue;
+    const asked = select.getAttribute("data-prefill") ?? "";
+    const arg = select.getAttribute("name") ?? "";
+    if (asked === "" || arg === "") continue;
+    /* Options the view drew itself make it the view's select, as ever: only an empty one, or one whose options are all blank placeholders, is the host's to fill. */
+    const drawn = [...select.querySelectorAll("option")];
+    if (drawn.some((option) => option.value !== "")) {
+      done.add(select);
+      continue;
+    }
+    const bound = boundOf(select);
+    if (!bound) continue;
+    const fill = selectOf({ record: bound.record, field: asked, arg, acts: bound.acts });
+    if (!fill) continue;
+    done.add(select);
+    const doc = select.ownerDocument;
+    /* Nothing linked or chosen yet: a blank first, so the first record is never picked for the person. */
+    /* The host's select, drawn as the browser draws one, each option as the host wrote it. */
+    select.style.setProperty("appearance", "auto", "important");
+    const made = (value: string, label: string) => {
+      const option = doc.createElement("option");
+      option.value = value;
+      option.textContent = label;
+      option.style.setProperty("all", "revert", "important");
+      HOST_OPTIONS.add(option);
+      select.append(option);
+    };
+    if (fill.value === "" && drawn.length === 0) made("", "");
+    for (const choice of fill.options) made(choice.value, choice.label);
+    select.value = fill.value;
+    reader.prefilled(select, { record: bound.record, field: asked, value: fill.value, options: fill.options.map((choice) => choice.value), ...(fill.relation ? { relation: true as const } : {}) });
+  }
   for (const one of root.querySelectorAll("input[data-prefill], textarea[data-prefill]")) {
     const field = one as HTMLInputElement;
     if (done.has(field)) continue;
@@ -319,13 +381,10 @@ export function fillPrefills(
       done.add(field);
       continue;
     }
-    const scope = field.closest("fieldset, [role='group']") ?? root;
-    const acts = [...scope.querySelectorAll("[data-act]")];
-    const around = field.closest("[data-record]");
-    const records = new Set(acts.map((act) => act.closest("[data-record]")?.getAttribute("data-record")).filter((id): id is string => typeof id === "string"));
-    const record = around && root.contains(around) ? around.getAttribute("data-record") : records.size === 1 ? [...records][0] : undefined;
-    if (!record) continue;
-    const value = valueOf({ record, field: asked, acts: acts.map((act) => act.getAttribute("data-act") ?? "") });
+    const bound = boundOf(field);
+    if (!bound) continue;
+    const { record } = bound;
+    const value = valueOf({ record, field: asked, acts: bound.acts });
     if (value === undefined) continue;
     field.value = value;
     done.add(field);
@@ -375,7 +434,25 @@ export function judgePress<S extends AnySchema>(store: Store<S>, manifest: Worke
       if (field.typed && field.from && accepts(arg, null)) args[field.name] = null;
       continue;
     }
-    if (field.typed && field.chosen) {
+    if (field.typed && field.chosen && field.from?.options) {
+      /*
+       * A SELECT THE HOST FILLED (HQ f-view-select-prefill): the records the
+       * act may link, or the field's choices, the record's own selected. It
+       * goes as picked, unchanged or not, but only one of what the host
+       * offered, and only back to the record it was filled from by an act
+       * that writes it there: the relation it links, or the field it sets.
+       */
+      const from = field.from;
+      const back = press.record === from.record && (from.relation ? linksBack(store, entry, from.record, from.field, field.name) : field.name === from.field && writesBack(store, entry, from.record, from.field));
+      if (!back) return refuse("untyped", `“${field.name}” was filled in from a record for an act that writes it back there, not for this one, so it was not sent.`);
+      if (field.value === "") continue;
+      if (!from.options!.includes(String(field.value))) return refuse("untyped", `“${field.name}” holds a value the host did not offer, so it was not sent.`);
+      /* Untouched since it was filled: what the record holds now, never the copy it was filled with, which another seat may have changed since. */
+      /* What it holds now goes only where it is among what the host offered: a link since made to a record the view was not shown is not sent. */
+      const now = String(field.value) === from.value ? heldNow(store, from) : field.value;
+      if (now === undefined || !from.options!.includes(String(now))) continue;
+      args[field.name] = declaredValues(arg)?.find((one) => String(one) === String(now)) ?? now;
+    } else if (field.typed && field.chosen) {
       /* The viewer picked it; the view wrote it. It goes only as one of the app's own values, or a record the view was shown. */
       const value = declaredValues(shape[field.name])?.find((one) => String(one) === String(field.value));
       if (value !== undefined) args[field.name] = value;
@@ -387,14 +464,30 @@ export function judgePress<S extends AnySchema>(store: Store<S>, manifest: Worke
     else if (field.typed && field.from && String(field.value) === field.from.value)
       /* Filled and untouched since: the record's value as it is now, never the copy it was filled with, which another seat may have changed since. */
       args[field.name] = (store.graph.getNode(field.from.record) as Record<string, unknown> | undefined)?.[field.name] ?? field.value;
-    else if (field.typed) args[field.name] = field.value;
+    else if (field.typed) args[field.name] = asNumber(arg, field.value);
     else if (!field.empty) {
       /* A default the view wrote (value="0"): sent where it can carry nothing the view read (`viewDefault`). */
-      if (viewDefault(store, arg, field.value, press.record !== undefined && writesBack(store, entry, press.record, field.name) ? press.record : undefined, field.name)) args[field.name] = field.value;
+      const value = asNumber(arg, field.value);
+      if (viewDefault(store, arg, value, press.record !== undefined && writesBack(store, entry, press.record, field.name) ? press.record : undefined, field.name)) args[field.name] = value;
+      else if (field.chosen) return refuse("untyped", `“${field.name}” was filled in by the view, not typed by you, so it was not sent: a select the host fills from the record says data-prefill with the field or relation it shows, and draws no options.`);
       else return refuse("untyped", `“${field.name}” was filled in by the view, not typed by you, so it was not sent.`);
     }
   }
   return { ok: true, name: entry.act, args };
+}
+
+/**
+ * A NUMBER TYPED AS WORDS (HQ f-view-select-prefill): a number argument
+ * typed into `<input inputmode="numeric">`, or any field that is no
+ * `type="number"`, reaches the host as text, and the act refused "3" where
+ * it takes 3. Words the argument does not take, that say a finite number it
+ * does, go as that number. Anything else goes as it was typed, for the act
+ * to judge.
+ */
+export function asNumber(schema: unknown, value: string | number | boolean): string | number | boolean {
+  if (typeof value !== "string" || value.trim() === "" || accepts(schema, value)) return value;
+  const number = Number(value.trim());
+  return Number.isFinite(number) && accepts(schema, number) ? number : value;
 }
 
 /** Whether an argument's own schema takes this value. */
@@ -516,4 +609,128 @@ export function prefillOf<S extends AnySchema>(
   if (!writable) return undefined;
   const value = node[asked.field];
   return typeof value === "string" ? value : typeof value === "number" && Number.isFinite(value) ? String(value) : undefined;
+}
+
+/*
+ * A SELECT THE HOST FILLS FROM THE RECORD (HQ f-view-select-prefill).
+ *
+ * A view that showed a run's driver as "current value, change it here" drew
+ * `<select name="to">` of the adults with the driver selected, and a press
+ * of Reassign beside it was refused: the options and the `selected` were
+ * the view's, so the pick was the view's, not the person's. It still is.
+ * So the HOST draws the options. A view marks an empty select with what it
+ * shows, inside an act's fieldset:
+ *
+ *   <fieldset data-record="run:tue">
+ *     <select name="to" data-prefill="driver"></select>
+ *     <button data-act="reassign-run">Reassign</button>
+ *   </fieldset>
+ *
+ *   · A RELATION of the record's kind (`data-prefill="driver"`): an act
+ *     beside it is done to the record, links that relation (`connects`),
+ *     and takes the select's `name` as the record at its far end. The host
+ *     fills it with every record of the kinds that argument takes that the
+ *     view was shown (so its manifest reads that kind), by label, and
+ *     selects the record's own link. A relation of one only.
+ *   · A CHOICE field of the record (`data-prefill="status" name="status"`):
+ *     an act beside it writes that field back (`writesBack`, as for a text
+ *     field). The host fills it with the field's choices, in the words every
+ *     face says them, and selects the value it holds.
+ *
+ * Either way the viewer may run the act on the record, the select holds no
+ * option with a value the view drew (a blank placeholder may stay first),
+ * and a record with nothing linked or chosen shows a blank, never the first
+ * record picked for the person. A press sends what the select shows,
+ * unchanged or picked, as the person's: only a value the host offered, and
+ * only to an act that writes it back to that record (`judgePress`). A view
+ * that sets the select's value makes it the view's, as ever.
+ */
+
+/** What the host fills a select with: the options, each a value and the words it is said in, and the value selected ("" for none). */
+export interface SelectFill {
+  readonly options: readonly { readonly value: string; readonly label: string }[];
+  readonly value: string;
+  /** Filled from a relation: the argument takes the record at its far end. */
+  readonly relation?: true;
+}
+
+/** Whether an act, as the manifest names it, links this relation of this record to the record its argument `arg` names: done to it, connecting the relation (one link of it), `arg` a record of the kinds the relation reaches, and writing no other record's fields. */
+export function linksBack<S extends AnySchema>(store: Store<S>, entry: ManifestAct, record: string, relation: string, arg: string): boolean {
+  const mutation = store.allMutations().find((one) => one.name === entry.act);
+  const subject = mutation?.subject;
+  if (!mutation || !subject || (entry.record ?? subject.arg) !== subject.arg || arg === subject.arg || Object.hasOwn(entry.constants ?? {}, arg)) return false;
+  if (!(mutation.connects ?? []).includes(relation) || Object.keys(mutation.writesOther ?? {}).length > 0) return false;
+  const takes = refKindsOf(((mutation.input as { shape?: Record<string, unknown> } | undefined)?.shape ?? {})[arg]);
+  if (!takes) return false;
+  const kind = store.graph.getNode(record)?.kind as string | undefined;
+  const definition = kind === undefined ? undefined : store.schema.tryDefinition(kind);
+  if (!definition || (subject.kinds !== "*" && !(subject.kinds as readonly string[]).includes(kind!))) return false;
+  const declared = own((definition.edges ?? {}) as Record<string, { readonly to: readonly string[] | "*"; readonly cardinality?: string }>, relation);
+  /* A relation of one: a select shows one link, and a press of it unchanged must not add a second. */
+  if (!declared || declared.cardinality !== "one") return false;
+  return takes.includes("*") || declared.to === "*" || takes.some((one) => (declared.to as readonly string[]).includes(one));
+}
+
+const own = <T>(table: Readonly<Record<string, T>>, key: string): T | undefined => (Object.hasOwn(table, key) ? table[key] : undefined);
+
+/** What a record holds now where a select was filled from it: its one link of the relation, or the field's value. */
+function heldNow<S extends AnySchema>(store: Store<S>, from: Prefilled): unknown {
+  if (from.relation) return store.graph.out(from.record, from.field)[0]?.id;
+  const value = (store.graph.getNode(from.record) as Record<string, unknown> | undefined)?.[from.field];
+  return value === null ? undefined : value;
+}
+
+/** What the host fills a select marked `data-prefill` with, as the viewer sees it; nothing where no act beside it writes it back to the record for this seat. */
+export function selectPrefillOf<S extends AnySchema>(
+  store: Store<S>,
+  principal: Principal,
+  manifest: WorkerViewManifest,
+  shown: ReadonlySet<string>,
+  asked: { readonly record: string; readonly field: string; readonly arg: string; readonly acts: readonly string[] },
+): SelectFill | undefined {
+  if (!shown.has(asked.record)) return undefined;
+  const seen = store.seenBy(principal).graph;
+  const node = seen.getNode(asked.record) as (Record<string, unknown> & { readonly kind: string }) | undefined;
+  if (!node) return undefined;
+  const runs = (entry: ManifestAct) => {
+    const subject = store.allMutations().find((one) => one.name === entry.act)!.subject!;
+    return store.permits({ name: entry.act, args: { [subject.arg]: asked.record } }, principal).ok;
+  };
+  const argOf = (entry: ManifestAct) => ((store.allMutations().find((one) => one.name === entry.act)?.input as { shape?: Record<string, unknown> } | undefined)?.shape ?? {})[asked.arg];
+  const entries = asked.acts.flatMap((as) => entryFor(manifest, as) ?? []);
+  /* A choice field, written back by an act beside it; else a relation of the record's kind. */
+  const definition = store.schema.tryDefinition(node.kind);
+  if (Object.hasOwn((definition?.fields as { shape?: Record<string, unknown> } | undefined)?.shape ?? {}, asked.field)) {
+    if (asked.arg !== asked.field) return undefined;
+    const entry = entries.find((one) => writesBack(store, one, asked.record, asked.field) && declaredValues(argOf(one))?.length && runs(one));
+    if (!entry) return undefined;
+    const words = choiceWords(store.schema as never, [node.kind])[node.kind]?.[asked.field] ?? {};
+    const options = declaredValues(argOf(entry))!.map((one) => ({ value: String(one), label: words[String(one)] ?? String(one) }));
+    const held = node[asked.field];
+    return { options, value: options.some((one) => one.value === String(held)) ? String(held) : "" };
+  }
+  /* A relation, linked by an act beside it: the records of the kinds its argument takes, as the seat sees them. */
+  const linking = entries.filter((one) => linksBack(store, one, asked.record, asked.field, asked.arg) && runs(one));
+  if (linking.length === 0) return undefined;
+  const declared = (definition?.edges as Record<string, { readonly to: readonly string[] | "*" }> | undefined)?.[asked.field];
+  const kinds = new Set<string>();
+  for (const entry of linking) {
+    const takes = refKindsOf(argOf(entry)) ?? [];
+    const any = takes.includes("*");
+    const to = declared?.to === "*" || declared === undefined ? undefined : declared.to;
+    for (const kind of any ? (to ?? store.schema.kinds) : takes) if ((!to || to.includes(kind)) && !isFrameworkKind(store.schema.tryDefinition(kind))) kinds.add(kind);
+  }
+  /*
+   * Only records the view was shown: what it is handed already, so the
+   * select's value, which a view hears as the person picks, tells it nothing
+   * new. A view that offers a relation reads its far kind.
+   */
+  const options = [...kinds]
+    .flatMap((kind) => seen.nodesOfKind(kind as never))
+    .filter((one) => one.id !== asked.record && shown.has(one.id))
+    .map((one) => ({ value: one.id, label: plainNode(store, one).label ?? one.id }))
+    .sort((a, b) => a.label.localeCompare(b.label, "en-US") || a.value.localeCompare(b.value));
+  if (options.length === 0) return undefined;
+  const linked = seen.out(asked.record, asked.field).map((one) => one.id).find((to) => options.some((one) => one.value === to));
+  return { options, value: linked ?? "", relation: true };
 }

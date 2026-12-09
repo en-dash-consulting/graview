@@ -44,6 +44,7 @@ import { reelFacts } from "../host/theme.js";
 import { judgeTranscript } from "./judge.js";
 import { judgeHeadlessPress, type HeadlessPress } from "./press.js";
 import type { PressCheck, PressCheckContext } from "./presses.js";
+import { againstKept } from "./kept-presses.js";
 import { HEADLESS_ENTRY, HEADLESS_VIEW, type HeadlessFailureReason, type HeadlessInput, type HeadlessTranscript } from "./protocol.js";
 import { HEADLESS_RUNTIME } from "./runtime.generated.js";
 
@@ -55,6 +56,7 @@ export { judgeTranscript, sayRefusal } from "./judge.js";
 export { judgeHeadlessPress } from "./press.js";
 export type { HeadlessPress, HeadlessPressContext } from "./press.js";
 export type { PressCheck, PressCheckContext, PressFinding, PressRun } from "./presses.js";
+export { againstKept } from "./kept-presses.js";
 
 /** What presses every control: `checkPresses` from `@graview/guest/headless/presses`, handed in so a host that never asks carries none of it. */
 export type PressChecker = <S extends AnySchema>(context: PressCheckContext<S>) => Promise<PressCheck>;
@@ -237,6 +239,15 @@ export interface RunWorkerViewHeadlessOptions<S extends AnySchema> {
    * bundle that never presses carries none of it.
    */
   readonly presses?: PressChecker | { readonly check: PressChecker; readonly maxRuns?: number };
+  /**
+   * THE VERSION KEPT BEFORE THIS ONE (HQ f-view-select-prefill): with
+   * `presses`, a revision of a kept view is judged on the controls it adds
+   * or changes. The kept version is run the same way — same store, seat and
+   * record, judged as standing — and a control that fails there the same way
+   * is `standing` (`PressCheck.standing`), said among the problems and never
+   * failing the check. Its manifest, where it differs, beside its source.
+   */
+  readonly kept?: { readonly source: string; readonly manifest?: WorkerViewManifest };
 }
 
 /** What a headless run drew: its tree, with the host's marks, and the elements in it the view hears a click on. */
@@ -531,10 +542,18 @@ export async function runWorkerViewHeadless<S extends AnySchema>(options: RunWor
       },
     });
   }
+  /* A revision of a kept view (HQ f-view-select-prefill): what failed in the kept version already is said, not refused. */
+  const keptUnrun: { at: string; says: string }[] = [];
+  if (presses && options.kept) {
+    const { kept: _kept, press: _press, audit: _audit, drawing: _drawing, ...same } = options;
+    const before = await runWorkerViewHeadless({ ...same, standing: true, source: options.kept.source, manifest: options.kept.manifest ?? manifest });
+    if (before.ok && before.presses) presses = againstKept(presses, before.presses);
+    else keptUnrun.push({ at: "kept", says: `The kept version did not run (${before.ok ? "no presses" : `${before.reason}: ${before.detail.slice(0, 200)}`}), so every control is judged as new.` });
+  }
   const title = manifest.title ?? manifest.name;
   /* A day the source pins — `TODAY = "2026-11-01"`, "Tomorrow · Mon 2 Nov" — said against the app's today, so a view frozen on the day it was written is caught (Roadmap f-views-know-today). */
   const pinned = props.today ? datesPinned(source, { today: props.today, title: manifest.attach === "home" ? "Home" : title, ...(props.locale ? { locale: props.locale } : {}) }) : [];
-  const problems = [...edgesReadWithoutTheirKindsProblems(store, manifest).map(({ says, key }) => ({ at: "reads", says, key })), ...handed.left.map((says) => ({ at: "pictures", says })), ...judged.problems, ...narrowing, ...gestureProblems(manifest, transcript), ...pressProblems, ...(presses?.problems ?? []).map((one) => ({ at: `press ${one.control}`, says: one.says })), ...pinned.map(({ at, says }) => ({ at, says }))];
+  const problems = [...edgesReadWithoutTheirKindsProblems(store, manifest).map(({ says, key }) => ({ at: "reads", says, key })), ...handed.left.map((says) => ({ at: "pictures", says })), ...judged.problems, ...narrowing, ...gestureProblems(manifest, transcript), ...pressProblems, ...(presses?.problems ?? []).map((one) => ({ at: `press ${one.control}`, says: one.says })), ...(presses?.standing ?? []).map((one) => ({ at: `press ${one.control}`, says: `${one.says} It failed the same way in the kept version.` })), ...pinned.map(({ at, says }) => ({ at, says })), ...keptUnrun];
   const slug = manifest.title ? slugOf(manifest.title) : manifest.name;
   const kind = manifest.attach === "home" ? null : manifest.attach;
   const description: Omit<PlaceDescription, "text"> = {

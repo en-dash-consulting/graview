@@ -1086,7 +1086,7 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
     element.setAttribute("aria-haspopup", "dialog");
     wantMedia(false);
   };
-  void Promise.all([openDrawChunk(), pressChunk()]).then(([{ createOpenDrawing, createPartFallbacks, handedLinks, judgeLink, linkRefusedWords }, { createPressReader, createSaver, fillPrefills, judgePress, markPresses, prefillOf, quietPictures }]) => {
+  void Promise.all([openDrawChunk(), pressChunk()]).then(([{ createOpenDrawing, createPartFallbacks, handedLinks, judgeLink, linkRefusedWords }, { createPressReader, createSaver, fillPrefills, judgePress, markPresses, prefillOf, quietPictures, selectPrefillOf }]) => {
     if (failed) return;
     const reader = createPressReader();
     /* Whether the view hears `acted` on this control, or on something around it: then what became of it is the view's to say. */
@@ -1144,7 +1144,7 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
       links.refresh(shadow);
       markPresses(shadow);
       quietPictures(shadow);
-      fillPrefills(shadow, reader, prefilled, (asked) => prefillOf(options.store, options.principal, manifest, shown, asked));
+      fillPrefills(shadow, reader, prefilled, (asked) => prefillOf(options.store, options.principal, manifest, shown, asked), (asked) => selectPrefillOf(options.store, options.principal, manifest, shown, asked));
       if (media) media.refresh(shadow);
       else if (mediaMissed) wantMedia(false);
       drops?.refresh();
