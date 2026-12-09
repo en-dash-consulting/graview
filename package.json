@@ -19,7 +19,7 @@
     "changeset": "changeset",
     "pack:inspect": "node scripts/inspect-pack.mjs",
     "smoke": "node scripts/smoke-install.mjs",
-    "skills": "node packages/graview/dist/cli.js skills install . && node scripts/plugin-devkit.mjs",
+    "skills": "node packages/graview/dist/cli.js skills install . && node scripts/plugin-devkit.mjs && node scripts/skill-room.mjs",
     "dev:todo": "pnpm --filter @graview/todo dev",
     "engines": "node scripts/verify-engines.mjs",
     "menu": "node scripts/verify-menu.mjs",
