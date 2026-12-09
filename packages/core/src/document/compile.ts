@@ -12,6 +12,7 @@ import { analyzeExpr } from "./expr/analyze.js";
 import { GRAPH_FACTS, type KindShape } from "./expr/evaluate.js";
 import { ExprSyntaxError, parseExpr, type Expr } from "./expr/parse.js";
 import { error, hasErrors, warning, type Finding } from "./findings.js";
+import { sightConditionProblems } from "./sight-conditions.js";
 import { namedByName } from "./named.js";
 import { own, plainData } from "../own.js";
 import {
@@ -562,6 +563,8 @@ function validate(document: GraviewDocument): Finding[] {
     (policy.sees ?? []).forEach((sight, i) => {
       for (const k of sight.kinds) if (!kinds.has(k)) findings.push(error("sight-kind", `policy.sees.${i}.kinds`, `"${k}" is not a kind this document declares`));
       if (sight.roles !== "*" && roles.size > 0) for (const r of sight.roles) if (!roles.has(r)) findings.push(error("sight-role", `policy.sees.${i}.roles`, `"${r}" is not one of the document's roles`));
+      // What it asks of what a record holds: a field each kind has, a relation it can follow, one that names the people (Graview HQ feature:f-sight-follows-record-state).
+      for (const problem of sightConditionProblems(document.kinds, sight)) findings.push(error(problem.code, `policy.sees.${i}.${problem.key}`, problem.message, problem.fix));
     });
   }
   findings.push(...validateViews(document));
