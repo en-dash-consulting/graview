@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -184,5 +184,55 @@ describe("graview create --template, with views", () => {
     expect(JSON.parse(readFileSync(join(scratch, "dinner/template.json"), "utf8"))).toEqual(raw);
     expect(out.join("")).toContain("It comes with a view, in views/: thanksgiving-home.");
     expect(out.join("")).toContain("thanksgiving-day (views/thanksgiving-dinner/thanksgiving-day.js)");
+  });
+});
+
+/*
+ * THE SCRIPT A TEMPLATE'S VIEWS SHARE (HQ feature:f-views-share-derived-logic):
+ * `sharedViewScript: true`, its code beside the views as
+ * `views/<template id>/_shared.js`. `graview create --template` writes it to
+ * `views/_shared.js`, hands it to every worker view it registers, and runs
+ * it with each in `npm run check`.
+ */
+describe("a template whose views share a script", () => {
+  let scratch: string;
+  let cwd: string;
+  beforeEach(() => {
+    scratch = mkdtempSync(join(tmpdir(), "graview-create-shared-"));
+    cwd = process.cwd();
+    process.chdir(scratch);
+  });
+  afterEach(() => {
+    process.chdir(cwd);
+    rmSync(scratch, { recursive: true, force: true });
+  });
+
+  it("says so as sharedViewScript: true, and nothing else", () => {
+    const shared = { ...copy(), sharedViewScript: true };
+    const read = readGraviewTemplate(shared);
+    if (!read.ok) throw new Error(JSON.stringify(read.findings));
+    expect(read.template.sharedViewScript).toBe(true);
+    expect(readGraviewTemplate({ ...copy(), sharedViewScript: "_shared.js" }).ok).toBe(false);
+  });
+
+  it("is written to views/_shared.js, handed to every view the app registers, and run with each by the check", async () => {
+    const dir = join(scratch, "template");
+    const views = join(dir, "views/thanksgiving-dinner");
+    mkdirSync(views, { recursive: true });
+    writeFileSync(join(dir, "template.json"), JSON.stringify({ ...copy(), sharedViewScript: true }));
+    writeFileSync(join(views, "thanksgiving-home.js"), readFileSync(resolve(import.meta.dirname, "fixtures/views/thanksgiving-dinner/thanksgiving-home.js"), "utf8"));
+    writeFileSync(join(views, "_shared.js"), "function dishesOf(props) { return props.nodes.filter((node) => node.kind === 'dish'); }\n");
+    const out: string[] = [];
+    const err: string[] = [];
+    const io: CreateIo = { stdout: (t) => void out.push(t), stderr: (t) => void err.push(t), run: () => true, ask: () => undefined };
+    expect(await create(["dinner", "--template", join(dir, "template.json"), "--no-install", "--no-git"], io)).toBe(0);
+    expect(err.join("")).toBe("");
+    expect(readFileSync(join(scratch, "dinner/views/_shared.js"), "utf8")).toContain("function dishesOf");
+    const ui = readFileSync(join(scratch, "dinner/src/ui/views.tsx"), "utf8");
+    expect(ui).toContain('import sharedSource from "../../views/_shared.js?raw";');
+    expect(ui).toContain("shared: { source: sharedSource }");
+    const scripts = JSON.parse(readFileSync(join(scratch, "dinner/package.json"), "utf8")).scripts as Record<string, string>;
+    expect(scripts["check"]).toContain("graview view check views/thanksgiving-home.js --app ./dist/domain/app.js --manifest views/thanksgiving-home.manifest.json --shared views/_shared.js");
+    expect(out.join("")).toContain("It comes with a view, in views/: thanksgiving-home, and the script they share, views/_shared.js, which each runs first.");
   });
 });

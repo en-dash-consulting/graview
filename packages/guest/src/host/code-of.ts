@@ -12,11 +12,21 @@ export type WorkerViewCode = GuestWorkerSource | { readonly source: string };
  */
 export type WorkerViewLoad = () => Promise<WorkerViewCode>;
 
-const loading = new WeakMap<WorkerViewLoad, Promise<WorkerViewCode>>();
+/**
+ * AN APP'S SHARED VIEW SCRIPT (HQ feature:f-views-share-derived-logic): one
+ * plain script every worker view of the app runs before its own, in the same
+ * worker and against the same `graview` global — its text, or a function
+ * answering it, asked when the first view that runs it is drawn. A host
+ * hands the same one to every view of the app.
+ */
+export type SharedViewCode = { readonly source: string };
+export type SharedViewLoad = () => Promise<SharedViewCode>;
+
+const loading = new WeakMap<() => Promise<unknown>, Promise<unknown>>();
 
 /** The code a load answers, asked once however many times the view is drawn; forgotten when it rejects, so the next drawing asks again. */
-export function codeOf(load: WorkerViewLoad): Promise<WorkerViewCode> {
-  let asked = loading.get(load);
+export function codeOf<Code = WorkerViewCode>(load: () => Promise<Code>): Promise<Code> {
+  let asked = loading.get(load) as Promise<Code> | undefined;
   if (!asked) {
     asked = Promise.resolve()
       .then(load)

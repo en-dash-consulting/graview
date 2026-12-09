@@ -112,8 +112,11 @@ function templateWorkerViews(ids: Ids): { readonly imports: string; readonly reg
   return {
     imports:
       `import { registerWorkerView } from "@graview/guest/host/views";\n` +
+      // The script every view runs first, where the template's views share one (views/_shared.js).
+      (ids.sharedViewScript ? `import sharedSource from "../../views/_shared.js?raw";\n` : "") +
       names.map((name) => `import ${id(name)}Source from "../../views/${name}.js?raw";\nimport ${id(name)}Manifest from "../../views/${name}.manifest.json?raw";\n`).join(""),
-    register: (registry) => names.reduce((within, name) => `registerWorkerView(${within}, { manifest: JSON.parse(${id(name)}Manifest), worker: { source: ${id(name)}Source } })`, registry),
+    register: (registry) =>
+      names.reduce((within, name) => `registerWorkerView(${within}, { manifest: JSON.parse(${id(name)}Manifest), worker: { source: ${id(name)}Source }${ids.sharedViewScript ? ", shared: { source: sharedSource }" : ""} })`, registry),
   };
 }
 

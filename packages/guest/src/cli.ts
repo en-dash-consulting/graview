@@ -24,13 +24,16 @@ import type { ViewAudit } from "./audit/rules.js";
  */
 
 export const VIEW_USAGE = `  graview view check <view.js> --app <app> --manifest <manifest.json>
-                     [--seed <file>] [--record <id>] [--as <id>] [--roles a,b]
+                     [--shared <shared.js>] [--seed <file>] [--record <id>]
+                     [--as <id>] [--roles a,b]
                      [--width <px>] [--press <selector> [--type name=value]…]
                      [--audit [--browser]] [--no-presses] [--json]
                      [--seats [owner,<role>,visitor]] [--standing]
       run a worker view once, headless, with no network, seated as one
       member (the system, unless --as or --roles say who), and say what it
-      drew, or why it will not do; a view of one record is run over the
+      drew, or why it will not do; --shared runs the app's shared view
+      script (views/_shared.js) first, as every view of the app runs it, and
+      judges it as a view's source, naming it in what it says; a view of one record is run over the
       record --record names, or the first of its kind the seat sees;
       --press presses what the selector matches and says what the host
       would do — the link it follows, the act it asks for and whether the
@@ -97,6 +100,9 @@ export async function view(argv: readonly string[]): Promise<number> {
   const pressAt = flag(argv, "--press");
   const typed = Object.fromEntries(argv.flatMap((one, at) => (one === "--type" && argv[at + 1]?.includes("=") ? [[argv[at + 1]!.slice(0, argv[at + 1]!.indexOf("=")), argv[at + 1]!.slice(argv[at + 1]!.indexOf("=") + 1)]] : [])));
   const manifest = readJson(manifestAt) as WorkerViewManifest;
+  /* The app's shared view script (HQ feature:f-views-share-derived-logic): run first, as the page runs it. */
+  const sharedAt = flag(argv, "--shared");
+  const shared = sharedAt ? { shared: readFileSync(resolve(process.cwd(), sharedAt), "utf8") } : {};
   /* As each seat (Roadmap f-view-check-draws-for-each-seat): the policy's, or the ones named. */
   if (argv.includes("--seats")) {
     const { runWorkerViewForEachSeat, seatsOfPolicy } = await import("./headless/seats.js");
@@ -115,6 +121,7 @@ export async function view(argv: readonly string[]): Promise<number> {
       owner: principal,
       ...(wanted ? { seats: every.filter((seat) => wanted.includes(seat.name)) } : {}),
       source: readFileSync(resolve(process.cwd(), file), "utf8"),
+      ...shared,
       run: nodeIsolate(),
       places: (app.views?.places?.() ?? []).filter((place, at, all) => all.findIndex((other) => other.as === place.as) === at).map((place) => ({ as: place.as, title: place.title, kind: place.kind })),
       views: [],
@@ -151,6 +158,7 @@ export async function view(argv: readonly string[]): Promise<number> {
     manifest,
     ...(input ? { input } : {}),
     source: readFileSync(resolve(process.cwd(), file), "utf8"),
+    ...shared,
     run: nodeIsolate(),
     // Each slug once: a picture over several kinds is one place to a view.
     places: (app.views?.places?.() ?? []).filter((place, at, all) => all.findIndex((other) => other.as === place.as) === at).map((place) => ({ as: place.as, title: place.title, kind: place.kind })),

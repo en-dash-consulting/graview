@@ -5,7 +5,7 @@ import { fileFieldKind } from "./marks.js";
 import type { GuestAct, GuestEdge, GuestPlace, GuestProps, GuestTheme } from "../protocol.js";
 import type { GuestPictures } from "./pictures.js";
 import { thumbRefusal } from "./picture-thumb.js";
-import { choicesOf, citesFor, plainNode, readAcross, type GuestViewInput } from "./session.js";
+import { choicesOf, citesFor, occurrencesFor, plainNode, readAcross, type GuestViewInput } from "./session.js";
 import { unseenOf, viewKinds } from "./unseen.js";
 
 /*
@@ -662,6 +662,8 @@ export function workerViewProps<S extends AnySchema>(store: Store<S>, principal:
     timeZone: timeZoneFor(),
     // The app's today, as its rules read it: a view never pins one (Roadmap f-views-know-today).
     today: store.today() ?? isoToday(),
+    // The days each handed record's repeating dates fall on, skips left out (HQ feature:f-views-share-derived-logic).
+    ...occurrencesFor([...own, ...listed.values()], store.today() ?? isoToday()),
     // Each option of the handed records' choices, by its label (Roadmap f-option-labels).
     ...choicesOf(store.schema, [...own, ...listed.values()]),
     // What cites what, and which handed records hold a value with nothing cited (Roadmap f-field-cites-marker).

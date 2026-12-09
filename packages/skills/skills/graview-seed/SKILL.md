@@ -119,8 +119,9 @@ A question is `string`, `text`, `number`, `date`, `time` ("3 PM" is kept as
 `${id}`. `"$id"` alone is the answer itself; `${id}` reads it into words
 where a letter follows. `views` (worker views, each its manifest) and
 `frameViews` keep their code beside the template, `views/<template
-id>/<name>.js` (or `.html`); `graview create --template` writes it to
-`views/`, and `graview apply --template` sets a store up and leaves views
+id>/<name>.js` (or `.html`); `"sharedViewScript": true` adds the script
+its worker views share, `views/<template id>/_shared.js`, which each runs
+first. `graview create --template` writes them to `views/`, and `graview apply --template` sets a store up and leaves views
 to the host. `npx graview check template.json` refuses an `$id`, a
 `${id}`, a kind, a relation or an act the template does not have.
 

@@ -327,6 +327,16 @@ export interface GuestProps {
    */
   readonly today?: string;
   /**
+   * THE DAYS EACH REPEATING DATE FALLS ON (HQ
+   * feature:f-views-share-derived-logic): by record id, then by the date
+   * field that repeats, each occurrence from a month before `today` to three
+   * months after, with the series' skipped days left out — as the calendar
+   * draws them. A detached occurrence is a record of its own, handed where
+   * its kind is. A view reads them (`graview.occurrences(node, field)`)
+   * rather than working the rule out again.
+   */
+  readonly occurrences?: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>>;
+  /**
    * WHAT EACH OPTION OF A CHOICE IS CALLED (Roadmap f-option-labels), for
    * the kinds of the records handed: kind → field → option → its label,
    * as every other face says it. A record keeps the option's id
