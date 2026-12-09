@@ -27,6 +27,9 @@
   
   Compatibility: the wire — additive: `GuestProps.occurrences` is new and optional, and a view that does not read it sees no change. The declaration and check finding codes — additive within `graview-template` version 1: `sharedViewScript` is a new optional key, which a build that predates it refuses by path. Ops and primitives, stored formats, and derived tool names and input schemas — unchanged. The JavaScript API: new optional `shared` on `MountWorkerViewOptions`, `WorkerViewDefinition` and `RunWorkerViewHeadlessOptions`, new optional `maxSharedBytes` on the limits, a second optional argument to `viewScript` and `headlessScript`, and new exports `checkSharedViewSource`, `withSharedScript`, `SHARED_VIEW_SCRIPT` and the types `SharedViewCode` and `SharedViewLoad` from `@graview/guest/host/views`.
 - d89707e: A hosted page carries 6.6 KB more up front, and 4.6 KB more when it is handed a compiled app, for what this release's views can do together: run the app's shared script and read the days a repeating date falls on, start a select on the record's own link, play a video on its own and a list in turn, read a record linked in another app, and present a frame view as a deck. Each is drawn by the guest host every hosted page carries.
+
+  Compatibility: unchanged on every surface: it says the bytes the other changesets in this release add to a hosted page up front, together, and changes nothing of its own.
+
 - Updated dependencies [1f4ccbe]
 - Updated dependencies [c806daa]
 - Updated dependencies [df98ac7]
