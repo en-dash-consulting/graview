@@ -24,7 +24,7 @@
  * manifest, its drawing drawn by the open kit's own renderer into a tree of
  * plain objects, and said as a place is said.
  */
-import { HOME_SLUG, OVERVIEW_SLUG, type AnySchema, type AppVideo, type BrandViews, type GraviewApp, type Principal, type Store } from "@graview/core";
+import { HOME_SLUG, OVERVIEW_SLUG, type AnySchema, type AppVideo, type BrandViews, type GraviewApp, type LinkedReader, type Principal, type Store } from "@graview/core";
 import type { PlaceDescription } from "@graview/core/describe";
 // Static, not fetched: the headless run is itself fetched where a page presses a draft, and a door to the seat's file from there split the page's first chunk.
 import { placesFrom, placesOf, viewPlaceOf } from "@graview/core/seat";
@@ -120,6 +120,13 @@ export interface RunWorkerViewHeadlessOptions<S extends AnySchema> {
   readonly run: HeadlessRun;
   /** Where the view is drawn: the record, or the members, a face would hand it. Every member the seat sees by default. */
   readonly input?: GuestViewInput;
+  /**
+   * HOW RECORDS OF OTHER APPS ARE READ FOR `principal` (HQ
+   * feature:f-linked-records-in-views): a reader the host made for this
+   * seat, answers in (`linkedReads(host, viewer)`, each asked first). Left
+   * out, a far record the view reads is handed as not read.
+   */
+  readonly linked?: LinkedReader;
   /** The app's look. A light one in the framework's own colors by default. */
   readonly theme?: GuestTheme;
   /**
@@ -418,7 +425,7 @@ export async function runWorkerViewHeadless<S extends AnySchema>(options: RunWor
   /* A record's computed values beside its fields, as the page hands them (Roadmap f-computed-in-views). */
   const computed = readsComputed(store, manifest) ? (await import("../host/computed.js")).computedOn(store.schema, { timeZone: store.appTimeZone, today: () => store.today() }) : undefined;
   /* What a view keeps for somebody is theirs: a headless run, told to an agent or a check, is handed none of it. */
-  const shown = { ...workerViewProps(store, principal, { manifest, ...(options.input ? { input: options.input } : {}), theme: withReel(options.theme ?? HEADLESS_THEME, options.reel), places: guestPlacesOf(places), ...(computed ? { computed } : {}) }), mine: {} };
+  const shown = { ...workerViewProps(store, principal, { manifest, ...(options.input ? { input: options.input } : {}), ...(options.linked ? { linked: options.linked } : {}), theme: withReel(options.theme ?? HEADLESS_THEME, options.reel), places: guestPlacesOf(places), ...(computed ? { computed } : {}) }), mine: {} };
   /*
    * A view that asks for pictures (FR-175) is handed each picture without
    * the host's path (a document's preview among them). Headless, no bytes are fetched, so a picture comes with a

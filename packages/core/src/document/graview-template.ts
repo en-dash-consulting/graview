@@ -1,3 +1,4 @@
+import { linkedRelations } from "../schema/linked.js";
 import { untouched } from "../graph/touched.js";
 import * as z from "zod";
 import type { GraphReader } from "../graph/types.js";
@@ -374,11 +375,13 @@ function checkViews(template: GraviewTemplate, compiled: CompiledDocument): Find
   const schema = compiled.app.schema;
   const acts = new Set((compiled.app.mutations ?? []).map((m) => m.name));
   const isKind = (kind: string) => schema.tryDefinition(kind) !== undefined;
+  const linkedNames = new Set(schema.definitions.flatMap((definition) => [...linkedRelations(definition).keys()]));
   const reads = (at: string, read: unknown) => {
     if (!read || typeof read !== "object") return;
     const { kinds, edges } = read as { kinds?: unknown; edges?: unknown };
     if (Array.isArray(kinds)) kinds.forEach((kind, k) => typeof kind === "string" && !isKind(kind) && findings.push(error("view", `${at}.reads.kinds.${k}`, `"${kind}" is not a kind of this template's document`)));
-    if (Array.isArray(edges)) edges.forEach((edge, k) => typeof edge === "string" && !schema.edge(edge) && findings.push(error("view", `${at}.reads.edges.${k}`, `"${edge}" is not a relation of this template's document`)));
+    // A relation to another app's kind is kept as a field of the record that links, and a view reads it by name too (HQ feature:f-linked-records-in-views).
+    if (Array.isArray(edges)) edges.forEach((edge, k) => typeof edge === "string" && !schema.edge(edge) && !linkedNames.has(edge) && findings.push(error("view", `${at}.reads.edges.${k}`, `"${edge}" is not a relation of this template's document`)));
   };
   const strings = (list: unknown) => (Array.isArray(list) ? list.filter((one): one is string => typeof one === "string") : undefined);
   const readsOf = (read: unknown) => (read && typeof read === "object" ? { kinds: strings((read as { kinds?: unknown }).kinds), edges: strings((read as { edges?: unknown }).edges) } : undefined);

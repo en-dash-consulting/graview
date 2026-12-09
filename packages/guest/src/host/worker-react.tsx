@@ -1,5 +1,5 @@
 import type { ViewProblemSaid } from "./problems.js";
-import type { AnySchema, KindOfSchema, PagesArrangement, Principal, SignIn, Store } from "@graview/core";
+import type { AnySchema, KindOfSchema, LinkedReader, PagesArrangement, Principal, SignIn, Store } from "@graview/core";
 import { DefaultDrawnElsewhere, HomeFallsBack, isDefaultView, markAhead, markPreviews, markViewPlace, markReplacesPage, PageOfItsOwn, useGoTo, useGraviewIfAny, useKeptDrawings, useHostAssets, useHostFiles, useHostReel, useHostViewerState, usePlayback, ViewContentHeight, type GoTo, type KeptDrawing, type ReactViewRegistry, type ViewComponent, type ViewProps } from "@graview/react/provider";
 import { setViewPlace } from "@graview/react/drawing";
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type ContextType, type ReactNode } from "react";
@@ -134,7 +134,12 @@ interface Reads {
   viewerState: ReturnType<typeof useHostViewerState>;
   told: ContextType<typeof ViewContentHeight>;
   signIn: SignIn | undefined;
+  linked: LinkedReader | undefined;
 }
+
+/** Whether two seats are one: who, with which roles, for whom. */
+const sameSeat = (a: Principal | undefined, b: Principal): boolean =>
+  a !== undefined && a.kind === b.kind && a.id === b.id && (a.roles ?? []).join("\u0000") === (b.roles ?? []).join("\u0000") && JSON.stringify(a.onBehalfOf ?? null) === JSON.stringify(b.onBehalfOf ?? null);
 
 /** A worker view off its page, kept to be gone back to (Graview HQ f-custom-pages-do-not-flash). */
 interface KeptView extends KeptDrawing {
@@ -196,9 +201,12 @@ function WorkerViewMount({ definition: given, store, principal, input, goTo, pla
   // The logo a view is handed is fetched from the page's origin: a path under /graview/assets/ is fetched where the host serves it.
   const served = useMemo(() => brandUnder(brand, hostAssets), [brand, hostAssets]);
   /* The host's way in for a visitor (FR-183): drawn in the view's place where everything it reads is kept from the seat. */
-  const signIn = useGraviewIfAny<AnySchema>()?.signIn;
-  const latest = useRef<Reads>({ input, goTo, places, arrangement, onFailure, brand: served, reel, hostFiles, hostAssets, viewerState, told, signIn });
-  latest.current = { input, goTo, places, arrangement, onFailure, brand: served, reel, hostFiles, hostAssets, viewerState, told, signIn };
+  const graviewHere = useGraviewIfAny<AnySchema>();
+  const signIn = graviewHere?.signIn;
+  /* The page's reader of other apps' records, as this seat: only where the view is drawn for the seat the provider reads as. */
+  const linked = graviewHere?.linkedReads && sameSeat(graviewHere.principal, principal) ? graviewHere.linkedReads.read : undefined;
+  const latest = useRef<Reads>({ input, goTo, places, arrangement, onFailure, brand: served, reel, hostFiles, hostAssets, viewerState, told, signIn, linked });
+  latest.current = { input, goTo, places, arrangement, onFailure, brand: served, reel, hostFiles, hostAssets, viewerState, told, signIn, linked };
   /*
    * THE PAGE IS LEFT, AND GONE BACK TO (Graview HQ
    * f-custom-pages-do-not-flash). The view is put by as it stands when the
@@ -278,6 +286,8 @@ function WorkerViewMount({ definition: given, store, principal, input, goTo, pla
         store,
         principal,
         input: () => box.reads.current.input?.() ?? {},
+        /* Records of other apps, read as this seat through the page's reader (HQ feature:f-linked-records-in-views). */
+        linked: () => box.reads.current.linked,
         /* Links stay in the app (FR-93): a record, a place or a kind's list — narrowed and to a section — on whichever face the view is drawn. */
         goTo: () => box.reads.current.goTo,
         places: () => box.reads.current.places?.() ?? [],

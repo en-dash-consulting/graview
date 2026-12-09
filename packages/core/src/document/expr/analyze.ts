@@ -11,6 +11,18 @@ export interface ExprShape {
   readonly sweeps: readonly string[];
   /** Edge kinds walked with out()/in(). */
   readonly edges: readonly string[];
+  /**
+   * Relations walked on from a record of another app (`in(person, 'owner')`
+   * where `person` links one, HQ feature:f-linked-records-in-views): the far
+   * app's own, which this declaration cannot judge, so never in `edges`.
+   * Only where the analysis was told which names link another app.
+   */
+  readonly farEdges: readonly string[];
+}
+
+/** What an analysis is told of the declaration: which names are relations to another app. */
+export interface AnalyzeOptions {
+  readonly linked?: (name: string) => boolean;
 }
 
 /**
@@ -24,11 +36,29 @@ export function perMember(e: Extract<Expr, { t: "call" }>, i: number): boolean {
 }
 
 /** What an expression touches, without running it — for `graview check`-style findings. */
-export function analyzeExpr(expr: Expr): ExprShape {
+export function analyzeExpr(expr: Expr, options: AnalyzeOptions = {}): ExprShape {
   const names = new Set<string>();
   const functions = new Set<string>();
   const sweeps: string[] = [];
   const edges: string[] = [];
+  const farEdges: string[] = [];
+  /* Whether a set an expression walks from is records of another app: a link to one, a walk on from one, or a set made of them. */
+  const far = (e: Expr | undefined): boolean => {
+    if (!options.linked || !e) return false;
+    switch (e.t) {
+      case "ident":
+      case "member":
+        return options.linked(e.name);
+      case "where":
+        return far(e.set);
+      case "binary":
+        return (e.op === "|" || e.op === "&" || e.op === "-") && (far(e.left) || far(e.right));
+      case "call":
+        return (e.fn === "out" || e.fn === "in") && e.args.length === 2 && far(e.args[0]);
+      default:
+        return false;
+    }
+  };
   const known = new Set<string>(FUNCTIONS);
   const visit = (e: Expr, inWhere: boolean): void => {
     switch (e.t) {
@@ -65,14 +95,14 @@ export function analyzeExpr(expr: Expr): ExprShape {
         const first = (e.fn === "out" || e.fn === "in") && e.args.length === 2 ? e.args[1] : e.args[0];
         const literal = first?.t === "lit" && typeof first.value === "string" ? first.value : undefined;
         if (e.fn === "all" && literal) sweeps.push(literal);
-        if ((e.fn === "out" || e.fn === "in") && literal) edges.push(literal);
+        if ((e.fn === "out" || e.fn === "in") && literal) (e.args.length === 2 && far(e.args[0]) ? farEdges : edges).push(literal);
         e.args.forEach((x, i) => visit(x, inWhere || perMember(e, i)));
         return;
       }
     }
   };
   visit(expr, false);
-  return { names, functions, unknownFunctions: [...functions].filter((f) => !known.has(f)), sweeps, edges };
+  return { names, functions, unknownFunctions: [...functions].filter((f) => !known.has(f)), sweeps, edges, farEdges };
 }
 
 /**

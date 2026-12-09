@@ -522,7 +522,7 @@ function validate(document: GraviewDocument): Finding[] {
       if (!source) continue;
       const expr = tryExpr(source, `${at}.${key}`, findings);
       if (!expr) continue;
-      const shape = analyzeExpr(expr);
+      const shape = analyzeExpr(expr, { linked: linkedAnywhere });
       for (const n of shape.names) {
         if (rule.over === "graph") findings.push(error("rule-name", `${at}.${key}`, `"${n}" means nothing in a rule over the whole graph`, "name a kind in \"over\", or use all('kind')"));
         else if (spec && !spec.fields[n] && !isTouchedField(n) && !spec.edges?.[n] && spec.computed?.[n] === undefined) {

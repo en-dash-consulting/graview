@@ -26,9 +26,15 @@ The address is the one an `app-link` field would hold: `@owner/app`, the id the 
 
 It is read AS THE VIEWER: a field they may not see there reads as nothing. A link they may not open, or not read yet, is said, never thrown — the computed value says why it has none, and a rule that would fail without it is "could not be judged" rather than broken. `out('forHouse')` does not walk it (`rule-linked`).
 
+**Walk on inside the other app** with the two-argument walk from the link: `in(person, 'owner')` is what that person owns THERE, `count(in(person, 'owner') | in(person, 'second'))` what they hand over. The relation is the far app's, so the check does not judge its name; the host walks it as the viewer, so a record they may not see there is not reached, and one they may not open reads as nothing.
+
 1. **Show it.** A record's page and the scene's record panel draw the far record with its own card — label, describe line, a glance at its fields, its app's name — and `{ "field": "forHouse" }` in a card names it. Pressing it opens it in its own app through the host. A viewer who may not open that app sees "linked record (no access)" and nothing of it.
 
-1. **Hand the host's reader in.** The host implements `LinkedRecords` and passes it where it passes `resolveApp` (`mount`, `<Embed>`, `GraviewProvider`, `PagesApp`) as `linkedRecords`: `resolve(ref, viewer)` answers `{ address, kind, id, label, describe?, card?, fields, href?, app? }`, `{ denied: true }` or `null`; `find({ address, kinds, query, limit }, viewer)` the records it may link; `open(ref, viewer)`, optional, opens one in place. `linkedRecordsOver({ "@nick/house": { store, name, opens, href } })` from `@graview/core/linked` is that host over stores in memory — tests and a host holding both apps use it as is. When the far record changes there, the host calls `recordLinkedChange(store, { ref, fields, app })`: one op per linking record, authored by the far app, naming what changed and none of its values, so Activity and the record's history say it.
+1. **Read it in a worker view.** Name the relation in the manifest's `reads.edges` as you would one of this app's — `"reads": { "edges": ["person"] }` — and the host hands each linked record beside the view's records: an edge `{ kind: "person", from: <record id>, to: "@nick/org/person:p1" }` and `props.linked[to]`, the record as its app told this viewer (`label`, `describe`, `fields`, `href`, `app`) or `{ denied: true }` / `{ unread: true }` in its place. Read it from a record with `graview.linked(node, "person")` (a list, in the link's order), and say the marker rather than drawing nothing. Computed values the view is handed walk the link too (`who = person.name`). A frame view is handed none and is told so.
+
+```js graview.onProps((p) => { const [person] = graview.linked(p.node, "person"); const who = !person ? "no one" : person.denied ? "linked record (no access)" : person.unread ? "…" : person.label; graview.render(graview.html`<p>Leaving: ${who}</p>`); }); ```
+
+1. **Hand the host's reader in.** The host implements `LinkedRecords` and passes it where it passes `resolveApp` (`mount`, `<Embed>`, `GraviewProvider`, `PagesApp`) as `linkedRecords`: `resolve(ref, viewer)` answers `{ address, kind, id, label, describe?, card?, fields, href?, app? }`, `{ denied: true }` or `null`; `find({ address, kinds, query, limit }, viewer)` the records it may link; `open(ref, viewer)`, optional, opens one in place; `walk({ from, direction, relation }, viewer)` the far records one step on, there (left out, a walk reads as nothing). `linkedRecordsOver({ "@nick/house": { store, name, opens, href } })` from `@graview/core/linked` is that host over stores in memory — tests and a host holding both apps use it as is. When the far record changes there, the host calls `recordLinkedChange(store, { ref, fields, app })`: one op per linking record, authored by the far app, naming what changed and none of its values, so Activity and the record's history say it. Locally, `graview preview` reads the far app through the local hub as its person (register it: `graview serve --hub`, or `graview hub add`); with `--as` or `--roles` the page is someone else, and the far app is not open to it.
 
 ### Then find out whether it worked
 
@@ -37,12 +43,12 @@ pnpm build && npx graview check ./app.gdd.json
 npx graview describe ./app.gdd.json   # "Linked from other apps" says each relation and how to link one
 ```
 
-Report **the actual output**. What it catches here: `linked-target`, `linked-mixed`, `linked-apps`, `linked-inverse`, `linked-append-only`, `act-linked`, `rule-linked`. Then open a record that links one as a viewer the host refuses that app, and confirm the page says "linked record (no access)" and shows nothing of it — not its name, not a value worked out from it.
+Report **the actual output**. What it catches here: `linked-target`, `linked-mixed`, `linked-apps`, `linked-inverse`, `linked-append-only`, `act-linked`, `rule-linked`. Then open a record that links one as a viewer the host refuses that app, and confirm the page — and a view reading the relation — says "linked record (no access)" and shows nothing of it: not its name, not a value worked out from it, not what a walk reached.
 
 ### What the check cannot see
 
 - Whether the other app exists, has that kind, or lets this viewer in: the host answers that, every time, and nothing in the document can.
-- Whether a far field the expression names (`listPrice`) is one the other app has: a field it lacks, or hides from this viewer, reads as nothing.
+- Whether a far field the expression names (`listPrice`), or a relation a walk names (`'owner'`), is one the other app has: one it lacks, or hides from this viewer, reads as nothing.
 - Whether linking across apps was the right shape at all. If both kinds change together and the same people keep them, one app with a local relation is simpler.
 
 ---

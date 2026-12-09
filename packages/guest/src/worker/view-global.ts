@@ -17,7 +17,7 @@ import { RemoteRootElement, remoteId, updateRemoteElementAttribute } from "@remo
 import type { Unsent } from "../channel.js";
 import { HTML_ELEMENTS, UNNAMED_ELEMENTS, openAttribute, svgElementName } from "../open-kit.js";
 import { PART_NAME, PART_REST_PUSHES, PART_SHARE } from "../part.js";
-import { GUEST_GESTURES, navigateRequest, type GuestAnswer, type GuestDomEvent, type GuestDroppedFile, type GuestGesture, type GuestNavigateTo, type GuestNode, type GuestPressed, type GuestProps, type HostMessage } from "../protocol.js";
+import { GUEST_GESTURES, navigateRequest, type GuestAnswer, type GuestDomEvent, type GuestDroppedFile, type GuestGesture, type GuestLinked, type GuestNavigateTo, type GuestNode, type GuestPressed, type GuestProps, type HostMessage } from "../protocol.js";
 import { dayIn, fromToday } from "../from-today.js";
 import type { Hardening } from "./harden.js";
 import { createListenerLedger } from "./listeners.js";
@@ -150,6 +150,15 @@ export interface GraviewView {
   cite(node: GuestNode | undefined, field: string): ViewCite | undefined;
   /** The record's cited fields that hold a value with nothing cited, as the host judged them; `[]` for none. */
   uncited(node: GuestNode | undefined): readonly string[];
+  /**
+   * THE RECORDS OF ANOTHER APP A RECORD LINKS (HQ
+   * feature:f-linked-records-in-views), by a relation to another app's kind
+   * the manifest reads (`reads.edges: ["person"]`): each as its own app told
+   * whoever is looking — `label`, `fields`, `href` — or `{ denied: true }`
+   * or `{ unread: true }` in its place. In the order the link keeps them;
+   * `[]` for none.
+   */
+  linked(node: GuestNode | undefined, relation: string): readonly GuestLinked[];
   /**
    * WHAT THE VIEW KEEPS FOR WHOEVER IS LOOKING AT IT: strings of at most
    * 4 KB, by key, its own and no other view's, never the graph's. `props.mine`
@@ -683,6 +692,11 @@ export function createViewRuntime(io: ViewIo): ViewRuntime {
     },
     uncited(node: GuestNode | undefined) {
       return node ? (current?.uncited?.[node.id] ?? []) : [];
+    },
+    linked(node: GuestNode | undefined, relation: string) {
+      const far = current?.linked;
+      if (!node || !far) return [];
+      return (current?.edges ?? []).flatMap((edge) => (edge.from === node.id && edge.kind === relation && Object.hasOwn(far, edge.to) ? [far[edge.to]!] : []));
     },
     get refused() {
       return refusedLast;

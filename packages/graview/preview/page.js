@@ -13,7 +13,7 @@
  */
 import { appFromOrCompile, sayFindings } from "@graview/core/compiled";
 import { mount, preload } from "@graview/embed";
-import { localHubAction, openRemote, remoteViews } from "@graview/ship/browser";
+import { linkedRecordsAt, localHubAction, openRemote, remoteViews, seatHeaders } from "@graview/ship/browser";
 
 const root = document.getElementById("graview-app");
 /*
@@ -119,6 +119,8 @@ async function whole() {
     label: app.name,
     heading: 1,
     keptViews,
+    // Records of another app a relation links, asked of this server as the page's seat, which reads them through the local hub (HQ feature:f-linked-records-in-views).
+    linkedRecords: linkedRecordsAt(location.origin, { headers: seatHeaders(principal) }),
     // Pages and the Scene as one face (FR-239), as Graview Cloud draws an app that has moved: `?graview-one-face=1` on the address it opens at. Without it the routed face, as an app Cloud has not moved: the embed's own default is the one face.
     ...(oneFace ? { sceneUnderPages: true, ...(Number.isFinite(panel) ? { panel } : {}), ...(Number.isFinite(hostTop) ? { hostTop } : {}) } : { sceneUnderPages: false }),
     // A view proposed and not kept (`--view` and `--manifest`, FR-187), drawn where it attaches and marked as a draft.

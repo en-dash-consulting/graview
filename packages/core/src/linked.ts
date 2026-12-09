@@ -12,7 +12,8 @@
  *   told only what they may see there, and refused an app they may not
  *   open. The tests read two compiled documents through it; a host serving
  *   many apps answers the same shape from its own store.
- * - `readLinkedRecord` — one record of a store, as a viewer is told it.
+ * - `readLinkedRecord` — one record of a store, as a viewer is told it;
+ *   `walkLinkedRecord` — one step on from it, in its own app, as the viewer.
  * - `linkedChange`, `recordLinkedChange` — a far value's change, kept in the
  *   READING app's history: an op authored by the far app (`system`,
  *   `app:<address>`, via `app:<address>`) on each record that links it,
@@ -28,14 +29,14 @@ import { isTouchedField } from "./graph/touched.js";
 import { humanizeField } from "./schema/define-node.js";
 import { readableFields } from "./schema/reading.js";
 import { computedValues } from "./document/computed-values.js";
-import { linkedRelations, linkedRefsOf, linkedValue, type LinkedRead, type LinkedReader, type LinkedRecord, type LinkedRecordAnswer, type LinkedRecordRef, type LinkedRecords, type LinkedRelation, type LinkedSearch, type LinkedViewer } from "./schema/linked.js";
+import { linkedRelations, linkedRefsOf, linkedValue, MOST_WALKED, type LinkedWalk, type LinkedWalkAnswer, type LinkedWalked, type LinkedRead, type LinkedReader, type LinkedRecord, type LinkedRecordAnswer, type LinkedRecordRef, type LinkedRecords, type LinkedRelation, type LinkedSearch, type LinkedViewer } from "./schema/linked.js";
 import type { AnySchema } from "./schema/schema.js";
 import type { AnyNodeDefinition } from "./schema/types.js";
 import type { Principal } from "./permissions/types.js";
 import type { Operation } from "./ops/types.js";
 import type { Store } from "./store.js";
 
-export type { LinkedRead, LinkedReader, LinkedRecord, LinkedRecordAnswer, LinkedRecordRef, LinkedRecords, LinkedRelation, LinkedSearch, LinkedViewer };
+export type { LinkedRead, LinkedReader, LinkedRecord, LinkedRecordAnswer, LinkedRecordRef, LinkedRecords, LinkedRelation, LinkedSearch, LinkedViewer, LinkedWalk, LinkedWalkAnswer, LinkedWalked };
 
 /** An app a host holds, as far records are read from it. */
 export interface LinkedHome {
@@ -130,8 +131,34 @@ export function linkedRecordsOver(homes: Readonly<Record<string, LinkedHome>>, o
       }
       return found;
     },
+    async walk(walk, viewer) {
+      const home = homeOf(walk.from.address);
+      if (!home) return null;
+      if (home.opens && !home.opens(viewer)) return { denied: true };
+      return walkLinkedRecord(home.store, walk, viewer, { ...(home.href ? { href: home.href } : {}), ...(home.name ? { app: home.name } : {}) });
+    },
     ...(options.open ? { open: options.open } : {}),
   };
+}
+
+/**
+ * ONE STEP ON FROM A RECORD OF A STORE, AS A VIEWER IS TOLD IT (HQ
+ * feature:f-linked-records-in-views): the records the relation joins to it,
+ * out of it or into it, read through the store's `seenBy(viewer)` — so a
+ * record they may not see is not reached, and one they may not see the
+ * start of reaches nothing — each as `readLinkedRecord` says it, at most
+ * `MOST_WALKED`. Null when the record is not there for them, or the
+ * relation is none of the app's.
+ */
+export function walkLinkedRecord(store: Store<AnySchema>, walk: LinkedWalk, viewer: LinkedViewer, options: { readonly href?: (ref: LinkedRecordRef) => string | undefined; readonly app?: string } = {}): readonly LinkedRecord[] | null {
+  const seen = store.seenBy(asPrincipal(viewer));
+  const from = seen.graph.getNode(walk.from.id) as { kind: string } | undefined;
+  if (!from || from.kind !== walk.from.kind || !(seen.schema.edgeKinds as readonly string[]).includes(walk.relation)) return null;
+  const reached = (walk.direction === "out" ? seen.graph.out(walk.from.id, walk.relation as never) : seen.graph.in(walk.from.id, walk.relation as never)) as unknown as ({ id: string; kind: string } & Record<string, unknown>)[];
+  return reached.slice(0, MOST_WALKED).map((node) => {
+    const href = options.href?.({ address: walk.from.address, kind: node.kind, id: node.id });
+    return recordOf(seen, node, walk.from.address, { ...(href ? { href } : {}), ...(options.app ? { app: options.app } : {}) });
+  });
 }
 
 /** The fields whose values differ between two readings of one far record, in the order the later one holds them. */

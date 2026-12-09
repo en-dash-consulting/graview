@@ -1,0 +1,55 @@
+{
+  "at": "2026-12-09T06:54:38.132Z",
+  "engine": "chromium",
+  "checks": {
+    "theDeparturesPageNamesThePersonReadFromTheOtherApp": {
+      "named": true,
+      "ok": true
+    },
+    "aComputedValueWalksOnFromThePersonInsideTheOtherApp": {
+      "owns": true,
+      "otherPersons": false,
+      "ok": true
+    },
+    "aWorkerViewIsHandedTheLinkedRecordAndNamesIt": {
+      "said": "Leaving: Nick Daniel | Owns: Billing engine, Search index",
+      "ok": true
+    },
+    "thePreviewReadsTheOtherAppOnlyAsTheSeatThePageSitsIn": {
+      "asThePage": "Nick Daniel",
+      "asSomeoneElse": {
+        "denied": true
+      },
+      "ok": true
+    },
+    "theHubAnswersALinkedQuestionOnlyWithItsKey": {
+      "bare": 401,
+      "labels": [
+        "Billing engine",
+        "Search index"
+      ],
+      "ok": true
+    },
+    "noPageThrew": {
+      "errors": [],
+      "ok": true
+    }
+  },
+  "passed": true,
+  "timing": {
+    "wall": 3,
+    "cpu": 2,
+    "serverStartup": 0,
+    "servers": [],
+    "beforeFirstBrowser": 1744,
+    "browsers": 1,
+    "browserLaunch": 305,
+    "fixedWaits": 0,
+    "fixedWaitCount": 0,
+    "fixedWaitSites": [],
+    "settledWaits": 0,
+    "settledWaitCount": 0,
+    "settledWaitSites": [],
+    "worker": 0
+  }
+}

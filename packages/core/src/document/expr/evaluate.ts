@@ -5,7 +5,7 @@ import { dateOn } from "../../repeat.js";
 import type { AnyGraphNode, GraphReader } from "../../graph/types.js";
 import type { Expr } from "./parse.js";
 import { ARG_NAME, SUBJECT_NAME } from "./subject.js";
-import { linkedReaderOf, linkedRefsOf, type LinkedReader, type LinkedRecord, type LinkedRecordRef, type LinkedRelation } from "../../schema/linked.js";
+import { linkedKeyOf, linkedReaderOf, linkedRefsOf, linkedTargetOf, type LinkedReader, type LinkedRecord, type LinkedRecordRef, type LinkedRelation } from "../../schema/linked.js";
 import { addMinutesTo, datetimeAt, formatWhen, isInstant, isWeekday, minutesOfTime, startOfWeekOf, wallMomentOf, weekdayOfWhen, whenOf, zoneOf, type When } from "./when.js";
 import { knownAcrossCopies } from "../../across-copies.js";
 
@@ -67,11 +67,18 @@ const FAR = Symbol.for("@graview/core:far-record");
 /** Whether a value the language holds is a record of another app. */
 export const isFarRecord = (v: unknown): boolean => typeof v === "object" && v !== null && (v as { [FAR]?: true })[FAR] === true;
 
+/** Which far record a value the language holds is: kept beside it, so a walk goes on from it in its own app. */
+const FAR_REF = Symbol.for("@graview/core:far-record-ref");
+
 function farRecord(record: LinkedRecord): AnyGraphNode {
-  const node = { ...record.fields, id: `@${record.address}/${record.kind}:${record.id}`, kind: `@${record.address}/${record.kind}`, label: record.label } as unknown as AnyGraphNode;
+  const node = { ...record.fields, id: linkedKeyOf(record), kind: linkedTargetOf(record), label: record.label } as unknown as AnyGraphNode;
   Object.defineProperty(node, FAR, { value: true });
+  Object.defineProperty(node, FAR_REF, { value: { address: record.address, kind: record.kind, id: record.id } satisfies LinkedRecordRef });
   return node;
 }
+
+/** The far record a value the language holds names, or undefined for a record of this app. */
+const farRefOf = (node: AnyGraphNode): LinkedRecordRef | undefined => (node as unknown as { [FAR_REF]?: LinkedRecordRef })[FAR_REF];
 
 /** What a link that could not be read says: whom it is kept from, or that it is not read. */
 export function unreadSaid(unread: UnreadLink): string {
@@ -461,7 +468,8 @@ export function evaluateExpr(expr: Expr, ctx: EvalContext): Value {
    */
   function related(arg: Expr, subject: AnyGraphNode | null): readonly AnyGraphNode[] | undefined {
     const edge = arg.t === "call" && (arg.fn === "in" || arg.fn === "out") && arg.args.length === 1 ? arg.args[0]! : undefined;
-    if (!subject || edge?.t !== "lit" || typeof edge.value !== "string") return undefined;
+    // A far record is walked in its own app, never in this graph's edge index.
+    if (!subject || isFarRecord(subject) || edge?.t !== "lit" || typeof edge.value !== "string") return undefined;
     spend(1, arg.at);
     return (arg as { fn: "in" | "out" }).fn === "out" ? ctx.graph.out(subject.id, edge.value) : ctx.graph.in(subject.id, edge.value);
   }
@@ -482,14 +490,32 @@ export function evaluateExpr(expr: Expr, ctx: EvalContext): Value {
       case "out":
       case "in": {
         arity(1, 2);
-        const walk = (id: string, edge: string) => (e.fn === "out" ? ctx.graph.out(id, edge) : ctx.graph.in(id, edge));
+        /*
+         * FROM A RECORD OF ANOTHER APP, THE WALK GOES ON IN THAT APP (HQ
+         * feature:f-linked-records-in-views): its relation, as its host walks
+         * it for whoever is looking — `in(person, 'owner')` is what that
+         * person owns there. A walk that cannot be read is not there, and is
+         * said (`onUnread`), as a link that cannot be read is.
+         */
+        const walkFar = (from: LinkedRecordRef, edge: string): readonly AnyGraphNode[] => {
+          const reader = ctx.linked ?? linkedReaderOf(ctx.graph);
+          const walked = reader?.walk ? reader.walk({ from, direction: e.fn as "out" | "in", relation: edge }) : ({ unread: true } as const);
+          if ("records" in walked) return walked.records.map(farRecord);
+          ctx.onUnread?.({ relation: edge, ref: from, reason: "denied" in walked ? "denied" : "unread" });
+          return [];
+        };
+        const walkOn = (node: AnyGraphNode, edge: string): readonly AnyGraphNode[] => {
+          const far = farRefOf(node);
+          if (far) return walkFar(far, edge);
+          return e.fn === "out" ? ctx.graph.out(node.id, edge) : ctx.graph.in(node.id, edge);
+        };
         // A walk from every member of a set (FR-101): out(S, 'edge') reaches each record once, in the order first reached.
         if (e.args.length === 2) {
           const from = asSet(arg(0), e.at, e.fn).nodes;
           const edge = word(1);
           return distinct(
             from.flatMap((node) => {
-              const reached = walk(node.id, edge);
+              const reached = walkOn(node, edge);
               spend(reached.length + 1, e.at);
               return reached;
             }),
@@ -497,7 +523,7 @@ export function evaluateExpr(expr: Expr, ctx: EvalContext): Value {
         }
         const edge = word(0);
         if (!subject) throw new ExprEvalError(`${e.fn}('${edge}') needs a record to start from`, e.at);
-        const nodes = walk(subject.id, edge);
+        const nodes = walkOn(subject, edge);
         spend(nodes.length, e.at);
         return new NodeSet(nodes);
       }

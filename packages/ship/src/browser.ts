@@ -44,6 +44,7 @@ export type { RemoteViewsOptions, ViewsPost } from "./remote-views.js";
 export { filesAt } from "./files-at.js";
 // "Register with local hub" (FR-242): the profile menu's item, asking the page's own server's door.
 export { localHubAction, REGISTER_WITH_LOCAL_HUB, REMOVE_FROM_LOCAL_HUB } from "./hub-action.js";
+export { LINKED_DOOR_PATH, linkedRecordsAt } from "./linked-door.js";
 export type { LocalHubAction, LocalHubActionOptions } from "./hub-action.js";
 export { SEAT_HEADERS, SERVE_KEY, servedAddress } from "./seat-headers.js";
 export { createBroadcastPresence, presenceChannelName } from "./presence.js";
