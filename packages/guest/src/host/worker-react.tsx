@@ -31,7 +31,9 @@ export interface WorkerViewDefinition {
    * one plain script, handed alike to every worker view of the app, that
    * each runs before its own, in the same worker and with the same `graview`
    * global — or a function answering it, asked when the first such view is
-   * drawn. A definition handed a new one draws its view anew.
+   * drawn. A definition handed a new one draws its view anew. The host
+   * keeps no history of it: playback draws a past view's code after the
+   * shared script as it is now.
    */
   readonly shared?: SharedViewCode | SharedViewLoad;
   readonly limits?: WorkerViewLimits;

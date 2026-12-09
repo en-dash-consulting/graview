@@ -278,7 +278,7 @@ export function choicesOf(schema: AnySchema, nodes: readonly unknown[]): Pick<Gu
 /** How far either side of today a repeating date's occurrences are handed: a month back, three ahead. */
 const OCCURRENCES_BACK = 31;
 const OCCURRENCES_AHEAD = 92;
-/** The most occurrences one series is handed in that window: a daily one fills it. */
+/** The most occurrences one series is handed in that window (a daily one has about 124 in it). */
 const OCCURRENCES_MOST = 200;
 
 const plusDays = (day: string, days: number): string => new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);

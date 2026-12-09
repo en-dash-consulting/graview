@@ -235,4 +235,15 @@ describe("a template whose views share a script", () => {
     expect(scripts["check"]).toContain("graview view check views/thanksgiving-home.js --app ./dist/domain/app.js --manifest views/thanksgiving-home.manifest.json --shared views/_shared.js");
     expect(out.join("")).toContain("It comes with a view, in views/: thanksgiving-home, and the script they share, views/_shared.js, which each runs first.");
   });
+
+  it("is refused, with nothing written, where the script its views share is not beside it", async () => {
+    const dir = join(scratch, "template");
+    mkdirSync(join(dir, "views/thanksgiving-dinner"), { recursive: true });
+    writeFileSync(join(dir, "template.json"), JSON.stringify({ ...copy(), sharedViewScript: true }));
+    const err: string[] = [];
+    const io: CreateIo = { stdout: () => undefined, stderr: (t) => void err.push(t), run: () => true, ask: () => undefined };
+    expect(await create(["dinner", "--template", join(dir, "template.json"), "--no-install", "--no-git"], io)).toBe(2);
+    expect(err.join("")).toContain("views/thanksgiving-dinner/_shared.js, which was not found");
+    expect(existsSync(join(scratch, "dinner"))).toBe(false);
+  });
 });

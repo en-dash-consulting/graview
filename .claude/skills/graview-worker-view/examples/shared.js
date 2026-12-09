@@ -6,7 +6,8 @@
 //
 // It reads what the app already declares before working anything out: a
 // computed field is on the record (node.hours), and a repeating date's days,
-// skips left out, are graview.occurrences(node, "startsAt"). A detached
+// skips left out, are graview.occurrences(node, "startsAt"): a month back
+// to three months ahead of graview.today, past that the rule. A detached
 // occurrence (a cover, a moved pickup) is a record of its own.
 //
 // A view then only draws:

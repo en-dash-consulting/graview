@@ -465,11 +465,11 @@ export async function runWorkerViewHeadless<S extends AnySchema>(options: RunWor
   };
 
   /* The isolate, the host's: past `runMs` it is stopped, whatever its runner does. */
-  const runIsolate = async (given: HeadlessInput): Promise<HeadlessFailure | { readonly ok: true; readonly transcript: HeadlessTranscript }> => {
+  const runIsolate = async (given: HeadlessInput, script = headlessScript(source, shared)): Promise<HeadlessFailure | { readonly ok: true; readonly transcript: HeadlessTranscript }> => {
     let text: string;
     let stop: ReturnType<typeof setTimeout> | undefined;
     try {
-      const ran = options.run({ script: headlessScript(source, shared), entry: HEADLESS_ENTRY, input: JSON.stringify(given), timeoutMs: limits.runMs });
+      const ran = options.run({ script, entry: HEADLESS_ENTRY, input: JSON.stringify(given), timeoutMs: limits.runMs });
       const late = new Promise<never>((_, reject) => {
         stop = setTimeout(() => reject(Object.assign(new Error("past runMs"), { reason: "slow" })), limits.runMs + 1_000);
       });
@@ -496,6 +496,11 @@ export async function runWorkerViewHeadless<S extends AnySchema>(options: RunWor
     return { ok: true, transcript };
   };
   const first = await runIsolate(input);
+  /* The isolate could not read the two joined: where the shared script alone cannot be read either, it is the shared script's to fix, and said so. */
+  if (!first.ok && first.reason === "isolate" && shared !== undefined) {
+    const alone = await runIsolate(input, headlessScript("", shared));
+    if (!alone.ok && alone.reason === "isolate") return failed("source", `${SHARED_SCRIPT_SAID} could not be read: ${alone.detail}`);
+  }
   if (!first.ok) return first;
   const transcript = first.transcript;
 
@@ -548,7 +553,9 @@ export async function runWorkerViewHeadless<S extends AnySchema>(options: RunWor
   }
   const title = manifest.title ?? manifest.name;
   /* A day the source pins — `TODAY = "2026-11-01"`, "Tomorrow · Mon 2 Nov" — said against the app's today, so a view frozen on the day it was written is caught (Roadmap f-views-know-today). */
-  const pinned = props.today ? datesPinned(shared === undefined ? source : `${shared}\n${source}`, { today: props.today, title: manifest.attach === "home" ? "Home" : title, ...(props.locale ? { locale: props.locale } : {}) }) : [];
+  /* A day pinned in the shared script is said as the shared script's, not this view's. */
+  const pinnedIn = (text: string, title: string) => (props.today ? datesPinned(text, { today: props.today, title, ...(props.locale ? { locale: props.locale } : {}) }) : []);
+  const pinned = [...pinnedIn(source, manifest.attach === "home" ? "Home" : title), ...(shared === undefined ? [] : pinnedIn(shared, SHARED_SCRIPT_SAID))];
   const problems = [...edgesReadWithoutTheirKindsProblems(store, manifest).map(({ says, key }) => ({ at: "reads", says, key })), ...handed.left.map((says) => ({ at: "pictures", says })), ...judged.problems, ...narrowing, ...gestureProblems(manifest, transcript), ...pressProblems, ...(presses?.problems ?? []).map((one) => ({ at: `press ${one.control}`, says: one.says })), ...pinned.map(({ at, says }) => ({ at, says }))];
   const slug = manifest.title ? slugOf(manifest.title) : manifest.name;
   const kind = manifest.attach === "home" ? null : manifest.attach;

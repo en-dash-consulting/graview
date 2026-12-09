@@ -175,6 +175,11 @@ export async function create(argv: readonly string[], io: CreateIo = defaultIo):
   /* The views a template comes with: their code is found beside it, `views/<template id>/<name>.js`, or left out and said so. */
   const templateViews = template && templateFlag ? await readTemplateViews(templateFlag, template) : {};
   const viewsLeft = template ? templateViewSources(template).filter((source) => templateViews[source.name] === undefined) : [];
+  /* Its views run a shared script that is not beside it: each would fail on what it calls, so nothing is written. */
+  if (template?.sharedViewScript && templateViews[SHARED_VIEW_SCRIPT] === undefined) {
+    io.stderr(`graview create: ${template.title}'s views run a script they share, views/${template.id}/${SHARED_VIEW_SCRIPT}.js, which was not found beside ${templateFlag}: without it every view of the app fails on what it calls.\n`);
+    return 2;
+  }
   /* The views it came with, by name: the script they share is not one. */
   const viewsCame = Object.keys(templateViews).filter((name) => name !== SHARED_VIEW_SCRIPT);
 

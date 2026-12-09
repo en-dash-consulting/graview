@@ -668,7 +668,8 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
   };
   const shared = options.shared;
   const given = options.worker;
-  const refusedNow = (typeof given === "function" ? undefined : refusedCode(given)) ?? (shared === undefined || typeof shared === "function" ? undefined : refusedShared(shared));
+  /* The shared script is read only for a view handed as its `{ source }`: a whole script carries its own. */
+  const refusedNow = typeof given === "function" ? undefined : (refusedCode(given) ?? ("source" in given && shared !== undefined && typeof shared !== "function" ? refusedShared(shared) : undefined));
   if (refusedNow) {
     queueMicrotask(() => fail(...refusedNow));
     return handle();

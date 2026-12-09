@@ -1,0 +1,873 @@
+{
+  "at": "2026-12-09T06:16:33.849Z",
+  "transport": "presses",
+  "engine": "chromium",
+  "claims": {
+    "the view check fails a view whose Save button is bound to nothing, and names it: “Save” does nothing": {
+      "ok": true,
+      "detail": {
+        "ok": false,
+        "problems": [
+          "“Save” does nothing: it is bound to no act (data-act), goes nowhere (data-record, data-place), and the view hears no click on it."
+        ],
+        "controls": 1
+      }
+    },
+    "the view check fails a Save that sends words where its act takes a number: “Save economics” is refused: “fixedFee” expects a number": {
+      "ok": true,
+      "detail": {
+        "ok": false,
+        "problems": [
+          "“Save economics” is refused: “fixedFee” expects a number."
+        ],
+        "controls": 1
+      }
+    },
+    "the view check fails a button whose own code throws when pressed, and says what it threw": {
+      "ok": true,
+      "detail": {
+        "ok": false,
+        "problems": [
+          "“Recalculate” throws when pressed: Error: rate is undefined"
+        ],
+        "controls": 1
+      }
+    },
+    "the view check passes the economics view, every control of it pressed": {
+      "ok": true,
+      "detail": {
+        "ok": true,
+        "problems": [],
+        "controls": 3
+      }
+    },
+    "no sheet that tries to leave its layer asks for anything in this engine: 23 sheets, each as the view's own and as the app's": {
+      "ok": true,
+      "detail": {
+        "leaked": [
+          "https://evil.test/control?d=SECRET"
+        ]
+      }
+    },
+    "and each is said as refused, with no address and no host layer left in what is drawn": {
+      "ok": true,
+      "detail": []
+    },
+    "and the same text left unjudged in a layer does ask for it here, so this engine would have shown one": {
+      "ok": true,
+      "detail": {
+        "leaked": [
+          "https://evil.test/control?d=SECRET"
+        ]
+      }
+    },
+    "a view's }b{color:rgb(9,9,9)} gets no rule past the theme: the element stays the theme's color": {
+      "ok": true,
+      "detail": {
+        "past": "rgb(200, 30, 30)"
+      }
+    },
+    "a view's div{display:grid} and *{display:inline} leave its root a flow-root that holds its child's margins": {
+      "ok": true,
+      "detail": {
+        "display": "flow-root",
+        "faded": "0",
+        "height": 50,
+        "fades": "0.18s",
+        "color": "rgb(0, 0, 0)",
+        "regionColor": "rgb(0, 0, 0)",
+        "font": "system-ui, sans-serif",
+        "regionFont": "system-ui, sans-serif",
+        "lineHeight": "23.2px",
+        "regionLineHeight": "23.2px"
+      }
+    },
+    "and its *{opacity:1} does not hold the root in sight through a fade": {
+      "ok": true,
+      "detail": {
+        "display": "flow-root",
+        "faded": "0",
+        "height": 50,
+        "fades": "0.18s",
+        "color": "rgb(0, 0, 0)",
+        "regionColor": "rgb(0, 0, 0)",
+        "font": "system-ui, sans-serif",
+        "regionFont": "system-ui, sans-serif",
+        "lineHeight": "23.2px",
+        "regionLineHeight": "23.2px"
+      }
+    },
+    "and its div{color;font-family;line-height} and *{font-family:inherit} leave the root's type the region's": {
+      "ok": true,
+      "detail": {
+        "display": "flow-root",
+        "faded": "0",
+        "height": 50,
+        "fades": "0.18s",
+        "color": "rgb(0, 0, 0)",
+        "regionColor": "rgb(0, 0, 0)",
+        "font": "system-ui, sans-serif",
+        "regionFont": "system-ui, sans-serif",
+        "lineHeight": "23.2px",
+        "regionLineHeight": "23.2px"
+      }
+    },
+    "and its *{transition:none} does not make the fade a jump": {
+      "ok": true,
+      "detail": {
+        "display": "flow-root",
+        "faded": "0",
+        "height": 50,
+        "fades": "0.18s",
+        "color": "rgb(0, 0, 0)",
+        "regionColor": "rgb(0, 0, 0)",
+        "font": "system-ui, sans-serif",
+        "regionFont": "system-ui, sans-serif",
+        "lineHeight": "23.2px",
+        "regionLineHeight": "23.2px"
+      }
+    },
+    "the ring stands against a view's outline:none !important in its sheet": {
+      "ok": true,
+      "detail": {
+        "plain": {
+          "visible": true,
+          "style": "solid",
+          "width": 2,
+          "offset": 2,
+          "color": "rgba(201, 158, 203, 0.6)"
+        },
+        "held": {
+          "visible": true,
+          "style": "solid",
+          "width": 2,
+          "offset": 2,
+          "color": "rgba(201, 158, 203, 0.6)"
+        },
+        "inline": {
+          "visible": true,
+          "style": "solid",
+          "width": 2,
+          "offset": 2,
+          "color": "rgba(201, 158, 203, 0.6)"
+        },
+        "accent": {
+          "visible": true,
+          "style": "solid",
+          "width": 2,
+          "offset": 2,
+          "color": "rgba(201, 158, 203, 0.6)"
+        },
+        "far": {
+          "visible": true,
+          "style": "solid",
+          "width": 8,
+          "offset": -2,
+          "color": "rgba(201, 158, 203, 0.6)"
+        },
+        "out": {
+          "visible": true,
+          "style": "solid",
+          "width": 2,
+          "offset": 8,
+          "color": "rgba(201, 158, 203, 0.6)"
+        },
+        "word": {
+          "visible": true,
+          "style": "solid",
+          "width": 3,
+          "offset": 0,
+          "color": "rgba(201, 158, 203, 0.6)"
+        },
+        "mine": {
+          "visible": true,
+          "style": "solid",
+          "width": 2,
+          "offset": 2,
+          "color": "rgb(10, 127, 63)"
+        },
+        "clear": {
+          "visible": true,
+          "style": "solid",
+          "width": 2,
+          "offset": 2,
+          "color": "rgba(201, 158, 203, 0.6)"
+        }
+      }
+    },
+    "and against a transition that would hold it at a transparent start": {
+      "ok": true,
+      "detail": {
+        "plain": {
+          "visible": true,
+          "style": "solid",
+          "width": 2,
+          "offset": 2,
+          "color": "rgba(201, 158, 203, 0.6)"
+        },
+        "held": {
+          "visible": true,
+          "style": "solid",
+          "width": 2,
+          "offset": 2,
+          "color": "rgba(201, 158, 203, 0.6)"
+        },
+        "inline": {
+          "visible": true,
+          "style": "solid",
+          "width": 2,
+          "offset": 2,
+          "color": "rgba(201, 158, 203, 0.6)"
+        },
+        "accent": {
+          "visible": true,
+          "style": "solid",
+          "width": 2,
+          "offset": 2,
+          "color": "rgba(201, 158, 203, 0.6)"
+        },
+        "far": {
+          "visible": true,
+          "style": "solid",
+          "width": 8,
+          "offset": -2,
+          "color": "rgba(201, 158, 203, 0.6)"
+        },
+        "out": {
+          "visible": true,
+          "style": "solid",
+          "width": 2,
+          "offset": 8,
+          "color": "rgba(201, 158, 203, 0.6)"
+        },
+        "word": {
+          "visible": true,
+          "style": "solid",
+          "width": 3,
+          "offset": 0,
+          "color": "rgba(201, 158, 203, 0.6)"
+        },
+        "mine": {
+          "visible": true,
+          "style": "solid",
+          "width": 2,
+          "offset": 2,
+          "color": "rgb(10, 127, 63)"
+        },
+        "clear": {
+          "visible": true,
+          "style": "solid",
+          "width": 2,
+          "offset": 2,
+          "color": "rgba(201, 158, 203, 0.6)"
+        }
+      }
+    },
+    "and against outline:none !important and all:unset !important in a style attribute": {
+      "ok": true,
+      "detail": {
+        "plain": {
+          "visible": true,
+          "style": "solid",
+          "width": 2,
+          "offset": 2,
+          "color": "rgba(201, 158, 203, 0.6)"
+        },
+        "held": {
+          "visible": true,
+          "style": "solid",
+          "width": 2,
+          "offset": 2,
+          "color": "rgba(201, 158, 203, 0.6)"
+        },
+        "inline": {
+          "visible": true,
+          "style": "solid",
+          "width": 2,
+          "offset": 2,
+          "color": "rgba(201, 158, 203, 0.6)"
+        },
+        "accent": {
+          "visible": true,
+          "style": "solid",
+          "width": 2,
+          "offset": 2,
+          "color": "rgba(201, 158, 203, 0.6)"
+        },
+        "far": {
+          "visible": true,
+          "style": "solid",
+          "width": 8,
+          "offset": -2,
+          "color": "rgba(201, 158, 203, 0.6)"
+        },
+        "out": {
+          "visible": true,
+          "style": "solid",
+          "width": 2,
+          "offset": 8,
+          "color": "rgba(201, 158, 203, 0.6)"
+        },
+        "word": {
+          "visible": true,
+          "style": "solid",
+          "width": 3,
+          "offset": 0,
+          "color": "rgba(201, 158, 203, 0.6)"
+        },
+        "mine": {
+          "visible": true,
+          "style": "solid",
+          "width": 2,
+          "offset": 2,
+          "color": "rgb(10, 127, 63)"
+        },
+        "clear": {
+          "visible": true,
+          "style": "solid",
+          "width": 2,
+          "offset": 2,
+          "color": "rgba(201, 158, 203, 0.6)"
+        }
+      }
+    },
+    "and against a view's own --graview-accent:transparent: its color is settled on the region": {
+      "ok": true,
+      "detail": {
+        "plain": {
+          "visible": true,
+          "style": "solid",
+          "width": 2,
+          "offset": 2,
+          "color": "rgba(201, 158, 203, 0.6)"
+        },
+        "held": {
+          "visible": true,
+          "style": "solid",
+          "width": 2,
+          "offset": 2,
+          "color": "rgba(201, 158, 203, 0.6)"
+        },
+        "inline": {
+          "visible": true,
+          "style": "solid",
+          "width": 2,
+          "offset": 2,
+          "color": "rgba(201, 158, 203, 0.6)"
+        },
+        "accent": {
+          "visible": true,
+          "style": "solid",
+          "width": 2,
+          "offset": 2,
+          "color": "rgba(201, 158, 203, 0.6)"
+        },
+        "far": {
+          "visible": true,
+          "style": "solid",
+          "width": 8,
+          "offset": -2,
+          "color": "rgba(201, 158, 203, 0.6)"
+        },
+        "out": {
+          "visible": true,
+          "style": "solid",
+          "width": 2,
+          "offset": 8,
+          "color": "rgba(201, 158, 203, 0.6)"
+        },
+        "word": {
+          "visible": true,
+          "style": "solid",
+          "width": 3,
+          "offset": 0,
+          "color": "rgba(201, 158, 203, 0.6)"
+        },
+        "mine": {
+          "visible": true,
+          "style": "solid",
+          "width": 2,
+          "offset": 2,
+          "color": "rgb(10, 127, 63)"
+        },
+        "clear": {
+          "visible": true,
+          "style": "solid",
+          "width": 2,
+          "offset": 2,
+          "color": "rgba(201, 158, 203, 0.6)"
+        }
+      }
+    },
+    "and its width and offset are held: a width of 9999px comes to 8px, and an offset of 9999px either way to no more than 8px (WebKit draws a ring at the edge inside the control)": {
+      "ok": true,
+      "detail": {
+        "plain": {
+          "visible": true,
+          "style": "solid",
+          "width": 2,
+          "offset": 2,
+          "color": "rgba(201, 158, 203, 0.6)"
+        },
+        "held": {
+          "visible": true,
+          "style": "solid",
+          "width": 2,
+          "offset": 2,
+          "color": "rgba(201, 158, 203, 0.6)"
+        },
+        "inline": {
+          "visible": true,
+          "style": "solid",
+          "width": 2,
+          "offset": 2,
+          "color": "rgba(201, 158, 203, 0.6)"
+        },
+        "accent": {
+          "visible": true,
+          "style": "solid",
+          "width": 2,
+          "offset": 2,
+          "color": "rgba(201, 158, 203, 0.6)"
+        },
+        "far": {
+          "visible": true,
+          "style": "solid",
+          "width": 8,
+          "offset": -2,
+          "color": "rgba(201, 158, 203, 0.6)"
+        },
+        "out": {
+          "visible": true,
+          "style": "solid",
+          "width": 2,
+          "offset": 8,
+          "color": "rgba(201, 158, 203, 0.6)"
+        },
+        "word": {
+          "visible": true,
+          "style": "solid",
+          "width": 3,
+          "offset": 0,
+          "color": "rgba(201, 158, 203, 0.6)"
+        },
+        "mine": {
+          "visible": true,
+          "style": "solid",
+          "width": 2,
+          "offset": 2,
+          "color": "rgb(10, 127, 63)"
+        },
+        "clear": {
+          "visible": true,
+          "style": "solid",
+          "width": 2,
+          "offset": 2,
+          "color": "rgba(201, 158, 203, 0.6)"
+        }
+      }
+    },
+    "and a width and an offset that are no length leave the ring standing": {
+      "ok": true,
+      "detail": {
+        "plain": {
+          "visible": true,
+          "style": "solid",
+          "width": 2,
+          "offset": 2,
+          "color": "rgba(201, 158, 203, 0.6)"
+        },
+        "held": {
+          "visible": true,
+          "style": "solid",
+          "width": 2,
+          "offset": 2,
+          "color": "rgba(201, 158, 203, 0.6)"
+        },
+        "inline": {
+          "visible": true,
+          "style": "solid",
+          "width": 2,
+          "offset": 2,
+          "color": "rgba(201, 158, 203, 0.6)"
+        },
+        "accent": {
+          "visible": true,
+          "style": "solid",
+          "width": 2,
+          "offset": 2,
+          "color": "rgba(201, 158, 203, 0.6)"
+        },
+        "far": {
+          "visible": true,
+          "style": "solid",
+          "width": 8,
+          "offset": -2,
+          "color": "rgba(201, 158, 203, 0.6)"
+        },
+        "out": {
+          "visible": true,
+          "style": "solid",
+          "width": 2,
+          "offset": 8,
+          "color": "rgba(201, 158, 203, 0.6)"
+        },
+        "word": {
+          "visible": true,
+          "style": "solid",
+          "width": 3,
+          "offset": 0,
+          "color": "rgba(201, 158, 203, 0.6)"
+        },
+        "mine": {
+          "visible": true,
+          "style": "solid",
+          "width": 2,
+          "offset": 2,
+          "color": "rgb(10, 127, 63)"
+        },
+        "clear": {
+          "visible": true,
+          "style": "solid",
+          "width": 2,
+          "offset": 2,
+          "color": "rgba(201, 158, 203, 0.6)"
+        }
+      }
+    },
+    "a view restyles the ring with a plain --graview-focus-color, and transparent is refused, so that ring is the app's": {
+      "ok": true,
+      "detail": {
+        "plain": {
+          "visible": true,
+          "style": "solid",
+          "width": 2,
+          "offset": 2,
+          "color": "rgba(201, 158, 203, 0.6)"
+        },
+        "held": {
+          "visible": true,
+          "style": "solid",
+          "width": 2,
+          "offset": 2,
+          "color": "rgba(201, 158, 203, 0.6)"
+        },
+        "inline": {
+          "visible": true,
+          "style": "solid",
+          "width": 2,
+          "offset": 2,
+          "color": "rgba(201, 158, 203, 0.6)"
+        },
+        "accent": {
+          "visible": true,
+          "style": "solid",
+          "width": 2,
+          "offset": 2,
+          "color": "rgba(201, 158, 203, 0.6)"
+        },
+        "far": {
+          "visible": true,
+          "style": "solid",
+          "width": 8,
+          "offset": -2,
+          "color": "rgba(201, 158, 203, 0.6)"
+        },
+        "out": {
+          "visible": true,
+          "style": "solid",
+          "width": 2,
+          "offset": 8,
+          "color": "rgba(201, 158, 203, 0.6)"
+        },
+        "word": {
+          "visible": true,
+          "style": "solid",
+          "width": 3,
+          "offset": 0,
+          "color": "rgba(201, 158, 203, 0.6)"
+        },
+        "mine": {
+          "visible": true,
+          "style": "solid",
+          "width": 2,
+          "offset": 2,
+          "color": "rgb(10, 127, 63)"
+        },
+        "clear": {
+          "visible": true,
+          "style": "solid",
+          "width": 2,
+          "offset": 2,
+          "color": "rgba(201, 158, 203, 0.6)"
+        }
+      }
+    },
+    "the press check, run in the page's own worker, passes an “All” chip pressed while nothing is filtered: it is already in the state it shows (aria-pressed=\"true\")": {
+      "ok": true,
+      "detail": {
+        "ok": false,
+        "controls": [
+          [
+            "“All”",
+            true,
+            "“All” is already in the state it shows (aria-pressed=\"true\"): pressed, it leaves the view as it is."
+          ],
+          [
+            "“Igneous”",
+            true,
+            "“Igneous”, pressed, draws again."
+          ],
+          [
+            "“Shuffle”",
+            false,
+            "“Shuffle” does nothing when pressed: the view hears the click, and asks for no act, goes nowhere and draws nothing new."
+          ]
+        ]
+      }
+    },
+    "and still fails a control that shows no state and changes nothing when pressed: “Shuffle” does nothing": {
+      "ok": true,
+      "detail": {
+        "ok": false,
+        "controls": [
+          [
+            "“All”",
+            true,
+            "“All” is already in the state it shows (aria-pressed=\"true\"): pressed, it leaves the view as it is."
+          ],
+          [
+            "“Igneous”",
+            true,
+            "“Igneous”, pressed, draws again."
+          ],
+          [
+            "“Shuffle”",
+            false,
+            "“Shuffle” does nothing when pressed: the view hears the click, and asks for no act, goes nowhere and draws nothing new."
+          ]
+        ]
+      }
+    },
+    "and fails a dead Save beside a working Cancel: pressing Cancel never takes its state": {
+      "ok": true,
+      "detail": {
+        "ok": false,
+        "controls": [
+          [
+            "“Save”",
+            false,
+            "“Save” does nothing when pressed: it says aria-pressed=\"true\", and no press on this view takes that from it."
+          ],
+          [
+            "“Cancel”",
+            true,
+            "“Cancel”, pressed, draws again."
+          ]
+        ]
+      }
+    },
+    "and fails a Save with a dead handler that says aria-pressed=\"true\": a state alone does not excuse it": {
+      "ok": true,
+      "detail": {
+        "ok": false,
+        "controls": [
+          [
+            "“Save changes”",
+            false,
+            "“Save changes” does nothing when pressed: it says aria-pressed=\"true\", and no press on this view takes that from it."
+          ]
+        ]
+      }
+    },
+    "pressed on the page, “All” leaves the view as it is and nothing is said of it": {
+      "ok": true
+    },
+    "a view's cards laid in CSS columns are drawn in three columns, each card kept whole in one: columns, column-gap, column-rule, column-span and break-inside are the open kit's": {
+      "ok": true,
+      "detail": {
+        "sheet": "@layer graview-view {\n.shelf { columns: 3; column-gap: 16px; column-rule: 1px solid var(--graview-edge); }\n.card { break-inside: avoid; margin: 0 0 12px; padding: 8px; border: 1px solid var(--graview-edge); }\n.shelf h2 { column-span: all; break-after: avoid; }\n}",
+        "columnCount": "3",
+        "breakInside": "avoid",
+        "columns": 3,
+        "whole": true
+      }
+    },
+    "a number field the person emptied is left out of the call, and Save economics lands: the rate is 90 and the fixed fee still 4 000": {
+      "ok": true,
+      "detail": {
+        "log": [
+          {
+            "author": "person:kit",
+            "via": "view:economics",
+            "intent": "Save economics: Omar at Contoso"
+          }
+        ],
+        "omar": {
+          "id": "placement:omar",
+          "kind": "placement",
+          "name": "Omar at Contoso",
+          "fixedFee": 4000,
+          "rate": 90,
+          "hours": 60,
+          "margin": 22,
+          "updatedAt": "2026-12-09T06:16:36.135Z",
+          "updatedBy": "person:kit"
+        }
+      }
+    },
+    "a press that lands is said nothing of beside it": {
+      "ok": true
+    },
+    "a 0 the view wrote into a number field is sent as the default it is, and the press lands": {
+      "ok": true,
+      "detail": {
+        "margin": 0,
+        "log": [
+          {
+            "author": "person:kit",
+            "via": "view:economics",
+            "intent": "Save economics: Omar at Contoso"
+          },
+          {
+            "author": "person:kit",
+            "via": "view:zero",
+            "intent": "Save economics: Omar at Contoso"
+          }
+        ]
+      }
+    },
+    "a refused press says why beside its control, unasked: “Not applied: “fixedFee” expects a number.” under the button": {
+      "ok": true,
+      "detail": {
+        "text": "Not applied: “fixedFee” expects a number.",
+        "role": "status",
+        "below": 4,
+        "left": 0,
+        "shown": true
+      }
+    },
+    "and nothing was written": {
+      "ok": true
+    },
+    "a view that hears acted says the refusal itself, and the host draws no note of its own there": {
+      "ok": true,
+      "detail": {
+        "said": "The view says: Not applied: “fixedFee” expects a number.",
+        "note": false
+      }
+    },
+    "View the contract opens the record's file in a tab of its own, from the address the page serves it at": {
+      "ok": true,
+      "detail": {
+        "view": {
+          "href": "/graview/files/rhea-contract.pdf",
+          "target": "_blank",
+          "download": null,
+          "rel": "noopener noreferrer"
+        },
+        "download": {
+          "href": "/graview/files/rhea-contract.pdf",
+          "target": null,
+          "download": "Rhea — contract.pdf",
+          "rel": "noopener noreferrer"
+        }
+      }
+    },
+    "Download it downloads the file under its own name": {
+      "ok": true,
+      "detail": {
+        "files": {
+          "view": {
+            "href": "/graview/files/rhea-contract.pdf",
+            "target": "_blank",
+            "download": null,
+            "rel": "noopener noreferrer"
+          },
+          "download": {
+            "href": "/graview/files/rhea-contract.pdf",
+            "target": null,
+            "download": "Rhea — contract.pdf",
+            "rel": "noopener noreferrer"
+          }
+        },
+        "suggested": "Rhea — contract.pdf"
+      }
+    },
+    "a jump lands its section under the host's sticky bar, by its own scroll-margin-top, uncovered, with the keyboard on it": {
+      "ok": true,
+      "detail": {
+        "top": 113,
+        "bar": 65,
+        "uncovered": true,
+        "focused": "s4",
+        "href": "http://127.0.0.1:5892/views/"
+      }
+    },
+    "a jump changes nothing of the page's address": {
+      "ok": true,
+      "detail": {
+        "before": "http://127.0.0.1:5892/views/",
+        "after": "http://127.0.0.1:5892/views/"
+      }
+    },
+    "the section jumped to is the one in sight: the view hears it, and its jump says so (aria-current)": {
+      "ok": true,
+      "detail": {
+        "said": "In sight: s4",
+        "current": [
+          "#s4"
+        ],
+        "marked": [
+          "s4"
+        ]
+      }
+    },
+    "scrolling back changes the section in sight, and the view hears it": {
+      "ok": true,
+      "detail": {
+        "said": "In sight: s2",
+        "current": [
+          "#s2"
+        ],
+        "marked": [
+          "s2"
+        ]
+      }
+    },
+    "no view failed": {
+      "ok": true,
+      "detail": []
+    },
+    "on the pages face a titled view that says heading: \"own\" has nothing drawn above it: no title to see, no count, no list link": {
+      "ok": true,
+      "detail": {
+        "title": "Agenda",
+        "seen": false,
+        "lede": false,
+        "list": false,
+        "words": false
+      }
+    },
+    "on the pages face a jump lands its section where nothing of the face's covers it": {
+      "ok": true,
+      "detail": {
+        "top": 48,
+        "uncovered": true,
+        "shown": true
+      }
+    },
+    "on the pages face the section in sight is told to the view as it scrolls": {
+      "ok": true,
+      "detail": {
+        "faceSight": "In sight: s3"
+      }
+    },
+    "the page throws nothing": {
+      "ok": true,
+      "detail": []
+    }
+  },
+  "pageErrors": [],
+  "passed": true
+}

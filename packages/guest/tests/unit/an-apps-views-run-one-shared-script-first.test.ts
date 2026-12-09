@@ -89,6 +89,20 @@ describe("the shared script is held to what a view is, and named in what is said
   });
 });
 
+describe("a shared script that cannot be read, or stops before the view", () => {
+  it("that does not parse is refused as the shared script's", async () => {
+    const unread = failure(await headless({ shared: "function (", source: `graview.render("x");` }));
+    expect(unread.reason).toBe("source");
+    expect(unread.detail).toMatch(/^The app's shared view script could not be read/);
+  });
+
+  it("that returns before the view began is said, not drawn as nothing", async () => {
+    const stopped = failure(await headless({ shared: "return;", source: `graview.render("x");` }));
+    expect(stopped.reason).toBe("error");
+    expect(stopped.detail).toContain("The app's shared view script failed: returned before the view began");
+  });
+});
+
 describe("the skill's worked example", () => {
   it("may run as an app's shared script as it is written", async () => {
     const example = readFileSync(new URL("../../../skills/skills/graview-worker-view/examples/shared.js", import.meta.url), "utf8");

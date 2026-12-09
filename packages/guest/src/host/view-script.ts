@@ -21,7 +21,8 @@ export const viewRuntime = () =>
  * With the app's shared view script (`shared`, HQ
  * feature:f-views-share-derived-logic), that runs first, in the same
  * function, and the view inside it: a host that serves the whole script
- * itself joins the two here.
+ * itself joins the two here, after judging the shared script as the page
+ * does — `checkSharedViewSource`, and its byte budget, `maxSharedBytes`.
  */
 export async function viewScript(source: string, shared?: string): Promise<string> {
   const { VIEW_RUNTIME } = await viewRuntime();

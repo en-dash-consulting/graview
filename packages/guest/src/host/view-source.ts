@@ -76,6 +76,8 @@ export function withSharedScript(source: string, shared: string | undefined): st
     source,
     "})();",
     "})();",
+    /* A shared script that returned before the view began leaves the view never run: said, not drawn as nothing. */
+    `if (!${BEGUN}) throw new Error("returned before the view began");`,
     "} catch (error) {",
     `if (${BEGUN}) throw error;`,
     `throw new Error(${JSON.stringify(`${SHARED_SCRIPT_SAID} failed: `)} + (error && error.message ? error.message : String(error)));`,
