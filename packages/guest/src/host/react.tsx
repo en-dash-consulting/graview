@@ -2,8 +2,9 @@ import type { ViewProblemSaid } from "./problems.js";
 import type { AnySchema, KindOfSchema } from "@graview/core";
 import { markAhead, markViewPlace, PageOfItsOwn, useGoTo, useGraview, useHostAssets, useHostFiles, useHostReel, useKeptDrawings, type KeptDrawing, type ReactViewRegistry, type ViewComponent, type ViewProps } from "@graview/react/provider";
 import type { FrameViewManifest } from "./manifest.js";
-import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { PresentDeck, Presenting, type PresentDeckContext } from "./present.js";
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { retryingImport } from "@graview/core/retry";
+import type { DeckHears, Presenting as PresentingDeck, RemoteDeck } from "./present.js";
 import { frameChunk, untilItArrives, workerChunk } from "./arrive.js";
 import type { GuestFrame } from "./frame.js";
 import type { GuestLimits, GuestReads, GuestViewInput } from "./session.js";
@@ -112,31 +113,15 @@ const inputOf = (props: ViewProps<AnySchema>): GuestViewInput => ({
   ...(props.flagged ? { flagged: props.flagged } : {}),
 });
 
-/**
- * A FRAME IN THE DECK IT PRESENTS IN (Graview HQ feature:f-frame-view-present):
- * drawn inside the deck, where its context is, so the frame is attached to
- * it — told whether it is open and which way to step — and what the frame
- * says reaches it.
+/*
+ * THE DECK A FRAME PRESENTS IN (Graview HQ feature:f-frame-view-present),
+ * fetched with the worker views' host, where a script view's deck already
+ * is, when a frame that presents is first drawn on its place: a page of
+ * frames that do not carries none of it.
  */
-function DeckLink({ frame, to }: { readonly frame: GuestFrame | null; readonly to: { current: PresentDeckContext | null } }) {
-  const deck = useContext(PresentDeck);
-  useEffect(() => {
-    to.current = deck;
-    return () => {
-      if (to.current === deck) to.current = null;
-    };
-  }, [deck, to]);
-  useEffect(() => {
-    if (!frame || !deck) return;
-    const detach = deck.attach({ present: (on) => frame.present(on), step: (step) => frame.step(step) });
-    /* Out of the deck, it is no deck: a frame kept for a return is told so, and opens as one again in the next. */
-    return () => {
-      detach();
-      frame.present(false);
-    };
-  }, [frame, deck]);
-  return null;
-}
+const deckChunk = /* @__PURE__ */ retryingImport(() => import("./views.js"));
+/* Once here, a deck drawn again is drawn at once: a frame kept for a return stands in it as it stood. */
+let deckHere: typeof PresentingDeck | null = null;
 
 /** A frame off its page, kept to be gone back to (Graview HQ f-custom-pages-do-not-flash). */
 interface KeptFrame extends KeptDrawing {
@@ -190,9 +175,14 @@ export function guestView(options: GuestViewOptions): ViewComponent<AnySchema> {
     now.current = { keep: options.keeps && options.url && page !== null && props.mode === "fullscreen" && props.fidelity === "full" ? keeping : null, as: `${page} frame ${options.name} ${props.node?.id ?? ""}`, of: [options, store, principal, views] };
     const stood = useRef(false);
     const [anew, setAnew] = useState(0);
-    /* The deck it is drawn in, where it presents (`DeckLink`): told what the frame says, read when it says it. */
-    const deck = useRef<PresentDeckContext | null>(null);
+    /* The deck it is drawn in, where it presents: fetched first, then the frame drawn in it, told what the frame says as it says it. */
+    const presents = options.present === true && options.url !== undefined && page !== null && props.mode === "fullscreen" && props.fidelity === "full" && props.cardinality === "many";
+    const [Deck, setDeck] = useState<typeof PresentingDeck | null>(() => deckHere);
+    const waitsForDeck = presents && Deck === null;
+    useEffect(() => (waitsForDeck ? untilItArrives(deckChunk, ({ Presenting }) => setDeck(() => (deckHere = Presenting))) : undefined), [waitsForDeck]);
+    const deck = useRef<DeckHears | null>(null);
     const [drawnFrame, setDrawnFrame] = useState<GuestFrame | null>(null);
+    const remote = useMemo<RemoteDeck | null>(() => (drawnFrame ? { present: (on) => drawnFrame.present(on), step: (to) => drawnFrame.step(to) } : null), [drawnFrame]);
     useLayoutEffect(() => {
       const element = holder.current;
       const { keep, as, of } = now.current!;
@@ -219,7 +209,7 @@ export function guestView(options: GuestViewOptions): ViewComponent<AnySchema> {
     }, []);
     useEffect(() => {
       const element = holder.current;
-      if (!element) return;
+      if (!element || waitsForDeck) return;
       const dispose = () => {
         held.current?.dispose();
         held.current = undefined;
@@ -313,19 +303,19 @@ export function guestView(options: GuestViewOptions): ViewComponent<AnySchema> {
         dispose();
       };
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [store, principal, views, anew]);
+    }, [store, principal, views, anew, waitsForDeck]);
     /* The reel by what it says, so a host that hands a new object each render with the same facts pushes nothing more. */
     const reelSaid = reelNow ? JSON.stringify(reelNow) : "";
     useEffect(() => frame.current?.update(), [props, brand, reelSaid]);
     // A frame's holder is busy until the frame's host has drawn the frame in it, and the frame is until the guest has drawn (FR-188).
+    if (waitsForDeck) return <div data-guest={options.name} aria-busy />;
     const drawn = <div ref={holder} data-guest={options.name} aria-busy={options.url ? true : undefined} />;
     /* A deck on its own place opens full screen, a slide at a time, as a script view's does (Graview HQ feature:f-frame-view-present). */
-    if (options.present === true && options.url && page !== null && props.mode === "fullscreen" && props.fidelity === "full" && props.cardinality === "many")
+    if (presents && Deck)
       return (
-        <Presenting title={options.title ?? options.name}>
-          <DeckLink frame={drawnFrame} to={deck} />
+        <Deck title={options.title ?? options.name} remote={remote} heard={deck}>
           {drawn}
-        </Presenting>
+        </Deck>
       );
     return drawn;
   }

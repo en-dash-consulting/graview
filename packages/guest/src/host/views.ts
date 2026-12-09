@@ -15,6 +15,9 @@ export type { ComputedOn, FrameViewManifest, ManifestAccept, ManifestAct, Worker
 export { judgeCodeAct, sightIsTotal } from "./writes.js";
 export type { CodeActContext, Judged, Prefilled, Press, PressedField } from "./writes.js";
 export { checkViewSource } from "./view-source.js";
+/* The deck a view that presents opens in, a script view's or a frame view's (Graview HQ feature:f-frame-view-present): a frame's `guestView` fetches it from here. */
+export { Presenting } from "./present.js";
+export type { DeckHears, RemoteDeck } from "./present.js";
 export { viewScript } from "./view-script.js";
 export type { MountWorkerViewOptions, WorkerView, WorkerViewCode, WorkerViewFailure, WorkerViewLimits, WorkerViewLoad } from "./view.js";
 export type { GuestDroppedFile, GuestFile, GuestPlace, GuestTheme } from "../protocol.js";

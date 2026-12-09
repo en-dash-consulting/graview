@@ -1,4 +1,4 @@
-import { createContext, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import type { GuestStep } from "../protocol.js";
 
 /*
@@ -15,7 +15,7 @@ import type { GuestStep } from "../protocol.js";
  *
  * A frame view that presents (Graview HQ feature:f-frame-view-present) is
  * drawn in the same deck, but its slides are in the frame's own document:
- * the frame attaches itself (`PresentDeck`), is told the deck is open and
+ * the frame is handed to the deck (`remote`), is told the deck is open and
  * which way to step, steps its own slides, and says which it is on.
  *
  * The view is drawn once, in the same element either way: a dialog that is
@@ -26,25 +26,20 @@ import type { GuestStep } from "../protocol.js";
 /**
  * A DECK THE HOST CANNOT REACH (Graview HQ feature:f-frame-view-present): a
  * frame's slides are in the frame's own document, so the frame steps them.
- * A frame drawn inside a deck attaches itself here; the deck then tells it
- * whether it is open and which way to step, rather than marking slides,
- * and takes the slide it is on, and Escape pressed in it, from what it says.
+ * A frame drawn in a deck is handed to it (`remote`): the deck tells it
+ * whether it is open and which way to step, rather than marking slides, and
+ * is told the slide it is on, and Escape pressed in it (`heard`).
  */
 export interface RemoteDeck {
   present(on: boolean): void;
   step(to: GuestStep): void;
 }
 
-export interface PresentDeckContext {
-  /** A frame in the deck: told from now on. Returns the detach. */
-  attach(remote: RemoteDeck): () => void;
-  /** The slide the frame shows, from 0, of how many. */
+/** What a frame in the deck says: the slide it shows, from 0, of how many, and Escape pressed in it. */
+export interface DeckHears {
   slide(at: number, count: number): void;
-  /** Escape was pressed in the frame. */
   leave(): void;
 }
-
-export const PresentDeck = createContext<PresentDeckContext | null>(null);
 
 /** What the host keeps of a slide the deck is not on: drawn nowhere until it is stepped to. */
 const SLIDE_RULE = "[data-slide]:not([data-graview-slide-on]){display:none!important}";
@@ -82,7 +77,7 @@ function slidesIn(dialog: HTMLElement): { readonly shadow: ShadowRoot | null; re
   return { shadow, slides: shadow ? [...shadow.querySelectorAll("[data-slide]")] : [] };
 }
 
-export function Presenting({ title, children }: { readonly title: string; readonly children: ReactNode }) {
+export function Presenting({ title, children, remote = null, heard }: { readonly title: string; readonly children: ReactNode; readonly remote?: RemoteDeck | null; readonly heard?: { current: DeckHears | null } }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const again = useRef<HTMLButtonElement>(null);
   const [on, setOn] = useState(true);
@@ -91,8 +86,6 @@ export function Presenting({ title, children }: { readonly title: string; readon
   const sheet = useRef<CSSStyleSheet | null>(null);
   /* Whether the keyboard goes to Present once the deck is left: only when a person left it, not as the page goes. */
   const left = useRef(false);
-  /* A frame's deck, which steps its own slides (`PresentDeck`). */
-  const [remote, setRemote] = useState<RemoteDeck | null>(null);
 
   /* Each slide but the one the deck is on is drawn nowhere, again whenever the view draws. */
   const mark = useCallback(() => {
@@ -123,10 +116,11 @@ export function Presenting({ title, children }: { readonly title: string; readon
     if (on && focused && !focused.hasAttribute("data-graview-slide-on")) element.focus({ preventScroll: true });
   }, [on, at, count, remote]);
 
-  /* A frame's deck is told whether it is open, as it attaches and as that changes. */
+  /* A frame's deck is told whether it is open, as it is handed over and as that changes; and, out of the deck, that it is no deck, so a frame kept for a return opens as one again in the next. */
   useEffect(() => {
     remote?.present(on);
   }, [remote, on]);
+  useEffect(() => (remote ? () => remote.present(false) : undefined), [remote]);
 
   useLayoutEffect(() => {
     const element = dialog.current;
@@ -189,12 +183,10 @@ export function Presenting({ title, children }: { readonly title: string; readon
     left.current = true;
     setOn(false);
   }, []);
-  const deck = useMemo<PresentDeckContext>(
-    () => ({
-      attach(one) {
-        setRemote(one);
-        return () => setRemote((was) => (was === one ? null : was));
-      },
+  /* What the frame says reaches the deck, read as it says it. */
+  useEffect(() => {
+    if (!heard) return;
+    const hears: DeckHears = {
       slide(where, of) {
         setCount(of);
         setAt(where);
@@ -204,9 +196,12 @@ export function Presenting({ title, children }: { readonly title: string; readon
         dialog.current?.focus({ preventScroll: true });
         leave();
       },
-    }),
-    [leave],
-  );
+    };
+    heard.current = hears;
+    return () => {
+      if (heard.current === hears) heard.current = null;
+    };
+  }, [heard, leave]);
   const step = useCallback(
     (by: number | "first" | "last") => {
       if (remote) {
@@ -259,7 +254,7 @@ export function Presenting({ title, children }: { readonly title: string; readon
           leave();
         }}
       >
-        <PresentDeck.Provider value={deck}>{children}</PresentDeck.Provider>
+        {children}
         <div data-graview-present-controls="">
           {/* Never disabled: a button disabled under the keyboard would leave it on the page's body. */}
           <button type="button" aria-label="Previous slide" onClick={() => step(-1)} aria-disabled={count === 0 || shown === 0}>

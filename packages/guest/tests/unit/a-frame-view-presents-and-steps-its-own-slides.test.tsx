@@ -206,6 +206,7 @@ describe("a frame view whose manifest says present", () => {
   }
   it("opens its place as a deck, the frame inside it", async () => {
     const host = await drawn(deckManifest, "/places/the-deck");
+    await act(async () => vi.waitFor(() => expect(host.querySelector("dialog[data-graview-present]")).not.toBeNull()));
     const dialog = host.querySelector("dialog[data-graview-present]");
     expect(dialog?.hasAttribute("open")).toBe(true);
     expect(dialog?.getAttribute("aria-label")).toBe("The deck");
