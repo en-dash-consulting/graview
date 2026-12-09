@@ -180,11 +180,15 @@ When the open PRs are green and reviewed, or something urgent stands:
   changeset the batch writes itself (one a hosted page's raise names)
   carries a `Compatibility:` line like any other: run
   `node scripts/require-changeset.mjs` on the batch before Nightly, since
-  the PR's check reads a spent changeset as it last stood. Dispatch
-  Nightly on the batch head after that last push, and merge on green while
-  main has not moved (the publish needs a green Nightly on the tree main
-  gets; if main moved, dispatch Nightly on main after the merge and re-run
-  the Release run). No Version packages PR is opened. One opens only for a
+  the PR's check reads a spent changeset as it last stood. **Before that
+  last push, `git merge origin/main`** into the batch, so its head's tree
+  is the tree main will get, and from then on merge nothing else into main
+  (hold PRD and process PRs until the batch lands). Dispatch Nightly on the
+  batch head after that last push, and merge on green with
+  `scripts/merge-when-green.mjs`, which stops rather than updates a batch
+  that fell behind main (the publish needs a green Nightly on the tree main
+  gets; if main moved anyway, merge it in, push, and dispatch Nightly on
+  the new head before merging). No Version packages PR is opened. One opens only for a
   changeset merged outside a batch: write its record there, dispatch
   Nightly on `changeset-release/main`, and merge it on green.
 - **Publish waits for Nick.** Nick approves the npm publish job; nothing
