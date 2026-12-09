@@ -56,6 +56,7 @@ export interface KindShape {
 
 /** A link an expression walked and could not read: the viewer may not open the far app, or its record is not read (yet, or at all). */
 export interface UnreadLink {
+  /** The link, as this app names it: for a walk on from a far record, the link that record was reached through, never the far app's relation. */
   readonly relation: string;
   readonly ref: LinkedRecordRef;
   readonly reason: "denied" | "unread";
@@ -67,18 +68,24 @@ const FAR = Symbol.for("@graview/core:far-record");
 /** Whether a value the language holds is a record of another app. */
 export const isFarRecord = (v: unknown): boolean => typeof v === "object" && v !== null && (v as { [FAR]?: true })[FAR] === true;
 
-/** Which far record a value the language holds is: kept beside it, so a walk goes on from it in its own app. */
+/** Which far record a value the language holds is, and the link of this app it was reached through: kept beside it, so a walk goes on from it in its own app. */
 const FAR_REF = Symbol.for("@graview/core:far-record-ref");
 
-function farRecord(record: LinkedRecord): AnyGraphNode {
+interface FarRef {
+  readonly ref: LinkedRecordRef;
+  /** The link of this app the record was reached through, however far it was walked on from it there. */
+  readonly via: string;
+}
+
+function farRecord(record: LinkedRecord, via: string): AnyGraphNode {
   const node = { ...record.fields, id: linkedKeyOf(record), kind: linkedTargetOf(record), label: record.label } as unknown as AnyGraphNode;
   Object.defineProperty(node, FAR, { value: true });
-  Object.defineProperty(node, FAR_REF, { value: { address: record.address, kind: record.kind, id: record.id } satisfies LinkedRecordRef });
+  Object.defineProperty(node, FAR_REF, { value: { ref: { address: record.address, kind: record.kind, id: record.id }, via } satisfies FarRef });
   return node;
 }
 
 /** The far record a value the language holds names, or undefined for a record of this app. */
-const farRefOf = (node: AnyGraphNode): LinkedRecordRef | undefined => (node as unknown as { [FAR_REF]?: LinkedRecordRef })[FAR_REF];
+const farRefOf = (node: AnyGraphNode): FarRef | undefined => (node as unknown as { [FAR_REF]?: FarRef })[FAR_REF];
 
 /** What a link that could not be read says: whom it is kept from, or that it is not read. */
 export function unreadSaid(unread: UnreadLink): string {
@@ -249,7 +256,7 @@ export function evaluateExpr(expr: Expr, ctx: EvalContext): Value {
       const reader = ctx.linked ?? linkedReaderOf(ctx.graph);
       const records = refs.flatMap((ref) => {
         const read = reader ? reader(ref) : ({ unread: true } as const);
-        if ("record" in read) return [farRecord(read.record)];
+        if ("record" in read) return [farRecord(read.record, name)];
         ctx.onUnread?.({ relation: name, ref, reason: "denied" in read ? "denied" : "unread" });
         return [];
       });
@@ -497,11 +504,12 @@ export function evaluateExpr(expr: Expr, ctx: EvalContext): Value {
          * person owns there. A walk that cannot be read is not there, and is
          * said (`onUnread`), as a link that cannot be read is.
          */
-        const walkFar = (from: LinkedRecordRef, edge: string): readonly AnyGraphNode[] => {
+        const walkFar = ({ ref: from, via }: FarRef, edge: string): readonly AnyGraphNode[] => {
           const reader = ctx.linked ?? linkedReaderOf(ctx.graph);
           const walked = reader?.walk ? reader.walk({ from, direction: e.fn as "out" | "in", relation: edge }) : ({ unread: true } as const);
-          if ("records" in walked) return walked.records.map(farRecord);
-          ctx.onUnread?.({ relation: edge, ref: from, reason: "denied" in walked ? "denied" : "unread" });
+          if ("records" in walked) return walked.records.map((record) => farRecord(record, via));
+          // Said as the link it went through, which this app names: the far app's relation means nothing here.
+          ctx.onUnread?.({ relation: via, ref: from, reason: "denied" in walked ? "denied" : "unread" });
           return [];
         };
         const walkOn = (node: AnyGraphNode, edge: string): readonly AnyGraphNode[] => {

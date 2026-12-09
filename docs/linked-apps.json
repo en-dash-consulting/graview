@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-09T07:03:18.053Z",
+  "at": "2026-12-09T10:17:39.440Z",
   "engine": "chromium",
   "checks": {
     "theDeparturesPageNamesThePersonReadFromTheOtherApp": {
@@ -13,6 +13,12 @@
     },
     "aWorkerViewIsHandedTheLinkedRecordAndNamesIt": {
       "said": "Leaving: Nick Daniel | Owns: Billing engine, Search index",
+      "ok": true
+    },
+    "theCheckerAcceptsAWalkOnFromTheLinkedRecordWhereverTheEvaluatorWalksIt": {
+      "checked": 0,
+      "refused": [],
+      "still": "Still owning: 1",
       "ok": true
     },
     "thePreviewReadsTheOtherAppOnlyAsTheSeatThePageSitsIn": {
@@ -39,12 +45,12 @@
   "passed": true,
   "timing": {
     "wall": 3,
-    "cpu": 2,
+    "cpu": 2.3,
     "serverStartup": 0,
     "servers": [],
-    "beforeFirstBrowser": 1744,
+    "beforeFirstBrowser": 1758,
     "browsers": 1,
-    "browserLaunch": 243,
+    "browserLaunch": 239,
     "fixedWaits": 0,
     "fixedWaitCount": 0,
     "fixedWaitSites": [],

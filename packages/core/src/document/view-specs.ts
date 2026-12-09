@@ -1,5 +1,6 @@
 import type { AnySchema } from "../schema/schema.js";
 import { isLongText } from "../schema/reading.js";
+import { linkedRelations } from "../schema/linked.js";
 import { fieldSpecOf } from "./field-spec.js";
 import type { Finding } from "./findings.js";
 import { blockLenses, holdsFiles, own, subjectless, validateAll, type KindNames, type Vocabulary } from "./views.js";
@@ -45,6 +46,8 @@ export function validateViewSpecs(
     return {
       field: (n) => n !== "id" && n !== "kind" && (own(fields, n) || own(computed, n)),
       relation: (n) => own(relations, n),
+      // A relation to another app's kind is kept as a field (FR-171).
+      linked: (n) => linkedRelations(definition).has(n),
       figure: definition?.figure !== undefined || options.figures?.[kind] !== undefined,
       files: (n) => own(fields, n) && holdsFiles(fieldSpecOf(fields[n])),
       choices: (n) => {
