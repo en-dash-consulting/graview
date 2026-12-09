@@ -44,8 +44,10 @@ import { composeReshape } from "./starting-document.js";
 import { endingChoice, fromDeclaration } from "./compose-home.js";
 import { INSTALLATION_MODULE } from "./installation.js";
 import { compiledForChange, editedForChange, grantedWhatItAdds } from "./compose-change.js";
+import type { ChangeNotice } from "./document/sight-notices.js";
 
 export type { DocumentEdit } from "./document/edit.js";
+export type { ChangeNotice } from "./document/sight-notices.js";
 /** A plain document's first home, a kind's row and its glance, each proposed only where the document has none (Roadmap f-compose-home-from-declaration): what `composeDesign` proposes, one at a time. */
 export { belongsTo, choiceOfKind, glanceFromDeclaration, homeFromDeclaration, MOST_COUNTED, MOST_DATED_LISTED, MOST_HOME_JOBS, MOST_HOME_LISTS, MOST_LISTED, rowFromDeclaration } from "./compose-home.js";
 export type { ComposedPart } from "./compose-home.js";
@@ -343,19 +345,21 @@ export function traitsOf(source: GraviewDocument | GraviewApp<AnySchema>): Trait
  * a plan with; the composer and the checker stay the host's, off every page.
  */
 export function composeAppChange(change: { readonly document: GraviewDocument; readonly edits?: readonly unknown[]; readonly add?: readonly TraitName[]; readonly drop?: readonly string[]; /** The host's views: a change to who may do and see what says each one it takes an act or a kind from. */ readonly views?: readonly HostView[] }):
-  | { readonly ok: true; readonly document: GraviewDocument; readonly app: GraviewApp<AnySchema>; readonly said: readonly string[] }
+  | { readonly ok: true; readonly document: GraviewDocument; readonly app: GraviewApp<AnySchema>; readonly said: readonly string[]; readonly notices?: readonly ChangeNotice[] }
   | { readonly ok: false; readonly refused: string } {
   let changed: GraviewDocument;
   let said: string[];
+  let notices: readonly ChangeNotice[] | undefined;
   if (change.edits) {
     const edited = editedForChange(change.document, change.edits, change.views);
     if (!edited.ok) return edited;
     changed = edited.document;
     said = edited.said;
+    notices = edited.notices;
   } else {
     const composed = composeReshape({ document: change.document, add: change.add ?? [], drop: change.drop ?? [] });
     changed = composed.document;
     said = composed.said.filter((line) => !line.startsWith("Not done"));
   }
-  return compiledForChange(grantedWhatItAdds(change.document, changed, said), said, (document) => compileDocument(document), "It would not pass the checker");
+  return compiledForChange(grantedWhatItAdds(change.document, changed, said), said, (document) => compileDocument(document), "It would not pass the checker", notices);
 }

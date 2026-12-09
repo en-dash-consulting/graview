@@ -4,6 +4,7 @@ import type { CompiledDocument, RefusedDocument } from "./document/compile.js";
 import type { GraviewApp } from "./app.js";
 import type { AnySchema } from "./schema/schema.js";
 import type { HostView } from "./views/types.js";
+import type { ChangeNotice } from "./document/sight-notices.js";
 
 /*
  * A CHANGE TO THE APP, COMPOSED, WITH THE COMPILE IT IS JUDGED BY HANDED IN
@@ -14,14 +15,23 @@ import type { HostView } from "./views/types.js";
  */
 
 /** What a composed change answers: the changed document, the app it compiles to and the steps in words, or a refusal in words. */
-export type ComposedAppChange = { readonly ok: true; readonly document: GraviewDocument; readonly app: GraviewApp<AnySchema>; readonly said: readonly string[] } | { readonly ok: false; readonly refused: string };
+export type ComposedAppChange =
+  | {
+      readonly ok: true;
+      readonly document: GraviewDocument;
+      readonly app: GraviewApp<AnySchema>;
+      readonly said: readonly string[];
+      /** What the change does to who sees what that nobody asked for, each naming what it reaches, to show before it applies (`editDocument`'s `notices`). */
+      readonly notices?: readonly ChangeNotice[];
+    }
+  | { readonly ok: false; readonly refused: string };
 
 /** The edits applied to a document: the changed document and what each edit said, or the refusal. */
-export function editedForChange(document: GraviewDocument, edits: readonly unknown[], views?: readonly HostView[]): { readonly ok: true; readonly document: GraviewDocument; readonly said: string[] } | { readonly ok: false; readonly refused: string } {
+export function editedForChange(document: GraviewDocument, edits: readonly unknown[], views?: readonly HostView[]): { readonly ok: true; readonly document: GraviewDocument; readonly said: string[]; readonly notices?: readonly ChangeNotice[] } | { readonly ok: false; readonly refused: string } {
   // The host's views, where it hands them: a change to who may do and see what says each view it takes from.
   const edited = editDocument(document, edits, views ? { views } : {});
   if (!edited.ok) return { ok: false, refused: `It could not be written: ${(edited.findings[0]?.message ?? "an edit was refused").replace(/\.$/, "")}.` };
-  return { ok: true, document: edited.document, said: [...edited.said] };
+  return { ok: true, document: edited.document, said: [...edited.said], ...(edited.notices ? { notices: edited.notices } : {}) };
 }
 
 /**
@@ -51,11 +61,11 @@ export function grantedWhatItAdds(before: GraviewDocument, changed: GraviewDocum
 }
 
 /** The changed document compiled by `compile`: the app, or the refusal said as `refusal` says it. */
-export function compiledForChange(document: GraviewDocument, said: readonly string[], compile: (document: GraviewDocument) => CompiledDocument | RefusedDocument, refusal: string): ComposedAppChange {
+export function compiledForChange(document: GraviewDocument, said: readonly string[], compile: (document: GraviewDocument) => CompiledDocument | RefusedDocument, refusal: string, notices?: readonly ChangeNotice[]): ComposedAppChange {
   const compiled = compile(document);
   if (!compiled.ok) {
     const finding = compiled.findings.find((one) => one.severity === "error") ?? compiled.findings[0];
     return { ok: false, refused: `${refusal}${finding ? `: ${finding.message.replace(/\.$/, "")}` : ""}.` };
   }
-  return { ok: true, document, app: compiled.app as GraviewApp<AnySchema>, said };
+  return { ok: true, document, app: compiled.app as GraviewApp<AnySchema>, said, ...(notices && notices.length > 0 ? { notices } : {}) };
 }

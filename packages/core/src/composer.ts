@@ -32,6 +32,7 @@ import type { HostView } from "./views/types.js";
 import { compiledForChange, editedForChange, grantedWhatItAdds, type ComposedAppChange } from "./compose-change.js";
 
 export type { ComposedAppChange } from "./compose-change.js";
+export type { ChangeNotice } from "./document/sight-notices.js";
 /** A changed document, compiled and judged by the checks a change made on a page can fail. */
 export { compileForAChange } from "./composer-check.js";
 
@@ -47,5 +48,5 @@ export function composeAppChange(change: { readonly document: GraviewDocument; r
   const edited = editedForChange(change.document, change.edits, change.views);
   if (!edited.ok) return edited;
   const said = edited.said;
-  return compiledForChange(grantedWhatItAdds(change.document, edited.document, said), said, compileForAChange, "It would not pass the checks a page asks");
+  return compiledForChange(grantedWhatItAdds(change.document, edited.document, said), said, compileForAChange, "It would not pass the checks a page asks", edited.notices);
 }

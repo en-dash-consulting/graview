@@ -14,6 +14,7 @@ import { kindListWords, sortTypeOfDocumentField } from "../kind-list.js";
 import type { HostView, KindList } from "../views/types.js";
 import { derivedActsOf, RELATION_ACTS, relationActName } from "../mutations/derived-names.js";
 import { documentRelations } from "./relation-acts.js";
+import { sightNotices } from "./sight-notices.js";
 import { FIRST_GRANT, FIRST_SIGHT, grantGone, grantSentence, NO_GRANT_LEFT, NO_SIGHT_LEFT, appTidyingSentence, archivesSentence, tidyingSentence, peopleSentence, sightGone, sightSentence, whoWords } from "./policy-words.js";
 
 /*
@@ -494,6 +495,8 @@ function policySentences(before: GraviewDocument, after: GraviewDocument): strin
     if (!was?.sees?.length && now.sees?.length) out.push(FIRST_SIGHT);
     out.push(...less(was?.sees ?? [], now.sees ?? []).map((sight) => sightGone(before, sight)), ...less(now.sees ?? [], was?.sees ?? []).map((sight) => sightSentence(after, sight)));
     if (was?.sees?.length && !now.sees?.length) out.push(NO_SIGHT_LEFT);
+    // What it keeps that nobody asked for, as the edit says it (Graview HQ feature:f-sights-sharp-edges).
+    out.push(...sightNotices(before, after).map((notice) => `${notice.message} ${notice.fix}`));
   }
   return out.length > 0 ? out : ["Who may do what changes."];
 }

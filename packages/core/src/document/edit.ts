@@ -31,6 +31,7 @@ import type { GraviewApp } from "../app.js";
 import { compileDocumentWithoutCheck } from "./compile.js";
 import { keepNamesByName, namedByName } from "./named.js";
 import { viewsPolicyBreaks, type ViewPolicyLoss } from "../revisions/policy-views.js";
+import { sightNotices, viewActNotices, type ChangeNotice } from "./sight-notices.js";
 import { declaredRolesOf, rolesListFindings, VISITOR_SEAT } from "../views/seen-by-role.js";
 import { WORKFLOW_JUDGING } from "../workflows/judging.js";
 import { aliasWord, documentAliasFindings } from "../alias-findings.js";
@@ -133,6 +134,17 @@ export type EditOutcome =
       readonly carried?: readonly CarriedView[];
       /** Each of those views a change to the policy or the people takes an act it calls or a kind it reads from, for a role it is drawn for (`viewsPolicyBreaks`), as `said` says it. */
       readonly policyBreaks?: readonly ViewPolicyLoss[];
+      /**
+       * WHAT A CHANGE TO WHO SEES WHAT DOES THAT NOBODY ASKED FOR (Graview HQ
+       * feature:f-sights-sharp-edges), each a warning naming what it reaches,
+       * for a host to show before it applies the change, and said in `said`
+       * too: a kind no sight names any more (`kinds-no-sight-names`), a sight
+       * that keeps records to each seat's own and leaves the owner every one
+       * (`owner-sees-every-record`), and each kept view handed with its
+       * `source` that asks for acts from its code, which the change leaves
+       * refused unless pressed (`view-acts-from-code`).
+       */
+      readonly notices?: readonly ChangeNotice[];
     }
   | { readonly ok: false; readonly findings: readonly Finding[] };
 
@@ -400,7 +412,7 @@ function buildShapes(): Record<EditOp, z.ZodMiniType> {
     // Whether a place that lists records offers "Export CSV" (a lens, or a kind's list by its kind or plural): on unless switched off.
     "set-lens-export": z.strictObject({ op: z.literal("set-lens-export"), title: lensTitle, on: z.optional(kindName), export: z.boolean() }),
     // The roles drawn a declared lens, "visitor" among them, or null for everybody: judged by the edit, as add-lens judges them (place-roles-shape, place-role-undeclared).
-    "set-lens-roles": z.strictObject({ op: z.literal("set-lens-roles"), title: lensTitle, on: z.optional(kindName), roles: z.optional(z.unknown()) }),
+    "set-lens-roles": z.strictObject({ op: z.literal("set-lens-roles"), title: z.optional(lensTitle), on: z.optional(kindName), roles: z.optional(z.unknown()) }),
     "set-home": z.strictObject({ op: z.literal("set-home"), blocks: z.union([z.array(z.unknown()).check(z.minLength(1)), z.null()]) }),
     "arrange-pages": z.strictObject({
         op: z.literal("arrange-pages"),
@@ -1978,10 +1990,15 @@ class Editor {
    * own: who sees its records is the policy's sights.
    */
   private setLensRoles(i: number, e: Doc) {
-    const kind = e.on === undefined ? this.listNamed(e.title) : undefined;
+    // A kind's list named by its kind alone ("on" and no title) is a list, as one named by its plural is (Graview HQ feature:f-sights-sharp-edges).
+    const kind = e.title === undefined ? (e.on !== undefined && this.doc.kinds[e.on] ? (e.on as string) : undefined) : e.on === undefined ? this.listNamed(e.title) : undefined;
     if (kind !== undefined) {
       const plural = pluralWords(this.doc, kind);
       return this.failAs("place-roles-shape", i, "title", `the list of ${plural} is drawn for every seat that sees ${plural}, so it takes no roles of its own`, `say who sees ${plural} with a sight ({"op": "add-sight", "roles": [...], "kinds": ["${kind}"]}), or name a lens over ${plural} by its title`);
+    }
+    if (e.title === undefined) {
+      const titles = (this.doc.lenses ?? []).flatMap((lens: Doc) => (isObject(lens) && typeof lens["title"] === "string" ? [`"${lens["title"]}"`] : []));
+      return this.failAs("place-roles-shape", i, "title", `set-lens-roles names the lens it sets by its title, and this one names none${e.on !== undefined ? `, and "${e.on}" is not a kind this app has` : ""}`, `"title": the lens's title${titles.length ? ` (${listOf(titles)})` : ""}, with "on" its kind where two lenses share a title`);
     }
     const index = this.lensIndex(i, e.title, e.on);
     if (index < 0) return;
@@ -4278,7 +4295,13 @@ export function editDocument(document: GraviewDocument, edits: readonly unknown[
     const named = rolesStillNamed(current as Doc, editor.doc, options.views ?? [], `edits.${editor.lastPolicyEdit}`);
     if (named.length > 0) return { ok: false, findings: named };
   }
-  if (!options.views) return { ok: true, document: plainData(editor.doc as GraviewDocument), said: editor.said, fills: editor.fills };
+  // What the change does to who sees what that nobody asked for, said before it applies (Graview HQ feature:f-sights-sharp-edges).
+  const notices: ChangeNotice[] = editor.lastPolicyEdit >= 0 ? sightNotices(current, editor.doc as GraviewDocument) : [];
+  const noticed = () => (notices.length > 0 ? { notices } : {});
+  if (!options.views) {
+    editor.said.push(...notices.map((one) => `${one.message} ${one.fix}`));
+    return { ok: true, document: plainData(editor.doc as GraviewDocument), said: editor.said, fills: editor.fills, ...noticed() };
+  }
   /*
    * THE KEPT VIEWS FOLLOW THE RENAME (HQ feature:f-rename-carries-kept-views).
    * A view's manifest names the kinds, relations, fields and acts it reads,
@@ -4308,16 +4331,20 @@ export function editDocument(document: GraviewDocument, edits: readonly unknown[
    * act it calls or a kind it reads for a role it is drawn for, said in the
    * preview rather than found when the view is drawn again.
    */
+  let policyBreaks: readonly ViewPolicyLoss[] = [];
   if (editor.lastPolicyEdit >= 0 && views.length > 0) {
     const before = compileDocumentWithoutCheck(current);
     const after = compileDocumentWithoutCheck(editor.doc as GraviewDocument);
     if (before.ok && after.ok) {
       const breaks = viewsPolicyBreaks(before.app as never, after.app as never, views);
       editor.said.push(...breaks.said);
-      if (breaks.views.length > 0) return { ok: true, document: plainData(editor.doc as GraviewDocument), said: editor.said, fills: editor.fills, views, carried, policyBreaks: breaks.views };
+      policyBreaks = breaks.views;
+      // A kept view that acts from its code, judged by the script the host handed (its manifest says the acts, not how it asks for them).
+      notices.push(...viewActNotices(before.app as never, after.app as never, options.views));
     }
   }
-  return { ok: true, document: plainData(editor.doc as GraviewDocument), said: editor.said, fills: editor.fills, views, carried };
+  editor.said.push(...notices.map((one) => `${one.message} ${one.fix}`));
+  return { ok: true, document: plainData(editor.doc as GraviewDocument), said: editor.said, fills: editor.fills, views, carried, ...(policyBreaks.length > 0 ? { policyBreaks } : {}), ...noticed() };
 }
 
 /** A name a change moved: a kind, one kind's field, a relation (one name across the app), or an act. */
