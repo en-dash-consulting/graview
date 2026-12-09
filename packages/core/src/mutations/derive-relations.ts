@@ -103,6 +103,8 @@ export function deriveRelationMutations<S extends AnySchema>(
               : `Take away the link between this ${noun} and ${/^[aeiou]/i.test(to) ? "an" : "a"} ${to}${reading}. Undo puts it back.`,
           subject: { kinds: [kind], arg: "id" },
           ...(act === "connect" ? { connects: [relation] } : { severs: [relation], destructive: true }),
+          // A link made loses nothing, unless it replaces the one link the relation holds; a link taken away does.
+          losesNothing: act === "connect" && !one,
           idempotent: true,
           // Strict, as every derived act is: an argument it does not take is refused, naming those it does.
           input: z.strictObject({ id: refTo([kind]), to: refTo(edge.to === "*" ? "*" : edge.to) }) as never,

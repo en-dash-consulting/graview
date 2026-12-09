@@ -494,6 +494,16 @@ export function describeApp<S extends AnySchema>(
     lines.push("", "## Never archived", `${capitalize(list(kept))} are kept or removed, never archived or merged: no archive-, unarchive- or merge- act is offered on them.`);
   }
 
+  /*
+   * WHAT LOSES NOTHING (HQ feature:f-act-would-change-nothing): the acts
+   * the app declares that remove, sever and write over nothing a person
+   * made — what a host may offer in one tap, without asking.
+   */
+  const safe = declared.filter((act) => act.losesNothing === true).map((act) => `"${act.title ?? act.name}"`);
+  if (safe.length > 0) {
+    lines.push("", "## What loses nothing", `${list(safe)} ${safe.length === 1 ? "loses" : "lose"} nothing a person made: no record removed, no link taken away, no typed value written over. A host may offer ${safe.length === 1 ? "it" : "them"} in one tap.`);
+  }
+
   if (app.policy) {
     lines.push("", "## Who may do what");
     const roles = app.policy.roles ?? [];

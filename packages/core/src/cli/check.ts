@@ -29,6 +29,7 @@ import {
   checkCites,
   checkTouchedNames,
   checkActsFromEnds,
+  checkLosesNothing,
   checkBlankInstallation,
   checkEditableFields,
   checkFigures,
@@ -143,6 +144,7 @@ export function checkApp<S extends AnySchema>(given: GraviewApp<S>, options: Che
   checkModules(ctx);
   checkReadings(ctx);
   checkActsFromEnds(ctx, writtenByAModel);
+  checkLosesNothing(ctx);
   checkEditableFields(ctx);
   checkPolicy(ctx);
   checkPeople(ctx);

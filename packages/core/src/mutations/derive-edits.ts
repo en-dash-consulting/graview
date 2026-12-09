@@ -198,6 +198,8 @@ export function deriveEditMutations<S extends AnySchema>(
     derived.push({
       name,
       derived: { kind, act: "edit" },
+      // It writes over what a person typed when the record was made.
+      losesNothing: false,
       idempotent: true,
       title: `Change the ${noun}`,
       description: `Change what was set when this ${noun} was made: ${said.join(", ")}.`,
@@ -424,6 +426,8 @@ function perKind<S extends AnySchema>(schema: S, mutations: readonly AnyMutation
         description,
         subject: { kinds: [kind], arg: "id" },
         ...(act === "remove" ? { destructive: true } : {}),
+        // Setting aside, bringing back and the marks lose nothing; a remove does, and a merge moves one record's links onto another.
+        losesNothing: act !== "remove" && act !== "merge",
         idempotent: true,
         input: z.object(act === "merge" ? { id: ref, into: ref } : { id: ref }) as never,
         describe: (args: Record<string, unknown>, graph) => {

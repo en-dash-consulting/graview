@@ -2134,9 +2134,11 @@ export class Store<S extends AnySchema> {
    * the graph with the change made. A seat whose profile's person is not
    * made yet is judged as the person `apply` makes first, on the one copy of
    * the store `wouldDo` keeps for it. Nothing else is copied, nothing is
-   * written and nobody is told. What `mayRun` (`@graview/core/seat`) asks.
+   * written and nobody is told. What `mayRun` (`@graview/core/seat`) asks,
+   * handing `seen` to be told what the call would make, so it can say a
+   * call that would change nothing.
    */
-  wouldApply(call: MutationCall, author: Author | Principal, land: (graph: Graph<S>, primitives: readonly Primitive[]) => unknown): unknown {
+  wouldApply(call: MutationCall, author: Author | Principal, land: (graph: Graph<S>, primitives: readonly Primitive[]) => unknown, seen?: (made: readonly Primitive[]) => void): unknown {
     const as = withValidProfile(author) as Principal;
     const person = this.personFor(as);
     const store = person ? this.withPersonMade(as) : this;
@@ -2167,6 +2169,8 @@ export class Store<S extends AnySchema> {
         }
       }
       const { primitives } = store.judgedCall(definition, spelled, as, false);
+      // What the call would make, for a caller that asks whether it changes anything (`mayRun`'s `unchanged`).
+      seen?.(primitives);
       if (primitives.length === 0) return undefined;
       const splices = store.asSplices(primitives, undefined).map(normalize);
       // Where a kind follows another, what follows a change is worked out over the graph the change leaves, as `apply` works it out: on a copy of the graph, the one place this asks one.

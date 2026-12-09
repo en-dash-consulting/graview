@@ -264,7 +264,9 @@ function routeIn(store: Store<AnySchema>, app: GraviewApp, principal: Principal,
     });
     // Asked of the store whether this seat may run each, nothing run: a refusal by any rule is never offered.
     const judged = options.length === 0 ? [] : mayRunEach(store, principal, options.map((o): MayRunAsk => ({ act: o.name, args: o.args })));
-    const act = options.find((_, i) => judged[i] !== undefined && judged[i]!.answer !== "refused") ?? null;
+    // One that would change something first; one that would change nothing (`unchanged`) only where no other may run.
+    const may = (i: number, unchanged: boolean) => judged[i] !== undefined && judged[i]!.answer !== "refused" && (judged[i]!.answer === "unchanged") === unchanged;
+    const act = options.find((_, i) => may(i, false)) ?? options.find((_, i) => may(i, true)) ?? null;
     return { act, score: ranked[0]?.score ?? 0 };
   };
 
