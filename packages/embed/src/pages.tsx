@@ -196,7 +196,7 @@ export interface PagesEmbedHandle {
   setDraftView(draft: EmbedDraftView | null): void;
   /** Says something in the app's own notices (FR-75): a toast, or a banner that stays until it is cleared. */
   notify(notice: Notice): NoticeHandle;
-  /** Opens the app's history from the host's own menu (Roadmap f-host-opens-history): the timeline History in the app menu opens, at now, on this mount alone. Whether the face heard it: `false` before it has drawn, which then opens it as it arrives, and after `unmount`. */
+  /** Opens the app's history from the host's own menu (Roadmap f-host-opens-history): the timeline History in the app menu opens, at now, on this mount alone. Whether the face heard it: `false` before it has drawn, which then opens it as it arrives, after `unmount`, and always where the declaration switches History off (`pages: { history: false }`), which opens nothing. */
   showHistory(): boolean;
   readonly store: Store<AnySchema>;
   unmount(): void;
