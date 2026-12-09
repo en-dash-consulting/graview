@@ -142,6 +142,53 @@ describe("the starter's template file", () => {
   });
 });
 
+/**
+ * Graview HQ feature:f-fold-reopens-shipped-feature. A request folded into a
+ * feature that has shipped reopens it: the feature goes back to building in
+ * the same act, so the request is answered by the feature it is about rather
+ * than by a duplicate filed beside it. A feature not yet shipped keeps its
+ * stage, and the release that shipped it is not called untrue for it.
+ */
+describe("the starter's fold-into", () => {
+  function storeWith(stage: string) {
+    const compiled = compileDocument(starter.document);
+    if (!compiled.ok) throw new Error("the starter does not compile");
+    const app = compiled.app;
+    const snapshot = {
+      nodes: [
+        { id: "r1", kind: "request", name: "Export as PDF", type: "request", status: "open" },
+        { id: "f1", kind: "feature", name: "Export", stage },
+        { id: "v1", kind: "release", name: "1.0", state: "published" },
+      ],
+      edges: [{ kind: "ships", from: "v1", to: "f1" }],
+    };
+    const store = new Store({ schema: app.schema, mutations: app.mutations ?? [], invariants: app.invariants ?? [], ...(app.policy ? { policy: app.policy } : {}), snapshot: snapshot as never });
+    store.apply({ name: "fold-into", args: { id: "r1", to: "f1" } }, { author: { kind: "human" as const, id: "ann", roles: ["owner"] } });
+    const field = (id: string, name: string) => (store.graph.getNode(id) as unknown as Record<string, unknown> | undefined)?.[name];
+    return { store, field };
+  }
+
+  it("folds a request into a shipped feature and puts that feature back to building in the same act", () => {
+    const { store, field } = storeWith("shipped");
+    expect(field("f1", "stage")).toBe("building");
+    expect(field("r1", "status")).toBe("accepted");
+    expect(store.graph.allEdges().some((e) => e.kind === "became" && e.from === "r1" && e.to === "f1")).toBe(true);
+    expect(store.log.length).toBe(1);
+  });
+
+  it("leaves the stage of a feature that has not shipped as it was", () => {
+    for (const stage of ["considering", "planned", "building"]) expect(storeWith(stage).field("f1", "stage")).toBe(stage);
+  });
+
+  it("does not call the release that shipped a reopened feature untrue, nor its request still waiting", () => {
+    const broken = storeWith("shipped").store.violations().map((v) => v.invariant);
+    expect(broken).not.toContain("notes-tell-the-truth");
+    expect(broken).not.toContain("delivered-when-shipped");
+    // Published notes that list a feature nobody has built yet are still untrue.
+    expect(storeWith("planned").store.violations().map((v) => v.invariant)).toContain("notes-tell-the-truth");
+  });
+});
+
 describe.each(addOns.map((one) => [one.addOn.id, one] as const))("the %s add-on", (id, { addOn, folder }) => {
   it("is not in the starter alone: none of its kinds, fields, acts, rules or skill text", () => {
     const kinds = (addOn.document["kinds"] ?? {}) as Record<string, { noun?: string; fields?: object; edges?: object; computed?: object }>;
