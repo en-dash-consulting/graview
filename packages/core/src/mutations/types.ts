@@ -102,6 +102,18 @@ export interface MutationDefinitionSpec<S extends AnySchema, I extends z.ZodType
    */
   readonly destructive?: boolean;
   /**
+   * True when running this loses nothing a person made: it removes no
+   * record, severs no link, is not destructive, and writes over no value a
+   * person typed — a pick (a choice, a yes or no), a time it stamps and a
+   * record it makes lose nothing. The positive mark `destructive` is not:
+   * what a host may offer in one tap, without asking. A document's act has
+   * it worked out (its `"losesNothing"` overrides it, and `graview check`
+   * warns of a declared true the act contradicts); a mutation written in
+   * TypeScript says it, since its `apply` cannot be read. Absent means not
+   * known, which is the safe reading.
+   */
+  readonly losesNothing?: boolean;
+  /**
    * True when running this twice with the same arguments changes nothing
    * the first run did not: setting a status, writing a field, removing a
    * record. Read by an agent seat as MCP's `idempotentHint`, so a model may
@@ -203,6 +215,13 @@ export interface MutationDefinitionSpec<S extends AnySchema, I extends z.ZodType
    * mutation written in TypeScript says it, as it says `writes`.
    */
   readonly sets?: Readonly<Record<string, string | number | boolean>>;
+  /**
+   * Fields of the SUBJECT this mutation stamps with the time it runs: a
+   * document act's `$now` or `$today`. Not a change of its own: an act
+   * whose `sets` already hold, and that would only stamp these again, is
+   * answered `unchanged` by `mayRun` (`@graview/core/seat`).
+   */
+  readonly stamps?: readonly string[];
   /**
    * Node KINDS this mutation's own logic reads — what `apply` and
    * `describe` look at in the graph beyond the records it is handed.

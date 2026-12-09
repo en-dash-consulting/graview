@@ -343,6 +343,14 @@ function build() {
     allowedWhen: z.optional(expression),
     refusal: z.optional(template),
     destructive: z.optional(z.boolean()),
+    /**
+     * Whether the act loses nothing a person made, where what it does says
+     * otherwise: worked out unless given (no remove, no sever, not
+     * destructive, no value a person typed written over). A host offers an
+     * act that loses nothing in one tap; `graview check` warns of a true the
+     * act contradicts.
+     */
+    losesNothing: z.optional(z.boolean()),
   });
 
   const RepairSpec = z.strictObject({

@@ -48,9 +48,9 @@ The coach sees "Show the installation" in the person's menu on the app bar and t
 
 1. **Open one act to people with no account.** An RSVP or a sign-up is a grant to a `visitor` role the host mints per answer, a sight that never names it, and `forms.<name>` saying the act: the `graview-visitor-forms` skill.
 
-1. **Let a role propose what it may not run.** `{ roles: ["helper"], mutations: [], propose: ["close-task"] }`: the act's form reads "Propose", an agent acting for them gets `propose_changes`, and the change waits in the Suggested tray as "Proposed by Ada" until a seat that may run it accepts it, as themselves (lineage `proposedBy`), or declines it. Reviewing is running: no grant of its own.
+1. **Let a role propose what it may not run.** `{ roles: ["helper"], mutations: [], propose: ["close-task"] }`: the form reads "Propose", an agent acting for them gets `propose_changes`, and the change waits in the Suggested tray as "Proposed by Ada" until a seat that may run it accepts it, as themselves (lineage `proposedBy`), or declines it.
 
-1. **Say when an act may run.** A grant says who; a document act's `allowedWhen` says when, and its `refusal` why not. There a bare name is the call's argument by that name where it gave one, else the record's field; `$subject.status` is the record's own field and `$arg.status` the argument (`"{name} is already {$subject.status}"`). Inside `where` or `every`, a member's own field comes first. `graview check` warns of each bare name that is both a field and an argument (`act-name-means-both`); say which with either.
+1. **Say when an act may run.** A grant says who; a document act's `allowedWhen` says when, and its `refusal` why not. There a bare name is the call's argument where it gave one, else the record's field; `$subject.status` is the field, `$arg.status` the argument (`graview check`: `act-name-means-both`). `mayRun` says `unchanged` where what an act sets already holds. `losesNothing` (no remove, sever or typed value written over) is what a host offers in one tap; a declared true the act contradicts is `act-loses-nothing`.
 
 ### Worked examples
 

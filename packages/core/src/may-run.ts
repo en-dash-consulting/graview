@@ -10,6 +10,9 @@ import { heldRefKinds } from "./mutations/node-ref.js";
 import { wouldRefuse } from "./graph/would-refuse.js";
 import { FIELD_SIGHT } from "./permissions/sight.js";
 import { isAutomated, tidyingRefusal } from "./ops/tidying.js";
+import { isUnset, type Primitive } from "./graph/primitives.js";
+import type { AnyGraphNode } from "./graph/types.js";
+import { fieldInPassing, labelOf } from "./schema/define-node.js";
 
 /*
  * MAY THIS SEAT RUN THIS ACT ON THIS RECORD? — answered without running it.
@@ -40,6 +43,13 @@ export type MayRunRule = "policy" | "own-records" | "sight" | "condition" | "arg
 export type MayRunAnswer =
   /** The act would run as asked. */
   | { readonly answer: "allowed" }
+  /**
+   * The act would run as asked and change nothing: what it sets already
+   * holds on the record (Decline on a vendor already declined). Not a
+   * refusal — `apply` takes it, and writes nothing but a time it stamps —
+   * but nothing to offer as a change; `message` says what already holds.
+   */
+  | { readonly answer: "unchanged"; readonly message: string }
   /** The act may run once these arguments are given, by name; whether it then does is the act's to say. */
   | {
       readonly answer: "fill";
@@ -102,8 +112,9 @@ function saidBy(error: unknown): MayRunAnswer {
 /**
  * WHETHER `seat` MAY RUN `act` ON `record` (with `args` as far as they are
  * known), in the store's own judgment and without running it: allowed;
- * allowed once the arguments named are given; or refused, saying by which
- * rule and in the words that refused it. The store holds the declaration —
+ * allowed and changing nothing (`unchanged`, in a sentence saying what
+ * already holds); allowed once the arguments named are given; or refused,
+ * saying by which rule and in the words that refused it. The store holds the declaration —
  * its acts, policy and sight — so it is the only thing to hand.
  */
 export function mayRun<S extends AnySchema>(store: Store<S>, seat: Principal, ask: MayRunAsk): MayRunAnswer {
@@ -123,8 +134,13 @@ export function mayRun<S extends AnySchema>(store: Store<S>, seat: Principal, as
 
   // A whole call: what `apply` would say of it.
   if (read.toFill.length > 0 || read.wrong !== undefined) return partly(judged, seat, mutation, given, read.wrong, read.toFill);
-  const refusal = store.wouldApply({ name: mutation.name, args: given }, seat, wouldRefuse);
-  if (refusal === undefined) return { answer: "allowed" };
+  let made: readonly Primitive[] | undefined;
+  const refusal = store.wouldApply({ name: mutation.name, args: given }, seat, wouldRefuse, (primitives) => (made = primitives));
+  if (refusal === undefined) {
+    const record = subject !== undefined && typeof given[subject] === "string" ? judged.seenBy(seat).graph.getNode(given[subject] as string) : undefined;
+    const nothing = made !== undefined && changesNothing(mutation, made, record?.id);
+    return nothing ? { answer: "unchanged", message: unchangedSentence(judged, mutation, record as AnyGraphNode | undefined, made!) } : { answer: "allowed" };
+  }
   // A record the call names that this seat is not served is the seat's sight, as `apply` asks it (`missingFor`); one the act's writes find gone is the record's state.
   if (refusal instanceof MissingRecordError && judged.missingFor({ name: mutation.name, args: given }, seat)) return refused("sight", "missing", refusal.message);
   /*
@@ -188,6 +204,58 @@ function partly<S extends AnySchema>(judged: Store<S>, seat: Principal, mutation
     }
   }
   return { answer: "fill", toFill };
+}
+
+/** Whether two values a record holds are the same, a field taken off and one never set alike. */
+function same(a: unknown, b: unknown): boolean {
+  if (isUnset(a) && isUnset(b)) return true;
+  if (a === b) return true;
+  if (a === null || b === null || typeof a !== "object" || typeof b !== "object") return false;
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+/** The fields one primitive changes, or "more" where it does more than change fields of a record already there. */
+function fieldsChanged(primitive: Primitive): { readonly id: string; readonly fields: readonly string[] } | "more" {
+  if (primitive.op === "patch-node") return { id: primitive.id, fields: Object.keys(primitive.after).filter((key) => !same(primitive.after[key], primitive.before[key])) };
+  if (primitive.op === "splice-text") return { id: primitive.id, fields: primitive.removed === primitive.inserted ? [] : [primitive.field] };
+  return "more";
+}
+
+/**
+ * WOULD THE CALL CHANGE NOTHING (HQ feature:f-act-would-change-nothing):
+ * what it makes changes no value a record holds; or the act sets fixed
+ * values (`sets`), they already hold on its record, and all it would do
+ * besides is stamp the time it runs (`stamps`) there again.
+ */
+function changesNothing(mutation: { readonly sets?: Readonly<Record<string, unknown>>; readonly stamps?: readonly string[] }, made: readonly Primitive[], record: string | undefined): boolean {
+  const changed = made.map(fieldsChanged);
+  if (changed.every((one) => one !== "more" && one.fields.length === 0)) return true;
+  const sets = Object.keys(mutation.sets ?? {});
+  if (sets.length === 0 || record === undefined) return false;
+  const stamps = new Set(mutation.stamps ?? []);
+  return changed.every((one) => one !== "more" && (one.fields.length === 0 || (one.id === record && one.fields.every((field) => stamps.has(field) && !sets.includes(field)))));
+}
+
+/** A value already held, as a sentence says it: a choice as it is, yes or no, a number, or empty. */
+function valueSaid(value: unknown): string {
+  if (isUnset(value) || value === null || value === "") return "empty";
+  if (value === true) return "yes";
+  if (value === false) return "no";
+  return typeof value === "string" || typeof value === "number" ? String(value) : JSON.stringify(value);
+}
+
+/** "Decline" would change nothing: Bloom & Co's status is already declined. */
+function unchangedSentence<S extends AnySchema>(judged: Store<S>, mutation: AnyMutationDefinition<S>, record: AnyGraphNode | undefined, made: readonly Primitive[]): string {
+  const title = `"${mutation.title ?? mutation.name}" would change nothing`;
+  if (!record) return `${title}.`;
+  const definition = judged.schema.tryDefinition(record.kind) as Parameters<typeof labelOf>[0] | undefined;
+  const label = definition ? labelOf(definition, record as never) : record.id;
+  // What it would set: its fixed values, else what it would write on the record.
+  const fixed = Object.keys(mutation.sets ?? {});
+  const written = fixed.length > 0 ? fixed : [...new Set(made.flatMap((one) => (one.op === "patch-node" && one.id === record.id ? Object.keys(one.after) : [])))];
+  const held = written.map((field) => `${fieldInPassing(definition as never, field)} is already ${valueSaid((record as unknown as Record<string, unknown>)[field])}`);
+  if (held.length === 0) return `${title} on ${label}.`;
+  return `${title}: ${label}'s ${held.length === 1 ? held[0] : `${held.slice(0, -1).join(", ")} and ${held[held.length - 1]}`}.`;
 }
 
 /** `mayRun` of several acts for one seat — a route tool's whole list in one call. */

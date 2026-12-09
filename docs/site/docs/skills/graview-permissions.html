@@ -1172,10 +1172,10 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
 <li><strong>Open one act to people with no account.</strong> An RSVP or a sign-up is a grant to a <code>visitor</code> role the host mints per answer, a sight that never names it, and <code>forms.&lt;name&gt;</code> saying the act: the <code>graview-visitor-forms</code> skill.</li>
 </ol>
 <ol>
-<li><strong>Let a role propose what it may not run.</strong> `{ roles: ["helper"], mutations: [], propose: ["close-task"] }`: the act's form reads "Propose", an agent acting for them gets <code>propose_changes</code>, and the change waits in the Suggested tray as "Proposed by Ada" until a seat that may run it accepts it, as themselves (lineage <code>proposedBy</code>), or declines it. Reviewing is running: no grant of its own.</li>
+<li><strong>Let a role propose what it may not run.</strong> `{ roles: ["helper"], mutations: [], propose: ["close-task"] }`: the form reads "Propose", an agent acting for them gets <code>propose_changes</code>, and the change waits in the Suggested tray as "Proposed by Ada" until a seat that may run it accepts it, as themselves (lineage <code>proposedBy</code>), or declines it.</li>
 </ol>
 <ol>
-<li><strong>Say when an act may run.</strong> A grant says who; a document act's <code>allowedWhen</code> says when, and its <code>refusal</code> why not. There a bare name is the call's argument by that name where it gave one, else the record's field; <code>$subject.status</code> is the record's own field and <code>$arg.status</code> the argument (<code>"{name} is already {$subject.status}"</code>). Inside <code>where</code> or <code>every</code>, a member's own field comes first. `graview check` warns of each bare name that is both a field and an argument (<code>act-name-means-both</code>); say which with either.</li>
+<li><strong>Say when an act may run.</strong> A grant says who; a document act's <code>allowedWhen</code> says when, and its <code>refusal</code> why not. There a bare name is the call's argument where it gave one, else the record's field; <code>$subject.status</code> is the field, <code>$arg.status</code> the argument (`graview check<code>: </code>act-name-means-both<code>). </code>mayRun<code> says </code>unchanged` where what an act sets already holds. <code>losesNothing</code> (no remove, sever or typed value written over) is what a host offers in one tap; a declared true the act contradicts is <code>act-loses-nothing</code>.</li>
 </ol>
 <h3>Worked examples</h3>
 <ul>

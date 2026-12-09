@@ -31,6 +31,7 @@ import { parseTemplate, TemplateError } from "./template-parse.js";
 import { upgradeDocument } from "./upgrade.js";
 import { homeOf, validateViews, viewsOf } from "./views.js";
 import { farEnd } from "./far-end.js";
+import { lossesOf } from "./loses.js";
 import { resolveCovers } from "./covers.js";
 import { parsedComputed, workedOutAlone } from "./computed.js";
 import { durationsOf } from "./durations.js";
@@ -771,6 +772,8 @@ function planOf(document: GraviewDocument, findings: Finding[]): CompiledApp {
     const effects = effectsOf(act, document);
     const args = argsOf(act, effects, document, edges);
     const destructive = act.destructive ?? effects.some((e) => "remove" in e || "sever" in e || "replace" in e);
+    // Whether it loses nothing a person made (HQ feature:f-act-would-change-nothing): as declared, else read off what it does.
+    const losesNothing = act.losesNothing ?? lossesOf(act, effects, document).length === 0;
     const creates = [...new Set(effects.flatMap((e) => ("create" in e ? [e.create] : [])))];
     const connects = [...new Set(effects.flatMap((e) => ("connect" in e ? [e.connect] : [])))];
     // What it may sever: what it says it severs, and what it replaces (FR-115).
@@ -807,6 +810,8 @@ function planOf(document: GraviewDocument, findings: Finding[]): CompiledApp {
         else delete sets[field];
       }
     }
+    // What it stamps on its subject with the time it runs (`$now`, `$today`): never a change of its own (`mayRun`'s `unchanged`).
+    const stamps = [...new Set(effects.flatMap((e) => ("set" in e && !("create" in e) && !("through" in e) && refName(e.target ?? "$subject") === "subject" && e.set ? Object.entries(e.set).flatMap(([field, v]) => (refName(v) === "now" || refName(v) === "today" ? [field] : [])) : [])))];
     /*
      * Twice is once when nothing is made and every value set is given
      * (a literal or an argument), never computed from what is there.
@@ -827,6 +832,7 @@ function planOf(document: GraviewDocument, findings: Finding[]): CompiledApp {
       ...(act.refusal ? { refusal: saidAsDeclared(parseTemplate(act.refusal), document.kinds[[act.on ?? []].flat()[0] ?? ""]?.fields, undefined, act.args) } : {}),
       exprs: [...exprs],
       destructive,
+      losesNothing,
       idempotent,
       creates,
       connects,
@@ -834,6 +840,7 @@ function planOf(document: GraviewDocument, findings: Finding[]): CompiledApp {
       writes,
       writesOther,
       sets,
+      ...(stamps.length > 0 ? { stamps } : {}),
     };
   }
 
