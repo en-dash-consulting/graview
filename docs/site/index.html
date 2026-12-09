@@ -1763,9 +1763,16 @@ document.querySelectorAll("[data-copy]").forEach(function (button) {
   function load() {
     if (asked) return;
     asked = true;
+    /* A copy of the page that carries the floor already (the artifact) mounts it at once. */
+    if (window.graviewFactory) { mount(); return; }
     var script = document.createElement("script");
     script.src = "factory.js";
-    script.onload = function () {
+    script.onload = mount;
+    script.onerror = failed;
+    document.body.appendChild(script);
+  }
+  function mount() {
+    {
       var api = window.graviewFactory;
       if (!api || typeof api.mount !== "function") { failed(); return; }
       try {
@@ -1785,9 +1792,7 @@ document.querySelectorAll("[data-copy]").forEach(function (button) {
       } catch (error) {
         failed();
       }
-    };
-    script.onerror = failed;
-    document.body.appendChild(script);
+    }
   }
   if (!("IntersectionObserver" in window)) { load(); seen = true; return; }
   new IntersectionObserver(function (entries) {
