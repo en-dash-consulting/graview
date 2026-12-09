@@ -34,6 +34,15 @@ describe("a pull request merges only when it is green", () => {
     expect(decide({ state: "OPEN", mergeStateStatus: "BEHIND", statusCheckRollup: nine("SUCCESS") }).do).toBe("update");
   });
 
+  it("stops a release branch that is behind main rather than updating it, since its Nightly must run on the tree main gets", () => {
+    for (const headRefName of ["batch/0-2-36", "changeset-release/main"]) {
+      const next = decide({ state: "OPEN", headRefName, mergeStateStatus: "BEHIND", statusCheckRollup: nine("SUCCESS") });
+      expect(next.do).toBe("stop");
+      expect(next.why).toContain("Nightly");
+    }
+    expect(decide({ state: "OPEN", headRefName: "build/x", mergeStateStatus: "BEHIND", statusCheckRollup: nine("SUCCESS") }).do).toBe("update");
+  });
+
   it("stops on a red check and names it", () => {
     const red = [...nine("SUCCESS"), check("test (2/3)", "FAILURE")];
     const next = decide({ state: "OPEN", mergeStateStatus: "UNSTABLE", statusCheckRollup: red });
