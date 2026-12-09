@@ -62,6 +62,10 @@ through the Graview Cloud connector, listed in Claude's connector directory:
 [graview.cloud/connect](https://graview.cloud/connect) says how to connect it
 from other clients.
 
+## Icon
+
+`icon.png` (512 × 512) is the Graview mark for the plugin's listing.
+
 ## License
 
 Elastic License 2.0, like the rest of Graview: source-available. See
