@@ -11,7 +11,8 @@ import { fieldInPassing, humanizeValue, nounOf } from "../schema/define-node.js"
 import { linkedRelationOf } from "../schema/linked.js";
 import { repeatedBy } from "../repeat.js";
 import type { AnySchema } from "../schema/schema.js";
-import type { AnyNodeDefinition } from "../schema/types.js";
+import type { AnyNodeDefinition, EdgeDeclaration } from "../schema/types.js";
+import { droppedByMerge, relationInPassing } from "./merge-drops.js";
 import { nodeRefArgs, refTo } from "./node-ref.js";
 import { ActRefusal } from "../refused.js";
 import { excerpt } from "../excerpt.js";
@@ -432,7 +433,19 @@ function perKind<S extends AnySchema>(schema: S, mutations: readonly AnyMutation
           // Two records of one name: the sentence says which is merged into which, by id, or it reads the same both ways.
           const twins = act === "merge" && named(graph, args["id"]) === named(graph, args["into"]);
           const said = (id: unknown) => (twins ? `${named(graph, id)} (${String(id)})` : named(graph, id));
-          return `${verb} ${said(args["id"])}${act === "merge" ? ` into ${said(args["into"])}` : ""}${files ? ` and its ${files} file${files > 1 ? "s" : ""}` : ""}`;
+          // What a merge drops is said with it: the kept record's own value of a relation of one stays (Roadmap f-merge-keeps-target-links).
+          const dropped =
+            act === "merge"
+              ? droppedByMerge(graph, definition.edges as Readonly<Record<string, EdgeDeclaration>> | undefined, String(args["id"]), String(args["into"]))
+                  .map((one) => {
+                    // Two linked records of one name are told apart by id, or the sentence drops what it keeps.
+                    const [dropped, kept] = [one.dropped, one.kept].map((node) => labelOf(schema.tryDefinition(node.kind), node as never));
+                    const link = (label: string | undefined, node: { id: string }) => (dropped === kept ? `${label} (${node.id})` : label);
+                    return `its ${relationInPassing(one.relation)} ${link(dropped, one.dropped)} (${said(args["into"])} keeps ${link(kept, one.kept)})`;
+                  })
+                  .join(" and ")
+              : "";
+          return `${verb} ${said(args["id"])}${act === "merge" ? ` into ${said(args["into"])}` : ""}${dropped ? `, dropping ${dropped}` : ""}${files ? ` and its ${files} file${files > 1 ? "s" : ""}` : ""}`;
         },
         // Leave alone is a mark like archived, set and cleared by a patch: nothing when it is already so.
         apply: marks
