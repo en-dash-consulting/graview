@@ -263,7 +263,7 @@ A video plays as a hero background (Roadmap f-video-hero) where the view asks fo
 <graview-video autoplay cover data-record="moment:dusk" data-field="clip"></graview-video>
 ```
 
-`autoplay` is muted, looping, inline and without controls — autoplay without muted never plays, so the one word means all of it — and `cover` fills the box the view sized (`object-fit: cover`; the view's stylesheet rounds and clips the box). Where the person asked for less motion (`prefers-reduced-motion: reduce`) the background stands still at its poster, fetching only its metadata, and is let go when they stop asking. The source, the poster and the controls stay the host's: `src`, `poster`, `controls`, `loop` and `muted` on a `<graview-video>` are refused. A headless run's description carries `videos`, one per placed `<graview-video>` — the record and field, what it shows, its `source` (the media type), its `duration`, whether it has a `poster`, `autoplay` and `cover`, and `playable`: a source every browser plays (MP4, WebM or Ogg, what a host's upload transcodes to) with a poster to stand at, with `why` when it is not — so an agent confirms a hero plays without opening a browser; `placeText` says each in one line under "Videos:".
+`autoplay` is muted, looping, inline and without controls — autoplay without muted never plays, so the one word means all of it — and `cover` fills the box the view sized (`object-fit: cover`; the view's stylesheet rounds and clips the box). Where the person asked for less motion (`prefers-reduced-motion: reduce`) the background stands still at its poster, fetching only its metadata, and is let go when they stop asking. The host draws a Pause and Play button over its corner, which the keyboard reaches; a person's pause holds, and their Play plays even where they asked for less motion. The source, the poster and the controls stay the host's: `src`, `poster` and `controls` on a `<graview-video>` are refused. A headless run's description carries `videos`, one per placed `<graview-video>` — the record and field, what it shows, its `source` (the media type), its `duration`, whether it has a `poster`, `autoplay` and `cover`, and `playable`: a source every browser plays (MP4, WebM or Ogg, what a host's upload transcodes to) with a poster to stand at, with `why` when it is not — so an agent confirms a hero plays without opening a browser; `placeText` says each in one line under "Videos:".
 
 ##### The app's reel
 
@@ -289,6 +289,27 @@ The providers are a closed list (`EMBED_PROVIDERS`: YouTube's no-cookie player a
 A poster and a play button stand first: the host's own ground with the `title`, or `poster`, a picture the view may draw already, judged as an `<img src>` is. Nothing is asked of the provider until a person presses play. Then the player is a sandboxed frame (its scripts and its own storage) in the box the poster stood in, `data-shape` `16:9` (a Short `9:16`), `4:3`, `1:1` or `9:16`, so nothing moves; it is told the page's origin alone, which YouTube's player needs. It plays on across the view's redraws, and goes back to its poster when another plays, or when it is hidden or off the page. A link out stands below it throughout, and printed it is the poster and the address. In the Scene's card it is the poster and the link.
 
 A host whose page has a policy allows the two frames (`frame-src https://www.youtube-nocookie.com https://player.vimeo.com`, `EMBED_ORIGINS`); where it does not, a pressed video says so and keeps its link, and `onProblem` hears `embed-not-allowed`. `embeds: { providers: ["vimeo"] }` on `mountWorkerView`, a registered view's definition or `runWorkerViewHeadless` plays from that one alone, and `{ providers: [] }` from none: a provider turned off is drawn as its link. A headless run lists each in `videos` with `provider` and `link`. A frame guest has no `<graview-video>`; what its own document frames is its sandbox's and its own policy's to allow.
+
+##### On its own, and several in turn
+
+A home banner plays one highlight and moves on to the next when it ends, pressed by nobody (HQ f-view-video-autoplay-playlist):
+
+```html
+<graview-video autoplay muted loop title="Highlights" data-watch="https://youtu.be/<id> https://vimeo.com/<id>"></graview-video>
+<graview-video autoplay muted data-record="moment:dusk moment:dawn" data-field="clip"></graview-video>
+```
+
+`autoplay` (with `muted`, which it always is) starts a video on YouTube or Vimeo at once, muted, where the browser's policy allows — never where the person asked for less motion, and never in the Scene's card — and leaves the keyboard where it was. A Pause and Play button of the host's stands beside its link. Several ids (`data-video`), watch addresses (`data-watch`), records (`data-record`) or one record's files (`data-index="0 1"`), apart by spaces, play in turn in the one player, 50 at most; `loop` starts the list over. One alone with `autoplay` loops: a record's clip by the browser's own loop, which never ends, and a provider's video from its start, saying `ended` each time round. A person's Pause holds across the view's redraws; where the player does not answer its API, Pause takes it back to its poster.
+
+The view hears each end:
+
+```js
+graview.on("ended", "graview-video", (event) => {
+  // event.index: which of the list ended, from 0; event.last: whether it was the last.
+});
+```
+
+The host hears a provider's player through that provider's own API, posted to and from the frame on the provider's one origin: YouTube's player is asked for with `enablejsapi=1` and the page's origin. No script of a provider's is loaded by the page or the view. A video whose owner lets it play on no other site is passed over in a list, or, the last, stands as its link, and `onProblem` hears `embed-not-allowed`. A page with no origin of its own plays the list's first video but cannot hear YouTube's end. A host that frames the whole app lets that frame autoplay (`allow="autoplay; fullscreen; encrypted-media; picture-in-picture"`).
 
 #### Files a person drops on it
 

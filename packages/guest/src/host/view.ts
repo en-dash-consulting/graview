@@ -983,6 +983,11 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
             port?.postMessage({ type: "notice", text: said });
             options.onProblem?.(said, problem);
           },
+          /* A video it placed ended (HQ f-view-video-autoplay-playlist): the view hears `ended` on its <graview-video>, with which of its list it was. */
+          onEnded: (element, ended) => {
+            const target = drawing?.renderer.idOf(element);
+            if (target !== undefined) send({ type: "dom-event", target, event: "ended", index: ended.index, last: ended.last });
+          },
         });
         media.refresh(shadow);
         mediaWaits = false;

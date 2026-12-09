@@ -521,7 +521,9 @@ export interface GuestDomEvent {
    * the element bound to it (FR-191); or `drop`, files the person dropped
    * on (or picked for) an element marked `data-drop`, stored by the host
    * (FR-193); or `wheel`, `drag` and `pinch`, a gesture over an element a
-   * view whose manifest says `gestures: true` listens on (0.1.42).
+   * view whose manifest says `gestures: true` listens on (0.1.42); or
+   * `ended`, a video a `<graview-video>` plays came to its end (HQ
+   * f-view-video-autoplay-playlist).
    */
   readonly event: string;
   readonly value?: string;
@@ -534,6 +536,10 @@ export interface GuestDomEvent {
    * field's save (`data-save`) asked for (FR-191).
    */
   readonly pressed?: GuestPressed;
+  /** On `ended`: which of the `<graview-video>`'s videos ended, from 0, in the order it names them. */
+  readonly index?: number;
+  /** On `ended`: whether it was the last it names (a list with `loop` starts again from the first). */
+  readonly last?: boolean;
   /** On `drop`: each file the host stored, as it keeps it (FR-193). */
   readonly files?: readonly GuestDroppedFile[];
   /** On `drop`: each file the host would not take, and why, in a sentence. */

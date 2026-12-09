@@ -45,6 +45,16 @@ import { reelAddressOk, reelFacts, reelType } from "./theme.js";
  *       view is handed its facts (`props.theme.reel`) and never its
  *       address. With no reel handed, it draws nothing and says why.
  *
+ *   <graview-video autoplay muted loop data-record="moment:a moment:b" data-field="clip">
+ *       several played in turn (HQ f-view-video-autoplay-playlist): records
+ *       apart by spaces, or one record's files (`data-index="0 1 2"`), in
+ *       the one player, and from the first again with `loop`. Each that
+ *       ends is told to the view (`graview.on("ended", …)`, with `index`
+ *       and `last`). One clip alone with `autoplay` loops as a background
+ *       does, and so never ends. Whatever starts on its own carries a
+ *       Pause and Play button of the host's, which the keyboard reaches; a
+ *       person's Play is theirs, even where they asked for less motion.
+ *
  *   <graview-video data-provider="youtube" data-video="dQw4w9WgXcQ">
  *       a video on YouTube or Vimeo (HQ f-view-video-embeds), by provider
  *       and id or by its watch address (`data-watch`): a poster and a play
@@ -77,6 +87,8 @@ export interface GuestMediaOptions {
   readonly embeds?: EmbedHost;
   /** Something asked for was not drawn, and why, said once. */
   readonly onProblem?: ViewProblemSaid;
+  /** A video a `<graview-video>` plays ended (HQ f-view-video-autoplay-playlist): which of its list, from 0, and whether it was the last. */
+  readonly onEnded?: (element: Element, ended: { readonly index: number; readonly last: boolean }) => void;
 }
 
 /** The app's own video a `<graview-video data-app>` names, as the player draws it; or why it names none. */
@@ -110,9 +122,36 @@ export interface GuestMedia {
 
 /** The file a `<graview-video>` or a `data-lightbox` names, from what the view was shown; or why it names none. */
 export function namedFile(element: Element, shown: GuestProps | undefined, as: "video" | "any"): { readonly file: FileValue; readonly on: GuestNode } | { readonly why: string } {
-  const record = element.getAttribute("data-record") ?? "";
+  return fileNamed(element.getAttribute("data-record") ?? "", element.getAttribute("data-field") ?? "", element.getAttribute("data-index"), shown, as);
+}
+
+/** The most files one `<graview-video>` plays in turn. */
+const LIST_MOST = 50;
+
+/**
+ * The videos a `<graview-video>` plays in turn (HQ
+ * f-view-video-autoplay-playlist): several records apart by spaces, each's
+ * `data-field`, or one record's files by `data-index` apart by spaces; one
+ * alone as ever. Or why it names none: one that is no video refuses the list.
+ */
+export function namedFiles(element: Element, shown: GuestProps | undefined): { readonly files: readonly FileValue[] } | { readonly why: string } {
+  const records = (element.getAttribute("data-record") ?? "").trim().split(/\s+/).filter(Boolean);
+  const indexes = (element.getAttribute("data-index") ?? "").trim().split(/\s+/).filter(Boolean);
   const field = element.getAttribute("data-field") ?? "";
-  const index = Number(element.getAttribute("data-index") ?? "0");
+  if (records.length > 1 && indexes.length > 1) return { why: "names several records and several files of each: a list is several records (data-record) or one record's several files (data-index), apart by spaces" };
+  const pairs = records.length > 1 ? records.map((record) => [record, indexes[0] ?? null] as const) : indexes.length > 1 ? indexes.map((index) => [records[0] ?? "", index] as const) : [[records[0] ?? "", indexes[0] ?? null] as const];
+  if (pairs.length > LIST_MOST) return { why: `names ${pairs.length} videos: one plays at most ${LIST_MOST} in turn` };
+  const files: FileValue[] = [];
+  for (const [record, index] of pairs) {
+    const named = fileNamed(record, field, index, shown, "video");
+    if ("why" in named) return named;
+    files.push(named.file);
+  }
+  return { files };
+}
+
+function fileNamed(record: string, field: string, indexSaid: string | null, shown: GuestProps | undefined, as: "video" | "any"): { readonly file: FileValue; readonly on: GuestNode } | { readonly why: string } {
+  const index = Number(indexSaid ?? "0");
   const on = [...(shown?.node ? [shown.node] : []), ...(shown?.nodes ?? [])].find((node) => node.id === record);
   if (!record || !on) return { why: record ? `names a record it was not shown ("${record.slice(0, 80)}")` : "names no record (data-record)" };
   const held = field && Object.hasOwn(on, field) ? (on as unknown as Record<string, unknown>)[field] : undefined;
@@ -120,7 +159,7 @@ export function namedFile(element: Element, shown: GuestProps | undefined, as: "
   const file = Number.isInteger(index) && index >= 0 ? files[index] : undefined;
   const label = on.label ? `"${on.label}"` : "a record";
   if (!field) return { why: `names no field of ${label} (data-field)` };
-  if (!file) return { why: files.length === 0 ? `names "${field}" on ${label}, which holds no file it was shown` : `names file ${element.getAttribute("data-index")} of "${field}" on ${label}, which holds ${files.length}` };
+  if (!file) return { why: files.length === 0 ? `names "${field}" on ${label}, which holds no file it was shown` : `names file ${indexSaid} of "${field}" on ${label}, which holds ${files.length}` };
   /* A document is opened by the preview its host made (HQ f-file-values-carry-a-preview), as a picture is. */
   if (as === "video" ? !isVideo(file) : !isVideo(file) && !isImage(file) && !previewOf(file)) return { why: `names "${file.name}" on ${label}, which is not ${as === "video" ? "a video" : "a picture, a video or a document with a preview"}` };
   return { file, on };
@@ -133,6 +172,10 @@ const videoLabel = (file: FileValue) => `${file.caption?.trim() || file.name}, $
 export interface PlayerWay {
   readonly autoplay?: boolean;
   readonly cover?: boolean;
+  /** Started muted (`muted`); an `autoplay` player always is. */
+  readonly muted?: boolean;
+  /** Played again from its start as it ends (`loop`, or one `autoplay` clip alone): the browser's own loop, so it never ends. */
+  readonly loop?: boolean;
   /** The person asked for less motion: an `autoplay` player stands at its poster, paused, until they do not. */
   readonly still?: boolean;
 }
@@ -148,26 +191,47 @@ function drawPlayer(document: Document, into: ParentNode, file: FileValue, at: (
     video.setAttribute("data-graview-video-autoplay", "");
     video.setAttribute("muted", "");
     video.muted = true;
-    video.setAttribute("loop", "");
+    if (way.loop !== false) video.setAttribute("loop", "");
     video.setAttribute("preload", way.still ? "metadata" : "auto");
     if (way.still) video.setAttribute("data-graview-video-still", "");
     else video.setAttribute("autoplay", "");
   } else {
     video.setAttribute("controls", "");
     video.setAttribute("preload", "metadata");
+    if (way.muted) {
+      video.setAttribute("muted", "");
+      video.muted = true;
+    }
+    if (way.loop) video.setAttribute("loop", "");
   }
-  const poster = file.poster ? at(file.poster) : undefined;
-  if (poster) video.setAttribute("poster", poster);
-  if (file.width && file.height) {
-    video.setAttribute("width", String(file.width));
-    video.setAttribute("height", String(file.height));
-    video.style.aspectRatio = `${file.width} / ${file.height}`;
-  } else video.style.aspectRatio = "16 / 9";
+  dressPlayer(document, video, file, at, src);
   if (way.cover) {
     /* It fills the box the view sized, cut at the box's edges; the view's own stylesheet rounds and clips the box. */
     video.setAttribute("data-graview-video-cover", "");
     video.style.cssText += ";display:block;width:100%;height:100%;max-height:none;aspect-ratio:auto;object-fit:cover;background:#000";
   } else video.style.cssText += ";display:block;width:100%;height:auto;max-height:80vh;background:#000;border-radius:var(--graview-radius, 8px)";
+  into.appendChild(video);
+  return video;
+}
+
+/** What a player says of the file it plays — its label, poster, size, captions and source — set again as a list moves on to the next. */
+function dressPlayer(document: Document, video: HTMLVideoElement, file: FileValue, at: (href: string) => string | undefined, src: string): void {
+  video.setAttribute("aria-label", videoLabel(file));
+  for (const track of Array.from(video.querySelectorAll("track"))) track.remove();
+  const poster = file.poster ? at(file.poster) : undefined;
+  if (poster) video.setAttribute("poster", poster);
+  else video.removeAttribute("poster");
+  /* Filling the view's box, its shape is the box's: only a player sized by its video takes the next one's shape. */
+  const cover = video.hasAttribute("data-graview-video-cover");
+  if (file.width && file.height) {
+    video.setAttribute("width", String(file.width));
+    video.setAttribute("height", String(file.height));
+    if (!cover) video.style.aspectRatio = `${file.width} / ${file.height}`;
+  } else {
+    video.removeAttribute("width");
+    video.removeAttribute("height");
+    if (!cover) video.style.aspectRatio = "16 / 9";
+  }
   const captions = file.captions ? at(file.captions) : undefined;
   if (captions) {
     const track = document.createElement("track");
@@ -179,10 +243,48 @@ function drawPlayer(document: Document, into: ParentNode, file: FileValue, at: (
     video.appendChild(track);
   }
   /* Its length where the value did not say it, read from what the player loaded first, for who listens. */
-  if (file.duration === undefined) video.addEventListener("loadedmetadata", () => Number.isFinite(video.duration) && video.duration > 0 && video.setAttribute("aria-label", videoLabel({ ...file, duration: video.duration })));
+  if (file.duration === undefined) video.addEventListener("loadedmetadata", () => Number.isFinite(video.duration) && video.duration > 0 && video.getAttribute("src") === src && video.setAttribute("aria-label", videoLabel({ ...file, duration: video.duration })), { once: true });
   video.setAttribute("src", src);
-  into.appendChild(video);
-  return video;
+}
+
+/* The host's own player: the box the view sized, and a Pause and Play button over the corner of a video that starts on its own. */
+const PLAYER_CSS = `:host { display: block; min-width: 0; position: relative; }
+[data-graview-video-toggle] { position: absolute; inset-block-end: 8px; inset-inline-start: 8px; min-width: 44px; min-height: 32px; padding: 4px 12px; border: 1px solid rgb(255 255 255 / 0.7); border-radius: var(--graview-radius, 8px); background: rgb(0 0 0 / 0.6); color: #fff; font: 600 0.875rem/1.2 var(--graview-font-body, system-ui, sans-serif); cursor: pointer; touch-action: manipulation; }
+[data-graview-video-toggle]:hover { background: rgb(0 0 0 / 0.75); }
+[data-graview-video-toggle]:focus-visible { outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 5px #000; }
+@media print { [data-graview-video-toggle] { display: none; } }`;
+
+/* A person's Pause, kept: less motion given back does not start what they stopped. */
+const pausedByPerson = new WeakSet<HTMLVideoElement>();
+
+/** The Pause and Play button of a video that starts on its own (WCAG 2.2.2): the keyboard reaches it, and its press is the player's, never the view's. */
+function toggleFor(video: HTMLVideoElement): HTMLButtonElement {
+  const toggle = video.ownerDocument.createElement("button");
+  toggle.type = "button";
+  toggle.setAttribute("data-graview-video-toggle", "");
+  const say = () => {
+    const paused = video.paused || video.hasAttribute("data-graview-video-still");
+    toggle.textContent = paused ? "Play" : "Pause";
+    toggle.setAttribute("aria-label", `${paused ? "Play" : "Pause"}: ${video.getAttribute("aria-label") ?? "the video"}`);
+  };
+  for (const type of ["play", "pause", "playing", "emptied"]) video.addEventListener(type, say);
+  toggle.addEventListener("click", (event) => {
+    event.stopPropagation();
+    if (video.paused || video.hasAttribute("data-graview-video-still")) {
+      pausedByPerson.delete(video);
+      video.removeAttribute("data-graview-video-still");
+      void video.play?.()?.catch?.(() => undefined);
+    } else {
+      pausedByPerson.add(video);
+      video.pause();
+    }
+    say();
+  });
+  toggle.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") event.stopPropagation();
+  });
+  say();
+  return toggle;
 }
 
 export function createGuestMedia(window: Window & typeof globalThis, options: GuestMediaOptions): GuestMedia {
@@ -219,6 +321,7 @@ export function createGuestMedia(window: Window & typeof globalThis, options: Gu
       video.setAttribute("data-graview-video-still", "");
       video.pause();
     } else {
+      if (pausedByPerson.has(video)) return;
       video.removeAttribute("data-graview-video-still");
       video.setAttribute("autoplay", "");
       video.setAttribute("preload", "auto");
@@ -248,6 +351,7 @@ export function createGuestMedia(window: Window & typeof globalThis, options: Gu
   };
   const embeds = createEmbedPlayers(window, {
     ...(options.embeds ? { embeds: options.embeds } : {}),
+    ...(options.onEnded ? { onEnded: options.onEnded } : {}),
     onRefused: (why) => sayEmbed(`A video in the view ${options.view} was not played: it ${why}.`, "embed-not-allowed"),
   });
   /**
@@ -280,10 +384,15 @@ export function createGuestMedia(window: Window & typeof globalThis, options: Gu
           refused("video", 'asks for no pictures: a view places a record\'s video where its manifest says "pictures": true');
           continue;
         }
-        const named = app ? namedAppVideo(element, options.reel?.()) : namedFile(element, shown, "video");
+        const reel = app ? namedAppVideo(element, options.reel?.()) : undefined;
+        const named = reel ? ("why" in reel ? reel : { files: [reel.file] }) : namedFiles(element, shown);
         const fetchedAt = app ? reelAt : at;
-        const way: PlayerWay = { autoplay: element.hasAttribute("autoplay"), cover: element.hasAttribute("cover"), still: lessMotion?.matches === true };
-        const key = "file" in named ? JSON.stringify([named.file, way.autoplay, way.cover]) : "";
+        const autoplay = element.hasAttribute("autoplay");
+        const loop = element.hasAttribute("loop");
+        const many = "files" in named && named.files.length > 1;
+        /* One clip alone loops by the browser's own loop; a list moves on by the host, and from the first again with `loop`. */
+        const way: PlayerWay = { autoplay, cover: element.hasAttribute("cover"), muted: element.hasAttribute("muted"), loop: !many && (autoplay || loop), still: lessMotion?.matches === true };
+        const key = "files" in named ? JSON.stringify([named.files, way.autoplay, way.cover, way.muted, loop]) : "";
         if (drawn.get(element) === key && shadow.childNodes.length > 0) continue;
         drawn.set(element, key);
         shadow.replaceChildren();
@@ -291,16 +400,32 @@ export function createGuestMedia(window: Window & typeof globalThis, options: Gu
           refused("video", named.why);
           continue;
         }
-        const src = fetchedAt(named.file.href);
-        if (!src) {
-          refused("video", app ? "names the app's reel, whose address this host does not serve on this page" : `names "${named.file.name}", which this host does not say it serves on this page`);
-          continue;
+        const sources: string[] = [];
+        for (const file of named.files) {
+          const src = fetchedAt(file.href);
+          if (src) sources.push(src);
+          else {
+            refused("video", app ? "names the app's reel, whose address this host does not serve on this page" : `names "${file.name}", which this host does not say it serves on this page`);
+            break;
+          }
         }
+        if (sources.length < named.files.length) continue;
         const style = document.createElement("style");
-        style.textContent = ":host { display: block; min-width: 0; }";
+        style.textContent = PLAYER_CSS;
         shadow.appendChild(style);
-        const video = drawPlayer(document, shadow, named.file, fetchedAt, src, way);
+        const video = drawPlayer(document, shadow, named.files[0]!, fetchedAt, sources[0]!, way);
         if (way.autoplay) backgrounds.add(video);
+        /* In turn: each that ends is told to the view, and the next put in the one player. */
+        let index = 0;
+        video.addEventListener("ended", () => {
+          const last = index === named.files.length - 1;
+          options.onEnded?.(element, { index, last });
+          if (last && !loop) return;
+          index = last ? 0 : index + 1;
+          dressPlayer(document, video, named.files[index]!, fetchedAt, sources[index]!);
+          void video.play?.()?.catch?.(() => undefined);
+        });
+        if (way.autoplay) shadow.appendChild(toggleFor(video));
       }
     },
     open(trigger) {

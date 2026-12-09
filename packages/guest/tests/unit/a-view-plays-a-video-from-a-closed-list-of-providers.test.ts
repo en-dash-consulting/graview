@@ -29,7 +29,7 @@ const embedOf = (attributes: Record<string, string>) => {
 const watch = (address: string) => named({ "data-watch": address });
 
 /** Every address the host may ever make, whole. */
-const SRC = /^(https:\/\/www\.youtube-nocookie\.com\/embed\/[A-Za-z0-9_-]{11}\?autoplay=1&playsinline=1&rel=0(&start=[1-9][0-9]{0,4})?|https:\/\/player\.vimeo\.com\/video\/[1-9][0-9]{0,11}\?autoplay=1&dnt=1(&h=[0-9a-f]{6,20})?(#t=[1-9][0-9]{0,4}s)?)$/;
+const SRC = /^(https:\/\/www\.youtube-nocookie\.com\/embed\/[A-Za-z0-9_-]{11}\?autoplay=1&playsinline=1&rel=0(&start=[1-9][0-9]{0,4})?|https:\/\/player\.vimeo\.com\/video\/[1-9][0-9]{0,11}\?autoplay=1&dnt=1&autopause=0(&h=[0-9a-f]{6,20})?(#t=[1-9][0-9]{0,4}s)?)$/;
 const LINK = /^(https:\/\/www\.youtube\.com\/watch\?v=[A-Za-z0-9_-]{11}(&t=[1-9][0-9]{0,4}s)?|https:\/\/vimeo\.com\/[1-9][0-9]{0,11}(\/[0-9a-f]{6,20})?(#t=[1-9][0-9]{0,4}s)?)$/;
 
 describe("the video a view names", () => {
@@ -47,7 +47,7 @@ describe("the video a view names", () => {
     expect([startOf("90"), startOf("90s"), startOf("1m30s"), startOf("1h2m3s"), startOf("0")]).toEqual([90, 90, 90, 3723, 0]);
     for (const bad of ["", "-1", "1.5", "90 ", "1s1m", "abc", "9999999", "99999", "0x10", "1e3", null]) expect(startOf(bad), String(bad)).toBeUndefined();
     expect(embedSrc(embedOf({ "data-watch": `https://youtu.be/${ID}?t=1m30s` }))).toBe(`https://www.youtube-nocookie.com/embed/${ID}?autoplay=1&playsinline=1&rel=0&start=90`);
-    expect(embedSrc(embedOf({ "data-watch": "https://vimeo.com/76979871/8272103f6e#t=90s" }))).toBe("https://player.vimeo.com/video/76979871?autoplay=1&dnt=1&h=8272103f6e#t=90s");
+    expect(embedSrc(embedOf({ "data-watch": "https://vimeo.com/76979871/8272103f6e#t=90s" }))).toBe("https://player.vimeo.com/video/76979871?autoplay=1&dnt=1&autopause=0&h=8272103f6e#t=90s");
     expect(embedLink(embedOf({ "data-provider": "youtube", "data-video": ID, "data-start": "90" }))).toBe(`https://www.youtube.com/watch?v=${ID}&t=90s`);
     expect(embedOf({ "data-watch": `https://youtu.be/${ID}?t=10`, "data-start": "20" }).start).toBe(20);
   });
@@ -164,7 +164,8 @@ describe("the player the host draws", () => {
       allowfullscreen: "",
       loading: "lazy",
       referrerpolicy: "strict-origin-when-cross-origin",
-      src: `https://www.youtube-nocookie.com/embed/${ID}?autoplay=1&playsinline=1&rel=0&start=90`,
+      /* Its player API on, told this page's origin alone, so the host hears it end (HQ f-view-video-autoplay-playlist). */
+      src: `https://www.youtube-nocookie.com/embed/${ID}?autoplay=1&playsinline=1&rel=0&enablejsapi=1&origin=https%3A%2F%2Fapp.example&start=90`,
     });
     expect(element.shadowRoot!.activeElement).toBe(frame);
     expect(at(element, "button")).toBeNull();
@@ -204,7 +205,7 @@ describe("the player the host draws", () => {
     const two = place({ "data-watch": "https://vimeo.com/76979871", title: "Two" });
     at<HTMLButtonElement>(one, "button")!.click();
     at<HTMLButtonElement>(two, "button")!.click();
-    expect([at(one, "iframe"), at(two, "iframe")?.getAttribute("src")]).toEqual([null, "https://player.vimeo.com/video/76979871?autoplay=1&dnt=1"]);
+    expect([at(one, "iframe"), at(two, "iframe")?.getAttribute("src")]).toEqual([null, "https://player.vimeo.com/video/76979871?autoplay=1&dnt=1&autopause=0"]);
     two.remove();
     media.refresh(region);
     expect(at(two, "iframe")).toBeNull();

@@ -54,10 +54,11 @@ Without `pictures`, a file's `href` draws only as the app's own image.
 
 A view names it and **the host draws it**:
 
-- **`<graview-video data-record="${node.id}" data-field="clip">`** (and `data-index` in a list), for a manifest that says `pictures`: the record's video — poster first, the browser's controls, captions. Size the box in your stylesheet; nothing inside is yours. It comes as facts (`name, type, width, height, caption, duration, poster`), never a `src`.
-- **`<graview-video data-app="reel">`**: the app's own reel, no `pictures` needed. Its facts are in `props.theme.reel` (`name, caption, duration, poster, playable`); absent, the host handed none.
-- **`autoplay cover`** on either: a hero background — muted, looping, no controls, filling the box; still at its poster under reduced motion. A headless run says whether each plays.
-- **`<graview-video data-provider="youtube" data-video="dQw4w9WgXcQ" title="The keynote">`** (or `vimeo`, or `data-watch="${node.link}"`): poster and play button, its player once pressed, always a link out. `poster`: a picture you may show; `data-start="1m30s"`; `data-shape` 16:9, 4:3, 1:1, 9:16. Any other is refused (`embed-refused`).
+- **`<graview-video data-record="${node.id}" data-field="clip">`** (and `data-index` in a list), if the manifest says `pictures`: the record's video, poster first, captioned. You size the box; nothing inside is yours. Facts, never a `src`.
+- **`<graview-video data-app="reel">`**: the app's reel (facts: `props.theme.reel`), no `pictures` needed.
+- **`<graview-video data-provider="youtube" data-video="dQw4w9WgXcQ" title="The keynote">`** (or `vimeo`, or `data-watch="${node.link}"`): its player once pressed, always a link out. `poster`, `data-start="1m30s"`, `data-shape` (16:9, 4:3, 1:1, 9:16). Others are refused (`embed-refused`); draw an `<a>`.
+- **`autoplay muted`**: starts on its own where the browser allows, never under reduced motion, with a host Pause button. `cover` fills the box. One clip alone loops.
+- **Several in turn**: ids, addresses or records apart by spaces (or `data-index="0 1"`); `loop` starts over. `graview.on("ended", "graview-video", (e) => …)` hears each end (`e.index`, `e.last`). One barred from embedding is skipped, or a link.
 - **`<button data-lightbox data-record="${node.id}" data-field="photos" data-index="0">`**: the viewer's press opens the host's full-screen viewer for that picture or video; Escape closes it. Your code cannot.
 
 What is not shown, held or handed draws nothing, and says why.

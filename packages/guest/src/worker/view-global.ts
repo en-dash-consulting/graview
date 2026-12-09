@@ -43,6 +43,9 @@ export interface ViewEvent {
   readonly checked?: boolean;
   /** A key's name, for `keydown`. */
   readonly key?: string;
+  /** On `ended` (HQ f-view-video-autoplay-playlist): which of a `<graview-video>`'s videos ended, from 0, and whether it was the last it names. */
+  readonly index?: number;
+  readonly last?: boolean;
   /** On `drop`: the files the person dropped on (or picked for) a `data-drop` element, as the host stored them, never their bytes (FR-193). */
   readonly files?: readonly GuestDroppedFile[];
   /** On `drop`: each file the host would not take, and why. */
@@ -87,7 +90,7 @@ export interface ViewEvent {
 }
 
 /** What the host tells of an event, beyond its name and target: each copied onto the view's event when it is said. */
-const SAID = ["value", "checked", "key", "pressed", "files", "refused", "x", "y", "width", "height", "deltaX", "deltaY", "deltaMode", "ctrlKey", "metaKey", "phase", "pointerId", "button", "pressure", "dx", "dy", "scale", "rotation"] as const;
+const SAID = ["value", "checked", "key", "pressed", "files", "refused", "index", "last", "x", "y", "width", "height", "deltaX", "deltaY", "deltaMode", "ctrlKey", "metaKey", "phase", "pointerId", "button", "pressure", "dx", "dy", "scale", "rotation"] as const;
 
 export type Drawable = string | Html | Node | readonly (string | Html | Node)[] | null | undefined;
 
