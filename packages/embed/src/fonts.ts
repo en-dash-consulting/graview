@@ -60,8 +60,9 @@ function weightsOf(weight: unknown): readonly number[] {
  * Each family a brand names, and the weights it is asked for, upright and
  * italic (HQ f-view-served-font-weights-and-frames): a stack's family the
  * four a page draws in, upright; a face lent by its family alone the weight
- * and style it names, or the four where it names no weight. One family lent
- * in several weights and styles is asked for all of them.
+ * and style it names, or the four where it names no weight, and upright 400
+ * beside them. One family lent in several weights and styles is asked for
+ * all of them. A browser fetches only the files its text draws in.
  */
 function askedOf(brand: Brand | undefined): ReadonlyMap<string, { readonly upright: Set<number>; readonly italic: Set<number> }> {
   const asked = new Map<string, { readonly upright: Set<number>; readonly italic: Set<number> }>();
@@ -75,6 +76,8 @@ function askedOf(brand: Brand | undefined): ReadonlyMap<string, { readonly uprig
   for (const family of families) if (stacks.has(family.toLowerCase())) for (const weight of PAGE_WEIGHTS) of(family).upright.add(weight);
   for (const font of brand?.views?.fonts ?? []) {
     if (font.src !== undefined || !families.some((one) => one.toLowerCase() === font.family.toLowerCase())) continue;
+    // Upright 400 always: a family asked only for what it lacks is refused whole, and alone in the link fails the link, where beside 400 what it lacks is left out.
+    of(font.family).upright.add(400);
     const set = String(font.style ?? "normal").toLowerCase() === "italic" ? of(font.family).italic : of(font.family).upright;
     for (const weight of weightsOf(font.weight)) set.add(weight);
   }

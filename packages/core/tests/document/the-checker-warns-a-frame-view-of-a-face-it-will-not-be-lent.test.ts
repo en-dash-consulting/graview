@@ -36,6 +36,8 @@ describe("graview check, of a face a frame view will not be lent", () => {
     expect(found[0]!.message).toContain('the frame view "Poster" is drawn without it');
     expect(found[0]!.message, "a worker view is lent it, and is not named").not.toContain("Desk");
     expect(found[0]!.fix).toContain('"src": "/graview/assets/<sha256>.woff2"');
+    // Where it is lent by family alone, whatever case it is written in, not where the same family has its file.
+    expect(warned(appOf(lending([{ ...BALOO, family: "Lora" }, { family: "lora" }])), [POSTER]).map((f) => f.where)).toEqual(["brand.views.fonts.1"]);
   });
 
   it("says nothing where every face has its file, or no view is a frame", () => {
@@ -54,6 +56,11 @@ describe("graview check, of a face a frame view will not be lent", () => {
     expect(found.map((f) => f.where)).toEqual(["brand.views.fonts.0"]);
     expect(found[0]!.message).toContain('"Wall"');
     expect(found[0]!.message).not.toContain('"People"');
+    // A home a role is given, though another home is the last.
+    const homes = createViewRegistry<AnySchema>(app.schema as AnySchema);
+    homes.home!(frame, { name: "front", roles: ["guest"] });
+    homes.home!(() => null, { name: "plain" });
+    expect(warned({ ...app, views: homes } as GraviewApp<AnySchema>)[0]!.message).toContain('"front"');
   });
 
   it("warns a template whose frame views the brand lends a face by family alone, and still installs it", () => {

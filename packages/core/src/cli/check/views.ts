@@ -1,4 +1,4 @@
-import { facesNotLentToFrames, frameFaceFix, frameFaceNotLentSentence } from "../../css/fonts.js";
+import { facesNotLentToFrames, frameFaceFix, frameFaceNotLentSentence } from "../../css/frame-faces.js";
 import { documentOf } from "../../document/to-document.js";
 import { viewBraces, viewKeys } from "../../document/views.js";
 import { validateViewSpecs } from "../../document/view-specs.js";
@@ -51,8 +51,7 @@ const isFrame = (view: unknown) => (typeof view === "function" || (typeof view =
  */
 export function checkFrameFaces<S extends AnySchema>(ctx: CheckContext<S>): void {
   const { app, add } = ctx;
-  const fonts = app.brand?.views?.fonts;
-  const families = facesNotLentToFrames(fonts);
+  const families = facesNotLentToFrames(app.brand?.views?.fonts);
   if (families.length === 0) return;
   const frames: string[] = [];
   const named = (name: string | undefined, fallback: string) => {
@@ -61,11 +60,10 @@ export function checkFrameFaces<S extends AnySchema>(ctx: CheckContext<S>): void
   };
   for (const view of ctx.views ?? []) if (view.frame === true) named(view.title ?? view.name, view.name);
   for (const one of app.views?.all() ?? []) if (isFrame(one.view)) named(one.title ?? one.name, one.kind);
-  const home = app.views?.homeView?.();
-  if (home !== undefined && isFrame(home)) named(undefined, "home");
+  // Every home given, a role's among them: the last a seat may see is the one it draws.
+  for (const home of app.views?.homes?.() ?? []) if (isFrame(home.view)) named(home.name, "home");
   if (frames.length === 0) return;
-  for (const family of families) {
-    const index = fonts!.findIndex((font) => typeof font === "object" && font !== null && (font as { family?: unknown }).family === family);
+  for (const { family, index } of families) {
     add({
       severity: "warning",
       code: "frame-face-not-lent",

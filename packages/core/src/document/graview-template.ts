@@ -8,7 +8,7 @@ import { analyzeExpr } from "./expr/analyze.js";
 import { evaluateExpr, ExprEvalError, type Value } from "./expr/evaluate.js";
 import { ExprSyntaxError, parseExpr } from "./expr/parse.js";
 import { error, warning, type Finding } from "./findings.js";
-import { facesNotLentToFrames, frameFaceFix, frameFaceNotLentSentence } from "../css/fonts.js";
+import { facesNotLentToFrames, frameFaceFix, frameFaceNotLentSentence } from "../css/frame-faces.js";
 import { parseTimeOfDay } from "../time-typed.js";
 import { farKindsRefused } from "../views/far-kinds.js";
 import type { GraviewDocument } from "./schema.js";
@@ -464,7 +464,7 @@ export function templateFrameFaceFindings(template: GraviewTemplate, compiled: C
   const frames = (template.frameViews ?? []).map((view) => view.title ?? view.name);
   const fonts = compiled.app.brand?.views?.fonts;
   if (frames.length === 0 || !fonts) return [];
-  return facesNotLentToFrames(fonts).map((family) => warning("frame-face-not-lent", `document.brand.views.fonts.${fonts.findIndex((font) => font.family === family)}`, frameFaceNotLentSentence(family, frames), frameFaceFix(family)));
+  return facesNotLentToFrames(fonts).map(({ family, index }) => warning("frame-face-not-lent", `document.brand.views.fonts.${index}`, frameFaceNotLentSentence(family, frames), frameFaceFix(family)));
 }
 
 /** What a template's author got wrong, independent of anybody's answers. */

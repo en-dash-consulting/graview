@@ -1,4 +1,4 @@
-import { facesNotLentToFrames, frameFaceFix, frameFaceNotLentSentence } from "@graview/core/css";
+import { facesNotLentToFrames, frameFaceFix, frameFaceNotLentSentence } from "@graview/core/check";
 import { checkFrameView, type FrameViewManifest } from "./host/manifest.js";
 
 /**
@@ -12,6 +12,6 @@ export function frameViewCheck(manifest: FrameViewManifest, store: Parameters<ty
   const name = typeof manifest.title === "string" && manifest.title.trim() !== "" ? manifest.title : String(manifest.name);
   return {
     problems: checkFrameView(manifest, store),
-    warnings: facesNotLentToFrames(fonts).map((family) => ({ code: "frame-face-not-lent" as const, family, message: frameFaceNotLentSentence(family, [name]), fix: `${frameFaceFix(family)}.` })),
+    warnings: facesNotLentToFrames(fonts).map(({ family }) => ({ code: "frame-face-not-lent" as const, family, message: frameFaceNotLentSentence(family, [name]), fix: `${frameFaceFix(family)}.` })),
   };
 }
