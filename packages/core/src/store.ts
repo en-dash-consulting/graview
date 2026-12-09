@@ -40,7 +40,7 @@ import type { Author, Batch, Operation, SentOut, Via } from "./ops/types.js";
 import { lineageOf, type Lineage } from "./ops/lineage.js";
 import { KEEP_LINK, keepLinkMutation, keepLinkVia } from "./mutations/keep-link.js";
 import { BINDING, boundAtHorizon, isBindingAct } from "./binding-served.js";
-import { PERSON_SEAT } from "./graph/archived.js";
+import { isArchived, PERSON_SEAT, personSeatOf } from "./graph/archived.js";
 import { ActRefusal } from "./refused.js";
 import { advisoryVoterOf, signedOutSeat, SIGN_IN_TO_VOTE, VOTE_SUGGESTION, VOTING, voteSuggestionMutation, type AppTidying, type VotesOptions } from "./mutations/vote-suggestion.js";
 import { TYPE_TEXT, TYPING } from "./text/typing-hook.js";
@@ -52,7 +52,7 @@ import { MOST_PROPOSED, PROPOSE_CHANGES, proposeChangesMutation } from "./mutati
 import { namesUnseen, redact } from "./ops/withheld.js";
 import { writersBehind } from "./ops/writers.js";
 import { nounOf, withArticle } from "./schema/define-node.js";
-import { behind, FIELD_SIGHT, fieldsJudged, mayKeepField, partialSight, recordsOf, sees, sightReaches } from "./permissions/sight.js";
+import { behind, FIELD_SIGHT, fieldsJudged, holdsOwner, mayKeepField, partialSight, recordsOf, sees, sightReaches } from "./permissions/sight.js";
 import { PermissionDeniedError, type Policy, type Principal, type Refusal } from "./permissions/types.js";
 import { checkUndo, UndoBlockedError, undoneInverses, undoPrimitives, type UndoCheck } from "./ops/undo.js";
 import type { AnySchema, NodeOfSchema } from "./schema/schema.js";
@@ -3104,7 +3104,7 @@ export class Store<S extends AnySchema> {
    * since nobody is there to answer. And none where the seat was ever bound
    * to a record: one removed stays removed, one unbound stays unbound.
    */
-  private personFor(author: Author | Principal, batch: string = PREVIEW_BATCH): { readonly id: string; readonly name: string; readonly node: unknown } | undefined {
+  private personFor(author: Author | Principal, batch: string = PREVIEW_BATCH): { readonly id: string; readonly name: string; readonly node: unknown; readonly entered?: true } | undefined {
     author = this.seated(author);
     const profile = profileOf(author);
     const seat = bindable(author) ? seatPersonOf(author) : undefined;
@@ -3114,11 +3114,27 @@ export class Store<S extends AnySchema> {
     // A record an earlier version made, not yet migrated (`@graview/ship`'s `migrateProfilePeople`): never a second one beside it.
     const records = recordsOf(this.log);
     if (this.graph.has(seat) || records.kindOf(seat) !== undefined) return undefined;
-    const id = mintPersonId(people.kind, batch, profile.id, (one) => this.graph.has(one) || records.kindOf(one) !== undefined);
     const fields = people.fields as unknown as { readonly shape?: Readonly<Record<string, { safeParse(value: unknown): { readonly success: boolean } }>>; safeParse(value: unknown): { readonly success: boolean } };
     const shape = fields.shape ?? {};
     const words = Object.keys(shape).filter((field) => shape[field]!.safeParse("x").success && !shape[field]!.safeParse(1).success);
     const named = words.includes("name") ? "name" : (words.find((field) => !shape[field]!.safeParse(undefined).success) ?? words[0]);
+    /*
+     * THE OWNER, ENTERED ALREADY (Graview HQ feature:f-sights-sharp-edges): a
+     * kind made the people once it held records may hold the owner's, under
+     * their name and nobody's. The owner is that record, bound to their seat,
+     * rather than a second one beside it. Only the owner, only one record by
+     * that name, one they see, and one they made or none did here.
+     */
+    if (named && holdsOwner(author as Principal)) {
+      const said = (value: unknown) => (typeof value === "string" ? value.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase() : undefined);
+      const bound = new Set(everBound(this as never).values());
+      const account = actingAs(author as Principal).id;
+      const seen = seesId(this, author as Principal);
+      const madeBy = (id: string) => records.creatorOf(id);
+      const theirs = this.graph.nodesOfKind(people.kind as never).filter((node) => said((node as Record<string, unknown>)[named]) === said(profile.name) && !isArchived(node) && personSeatOf(node) === undefined && !bound.has(node.id) && (madeBy(node.id) === undefined || madeBy(node.id) === account) && seen(node.id));
+      if (theirs.length === 1) return { id: theirs[0]!.id, name: profile.name, node: theirs[0], entered: true };
+    }
+    const id = mintPersonId(people.kind, batch, profile.id, (one) => this.graph.has(one) || records.kindOf(one) !== undefined);
     const node = { ...people.defaults, id, kind: people.kind, ...(named ? { [named]: profile.name } : {}) };
     return fields.safeParse(node).success ? { id, name: profile.name, node: { ...node, [PERSON_SEAT]: seat } } : undefined;
   }
@@ -3172,6 +3188,7 @@ export class Store<S extends AnySchema> {
   private personToMake(author: Author | Principal, batch: string, options: ApplyOptions): Operation | undefined {
     const person = this.personFor(author, batch);
     if (!person) return undefined;
+    const seat = seatPersonOf(this.seated(author))!;
     return {
       id: this.nextId(),
       seq: this.log.length,
@@ -3179,7 +3196,8 @@ export class Store<S extends AnySchema> {
       author,
       intent: `${person.name} joins`,
       mutation: null,
-      primitives: [normalize({ op: "add-node", node: person.node as never })],
+      // The owner entered already is bound to their seat; anybody else's person is made.
+      primitives: [normalize(person.entered ? { op: "patch-node", id: person.id, before: { [PERSON_SEAT]: undefined }, after: { [PERSON_SEAT]: seat } } : { op: "add-node", node: person.node as never })],
       reads: [],
       writes: [person.id],
       at: this.now(),

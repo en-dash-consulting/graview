@@ -82,6 +82,8 @@ describe("named edits for the people kind, grants and sights", () => {
       "Everyone sees participants.",
       "An organizer sees matches.",
       'A participant sees matches, only those "givenBy" joins to their own participant.',
+      // A host gives its owner every record, so a sight that keeps matches to each giver's own says so (Graview HQ feature:f-sights-sharp-edges).
+      'The app\'s owner still sees every one of the matches: a host gives its owner every record, and this sight does not hold the owner to it. To show the owner only the matches it shows them, say owner: "bound" on the sight.',
     ]);
     expect(edited(unsaid(ideas), IDEA_EDITS).said).toEqual([
       "Members are now the people who sign in: a member whose id is someone's is that person.",
