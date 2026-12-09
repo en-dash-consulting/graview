@@ -1,3 +1,4 @@
+import { linkedRelations } from "../../schema/linked.js";
 import { computedOf, validateComputed, WHOLE_GRAPH, withFacts, type ComputedKind } from "../../document/computed.js";
 import { documentOf } from "../../document/to-document.js";
 import type { AnySchema } from "../../schema/schema.js";
@@ -21,7 +22,7 @@ export function checkComputed<S extends AnySchema>(ctx: CheckContext<S>): void {
   const kinds = new Map<string, ComputedKind>();
   for (const kind of app.schema.kinds as readonly string[]) {
     const definition = app.schema.tryDefinition(kind) as { fields?: { shape?: Record<string, unknown> }; edges?: Record<string, unknown> } & Parameters<typeof computedOf>[0];
-    kinds.set(kind, { fields: new Set(Object.keys(definition?.fields?.shape ?? {})), edges: new Set(Object.keys(definition?.edges ?? {})), computed: computedOf(definition) });
+    kinds.set(kind, { fields: new Set(Object.keys(definition?.fields?.shape ?? {})), edges: new Set(Object.keys(definition?.edges ?? {})), computed: computedOf(definition), linked: new Set(linkedRelations(definition).keys()) });
   }
   withFacts(kinds, app.schema);
   if (![...kinds.values()].some((k) => k.computed.size > 0)) return;

@@ -86,6 +86,8 @@ export { heldBy, holdFileOf, holdStore, sayHeld } from "./store-hold.js";
 // The local hub (FR-242), as an app's own server finds it and speaks to it; the hub itself is @graview/hub.
 export { askLocalHub, checkoutOf, HUB_APPS_PATH, HUB_HEALTH_PATH, HUB_LOCK, hubLockFile, localHub, localHubDoor, NO_LOCAL_HUB, provenHub } from "./local-hub.js";
 export type { LocalHubAnswer, LocalHubCheckout, LocalHubHolder } from "./local-hub.js";
+export { HUB_LINKED_PATH, LINKED_DOOR_PATH, linkedQuestionOf, linkedRecordsAt } from "./linked-door.js";
+export type { LinkedQuestion } from "./linked-door.js";
 export { graviewHome } from "./door.js";
 export { keyedAddress } from "./serve-preview.js";
 export type { StoreHold, StoreHolder } from "./store-hold.js";

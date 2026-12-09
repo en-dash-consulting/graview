@@ -2,7 +2,7 @@ import type { ViewProblem, ViewProblemSaid } from "./problems.js";
 import { imageRefusedWords } from "./open-judge.js";
 import { keepClicked } from "./clicked.js";
 import { guestPlacesOf } from "./links-words.js";
-import { type AnySchema, type AppVideo, type FileValue, type HostFiles, type PagesArrangement, type Principal, type SignIn, type Store, type ViewerState } from "@graview/core";
+import { type AnySchema, type AppVideo, type FileValue, type HostFiles, type LinkedReader, type PagesArrangement, type Principal, type SignIn, type Store, type ViewerState } from "@graview/core";
 import { readsOnlyUnseen, unseenOf, viewKinds } from "./unseen.js";
 import { createMine, keptForTheVisit, viewerOf, visitOf } from "./mine.js";
 import { storedFilesOf } from "./marks.js";
@@ -178,6 +178,14 @@ export interface MountWorkerViewOptions<S extends AnySchema> {
   readonly principal: Principal;
   /** Where the view is drawn: the record, or the members, the face hands it. */
   readonly input?: () => GuestViewInput;
+  /**
+   * HOW RECORDS OF OTHER APPS ARE READ FOR THIS VIEWER (HQ
+   * feature:f-linked-records-in-views), read on every push: the page's
+   * reader for `principal` (the provider's `linkedReads.read`). The far
+   * records a relation to another app it reads links are handed through it,
+   * and pushed again as each answer arrives (the store reads again).
+   */
+  readonly linked?: () => LinkedReader | undefined;
   /**
    * The view asked to go to a record, a named place or a kind's list of
    * this app — by a link it drew (`<a data-record>`, `<a data-place>`) or
@@ -591,7 +599,7 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
   const plainFace = (_: HTMLElement, reason: WorkerViewFailure, said: string) => {
     const props = lastProps ?? (() => {
       try {
-        return workerViewProps(options.store, options.principal, { manifest, ...(options.input ? { input: options.input() } : {}), ...(computed ? { computed } : {}) });
+        return workerViewProps(options.store, options.principal, { manifest, ...(options.input ? { input: options.input() } : {}), ...(options.linked?.() ? { linked: options.linked()! } : {}), ...(computed ? { computed } : {}) });
       } catch {
         return undefined;
       }
@@ -1338,7 +1346,7 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
   const propsNow = (): GuestProps => {
     let made: GuestProps | undefined;
     inOneBatch(() => {
-      made = workerViewProps(options.store, options.principal, { manifest, ...(options.input ? { input: options.input() } : {}), theme: theme(), places: guestPlacesOf(vocabulary()), kept: kept(), ...(computed ? { computed } : {}) });
+      made = workerViewProps(options.store, options.principal, { manifest, ...(options.input ? { input: options.input() } : {}), ...(options.linked?.() ? { linked: options.linked()! } : {}), theme: theme(), places: guestPlacesOf(vocabulary()), kept: kept(), ...(computed ? { computed } : {}) });
     });
     return { ...made!, mine: mine.values() };
   };

@@ -17,6 +17,7 @@ export type {
   GuestProps,
   GuestReel,
   GuestTheme,
+  GuestLinked,
   GuestUnseen,
   GuestWhere,
   GuestReady,

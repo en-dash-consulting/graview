@@ -28,6 +28,7 @@ import { heldBy, holdFileOf, holdStore, sayHeld, sayTookOver, type StoreHold } f
 import type { StoredMeta } from "./meta.js";
 import { homeScreenAnswer } from "./home-screen.js";
 import { askLocalHub, checkoutOf, HUB_APPS_PATH, type LocalHubCheckout } from "./local-hub.js";
+import { HUB_LINKED_PATH, type LinkedQuestion } from "./linked-door.js";
 
 /**
  * `graview serve` — the store behind HTTP, and the data in a folder you can
@@ -103,7 +104,10 @@ export const SERVE_USAGE = `  graview serve <entry> [--data <dir>] [--port <n>] 
       mints a key, carried by every address it prints: open one of those
       (the key is traded for a cookie), since nothing but health answers
       without it. The page's menu offers "Register with local hub", which
-      registers the app with the hub graview hub start runs.
+      registers the app with the hub graview hub start runs. A relation to
+      another app's kind is read through that hub, as its person, for a
+      page with no --as or --roles; seated as anyone else, the far app is
+      not open to the page.
 
   graview shots <document.json | app module> [--seed <file>] [--places a,b] [--out <dir>]
                 [--scheme light|dark|both] [--width <px>[,<px>]] [--faces pages,scene]
@@ -680,6 +684,16 @@ export async function preview(argv: readonly string[], { page, splash, splashPag
       // On loopback, this run's key: another account on this machine reaches loopback too.
       ...(trust.keyed ? { key: serveKey() } : {}),
       principal: previewPrincipal(input.code?.app ?? input.document, { ...(as ? { as } : {}), ...(roles !== undefined ? { roles: listOf(roles) } : {}) }),
+      /*
+       * Records of other apps a relation links (HQ feature:f-linked-records-in-views),
+       * read through the local hub as this machine's person: only for a page that
+       * sits as them, and only on a run its key keeps to this machine's user. Seated as someone
+       * else (--as, --roles), or on a host whose seat headers anyone may send, the far app is not open to it.
+       */
+      ...(as === undefined && roles === undefined && trust.keyed ? { linked: async (question: LinkedQuestion) => {
+        const answered = await askLocalHub("POST", HUB_LINKED_PATH, question);
+        return answered?.status === 200 ? answered.body["answer"] : null;
+      } } : {}),
       // "Register with local hub" in the page's menu (FR-242), for the checkout the declaration is in.
       hub: { ...checkoutOf(argv[0]!), ...(keeps && (backend.adapter as { root?: string }).root !== undefined ? { data: backend.where } : {}), holds: keeps },
       // The document's connections: credentials from the environment, cursors beside the data when it is kept, else in memory.

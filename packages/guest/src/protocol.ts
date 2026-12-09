@@ -378,7 +378,42 @@ export interface GuestProps {
    * nothing of what it reads is kept from the seat.
    */
   readonly unseen?: GuestUnseen;
+  /**
+   * RECORDS OF ANOTHER APP THE HANDED RECORDS LINK (HQ
+   * feature:f-linked-records-in-views), by a relation to another app's kind
+   * the view reads (`reads.edges: ["person"]`), keyed as an edge's `to`
+   * names them (`@nick/en-dash-org/person:person-nick`): each as the host
+   * read it in its own app for whoever is looking — its label, describe
+   * line and the fields they may see there — or a marker in its place, never
+   * more. `graview.linked(node, "person")` reads it from a record.
+   */
+  readonly linked?: Readonly<Record<string, GuestLinked>>;
 }
+
+/**
+ * A RECORD OF ANOTHER APP, AS A VIEW IS HANDED IT: what its own app tells
+ * whoever is looking, and nothing they may not see there. `denied`: they
+ * may not open that app, and nothing of the record is said. `unread`: not
+ * read yet (it is pushed again once it is), not there, or no host to ask.
+ */
+export type GuestLinked =
+  | {
+      readonly address: string;
+      readonly kind: string;
+      /** The id its own app knows it by. */
+      readonly id: string;
+      /** What it is called there. */
+      readonly label: string;
+      readonly describe?: string;
+      /** The fields this viewer may see there, and its computed values. */
+      readonly fields: Readonly<Record<string, unknown>>;
+      /** Its app's name. */
+      readonly app?: string;
+      /** Where it opens in its own app: a path on the host or an http(s) address. */
+      readonly href?: string;
+    }
+  | { readonly address: string; readonly kind: string; readonly id: string; readonly denied: true }
+  | { readonly address: string; readonly kind: string; readonly id: string; readonly unread: true };
 
 /**
  * WHAT A VIEW'S SEAT IS KEPT FROM, and only what the seat may know of it.

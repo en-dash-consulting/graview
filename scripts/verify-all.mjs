@@ -125,6 +125,8 @@ const CHAIN = [
   ["preview", "verify-preview.mjs"],
   // The local hub (FR-242): started and stopped as a person does under a home of its own, an app registered from its page's menu, and opened there through the preview that holds it.
   ["hub", "verify-hub.mjs"],
+  // A record linked in another app, through the local hub as the person looking (HQ feature:f-linked-records-in-views): an Org app served with --hub, an HR app previewed with a worker view; the departure's page and the view name the person from Org and what they own there, and the preview's door answers no other seat.
+  ["linked-apps", "verify-linked-apps.mjs"],
   // The Graverse (FR-245): every app a hub reaches as one page, three apps in two spaces under a home of its own; quiet at rest, find across apps, the keyboard alone to an app and a record, entering an app, reduced motion, and WebGL off, at a desk and a phone, in three engines.
   ["graverse", "verify-graverse.mjs"],
   // The architecture recipe's product face, run as its page says: PagesApp with its own shell, home, route and record page over openRemote to a graview preview, through a Vite proxy that rewrites Origin for /graview, live both ways.

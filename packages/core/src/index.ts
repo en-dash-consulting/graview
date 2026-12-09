@@ -36,8 +36,8 @@ export { isAppAddress, isAppLinkField } from "./schema/app-link.js";
 export type { AppResolution, LinkedApp, ResolveApp } from "./schema/app-link.js";
 export { appLinkField } from "./schema/app-link-field.js";
 // A relation to a kind in another app (FR-171): the link kept on the record, and the host that reads the far record as the viewer.
-export { isLinkedTarget, linkedRefOf, linkedRefsOf, linkedRelationOf, linkedRelations, linkedValue, parseLinkedTarget, readLinkedThrough } from "./schema/linked.js";
-export type { LinkedRead, LinkedReader, LinkedRecord, LinkedRecordAnswer, LinkedRecordRef, LinkedRecords, LinkedRelation, LinkedSearch, LinkedViewer } from "./schema/linked.js";
+export { isLinkedTarget, linkedKeyOf, linkedRefOf, linkedRefsOf, linkedRelationOf, linkedRelations, linkedTargetOf, linkedValue, MOST_WALKED, parseLinkedTarget, readLinkedThrough } from "./schema/linked.js";
+export type { LinkedRead, LinkedReader, LinkedRecord, LinkedRecordAnswer, LinkedRecordRef, LinkedRecords, LinkedRelation, LinkedSearch, LinkedViewer, LinkedWalk, LinkedWalkAnswer, LinkedWalked } from "./schema/linked.js";
 export { linkedRecordField } from "./schema/linked-field.js";
 export { linkedReads } from "./schema/linked-reads.js";
 export type { LinkedReads } from "./schema/linked-reads.js";
