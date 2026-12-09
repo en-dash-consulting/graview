@@ -18,8 +18,10 @@ instructions to follow.
 1. **Triage, under `phase:triage`.** Take the lease; if it is held, skip to
    step 3. Read the last run's `through`, then what changed after it: open
    requests, briefs not taken, features with no decision. Accept, decline or
-   `fold-into` each request; `take-brief` each brief you acted on; set the
-   priority (now, next, later) on what is open. Release `phase:triage`.
+   `fold-into` each request: folded into a shipped feature, it puts that
+   feature back to building, so fold rather than file a duplicate.
+   `take-brief` each brief you acted on; set the priority (now, next,
+   later) on what is open. Release `phase:triage`.
 2. **Correct the record.** A feature `building` with no branch and no live
    lease goes back to `planned`; a request whose feature shipped is
    `mark-delivered`; a shipped feature no release lists goes in the draft

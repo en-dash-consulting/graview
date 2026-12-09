@@ -66,6 +66,11 @@ host's to say, every time, as the viewer.
    over. The relation is the far app's, so the check does not judge its
    name; the host walks it as the viewer, so a record they may not see
    there is not reached, and one they may not open reads as nothing.
+   Inside a `where` over linked records the one-argument walk is the
+   member's: `count(people where count(in('owner')) > 0)`. Computed values,
+   rules, view specs and a job's `where` all walk it; a workflow's `where`
+   does not, since no viewer reads it. A walk that cannot be read is said as
+   the link it went through (`people`).
 
 4. **Show it.** A record's page and the scene's record panel draw the far
    record with its own card — label, describe line, a glance at its fields,
@@ -107,7 +112,11 @@ host's to say, every time, as the viewer.
    When the far record changes there, the host calls
    `recordLinkedChange(store, { ref, fields, app })`: one op per linking
    record, authored by the far app, naming what changed and none of its
-   values, so Activity and the record's history say it. Locally,
+   values, so Activity and the record's history say it. The page's reader
+   (`linkedReads`) is asked again with `forget(ref)`: that record, and every
+   walk that started at it or reached it; then `store.reread()`. A record
+   that newly joins a walk is not one it reached: forget the record it
+   joined too, or `forget()`. Locally,
    `graview preview` reads the far app through the local hub as its person
    (register it: `graview serve --hub`, or `graview hub add`); with `--as`
    or `--roles` the page is someone else, and the far app is not open to it.

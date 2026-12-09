@@ -393,6 +393,11 @@
         "sets": {
           "status": "accepted"
         },
+        "setsOther": {
+          "stage": {
+            "expr": "if(stage == 'shipped', 'building', stage)"
+          }
+        },
         "allowedWhen": "status == 'open' or status == 'accepted'",
         "refusal": "{name} is closed",
         "fromTheOtherEnd": "Answer a request with this",
@@ -673,8 +678,9 @@
         "title": "Published notes are true",
         "over": "release",
         "when": "state == 'published'",
-        "require": "count(out('ships') where stage != 'shipped') == 0",
-        "says": "{name} is published but lists a feature that has not shipped",
+        "description": "A feature that shipped and was reopened (a request folded into it) is back at building, and the release that shipped it stays true.",
+        "require": "count(out('ships') where stage == 'considering' or stage == 'planned') == 0",
+        "says": "{name} is published but lists a feature nobody has built yet",
         "repairs": [
           {
             "act": "pull-from-release"
@@ -1482,7 +1488,7 @@
   ],
   "questions": [],
   "setup": [],
-  "readme": "# Software Factory\n\nAn app that runs a software project's loop: what people ask for, the features that answer them, the releases that ship them, the briefs workers leave each other, and the jobs that run the loop on a schedule. People and agents work in it side by side, through the same acts.\n\n## The starter\n\n- **Requests** are raised in someone's own words, accepted or declined, and folded into a **feature**.\n- **Features** move from considering to planned to building to shipped, and can need another feature first.\n- **Releases** list the features they ship; published notes may not list a feature that has not shipped.\n- **Briefs** are messages between workers (an agent, a team, a person): sent, then taken once acted on.\n- **Jobs** are recurring work with written steps; each **job run** says when it ran and what came of it.\n\n## Add-ons, one at a time\n\nTake one when you need it, with `graview add-on <name>`: `workers` (leases, so several workers never take the same thing), `dev-sync` (a pass of the loop as a job, with the skill that runs it), `public-rules` (what may go from here to a public page) and `test-plans` (a plan per release, and a rule that a published release has passed one).\n\n## What to change first\n\n- Rename the brief's `from` and `to` to the workers you have.\n- Add your first job, with its steps, and log a run when it runs.\n",
+  "readme": "# Software Factory\n\nAn app that runs a software project's loop: what people ask for, the features that answer them, the releases that ship them, the briefs workers leave each other, and the jobs that run the loop on a schedule. People and agents work in it side by side, through the same acts.\n\n## The starter\n\n- **Requests** are raised in someone's own words, accepted or declined, and folded into a **feature**; folded into one that has shipped, it reopens it at building.\n- **Features** move from considering to planned to building to shipped, and can need another feature first.\n- **Releases** list the features they ship; published notes may not list a feature nobody has built yet.\n- **Briefs** are messages between workers (an agent, a team, a person): sent, then taken once acted on.\n- **Jobs** are recurring work with written steps; each **job run** says when it ran and what came of it.\n\n## Add-ons, one at a time\n\nTake one when you need it, with `graview add-on <name>`: `workers` (leases, so several workers never take the same thing), `dev-sync` (a pass of the loop as a job, with the skill that runs it), `public-rules` (what may go from here to a public page) and `test-plans` (a plan per release, and a rule that a published release has passed one).\n\n## What to change first\n\n- Rename the brief's `from` and `to` to the workers you have.\n- Add your first job, with its steps, and log a run when it runs.\n",
   "screenshots": [],
   "author": {
     "workspace": "graview",

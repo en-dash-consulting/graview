@@ -1140,9 +1140,9 @@ npm run dev</code></pre></div>
 <p><code>--template software-factory</code> is a starter the CLI carries by name: a graview-template file, the same shape Graview Cloud lists, so a factory made here and one made there start from the same declaration. The project keeps it as <code>src/domain/app.json</code>, and <code>template.json</code> beside it.</p>
 <p>Six kinds, each with the acts that move it and the rules that keep it true:</p>
 <ul>
-<li><strong>request</strong>: raised in someone's words (<code>raise-request</code>), then <code>accept</code>, <code>decline</code> or <code>fold-into</code> a feature; <code>mark-delivered</code> once that shipped.</li>
+<li><strong>request</strong>: raised in someone's words (<code>raise-request</code>), then <code>accept</code>, <code>decline</code> or <code>fold-into</code> a feature (one that has shipped goes back to building); <code>mark-delivered</code> once that shipped.</li>
 <li><strong>feature</strong>: considering → planned → building → shipped; <code>needs-first</code> says what must ship before it.</li>
-<li><strong>release</strong>: <code>draft-release</code>, then add each feature to its notes, <code>publish</code>. Published notes may not list a feature that has not shipped.</li>
+<li><strong>release</strong>: <code>draft-release</code>, then add each feature to its notes, <code>publish</code>. Published notes may not list a feature nobody has built yet.</li>
 <li><strong>brief</strong>: a message between workers (<code>send-brief</code>, from and to are words: an agent, a team, a person), <code>take-brief</code> once acted on.</li>
 <li><strong>job</strong> and <strong>job-run</strong>: recurring work with written steps; <code>log-run</code> on a job records one run and its outcome.</li>
 </ul>

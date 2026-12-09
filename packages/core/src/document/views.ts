@@ -164,6 +164,8 @@ export function homeOf(document: GraviewDocument): HomeView | undefined {
 export interface KindNames {
   readonly field: (name: string) => boolean;
   readonly relation: (name: string) => boolean;
+  /** Whether a name is a relation to another app's kind (FR-171): a walk on from it is that app's to judge. */
+  readonly linked?: (name: string) => boolean;
   readonly figure: boolean;
   /** Whether a field holds pictures or documents (FR-162): what an `image` block shows. */
   readonly files?: (name: string) => boolean;
@@ -204,8 +206,18 @@ export const own = (record: object | undefined, key: string) => record !== undef
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
+/*
+ * What a view's analysis is told of relations to another app (HQ
+ * feature:f-linked-records-in-views-follow-ups): a bare name is one of the
+ * records the expression is read over, a name after a dot any kind's. A walk
+ * on from one is the far app's, never judged against this app's relations.
+ */
+const linkedIn = (scope: Scope, bare: readonly string[]) => ({
+  linked: (name: string, isBare: boolean) => (isBare ? bare : [...scope.kinds]).some((kind) => scope.vocabulary.namesOf(kind)?.linked?.(name) ?? false),
+});
+
 function names(expr: Expr, path: string, scope: Scope) {
-  const shape = analyzeExpr(expr);
+  const shape = analyzeExpr(expr, linkedIn(scope, scope.kind === null ? [] : [scope.kind]));
   for (const fn of shape.unknownFunctions) scope.findings.push(error("unknown-function", path, `"${fn}" is not a function the rule language knows`, "see docs/declaration-document.md#expression-language"));
   for (const n of shape.names) {
     if (scope.kind === null) {
@@ -484,7 +496,7 @@ function memberExpression(source: string, path: string, kinds: readonly string[]
     scope.findings.push(error("expression", path, `${e.sentence} (at character ${e.at + 1})`));
     return;
   }
-  const shape = analyzeExpr(parsed);
+  const shape = analyzeExpr(parsed, linkedIn(scope, kinds ?? [...scope.kinds]));
   for (const fn of shape.unknownFunctions) scope.findings.push(error("unknown-function", path, `"${fn}" is not a function the rule language knows`, "see docs/declaration-document.md#expression-language"));
   for (const e of shape.edges) if (!scope.edges.has(e)) scope.findings.push(error("view-edge", path, `"${e}" is not a relation any kind declares`));
   if (!kinds) return;
@@ -730,6 +742,7 @@ export function validateViews(document: GraviewDocument): Finding[] {
       ? {
           field: (n) => own(spec.fields, n) || own(spec.computed, n) || linkedEdges(spec.edges).has(n),
           relation: (n) => own(localEdges(spec.edges), n),
+          linked: (n) => linkedEdges(spec.edges).has(n),
           figure: spec.figure !== undefined,
           files: (n) => own(spec.fields, n) && holdsFiles(spec.fields[n]),
           choices: (n) => (own(spec.fields, n) && spec.fields[n]!.type === "enum" ? spec.fields[n]!.options : undefined),

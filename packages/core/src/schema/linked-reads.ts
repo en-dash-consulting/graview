@@ -21,7 +21,7 @@ export interface LinkedReads {
   answered(ref: LinkedRecordRef): LinkedRecordAnswer | undefined;
   /** The host's answer for one walk on from a far record, asked once; a throw, or a host that cannot walk, is null. */
   askWalk(walk: LinkedWalk): Promise<LinkedWalkAnswer>;
-  /** Asked afresh: every answer forgotten, so the next read asks again (a far value changed). Forgetting one record forgets every walk from it too. */
+  /** Asked afresh: every answer forgotten, so the next read asks again (a far value changed). Forgetting one record forgets every walk that passed through it too: from it, or reaching it. */
   forget(ref?: LinkedRecordRef): void;
 }
 
@@ -57,6 +57,8 @@ export function linkedReads(host: LinkedRecords, viewer: LinkedViewer, answered:
   };
   const walksAsked = new Map<string, Promise<LinkedWalkAnswer>>();
   const walked = new Map<string, LinkedWalkAnswer>();
+  /* The far records each walk answered passed through: the one it started at, and every one it reached. */
+  const through = new Map<string, ReadonlySet<string>>();
   const askWalk = (walk: LinkedWalk): Promise<LinkedWalkAnswer> => {
     const key = walkKeyOf(walk, viewer);
     let answer = walksAsked.get(key);
@@ -70,6 +72,7 @@ export function linkedReads(host: LinkedRecords, viewer: LinkedViewer, answered:
         .then((found) => {
           if (walksAsked.get(key) === answer) {
             walked.set(key, found);
+            through.set(key, new Set([keyOf(walk.from, viewer), ...(Array.isArray(found) ? (found as readonly LinkedRecord[]).map((one) => keyOf(one, viewer)) : [])]));
             answered(walk.from);
           }
           return found;
@@ -110,13 +113,24 @@ export function linkedReads(host: LinkedRecords, viewer: LinkedViewer, answered:
         answers.clear();
         walksAsked.clear();
         walked.clear();
+        through.clear();
         return;
       }
       const key = keyOf(ref, viewer);
       asked.delete(key);
       answers.delete(key);
-      for (const kept of [...walksAsked.keys()]) if (kept.startsWith(`${key}\u0000`)) walksAsked.delete(kept);
-      for (const kept of [...walked.keys()]) if (kept.startsWith(`${key}\u0000`)) walked.delete(kept);
+      /*
+       * Every walk that passed through it, wherever it started (HQ
+       * feature:f-linked-records-in-views-follow-ups): a record a walk
+       * reached may have left it, or say otherwise now. A walk not answered
+       * yet may have been read before the change, so it is asked again too.
+       */
+      for (const kept of [...walksAsked.keys()]) {
+        if (walked.has(kept) && !through.get(kept)?.has(key)) continue;
+        walksAsked.delete(kept);
+        walked.delete(kept);
+        through.delete(kept);
+      }
     },
   };
 }
