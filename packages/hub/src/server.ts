@@ -11,6 +11,8 @@ import {
   bundleAppForPage,
   createFileAdapter,
   HUB_HEALTH_PATH,
+  HUB_LINKED_PATH,
+  linkedQuestionOf,
   heldBy,
   holdStore,
   keyedAddress,
@@ -37,6 +39,7 @@ import { appCloud } from "./runtime/cloud.js";
 import { answerInApp } from "./runtime/in-app.js";
 import { route as routeSaid } from "./runtime/route.js";
 import { universeTools } from "./runtime/tools.js";
+import { universeLinkedRecords } from "./runtime/linked.js";
 import { isRefused, type UniverseLimits, type UniverseSeat } from "./runtime/types.js";
 import { hubPerson, LocalUniverseHost, seatInApp, type AnswersAt } from "./universe.js";
 
@@ -549,6 +552,30 @@ export async function startHub(options: HubOptions = {}): Promise<RunningHub | {
       if (!app) return send(res, 400, { refused: "Say which app: { app: \"@space/app\" }." });
       const answer = await appCloud(universe, seatFor("web"), app);
       return send(res, isRefused(answer) ? (answer.retryAfterMs !== undefined ? 429 : 403) : 200, answer);
+    }
+
+    /*
+     * A RECORD OF ANOTHER APP, READ AS THIS MACHINE'S PERSON (HQ
+     * feature:f-linked-records-in-views): what an app's own server asks for
+     * its page — one record, a search, or one step on from a record — of the
+     * app at `address`, opened as the seat this hub holds there. Only for
+     * this machine's user, with the hub's key, as every universe question.
+     */
+    if (path === HUB_LINKED_PATH) {
+      if (method !== "POST") return send(res, 405, { refused: "A linked record is POSTed for, as JSON." });
+      let body: Record<string, unknown>;
+      try {
+        body = await readJson(req);
+      } catch (error) {
+        return send(res, 400, { refused: error instanceof Error ? error.message : String(error) });
+      }
+      const asked = linkedQuestionOf(body);
+      if ("refused" in asked) return send(res, 400, asked);
+      const seat = seatFor("web");
+      const reader = universeLinkedRecords(universe, seat);
+      if (asked.ref) return send(res, 200, { answer: await reader.resolve(asked.ref, seat.person) });
+      if (asked.walk) return send(res, 200, { answer: await reader.walk!(asked.walk, seat.person) });
+      return send(res, 200, { answer: await reader.find(asked.search!, seat.person) });
     }
 
     if (path === "/universe/describe" || path === "/universe/find" || path === "/universe/route") {

@@ -22,7 +22,8 @@ import { holdBytes } from "../scripts/lib/budget-mode.mjs";
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const AT_0_2_30 = 483_721;
 // 3% with the 0.2.32 batch together (2026-12-07): set-lens-roles and the words for served faces, measured at 495,636 B, 2,241 over the 2% ceiling #815 set.
-const BUDGET = { minified: Math.floor(AT_0_2_30 * 1.03) };
+// 4% with the 0.2.35 batch together (2026-12-09): an act's check saying it would change nothing and what loses nothing, and a computed value walking a linked record, measured at 499,553 B, 1,321 over the 3% ceiling.
+const BUDGET = { minified: Math.floor(AT_0_2_30 * 1.04) };
 const NO_STORE = ["packages/core/src/store.ts", "packages/core/src/seen.ts", "packages/core/src/ops/log.ts"];
 
 let bundle: { readonly minified: number; readonly gzipped: number; readonly modules: readonly string[] };

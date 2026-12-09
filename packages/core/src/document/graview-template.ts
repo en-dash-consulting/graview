@@ -1,3 +1,4 @@
+import { linkedRelations } from "../schema/linked.js";
 import { untouched } from "../graph/touched.js";
 import * as z from "zod";
 import type { GraphReader } from "../graph/types.js";
@@ -7,7 +8,8 @@ import type { CompiledDocument } from "./compile.js";
 import { analyzeExpr } from "./expr/analyze.js";
 import { evaluateExpr, ExprEvalError, type Value } from "./expr/evaluate.js";
 import { ExprSyntaxError, parseExpr } from "./expr/parse.js";
-import { error, type Finding } from "./findings.js";
+import { error, warning, type Finding } from "./findings.js";
+import { facesNotLentToFrames, frameFaceFix, frameFaceNotLentSentence } from "../css/frame-faces.js";
 import { parseTimeOfDay } from "../time-typed.js";
 import { farKindsRefused } from "../views/far-kinds.js";
 import type { GraviewDocument } from "./schema.js";
@@ -31,6 +33,11 @@ import type { GraviewDocument } from "./schema.js";
  * template may come with views — `frameViews` (pages in a sandboxed frame)
  * and `views` (curated worker views, each its manifest), their code kept
  * beside the template as `views/<template id>/<name>.html` or `.js`.
+ *
+ * And (HQ feature:f-views-share-derived-logic) `sharedViewScript: true`: the
+ * template's worker views share one plain script, kept beside them as
+ * `views/<template id>/_shared.js`, which every worker view of the app runs
+ * before its own — so what several views work out alike is written once.
  */
 
 export const TEMPLATE_FORMAT = "graview-template";
@@ -145,6 +152,7 @@ function buildShapes() {
       seed: SeedSpec.optional(),
       frameViews: z.array(FrameView).max(5).optional(),
       views: z.array(WorkerView).max(5).optional(),
+      sharedViewScript: z.literal(true).optional(),
       questions: z.array(QuestionSpec).max(12),
       setup: z.array(SetupStepSpec).max(50),
       readme: z.string().min(1).max(20_000),
@@ -374,11 +382,13 @@ function checkViews(template: GraviewTemplate, compiled: CompiledDocument): Find
   const schema = compiled.app.schema;
   const acts = new Set((compiled.app.mutations ?? []).map((m) => m.name));
   const isKind = (kind: string) => schema.tryDefinition(kind) !== undefined;
+  const linkedNames = new Set(schema.definitions.flatMap((definition) => [...linkedRelations(definition).keys()]));
   const reads = (at: string, read: unknown) => {
     if (!read || typeof read !== "object") return;
     const { kinds, edges } = read as { kinds?: unknown; edges?: unknown };
     if (Array.isArray(kinds)) kinds.forEach((kind, k) => typeof kind === "string" && !isKind(kind) && findings.push(error("view", `${at}.reads.kinds.${k}`, `"${kind}" is not a kind of this template's document`)));
-    if (Array.isArray(edges)) edges.forEach((edge, k) => typeof edge === "string" && !schema.edge(edge) && findings.push(error("view", `${at}.reads.edges.${k}`, `"${edge}" is not a relation of this template's document`)));
+    // A relation to another app's kind is kept as a field of the record that links, and a view reads it by name too (HQ feature:f-linked-records-in-views).
+    if (Array.isArray(edges)) edges.forEach((edge, k) => typeof edge === "string" && !schema.edge(edge) && !linkedNames.has(edge) && findings.push(error("view", `${at}.reads.edges.${k}`, `"${edge}" is not a relation of this template's document`)));
   };
   const strings = (list: unknown) => (Array.isArray(list) ? list.filter((one): one is string => typeof one === "string") : undefined);
   const readsOf = (read: unknown) => (read && typeof read === "object" ? { kinds: strings((read as { kinds?: unknown }).kinds), edges: strings((read as { edges?: unknown }).edges) } : undefined);
@@ -452,6 +462,19 @@ const EMPTY_GRAPH: GraphReader = {
   neighbors: () => [],
   has: () => false,
 };
+
+/**
+ * A FACE ITS FRAME VIEWS ARE NOT LENT (HQ f-view-served-font-weights-and-frames):
+ * one the document's brand lends by its family alone, a web font the page
+ * loads, never reaches a frame. Said, and never refused: the template
+ * installs, and its frames draw in a fallback face.
+ */
+export function templateFrameFaceFindings(template: GraviewTemplate, compiled: CompiledDocument): Finding[] {
+  const frames = (template.frameViews ?? []).map((view) => view.title ?? view.name);
+  const fonts = compiled.app.brand?.views?.fonts;
+  if (frames.length === 0 || !fonts) return [];
+  return facesNotLentToFrames(fonts).map(({ family, index }) => warning("frame-face-not-lent", `document.brand.views.fonts.${index}`, frameFaceNotLentSentence(family, frames), frameFaceFix(family)));
+}
 
 /** What a template's author got wrong, independent of anybody's answers. */
 export function checkTemplate(template: GraviewTemplate, compiled: CompiledDocument): Finding[] {

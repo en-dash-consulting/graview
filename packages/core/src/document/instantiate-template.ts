@@ -1,6 +1,6 @@
 import { compileDocument } from "./compile-checked.js";
 import type { CompileOptions } from "./compile.js";
-import { checkTemplate, expandSetup, readGraviewTemplate, resolveAnswers, shiftSeed, withDefaults, type InstantiatedTemplate, type RefusedTemplate, type TemplateSeed } from "./graview-template.js";
+import { checkTemplate, expandSetup, templateFrameFaceFindings, readGraviewTemplate, resolveAnswers, shiftSeed, withDefaults, type InstantiatedTemplate, type RefusedTemplate, type TemplateSeed } from "./graview-template.js";
 import type { Finding } from "./findings.js";
 import { seedLinks, uncitedValues } from "../cited.js";
 import { uncitedFinding } from "./uncited-findings.js";
@@ -34,7 +34,8 @@ export function templateFindings(raw: unknown, compiled?: Extract<ReturnType<typ
   const judged = compiled ?? compileDocument(read.template.document);
   if (!judged.ok) return [];
   // And, said and never refused, an example holding a cited value with nothing cited (Roadmap f-field-cites-marker).
-  return [...checkTemplate(read.template, judged), ...(read.template.seed ? seedUncitedFindings(read.template.seed, judged) : [])];
+  // And a face its frame views are not lent (HQ f-view-served-font-weights-and-frames), said and never refused.
+  return [...checkTemplate(read.template, judged), ...(read.template.seed ? seedUncitedFindings(read.template.seed, judged) : []), ...templateFrameFaceFindings(read.template, judged)];
 }
 
 /**

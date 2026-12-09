@@ -1,7 +1,7 @@
 import "@graview/core/field-sight";
-import { isArchived, isoToday, kindPath, labelOf, recordPath, touchedOf, type AnySchema, type GraviewApp, type LinkedViewer, type Principal, type Store, type Why } from "@graview/core";
+import { isArchived, isoToday, kindPath, labelOf, MOST_WALKED, recordPath, touchedOf, type AnySchema, type GraviewApp, type LinkedViewer, type Principal, type Store, type Why } from "@graview/core";
 import { argumentsNeverShown, mutationToolSchema } from "@graview/core/json-schema";
-import { readLinkedRecord } from "@graview/core/linked";
+import { readLinkedRecord, walkLinkedRecord } from "@graview/core/linked";
 import { conditionWords, fold, fragmentOf, search } from "@graview/core/search";
 import { mayRunEach, type MayRunAsk } from "@graview/core/seat";
 import { actsOf, own, routable, shapeOf, shapeSeenBy, type ActSummary, type AppShape, type KindSummary } from "./shape.js";
@@ -264,7 +264,9 @@ function routeIn(store: Store<AnySchema>, app: GraviewApp, principal: Principal,
     });
     // Asked of the store whether this seat may run each, nothing run: a refusal by any rule is never offered.
     const judged = options.length === 0 ? [] : mayRunEach(store, principal, options.map((o): MayRunAsk => ({ act: o.name, args: o.args })));
-    const act = options.find((_, i) => judged[i] !== undefined && judged[i]!.answer !== "refused") ?? null;
+    // One that would change something first; one that would change nothing (`unchanged`) only where no other may run.
+    const may = (i: number, unchanged: boolean) => judged[i] !== undefined && judged[i]!.answer !== "refused" && (judged[i]!.answer === "unchanged") === unchanged;
+    const act = options.find((_, i) => may(i, false)) ?? options.find((_, i) => may(i, true)) ?? null;
     return { act, score: ranked[0]?.score ?? 0 };
   };
 
@@ -326,6 +328,15 @@ function linked(store: Store<AnySchema>, app: GraviewApp, principal: Principal, 
   // Whoever the host hands: the person looking, an agent for them, or (on Cloud, for a room's rules) the linking app's owner.
   const viewer = principal as LinkedViewer;
   if (question.ref) return { record: readLinkedRecord(store, { address: question.address, kind: question.ref.kind, id: question.ref.id }, viewer, { app: app.name, href: recordPath(store.schema, question.ref.kind, question.ref.id) }) };
+  if (question.walk) {
+    // One step on, as the seat: nothing it may not see is reached, and a start it may not see reaches nothing.
+    const walk = question.walk;
+    if ((walk.direction !== "out" && walk.direction !== "in") || [walk.kind, walk.id, walk.relation].some((one) => typeof one !== "string")) return { found: [] };
+    const reached = walkLinkedRecord(store, { from: { address: question.address, kind: walk.kind, id: walk.id }, direction: walk.direction, relation: walk.relation }, viewer, { app: app.name, href: (ref) => recordPath(store.schema, ref.kind, ref.id) });
+    const most = Math.max(0, question.budget.records ?? MOST_WALKED);
+    spent.looked += Math.min(most, reached?.length ?? 0);
+    return { found: (reached ?? []).slice(0, most) };
+  }
   if (!question.search) return {};
   const limit = Math.max(0, Math.min(question.search.limit, question.budget.records ?? question.search.limit));
   spent.looked += limit;

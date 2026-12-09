@@ -1,6 +1,7 @@
 import { isTouchedField } from "../graph/touched.js";
 import type { ComputedField } from "../schema/types.js";
 import { analyzeExpr, costDegree } from "./expr/analyze.js";
+import { linkedEdges } from "../schema/linked.js";
 import { ExprSyntaxError, parseExpr, type Expr } from "./expr/parse.js";
 import { error, warning, type Finding } from "./findings.js";
 
@@ -54,6 +55,8 @@ export interface ComputedKind {
   readonly fields: ReadonlySet<string>;
   readonly edges: ReadonlySet<string>;
   readonly computed: ReadonlyMap<string, ComputedEntry>;
+  /** Its relations to another app's kinds (FR-171): a walk on from one is the far app's to judge. */
+  readonly linked?: ReadonlySet<string>;
 }
 
 /** Work that grows with the square of the graph per read is said; with the cube, refused. */
@@ -68,6 +71,7 @@ const REFUSE_AT = 3;
 export function validateComputed(kinds: ReadonlyMap<string, ComputedKind>, at: (kind: string, name: string) => string): Finding[] {
   const findings: Finding[] = [];
   const edges = new Set([...kinds.values()].flatMap((k) => [...k.edges]));
+  const linked = new Set([...kinds.values()].flatMap((k) => [...(k.linked ?? [])]));
   const parsed = new Map<string, Map<string, Expr>>();
 
   for (const [kind, spec] of kinds) {
@@ -92,7 +96,7 @@ export function validateComputed(kinds: ReadonlyMap<string, ComputedKind>, at: (
         continue;
       }
       exprs.set(name, expr);
-      const shape = analyzeExpr(expr);
+      const shape = analyzeExpr(expr, { linked: (n, bare) => (bare ? (spec.linked?.has(n) ?? false) : linked.has(n)) });
       for (const fn of shape.unknownFunctions) findings.push(error("unknown-function", path, `"${fn}" is not a function the rule language knows`, "see the rule language in the graview-invariant skill"));
       for (const n of shape.names) {
         // A fact of the whole graph has no record to read a name from, not even another fact's: it reads them with all() and fact().
@@ -155,7 +159,7 @@ export function validateComputed(kinds: ReadonlyMap<string, ComputedKind>, at: (
  * where it is read, as any value out of its budget is.
  */
 export function computedFindings(document: { readonly kinds: Readonly<Record<string, { readonly fields: object; readonly edges?: object } & Parameters<typeof computedOf>[0]>> } & Parameters<typeof computedOf>[0]): Finding[] {
-  const kinds = new Map<string, ComputedKind>(Object.entries(document.kinds).map(([kind, spec]) => [kind, { fields: new Set(Object.keys(spec.fields)), edges: new Set(Object.keys(spec.edges ?? {})), computed: computedOf(spec) }]));
+  const kinds = new Map<string, ComputedKind>(Object.entries(document.kinds).map(([kind, spec]) => [kind, { fields: new Set(Object.keys(spec.fields)), edges: new Set(Object.keys(spec.edges ?? {})), computed: computedOf(spec), linked: new Set(linkedEdges(spec.edges as never).keys()) }]));
   return validateComputed(withFacts(kinds, document), (kind, name) => (kind === WHOLE_GRAPH ? `computed.${name}` : `kinds.${kind}.computed.${name}`));
 }
 

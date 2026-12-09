@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import type { GuestStep } from "../protocol.js";
 
 /*
  * A VIEW THAT PRESENTS (Graview HQ feature:f-places-and-views-by-role): a
@@ -12,10 +13,33 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Keyboar
  * the deck while it is open and on Present once it is left, never on the
  * page's body.
  *
+ * A frame view that presents (Graview HQ feature:f-frame-view-present) is
+ * drawn in the same deck, but its slides are in the frame's own document:
+ * the frame is handed to the deck (`remote`), is told the deck is open and
+ * which way to step, steps its own slides, and says which it is on.
+ *
  * The view is drawn once, in the same element either way: a dialog that is
  * not open is drawn in the page's flow, so leaving and presenting again
  * neither starts its worker over nor loses where it stood.
  */
+
+/**
+ * A DECK THE HOST CANNOT REACH (Graview HQ feature:f-frame-view-present): a
+ * frame's slides are in the frame's own document, so the frame steps them.
+ * A frame drawn in a deck is handed to it (`remote`): the deck tells it
+ * whether it is open and which way to step, rather than marking slides, and
+ * is told the slide it is on, and Escape pressed in it (`heard`).
+ */
+export interface RemoteDeck {
+  present(on: boolean): void;
+  step(to: GuestStep): void;
+}
+
+/** What a frame in the deck says: the slide it shows, from 0, of how many, and Escape pressed in it. */
+export interface DeckHears {
+  slide(at: number, count: number): void;
+  leave(): void;
+}
 
 /** What the host keeps of a slide the deck is not on: drawn nowhere until it is stepped to. */
 const SLIDE_RULE = "[data-slide]:not([data-graview-slide-on]){display:none!important}";
@@ -53,7 +77,7 @@ function slidesIn(dialog: HTMLElement): { readonly shadow: ShadowRoot | null; re
   return { shadow, slides: shadow ? [...shadow.querySelectorAll("[data-slide]")] : [] };
 }
 
-export function Presenting({ title, children }: { readonly title: string; readonly children: ReactNode }) {
+export function Presenting({ title, children, remote = null, heard }: { readonly title: string; readonly children: ReactNode; readonly remote?: RemoteDeck | null; readonly heard?: { current: DeckHears | null } }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const again = useRef<HTMLButtonElement>(null);
   const [on, setOn] = useState(true);
@@ -66,7 +90,7 @@ export function Presenting({ title, children }: { readonly title: string; readon
   /* Each slide but the one the deck is on is drawn nowhere, again whenever the view draws. */
   const mark = useCallback(() => {
     const element = dialog.current;
-    if (!element) return;
+    if (!element || remote) return;
     const { shadow, slides } = slidesIn(element);
     if (count !== slides.length) setCount(slides.length);
     const shown = Math.min(at, Math.max(0, slides.length - 1));
@@ -90,7 +114,13 @@ export function Presenting({ title, children }: { readonly title: string; readon
     /* The keyboard on something in a slide stepped away from would fall to the page's body: it goes to the deck. */
     const focused = shadow.activeElement?.closest("[data-slide]");
     if (on && focused && !focused.hasAttribute("data-graview-slide-on")) element.focus({ preventScroll: true });
-  }, [on, at, count]);
+  }, [on, at, count, remote]);
+
+  /* A frame's deck is told whether it is open, as it is handed over and as that changes; and, out of the deck, that it is no deck, so a frame kept for a return opens as one again in the next. */
+  useEffect(() => {
+    remote?.present(on);
+  }, [remote, on]);
+  useEffect(() => (remote ? () => remote.present(false) : undefined), [remote]);
 
   useLayoutEffect(() => {
     const element = dialog.current;
@@ -153,14 +183,37 @@ export function Presenting({ title, children }: { readonly title: string; readon
     left.current = true;
     setOn(false);
   }, []);
+  /* What the frame says reaches the deck, read as it says it. */
+  useEffect(() => {
+    if (!heard) return;
+    const hears: DeckHears = {
+      slide(where, of) {
+        setCount(of);
+        setAt(where);
+      },
+      leave() {
+        /* The keyboard was in the frame: back on the deck first, so it goes on to Present rather than falling to the body as the deck closes. */
+        dialog.current?.focus({ preventScroll: true });
+        leave();
+      },
+    };
+    heard.current = hears;
+    return () => {
+      if (heard.current === hears) heard.current = null;
+    };
+  }, [heard, leave]);
   const step = useCallback(
     (by: number | "first" | "last") => {
+      if (remote) {
+        remote.step(by === "first" || by === "last" ? by : by > 0 ? "next" : "previous");
+        return;
+      }
       const element = dialog.current;
       const total = element ? slidesIn(element).slides.length : count;
       if (total === 0) return;
       setAt((was) => (by === "first" ? 0 : by === "last" ? total - 1 : Math.max(0, Math.min(total - 1, was + by))));
     },
-    [count],
+    [count, remote],
   );
 
   const onKeyDown = (event: ReactKeyboardEvent<HTMLDialogElement>) => {

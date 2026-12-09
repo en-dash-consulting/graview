@@ -33,7 +33,7 @@ import {
 import { agentsMd, claudeMd } from "./agents.js";
 import { schemaTs, mutationsTs, invariantsTs, brandTs, appTs, domainTest } from "./domain.js";
 import { indexHtml, embedHtml, embedTsx, viewsTsx, pagesTsx, seatTsx, mainTsx } from "./ui.js";
-import { documentAppTs, documentBrandTs, documentJson, documentSchemaTs, documentTest, rawModuleDts, templateJson, templateKind, templateViewFiles } from "./from-template.js";
+import { documentAppTs, documentBrandTs, documentJson, documentSchemaTs, documentTest, rawModuleDts, templateJson, templateKind, templateViewFiles, SHARED_VIEW_SCRIPT } from "./from-template.js";
 import type { GraviewTemplate } from "../document/graview-template.js";
 
 export { pascal, slugify, titleCase, validateScaffoldOptions } from "./names.js";
@@ -203,6 +203,7 @@ export function scaffoldProject(given: ScaffoldOptions): Scaffold {
     fromTemplate: template !== undefined,
     address: options.address,
     workerViews: (template?.views ?? []).filter((view) => options.templateViews?.[view.name] !== undefined).map((view) => view.name),
+    sharedViewScript: template?.sharedViewScript === true && options.templateViews?.[SHARED_VIEW_SCRIPT] !== undefined,
   };
 
   /*

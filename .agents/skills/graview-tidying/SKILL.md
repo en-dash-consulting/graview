@@ -16,16 +16,17 @@ opens in and how its cards read are `graview-lists`.
 
 1. **Set records aside instead of deleting them.** Every kind has
    `archive-<kind>` and `unarchive-<kind>` (`{ id }`, "Bring it back") and
-   `merge-<kind>` (`{ id, into }`: `into` takes the duplicate's links and
-   the duplicate is archived), permitted through the acts that create the
-   kind. An archived record is out of lists, the scene, counts, computed
-   fields and rules; its own page and search still find it, marked. A list
-   says "+3 archived" and opens them at `?archived=true`; a rule reads them
-   with `all('feature', true)` (`'all'` for both) and `archived()`. A kind
-   that should never be archived says `archives: false` in `defineNode` (a
-   document's `"archives": false`; the edit `set-archives`): it is given no
-   archive, unarchive or merge, and its records are kept or removed. An
-   archived record keeps its fields, its links and its history.
+   `merge-<kind>` (`{ id, into }`: `into` takes the duplicate's links but
+   keeps its own one-to-one ones; the duplicate is archived), permitted
+   through the acts that create the kind. An archived record is out of
+   lists, the scene, counts, computed fields and rules; its own page and
+   search still find it, marked. A list says "+3 archived" and opens them
+   at `?archived=true`; a rule reads them with `all('feature', true)`
+   (`'all'`: both) and `archived()`. A kind that should never be
+   archived says `archives: false` in `defineNode` (a document's
+   `"archives": false`; the edit `set-archives`): it is given no archive,
+   unarchive or merge, and its records are kept or removed. An archived
+   record keeps its fields, links and history.
 
 2. **Let the app's own actor tidy, and say what it may not.** An actor
    that links and prunes on its own is an author that says

@@ -1,11 +1,11 @@
-import { declaredRolesOf, farKindsRefused, isSystem, rolesListFindings, isoToday, localeFor, profileOf, timeZoneFor, unhandedEdgeProblems, unhandedEdges, type AnySchema, type FileKind, type Principal, type Store } from "@graview/core";
+import { declaredRolesOf, farKindsRefused, isSystem, linkedKeyOf, linkedRefsOf, linkedRelations, rolesListFindings, isoToday, localeFor, profileOf, timeZoneFor, unhandedEdgeProblems, unhandedEdges, type AnySchema, type FileKind, type LinkedReader, type Principal, type Store } from "@graview/core";
 // What names one standing fault of a view, core's, which a template's views are judged by too.
 export { farKindKey } from "@graview/core";
 import { fileFieldKind } from "./marks.js";
-import type { GuestAct, GuestEdge, GuestPlace, GuestProps, GuestTheme } from "../protocol.js";
+import type { GuestAct, GuestEdge, GuestLinked, GuestPlace, GuestProps, GuestTheme } from "../protocol.js";
 import type { GuestPictures } from "./pictures.js";
 import { thumbRefusal } from "./picture-thumb.js";
-import { choicesOf, citesFor, plainNode, readAcross, type GuestViewInput } from "./session.js";
+import { choicesOf, citesFor, occurrencesFor, plainNode, readAcross, type GuestViewInput } from "./session.js";
 import { unseenOf, viewKinds } from "./unseen.js";
 
 /*
@@ -389,6 +389,20 @@ export interface FrameViewManifest {
   readonly create?: false;
   /** The roles it is drawn for, "visitor" among them (`WorkerViewManifest.roles`); everybody where left out. */
   readonly roles?: readonly string[];
+  /**
+   * true: a deck (Graview HQ feature:f-frame-view-present). Its place opens
+   * full screen, one of the elements the frame's document marks
+   * `data-slide` at a time; the host's keys and buttons step it and the
+   * frame's client steps its own slides. Only on a view that is a place.
+   */
+  readonly present?: true;
+}
+
+/** What is wrong with a view's `present`, a script view's or a frame view's. */
+function presentProblems(view: { readonly attach: string; readonly cardinality: string; readonly title?: string; readonly present?: unknown }): readonly string[] {
+  if (view.present !== undefined && view.present !== true) return [`The view's present is ${JSON.stringify(view.present)}: it is true for a deck that opens full screen a slide at a time, or left out.`];
+  if (view.present === true && !(view.attach !== "home" && view.cardinality === "many" && view.title !== undefined)) return ["Only a view that is a place opens full screen: present true needs a title and cardinality many on a kind."];
+  return [];
 }
 
 /**
@@ -407,9 +421,71 @@ export function checkFrameView<S extends AnySchema>(manifest: FrameViewManifest,
   if (manifest.attach === "home" && manifest.cardinality !== "many") findings.push("A view of the home draws many records: its cardinality is many.");
   findings.push(...placeProblems(manifest));
   findings.push(...rolesProblems(manifest.roles, store));
+  findings.push(...presentProblems(manifest));
   for (const kind of manifest.reads?.kinds ?? []) if (!kinds.has(kind)) findings.push(`The view reads "${kind}", which is no kind of this app.`);
-  for (const edge of manifest.reads?.edges ?? []) if (!edges.has(edge)) findings.push(`The view reads the edge "${edge}", which no kind of this app declares.`);
+  // A frame is handed no record of another app: a relation to one is a script view's to read.
+  for (const edge of manifest.reads?.edges ?? []) if (!edges.has(edge)) findings.push(linkedNamesOf(store.schema).has(edge) ? `The view reads "${edge}", a relation to another app, which only a script view is handed.` : `The view reads the edge "${edge}", which no kind of this app declares.`);
   return findings;
+}
+
+/**
+ * THE RELATIONS TO ANOTHER APP'S KINDS A VIEW MAY READ (HQ
+ * feature:f-linked-records-in-views), by name: each kept as a field of the
+ * record that links, so none is among the schema's edges, and each read in
+ * `reads.edges` as a relation of this app is.
+ */
+export function linkedNamesOf(schema: AnySchema): ReadonlySet<string> {
+  return new Set(schema.definitions.flatMap((definition) => [...linkedRelations(definition).keys()]));
+}
+
+/** A reader that has read nothing: what a view's values walk a link through when it was handed no reader for its own seat. */
+const NOT_READ: LinkedReader = () => ({ unread: true });
+
+/** The most records of other apps one view is handed. */
+const MOST_LINKED = 500;
+
+/**
+ * THE FAR RECORDS A VIEW'S RECORDS LINK, BY THE RELATIONS TO OTHER APPS IT
+ * READS: an edge from each record to each far record its link keeps, and
+ * each far record as the viewer's reader says it — the record, or that it
+ * is denied or not read. Without a reader, every one is not read.
+ */
+function linkedHanded(schema: AnySchema, records: readonly unknown[], read: ReadonlySet<string>, reader: LinkedReader | undefined): { readonly edges: readonly GuestEdge[]; readonly linked: Readonly<Record<string, GuestLinked>> } {
+  const edges: GuestEdge[] = [];
+  const linked: Record<string, GuestLinked> = {};
+  if (read.size === 0) return { edges, linked };
+  let count = 0;
+  for (const one of records) {
+    const record = one as { readonly id: string; readonly kind: string } & Record<string, unknown>;
+    for (const [name, relation] of linkedRelations(schema.tryDefinition(record.kind as never))) {
+      if (!read.has(name)) continue;
+      for (const ref of linkedRefsOf(Object.hasOwn(record, name) ? record[name] : undefined, relation)) {
+        const key = linkedKeyOf(ref);
+        if (!Object.hasOwn(linked, key)) {
+          if (count >= MOST_LINKED) continue;
+          count++;
+          const answer = reader ? reader(ref) : ({ unread: true } as const);
+          linked[key] =
+            "record" in answer
+              ? {
+                  address: ref.address,
+                  kind: ref.kind,
+                  id: ref.id,
+                  label: answer.record.label,
+                  ...(answer.record.describe ? { describe: answer.record.describe } : {}),
+                  fields: answer.record.fields,
+                  ...(answer.record.app ? { app: answer.record.app } : {}),
+                  ...(answer.record.href ? { href: answer.record.href } : {}),
+                }
+              : "denied" in answer
+                ? { ...ref, denied: true }
+                : { ...ref, unread: true };
+        }
+        edges.push({ kind: name, from: record.id, to: key });
+      }
+    }
+  }
+  return { edges, linked };
 }
 
 /** An act of a manifest, said in full. */
@@ -437,14 +513,14 @@ export function checkManifest<S extends AnySchema>(manifest: WorkerViewManifest,
   if (manifest.gestures !== undefined && typeof manifest.gestures !== "boolean") findings.push(`The view's gestures is "${String(manifest.gestures)}": it is true, or left out.`);
   findings.push(...placeProblems(manifest));
   findings.push(...rolesProblems(manifest.roles, store));
-  if (manifest.present !== undefined && manifest.present !== true) findings.push(`The view's present is ${JSON.stringify(manifest.present)}: it is true for a deck that opens full screen a slide at a time, or left out.`);
-  else if (manifest.present === true && !(manifest.attach !== "home" && manifest.cardinality === "many" && manifest.title !== undefined)) findings.push("Only a view that is a place opens full screen: present true needs a title and cardinality many on a kind.");
+  findings.push(...presentProblems(manifest));
   findings.push(...sceneProblems(manifest.scene));
   if (manifest.scene !== undefined && (manifest.attach === "home" || manifest.cardinality !== "many")) findings.push("Only a view of a kind's members is drawn on the Scene as a card: scene needs cardinality many on a kind.");
   findings.push(...picturesProblems(manifest.pictures, store, manifest));
   findings.push(...acceptsProblems(manifest.accepts, store));
   for (const kind of manifest.reads?.kinds ?? []) if (!kinds.has(kind)) findings.push(`The view reads "${kind}", which is no kind of this app.`);
-  for (const edge of manifest.reads?.edges ?? []) if (!edges.has(edge)) findings.push(`The view reads the edge "${edge}", which no kind of this app declares.`);
+  const linkedNames = linkedNamesOf(store.schema);
+  for (const edge of manifest.reads?.edges ?? []) if (!edges.has(edge) && !linkedNames.has(edge)) findings.push(`The view reads the edge "${edge}", which no kind of this app declares.`);
   const named = new Set<string>();
   for (const one of manifestActs(manifest)) {
     if (!acts.has(one.act)) findings.push(`The view asks for the act "${one.act}", which this app does not declare.`);
@@ -564,10 +640,19 @@ export interface WorkerViewPropsInput {
   readonly computed?: ComputedOn;
   /** The kinds the store keeps from the seat (`kindsKeptFrom`), where the host asked already for this push. Asked of the store otherwise. */
   readonly kept?: ReadonlySet<string>;
+  /**
+   * HOW RECORDS OF OTHER APPS ARE READ, AS THE VIEWER (HQ
+   * feature:f-linked-records-in-views): the page's reader for this seat
+   * (`linkedReads(host, viewer).read`, the provider's `linkedReads`). The far
+   * records a relation the view reads links are handed through it, and its
+   * records' computed values walk a link through it. Never another seat's:
+   * left out, every far record is handed as not read.
+   */
+  readonly linked?: LinkedReader;
 }
 
-/** A record's computed values over the viewer's graph, by name; none for a kind that has none. */
-export type ComputedOn = (graph: unknown, node: unknown) => Readonly<Record<string, unknown>>;
+/** A record's computed values over the viewer's graph, by name — a link to another app walked through the viewer's reader; none for a kind that has none. */
+export type ComputedOn = (graph: unknown, node: unknown, linked?: LinkedReader) => Readonly<Record<string, unknown>>;
 
 /** Whether any kind a view is handed records of has computed values: its own kind's, or one it reads. */
 export function readsComputed<S extends AnySchema>(store: Store<S>, manifest: WorkerViewManifest): boolean {
@@ -634,7 +719,12 @@ export function workerViewProps<S extends AnySchema>(store: Store<S>, principal:
    * record or a field the viewer may not see adds nothing to one.
    */
   const computed = given.computed;
-  const plain = (one: unknown) => (computed ? { ...plainNode(store, one), ...computed(graph, one) } : plainNode(store, one));
+  // Never another seat's: with no reader for this one, every link reads as not read — not as the graph's registered reader, which may be the page's seat.
+  const reader = given.linked ?? NOT_READ;
+  const plain = (one: unknown) => (computed ? { ...plainNode(store, one), ...computed(graph, one, reader) } : plainNode(store, one));
+  /* The records of other apps they link, by a relation to another app it reads, as the viewer's reader says them (HQ feature:f-linked-records-in-views). */
+  const far = linkedHanded(store.schema, [...own, ...listed.values()], new Set(manifest.reads?.edges ?? []), given.linked);
+  edges.push(...far.edges);
   /* Who is looking, as `$me` reads them: the profile's person, by its id once its first act made it; else the seat's own record, in its sight. */
   const profile = profileOf(principal);
   const myId = store.personOf(principal);
@@ -662,6 +752,8 @@ export function workerViewProps<S extends AnySchema>(store: Store<S>, principal:
     timeZone: timeZoneFor(),
     // The app's today, as its rules read it: a view never pins one (Roadmap f-views-know-today).
     today: store.today() ?? isoToday(),
+    // The days each handed record's repeating dates fall on, skips left out (HQ feature:f-views-share-derived-logic).
+    ...occurrencesFor([...own, ...listed.values()], store.today() ?? isoToday()),
     // Each option of the handed records' choices, by its label (Roadmap f-option-labels).
     ...choicesOf(store.schema, [...own, ...listed.values()]),
     // What cites what, and which handed records hold a value with nothing cited (Roadmap f-field-cites-marker).
@@ -670,6 +762,7 @@ export function workerViewProps<S extends AnySchema>(store: Store<S>, principal:
     ...(given.places ? { places: given.places.filter((place, at, all) => all.findIndex((other) => other.as === place.as) === at).map(({ as, title, kind }) => ({ as, title, kind })) } : {}),
     // What its seat is kept from, of what it reads, and only what the seat may know of it (Roadmap f-view-knows-what-its-seat-cannot-see).
     ...withUnseen(unseenOf(store, principal, viewKinds(manifest), given.kept)),
+    ...(Object.keys(far.linked).length > 0 ? { linked: far.linked } : {}),
   };
 }
 

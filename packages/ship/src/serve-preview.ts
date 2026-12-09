@@ -1,7 +1,7 @@
-import type { UniverseAnswerer } from "./handler.js";
+import { seatFromHeaders, type UniverseAnswerer } from "./handler.js";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { extname, join, normalize, resolve, sep } from "node:path";
-import { createMemoryAdapter, memoryViews, placeSlug, type AnySchema, type GraviewApp, type LensTidyEdit, type PersistenceAdapter, type Principal, type RemovedView, type Store } from "@graview/core";
+import { createMemoryAdapter, linkedRelations, memoryViews, placeSlug, type AnySchema, type GraviewApp, type LensTidyEdit, type PersistenceAdapter, type Principal, type RemovedView, type Store } from "@graview/core";
 import { editDocument } from "@graview/core/document";
 import { formVisitor } from "@graview/core/forms";
 import { randomUUID } from "node:crypto";
@@ -19,6 +19,7 @@ const STATE_PATH = "/graview/state";
 import type { GraphSnapshot } from "./snapshot.js";
 import { homeScreenAnswer } from "./home-screen.js";
 import { localHubDoor, type LocalHubCheckout } from "./local-hub.js";
+import { LINKED_DOOR_PATH, linkedQuestionOf, type LinkedQuestion } from "./linked-door.js";
 
 /** Where a preview's page asks to register its app with the local hub (FR-242). */
 export const PREVIEW_HUB_PATH = "/graview/hub";
@@ -115,6 +116,17 @@ export interface PreviewOptions {
    * reads through it rather than opening the store a second time.
    */
   readonly hub?: Omit<LocalHubCheckout, "holder"> & { readonly holds?: boolean };
+  /**
+   * RECORDS OF OTHER APPS, FOR THE PAGE'S SEAT (HQ
+   * feature:f-linked-records-in-views): answers one question about a record
+   * of another app, as `principal` — the local hub's person, on this
+   * machine (`graview preview` hands it when the page sits as that person,
+   * with no `--as` or `--roles`). `LINKED_DOOR_PATH` answers a page through
+   * it only while the page sits as `principal`; any other seat, or a
+   * preview handed none, is told the far app is not open to it, never read
+   * as someone else.
+   */
+  readonly linked?: (question: LinkedQuestion) => Promise<unknown>;
 }
 
 /** `splashHtml` of `@graview/pages/splash`, as the tool hands it to a preview. */
@@ -307,6 +319,29 @@ export async function servePreview(options: PreviewOptions): Promise<Preview> {
     return new Response(JSON.stringify({ ...rest, principal: visitor, form: name, ...(state === undefined ? {} : { state }) }), { headers: { "content-type": "application/json", "cache-control": "no-store" } });
   };
 
+  /** The apps this app's relations to another app's kinds go to. */
+  const linkedAddresses = new Set(app.schema.definitions.flatMap((definition) => [...linkedRelations(definition).values()].map((relation) => relation.address)));
+  /** A record of another app, for the page: read for the seat the page sits in, and only when that is the seat `linked` reads as. */
+  const linkedAnswered = async (request: Request): Promise<Response> => {
+    const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+    if (request.method !== "POST") return json(405, { refused: "A record of another app is POSTed for, as JSON." });
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return json(400, { refused: "A question about a record of another app is JSON." });
+    }
+    const question = linkedQuestionOf(body);
+    if ("refused" in question) return json(400, question);
+    // Only the apps this app's relations go to: the door is no way into every app the hub holds.
+    const address = question.ref?.address ?? question.walk?.from.address ?? question.search?.address;
+    if (address === undefined || !linkedAddresses.has(address)) return json(200, { answer: question.search ? [] : null });
+    const asking = seatFromHeaders(request);
+    const same = asking.kind === principal.kind && asking.id === principal.id && (asking.roles ?? []).join(",") === (principal.roles ?? []).join(",") && !asking.onBehalfOf;
+    if (!options.linked || !same) return json(200, { answer: { denied: true } });
+    return json(200, { answer: (await options.linked(question).catch(() => null)) ?? null });
+  };
+
   /** The preview's checkout as the hub is told it, with where it answers once it listens. */
   let hubCheckout: LocalHubCheckout | undefined = options.hub ? { path: options.hub.path, ...(options.hub.entry ? { entry: options.hub.entry } : {}), ...(options.hub.data ? { data: options.hub.data } : {}) } : undefined;
   const answer = async (request: Request): Promise<Response | undefined> => {
@@ -314,6 +349,7 @@ export async function servePreview(options: PreviewOptions): Promise<Preview> {
       const answered = await localHubDoor(request.method, hubCheckout);
       return new Response(JSON.stringify(answered.body), { status: answered.status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
     }
+    if (new URL(request.url).pathname === LINKED_DOOR_PATH) return linkedAnswered(request);
     if (request.method !== "GET" && request.method !== "HEAD") return undefined;
     const url = new URL(request.url);
     const path = decodeURIComponent(url.pathname);

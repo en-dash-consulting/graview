@@ -81,6 +81,14 @@ export interface Prefilled {
   readonly field: string;
   /** What the host filled it with, as the field held it. */
   readonly value: string;
+  /**
+   * A select the host filled (HQ f-view-select-prefill): every value it
+   * offered — the records a relation may link, or a field's choices. `field`
+   * is then the relation or the field it shows.
+   */
+  readonly options?: readonly string[];
+  /** Filled from a relation of the record: `field` names it, and the select's argument takes the record at its far end. */
+  readonly relation?: true;
 }
 
 /**

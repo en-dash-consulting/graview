@@ -203,6 +203,8 @@ export type AppQuestion =
       readonly address: string;
       readonly ref?: { readonly kind: string; readonly id: string };
       readonly search?: { readonly kinds: readonly string[]; readonly query: string; readonly limit: number };
+      /** One step on from a record of this app, by one of its relations, as the seat sees them: answered in `found` (HQ feature:f-linked-records-in-views). */
+      readonly walk?: { readonly kind: string; readonly id: string; readonly direction: "out" | "in"; readonly relation: string };
       readonly budget: QuestionBudget;
     };
 

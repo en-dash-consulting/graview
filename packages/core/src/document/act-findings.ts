@@ -2,6 +2,7 @@ import { derivedActOf, givenWhenNeverArchived, givenWhenNeverTidied } from "../m
 import { withArticle } from "../schema/define-node.js";
 import { farEnd } from "./far-end.js";
 import { error, warning, type Finding } from "./findings.js";
+import { lossesOf } from "./loses.js";
 import { outsideRange } from "./range.js";
 import { effectsOf } from "./compile.js";
 import { refName } from "./compiled.js";
@@ -260,9 +261,25 @@ function unreadArgFindings(name: string, act: ActSpec, document: GraviewDocument
     );
 }
 
+/**
+ * AN ACT SAID TO LOSE NOTHING THAT DOES (HQ feature:f-act-would-change-nothing):
+ * a host offers such an act in one tap, without asking, so a declared
+ * `"losesNothing": true` the act's effects contradict is said, naming what
+ * it loses. A warning: the declaration is believed, as `destructive` is,
+ * and a document that compiled still compiles. A declared false is only
+ * cautious, and says nothing.
+ */
+function losesNothingFindings(name: string, act: ActSpec, document: GraviewDocument): Finding[] {
+  if (act.losesNothing !== true) return [];
+  const losses = lossesOf(act, effectsOf(act, document), document);
+  if (losses.length === 0) return [];
+  const said = losses.length === 1 ? losses[0]! : `${losses.slice(0, -1).join(", ")} and ${losses[losses.length - 1]}`;
+  return [warning("act-loses-nothing", `acts.${name}.losesNothing`, `"${name}" says it loses nothing, and it ${said}: a host offers it in one tap, without asking`, 'take "losesNothing" off so it is worked out, or make the act lose nothing')];
+}
+
 /** Every range, other-end and `$me` finding of a document, in its order: fields, then acts. */
 export function actFindings(document: GraviewDocument): Finding[] {
-  return [...rangeFindings(document), ...neverArchivedFindings(document), ...neverTidiedFindings(document), ...Object.entries(document.acts ?? {}).flatMap(([name, act]) => [...otherEndFindings(name, act, document), ...linkedFindings(name, act, document), ...meFindings(name, act, document), ...clearsFindings(name, act, document), ...unreadArgFindings(name, act, document)])];
+  return [...rangeFindings(document), ...neverArchivedFindings(document), ...neverTidiedFindings(document), ...Object.entries(document.acts ?? {}).flatMap(([name, act]) => [...otherEndFindings(name, act, document), ...linkedFindings(name, act, document), ...meFindings(name, act, document), ...clearsFindings(name, act, document), ...unreadArgFindings(name, act, document), ...losesNothingFindings(name, act, document)])];
 }
 
 /**

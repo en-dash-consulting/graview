@@ -17,7 +17,7 @@ import { RemoteRootElement, remoteId, updateRemoteElementAttribute } from "@remo
 import type { Unsent } from "../channel.js";
 import { HTML_ELEMENTS, UNNAMED_ELEMENTS, openAttribute, svgElementName } from "../open-kit.js";
 import { PART_NAME, PART_REST_PUSHES, PART_SHARE } from "../part.js";
-import { GUEST_GESTURES, navigateRequest, type GuestAnswer, type GuestDomEvent, type GuestDroppedFile, type GuestGesture, type GuestNavigateTo, type GuestNode, type GuestPressed, type GuestProps, type HostMessage } from "../protocol.js";
+import { GUEST_GESTURES, navigateRequest, type GuestAnswer, type GuestDomEvent, type GuestDroppedFile, type GuestGesture, type GuestLinked, type GuestNavigateTo, type GuestNode, type GuestPressed, type GuestProps, type HostMessage } from "../protocol.js";
 import { dayIn, fromToday } from "../from-today.js";
 import type { Hardening } from "./harden.js";
 import { createListenerLedger } from "./listeners.js";
@@ -43,6 +43,9 @@ export interface ViewEvent {
   readonly checked?: boolean;
   /** A key's name, for `keydown`. */
   readonly key?: string;
+  /** On `ended` (HQ f-view-video-autoplay-playlist): which of a `<graview-video>`'s videos ended, from 0, and whether it was the last it names. */
+  readonly index?: number;
+  readonly last?: boolean;
   /** On `drop`: the files the person dropped on (or picked for) a `data-drop` element, as the host stored them, never their bytes (FR-193). */
   readonly files?: readonly GuestDroppedFile[];
   /** On `drop`: each file the host would not take, and why. */
@@ -87,7 +90,7 @@ export interface ViewEvent {
 }
 
 /** What the host tells of an event, beyond its name and target: each copied onto the view's event when it is said. */
-const SAID = ["value", "checked", "key", "pressed", "files", "refused", "x", "y", "width", "height", "deltaX", "deltaY", "deltaMode", "ctrlKey", "metaKey", "phase", "pointerId", "button", "pressure", "dx", "dy", "scale", "rotation"] as const;
+const SAID = ["value", "checked", "key", "pressed", "files", "refused", "index", "last", "x", "y", "width", "height", "deltaX", "deltaY", "deltaMode", "ctrlKey", "metaKey", "phase", "pointerId", "button", "pressure", "dx", "dy", "scale", "rotation"] as const;
 
 export type Drawable = string | Html | Node | readonly (string | Html | Node)[] | null | undefined;
 
@@ -150,6 +153,22 @@ export interface GraviewView {
   cite(node: GuestNode | undefined, field: string): ViewCite | undefined;
   /** The record's cited fields that hold a value with nothing cited, as the host judged them; `[]` for none. */
   uncited(node: GuestNode | undefined): readonly string[];
+  /**
+   * THE DAYS A RECORD'S DATE FALLS ON (HQ feature:f-views-share-derived-logic):
+   * where it repeats, each occurrence the host worked out (`props.occurrences`)
+   * from a month before today to three months after, skips left out; where
+   * it does not, the date itself; `[]` for no date.
+   */
+  occurrences(node: GuestNode | undefined, field: string): readonly string[];
+  /**
+   * THE RECORDS OF ANOTHER APP A RECORD LINKS (HQ
+   * feature:f-linked-records-in-views), by a relation to another app's kind
+   * the manifest reads (`reads.edges: ["person"]`): each as its own app told
+   * whoever is looking — `label`, `fields`, `href` — or `{ denied: true }`
+   * or `{ unread: true }` in its place. In the order the link keeps them;
+   * `[]` for none.
+   */
+  linked(node: GuestNode | undefined, relation: string): readonly GuestLinked[];
   /**
    * WHAT THE VIEW KEEPS FOR WHOEVER IS LOOKING AT IT: strings of at most
    * 4 KB, by key, its own and no other view's, never the graph's. `props.mine`
@@ -683,6 +702,18 @@ export function createViewRuntime(io: ViewIo): ViewRuntime {
     },
     uncited(node: GuestNode | undefined) {
       return node ? (current?.uncited?.[node.id] ?? []) : [];
+    },
+    occurrences(node: GuestNode | undefined, field: string) {
+      if (!node) return [];
+      const worked = current?.occurrences?.[node.id]?.[field];
+      if (worked) return worked;
+      const own = node[field];
+      return typeof own === "string" && /^\d{4}-\d{2}-\d{2}/.test(own) ? [own] : [];
+    },
+    linked(node: GuestNode | undefined, relation: string) {
+      const far = current?.linked;
+      if (!node || !far) return [];
+      return (current?.edges ?? []).flatMap((edge) => (edge.from === node.id && edge.kind === relation && Object.hasOwn(far, edge.to) ? [far[edge.to]!] : []));
     },
     get refused() {
       return refusedLast;

@@ -1,7 +1,7 @@
 import type { ViewProblemSaid } from "./problems.js";
 import type { AnySchema, AppVideo, Principal, Store } from "@graview/core";
 import { holdRecordBoxes, judgeRecordBoxes, judgeRecordIds, MOST_RECORD_BOXES, recordBoxesMoved } from "@graview/core/record-boxes";
-import { GUEST_PROTOCOL, GUEST_SANDBOX, OPAQUE_ORIGIN, isGuestReady, type GuestFont, type GuestPlace, type GuestTheme, type HostHello, type HostMessage } from "../protocol.js";
+import { GUEST_PROTOCOL, GUEST_SANDBOX, OPAQUE_ORIGIN, isGuestReady, type GuestFont, type GuestPlace, type GuestStep, type GuestTheme, type HostHello, type HostMessage } from "../protocol.js";
 import { mintNonce } from "./nonce.js";
 import { createGuestHost, createGuestLimiter, type GuestHost, type GuestLimits, type GuestReads, type GuestStats, type GuestViewInput } from "./session.js";
 import { retryingImport } from "@graview/core/retry";
@@ -122,6 +122,14 @@ export interface MountGuestViewOptions<S extends AnySchema> {
   readonly limits?: GuestLimits;
   /** The frame's accessible name. The view's name by default. */
   readonly title?: string;
+  /**
+   * A FRAME THAT PRESENTS (Graview HQ feature:f-frame-view-present): the
+   * slide the frame shows, from 0, and of how many, as it says them while
+   * its deck is open (`present`). Said again by every document it loads.
+   */
+  readonly onSlide?: (at: number, count: number) => void;
+  /** Escape was pressed in the frame while its deck is open. */
+  readonly onLeave?: () => void;
 }
 
 export interface GuestFrame {
@@ -140,6 +148,15 @@ export interface GuestFrame {
   rest(gone: () => void): boolean;
   /** Back on the page, in this element, as it stood. False where it cannot be: the host disposes of it and draws it anew. */
   wake(onto: HTMLElement): boolean;
+  /**
+   * Open the frame as a deck (`true`), one of the elements its document
+   * marks `data-slide` at a time, or leave it (`false`), every slide drawn.
+   * Said again to every document the frame loads. It says where it stands
+   * through `onSlide`.
+   */
+  present(on: boolean): void;
+  /** Step the deck the frame presents. Nothing while it is not open. */
+  step(to: GuestStep): void;
   /** What this frame has been refused or had dropped, across every document it has loaded. */
   readonly stats: Readonly<GuestStats>;
   dispose(): void;
@@ -219,6 +236,8 @@ export function mountGuestView<S extends AnySchema>(element: HTMLElement, option
   const limiter = createGuestLimiter(options.limits);
   let session: GuestHost | undefined;
   let port: MessagePort | undefined;
+  /* Whether its deck is open: said to every document it loads, so one loaded again opens as a deck too. */
+  let presenting = false;
   let counted: GuestStats = { applied: 0, refused: 0, dropped: 0 };
   const tally = () => {
     if (!session) return;
@@ -451,6 +470,9 @@ export function mountGuestView<S extends AnySchema>(element: HTMLElement, option
           }
         : {}),
       onRecords: report,
+      ...(options.onSlide ? { onSlide: (at: number, count: number) => (presenting ? options.onSlide!(at, count) : undefined) } : {}),
+      /* Taken only while the deck is open: a frame says nothing to a deck it is not in. */
+      ...(options.onLeave ? { onLeave: () => (presenting ? options.onLeave!() : undefined) } : {}),
       onSize: (height) => {
         if (options.onSize) options.onSize(height);
         else iframe.style.height = `${height}px`;
@@ -480,6 +502,7 @@ export function mountGuestView<S extends AnySchema>(element: HTMLElement, option
      */
     iframe.contentWindow!.postMessage(hello, "*", [channel.port2]);
     push();
+    if (presenting) port.postMessage({ type: "present", on: true } satisfies HostMessage);
     if (lentFonts.length > 0) sendFonts();
     handed = true;
     soon();
@@ -572,6 +595,14 @@ export function mountGuestView<S extends AnySchema>(element: HTMLElement, option
       recordBoxesMoved(iframe);
       push();
       return true;
+    },
+    present(on) {
+      if (on === presenting) return;
+      presenting = on;
+      port?.postMessage({ type: "present", on } satisfies HostMessage);
+    },
+    step(to) {
+      if (presenting) port?.postMessage({ type: "step", to } satisfies HostMessage);
     },
     get stats() {
       tally();

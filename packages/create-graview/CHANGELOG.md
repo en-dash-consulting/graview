@@ -1,5 +1,12 @@
 # create-graview
 
+## 0.2.35
+
+### Patch Changes
+
+- Updated dependencies [df98ac7]
+  - graview@0.2.35
+
 ## 0.2.34
 
 ### Patch Changes

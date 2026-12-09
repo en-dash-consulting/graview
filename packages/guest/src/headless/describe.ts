@@ -1,7 +1,7 @@
 import type { DescribedItem, DescribedPart, DescribedProblem, DescribedVideo } from "@graview/core/describe";
 import type { GuestNode, GuestProps } from "../protocol.js";
 import { placeNamed, placesSaid, unsureOfViews, type NamedPlace } from "../host/links-words.js";
-import { embedLink, embedPlays, EMBED_WORDS, embedTitle, namedEmbed, namesEmbed, type EmbedHost } from "../host/embeds.js";
+import { embedLink, embedPlays, EMBED_WORDS, embedTitle, namedEmbeds, namesEmbed, type EmbedHost } from "../host/embeds.js";
 import { notPressable } from "../host/pressable.js";
 import { TreeElement, type TreeNode, TreeText } from "./tree.js";
 
@@ -424,16 +424,25 @@ export function describeDrawing(root: TreeElement, context: DescribeDrawingConte
         /* A video on YouTube or Vimeo (HQ f-view-video-embeds): read as the page reads it, and refused in the same words, with a code. */
         const saidBy = (name: string) => element.getAttribute(name);
         if (namesEmbed(saidBy)) {
-          const named = namedEmbed(saidBy);
+          const named = namedEmbeds(saidBy);
           if ("why" in named) {
             problems.push({ at: "drawing <graview-video>", says: `Not drawn: it ${named.why}.`, code: "embed-refused" });
             return [];
           }
-          const text = embedTitle(saidBy, named.embed);
-          const provider = EMBED_WORDS[named.embed.provider];
-          const plays = embedPlays(named.embed.provider, context.embeds);
-          videos.push({ provider: named.embed.provider, link: embedLink(named.embed), text, name: named.embed.id, source: provider, poster: element.getAttribute("poster") !== null, autoplay: false, cover: false, playable: plays, ...(plays ? {} : { why: `this host plays no ${provider} video in a view: its link is drawn alone` }) });
-          return [{ t: "text", text: plays ? `${text}, a ${provider} video, played where it stands once pressed` : `${text}: watch on ${provider}`, tone: "picture" }];
+          const first = named.embeds[0]!;
+          const text = embedTitle(saidBy, first);
+          const provider = EMBED_WORDS[first.provider];
+          const plays = named.embeds.every((one) => embedPlays(one.provider, context.embeds));
+          const autoplay = element.getAttribute("autoplay") !== null;
+          for (const embed of named.embeds) {
+            const words = EMBED_WORDS[embed.provider];
+            videos.push({ provider: embed.provider, link: embedLink(embed), text, name: embed.id, source: words, poster: element.getAttribute("poster") !== null, autoplay, cover: false, playable: plays, ...(plays ? {} : { why: `this host plays no ${words} video in a view: its link is drawn alone` }) });
+          }
+          /* Several in turn (HQ f-view-video-autoplay-playlist), and on its own, muted: said as it will be. */
+          const count = named.embeds.length;
+          const what = count > 1 ? `${count} videos played in turn${element.getAttribute("loop") !== null ? ", again and again" : ""}` : `a ${provider} video`;
+          const how = autoplay ? ", starting on its own, muted, where the browser allows and the person did not ask for less motion, with a Pause button" : ", played where it stands once pressed";
+          return [{ t: "text", text: plays ? `${text}, ${what}${how}` : `${text}: watch on ${provider}`, tone: "picture" }];
         }
         /* The app's own video (HQ f-view-names-app-video): said from the facts the view was handed, never a record's. */
         if (element.getAttribute("data-app") !== null) {
@@ -449,17 +458,39 @@ export function describeDrawing(root: TreeElement, context: DescribeDrawingConte
           return [{ t: "text", text: `${video.text}, ${videoWords(video.duration !== undefined ? { duration: video.duration } : {})}${how}`, tone: "picture" }];
         }
         const field = element.getAttribute("data-field") ?? "";
-        const record = element.getAttribute("data-record") ?? "";
-        const node = shown.get(record) as Record<string, unknown> | undefined;
-        const held = node && field && Object.hasOwn(node, field) ? node[field] : undefined;
-        const file = (Array.isArray(held) ? held : [held])[Number(element.getAttribute("data-index") ?? "0")] as { readonly name?: unknown; readonly type?: unknown; readonly caption?: unknown; readonly duration?: unknown; readonly poster?: unknown } | undefined;
-        if (!file || typeof file.name !== "string" || typeof file.type !== "string" || !file.type.startsWith("video/")) {
-          problems.push({ at: `drawing <graview-video data-field="${field}">`, says: `It names no video on a record this seat was shown: the host draws no player there. A <graview-video> names a record the view was shown (data-record) and its video field (data-field).` });
+        /* Several in turn (HQ f-view-video-autoplay-playlist): records apart by spaces, or one record's files. */
+        const records = (element.getAttribute("data-record") ?? "").trim().split(/\s+/).filter(Boolean);
+        const indexes = (element.getAttribute("data-index") ?? "").trim().split(/\s+/).filter(Boolean);
+        const pairs = records.length > 1 ? records.map((record) => [record, indexes[0] ?? "0"] as const) : indexes.length > 1 ? indexes.map((index) => [records[0] ?? "", index] as const) : [[records[0] ?? "", indexes[0] ?? "0"] as const];
+        const autoplay = element.getAttribute("autoplay") !== null;
+        /* Refused as the page refuses it, in its words. */
+        const listWhy = records.length > 1 && indexes.length > 1 ? "It names several records and several files of each: a list is several records (data-record) or one record's several files (data-index), apart by spaces." : pairs.length > 50 ? `It names ${pairs.length} videos: one plays at most 50 in turn.` : undefined;
+        if (listWhy) {
+          problems.push({ at: `drawing <graview-video data-field="${field}">`, says: listWhy });
           return [];
         }
-        /* A background (f-video-hero) is said as one, and listed with whether it will play, for an agent to confirm. */
-        const video = describeVideo(file as { readonly name: string; readonly type: string; readonly caption?: unknown; readonly duration?: unknown; readonly poster?: unknown }, { record, field, autoplay: element.getAttribute("autoplay") !== null, cover: element.getAttribute("cover") !== null });
-        videos.push(video);
+        const said: DescribedVideo[] = [];
+        for (const [record, index] of pairs) {
+          const node = shown.get(record) as Record<string, unknown> | undefined;
+          const held = node && field && Object.hasOwn(node, field) ? node[field] : undefined;
+          const file = (Array.isArray(held) ? held : [held])[Number(index)] as { readonly name?: unknown; readonly type?: unknown; readonly caption?: unknown; readonly duration?: unknown; readonly poster?: unknown } | undefined;
+          if (!file || typeof file.name !== "string" || typeof file.type !== "string" || !file.type.startsWith("video/")) {
+            said.length = 0;
+            break;
+          }
+          /* A background (f-video-hero) is said as one, and listed with whether it will play, for an agent to confirm. */
+          said.push(describeVideo(file as { readonly name: string; readonly type: string; readonly caption?: unknown; readonly duration?: unknown; readonly poster?: unknown }, { record, field, autoplay, cover: element.getAttribute("cover") !== null }));
+        }
+        if (said.length === 0) {
+          problems.push({ at: `drawing <graview-video data-field="${field}">`, says: `It names no video on a record this seat was shown: the host draws no player there. A <graview-video> names a record the view was shown (data-record) and its video field (data-field); several, apart by spaces, play in turn.` });
+          return [];
+        }
+        videos.push(...said);
+        const video = said[0]!;
+        if (said.length > 1) {
+          const how = autoplay ? ", starting on its own, muted, with a Pause button" : "";
+          return [{ t: "text", text: `${said.map((one) => one.text).join(", then ")}: ${said.length} videos played in turn${element.getAttribute("loop") !== null ? ", again and again" : ""}${how}`, tone: "picture" }];
+        }
         const how = video.autoplay ? `, playing as a background, muted and looping${video.cover ? ", filling its box" : ""}` : "";
         return [{ t: "text", text: `${video.text}, ${videoWords(video.duration !== undefined ? { duration: video.duration } : {})}${how}`, tone: "picture" }];
       }

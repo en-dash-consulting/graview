@@ -21,6 +21,13 @@
  * them — with no button, once he pauses and at once when he leaves the
  * field — and the view says "Saving…" and then "Saved"; Rae, offered the
  * same field, saves nothing and is told why.
+ *
+ * And "current value, change it here" (HQ f-view-select-prefill): a view of
+ * the deliverable draws two empty selects marked `data-prefill`, its contact
+ * (a relation to a call) and its status (a choice), and the host fills each
+ * — the calls Nick sees, by name, and the status's choices — with the
+ * deliverable's own selected. Pressed unchanged, the act applies; picked,
+ * the pick is saved; Rae, who may run neither act, is offered nothing.
  */
 import { createServer } from "node:http";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -33,6 +40,20 @@ export const CALL_MANIFEST = { name: "call", attach: "call", cardinality: "one",
 const TODD = "call:todd";
 const EMAIL = "deliverable:email";
 const ADDED = "P.S. The barn has parking for forty.";
+/* "Current value, change it here": two selects the host fills, and what became of each press said by the view. */
+const PICKER = `let said = "";
+let last;
+const draw = (props) => {
+  const node = props.node;
+  if (!node) return graview.render(graview.html\`<p>No deliverable.</p>\`);
+  graview.render(graview.html\`<section class="record"><h2>\${node.label}</h2>
+<fieldset data-record="\${node.id}" class="contact"><label>Contact <select name="to" data-prefill="contact"></select></label> <button data-act="set-contact">Change the contact</button></fieldset>
+<fieldset data-record="\${node.id}" class="status"><label>Status <select name="status" data-prefill="status"></select></label> <button data-act="set-status">Save the status</button></fieldset>
+<p class="state" role="status">\${said}</p></section>\`);
+};
+graview.onProps((props) => { last = props; draw(props); });
+graview.on("acted", "button", (event) => { said = event.pressed.ok ? "Applied: " + event.pressed.as : "Refused: " + (event.pressed.message ?? ""); draw(last); });
+`;
 
 export async function recordSuite({ repoRoot, build, browser, claim, report, HOST, HOST_PORT, engine }) {
   const example = readFileSync(resolve(repoRoot, "packages/skills/skills/graview-worker-view/examples/a-record.js"), "utf8");
@@ -57,8 +78,8 @@ import { nick, rae, workshopApp, workshopSeed, EMAIL_DRAFT } from ${JSON.stringi
 const asked = new URLSearchParams(location.search);
 window.__failures = [];
 window.__draft = EMAIL_DRAFT;
-const manifest = { ...${JSON.stringify(RECORD_MANIFEST)}, ...(asked.get("eager") ? { acts: ["set-draft", "quote-draft"] } : {}), ...(asked.get("replaces") ? { replaces: asked.get("replaces") } : {}) };
-const definition = { manifest, worker: { source: asked.get("eager") ? window.EAGER : window.EXAMPLE }, author: "Made by Claude, for nick", onFailure: (reason, detail) => window.__failures.push([reason, detail]) };
+const manifest = { ...${JSON.stringify(RECORD_MANIFEST)}, ...(asked.get("eager") ? { acts: ["set-draft", "quote-draft"] } : {}), ...(asked.get("picker") ? { acts: ["set-contact", "set-status"], reads: { kinds: ["call"] } } : {}), ...(asked.get("replaces") ? { replaces: asked.get("replaces") } : {}) };
+const definition = { manifest, worker: { source: asked.get("picker") ? window.PICKER : asked.get("eager") ? window.EAGER : window.EXAMPLE }, author: "Made by Claude, for nick", onFailure: (reason, detail) => window.__failures.push([reason, detail]) };
 const calls = { manifest: ${JSON.stringify(CALL_MANIFEST)}, worker: { source: asked.get("eager") ? window.EAGER_CALLS : window.CALLS }, onFailure: (reason, detail) => window.__failures.push([reason, detail]) };
 window.__handle = mount(document.getElementById("app"), {
   // The routed face and its scene, which this harness holds: an embed draws the one face unless told otherwise.
@@ -93,7 +114,7 @@ window.__handle.drawn().then(() => { window.__ready = true; });
   });
   const page = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Workshop</title>
 <style>body{margin:0;font:16px/1.4 Georgia,serif}#app{position:relative;height:100vh}</style></head>
-<body><div id="app"></div><script>window.EXAMPLE = ${JSON.stringify(example).replace(/<\/script/gi, "<\\/script")}; window.EAGER = ${JSON.stringify(eager).replace(/<\/script/gi, "<\\/script")}; window.CALLS = ${JSON.stringify(callSheet).replace(/<\/script/gi, "<\\/script")}; window.EAGER_CALLS = ${JSON.stringify(eagerCalls).replace(/<\/script/gi, "<\\/script")};</script><script type="module" src="/entry.js"></script></body></html>`;
+<body><div id="app"></div><script>window.EXAMPLE = ${JSON.stringify(example).replace(/<\/script/gi, "<\\/script")}; window.EAGER = ${JSON.stringify(eager).replace(/<\/script/gi, "<\\/script")}; window.CALLS = ${JSON.stringify(callSheet).replace(/<\/script/gi, "<\\/script")}; window.EAGER_CALLS = ${JSON.stringify(eagerCalls).replace(/<\/script/gi, "<\\/script")}; window.PICKER = ${JSON.stringify(PICKER).replace(/<\/script/gi, "<\\/script")};</script><script type="module" src="/entry.js"></script></body></html>`;
   writeFileSync(join(out, "index.html"), page);
   const server = createServer((request, response) => {
     const path = decodeURIComponent((request.url ?? "/").split("?")[0]).replace(/^\/+/, "") || "index.html";
@@ -221,6 +242,53 @@ window.__handle.drawn().then(() => { window.__ready = true; });
     await region().locator('button[data-act="set-draft"]').click();
     await tab.waitForTimeout(400);
     claim("her press on the act changes nothing", (await draftNow()) === draft);
+
+    // ── "current value, change it here": selects the host fills (HQ f-view-select-prefill) ──
+    const recordPath = `/deliverables/${encodeURIComponent(EMAIL)}`;
+    const picker = () => tab.evaluate(() => {
+      const root = document.querySelector('[data-worker-view="deliverable"]')?.shadowRoot;
+      const select = (name) => {
+        const one = root?.querySelector(`select[name="${name}"]`);
+        return one ? { value: one.value, options: [...one.options].map((option) => [option.value, option.textContent]) } : null;
+      };
+      return { contact: select("to"), status: select("status"), state: root?.querySelector(".state")?.textContent?.trim() ?? null, text: root?.textContent ?? "" };
+    });
+    const contactNow = () => tab.evaluate((id) => window.__handle.store.graph.out(id, "contact").map((one) => one.id), EMAIL);
+    const pickerOps = () => tab.evaluate(() => window.__handle.store.log.all().filter((op) => op.via === "view:deliverable").map((op) => ({ via: op.via, author: op.author.id })));
+    const pickerFilled = () => tab.waitForFunction(() => (document.querySelector('[data-worker-view="deliverable"]')?.shadowRoot?.querySelector('select[name="to"]')?.options.length ?? 0) > 0, null, { timeout: 20_000 }).then(() => true, () => false);
+    const stateSays = (words) => tab.waitForFunction((said) => (document.querySelector('[data-worker-view="deliverable"]')?.shadowRoot?.querySelector(".state")?.textContent ?? "").includes(said), words, { timeout: 5_000 }).catch(() => {});
+    await open(`face=pages&picker=1&path=${encodeURIComponent(recordPath)}`);
+    await viewDrawn();
+    await pickerFilled();
+    const offered = await picker();
+    await shot("picker-filled");
+    claim("a select marked data-prefill for a relation is filled by the host with the calls the seat sees, by name, the deliverable's own contact selected", JSON.stringify(offered.contact) === JSON.stringify({ value: "call:todd", options: [["call:ines", "Ines Alvarado"], ["call:todd", "Todd Meyer"]] }), offered.contact);
+    claim("a select marked data-prefill for a choice field is filled with its choices in words, the value it holds selected", JSON.stringify(offered.status) === JSON.stringify({ value: "drafting", options: [["drafting", "Drafting"], ["sent", "Sent"]] }), offered.status);
+    const unchangedOps = (await pickerOps()).length;
+    await region().locator('button[data-act="set-contact"]').click();
+    await stateSays("set-contact");
+    const unchanged = { ...(await picker()), contact: await contactNow() };
+    claim("pressed with the select unchanged, the act applies with the contact it shows", unchanged.state === "Applied: set-contact" && JSON.stringify(unchanged.contact) === JSON.stringify(["call:todd"]), { state: unchanged.state, contact: unchanged.contact });
+    /* Picked from the keyboard, as a person picks: a value set by script (Playwright's selectOption) is no pick of theirs, and is refused. */
+    await region().locator('select[name="to"]').focus();
+    await tab.keyboard.type("Ines", { delay: 30 });
+    await tab.waitForTimeout(200);
+    await region().locator('button[data-act="set-contact"]').click();
+    await tab.waitForFunction((id) => window.__handle.store.graph.out(id, "contact").some((one) => one.id === "call:ines"), EMAIL, { timeout: 5_000 }).catch(() => {});
+    const repicked = { contact: await contactNow(), ops: await pickerOps() };
+    claim("picked, the new contact is saved, as Nick, through the view", JSON.stringify(repicked.contact) === JSON.stringify(["call:ines"]) && repicked.ops.length > unchangedOps && repicked.ops.at(-1)?.author === "person:nick", repicked);
+    await region().locator('select[name="status"]').focus();
+    await tab.keyboard.type("Sent", { delay: 30 });
+    await tab.waitForTimeout(200);
+    await region().locator('button[data-act="set-status"]').click();
+    await tab.waitForFunction((id) => window.__handle.store.graph.getNode(id).status === "sent", EMAIL, { timeout: 5_000 }).catch(() => {});
+    claim("a choice picked from the host's select is saved", (await tab.evaluate((id) => window.__handle.store.graph.getNode(id).status, EMAIL)) === "sent");
+    await open(`face=pages&picker=1&seat=rae&path=${encodeURIComponent(recordPath)}`);
+    await viewDrawn();
+    await tab.waitForTimeout(400);
+    const forRaePicker = await picker();
+    await shot("picker-rae");
+    claim("a seat that may run neither act is offered no options, and no call's name is in the view", forRaePicker.contact?.options.length === 0 && forRaePicker.status?.options.length === 0 && !forRaePicker.text.includes("Ines"), forRaePicker);
 
     // ── the call sheet: notes saved as they are typed (FR-191) ──
     const callPath = `/calls/${encodeURIComponent(TODD)}`;

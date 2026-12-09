@@ -114,6 +114,8 @@ export type Ids = {
   fromTemplate: boolean;
   /** The worker views the template came with and whose code was found, by name: each drawn by the app and run by its check. */
   workerViews?: readonly string[];
+  /** Whether the template's worker views share a script whose code was found (views/_shared.js): every view runs it first, and the check runs it with each. */
+  sharedViewScript?: boolean;
   /** The address the app claims (FR-243), or none. */
   address: string | undefined;
 };

@@ -3,7 +3,8 @@ import { resolve } from "node:path";
 import { Store, type AnySchema, type Principal } from "@graview/core";
 import { loadApp } from "@graview/core/cli";
 import { readSnapshot } from "@graview/core/snapshot";
-import type { WorkerViewManifest } from "./host/manifest.js";
+import type { FrameViewManifest, WorkerViewManifest } from "./host/manifest.js";
+import { frameViewCheck } from "./frame-check.js";
 import { HEADLESS_THEME, runWorkerViewHeadless } from "./headless/index.js";
 import { nodeIsolate } from "./headless/node.js";
 import { plainNode } from "./host/session.js";
@@ -24,13 +25,17 @@ import type { ViewAudit } from "./audit/rules.js";
  */
 
 export const VIEW_USAGE = `  graview view check <view.js> --app <app> --manifest <manifest.json>
-                     [--seed <file>] [--record <id>] [--as <id>] [--roles a,b]
+                     [--shared <shared.js>] [--seed <file>] [--record <id>]
+                     [--as <id>] [--roles a,b]
                      [--width <px>] [--press <selector> [--type name=value]…]
                      [--audit [--browser]] [--no-presses] [--json]
                      [--seats [owner,<role>,visitor]] [--standing]
+                     [--kept <kept.js> [--kept-manifest <manifest.json>]]
       run a worker view once, headless, with no network, seated as one
       member (the system, unless --as or --roles say who), and say what it
-      drew, or why it will not do; a view of one record is run over the
+      drew, or why it will not do; --shared runs the app's shared view
+      script (views/_shared.js) first, as every view of the app runs it, and
+      judges it as a view's source, naming it in what it says; a view of one record is run over the
       record --record names, or the first of its kind the seat sees;
       --press presses what the selector matches and says what the host
       would do — the link it follows, the act it asks for and whether the
@@ -55,7 +60,14 @@ export const VIEW_USAGE = `  graview view check <view.js> --app <app> --manifest
       app's owner — never for one of the seats; a check is of a view
       proposed, and refuses one that reads a relation whose far kind its
       manifest lacks: --standing judges a view already kept, which says it
-      among its problems instead
+      among its problems instead; --kept judges a revision of a kept view on
+      the controls it adds or changes: a control that fails the same way in
+      the kept version (its source, and its manifest where it differs) is
+      said as KEPT, among the problems, and fails nothing
+  graview view check <page.html> --app <app> --manifest <manifest.json> [--json]
+      a frame view's page is not run: its manifest is judged as a host
+      judges it, and each face the app lends its views by family alone is
+      warned of, since a frame is handed only a face's file
 `;
 
 function flag(argv: readonly string[], name: string): string | undefined {
@@ -96,7 +108,21 @@ export async function view(argv: readonly string[]): Promise<number> {
   /* A press to check (0.1.45): what the selector matches, with the words the person typed by field name. */
   const pressAt = flag(argv, "--press");
   const typed = Object.fromEntries(argv.flatMap((one, at) => (one === "--type" && argv[at + 1]?.includes("=") ? [[argv[at + 1]!.slice(0, argv[at + 1]!.indexOf("=")), argv[at + 1]!.slice(argv[at + 1]!.indexOf("=") + 1)]] : [])));
+  /* A frame view's page (HQ f-view-served-font-weights-and-frames): not run here, its manifest judged and the faces it will not be lent said. */
+  if (/\.html?$/i.test(file)) {
+    const said = frameViewCheck(readJson(manifestAt) as FrameViewManifest, store, app.brand?.views?.fonts);
+    if (argv.includes("--json")) process.stdout.write(`${JSON.stringify(said, null, 2)}\n`);
+    else process.stdout.write(`${file} is a frame view's page: its manifest is judged, and it is not run here.\n${said.problems.map((one) => `  ERROR ${one}\n`).join("")}${said.warnings.map((one) => `  warn  ${one.message}\n        fix: ${one.fix}\n`).join("")}`);
+    return said.problems.length === 0 ? 0 : 1;
+  }
   const manifest = readJson(manifestAt) as WorkerViewManifest;
+  /* The app's shared view script (HQ feature:f-views-share-derived-logic): run first, as the page runs it. */
+  const sharedAt = flag(argv, "--shared");
+  const shared = sharedAt ? { shared: readFileSync(resolve(process.cwd(), sharedAt), "utf8") } : {};
+  /* The version kept before this one (HQ f-view-select-prefill): what failed there already is said, not failed. */
+  const keptAt = flag(argv, "--kept");
+  const keptManifestAt = flag(argv, "--kept-manifest");
+  const kept = keptAt ? { kept: { source: readFileSync(resolve(process.cwd(), keptAt), "utf8"), ...(keptManifestAt ? { manifest: readJson(keptManifestAt) as WorkerViewManifest } : {}) } } : {};
   /* As each seat (Roadmap f-view-check-draws-for-each-seat): the policy's, or the ones named. */
   if (argv.includes("--seats")) {
     const { runWorkerViewForEachSeat, seatsOfPolicy } = await import("./headless/seats.js");
@@ -115,12 +141,14 @@ export async function view(argv: readonly string[]): Promise<number> {
       owner: principal,
       ...(wanted ? { seats: every.filter((seat) => wanted.includes(seat.name)) } : {}),
       source: readFileSync(resolve(process.cwd(), file), "utf8"),
+      ...shared,
       run: nodeIsolate(),
       places: (app.views?.places?.() ?? []).filter((place, at, all) => all.findIndex((other) => other.as === place.as) === at).map((place) => ({ as: place.as, title: place.title, kind: place.kind })),
       views: [],
       ...(app.brand?.views ? { brand: { views: app.brand.views } } : {}),
       ...(width ? { width: Number(width) } : {}),
       ...(argv.includes("--no-presses") ? {} : { presses: (await import("./headless/presses.js")).checkPresses }),
+      ...kept,
     });
     if (argv.includes("--json")) process.stdout.write(`${JSON.stringify({ ok: checked.ok, seats: checked.seats.map(({ result: _result, ...seat }) => seat) }, null, 2)}\n`);
     else process.stdout.write(checked.text);
@@ -151,6 +179,7 @@ export async function view(argv: readonly string[]): Promise<number> {
     manifest,
     ...(input ? { input } : {}),
     source: readFileSync(resolve(process.cwd(), file), "utf8"),
+    ...shared,
     run: nodeIsolate(),
     // Each slug once: a picture over several kinds is one place to a view.
     places: (app.views?.places?.() ?? []).filter((place, at, all) => all.findIndex((other) => other.as === place.as) === at).map((place) => ({ as: place.as, title: place.title, kind: place.kind })),
@@ -164,6 +193,7 @@ export async function view(argv: readonly string[]): Promise<number> {
     ...(inBrowser ? { drawing: true } : {}),
     /* Every control, pressed (Roadmap f-views-work-end-to-end): a view whose Save does nothing is not one to keep. */
     ...(argv.includes("--no-presses") ? {} : { presses: (await import("./headless/presses.js")).checkPresses }),
+    ...kept,
   });
   let audit = result.ok ? result.audit : undefined;
   if (inBrowser && result.ok && result.drawing) {
@@ -206,3 +236,4 @@ export function auditText(audit: ViewAudit): string {
   }
   return `${lines.join("\n")}\n`;
 }
+

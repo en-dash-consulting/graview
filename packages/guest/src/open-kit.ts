@@ -172,8 +172,13 @@ export const HTML_ELEMENTS: Readonly<Record<string, OpenElement>> = {
    * `data-watch`, read down to a checked id the host makes the one address
    * from (host/embeds.ts). `poster` is a picture the view may draw already,
    * judged as an image's `src` is.
+   *
+   * Several, played in turn (HQ f-view-video-autoplay-playlist): records,
+   * a record's files, ids or watch addresses apart by spaces, from the
+   * first again with `loop`; `muted` starts it so, as `autoplay` always
+   * does. The view hears `ended` as each ends.
    */
-  "graview-video": { empty: true, attributes: { autoplay: "boolean", cover: "boolean", poster: "image" } },
+  "graview-video": { empty: true, attributes: { autoplay: "boolean", cover: "boolean", muted: "boolean", loop: "boolean", poster: "image" } },
 };
 
 /** SVG's presentation attributes: CSS properties, sanitized as a stylesheet's are. */

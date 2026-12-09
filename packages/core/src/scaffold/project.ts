@@ -213,7 +213,7 @@ export function packageJson(ids: Ids, workspace: boolean): string {
       build: `${run} build:domain && vite build`,
       // Each of these builds what it needs, so any one works cold.
       // A template's worker views (views/) are run too, headless, as graview view check runs them.
-      check: `${run} build:domain && graview check ./dist/domain/app.js${(ids.workerViews ?? []).map((name) => ` && graview view check views/${name}.js --app ./dist/domain/app.js --manifest views/${name}.manifest.json`).join("")}`,
+      check: `${run} build:domain && graview check ./dist/domain/app.js${(ids.workerViews ?? []).map((name) => ` && graview view check views/${name}.js --app ./dist/domain/app.js --manifest views/${name}.manifest.json${ids.sharedViewScript ? " --shared views/_shared.js" : ""}`).join("")}`,
       docs: `${run} build:domain && graview docs ./dist/domain/app.js --out docs`,
       // The store where the data is, and the door an agent comes in by. Both
       // build the declaration first, so either works cold.

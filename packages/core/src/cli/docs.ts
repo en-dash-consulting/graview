@@ -112,7 +112,9 @@ export function generateLlmsTxt<S extends AnySchema>(app: GraviewApp<S>): string
     "kind or a grant naming it. Beside it, `archive-<kind>` sets a node aside —",
     "kept with its ties and history, out of lists, counts and rules —",
     "`unarchive-<kind>` brings it back, and `merge-<kind>` (`id`, `into`) moves",
-    "a duplicate's ties to the one kept and archives the duplicate.",
+    "a duplicate's ties to the one kept and archives the duplicate; a",
+    "relation of one keeps the kept node's own value, and the merge's",
+    "sentence names each tie it dropped.",
     "",
   );
 
