@@ -175,7 +175,11 @@ When the open PRs are green and reviewed, or something urgent stands:
   release:prepare`: it spends the changesets, bumps the version and
   scaffolds the record in `apps/site/releases.json`. Rewrite the record
   (it leads with what breaks for a host; no `WRITE ME`, no FR numbers),
-  run `pnpm site:build:all` and the budget tests, commit, push. Dispatch
+  run `pnpm site:build:all` and the budget tests, commit, push. A
+  changeset the batch writes itself (one a hosted page's raise names)
+  carries a `Compatibility:` line like any other: run
+  `node scripts/require-changeset.mjs` on the batch before Nightly, since
+  the PR's check reads a spent changeset as it last stood. Dispatch
   Nightly on the batch head after that last push, and merge on green while
   main has not moved (the publish needs a green Nightly on the tree main
   gets; if main moved, dispatch Nightly on main after the merge and re-run
