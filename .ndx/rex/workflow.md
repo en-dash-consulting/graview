@@ -82,7 +82,8 @@ in is [`docs/process.md`](../../docs/process.md); the project itself is
     it were a regression.
 15. **Commit only the verdicts your change owns.** `pnpm verify` rewrites
     `docs/watch/coverage.json`, `last-run.json`, `ledger.json` and
-    `times.json`, and `pnpm verify:github` downloads other harnesses'
+    `times.json`, `pnpm test` rewrites `docs/menu-eval.json` and
+    `docs/menu-eval-held-out.json`, and `pnpm verify:github` downloads other harnesses'
     verdicts into `docs/`. Restore those (`git checkout -- <file>`) before
     committing; keep a new harness's own verdict.
 16. **A PR that conflicts with main gets no checks at all.** When GitHub
@@ -93,3 +94,11 @@ in is [`docs/process.md`](../../docs/process.md); the project itself is
     what went wrong or slowed it, with the evidence and the fix. The pass
     files them on HQ, which is how the loop sharpens itself
     ([`docs/process.md`](../../docs/process.md)).
+18. **A skill near its length cap gets a skill of its own, not shaved
+    prose.** `pnpm skills` names each skill with less than 600 characters
+    left under its 11,000-character cap (`node scripts/skill-room.mjs --all`
+    lists them all). Shortening passages that carry meaning to fit a new
+    one is how the skills stop being read
+    (`packages/skills/tests/unit/skills.test.ts` says why). When yours is
+    tight, put the new topic in a skill of its own, or in the skill's
+    `examples/`, and say so in your report.

@@ -389,6 +389,20 @@ export interface FrameViewManifest {
   readonly create?: false;
   /** The roles it is drawn for, "visitor" among them (`WorkerViewManifest.roles`); everybody where left out. */
   readonly roles?: readonly string[];
+  /**
+   * true: a deck (Graview HQ feature:f-frame-view-present). Its place opens
+   * full screen, one of the elements the frame's document marks
+   * `data-slide` at a time; the host's keys and buttons step it and the
+   * frame's client steps its own slides. Only on a view that is a place.
+   */
+  readonly present?: true;
+}
+
+/** What is wrong with a view's `present`, a script view's or a frame view's. */
+function presentProblems(view: { readonly attach: string; readonly cardinality: string; readonly title?: string; readonly present?: unknown }): readonly string[] {
+  if (view.present !== undefined && view.present !== true) return [`The view's present is ${JSON.stringify(view.present)}: it is true for a deck that opens full screen a slide at a time, or left out.`];
+  if (view.present === true && !(view.attach !== "home" && view.cardinality === "many" && view.title !== undefined)) return ["Only a view that is a place opens full screen: present true needs a title and cardinality many on a kind."];
+  return [];
 }
 
 /**
@@ -407,6 +421,7 @@ export function checkFrameView<S extends AnySchema>(manifest: FrameViewManifest,
   if (manifest.attach === "home" && manifest.cardinality !== "many") findings.push("A view of the home draws many records: its cardinality is many.");
   findings.push(...placeProblems(manifest));
   findings.push(...rolesProblems(manifest.roles, store));
+  findings.push(...presentProblems(manifest));
   for (const kind of manifest.reads?.kinds ?? []) if (!kinds.has(kind)) findings.push(`The view reads "${kind}", which is no kind of this app.`);
   // A frame is handed no record of another app: a relation to one is a script view's to read.
   for (const edge of manifest.reads?.edges ?? []) if (!edges.has(edge)) findings.push(linkedNamesOf(store.schema).has(edge) ? `The view reads "${edge}", a relation to another app, which only a script view is handed.` : `The view reads the edge "${edge}", which no kind of this app declares.`);
@@ -498,8 +513,7 @@ export function checkManifest<S extends AnySchema>(manifest: WorkerViewManifest,
   if (manifest.gestures !== undefined && typeof manifest.gestures !== "boolean") findings.push(`The view's gestures is "${String(manifest.gestures)}": it is true, or left out.`);
   findings.push(...placeProblems(manifest));
   findings.push(...rolesProblems(manifest.roles, store));
-  if (manifest.present !== undefined && manifest.present !== true) findings.push(`The view's present is ${JSON.stringify(manifest.present)}: it is true for a deck that opens full screen a slide at a time, or left out.`);
-  else if (manifest.present === true && !(manifest.attach !== "home" && manifest.cardinality === "many" && manifest.title !== undefined)) findings.push("Only a view that is a place opens full screen: present true needs a title and cardinality many on a kind.");
+  findings.push(...presentProblems(manifest));
   findings.push(...sceneProblems(manifest.scene));
   if (manifest.scene !== undefined && (manifest.attach === "home" || manifest.cardinality !== "many")) findings.push("Only a view of a kind's members is drawn on the Scene as a card: scene needs cardinality many on a kind.");
   findings.push(...picturesProblems(manifest.pictures, store, manifest));
