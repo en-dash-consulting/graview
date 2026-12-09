@@ -79,7 +79,9 @@ in is [`docs/process.md`](../../docs/process.md); the project itself is
     "Cannot find package 'zod/mini'". Run tests with `pnpm test` or `pnpm
     vitest`, never `npx vitest`: under npx, `create-command`'s link-mode
     test reads npm as the package manager, writes `file:` and fails as if
-    it were a regression.
+    it were a regression. `pnpm --filter <pkg> test` runs nothing (the
+    packages have no `test` script) and exits 0: name the paths instead,
+    `pnpm vitest run packages/core tests/site.test.ts`.
 15. **Commit only the verdicts your change owns.** `pnpm verify` rewrites
     `docs/watch/coverage.json`, `last-run.json`, `ledger.json` and
     `times.json`, `pnpm test` rewrites `docs/menu-eval.json` and
@@ -89,7 +91,9 @@ in is [`docs/process.md`](../../docs/process.md); the project itself is
 16. **A PR that conflicts with main gets no checks at all.** When GitHub
     shows it DIRTY (most often on generated `docs/site/` pages), merge main
     into the branch and rerun `pnpm site:build:all` before it freezes, then
-    push once.
+    push once. A change to the Software Factory template or its floor view
+    needs `pnpm site:factory` first: `site:build:all` doesn't rebuild
+    `docs/site/factory.js`.
 17. **Say what cost you time.** A build's report lists candidate lessons:
     what went wrong or slowed it, with the evidence and the fix. The pass
     files them on HQ, which is how the loop sharpens itself

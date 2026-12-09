@@ -43,8 +43,13 @@ export function analyzeExpr(expr: Expr, options: AnalyzeOptions = {}): ExprShape
   const sweeps: string[] = [];
   const edges: string[] = [];
   const farEdges: string[] = [];
-  /* Whether a set an expression walks from is records of another app: a link to one, a walk on from one, or a set made of them. */
-  const far = (e: Expr | undefined, inWhere: boolean): boolean => {
+  /*
+   * Whether a set an expression walks from is records of another app: a link
+   * to one, a walk on from one, or a set made of them. `member` says whether
+   * the record a bare walk starts from is one: inside a `where`, or a
+   * per-member argument, over records of another app.
+   */
+  const far = (e: Expr | undefined, inWhere: boolean, member: boolean): boolean => {
     if (!options.linked || !e) return false;
     switch (e.t) {
       case "ident":
@@ -53,17 +58,25 @@ export function analyzeExpr(expr: Expr, options: AnalyzeOptions = {}): ExprShape
       case "member":
         return options.linked(e.name, false);
       case "where":
-        return far(e.set, inWhere);
+        return far(e.set, inWhere, member);
       case "binary":
-        return (e.op === "|" || e.op === "&" || e.op === "-") && (far(e.left, inWhere) || far(e.right, inWhere));
+        // What a set is made of: `L - R` holds members of L alone, `L & R` members of both, `L | R` of either, so far only where both are.
+        if (e.op === "-") return far(e.left, inWhere, member);
+        if (e.op === "&") return far(e.left, inWhere, member) || far(e.right, inWhere, member);
+        return e.op === "|" && far(e.left, inWhere, member) && far(e.right, inWhere, member);
       case "call":
-        return (e.fn === "out" || e.fn === "in") && e.args.length === 2 && far(e.args[0], inWhere);
+        // A set put in order, or its first member, is of the records it was made from.
+        if (e.fn === "sort" || e.fn === "first") return far(e.args[0], inWhere, member);
+        if (e.fn !== "out" && e.fn !== "in") return false;
+        // `in('owner')` walks from the member; `in(S, 'owner')` from each of S.
+        return e.args.length === 2 ? far(e.args[0], inWhere, member) : e.args.length === 1 && member;
       default:
         return false;
     }
   };
   const known = new Set<string>(FUNCTIONS);
-  const visit = (e: Expr, inWhere: boolean): void => {
+  /* `member`: whether the record a bare name or a bare walk reads is one of another app (`far`). */
+  const visit = (e: Expr, inWhere: boolean, member: boolean): void => {
     switch (e.t) {
       case "lit":
         return;
@@ -72,25 +85,26 @@ export function analyzeExpr(expr: Expr, options: AnalyzeOptions = {}): ExprShape
         if (!inWhere && dollarOf(e) === undefined) names.add(e.name);
         return;
       case "list":
-        e.items.forEach((x) => visit(x, inWhere));
+        e.items.forEach((x) => visit(x, inWhere, member));
         return;
       case "member": {
         // `$subject.status` reads the subject's own status, inside a `where` too; `$arg.status` reads no record.
         const dollar = dollarOf(e.object);
         if (dollar === "subject") names.add(e.name);
-        else if (dollar === undefined) visit(e.object, inWhere);
+        else if (dollar === undefined) visit(e.object, inWhere, member);
         return;
       }
       case "unary":
-        visit(e.operand, inWhere);
+        visit(e.operand, inWhere, member);
         return;
       case "binary":
-        visit(e.left, inWhere);
-        visit(e.right, inWhere);
+        visit(e.left, inWhere, member);
+        visit(e.right, inWhere, member);
         return;
       case "where":
-        visit(e.set, inWhere);
-        visit(e.filter, true);
+        visit(e.set, inWhere, member);
+        // Its filter reads each member of the set: a record of another app where the set is of them.
+        visit(e.filter, true, far(e.set, inWhere, member));
         return;
       case "call": {
         functions.add(e.fn);
@@ -98,13 +112,18 @@ export function analyzeExpr(expr: Expr, options: AnalyzeOptions = {}): ExprShape
         const first = (e.fn === "out" || e.fn === "in") && e.args.length === 2 ? e.args[1] : e.args[0];
         const literal = first?.t === "lit" && typeof first.value === "string" ? first.value : undefined;
         if (e.fn === "all" && literal) sweeps.push(literal);
-        if ((e.fn === "out" || e.fn === "in") && literal) (e.args.length === 2 && far(e.args[0], inWhere || perMember(e, 0)) ? farEdges : edges).push(literal);
-        e.args.forEach((x, i) => visit(x, inWhere || perMember(e, i)));
+        /*
+         * A walk from a record of another app goes on in that app (HQ
+         * feature:f-linked-records-in-views): from a set of them, or, bare,
+         * from the member a where or a per-member argument reads.
+         */
+        if ((e.fn === "out" || e.fn === "in") && literal) ((e.args.length === 2 ? far(e.args[0], inWhere, member) : member) ? farEdges : edges).push(literal);
+        e.args.forEach((x, i) => (perMember(e, i) ? visit(x, true, far(e.args[0], inWhere, member)) : visit(x, inWhere, member)));
         return;
       }
     }
   };
-  visit(expr, false);
+  visit(expr, false, false);
   return { names, functions, unknownFunctions: [...functions].filter((f) => !known.has(f)), sweeps, edges, farEdges };
 }
 

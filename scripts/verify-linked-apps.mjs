@@ -19,7 +19,11 @@
  *   the preview's door answers only the seat the page sits in, and only of
  *   an app this one links: any other seat is told the far app is not open
  *   to it, and nothing of the record;
- *   the hub answers a linked question only with its key.
+ *   the hub answers a linked question only with its key;
+ *   the checker accepts a walk on from the linked record wherever the
+ *   evaluator walks it — in one-argument form inside a where over linked
+ *   records, in a view spec and in a job's where — and the value it works
+ *   out reaches the view (HQ feature:f-linked-records-in-views-follow-ups).
  *
  *   node scripts/verify-linked-apps.mjs [--engine=chromium|webkit|firefox] [--quick]
  *
@@ -99,10 +103,16 @@ writeFileSync(
         fields: { title: { type: "string", required: true } },
         edges: { person: { to: ["@nick/en-dash-org/person"], cardinality: "one", description: "the person leaving" } },
         label: "{title}",
-        computed: { who: { expr: "person.name", label: "Who is leaving" }, owns: { expr: "in(person, 'owner')", label: "Hands over" } },
+        computed: {
+          who: { expr: "person.name", label: "Who is leaving" },
+          owns: { expr: "in(person, 'owner')", label: "Hands over" },
+          stillOwning: { expr: "count(person where count(in('owner')) > 0)", label: "Still owning" },
+        },
       },
     },
-    acts: { "add-departure": { title: "Add a departure", creates: "departure" } },
+    views: { departure: { card: [{ title: "{title}" }, { figure: "count(in(person, 'owner'))", label: "Owns" }] } },
+    purpose: { for: "The people who see someone out", jobs: [{ name: "still-owning", ask: "Who is leaving and still owns something?", kind: "departure", where: "count(person where count(in('owner')) > 0) > 0" }] },
+    acts: { "add-departure": { title: "Add a departure", creates: "departure", description: "Record that someone is leaving, and who." } },
   }),
 );
 writeFileSync(join(hr, "seed.json"), JSON.stringify({ nodes: [{ id: "d1", kind: "departure", title: "Offboarding", person: "person:person-nick" }], edges: [] }));
@@ -113,7 +123,7 @@ writeFileSync(
   const [person] = graview.linked(p.node, "person");
   const said = !person ? "no one" : person.denied ? "no access" : person.unread ? "not read yet" : person.label;
   const owns = (p.node.owns ?? []).map((one) => one.label).join(", ");
-  graview.render(graview.html\`<p data-testid="leaving">Leaving: \${said}</p><p data-testid="owns">Owns: \${owns}</p>\`);
+  graview.render(graview.html\`<p data-testid="leaving">Leaving: \${said}</p><p data-testid="owns">Owns: \${owns}</p><p data-testid="still">Still owning: \${p.node.stillOwning ?? "unread"}</p>\`);
 });
 `,
 );
@@ -186,6 +196,19 @@ try {
     }, null, { timeout: 30_000 }).then((handle) => handle.jsonValue(), () => null) : null;
     const fallback = said ?? (drawn ? await leaving.textContent() : null);
     report.checks.aWorkerViewIsHandedTheLinkedRecordAndNamesIt = { said: fallback, ok: typeof said === "string" && said.includes("Leaving: Nick Daniel") && said.includes("Owns: Billing engine, Search index") };
+  }
+
+  /* ---- the checker accepts a walk on from the linked record wherever it is walked, and its value reaches the view */
+  {
+    const checked = graview(hr, "check", "app.json");
+    const still = await page
+      .waitForFunction(() => {
+        const found = [...document.querySelectorAll("*")].flatMap((one) => (one.shadowRoot ? [...one.shadowRoot.querySelectorAll('[data-testid="still"]')] : []));
+        const words = found.map((one) => one.textContent ?? "").join(" | ");
+        return words.includes("Still owning: 1") ? words : null;
+      }, null, { timeout: 30_000 })
+      .then((handle) => handle.jsonValue(), () => null);
+    report.checks.theCheckerAcceptsAWalkOnFromTheLinkedRecordWhereverTheEvaluatorWalksIt = { checked: checked.code, refused: scrub(checked.said).split("\n").filter((line) => line.startsWith("✗")), still, ok: checked.code === 0 && typeof still === "string" };
   }
 
   /* ---- the preview's door reads only as the seat the page sits in */

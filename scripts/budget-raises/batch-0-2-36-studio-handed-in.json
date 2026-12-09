@@ -1,0 +1,6 @@
+{
+  "budget": "embed with the studio handed in",
+  "minified": 700,
+  "gzipped": 300,
+  "note": "Raised with the 0.2.36 batch together (2026-12-09): a walk on from a linked record checked wherever it is walked, and a page keeping what it read of one only while it holds (#849), with folding a request into a shipped feature reopening it in the Software Factory starter (#852). 134 / 17 B over, measured against main; held to 700 / 300. Measured at 2,193,163 / 774,449 B against 2,193,029 / 774,432 B."
+}

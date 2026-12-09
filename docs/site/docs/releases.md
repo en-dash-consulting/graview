@@ -4,6 +4,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.2.36`](https://graview.dev/docs/releases.html#v0-2-36)
 - [`0.2.35`](https://graview.dev/docs/releases.html#v0-2-35)
 - [`0.2.34`](https://graview.dev/docs/releases.html#v0-2-34)
 - [`0.2.33`](https://graview.dev/docs/releases.html#v0-2-33)
@@ -112,9 +113,23 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
-## 0.2.35
+## 0.2.36
 
 Published December 9, 2026 · the current version
+
+Linked records hold up further out: a walk on from another app's record is checked everywhere it can be written, and the Software Factory reopens a shipped feature when a new request folds in.
+
+- **Walks on from a linked record, checked everywhere**: a view spec and a job's `where` take `in('owner')` from a record of another app, as computed values and rules already did, and `graview check` no longer refuses one the evaluator reads. A walk that can't be read names the link of this app it went through.
+- **A page keeps what it read only while it holds**: `forget(ref)` drops every walk that started at that record or passed through it, and a kept view is drawn anew where a record of another app it showed is no longer the viewer's to open.
+- **The Software Factory reopens shipped work**: folding a request into a shipped feature puts the feature back to building in the same act, so nobody files a duplicate. A published release stays true when a feature it shipped is reopened.
+
+**Before you upgrade:** Breaks for a host: a walk from a set that mixes this app's records with linked ones (`in(out('next') - people, 'owner')`), let through unjudged before, now has its relation checked, and `UnreadLink.relation` names the link of this app a walk went through. A host that calls `forget(ref)` after a far change has more walks asked again. Otherwise additive: `KindNames.linked` and `JobKind.linked` are new and optional, and `conditionProblems` takes an optional `{ linked }`. A factory made from the starter before this keeps its own declaration. Ops, stored formats and the wire are unchanged.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.2.36) · [The full changelog for 0.2.36](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0236)
+
+## 0.2.35
+
+Published December 9, 2026
 
 Worker views grow up: one shared script per app, selects that start on the record's own value, videos that play a list, linked records read across apps, and frame views that present.
 
