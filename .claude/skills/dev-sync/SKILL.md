@@ -119,7 +119,8 @@ Read what changed since `through` (`history`) and what is open:
 - a release npm has that HQ lacks → `draft-release`, `follows-release`,
   `publish`, with notes per HQ's rules;
 - `building` with no branch, PR, lease or PRD change behind it → back to
-  `planned`, said in the run's notes;
+  `planned`, said in the run's notes; unless an open request was folded in
+  since it shipped (fold-into reopens it): that is new work, so triage it;
 - a stale WHY NOT NOW or a priority the briefs overtook → `set-priority`;
 - an open feature past its `revisitBy` (HQ flags it), or whose premise a
   release or a decision has changed → re-read it, then move it on, rewrite
