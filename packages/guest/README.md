@@ -760,7 +760,7 @@ the keyboard where it was. A Pause and Play button of the host's stands
 beside its link. Several ids (`data-video`), watch addresses
 (`data-watch`), records (`data-record`) or one record's files
 (`data-index="0 1"`), apart by spaces, play in turn in the one player,
-`EMBED_LIST_MOST` (50) at most; `loop` starts the list over. One alone
+50 at most; `loop` starts the list over. One alone
 with `autoplay` loops: a record's clip by the browser's own loop, which
 never ends, and a provider's video from its start, saying `ended` each
 time round. A person's Pause holds across the view's redraws; where the
@@ -775,8 +775,7 @@ graview.on("ended", "graview-video", (event) => {
 ```
 
 The host hears a provider's player through that provider's own API,
-posted to and from the frame on the provider's one origin
-(`embedHeard`, `embedAsks`): YouTube's player is asked for with
+posted to and from the frame on the provider's one origin: YouTube's player is asked for with
 `enablejsapi=1` and the page's origin. No script of a provider's is loaded
 by the page or the view. A video whose owner lets it play on no other site
 is passed over in a list, or, the last, stands as its link, and
