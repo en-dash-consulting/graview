@@ -81,9 +81,9 @@ to remember.
    whole store on the same page still needs the import. An agent's tool
    for an act lists no argument writing a field the seat never sees.
 
-4. **Edit it as a document.** `add-sight` and `remove-sight` take `hide`
-   and `fields` like any other key; a field none of the sight's kinds has
-   is refused (`sight-field`).
+4. **Edit it as a document.** `add-sight` and `remove-sight` take each
+   key, `where`, `unless`, `follows`, `mine` too (a record's state:
+   `examples/exit-interview.md`); what its kinds lack is refused.
 
 5. **A notification is a read too.** "Notify me" (`@graview/core/subscriptions`)
    judges each commit as the subscriber's seat: a change to a record they

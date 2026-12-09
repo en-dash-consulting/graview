@@ -83,6 +83,7 @@ import { pageFieldFindings, pageNames, renamedOnPage, withoutOnPage } from "./pa
 const isMoney = (f: Record<string, unknown>): boolean => f["format"] === "money" || (f["format"] === undefined && typeof f["unit"] === "string" && /^[A-Z]{3}$/.test(f["unit"]));
 import { capitalize, listed as listOf } from "../capital.js";
 import { quoted } from "./quote.js";
+import { sightConditionProblems } from "./sight-conditions.js";
 import { FIRST_GRANT, FIRST_SIGHT, grantBody, grantGone, grantSentence, NO_GRANT_LEFT, NO_SIGHT_LEFT, peopleKinds, peopleSentence, appTidyingSentence, archivesSentence, tidyingSentence, nounWords, pluralWords as pluralOf, sightGone, sightSentence, sightWords, whoWords, type GrantWords, type SightWords } from "./policy-words.js";
 import { own, plainData } from "../own.js";
 
@@ -2656,6 +2657,8 @@ class Editor {
         return this.failAs("sight-field", i, `${key}.${n}`, `"${field}" is not a field of ${kinds.join(" or ")}`, `one of ${[...new Set(kinds.flatMap((kind) => Object.keys(this.doc.kinds[kind]?.fields ?? {})))].join(", ")}`);
       }
     }
+    // What it asks of what a record holds (Graview HQ feature:f-sight-follows-record-state).
+    for (const problem of sight && e.op === "add-sight" ? sightConditionProblems(this.doc.kinds, part as SightWords) : []) return this.failAs(problem.code, i, problem.key, problem.message, problem.fix);
     for (const key of sight ? [] : (["mutations", "propose"] as const)) {
       if (part[key] === undefined || part[key] === "*") continue;
       for (const [n, act] of (part[key] as string[]).entries()) {
@@ -2703,12 +2706,12 @@ class Editor {
   private removePolicyPart(i: number, part: Doc, sight: boolean) {
     const list: Doc[] = (sight ? this.doc.policy?.sees : this.doc.policy?.grants) ?? [];
     const sameSet = (a: unknown, b: unknown) => a === b || (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x) => b.includes(x)));
-    const keys = sight ? ["own", "via", "owner"] : ["kinds", "self", "ownEnd", "propose", "describe"];
+    const keys = sight ? ["own", "via", "owner", "where", "unless", "follows", "mine"] : ["kinds", "self", "ownEnd", "propose", "describe"];
     const matching = list.filter(
       (one) =>
         sameSet(one.roles, part.roles) &&
         (sight ? sameSet(one.kinds, part.kinds) : sameSet(one.mutations, part.mutations)) &&
-        keys.every((key) => part[key] === undefined || (typeof part[key] === "boolean" ? (one[key] ?? false) === part[key] : key === "kinds" ? sameSet(one[key] ?? "*", part[key]) : key === "propose" ? sameSet(one[key], part[key]) : one[key] === part[key])),
+        keys.every((key) => part[key] === undefined || (typeof part[key] === "boolean" ? (one[key] ?? false) === part[key] : key === "kinds" ? sameSet(one[key] ?? "*", part[key]) : key === "propose" ? sameSet(one[key], part[key]) : key === "where" || key === "unless" ? one[key]?.field === part[key].field && sameSet(one[key]?.is, part[key].is) : one[key] === part[key])),
     );
     // Twins that differ only in binding the owner: one that does not say owner means the one that does not bind them.
     const matches = sight && matching.length > 1 && part.owner === undefined ? matching.filter((one) => one.owner === undefined) : matching;
@@ -2718,7 +2721,7 @@ class Editor {
       const there = list.map(say);
       return this.fail(i, "", `no ${what} ${sight ? "shows" : "says"} ${say(part)}${there.length ? `; the ${what}s ${sight ? "show" : "say"} ${there.length > 1 ? `${there.slice(0, -1).join("; ")}; and ${there.at(-1)}` : there[0]}` : `; the app has no ${what}s`}`);
     }
-    if (matches.length > 1) return this.fail(i, "", `${matches.length} ${what}s ${sight ? "show" : "say"} ${say(part)}`, `say ${sight ? "own, via or owner" : "ownEnd, self, kinds or describe"} as the one to remove says them`);
+    if (matches.length > 1) return this.fail(i, "", `${matches.length} ${what}s ${sight ? "show" : "say"} ${say(part)}`, `say ${sight ? "own, via, owner, where, unless, follows or mine" : "ownEnd, self, kinds or describe"} as the one to remove says them`);
     const gone = matches[0]!;
     list.splice(list.indexOf(gone), 1);
     this.said.push(sight ? sightGone(this.doc, gone as SightWords) : grantGone(this.doc, gone as GrantWords));
@@ -2993,6 +2996,8 @@ class Editor {
     const fields: Doc = {};
     for (const [k, v] of Object.entries(spec.fields)) fields[k === field ? to : k] = v;
     spec.fields = fields;
+    // A sight that shows a record by this field reads it under its new name.
+    for (const sight of this.doc.policy?.sees ?? []) for (const key of ["where", "unless"] as const) if (sight.kinds.includes(kind) && sight[key]?.field === field) sight[key] = { ...sight[key], field: to };
     // A field cited by this one is cited by it under its new name (Roadmap f-field-cites-marker).
     for (const [name, other] of Object.entries(fields) as [string, Doc][]) {
       if (other.cites !== field) continue;
@@ -3196,6 +3201,8 @@ class Editor {
     if (!spec) return;
     if (!spec.fields[field]) return void this.field(i, kind, field);
     if (Object.keys(spec.fields).length === 1) return this.fail(i, "field", `${kind} keeps at least one field; remove the kind instead`);
+    // A sight that shows a record by this field is the policy's to change first: dropped, it could show what it kept back.
+    if (this.doc.policy?.sees?.some((sight: Doc) => sight.kinds.includes(kind) && (sight.where?.field === field || sight.unless?.field === field))) return this.fail(i, "field", `a sight reads "${field}" to say who sees which ${pluralOf(this.doc.kinds, kind)}`, "change the policy's sight first");
     const r: Rename = { t: "field", kind, from: field, to: "\u0000" };
     if (this.lensesDrawnBy(i, r)) return;
     const gone = this.dropMentions(r);
@@ -3278,7 +3285,7 @@ class Editor {
           this.moves.push({ t: "act", from: relationActName(act, k, relation), to: relationActName(act, k, to) });
         }
     // A sight via it names it too.
-    for (const sight of this.doc.policy?.sees ?? []) if (sight.via === relation) sight.via = to;
+    for (const sight of this.doc.policy?.sees ?? []) for (const key of ["via", "follows", "mine"] as const) if (sight[key] === relation) sight[key] = to;
     for (const k of holders) {
       const s = this.doc.kinds[k];
       const edges: Doc = {};
@@ -3306,7 +3313,7 @@ class Editor {
     const others = [...(sources(this.doc, relation) as Set<string>)].filter((k) => k !== kind);
     if (others.length === 0 && this.lensesDrawnBy(i, { t: "edge", from: relation, to: "\u0000" })) return;
     // A sight via it is the policy's to change first, as a lens drawn by it is: dropped, it could show everybody what it kept to each seat's own.
-    if (others.length === 0 && this.doc.policy?.sees?.some((sight: Doc) => sight.via === relation)) return this.fail(i, "relation", `a sight shows what "${relation}" joins to each seat's own record`, "change the policy's sight first");
+    if (others.length === 0 && this.doc.policy?.sees?.some((sight: Doc) => sight.via === relation || sight.follows === relation || sight.mine === relation)) return this.fail(i, "relation", this.doc.policy.sees.some((sight: Doc) => sight.via === relation) ? `a sight shows what "${relation}" joins to each seat's own record` : `a sight reads "${relation}" to say who sees what`, "change the policy's sight first");
     const gone: string[] = [];
     this.dropRelation(kind, relation, gone);
     gone.push(...dropCitesOf(spec, kind, relation));

@@ -86,7 +86,26 @@ export const grantGone = (document: GraviewDocument, grant: GrantWords): string 
 export function sightWords(document: GraviewDocument, sight: SightWords): string {
   const person = peopleKinds(document.kinds)[0];
   const fields = (names: readonly string[]) => listed(names.map((field) => spoken(field)));
-  return `${listed(sight.kinds.map((kind) => pluralWords(document.kinds, kind)))}${sight.own ? ", only their own" : ""}${sight.via ? `, only those ${quoted(sight.via)} joins to their own ${person ? nounWords(document.kinds, person) : "record"}` : ""}${sight.fields ? `, only their ${fields(sight.fields)}` : ""}${sight.hide?.length ? `, without their ${fields(sight.hide)}` : ""}${sight.owner === "bound" ? ", the app's owner held to it too" : ""}`;
+  return `${listed(sight.kinds.map((kind) => pluralWords(document.kinds, kind)))}${sight.own ? ", only their own" : ""}${sight.via ? `, only those ${quoted(sight.via)} joins to their own ${person ? nounWords(document.kinds, person) : "record"}` : ""}${heldWords(document, sight, person)}${sight.fields ? `, only their ${fields(sight.fields)}` : ""}${sight.hide?.length ? `, without their ${fields(sight.hide)}` : ""}${sight.owner === "bound" ? ", the app's owner held to it too" : ""}`;
+}
+
+/**
+ * What a sight asks of what a record holds (Graview HQ
+ * feature:f-sight-follows-record-state): ", only those whose submitted is
+ * true", ", only while they see the interview “forInterview” names".
+ */
+function heldWords(document: GraviewDocument, sight: SightWords, person: string | undefined): string {
+  const values = (is: readonly unknown[]) => listed(is.map((value) => (typeof value === "string" ? `"${value}"` : String(value))), "or");
+  const followed = (relation: string) => {
+    const to = new Set(sight.kinds.flatMap((kind) => [document.kinds[kind]?.edges?.[relation]?.to ?? []].flat()).filter((one) => one !== "*"));
+    return to.size > 0 ? listed([...to].map((kind) => nounWords(document.kinds, kind)), "or") : "record";
+  };
+  return [
+    sight.where ? `, only those whose ${spoken(sight.where.field)} is ${values(sight.where.is)}` : "",
+    sight.unless ? `, not those whose ${spoken(sight.unless.field)} is ${values(sight.unless.is)}` : "",
+    sight.follows ? `, only while they see the ${followed(sight.follows)} ${quoted(sight.follows)} names` : "",
+    sight.mine ? `, only those whose ${quoted(sight.mine)} is their own ${person ? nounWords(document.kinds, person) : "record"}` : "",
+  ].join("");
 }
 
 /** A sight, said: "A participant sees matches, only those "givenBy" joins to their own participant." */

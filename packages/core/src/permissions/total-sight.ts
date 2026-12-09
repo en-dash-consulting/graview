@@ -22,7 +22,7 @@ export function everyKindSeenWhole(app: { readonly schema: AnySchema; readonly p
   // The framework's own kinds (a room's messages, a conversation with the AI) are never a view's to write.
   return (app.schema.kinds as readonly string[])
     .filter((kind) => !isPlaceless(app.schema.tryDefinition(kind)))
-    .every((kind) => sees.some((sight) => sight.roles === "*" && !sight.own && !sight.via && sight.where === undefined && sight.unless === undefined && sight.follows === undefined && whole(sight) && sight.kinds.includes(kind)));
+    .every((kind) => sees.some((sight) => sight.roles === "*" && !sight.own && !sight.via && sight.where === undefined && sight.unless === undefined && sight.follows === undefined && sight.mine === undefined && whole(sight) && sight.kinds.includes(kind)));
 }
 
 /**

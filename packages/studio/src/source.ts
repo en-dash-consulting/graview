@@ -666,6 +666,10 @@ function sightLines(read: Read): string[] {
         ...(list(sight, "fields") ? [`fields: [${list(sight, "fields")!.map(q).join(", ")}]`] : []),
         ...(list(sight, "hide")?.length ? [`hide: [${list(sight, "hide")!.map(q).join(", ")}]`] : []),
         ...(bool(sight, "bindsOwner") ? ['owner: "bound"'] : []),
+        ...(str(sight, "whereField") && Array.isArray(sight["whereIs"]) ? [`where: { field: ${q(str(sight, "whereField")!)}, is: ${JSON.stringify(sight["whereIs"])} }`] : []),
+        ...(str(sight, "unlessField") && Array.isArray(sight["unlessIs"]) ? [`unless: { field: ${q(str(sight, "unlessField")!)}, is: ${JSON.stringify(sight["unlessIs"])} }`] : []),
+        ...(str(sight, "follows") ? [`follows: ${q(str(sight, "follows")!)}`] : []),
+        ...(str(sight, "mine") ? [`mine: ${q(str(sight, "mine")!)}`] : []),
         ...(str(sight, "describe") ? [`describe: ${q(str(sight, "describe")!)}`] : []),
       ];
       return `    { ${parts.join(", ")} },`;
