@@ -13,6 +13,10 @@
  * The workshop's call sheet (FR-191): a call is a county lead to ring, and
  * the notes taken on the call, saved as they are typed. Everyone sees the
  * calls; only staff may save their notes.
+ *
+ * And a deliverable's contact, the call it answers, and its status: a view
+ * shows each as "current value, change it here" in a select the host fills
+ * (HQ f-view-select-prefill).
  */
 import { bindSchema, createSchema, defineApp, defineNode, nodeRef, z, type Policy, type Principal } from "@graview/core";
 
@@ -20,6 +24,7 @@ const deliverable = defineNode("deliverable", {
   fields: z.object({ subject: z.string().min(1).max(120), draft: z.string().max(20_000), status: z.enum(["drafting", "sent"]) }),
   plural: "Deliverables",
   label: (node) => node.subject,
+  edges: { contact: { to: ["call"], cardinality: "one", description: "the call it answers", inverse: "what answers it" } },
 });
 const memo = defineNode("memo", {
   fields: z.object({ label: z.string().min(1).max(120), body: z.string().max(20_000) }),
@@ -79,6 +84,30 @@ const saveNotes = defineMutation("save-notes", {
   },
 });
 
+const setContact = defineMutation("set-contact", {
+  title: "Change the contact",
+  subject: { kinds: ["deliverable"], arg: "deliverableId" },
+  connects: ["contact"],
+  severs: ["contact"],
+  input: z.object({ deliverableId: nodeRef(["deliverable"]), to: nodeRef(["call"]) }),
+  describe: (args) => `Make ${args.to} the contact of ${args.deliverableId}`,
+  apply(ctx, args) {
+    const held = ctx.graph.out(args.deliverableId, "contact", { archived: "all" }).map((one) => one.id);
+    for (const to of held) if (to !== args.to) ctx.removeEdge({ kind: "contact", from: args.deliverableId, to });
+    if (!held.includes(args.to)) ctx.addEdge({ kind: "contact", from: args.deliverableId, to: args.to });
+  },
+});
+const setStatus = defineMutation("set-status", {
+  title: "Change the status",
+  subject: { kinds: ["deliverable"], arg: "deliverableId" },
+  writes: ["status"],
+  input: z.object({ deliverableId: nodeRef(["deliverable"]), status: z.enum(["drafting", "sent"]) }),
+  describe: (args) => `Mark ${args.deliverableId} ${args.status}`,
+  apply(ctx, args) {
+    ctx.patchNode(args.deliverableId, { status: args.status });
+  },
+});
+
 const policy: Policy = {
   grants: [{ roles: ["staff"], mutations: "*" }],
   sees: [
@@ -87,7 +116,7 @@ const policy: Policy = {
   ],
 };
 
-export const workshopApp = defineApp({ name: "Workshop", schema: workshopSchema, mutations: [setDraft, setSubject, quoteDraft, saveNotes], policy });
+export const workshopApp = defineApp({ name: "Workshop", schema: workshopSchema, mutations: [setDraft, setSubject, quoteDraft, saveNotes, setContact, setStatus], policy });
 
 export const nick: Principal = { kind: "human", id: "person:nick", roles: ["staff"] };
 export const rae: Principal = { kind: "human", id: "person:rae", roles: ["reviewer"] };
@@ -110,5 +139,5 @@ export const workshopSeed = {
     { id: "call:todd", kind: "call", who: "Todd Meyer", county: "Story County", phone: "515-555-0142", notes: "Asked for the attendance list a week ahead." },
     { id: "call:ines", kind: "call", who: "Ines Alvarado", county: "Polk County", phone: "515-555-0187", notes: "" },
   ],
-  edges: [],
+  edges: [{ kind: "contact", from: "deliverable:email", to: "call:todd" }],
 };
