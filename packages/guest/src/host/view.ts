@@ -1535,7 +1535,13 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
       push: false,
       /* A record it shows gone from its seat's sight, or a kind kept from the seat: let go at once. */
       moved: () => {
-        if (keptSaid() === was.kept && [...shown].every(seesNow)) return true;
+        /*
+         * A record of another app it was handed, now not the seat's to open
+         * (HQ feature:f-linked-records-in-views-follow-ups): asked only where
+         * it was handed one. One not read is judged as it is gone back to
+         * (`lost`): a far change has it asked again, and read in a moment.
+         */
+        if (keptSaid() === was.kept && [...shown].every(seesNow) && !(lastProps && readsLinked(lastProps) && linkedLost(lastProps, propsNow(), true))) return true;
         gone();
         return false;
       },
@@ -1634,9 +1640,26 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
 /** The records a view was shown, as one string. */
 const recordsSaid = (props: GuestProps) => JSON.stringify([props.node, props.nodes]);
 
-/** Whether what a view was shown holds anything it would not be shown now: a record, a field of one, a computed value, a link. */
+/** Whether a view was handed a record of another app to read: one the seat's reader answered. */
+const readsLinked = (props: GuestProps): boolean => Object.values(props.linked ?? {}).some((one) => "label" in one);
+
+/**
+ * Whether a record of another app a view was handed to read is now denied,
+ * not read, or not handed at all (HQ
+ * feature:f-linked-records-in-views-follow-ups); with `denied`, only denied.
+ */
+function linkedLost(was: GuestProps, now: GuestProps, denied = false): boolean {
+  return Object.entries(was.linked ?? {}).some(([key, one]) => {
+    if (!("label" in one)) return false;
+    const here = now.linked && Object.hasOwn(now.linked, key) ? now.linked[key] : undefined;
+    return denied ? here !== undefined && "denied" in here : !here || !("label" in here);
+  });
+}
+
+/** Whether what a view was shown holds anything it would not be shown now: a record, a field of one, a computed value, a link, a record of another app. */
 function lost(was: GuestProps, now: GuestProps): boolean {
   if (JSON.stringify(was.unseen) !== JSON.stringify(now.unseen)) return true;
+  if (linkedLost(was, now)) return true;
   const of = (props: GuestProps) => [...(props.node ? [props.node] : []), ...(props.nodes ?? [])];
   const by = new Map(of(now).map((node) => [node.id, node as unknown as Record<string, unknown>]));
   const ties = new Set(now.edges?.map((edge) => JSON.stringify(edge)));
