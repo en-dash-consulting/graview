@@ -17,6 +17,7 @@ import type {
   MutationDefinitionSpec,
 } from "./types.js";
 import { own } from "../own.js";
+import { mergedOneRelations } from "./merge-drops.js";
 
 export function defineMutation<
   S extends AnySchema,
@@ -429,7 +430,21 @@ export function compileMutation<S extends AnySchema>(
       if (gone === into || isArchived(kept)) throw new GraphError(gone === into ? "Cannot merge a record into itself" : "Cannot merge into an archived record");
       // THE KEPT ONE TAKES THE LINKS, but never a link to itself or one it has; then the duplicate is archived.
       const has = new Set([...graph.outEdges(into), ...graph.inEdges(into)].map(edgeId));
+      /*
+       * AND KEEPS ITS OWN ONE (Roadmap f-merge-keeps-target-links). A
+       * relation that holds one link — a feature's `partOf` area — is the
+       * kept record's own where it has one: the duplicate's is dropped, never
+       * moved over it, so merging a Cloud feature into an iOS one leaves the
+       * iOS one where it was. The sentence names what was dropped
+       * (`droppedByMerge`), and undo puts it back with the rest.
+       */
+      const holdsOne = mergedOneRelations(graph.schema, graph.getNode(gone)?.kind);
+      const heldOne = new Set(graph.outEdges(into).filter((edge) => holdsOne.has(edge.kind)).map((edge) => edge.kind));
       for (const edge of unlink(gone)) {
+        if (edge.from === gone && holdsOne.has(edge.kind)) {
+          if (heldOne.has(edge.kind)) continue;
+          heldOne.add(edge.kind);
+        }
         // Moved whole: a link's own id and data (reserved) go with it.
         const next = { ...edge, from: edge.from === gone ? into : edge.from, to: edge.to === gone ? into : edge.to };
         if (next.from !== next.to && !has.has(edgeId(next))) has.add(edgeId(next)), primitives.push({ op: "add-edge", edge: next });
