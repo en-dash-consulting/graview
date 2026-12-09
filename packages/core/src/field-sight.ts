@@ -34,7 +34,7 @@ import type { Operation } from "./ops/types.js";
 import { keptOf, withoutKeptFields } from "./ops/kept-fields.js";
 import { namesUnseen, whole, withhold, type SeatLens } from "./ops/withheld.js";
 import { actingAs, grantsTo, isSystem, ownsId, seatedIn } from "./permissions/policy.js";
-import { admitsSeat, FIELD_SIGHT, heldAsOwner, mineBy, partialSight, recordsOf, type FieldsKept, type Records } from "./permissions/sight.js";
+import { admitsSeat, FIELD_SIGHT, heldAsOwner, meetsHeld, partialSight, recordsOf, type FieldsKept, type Records } from "./permissions/sight.js";
 import type { Policy, Principal, Sight } from "./permissions/types.js";
 import { labelOf } from "./schema/define-node.js";
 import type { AnySchema } from "./schema/schema.js";
@@ -70,10 +70,8 @@ function showing(policy: Policy, principal: Principal, node: Node, graph: Joined
   const bound = heldAsOwner(policy, principal, node.kind);
   return (sight) => {
     if (!sight.kinds.includes(node.kind) || !grantsTo(sight, acting) || !admitsSeat(sight, principal) || (bound && sight.owner !== "bound")) return false;
-    // What the record holds (`where`): a field's value, read where the record is read whole.
-    if (sight.where && !sight.where.is.includes((node as Record<string, unknown>)[sight.where.field])) return false;
-    if (sight.unless && sight.unless.is.includes((node as Record<string, unknown>)[sight.unless.field])) return false;
-    if (sight.mine !== undefined && !mineBy(principal, (node as Record<string, unknown>)[sight.mine])) return false;
+    // What the record holds (`where`, `unless`, `follows`, `mine`), as `sees` reads it.
+    if (!meetsHeld(policy, acting, sight, node, graph, records)) return false;
     if (!sight.own && !sight.via) return true;
     if (me === undefined) return false;
     return sight.via

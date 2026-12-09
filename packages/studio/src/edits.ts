@@ -565,6 +565,10 @@ export function documentEdits(document: GraviewDocument, before: Reading, after:
     ...fieldsOf(sight, "fields"),
     ...fieldsOf(sight, "hide"),
     ...(sight["bindsOwner"] === true ? { owner: "bound" } : {}),
+    ...(str(sight, "whereField") && Array.isArray(sight["whereIs"]) ? { where: { field: str(sight, "whereField"), is: sight["whereIs"] } } : {}),
+    ...(str(sight, "unlessField") && Array.isArray(sight["unlessIs"]) ? { unless: { field: str(sight, "unlessField"), is: sight["unlessIs"] } } : {}),
+    ...(str(sight, "follows") ? { follows: str(sight, "follows") } : {}),
+    ...(str(sight, "mine") ? { mine: str(sight, "mine") } : {}),
   });
   const policyOf = (read: Read) => ({
     grants: read.ofKind("grant").map((g) => grantOf(read, g)).filter((grant) => grant.mutations === "*" || grant.mutations.length > 0 || "propose" in grant),

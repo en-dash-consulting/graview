@@ -2,6 +2,14 @@
   "about": "The release records of graview.dev: one per version in packages/core/CHANGELOG.md, newest first, written with the Version packages pull request. A version npm never got says which version carried it (shippedIn) and is said inside that version's section. The date is the day npm published it (UTC). tests/the-releases-page-says-what-each-version-brought.test.ts fails while a version in the changelog has no record here.",
   "releases": [
     {
+      "version": "0.2.37",
+      "date": "2026-12-09",
+      "headline": "Sights say more and warn sooner: a record can stay private to its writer until a form is submitted, and a change that adds sights says what it keeps before it applies.",
+      "summary": "- **A sight that follows what a record holds**: a declared sight takes `where`, `unless`, `follows` and `mine`, so an exit interview's answers stay with the leaver until one Submit press on the interview. `graview check` and `add-sight` refuse a field, relation or value the sight's kinds don't have, with the edit that fixes it, and the studio keeps all four.\n- **A change to who sees what says what it keeps**: before it applies, a change names the kinds nobody will see, the kinds whose owner still sees every record, and the kept views that act from their own code and will need a press. `graview view check` flags such a view too.\n- **Smaller fixes**: `set-lens-roles` without a title says what to send instead of a schema error, and the owner already entered among the people is used rather than made a second time.\n- Security and reliability fixes.",
+      "compatibility": "Breaks for a host: a runtime sight's `follows` and `mine` now read the relation of that name where the kind declares one, and a record that `follows` links to nothing is not shown. Otherwise additive: `EditOutcome.notices`, `ComposedAppChange.notices`, `ChangeNotice`, `actsFromCode` and `everyKindSeenWhole` are new, a change's `said` may carry a sentence per notice, and the finding codes gain `sight-follows-no-relation` and `sight-mine-misses-people`. A hosted page carries 5.8 KB more up front. Ops, stored formats (a document's sight only gains keys) and the wire are unchanged.",
+      "published": true
+    },
+    {
       "version": "0.2.36",
       "date": "2026-12-09",
       "headline": "Linked records hold up further out: a walk on from another app's record is checked everywhere it can be written, and the Software Factory reopens a shipped feature when a new request folds in.",
