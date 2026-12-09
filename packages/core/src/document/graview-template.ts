@@ -7,7 +7,8 @@ import type { CompiledDocument } from "./compile.js";
 import { analyzeExpr } from "./expr/analyze.js";
 import { evaluateExpr, ExprEvalError, type Value } from "./expr/evaluate.js";
 import { ExprSyntaxError, parseExpr } from "./expr/parse.js";
-import { error, type Finding } from "./findings.js";
+import { error, warning, type Finding } from "./findings.js";
+import { facesNotLentToFrames, frameFaceFix, frameFaceNotLentSentence } from "../css/fonts.js";
 import { parseTimeOfDay } from "../time-typed.js";
 import { farKindsRefused } from "../views/far-kinds.js";
 import type { GraviewDocument } from "./schema.js";
@@ -452,6 +453,19 @@ const EMPTY_GRAPH: GraphReader = {
   neighbors: () => [],
   has: () => false,
 };
+
+/**
+ * A FACE ITS FRAME VIEWS ARE NOT LENT (HQ f-view-served-font-weights-and-frames):
+ * one the document's brand lends by its family alone, a web font the page
+ * loads, never reaches a frame. Said, and never refused: the template
+ * installs, and its frames draw in a fallback face.
+ */
+export function templateFrameFaceFindings(template: GraviewTemplate, compiled: CompiledDocument): Finding[] {
+  const frames = (template.frameViews ?? []).map((view) => view.title ?? view.name);
+  const fonts = compiled.app.brand?.views?.fonts;
+  if (frames.length === 0 || !fonts) return [];
+  return facesNotLentToFrames(fonts).map((family) => warning("frame-face-not-lent", `document.brand.views.fonts.${fonts.findIndex((font) => font.family === family)}`, frameFaceNotLentSentence(family, frames), frameFaceFix(family)));
+}
 
 /** What a template's author got wrong, independent of anybody's answers. */
 export function checkTemplate(template: GraviewTemplate, compiled: CompiledDocument): Finding[] {

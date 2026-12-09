@@ -646,15 +646,15 @@ Source: https://graview.dev/docs/checks.html
 
 # What `graview check` says
 
-`graview check` reads a Graview app's declaration without a browser and reports what is wrong with it, in words. It can say 137 things, read here out of the checker's own source. An **error** should fail your build. A **warning** is a judgment call. A **note** is a question worth answering once.
+`graview check` reads a Graview app's declaration without a browser and reports what is wrong with it, in words. It can say 138 things, read here out of the checker's own source. An **error** should fail your build. A **warning** is a judgment call. A **note** is a question worth answering once.
 
 ## 91 errors
 
 `binding-act-taken`, `brand-accent-not-a-hue`, `brand-accent-unknown-kind`, `brand-currency`, `brand-emoji`, `brand-locale`, `brand-logo`, `brand-mark`, `brand-time-zone`, `creates-unknown-kind`, `edge-claim-unknown-kind`, `edge-target-undeclared`, `field-cites`, `field-role-ill-typed`, `field-role-missing-field`, `figure-undrawable`, `figure-unknown-kind`, `fixed-unknown-field`, `form-act-not-granted`, `form-act-on-a-record`, `form-field-unfillable`, `form-field-unknown`, `form-omits-required`, `form-unknown-act`, `form-visitor-may-more`, `form-without-sight`, `glance-unknown-field`, `grant-gives-binding`, `grant-own-end-without-link`, `grant-unknown-kind`, `grant-unknown-mutation`, `inherited-name`, `intelligence-decision-cannot-call`, `intelligence-reach-unknown`, `intelligence-unknown-mutation`, `invariant-scope-undeclared`, `kit-contrast-below-aa`, `lens-binding-empty`, `lens-binding-empty-path`, `lens-binding-fieldless-owner`, `lens-binding-missing-field`, `lens-binding-not-a-field`, `lens-binding-path-misses`, `lens-binding-undeclared-edge`, `lens-binding-undeclared-kind`, `lens-option`, `lens-role-unbound`, `lifecycle-missing-field`, `lifecycle-never-retires`, `migration-gap`, `migration-not-single-step`, `migration-without-version`, `module-unknown-invariant`, `module-unknown-kind`, `module-unknown-mutation`, `module-unknown-requirement`, `mutation-subject-arg-missing`, `mutation-subject-undeclared`, `mutation-unreachable-by-any-role`, `mutation-untitled`, `node-ref-undeclared`, `page-too-large`, `pages-kind-unknown`, `pages-list-arrangement`, `pages-list-export-not-a-boolean`, `people-ambiguous`, `people-unsaid`, `plot-overlap`, `plural-slug-collision`, `proto-name`, `publishing-act-taken`, `publishing-nobody-working`, `publishing-publisher-not-working`, `publishing-unknown-role`, `repair-unknown-mutation`, `repair-wrong-kind`, `setting-name-taken`, `setting-name-unusable`, `setting-not-a-length`, `setting-not-honorable`, `setting-starts-nowhere`, `setting-without-a-choice`, `sight-hides-a-required-field`, `sight-names-an-unknown-field`, `sight-unknown-kind`, `sight-via-misses-people`, `sight-via-unknown-edge`, `theme-contrast-below-aa`, `touched-field-taken`, `view-for-undeclared-kind`, `writes-unknown-field`
 
-## 34 warnings
+## 35 warnings
 
-`act-reads-hidden-kind`, `act-without-far-end-reading`, `brand-unnamed`, `describe-template-in-code`, `edge-without-inverse`, `face-reads-content-beside-the-graph`, `field-without-writer`, `fixed-but-written`, `form-visitor-sees`, `grant-names-ungranted-act`, `intelligence-decision-prose-door`, `intelligence-key-without-storage`, `intelligence-local-without-bridge`, `intelligence-reach-on-graph`, `kind-without-view`, `kit-color-unreadable`, `lens-column-written-unsaid`, `lens-title-repeated`, `module-edge-leak`, `mutation-title-ambiguous`, `mutation-title-is-an-identifier`, `mutation-undescribed`, `order-role-unknown`, `pages-filter-unknown`, `required-invariant-unregistered`, `role-may-do-nothing`, `rule-says-hidden-fact`, `sight-hides-a-labeled-field`, `sight-hides-required-ref`, `sight-skips-a-bound-owner`, `sight-unnamed-kind`, `theme-token-unreadable`, `tidying-votes-unreachable`, `typing-act-without-allowed-on`
+`act-reads-hidden-kind`, `act-without-far-end-reading`, `brand-unnamed`, `describe-template-in-code`, `edge-without-inverse`, `face-reads-content-beside-the-graph`, `field-without-writer`, `fixed-but-written`, `form-visitor-sees`, `frame-face-not-lent`, `grant-names-ungranted-act`, `intelligence-decision-prose-door`, `intelligence-key-without-storage`, `intelligence-local-without-bridge`, `intelligence-reach-on-graph`, `kind-without-view`, `kit-color-unreadable`, `lens-column-written-unsaid`, `lens-title-repeated`, `module-edge-leak`, `mutation-title-ambiguous`, `mutation-title-is-an-identifier`, `mutation-undescribed`, `order-role-unknown`, `pages-filter-unknown`, `required-invariant-unregistered`, `role-may-do-nothing`, `rule-says-hidden-fact`, `sight-hides-a-labeled-field`, `sight-hides-required-ref`, `sight-skips-a-bound-owner`, `sight-unnamed-kind`, `theme-token-unreadable`, `tidying-votes-unreachable`, `typing-act-without-allowed-on`
 
 ## 12 notes
 
@@ -662,7 +662,7 @@ Source: https://graview.dev/docs/checks.html
 
 ---
 
-Every one of the 137 things graview check can tell you, and how loudly.
+Every one of the 138 things graview check can tell you, and how loudly.
 
 The page: https://graview.dev/docs/checks.html · Every Graview docs page, for a model: https://graview.dev/llms.txt
 
@@ -2852,7 +2852,7 @@ New here? [Getting started](https://graview.dev/docs/getting-started.html) is th
 - [Packages (16)](https://graview.dev/docs/packages.html): What each ships and what each exports.
 - [Skills (34)](https://graview.dev/docs/skills.html): What your assistant reads before it writes.
 - [The CLI](https://graview.dev/docs/cli.html): create, check, types, docs, describe, lens, figure, serve, skills.
-- [What check says (137)](https://graview.dev/docs/checks.html): Every finding, and how loudly.
+- [What check says (138)](https://graview.dev/docs/checks.html): Every finding, and how loudly.
 - [Stability](https://graview.dev/docs/stability.html): What a version may change, and what a host can hold it to.
 - [Releases](https://graview.dev/docs/releases.html): What came in each version, and what to know before upgrading.
 - [The garden, grown](https://graview.dev/progression.html): Sixteen live chapters, from one kind to a product.
@@ -7264,7 +7264,7 @@ HTML's sectioning, headings, text, lists, tables, `details`/`summary`, `button`,
 
 Never drawn: `script`, `iframe`, `object`, `embed`, `link`, `meta`, `base`, `style`, `form`, `video` (place a `graview-video`, below), `canvas`, SVG `image`, `feImage`, `foreignObject` and SMIL; any `srcset` or `on*` attribute; `href` but a link out (`graview-view-links`); `src` on anything but `img`, and on `img` any address but the ones below. In CSS: `url()` except `url(#id)` on `fill`, `stroke`, `clip-path`, `marker` or `filter`; `@import`; `@font-face` but a `data:` one (below); `@property`; `image-set()`, `attr()` and other unlisted functions; `position: fixed`; `:host`. `position: sticky` sticks within the view; `all: unset` takes a button's chrome off. What the host leaves out it lists in `refused` (below).
 
-A view never speaks as the app's chrome. `nav`, `header`, `footer`, `aside` and `search` are drawn as `div`, and `output` as `span`, each with what it holds. They keep their selector. A `section` is named only by a heading it draws (`aria-labelledby`). `role` takes no landmark or notice's role (`navigation`, `status`, `alert`, …) but a named `region`.
+A view never speaks as the app's chrome. `nav`, `header`, `footer`, `aside` and `search` are drawn as `div` and `output` as `span`, keeping what they hold and their selector. A `section` is named only by a heading it draws (`aria-labelledby`). `role` takes no landmark or notice's role (`navigation`, `status`, `alert`, …) but a named `region`.
 
 A control of your own keeps its role and state, and every `aria-*`: `<span role="checkbox" aria-checked="true" tabindex="0">`, `switch`, `aria-pressed`, `aria-expanded` with `aria-controls` naming an id you drew, tabs, `slider`. Hear Space and Enter on `keydown`.
 
@@ -7274,7 +7274,7 @@ A control of your own keeps its role and state, and every `aria-*`: `<span role=
 
 Shared rules go in `brand.views.css` (`graview-brand`). **The theme wins**: its cascade layer is after the view's own sheets, so its rule wins at any specificity. A view's `!important` and a `style` attribute go past it; a rule on an ancestor is only inherited.
 
-**A web face** the brand lends: `views.fonts: [{ family: "Merriweather" }]` names one the host serves; `{ family: "Baloo 2", src: "/graview/assets/<sha256>.woff2" }` a file of 2 MB at most, or on an origin in `fonts.origins`. **The view's own face** is a `data:` font: `@font-face { font-family: "Shout"; src: url(data:font/woff2;base64,…) }`, 50 KB a face, 200 KB a view, decoded; never an address or `local()`. It draws in this view alone; under a lent face's name, the app's draws. A host may draw none (`ownFaces: false`) and says so: lend it instead. Refusals are said, with a code.
+**A web face** the brand lends: `views.fonts: [{ family: "Merriweather" }]` names one the host serves, in the `weight` and `style` given; `{ family: "Baloo 2", src: "/graview/assets/<sha256>.woff2" }` a file of 2 MB at most, or on an origin in `fonts.origins`, the only kind a frame view gets. **The view's own face** is a `data:` font: `@font-face { font-family: "Shout"; src: url(data:font/woff2;base64,…) }`, 50 KB a face, 200 KB a view, decoded; never an address or `local()`. It draws in this view alone; under a lent face's name, the app's draws. A host may draw none (`ownFaces: false`) and says so: lend it instead.
 
 ### Its box, and the gutter
 
@@ -7286,7 +7286,7 @@ An `img`'s `src` is drawn only when it is one of these; any other address is ref
 
 - **A `data:` image** the view holds: PNG, GIF, JPEG, WebP, AVIF, BMP or SVG, at most 512,000 characters as its URL.
 - **The app's logo**: `<img src="${props.theme.logo}">`, which the host made from the brand's mark; absent when it has none.
-- **An image the app holds**, by the content address it was stored at: `/graview/assets/<sha256>.<ext>` (what Graview Cloud's `add_image` answers), alone or under the app's base or the page's own address. It is drawn only where the host says where those live (`asset` on the view's definition, and on a headless run), and refused elsewhere.
+- **An image the app holds**, by the content address it was stored at: `/graview/assets/<sha256>.<ext>` (what Graview Cloud's `add_image` answers), alone or under the app's base or the page's own address. It is drawn only where the host says where those live (`asset` on the view's definition, and on a headless run).
 - **An `https:` image on an origin the host lists** — `images: { origins: ["https://upload.wikimedia.org"] }` on the view's definition (and on a headless run), asked for with no referrer. Unlisted, a URL on a record is refused.
 - **A picture on a record.** Say `pictures: true` in the manifest, or `{ width: 400 }`, the widest it draws one. Each picture is then `{ name, type, bytes, width, height, aspect, cutout, focus, caption, src, thumb, left }`, never the host's path. Size a tile by `aspect`; draw a `cutout` (transparent, or on a plain ground) whole (`object-fit: contain`) and crop the rest (`cover`) at `object-position: ${x*100}% ${y*100}%` of `focus`. `src` is fetched as the reader, made smaller to `width`; absent until later. `left` says why one never will. An SVG has no `src`; a document keeps its `href`, plus `src` where its host made a `preview`. They share 12 MB: choose kinds, `records: { subject: true }` or `{ ids }`, and `most: 12`. `thumb: 240` (< `width`) adds a smaller `thumb`: draw `thumb || src`; `{ width: 240, aspect: 1 }` crops it around `focus`.
 
@@ -9480,7 +9480,7 @@ Source: https://graview.dev/docs/site.html
 
 # This site is a Graview app
 
-graview.dev is a Graview app: one declaration, [`apps/site/app.json`](https://github.com/en-dash-consulting/graview/blob/main/apps/site/app.json), and 573 records written out of the repository by `node scripts/site-docs.mjs`. Every page the site serves is one of those records, rendered as static HTML by `renderPlace` from `@graview/pages/static` in the site's own design, so a search engine and a model read plain pages, and none of them can say what the records do not.
+graview.dev is a Graview app: one declaration, [`apps/site/app.json`](https://github.com/en-dash-consulting/graview/blob/main/apps/site/app.json), and 574 records written out of the repository by `node scripts/site-docs.mjs`. Every page the site serves is one of those records, rendered as static HTML by `renderPlace` from `@graview/pages/static` in the site's own design, so a search engine and a model read plain pages, and none of them can say what the records do not.
 
 ## The site, running
 
@@ -9498,7 +9498,7 @@ This is that declaration, compiled in your browser by the same compiler `graview
 | `package` | An npm package Graview ships, read off its package.json, its README.md and its barrel. | 16 |
 | `entry` | One subpath a package exports, as a product imports it. | 139 |
 | `skill` | An authoring skill an assistant reads before it changes a Graview app, read off its SKILL.md. | 34 |
-| `check` | A thing graview check can say, read out of the checker's source. | 137 |
+| `check` | A thing graview check can say, read out of the checker's source. | 138 |
 | `command` | A graview subcommand, read off the help the CLI prints. | 15 |
 | `concept` | One of the ideas a Graview declaration is made of: not in the repository, the reason it is shaped the way it is. | 9 |
 | `recipe` | The prompt on the front page with a different task, and the declaration and seed an agent made of it, under docs/site/recipes/. | 4 |

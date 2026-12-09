@@ -1,0 +1,10 @@
+---
+"@graview/core": patch
+"@graview/embed": patch
+"@graview/guest": patch
+"@graview/skills": patch
+---
+
+A face the brand lends its views by family alone is fetched in the weights and styles it names, and `graview check` warns a frame view that it will not get that face. The web-font link (`fontsLink`) used to ask for 400–700 upright for every family, whatever `brand.views.fonts` said, so a view drawn in a face's 300 or its italic got one the browser made up. Now each family is asked for what it is lent in: `"normal"` 400, `"bold"` 700, a number as given, a variable face's range (`"300 700"`) as its ends and each hundred between, and `style: "italic"` as italic. Each weight is asked for alone, because the web-font service leaves out a weight a family lacks and keeps the rest, but drops the whole family when a range is wider than the family's. A brand's own stacks, and a lent face that names no weight, are still asked for 400–700. A frame view is another document and is handed only a face that has its file (`src`), so its host says `face-not-lent` at runtime for a face lent by family alone. `graview check` now says this first, as the warning `frame-face-not-lent` with the fix. It names the frame views a host passes (`HostView.frame`), a frame a pictures module registers (`guestView` with a `url` marks its component `frame`), and a template's `frameViews`. A template's warning is reported and does not stop it installing. `graview view check <page.html> --app … --manifest …` checks a frame view's manifest with `checkFrameView`, warns of each such face, and does not run the page. A hosted page carries about 0.9 KB more up front (883 / 260 B minified and gzipped, measured against main).
+
+Compatibility: the declaration and check finding codes add the warning `frame-face-not-lent`, which fails no check. Otherwise additive: `HostView.frame` is optional, and `facesNotLentToFrames`, `frameFaceNotLentSentence` and `frameFaceFix` are new on `@graview/core/css`. A host that lends a face by family alone with a `weight` or `style` now gets the link asking for those, where before it asked for 400–700 upright.
