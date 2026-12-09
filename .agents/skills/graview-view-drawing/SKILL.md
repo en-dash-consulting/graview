@@ -36,9 +36,8 @@ unlisted functions; `position: fixed`; `:host`. `position: sticky` sticks
 within the view; `all: unset` takes a button's chrome off. What the host leaves out it lists in `refused` (below).
 
 A view never speaks as the app's chrome. `nav`, `header`, `footer`, `aside`
-and `search` are drawn as `div`, and `output` as `span`, each with what it
-holds. They keep their
-selector. A `section` is named only by a heading it draws (`aria-labelledby`). `role` takes
+and `search` are drawn as `div` and `output` as `span`, keeping what they
+hold and their selector. A `section` is named only by a heading it draws (`aria-labelledby`). `role` takes
 no landmark or notice's role (`navigation`, `status`, `alert`, …) but a
 named `region`.
 
@@ -64,13 +63,13 @@ specificity. A view's `!important` and a `style` attribute go past it; a rule
 on an ancestor is only inherited.
 
 **A web face** the brand lends: `views.fonts: [{ family: "Merriweather" }]`
-names one the host serves; `{ family: "Baloo 2", src:
+names one the host serves, in the `weight` and `style` given; `{ family: "Baloo 2", src:
 "/graview/assets/<sha256>.woff2" }` a file of 2 MB at most, or on an origin
-in `fonts.origins`. **The view's own face** is a `data:` font: `@font-face { font-family: "Shout"; src:
+in `fonts.origins`, the only kind a frame view gets. **The view's own face** is a `data:` font: `@font-face { font-family: "Shout"; src:
 url(data:font/woff2;base64,…) }`, 50 KB a face, 200 KB a view, decoded;
 never an address or `local()`. It draws in this view alone; under a lent
 face's name, the app's draws. A host may draw none (`ownFaces: false`) and
-says so: lend it instead. Refusals are said, with a code.
+says so: lend it instead.
 
 ## Its box, and the gutter
 
@@ -93,7 +92,7 @@ is refused, and said once in its console and to the host:
   `/graview/assets/<sha256>.<ext>` (what Graview Cloud's `add_image`
   answers), alone or under the app's base or the page's own address. It
   is drawn only where the host says where those live (`asset` on the view's definition, and on a
-  headless run), and refused elsewhere.
+  headless run).
 - **An `https:` image on an origin the host lists** — `images: { origins:
   ["https://upload.wikimedia.org"] }` on the view's definition (and on a
   headless run), asked for with no referrer.

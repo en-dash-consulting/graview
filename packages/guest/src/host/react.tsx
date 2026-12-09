@@ -288,6 +288,8 @@ export function guestView(options: GuestViewOptions): ViewComponent<AnySchema> {
   (GuestView as { flows?: boolean }).flows = options.flows !== false;
   /* Edge to edge, its own heading, no add forms under its place: by the marks a script view's manifest sets (HQ feature:f-frame-view-bleed-and-own-heading). */
   markViewPlace(GuestView, options);
+  /* A frame: `graview check` warns it of a face it will not be lent, one the brand names by its family alone (`checkFrameFaces`). */
+  if (options.url) (GuestView as { frame?: boolean }).frame = true;
   /* The host's half of a frame, fetched ahead; its document is loaded only where it is drawn. */
   if (options.url) markAhead(GuestView, () => void frameChunk().catch(() => undefined));
   return GuestView;

@@ -3,7 +3,8 @@ import { resolve } from "node:path";
 import { Store, type AnySchema, type Principal } from "@graview/core";
 import { loadApp } from "@graview/core/cli";
 import { readSnapshot } from "@graview/core/snapshot";
-import type { WorkerViewManifest } from "./host/manifest.js";
+import type { FrameViewManifest, WorkerViewManifest } from "./host/manifest.js";
+import { frameViewCheck } from "./frame-check.js";
 import { HEADLESS_THEME, runWorkerViewHeadless } from "./headless/index.js";
 import { nodeIsolate } from "./headless/node.js";
 import { plainNode } from "./host/session.js";
@@ -63,6 +64,10 @@ export const VIEW_USAGE = `  graview view check <view.js> --app <app> --manifest
       the controls it adds or changes: a control that fails the same way in
       the kept version (its source, and its manifest where it differs) is
       said as KEPT, among the problems, and fails nothing
+  graview view check <page.html> --app <app> --manifest <manifest.json> [--json]
+      a frame view's page is not run: its manifest is judged as a host
+      judges it, and each face the app lends its views by family alone is
+      warned of, since a frame is handed only a face's file
 `;
 
 function flag(argv: readonly string[], name: string): string | undefined {
@@ -103,6 +108,13 @@ export async function view(argv: readonly string[]): Promise<number> {
   /* A press to check (0.1.45): what the selector matches, with the words the person typed by field name. */
   const pressAt = flag(argv, "--press");
   const typed = Object.fromEntries(argv.flatMap((one, at) => (one === "--type" && argv[at + 1]?.includes("=") ? [[argv[at + 1]!.slice(0, argv[at + 1]!.indexOf("=")), argv[at + 1]!.slice(argv[at + 1]!.indexOf("=") + 1)]] : [])));
+  /* A frame view's page (HQ f-view-served-font-weights-and-frames): not run here, its manifest judged and the faces it will not be lent said. */
+  if (/\.html?$/i.test(file)) {
+    const said = frameViewCheck(readJson(manifestAt) as FrameViewManifest, store, app.brand?.views?.fonts);
+    if (argv.includes("--json")) process.stdout.write(`${JSON.stringify(said, null, 2)}\n`);
+    else process.stdout.write(`${file} is a frame view's page: its manifest is judged, and it is not run here.\n${said.problems.map((one) => `  ERROR ${one}\n`).join("")}${said.warnings.map((one) => `  warn  ${one.message}\n        fix: ${one.fix}\n`).join("")}`);
+    return said.problems.length === 0 ? 0 : 1;
+  }
   const manifest = readJson(manifestAt) as WorkerViewManifest;
   /* The app's shared view script (HQ feature:f-views-share-derived-logic): run first, as the page runs it. */
   const sharedAt = flag(argv, "--shared");
@@ -224,3 +236,4 @@ export function auditText(audit: ViewAudit): string {
   }
   return `${lines.join("\n")}\n`;
 }
+

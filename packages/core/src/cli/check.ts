@@ -50,6 +50,7 @@ import {
   checkShippedLenses,
   checkArrangement,
   checkViewSpecs,
+  checkFrameFaces,
   checkComputed,
   checkHiddenReads,
   checkTypingAsks,
@@ -158,6 +159,7 @@ export function checkApp<S extends AnySchema>(given: GraviewApp<S>, options: Che
   checkArrangement(ctx);
   checkPagesArrangement(ctx);
   checkViewSpecs(ctx);
+  checkFrameFaces(ctx);
   checkCodeDescribes(ctx);
   checkComputed(ctx);
   checkHiddenReads(ctx);

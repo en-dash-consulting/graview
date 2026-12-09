@@ -195,6 +195,8 @@ export interface HostView {
   readonly source?: string;
   /** The roles it is drawn for, `"visitor"` among them (`ViewMeta.roles`); everybody where unsaid. */
   readonly roles?: readonly string[];
+  /** A page in a sandboxed frame (`registerFrameView`), not a worker view: it is handed only the faces the app lends with their file. */
+  readonly frame?: boolean;
 }
 
 /** How the arrangement names a host's view: `view:<its manifest name>`. */

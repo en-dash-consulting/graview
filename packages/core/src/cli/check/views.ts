@@ -1,3 +1,4 @@
+import { facesNotLentToFrames, frameFaceFix, frameFaceNotLentSentence } from "../../css/frame-faces.js";
 import { documentOf } from "../../document/to-document.js";
 import { viewBraces, viewKeys } from "../../document/views.js";
 import { validateViewSpecs } from "../../document/view-specs.js";
@@ -34,6 +35,45 @@ export function checkViewSpecs<S extends AnySchema>(ctx: CheckContext<S>): void 
       where: finding.path,
       message: finding.message,
       fix: finding.fix ?? "Name a field, relation or tone the declaration has, or take the block out.",
+    });
+  }
+}
+
+/** Whether a registered view is a frame: `guestView` with a url marks its component (`frame`). */
+const isFrame = (view: unknown) => (typeof view === "function" || (typeof view === "object" && view !== null)) && (view as { frame?: unknown }).frame === true;
+
+/**
+ * A FRAME VIEW IS NOT LENT A FACE NAMED BY ITS FAMILY ALONE (HQ
+ * f-view-served-font-weights-and-frames). Its host says so at runtime
+ * (`face-not-lent`); the checker says it first, once a face, naming the
+ * frame views — the host's (`CheckOptions.views`, `frame`) and those a
+ * pictures module registers (`registerFrameView`) — with the fix.
+ */
+export function checkFrameFaces<S extends AnySchema>(ctx: CheckContext<S>): void {
+  const { app, add } = ctx;
+  const families = facesNotLentToFrames(app.brand?.views?.fonts);
+  if (families.length === 0) return;
+  const frames: string[] = [];
+  const named = (name: string | undefined, fallback: string) => {
+    const said = name ?? fallback;
+    if (!frames.includes(said)) frames.push(said);
+  };
+  for (const view of ctx.views ?? []) if (view.frame === true) named(view.title ?? view.name, view.name);
+  for (const one of app.views?.all() ?? []) if (isFrame(one.view)) named(one.title ?? one.name, one.kind);
+  // Every home given, a role's among them, unless a later one every seat it is for also sees takes its place: the last a seat may see is the one it draws.
+  const homes = app.views?.homes?.() ?? [];
+  homes.forEach((home, at) => {
+    const shadowed = homes.slice(at + 1).some((later) => !later.roles || (home.roles !== undefined && home.roles.every((role) => later.roles!.includes(role))));
+    if (isFrame(home.view) && !shadowed) named(home.name, "home");
+  });
+  if (frames.length === 0) return;
+  for (const { family, index } of families) {
+    add({
+      severity: "warning",
+      code: "frame-face-not-lent",
+      where: `brand.views.fonts.${index}`,
+      message: frameFaceNotLentSentence(family, frames),
+      fix: `${frameFaceFix(family)}.`,
     });
   }
 }
