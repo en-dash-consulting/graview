@@ -1,5 +1,5 @@
 import type { ViewProblemSaid } from "./problems.js";
-import type { AnySchema, KindOfSchema, LinkedReader, PagesArrangement, Principal, SignIn, Store } from "@graview/core";
+import type { AnySchema, KindOfSchema, LinkedReader, LinkedViewer, PagesArrangement, Principal, SignIn, Store } from "@graview/core";
 import { DefaultDrawnElsewhere, HomeFallsBack, isDefaultView, markAhead, markPreviews, markViewPlace, markReplacesPage, PageOfItsOwn, useGoTo, useGraviewIfAny, useKeptDrawings, useHostAssets, useHostFiles, useHostReel, useHostViewerState, usePlayback, ViewContentHeight, type GoTo, type KeptDrawing, type ReactViewRegistry, type ViewComponent, type ViewProps } from "@graview/react/provider";
 import { setViewPlace } from "@graview/react/drawing";
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type ContextType, type ReactNode } from "react";
@@ -138,7 +138,7 @@ interface Reads {
 }
 
 /** Whether two seats are one: who, with which roles, for whom. */
-const sameSeat = (a: Principal | undefined, b: Principal): boolean =>
+const sameSeat = (a: LinkedViewer | undefined, b: Principal): boolean =>
   a !== undefined && a.kind === b.kind && a.id === b.id && (a.roles ?? []).join("\u0000") === (b.roles ?? []).join("\u0000") && JSON.stringify(a.onBehalfOf ?? null) === JSON.stringify(b.onBehalfOf ?? null);
 
 /** A worker view off its page, kept to be gone back to (Graview HQ f-custom-pages-do-not-flash). */
@@ -204,7 +204,8 @@ function WorkerViewMount({ definition: given, store, principal, input, goTo, pla
   const graviewHere = useGraviewIfAny<AnySchema>();
   const signIn = graviewHere?.signIn;
   /* The page's reader of other apps' records, as this seat: only where the view is drawn for the seat the provider reads as. */
-  const linked = graviewHere?.linkedReads && sameSeat(graviewHere.principal, principal) ? graviewHere.linkedReads.read : undefined;
+  // Compared with whom the reader was made for, never the provider's seat now: the reader follows a change of seat a render late.
+  const linked = graviewHere?.linkedReads && sameSeat(graviewHere.linkedReads.viewer, principal) ? graviewHere.linkedReads.read : undefined;
   const latest = useRef<Reads>({ input, goTo, places, arrangement, onFailure, brand: served, reel, hostFiles, hostAssets, viewerState, told, signIn, linked });
   latest.current = { input, goTo, places, arrangement, onFailure, brand: served, reel, hostFiles, hostAssets, viewerState, told, signIn, linked };
   /*

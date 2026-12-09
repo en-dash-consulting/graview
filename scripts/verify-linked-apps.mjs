@@ -16,8 +16,9 @@
  *   there (`in(person, 'owner')`);
  *   the worker view reads the relation in its manifest and is handed the
  *   far record, and names it (`graview.linked(node, "person")`);
- *   the preview's door answers only the seat the page sits in: any other
- *   seat is told the far app is not open to it, and nothing of the record;
+ *   the preview's door answers only the seat the page sits in, and only of
+ *   an app this one links: any other seat is told the far app is not open
+ *   to it, and nothing of the record;
  *   the hub answers a linked question only with its key.
  *
  *   node scripts/verify-linked-apps.mjs [--engine=chromium|webkit|firefox] [--quick]
@@ -195,10 +196,14 @@ try {
     const principal = document.principal;
     const asThePage = await ask({ "x-graview-seat": principal.id, ...(principal.roles?.length ? { "x-graview-roles": principal.roles.join(",") } : {}) });
     const asSomeoneElse = await ask({ "x-graview-seat": "someone-else" });
+    // An app this one links nothing in is no way in, whoever asks.
+    const pageSeat = { "x-graview-seat": principal.id, ...(principal.roles?.length ? { "x-graview-roles": principal.roles.join(",") } : {}) };
+    const unlinked = await fetch(`${hrBase}/graview/linked`, { method: "POST", headers: { ...keyHeaders, "content-type": "application/json", ...pageSeat }, body: JSON.stringify({ ref: { address: "@nick/en-dash-hr", kind: "departure", id: "d1" } }) }).then((answered) => answered.json());
     report.checks.thePreviewReadsTheOtherAppOnlyAsTheSeatThePageSitsIn = {
       asThePage: asThePage.answer?.label ?? asThePage,
       asSomeoneElse: asSomeoneElse.answer,
-      ok: asThePage.answer?.label === "Nick Daniel" && asSomeoneElse.answer?.denied === true && !JSON.stringify(asSomeoneElse).includes("Nick"),
+      unlinked: unlinked.answer,
+      ok: asThePage.answer?.label === "Nick Daniel" && asSomeoneElse.answer?.denied === true && !JSON.stringify(asSomeoneElse).includes("Nick") && unlinked.answer === null,
     };
   }
 

@@ -96,7 +96,7 @@ export function validateComputed(kinds: ReadonlyMap<string, ComputedKind>, at: (
         continue;
       }
       exprs.set(name, expr);
-      const shape = analyzeExpr(expr, { linked: (n) => linked.has(n) });
+      const shape = analyzeExpr(expr, { linked: (n, bare) => (bare ? (spec.linked?.has(n) ?? false) : linked.has(n)) });
       for (const fn of shape.unknownFunctions) findings.push(error("unknown-function", path, `"${fn}" is not a function the rule language knows`, "see the rule language in the graview-invariant skill"));
       for (const n of shape.names) {
         // A fact of the whole graph has no record to read a name from, not even another fact's: it reads them with all() and fact().

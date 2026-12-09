@@ -423,6 +423,9 @@ export function linkedNamesOf(schema: AnySchema): ReadonlySet<string> {
   return new Set(schema.definitions.flatMap((definition) => [...linkedRelations(definition).keys()]));
 }
 
+/** A reader that has read nothing: what a view's values walk a link through when it was handed no reader for its own seat. */
+const NOT_READ: LinkedReader = () => ({ unread: true });
+
 /** The most records of other apps one view is handed. */
 const MOST_LINKED = 500;
 
@@ -702,7 +705,9 @@ export function workerViewProps<S extends AnySchema>(store: Store<S>, principal:
    * record or a field the viewer may not see adds nothing to one.
    */
   const computed = given.computed;
-  const plain = (one: unknown) => (computed ? { ...plainNode(store, one), ...computed(graph, one, given.linked) } : plainNode(store, one));
+  // Never another seat's: with no reader for this one, every link reads as not read — not as the graph's registered reader, which may be the page's seat.
+  const reader = given.linked ?? NOT_READ;
+  const plain = (one: unknown) => (computed ? { ...plainNode(store, one), ...computed(graph, one, reader) } : plainNode(store, one));
   /* The records of other apps they link, by a relation to another app it reads, as the viewer's reader says them (HQ feature:f-linked-records-in-views). */
   const far = linkedHanded(store.schema, [...own, ...listed.values()], new Set(manifest.reads?.edges ?? []), given.linked);
   edges.push(...far.edges);

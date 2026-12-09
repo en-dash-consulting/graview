@@ -1,4 +1,4 @@
-import { linkedReads, Store, type AnySchema, type GraviewApp, type LinkedViewer } from "@graview/core";
+import { linkedReads, readLinkedThrough, Store, type AnySchema, type GraviewApp, type LinkedViewer } from "@graview/core";
 import { compileDocument } from "@graview/core/check";
 import type { GraviewDocument } from "@graview/core/document";
 import { linkedRecordsOver } from "@graview/core/linked";
@@ -146,6 +146,16 @@ describe("a computed value a view is handed walks the link through the viewer's 
     const { hrStore, reader } = await readerFor(ADMIN);
     const props = workerViewProps(hrStore, asHuman(ADMIN), { manifest: departure, input: { node: { id: "d1" } }, linked: reader, computed: computedOn(hrStore.schema) });
     expect(props.node).toMatchObject({ who: "Nick Daniel", ranBy: "Ana Ruiz", owns: 1 });
+  });
+
+  it("never walks the link through another seat's reader: one handed none reads it as not read", async () => {
+    const { hrStore, reader } = await readerFor(ADMIN);
+    // The page's own seat's reader, registered on the graph, as the provider registers it.
+    readLinkedThrough(hrStore.graph, reader);
+    const props = workerViewProps(hrStore, asHuman(OUTSIDER), { manifest: departure, input: { node: { id: "d1" } }, computed: computedOn(hrStore.schema) });
+    expect(JSON.stringify(props)).not.toContain("Nick Daniel");
+    expect(props.node).not.toHaveProperty("who");
+    readLinkedThrough(hrStore.graph, undefined);
   });
 
   it("is what a view run headless draws from, with graview.linked reading the record", async () => {

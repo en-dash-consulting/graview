@@ -687,9 +687,10 @@ export async function preview(argv: readonly string[], { page, splash, splashPag
       /*
        * Records of other apps a relation links (HQ feature:f-linked-records-in-views),
        * read through the local hub as this machine's person: only for a page that
-       * sits as them. Seated as someone else (--as, --roles), the far app is not open to it.
+       * sits as them, and only on a run its key keeps to this machine's user. Seated as someone
+       * else (--as, --roles), or on a host whose seat headers anyone may send, the far app is not open to it.
        */
-      ...(as === undefined && roles === undefined ? { linked: async (question: LinkedQuestion) => {
+      ...(as === undefined && roles === undefined && trust.keyed ? { linked: async (question: LinkedQuestion) => {
         const answered = await askLocalHub("POST", HUB_LINKED_PATH, question);
         return answered?.status === 200 ? answered.body["answer"] : null;
       } } : {}),

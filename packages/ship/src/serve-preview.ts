@@ -1,7 +1,7 @@
 import { seatFromHeaders, type UniverseAnswerer } from "./handler.js";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { extname, join, normalize, resolve, sep } from "node:path";
-import { createMemoryAdapter, memoryViews, placeSlug, type AnySchema, type GraviewApp, type LensTidyEdit, type PersistenceAdapter, type Principal, type RemovedView, type Store } from "@graview/core";
+import { createMemoryAdapter, linkedRelations, memoryViews, placeSlug, type AnySchema, type GraviewApp, type LensTidyEdit, type PersistenceAdapter, type Principal, type RemovedView, type Store } from "@graview/core";
 import { editDocument } from "@graview/core/document";
 import { formVisitor } from "@graview/core/forms";
 import { randomUUID } from "node:crypto";
@@ -319,6 +319,8 @@ export async function servePreview(options: PreviewOptions): Promise<Preview> {
     return new Response(JSON.stringify({ ...rest, principal: visitor, form: name, ...(state === undefined ? {} : { state }) }), { headers: { "content-type": "application/json", "cache-control": "no-store" } });
   };
 
+  /** The apps this app's relations to another app's kinds go to. */
+  const linkedAddresses = new Set(app.schema.definitions.flatMap((definition) => [...linkedRelations(definition).values()].map((relation) => relation.address)));
   /** A record of another app, for the page: read for the seat the page sits in, and only when that is the seat `linked` reads as. */
   const linkedAnswered = async (request: Request): Promise<Response> => {
     const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
@@ -331,6 +333,9 @@ export async function servePreview(options: PreviewOptions): Promise<Preview> {
     }
     const question = linkedQuestionOf(body);
     if ("refused" in question) return json(400, question);
+    // Only the apps this app's relations go to: the door is no way into every app the hub holds.
+    const address = question.ref?.address ?? question.walk?.from.address ?? question.search?.address;
+    if (address === undefined || !linkedAddresses.has(address)) return json(200, { answer: question.search ? [] : null });
     const asking = seatFromHeaders(request);
     const same = asking.kind === principal.kind && asking.id === principal.id && (asking.roles ?? []).join(",") === (principal.roles ?? []).join(",") && !asking.onBehalfOf;
     if (!options.linked || !same) return json(200, { answer: { denied: true } });

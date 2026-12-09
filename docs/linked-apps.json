@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-09T06:54:38.132Z",
+  "at": "2026-12-09T07:03:18.053Z",
   "engine": "chromium",
   "checks": {
     "theDeparturesPageNamesThePersonReadFromTheOtherApp": {
@@ -20,6 +20,7 @@
       "asSomeoneElse": {
         "denied": true
       },
+      "unlinked": null,
       "ok": true
     },
     "theHubAnswersALinkedQuestionOnlyWithItsKey": {
@@ -43,7 +44,7 @@
     "servers": [],
     "beforeFirstBrowser": 1744,
     "browsers": 1,
-    "browserLaunch": 305,
+    "browserLaunch": 243,
     "fixedWaits": 0,
     "fixedWaitCount": 0,
     "fixedWaitSites": [],

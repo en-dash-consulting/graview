@@ -123,6 +123,16 @@ async function readingAs(viewer: LinkedViewer) {
 
 const labels = (value: unknown) => (value as { label: string }[]).map((one) => one.label);
 
+describe("the checker leaves a walk from a link to the far app", () => {
+  it("and still judges a walk from a relation of this app, though another kind links another app by the same name", () => {
+    const doc = hr() as unknown as { kinds: Record<string, unknown> };
+    const local = { ...doc, kinds: { ...doc.kinds, team: { fields: { name: { type: "string" } }, edges: { person: { to: ["departure"] } }, computed: { strays: "count(in(person, 'typo'))" } } } };
+    const findings = compileDocument(local).findings.filter((f) => f.severity === "error");
+    expect(findings.map((f) => [f.code, f.path])).toEqual([["computed-edge", "kinds.team.computed.strays"]]);
+    expect(compileDocument(hr()).findings.filter((f) => f.severity === "error")).toEqual([]);
+  });
+});
+
 describe("a computed value walks a linked record as the viewer", () => {
   it("reads the far record's field through the link (person.name)", async () => {
     const { values } = await readingAs(ADMIN);
@@ -160,6 +170,7 @@ describe("a computed value walks a linked record as the viewer", () => {
     let asked = 0;
     const counting = { ...apps.host, walk: (...args: Parameters<NonNullable<typeof apps.host.walk>>) => (asked++, apps.host.walk!(...args)) };
     const reads = linkedReads(counting, ADMIN);
+    expect(reads.viewer).toBe(ADMIN);
     const walk = { from: { address: "@nick/en-dash-org", kind: "person", id: "person-nick" }, direction: "in" as const, relation: "owner" };
     expect(reads.read.walk!(walk)).toEqual({ unread: true });
     expect(reads.read.walk!(walk)).toEqual({ unread: true });

@@ -11,6 +11,8 @@ const walkKeyOf = (walk: LinkedWalk, viewer: LinkedViewer) => `${keyOf(walk.from
 
 /** A page's reading of far records, as one viewer: at once, from the answers in. */
 export interface LinkedReads {
+  /** Who it reads as: every answer it holds is this viewer's, and only theirs. */
+  readonly viewer: LinkedViewer;
   /** What the rule language reads through: an answer in, or unread — and asked for, once. */
   readonly read: LinkedReader;
   /** The host's answer for one record, asked once; a throw is null. */
@@ -97,6 +99,7 @@ export function linkedReads(host: LinkedRecords, viewer: LinkedViewer, answered:
   };
   const reader: LinkedReader = Object.assign(read, host.walk ? { walk } : {});
   return {
+    viewer,
     read: reader,
     askWalk,
     ask,

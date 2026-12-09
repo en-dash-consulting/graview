@@ -22,7 +22,8 @@ export interface ExprShape {
 
 /** What an analysis is told of the declaration: which names are relations to another app. */
 export interface AnalyzeOptions {
-  readonly linked?: (name: string) => boolean;
+  /** Whether a name is a relation to another app: read bare, of the record judged; after a dot, of any kind. */
+  readonly linked?: (name: string, bare: boolean) => boolean;
 }
 
 /**
@@ -47,8 +48,9 @@ export function analyzeExpr(expr: Expr, options: AnalyzeOptions = {}): ExprShape
     if (!options.linked || !e) return false;
     switch (e.t) {
       case "ident":
+        return options.linked(e.name, true);
       case "member":
-        return options.linked(e.name);
+        return options.linked(e.name, false);
       case "where":
         return far(e.set);
       case "binary":
