@@ -210,7 +210,7 @@ if (window.WebGLRenderingContext) document.documentElement.classList.add("gl");
      "name": "What is Graview Cloud?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "Graview Cloud is the hosted product built on Graview, from En Dash, for people who would rather not run an app themselves, in private alpha and invite-only at graview.cloud. You keep working in the AI you already use: say what you are organizing in Claude or ChatGPT, or start from a template, and it becomes a shared, live app at its own address for the people you invite. An app and its whole history export as one file that opens in the framework on your own machine."
+      "text": "Graview Cloud is the hosted product built on Graview, from En Dash, for people who would rather not run an app themselves, in private alpha and invite-only at graview.cloud. You keep working in the AI you already use: say what you are organizing in Claude or ChatGPT, or start from a template, and it becomes a shared, live app at its own address for the people you invite. In Claude, add the Graview Cloud connector from the connector directory; graview.cloud/connect covers other clients. An app and its whole history export as one file that opens in the framework on your own machine."
      }
     }
    ]
@@ -1622,7 +1622,7 @@ html:not(.gl) .cap h2 { font-size: clamp(28px, 4.4vw, 46px); }
       </div>
       <div class="qa">
         <h3>What is Graview Cloud?</h3>
-        <p>Graview Cloud is the hosted product built on Graview, from En Dash, for people who would rather not run an app themselves, in private alpha and invite-only at <a class="inl" href="https://graview.cloud">graview.cloud</a>. You keep working in the AI you already use: say what you are organizing in Claude or ChatGPT, or start from a template, and it becomes a shared, live app at its own address for the people you invite. An app and its whole history export as one file that opens in the framework on your own machine.</p>
+        <p>Graview Cloud is the hosted product built on Graview, from En Dash, for people who would rather not run an app themselves, in private alpha and invite-only at <a class="inl" href="https://graview.cloud">graview.cloud</a>. You keep working in the AI you already use: say what you are organizing in Claude or ChatGPT, or start from a template, and it becomes a shared, live app at its own address for the people you invite. In Claude, add the <a class="inl" href="https://claude.ai/plugins/id/plugin_01AZfSQGTHDMC4UJvDddJam8">Graview Cloud connector</a> from the connector directory; <a class="inl" href="https://graview.cloud/connect">graview.cloud/connect</a> covers other clients. An app and its whole history export as one file that opens in the framework on your own machine.</p>
       </div>
     </div>
     </div>
@@ -1763,9 +1763,16 @@ document.querySelectorAll("[data-copy]").forEach(function (button) {
   function load() {
     if (asked) return;
     asked = true;
+    /* A copy of the page that carries the floor already (the artifact) mounts it at once. */
+    if (window.graviewFactory) { mount(); return; }
     var script = document.createElement("script");
     script.src = "factory.js";
-    script.onload = function () {
+    script.onload = mount;
+    script.onerror = failed;
+    document.body.appendChild(script);
+  }
+  function mount() {
+    {
       var api = window.graviewFactory;
       if (!api || typeof api.mount !== "function") { failed(); return; }
       try {
@@ -1785,9 +1792,7 @@ document.querySelectorAll("[data-copy]").forEach(function (button) {
       } catch (error) {
         failed();
       }
-    };
-    script.onerror = failed;
-    document.body.appendChild(script);
+    }
   }
   if (!("IntersectionObserver" in window)) { load(); seen = true; return; }
   new IntersectionObserver(function (entries) {
