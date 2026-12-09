@@ -44,19 +44,20 @@ export function analyzeExpr(expr: Expr, options: AnalyzeOptions = {}): ExprShape
   const edges: string[] = [];
   const farEdges: string[] = [];
   /* Whether a set an expression walks from is records of another app: a link to one, a walk on from one, or a set made of them. */
-  const far = (e: Expr | undefined): boolean => {
+  const far = (e: Expr | undefined, inWhere: boolean): boolean => {
     if (!options.linked || !e) return false;
     switch (e.t) {
       case "ident":
-        return options.linked(e.name, true);
+        // Inside a where, a bare name is the member's, of whichever kind it is.
+        return options.linked(e.name, !inWhere);
       case "member":
         return options.linked(e.name, false);
       case "where":
-        return far(e.set);
+        return far(e.set, inWhere);
       case "binary":
-        return (e.op === "|" || e.op === "&" || e.op === "-") && (far(e.left) || far(e.right));
+        return (e.op === "|" || e.op === "&" || e.op === "-") && (far(e.left, inWhere) || far(e.right, inWhere));
       case "call":
-        return (e.fn === "out" || e.fn === "in") && e.args.length === 2 && far(e.args[0]);
+        return (e.fn === "out" || e.fn === "in") && e.args.length === 2 && far(e.args[0], inWhere);
       default:
         return false;
     }
@@ -97,7 +98,7 @@ export function analyzeExpr(expr: Expr, options: AnalyzeOptions = {}): ExprShape
         const first = (e.fn === "out" || e.fn === "in") && e.args.length === 2 ? e.args[1] : e.args[0];
         const literal = first?.t === "lit" && typeof first.value === "string" ? first.value : undefined;
         if (e.fn === "all" && literal) sweeps.push(literal);
-        if ((e.fn === "out" || e.fn === "in") && literal) (e.args.length === 2 && far(e.args[0]) ? farEdges : edges).push(literal);
+        if ((e.fn === "out" || e.fn === "in") && literal) (e.args.length === 2 && far(e.args[0], inWhere || perMember(e, 0)) ? farEdges : edges).push(literal);
         e.args.forEach((x, i) => visit(x, inWhere || perMember(e, i)));
         return;
       }

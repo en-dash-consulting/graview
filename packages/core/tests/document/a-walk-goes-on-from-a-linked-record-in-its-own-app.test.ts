@@ -130,6 +130,9 @@ describe("the checker leaves a walk from a link to the far app", () => {
     const findings = compileDocument(local).findings.filter((f) => f.severity === "error");
     expect(findings.map((f) => [f.code, f.path])).toEqual([["computed-edge", "kinds.team.computed.strays"]]);
     expect(compileDocument(hr()).findings.filter((f) => f.severity === "error")).toEqual([]);
+    // Inside a where, the name is the member's: a departure's link, walked on in its own app.
+    const members = { ...doc, kinds: { ...doc.kinds, team: { fields: { name: { type: "string" } }, edges: { has: { to: ["departure"] } }, computed: { handing: "count(out('has') where count(in(person, 'owner')) > 0)" } } } };
+    expect(compileDocument(members).findings.filter((f) => f.severity === "error")).toEqual([]);
   });
 });
 
