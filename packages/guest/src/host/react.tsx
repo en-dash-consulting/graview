@@ -126,7 +126,15 @@ function DeckLink({ frame, to }: { readonly frame: GuestFrame | null; readonly t
       if (to.current === deck) to.current = null;
     };
   }, [deck, to]);
-  useEffect(() => (frame && deck ? deck.attach({ present: (on) => frame.present(on), step: (step) => frame.step(step) }) : undefined), [frame, deck]);
+  useEffect(() => {
+    if (!frame || !deck) return;
+    const detach = deck.attach({ present: (on) => frame.present(on), step: (step) => frame.step(step) });
+    /* Out of the deck, it is no deck: a frame kept for a return is told so, and opens as one again in the next. */
+    return () => {
+      detach();
+      frame.present(false);
+    };
+  }, [frame, deck]);
   return null;
 }
 

@@ -109,36 +109,43 @@ function frameDeck(window: () => (Window & typeof globalThis) | undefined, send:
   let at = 0;
   let said = "";
   let observer: MutationObserver | undefined;
-  const hidden = new Map<HTMLElement, { readonly value: string; readonly priority: string }>();
-  const slides = (): HTMLElement[] => [...(window()?.document.querySelectorAll<HTMLElement>("[data-slide]") ?? [])].slice(0, MOST_SLIDES);
+  const hidden = new Map<HTMLElement, { value: string; priority: string; readonly styled: boolean }>();
+  const all = (): HTMLElement[] => [...(window()?.document.querySelectorAll<HTMLElement>("[data-slide]") ?? [])];
+  const slides = (): HTMLElement[] => all().slice(0, MOST_SLIDES);
   const show = (slide: HTMLElement) => {
     const was = hidden.get(slide);
     if (!was) return;
     hidden.delete(slide);
     slide.style.setProperty("display", was.value, was.priority);
-    if (!slide.getAttribute("style")) slide.removeAttribute("style");
+    if (!was.styled && !slide.getAttribute("style")) slide.removeAttribute("style");
   };
   const mark = () => {
-    const all = slides();
-    if (all.length > 0) at = Math.min(at, all.length - 1);
+    const every = all();
+    const count = Math.min(every.length, MOST_SLIDES);
+    if (count > 0) at = Math.min(at, count - 1);
     for (const slide of [...hidden.keys()]) if (!slide.isConnected) hidden.delete(slide);
-    all.forEach((slide, index) => {
-      const shown = !on || index === at;
-      if (shown) {
+    every.forEach((slide, index) => {
+      if (!on || index === at) {
         show(slide);
         if (on) slide.setAttribute("data-graview-slide-on", "");
         else slide.removeAttribute("data-graview-slide-on");
         return;
       }
       slide.removeAttribute("data-graview-slide-on");
-      if (!hidden.has(slide)) hidden.set(slide, { value: slide.style.getPropertyValue("display"), priority: slide.style.getPropertyPriority("display") });
-      if (slide.style.getPropertyValue("display") !== "none" || slide.style.getPropertyPriority("display") !== "important") slide.style.setProperty("display", "none", "important");
+      const value = slide.style.getPropertyValue("display");
+      const priority = slide.style.getPropertyPriority("display");
+      if (value === "none" && priority === "important") return;
+      /* Not hidden as the client hid it: the guest gave it a display since, which is the one put back. */
+      const kept = hidden.get(slide);
+      if (kept) Object.assign(kept, { value, priority });
+      else hidden.set(slide, { value, priority, styled: slide.hasAttribute("style") });
+      slide.style.setProperty("display", "none", "important");
     });
     if (!on) return;
-    const now = `${at} ${all.length}`;
+    const now = `${at} ${count}`;
     if (now === said) return;
     said = now;
-    send({ type: "slide", at, count: all.length });
+    send({ type: "slide", at, count });
   };
   const step = (to: GuestStep) => {
     const count = slides().length;
@@ -169,9 +176,9 @@ function frameDeck(window: () => (Window & typeof globalThis) | undefined, send:
     said = "";
     if (on) {
       if (!observer && "MutationObserver" in here) {
-        /* Its own marks are attributes, which it does not watch: only what the guest draws marks again. */
+        /* What the guest draws, and a slide's style it writes again: marked again, and its own writes settle at once. */
         observer = new here.MutationObserver(() => mark());
-        observer.observe(here.document.documentElement, { childList: true, subtree: true });
+        observer.observe(here.document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["style", "data-slide"] });
       }
       here.addEventListener("keydown", keys);
       listening = here;

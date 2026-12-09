@@ -133,6 +133,30 @@ describe("a frame that presents", () => {
     await vi.waitFor(() => expect(shown()).toEqual([false, false, true]));
   });
 
+  it("keeps a slide hidden that the guest styles again, and gives back the display it gave last", async () => {
+    const { own, said, shown, frame } = presenting();
+    frame.present(true);
+    await vi.waitFor(() => expect(said.at(-1)).toEqual([0, 3]));
+    const second = own.querySelectorAll<HTMLElement>("[data-slide]")[1]!;
+    second.setAttribute("style", "display: grid");
+    await vi.waitFor(() => expect(shown()).toEqual([true, false, false]));
+    frame.present(false);
+    await vi.waitFor(() => expect(shown()).toEqual([true, true, true]));
+    expect(second.getAttribute("style")).toBe("display: grid;");
+  });
+
+  it("says where it stands again each time it is opened, as a kept frame woken into a new deck is", async () => {
+    const { said, frame } = presenting();
+    frame.present(true);
+    frame.step("next");
+    await vi.waitFor(() => expect(said.at(-1)).toEqual([1, 3]));
+    const before = said.length;
+    frame.present(false);
+    frame.present(true);
+    await vi.waitFor(() => expect(said.length).toBe(before + 1));
+    expect(said.at(-1)).toEqual([1, 3]);
+  });
+
   it("marks a slide the guest draws anew while the deck is open", async () => {
     const { own, said, shown, frame } = presenting();
     frame.present(true);
