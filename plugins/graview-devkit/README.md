@@ -57,8 +57,10 @@ version.
 ## Graview Cloud
 
 This plugin has no MCP server and does not reach Graview Cloud. Cloud comes
-through the Graview Cloud connector, which is awaiting review for Anthropic's
-connector directory.
+through the Graview Cloud connector, listed in Claude's connector directory:
+[Graview Cloud](https://claude.ai/plugins/id/plugin_01AZfSQGTHDMC4UJvDddJam8) (open it signed in to claude.ai).
+[graview.cloud/connect](https://graview.cloud/connect) says how to connect it
+from other clients.
 
 ## License
 
