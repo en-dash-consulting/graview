@@ -2,6 +2,14 @@
   "about": "The release records of graview.dev: one per version in packages/core/CHANGELOG.md, newest first, written with the Version packages pull request. A version npm never got says which version carried it (shippedIn) and is said inside that version's section. The date is the day npm published it (UTC). tests/the-releases-page-says-what-each-version-brought.test.ts fails while a version in the changelog has no record here.",
   "releases": [
     {
+      "version": "0.2.36",
+      "date": "2026-12-09",
+      "headline": "Linked records hold up further out: a walk on from another app's record is checked everywhere it can be written, and the Software Factory reopens a shipped feature when a new request folds in.",
+      "summary": "- **Walks on from a linked record, checked everywhere**: a view spec and a job's `where` take `in('owner')` from a record of another app, as computed values and rules already did, and `graview check` no longer refuses one the evaluator reads. A walk that can't be read names the link of this app it went through.\n- **A page keeps what it read only while it holds**: `forget(ref)` drops every walk that started at that record or passed through it, and a kept view is drawn anew where a record of another app it showed is no longer the viewer's to open.\n- **The Software Factory reopens shipped work**: folding a request into a shipped feature puts the feature back to building in the same act, so nobody files a duplicate. A published release stays true when a feature it shipped is reopened.",
+      "compatibility": "Breaks for a host: a walk from a set that mixes this app's records with linked ones (`in(out('next') - people, 'owner')`), let through unjudged before, now has its relation checked, and `UnreadLink.relation` names the link of this app a walk went through. A host that calls `forget(ref)` after a far change has more walks asked again. Otherwise additive: `KindNames.linked` and `JobKind.linked` are new and optional, and `conditionProblems` takes an optional `{ linked }`. A factory made from the starter before this keeps its own declaration. Ops, stored formats and the wire are unchanged.",
+      "published": true
+    },
+    {
       "version": "0.2.35",
       "date": "2026-12-09",
       "headline": "Worker views grow up: one shared script per app, selects that start on the record's own value, videos that play a list, linked records read across apps, and frame views that present.",

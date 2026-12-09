@@ -1,9 +1,9 @@
 {
-  "at": "2026-12-09T08:52:02.296Z",
+  "at": "2026-12-09T15:53:16.543Z",
   "packages": {
     "@graview/core": {
       "files": 1942,
-      "tarballBytes": 2594355,
+      "tarballBytes": 2596205,
       "ok": true
     },
     "create-graview": {
@@ -23,17 +23,17 @@
     },
     "graview": {
       "files": 260,
-      "tarballBytes": 1354212,
+      "tarballBytes": 1355346,
       "ok": true
     },
     "@graview/guest": {
       "files": 412,
-      "tarballBytes": 685817,
+      "tarballBytes": 686333,
       "ok": true
     },
     "@graview/hub": {
       "files": 127,
-      "tarballBytes": 150672,
+      "tarballBytes": 150673,
       "ok": true
     },
     "@graview/layout": {
@@ -43,17 +43,17 @@
     },
     "@graview/pages": {
       "files": 251,
-      "tarballBytes": 543854,
+      "tarballBytes": 543855,
       "ok": true
     },
     "@graview/primitives": {
       "files": 798,
-      "tarballBytes": 1132418,
+      "tarballBytes": 1132417,
       "ok": true
     },
     "@graview/react": {
       "files": 351,
-      "tarballBytes": 454958,
+      "tarballBytes": 454959,
       "ok": true
     },
     "@graview/render": {
@@ -68,17 +68,17 @@
     },
     "@graview/skills": {
       "files": 52,
-      "tarballBytes": 138973,
+      "tarballBytes": 139229,
       "ok": true
     },
     "@graview/studio": {
       "files": 75,
-      "tarballBytes": 157269,
+      "tarballBytes": 157268,
       "ok": true
     },
     "@graview/tools": {
       "files": 351,
-      "tarballBytes": 596365,
+      "tarballBytes": 596366,
       "ok": true
     }
   },
@@ -89,8 +89,8 @@
     {
       "name": "the pages face alone",
       "load": "first",
-      "minified": 903650,
-      "gzipped": 330974,
+      "minified": 903754,
+      "gzipped": 331051,
       "chunks": 57,
       "budget": {
         "minified": 904207,
@@ -116,7 +116,7 @@
       "name": "a visitor's form alone",
       "load": "first",
       "minified": 303327,
-      "gzipped": 108336,
+      "gzipped": 108335,
       "chunks": 4,
       "budget": {
         "minified": 306971,
@@ -137,8 +137,8 @@
     {
       "name": "a visitor's form handed a compiled app",
       "load": "first",
-      "minified": 394531,
-      "gzipped": 142157,
+      "minified": 394571,
+      "gzipped": 142192,
       "chunks": 6,
       "budget": {
         "minified": 398598,
@@ -160,8 +160,8 @@
     {
       "name": "embed without the studio",
       "load": "first",
-      "minified": 522435,
-      "gzipped": 184254,
+      "minified": 522498,
+      "gzipped": 184305,
       "chunks": 10,
       "budget": {
         "minified": 727953,
@@ -189,12 +189,12 @@
     {
       "name": "every face",
       "load": "all",
-      "minified": 3741580,
-      "gzipped": 1361363,
+      "minified": 3742551,
+      "gzipped": 1362005,
       "chunks": 243,
       "budget": {
-        "minified": 3742118,
-        "gzipped": 1361901
+        "minified": 3743118,
+        "gzipped": 1362301
       },
       "carries": [],
       "defers": [],
@@ -218,12 +218,12 @@
     {
       "name": "embed with the studio handed in",
       "load": "first",
-      "minified": 2192500,
-      "gzipped": 774168,
+      "minified": 2193163,
+      "gzipped": 774503,
       "chunks": 107,
       "budget": {
-        "minified": 2193029,
-        "gzipped": 774432
+        "minified": 2193729,
+        "gzipped": 774732
       },
       "carries": [],
       "defers": [],
@@ -245,8 +245,8 @@
     {
       "name": "the offline embed handed a compiled app, as one file",
       "load": "all",
-      "minified": 2298309,
-      "gzipped": 779698,
+      "minified": 2298741,
+      "gzipped": 779851,
       "chunks": 1,
       "budget": {
         "minified": 2298900,
@@ -358,8 +358,8 @@
     {
       "name": "the guest host, drawing a worker view on the open kit",
       "load": "all",
-      "minified": 352265,
-      "gzipped": 135012,
+      "minified": 352613,
+      "gzipped": 135174,
       "chunks": 25,
       "budget": {
         "minified": 352854,

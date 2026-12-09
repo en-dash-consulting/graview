@@ -1,6 +1,6 @@
 {
   "budget": "every face",
   "minified": 1000,
-  "gzipped": 0,
-  "note": "Raised with the 0.2.36 batch together (2026-12-09): a walk on from a linked record checked wherever it is walked, and a page keeping what it read of one only while it holds (#849), with folding a request into a shipped feature reopening it in the Software Factory starter (#852). 433 / 0 B over, measured against main; held to 1,000 / 0. Measured at 3,742,551 / 1,361,817 B against 3,742,118 / 1,361,901 B."
+  "gzipped": 400,
+  "note": "Raised with the 0.2.36 batch together (2026-12-09): a walk on from a linked record checked wherever it is walked, and a page keeping what it read of one only while it holds (#849), with folding a request into a shipped feature reopening it in the Software Factory starter (#852). 433 / 144 B over (the gzipped 144 B measured after the version moved), measured against main; held to 1,000 / 400. Measured at 3,742,551 / 1,361,817 B against 3,742,118 / 1,361,901 B."
 }
