@@ -60,8 +60,12 @@ export function checkFrameFaces<S extends AnySchema>(ctx: CheckContext<S>): void
   };
   for (const view of ctx.views ?? []) if (view.frame === true) named(view.title ?? view.name, view.name);
   for (const one of app.views?.all() ?? []) if (isFrame(one.view)) named(one.title ?? one.name, one.kind);
-  // Every home given, a role's among them: the last a seat may see is the one it draws.
-  for (const home of app.views?.homes?.() ?? []) if (isFrame(home.view)) named(home.name, "home");
+  // Every home given, a role's among them, unless a later one every seat it is for also sees takes its place: the last a seat may see is the one it draws.
+  const homes = app.views?.homes?.() ?? [];
+  homes.forEach((home, at) => {
+    const shadowed = homes.slice(at + 1).some((later) => !later.roles || (home.roles !== undefined && home.roles.every((role) => later.roles!.includes(role))));
+    if (isFrame(home.view) && !shadowed) named(home.name, "home");
+  });
   if (frames.length === 0) return;
   for (const { family, index } of families) {
     add({

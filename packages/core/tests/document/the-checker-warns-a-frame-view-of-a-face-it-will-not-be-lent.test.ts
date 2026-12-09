@@ -56,11 +56,13 @@ describe("graview check, of a face a frame view will not be lent", () => {
     expect(found.map((f) => f.where)).toEqual(["brand.views.fonts.0"]);
     expect(found[0]!.message).toContain('"Wall"');
     expect(found[0]!.message).not.toContain('"People"');
-    // A home a role is given, though another home is the last.
+    // A home a role is given, though another role's home is the last; and not one a later home every one of its seats sees takes the place of.
     const homes = createViewRegistry<AnySchema>(app.schema as AnySchema);
     homes.home!(frame, { name: "front", roles: ["guest"] });
-    homes.home!(() => null, { name: "plain" });
+    homes.home!(() => null, { name: "plain", roles: ["owner"] });
     expect(warned({ ...app, views: homes } as GraviewApp<AnySchema>)[0]!.message).toContain('"front"');
+    homes.home!(() => null, { name: "everyone" });
+    expect(warned({ ...app, views: homes } as GraviewApp<AnySchema>)).toEqual([]);
   });
 
   it("warns a template whose frame views the brand lends a face by family alone, and still installs it", () => {
