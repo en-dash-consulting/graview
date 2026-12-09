@@ -1179,7 +1179,7 @@ views.home(guestView({ url: frontUrl, name: "front", reads: { kinds: ["package"]
     guest.size(document.documentElement.scrollHeight);
   });
 &lt;/script&gt;</code></pre></div>
-<p>How to write one, with a worked example, is the <code>graview-embed</code> skill. <code>guest-sandbox --transport=client</code> serves a guest of a few lines under that policy and finds it renders, acts, navigates, resizes and follows the app's toggle in Chromium, WebKit and Firefox.</p>
+<p>How to write one, with a worked example, is the <code>graview-frame-view</code> skill. <code>guest-sandbox --transport=client</code> serves a guest of a few lines under that policy and finds it renders, acts, navigates, resizes and follows the app's toggle in Chromium, WebKit and Firefox.</p>
 <h3>In a worker</h3>
 <p>Where a frame cannot be nested — a chat's widget, whose sandbox will not frame another origin — the same guest runs in a classic Web Worker the host starts from a <code>blob:</code> URL, and draws in the host's page from a component kit.</p>
 <div class="code" data-scroller><pre><code class="language-ts">import { mountGuestWorker } from "@graview/guest/host/worker";

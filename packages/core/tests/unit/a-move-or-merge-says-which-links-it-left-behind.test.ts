@@ -147,8 +147,8 @@ describe("a move or a merge that leaves nothing behind says none", () => {
 });
 
 describe("the host's own seat across a wire", () => {
-  it("is said, in the graview-sight skill, to lose its mark as JSON, with what a host does instead", () => {
-    const skill = readFileSync(new URL("../../../skills/skills/graview-sight/SKILL.md", import.meta.url), "utf8").replace(/\s+/g, " ");
+  it("is said, in the graview-people skill, to lose its mark as JSON, with what a host does instead", () => {
+    const skill = readFileSync(new URL("../../../skills/skills/graview-people/SKILL.md", import.meta.url), "utf8").replace(/\s+/g, " ");
     expect(skill).toMatch(/hostSeat\(\)[^.]*JSON[^.]*\./);
     expect(skill).toMatch(/calls? `?hostSeat\(\)`? on its own side/);
   });

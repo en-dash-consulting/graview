@@ -26,8 +26,9 @@ layout every real product ends up with (a root, the app under `app/`, the
 harnesses beside it); `--merge` starts in a repository that already has a
 README, naming collisions rather than writing over them.
 
-It claims `address: "@<space>/<app>"` (`--space`): two checkouts
-claiming one are one app; a host of many apps may give it another.
+It claims an address, `address: "@<space>/<app>"` (`--space`, else the git
+remote's owner): two checkouts claiming one are one app; a host of many
+apps may give it another.
 
 It writes exactly the shape below — one kind with `creates`, `connects`,
 `writes` and a `lifecycle`, one rule with its repair, the one routed
@@ -121,66 +122,14 @@ In a framework checkout, `pnpm graview:link` puts `graview` on PATH.
 
 8. **Add the check to your build.** `"check": "graview check
    ./dist/domain/app.js"`, and a `verify` that runs typecheck, test, build
-   and check in that order. The scaffold writes both.
+   and check in that order. The scaffold writes both; the CI around them,
+   and the browsers it holds to, are `graview-product-ci`.
 
 ## What to make yours next
 
-The scaffold is deliberately the framework's own face. A product replaces it
-in this order, and each step has a skill and a worked chapter in
-`apps/seedbed` behind it:
-
-1. **Who it is for.** `purpose: { for, jobs }` on `defineApp` or the
-   document: the questions its people bring, each a `kind`, a rule-language
-   `where`, a `sort` and the next `act`. `graview check` holds each
-   (`job-*`); describe and the seat read them (`@graview/core/jobs`).
-2. **The words.** Every edge gets `description` and `inverse` — how it reads
-   from each end — or `graview check` says `edge-without-inverse` and the
-   far end is captioned with the edge kind's name. Every mutation gets a
-   `title` and `description`; they are the button and the tool schema.
-   (`graview-node-kind`.)
-3. **A lens with a name.** A lens registered over a group with a `title` is
-   a PLACE — a tab on the app bar, one press from anywhere. Start
-   from the three that ship; write your own when the domain has a picture of
-   itself, the way the garden has a map. (`graview-lens`, chapters 10-13.)
-4. **The pages.** One page in the product's words first, then, when the
-   product needs to look like a product, every surface: the shell, the home,
-   the lists, the records, the problems — over the same store, acts, rules
-   and permissions. (`graview-pages`, chapters 9 and 13.)
-5. **A seat and a policy.** Who may do what, declared once; the strip, the
-   pages and the agent's tools all narrow from it. (`graview-permissions`,
-   `graview-agent-seat`, chapters 5 and 7.)
-6. **A brand, and shipping.** The name, the mark, the typefaces, the palette
-   the checker holds to AA; a version and a migration so a stored graph is
-   carried forward. (`graview-brand`, `graview-ship`, chapters 8 and 12.)
-
-Work with an agent beside the declaration: describe a kind, let it draft,
-run `pnpm verify`, look, declare more.
-
-## The CI a product on Graview needs
-
-Copy the shape from the framework's own `.github/workflows/ci.yml`, minus the
-packaging steps you do not need. What earns its place:
-
-- **`tsc`** — an edge to an undeclared kind is a typecheck failure, so this
-  catches a whole class before anything runs.
-- **`graview check`** — everything `tsc` cannot see: a repair naming a mutation
-  nobody registered, a lens role bound to a missing field, a role that may do
-  nothing, a palette pair below AA. **Fail the build on errors.** Warnings are
-  a judgment call; errors are not.
-- **Headless tests** — the domain tier has no DOM in it. Test that your rules
-  fire on graphs that break them and that their repairs resolve them; that is
-  the test that catches a real regression.
-- **An accessibility run, in BOTH schemes.** Copy
-  `apps/todo/scripts/run-a11y.mjs`: the real accessibility tree through CDP,
-  plus axe-core. A light palette that clears AA in the dark is what it catches.
-
-## Supported browsers
-
-Chromium, WebKit and Firefox, all verified (`pnpm engines`); the floor is
-`document.adoptedStyleSheets` (Safari 16.4+, Firefox 101+, Chromium 99+).
-The altitude morph rides `@property` and cuts cleanly where it is missing —
-write no fallback. `ai.onDevice` needs WebGPU or Chrome's Prompt API, else
-the seat says AI isn't available. The GPU is never a requirement.
+The scaffold is deliberately the framework's own face. What a product
+replaces, in order — who it is for, its words, a named lens, its pages, a
+seat and a policy, a brand and shipping — is `graview-make-it-yours`.
 
 ## Then find out whether it worked
 

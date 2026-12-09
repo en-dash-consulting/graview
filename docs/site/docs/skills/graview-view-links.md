@@ -1,6 +1,6 @@
 # graview-view-links
 
-`graview-view-links` is one of Graview's 34 authoring skills: instructions an AI coding assistant such as Claude Code or Codex reads before it changes a Graview app. What it teaches: Send a person from a Graview worker view to a record, a place or a list — an <a data-record>, or a whole card or row bound to a record that opens on a click, a phone's tap and Enter — narrowed and to a section, and prove each lands by pressing it on a phone as well as a desk rather than assuming a card the describer lists opens.
+`graview-view-links` is one of Graview's 69 authoring skills: instructions an AI coding assistant such as Claude Code or Codex reads before it changes a Graview app. What it teaches: Send a person from a Graview worker view to a record, a place or a list — an <a data-record> or <a data-place>, a link out to an address a record holds, a jump to a section of the view or a record's file — narrowed and to a section, and prove each lands by pressing it on a phone as well as a desk rather than assuming a link the describer lists goes where it says.
 
 Installed into a project by `graview skills install .`, and read by whichever assistant is working beside you.
 
@@ -8,7 +8,7 @@ Installed into a project by `graview skills install .`, and read by whichever as
 
 ## Links in a worker view
 
-A worker view (`graview-worker-view`: its manifest, its global, its limits) writes no address of the page's: an `href` it built is never drawn. What it may link to is a record, a named place or a kind's list of this app, and the host makes that a link and follows it, on its page and in the city, only to what the viewer may see.
+A worker view (`graview-worker-view`: its manifest and its global; `graview-view-limits`: its limits) writes no address of the page's: an `href` it built is never drawn. What it may link to is a record, a named place or a kind's list of this app, and the host makes that a link and follows it, on its page and in the city, only to what the viewer may see.
 
 **Go somewhere with a link, do something with a button.** `<a data-record>` or `<a data-place>` to go; `<button>`, or `<button data-act>` (`graview-view-forms`), to do. Style both as you like: the host resets a button and a link it made to the words around them at no specificity, so your own class always wins. A `<div>` or `<span>` with a `graview.on("click")` handler is reached by no keyboard and is nothing to a screen reader: do not draw one. A list of records is a list of `<a data-record>`, never `graview.on("click", "[data-id]", … navigate)`.
 
@@ -24,30 +24,11 @@ In SVG the same `<a data-record>` is a link — a timeline's dot, a map's pin �
 
 ### A card that opens
 
-Any element with `data-record` or `data-place` is a link, not only an `<a>`. The same mark draws a line: at Nearby on the one face, each `data-record` element in sight has one from the page's edge to that record's building, as a built-in page's rows do — none for an id that is no record or one the seat cannot see — and a view of one record that marks nothing still has its one line, to that record. A `data-record` element counts as shown even when hidden, so the Connected list does not say it again. Put an `<a>` to the same record on its heading:
-
-```html
-<div class="card" data-record="threat:7">
-  <h3><a data-record="threat:7">Invoice phishing</a></h3>
-  <span class="badge">critical</span><span class="badge">new</span>
-  <p>Forty mailboxes got the fake invoice.</p>
-  <button data-more="threat:7">More</button>
-</div>
-```
-
-The heading's `<a>` is the keyboard's and the screen reader's link; the card, a `<div>` or an `<li>` alike, takes no role and no tab stop of its own, and is a bigger target: the host draws it with a pointer, `touch-action: manipulation` and a faint tap highlight, and follows it on a click and a phone's tap anywhere inside it — its heading, a badge, a line — unless the press lands on something with a press of its own: a button, a field, a `data-act`, a lightbox, a drop target, a control's `role`, another link. So "More" above toggles and opens nothing, and the audit finds no link inside a link. A card with no such `<a>` is given the keyboard and `role="link"` itself (a list's item keeps its role; a table's row gives the keyboard to its first cell); then it may hold no button, and a heading that links elsewhere is a link inside a link.
-
-It is no link when it is a press scope: a `fieldset` or `role="group"` (the record a form's acts are done to), an element with `data-act`, `data-lightbox`, `data-drop` or `data-field`, a field, or an element that holds a field to type into or pick from (a checkbox inside leaves its row a link). Link such a card's title instead: `<h3><a data-record="…">`.
-
-Do not work around it: no `data-open` with `graview.on("click", …, graview.navigate)`, no `pointer-events: none` on a card's children, no `touch-action` of your own. A card that should do something of its own on a press carries `data-key`, not `data-record`, and `graview.on`.
-
-### How a tap reaches the view
-
-A phone makes a tap a `click` on what the finger landed on; iOS does so only on what looks pressable, which is why the host draws every link with a pointer. The host hears it on the view's shadow root, follows a link first, then tells the view, which hears `click` as it hears a mouse's: `graview.on("click", ".card", (e) => …)` is handed `e.target`, what the finger landed on, and `e.element`, the element the selector matched at or above it, so a tap on a card's heading hands the card.
+A whole card or row with `data-record` opens its record on a click, a phone's tap anywhere inside it and Enter, with an `<a>` to the same record on its heading for the keyboard; a button or field inside keeps its own press. How, and what makes a card no link: `graview-view-cards`.
 
 ### Narrowed, and to a section
 
-A list or a lens may be gone to **narrowed**: `where: { stage: "building" }` in navigate, `data-filter="stage:building"` on a link — the words the list's own arranging line writes, so the address is `/features?filter= stage%3Abuilding` and can be shared. A lens narrows the records it is handed; a blocks lens lists what its own `where` says. Any destination may take a **section**, a heading's words or an element's id (`section: "Every feature"`, `data-section`): the page scrolls there and gives it the keyboard (`#every-feature`). On the scene a list is the kind's stop narrowed (`in.filter`); a section is looked for there too. A filter on a field the kind lacks, or a choice it lacks, goes nowhere and says why (`Features have no field "stag" to filter by; they filter by …`), so link to the list narrowed rather than to a lens per filter; a lens kept only as a link target can be hidden (set-lens-hidden, `graview-pages`).
+A list or a lens may be gone to **narrowed**: `where: { stage: "building" }` in navigate, `data-filter="stage:building"` on a link — the words the list's own arranging line writes, so the address is `/features?filter= stage%3Abuilding` and can be shared. A lens narrows the records it is handed; a blocks lens lists what its own `where` says. Any destination may take a **section**, a heading's words or an element's id (`section: "Every feature"`, `data-section`): the page scrolls there and gives it the keyboard (`#every-feature`). On the scene a list is the kind's stop narrowed (`in.filter`); a section is looked for there too. A filter on a field the kind lacks, or a choice it lacks, goes nowhere and says why (`Features have no field "stag" to filter by; they filter by …`), so link to the list narrowed rather than to a lens per filter; a lens kept only as a link target can be hidden (set-lens-hidden, `graview-arrange-places`).
 
 ### A jump, what is in sight, and a file
 
@@ -60,16 +41,16 @@ Mark a region that holds one value of a field `data-column="status:doing"` (and 
 ### Then find out whether it worked
 
 1. `graview check` the app the view links into: a link is only as sound as the records and places it names.
-2. `graview view check view.js --app <app> --manifest manifest.json --seed <seed.json> --roles <role>` says every `data-record` or `data-place` that names nothing the seat was shown and no place, and every filter that goes nowhere, and presses each link, jump and file link: one that goes nowhere fails. `--press ".card h3"` presses there and says where the host would go, or that the press is a button's of its own. `--audit` holds what it drew to the keyboard and screen-reader rules, as the host draws it: a `<div>` heard only by `graview.on("click")`, a control or link with no name, a toggle with no state, a button inside a card that opens, an `<img>` with no alt. Each comes with its WCAG criterion and a one-line fix, and the check fails on what the view must fix. Contrast, the ring and a keyboard trap need a browser: add `--browser` (the project's Playwright and its Chromium) to run them.
-3. Open it on a phone, 390 pixels wide with touch: tap a card's heading and a badge inside it, and see the record's page; tap a toggle inside it, and see it toggle and stay. On a desk, Tab through the view: every link and button is reached, with a ring; Enter on a card opens it, and Cmd-click on an `<a data-record>` opens it in a new tab.
+2. `graview view check view.js --app <app> --manifest manifest.json --seed <seed.json> --roles <role>` says every `data-record` or `data-place` that names nothing the seat was shown and no place, and every filter that goes nowhere, and presses each link, jump and file link: one that goes nowhere fails. `--press ".card h3"` presses there and says where the host would go, or that the press is a button's of its own. `--audit` holds what it drew to the keyboard and screen-reader rules (`graview-view-accessibility`).
+3. Open it on a phone, 390 pixels wide with touch, and tap each link and card (`graview-view-cards`). On a desk, Tab through the view: every link is reached, with a ring; Enter follows it, and Cmd-click on an `<a data-record>` opens it in a new tab.
 4. Follow each link narrowed and to a section, and see it land where it says.
 
 ### What the check cannot see
 
-`graview check` judges the declaration, not the view. A headless run lays nothing out, so it cannot see a card covered by something drawn over it, a link too small to tap, or a card that looks like it opens and holds a field. Only tapping it on a phone does. Nor can it see a link that goes somewhere true but unhelpful.
+`graview check` judges the declaration, not the view. A headless run lays nothing out, so it cannot see a link covered by something drawn over it, or one too small to tap. Only tapping it on a phone does. Nor can it see a link that goes somewhere true but unhelpful.
 
 ---
 
-Send a person from a Graview worker view to a record, a place or a list — an <a data-record>, or a whole card or row bound to a record that opens on a click, a phone's tap and Enter — narrowed and to a section, and prove each lands by pressing it on a phone as well as a desk rather than assuming a card the describer lists opens.
+Send a person from a Graview worker view to a record, a place or a list — an <a data-record> or <a data-place>, a link out to an address a record holds, a jump to a section of the view or a record's file — narrowed and to a section, and prove each lands by pressing it on a phone as well as a desk rather than assuming a link the describer lists goes where it says.
 
 The page: https://graview.dev/docs/skills/graview-view-links.html · Every Graview docs page, for a model: https://graview.dev/llms.txt

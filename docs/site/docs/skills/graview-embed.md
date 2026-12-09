@@ -1,6 +1,6 @@
 # graview-embed
 
-`graview-embed` is one of Graview's 34 authoring skills: instructions an AI coding assistant such as Claude Code or Codex reads before it changes a Graview app. What it teaches: Put a Graview app on somebody else's page — a picture in an article, a chapter in the docs, a live demo in a landing page — with its own theme scoped to one element, and nothing on the host touched.
+`graview-embed` is one of Graview's 69 authoring skills: instructions an AI coding assistant such as Claude Code or Codex reads before it changes a Graview app. What it teaches: Put a Graview app on somebody else's page — a picture in an article, a chapter in the docs, a live demo in a landing page — with its own theme scoped to one element, and nothing on the host touched.
 
 Installed into a project by `graview skills install .`, and read by whichever assistant is working beside you.
 
@@ -27,7 +27,7 @@ handle.setPath("/plots/plot-2"); handle.unmount();
 
 ### The moves
 
-1. **Say where it opens with the path or the stop, not with code.** An embed draws the one face: each page over the app's own city, the control at the box's bottom left moving it Page · Nearby · Map. `path` is the page it opens at; with none, `stop` — the fragment the app writes — names it: `#overview=1` the Map, `#focus=plot-2` that record's page, `#focus=agg:plot` the plots' list, `#view=the-week` that place. Else the home.
+1. **Say where it opens with the path or the stop, not with code.** An embed draws the one face: each page over the app's own city, the control at the box's bottom left moving it Page · Nearby · Map. `path` is the page it opens at; with none, `stop` — the fragment the app writes — names it: `#overview=1` the Map, `#focus=plot-2` that record's page, `#focus=agg:plot` the plots' list, `#view=the-week` that place. Else the home. A link copied from the app is an embed's starting point.
 2. **It is held to its box.** In somebody else's page the bar stands at the box's top, Page, Nearby and Map are the box's rect, the page scrolls inside it, nothing is drawn over the host, and the level keys work only while the keyboard is in it. Give the element a height (or `height`). Only `routing: "address"`, a host whose page IS the app, stands it against the window (`graview-host-page`); `routing: "hash"` does the same for a page that is one file (opened from disk, an export), its path after the `#`: links are `#/…`, and Back, Forward and a reload land where the reader was. One app bar: the name and its app menu, the place you are on opening the rest, Find, one inbox, the people, the standing, the person; `bar: false` drops it, `bar: { name: false }` (and `heading: false`) under a product's own bar. `face: "picture"` is ONE lens alone (`stop: "#view=the-week"`), no bar. `sceneUnderPages: false` draws the routed face alone instead, with `"scene"`, `"graview"` and `"pages"` faces and a Scene/Pages switch.
 3. **Name it.** Two embeds on one page carry the same landmarks — the relation key, the inspector, the pages' navigation — and a landmark must be unique by role and name. `label` names every one of them after the embed.
 4. **Let the host decide the look.** `scheme: "auto"` follows the host's `data-theme` stamp; `setScheme` follows a host toggle; `fonts: false` when the host already loads them; `brand` / `setBrand` to dress it. Where the host keeps a person's Appearance, `schemeChoice: { value: "system" | "light" | "dark", onChoose }` draws the three in the app menu, the host's value pressed. A press only calls `onChoose`: keep the choice, stamp `data-theme`, then `handle.setSchemeChoice({ value, onChoose })` moves the press (`undefined` takes it off).
@@ -47,27 +47,7 @@ An app shipped as one file — compiled on your server, handed in with `appFrom`
 
 ### A view of your own, in a frame
 
-The other way round: somebody's HTML page drawn inside the app as a view of a kind or as the home, in a frame sandboxed to scripts alone. Register it with `guestView` from `@graview/guest/host`:
-
-```ts
-views.register("package", { cardinality: "many", fidelity: "full" },
-  guestView({ url, name: "prices", title: "The price sheet", reads: { kinds: ["offer"], edges: ["includes"] } }),
-  { title: "The price sheet" });   // a place, by its title
-views.home(guestView({ url: frontUrl, name: "front", reads: { kinds: ["package"] } }));
-```
-
-Or keep it by a manifest, as a script view's: `registerFrameView(views, { url, manifest })`, `attach` a kind or `"home"`, judged first by `checkFrameView` (`@graview/guest/host/views`). `bleed`, `heading: "own"` and `create: false` (no add forms) say its place as a script view's do (`graview-worker-view`); `guestView` takes them too. `present: true` opens a place as a deck: the client shows one of the frame's own `data-slide`s at a time, stepped by the host's keys or keys in the frame, and says which, so the count agrees.
-
-The page needs no build. Inline `@graview/guest/client.js` (or serve it at a path of your own) and connect:
-
-- `GraviewGuest.connect()` returns the guest. `guest.subscribe(fn)` is called with every push of `props`.
-- `props.nodes` holds the records it is drawn over and those of the kinds it `reads`, each with `id`, `kind`, `label` and its fields; `props.edges` the links among them (`{ kind, from, to }`). Only what the viewer may see.
-- `props.theme` is the app's look: `scheme`, colors, `fontDisplay`, `radius`, `name`, and `logo` (a `data:` image; serve with `img-src data:`). Paint from it; it is pushed again when the app's toggle or brand changes, whatever the system prefers.
-- `guest.act(name, args)` asks for an act; it is applied as the viewer, `via: "view:<name>"`, and resolves `{ ok, intent }` or `{ ok: false, message }`, the policy's own sentence. `props.acts` lists what they may run.
-- `guest.navigate(id)` goes to a record; `guest.navigate({ place: slug })` to one of `props.places`.
-- `guest.size(px)` asks for a height; the frame takes it.
-
-`examples/price-sheet.html` is a whole one: each package with its offers, painted from the theme, a press that notes something, links to the offers, and its own height. It runs under `default-src 'none'; script-src 'unsafe-inline'`, the policy Graview Cloud serves an uploaded view with.
+The other way round — somebody's HTML page drawn inside the app as a view, in a sandboxed frame (`guestView`, `registerFrameView`) — is `graview-frame-view`.
 
 A worker view (`registerWorkerView`) runs in a worker the host starts from a `blob:` URL, so a host page with a Content-Security-Policy says `worker-src blob:` and `style-src 'unsafe-inline'`. Without them each view draws its plain face, `onFailure` hears `start` naming the directive, and the console says so once. A host that allows no `blob:` serves `viewScript` from its own origin and passes `worker: { url }` (the guest README).
 

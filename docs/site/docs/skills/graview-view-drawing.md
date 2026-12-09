@@ -1,6 +1,6 @@
 # graview-view-drawing
 
-`graview-view-drawing` is one of Graview's 34 authoring skills: instructions an AI coding assistant such as Claude Code or Codex reads before it changes a Graview app. What it teaches: Draw in a Graview worker view — the HTML, SVG and CSS the host keeps of it, the app's tokens and brand, the images a view may show (the app's logo, the app's own images, the pictures on records), a record's video, the app's reel or a YouTube or Vimeo video the host plays and its full-screen viewer, files a person drops on it — and find out what the host refused rather than assuming it drew.
+`graview-view-drawing` is one of Graview's 69 authoring skills: instructions an AI coding assistant such as Claude Code or Codex reads before it changes a Graview app. What it teaches: Draw in a Graview worker view — the HTML, SVG and CSS the host keeps of it, the app's tokens and brand, a web face the brand lends or a data font of the view's own, how tall and how wide it draws on a page and beside the city — and find out what the host refused rather than assuming it drew.
 
 Installed into a project by `graview skills install .`, and read by whichever assistant is working beside you.
 
@@ -8,91 +8,45 @@ Installed into a project by `graview skills install .`, and read by whichever as
 
 ## Drawing in a worker view
 
-A worker view (`graview-worker-view`: its manifest, global, writes and limits) draws by saying markup; the host draws what the open kit keeps of it into a shadow root it owns, and lists the rest. **What it may draw is broad; what it may load is only what the host chose.**
+A worker view (`graview-worker-view`: its manifest, its global, its writes and its limits) draws by saying markup; the host draws what the open kit keeps of it into a shadow root it owns, and lists the rest. **What it may draw is broad; what it may load is only what the host chose.** Images are `graview-view-images`, a video `graview-view-video`, files a person drops `graview-view-drop`, the keyboard and a screen reader `graview-view-accessibility`.
 
 ### What it may draw
 
-HTML's sectioning, headings, text, lists, tables, `details`/`summary`, `button`, `input`, `select`, `textarea`, `label`, `fieldset`, `meter`, `progress` and `img`. SVG's `svg`, `g`, shapes, `path`, `text`, gradients, `clipPath`, `mask`, `marker`, `pattern`, `symbol`, `use href="#id"`, `filter` and its `fe*`. Attributes: `id`, `class`, `style`, `title`, `role`, `aria-*`, `data-*`, and each element's own. CSS for layout, grid, flex, columns and `break-inside`, color, type, `mask-image`, scroll margins, transitions, `@keyframes`, `animation-timeline`, `@media`, `@supports` and `@container`; reduced motion holds motion still. Every property kept is in `CSS_PROPERTIES` (functions `CSS_FUNCTIONS`, at-rules `CSS_AT_RULES`) on `@graview/core/css`. Each `graview.style(css)` adds a sheet after the last, each judged alone; a sheet given again is not added twice: say what changes per push in a class or `style`.
+HTML's sectioning, headings, text, lists, tables, `details`/`summary`, `button`, `input`, `select`, `textarea`, `label`, `fieldset`, `meter`, `progress` and `img`. SVG's `svg`, `g`, shapes, `path`, `text`, gradients, `clipPath`, `mask`, `marker`, `pattern`, `symbol`, `use href="#id"`, `filter` and its `fe*`. Attributes: `id`, `class`, `style`, `title`, `role`, `aria-*`, `data-*`, and each element's own. CSS for layout, grid, flex, columns and `break-inside`, color, type, `mask-image`, scroll margins, transitions, `@keyframes`, `animation-timeline`, `@media`, `@supports` and `@container`; reduced motion holds motion still. Every property kept is in `CSS_PROPERTIES` (functions `CSS_FUNCTIONS`, at-rules `CSS_AT_RULES`) on `@graview/core/css`. Each `graview.style(css)` adds a sheet after the last (a shared design system's, then the view's own), each judged alone; a sheet given again is not added twice: say what changes per push in a class or `style`.
 
-Never drawn: `script`, `iframe`, `object`, `embed`, `link`, `meta`, `base`, `style`, `form`, `video` (place a `graview-video`, below), `canvas`, SVG `image`, `feImage`, `foreignObject` and SMIL; any `srcset` or `on*` attribute; `href` but a link out (`graview-view-links`); `src` on anything but `img`, and on `img` any address but the ones below. In CSS: `url()` except `url(#id)` on `fill`, `stroke`, `clip-path`, `marker` or `filter`; `@import`; `@font-face` but a `data:` one (below); `@property`; `image-set()`, `attr()` and other unlisted functions; `position: fixed`; `:host`. `position: sticky` sticks within the view; `all: unset` takes a button's chrome off. What the host leaves out it lists in `refused` (below).
+Never drawn: `script`, `iframe`, `object`, `embed`, `link`, `meta`, `base`, `style`, `form`, `video` (place a `graview-video`: `graview-view-video`), `canvas`, SVG `image`, `feImage`, `foreignObject` and SMIL; any `srcset` or `on*` attribute; `href` but a link out (`graview-view-links`); `src` on anything but `img`, and on `img` any address but those `graview-view-images` names. In CSS: `url()` except `url(#id)` on `fill`, `stroke`, `clip-path`, `marker` or `filter`; `@import`; `@font-face` but a `data:` one (below); `@property`; `image-set()`, `attr()` and other unlisted functions; `position: fixed`; `:host`. `position: sticky` is kept — a header held in place sticks within the view, whose region is painted contained — and `all` takes its keywords (`all: unset` takes a button's chrome off). What the host leaves out it lists in `refused` (below). `summary::marker` and `::-webkit-details-marker` style a disclosure's triangle.
 
-A view never speaks as the app's chrome. `nav`, `header`, `footer`, `aside` and `search` are drawn as `div` and `output` as `span`, keeping what they hold and their selector. A `section` is named only by a heading it draws (`aria-labelledby`). `role` takes no landmark or notice's role (`navigation`, `status`, `alert`, …) but a named `region`.
-
-A control of your own keeps its role and state, and every `aria-*`: `<span role="checkbox" aria-checked="true" tabindex="0">`, `switch`, `aria-pressed`, `aria-expanded` with `aria-controls` naming an id you drew, tabs, `slider`. Hear Space and Enter on `keydown`.
+A view never speaks as the app's chrome: `nav`, `header`, `footer`, `aside` and `search` are drawn as `div` and `output` as `span`, keeping what they hold and their selector, and `role` takes no landmark. A control of your own keeps its role, state and every `aria-*` (`graview-view-accessibility`).
 
 ### The app's look
 
 **Draw with the app's tokens**, so light and dark follow the app's own toggle: `var(--graview-panel)`, `--graview-ground`, `--graview-ink`, `--graview-ink-muted`, `--graview-edge`, `--graview-accent`, `--graview-font-body`, `--graview-font-display` (headings), `--graview-font-mono`, `--graview-radius`. Presentation attributes do not take `var()`; put paints in the stylesheet. `props.theme` says the same tokens as values, with `scheme`, `name` and `logo`, pushed again when the brand or the toggle changes.
 
-Shared rules go in `brand.views.css` (`graview-brand`). **The theme wins**: its cascade layer is after the view's own sheets, so its rule wins at any specificity. A view's `!important` and a `style` attribute go past it; a rule on an ancestor is only inherited.
+Shared rules go in `brand.views.css` (`graview-brand`), drawn before each view's own. **The theme wins**: it is in a cascade layer after the view's own sheets, so where both style one element its rule wins whatever the view's specificity. A view's `!important` and a `style` attribute go past it; a theme rule on an ancestor is only inherited.
 
-**A web face** the brand lends: `views.fonts: [{ family: "Merriweather" }]` names one the host serves, in the `weight` and `style` given; `{ family: "Baloo 2", src: "/graview/assets/<sha256>.woff2" }` a file of 2 MB at most, or on an origin in `fonts.origins`, the only kind a frame view gets. **The view's own face** is a `data:` font: `@font-face { font-family: "Shout"; src: url(data:font/woff2;base64,…) }`, 50 KB a face, 200 KB a view, decoded; never an address or `local()`. It draws in this view alone; under a lent face's name, the app's draws. A host may draw none (`ownFaces: false`) and says so: lend it instead.
+**A web face** is the brand's to lend, never the view's to load: `views.fonts: [{ family: "Merriweather" }]` names one the host serves, in the `weight` and `style` given; `{ family: "Baloo 2", src: "/graview/assets/<sha256>.woff2" }` a file of 2 MB at most (subset it), or on an origin in `fonts.origins`, the only kind a frame view gets. Then `font-family: "Baloo 2", var(--graview-font-body)`. Neither takes a system or brand face's name; of two files under one name, the last lent draws. **The view's own face** is a `data:` font: `@font-face { font-family: "Shout"; src: url(data:font/woff2;base64,…) }`, 50 KB a face, 200 KB a view, decoded; never an address or `local()`. It draws in this view alone; under a lent face's name, the app's draws. A host may draw none (`ownFaces: false`) and says so: lend it instead. Refusals are said, with a code.
 
-### Its box, and the gutter
+### How tall, how wide
 
-On Pages a view draws in the page's column, within its box (negative margins clipped). Beside the city your root has `data-graview-in-panel` and `var(--graview-gutter, 20px)` is 16px: space by `@container`, not `vw`. `bleed: true`: on a phone (≤680px) it takes the gutter back, keeping safe areas; `"full"`: the window's width; a home (or `heading: "own"`) is flush under the bar.
+A view is as tall as it draws, measured by the host: set no height. On Pages it flows with the page; `flows: false` in the manifest keeps it a frame. On the Scene it is a card held to its box, with a fade and More where it is cut and Open to its page; `scene: { maxHeight }` holds the card lower (80–4000px).
 
-### The images a view may show
-
-An `img`'s `src` is drawn only when it is one of these; any other address is refused, and said once in its console and to the host:
-
-- **A `data:` image** the view holds: PNG, GIF, JPEG, WebP, AVIF, BMP or SVG, at most 512,000 characters as its URL.
-- **The app's logo**: `<img src="${props.theme.logo}">`, which the host made from the brand's mark; absent when it has none.
-- **An image the app holds**, by the content address it was stored at: `/graview/assets/<sha256>.<ext>` (what Graview Cloud's `add_image` answers), alone or under the app's base or the page's own address. It is drawn only where the host says where those live (`asset` on the view's definition, and on a headless run).
-- **An `https:` image on an origin the host lists** — `images: { origins: ["https://upload.wikimedia.org"] }` on the view's definition (and on a headless run), asked for with no referrer. Unlisted, a URL on a record is refused.
-- **A picture on a record.** Say `pictures: true` in the manifest, or `{ width: 400 }`, the widest it draws one. Each picture is then `{ name, type, bytes, width, height, aspect, cutout, focus, caption, src, thumb, left }`, never the host's path. Size a tile by `aspect`; draw a `cutout` (transparent, or on a plain ground) whole (`object-fit: contain`) and crop the rest (`cover`) at `object-position: ${x*100}% ${y*100}%` of `focus`. `src` is fetched as the reader, made smaller to `width`; absent until later. `left` says why one never will. An SVG has no `src`; a document keeps its `href`, plus `src` where its host made a `preview`. They share 12 MB: choose kinds, `records: { subject: true }` or `{ ids }`, and `most: 12`. `thumb: 240` (< `width`) adds a smaller `thumb`: draw `thumb || src`; `{ width: 240, aspect: 1 }` crops it around `focus`.
-
-```js
-const photos = (job.photos || []).map((photo) => photo.src
-  ? graview.html`<img data-key="${photo.name}" src="${photo.src}" alt="${photo.caption || photo.name}">`
-  : graview.html`<p data-key="${photo.name}">${photo.left || photo.name}</p>`);
-```
-
-Without `pictures`, a file's `href` draws only as the app's own image.
-
-### A video, and the full-screen viewer
-
-A view names it and **the host draws it**:
-
-- **`<graview-video data-record="${node.id}" data-field="clip">`** (and `data-index` in a list), if the manifest says `pictures`: the record's video, poster first, captioned. You size the box; nothing inside is yours. Facts, never a `src`.
-- **`<graview-video data-app="reel">`**: the app's reel (facts: `props.theme.reel`), no `pictures` needed.
-- **`<graview-video data-provider="youtube" data-video="dQw4w9WgXcQ" title="The keynote">`** (or `vimeo`, or `data-watch="${node.link}"`): its player once pressed, always a link out. `poster`, `data-start="1m30s"`, `data-shape` (16:9, 4:3, 1:1, 9:16). Others are refused (`embed-refused`); draw an `<a>`.
-- **`autoplay muted`**: starts on its own where the browser allows, never under reduced motion, with a host Pause button. `cover` fills the box. One clip alone loops.
-- **Several in turn**: ids, addresses or records apart by spaces (or `data-index="0 1"`); `loop` starts over. `graview.on("ended", "graview-video", (e) => …)` hears each end (`e.index`, `e.last`). One barred from embedding is skipped, or a link.
-- **`<button data-lightbox data-record="${node.id}" data-field="photos" data-index="0">`**: the viewer's press opens the host's full-screen viewer for that picture or video; Escape closes it. Your code cannot.
-
-What is not shown, held or handed draws nothing, and says why.
-
-### Files a person drops on it
-
-Say which fields files become — `accepts: [{ kind: "moment", field: "photo" }, { kind: "moment", field: "clip" }]` in the manifest — and mark the element: `<section data-drop="moment" data-drop-connect="takenOn:${day.id}">`. **The host owns the drop**: it draws the target while files are dragged over it, says what dropping does, holds each file to the field its type fits and to the host's files, and stores it. On a phone the same element is a tap that opens the picker. It is a target only where this seat may make that kind and the host takes files. A view that does not hear `drop` gets a record of the kind per file, its file on its field, linked as `data-drop-connect` says, in one change one undo takes back. One that does is told once:
-
-```js
-graview.on("drop", "[data-drop]", (event) => {
-  const day = event.element.getAttribute("data-day");
-  // event.files: [{ href, name, type, bytes, width, height, poster, duration, at, field }], never bytes; event.refused: sentences.
-  graview.act("add-moment-to-day", event.files.map((file) => ({ id: day, [file.field]: file })));
-});
-```
-
-`graview.act(name, [args, …])` is several as one change. Hand an act a file only as you were handed it; any other `href` is refused. `data-drop-field` narrows a target to one field. Every event is `{ type, target, element }` and what it carries: `value`/`checked`, `key`, `pressed`, `files`.
-
-**Keep a picture in an `image` field** (what `add_image` stores), never its bytes as words: a `data:` URI in a text field is cut at 20,000 characters.
+On Pages a view draws in the page's column, within its box (a negative margin is clipped, not widened). Beside the city your root has `data-graview-in-panel` and `var(--graview-gutter, 20px)` is 16px: space by `@container`, never `vw`. `bleed: true`: on a phone (680px or less) it takes the gutter back, keeping the safe areas, so a hero is the phone's width; at a desk it is the column's. `bleed: "full"`: the window's width at every width. A home (or a place with `heading: "own"`) starts flush under the bar, below any trail; `create: false` leaves off a place's add forms.
 
 ### Then find out whether it worked
 
-1. `graview check` the app, and `checkManifest(manifest, store)` from `@graview/guest/host/views`: it says what is wrong with `pictures`.
-2. `graview view check view.js --app <app> --manifest manifest.json --seed <seed.json> --roles <role>` says what it drew. Headless, a picture comes with a stand-in `src`; one the page would leave out comes with `left`, among the problems.
-3. Open the place and read the view's `refused` (`WorkerView.refused`, or `graview.refused` in its console): every element, attribute and address the host left out, and why.
-4. Toggle to dark; change the brand. Does the view follow?
-5. As each seat (`--seats`): are the pictures it may not see absent? A kind in `props.unseen` gets a sentence, not a hole.
+1. `graview check` the app, and `checkManifest(manifest, store)` from `@graview/guest/host/views`: both must say nothing. A face the brand lends that cannot be loaded is `brand-views-font`.
+2. `graview view check view.js --app <app> --manifest manifest.json --seed <seed.json> --roles <role>` says what it drew, and what the host would refuse of it.
+3. Open the place and read the view's `refused` (`WorkerView.refused`, or `graview.refused` in its console): every element, attribute, rule and address the host left out, and why.
+4. Toggle the app to dark; change the brand. Does the view follow, logo, faces and all?
+5. Open it as a page and on the Map, beside the city, at 390 and on a desk: does it keep to its box, and does a `bleed` reach the edges it says?
+6. Revising one? Hand both to `compareViewRevision` (`@graview/core/revisions`): it names what the new one stopped styling.
 
 ### What the check cannot see
 
-Whether it reads (an image with no `alt`, colors that fail in dark): look as a page and on the Map, at 390 and a desk, both schemes.
+`graview check` judges the declaration, and `refused` judges the markup; neither sees whether the drawing reads. A token used for a meaning it does not carry, a chart whose colors fail in dark, a face that does not suit the words: only looking does, as a page and on the Map, at 390 and on a desk, in both schemes.
 
 ---
 
-Draw in a Graview worker view — the HTML, SVG and CSS the host keeps of it, the app's tokens and brand, the images a view may show (the app's logo, the app's own images, the pictures on records), a record's video, the app's reel or a YouTube or Vimeo video the host plays and its full-screen viewer, files a person drops on it — and find out what the host refused rather than assuming it drew.
+Draw in a Graview worker view — the HTML, SVG and CSS the host keeps of it, the app's tokens and brand, a web face the brand lends or a data font of the view's own, how tall and how wide it draws on a page and beside the city — and find out what the host refused rather than assuming it drew.
 
 The page: https://graview.dev/docs/skills/graview-view-drawing.html · Every Graview docs page, for a model: https://graview.dev/llms.txt

@@ -36,13 +36,13 @@ img { max-width: 100%; }
 [hidden] { display: none !important; }
 </style>
 <title>graview-view-specs — Graview docs</title>
-<meta name="description" content="Say how a Graview kind's card, row and page read, as data — blocks from a closed set bound by {field} templates and rule-language conditions, headlines, figures and lists of related records — and the values worked out from others (computed) that they show, verified by graview check and the page rather than by assuming the spec drew.">
+<meta name="description" content="Say how a Graview kind's card, row and page read, as data — blocks from a closed set bound by {field} templates and rule-language conditions, headlines, figures and lists of related records, verified by graview check and the page rather than by assuming the spec drew.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#F7F7F2" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0A0F1F" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Graview">
 <meta property="og:title" content="graview-view-specs — Graview docs">
-<meta property="og:description" content="Say how a Graview kind's card, row and page read, as data — blocks from a closed set bound by {field} templates and rule-language conditions, headlines, figures and lists of related records — and the values worked out from others (computed) that they show, verified by graview check and the page rather than by assuming the spec drew.">
+<meta property="og:description" content="Say how a Graview kind's card, row and page read, as data — blocks from a closed set bound by {field} templates and rule-language conditions, headlines, figures and lists of related records, verified by graview check and the page rather than by assuming the spec drew.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://graview.dev/docs/skills/graview-view-specs.html">
 <meta property="og:image" content="https://graview.dev/og.png">
@@ -61,7 +61,7 @@ img { max-width: 100%; }
    "@type": "TechArticle",
    "@id": "https://graview.dev/docs/skills/graview-view-specs.html#article",
    "headline": "graview-view-specs — Graview docs",
-   "description": "Say how a Graview kind's card, row and page read, as data — blocks from a closed set bound by {field} templates and rule-language conditions, headlines, figures and lists of related records — and the values worked out from others (computed) that they show, verified by graview check and the page rather than by assuming the spec drew.",
+   "description": "Say how a Graview kind's card, row and page read, as data — blocks from a closed set bound by {field} templates and rule-language conditions, headlines, figures and lists of related records, verified by graview check and the page rather than by assuming the spec drew.",
    "url": "https://graview.dev/docs/skills/graview-view-specs.html",
    "inLanguage": "en",
    "image": "https://graview.dev/og.png",
@@ -1125,7 +1125,7 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
   <main class="col" id="main" tabindex="-1">
     <section id="what" aria-labelledby="h-what" style="padding-top: 6px;">
       <h1 id="h-what">graview-view-specs</h1>
-      <p class="lede" style="margin-top: 18px;"><code>graview-view-specs</code> is one of Graview's 34 authoring skills: instructions an AI coding assistant such as Claude Code or Codex reads before it changes a Graview app. What it teaches: Say how a Graview kind's card, row and page read, as data — blocks from a closed set bound by {field} templates and rule-language conditions, headlines, figures and lists of related records — and the values worked out from others (computed) that they show, verified by graview check and the page rather than by assuming the spec drew.</p>
+      <p class="lede" style="margin-top: 18px;"><code>graview-view-specs</code> is one of Graview's 69 authoring skills: instructions an AI coding assistant such as Claude Code or Codex reads before it changes a Graview app. What it teaches: Say how a Graview kind's card, row and page read, as data — blocks from a closed set bound by {field} templates and rule-language conditions, headlines, figures and lists of related records, verified by graview check and the page rather than by assuming the spec drew.</p>
       <p class="sm dim">Installed into a project by <code>graview skills install .</code>, and read by whichever assistant is working beside you.</p>
     </section>
     <section id="skill" aria-labelledby="h-skill">
@@ -1150,10 +1150,8 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
 <li><strong>Give a block a name a face can claim.</strong> Any block may say <code>key: "fixtures"</code> (unsaid, its sort and place: <code>list.2</code>): the name a face claims it by (<code>BlockSlots</code>, see <code>graview-pages</code>), never its words.</li>
 </ol>
 <ol>
-<li><strong>Work a value out; never store it.</strong> A value that follows from others is declared once, never kept in step by hand. <code>computed</code> names it and says it in the rule language:</li>
+<li><strong>Work a value out; never store it.</strong> A value that follows from others is declared once as <code>computed</code>, in the rule language, and every template, view spec, rule, sum and sort reads it like a field (<code>{ field: "net", as: "money" }</code>): <code>graview-computed-values</code>. A card flags a value nothing cites (a field that says <code>cites</code>, graview-node-kind) with <code>when: "uncited('population')"</code>, or <code>uncited()</code> for any of the record's cited fields.</li>
 </ol>
-<p>``<code>ts    computed: {      net: { expr: "sum(out('includes'), list * units) * (100 - either(first(all('party') where role == 'client').discount, 0)) / 100", label: "After the discount" },    }    </code>``</p>
-<p>Every template, view spec, rule, sum and sort reads <code>net</code> like a field    (<code>{ field: "net", as: "money" }</code>,    <code>sort(all('package'), [standing, net], 'desc')</code>); no act or edit form    offers it, and an act that sets one is refused (<code>computed-written</code>). It    is worked out over the graph the reader holds, so a seat is served one    from what it may see, and reads the same on a row as on the page: a    card's smaller budget holds only walks its template writes itself, and    <code>count(in('inGenre'))</code> is read from the links whatever their number. A glance may name one (<code>set-glance</code> takes it, not one    kept <code>hidden</code>), and a kind works out at most 60; a <code>label</code> or <code>describe</code> only    one worked out from the record alone (no graph is in hand). A document's    top-level <code>computed</code> holds facts of the whole graph, read as    <code>fact('name')</code>; a kind's is changed with <code>set-computed</code>.    A computed value may be words or a moment, not only a number:    <code>heading: "concat(name, ' · ', format(day, 'EEE d MMM'))"</code> and    <code>startsAt: "datetime(day, '09:30')"</code> build a title and a start time    (with <code>addMinutes</code>, <code>weekday</code>, <code>startOfWeek</code> beside them), said in the    app's <code>brand.locale</code> on its <code>brand.timeZone</code> — see graview-invariant for    the pattern pieces and what <code>graview check</code> refuses.    A card flags a value nothing cites (a field that says <code>cites</code>,    graview-node-kind) with <code>when: "uncited('population')"</code>, or    <code>uncited()</code> for any of the record's cited fields.    <code>{ expr, format: "percent" }</code> (or <code>"money"</code>, <code>"duration"</code>, a <code>unit</code>;    <code>set-format</code> sets it) says it so on its page, cards and CSV;    <code>round(x, 3)</code> rounds; <code>hidden: true</code> keeps a helper off its page, cards    and CSV while lists, lenses, rules and views still sort and read by it.</p>
 <ol>
 <li><strong>Say counts and times in words.</strong> Templates say counts in words: <code>{n | words}</code> ("three"), <code>{n | plural: 'offer'}</code> ("offers"), <code>{out('includes') | and}</code> ("A, B and C"), <code>{n | words | capital}</code> ("Three"), <code>{at | time}</code> ("10:47 AM"). A field's label, a group's heading and what an empty list says are words, not templates: braces there would be drawn as typed, and <code>view-braces</code> warns of them. A <code>describe</code> or <code>label</code> written in code is not a template either: say the value in code (<code>momentAsRead(node.startsAt)</code>), and <code>describe-template-in-code</code> warns of <code>{field}</code> returned there.</li>
 </ol>
@@ -1170,13 +1168,13 @@ npx graview check --document app.json   # a document</code></pre></div>
 <li><code>view-field</code>, <code>view-name</code>, <code>view-tone</code> — a view spec naming a field the kind lacks, or a tone outside the kit; <code>view-key</code> — two blocks under one key; <code>view-template</code>, <code>view-expression</code> — a template or a condition it cannot read; <code>view-depth</code> — lists nested past three</li>
 <li><code>view-whole-text</code> — a card or row putting a long <code>text</code> field whole in a text block, unless it says <code>lines</code> (<code>graview-lists</code> says how a card shows its start)</li>
 <li><code>view-headline-long</code> — a headline bound to a long <code>text</code>, Markdown or long string field whole, which a focus card drew at display size: say it in a <code>text</code> block, or head it with <code>{call|excerpt: 60}</code> (a headline past about 90 characters is drawn a step smaller and clamped to four lines)</li>
-<li><code>computed-cycle</code> — values worked out from each other; <code>computed-clash</code> — a computed name that is already a field; <code>computed-cost</code> — work that grows with the cube of the graph (a warning at the square)</li>
+<li>what a computed value is found wanting by (<code>computed-cycle</code>, …) is <code>graview-computed-values</code>'s</li>
 </ul>
 <p>Then look: <code>graview describe &lt;entry&gt; --place &lt;slug&gt;</code> says each record's card and row as the page draws them, and the page itself shows the blocks in both schemes. Open it as a seat that may not see a listed record: the list is shorter, and the computed value is worked out without it.</p>
 <h3>What the check cannot see</h3>
 <ul>
 <li>Whether the card says what a person glancing at it needs. The check holds a spec to the vocabulary; only reading the cards on a full list says whether they are the right few facts.</li>
-<li>Whether a computed value is the RIGHT sum. The check proves it terminates and is affordable; work one record out by hand and compare.</li>
+<li>Whether a list shows the records a person means. The check proves the walk reads; open the page as two seats and count.</li>
 </ul>
     </section>
 

@@ -1,6 +1,6 @@
 ---
 name: graview-view-specs
-description: Say how a Graview kind's card, row and page read, as data — blocks from a closed set bound by {field} templates and rule-language conditions, headlines, figures and lists of related records — and the values worked out from others (computed) that they show, verified by graview check and the page rather than by assuming the spec drew.
+description: Say how a Graview kind's card, row and page read, as data — blocks from a closed set bound by {field} templates and rule-language conditions, headlines, figures and lists of related records, verified by graview check and the page rather than by assuming the spec drew.
 ---
 
 # A kind's views, as data
@@ -73,41 +73,13 @@ fields, edges, label, roles — is `graview-node-kind`.
    `key: "fixtures"` (unsaid, its sort and place: `list.2`): the name a
    face claims it by (`BlockSlots`, see `graview-pages`), never its words.
 
-4. **Work a value out; never store it.** A value that follows from others is
-   declared once, never kept in step by hand. `computed` names it and says
-   it in the rule language:
-
-   ```ts
-   computed: {
-     net: { expr: "sum(out('includes'), list * units) * (100 - either(first(all('party') where role == 'client').discount, 0)) / 100", label: "After the discount" },
-   }
-   ```
-
-   Every template, view spec, rule, sum and sort reads `net` like a field
-   (`{ field: "net", as: "money" }`,
-   `sort(all('package'), [standing, net], 'desc')`); no act or edit form
-   offers it, and an act that sets one is refused (`computed-written`). It
-   is worked out over the graph the reader holds, so a seat is served one
-   from what it may see, and reads the same on a row as on the page: a
-   card's smaller budget holds only walks its template writes itself, and
-   `count(in('inGenre'))` is read from the links whatever their number. A glance may name one (`set-glance` takes it, not one
-   kept `hidden`), and a kind works out at most 60; a `label` or `describe` only
-   one worked out from the record alone (no graph is in hand). A document's
-   top-level `computed` holds facts of the whole graph, read as
-   `fact('name')`; a kind's is changed with `set-computed`.
-   A computed value may be words or a moment, not only a number:
-   `heading: "concat(name, ' · ', format(day, 'EEE d MMM'))"` and
-   `startsAt: "datetime(day, '09:30')"` build a title and a start time
-   (with `addMinutes`, `weekday`, `startOfWeek` beside them), said in the
-   app's `brand.locale` on its `brand.timeZone` — see graview-invariant for
-   the pattern pieces and what `graview check` refuses.
+4. **Work a value out; never store it.** A value that follows from others
+   is declared once as `computed`, in the rule language, and every
+   template, view spec, rule, sum and sort reads it like a field
+   (`{ field: "net", as: "money" }`): `graview-computed-values`.
    A card flags a value nothing cites (a field that says `cites`,
    graview-node-kind) with `when: "uncited('population')"`, or
    `uncited()` for any of the record's cited fields.
-   `{ expr, format: "percent" }` (or `"money"`, `"duration"`, a `unit`;
-   `set-format` sets it) says it so on its page, cards and CSV;
-   `round(x, 3)` rounds; `hidden: true` keeps a helper off its page, cards
-   and CSV while lists, lenses, rules and views still sort and read by it.
 
 5. **Say counts and times in words.** Templates say counts in words:
    `{n | words}` ("three"), `{n | plural: 'offer'}` ("offers"),
@@ -168,9 +140,8 @@ Report **the actual output**, including warnings. What it catches here:
   string field whole, which a focus card drew at display size: say it in a
   `text` block, or head it with `{call|excerpt: 60}` (a headline past about
   90 characters is drawn a step smaller and clamped to four lines)
-- `computed-cycle` — values worked out from each other; `computed-clash` —
-  a computed name that is already a field; `computed-cost` — work that grows
-  with the cube of the graph (a warning at the square)
+- what a computed value is found wanting by (`computed-cycle`, …) is
+  `graview-computed-values`'s
 
 Then look: `graview describe <entry> --place <slug>` says each record's
 card and row as the page draws them, and the page itself shows the blocks
@@ -182,5 +153,5 @@ list is shorter, and the computed value is worked out without it.
 - Whether the card says what a person glancing at it needs. The check holds
   a spec to the vocabulary; only reading the cards on a full list says
   whether they are the right few facts.
-- Whether a computed value is the RIGHT sum. The check proves it terminates
-  and is affordable; work one record out by hand and compare.
+- Whether a list shows the records a person means. The check proves the
+  walk reads; open the page as two seats and count.

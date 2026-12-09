@@ -1,6 +1,6 @@
 # graview-sight
 
-`graview-sight` is one of Graview's 34 authoring skills: instructions an AI coding assistant such as Claude Code or Codex reads before it changes a Graview app. What it teaches: Say who sees which records of a Graview app, and which of their fields — so a seat is served only what it may see, on every surface at once — verified by graview check and by comparing what a seat is told with a hidden value and without one.
+`graview-sight` is one of Graview's 69 authoring skills: instructions an AI coding assistant such as Claude Code or Codex reads before it changes a Graview app. What it teaches: Say who sees which records of a Graview app — by role, their own, or only what a relation joins to their own record, the owner held to it where it must be — so a seat is served only what it may see, on every surface at once, verified by graview check and by comparing what a seat is told with a hidden record and without one.
 
 Installed into a project by `graview skills install .`, and read by whichever assistant is working beside you.
 
@@ -20,27 +20,26 @@ A served store sends a seat only what it sees, withholds the rest of the log in 
 
 **The owner too, where it must be.** A host shows its owners (the `owner` role) every record; sights add up. `owner: "bound"` holds the owner, and an agent for them, to the sights that say it on those kinds, never to what they made: `{ roles: ["owner", "editor"], kinds: ["match"], via: "givenBy", owner: "bound" }`. The host's own seat is never bound.
 
-1. **Hide a field, not only a kind.** A roster: parents see every player's name, not their phone:
+1. **Hide a field, not only a kind.** `hide` and `fields` keep some of a record's fields from a role — the parents see every player's name, not their phone — and need the field judge loaded where the store is: `graview-field-sight`.
 
-```ts sees: [ { roles: ["coach"], kinds: ["player"] }, { roles: ["parent"], kinds: ["player"], hide: ["phone", "medical"] }, { roles: ["parent"], kinds: ["player"], own: true }, // their own child, whole ] ```
+1. **A notification is a read too.** "Notify me" (`@graview/core/subscriptions`) judges each commit as the subscriber's seat: a change to a record they cannot see never matches, a field kept from them is neither said in the match nor read by its condition, and a change withheld from them says "Someone". Prove it: `matchSubscriptions(store, ops, [sub])` for a world with the hidden record answers `[]` (`packages/core/tests/unit/a-subscription-is-told-what-its-subscriber-may-see.test.ts`).
 
-`hide` keeps those fields; `fields: ["name"]` is an allow list, so a field added tomorrow is kept until a sight shows it. SIGHTS ADD UP: a field is shown when any sight that shows the seat the record shows it, so the `own` sight gives a parent their own child's phone back, and a person with two roles sees what either shows. A kept field is not in anything the seat is served — the record, the log (an op that wrote it, or whose sentence read it, is withheld), a search, a name, a form, an import — and the seat may not write it: the act is refused as one given an argument it does not take, whatever the field held. A computed field and a rule are worked out over what the seat is served, so to a parent a phone it may not see reads as none.
+1. **What a seat reads beside a record keeps to its sight too.** - An id is served wherever its record is, so it is never minted from a field some sight keeps from a role: a tip whose title the public may not see is `tip:tip-2`, not `tip:secret-merger-plan` — an act, an import, and a day of a series changed apart alike. An act of your own gets the same from `freshId(name, kind, record?)` when the name quotes an argument for such a field, or a field of the record handed third; a name it builds from anything else is yours to keep clean. - A record withheld whole — its required reference names a kind the seat may not see — is refused as one that is not there, whatever the grant says, exactly as an id that names nothing. - The app's own actor's suggestions say why in words that quote fields; a seat whose sight keeps one the basis read is served the suggestion, and the change it made, withheld. - A sight with `hide` or `fields` shows a kind in part, so even a `roles: "*"` one is not total sight for a worker view: the view's own acts need a press the host saw.
 
-1. **Load the judge where the store is.** Field sight is `@graview/core/field-sight`: `@graview/ship`'s server entry loads it. A page that holds the whole store (`openStore` from `@graview/ship/browser`, or a `Store` of its own) imports it once — `import "@graview/core/field-sight";`, as `apps/gauntlet/src/main.tsx` does — and so does a host that serves seats without `@graview/ship`. Without it a sight with `hide` or `fields` shows nothing: the store keeps the record rather than serve a field it cannot judge — a maker's own record too, so `{ roles: "*", kinds: ["ticket"], own: true, hide: ["triage"] }` that shows a sender nothing means the import is missing; loaded, it shows them their ticket without `triage`. A page `openRemote` opened needs nothing: its host judged what it was sent, and that store alone is trusted — a whole store on the same page still needs the import. An agent's tool for an act lists no argument writing a field the seat never sees.
+### Who the seat is
 
-1. **Edit it as a document.** `add-sight` and `remove-sight` take `hide` and `fields` like any other key; a field none of the sight's kinds has is refused (`sight-field`).
+Which record is the person at the screen — the people kind, a profile at a shared screen, a joining account bound to the person entered for them, and why only the host's own seat binds — is `graview-people`. A host always reads through `seenBy` and forwards a change through `answerSeenBy`, never what a listener is handed.
 
-1. **A notification is a read too.** "Notify me" (`@graview/core/subscriptions`) judges each commit as the subscriber's seat: a change to a record they cannot see never matches, a field kept from them is neither said in the match nor read by its condition, and a change withheld from them says "Someone". Prove it as above: `matchSubscriptions(store, ops, [sub])` for a world with the hidden record answers `[]` (`packages/core/tests/unit/a-subscription-is-told-what-its-subscriber-may-see.test.ts`).
+What a view keeps for that viewer (`graview.mine`, `graview-view-remember`) goes where the host says, for the viewer it knows, handed to `mount`, `<Embed>` and `PagesApp` as `viewerState`:
 
-1. **What a seat reads beside a record keeps to its sight too.** - An id is served wherever its record is, so it is never minted from a field some sight keeps from a role: a tip whose title the public may not see is `tip:tip-2`, not `tip:secret-merger-plan` — an act, an import, and a day of a series changed apart alike; your own act gets the same from `freshId(name, kind, record?)`. - A record withheld whole — its required reference names a kind the seat may not see — is refused as one that is not there, whatever the grant says, exactly as an id that names nothing. - The app's own actor's suggestions say why in words that quote fields; a seat whose sight keeps one the basis read is served the suggestion, and the change it made, withheld. - A sight with `hide` or `fields` shows a kind in part, so even a `roles: "*"` one is not total sight for a worker view: the view's own acts need a press the host saw.
+```ts
+const viewerState: ViewerState = {
+  read: (view) => fetchMine(view),                    // that view's values, by its name
+  write: (view, key, value) => keepMine(view, key, value), // { ok: true } or { ok: false, sentence }
+};
+```
 
-### One sign-in, several people at the screen
-
-A host says who at a shared screen on the seat: `principal: { ..., profile: { id: "prf_mia", name: "Mia" } }` (an id of letters, digits, `_` and `-`). `$me`, a sight `via` the people or `own`, and a view's `props.me` then read Mia's person, a record of the people kind made on her first act, its id `<account>~prf_mia`, so it can only ever be that account's. It is a name, not a seat: the roles, grants and `seatOf` stay the account's, and everything the account could reach it still reaches. Without a profile, nothing changes. A person removed stays removed, and a kind that requires more than a name has none for a profile (`people-unmakeable`): `$me` then refuses, and the act is not offered. The seat headers carry it only where a host trusts them; else it is the host's `seatOf`.
-
-A person entered before joining is bound, not made twice: `bindPerson(store, joining, "person:bud", { author })` (`@graview/core/binding`); `$me`, `own`, `self` then read it. `unbindPerson` ends it, `rebindPerson` moves it, `mergePerson` folds in a joiner's own record. Only `hostSeat()` binds (no grant: `grant-gives-binding`); JSON or RPC loses it, so a host calls `hostSeat()` on its own side of the wire. A seat sees its own binding, the host all; others read its acts as its record's. A host always reads through `seenBy` and forwards a change through `answerSeenBy`, never what a listener is handed.
-
-What a view keeps for that viewer (`graview.mine`, `graview-view-forms`) goes where the host says, handed to `mount`, `<Embed>` and `PagesApp` as `viewerState` (`{ read(view), write(view, key, value) }`). Keep it out of the record store: it is never history, an export or an agent's.
+Keep it out of the record store: it is never history, an export or an agent's.
 
 ### What a view is told it cannot see
 
@@ -59,28 +58,15 @@ if (kinds.includes("vendor")) draw("Sign in to see the vendors");
 pnpm build && npx graview check ./dist/domain/app.js
 ```
 
-- `sight-names-an-unknown-field` (an error): a `hide` or `fields` naming a field none of the sight's kinds has — it keeps or shows nothing.
-- `sight-hides-a-required-field` (an error): a role may not see a field every record needs, so it is shown no such record at all.
-- `sight-hides-a-labeled-field` (a warning): a kind's label or description reads a field some role may not see; that role is told the name worked out without it.
+- `sight-unnamed-kind`: a kind no sight names, seen by nobody but the system. The field findings are `graview-field-sight`'s.
 - `act-reads-hidden-kind` (a warning): an act a role may run reads a kind that role may not see — its condition, its refusal, a value it sets, or what a TypeScript act declares it `reads`. Let the role see the kind, keep the act from it, or read only what it sees.
 - `sight-binds-the-owner`, `sight-owner-exempt` and `sight-skips-a-bound-owner`: whether the owner is held to a sight.
 - `rule-says-hidden-fact` (a warning): a rule's message says a fact over a kind some role told of it may not see in full. A seat's problems are judged over what it sees.
 
-**And try it.** The test that matters is a world with the hidden value and the same world with another, or none — everything the seat reads must be the same:
-
-```ts
-const told = (store: Store<AnySchema>) => JSON.stringify({
-  snapshot: store.seenBy(parent).snapshot(),
-  log: store.seenBy(parent).log.all(),
-  problems: store.seenBy(parent).violations(),
-  found: search(store, "555", { principal: parent }).hits,
-});
-expect(told(world("555 0101"))).toBe(told(world(undefined)));
-```
+**And try it.** The test that matters is a world with the hidden record and the same world without it: everything the seat reads — its snapshot, its log, its problems, what Find says, an act's answer — must be the same. `graview-field-sight` shows the comparison in full.
 
 ### Worked examples
 
-- `packages/core/tests/unit/a-sight-can-hide-a-field.test.ts` and `packages/core/tests/support/hidden-phones.ts` — the roster, world with and without a phone number, every read compared
 - `packages/core/tests/unit/an-act-runs-under-its-callers-sight.test.ts` — a hidden record, the same comparison for an act's answer
 - `packages/core/tests/document/fixtures/gift-exchange.gdd.json` — sights via a relation that bind the owner
 
@@ -91,6 +77,6 @@ expect(told(world("555 0101"))).toBe(told(world(undefined)));
 
 ---
 
-Say who sees which records of a Graview app, and which of their fields — so a seat is served only what it may see, on every surface at once — verified by graview check and by comparing what a seat is told with a hidden value and without one.
+Say who sees which records of a Graview app — by role, their own, or only what a relation joins to their own record, the owner held to it where it must be — so a seat is served only what it may see, on every surface at once, verified by graview check and by comparing what a seat is told with a hidden record and without one.
 
 The page: https://graview.dev/docs/skills/graview-sight.html · Every Graview docs page, for a model: https://graview.dev/llms.txt

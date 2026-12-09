@@ -1125,7 +1125,7 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
   <main class="col" id="main" tabindex="-1">
     <section id="what" aria-labelledby="h-what" style="padding-top: 6px;">
       <h1 id="h-what">graview-brand</h1>
-      <p class="lede" style="margin-top: 18px;"><code>graview-brand</code> is one of Graview's 34 authoring skills: instructions an AI coding assistant such as Claude Code or Codex reads before it changes a Graview app. What it teaches: Put an installation's own name, mark, typeface and palette on a Graview app without forking a package, and let graview check measure the contrast rather than trusting it.</p>
+      <p class="lede" style="margin-top: 18px;"><code>graview-brand</code> is one of Graview's 69 authoring skills: instructions an AI coding assistant such as Claude Code or Codex reads before it changes a Graview app. What it teaches: Put an installation's own name, mark, typeface and palette on a Graview app without forking a package, and let graview check measure the contrast rather than trusting it.</p>
       <p class="sm dim">Installed into a project by <code>graview skills install .</code>, and read by whichever assistant is working beside you.</p>
     </section>
     <section id="skill" aria-labelledby="h-skill">
@@ -1149,15 +1149,8 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
 <li><strong>Declare it on the app too:</strong> <code>defineApp({ ..., brand })</code>.</li>
 </ol>
 <ol>
-<li><strong>Color the kinds themselves.</strong> Every surface that colors by kind — chips, districts, calendar spans, rosters — reads <code>brand.accents</code>, a hue in degrees per kind, before falling back to the stable hash:</li>
+<li><strong>Color the kinds and dress the lines</strong> — <code>brand.accents</code>, a hue per kind, and <code>brand.kit</code>, everything the scene draws that is not a view — are <code>graview-kit</code>.</li>
 </ol>
-<p>``<code>ts    accents: { gardener: 28, plot: 42, planting: 122, rule: 210 },    </code>``</p>
-<p><code>graview check</code> refuses an accent naming a kind nobody declared (a typo    would otherwise silently hash) and a value that is not a number.</p>
-<ol>
-<li><strong>Dress the lines: the kit.</strong> Everything the scene draws that is not a view is declared on <code>brand.kit</code> — any part, the rest as shipped:</li>
-</ol>
-<p>``<code>ts    kit: {      connectors: {        all: { route: "orthogonal" },                       // curve | straight | orthogonal        byEdge: { "tended-by": { color: "#1d3f8a", pattern: "dashed" }, "grows-in": { visible: false } },      },      captions: { visible: true }, grid: { visible: false }, lattice: { size: 46 },      tags: { visible: true }, emphasis: { dim: 0.34 }, marks: { flag: "⚠" },    },    </code>``</p>
-<p>A route or a pattern is a named strategy, one case in one file    (<code>@graview/react</code> <code>routes.ts</code>, <code>@graview/render</code> <code>connectors.ts</code>), so    the next one is one more case. <code>graview check</code> holds an explicit line    color to 3:1 against both grounds in both schemes    (<code>kit-contrast-below-aa</code>); a kind kept quiet is still on the inspector.    The kit dresses the lines on the ground. From altitude one manner means    one thing and the Key says which: a relation is a ribbon between two    districts, as wide as its links; a chosen record's links are drawn in    the accent and labeled in the kind's words. <code>visible: false</code> keeps a    relation's ribbon off the map too.    An embed's <code>handle.setBrand({ ...brand, kit })</code> re-dresses it live.</p>
 <ol>
 <li><strong>Say its money and its days</strong> on the brand too: <code>currency</code>, <code>locale</code> and <code>timeZone</code>, and a field kept as money, are <code>graview-locale</code>.</li>
 </ol>
@@ -1173,7 +1166,7 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
   "views": { "motion": "fade" }, "splash": { "style": "editorial" }
 }</code></pre></div>
 <ul>
-<li><strong>One theme for every view</strong> is <code>views</code>: <code>css</code>, which wins over a view's own rules (<code>*{margin:0}</code> beats every view's margins); <code>fonts</code> lent to views (<code>graview-view-drawing</code>); <code>motion: "fade"</code>.</li>
+<li><strong>One theme for every view</strong> is <code>views</code>: <code>css</code>, which wins over a view's own rules (<code>*{margin:0}</code> beats every view's margins), held to the rules of the open kit (<code>brand-views-css</code>); <code>fonts</code> lent to views (<code>graview-view-drawing</code>); <code>motion: "fade"</code>, a view fading as the record it shows changes.</li>
 </ul>
 <ul>
 <li><strong>A mark</strong> — the logo, one for each scheme, and the page icon, an emoji among them — is <code>graview-logo</code>: inline SVG or a path on the app's own host, drawn as given, and one that could act refused (<code>brand-mark</code>).</li>
@@ -1188,15 +1181,12 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
 <p>This skill is built to be DRIVEN IN NATURAL LANGUAGE — "warmer", "more editorial", "our green is #1B4332", "make people amber and money green" — because the whole look is one serializable declaration:</p>
 <ul>
 <li><strong>palette</strong> → change <code>accent</code> (or supply explicit scheme tokens) and let <code>brandFromAccent</code> move lightness the minimum distance that clears AA;</li>
-<li><strong>lines</strong> → <code>kit.connectors</code> ("right-angled lines", "hide the grows-in lines", "make tended-by dashed and navy") and the ground's <code>kit.grid</code>;</li>
+<li><strong>lines</strong> and <strong>kind colors</strong> → <code>kit</code> and <code>accents</code> (<code>graview-kit</code>);</li>
 <li><strong>feel</strong> → <code>shape.radius</code> (square = formal) and <code>shape.density</code> (tight = dense) — one number each;</li>
 <li><strong>voice</strong> → <code>typography.body/display/mono</code> with real fallback stacks (unset, each is the framework's: <code>SHAPE</code> and <code>TYPOGRAPHY</code> in <code>@graview/core</code>; a page outside the app dressed to match reads <code>shapeOf(brand)</code>, <code>typographyOf(brand)</code> and <code>isoShade(scheme)</code>, never copied numbers); a page's sizes are one scale the theme writes as <code>--graview-text-small</code>, <code>-body</code>, <code>-heading</code> and <code>-title</code> — "larger pages" sets those in the app's stylesheet, never a component's size;</li>
-<li><strong>kind colors</strong> → <code>accents</code> hues per kind;</li>
 <li><strong>per-kind layout</strong> → register a view over the registry cell, the same authoring move as everything else (see graview-view-specs).</li>
 </ul>
 <p>The loop for each request: edit ONLY the declaration file, run <code>pnpm check</code> (the framework measures contrast rather than trusting either of you), then <code>pnpm survey</code> and show the before/after screenshots from <code>docs/survey/</code> side by side. Never edit a component to achieve a look a token can carry — if a look genuinely needs one, that is a missing token to raise, not a fork to make.</p>
-<h3>What a capsule means</h3>
-<p>One rule across the faces: a capsule (a pill) is a choice the reader can make — a range, a setting, a seat, where the one chosen wears it — or a record's state badge. Nothing else is one. A record is a card (a chip has a card's corners), a field is its label and its value, the places are text tabs on the app bar with the current one underlined, a district's name is text on its plot, a drive-in says its showings by name, and the scene's "Down to …", zoom and the seat's suggestions are quiet. A badge whose context already says it is not drawn: no card wears its own board column's status, no row its group's heading. Names wrap before they are cut, and a badge or a progress label never truncates. Do not brand your way back to a row of capsules: a host styling the old markup finds <code>nav[data-testid= "places"]</code> holding <code>button.graview-place-tab</code> (no "More" select), and a kind's mark is its plot in miniature, not a dot.</p>
 <h3>Worked example</h3>
 <ul>
 <li><code>apps/todo/src/domain/brand.ts</code> — "Things" from one accent, one mark and one typeface, with the refusal path left live</li>

@@ -1,6 +1,6 @@
 # graview-view-specs
 
-`graview-view-specs` is one of Graview's 34 authoring skills: instructions an AI coding assistant such as Claude Code or Codex reads before it changes a Graview app. What it teaches: Say how a Graview kind's card, row and page read, as data — blocks from a closed set bound by {field} templates and rule-language conditions, headlines, figures and lists of related records — and the values worked out from others (computed) that they show, verified by graview check and the page rather than by assuming the spec drew.
+`graview-view-specs` is one of Graview's 69 authoring skills: instructions an AI coding assistant such as Claude Code or Codex reads before it changes a Graview app. What it teaches: Say how a Graview kind's card, row and page read, as data — blocks from a closed set bound by {field} templates and rule-language conditions, headlines, figures and lists of related records, verified by graview check and the page rather than by assuming the spec drew.
 
 Installed into a project by `graview skills install .`, and read by whichever assistant is working beside you.
 
@@ -32,11 +32,7 @@ A kind that also has a worker view of one record draws, on its record page, the 
 
 1. **Give a block a name a face can claim.** Any block may say `key: "fixtures"` (unsaid, its sort and place: `list.2`): the name a face claims it by (`BlockSlots`, see `graview-pages`), never its words.
 
-1. **Work a value out; never store it.** A value that follows from others is declared once, never kept in step by hand. `computed` names it and says it in the rule language:
-
-```ts computed: { net: { expr: "sum(out('includes'), list * units) * (100 - either(first(all('party') where role == 'client').discount, 0)) / 100", label: "After the discount" }, } ```
-
-Every template, view spec, rule, sum and sort reads `net` like a field (`{ field: "net", as: "money" }`, `sort(all('package'), [standing, net], 'desc')`); no act or edit form offers it, and an act that sets one is refused (`computed-written`). It is worked out over the graph the reader holds, so a seat is served one from what it may see, and reads the same on a row as on the page: a card's smaller budget holds only walks its template writes itself, and `count(in('inGenre'))` is read from the links whatever their number. A glance may name one (`set-glance` takes it, not one kept `hidden`), and a kind works out at most 60; a `label` or `describe` only one worked out from the record alone (no graph is in hand). A document's top-level `computed` holds facts of the whole graph, read as `fact('name')`; a kind's is changed with `set-computed`. A computed value may be words or a moment, not only a number: `heading: "concat(name, ' · ', format(day, 'EEE d MMM'))"` and `startsAt: "datetime(day, '09:30')"` build a title and a start time (with `addMinutes`, `weekday`, `startOfWeek` beside them), said in the app's `brand.locale` on its `brand.timeZone` — see graview-invariant for the pattern pieces and what `graview check` refuses. A card flags a value nothing cites (a field that says `cites`, graview-node-kind) with `when: "uncited('population')"`, or `uncited()` for any of the record's cited fields. `{ expr, format: "percent" }` (or `"money"`, `"duration"`, a `unit`; `set-format` sets it) says it so on its page, cards and CSV; `round(x, 3)` rounds; `hidden: true` keeps a helper off its page, cards and CSV while lists, lenses, rules and views still sort and read by it.
+1. **Work a value out; never store it.** A value that follows from others is declared once as `computed`, in the rule language, and every template, view spec, rule, sum and sort reads it like a field (`{ field: "net", as: "money" }`): `graview-computed-values`. A card flags a value nothing cites (a field that says `cites`, graview-node-kind) with `when: "uncited('population')"`, or `uncited()` for any of the record's cited fields.
 
 1. **Say counts and times in words.** Templates say counts in words: `{n | words}` ("three"), `{n | plural: 'offer'}` ("offers"), `{out('includes') | and}` ("A, B and C"), `{n | words | capital}` ("Three"), `{at | time}` ("10:47 AM"). A field's label, a group's heading and what an empty list says are words, not templates: braces there would be drawn as typed, and `view-braces` warns of them. A `describe` or `label` written in code is not a template either: say the value in code (`momentAsRead(node.startsAt)`), and `describe-template-in-code` warns of `{field}` returned there.
 
@@ -58,17 +54,17 @@ Report **the actual output**, including warnings. What it catches here:
 - `view-field`, `view-name`, `view-tone` — a view spec naming a field the kind lacks, or a tone outside the kit; `view-key` — two blocks under one key; `view-template`, `view-expression` — a template or a condition it cannot read; `view-depth` — lists nested past three
 - `view-whole-text` — a card or row putting a long `text` field whole in a text block, unless it says `lines` (`graview-lists` says how a card shows its start)
 - `view-headline-long` — a headline bound to a long `text`, Markdown or long string field whole, which a focus card drew at display size: say it in a `text` block, or head it with `{call|excerpt: 60}` (a headline past about 90 characters is drawn a step smaller and clamped to four lines)
-- `computed-cycle` — values worked out from each other; `computed-clash` — a computed name that is already a field; `computed-cost` — work that grows with the cube of the graph (a warning at the square)
+- what a computed value is found wanting by (`computed-cycle`, …) is `graview-computed-values`'s
 
 Then look: `graview describe <entry> --place <slug>` says each record's card and row as the page draws them, and the page itself shows the blocks in both schemes. Open it as a seat that may not see a listed record: the list is shorter, and the computed value is worked out without it.
 
 ### What the check cannot see
 
 - Whether the card says what a person glancing at it needs. The check holds a spec to the vocabulary; only reading the cards on a full list says whether they are the right few facts.
-- Whether a computed value is the RIGHT sum. The check proves it terminates and is affordable; work one record out by hand and compare.
+- Whether a list shows the records a person means. The check proves the walk reads; open the page as two seats and count.
 
 ---
 
-Say how a Graview kind's card, row and page read, as data — blocks from a closed set bound by {field} templates and rule-language conditions, headlines, figures and lists of related records — and the values worked out from others (computed) that they show, verified by graview check and the page rather than by assuming the spec drew.
+Say how a Graview kind's card, row and page read, as data — blocks from a closed set bound by {field} templates and rule-language conditions, headlines, figures and lists of related records, verified by graview check and the page rather than by assuming the spec drew.
 
 The page: https://graview.dev/docs/skills/graview-view-specs.html · Every Graview docs page, for a model: https://graview.dev/llms.txt

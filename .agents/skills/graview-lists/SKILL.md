@@ -1,6 +1,6 @@
 ---
 name: graview-lists
-description: Keep a Graview app's lists usable as it grows — what a list offers to filter by, the order and groups it opens in, cards read at a glance, several records acted on at once, a list printed as a static page or exported as CSV, and a date that repeats rather than a record each time — and verify each with graview check and the page itself rather than assuming it.
+description: Keep a Graview app's lists usable as it grows — what a list offers to filter by, the order and groups it opens in, cards read at a glance, several records acted on at once, and a list exported as CSV — and verify each with graview check and the page itself rather than assuming it.
 ---
 
 # Lists that stay usable as an app grows
@@ -12,6 +12,10 @@ needs a custom page: the declaration says what the list offers and the
 order it opens in, the templates how much of a long text a card shows, and
 a date repeats. Setting records aside, merging a duplicate and the app's
 own actor tidying are `graview-tidying`.
+
+A weekly practice kept as one record whose date repeats is
+`graview-repeats`; a place printed as a page with no script, or drawn on
+an e-ink screen, is `graview-static-pages`.
 
 ## Do this
 
@@ -72,28 +76,7 @@ own actor tidying are `graview-tidying`.
    titled as a kind's list is keeps the name on the bar, and the list folds
    into More as "All root causes" (`pages-place-named-as-a-list`).
 
-3. **Print a place when a fixed link wants one.** `renderPlace(store, app,
-   "/requests", { viewer, locale })` from `@graview/pages/static` answers
-   `{ html, css, title, found }`: one self-contained page, no script, in the
-   app's look, under the viewer's sight, the same words the routed face
-   says. It imports no React, so a Worker renders it on each change. A
-   `design` puts it in the product's own markup — `records[kind](record,
-   site)` writes a record's page, `document(page)` what goes around it —
-   which is how graview.dev renders its pages (`apps/site/design.mjs`).
-   For a reader on a wall, `renderScreen(store, app, place, { profile:
-   "eink", viewport: { width: 758, height: 1024 }, viewer })` from
-   `@graview/pages/device` draws it at a fixed layout, its colors sixteen
-   grays (the host quantizes the picture to its panel), a long list on
-   pages, with `taps` — each region's rectangle and what it does (`go`,
-   `open`, `act`, `page`, `refresh`) — and a `renderId`; `resolveTap`
-   answers a tap with a place to render (never a URL), or an act
-   (`{ act, args }`) the host applies as its seat, only while the
-   screen still shows it; `notice` says how it went on the next one. Say
-   the strip along its foot with `devices: { screens: [{ place: "tasks",
-   label: "Tasks" }] }`, at most 4, each word 12 characters at most;
-   `graview check` says a place it lacks (`device-screen-place`).
-
-4. **Know what a kind opens to before you draw it a picture.** Gone into
+3. **Know what a kind opens to before you draw it a picture.** Gone into
    with no lens of its own (`#focus=aggregate:room`), a kind opens to its
    stop: its plural, count and description; its creating act first ("Add a
    room"), asked in place; how many are overdue or due this week on its due
@@ -106,7 +89,7 @@ own actor tidying are `graview-tidying`.
    (`add-lens`). So give a kind a lifecycle or a `status`, a `glance`, and
    a creating act with a `title` before you write it a view.
 
-5. **Let several be done at once — it is already there.** A kind's list, a
+4. **Let several be done at once — it is already there.** A kind's list, a
    kind's stop and a board choose records: a box at each row's start on a
    desk, Shift for a range, Cmd/Ctrl-A, Escape; the boxes one Tab stop, the
    arrows between them, Space to choose; a long press on a phone.
@@ -120,20 +103,7 @@ own actor tidying are `graview-tidying`.
    `act_on_several` (`{ act, records, args }`). So declare acts on a
    `subject` with as few other arguments as they need.
 
-6. **Let a weekly practice be one record, not fifty.** A date that repeats
-   is `{ "type": "date", "repeats": true }` (or `"datetime"`) in a document,
-   `startsAtRepeat: repeatField()` beside `startsAt` in TypeScript. The
-   record keeps its first occurrence in the date and the rule beside it:
-   `"startsAtRepeat": { "every": "week", "on": ["tue"], "until": "2026-12-15" }`
-   (`every` day, week, month or year; `interval`; `on` weekdays or days of
-   the month, `-1` the last; `until`; `count`; `except`). Nothing is stored
-   per occurrence: a rule, a sort, `today()` and "due in the next 7 days"
-   read the next one, a calendar draws each, marked, and a row says "Every
-   Tuesday, next Oct 27". `skip-<kind>`, `detach-<kind>` ("Change just this
-   one") and `split-<kind>` ("Change from here") take `{ id, on }`; the
-   record's page changes the rule with a picker beside the date.
-
-7. **Let a list leave as a spreadsheet — or say where it may not.** A
+5. **Let a list leave as a spreadsheet — or say where it may not.** A
    kind's list and a lens that lists records (calendar, timeline, coverage,
    board, status board) offer "Export CSV" beside the heading or on the
    lens's arranging line, and in the place menu: the rows shown, in their order, filter, words and groups
@@ -178,5 +148,4 @@ with `data-graview-record`, its own value with `data-graview-field` and
 
 Whether the filters you named are the ones a person reaches for — that is a
 question for someone who uses the list. Whether a card's first sentence is a
-useful one: `excerpt` cuts where the text does. And `renderPlace` writes no history and no acts by design; a host that wants
-them on paper writes them itself.
+useful one: `excerpt` cuts where the text does.

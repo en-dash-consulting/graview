@@ -31,7 +31,8 @@ both on the brand's `timeZone`; `{ "made": "<kind>", "where"? }`,
 `{ "byHand": true }`. A step is one of a closed set: `act` (run an act,
 once or `over` the records a rule picks), `agent` (a model proposes acts
 from a list), `generate` (dated records from a pattern), `archive` (set
-aside by a rule), `publish` (publish the drafts). Every key is in `@graview/core/dist/document.schema.json`
+aside by a rule), `classify` (label each record), `publish` (publish the
+drafts). Every key is in `@graview/core/dist/document.schema.json`
 under `workflows`; a trigger that is none of these (`[{}]`) is refused
 naming them.
 
@@ -90,20 +91,15 @@ then a dry run, then the real one.
    ```
    A workflow whose steps write a kind a connection sends out defaults to
    `"approve": "ask"`: each run waits in the Suggested tray as one
-   suggestion, and a person approves it before anything leaves the app.
+   suggestion under Needs you, and a person approves it before anything leaves the app.
    Say `"approve": "apply"` only when the person asked for it unattended;
    the checker then warns `workflow-sends-out-unasked` — allowed, but said.
 
-5. **"Sync, then publish."** In an app that publishes (`"publishing":
-   { "mode": "on-publish", … }`), end the steps with `{ "publish": "head" }`:
-   every draft, as the step reaches it, under the same `approve`.
-   `"run"` publishes only through what the run read and made; asked, a
-   yes publishes the drafts as they stand then. The dry run
-   says "It would publish 3 changes (seqs 0 to 2)", and `run.published`
-   names the count and the seqs. In a live app it is `workflow-publish-live`.
+5. **"Sync, then publish."** A `publish` step ends the steps in an app
+   that publishes: `graview-publishing`.
 
 **What its changes become.** `apply` makes them. `suggest` makes what it
-is sure enough of and puts the rest in the Suggested tray. `ask` gathers a
+is sure enough of and puts the rest under Needs you. `ask` gathers a
 run into one suggestion a person approves whole or item by item. A step
 may say its own `approve`. An `agent` step — `{ "agent": "<instruction>",
 "reads": [...], "acts": [...] }` — needs the host's model; with none lent
@@ -121,15 +117,8 @@ to 1, is a `workflow-classify-*` finding.
 step's `act`, may name another app's kind or act the way a relation to
 another app does: `"@self/graview-public/ticket"`,
 `"@self/graview-public/set-ticket-status"` — `@`, the app's address, `/`,
-the name. The run reaches it only through the host's `farApps`
-(`FarApps.otherApp(address, origin)` → `{ shape, read, act }`), as the
-workflow's actor; a dry run lists each far act in `run.far`, naming the
-app, and keeps nothing there; a real one runs it there with the run's
-lineage, so that app's log says which run made it. A host with none
-refuses the step: "this host does not let workflows reach other apps".
-A host refuses in its own words by answering `{ refused: "sentence" }`;
-the step says that sentence. `farAppsOver({ "@self/graview-public":
-{ store, name, refuses } })` is that host over stores in memory.
+the name. The run reaches it only through its host
+(`graview-run-workflows`).
 
 **Say it in TypeScript** the same way: `defineApp({ workflows })` takes the
 same objects.
@@ -162,24 +151,8 @@ what it does, and a third over the same records says `nothing-new` — the
 proof a rerun makes nothing twice. The runs are kept beside the store in
 `workflow-runs.json`.
 
-From altitude the Scene draws each workflow in the street beside the
-district it writes, wired to what it reads and writes, a paused one dimmed,
-saying its last run when the host hands `workflowRuns`. An owner's seat
-runs, pauses and resumes one through `run_workflow`, `pause_workflow` and
-`resume_workflow` when its host hands `seatWorkflows(…)` (`graview mcp
---workflows`); Graview Cloud's chat does it through `propose_change` with
-`add-workflow`, `set-workflow`, `pause-workflow`, `resume-workflow`.
-
-A host runs workflows on their clocks itself: `nextRunAt(workflow, after,
-zone)` and `triggeredBy(workflow, commit, app)` from
-`@graview/core/workflows` say when, `runWorkflow` from
-`@graview/tools/workflows` runs one, and its `WorkflowLog` keeps the runs.
-A run says what its model steps spent (`spent`: calls and tokens, by step
-and in all) — meter from that, never by wrapping the model. Pass a
-trigger's `by` (the workflow whose run fired it) into the run: it carries
-its `chain`, and one deeper than `chainLimit` (3) is held and says so, so
-two workflows that wake each other stop. `workflowRuns` takes counts
-(`made: 3`) as well as ids.
+Running workflows on their clocks from your own host, and an owner's seat
+that runs and pauses them, is `graview-run-workflows`.
 
 ## What the check cannot see
 

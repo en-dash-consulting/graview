@@ -1,6 +1,6 @@
 # graview-software-factory
 
-`graview-software-factory` is one of Graview's 34 authoring skills: instructions an AI coding assistant such as Claude Code or Codex reads before it changes a Graview app. What it teaches: Start an app that runs a software project's loop — requests, features, releases, briefs between agents, jobs and their runs — from the trim Software Factory starter, then take add-ons (leases for several workers, the dev-sync loop, public sync rules, test plans) one command at a time, as they are needed.
+`graview-software-factory` is one of Graview's 69 authoring skills: instructions an AI coding assistant such as Claude Code or Codex reads before it changes a Graview app. What it teaches: Start an app that runs a software project's loop — requests, features, releases, briefs between agents, jobs and their runs — from the trim Software Factory starter, then take add-ons (leases for several workers, the dev-sync loop, public sync rules, test plans) one command at a time, as they are needed.
 
 Installed into a project by `graview skills install .`, and read by whichever assistant is working beside you.
 

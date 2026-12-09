@@ -49,44 +49,11 @@ somebody with a bright office files a bug — so the framework measures it.
 
 4. **Declare it on the app too:** `defineApp({ ..., brand })`.
 
-5. **Color the kinds themselves.** Every surface that colors by kind —
-   chips, districts, calendar spans, rosters — reads `brand.accents`, a hue
-   in degrees per kind, before falling back to the stable hash:
+5. **Color the kinds and dress the lines** — `brand.accents`, a hue per
+   kind, and `brand.kit`, everything the scene draws that is not a view —
+   are `graview-kit`.
 
-   ```ts
-   accents: { gardener: 28, plot: 42, planting: 122, rule: 210 },
-   ```
-
-   `graview check` refuses an accent naming a kind nobody declared (a typo
-   would otherwise silently hash) and a value that is not a number.
-
-6. **Dress the lines: the kit.** Everything the scene draws that is not a
-   view is declared on `brand.kit` — any part, the rest as shipped:
-
-   ```ts
-   kit: {
-     connectors: {
-       all: { route: "orthogonal" },                       // curve | straight | orthogonal
-       byEdge: { "tended-by": { color: "#1d3f8a", pattern: "dashed" }, "grows-in": { visible: false } },
-     },
-     captions: { visible: true }, grid: { visible: false }, lattice: { size: 46 },
-     tags: { visible: true }, emphasis: { dim: 0.34 }, marks: { flag: "⚠" },
-   },
-   ```
-
-   A route or a pattern is a named strategy, one case in one file
-   (`@graview/react` `routes.ts`, `@graview/render` `connectors.ts`), so
-   the next one is one more case. `graview check` holds an explicit line
-   color to 3:1 against both grounds in both schemes
-   (`kit-contrast-below-aa`); a kind kept quiet is still on the inspector.
-   The kit dresses the lines on the ground. From altitude one manner means
-   one thing and the Key says which: a relation is a ribbon between two
-   districts, as wide as its links; a chosen record's links are drawn in
-   the accent and labeled in the kind's words. `visible: false` keeps a
-   relation's ribbon off the map too.
-   An embed's `handle.setBrand({ ...brand, kit })` re-dresses it live.
-
-7. **Say its money and its days** on the brand too: `currency`, `locale`
+6. **Say its money and its days** on the brand too: `currency`, `locale`
    and `timeZone`, and a field kept as money, are `graview-locale`.
 
 ## A document's brand
@@ -110,8 +77,10 @@ and the description stays in listings and on the name's hover):
 ```
 
 - **One theme for every view** is `views`: `css`, which wins over a view's
-  own rules (`*{margin:0}` beats every view's margins); `fonts` lent to views
-  (`graview-view-drawing`); `motion: "fade"`.
+  own rules (`*{margin:0}` beats every view's margins), held to the rules
+  of the open kit (`brand-views-css`); `fonts` lent to views
+  (`graview-view-drawing`); `motion: "fade"`, a view fading as the record
+  it shows changes.
 
 - **A mark** — the logo, one for each scheme, and the page icon, an emoji
   among them — is `graview-logo`: inline SVG or a path on the app's own
@@ -152,8 +121,7 @@ because the whole look is one serializable declaration:
 
 - **palette** → change `accent` (or supply explicit scheme tokens) and let
   `brandFromAccent` move lightness the minimum distance that clears AA;
-- **lines** → `kit.connectors` ("right-angled lines", "hide the grows-in
-  lines", "make tended-by dashed and navy") and the ground's `kit.grid`;
+- **lines** and **kind colors** → `kit` and `accents` (`graview-kit`);
 - **feel** → `shape.radius` (square = formal) and `shape.density` (tight =
   dense) — one number each;
 - **voice** → `typography.body/display/mono` with real fallback stacks
@@ -163,7 +131,6 @@ because the whole look is one serializable declaration:
   copied numbers); a page's sizes are one scale the theme writes as
   `--graview-text-small`, `-body`, `-heading` and `-title` — "larger
   pages" sets those in the app's stylesheet, never a component's size;
-- **kind colors** → `accents` hues per kind;
 - **per-kind layout** → register a view over the registry cell, the same
   authoring move as everything else (see graview-view-specs).
 
@@ -173,22 +140,6 @@ The loop for each request: edit ONLY the declaration file, run `pnpm check`
 side by side. Never edit a component to achieve a look a token can carry —
 if a look genuinely needs one, that is a missing token to raise, not a fork
 to make.
-
-## What a capsule means
-
-One rule across the faces: a capsule (a pill) is a choice the reader can
-make — a range, a setting, a seat, where the one chosen wears it —
-or a record's state badge. Nothing else is one. A record is a card (a chip
-has a card's corners), a field is its label and its value, the places are
-text tabs on the app bar with the current one underlined, a district's name is
-text on its plot, a drive-in says its showings by name, and the scene's
-"Down to …", zoom and the seat's suggestions are quiet. A badge whose
-context already says it is not drawn: no card wears its own board column's
-status, no row its group's heading. Names wrap before they are cut, and a
-badge or a progress label never truncates. Do not brand your way back to a
-row of capsules: a host styling the old markup finds `nav[data-testid=
-"places"]` holding `button.graview-place-tab` (no "More" select), and a
-kind's mark is its plot in miniature, not a dot.
 
 ## Worked example
 
