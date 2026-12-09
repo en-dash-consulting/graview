@@ -1,0 +1,7 @@
+{
+  "budget": "a hosted page handed a compiled app",
+  "minified": 1200,
+  "gzipped": 500,
+  "changeset": "batch-0-2-37-up-front.md",
+  "note": "Raised with the 0.2.37 batch together (2026-12-09): a declared sight takes where, unless, follows and mine, checked by graview check and add-sight with a sentence and a fix for each refusal, and follows and mine read the relation they name (#860), with a change that adds sights saying what it keeps before it applies, and the owner already entered matched rather than made again (#859). Measured against main: 1,055 / 389 B over, held to 1,200 / 500. Measured at 720,352 / 251,491 B against 719,297 / 251,102 B."
+}

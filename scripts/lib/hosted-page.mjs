@@ -740,7 +740,8 @@ export const COMPOSER_ENTRY = `${HOSTED_PAGE_COMPILED_ENTRY}\nglobalThis.compose
 // 333_300 / 113_400 with the 0.2.31 batch (2026-12-06): a change to the policy names the views it breaks, measured against main at 332_930 / 113_224 behind the door.
 // 337_500 / 114_800 with the 0.2.32 batch together (2026-12-07): set-lens-roles, the served faces' words and plain values, measured against main at 337_030 / 114_581 behind the door.
 // The door raised by 3,000 / 1,000 B with the 0.2.35 batch together (2026-12-09): an act's check saying it would change nothing and what loses nothing, and a computed value walking a linked record, measured at 339,786 / 115,470 B, 2,286 / 670 over.
-export const COMPOSER_BUDGET = { door: { minified: 340_500, gzipped: 115_800 }, upFront: { minified: 10_000, gzipped: 3_600, zod: 2_048 } };
+// The door raised by 8,800 / 2,900 B with the 0.2.37 batch together (2026-12-09): a declared sight taking where, unless, follows and mine, each refusal with its sentence and fix, and a change that adds sights saying what it keeps, measured at 348,434 / 118,433 B, 7,934 / 2,633 over.
+export const COMPOSER_BUDGET = { door: { minified: 349_300, gzipped: 118_700 }, upFront: { minified: 10_000, gzipped: 3_600, zod: 2_048 } };
 export const COMPOSER_LACKS = ["core/src/cli/check.ts", "core/src/document/compile-checked.ts", "core/src/starting-document.ts", "core/src/traits.ts", "core/src/compose.ts"];
 /** The framework's own checks a page's composer asks: every other file under `cli/check/` stays with the host. */
 export const COMPOSER_CHECKS = ["core/src/cli/check/context-of.ts", "core/src/cli/check/context.ts", "core/src/cli/check/lenses.ts", "core/src/cli/check/routes.ts"];
