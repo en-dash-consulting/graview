@@ -13,6 +13,7 @@ import { HTML_DRAWN_AS, HTML_ELEMENTS, NEVER_DRAWN, SVG_ELEMENTS, SVG_NAMESPACE 
  * `<image>` — and nothing that leaves the region.
  */
 const INSERT = 0;
+const REMOVE = 1;
 const UPDATE = 3;
 const ATTRIBUTE = 2;
 const PROPERTY = 1;
@@ -226,5 +227,33 @@ describe("what a view may draw", () => {
     renderer.apply([[INSERT, "~", element("ul", {}, Array.from({ length: 100_000 }, () => element("li"))), 0]]);
     expect(renderer.size).toBe(50);
     expect(over).toBe(1);
+  });
+  it("counts only what stands drawn: one batch that swaps 3,000 keyed rows for 3,000 others draws them all", () => {
+    const into = document.createElement("div");
+    let over = 0;
+    const renderer = createOpenRenderer(into, { origin: "null", maxNodes: 5_000, onOverBudget: () => (over += 1) });
+    const row = () => element("li", { "data-key": `k${ids}` });
+    const list = element("ul", {}, Array.from({ length: 3_000 }, row));
+    renderer.apply([[INSERT, "~", list, 0]]);
+    const swap: unknown[] = [];
+    for (let index = 2_999; index >= 0; index -= 1) swap.push([REMOVE, list.id, index]);
+    for (let index = 0; index < 3_000; index += 1) swap.push([INSERT, list.id, row(), index]);
+    renderer.apply(swap);
+    expect(over).toBe(0);
+    expect(into.querySelectorAll("li")).toHaveLength(3_000);
+    expect(renderer.size).toBe(3_001);
+  });
+  it("still stops when what a swap leaves standing is past its budget", () => {
+    const into = document.createElement("div");
+    let over = 0;
+    const renderer = createOpenRenderer(into, { origin: "null", maxNodes: 50, onOverBudget: () => (over += 1) });
+    const list = element("ul", {}, Array.from({ length: 30 }, () => element("li")));
+    renderer.apply([[INSERT, "~", list, 0]]);
+    const swap: unknown[] = [];
+    for (let index = 29; index >= 0; index -= 1) swap.push([REMOVE, list.id, index]);
+    for (let index = 0; index < 60; index += 1) swap.push([INSERT, list.id, element("li"), index]);
+    renderer.apply(swap);
+    expect(over).toBe(1);
+    expect(renderer.size).toBe(50);
   });
 });
