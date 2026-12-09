@@ -31,7 +31,6 @@ Every view comes with a manifest the host enforces:
 - `acts` lists the acts it may ask for, by name. An entry with `as` and `constants` is another name for the same act with arguments the view cannot change.
 - A view of one record (`cardinality: "one"`) is drawn above the kind's page blocks and the record's own fields, which stay editable. `replaces: "page"` draws it alone, and the page blocks never (`graview-view-specs`). On a view of many, it is its kind's list page (`/<plural>`).
 - `gestures: true` hears wheels, drags, pinches (below). `bleed: true` takes a phone's edges, `"full"` a desk's; `create: false` drops a place's add forms.
-- `present: true` opens a place as a deck, a `data-slide` at a time (`graview-view-links`); a frame view's takes it too (`graview-embed`).
 - `pictures: true` hands each picture on a record with an address the host made from its bytes, never its path, lets the view place a record's video and open the host's full-screen viewer (`graview-view-drawing`). They share 12 MB: name the kinds it draws, `["circuit"]`, or fields, `{ circuit: "photo" }`; `thumb`, narrower than `width`, a second size.
 
 A manifest that names a kind, an edge or an act the app does not declare is
@@ -55,7 +54,8 @@ graview.navigate({ place: "features", where: { stage: "building" }, section: "Sh
 `props` holds `node`, the record a view of one is drawn for, and `nodes`,
 the records a view of many is drawn for and those it reads. A record is
 plain data: `id`, `kind`, `label`, and each field and computed value by
-name (`props.node.draft`), as the viewer sees it; no `fields` key. A choice holds
+name (`props.node.draft`), as the viewer sees it; no `fields` key. A
+view of one finds its record in `node`, never in `nodes`. A choice holds
 its option's id; draw the label `props.choices` gives by kind, field and
 option: `props.choices.actor.motive[node.motive]`. Then `edges`
 (`{ kind, from, to }` among them), `label` (its title), `acts` (`{ name,
@@ -99,6 +99,8 @@ HTML, SVG and stylesheets, drawn with the app's `--graview-*` tokens so
 light and dark follow the app's toggle; nothing that loads or escapes. What
 the host keeps, the tokens, images, a lent face and a `data:` `@font-face`
 are `graview-view-drawing`. What the host leaves out it lists in `refused`.
+`summary::marker` and `::-webkit-details-marker` style a disclosure's
+triangle.
 
 ## Links
 
@@ -142,7 +144,7 @@ pages.surface("home", workerHome({ manifest: front, worker: { source: frontSourc
 ```
 
 A view with `attach: "home"` given to `registerWorkerView` is the home's own
-view: the routed home's body — full width under
+view: the routed home's body, the page the app opens on — full width under
 the bar on a desk too — and the app's declared home is drawn if it fails.
 A host with many views hands each one's code as a function (`worker: () =>
 fetch(url).then((r) => r.text()).then((source) => ({ source }))`): the
