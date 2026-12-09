@@ -159,6 +159,8 @@ export interface ActPlan {
   /** Each `{ "expr": … }` value it sets, parsed, by its source. */
   readonly exprs: readonly (readonly [string, Expr])[];
   readonly destructive: boolean;
+  /** Whether it loses nothing a person made: declared, or read off its effects (`lossesOf`). Absent from a compiled app made before it was said. */
+  readonly losesNothing?: boolean;
   readonly idempotent: boolean;
   readonly creates: readonly string[];
   readonly connects: readonly string[];
@@ -166,6 +168,8 @@ export interface ActPlan {
   readonly writes: readonly string[];
   readonly writesOther: Readonly<Record<string, readonly string[]>>;
   readonly sets: Readonly<Record<string, string | number | boolean>>;
+  /** Fields of its subject it stamps with the time it runs (`$now`, `$today`). */
+  readonly stamps?: readonly string[];
 }
 
 export interface RulePlan {
@@ -552,7 +556,7 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
   const mutations: AnyMutationDefinition[] = [];
   for (const [name, act] of Object.entries(document.acts ?? {})) {
     const planned = plan.acts[name]!;
-    const { title, effects, guard, refusal, destructive, idempotent, creates, connects, severs, writes, writesOther, sets } = planned;
+    const { title, effects, guard, refusal, destructive, losesNothing, idempotent, creates, connects, severs, writes, writesOther, sets, stamps } = planned;
     /*
      * WHAT A SEAT TOLD NONE OF A RECORD'S FOUR CANNOT BE JUDGED BY
      * (`toldTouches`): whether a judgment read one, by any route, is known as
@@ -653,6 +657,7 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
         ...(act.fromTheOtherEnd ? { fromTheOtherEnd: act.fromTheOtherEnd } : {}),
         ...(args.has(SUBJECT_ARG) ? { subject: { kinds: subjectKinds.length > 0 ? subjectKinds : "*", arg: SUBJECT_ARG } } : {}),
         ...(destructive ? { destructive: true } : {}),
+        ...(losesNothing !== undefined ? { losesNothing } : {}),
         ...(idempotent ? { idempotent: true } : {}),
         ...(JSON.stringify(act).includes('"$me"') ? { doneAsMe: true as const } : {}),
         ...(creates.length > 0 ? { creates } : {}),
@@ -663,6 +668,7 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
         ...(Object.keys(writesOther).length > 0 ? { writesOther } : {}),
         ...(Object.keys(writesLinked).length > 0 ? { writesLinked } : {}),
         ...(Object.keys(sets).length > 0 ? { sets } : {}),
+        ...(stamps && stamps.length > 0 ? { stamps } : {}),
         // Its condition, judged on a record without the call's arguments: what lends typing into a field it writes (`type-text`).
         ...(guard
           ? {

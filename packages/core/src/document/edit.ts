@@ -37,7 +37,7 @@ import { aliasWord, documentAliasFindings } from "../alias-findings.js";
 import { humanizeField, withArticle } from "../schema/define-node.js";
 import { ConnectionSpec, connectionKinds } from "./connection-spec.js";
 import { linkedRelationFindings } from "./linked-relation-findings.js";
-import { linkedRelationOfSpec, reachesAnotherApp, type LinkedRelation } from "../schema/linked.js";
+import { linkedEdges, linkedRelationOfSpec, reachesAnotherApp, type LinkedRelation } from "../schema/linked.js";
 import {
   ActSpec,
   ALIAS,
@@ -2436,7 +2436,7 @@ class Editor {
     // Kept short where it was said short: a bare expression is the same field as { expr }.
     (spec.computed ??= {})[name] = Object.keys(next).length === 1 ? next.expr : next;
     const findings = validateComputed(
-      new Map(Object.entries(this.doc.kinds).map(([kind, k]: [string, Doc]) => [kind, { fields: new Set(Object.keys(k.fields)), edges: new Set(Object.keys(k.edges ?? {})), computed: computedOf(k) }])),
+      new Map(Object.entries(this.doc.kinds).map(([kind, k]: [string, Doc]) => [kind, { fields: new Set(Object.keys(k.fields)), edges: new Set(Object.keys(k.edges ?? {})), computed: computedOf(k), linked: new Set(linkedEdges(k.edges as never).keys()) }])),
       (kind, n) => `kinds.${kind}.computed.${n}`,
     ).filter((f) => f.severity === "error" && f.path === `kinds.${e.kind}.computed.${name}`);
     for (const f of findings) this.fail(i, "expr", f.message, f.fix);

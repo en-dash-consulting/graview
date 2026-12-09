@@ -3,7 +3,7 @@ import { judgeDestination, type Arrival, type GuestList } from "../host/links.js
 import { placeNamed, unsureOfViews, whereOfWords, type Destination, type NamedPlace } from "../host/links-words.js";
 import type { WorkerViewManifest } from "../host/manifest.js";
 import { isEntry, isPress, linkPressed, notPressable, opensOnPress } from "../host/pressable.js";
-import { judgePress, prefillOf } from "../host/press.js";
+import { judgePress, prefillOf, selectPrefillOf, type SelectFill } from "../host/press.js";
 import { argumentsRefused } from "../host/session.js";
 import type { Press, PressedField } from "../host/writes.js";
 import type { GuestRefusal } from "../protocol.js";
@@ -103,6 +103,13 @@ export function fieldsOf<S extends AnySchema>(scope: TreeElement, record: string
       if (mine ? String(typed[name]) !== value : !field.checked) continue;
       fields.push({ name, value, typed: mine, empty: false, chosen: true });
     } else if (field.localName === "select") {
+      /* What the host fills a select marked data-prefill with (HQ f-view-select-prefill), as it fills it: the record's own link or choice, the person's unchanged or picked. */
+      const fill = selectFillOf(field, context);
+      if (fill) {
+        const value = mine ? String(typed[name]) : fill.fill.value;
+        fields.push({ name, value, typed: true, empty: false, chosen: true, from: { record: fill.record, field: field.getAttribute("data-prefill")!, value: fill.fill.value, options: fill.fill.options.map((one) => one.value), ...(fill.fill.relation ? { relation: true as const } : {}) } });
+        continue;
+      }
       const options = [...below(field)].filter((one) => one.localName === "option");
       const picked = options.find((one) => one.selected || one.getAttribute("selected") !== null) ?? options[0];
       const value = mine ? String(typed[name]) : picked ? (picked.getAttribute("value") ?? textOf(picked).trim()) : "";
@@ -122,6 +129,27 @@ export function fieldsOf<S extends AnySchema>(scope: TreeElement, record: string
     }
   }
   return fields;
+}
+
+/**
+ * What the host fills a select with, as the live host fills it (`fillPrefills`): one marked data-prefill, with a name, holding no option with a
+ * value the view drew, bound as the host binds it — `data-record` on it or around it, else the one record every act in its own fieldset is
+ * bound to — with the acts of its own fieldset beside it; nothing for any other select.
+ */
+export function selectFillOf<S extends AnySchema>(select: TreeElement, context: HeadlessPressContext<S>): { readonly record: string; readonly fill: SelectFill } | undefined {
+  const asked = select.getAttribute("data-prefill");
+  const arg = select.getAttribute("name");
+  if (select.localName !== "select" || !asked || !arg || select.getAttribute("multiple") !== null) return undefined;
+  if ([...below(select)].some((one) => one.localName === "option" && (one.getAttribute("value") ?? textOf(one).trim()) !== "")) return undefined;
+  let top = select;
+  while (top.parentElement) top = top.parentElement;
+  const own = up(select, top, (one) => one.localName === "fieldset" || one.getAttribute("role") === "group") ?? top;
+  const bound = [...below(own)].filter((one) => one.getAttribute("data-act") !== null);
+  const records = new Set(bound.flatMap((one) => up(one, top, (at) => at.getAttribute("data-record") !== null)?.getAttribute("data-record") ?? []));
+  const record = up(select, top, (one) => one.getAttribute("data-record") !== null)?.getAttribute("data-record") ?? (records.size === 1 ? [...records][0] : undefined);
+  if (!record) return undefined;
+  const fill = selectPrefillOf(context.store, context.principal, context.manifest, context.shown, { record, field: asked, arg, acts: bound.map((one) => one.getAttribute("data-act")!) });
+  return fill ? { record, fill } : undefined;
 }
 
 /** A press the run made, judged as the live host would judge it, over what the view drew before it. */

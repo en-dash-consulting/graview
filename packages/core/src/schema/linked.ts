@@ -80,6 +80,12 @@ export interface LinkedRecordRef {
  */
 const KEPT = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*:\S[^\n]{0,199}$/;
 
+/** A kind of another app as a relation's `to` names it: `@nick/house/house`, `@app_kf5eydr9z58jzf/house`. */
+export const linkedTargetOf = (ref: Pick<LinkedRecordRef, "address" | "kind">): string => `${ref.address.startsWith("@") ? "" : "@"}${ref.address}/${ref.kind}`;
+
+/** A far record named whole, where this app's records are named among its own: its kind as the relation names it, and its id — `@nick/house/house:h1`. */
+export const linkedKeyOf = (ref: LinkedRecordRef): string => `${linkedTargetOf(ref)}:${ref.id}`;
+
 /** What a link keeps for a far record: `house:h1`. */
 export const linkedValue = (ref: Pick<LinkedRecordRef, "kind" | "id">): string => `${ref.kind}:${ref.id}`;
 
@@ -221,6 +227,15 @@ export interface LinkedRecords {
   /** The records a link may pick, for this viewer: at most `limit`, best first; denied when they may not open the app. */
   find(search: LinkedSearch, viewer: LinkedViewer): Promise<readonly LinkedRecord[] | { readonly denied: true }>;
   /**
+   * ONE STEP ON FROM A FAR RECORD, INSIDE ITS OWN APP (`out(person,
+   * 'owner')`, `in(person, 'owner')`): the records a relation of that app
+   * joins to it, as this viewer sees them there — never one they may not
+   * see — at most `MOST_WALKED`; denied when they may not open the app;
+   * null when the host cannot walk there. Where a host leaves it out, a walk
+   * from a far record reads as not read.
+   */
+  walk?(walk: LinkedWalk, viewer: LinkedViewer): Promise<LinkedWalkAnswer>;
+  /**
    * THE NAVIGATION SEAM: open the far record in its own app. Where a host
    * gives it, pressing a linked record calls it rather than following its
    * `href` (an app on the same host opening in place); otherwise the
@@ -228,6 +243,23 @@ export interface LinkedRecords {
    */
   open?(ref: LinkedRecordRef, viewer: LinkedViewer): void;
 }
+
+/** A walk from a far record: one relation of its own app, out of it or into it. */
+export interface LinkedWalk {
+  readonly from: LinkedRecordRef;
+  readonly direction: "out" | "in";
+  /** The relation, as the far app declares it. */
+  readonly relation: string;
+}
+
+/** The host's answer for one walk and one viewer: the records reached; `{ denied: true }` when they may not open the app; null when it cannot walk there. */
+export type LinkedWalkAnswer = readonly LinkedRecord[] | { readonly denied: true } | null;
+
+/** The most records one walk from a far record is answered with. */
+export const MOST_WALKED = 200;
+
+/** A walk as an expression reads it, at once: the records reached once answered; `denied`; or `unread`, as a far record is. */
+export type LinkedWalked = { readonly records: readonly LinkedRecord[] } | { readonly denied: true } | { readonly unread: true };
 
 /**
  * A FAR RECORD AS AN EXPRESSION READS IT, at once: the host's answer once it
@@ -237,8 +269,12 @@ export interface LinkedRecords {
  */
 export type LinkedRead = { readonly record: LinkedRecord } | { readonly denied: true } | { readonly unread: true };
 
-/** How the rule language reads a far record: at once, from what has been answered. */
-export type LinkedReader = (ref: LinkedRecordRef) => LinkedRead;
+/**
+ * How the rule language reads a far record: at once, from what has been
+ * answered — and, where the host can walk on inside the far app, how it
+ * walks on from one (`walk`), at once too.
+ */
+export type LinkedReader = ((ref: LinkedRecordRef) => LinkedRead) & { readonly walk?: (walk: LinkedWalk) => LinkedWalked };
 
 /*
  * WHERE A GRAPH'S FAR RECORDS ARE READ FROM, for whoever is looking at it:

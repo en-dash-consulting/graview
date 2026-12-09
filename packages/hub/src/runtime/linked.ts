@@ -1,4 +1,4 @@
-import type { LinkedRecord, LinkedRecords } from "@graview/core";
+import { MOST_WALKED, type LinkedRecord, type LinkedRecords } from "@graview/core";
 import { admit, askWithin, reachAll, urlIn } from "./fan.js";
 import { isRefused, type ReachedApp, type Refused, type UniverseHost, type UniverseSeat } from "./types.js";
 
@@ -38,6 +38,18 @@ export function universeLinkedRecords<H>(host: UniverseHost<H>, seat: UniverseSe
       if (isRefused(principal)) return { denied: true };
       const got = await askWithin(host, seat, app, principal, { q: "linked", address: search.address, search: { kinds: search.kinds, query: search.query, limit: search.limit }, budget: { records: search.limit } }, ms);
       return "answer" in got ? (got.answer.found ?? []).map((record) => withHref(app, record)) : [];
+    },
+    async walk(walk) {
+      // One step on in the far app, opened as the seat the host says it holds there (HQ feature:f-linked-records-in-views).
+      const admitted = await admit(host, seat, "linked");
+      if (isRefused(admitted)) return { denied: true };
+      const ms = admitted.limits.perAppMs;
+      const app = await findApp(host, seat, walk.from.address);
+      if (!app) return null;
+      const principal = await host.seatIn(seat, app.address).catch((): Refused => ({ refused: "could not be opened" }));
+      if (isRefused(principal)) return { denied: true };
+      const got = await askWithin(host, seat, app, principal, { q: "linked", address: walk.from.address, walk: { kind: walk.from.kind, id: walk.from.id, direction: walk.direction, relation: walk.relation }, budget: { records: MOST_WALKED } }, ms);
+      return "answer" in got ? (got.answer.found ?? []).map((record) => withHref(app, record)) : null;
     },
   };
 }

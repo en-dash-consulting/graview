@@ -2,7 +2,9 @@ import type { ViewProblemSaid } from "./problems.js";
 import type { AnySchema, KindOfSchema } from "@graview/core";
 import { markAhead, markViewPlace, PageOfItsOwn, useGoTo, useGraview, useHostAssets, useHostFiles, useHostReel, useKeptDrawings, type KeptDrawing, type ReactViewRegistry, type ViewComponent, type ViewProps } from "@graview/react/provider";
 import type { FrameViewManifest } from "./manifest.js";
-import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { retryingImport } from "@graview/core/retry";
+import type { DeckHears, Presenting as PresentingDeck, RemoteDeck } from "./present.js";
 import { frameChunk, untilItArrives, workerChunk } from "./arrive.js";
 import type { GuestFrame } from "./frame.js";
 import type { GuestLimits, GuestReads, GuestViewInput } from "./session.js";
@@ -88,6 +90,15 @@ export interface GuestViewOptions {
   readonly heading?: "own";
   /** `false`: its place draws none of the kind's add forms under the frame (a lens's `"create": false`). A view that is a place. */
   readonly create?: false;
+  /**
+   * `true`: a deck (Graview HQ feature:f-frame-view-present). On its own
+   * place the frame opens full screen, one of the elements its document
+   * marks `data-slide` at a time, as a script view's deck does: the host's
+   * keys and buttons step it, the frame's client steps its own slides and
+   * says which it is on, and a key pressed in the frame steps it too. A
+   * view that is a place.
+   */
+  readonly present?: true;
 }
 
 const inputOf = (props: ViewProps<AnySchema>): GuestViewInput => ({
@@ -101,6 +112,16 @@ const inputOf = (props: ViewProps<AnySchema>): GuestViewInput => ({
   ...(props.implicated ? { implicated: props.implicated } : {}),
   ...(props.flagged ? { flagged: props.flagged } : {}),
 });
+
+/*
+ * THE DECK A FRAME PRESENTS IN (Graview HQ feature:f-frame-view-present),
+ * fetched with the worker views' host, where a script view's deck already
+ * is, when a frame that presents is first drawn on its place: a page of
+ * frames that do not carries none of it.
+ */
+const deckChunk = /* @__PURE__ */ retryingImport(() => import("./views.js"));
+/* Once here, a deck drawn again is drawn at once: a frame kept for a return stands in it as it stood. */
+let deckHere: typeof PresentingDeck | null = null;
 
 /** A frame off its page, kept to be gone back to (Graview HQ f-custom-pages-do-not-flash). */
 interface KeptFrame extends KeptDrawing {
@@ -154,6 +175,14 @@ export function guestView(options: GuestViewOptions): ViewComponent<AnySchema> {
     now.current = { keep: options.keeps && options.url && page !== null && props.mode === "fullscreen" && props.fidelity === "full" ? keeping : null, as: `${page} frame ${options.name} ${props.node?.id ?? ""}`, of: [options, store, principal, views] };
     const stood = useRef(false);
     const [anew, setAnew] = useState(0);
+    /* The deck it is drawn in, where it presents: fetched first, then the frame drawn in it, told what the frame says as it says it. */
+    const presents = options.present === true && options.url !== undefined && page !== null && props.mode === "fullscreen" && props.fidelity === "full" && props.cardinality === "many";
+    const [Deck, setDeck] = useState<typeof PresentingDeck | null>(() => deckHere);
+    const waitsForDeck = presents && Deck === null;
+    useEffect(() => (waitsForDeck ? untilItArrives(deckChunk, ({ Presenting }) => setDeck(() => (deckHere = Presenting))) : undefined), [waitsForDeck]);
+    const deck = useRef<DeckHears | null>(null);
+    const [drawnFrame, setDrawnFrame] = useState<GuestFrame | null>(null);
+    const remote = useMemo<RemoteDeck | null>(() => (drawnFrame ? { present: (on) => drawnFrame.present(on), step: (to) => drawnFrame.step(to) } : null), [drawnFrame]);
     useLayoutEffect(() => {
       const element = holder.current;
       const { keep, as, of } = now.current!;
@@ -163,6 +192,7 @@ export function guestView(options: GuestViewOptions): ViewComponent<AnySchema> {
         if (back.frame.wake(element)) {
           held.current = back;
           frame.current = back.frame;
+          setDrawnFrame(back.frame);
         } else back.dispose();
       }
       if (stood.current && !held.current) setAnew((was) => was + 1);
@@ -179,12 +209,13 @@ export function guestView(options: GuestViewOptions): ViewComponent<AnySchema> {
     }, []);
     useEffect(() => {
       const element = holder.current;
-      if (!element) return;
+      if (!element || waitsForDeck) return;
       const dispose = () => {
         held.current?.dispose();
         held.current = undefined;
         frame.current = null;
         stood.current = false;
+        setDrawnFrame(null);
       };
       /* Taken back as the page came. */
       if (held.current) {
@@ -257,6 +288,7 @@ export function guestView(options: GuestViewOptions): ViewComponent<AnySchema> {
           reel: () => box.reeled.current,
           /* A record, a place or a kind's list — narrowed and to a section — where the face goes; what goes nowhere is said in the console and to `onProblem`, as `link-goes-nowhere`. */
           goTo: () => box.going.current,
+          ...(options.present ? { onSlide: (at: number, count: number) => deck.current?.slide(at, count), onLeave: () => deck.current?.leave() } : {}),
           ...(options.limits ? { limits: options.limits } : {}),
         });
         mounted.iframe.style.height = `${options.height ?? 160}px`;
@@ -264,18 +296,28 @@ export function guestView(options: GuestViewOptions): ViewComponent<AnySchema> {
         held.current = { of, frame: drawn, box, dispose: () => drawn.dispose() };
         frame.current = drawn;
         stood.current = true;
+        setDrawnFrame(drawn);
       });
       return () => {
         stop();
         dispose();
       };
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [store, principal, views, anew]);
+    }, [store, principal, views, anew, waitsForDeck]);
     /* The reel by what it says, so a host that hands a new object each render with the same facts pushes nothing more. */
     const reelSaid = reelNow ? JSON.stringify(reelNow) : "";
     useEffect(() => frame.current?.update(), [props, brand, reelSaid]);
     // A frame's holder is busy until the frame's host has drawn the frame in it, and the frame is until the guest has drawn (FR-188).
-    return <div ref={holder} data-guest={options.name} aria-busy={options.url ? true : undefined} />;
+    if (waitsForDeck) return <div data-guest={options.name} aria-busy />;
+    const drawn = <div ref={holder} data-guest={options.name} aria-busy={options.url ? true : undefined} />;
+    /* A deck on its own place opens full screen, a slide at a time, as a script view's does (Graview HQ feature:f-frame-view-present). */
+    if (presents && Deck)
+      return (
+        <Deck title={options.title ?? options.name} remote={remote} heard={deck}>
+          {drawn}
+        </Deck>
+      );
+    return drawn;
   }
   GuestView.displayName = `GuestView(${options.name})`;
   /*
@@ -288,13 +330,15 @@ export function guestView(options: GuestViewOptions): ViewComponent<AnySchema> {
   (GuestView as { flows?: boolean }).flows = options.flows !== false;
   /* Edge to edge, its own heading, no add forms under its place: by the marks a script view's manifest sets (HQ feature:f-frame-view-bleed-and-own-heading). */
   markViewPlace(GuestView, options);
+  /* A frame: `graview check` warns it of a face it will not be lent, one the brand names by its family alone (`checkFrameFaces`). */
+  if (options.url) (GuestView as { frame?: boolean }).frame = true;
   /* The host's half of a frame, fetched ahead; its document is loaded only where it is drawn. */
   if (options.url) markAhead(GuestView, () => void frameChunk().catch(() => undefined));
   return GuestView;
 }
 
 /** A frame view as a host keeps it: its manifest, and the rest of what `guestView` takes. */
-export interface FrameViewDefinition extends Omit<GuestViewOptions, "name" | "title" | "reads" | "flows" | "bleed" | "heading" | "create" | "worker"> {
+export interface FrameViewDefinition extends Omit<GuestViewOptions, "name" | "title" | "reads" | "flows" | "bleed" | "heading" | "create" | "present" | "worker"> {
   readonly url: string;
   readonly manifest: FrameViewManifest;
 }
@@ -305,8 +349,9 @@ export interface FrameViewDefinition extends Omit<GuestViewOptions, "name" | "ti
  * registers a script view: a kind, in the cell its cardinality says, at
  * full fidelity, and — given a title — as a named place; or `"home"`, the
  * home's body, by its name. Its place is said by the manifest's `bleed`,
- * `heading`, `create` and `flows`, and judged by `checkFrameView` (on
- * `@graview/guest/host/views`) before a host keeps it. Unlike a script
+ * `heading`, `create` and `flows` (`present` opens it as a deck), and
+ * judged by `checkFrameView` (on `@graview/guest/host/views`) before a
+ * host keeps it. Unlike a script
  * view, it is registered as `guestView` always was: in place of what drew
  * the cell before, with no fallback should its frame fail, and a view of
  * one record is not drawn above the record's own fields.
@@ -323,6 +368,7 @@ export function registerFrameView<S extends AnySchema>(views: ReactViewRegistry<
     ...(manifest.bleed !== undefined ? { bleed: manifest.bleed } : {}),
     ...(manifest.heading !== undefined ? { heading: manifest.heading } : {}),
     ...(manifest.create !== undefined ? { create: manifest.create } : {}),
+    ...(manifest.present === true ? { present: true as const } : {}),
   }) as unknown as ViewComponent<S>;
   if (manifest.attach === "home") {
     if (!views.home) throw new Error(`The frame view "${manifest.name}" is the home's body: this registry draws no home.`);

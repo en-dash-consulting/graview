@@ -2,7 +2,7 @@ import type { ViewProblem, ViewProblemSaid } from "./problems.js";
 import { imageRefusedWords } from "./open-judge.js";
 import { keepClicked } from "./clicked.js";
 import { guestPlacesOf } from "./links-words.js";
-import { type AnySchema, type AppVideo, type FileValue, type HostFiles, type PagesArrangement, type Principal, type SignIn, type Store, type ViewerState } from "@graview/core";
+import { type AnySchema, type AppVideo, type FileValue, type HostFiles, type LinkedReader, type PagesArrangement, type Principal, type SignIn, type Store, type ViewerState } from "@graview/core";
 import { readsOnlyUnseen, unseenOf, viewKinds } from "./unseen.js";
 import { createMine, keptForTheVisit, viewerOf, visitOf } from "./mine.js";
 import { storedFilesOf } from "./marks.js";
@@ -18,7 +18,7 @@ import { mintNonce } from "./nonce.js";
 import { judgeCodeAct, type DropGrant } from "./writes.js";
 import { createDrawBudget } from "./draw-budget.js";
 import { fitBudget, keepStart, paceOf } from "./device-pace.js";
-import { checkViewSource } from "./view-source.js";
+import { checkSharedViewSource, checkViewSource, SHARED_SCRIPT_SAID } from "./view-source.js";
 import { viewScript } from "./view-script.js";
 import { createLinks, listsOf, placeVocabulary, type Arrival, type Destination } from "./links.js";
 import { addressAt, arriveAt } from "./arrive-at.js";
@@ -32,9 +32,9 @@ import type { GuestSections } from "./sections.js";
 import type { RefusalNotes } from "./refused-note.js";
 import { createGuestLogo, readTheme, themeWithBrand, watchTheme, type GuestBrand } from "./theme.js";
 
-import { codeOf, type WorkerViewCode, type WorkerViewLoad } from "./code-of.js";
+import { codeOf, type SharedViewCode, type SharedViewLoad, type WorkerViewCode, type WorkerViewLoad } from "./code-of.js";
 import { followInPanel } from "./in-panel.js";
-export type { WorkerViewCode, WorkerViewLoad } from "./code-of.js";
+export type { SharedViewCode, SharedViewLoad, WorkerViewCode, WorkerViewLoad } from "./code-of.js";
 
 /**
  * Why a worker view is not shown (FR-94). Past any limit the host stops
@@ -90,8 +90,10 @@ export type WorkerViewFailure =
   | "slow";
 
 export interface WorkerViewLimits extends GuestLimits {
-  /** The longest a view's code may be, in bytes as UTF-8. 256 000 by default. */
+  /** The longest a view's code may be, in bytes as UTF-8, its own alone: the app's shared script is not counted. 256 000 by default. */
   readonly maxSourceBytes?: number;
+  /** The longest the app's shared view script may be, in bytes as UTF-8. 256 000 by default. */
+  readonly maxSharedBytes?: number;
   /** The most nodes the view may draw at once: past them, what fits stays drawn, the rest is left out and a notice says so (the problem `view-too-large`); the view is not stopped. 25 000 by default. */
   readonly maxNodes?: number;
   /** How long it has to say ready, in milliseconds. 5 000 by default. */
@@ -118,6 +120,16 @@ export interface WorkerViewLimits extends GuestLimits {
    * never fitted: a flood is a flood on any device.
    */
   readonly drawMs?: number;
+}
+
+/** The app's shared view script was refused, or never arrived: said as the shared script's, with the failure it is. */
+class SharedRefused extends Error {
+  constructor(
+    readonly reason: WorkerViewFailure,
+    message?: string,
+  ) {
+    super(message);
+  }
 }
 
 /** What each limit is, said to a person. */
@@ -150,11 +162,30 @@ export interface MountWorkerViewOptions<S extends AnySchema> {
    * already, its runtime first (`@graview/guest/worker/view`).
    */
   readonly worker: WorkerViewCode | WorkerViewLoad;
+  /**
+   * THE APP'S SHARED VIEW SCRIPT (HQ feature:f-views-share-derived-logic):
+   * one plain script the host runs before the view's own `{ source }`, in
+   * the same worker and against the same `graview` global, so the view may
+   * call what it declares. Held to what a view's source is held to, and to
+   * `maxSharedBytes` of its own. A host hands the same one to every view of
+   * the app; a new one is a new drawing. A view handed as a whole script
+   * (`{ script }`, `{ url }`) is joined to it already (`viewScript(source,
+   * shared)`), and this is not read.
+   */
+  readonly shared?: SharedViewCode | SharedViewLoad;
   readonly store: Store<S>;
   /** The viewer: what is pushed is what they may see, and what is asked for is applied as them. */
   readonly principal: Principal;
   /** Where the view is drawn: the record, or the members, the face hands it. */
   readonly input?: () => GuestViewInput;
+  /**
+   * HOW RECORDS OF OTHER APPS ARE READ FOR THIS VIEWER (HQ
+   * feature:f-linked-records-in-views), read on every push: the page's
+   * reader for `principal` (the provider's `linkedReads.read`). The far
+   * records a relation to another app it reads links are handed through it,
+   * and pushed again as each answer arrives (the store reads again).
+   */
+  readonly linked?: () => LinkedReader | undefined;
   /**
    * The view asked to go to a record, a named place or a kind's list of
    * this app — by a link it drew (`<a data-record>`, `<a data-place>`) or
@@ -425,6 +456,7 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
    */
   const limits = {
     maxSourceBytes: options.limits?.maxSourceBytes ?? 256_000,
+    maxSharedBytes: options.limits?.maxSharedBytes ?? 256_000,
     maxNodes: options.limits?.maxNodes ?? 25_000,
     messages: options.limits?.messages ?? 120,
     messageWindowMs: options.limits?.messageWindowMs ?? 1_000,
@@ -567,7 +599,7 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
   const plainFace = (_: HTMLElement, reason: WorkerViewFailure, said: string) => {
     const props = lastProps ?? (() => {
       try {
-        return workerViewProps(options.store, options.principal, { manifest, ...(options.input ? { input: options.input() } : {}), ...(computed ? { computed } : {}) });
+        return workerViewProps(options.store, options.principal, { manifest, ...(options.input ? { input: options.input() } : {}), ...(options.linked?.() ? { linked: options.linked()! } : {}), ...(computed ? { computed } : {}) });
       } catch {
         return undefined;
       }
@@ -635,8 +667,17 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
     const unloadable = "source" in code ? checkViewSource(code.source) : [];
     return unloadable.length > 0 ? ["source", unloadable.join(" ")] : undefined;
   };
+  /* The app's shared script, held to what a view's source is and to a budget of its own, and named in what is said. */
+  const refusedShared = (code: SharedViewCode): [WorkerViewFailure, string?] | undefined => {
+    if (typeof code?.source !== "string") return ["source", `${SHARED_SCRIPT_SAID} is text.`];
+    if (new TextEncoder().encode(code.source).length > limits.maxSharedBytes) return ["source", `${SHARED_SCRIPT_SAID} is longer than the ${limits.maxSharedBytes.toLocaleString("en-US")} bytes it may be.`];
+    const unloadable = checkSharedViewSource(code.source);
+    return unloadable.length > 0 ? ["source", unloadable.join(" ")] : undefined;
+  };
+  const shared = options.shared;
   const given = options.worker;
-  const refusedNow = typeof given === "function" ? undefined : refusedCode(given);
+  /* The shared script is read only for a view handed as its `{ source }`: a whole script carries its own. */
+  const refusedNow = typeof given === "function" ? undefined : (refusedCode(given) ?? ("source" in given && shared !== undefined && typeof shared !== "function" ? refusedShared(shared) : undefined));
   if (refusedNow) {
     queueMicrotask(() => fail(...refusedNow));
     return handle();
@@ -950,6 +991,11 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
             port?.postMessage({ type: "notice", text: said });
             options.onProblem?.(said, problem);
           },
+          /* A video it placed ended (HQ f-view-video-autoplay-playlist): the view hears `ended` on its <graview-video>, with which of its list it was. */
+          onEnded: (element, ended) => {
+            const target = drawing?.renderer.idOf(element);
+            if (target !== undefined) send({ type: "dom-event", target, event: "ended", index: ended.index, last: ended.last });
+          },
         });
         media.refresh(shadow);
         mediaWaits = false;
@@ -1086,7 +1132,7 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
     element.setAttribute("aria-haspopup", "dialog");
     wantMedia(false);
   };
-  void Promise.all([openDrawChunk(), pressChunk()]).then(([{ createOpenDrawing, createPartFallbacks, handedLinks, judgeLink, linkRefusedWords }, { createPressReader, createSaver, fillPrefills, judgePress, markPresses, prefillOf, quietPictures }]) => {
+  void Promise.all([openDrawChunk(), pressChunk()]).then(([{ createOpenDrawing, createPartFallbacks, handedLinks, judgeLink, linkRefusedWords }, { createPressReader, createSaver, fillPrefills, judgePress, markPresses, prefillOf, quietPictures, selectPrefillOf }]) => {
     if (failed) return;
     const reader = createPressReader();
     /* Whether the view hears `acted` on this control, or on something around it: then what became of it is the view's to say. */
@@ -1144,7 +1190,7 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
       links.refresh(shadow);
       markPresses(shadow);
       quietPictures(shadow);
-      fillPrefills(shadow, reader, prefilled, (asked) => prefillOf(options.store, options.principal, manifest, shown, asked));
+      fillPrefills(shadow, reader, prefilled, (asked) => prefillOf(options.store, options.principal, manifest, shown, asked), (asked) => selectPrefillOf(options.store, options.principal, manifest, shown, asked));
       if (media) media.refresh(shadow);
       else if (mediaMissed) wantMedia(false);
       drops?.refresh();
@@ -1300,7 +1346,7 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
   const propsNow = (): GuestProps => {
     let made: GuestProps | undefined;
     inOneBatch(() => {
-      made = workerViewProps(options.store, options.principal, { manifest, ...(options.input ? { input: options.input() } : {}), theme: theme(), places: guestPlacesOf(vocabulary()), kept: kept(), ...(computed ? { computed } : {}) });
+      made = workerViewProps(options.store, options.principal, { manifest, ...(options.input ? { input: options.input() } : {}), ...(options.linked?.() ? { linked: options.linked()! } : {}), theme: theme(), places: guestPlacesOf(vocabulary()), kept: kept(), ...(computed ? { computed } : {}) });
     });
     return { ...made!, mine: mine.values() };
   };
@@ -1416,13 +1462,24 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
       picturesReady.catch(() => Promise.reject(new Error("the view's pictures could not be loaded"))),
       computedReady.catch(() => Promise.reject(new Error("the view's computed values could not be worked out"))),
     ]);
+  /* The shared script's text, once it has arrived and been judged: undefined where the app has none. */
+  const sharedSource = (): Promise<string | undefined> =>
+    shared === undefined
+      ? Promise.resolve(undefined)
+      : (typeof shared === "function" ? codeOf<SharedViewCode>(shared).catch((error: unknown) => Promise.reject(new SharedRefused("source", `${SHARED_SCRIPT_SAID} did not arrive${error instanceof Error && error.message ? `: ${error.message}` : ""}.`))) : Promise.resolve(shared)).then((code) => {
+          const refused = refusedShared(code);
+          if (refused) throw new SharedRefused(...refused);
+          return code.source;
+        });
   const run = (code: WorkerViewCode) => {
     if ("source" in code) {
-      void (waits ? Promise.all([viewScript(code.source), ready()]).then(([script]) => script) : viewScript(code.source)).then(
+      const made = sharedSource().then((joined) => viewScript(code.source, joined));
+      void (waits ? Promise.all([made, ready()]).then(([script]) => script) : made).then(
         (script) => {
           if (!failed) begin({ script });
         },
-        (error: unknown) => fail("start", error instanceof Error && error.message.startsWith("the view's") ? error.message : "the view's runtime could not be loaded"),
+        (error: unknown) =>
+          error instanceof SharedRefused ? fail(error.reason, error.message) : fail("start", error instanceof Error && error.message.startsWith("the view's") ? error.message : "the view's runtime could not be loaded"),
       );
     } else if (!waits) begin(code);
     else

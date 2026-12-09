@@ -1,4 +1,4 @@
-import type { LinkedRead, LinkedReader, LinkedRecord, LinkedRecordAnswer, LinkedRecordRef, LinkedRecords, LinkedViewer } from "./linked.js";
+import { MOST_WALKED, type LinkedRead, type LinkedReader, type LinkedRecord, type LinkedRecordAnswer, type LinkedRecordRef, type LinkedRecords, type LinkedViewer, type LinkedWalk, type LinkedWalkAnswer, type LinkedWalked } from "./linked.js";
 
 /*
  * WHAT A PAGE READS ANOTHER APP'S RECORDS THROUGH (FR-171), on the main
@@ -7,16 +7,21 @@ import type { LinkedRead, LinkedReader, LinkedRecord, LinkedRecordAnswer, Linked
  */
 
 const keyOf = (ref: LinkedRecordRef, viewer: LinkedViewer) => `${viewer.kind}\u0000${viewer.id ?? ""}\u0000${ref.address}\u0000${ref.kind}\u0000${ref.id}`;
+const walkKeyOf = (walk: LinkedWalk, viewer: LinkedViewer) => `${keyOf(walk.from, viewer)}\u0000${walk.direction}\u0000${walk.relation}`;
 
 /** A page's reading of far records, as one viewer: at once, from the answers in. */
 export interface LinkedReads {
+  /** Who it reads as: every answer it holds is this viewer's, and only theirs. */
+  readonly viewer: LinkedViewer;
   /** What the rule language reads through: an answer in, or unread — and asked for, once. */
   readonly read: LinkedReader;
   /** The host's answer for one record, asked once; a throw is null. */
   ask(ref: LinkedRecordRef): Promise<LinkedRecordAnswer>;
   /** The answer in for one record, if any: undefined while it is asked. */
   answered(ref: LinkedRecordRef): LinkedRecordAnswer | undefined;
-  /** Asked afresh: every answer forgotten, so the next read asks again (a far value changed). */
+  /** The host's answer for one walk on from a far record, asked once; a throw, or a host that cannot walk, is null. */
+  askWalk(walk: LinkedWalk): Promise<LinkedWalkAnswer>;
+  /** Asked afresh: every answer forgotten, so the next read asks again (a far value changed). Forgetting one record forgets every walk from it too. */
   forget(ref?: LinkedRecordRef): void;
 }
 
@@ -50,29 +55,78 @@ export function linkedReads(host: LinkedRecords, viewer: LinkedViewer, answered:
     }
     return answer;
   };
+  const walksAsked = new Map<string, Promise<LinkedWalkAnswer>>();
+  const walked = new Map<string, LinkedWalkAnswer>();
+  const askWalk = (walk: LinkedWalk): Promise<LinkedWalkAnswer> => {
+    const key = walkKeyOf(walk, viewer);
+    let answer = walksAsked.get(key);
+    if (!answer) {
+      answer = Promise.resolve()
+        .then(() => (host.walk ? host.walk(walk, viewer) : null))
+        .then(
+          (found) => walkAnswerOf(found, walk.from.address),
+          () => null,
+        )
+        .then((found) => {
+          if (walksAsked.get(key) === answer) {
+            walked.set(key, found);
+            answered(walk.from);
+          }
+          return found;
+        });
+      walksAsked.set(key, answer);
+    }
+    return answer;
+  };
+  const read = ((ref: LinkedRecordRef): LinkedRead => {
+    const key = keyOf(ref, viewer);
+    if (answers.has(key)) {
+      const found = answers.get(key)!;
+      return found === null ? { unread: true } : "denied" in found ? { denied: true } : { record: found };
+    }
+    void ask(ref);
+    return { unread: true };
+  }) as LinkedReader;
+  // A walk on from a far record, read at once as the record is: asked once, answered when in.
+  const walk = (one: LinkedWalk): LinkedWalked => {
+    const key = walkKeyOf(one, viewer);
+    if (walked.has(key)) {
+      const found = walked.get(key)!;
+      return found === null ? { unread: true } : "denied" in found ? { denied: true } : { records: found };
+    }
+    void askWalk(one);
+    return { unread: true };
+  };
+  const reader: LinkedReader = Object.assign(read, host.walk ? { walk } : {});
   return {
-    read(ref): LinkedRead {
-      const key = keyOf(ref, viewer);
-      if (answers.has(key)) {
-        const found = answers.get(key)!;
-        return found === null ? { unread: true } : "denied" in found ? { denied: true } : { record: found };
-      }
-      void ask(ref);
-      return { unread: true };
-    },
+    viewer,
+    read: reader,
+    askWalk,
     ask,
     answered: (ref) => answers.get(keyOf(ref, viewer)),
     forget(ref) {
       if (!ref) {
         asked.clear();
         answers.clear();
+        walksAsked.clear();
+        walked.clear();
         return;
       }
       const key = keyOf(ref, viewer);
       asked.delete(key);
       answers.delete(key);
+      for (const kept of [...walksAsked.keys()]) if (kept.startsWith(`${key}\u0000`)) walksAsked.delete(kept);
+      for (const kept of [...walked.keys()]) if (kept.startsWith(`${key}\u0000`)) walked.delete(kept);
     },
   };
+}
+
+/** A walk's answer a page can read: the records reached in the far app it was asked of, at most `MOST_WALKED`; a refusal; or null for anything else. */
+function walkAnswerOf(found: unknown, address: string): LinkedWalkAnswer {
+  if (found === null || typeof found !== "object") return null;
+  if (!Array.isArray(found)) return (found as { denied?: unknown }).denied === true ? { denied: true } : null;
+  // Only records of the app walked in: a walk never steps out of it, whatever a host says.
+  return found.filter((one): one is LinkedRecord => isAnswer(one) && one !== null && !("denied" in one) && one.address === address).slice(0, MOST_WALKED);
 }
 
 /** Whether the host's answer is one a page can read: a record with a label and fields, a refusal, or nothing. */

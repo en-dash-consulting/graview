@@ -24,7 +24,7 @@
  * manifest, its drawing drawn by the open kit's own renderer into a tree of
  * plain objects, and said as a place is said.
  */
-import { HOME_SLUG, OVERVIEW_SLUG, type AnySchema, type AppVideo, type BrandViews, type GraviewApp, type Principal, type Store } from "@graview/core";
+import { HOME_SLUG, OVERVIEW_SLUG, type AnySchema, type AppVideo, type BrandViews, type GraviewApp, type LinkedReader, type Principal, type Store } from "@graview/core";
 import type { PlaceDescription } from "@graview/core/describe";
 // Static, not fetched: the headless run is itself fetched where a page presses a draft, and a door to the seat's file from there split the page's first chunk.
 import { placesFrom, placesOf, viewPlaceOf } from "@graview/core/seat";
@@ -37,13 +37,14 @@ import type { EmbedHost } from "../host/embeds.js";
 import type { GuestViewInput } from "../host/session.js";
 import type { ViewAudit } from "../audit/rules.js";
 import type { TreeElement } from "./tree.js";
-import { checkViewSource } from "../host/view-source.js";
+import { checkSharedViewSource, checkViewSource, SHARED_SCRIPT_SAID, withSharedScript } from "../host/view-source.js";
 import type { WorkerViewLimits } from "../host/view.js";
 import type { GuestPlace, GuestProps, GuestTheme } from "../protocol.js";
 import { reelFacts } from "../host/theme.js";
 import { judgeTranscript } from "./judge.js";
 import { judgeHeadlessPress, type HeadlessPress } from "./press.js";
 import type { PressCheck, PressCheckContext } from "./presses.js";
+import { againstKept } from "./kept-presses.js";
 import { HEADLESS_ENTRY, HEADLESS_VIEW, type HeadlessFailureReason, type HeadlessInput, type HeadlessTranscript } from "./protocol.js";
 import { HEADLESS_RUNTIME } from "./runtime.generated.js";
 
@@ -55,6 +56,7 @@ export { judgeTranscript, sayRefusal } from "./judge.js";
 export { judgeHeadlessPress } from "./press.js";
 export type { HeadlessPress, HeadlessPressContext } from "./press.js";
 export type { PressCheck, PressCheckContext, PressFinding, PressRun } from "./presses.js";
+export { againstKept } from "./kept-presses.js";
 
 /** What presses every control: `checkPresses` from `@graview/guest/headless/presses`, handed in so a host that never asks carries none of it. */
 export type PressChecker = <S extends AnySchema>(context: PressCheckContext<S>) => Promise<PressCheck>;
@@ -98,13 +100,13 @@ function withReel(theme: GuestTheme, reel: AppVideo | undefined): GuestTheme {
   return facts ? { ...theme, reel: facts } : theme;
 }
 
-/** The script a host's isolate runs for a view's source: the headless runtime, then the view, as a function handed to it at once. */
-export function headlessScript(source: string): string {
-  return `${HEADLESS_RUNTIME}\n;${HEADLESS_VIEW}(function (graview) {\n"use strict";\n${source}\n});\n`;
+/** The script a host's isolate runs for a view's source: the headless runtime, then the view — after the app's shared script, where it has one — as a function handed to it at once. */
+export function headlessScript(source: string, shared?: string): string {
+  return `${HEADLESS_RUNTIME}\n;${HEADLESS_VIEW}(function (graview) {\n"use strict";\n${withSharedScript(source, shared)}\n});\n`;
 }
 
 /** The limits a headless run holds a view to: a page's (FR-94), and how long the isolate may take at all. */
-export interface HeadlessLimits extends Pick<WorkerViewLimits, "maxSourceBytes" | "maxNodes" | "messages" | "pushMs" | "pictureBytes" | "picturesBytes"> {
+export interface HeadlessLimits extends Pick<WorkerViewLimits, "maxSourceBytes" | "maxSharedBytes" | "maxNodes" | "messages" | "pushMs" | "pictureBytes" | "picturesBytes"> {
   /** How long the whole run may take in the isolate, loading included, in milliseconds. 5 000 by default. */
   readonly runMs?: number;
 }
@@ -113,6 +115,13 @@ export interface RunWorkerViewHeadlessOptions<S extends AnySchema> {
   /** The view: its manifest, and its plain source against the `graview` global (FR-96). */
   readonly manifest: WorkerViewManifest;
   readonly source: string;
+  /**
+   * The app's shared view script (HQ feature:f-views-share-derived-logic),
+   * run before `source` in the same isolate and against the same `graview`
+   * global, as the page runs it: judged as a view's source is, and to
+   * `maxSharedBytes` of its own, and named in what is said of it.
+   */
+  readonly shared?: string;
   /** The store, seated as the one principal the view is run for: it is handed their sight, cut to its manifest (FR-91). */
   readonly store: Store<S>;
   readonly principal: Principal;
@@ -120,6 +129,13 @@ export interface RunWorkerViewHeadlessOptions<S extends AnySchema> {
   readonly run: HeadlessRun;
   /** Where the view is drawn: the record, or the members, a face would hand it. Every member the seat sees by default. */
   readonly input?: GuestViewInput;
+  /**
+   * HOW RECORDS OF OTHER APPS ARE READ FOR `principal` (HQ
+   * feature:f-linked-records-in-views): a reader the host made for this
+   * seat, answers in (`linkedReads(host, viewer)`, each asked first). Left
+   * out, a far record the view reads is handed as not read.
+   */
+  readonly linked?: LinkedReader;
   /** The app's look. A light one in the framework's own colors by default. */
   readonly theme?: GuestTheme;
   /**
@@ -237,6 +253,15 @@ export interface RunWorkerViewHeadlessOptions<S extends AnySchema> {
    * bundle that never presses carries none of it.
    */
   readonly presses?: PressChecker | { readonly check: PressChecker; readonly maxRuns?: number };
+  /**
+   * THE VERSION KEPT BEFORE THIS ONE (HQ f-view-select-prefill): with
+   * `presses`, a revision of a kept view is judged on the controls it adds
+   * or changes. The kept version is run the same way — same store, seat and
+   * record, judged as standing — and a control that fails there the same way
+   * is `standing` (`PressCheck.standing`), said among the problems and never
+   * failing the check. Its manifest, where it differs, beside its source.
+   */
+  readonly kept?: { readonly source: string; readonly manifest?: WorkerViewManifest };
 }
 
 /** What a headless run drew: its tree, with the host's marks, and the elements in it the view hears a click on. */
@@ -394,6 +419,7 @@ export async function runWorkerViewHeadless<S extends AnySchema>(options: RunWor
   /* The server's own budget: fixed, never fitted to a device as the page's is (host/device-pace.ts) — a headless run has no device but the host's. */
   const limits = {
     maxSourceBytes: options.limits?.maxSourceBytes ?? 256_000,
+    maxSharedBytes: options.limits?.maxSharedBytes ?? 256_000,
     maxNodes: options.limits?.maxNodes ?? 25_000,
     messages: options.limits?.messages ?? 120,
     pushMs: options.limits?.pushMs ?? 1_000,
@@ -406,6 +432,13 @@ export async function runWorkerViewHeadless<S extends AnySchema>(options: RunWor
   if (new TextEncoder().encode(source).length > limits.maxSourceBytes) return failed("source", `Its code is longer than the ${limits.maxSourceBytes.toLocaleString("en-US")} bytes a view may be.`);
   const unloadable = checkViewSource(source);
   if (unloadable.length > 0) return failed("source", unloadable.join(" "));
+  const { shared } = options;
+  if (shared !== undefined) {
+    if (typeof shared !== "string") return failed("source", `${SHARED_SCRIPT_SAID} is text.`);
+    if (new TextEncoder().encode(shared).length > limits.maxSharedBytes) return failed("source", `${SHARED_SCRIPT_SAID} is longer than the ${limits.maxSharedBytes.toLocaleString("en-US")} bytes it may be.`);
+    const unloadableShared = checkSharedViewSource(shared);
+    if (unloadableShared.length > 0) return failed("source", unloadableShared.join(" "));
+  }
 
   /* A guest's places or an app's as `placesOf` lists them: each by its slug and title, never "undefined" (2026-10-15). */
   /* And each titled view's place — the host's kept views', and this view's own — by the slug the router gives it (`viewPlaceOf`). */
@@ -418,7 +451,7 @@ export async function runWorkerViewHeadless<S extends AnySchema>(options: RunWor
   /* A record's computed values beside its fields, as the page hands them (Roadmap f-computed-in-views). */
   const computed = readsComputed(store, manifest) ? (await import("../host/computed.js")).computedOn(store.schema, { timeZone: store.appTimeZone, today: () => store.today() }) : undefined;
   /* What a view keeps for somebody is theirs: a headless run, told to an agent or a check, is handed none of it. */
-  const shown = { ...workerViewProps(store, principal, { manifest, ...(options.input ? { input: options.input } : {}), theme: withReel(options.theme ?? HEADLESS_THEME, options.reel), places: guestPlacesOf(places), ...(computed ? { computed } : {}) }), mine: {} };
+  const shown = { ...workerViewProps(store, principal, { manifest, ...(options.input ? { input: options.input } : {}), ...(options.linked ? { linked: options.linked } : {}), theme: withReel(options.theme ?? HEADLESS_THEME, options.reel), places: guestPlacesOf(places), ...(computed ? { computed } : {}) }), mine: {} };
   /*
    * A view that asks for pictures (FR-175) is handed each picture without
    * the host's path (a document's preview among them). Headless, no bytes are fetched, so a picture comes with a
@@ -450,11 +483,11 @@ export async function runWorkerViewHeadless<S extends AnySchema>(options: RunWor
   };
 
   /* The isolate, the host's: past `runMs` it is stopped, whatever its runner does. */
-  const runIsolate = async (given: HeadlessInput): Promise<HeadlessFailure | { readonly ok: true; readonly transcript: HeadlessTranscript }> => {
+  const runIsolate = async (given: HeadlessInput, script = headlessScript(source, shared)): Promise<HeadlessFailure | { readonly ok: true; readonly transcript: HeadlessTranscript }> => {
     let text: string;
     let stop: ReturnType<typeof setTimeout> | undefined;
     try {
-      const ran = options.run({ script: headlessScript(source), entry: HEADLESS_ENTRY, input: JSON.stringify(given), timeoutMs: limits.runMs });
+      const ran = options.run({ script, entry: HEADLESS_ENTRY, input: JSON.stringify(given), timeoutMs: limits.runMs });
       const late = new Promise<never>((_, reject) => {
         stop = setTimeout(() => reject(Object.assign(new Error("past runMs"), { reason: "slow" })), limits.runMs + 1_000);
       });
@@ -481,6 +514,11 @@ export async function runWorkerViewHeadless<S extends AnySchema>(options: RunWor
     return { ok: true, transcript };
   };
   const first = await runIsolate(input);
+  /* The isolate could not read the two joined: where the shared script alone cannot be read either, it is the shared script's to fix, and said so. */
+  if (!first.ok && first.reason === "isolate" && shared !== undefined) {
+    const alone = await runIsolate(input, headlessScript("", shared));
+    if (!alone.ok && alone.reason === "isolate") return failed("source", `${SHARED_SCRIPT_SAID} could not be read: ${alone.detail}`);
+  }
   if (!first.ok) return first;
   const transcript = first.transcript;
 
@@ -531,10 +569,20 @@ export async function runWorkerViewHeadless<S extends AnySchema>(options: RunWor
       },
     });
   }
+  /* A revision of a kept view (HQ f-view-select-prefill): what failed in the kept version already is said, not refused. */
+  const keptUnrun: { at: string; says: string }[] = [];
+  if (presses && options.kept) {
+    const { kept: _kept, press: _press, audit: _audit, drawing: _drawing, ...same } = options;
+    const before = await runWorkerViewHeadless({ ...same, standing: true, source: options.kept.source, manifest: options.kept.manifest ?? manifest });
+    if (before.ok && before.presses) presses = againstKept(presses, before.presses);
+    else keptUnrun.push({ at: "kept", says: `The kept version did not run (${before.ok ? "no presses" : `${before.reason}: ${before.detail.slice(0, 200)}`}), so every control is judged as new.` });
+  }
   const title = manifest.title ?? manifest.name;
   /* A day the source pins — `TODAY = "2026-11-01"`, "Tomorrow · Mon 2 Nov" — said against the app's today, so a view frozen on the day it was written is caught (Roadmap f-views-know-today). */
-  const pinned = props.today ? datesPinned(source, { today: props.today, title: manifest.attach === "home" ? "Home" : title, ...(props.locale ? { locale: props.locale } : {}) }) : [];
-  const problems = [...edgesReadWithoutTheirKindsProblems(store, manifest).map(({ says, key }) => ({ at: "reads", says, key })), ...handed.left.map((says) => ({ at: "pictures", says })), ...judged.problems, ...narrowing, ...gestureProblems(manifest, transcript), ...pressProblems, ...(presses?.problems ?? []).map((one) => ({ at: `press ${one.control}`, says: one.says })), ...pinned.map(({ at, says }) => ({ at, says }))];
+  /* A day pinned in the shared script is said as the shared script's, not this view's. */
+  const pinnedIn = (text: string, title: string) => (props.today ? datesPinned(text, { today: props.today, title, ...(props.locale ? { locale: props.locale } : {}) }) : []);
+  const pinned = [...pinnedIn(source, manifest.attach === "home" ? "Home" : title), ...(shared === undefined ? [] : pinnedIn(shared, SHARED_SCRIPT_SAID))];
+  const problems = [...edgesReadWithoutTheirKindsProblems(store, manifest).map(({ says, key }) => ({ at: "reads", says, key })), ...handed.left.map((says) => ({ at: "pictures", says })), ...judged.problems, ...narrowing, ...gestureProblems(manifest, transcript), ...pressProblems, ...(presses?.problems ?? []).map((one) => ({ at: `press ${one.control}`, says: one.says })), ...(presses?.standing ?? []).map((one) => ({ at: `press ${one.control}`, says: `${one.says} It failed the same way in the kept version.` })), ...pinned.map(({ at, says }) => ({ at, says })), ...keptUnrun];
   const slug = manifest.title ? slugOf(manifest.title) : manifest.name;
   const kind = manifest.attach === "home" ? null : manifest.attach;
   const description: Omit<PlaceDescription, "text"> = {

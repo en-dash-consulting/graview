@@ -25,6 +25,22 @@
  * it: the client pauses the playing `<video>` and `<audio>` in its document, plays again
  * what it paused, and the guest's code hears both (`guest.onAway`).
  *
+ * A FRAME THAT PRESENTS (Graview HQ feature:f-frame-view-present) — a
+ * frame view whose manifest says `present: true`, on its own place — is a
+ * deck of the elements its document marks `data-slide`. They live in the
+ * frame's own document, where the host cannot reach them, so the host says
+ * whether the deck is open and which way to step, and the frame's client
+ * shows one slide at a time and says which it is on:
+ *
+ *   host  → guest    { type: "present", on }                         (over the port: open as a deck, or left)
+ *   host  → guest    { type: "step", to }                            (over the port: "next", "previous", "first" or "last")
+ *   guest → host     { type: "slide", nonce, at, count }             (over the port: the slide it shows, from 0, of how many)
+ *   guest → host     { type: "leave", nonce }                        (over the port: Escape was pressed in the frame)
+ *
+ * A key pressed in the frame steps it too, so the host's count and the
+ * keyboard agree wherever the keyboard is. A host takes `leave` only while
+ * the deck is open.
+ *
  * A GUEST IN A WORKER (FR-68) says the same things. Its `guest-ready` goes
  * to the worker's owner (`self.postMessage`), which is the host by
  * construction, and the hello comes back the same way with the port. A
@@ -327,6 +343,16 @@ export interface GuestProps {
    */
   readonly today?: string;
   /**
+   * THE DAYS EACH REPEATING DATE FALLS ON (HQ
+   * feature:f-views-share-derived-logic): by record id, then by the date
+   * field that repeats, each occurrence from a month before `today` to three
+   * months after, with the series' skipped days left out — as the calendar
+   * draws them. A detached occurrence is a record of its own, handed where
+   * its kind is. A view reads them (`graview.occurrences(node, field)`)
+   * rather than working the rule out again.
+   */
+  readonly occurrences?: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>>;
+  /**
    * WHAT EACH OPTION OF A CHOICE IS CALLED (Roadmap f-option-labels), for
    * the kinds of the records handed: kind → field → option → its label,
    * as every other face says it. A record keeps the option's id
@@ -368,7 +394,42 @@ export interface GuestProps {
    * nothing of what it reads is kept from the seat.
    */
   readonly unseen?: GuestUnseen;
+  /**
+   * RECORDS OF ANOTHER APP THE HANDED RECORDS LINK (HQ
+   * feature:f-linked-records-in-views), by a relation to another app's kind
+   * the view reads (`reads.edges: ["person"]`), keyed as an edge's `to`
+   * names them (`@nick/en-dash-org/person:person-nick`): each as the host
+   * read it in its own app for whoever is looking — its label, describe
+   * line and the fields they may see there — or a marker in its place, never
+   * more. `graview.linked(node, "person")` reads it from a record.
+   */
+  readonly linked?: Readonly<Record<string, GuestLinked>>;
 }
+
+/**
+ * A RECORD OF ANOTHER APP, AS A VIEW IS HANDED IT: what its own app tells
+ * whoever is looking, and nothing they may not see there. `denied`: they
+ * may not open that app, and nothing of the record is said. `unread`: not
+ * read yet (it is pushed again once it is), not there, or no host to ask.
+ */
+export type GuestLinked =
+  | {
+      readonly address: string;
+      readonly kind: string;
+      /** The id its own app knows it by. */
+      readonly id: string;
+      /** What it is called there. */
+      readonly label: string;
+      readonly describe?: string;
+      /** The fields this viewer may see there, and its computed values. */
+      readonly fields: Readonly<Record<string, unknown>>;
+      /** Its app's name. */
+      readonly app?: string;
+      /** Where it opens in its own app: a path on the host or an http(s) address. */
+      readonly href?: string;
+    }
+  | { readonly address: string; readonly kind: string; readonly id: string; readonly denied: true }
+  | { readonly address: string; readonly kind: string; readonly id: string; readonly unread: true };
 
 /**
  * WHAT A VIEW'S SEAT IS KEPT FROM, and only what the seat may know of it.
@@ -511,7 +572,9 @@ export interface GuestDomEvent {
    * the element bound to it (FR-191); or `drop`, files the person dropped
    * on (or picked for) an element marked `data-drop`, stored by the host
    * (FR-193); or `wheel`, `drag` and `pinch`, a gesture over an element a
-   * view whose manifest says `gestures: true` listens on (0.1.42).
+   * view whose manifest says `gestures: true` listens on (0.1.42); or
+   * `ended`, a video a `<graview-video>` plays came to its end (HQ
+   * f-view-video-autoplay-playlist).
    */
   readonly event: string;
   readonly value?: string;
@@ -524,6 +587,10 @@ export interface GuestDomEvent {
    * field's save (`data-save`) asked for (FR-191).
    */
   readonly pressed?: GuestPressed;
+  /** On `ended`: which of the `<graview-video>`'s videos ended, from 0, in the order it names them. */
+  readonly index?: number;
+  /** On `ended`: whether it was the last it names (a list with `loop` starts again from the first). */
+  readonly last?: boolean;
   /** On `drop`: each file the host stored, as it keeps it (FR-193). */
   readonly files?: readonly GuestDroppedFile[];
   /** On `drop`: each file the host would not take, and why, in a sentence. */
@@ -618,6 +685,12 @@ export interface GuestFont {
   readonly src: string;
 }
 
+/** Which way a deck steps: a slide on, a slide back, to the first or to the last. */
+export type GuestStep = "next" | "previous" | "first" | "last";
+
+/** The most slides a frame's deck is counted to have. */
+export const MOST_SLIDES = 500;
+
 export type HostMessage =
   /**
    * `push` numbers it, for a worker view's runtime to say when it has drawn it (FR-94);
@@ -634,6 +707,10 @@ export type HostMessage =
   | { readonly type: "fonts"; readonly fonts: readonly GuestFont[] }
   /** Kept off the page, out of sight (`true`), and back on it (`false`): a frame kept for a return (`keeps`). */
   | { readonly type: "away"; readonly away: boolean }
+  /** A frame that presents is open as a deck, one `data-slide` at a time (`true`), or left, every slide drawn (`false`). */
+  | { readonly type: "present"; readonly on: boolean }
+  /** Step the deck a frame presents. */
+  | { readonly type: "step"; readonly to: GuestStep }
   /** What became of `graview.mine`'s ask. */
   | { readonly type: "mine-answer"; readonly id: string | number; readonly ok: boolean; readonly value?: string | null; readonly sentence?: string }
   | HostHeartbeat;
@@ -657,6 +734,10 @@ export type GuestRequest =
    */
   | { readonly type: "navigate"; readonly nonce: string; readonly place: string; readonly where?: GuestWhere; readonly section?: string }
   | { readonly type: "size"; readonly nonce: string; readonly height: number }
+  /** The slide a frame that presents shows, from 0, and how many it has: said as either moves while the deck is open. */
+  | { readonly type: "slide"; readonly nonce: string; readonly at: number; readonly count: number }
+  /** Escape was pressed in a frame whose deck is open: the host leaves the deck. */
+  | { readonly type: "leave"; readonly nonce: string }
   /**
    * The records a frame marks with `data-record` (Graview HQ
    * feature:f-one-face-lines-from-frame-views): every one it shows, and

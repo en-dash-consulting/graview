@@ -8,19 +8,21 @@ import type { ComputedOn } from "./manifest.js";
  * the graph handed in — the viewer's, `store.seenBy(principal).graph`, never
  * the store's — beside its stored fields. A value that names a record is
  * `{ id, kind, label }`, a set a list of them; one that cannot be worked out
- * is left off, as a field with no value is. Its own module, fetched before a
+ * is left off, as a field with no value is; a link to another app is
+ * walked through the viewer's reader. Its own module, fetched before a
  * view whose kinds have computed values starts, so registering a view
  * carries no evaluator.
  */
 export function computedOn(schema: AnySchema, clock: { readonly timeZone?: string | undefined; readonly today?: () => string | undefined } = {}): ComputedOn {
   const names = new Map<string, number>();
-  return (graph, node) => {
+  return (graph, node, linked) => {
     const kind = (node as { readonly kind: string }).kind;
     let count = names.get(kind);
     if (count === undefined) names.set(kind, (count = computedNames(schema, kind).length));
     if (count === 0) return {};
     // The app's day and clock, as the store judges on them: a view drawn headless in Node reads what a page does.
     const today = clock.today?.();
-    return computedValues(schema, graph as never, node as never, { timeZone: clock.timeZone, ...(today ? { today } : {}) }).values;
+    // A link to another app is walked through the viewer's reader, handed with the push; never one registered for another seat's graph.
+    return computedValues(schema, graph as never, node as never, { timeZone: clock.timeZone, ...(today ? { today } : {}), ...(linked ? { linked } : {}) }).values;
   };
 }

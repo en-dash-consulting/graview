@@ -1,6 +1,6 @@
 import type { AnySchema, Principal, Store, ViewerState } from "@graview/core";
 import { retryingImport } from "@graview/core/retry";
-import { codeOf, type WorkerViewCode, type WorkerViewLoad } from "./code-of.js";
+import { codeOf, type SharedViewCode, type SharedViewLoad, type WorkerViewCode, type WorkerViewLoad } from "./code-of.js";
 import type { WorkerViewManifest } from "./manifest.js";
 import { readAhead } from "./mine.js";
 import { readsOnlyUnseen, unseenOf, viewKinds } from "./unseen.js";
@@ -18,13 +18,14 @@ const pressChunk = retryingImport(() => import("./press.js"));
  * would not fetch it either.
  */
 export function viewAhead(
-  definition: { readonly manifest: WorkerViewManifest; readonly worker: WorkerViewCode | WorkerViewLoad },
+  definition: { readonly manifest: WorkerViewManifest; readonly worker: WorkerViewCode | WorkerViewLoad; readonly shared?: SharedViewCode | SharedViewLoad | undefined },
   asked: { readonly store: Store<AnySchema>; readonly principal: Principal; readonly viewerState?: ViewerState | undefined; readonly intent: boolean },
 ): void {
   const reads = viewKinds(definition.manifest);
   if (readsOnlyUnseen(reads, unseenOf(asked.store, asked.principal, reads))) return;
   const quiet = (one: Promise<unknown>) => void one.catch(() => undefined);
   if (typeof definition.worker === "function") quiet(codeOf(definition.worker));
+  if (typeof definition.shared === "function") quiet(codeOf<SharedViewCode>(definition.shared));
   quiet(viewRuntime());
   quiet(openDrawChunk());
   quiet(pressChunk());

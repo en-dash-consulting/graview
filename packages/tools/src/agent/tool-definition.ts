@@ -38,4 +38,11 @@ export interface ToolDefinition {
   readonly annotations: ToolAnnotations;
   /** The declared name of the act this tool runs; absent on the read tools. */
   readonly act?: string;
+  /**
+   * Whether the act loses nothing a person made (its `losesNothing`): no
+   * record removed, no link taken away, no typed value written over — what
+   * a host may offer in one tap. Absent on the read tools, and where the
+   * act does not say (a code act that leaves it out).
+   */
+  readonly losesNothing?: boolean;
 }

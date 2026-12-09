@@ -36,9 +36,8 @@ unlisted functions; `position: fixed`; `:host`. `position: sticky` sticks
 within the view; `all: unset` takes a button's chrome off. What the host leaves out it lists in `refused` (below).
 
 A view never speaks as the app's chrome. `nav`, `header`, `footer`, `aside`
-and `search` are drawn as `div`, and `output` as `span`, each with what it
-holds. They keep their
-selector. A `section` is named only by a heading it draws (`aria-labelledby`). `role` takes
+and `search` are drawn as `div` and `output` as `span`, keeping what they
+hold and their selector. A `section` is named only by a heading it draws (`aria-labelledby`). `role` takes
 no landmark or notice's role (`navigation`, `status`, `alert`, …) but a
 named `region`.
 
@@ -64,13 +63,13 @@ specificity. A view's `!important` and a `style` attribute go past it; a rule
 on an ancestor is only inherited.
 
 **A web face** the brand lends: `views.fonts: [{ family: "Merriweather" }]`
-names one the host serves; `{ family: "Baloo 2", src:
+names one the host serves, in the `weight` and `style` given; `{ family: "Baloo 2", src:
 "/graview/assets/<sha256>.woff2" }` a file of 2 MB at most, or on an origin
-in `fonts.origins`. **The view's own face** is a `data:` font: `@font-face { font-family: "Shout"; src:
+in `fonts.origins`, the only kind a frame view gets. **The view's own face** is a `data:` font: `@font-face { font-family: "Shout"; src:
 url(data:font/woff2;base64,…) }`, 50 KB a face, 200 KB a view, decoded;
 never an address or `local()`. It draws in this view alone; under a lent
 face's name, the app's draws. A host may draw none (`ownFaces: false`) and
-says so: lend it instead. Refusals are said, with a code.
+says so: lend it instead.
 
 ## Its box, and the gutter
 
@@ -93,7 +92,7 @@ is refused, and said once in its console and to the host:
   `/graview/assets/<sha256>.<ext>` (what Graview Cloud's `add_image`
   answers), alone or under the app's base or the page's own address. It
   is drawn only where the host says where those live (`asset` on the view's definition, and on a
-  headless run), and refused elsewhere.
+  headless run).
 - **An `https:` image on an origin the host lists** — `images: { origins:
   ["https://upload.wikimedia.org"] }` on the view's definition (and on a
   headless run), asked for with no referrer.
@@ -125,21 +124,23 @@ Without `pictures`, a file's `href` draws only as the app's own image.
 A view names it and **the host draws it**:
 
 - **`<graview-video data-record="${node.id}" data-field="clip">`** (and
-  `data-index` in a list), for a manifest that says `pictures`: the
-  record's video — poster first, the browser's controls, captions. Size
-  the box in your stylesheet; nothing inside is yours. It comes as facts (`name, type, width, height,
-  caption, duration, poster`), never a `src`.
-- **`<graview-video data-app="reel">`**: the app's own reel, no
-  `pictures` needed. Its facts are in `props.theme.reel` (`name, caption,
-  duration, poster, playable`); absent, the host handed none.
-- **`autoplay cover`** on either: a hero background — muted, looping, no
-  controls, filling the box; still at its poster under reduced motion. A
-  headless run says whether each plays.
+  `data-index` in a list), if the manifest says `pictures`: the record's
+  video, poster first, captioned. You size the box; nothing inside is
+  yours. Facts, never a `src`.
+- **`<graview-video data-app="reel">`**: the app's reel (facts:
+  `props.theme.reel`), no `pictures` needed.
 - **`<graview-video data-provider="youtube" data-video="dQw4w9WgXcQ"
   title="The keynote">`** (or `vimeo`, or `data-watch="${node.link}"`):
-  poster and play button, its player once pressed, always a link out.
-  `poster`: a picture you may show; `data-start="1m30s"`; `data-shape`
-  16:9, 4:3, 1:1, 9:16. Any other is refused (`embed-refused`).
+  its player once pressed, always a link out. `poster`, `data-start="1m30s"`,
+  `data-shape` (16:9, 4:3, 1:1, 9:16). Others are refused
+  (`embed-refused`); draw an `<a>`.
+- **`autoplay muted`**: starts on its own where the browser allows, never
+  under reduced motion, with a host Pause button. `cover` fills the box.
+  One clip alone loops.
+- **Several in turn**: ids, addresses or records apart by spaces (or
+  `data-index="0 1"`); `loop` starts over. `graview.on("ended",
+  "graview-video", (e) => …)` hears each end (`e.index`, `e.last`). One
+  barred from embedding is skipped, or a link.
 - **`<button data-lightbox data-record="${node.id}" data-field="photos"
   data-index="0">`**: the viewer's press opens the host's full-screen
   viewer for that picture or video; Escape closes it. Your code cannot.

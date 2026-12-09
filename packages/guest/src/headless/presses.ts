@@ -8,7 +8,7 @@ import { argumentsSaid } from "../host/session.js";
 import { judgeCodeAct, type Press } from "../host/writes.js";
 import { storedFilesOf } from "../host/marks.js";
 import { drawTranscript, type DrawnTranscript } from "./draw.js";
-import { fieldsOf } from "./press.js";
+import { fieldsOf, selectFillOf } from "./press.js";
 import type { HeadlessTranscript } from "./protocol.js";
 import { TreeElement } from "./tree.js";
 
@@ -58,15 +58,19 @@ export interface PressFinding {
   readonly ok: boolean;
   /** What came of it, in a sentence. */
   readonly says: string;
+  /** It failed, and failed the same way in the version kept before this one (`againstKept`): a problem said, never a refusal. */
+  readonly kept?: true;
 }
 
 /** Every control a view drew, pressed. */
 export interface PressCheck {
-  /** No control failed. */
+  /** No control failed — none, at least, that the version kept before it did not fail already (`againstKept`). */
   readonly ok: boolean;
   readonly controls: readonly PressFinding[];
-  /** The controls that failed: each one's sentence is the finding. */
+  /** The controls that failed: each one's sentence is the finding. Judged against a kept version, only those the revision added or changed. */
   readonly problems: readonly PressFinding[];
+  /** Judged against a kept version (`againstKept`): the controls that failed there already, the same way. Problems to say, never to refuse a revision over. */
+  readonly standing?: readonly PressFinding[];
   /** All of it in words, a line a control. */
   readonly text: string;
 }
@@ -126,7 +130,9 @@ const SAMPLES: Readonly<Record<string, string>> = {
   email: "someone@example.com", url: "https://example.com", tel: "+1 555 0100", text: "A test", search: "A test", textarea: "A test",
 };
 /* A select is picked from, never typed into: it has no words to sample (`pickOf`). */
-const sampleOf = (field: TreeElement) => (field.localName === "select" ? undefined : field.localName === "textarea" ? SAMPLES["textarea"] : SAMPLES[(field.getAttribute("type") ?? "text").toLowerCase()]);
+/* A text field that asks for digits (inputmode numeric or decimal) is typed a number into, as a person would. */
+const sampleOf = (field: TreeElement) =>
+  field.localName === "select" ? undefined : field.localName === "textarea" ? SAMPLES["textarea"] : ["numeric", "decimal"].includes(field.getAttribute("inputmode") ?? "") && ["text", "search", "tel"].includes((field.getAttribute("type") ?? "text").toLowerCase()) ? SAMPLES["number"] : SAMPLES[(field.getAttribute("type") ?? "text").toLowerCase()];
 /** What a person picks from a select: an option other than the one it shows, one that says something and is not disabled, or the one it shows where it has no other. */
 const pickOf = (select: TreeElement): string => {
   const options = [...below(select)].filter((one) => one.localName === "option");
@@ -254,7 +260,13 @@ export async function checkPresses<S extends AnySchema>(context: PressCheckConte
      * is no press anybody makes. A text field the view filled is judged as
      * drawn, as ever.
      */
-    const picked = does === "save" && bound.localName === "select" && bound.getAttribute("name") ? { [bound.getAttribute("name")!]: pickOf(bound) } : {};
+    const fillOf = (select: TreeElement) => selectFillOf(select, { store, principal, manifest, shown: context.shown, places: context.places, lists: context.lists });
+    /* A select the host fills (HQ f-view-select-prefill) is picked from what it offers: another option than the one it shows, where it has one. */
+    const hostPick = (select: TreeElement) => {
+      const fill = fillOf(select)?.fill;
+      return fill ? (fill.options.find((one) => one.value !== fill.value) ?? fill.options[0])?.value ?? "" : undefined;
+    };
+    const picked = does === "save" && bound.localName === "select" && bound.getAttribute("name") ? { [bound.getAttribute("name")!]: hostPick(bound) ?? pickOf(bound) } : {};
     let first = judged(bound, picked);
     let filled = false;
     /*
@@ -264,8 +276,13 @@ export async function checkPresses<S extends AnySchema>(context: PressCheckConte
      * field lands empty and is refused the moment anybody types in it.
      */
     const empty = fields.filter((one) => one.value === "" && !(first.press.fields.find((field) => field.name === one.getAttribute("name"))?.from) && sampleOf(one) !== undefined);
-    const samples = Object.fromEntries(empty.map((one) => [one.getAttribute("name")!, sampleOf(one)!]));
-    if (empty.length > 0) {
+    /* A select the host fills with nothing linked or chosen yet shows a blank: a person picks one of what it offers. */
+    const unpicked = fields.flatMap((one) => {
+      const fill = one.localName === "select" ? fillOf(one)?.fill : undefined;
+      return fill && fill.value === "" && fill.options[0] ? [[one.getAttribute("name")!, fill.options[0].value] as const] : [];
+    });
+    const samples = Object.fromEntries([...empty.map((one) => [one.getAttribute("name")!, sampleOf(one)!] as const), ...unpicked]);
+    if (Object.keys(samples).length > 0) {
       const again = judged(bound, { ...picked, ...samples });
       if (again.ok) [first, filled] = [again, !first.ok];
       else if (first.ok || first.missing) first = again;
@@ -274,7 +291,7 @@ export async function checkPresses<S extends AnySchema>(context: PressCheckConte
     /* It lands: and with each optional field the host filled emptied, as a person clears one. */
     const mutation = store.allMutations().find((one) => one.name === (judgePress(store, manifest, context.shown, first.press) as { name?: string }).name);
     const shape = ((mutation?.input as { shape?: Record<string, unknown> } | undefined)?.shape ?? {}) as Record<string, unknown>;
-    const clearable = first.press.fields.filter((field) => field.from && Object.hasOwn(shape, field.name) && accepts(shape[field.name], undefined)).map((field) => field.name);
+    const clearable = first.press.fields.filter((field) => field.from && !field.chosen && Object.hasOwn(shape, field.name) && accepts(shape[field.name], undefined)).map((field) => field.name);
     if (clearable.length > 0) {
       const typed = { ...picked, ...(filled ? samples : {}), ...Object.fromEntries(clearable.map((one) => [one, ""])) };
       const emptied = judged(bound, typed);
@@ -421,3 +438,5 @@ export async function checkPresses<S extends AnySchema>(context: PressCheckConte
   for (const one of controls) lines.push(`  ${one.ok ? "ok   " : "FAILS"} ${one.says}`);
   return { ok: problems.length === 0, controls, problems, text: `${lines.join("\n")}\n` };
 }
+
+export { againstKept } from "./kept-presses.js";

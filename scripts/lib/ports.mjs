@@ -136,6 +136,12 @@ export const OWN = {
   hub: 5229,
   /** `graview preview --data` of a checkout, for `verify-hub` to register from its page's menu. */
   "hub-preview": 5230,
+  /** The local hub `verify-linked-apps` starts under a GRAVIEW_HOME of its own, reading one app's records for another's page (HQ feature:f-linked-records-in-views). */
+  "linked-hub": 5208,
+  /** `graview serve --hub` of the app whose records `verify-linked-apps` links. */
+  "linked-org": 5209,
+  /** `graview preview` of the app that links them, with a worker view, for `verify-linked-apps`. */
+  "linked-hr": 5210,
   /** The local hub `verify-graverse` starts under a GRAVIEW_HOME of its own, serving the Graverse page over three apps (FR-245). */
   graverse: 5231,
   /** The OpenAI-shaped stand-in `verify-studio` points the studio's remote model at. */

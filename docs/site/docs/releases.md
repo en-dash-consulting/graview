@@ -4,6 +4,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.2.35`](https://graview.dev/docs/releases.html#v0-2-35)
 - [`0.2.34`](https://graview.dev/docs/releases.html#v0-2-34)
 - [`0.2.33`](https://graview.dev/docs/releases.html#v0-2-33)
 - [`0.2.32`](https://graview.dev/docs/releases.html#v0-2-32)
@@ -111,9 +112,27 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
+## 0.2.35
+
+Published December 9, 2026 · the current version
+
+Worker views grow up: one shared script per app, selects that start on the record's own value, videos that play a list, linked records read across apps, and frame views that present.
+
+- **One shared script per app**: an app's worker views can share `views/_shared.js`, run before each view's own script in the same worker, so helpers several views need are written once and every page reads the records the same way. A view is also handed the days a repeating date falls on (`graview.occurrences`).
+- **Selects from data**: an empty `<select data-prefill>` beside an act is filled by the host with the records a relation may link, or a choice field's choices, and starts on the record's own value. A number typed in a text field is sent as a number. `graview view check --kept` judges a revision of a kept view on the controls it changes, so a control that already failed no longer blocks an unrelated edit.
+- **Video that plays on its own**: `<graview-video autoplay muted>` starts where the browser allows (never under reduced motion), always with a Pause the keyboard reaches; several sources play in turn, with `loop`, and a view hears `ended`.
+- **Linked records in views**: a view reads a record linked in another app, and a computed value walks on from it inside that app, always as whoever is looking (`graview.linked`, `in(person, 'owner')`).
+- **Acts that would change nothing**: `mayRun` answers `unchanged` with a sentence when an act's values already hold, and each act says whether it loses nothing (`losesNothing`), so a host can offer one-tap acts without guessing.
+- **Frame views present**: a frame view with `present: true` opens its place as a deck and steps its own `data-slide` elements.
+- **Smaller fixes**: a merge keeps the kept record's own one-to-one links and says what it dropped; a brand face lent by family alone is fetched in the weights and italics it names, and `graview check` warns a frame view that it will not be lent one.
+
+**Before you upgrade:** Breaks for a host: a `switch` over `MayRunAnswer.answer` that is exhaustive needs the new `unchanged` case before it typechecks, and a host that offered an act only on `allowed` now leaves out one that would change nothing. Every app's tool-surface hash moves once (`losesNothing` on each act's tool). The frame client (`@graview/guest/client.js`) is new, so a policy naming its hash names the new one. A merge into a record that already holds a relation of one now keeps that link. Otherwise additive: the wire gains `ended`, `occurrences`, `linked` and the deck's frame messages, the declaration gains `losesNothing`, a template `sharedViewScript`, and check gains the warnings `act-loses-nothing` and `frame-face-not-lent`. Ops and stored formats are unchanged.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.2.35) · [The full changelog for 0.2.35](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0235)
+
 ## 0.2.34
 
-Published December 7, 2026 · the current version
+Published December 7, 2026
 
 The Software Factory starter opens on its floor, and every act's tool keeps to what strict coding-agent clients accept.
 

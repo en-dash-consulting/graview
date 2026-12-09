@@ -836,6 +836,7 @@ function actTool(mutation: AnyMutationDefinition, name: string, kept: ReadonlySe
       openWorldHint: false,
     },
     act: mutation.name,
+    ...(mutation.losesNothing !== undefined ? { losesNothing: mutation.losesNothing } : {}),
   };
 }
 

@@ -1,0 +1,6 @@
+{
+  "budget": "the guest host, drawing a worker",
+  "minified": 2600,
+  "gzipped": 1000,
+  "note": "Raised with the 0.2.35 batch together (2026-12-09): an app's views sharing one script and the days a repeating date falls on (#833), a view's select the host fills and a kept view's revision judged on what it changes (#838), a view's video playing on its own, saying it ended and playing a list (#835), a merge keeping the kept record's own links (#840), a view and a computed value reading a linked record in another app (#839), an act saying it would change nothing and whether it loses nothing (#843), a served brand font's weights and the frame-face warning (#844), and a frame view presenting as a deck (#845). 2,083 / 755 B over, measured against main; held to 2,600 / 1,000. Measured at 47,213 / 19,494 B against 45,130 / 18,739 B."
+}
