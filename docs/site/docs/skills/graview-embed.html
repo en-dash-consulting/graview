@@ -1166,7 +1166,7 @@ handle.setPath("/plots/plot-2"); handle.unmount();</code></pre></div>
   guestView({ url, name: "prices", title: "The price sheet", reads: { kinds: ["offer"], edges: ["includes"] } }),
   { title: "The price sheet" });   // a place, by its title
 views.home(guestView({ url: frontUrl, name: "front", reads: { kinds: ["package"] } }));</code></pre></div>
-<p>Or keep it by a manifest, as a script view's: <code>registerFrameView(views, { url, manifest })</code>, <code>attach</code> a kind or <code>"home"</code>, judged first by <code>checkFrameView</code> (<code>@graview/guest/host/views</code>). <code>bleed</code>, <code>heading: "own"</code> and <code>create: false</code> (no add forms) say its place as a script view's do (<code>graview-worker-view</code>); <code>guestView</code> takes them too.</p>
+<p>Or keep it by a manifest, as a script view's: <code>registerFrameView(views, { url, manifest })</code>, <code>attach</code> a kind or <code>"home"</code>, judged first by <code>checkFrameView</code> (<code>@graview/guest/host/views</code>). <code>bleed</code>, <code>heading: "own"</code> and <code>create: false</code> (no add forms) say its place as a script view's do (<code>graview-worker-view</code>); <code>guestView</code> takes them too. <code>present: true</code> opens a place as a deck: the client shows one of the frame's own <code>data-slide</code>s at a time, stepped by the host's keys or keys in the frame, and says which, so the count agrees.</p>
 <p>The page needs no build. Inline <code>@graview/guest/client.js</code> (or serve it at a path of your own) and connect:</p>
 <ul>
 <li><code>GraviewGuest.connect()</code> returns the guest. <code>guest.subscribe(fn)</code> is called with every push of <code>props</code>.</li>

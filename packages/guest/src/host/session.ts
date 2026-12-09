@@ -7,6 +7,7 @@ import { unseenOf } from "./unseen.js";
 /* The links' judging — a filter held to the kind's fields — fetched with the first navigate, so a frame's host carries none of it before. */
 const linksChunk = () => import("./links.js");
 import type { GuestAct, GuestAnswer, GuestEdge, GuestNode, GuestPlace, GuestProps, GuestRefusal, GuestTheme, HostMessage } from "../protocol.js";
+import { MOST_SLIDES } from "../protocol.js";
 
 /**
  * What the host knows of the place a guest view is drawn: `ViewProps` as
@@ -112,6 +113,15 @@ export interface GuestHostOptions<S extends AnySchema> {
    * is dropped unread.
    */
   readonly onRecords?: (boxes: unknown, shows: unknown) => void;
+  /**
+   * A frame that presents said which slide it shows, from 0, and of how many
+   * (`slide`, Graview HQ feature:f-frame-view-present): whole numbers, the
+   * count at most `MOST_SLIDES` and the slide within it. Without it, `slide`
+   * is dropped unread.
+   */
+  readonly onSlide?: (at: number, count: number) => void;
+  /** Escape was pressed in a frame that presents (`leave`). Without it, `leave` is dropped unread. */
+  readonly onLeave?: () => void;
   /**
    * THE GROWTH GUARD (Roadmap f-guest-growth-guard): the guest's height was
    * held, because each height it asked for tracked the one it was last
@@ -745,6 +755,17 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
       }
       if (data.type === "pushed" && typeof data.push === "number" && typeof data.ms === "number" && options.onPushed) {
         options.onPushed(data.push, data.ms);
+        return;
+      }
+      if (data.type === "slide" && options.onSlide) {
+        const { at, count } = data as { at?: unknown; count?: unknown };
+        if (Number.isInteger(count) && Number.isInteger(at) && (count as number) >= 0 && (count as number) <= MOST_SLIDES && (at as number) >= 0 && (at as number) < Math.max(1, count as number)) options.onSlide(at as number, count as number);
+        else stats.dropped += 1;
+        return;
+      }
+      if (data.type === "leave" && options.onLeave) {
+        if (resting) stats.dropped += 1;
+        else options.onLeave();
         return;
       }
       if (data.type === "size" && typeof data.height === "number" && Number.isFinite(data.height)) {

@@ -1,5 +1,6 @@
 import { openGuest, type Guest } from "./channel.js";
-import type { GuestFont, HostMessage } from "./protocol.js";
+import { MOST_SLIDES, type GuestFont, type GuestStep, type HostMessage } from "./protocol.js";
+import type { Unsent } from "./channel.js";
 import { reportRecords } from "./record-report.js";
 
 /** The window a guest runs in, as far as the SDK reads it. */
@@ -86,6 +87,113 @@ function mediaAway(document: () => Document | undefined): (message: HostMessage)
   };
 }
 
+const NEXT_KEYS = new Set(["ArrowRight", "ArrowDown", "PageDown"]);
+const BEFORE_KEYS = new Set(["ArrowLeft", "ArrowUp", "PageUp"]);
+
+/**
+ * A FRAME THAT PRESENTS (Graview HQ feature:f-frame-view-present): its
+ * slides are the elements its document marks `data-slide`, which the host
+ * cannot reach. Told the deck is open, the client draws only the slide it
+ * is on, again whenever the guest draws, steps as the host says and as a
+ * key pressed in the frame says, and tells the host which slide it is on
+ * and of how many. Escape pressed in the frame leaves the deck. Told it is
+ * left, every slide is drawn as the guest drew it; where it stood is kept
+ * for the next time it opens.
+ *
+ * A slide stepped away from is hidden by its own inline style, which a
+ * frame's policy does not refuse as it may refuse a `<style>` the client
+ * put in, and what the guest gave it there is put back as it was.
+ */
+function frameDeck(window: () => (Window & typeof globalThis) | undefined, send: (request: Unsent) => void): { heard(message: HostMessage): void; stop(): void } {
+  let on = false;
+  let at = 0;
+  let said = "";
+  let observer: MutationObserver | undefined;
+  const hidden = new Map<HTMLElement, { readonly value: string; readonly priority: string }>();
+  const slides = (): HTMLElement[] => [...(window()?.document.querySelectorAll<HTMLElement>("[data-slide]") ?? [])].slice(0, MOST_SLIDES);
+  const show = (slide: HTMLElement) => {
+    const was = hidden.get(slide);
+    if (!was) return;
+    hidden.delete(slide);
+    slide.style.setProperty("display", was.value, was.priority);
+    if (!slide.getAttribute("style")) slide.removeAttribute("style");
+  };
+  const mark = () => {
+    const all = slides();
+    if (all.length > 0) at = Math.min(at, all.length - 1);
+    for (const slide of [...hidden.keys()]) if (!slide.isConnected) hidden.delete(slide);
+    all.forEach((slide, index) => {
+      const shown = !on || index === at;
+      if (shown) {
+        show(slide);
+        if (on) slide.setAttribute("data-graview-slide-on", "");
+        else slide.removeAttribute("data-graview-slide-on");
+        return;
+      }
+      slide.removeAttribute("data-graview-slide-on");
+      if (!hidden.has(slide)) hidden.set(slide, { value: slide.style.getPropertyValue("display"), priority: slide.style.getPropertyPriority("display") });
+      if (slide.style.getPropertyValue("display") !== "none" || slide.style.getPropertyPriority("display") !== "important") slide.style.setProperty("display", "none", "important");
+    });
+    if (!on) return;
+    const now = `${at} ${all.length}`;
+    if (now === said) return;
+    said = now;
+    send({ type: "slide", at, count: all.length });
+  };
+  const step = (to: GuestStep) => {
+    const count = slides().length;
+    if (!on || count === 0) return;
+    at = to === "first" ? 0 : to === "last" ? count - 1 : Math.max(0, Math.min(count - 1, at + (to === "next" ? 1 : -1)));
+    mark();
+    window()?.scrollTo?.(0, 0);
+  };
+  const keys = (event: KeyboardEvent) => {
+    if (!on || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      send({ type: "leave" });
+      return;
+    }
+    const target = event.target;
+    if (target instanceof Element && (target.matches("input, textarea, select") || (target as HTMLElement).isContentEditable)) return;
+    const to: GuestStep | undefined = NEXT_KEYS.has(event.key) ? "next" : BEFORE_KEYS.has(event.key) ? "previous" : event.key === "Home" ? "first" : event.key === "End" ? "last" : undefined;
+    if (!to) return;
+    event.preventDefault();
+    step(to);
+  };
+  let listening: (Window & typeof globalThis) | undefined;
+  const open = (now: boolean) => {
+    const here = window();
+    if (!here?.document || now === on) return;
+    on = now;
+    said = "";
+    if (on) {
+      if (!observer && "MutationObserver" in here) {
+        /* Its own marks are attributes, which it does not watch: only what the guest draws marks again. */
+        observer = new here.MutationObserver(() => mark());
+        observer.observe(here.document.documentElement, { childList: true, subtree: true });
+      }
+      here.addEventListener("keydown", keys);
+      listening = here;
+    } else {
+      observer?.disconnect();
+      observer = undefined;
+      listening?.removeEventListener("keydown", keys);
+      listening = undefined;
+    }
+    mark();
+  };
+  return {
+    heard(message) {
+      if (message.type === "present" && typeof message.on === "boolean") open(message.on);
+      else if (message.type === "step" && (message.to === "next" || message.to === "previous" || message.to === "first" || message.to === "last")) step(message.to);
+    },
+    stop() {
+      open(false);
+    },
+  };
+}
+
 /**
  * Connect a guest view to its host: say it is ready, take the first hello
  * from the parent, and talk only over the port that came with it.
@@ -100,6 +208,7 @@ export function connectGuest(options: ConnectGuestOptions = {}): Guest {
   const report = () => {
     if (!reporting && laidOut.document && "ResizeObserver" in laidOut && "MutationObserver" in laidOut && "requestAnimationFrame" in laidOut) reporting = reportRecords(laidOut, (boxes, shows) => opened.send({ type: "records", boxes, shows }));
   };
+  const deck = frameDeck(() => ((at as { document?: Document }).document ? laidOut : undefined), (request) => opened.send(request));
   const opened = openGuest(
     {
       listen(heard) {
@@ -113,12 +222,13 @@ export function connectGuest(options: ConnectGuestOptions = {}): Guest {
       onMessage: (message) => {
         fonts(message);
         media(message);
+        deck.heard(message);
         report();
       },
     },
   );
   const { guest } = opened;
   const close = guest.close;
-  guest.close = () => (reporting?.(), close());
+  guest.close = () => (reporting?.(), deck.stop(), close());
   return guest;
 }

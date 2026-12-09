@@ -25,6 +25,22 @@
  * it: the client pauses the playing `<video>` and `<audio>` in its document, plays again
  * what it paused, and the guest's code hears both (`guest.onAway`).
  *
+ * A FRAME THAT PRESENTS (Graview HQ feature:f-frame-view-present) — a
+ * frame view whose manifest says `present: true`, on its own place — is a
+ * deck of the elements its document marks `data-slide`. They live in the
+ * frame's own document, where the host cannot reach them, so the host says
+ * whether the deck is open and which way to step, and the frame's client
+ * shows one slide at a time and says which it is on:
+ *
+ *   host  → guest    { type: "present", on }                         (over the port: open as a deck, or left)
+ *   host  → guest    { type: "step", to }                            (over the port: "next", "previous", "first" or "last")
+ *   guest → host     { type: "slide", nonce, at, count }             (over the port: the slide it shows, from 0, of how many)
+ *   guest → host     { type: "leave", nonce }                        (over the port: Escape was pressed in the frame)
+ *
+ * A key pressed in the frame steps it too, so the host's count and the
+ * keyboard agree wherever the keyboard is. A host takes `leave` only while
+ * the deck is open.
+ *
  * A GUEST IN A WORKER (FR-68) says the same things. Its `guest-ready` goes
  * to the worker's owner (`self.postMessage`), which is the host by
  * construction, and the hello comes back the same way with the port. A
@@ -618,6 +634,12 @@ export interface GuestFont {
   readonly src: string;
 }
 
+/** Which way a deck steps: a slide on, a slide back, to the first or to the last. */
+export type GuestStep = "next" | "previous" | "first" | "last";
+
+/** The most slides a frame's deck is counted to have. */
+export const MOST_SLIDES = 500;
+
 export type HostMessage =
   /**
    * `push` numbers it, for a worker view's runtime to say when it has drawn it (FR-94);
@@ -634,6 +656,10 @@ export type HostMessage =
   | { readonly type: "fonts"; readonly fonts: readonly GuestFont[] }
   /** Kept off the page, out of sight (`true`), and back on it (`false`): a frame kept for a return (`keeps`). */
   | { readonly type: "away"; readonly away: boolean }
+  /** A frame that presents is open as a deck, one `data-slide` at a time (`true`), or left, every slide drawn (`false`). */
+  | { readonly type: "present"; readonly on: boolean }
+  /** Step the deck a frame presents. */
+  | { readonly type: "step"; readonly to: GuestStep }
   /** What became of `graview.mine`'s ask. */
   | { readonly type: "mine-answer"; readonly id: string | number; readonly ok: boolean; readonly value?: string | null; readonly sentence?: string }
   | HostHeartbeat;
@@ -657,6 +683,10 @@ export type GuestRequest =
    */
   | { readonly type: "navigate"; readonly nonce: string; readonly place: string; readonly where?: GuestWhere; readonly section?: string }
   | { readonly type: "size"; readonly nonce: string; readonly height: number }
+  /** The slide a frame that presents shows, from 0, and how many it has: said as either moves while the deck is open. */
+  | { readonly type: "slide"; readonly nonce: string; readonly at: number; readonly count: number }
+  /** Escape was pressed in a frame whose deck is open: the host leaves the deck. */
+  | { readonly type: "leave"; readonly nonce: string }
   /**
    * The records a frame marks with `data-record` (Graview HQ
    * feature:f-one-face-lines-from-frame-views): every one it shows, and
