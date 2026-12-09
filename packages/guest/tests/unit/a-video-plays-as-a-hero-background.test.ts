@@ -58,9 +58,9 @@ function page(lessMotion?: boolean) {
 }
 
 describe("the open kit", () => {
-  it("takes autoplay and cover on <graview-video>, and still no source, poster, controls, loop or muted of the view's own", () => {
-    for (const name of ["autoplay", "cover"]) expect(judgeAttribute("html", "graview-video", name, "", { origin: "https://app.example" })).toEqual({ name, value: "" });
-    for (const name of ["src", "poster", "controls", "loop", "muted", "preload"]) expect(judgeAttribute("html", "graview-video", name, "x", { origin: "https://app.example" })).toHaveProperty("refused");
+  it("takes autoplay, cover, muted and loop on <graview-video>, and still no source, poster, controls or preload of the view's own", () => {
+    for (const name of ["autoplay", "cover", "muted", "loop"]) expect(judgeAttribute("html", "graview-video", name, "", { origin: "https://app.example" })).toEqual({ name, value: "" });
+    for (const name of ["src", "poster", "controls", "preload"]) expect(judgeAttribute("html", "graview-video", name, "x", { origin: "https://app.example" })).toHaveProperty("refused");
   });
 });
 

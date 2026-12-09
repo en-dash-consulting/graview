@@ -21,6 +21,14 @@
  *   allows no frame from it says so and keeps the link; printed, it is its
  *   address; and nothing is wider than a phone.
  *
+ *   And a banner (HQ f-view-video-autoplay-playlist, "?banner"): a list of
+ *   two, `autoplay muted`, starts on its own, muted, with no press and the
+ *   keyboard left where it was, and a Pause button of the host's the
+ *   keyboard reaches; the host speaks each provider's API to its frame, so
+ *   Pause asks the player to pause, and as each ends the view hears `ended`
+ *   and the next plays in the same frame; where the person asked for less
+ *   motion it does not start, and nothing is asked of a provider.
+ *
  *   node scripts/verify-video-embeds.mjs [--engine=chromium|webkit|firefox] [--quick] [--shots=<dir>]
  */
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -51,10 +59,13 @@ const SOURCE = `graview.style(\`
 \`);
 let drawn = 0;
 let props;
+const ended = [];
 const draw = () => {
   const task = props.nodes.find((node) => node.kind === "task");
+  const banner = task.label === "Banner";
   graview.render(graview.html\`<div class="films">
     <button id="again">Draw again</button>
+    \${banner ? graview.html\`<graview-video id="banner" autoplay muted title="Highlights" data-watch="https://youtu.be/${ID} https://vimeo.com/76979871/8272103f6e"></graview-video><p id="ended">\${ended.join(",")}</p>\` : ""}
     \${drawn % 2 ? graview.html\`<p id="extra">Drawn \${drawn} times</p>\` : ""}
     <div class="pair">
       \${drawn > 0 && drawn < 3 ? graview.html\`<p>New</p>\` : ""}
@@ -66,8 +77,10 @@ const draw = () => {
   </div>\`);
 };
 graview.onProps((given) => { props = given; draw(); });
-graview.on("click", "#again", () => { drawn += 1; draw(); });`;
+graview.on("click", "#again", () => { drawn += 1; draw(); });
+graview.on("ended", "#banner", (event) => { ended.push(event.index + " " + event.last); draw(); });`;
 const SEED = { nodes: [{ id: "t1", kind: "task", label: "Write the brief", status: "todo" }], edges: [] };
+const BANNER_SEED = { nodes: [{ id: "t1", kind: "task", label: "Banner", status: "todo" }], edges: [] };
 const report = { at: new Date().toISOString(), engines, checks: {}, pageErrors: [] };
 const claim = (engine, name, ok, saw) => {
   const at = (report.checks[name] ??= { ok: true, engines: {} });
@@ -95,7 +108,7 @@ async function serveHost() {
           // The routed face and its scene, which this harness holds: an embed draws the one face unless told otherwise.
           sceneUnderPages: false,
           app: compiled.app,
-          seed: ${JSON.stringify(SEED)},
+          seed: asked.has("banner") ? ${JSON.stringify(BANNER_SEED)} : ${JSON.stringify(SEED)},
           principal: { kind: "human", id: "p1", roles: ["owner"] },
           face: asked.get("face") === "graview" ? "graview" : "pages",
           ...(asked.get("face") === "one" ? { sceneUnderPages: true } : {}),
@@ -174,6 +187,13 @@ const seen = (page) =>
     return {
       views: views.length,
       youtube: one(root?.querySelector(".card graview-video")),
+      banner: (() => {
+        const shadow = root?.querySelector("#banner")?.shadowRoot;
+        const frame = shadow?.querySelector("iframe");
+        return { frame: frame ? { src: frame.getAttribute("src"), focused: shadow.activeElement === frame } : null, play: shadow?.querySelector("[data-graview-embed-play]") !== null && shadow?.querySelector("[data-graview-embed-play]") !== undefined, toggle: shadow?.querySelector("[data-graview-video-toggle]")?.getAttribute("aria-label") ?? null, link: shadow?.querySelector("a")?.href ?? null };
+      })(),
+      ended: root?.querySelector("#ended")?.textContent ?? null,
+      active: document.activeElement?.localName ?? null,
       vimeo: one(root?.querySelector("#two")),
       bad: one(root?.querySelector("#bad")),
       heading: root?.querySelector("h3")?.textContent ?? null,
@@ -199,7 +219,8 @@ try {
         async (route) => {
           const request = route.request();
           off.push({ url: request.url(), referer: (await request.allHeaders()).referer ?? null });
-          await route.fulfill({ contentType: "text/html", body: `<!doctype html><title>player</title><body style="margin:0;background:#246"><button>Pause</button><script>window.__load = Math.random()</script>` });
+          /* It keeps what the host posts it, and says it ended, as each provider's player says it, when the harness asks. */
+          await route.fulfill({ contentType: "text/html", body: `<!doctype html><title>player</title><body style="margin:0;background:#246"><button>Pause</button><script>window.__load = Math.random(); window.__heard = []; addEventListener("message", (e) => { const said = typeof e.data === "string" ? e.data : JSON.stringify(e.data); window.__heard.push(said); if (!window.__playing && /listening|addEventListener/.test(said)) { window.__playing = true; parent.postMessage(location.hostname.includes("vimeo") ? JSON.stringify({ event: "play" }) : JSON.stringify({ event: "onStateChange", info: 1 }), "*"); } }); window.__end = () => parent.postMessage(location.hostname.includes("vimeo") ? JSON.stringify({ event: "ended" }) : JSON.stringify({ event: "onStateChange", info: 0 }), "*");</script>` });
         },
       );
       const page = await context.newPage();
@@ -246,7 +267,7 @@ try {
       const playing = await until((now) => now.youtube.frame !== null, `the YouTube player ${on}`);
       const first = await load(page, "youtube-nocookie.com");
       await shot(`${face}-playing`);
-      say(`${on}, a press plays it where it stood, in the same box, with nothing below it moved and the card around it not opened`, first !== undefined && playing.youtube.frame?.src === `https://www.youtube-nocookie.com/embed/${ID}?autoplay=1&playsinline=1&rel=0&start=90` && JSON.stringify(playing.youtube.box) === JSON.stringify(ready.youtube.box) && playing.after === ready.after && playing.path === ready.path, { playing, ready });
+      say(`${on}, a press plays it where it stood, in the same box, with nothing below it moved and the card around it not opened`, first !== undefined && playing.youtube.frame?.src === `https://www.youtube-nocookie.com/embed/${ID}?autoplay=1&playsinline=1&rel=0&enablejsapi=1&origin=${encodeURIComponent(HOST)}&start=90` && JSON.stringify(playing.youtube.box) === JSON.stringify(ready.youtube.box) && playing.after === ready.after && playing.path === ready.path, { playing, ready });
       say(`${on}, the player is told this page's origin alone, and only the provider pressed is asked`, off.length === 1 && off[0].referer === `${HOST}/`, off);
       say(`${on}, the keyboard is in the player, its frame says what it is, and the link stays`, playing.youtube.frame?.focused === true && playing.youtube.frame.title === "The keynote (YouTube player)" && playing.youtube.frame.sandbox === "allow-scripts allow-same-origin" && playing.youtube.link !== null, playing.youtube);
       const loads = [];
@@ -259,7 +280,7 @@ try {
       await button(page, "#two").click();
       const other = await until((now) => now.vimeo.frame !== null && now.youtube.frame === null, `the Vimeo player alone ${on}`);
       await load(page, "player.vimeo.com");
-      say(`${on}, another one pressed plays from Vimeo, and the first goes back to its poster`, other.vimeo.frame?.src === "https://player.vimeo.com/video/76979871?autoplay=1&dnt=1&h=8272103f6e" && other.youtube.button !== null && off.length === 2, { other, off });
+      say(`${on}, another one pressed plays from Vimeo, and the first goes back to its poster`, other.vimeo.frame?.src === "https://player.vimeo.com/video/76979871?autoplay=1&dnt=1&autopause=0&h=8272103f6e" && other.youtube.button !== null && off.length === 2, { other, off });
       /* Leaving the place: whatever a face keeps of it, no player is left playing. */
       await page.evaluate(() => {
         history.pushState(null, "", "/films/");
@@ -361,6 +382,74 @@ try {
       }
       await shot("scene-card");
       say("in the Scene's card it is a poster and a link, with nothing to play and nothing asked", card !== null && !card.button && !card.frame && card.words === "The keynote" && card.link.includes(ID) && off.length === 0, { card, off });
+      await context.close();
+    }
+    /* A BANNER THAT PLAYS ON ITS OWN, A LIST IN TURN (HQ f-view-video-autoplay-playlist). */
+    {
+      const { context, page, off, until, shot } = await open("?banner");
+      const now = await until((one) => one.banner.frame !== null && one.banner.toggle !== null, "the banner, started on its own");
+      await shot("banner");
+      say(
+        "a banner with autoplay muted starts its first video on its own, muted, pressed by nobody, the keyboard left on the page, with a Pause button",
+        now.banner.frame?.src === `https://www.youtube-nocookie.com/embed/${ID}?autoplay=1&playsinline=1&rel=0&mute=1&enablejsapi=1&origin=${encodeURIComponent(HOST)}` && now.banner.frame.focused === false && now.active !== "iframe" && now.banner.toggle === "Pause: Highlights" && off.some((one) => one.url.includes("nocookie")),
+        { banner: now.banner, active: now.active, off },
+      );
+      const heardOf = async (host) => {
+        for (let i = 0; i < 100; i += 1) {
+          const frame = page.frames().find((one) => one.url().includes(host));
+          const heard = frame ? await frame.evaluate(() => window.__heard).catch(() => undefined) : undefined;
+          if (heard?.length) return { frame, heard };
+          await page.waitForTimeout(50);
+        }
+        return { frame: undefined, heard: [] };
+      };
+      const youtube = await heardOf("youtube-nocookie.com");
+      say("the host asks the player to speak through the provider's own API, and loads no script of the provider's", youtube.heard.some((one) => one.includes('"listening"')) && youtube.heard.some((one) => one.includes("onStateChange")) && !off.some((one) => /iframe_api|player\.js|www-widgetapi/.test(one.url)), { heard: youtube.heard, off });
+      /* Tab from the view's own button to the host's Pause: it is a stop of its own. */
+      await page.locator('[data-worker-view="films"] #again').first().focus();
+      const stops = [];
+      for (let i = 0; i < 8; i += 1) {
+        await page.keyboard.press(engine === "webkit" ? "Alt+Tab" : "Tab");
+        const at = await page.evaluate(() => {
+          let on = document.activeElement;
+          while (on?.shadowRoot?.activeElement) on = on.shadowRoot.activeElement;
+          return on?.getAttribute("aria-label") ?? null;
+        });
+        stops.push(at);
+        if (at === "Pause: Highlights") break;
+      }
+      await page.keyboard.press("Enter");
+      const paused = await until((one) => one.banner.toggle === "Play: Highlights", "the banner, paused by the keyboard");
+      const afterPause = (await heardOf("youtube-nocookie.com")).heard;
+      say("the keyboard reaches its Pause button, and Enter asks the provider's player to pause", stops.at(-1) === "Pause: Highlights" && paused.banner.toggle === "Play: Highlights" && afterPause.some((one) => one.includes("pauseVideo")), { stops, toggle: paused.banner.toggle, heard: afterPause });
+      await youtube.frame?.evaluate(() => window.__end());
+      const second = await until((one) => one.banner.frame?.src?.startsWith("https://player.vimeo.com/") === true && one.ended === "0 false", "the next video, after the first ended");
+      say("as the first ends the view hears ended, and the next plays in the same place, muted", second.ended === "0 false" && second.banner.frame?.src === "https://player.vimeo.com/video/76979871?autoplay=1&dnt=1&autopause=0&muted=1&h=8272103f6e" && second.banner.link === "https://vimeo.com/76979871/8272103f6e", second);
+      const vimeo = await heardOf("player.vimeo.com");
+      say("the host asks Vimeo's player to speak through Vimeo's own API", vimeo.heard.some((one) => one.includes('"addEventListener"') && one.includes('"ended"')), vimeo.heard);
+      await vimeo.frame?.evaluate(() => window.__end());
+      const last = await until((one) => one.ended === "0 false,1 true", "the view told the last ended");
+      say("as the last ends the view hears it was the last, and nothing failed", last.ended === "0 false,1 true" && last.problems.length === 1 && last.failures.length === 0, { ended: last.ended, problems: last.problems, failures: last.failures });
+      await context.close();
+    }
+
+    {
+      const context = await browser.newContext({ viewport: { width: 1280, height: 1000 }, reducedMotion: "reduce" });
+      const off = [];
+      await context.route((url) => url.origin !== HOST && /^https?:$/.test(url.protocol), async (route) => (off.push(route.request().url()), route.fulfill({ contentType: "text/html", body: "<!doctype html><title>player</title>" })));
+      const page = await context.newPage();
+      page.on("pageerror", (error) => report.pageErrors.push(`${engine}: ${String(error).slice(0, 200)}`));
+      await page.goto(place("?banner"), { waitUntil: "load" });
+      await page.waitForFunction(() => window.__ready === true, null, { timeout: 60_000 });
+      let still;
+      for (let i = 0; i < 200; i += 1) {
+        still = await seen(page);
+        if (still.banner.toggle !== null) break;
+        await page.waitForTimeout(50);
+      }
+      await page.waitForTimeout(500);
+      still = await seen(page);
+      say("where the person asked for less motion the banner does not start: its play button and a Play stand, and nothing is asked of a provider", still.banner.frame === null && still.banner.play === true && still.banner.toggle === "Play: Highlights" && off.length === 0, { banner: still.banner, off });
       await context.close();
     }
     await browser.close();

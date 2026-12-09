@@ -53,9 +53,9 @@ describe("the open kit", () => {
   it("draws <graview-video>, which names a file and holds nothing, and still never <video>", () => {
     expect(judgeElement("graview-video", "html")).toEqual({ namespace: "html", name: "graview-video" });
     expect(isEmptyElement("html", "graview-video")).toBe(true);
-    for (const name of ["data-record", "data-field", "data-index", "class", "aria-label", "autoplay", "cover"]) expect(judgeAttribute("html", "graview-video", name, "x", { origin: "https://app.example" })).not.toHaveProperty("refused");
-    /* `autoplay` and `cover` are the view's two words for a hero background (f-video-hero); the source, the poster and the controls stay the host's. */
-    for (const name of ["src", "poster", "controls", "loop", "muted"]) expect(judgeAttribute("html", "graview-video", name, "x", { origin: "https://app.example" })).toHaveProperty("refused");
+    for (const name of ["data-record", "data-field", "data-index", "class", "aria-label", "autoplay", "cover", "muted", "loop"]) expect(judgeAttribute("html", "graview-video", name, "x", { origin: "https://app.example" })).not.toHaveProperty("refused");
+    /* `autoplay`, `cover`, `muted` and `loop` are the view's words for how it plays (f-video-hero, f-view-video-autoplay-playlist); the source, the poster and the controls stay the host's. */
+    for (const name of ["src", "poster", "controls"]) expect(judgeAttribute("html", "graview-video", name, "x", { origin: "https://app.example" })).toHaveProperty("refused");
     expect(judgeElement("video", "html")).toHaveProperty("refused");
     expect(NEVER_DRAWN.html).toContain("video");
   });
