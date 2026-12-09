@@ -46,7 +46,14 @@ const withScript = inlined.replace(
 // And the home's map: three.js and the script that draws with it, inline, in that order.
 const inline = (file) => readFileSync(resolve(repoRoot, "docs/site", file), "utf8").replace(/<\/script>/g, "<\\/script>");
 const withHome = withScript.replace(/<script src="home\.js"><\/script>/, () => `<script>${inline("vendor/three-r128.min.js")}</script>\n<script>${inline("home.js")}</script>`);
-const body = [`<title>${title}</title>`, ...links, "", withHome, ""].join("\n");
+// And the Software Factory floor, which the page fetches when its section nears: here it is on the page before
+// the loader runs, so the loader mounts it from window.graviewFactory without a fetch.
+const withFactory = withHome.replace(/<script>\n\/\*\n \* THE FACTORY, WHEN IT IS NEAR\./, (m) => `<script>${inline("factory.js")}</script>\n${m}`);
+if (withFactory === withHome) {
+  process.stderr.write("docs/site/index.html's factory loader moved; scripts/site-artifact.mjs no longer finds where to put factory.js.\n");
+  process.exit(1);
+}
+const body = [`<title>${title}</title>`, ...links, "", withFactory, ""].join("\n");
 
 const out = process.argv[2] ?? resolve(tmpdir(), "graview-artifact.html");
 writeFileSync(out, body, "utf8");
