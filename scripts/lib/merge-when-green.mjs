@@ -5,7 +5,7 @@
  * such loop merged on the first two of nine checks, another reused the PR
  * number's variable for a count).
  *
- * - Any check that failed, was cancelled or timed out: red, never merge.
+ * - Any check that failed, was canceled or timed out: red, never merge.
  * - GitHub's own verdict decides the rest: CLEAN merges; BEHIND updates the
  *   branch from main (main requires it up to date) and waits; anything else
  *   (BLOCKED while required checks run, UNKNOWN while it computes) waits.
