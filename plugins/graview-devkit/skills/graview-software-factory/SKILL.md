@@ -29,11 +29,12 @@ keeps it as `src/domain/app.json`, and `template.json` beside it.
 Six kinds, each with the acts that move it and the rules that keep it true:
 
 - **request**: raised in someone's words (`raise-request`), then `accept`,
-  `decline` or `fold-into` a feature; `mark-delivered` once that shipped.
+  `decline` or `fold-into` a feature (one that has shipped goes back to
+  building); `mark-delivered` once that shipped.
 - **feature**: considering → planned → building → shipped; `needs-first`
   says what must ship before it.
 - **release**: `draft-release`, then add each feature to its notes, `publish`.
-  Published notes may not list a feature that has not shipped.
+  Published notes may not list a feature nobody has built yet.
 - **brief**: a message between workers (`send-brief`, from and to are
   words: an agent, a team, a person), `take-brief` once acted on.
 - **job** and **job-run**: recurring work with written steps; `log-run`
