@@ -1,4 +1,5 @@
 import type { GraphEdge } from "../graph/types.js";
+import type { ArchivedOption } from "../graph/archived.js";
 import type { Epoch, LogReading } from "../ops/log.js";
 import type { Operation } from "../ops/types.js";
 import { actingAs, grantsTo, isLinkVisitor, isSystem, isVisitorSeat, ownsId, visitorAskerOf } from "./policy.js";
@@ -87,10 +88,12 @@ export const fieldsJudged = (store: object): boolean => FIELD_SIGHT.on === true 
 
 /** The edges a graph can be asked about, to say what is joined to whom. */
 interface Joined {
-  out(id: string, kind?: string): readonly { readonly id: string }[];
+  out(id: string, kind?: string, options?: ArchivedOption): readonly { readonly id: string }[];
   in(id: string, kind?: string): readonly { readonly id: string }[];
   /** The record an id names, where the reader can say: what a sight that `follows` a field reads. */
   getNode?(id: string): ({ readonly id: string; readonly kind: string } & Record<string, unknown>) | undefined;
+  /** What the graph holds, where it says: whether a kind declares a relation of a name a sight reads. */
+  readonly schema?: { tryDefinition(kind: string): { readonly edges?: Readonly<Record<string, unknown>> } | undefined };
 }
 
 /** Whether a sight shows only some of a kind's records by what they hold (`where`, `follows`), as `own` and `via` show only some by whose they are. */
@@ -378,18 +381,7 @@ export function sees(
   const bound = heldAsOwner(policy, asked, node.kind);
   return sights.some((sight) => {
     if (!grantsTo(sight, principal) || !admitsSeat(sight, asked) || (bound && sight.owner !== "bound")) return false;
-    // What the record holds (Graview HQ feature:f-chat-rooms): a value of one field, a record another names. A record gone, or one read without its fields, is not shown by it.
-    if (sight.where && !sight.where.is.includes((node as Record<string, unknown>)[sight.where.field])) return false;
-    if (sight.unless && sight.unless.is.includes((node as Record<string, unknown>)[sight.unless.field])) return false;
-    if (sight.follows !== undefined) {
-      const named = (node as Record<string, unknown>)[sight.follows];
-      if (typeof named === "string" && named !== "") {
-        const other = graph.getNode?.(named);
-        if (!other || other.kind === node.kind || !sees(policy, principal, other, graph, records, judged)) return false;
-      }
-    }
-    // Whose the record says it is (Graview HQ feature:f-conversations-in-the-graph): the seat's own account, or the person it is bound to.
-    if (sight.mine !== undefined && !mineBy(principal, (node as Record<string, unknown>)[sight.mine])) return false;
+    if (!meetsHeld(policy, principal, sight, node, graph, records, judged)) return false;
     if (!sight.own && !sight.via) return true;
     const me = principal.id;
     if (me === undefined) return false;
@@ -399,6 +391,63 @@ export function sees(
       ? graph.out(node.id, sight.via).some(mine) || graph.in(node.id, sight.via).some(mine)
       : mine(node) || graph.out(node.id).some(mine) || graph.in(node.id).some(mine) || (!bound && records?.creatorOf(node.id) === me);
   });
+}
+
+/**
+ * THE RECORDS A RECORD NAMES BY ONE NAME: the records its relation of that
+ * name joins it to, where its kind declares one — a document's records
+ * link by relations — or else the id its field holds (Graview HQ
+ * feature:f-sight-follows-record-state). A field that holds no id names
+ * none; a relation that joins none is said apart (`relation`), since a
+ * record shown only by what it links to is shown by nothing then.
+ */
+function namedBy(node: { readonly id: string; readonly kind: string }, name: string, graph: Joined): { readonly ids: readonly string[]; readonly relation: boolean } {
+  const edges = graph.schema?.tryDefinition(node.kind)?.edges;
+  const value = (node as Record<string, unknown>)[name];
+  // Archived or not: a record set aside is still the one it names, and still judged. A graph that cannot say reads the relation where the record has no field.
+  if (edges !== undefined ? Object.hasOwn(edges, name) : value === undefined) return { ids: graph.out(node.id, name, { archived: "all" }).map((other) => other.id), relation: true };
+  return { ids: typeof value === "string" && value !== "" ? [value] : [], relation: false };
+}
+
+/** The records being judged by what they follow, so two kinds that follow each other end rather than ask forever. */
+const FOLLOWING = new Set<string>();
+
+/**
+ * WHETHER A RECORD MEETS WHAT A SIGHT ASKS OF WHAT IT HOLDS (Graview HQ
+ * feature:f-chat-rooms, f-sight-follows-record-state): a value of one
+ * field (`where`, `unless`), a record it names that the seat sees
+ * (`follows`), and the seat itself named (`mine`). A record gone, or one
+ * read without its fields, is not shown by it.
+ */
+export function meetsHeld(
+  policy: Policy,
+  principal: Principal,
+  sight: Sight,
+  node: { readonly id: string; readonly kind: string },
+  graph: Joined,
+  records?: Pick<Records, "creatorOf">,
+  judged: boolean = FIELD_SIGHT.on === true,
+): boolean {
+  if (sight.where && !sight.where.is.includes((node as Record<string, unknown>)[sight.where.field])) return false;
+  if (sight.unless && sight.unless.is.includes((node as Record<string, unknown>)[sight.unless.field])) return false;
+  if (sight.follows !== undefined) {
+    // A record read without its links (one since removed) cannot say what it follows.
+    if (!graph.getNode || FOLLOWING.has(node.id)) return false;
+    const named = namedBy(node, sight.follows, graph);
+    if (named.relation && named.ids.length === 0) return false;
+    FOLLOWING.add(node.id);
+    try {
+      for (const id of named.ids) {
+        const other = graph.getNode(id);
+        if (!other || other.kind === node.kind || !sees(policy, principal, other, graph, records, judged)) return false;
+      }
+    } finally {
+      FOLLOWING.delete(node.id);
+    }
+  }
+  // Whose the record says it is (Graview HQ feature:f-conversations-in-the-graph): the seat's own account, or the person it is bound to.
+  if (sight.mine !== undefined && !namedBy(node, sight.mine, graph).ids.some((named) => mineBy(principal, named))) return false;
+  return true;
 }
 
 /**

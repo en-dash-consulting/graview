@@ -22,6 +22,7 @@ export type { PatchOp } from "./patch.js";
 export { planMigration, coerce, losesData } from "./migrate.js";
 export { editDocument, EDIT_OPS, renameIn } from "./edit.js";
 export type { CarriedView, DeclaredKinds, DocumentEdit, EditOptions, EditOutcome, EditOp, Fill, NameChange } from "./edit.js";
+export type { ChangeNotice } from "./sight-notices.js";
 export type { MigrationPlan, StoredGraph, MigrationFill } from "./migrate.js";
 export { upgradeDocument, UPGRADES } from "./upgrade.js";
 export type { Upgrade, Upgraded } from "./upgrade.js";

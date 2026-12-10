@@ -4,6 +4,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.2.37`](https://graview.dev/docs/releases.html#v0-2-37)
 - [`0.2.36`](https://graview.dev/docs/releases.html#v0-2-36)
 - [`0.2.35`](https://graview.dev/docs/releases.html#v0-2-35)
 - [`0.2.34`](https://graview.dev/docs/releases.html#v0-2-34)
@@ -113,9 +114,24 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
-## 0.2.36
+## 0.2.37
 
 Published December 9, 2026 · the current version
+
+Sights say more and warn sooner: a record can stay private to its writer until a form is submitted, and a change that adds sights says what it keeps before it applies.
+
+- **A sight that follows what a record holds**: a declared sight takes `where`, `unless`, `follows` and `mine`, so an exit interview's answers stay with the leaver until one Submit press on the interview. `graview check` and `add-sight` refuse a field, relation or value the sight's kinds don't have, with the edit that fixes it, and the studio keeps all four.
+- **A change to who sees what says what it keeps**: before it applies, a change names the kinds nobody will see, the kinds whose owner still sees every record, and the kept views that act from their own code and will need a press. `graview view check` flags such a view too.
+- **Smaller fixes**: `set-lens-roles` without a title says what to send instead of a schema error, and the owner already entered among the people is used rather than made a second time.
+- Security and reliability fixes.
+
+**Before you upgrade:** Breaks for a host: a runtime sight's `follows` and `mine` now read the relation of that name where the kind declares one, and a record that `follows` links to nothing is not shown. Otherwise additive: `EditOutcome.notices`, `ComposedAppChange.notices`, `ChangeNotice`, `actsFromCode` and `everyKindSeenWhole` are new, a change's `said` may carry a sentence per notice, and the finding codes gain `sight-follows-no-relation` and `sight-mine-misses-people`. A hosted page carries 5.8 KB more up front. Ops, stored formats (a document's sight only gains keys) and the wire are unchanged.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.2.37) · [The full changelog for 0.2.37](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0237)
+
+## 0.2.36
+
+Published December 9, 2026
 
 Linked records hold up further out: a walk on from another app's record is checked everywhere it can be written, and the Software Factory reopens a shipped feature when a new request folds in.
 

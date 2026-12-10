@@ -1,0 +1,171 @@
+{
+  "format": "graview-document",
+  "formatVersion": 1,
+  "name": "Exit interviews",
+  "kinds": {
+    "person": {
+      "noun": "person",
+      "plural": "people",
+      "people": true,
+      "label": "{name}",
+      "fields": {
+        "name": {
+          "type": "string",
+          "required": true
+        }
+      }
+    },
+    "interview": {
+      "noun": "interview",
+      "plural": "interviews",
+      "label": "{title}",
+      "fields": {
+        "title": {
+          "type": "string",
+          "required": true
+        },
+        "submitted": {
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "edges": {
+        "leaver": {
+          "to": [
+            "person"
+          ],
+          "cardinality": "one"
+        }
+      }
+    },
+    "answer": {
+      "noun": "answer",
+      "plural": "answers",
+      "label": "{question}",
+      "fields": {
+        "question": {
+          "type": "string",
+          "required": true
+        },
+        "text": {
+          "type": "text"
+        }
+      },
+      "edges": {
+        "forInterview": {
+          "to": [
+            "interview"
+          ],
+          "cardinality": "one"
+        }
+      }
+    }
+  },
+  "acts": {
+    "start-interview": {
+      "title": "Start the interview",
+      "creates": "interview",
+      "effects": [
+        {
+          "connect": "leaver",
+          "from": "$new",
+          "to": "$me"
+        }
+      ]
+    },
+    "write-answer": {
+      "title": "Answer a question",
+      "creates": "answer",
+      "effects": [
+        {
+          "connect": "forInterview",
+          "from": "$new",
+          "to": "$interview"
+        }
+      ]
+    },
+    "submit": {
+      "title": "Submit",
+      "on": "interview",
+      "effects": [
+        {
+          "set": {
+            "submitted": true
+          }
+        }
+      ]
+    }
+  },
+  "roles": [
+    "owner",
+    "editor",
+    "leaver"
+  ],
+  "policy": {
+    "grants": [
+      {
+        "roles": [
+          "owner",
+          "editor"
+        ],
+        "mutations": "*"
+      },
+      {
+        "roles": [
+          "leaver"
+        ],
+        "mutations": [
+          "start-interview",
+          "write-answer",
+          "edit-answer",
+          "submit"
+        ]
+      }
+    ],
+    "sees": [
+      {
+        "roles": "*",
+        "kinds": [
+          "person"
+        ]
+      },
+      {
+        "roles": [
+          "leaver"
+        ],
+        "kinds": [
+          "interview",
+          "answer"
+        ],
+        "own": true
+      },
+      {
+        "roles": [
+          "owner",
+          "editor"
+        ],
+        "kinds": [
+          "interview"
+        ],
+        "where": {
+          "field": "submitted",
+          "is": [
+            true
+          ]
+        },
+        "owner": "bound"
+      },
+      {
+        "roles": [
+          "owner",
+          "editor"
+        ],
+        "kinds": [
+          "answer"
+        ],
+        "follows": "forInterview",
+        "owner": "bound"
+      }
+    ]
+  }
+}

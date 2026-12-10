@@ -329,6 +329,19 @@ export const sightNode = defineNode("sight", {
     hide: z.array(z.string()).optional(),
     /** The app's owner is held to it too (`owner: "bound"`, Graview HQ feature:f-sight-binds-the-owner). */
     bindsOwner: z.boolean().optional(),
+    /*
+     * What a record it shows holds (Graview HQ
+     * feature:f-sight-follows-record-state): a field and the values that
+     * show it (`where`) or keep it back (`unless`), the relation whose
+     * record it is seen with (`follows`), and the relation that names the
+     * seat's own person (`mine`).
+     */
+    whereField: z.string().optional(),
+    whereIs: z.array(z.union([z.string(), z.number(), z.boolean()])).optional(),
+    unlessField: z.string().optional(),
+    unlessIs: z.array(z.union([z.string(), z.number(), z.boolean()])).optional(),
+    follows: z.string().optional(),
+    mine: z.string().optional(),
   }),
   edges: {
     "seen-by": { to: ["role"], description: "the roles it lets see", inverse: "what they see", acts: "none" },

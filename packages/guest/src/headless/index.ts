@@ -24,7 +24,7 @@
  * manifest, its drawing drawn by the open kit's own renderer into a tree of
  * plain objects, and said as a place is said.
  */
-import { HOME_SLUG, OVERVIEW_SLUG, type AnySchema, type AppVideo, type BrandViews, type GraviewApp, type LinkedReader, type Principal, type Store } from "@graview/core";
+import { actsFromCode, HOME_SLUG, OVERVIEW_SLUG, type AnySchema, type AppVideo, type BrandViews, type GraviewApp, type LinkedReader, type Principal, type Store } from "@graview/core";
 import type { PlaceDescription } from "@graview/core/describe";
 // Static, not fetched: the headless run is itself fetched where a page presses a draft, and a door to the seat's file from there split the page's first chunk.
 import { placesFrom, placesOf, viewPlaceOf } from "@graview/core/seat";
@@ -42,6 +42,7 @@ import type { WorkerViewLimits } from "../host/view.js";
 import type { GuestPlace, GuestProps, GuestTheme } from "../protocol.js";
 import { reelFacts } from "../host/theme.js";
 import { judgeTranscript } from "./judge.js";
+import { sightIsTotal } from "../host/writes.js";
 import { judgeHeadlessPress, type HeadlessPress } from "./press.js";
 import type { PressCheck, PressCheckContext } from "./presses.js";
 import { againstKept } from "./kept-presses.js";
@@ -582,7 +583,16 @@ export async function runWorkerViewHeadless<S extends AnySchema>(options: RunWor
   /* A day pinned in the shared script is said as the shared script's, not this view's. */
   const pinnedIn = (text: string, title: string) => (props.today ? datesPinned(text, { today: props.today, title, ...(props.locale ? { locale: props.locale } : {}) }) : []);
   const pinned = [...pinnedIn(source, manifest.attach === "home" ? "Home" : title), ...(shared === undefined ? [] : pinnedIn(shared, SHARED_SCRIPT_SAID))];
-  const problems = [...edgesReadWithoutTheirKindsProblems(store, manifest).map(({ says, key }) => ({ at: "reads", says, key })), ...handed.left.map((says) => ({ at: "pictures", says })), ...judged.problems, ...narrowing, ...gestureProblems(manifest, transcript), ...pressProblems, ...(presses?.problems ?? []).map((one) => ({ at: `press ${one.control}`, says: one.says })), ...(presses?.standing ?? []).map((one) => ({ at: `press ${one.control}`, says: `${one.says} It failed the same way in the kept version.` })), ...pinned.map(({ at, says }) => ({ at, says })), ...keptUnrun];
+  /*
+   * AN ACT FROM ITS OWN CODE WHERE SOME MEMBERS MAY NOT SEE SOME RECORDS
+   * (Graview HQ feature:f-sights-sharp-edges): the host refuses it unless a
+   * person pressed it, so a view that asks from a click handler does nothing.
+   */
+  // A view files are dropped on may act from its code with those files alone, which the host lets through: not said of it.
+  const fromCode = !manifest.accepts && !sightIsTotal(store) && (actsFromCode(source) || (shared !== undefined && actsFromCode(shared)))
+    ? [{ at: "acts", key: `view-acts-from-code:${manifest.name}`, says: `It asks for acts from its own code (graview.act), and in this app some members may not see some records, so the host refuses each of them unless a person pressed it. Bind each act to a button instead: data-act="<the act>", with data-record for its record.` }]
+    : [];
+  const problems = [...fromCode, ...edgesReadWithoutTheirKindsProblems(store, manifest).map(({ says, key }) => ({ at: "reads", says, key })), ...handed.left.map((says) => ({ at: "pictures", says })), ...judged.problems, ...narrowing, ...gestureProblems(manifest, transcript), ...pressProblems, ...(presses?.problems ?? []).map((one) => ({ at: `press ${one.control}`, says: one.says })), ...(presses?.standing ?? []).map((one) => ({ at: `press ${one.control}`, says: `${one.says} It failed the same way in the kept version.` })), ...pinned.map(({ at, says }) => ({ at, says })), ...keptUnrun];
   const slug = manifest.title ? slugOf(manifest.title) : manifest.name;
   const kind = manifest.attach === "home" ? null : manifest.attach;
   const description: Omit<PlaceDescription, "text"> = {

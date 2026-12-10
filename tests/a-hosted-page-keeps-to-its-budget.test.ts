@@ -253,7 +253,8 @@ describe("a hosted page", () => {
     // 1232 KB with the 0.2.30 batch (2026-12-05): names like Object members read as names in the hub and core, measured against main: the pages face measured 1_260_779 B, 1,260 over the 1230 KB ceiling before it.
     // 1236 KB with the 0.2.31 batch (2026-12-06): places and views said by role and a deck that presents full screen, measured against main: the pages face measured 1_264_234 B, 2,667 over the 1232 KB ceiling before it.
     // 1243 KB with the 0.2.35 batch together (2026-12-09): an app's views sharing one script, a select the host fills, a video that plays on its own and a list in turn, a linked record read in a view and a frame view's deck, measured against main: the pages face measured 1_272_136 B, 6,473 over the 1236 KB ceiling before it.
-    for (const [face, one] of Object.entries(measured.beforeDrawn)) expect(holdBytes({ name: `a hosted page before its ${face} face draws`, minified: one.minified, budget: { minified: 1243 * 1024 - 1 } })).toEqual([]);
+    // 1249 KB with the 0.2.37 batch together (2026-12-09): a declared sight taking where, unless, follows and mine, and a change that adds sights saying what it keeps, measured against main: the pages face measured 1_278_016 B, 5,185 over the 1243 KB ceiling before it.
+    for (const [face, one] of Object.entries(measured.beforeDrawn)) expect(holdBytes({ name: `a hosted page before its ${face} face draws`, minified: one.minified, budget: { minified: 1249 * 1024 - 1 } })).toEqual([]);
   });
 
   it("fetches the inspector's pane, and the seat's tools behind it, when an act is first wanted or the page is idle, not with the scene", () => {
