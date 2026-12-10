@@ -4,7 +4,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 // @ts-expect-error — a plain .mjs module, typed by its use here.
-import { allHeld, askedHarnesses, falseClaims, NOT_ON_A_RUNNER, planShards, SHARD_OWN, summarizeShard, summaryMarkdown, terminalLines, writtenSince } from "../scripts/lib/on-github.mjs";
+import { allHeld, askedHarnesses, falseClaims, NOT_ON_A_RUNNER, planShards, SHARD_OWN, summarizeShard, summaryMarkdown, terminalLines, tokenFor, writtenSince } from "../scripts/lib/on-github.mjs";
 
 /**
  * THE HARNESSES RUN ON GITHUB'S MACHINES (HQ feature f-harnesses-run-on-github).
@@ -188,5 +188,37 @@ describe("the workflow", () => {
     const pkg = JSON.parse(readFileSync(resolve(repo, "package.json"), "utf8"));
     expect(pkg.scripts["verify:github"]).toBe("node scripts/verify-on-github.mjs");
     expect(readFileSync(resolve(repo, "scripts/verify-on-github.mjs"), "utf8")).toContain('const WORKFLOW = "verify.yml"');
+  });
+});
+
+describe("the account pnpm verify:github runs gh as", () => {
+  const asked: string[][] = [];
+  const ask = (token: string) => (args: string[]) => {
+    asked.push(args);
+    return `${token}\n`;
+  };
+
+  it("is GRAVIEW_GH_USER's, asked of gh, when no token is set, so nothing is typed in front of the command", () => {
+    asked.length = 0;
+    expect(tokenFor({ GRAVIEW_GH_USER: "someone" }, ask("gho_abc"))).toBe("gho_abc");
+    expect(asked).toEqual([["auth", "token", "--user", "someone"]]);
+  });
+
+  it("is the token already set, or gh's own active account when nothing names one", () => {
+    asked.length = 0;
+    expect(tokenFor({ GH_TOKEN: "set", GRAVIEW_GH_USER: "someone" }, ask("x"))).toBeNull();
+    expect(tokenFor({ GITHUB_TOKEN: "set", GRAVIEW_GH_USER: "someone" }, ask("x"))).toBeNull();
+    expect(tokenFor({}, ask("x"))).toBeNull();
+    expect(asked).toEqual([]);
+  });
+
+  it("says so when gh has no token for that account, or the name is not a login", () => {
+    expect(() => tokenFor({ GRAVIEW_GH_USER: "someone" }, ask(""))).toThrow(/gh has no token for someone/);
+    expect(() =>
+      tokenFor({ GRAVIEW_GH_USER: "someone" }, () => {
+        throw new Error("not logged in");
+      }),
+    ).toThrow(/gh has no token for someone/);
+    expect(() => tokenFor({ GRAVIEW_GH_USER: "a; rm" }, ask("x"))).toThrow(/is a GitHub login/);
   });
 });

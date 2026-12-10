@@ -10,6 +10,9 @@
  *   pnpm verify:github renderer --renderer gpu   in the pinned Google Chrome, on the GPU path
  *   pnpm verify:github --shards 4                at most four runners
  *
+ * It runs `gh` as GH_TOKEN's account, or, with no GH_TOKEN, as
+ * GRAVIEW_GH_USER's (`gh auth token --user <name>`), or as gh's active one.
+ *
  * Dispatches `.github/workflows/verify.yml` on the branch (pushed: the run
  * checks out what GitHub has, not this checkout), finds the run by a token
  * put in its name, waits for it, downloads each shard's verdicts into
@@ -27,7 +30,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, 
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { allHeld, askedHarnesses, SHARD_OWN, shardUnits, terminalLines } from "./lib/on-github.mjs";
+import { allHeld, askedHarnesses, SHARD_OWN, shardUnits, terminalLines, tokenFor } from "./lib/on-github.mjs";
 import { missedByTheWhole, PARTS, splitUnit, writeMerged } from "./lib/parts.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -40,6 +43,14 @@ const stop = (text, code = 2) => {
 const sh = (command, args, options = {}) => execFileSync(command, args, { cwd: repoRoot, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], ...options }).trim();
 const gh = (...args) => sh("gh", args);
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+
+// The account to run as: GH_TOKEN, or GRAVIEW_GH_USER's token from `gh` (lib/on-github.mjs, tokenFor), or gh's active one.
+try {
+  const token = tokenFor(process.env, (said) => gh(...said));
+  if (token) process.env.GH_TOKEN = token;
+} catch (error) {
+  stop(error.message);
+}
 
 // The arguments: names, and the flags that take a value.
 const args = process.argv.slice(2);

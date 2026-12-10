@@ -48,6 +48,8 @@ const textOf = (html: string) =>
     .replace(/<[^>]+>/g, " ")
     .replace(/&[a-z]+;/g, " ")
     .replace(/\s+/g, " ");
+/** An attribute's text as written, its entities read back: what the same words are in JSON-LD. */
+const decoded = (text: string) => text.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 const metaOf = (html: string, name: string) => new RegExp(`<meta (?:name|property)="${name}" content="([^"]*)"`).exec(html)?.[1];
 const ldOf = (html: string) =>
   [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(([, json]) => JSON.parse(json!) as { "@graph": Record<string, unknown>[] });
@@ -141,13 +143,23 @@ describe("what an answer engine reads in the structured data", () => {
     });
   });
 
+  it("writes a straight quote in a description so the meta description reads back as the JSON-LD says it", async () => {
+    // A skill's description with a straight quote ended `content="…"` early, and the page and its article disagreed.
+    const { attr } = (await import(pathToFileURL(resolve(repoRoot, "apps/site/prose.mjs")).href)) as { attr: (text: string) => string };
+    const design = (await import(pathToFileURL(resolve(repoRoot, "apps/site/design.mjs")).href)) as { metaOf: (html: string, name: string) => string };
+    const said = 'Say "Make this better" & <mean> it, don\'t guess';
+    const html = `<meta name="description" content="${attr(said)}">`;
+    expect(design.metaOf(html, "description")).toBe(said);
+    expect(decoded(metaOf(html, "description") ?? "")).toBe(said);
+  });
+
   it("makes every docs page an article with the trail back to the home page", () => {
     for (const file of docsPages) {
       const nodes = nodesOf(read(file));
       const article = nodes.find((n) => n["@type"] === "TechArticle");
       const trail = nodes.find((n) => n["@type"] === "BreadcrumbList") as { itemListElement: { item: string; position: number }[] };
       expect(article?.["url"], file).toBe(urlOf(file));
-      expect(article?.["description"], file).toBe(metaOf(read(file), "description")?.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">"));
+      expect(article?.["description"], file).toBe(decoded(metaOf(read(file), "description") ?? ""));
       expect(trail.itemListElement[0]?.item, file).toBe(`${SITE}/`);
       expect(trail.itemListElement.at(-1)?.item, file).toBe(urlOf(file));
     }
@@ -206,12 +218,30 @@ describe("what the crawlers are told", () => {
     expect(robots).toContain(`${SITE}/llms.txt`);
   });
 
-  it("lists every page in the sitemap, at its own address, with the day it last changed — and nothing else", () => {
+  it("lists every page in the sitemap, at its own address — and nothing else", () => {
     const sitemap = read("sitemap.xml");
-    const listed = [...sitemap.matchAll(/<url><loc>([^<]+)<\/loc><lastmod>(\d{4}-\d{2}-\d{2})<\/lastmod>/g)].map(([, loc]) => loc!);
+    const listed = [...sitemap.matchAll(/<url><loc>([^<]+)<\/loc><\/url>/g)].map(([, loc]) => loc!);
     expect(listed.length).toBe(sitemap.match(/<url>/g)?.length);
     expect([...listed].sort()).toEqual(pages.map(urlOf).sort());
   });
+
+  it("dates every page in the sitemap the deploy uploads, keeping the day graview.dev had for a page whose words did not move", async () => {
+    /* The committed sitemap carries no days: a day and a hash a page made two branches that changed one page conflict.
+       The Pages deploy dates it against the sitemap graview.dev serves (`site-docs.mjs --dated`). */
+    const { renderSite } = (await import(pathToFileURL(resolve(repoRoot, "scripts/site-docs.mjs")).href)) as {
+      renderSite: (options?: { dated?: string }) => Promise<{ files: Map<string, string> }>;
+    };
+    const today = new Date().toISOString().slice(0, 10);
+    const first = (await renderSite({ dated: "" })).files.get("sitemap.xml")!;
+    const days = [...first.matchAll(/<url><loc>([^<]+)<\/loc><lastmod>(\d{4}-\d{2}-\d{2})<\/lastmod><!-- [0-9a-f]+ --><\/url>/g)];
+    expect(days.length).toBe(pages.length);
+    expect(days.every(([, , day]) => day === today)).toBe(true);
+    // Served before with older days: an unchanged page keeps its day, and one whose hash moved takes today's.
+    const before = first.replaceAll(`<lastmod>${today}</lastmod>`, "<lastmod>2026-01-02</lastmod>").replace(/(<loc>https:\/\/graview\.dev\/docs\/cli\.html<\/loc><lastmod>2026-01-02<\/lastmod><!-- )[0-9a-f]+/, "$1000000000000");
+    const again = (await renderSite({ dated: before })).files.get("sitemap.xml")!;
+    expect(again).toContain(`<loc>${SITE}/docs/cli.html</loc><lastmod>${today}</lastmod>`);
+    expect(again).toContain(`<loc>${SITE}/docs/agents.html</loc><lastmod>2026-01-02</lastmod>`);
+  }, 60_000);
 });
 
 describe("what the pages link to", () => {
@@ -278,10 +308,23 @@ describe("what the site says about itself", () => {
     const nouns: Record<string, string> = { packages: "packages", skills: "skills", lenses: "lenses", chapters: "chapters" };
     const words = Array.from({ length: 100 }, (_, n) => numbers.spelled(n));
     const said = new RegExp(`\\b(${words.join("|")}|\\d+)\\s+(?:(?:npm|live|authoring|more)\\s+)?(packages|skills|lenses|chapters)\\b`, "gi");
+    /* Only the site's own claims: a skill's prose, which the skill pages and llms-full.txt quote whole, says
+       "two lenses" of an example, not of the tree. A phrase a skill says is the skill's. */
+    const skillsDir = resolve(repoRoot, "packages/skills/skills");
+    const skillProse = walk(skillsDir)
+      .filter((file) => file.endsWith(".md"))
+      .map((file) => readFileSync(resolve(SITE_DIR, file), "utf8"))
+      .join("\n")
+      .replace(/[*_`]/g, "")
+      .replace(/\s+/g, " ")
+      .toLowerCase();
     const wrong: string[] = [];
     for (const file of [...pages, "llms.txt", "llms-full.txt"]) {
       const text = file.endsWith(".html") ? textOf(read(file)) : read(file);
       for (const [whole, number, noun] of text.matchAll(said)) {
+        // Only where a page quotes a skill: its own page and llms-full.txt, which carries every page whole.
+        const quotes = file === "llms-full.txt" || file.startsWith("docs/skills/");
+        if (quotes && skillProse.includes(whole.replace(/\s+/g, " ").toLowerCase())) continue;
         const value = /^\d+$/.test(number!) ? Number(number) : words.indexOf(number!.toLowerCase());
         const expected = counts[nouns[noun!.toLowerCase()]!];
         if (value !== expected) wrong.push(`${file}: "${whole}" — the tree has ${expected}`);
