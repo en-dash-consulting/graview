@@ -12,6 +12,7 @@ import { parseDuration } from "../schema/field-words.js";
 import { ISO_MOMENT } from "../days.js";
 import { parseTimeOfDay } from "../time-typed.js";
 import { linkedEdges } from "../schema/linked.js";
+import { MESSAGE_KIND } from "../rooms/shape.js";
 
 /*
  * A CHANGE TO AN APP THAT KEEPS ITS DATA (docs/operations.md §4).
@@ -28,6 +29,13 @@ import { linkedEdges } from "../schema/linked.js";
  *   cleared   what cannot survive — a dropped field, a value that does not
  *             coerce, an enum option no longer offered — is cleared, counted.
  *   removed   records of a removed kind, links of a removed relation.
+ *
+ * The framework's own kind, `message` (what people said in a room or a
+ * thread, and to the app's AI), is folded into the store and never written
+ * in a document, so a change to the app never touches its records: they
+ * stay as they are, a comment on a record the change removes included
+ * (kept, and said). An app that declares a kind of its own by that name
+ * migrates it as any other.
  *
  * A relation to another app's kind (FR-171) is kept on the record that links
  * it rather than as a link: its value stays, moves with its rename, and goes
@@ -191,8 +199,14 @@ export function coerce(value: unknown, from: FieldType, to: FieldSpec): unknown 
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
+/** The framework's own kinds, which the store folds in and no document declares: a room's messages, a conversation with the AI. */
+const FRAMEWORK_KINDS: readonly string[] = [MESSAGE_KIND];
+
 export function planMigration(before: GraviewDocument, after: GraviewDocument, graph: StoredGraph, options: { readonly fills?: readonly MigrationFill[] } = {}): MigrationPlan {
   const primitives: Primitive[] = [];
+  // A framework kind the app did not declare before is the framework's, whatever the change does: kept as it is. One the app declared is the app's.
+  const frameworkKinds = new Set(FRAMEWORK_KINDS.filter((kind) => before.kinds[kind] === undefined));
+  const frameworkIds = new Set(graph.nodes.filter((node) => frameworkKinds.has(String(node["kind"]))).map((node) => String(node["id"])));
   const counts = { moved: 0, coerced: 0, defaulted: 0, filled: 0, cleared: 0, removedNodes: 0, removedEdges: 0, broughtBack: 0 };
   let missingRequired = 0;
   const fills = options.fills ?? [];
@@ -223,6 +237,7 @@ export function planMigration(before: GraviewDocument, after: GraviewDocument, g
   for (const node of graph.nodes) {
     const id = String(node["id"]);
     const oldKind = String(node["kind"]);
+    if (frameworkIds.has(id)) continue;
     const newKind = kindAfter.get(oldKind);
     if (!newKind) {
       removedIds.add(id);
@@ -352,6 +367,11 @@ export function planMigration(before: GraviewDocument, after: GraviewDocument, g
   // Links: kept, renamed (removed and added under the new name), or removed.
   const keptEdges: GraphEdge[] = [];
   for (const edge of graph.edges) {
+    // A link of the framework's own record, which no document declares, stays with it, unless the record at its other end is removed.
+    if ((frameworkIds.has(edge.from) || frameworkIds.has(edge.to)) && !edgeAfter.has(edge.kind)) {
+      const other = frameworkIds.has(edge.from) ? edge.to : edge.from;
+      if (!removedIds.has(other) || rekinded.has(other)) continue;
+    }
     const name = edgeAfter.get(edge.kind);
     const endsGone = removedIds.has(edge.from) && !rekinded.has(edge.from) || removedIds.has(edge.to) && !rekinded.has(edge.to);
     const touchesRekinded = rekinded.has(edge.from) || rekinded.has(edge.to);
@@ -377,7 +397,15 @@ export function planMigration(before: GraviewDocument, after: GraviewDocument, g
   for (const node of rekinded.values()) primitives.push({ op: "add-node", node } as Primitive);
   for (const edge of keptEdges) primitives.push({ op: "add-edge", edge } as Primitive);
 
+  /*
+   * A MESSAGE ABOUT A RECORD THE CHANGE REMOVES IS KEPT: what somebody said
+   * is never lost with the record it was said on. It keeps the record it
+   * was about as it was, so its thread stands again if the change is undone
+   * and the record is back. Said, and not counted as lost.
+   */
+  const orphaned = graph.nodes.filter((node) => frameworkIds.has(String(node["id"])) && node["kind"] === MESSAGE_KIND && node["removed"] !== true && typeof node["about"] === "string" && removedIds.has(node["about"]) && !rekinded.has(node["about"])).length;
   for (const [sentence, n] of tally) words.push(sentence.includes("record(s)") || sentence.includes("link(s)") || sentence.includes("value(s)") ? `${n} ${sentence.replace(/\(s\)/g, n === 1 ? "" : "s")}.` : `${sentence} (${plural(n, "record")}).`);
+  if (orphaned > 0) words.push(orphaned === 1 ? "1 message about a removed record is kept; its thread comes back with the record if the change is undone." : `${orphaned} messages about removed records are kept; their threads come back with the records if the change is undone.`);
   if (missingRequired > 0) words.push(`${plural(missingRequired, "required value")} would be missing; those records need ${missingRequired === 1 ? "it" : "them"} filled in.`);
   const files = [...new Map(graph.nodes.flatMap((node) => Object.values(node).flatMap(filesOf)).filter((file) => !held.has(file.href)).map((file) => [file.href, file])).values()];
   if (files.length > 0) words.push(`${plural(files.length, "file")} no record would hold any more (${files.map((file) => file.name).join(", ")}); the host decides what becomes of ${files.length === 1 ? "it" : "them"}.`);
