@@ -73,6 +73,24 @@ export function threadRoomsFor(rooms: AppRooms | undefined, kind: string | undef
   return own.length > 0 ? own : Object.keys(rooms).filter((id) => rooms[id]!.about === ANY_RECORD);
 }
 
+/** Whether a seat holding these roles may read a room, by what the room says (its sight says it again, on the store). */
+export const mayReadRoom = (room: RoomDeclaration, roles: readonly string[] | undefined): boolean => room.read === undefined || (roles ?? []).some((role) => room.read!.includes(role));
+
+/** Whether a seat holding these roles may post in a room by its roles alone: its `post`, else its `read`, else anybody. */
+export function rolesMayPostIn(room: RoomDeclaration, roles: readonly string[] | undefined): boolean {
+  const allowed = room.post ?? room.read;
+  return allowed === undefined || (roles ?? []).some((role) => allowed.includes(role));
+}
+
+/**
+ * THE ROOMS A SEAT MAY USE, by id, in the order the app declares them: each
+ * it may read or post in, every one for the host's own seat. What
+ * `post-message` offers a seat and names when it is refused a room.
+ */
+export function roomsOpenTo(rooms: AppRooms | undefined, seat: { readonly roles?: readonly string[] | undefined; readonly system?: boolean | undefined } | undefined): readonly string[] {
+  return Object.keys(rooms ?? {}).filter((id) => seat?.system === true || mayReadRoom(rooms![id]!, seat?.roles) || rolesMayPostIn(rooms![id]!, seat?.roles));
+}
+
 /** An app's rooms, by address word. */
 export type AppRooms = Readonly<Record<string, RoomDeclaration>>;
 
