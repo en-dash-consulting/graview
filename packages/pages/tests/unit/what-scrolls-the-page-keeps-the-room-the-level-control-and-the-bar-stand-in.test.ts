@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { FOCUS_AIR, barRoom, clearOfBar, clearOfControl } from "../../src/focus-clear.js";
+import { BAR_ROOM_PROPERTY, FOCUS_AIR, barRoom, clearOfBar, clearOfControl } from "../../src/focus-clear.js";
+import { ROWS_CSS } from "../../src/page-typography.js";
 
 /* The window at a phone's width, the control at its bottom left, the bar at its top. */
 const WINDOW = { left: 0, top: 0, right: 375, bottom: 667 };
@@ -48,5 +49,10 @@ describe("what scrolls the page keeps the room the level control and the bar sta
 
   it("moves nothing where no control is drawn", () => {
     expect(clearOfControl(link(631), [], 56)).toBe(0);
+  });
+
+  it("lets a group's heading jumped to count only the room the scroll padding does not already keep for the bar", () => {
+    const rule = ROWS_CSS.match(/\.graview-group-head\{[^}]*\}/)?.[0] ?? "";
+    expect(rule).toContain(`scroll-margin-top:max(.5rem,calc(4rem - var(${BAR_ROOM_PROPERTY},0px)))`);
   });
 });

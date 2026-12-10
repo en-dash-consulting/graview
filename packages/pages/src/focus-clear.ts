@@ -29,6 +29,14 @@ import { useEffect, type RefObject } from "react";
 /** The air kept between what the keyboard is on and the control or the bar. */
 export const FOCUS_AIR = 8;
 
+/**
+ * The room the bar takes at the top of what scrolls the page, written on it
+ * as a custom property beside its scroll padding, so what keeps a margin of
+ * its own to clear the bar (a group's heading jumped to) counts only what
+ * the padding does not already keep.
+ */
+export const BAR_ROOM_PROPERTY = "--graview-bar-room";
+
 export interface Edges {
   readonly left: number;
   readonly top: number;
@@ -92,6 +100,8 @@ export function useFocusClear({ control, sheet, bar, ownScroll, again }: { reado
     // A host's own padding stays: the room is the larger of it and the bar's.
     const was = target.style.scrollPaddingTop;
     let wrote = was;
+    const roomWas = target.style.getPropertyValue(BAR_ROOM_PROPERTY);
+    let roomWrote = roomWas;
     let frame = 0;
     const measure = () => {
       frame = 0;
@@ -101,6 +111,12 @@ export function useFocusClear({ control, sheet, bar, ownScroll, again }: { reado
       const top = room <= 0 ? was : was ? `max(${was}, ${room}px)` : `${room}px`;
       if (target.style.scrollPaddingTop !== top) target.style.scrollPaddingTop = top;
       wrote = target.style.scrollPaddingTop;
+      const said = room > 0 ? `${room}px` : roomWas;
+      if (target.style.getPropertyValue(BAR_ROOM_PROPERTY) !== said) {
+        if (said) target.style.setProperty(BAR_ROOM_PROPERTY, said);
+        else target.style.removeProperty(BAR_ROOM_PROPERTY);
+      }
+      roomWrote = target.style.getPropertyValue(BAR_ROOM_PROPERTY);
     };
     const soon = () => {
       if (!frame) frame = requestAnimationFrame(measure);
@@ -163,6 +179,10 @@ export function useFocusClear({ control, sheet, bar, ownScroll, again }: { reado
       document.removeEventListener("keyup", focused, true);
       // Put back as it was, unless something else has written it since.
       if (target.style.scrollPaddingTop === wrote) target.style.scrollPaddingTop = was;
+      if (target.style.getPropertyValue(BAR_ROOM_PROPERTY) === roomWrote) {
+        if (roomWas) target.style.setProperty(BAR_ROOM_PROPERTY, roomWas);
+        else target.style.removeProperty(BAR_ROOM_PROPERTY);
+      }
     };
   }, [control, sheet, bar, ownScroll, again]);
 }
