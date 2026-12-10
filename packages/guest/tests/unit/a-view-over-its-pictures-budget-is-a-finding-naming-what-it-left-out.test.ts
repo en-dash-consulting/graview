@@ -7,7 +7,7 @@ import type { WorkerViewManifest } from "../../src/host/manifest.js";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createGuestPictures, PICTURES_SETTLE_MS, standInPictures, type GuestPictures } from "../../src/host/pictures.js";
+import { createGuestPictures, IN_SIGHT_AREA, PICTURES_SETTLE_MS, standInPictures, type GuestPictures } from "../../src/host/pictures.js";
 import { VIEW_PROBLEM_CODES } from "../../src/host/problems.js";
 import type { GuestProps } from "../../src/protocol.js";
 
@@ -37,21 +37,29 @@ const source = `graview.onProps((props) => graview.render(graview.html\`<ul>\${p
 
 afterEach(() => vi.restoreAllMocks());
 
-describe("a headless run of a view handed more pictures than its budget", () => {
-  it("says one finding, by its code and key, naming each picture left out", async () => {
-    const result = await runWorkerViewHeadless({ manifest: roster, source, store: store(), principal: viewer, run: nodeIsolate() });
+/*
+ * A worker view's pictures load as they come into sight (Graview HQ
+ * f-view-pictures-lazy), so a headless run reckons its first screen: a grid
+ * of square thumbs 120 across holds all 96 on one desk screen, each counted
+ * at 164 000 for its src and 41 000 for its thumb.
+ */
+const grid: WorkerViewManifest = { ...roster, pictures: { width: 480, thumb: { width: 120, aspect: 1 } } };
+
+describe("a headless run of a view whose first screen holds more pictures than its budget", () => {
+  it("says one finding, by its code and key, naming each picture that waits", async () => {
+    const result = await runWorkerViewHeadless({ manifest: grid, source, store: store(), principal: viewer, run: nodeIsolate() });
     if (!result.ok) throw new Error(`${result.reason}: ${result.detail}`);
     const pictures = result.description.problems.filter((one) => one.at === "pictures");
-    /* 96 at 164 000 come to 15 744 000; 73 fit in 12 000 000, and 23 are left out. */
+    /* 96 at 205 000 come to 19 680 000; 58 fit in 12 000 000, and 38 wait. */
     expect(pictures).toHaveLength(1);
     const [finding] = pictures;
     expect(finding!.code).toBe("pictures-over-budget");
     expect(finding!.key).toBe("pictures-over-budget:roster");
-    expect(finding!.pictures).toHaveLength(23);
-    expect(finding!.pictures![0]).toEqual({ record: "hero:73", label: "Hero 73", field: "portrait", name: "hero-73.jpg", bytes: 164_000 });
+    expect(finding!.pictures).toHaveLength(38);
+    expect(finding!.pictures![0]).toEqual({ record: "hero:58", label: "Hero 58", field: "portrait", name: "hero-58.jpg", bytes: 205_000 });
     expect(finding!.pictures!.map((one) => one.record).at(-1)).toBe("hero:95");
-    expect(finding!.says).toContain('The view "Roster" is over its pictures budget: the pictures reckoned against it come to 15,744,000 bytes drawn on a sharp screen, and a view is handed at most 12,000,000 bytes of pictures in one draw, so 23 are left out — "hero-73.jpg" on "Hero 73"');
-    expect(finding!.says).toContain(", and 11 more.");
+    expect(finding!.says).toContain('The view "Roster" is over its pictures budget on its first screen: the pictures a screen and the one below it hold come to 19,680,000 bytes drawn on a sharp screen, and a view is handed at most 12,000,000 bytes of pictures in sight at once, so 38 wait until others leave sight — "hero-58.jpg" on "Hero 58"');
+    expect(finding!.says).toContain(", and 26 more.");
     expect(finding!.says).toContain('"width"');
     expect(finding!.says).toContain('"records"');
     expect(finding!.says).toContain('"most"');
@@ -60,18 +68,29 @@ describe("a headless run of a view handed more pictures than its budget", () => 
   });
 
   it("carries the same finding on its audit, beside the rules and none of them", async () => {
-    const result = await runWorkerViewHeadless({ manifest: roster, source, store: store(), principal: viewer, run: nodeIsolate(), audit: true });
+    const result = await runWorkerViewHeadless({ manifest: grid, source, store: store(), principal: viewer, run: nodeIsolate(), audit: true });
     if (!result.ok) throw new Error(`${result.reason}: ${result.detail}`);
     expect(result.audit!.pictures?.code).toBe("pictures-over-budget");
-    expect(result.audit!.pictures!.left).toHaveLength(23);
+    expect(result.audit!.pictures!.left).toHaveLength(38);
     expect(result.audit!.pictures!.budget).toBe(12_000_000);
-    expect(result.audit!.pictures!.asked).toBe(15_744_000);
-    expect(result.audit!.pictures!.handed).toBe(73 * 164_000);
+    expect(result.audit!.pictures!.asked).toBe(19_680_000);
+    expect(result.audit!.pictures!.handed).toBe(58 * 205_000);
     expect(result.audit!.problems.some((one) => (one.rule as string) === "pictures-over-budget")).toBe(false);
   });
 
+  it("says nothing of the budget for a long list whose first screen keeps under it, and hands every picture a src", async () => {
+    /* 480 by 640 each: seven fill a desk screen and the one below it, 1 148 000 bytes; the other 89 are fetched as they are scrolled to. */
+    const result = await runWorkerViewHeadless({ manifest: roster, source, store: store(), principal: viewer, run: nodeIsolate(), audit: true });
+    if (!result.ok) throw new Error(`${result.reason}: ${result.detail}`);
+    expect(result.description.problems.filter((one) => one.at === "pictures")).toEqual([]);
+    expect(result.audit!.pictures).toBeUndefined();
+    const props = standInPictures({ view: "roster", edges: [], acts: [], nodes: Array.from({ length: HEROES }, (_, index) => ({ id: `hero:${index}`, kind: "hero", label: `Hero ${index}`, portrait: portrait(index) })) } as unknown as GuestProps, { view: '"Roster"', pictures: { width: 480 }, standIn: "data:x", inSight: true });
+    expect((props.props.nodes ?? []).every((node) => (node["portrait"] as { src?: string }).src === "data:x")).toBe(true);
+    expect(IN_SIGHT_AREA).toBe(1_280 * 800 * 2);
+  });
+
   it("says nothing of the budget for a view that keeps under it", async () => {
-    const result = await runWorkerViewHeadless({ manifest: { ...roster, pictures: { width: 480, most: 40 } }, source, store: store(), principal: viewer, run: nodeIsolate(), audit: true });
+    const result = await runWorkerViewHeadless({ manifest: { ...grid, pictures: { width: 480, thumb: { width: 120, aspect: 1 }, most: 40 } }, source, store: store(), principal: viewer, run: nodeIsolate(), audit: true });
     if (!result.ok) throw new Error(`${result.reason}: ${result.detail}`);
     expect(result.description.problems.filter((one) => one.code === "pictures-over-budget")).toEqual([]);
     expect(result.audit!.pictures).toBeUndefined();

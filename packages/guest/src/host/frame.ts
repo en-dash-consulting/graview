@@ -344,7 +344,7 @@ export function mountGuestView<S extends AnySchema>(element: HTMLElement, option
   let waiting = false;
   const stopPictures = options.pictures
     ? untilItArrives(picturesChunk, ({ createGuestPictures }) => {
-        pictures = createGuestPictures(window as Window & typeof globalThis, { as: "data", view: `"${options.title ?? options.view}"`, pictures: options.pictures!, ...(options.limits ? { limits: options.limits } : {}), ...(options.file ? { file: options.file } : {}), moved: () => {
+        pictures = createGuestPictures(window as Window & typeof globalThis, { as: "data", view: `"${options.title ?? options.view}"`, pictures: options.pictures!, ...(options.limits ? { limits: options.limits } : {}), ...(options.file ? { file: options.file } : {}), ...(options.onProblem ? { onLeft: options.onProblem } : {}), moved: () => {
           session?.push();
           // The last picture handed: drawn once the guest has had a moment with it.
           if (handed) soon();

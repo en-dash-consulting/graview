@@ -1,4 +1,4 @@
-import { HTML_NAMESPACE, NAMED_ROLES, OPEN_MAX_TEXT, REFERENCE_ATTRIBUTES, SVG_NAMESPACE } from "../open-kit.js";
+import { HTML_NAMESPACE, NAMED_ROLES, OPEN_MAX_TEXT, openAttribute, REFERENCE_ATTRIBUTES, SVG_NAMESPACE } from "../open-kit.js";
 import { isEmptyElement, judgeAttribute, judgeElement, type JudgeContext, type OpenNamespace, type OpenRefusal } from "./open-judge.js";
 
 /*
@@ -43,6 +43,13 @@ export interface OpenRendererOptions extends JudgeContext {
   readonly onFieldSet?: (field: Element) => void;
   /** Something the view drew was refused, as it was: the host's chance to say it. */
   readonly onRefused?: (refusal: OpenRefusal) => void;
+  /**
+   * An image's address the view gave (an `<img>`'s `src`) was drawn, as the
+   * view gave it, or taken away (`null`): the host's chance to see a record's
+   * picture it handed come into sight, and draw it then (Graview HQ
+   * f-view-pictures-lazy).
+   */
+  readonly onPicture?: (element: Element, name: string, value: string | null) => void;
 }
 
 export interface OpenRenderer {
@@ -186,10 +193,13 @@ export function createOpenRenderer(into: Node, options: OpenRendererOptions): Op
     const element = drawn.dom as Element;
     if (value !== null && value !== undefined && typeof value !== "string") return refuse({ reason: "value", element: drawn.name!, name });
     const judged = judgeAttribute(drawn.namespace!, drawn.name!, name, (value as string | null | undefined) ?? null, options);
+    /* An image's address, as the view gave it: the host sees each picture it handed wherever it is drawn. */
+    const picture = options.onPicture && openAttribute(drawn.namespace!, drawn.name!, name)?.kind === "image" ? options.onPicture : undefined;
     if ("refused" in judged) {
       /* Refused: what it would have said is not drawn, and anything it said before goes too. */
       const known = judgeAttribute(drawn.namespace!, drawn.name!, name, null, options);
       if (!("refused" in known)) element.removeAttribute(known.name);
+      if (!("refused" in known)) picture?.(element, known.name, null);
       if (!("refused" in known) && known.name === "role") heldRoles.delete(element);
       return refuse(judged.refused);
     }
@@ -208,6 +218,7 @@ export function createOpenRenderer(into: Node, options: OpenRendererOptions): Op
     }
     if (judged.value === null) element.removeAttribute(judged.name);
     else element.setAttribute(judged.name, judged.value);
+    picture?.(element, judged.name, judged.value === null ? null : (value as string));
     if (settle && (judged.name === "role" || NAMING.includes(judged.name))) settleRole(drawn, judged.name === "role");
     options.onAttribute?.(element, judged.name);
     if (!isField) return;

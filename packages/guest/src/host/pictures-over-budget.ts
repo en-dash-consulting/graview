@@ -45,6 +45,9 @@ export function picturesOverBudget(view: string, past: PicturesPastBudget): Pict
   const { budget, asked, handed, left } = past;
   const shown = left.slice(0, 12).map((one) => `"${one.name}" on ${one.label ? `"${one.label}"` : "a record"}`);
   const more = left.length > shown.length ? `, and ${said(left.length - shown.length)} more` : "";
-  const says = `The view ${view} is over its pictures budget: the pictures reckoned against it come to ${said(asked)} bytes drawn on a sharp screen, and a view is handed at most ${said(budget)} bytes of pictures in one draw, so ${said(left.length)} ${left.length === 1 ? "is" : "are"} left out — ${shown.join(", ")}${more}. ${UNDER_THE_PICTURES_BUDGET}`;
+  /* A worker view's pictures load as they come into sight: what is over is its first screen, and what is past the budget waits rather than is never drawn. */
+  const says = past.screen
+    ? `The view ${view} is over its pictures budget on its first screen: the pictures a screen and the one below it hold come to ${said(asked)} bytes drawn on a sharp screen, and a view is handed at most ${said(budget)} bytes of pictures in sight at once, so ${said(left.length)} ${left.length === 1 ? "waits" : "wait"} until others leave sight — ${shown.join(", ")}${more}. ${UNDER_THE_PICTURES_BUDGET}`
+    : `The view ${view} is over its pictures budget: the pictures reckoned against it come to ${said(asked)} bytes drawn on a sharp screen, and a view is handed at most ${said(budget)} bytes of pictures in one draw, so ${said(left.length)} ${left.length === 1 ? "is" : "are"} left out — ${shown.join(", ")}${more}. ${UNDER_THE_PICTURES_BUDGET}`;
   return { code: "pictures-over-budget", view, budget, asked, handed, left, says };
 }

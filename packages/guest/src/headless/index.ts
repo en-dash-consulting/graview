@@ -462,12 +462,14 @@ export async function runWorkerViewHeadless<S extends AnySchema>(options: RunWor
    * stand-in `src` — a blank image — as it comes once the host has made it
    * on the page: the view's `<img>` is drawn and judged as it will be there.
    * A picture the page would leave out before fetching it — heavier than
-   * the host fetches, or past the view's budget as the page reckons it —
-   * comes with no `src` and the page's sentence, which the run says among
-   * its problems (FR-192).
+   * the host fetches, or past what it said is the most — comes with no
+   * `src` and the page's sentence, which the run says among its problems
+   * (FR-192). The page fetches a worker view's pictures as they come into
+   * sight (Graview HQ f-view-pictures-lazy), so the budget is reckoned for
+   * its first screen: what that holds past it is the finding below.
    */
   const handed = manifest.pictures
-    ? standInPictures(shown, { view: `"${manifest.title ?? manifest.name}"`, pictures: manifest.pictures, standIn: PICTURE_STAND_IN, limits: { ...(options.limits?.pictureBytes !== undefined ? { pictureBytes: options.limits.pictureBytes } : {}), ...(options.limits?.picturesBytes !== undefined ? { picturesBytes: options.limits.picturesBytes } : {}) } })
+    ? standInPictures(shown, { view: `"${manifest.title ?? manifest.name}"`, pictures: manifest.pictures, standIn: PICTURE_STAND_IN, inSight: true, limits: { ...(options.limits?.pictureBytes !== undefined ? { pictureBytes: options.limits.pictureBytes } : {}), ...(options.limits?.picturesBytes !== undefined ? { picturesBytes: options.limits.picturesBytes } : {}) } })
     : { props: shown, left: [], besides: [] };
   const props = handed.props;
   /*

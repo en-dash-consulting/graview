@@ -6,6 +6,22 @@ is per view: another view on the same page, or the same view on another
 record, has its own. An app's or workspace's pictures are otherwise held
 only to its storage.
 
+## As they come into sight
+
+A worker view's pictures load as they come into sight. Every picture it
+chose comes with a `src` at once (a token the host draws, which loads
+nothing on its own), so lay the grid out from `aspect` or the record's
+size. The page fetches a picture once the element drawn with it is within
+a screen of sight, and lets it go once it is further away; until it
+arrives, an `<img>` draws a blank as large as the picture will be. So the
+budget counts the pictures **in sight**, a screen above and below: a long
+roster scrolls through every one. Up to the budget's worth that left sight
+is kept besides, so scrolling back draws them at once. Use `src` and `thumb` as they are handed;
+a changed one is judged like any image the view makes.
+
+A frame view is at another origin: it is handed every picture at once, and
+the budget counts them all, as below.
+
 ## What counts
 
 - Only the pictures the view **chose**: every picture on the records it is
@@ -22,26 +38,31 @@ only to its storage.
   unless the picture is no wider than the thumb and the thumb is no crop
   (`{ width, aspect }` crops all but a cutout).
 - They are counted in the order the view is handed its records: its own
-  record first, then the rest. One that does not fit in what is left of the
-  budget comes with `left` and no `src`, and is never fetched; a smaller one
-  after it may still fit. A picture over 40,000,000 bytes is never fetched
-  at all, and counts nothing.
+  record first, then the rest. In a worker view, one in sight that does
+  not fit in what is left of the budget waits, blank, until others leave
+  sight. In a frame, it comes with `left` and no `src`, and is never
+  fetched; a smaller one after it may still fit. A picture over 40,000,000
+  bytes is never fetched at all, and counts nothing.
 
 ## What says so
 
-On the page, each picture left out past the budget is said with the code
+On the page, each picture past the budget is said with the code
 `pictures-over-budget`. `graview view check` (a headless run) says it once
 for the view: a problem at `pictures` with code `pictures-over-budget`, key
-`pictures-over-budget:<view>`, and `pictures` listing each one left out by
+`pictures-over-budget:<view>`, and `pictures` listing each one past it by
 `record`, `field`, `name` and the `bytes` it was reckoned at. With
 `--audit`, the audit carries the same finding as `audit.pictures`. The
-check reckons for a screen of two device pixels to a CSS pixel, the most
-the page reckons for, so it names what a sharp screen leaves out; a plainer
-screen may leave out fewer.
+check has no scroll: it reckons the pictures a desk screen (1,280 by 800)
+and the one below it would hold, in order, each drawn as wide as the view
+draws one (its `thumb`, where it asks for one). A long list is not over;
+a grid whose first screen is, is. It reckons for two device pixels to a
+CSS pixel, the most the page reckons for, so it names what a sharp screen
+leaves waiting; a plainer screen may leave fewer.
 
 ## Staying under it
 
-Ninety-six portraits, each 2,000,000 bytes and 4,000 pixels across:
+Ninety-six portraits, each 2,000,000 bytes and 4,000 pixels across,
+handed all at once (a frame, or one screen that holds them all):
 
 | Manifest `pictures` | Each counts | Handed |
 |---|---|---|
@@ -66,7 +87,9 @@ Ninety-six portraits, each 2,000,000 bytes and 4,000 pixels across:
 
 ## Drawing what was left out
 
-Draw `left` in its place, or the record's name; never an empty frame:
+A picture too heavy to fetch, past `most`, or (in a frame) past the
+budget comes with `left` and no `src`. Draw `left` in its place, or the
+record's name; never an empty frame:
 
 ```js
 const photos = (job.photos || []).map((photo) => photo.src
