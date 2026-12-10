@@ -21,9 +21,11 @@ import { inverseOf } from "./ops/inverse.js";
 import { foldOp, type Epoch } from "./ops/log.js";
 import { untouched } from "./graph/touched.js";
 import type { Author, Operation } from "./ops/types.js";
+import { FIELD_SIGHT } from "./permissions/sight.js";
 import type { Principal } from "./permissions/types.js";
 import type { AnySchema, NodeOfSchema } from "./schema/schema.js";
 import { markPresent, seatOf } from "./seat-of.js";
+import { markServed, servedTold, servedStore } from "./served-touches.js";
 import type { PastDeclaration, Store, StoreOptions } from "./store.js";
 // And how a reader of an app that publishes is served, which folds the past: a page fetches the two together, when it first looks back or draws an app that publishes (Roadmap f-publishing-lifecycle).
 import "./publishing.js";
@@ -226,6 +228,14 @@ function made<S extends AnySchema>(
   });
   // Whom a seat was ever bound to is the present's to say: a seat's view of this moment names its authors as the present does.
   markPresent(past, store);
+  /*
+   * A moment of what a host served one seat is still only what it served
+   * (Graview HQ feature:f-via-sight-in-history-and-follows): it shows what
+   * it holds, as the present does (`FIELD_SIGHT.served`), and is never read
+   * as the host's own store (`markServed`).
+   */
+  if (FIELD_SIGHT.served.has(store)) FIELD_SIGHT.served.add(past);
+  if (servedStore(store)) markServed(past, servedTold(store));
   return past;
 }
 

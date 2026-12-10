@@ -32,6 +32,17 @@ export interface Judged {
 /** Which fields of a record a seat may not see: a test of a field, or undefined when it sees them all. */
 export type FieldsKept = (node: { readonly id: string; readonly kind: string }) => ((field: string) => boolean) | undefined;
 
+/** The fields a record's test (`fieldsKept`) reads as kept, though they may be the seat's to write: what the host that served it judges. */
+export const HOST_JUDGES = new WeakMap<(field: string) => boolean, (field: string) => boolean>();
+
+/**
+ * WHETHER A WRITE OF A FIELD KEPT FROM A SEAT IS REFUSED HERE: a field
+ * `fieldsKept` keeps, unless it keeps it only because this store cannot
+ * tell whether the record is the seat's own (`ownLinksJudgedThere`), in
+ * which case the host that served it judges the write.
+ */
+export const refusesWrite = (kept: ((field: string) => boolean) | undefined, field: string): boolean => kept?.(field) === true && HOST_JUDGES.get(kept)?.(field) !== true;
+
 /**
  * A SIGHT THAT SHOWS ONLY SOME FIELDS (Roadmap f-field-sight) — `hide` or
  * `fields` — is judged by `@graview/core/field-sight`, which fills these in
@@ -485,7 +496,11 @@ export function meetsHeld(
     }
   }
   // Whose the record says it is (Graview HQ feature:f-conversations-in-the-graph): the seat's own account, or the person it is bound to.
-  if (sight.mine !== undefined && !namedBy(node, sight.mine, graph).ids.some((named) => mineBy(principal, named))) return false;
+  if (sight.mine !== undefined) {
+    const named = namedBy(node, sight.mine, graph);
+    // A relation to the seat's own record left out where the host served this seat (`ownLinksJudgedThere`): the host read it, as it reads `own` and `via`. A field that names the seat is still read here.
+    if (!(linksJudged && named.relation) && !named.ids.some((id) => mineBy(principal, id))) return false;
+  }
   return true;
 }
 

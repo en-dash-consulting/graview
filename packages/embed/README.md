@@ -697,6 +697,11 @@ handle.setHostContext({ theme: "dark" });   // the chat changed theme
 handle.setPeople(next);                     // an agent who first acted after the page opened
 ```
 
+Open the store as the same `principal` the host serves: the page shows what
+it was served as that seat, and a record a sight shows through a person record
+the seat may not see (`own`, `via`, `mine`) is shown only to the seat it was
+served to.
+
 `subscriptions` is the store the sheet "Notify me…" adds to and Activity's
 list of what the reader is told of reads, on every face. A served store's is
 `remoteSubscriptions({ url, principal })` from `@graview/ship/browser`, a

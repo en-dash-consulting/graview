@@ -8,7 +8,7 @@ import { ActRefusal, type RefusalReason } from "./refused.js";
 import { MissingRecordError } from "./graph/graph.js";
 import { heldRefKinds } from "./mutations/node-ref.js";
 import { wouldRefuse } from "./graph/would-refuse.js";
-import { FIELD_SIGHT } from "./permissions/sight.js";
+import { FIELD_SIGHT, refusesWrite } from "./permissions/sight.js";
 import { isAutomated, tidyingRefusal } from "./ops/tidying.js";
 import { isUnset, type Primitive } from "./graph/primitives.js";
 import type { AnyGraphNode } from "./graph/types.js";
@@ -181,7 +181,7 @@ function partly<S extends AnySchema>(judged: Store<S>, seat: Principal, mutation
   const kept = record ? FIELD_SIGHT.keptFrom?.(judged as never, seat)?.(record) : undefined;
   const writes = mutation.writes ?? [];
   const makes = mutation as { readonly creates?: readonly unknown[]; readonly connects?: readonly unknown[]; readonly severs?: readonly unknown[] };
-  if (kept && writes.length > 0 && writes.every((field) => kept(field)) && !makes.creates?.length && !makes.connects?.length && !makes.severs?.length) {
+  if (kept && writes.length > 0 && writes.every((field) => refusesWrite(kept, field)) && !makes.creates?.length && !makes.connects?.length && !makes.severs?.length) {
     return refused("arguments", "invalid", `"${mutation.title ?? mutation.name}" writes ${writes.map((field) => `"${field}"`).join(", ")}, which this seat is not shown on this record`);
   }
   // The app's own actor changes no record a person said to leave alone, nor a kind the app never tidies: what `apply` holds it to, of the record the act changes.
