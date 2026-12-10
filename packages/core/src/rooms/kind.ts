@@ -5,16 +5,16 @@ import type { GraviewApp } from "../app.js";
 import { defineMutation } from "../mutations/define-mutation.js";
 import { refTo } from "../mutations/node-ref.js";
 import type { ActingSeat, AnyMutationDefinition, MutationContext } from "../mutations/types.js";
-import { rolesSaid } from "../permissions/policy.js";
+import { actingSeat, rolesSaid } from "../permissions/policy.js";
 import { membersOnly, OWNER_ROLE } from "../permissions/sight.js";
-import type { Grant, Policy, Sight } from "../permissions/types.js";
+import type { Grant, Policy, Principal, Sight } from "../permissions/types.js";
 import { ActRefusal } from "../refused.js";
 import { createSchema, type AnySchema } from "../schema/schema.js";
 import { defineNode, labelOf, withArticle } from "../schema/define-node.js";
 import type { AnyNodeDefinition } from "../schema/types.js";
 import { excerpt } from "../excerpt.js";
 import { fileSchema, isFileValue, isImage, type FileValue } from "../schema/files.js";
-import { AI_ROOM_ACTS, ANY_RECORD, ASKS_ROOM, chatOn, DESIGN_ROOM, EDIT_MESSAGE, FRAMEWORK_ROOMS, INTENTS, isFrameworkRoom, HIDE_MESSAGE, KEEP_AI_TURN, LONGEST_MESSAGE, MESSAGE_KIND, MOST_PICTURES, POST_MESSAGE, REMOVE_MESSAGE, REQUEST_STATUSES, ROOM_ACTS, SET_MESSAGE_INTENT, SET_REQUEST_STATUS, SETTLE_AI_TURN, SHARE_CONVERSATION, threadRoomsFor, type AppRooms, type ChatSwitched, type Intent, type MessageRecord, type RequestStatus, type RoomDeclaration } from "./shape.js";
+import { AI_ROOM_ACTS, ANY_RECORD, ASKS_ROOM, chatOn, DESIGN_ROOM, EDIT_MESSAGE, FRAMEWORK_ROOMS, INTENTS, isFrameworkRoom, HIDE_MESSAGE, KEEP_AI_TURN, LONGEST_MESSAGE, MESSAGE_KIND, MOST_PICTURES, POST_MESSAGE, REMOVE_MESSAGE, REQUEST_STATUSES, ROOM_ACTS, SET_MESSAGE_INTENT, SET_REQUEST_STATUS, SETTLE_AI_TURN, SHARE_CONVERSATION, roomsOpenTo, threadRoomsFor, type AppRooms, type ChatSwitched, type Intent, type MessageRecord, type RequestStatus, type RoomDeclaration } from "./shape.js";
 import { guessIntent, type IntentContext } from "./intent.js";
 import { touchesIn } from "./touches.js";
 import type { TalkSettings } from "./talk-shape.js";
@@ -114,6 +114,9 @@ export const roomsOfSchema = (schema: AnySchema): AppRooms | undefined => {
   return definition ? ROOMS_OF_KIND.get(definition) : undefined;
 };
 
+/** The rooms of an app's schema a principal may use, by id (`roomsOpenTo`), as `post-message` reads its acting seat: what its tool offers that seat. */
+export const roomsOpenToPrincipal = (schema: AnySchema, principal: Principal): readonly string[] => roomsOpenTo(roomsOfSchema(schema), actingSeat(principal));
+
 /** The app's rooms, unless its host turned chat off for this store (`chatOn`): what a page draws a room, a thread or the bell for. */
 export const roomsOn = (store: ChatSwitched & { readonly schema: AnySchema }): AppRooms | undefined => (chatOn(store) ? roomsOfSchema(store.schema) : undefined);
 
@@ -176,11 +179,11 @@ function unguessable(): string {
   return random.replace(/-/g, "").slice(0, 10);
 }
 
-/** The room a message names, or a refusal that says which rooms there are. */
-function roomNamed(rooms: AppRooms, id: string): RoomDeclaration {
-  const room = rooms[id];
-  if (!room) throw new ActRefusal(`There is no room "${id}" here. The rooms are: ${Object.keys(rooms).join(", ") || "none"}.`, "missing");
-  return room;
+/** The room a message names, among those this seat may use (`roomsOpenTo`), or a refusal that says which those are: one it may not use is refused as one there is not. */
+function roomNamed(rooms: AppRooms, id: string, by: ActingSeat | undefined): RoomDeclaration {
+  const open = roomsOpenTo(rooms, by);
+  if (!open.includes(id)) throw new ActRefusal(`There is no room "${id}" here. The rooms you may use are: ${open.join(", ") || "none"}.`, "missing");
+  return rooms[id]!;
 }
 
 /** The message an act names, as the seat sees it. */
@@ -270,7 +273,6 @@ export interface RoomActsOptions {
 
 /** The three acts of an app's rooms: post, edit your own, remove your own (or anybody's, for a role a room lets moderate). */
 export function roomActs(rooms: AppRooms, schema?: AnySchema, options: RoomActsOptions = {}): AnyMutationDefinition<AnySchema>[] {
-  const ids = Object.keys(rooms) as [string, ...string[]];
   const threads = threadKinds(rooms, schema);
   const talk = options.talk;
   /** Whether the acting seat is on a conversation with the owners: whoever began it, the app's owners, or the host's own seat. */
@@ -280,8 +282,9 @@ export function roomActs(rooms: AppRooms, schema?: AnySchema, options: RoomActsO
     title: "Post a message",
     description: "Say something in one of the app's rooms, or in the thread on a record. It may carry pictures the host's upload answered (pictures), with or without words.",
     creates: [MESSAGE_KIND],
+    // Any word: which rooms a seat may use is the seat's, so its tool offers those (`roomsOpenTo`) and the act refuses the rest.
     input: z.object({
-      room: ids.length > 0 ? z.enum(ids) : z.string(),
+      room: z.string().check(z.minLength(1)),
       ...(threads.length > 0 ? { about: z.optional(refTo(threads)) } : {}),
       body: z.optional(z.string().check(z.maxLength(LONGEST_MESSAGE))),
       pictures: z.optional(z.array(fileSchema("image")).check(z.maxLength(MOST_PICTURES))),
@@ -296,7 +299,7 @@ export function roomActs(rooms: AppRooms, schema?: AnySchema, options: RoomActsO
       return `Post in ${room?.title ?? args.room}${named && named !== (about as { id?: string }).id ? ` about ${named}` : ""}: ${saidOf(args.body, args.pictures?.length ?? 0)}`;
     },
     apply(ctx, args) {
-      const room = roomNamed(rooms, args.room);
+      const room = roomNamed(rooms, args.room, ctx.by);
       const about = "about" in args && typeof args.about === "string" && args.about !== "" ? args.about : undefined;
       const anyRecord = room.about === ANY_RECORD;
       if (room.about && about === undefined) throw new ActRefusal(anyRecord ? `${room.title} is a thread on a record: say which one this is about.` : `${room.title} is a thread on each ${room.about}: say which one this is about.`, "invalid");

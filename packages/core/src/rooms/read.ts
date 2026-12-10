@@ -5,7 +5,7 @@ import { ownerRolesOfFolded, unfoldedApp } from "./kind.js";
 import type { Policy, Principal } from "../permissions/types.js";
 import { actingAs, isLinkVisitor, isSystem, visitorAskerOf } from "../permissions/policy.js";
 import type { TalkSettings } from "./talk-shape.js";
-import { isFrameworkRoom, MESSAGE_KIND, roomKey, type AppRooms, type MessageRecord, type RoomDeclaration } from "./shape.js";
+import { isFrameworkRoom, mayReadRoom, MESSAGE_KIND, roomKey, rolesMayPostIn, type AppRooms, type MessageRecord, type RoomDeclaration } from "./shape.js";
 import { own, nameTable, plainData } from "../own.js";
 
 /*
@@ -38,8 +38,7 @@ export function threadsOf(app: Pick<GraviewApp<AnySchema>, "rooms">, record: { r
 /** The thread a record has — the first room declared `about` its kind — or none. */
 export const threadOf = (app: Pick<GraviewApp<AnySchema>, "rooms">, record: { readonly kind: string } | undefined): ResolvedRoom | undefined => threadsOf(app, record)[0];
 
-/** Whether a seat holding these roles may read a room, by what the room says (its sight says it again, on the store). */
-export const mayReadRoom = (room: RoomDeclaration, roles: readonly string[] | undefined): boolean => room.read === undefined || (roles ?? []).some((role) => room.read!.includes(role));
+export { mayReadRoom } from "./shape.js";
 
 /**
  * Whether a seat holding these roles may post in a room: its `post`, else
@@ -49,8 +48,7 @@ export const mayReadRoom = (room: RoomDeclaration, roles: readonly string[] | un
  */
 export function mayPostIn(room: RoomDeclaration, roles: readonly string[] | undefined, asVisitor?: TalkSettings): boolean {
   if (asVisitor) return asVisitor.visitors === "limited" && room.to === "owners";
-  const allowed = room.post ?? room.read;
-  return allowed === undefined || (roles ?? []).some((role) => allowed.includes(role));
+  return rolesMayPostIn(room, roles);
 }
 
 /** Whether a seat is somebody who never joined the app: a visitor, the shared signed-out seat, or an agent acting for either. */

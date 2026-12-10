@@ -5,6 +5,7 @@ import {
   isBindingAct,
   isAiRoomAct,
   isRoomAct,
+  roomsOpenToPrincipal,
   talkedParts,
   type TalkSwitch,
   PERSON_SEAT,
@@ -817,9 +818,15 @@ function without(schema: JsonSchema, kept: ReadonlySet<string>): JsonSchema {
  * it does — without an argument that writes a field the seat's sight never
  * shows it, so the tool does not name one (Roadmap f-field-sight).
  */
-function actTool(mutation: AnyMutationDefinition, name: string, kept: ReadonlySet<string>, schema: AnySchema): ToolDefinition {
+function actTool(mutation: AnyMutationDefinition, name: string, kept: ReadonlySet<string>, schema: AnySchema, rooms: readonly string[]): ToolDefinition | undefined {
   // Its properties in the order every form asks (`askedArguments`): a model fills them as a person would.
   const tool = mutationToolSchema(mutation, askedArguments(schema, mutation as never));
+  // A room act's `room` offers the rooms this seat may use, and none it may not; a seat with none is not offered the act.
+  const properties = (tool.inputSchema["properties"] ?? {}) as Record<string, JsonSchema>;
+  if (isRoomAct(mutation) && properties["room"]) {
+    if (rooms.length === 0) return undefined;
+    properties["room"] = { ...properties["room"], enum: [...rooms] };
+  }
   const title = actTitle(mutation);
   const description = tool.nodeRefs.length > 0 ? `${tool.description}${/[.!?]$/.test(tool.description) ? "" : "."} ${BY_NAME}` : tool.description;
   return {
@@ -879,12 +886,15 @@ function surfaceOf(
   workflows: readonly ToolDefinition[] = [],
   /** Whether the seat may propose an act it may not run (a grant's `propose`): `propose_changes` is listed. */
   proposes = false,
+  /** The rooms this seat may use (`roomsOpenToPrincipal`): all a room act's `room` offers, and no room act that takes one where there are none. */
+  rooms: readonly string[] = [],
 ): { readonly definitions: readonly ToolDefinition[]; readonly names: ReadonlyMap<string, string> } {
   const names = toolNames(acts.map((act) => act.name));
   const drawing = [...draftTools(drafts, readOnly), ...(links ? [FIND_LINKED] : []), ...(subscribes ? SUBSCRIPTION_TOOLS : []), ...(learns ? [LIST_APP_SUGGESTIONS] : [])];
+  const offered = acts.filter((act) => permitted.has(act.name)).map((act) => actTool(act, names.get(act.name)!, kept(act), schema as AnySchema, rooms)).filter((tool): tool is ToolDefinition => tool !== undefined);
   const definitions = readOnly
     ? [...READ_TOOLS.filter((tool) => !tool.mutating), ...drawing]
-    : [...READ_TOOLS, ACT_ON_SEVERAL, ...(automated ? [SUGGEST_CHANGES] : []), ...(proposes ? [PROPOSE_CHANGES_TOOL] : []), ...drawing, ...workflows, ...acts.filter((act) => permitted.has(act.name)).map((act) => actTool(act, names.get(act.name)!, kept(act), schema as AnySchema))];
+    : [...READ_TOOLS, ACT_ON_SEVERAL, ...(automated ? [SUGGEST_CHANGES] : []), ...(proposes ? [PROPOSE_CHANGES_TOOL] : []), ...drawing, ...workflows, ...offered];
   return { definitions, names };
 }
 
@@ -945,7 +955,7 @@ export function toolDefinitions<S extends AnySchema>(
   ]);
   // A seat kept from every person is nobody here: an act done as `$me` is not offered it.
   if (nobody) for (const act of acts) if (act.doneAsMe) permitted.delete(act.name);
-  const { definitions } = surfaceOf(acts, permitted, options.readOnly === true, options.drafts, (act) => argumentsNeverShown(app.schema as AnySchema, app.policy, principal, act as never), linksAnotherApp(app.schema as AnySchema), options.subscriptions === true, isAutomated(principal), app.schema as AnySchema, options.learned === true, workflowToolsOf(options.workflows?.names ?? [], options.workflows ? (options.workflows.manage ? "manage" : "run") : undefined), proposedMutations(app.policy, principal, acts).length > 0);
+  const { definitions } = surfaceOf(acts, permitted, options.readOnly === true, options.drafts, (act) => argumentsNeverShown(app.schema as AnySchema, app.policy, principal, act as never), linksAnotherApp(app.schema as AnySchema), options.subscriptions === true, isAutomated(principal), app.schema as AnySchema, options.learned === true, workflowToolsOf(options.workflows?.names ?? [], options.workflows ? (options.workflows.manage ? "manage" : "run") : undefined), proposedMutations(app.policy, principal, acts).length > 0, roomsOpenToPrincipal(app.schema as AnySchema, principal));
   return { definitions, hash: surfaceHash(definitions) };
 }
 
@@ -986,6 +996,7 @@ export function createToolRuntime<S extends AnySchema>(
     options.learned !== undefined,
     workflowToolsOf(options.workflows?.declared().map((one) => one.name) ?? [], options.workflows ? (options.workflows.edit ? "manage" : "run") : undefined),
     proposedMutations(store.policy, principal, acts).length > 0,
+    roomsOpenToPrincipal(store.schema as AnySchema, principal),
   );
   const hash = surfaceHash(definitions);
   /*
