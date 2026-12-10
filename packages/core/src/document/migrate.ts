@@ -413,9 +413,11 @@ export function planMigration(before: GraviewDocument, after: GraviewDocument, g
    * way. Both are said, and neither is counted as lost.
    */
   const talk = graph.nodes.filter((node) => frameworkIds.has(String(node["id"])) && node["kind"] === MESSAGE_KIND && node["removed"] !== true);
-  const orphaned = talk.filter((node) => typeof node["about"] === "string" && removedIds.has(node["about"]) && !rekinded.has(node["about"])).length;
+  const aboutRemoved = (node: Record<string, unknown>) => typeof node["about"] === "string" && removedIds.has(node["about"]) && !rekinded.has(node["about"]);
+  const orphaned = talk.filter(aboutRemoved).length;
   const roomsAfter = after.rooms ?? {};
-  const roomless = talk.filter((node) => typeof node["room"] === "string" && Object.hasOwn(before.rooms ?? {}, node["room"]) && !Object.hasOwn(roomsAfter, node["room"])).length;
+  // Each message is said once: one about a removed record is said so, whether or not its room goes too.
+  const roomless = talk.filter((node) => !aboutRemoved(node) && typeof node["room"] === "string" && Object.hasOwn(before.rooms ?? {}, node["room"]) && !Object.hasOwn(roomsAfter, node["room"])).length;
   /*
    * A KIND OF THE APP'S OWN NAMED `message`, brought in by the change (added
    * or renamed to it) while the store keeps the framework's messages, would

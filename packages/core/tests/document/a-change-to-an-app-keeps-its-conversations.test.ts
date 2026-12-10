@@ -64,13 +64,18 @@ describe("a change to an app keeps what its people said", () => {
   });
 
   it("a comment on a record whose kind the change removes is kept, its room's removal too, and the plan says so", () => {
-    const before = applyPatch(withComments, [{ op: "add", path: "/rooms/category-talk", value: { title: "Notes", about: "category" } }]);
+    const before = applyPatch(withComments, [
+      { op: "add", path: "/rooms/category-talk", value: { title: "Notes", about: "category" } },
+      { op: "add", path: "/rooms/planning", value: { title: "Planning" } },
+    ]);
     const onCategory = { id: "message:n1", kind: "message", room: "category-talk", about: "category:venue", body: "Ask about parking.", author: "person:bo", authorKind: "human", at: "2026-12-03T08:00:00.000Z" };
-    const stored = { nodes: [...graph.nodes, onCategory], edges: graph.edges };
+    const inPlanning = { id: "message:p1", kind: "message", room: "planning", body: "Budget call on Friday.", author: "person:ann", authorKind: "human", at: "2026-12-03T09:00:00.000Z" };
+    const stored = { nodes: [...graph.nodes, onCategory, inPlanning], edges: graph.edges };
     const removed = applyPatch(before, [
       { op: "remove", path: "/kinds/category" },
       { op: "remove", path: "/kinds/vendor/edges/fills" },
       { op: "remove", path: "/rooms/category-talk" },
+      { op: "remove", path: "/rooms/planning" },
     ]) as GraviewDocument;
     // Drop the fixture's rules over the removed relation, so the after-document stands alone; the plan reads its kinds and rooms.
     const after = { ...removed, rules: Object.fromEntries(Object.entries(removed.rules ?? {}).filter(([, rule]) => !JSON.stringify(rule).includes("fills"))) } as GraviewDocument;
@@ -78,7 +83,7 @@ describe("a change to an app keeps what its people said", () => {
     // The category and its link go, as before; the comment on it and the AI's answer about it stay, naming the record they were about as it was.
     expect(plan.counts.removedNodes).toBe(1);
     expect(plan.primitives.some((p) => (p as { op: string; node?: { id: string } }).op === "remove-node" && (p as { node: { id: string } }).node.id === "category:venue")).toBe(true);
-    expect(plan.primitives.some((p) => [(p as { id?: string }).id, (p as { node?: { id: string } }).node?.id].includes(onCategory.id))).toBe(false);
+    expect(plan.primitives.some((p) => [(p as { id?: string }).id, (p as { node?: { id: string } }).node?.id].some((id) => id === onCategory.id || id === inPlanning.id))).toBe(false);
     expect(touched(plan)).toEqual([]);
     expect(plan.words).toContain("2 messages about removed records are kept; they show again with the records if the change is undone.");
     expect(plan.words).toContain("1 message in a removed room is kept; it shows again with the room if the change is undone.");
@@ -105,6 +110,17 @@ describe("a change to an app keeps what its people said", () => {
     expect(plan.counts.talkTaken).toBe(4);
     expect(losesData(plan)).toBe(true);
     expect(plan.words).toContain('The app would declare a kind named "message", the name the framework keeps its 4 messages under; the app could not be opened over them. Give the kind another name.');
+  });
+
+  it("a change that renames one of the app's kinds to message, over the framework's, is breaking too", () => {
+    const after = applyPatch(withComments, [
+      { op: "remove", path: "/kinds/category" },
+      { op: "add", path: "/kinds/message", value: { ...withComments.kinds["category"], renamedFrom: "category" } },
+    ]) as GraviewDocument;
+    const plan = planMigration(withComments, after, graph);
+    expect(touched(plan)).toEqual([]);
+    expect(plan.counts.talkTaken).toBe(4);
+    expect(losesData(plan)).toBe(true);
   });
 });
 
