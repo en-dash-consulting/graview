@@ -1,5 +1,6 @@
 import { Store, type AnySchema, type GraviewApp, type Principal } from "@graview/core";
 import { compileDocument } from "@graview/core/check";
+import { compileDocumentWithoutCheck } from "@graview/core/document";
 import { describe, expect, it } from "vitest";
 import type { HostAi } from "../../src/ai.js";
 import { farAppsOver, memoryWorkflowLog, runWorkflow } from "../../src/workflows.js";
@@ -66,6 +67,35 @@ describe("another app's shape, as a run reaches it", () => {
   it("leaves post-message out where the actor may use no room", async () => {
     expect((await shapeFor(CLOSED, member)).acts["post-message"]).toBeUndefined();
     expect((await shapeFor(CLOSED, keeper)).acts["post-message"]).toBeDefined();
+  });
+});
+
+describe("a model's step offered its own app's post-message", () => {
+  // The checker keeps a step from naming post-message; a host may still hand the runner an app compiled without it.
+  const own = (rooms: Record<string, unknown>) => {
+    const result = compileDocumentWithoutCheck({
+      format: "graview-document",
+      formatVersion: 1,
+      name: "Household",
+      kinds: { task: { label: "{title}", fields: { title: { type: "string", required: true } } } },
+      roles: ["keeper", "member"],
+      policy: { grants: [{ roles: ["keeper", "member"], mutations: "*" }] },
+      rooms,
+      workflows: { tell: { title: "Tell the household", when: [{ byHand: true }], approve: "apply", steps: [{ agent: "Say what is left to do.", reads: ["task"], acts: ["post-message"] }] } },
+    });
+    if (!result.ok) throw new Error(JSON.stringify(result.findings));
+    return result.app as GraviewApp<AnySchema>;
+  };
+  const offered = async (app: GraviewApp<AnySchema>, principal: Principal) => {
+    const asked: string[] = [];
+    const ai = { name: "thinker", complete: async ({ prompt }: { prompt: string }) => (asked.push(prompt), { text: '{"proposals": []}' }) } as unknown as HostAi;
+    await runWorkflow({ app, store: storeOf(app), log: memoryWorkflowLog(), workflow: "tell", now: NOW, ai, principal: principal as never });
+    return (JSON.parse(/Acts you may propose:\n(.*)\n/.exec(asked[0]!)![1]!) as { name: string; inputSchema: Input }[]).find((one) => one.name === "post-message");
+  };
+
+  it("is offered the rooms its actor may use, and not offered it where it may use none", async () => {
+    expect((await offered(own({ household: { title: "Household" }, keepers: { title: "Keepers", read: ["keeper"] } }), member))?.inputSchema.properties["room"]?.enum).toEqual(["household"]);
+    expect(await offered(own({ keepers: { title: "Keepers", read: ["keeper"] } }), member)).toBeUndefined();
   });
 });
 
