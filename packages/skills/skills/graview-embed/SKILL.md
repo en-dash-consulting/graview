@@ -129,7 +129,8 @@ manifest })`, `attach` a kind or `"home"`, judged first by `checkFrameView`
 (no add forms) say its place as a script view's do (`graview-worker-view`);
 `guestView` takes them too. `present: true` opens a place as a deck: the
 client shows one of the frame's own `data-slide`s at a time, stepped by the
-host's keys or keys in the frame, and says which, so the count agrees.
+host's keys or keys in the frame, and says which, so the count agrees. The
+guest reads `props.deck` and opens it with `guest.present(n)`.
 
 The page needs no build. Inline `@graview/guest/client.js` (or serve it at
 a path of your own) and connect:

@@ -128,6 +128,14 @@ export interface GraviewView {
   act(name: string, args?: ActArgs): Promise<GuestAnswer>;
   /** Go to a record, a place or a kind's list — narrowed (`where`) and to a `section`, as `GuestNavigateTo` says. */
   navigate(to: GuestNavigateTo): void;
+  /**
+   * A VIEW THAT PRESENTS SETS ITS SLIDE (Graview HQ
+   * feature:f-present-mode-view-control): open the deck at `slide`, from 0,
+   * or where it stood; while it is open, go to that slide; `false` leaves
+   * it. `props.deck` says where it stands, pushed again as it moves.
+   * Nothing for a view in no deck.
+   */
+  present(slide?: number | false): void;
   html(strings: TemplateStringsArray, ...values: unknown[]): Html;
   /**
    * ONE PART OF WHAT IT DRAWS, THAT FAILS ALONE (Roadmap f-view-part-fails-alone):
@@ -679,6 +687,10 @@ export function createViewRuntime(io: ViewIo): ViewRuntime {
       if (typeof to === "string") return io.navigate(to);
       const request = navigateRequest(to);
       if (request) io.send(request);
+    },
+    present(slide?: number | false) {
+      if (slide === false) io.send({ type: "deck", presenting: false });
+      else io.send({ type: "deck", presenting: true, ...(slide !== undefined ? { slide } : {}) });
     },
     part,
     html(strings: TemplateStringsArray, ...values: unknown[]) {

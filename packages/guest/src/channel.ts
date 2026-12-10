@@ -40,6 +40,13 @@ export interface Guest {
    * kind does not have, go nowhere.
    */
   navigate(to: GuestNavigateTo): void;
+  /**
+   * A VIEW THAT PRESENTS SETS ITS SLIDE (Graview HQ
+   * feature:f-present-mode-view-control): open the deck at `slide`, from 0,
+   * or where it stood; while it is open, go to that slide; `false` leaves
+   * it. `props.deck` says where it stands. Nothing for a view in no deck.
+   */
+  present(slide?: number | false): void;
   /** Ask for a height, in CSS pixels. */
   size(height: number): void;
   /** Ask for the height of an element whenever it changes. Returns the stop. In a worker, where nothing is laid out, it does nothing. */
@@ -165,6 +172,10 @@ export function openGuest(
     navigate(to) {
       const request = navigateRequest(to);
       if (request) send(request);
+    },
+    present(slide) {
+      if (slide === false) send({ type: "deck", presenting: false });
+      else send({ type: "deck", presenting: true, ...(slide !== undefined ? { slide } : {}) });
     },
     size(height) {
       send({ type: "size", height });

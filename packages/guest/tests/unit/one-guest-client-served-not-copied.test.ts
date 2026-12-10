@@ -39,7 +39,8 @@ describe("the client", () => {
     // 4 000 until the client said which records it marks, for the one face's lines (Graview HQ feature:f-one-face-lines-from-frame-views): about 1.5 KB more;
     // 5 000 until a kept frame was told it is off the page and its media paused (Graview HQ feature:f-kept-frame-told-off-page): about 0.5 KB more.
     // 5 500 until a frame that presents stepped its own slides on the host's keys and its own (Graview HQ feature:f-frame-view-present): about 2 KB more.
-    expect(file.length).toBeLessThan(7_500);
+    // 7 500 until a frame that presents set its own slide, went to one by its place and asked for full screen by F (Graview HQ feature:f-present-mode-view-control): about 0.2 KB more.
+    expect(file.length).toBeLessThan(8_000);
   });
 
   it("is in the package's tarball and its exports, at a fixed path", () => {
