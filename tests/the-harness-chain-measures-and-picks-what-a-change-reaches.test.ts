@@ -227,6 +227,22 @@ describe("the harnesses a change reaches", () => {
     expect(picked(() => null)).toEqual(["hosted", "device", "seat", "menu", "pages"]);
   });
 
+  it("is only who read a skill or a PRD change, never every reader of a file that says SKILL.md or imports an index", () => {
+    // add-on.ts says "SKILL.md" and nearly everything imports an index; no harness read them file by file, so each stands for all of packages/core/.
+    const mentions = (file: string, stem: string) => file === "packages/core/src/cli/add-on.ts" && (stem === "SKILL" || stem === "index");
+    const read = mergeCoverage(kept, new Map([["create", ["scripts/smoke-create.mjs", "packages/graview/", "packages/skills/skills/graview-brand/SKILL.md"]]]), { sha: "recorded", whole: new Set() });
+    // Main changed add-on.ts since the coverage was taken.
+    const picked = (path: string, added = false) => selectHarnesses([{ path, added }], { chain, kept: read, movedSince: () => ["packages/core/src/cli/add-on.ts"], mentions });
+    expect(picked("packages/skills/skills/graview-brand/SKILL.md").names).toEqual(["hosted", "device", "seat", "create"]);
+    const prd = picked(".ndx/rex/changes/f-some-feature/index.md");
+    expect(prd.names).toEqual(["hosted", "device", "seat"]);
+    expect(prd.unreached).toEqual([".ndx/rex/changes/f-some-feature/index.md"]);
+    // A new skill is read as the others are.
+    expect(picked("packages/skills/skills/graview-new/SKILL.md", true).names).toEqual(["hosted", "device", "seat", "create"]);
+    // A module is still followed to whoever imports it.
+    expect(picked("packages/core/src/index.ts").names).toEqual(["hosted", "device", "seat", "menu", "pages"]);
+  });
+
   it("is every harness that read beside a file the branch adds, since a listing finds it too", () => {
     const { names } = selectHarnesses([{ path: "packages/primitives/src/new.tsx", added: true }], { chain, kept });
     expect(names).toEqual(["hosted", "device", "seat", "menu"]);
