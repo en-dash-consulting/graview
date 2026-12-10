@@ -123,3 +123,10 @@ in is [`docs/process.md`](../../docs/process.md); the project itself is
     under `GRAVIEW_BUDGET=warn`. Fetch it through the lazy entry, and run
     `tests/a-hosted-page-keeps-to-its-budget.test.ts` locally after touching
     `@graview/guest/host` imports.
+22. **Prove a change to how things are wired across components or frames
+    with a harness claim before it freezes.** jsdom passes what a browser
+    does not: a context provider rendered by the component that read it
+    passed every unit test and never stepped in a browser. A unit test
+    holds the logic; the claim that a press in one component or frame
+    reaches another is a harness's (`pnpm verify <name> --quick` locally,
+    `pnpm verify:github <name>` for the whole verdict).

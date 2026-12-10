@@ -96,6 +96,10 @@ These are pinned by tests, not by convention:
   `@graview/ship/cli`, `skills` to `@graview/skills/cli`, `hub` to
   `@graview/hub/cli`, everything else to `@graview/core/cli`. Do not add a
   bin to core, ship, skills or hub.
+  A helper a test or a page needs lives in a module that imports no CLI:
+  a vitest file under `@vitest-environment jsdom` that imports
+  `packages/guest/src/cli.ts` fails with a bare "Expected ident", so the
+  frame check it shares is `frame-check.ts`, which a test imports alone.
 - **A linked project needs every package in `LINKED_PACKAGES` built**
   (`packages/core/src/scaffold/project.ts`) — that is `GRAVIEW_PACKAGES`
   plus `skills`, `hub` and `graview`. Add a package a product depends on to
