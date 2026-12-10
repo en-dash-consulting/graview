@@ -1129,15 +1129,15 @@ f-view-pictures-lazy). Each picture it chose is handed a `src` (and
 `thumb`) at once: a token of the page's own, `blob:<origin>/graview-picture-<n>`,
 that loads nothing and names no path. The page draws a token as a blank of
 the picture's size until the picture is fetched; it fetches it once an
-element the view drew it on is within a screen of sight
-(`IntersectionObserver`, on what scrolls the view), draws it on that
+element the view drew it on is within a screen of sight (an intersection
+observer on what scrolls the view), draws it on that
 element in place, and lets it go — its address revoked, its bytes off the
 budget — once none is. The budget counts the pictures in sight: one in
 sight past it waits for room, said by `pictures-over-budget`.
 `data-worker-view-drawn` waits for the pictures in sight. A token stands
 only for a picture its view was handed; any other draws a blank. A
 headless run has no scroll: it reckons the budget for the pictures a desk
-screen and the one below it hold (`IN_SIGHT_AREA`), each drawn as wide as
+screen (1,280 by 800) and the one below it hold, each drawn as wide as
 the view draws one, so a long list is not over its budget and a first
 screen that is, is. A frame view is handed every picture at once, as a
 `data:` image, and says each past its budget to `onProblem`.
