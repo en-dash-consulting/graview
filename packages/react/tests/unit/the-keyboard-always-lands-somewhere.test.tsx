@@ -130,4 +130,67 @@ describe("a root that holds the keyboard", () => {
     await later();
     expect(document.activeElement?.getAttribute("data-testid")).toBe("back");
   });
+
+  /*
+   * IN THE SAME FRAME, THE SURFACE FIRST. A message's Escape takes its edit
+   * field away and puts the keyboard back on the message in the next frame.
+   * An Enter a moment before had already asked this rule for a frame, and
+   * on a loaded runner both came due in one: the rule ran first, found the
+   * keyboard on <body>, and put it on the message's first control, Reply
+   * (the rooms harness, 2026-12-09 and 10). A surface's own frame goes
+   * first; the rule asks after it.
+   */
+  it("lets a surface's own landing in the same frame go first", async () => {
+    const frames: FrameRequestCallback[] = [];
+    const real = window.requestAnimationFrame;
+    window.requestAnimationFrame = (callback) => frames.push(callback);
+    const frame = () => act(async () => {
+      for (const callback of frames.splice(0)) callback(performance.now());
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    });
+    try {
+      let stopEditing: () => void = () => undefined;
+      function Message() {
+        const root = useRef<HTMLDivElement>(null);
+        useTheKeyboardLandsSomewhere(root);
+        const [editing, setEditing] = useState(true);
+        stopEditing = () => {
+          setEditing(false);
+          requestAnimationFrame(() => {
+            if (document.activeElement === document.body) document.querySelector<HTMLElement>('[data-testid="message"]')?.focus();
+          });
+        };
+        return (
+          <div ref={root}>
+            <div data-testid="message" tabIndex={-1}>
+              {editing ? <textarea aria-label="Edit" /> : <p>Line one</p>}
+              <button data-testid="reply">Reply</button>
+              <button data-testid="more">More</button>
+            </div>
+          </div>
+        );
+      }
+      const host = document.createElement("div");
+      document.body.appendChild(host);
+      const root = createRoot(host);
+      await act(async () => root.render(<Message />));
+      // An Enter inside the root: the rule asks again after it, a frame after 150 ms.
+      const more = host.querySelector<HTMLButtonElement>('[data-testid="more"]')!;
+      more.focus();
+      more.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      host.querySelector("textarea")!.focus();
+      await later();
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 30)));
+      // Escape: the field goes, and the message lands the keyboard on itself in the same frame the rule asked for.
+      await act(async () => stopEditing());
+      await frame();
+      await later();
+      await frame();
+      await later();
+      expect(document.activeElement?.getAttribute("data-testid")).toBe("message");
+      await act(async () => root.unmount());
+    } finally {
+      window.requestAnimationFrame = real;
+    }
+  });
 });

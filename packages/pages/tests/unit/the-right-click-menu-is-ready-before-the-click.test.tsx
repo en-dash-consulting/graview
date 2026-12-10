@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 import { bindSchema, createSchema, defineNode, nodeRef, Store } from "@graview/core";
+import { fetchInspector } from "@graview/primitives";
 import { createViews, type MenuSectionSource, type MenuTarget } from "@graview/react";
 import type { FastProvider, HostAi, ThinkingProvider } from "@graview/tools/frame";
 import { stubFast, stubThinking } from "@graview/tools/inline-ai";
@@ -105,6 +106,14 @@ async function passOver(element: Element, onto: Element) {
 function rightClickFirstFrame(element: Element) {
   act(() => void element.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: 40, clientY: 60 })));
 }
+/*
+ * The pane the menu is drawn by, once the fetch the page started has arrived:
+ * a rest (or the page's first idle) starts it, and in a full run a module
+ * took longer than the rest's 400 ms to arrive, so the menu drew without
+ * its field. Waited for, not timed; a rest that started nothing still
+ * readies nothing (the claim below).
+ */
+const paneArrived = () => act(async () => void (await fetchInspector()));
 const close = async () => {
   await act(async () => void document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
   await wait(30);
@@ -119,6 +128,7 @@ describe("the right-click menu is ready before the click", () => {
     const { calls, fast } = counted();
     const { host } = await rendered({ ai: { fast } });
     await rest(row(host, "book"), 400);
+    await paneArrived();
     expect(calls.fast).toBe(0);
     rightClickFirstFrame(row(host, "book"));
     expect(menu()).not.toBeNull();
@@ -164,6 +174,8 @@ describe("the right-click menu is ready before the click", () => {
     // Each record here has two suggestions at most: shown as they are (Roadmap f-jev-fast-polish), so no menu asks the Fast slot.
     const { calls, fast } = counted();
     const { host, store } = await rendered({ ai: { fast } });
+    // Fetched as the page is first idle; waited for here rather than left to an earlier test to have fetched.
+    await paneArrived();
     rightClickFirstFrame(row(host, "deposit"));
     const first = offers();
     expect(first).toBeGreaterThan(0);

@@ -242,6 +242,23 @@ export function MessageRow({ context, message, acts, reply, first }: { readonly 
   const opened = useRef(false);
   const isEditing = editing === message.id;
   const acting = !message.removed && !isEditing;
+  /*
+   * THE EDIT CLOSED, THE KEYBOARD ON THE MESSAGE IN THE SAME COMMIT. Landed a
+   * frame later, the root's rule (`useTheKeyboardLandsSomewhere`) could find
+   * the keyboard on <body> first and put it on Reply (the rooms harness). Its
+   * own element, not the first of its id in the document.
+   */
+  const row = useRef<HTMLDivElement>(null);
+  const backFromEditing = useRef(false);
+  useLayoutEffect(() => {
+    if (isEditing || !backFromEditing.current) return;
+    backFromEditing.current = false;
+    if (lost()) row.current?.focus({ preventScroll: true });
+  }, [isEditing]);
+  const leaveEditing = () => {
+    backFromEditing.current = true;
+    setEditing(null);
+  };
   // The host's own actions on a request, beside where it stands: on the message the request began with, to the owners and the host's seat alone.
   const requestActions = room.to === "owners" && !message.removed && message.replyTo === undefined && (context.requestActions?.length ?? 0) > 0 && answersRequests(context.principal, context.store.policy) ? context.requestActions! : null;
   const canCopy = typeof navigator !== "undefined" && !!navigator.clipboard;
@@ -263,6 +280,7 @@ export function MessageRow({ context, message, acts, reply, first }: { readonly 
   };
   return (
     <div
+      ref={row}
       data-testid="message"
       data-message-id={message.id}
       className="gv-msg"
@@ -329,15 +347,9 @@ export function MessageRow({ context, message, acts, reply, first }: { readonly 
             body={message.body}
             label={`Edit your message from ${when}`}
             onSave={(body) => {
-              if (act("edit-message", { id: message.id, body })) {
-                setEditing(null);
-                backTo(message.id);
-              }
+              if (act("edit-message", { id: message.id, body })) leaveEditing();
             }}
-            onCancel={() => {
-              setEditing(null);
-              backTo(message.id);
-            }}
+            onCancel={leaveEditing}
           />
         ) : (
           <div data-testid="message-body" className="gv-body">

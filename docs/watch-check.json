@@ -1,8 +1,11 @@
 {
-  "at": "2026-10-15T00:39:51.677Z",
+  "at": "2026-12-10T11:05:45.379Z",
   "engine": "chromium",
   "checks": {
     "theKeyboardLeftOnBodyIsCaught": true,
+    "aKeyboardTheHarnessMovedIsNotCharged": true,
+    "aKeyboardDroppedBeforeAPressElsewhereIsCaught": true,
+    "aLateDropAfterAPressThatMovedNothingIsCaught": true,
     "anActsNameAsTextIsCaught": true,
     "aFieldKeyReadOutIsCaught": true,
     "codeIsNotPeopleText": true,
@@ -10,13 +13,71 @@
     "aWordInASentenceIsNotAKey": true,
     "aWordAnotherStoreDeclaresIsNotAKey": true,
     "shownThoughNotSpokenIsCaught": true,
+    "aRecordsIdInAPickerIsCaught": true,
+    "anOfferItsInputRefusesIsCaught": true,
+    "aPressTheStripsPreviewRefusesIsCaught": true,
     "aRecordTheSeatMayNotSeeIsCaught": true,
     "whatOneSeatMaySeeIsNotCaughtBesideAnother": true,
     "aSeatToTakeIsNotARecordShown": true,
     "aPageThatScrollsSidewaysIsCaught": true,
     "aTargetTooSmallIsCaught": true,
+    "aControlCoveredByAnotherIsCaught": true,
+    "aCardWiderThanItsScreenIsCaught": true,
     "aRefusedPressIsCaught": true,
+    "aPageWhoseModuleRejectedIsCaught": true,
+    "anAppThatDrewAfterItsAwaitIsNotCaught": true,
+    "aHostPagesEmptyMountIsNotCaught": true,
     "aCleanPageNamesNothing": true
   },
-  "passed": true
+  "drewNothing": {
+    "webkit": {
+      "rejected": [
+        "the app's root <div id=\"root\"> drew nothing in 8 seconds after the page loaded: its module threw, or its top-level await rejected, which WebKit raises no error for"
+      ],
+      "resolved": [],
+      "host": []
+    },
+    "firefox": {
+      "rejected": [
+        "the app's root <div id=\"root\"> drew nothing in 8 seconds after the page loaded: its module threw, or its top-level await rejected, which WebKit raises no error for"
+      ],
+      "resolved": [],
+      "host": []
+    },
+    "chromium": {
+      "rejected": [
+        "the app's root <div id=\"root\"> drew nothing in 8 seconds after the page loaded: its module threw, or its top-level await rejected, which WebKit raises no error for"
+      ],
+      "resolved": [],
+      "host": []
+    }
+  },
+  "passed": true,
+  "timing": {
+    "wall": 100,
+    "cpu": 5.6,
+    "serverStartup": 0,
+    "servers": [],
+    "beforeFirstBrowser": 127,
+    "browsers": 3,
+    "browserLaunch": 707,
+    "fixedWaits": 97000,
+    "fixedWaitCount": 28,
+    "fixedWaitSites": [
+      {
+        "at": "verify-watch.mjs:74",
+        "ms": 70000,
+        "count": 25
+      },
+      {
+        "at": "verify-watch.mjs:60",
+        "ms": 27000,
+        "count": 3
+      }
+    ],
+    "settledWaits": 0,
+    "settledWaitCount": 0,
+    "settledWaitSites": [],
+    "worker": 0
+  }
 }
