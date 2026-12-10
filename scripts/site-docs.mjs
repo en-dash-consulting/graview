@@ -482,6 +482,29 @@ export async function siteRecords() {
 /* ── rendering them ───────────────────────────────────────────────────── */
 
 /**
+ * THE RECORDS, BESIDE THE PAGE THAT OPENS THEM. They were one line of JSON
+ * inside `docs/site.html`, so every branch that changed a skill or any other
+ * record rewrote that one line, any two such branches conflicted, and a pull
+ * request that conflicts gets no checks. Here they are a script of their
+ * own, a record a line, which fills the page's empty `site-records` element
+ * as it loads (a script, not a fetch, so the page opens from `file://` too):
+ * two branches that change different records change different lines, and
+ * git merges them.
+ */
+export const RECORDS_SCRIPT = "docs/site-records.js";
+
+export function recordsScript({ nodes, edges }) {
+  const lines = (list) => list.map((item) => JSON.stringify(item)).join(",\n");
+  return (
+    "/* graview.dev's records, written by scripts/site-docs.mjs, a record a line; docs/site.html mounts them. Never edited by hand. */\n" +
+    'document.getElementById("site-records").textContent = JSON.stringify({\n' +
+    `"nodes": [\n${lines(nodes)}\n],\n` +
+    `"edges": [\n${lines(edges)}\n]\n` +
+    "});\n"
+  );
+}
+
+/**
  * EVERY ADDRESS, RENDERED FROM ITS RECORD. The declaration compiles with
  * the checker's own compiler, the records load into a store, and each page
  * record goes through `renderPlace` with the site's design — as an
@@ -506,9 +529,10 @@ export async function renderSite() {
     served: (path) => (existsSync(resolve(OUT, path)) ? readFileSync(resolve(OUT, path), "utf8") : ""),
     today: new Date().toISOString().slice(0, 10),
     declaration,
-    data: () => json("site-app", declaration) + json("site-records", snapshot),
+    /* The records are not on the page but beside it (RECORDS_SCRIPT), so the page stays the same when a record changes. */
+    data: () => json("site-app", declaration) + `<script type="application/json" id="site-records"></script>\n<script src="${RECORDS_SCRIPT.slice("docs/".length)}"></script>\n`,
   });
-  const files = new Map();
+  const files = new Map([[RECORDS_SCRIPT, recordsScript(snapshot)]]);
   const served = new Map();
   for (const page of snapshot.nodes.filter((n) => n.kind === "page")) {
     const rendered = renderPlace(store, app, page.id, { design: design.page });
