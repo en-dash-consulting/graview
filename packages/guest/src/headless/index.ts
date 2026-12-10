@@ -24,7 +24,7 @@
  * manifest, its drawing drawn by the open kit's own renderer into a tree of
  * plain objects, and said as a place is said.
  */
-import { actsFromCode, HOME_SLUG, OVERVIEW_SLUG, type AnySchema, type AppVideo, type BrandViews, type GraviewApp, type LinkedReader, type Principal, type Store } from "@graview/core";
+import { actsFromCode, HOME_SLUG, isArchived, OVERVIEW_SLUG, pluralOf, type AnySchema, type AppVideo, type BrandViews, type GraviewApp, type LinkedReader, type Principal, type Store } from "@graview/core";
 import type { PlaceDescription } from "@graview/core/describe";
 // Static, not fetched: the headless run is itself fetched where a page presses a draft, and a door to the seat's file from there split the page's first chunk.
 import { placesFrom, placesOf, viewPlaceOf } from "@graview/core/seat";
@@ -42,6 +42,7 @@ import type { WorkerViewLimits } from "../host/view.js";
 import type { GuestPlace, GuestProps, GuestTheme } from "../protocol.js";
 import { reelFacts } from "../host/theme.js";
 import { judgeTranscript } from "./judge.js";
+import { countsLeadingNowhere } from "./counts.js";
 import { sightIsTotal } from "../host/writes.js";
 import { judgeHeadlessPress, type HeadlessPress } from "./press.js";
 import type { PressCheck, PressCheckContext } from "./presses.js";
@@ -592,7 +593,19 @@ export async function runWorkerViewHeadless<S extends AnySchema>(options: RunWor
   const fromCode = !manifest.accepts && !sightIsTotal(store) && (actsFromCode(source) || (shared !== undefined && actsFromCode(shared)))
     ? [{ at: "acts", key: `view-acts-from-code:${manifest.name}`, says: `It asks for acts from its own code (graview.act), and in this app some members may not see some records, so the host refuses each of them unless a person pressed it. Bind each act to a button instead: data-act="<the act>", with data-record for its record.` }]
     : [];
-  const problems = [...fromCode, ...edgesReadWithoutTheirKindsProblems(store, manifest).map(({ says, key }) => ({ at: "reads", says, key })), ...handed.left.map((says) => ({ at: "pictures", says })), ...judged.problems, ...narrowing, ...gestureProblems(manifest, transcript), ...pressProblems, ...(presses?.problems ?? []).map((one) => ({ at: `press ${one.control}`, says: one.says })), ...(presses?.standing ?? []).map((one) => ({ at: `press ${one.control}`, says: `${one.says} It failed the same way in the kept version.` })), ...pinned.map(({ at, says }) => ({ at, says })), ...keptUnrun];
+  /* A count of a kind's records drawn as words that lead nowhere (HQ f-summary-figure-links-its-records): said with the link that fixes it. */
+  /* A view of one record counts that record's own ("4 ingredients"), which the kind's whole list is not: it is not judged by this. */
+  const ofOne = manifest.cardinality === "one" && manifest.attach !== "home";
+  const seen = ofOne ? undefined : store.seenBy(principal).graph;
+  const counts = seen
+    ? countsLeadingNowhere(
+        judged.drawn.root as unknown as TreeElement,
+        lists.map(({ kind, slug }) => ({ kind, slug, plural: pluralOf(store.schema, kind), count: seen.nodesOfKind(kind as never).filter((node) => !isArchived(node)).length })),
+        manifest.name,
+        { clicked: new Set((transcript.clicks ?? []).flatMap((id) => judged.drawn.elementOf(id) ?? [])) },
+      )
+    : [];
+  const problems = [...fromCode, ...edgesReadWithoutTheirKindsProblems(store, manifest).map(({ says, key }) => ({ at: "reads", says, key })), ...handed.left.map((says) => ({ at: "pictures", says })), ...judged.problems, ...narrowing, ...gestureProblems(manifest, transcript), ...pressProblems, ...(presses?.problems ?? []).map((one) => ({ at: `press ${one.control}`, says: one.says })), ...(presses?.standing ?? []).map((one) => ({ at: `press ${one.control}`, says: `${one.says} It failed the same way in the kept version.` })), ...pinned.map(({ at, says }) => ({ at, says })), ...counts, ...keptUnrun];
   const slug = manifest.title ? slugOf(manifest.title) : manifest.name;
   const kind = manifest.attach === "home" ? null : manifest.attach;
   const description: Omit<PlaceDescription, "text"> = {
