@@ -22,9 +22,13 @@ that takes no pictures (no `files`, `maxBytes: 0`, or no `image/*` among
 its kinds) is offered no picture button, and a paste stays in the field.
 
 The host serves a picture's bytes only to a seat that may read a message
-holding it, the same rule as a record's picture: the message's sight
-decides. Removing the message takes `pictures` off it (undo puts them
-back), so a picture no record holds any more is the host's to let go.
+of this app that holds it now, the same rule as a record's picture: the
+message's sight decides. It keeps which seat each upload answered, and
+takes onto a message only a picture its own upload answered for that seat
+in this app, or one that seat may already open. Removing the message takes
+`pictures` off it, but undo puts them back and another record may hold the
+same file: the host lets the bytes go only once no record holds them and
+no change that could bring one back is kept.
 
 ## Who may attach
 

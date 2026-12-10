@@ -85,7 +85,7 @@ export const CHAT_CSS = `
 [data-graview-chat] .gv-send:focus-visible{outline:2px solid var(--graview-accent);outline-offset:2px}
 [data-graview-chat] .gv-box:has(.gv-attach){padding-inline-start:3px}
 [data-graview-chat] .gv-attach{flex:none;width:40px;height:40px}
-[data-graview-chat] .gv-attach:disabled{opacity:.5;cursor:default}
+[data-graview-chat] .gv-attach[aria-disabled=true]{opacity:.5;cursor:default}
 [data-graview-chat] .gv-composer[data-dropping] .gv-box,[data-graview-chat] form[data-dropping] .gv-box{border-style:dashed;border-color:var(--graview-accent)}
 [data-graview-chat] .gv-attached{display:grid;gap:4px;margin:0 0 6px}
 [data-graview-chat] .gv-attached-list{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}

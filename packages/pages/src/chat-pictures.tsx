@@ -42,7 +42,10 @@ export interface PictureAttaching {
   readonly clear: () => void;
 }
 
-const PICTURE_NAME = /\.(hei[cf]|png|jpe?g|gif|webp|avif|bmp)$/i;
+/** A composer's form where it takes no picture: a paste, a drag and a drop left to the field. */
+export const NO_LISTENING: PictureAttaching["listen"] = { onPaste: () => undefined, onDragOver: () => undefined, onDragLeave: () => undefined, onDrop: () => undefined };
+
+const PICTURE_NAME =/\.(hei[cf]|png|jpe?g|gif|webp|avif|bmp)$/i;
 /** The pictures among files a paste or a drop brought. */
 const picturesIn = (list: FileList | null | undefined): File[] => Array.from(list ?? []).filter((file) => file.type.startsWith("image/") || PICTURE_NAME.test(file.name));
 
@@ -71,7 +74,8 @@ export function usePictureAttach(context: PageContext<AnySchema>, enabled = true
       onPaste: (event) => {
         if (!on) return;
         const pasted = picturesIn(event.clipboardData?.files);
-        if (pasted.length === 0) return;
+        // Words copied with a picture of them (a document, a page) paste as the words: only a picture alone, as a screenshot is, is attached.
+        if (pasted.length === 0 || (event.clipboardData?.getData?.("text/plain") ?? "").trim() !== "") return;
         event.preventDefault();
         setIncoming(pasted);
       },

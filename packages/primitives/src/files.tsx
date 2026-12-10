@@ -963,7 +963,7 @@ export function drawFiles(props: FilesProps): ReactNode {
     case "attach":
       return <PictureAttach {...props} />;
     case "control": {
-      const editor =<FilesEditor value={filesOf(props.value)} several={props.several} image={props.image} video={props.video === true} label={props.label} onChange={(next) => props.onChange(props.several ? next : next[next.length - 1])} />;
+      const editor = <FilesEditor value={filesOf(props.value)} several={props.several} image={props.image} video={props.video === true} label={props.label} onChange={(next) => props.onChange(props.several ? next : next[next.length - 1])} />;
       return props.title === undefined ? (
         editor
       ) : (
@@ -983,29 +983,37 @@ function PictureAttach({ value, onChange, most, label, incoming, onTaken, onBusy
   // What the message carries as each upload answers: the composer may have taken one off meanwhile.
   const latest = useRef(value);
   latest.current = value;
+  // The pictures still on their way, from every paste, drop and pick at once: room is kept for them, and the composer is busy until the last answers.
+  const inFlight = useRef(0);
   const add = async (given: readonly File[]) => {
     if (!host || given.length === 0) return;
-    const room = Math.max(0, most - latest.current.length);
+    const room = Math.max(0, most - latest.current.length - inFlight.current);
     const chosen = given.slice(0, room);
     const problems: string[] = [];
     if (chosen.length < given.length) problems.push(`A message carries up to ${most} pictures, so ${given.length - chosen.length === 1 ? "one was" : `${given.length - chosen.length} were`} left out.`);
-    setBusy(true);
-    const kept: FileValue[] = [];
+    inFlight.current += chosen.length;
+    if (chosen.length > 0) setBusy(true);
     for (const file of chosen) {
       onBusy?.(`Sending ${file.name || "the picture"}…`);
-      const prepared = await prepare(file, host, { image: true });
-      if ("refused" in prepared) {
-        problems.push(prepared.refused);
-        continue;
+      try {
+        const prepared = await prepare(file, host, { image: true });
+        if ("refused" in prepared) {
+          problems.push(prepared.refused);
+          continue;
+        }
+        const sent = await send(prepared, host, true);
+        if ("refused" in sent) problems.push(sent.refused);
+        // Each kept as it answers, onto what the message carries by then.
+        else if (!latest.current.some((held) => held.href === sent.href)) onChange((latest.current = [...latest.current, sent]));
+      } finally {
+        inFlight.current -= 1;
       }
-      const sent = await send(prepared, host, true);
-      if ("refused" in sent) problems.push(sent.refused);
-      else if (![...latest.current, ...kept].some((held) => held.href === sent.href)) kept.push(sent);
     }
-    setBusy(false);
-    onBusy?.(null);
+    if (inFlight.current === 0) {
+      setBusy(false);
+      onBusy?.(null);
+    }
     onProblems?.(problems);
-    if (kept.length > 0) onChange([...latest.current, ...kept]);
   };
   // What was pasted or dropped on the composer, picked up once.
   useEffect(() => {
@@ -1030,7 +1038,18 @@ function PictureAttach({ value, onChange, most, label, incoming, onTaken, onBusy
           void add(picked);
         }}
       />
-      <button type="button" className={className} data-testid="composer-attach" aria-label={label} title={label} disabled={busy || value.length >= most} onClick={() => picker.current?.click()}>
+      {/* Never disabled under the keyboard (it would drop to the page's body): said unavailable, and a press then does nothing. */}
+      <button
+        type="button"
+        className={className}
+        data-testid="composer-attach"
+        aria-label={label}
+        title={label}
+        {...(busy || value.length >= most ? { "aria-disabled": true } : {})}
+        onClick={() => {
+          if (!busy && value.length < most) picker.current?.click();
+        }}
+      >
         {icon ?? "+"}
       </button>
     </>

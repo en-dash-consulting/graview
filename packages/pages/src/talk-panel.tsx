@@ -6,7 +6,7 @@ import { useGraviewIfAny } from "@graview/react/provider";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { useHref } from "react-router";
 import { Avatar, CloseIcon, momentWords, nameOf, SendIcon, sends, useGrows } from "./chat-message.js";
-import { AttachButton, AttachedPictures, usePictureAttach, type PictureAttaching } from "./chat-pictures.js";
+import { AttachButton, AttachedPictures, NO_LISTENING, usePictureAttach, type PictureAttaching } from "./chat-pictures.js";
 import { ChatLog, frameworkRoom, glanceWords, Look, roomsHere } from "./chat.js";
 import { useStoreTick, type PageContext } from "./page-context.js";
 import { SMALL, quiet } from "./page-typography.js";
@@ -566,7 +566,9 @@ function TalkComposer({ context, dock, rooms, chosen, here, field }: { readonly 
   }, [offered, field]);
   const sentIntent = (to: Way): Intent => (to === "owners" ? (intent === "report" ? "report" : "request") : to === "people" ? "discussion" : intent === "act" || intent === "change" ? intent : "answer");
 
-  const attaching: PictureAttaching = { ...attachingAny, on: attachingAny.on && target !== null && target.way !== "ai" && target.why === undefined };
+  // Narrowed to where it goes: asking the AI, or nowhere, takes no picture, and a paste or a drop there is left to the field.
+  const takes = attachingAny.on && target !== null && target.way !== "ai" && target.why === undefined;
+  const attaching: PictureAttaching = takes ? attachingAny : { ...attachingAny, on: false, listen: NO_LISTENING };
   const pictures = attaching.on ? attaching.pictures : [];
   const ready = (text.trim() !== "" || pictures.length > 0) && attaching.busy === null && target !== null && target.why === undefined;
   const send = () => {
@@ -586,7 +588,6 @@ function TalkComposer({ context, dock, rooms, chosen, here, field }: { readonly 
          */
         const replyTo = chosen && chosen.room.id === room.id && room.to === "owners" ? lastThreadOf(store, principal, room.id) : undefined;
         store.apply({ name: "post-message", args: { room: room.id, ...(target.about !== undefined ? { about: target.about } : {}), body, ...(pictures.length > 0 ? { pictures } : {}), intent: intentSent, ...(replyTo ? { replyTo } : {}) } }, context.principal ? { author: context.principal } : {});
-        attaching.clear();
         const key = roomKey(room.id, target.about);
         dock.choose(key, threadTouchpoints(store as never, key, principal).all);
         setSaid({ words: replyTo ? `Answered in ${room.title}.` : target.way === "owners" ? `Sent to the owners as ${intentSent === "report" ? "a problem report" : "a request"}. You will hear back here.` : `Said in ${room.title}${target.about !== undefined && here && target.about === here.id ? ` on ${here.name}` : ""}.` });
@@ -600,6 +601,8 @@ function TalkComposer({ context, dock, rooms, chosen, here, field }: { readonly 
       keepWay(wayKey, target.way);
       setLastSent(target.way);
       setText("");
+      // Whatever was sent, nothing waits above the field after it.
+      attachingAny.clear();
       setPicked(null);
     } catch (error) {
       setSaid({ words: `That was not sent: ${error instanceof Error ? error.message : String(error)}`, bad: true });

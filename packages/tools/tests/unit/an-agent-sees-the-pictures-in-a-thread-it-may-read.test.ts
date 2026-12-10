@@ -43,7 +43,7 @@ describe("an agent and the pictures in what was said", () => {
     const sams = agentFor(store, sam);
     const posted = (await sams.call("post-message", { room: "owners", body: "This is what I see", pictures: [screenshot] })) as { ok: boolean };
     expect(posted.ok).toBe(true);
-    const id = (store.graph.nodesOfKind("message")[0] as { id: string }).id;
+    const id = (store.graph.nodesOfKind("message")[0] as unknown as { id: string }).id;
     const read = (await sams.call("get_node", { id })) as { ok: boolean; data: { node: { pictures?: { href: string; name: string; caption?: string }[] } } };
     expect(read.ok).toBe(true);
     expect(JSON.stringify(read.data.node)).toContain(screenshot.href);

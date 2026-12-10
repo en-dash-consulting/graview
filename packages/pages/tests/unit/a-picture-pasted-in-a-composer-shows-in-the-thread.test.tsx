@@ -55,9 +55,9 @@ async function draw(store: Store<AnySchema>, who: Principal, withFiles: HostFile
   await settle(host, '[data-testid="composer-field"]');
   return host;
 }
-function paste(target: HTMLElement, pictures: readonly File[]) {
+function paste(target: HTMLElement, pictures: readonly File[], words = "") {
   const event = new Event("paste", { bubbles: true, cancelable: true });
-  Object.defineProperty(event, "clipboardData", { value: { files: pictures, types: ["Files"], getData: () => "" } });
+  Object.defineProperty(event, "clipboardData", { value: { files: pictures, types: ["Files"], getData: () => words } });
   target.dispatchEvent(event);
   return event;
 }
@@ -106,6 +106,18 @@ describe("a picture in a composer", () => {
     let event!: Event;
     await act(async () => {
       event = paste(field, [new File(["png"], "shot.png", { type: "image/png" })]);
+    });
+    expect(event.defaultPrevented).toBe(false);
+    expect(sent).toEqual([]);
+  });
+
+  it("copied with words, pastes as the words", async () => {
+    const page = await draw(open(), sam, files);
+    await settle(page, '[data-testid="composer-attach"]');
+    const field = page.querySelector<HTMLTextAreaElement>('[data-testid="composer-field"]')!;
+    let event!: Event;
+    await act(async () => {
+      event = paste(field, [new File(["png"], "cells.png", { type: "image/png" })], "Rent, 1200");
     });
     expect(event.defaultPrevented).toBe(false);
     expect(sent).toEqual([]);

@@ -384,7 +384,7 @@ export function roomActs(rooms: AppRooms, schema?: AnySchema, options: RoomActsO
       if (!ownMessage(ctx as never, message) && !moderates(room, ctx.by)) {
         throw new ActRefusal(room?.moderate ? `Only whoever said it, or ${rolesSaid(room.moderate)}, may remove a message.` : "Only whoever said it may remove a message.", "forbidden");
       }
-      // Its pictures go with it: no record holds them any more, and the host may let their bytes go (`planMigration`'s `files` says the same of a change).
+      // Its pictures go with it, off what anybody is served. Undo puts them back, so the bytes are the host's to keep while anything can still hold them: another record, or a change that can be undone.
       ctx.patchNode(args.id, { body: "", removed: true, ...(message.pictures !== undefined ? { pictures: undefined } : {}) });
     },
   });

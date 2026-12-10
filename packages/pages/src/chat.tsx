@@ -471,7 +471,6 @@ export function Composer({ context, room, about, label, placeholder, replyTo, fo
       {reply ? null : (
         <span id={hint} data-testid="composer-hint" className="gv-hint">
           {room.mentions ? "Enter to send · @ to mention" : "Enter to send"}
-          {attaching.on ? " · paste or drop a picture" : ""}
         </span>
       )}
       {said ? (

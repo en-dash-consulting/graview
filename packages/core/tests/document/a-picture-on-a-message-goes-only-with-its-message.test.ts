@@ -43,7 +43,7 @@ describe("a picture on a message, through a change to the app", () => {
   });
 
   it("a change that adds no field and keeps the message adds nothing to what breaks", () => {
-    const plain = { ...graph, nodes: graph.nodes.map((node) => (node.kind === "message" ? (({ pictures: _, ...rest }) => rest)(node as never) : node)) };
+    const plain = { ...graph, nodes: graph.nodes.map((node) => (node.kind === "message" ? (({ pictures: _, ...rest }) => rest)(node as Record<string, unknown>) : node)) };
     const withPicture = planMigration(tasks("Chores at home"), tasks("Chores at home, and who does them"), graph as never);
     const without = planMigration(tasks("Chores at home"), tasks("Chores at home, and who does them"), plain as never);
     expect(withPicture.counts).toEqual(without.counts);
