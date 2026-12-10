@@ -107,7 +107,14 @@ export interface RemoteOptions<S extends AnySchema> {
   readonly app: GraviewApp<S>;
   /** Where the server is: `http://localhost:5196`, say. */
   readonly url: string;
-  /** Who is at this keyboard. Sent with every call; the server judges by it. */
+  /**
+   * Who is at this keyboard. Sent with every call; the server judges by it.
+   * Hand the seat the host serves: the page shows what it was served as
+   * that seat, and only as that seat (its roles too) does it take the
+   * host's word for a record an `own`, `via` or `mine` sight shows through
+   * a person record it was not served. Without one, such records are
+   * judged here by links the page never holds, and are not shown.
+   */
   readonly principal?: Principal;
   /**
    * How often to ask for everybody else's ops, in milliseconds. 0 never asks.

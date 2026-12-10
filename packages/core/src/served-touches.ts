@@ -54,6 +54,9 @@ export function offersTouches(store: object): boolean {
 /** What `offersTouches` answered of a store, while its log is as long and ends on the same op. */
 const OFFERED = new WeakMap<object, { readonly length: number; readonly last: string | undefined; readonly told: boolean }>();
 
+/** Whether a store was made from what a seat is served (`markServed`). */
+export const servedStore = (store: object): boolean => (store as { readonly [SERVED_STORE]?: object })[SERVED_STORE] !== undefined;
+
 /** What a store's server said of whether its seat is told a record's four (`markServed`); undefined where it said nothing, or it is no served store. */
 export const servedTold = (store: object): boolean | undefined => (store as { readonly [SERVED_STORE]?: { readonly told?: boolean } })[SERVED_STORE]?.told;
 

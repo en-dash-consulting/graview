@@ -95,11 +95,15 @@ export function fieldsKept(policy: Policy | undefined, principal: Principal, nod
   if (!linksJudged || keeps === undefined) return keeps;
   /*
    * Its links to the seat's own judged by the host that served it
-   * (`ownLinksJudgedThere`): an `own` or `via` sight showed it there only if
-   * the record is the seat's. Where no other sight shows it, it is; where
-   * one does, it is only if the host served a field that sight keeps. A
-   * kept field the seat's own record leaves unset says nothing either way:
-   * it is judged kept here, and the host decides a write to it.
+   * (`ownLinksJudgedThere`): an `own`, `via` or `mine` sight showed it
+   * there only if the record is the seat's. Where no other sight shows it,
+   * it is; where one does, it is only if the host served a field that sight
+   * keeps. Where the seat's own record leaves every such field unset,
+   * nothing here tells it from another's whose fields were withheld: it is
+   * judged kept, which shows nothing, and a write to such a field is
+   * refused here though the host would take it. Telling the two apart
+   * needs the host to say which records are the seat's own, which it does
+   * not serve (Graview HQ feature:f-via-sight-in-history-and-follows).
    */
   const linked = keptBy(policy.sees.filter(showing(policy, principal, node, graph, records, true)));
   if (shown.length === 0) return linked;
