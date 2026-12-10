@@ -1,5 +1,19 @@
 # @graview/tools
 
+## 0.2.39
+
+### Patch Changes
+
+- 6a062a3: Security and reliability fixes.
+  
+  Compatibility: a refusal's wording may name fewer rooms, an agent's post-message tool may offer fewer, and `@graview/core` adds one export; nothing else changes for a host.
+- Updated dependencies [5ce991a]
+- Updated dependencies [004dff0]
+- Updated dependencies [8869ed0]
+- Updated dependencies [6a062a3]
+  - @graview/core@0.2.39
+  - @graview/ship@0.2.39
+
 ## 0.2.38
 
 ### Patch Changes
