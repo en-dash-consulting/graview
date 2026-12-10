@@ -98,6 +98,8 @@ export function inSight(at: PicturesAtHand): GuestPictureHand {
    * KEPT OUT OF SIGHT. A picture let go is kept made, its address alive, up
    * to the budget's worth beside what is in sight, the longest gone let go
    * first; one that comes back is drawn from what was kept, with no fetch.
+   * So a view holds at most twice its budget: what is in sight, and as much
+   * again kept.
    */
   const kept: Held[] = [];
   const keep = (one: Held, ready: Ready) => {
@@ -161,7 +163,7 @@ export function inSight(at: PicturesAtHand): GuestPictureHand {
     let inSightNow = inUse(true);
     for (const one of waiting) {
       if (using + one.bytes > perView) {
-        if (one.state !== "waiting" && inSightNow + one.bytes > perView) tell(waitsForRoom(one), "pictures-over-budget");
+        if (inSightNow + one.bytes > perView) tell(waitsForRoom(one), "pictures-over-budget");
         one.state = "waiting";
         continue;
       }
@@ -241,6 +243,8 @@ export function inSight(at: PicturesAtHand): GuestPictureHand {
       givingUp = undefined;
       if (disposed || unseen.size === 0) return;
       unseen.clear();
+      /* What was held only for an element never answered for is let go now. */
+      for (const one of held.values()) if (one.state === "ready") mayLeave(one);
       lazy.settled();
     }, SIGHT_WAIT_MS);
   };

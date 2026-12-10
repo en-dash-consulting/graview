@@ -15,7 +15,8 @@ size. The page fetches a picture once the element drawn with it is within
 a screen of sight, and lets it go once it is further away; until it
 arrives, an `<img>` draws a blank as large as the picture will be. So the
 budget counts the pictures **in sight**, a screen above and below: a long
-roster scrolls through every one. Use `src` and `thumb` as they are handed;
+roster scrolls through every one. Up to the budget's worth that left sight
+is kept besides, so scrolling back draws them at once. Use `src` and `thumb` as they are handed;
 a changed one is judged like any image the view makes.
 
 A frame view is at another origin: it is handed every picture at once, and
