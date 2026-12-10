@@ -4,7 +4,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 // @ts-expect-error — a plain .mjs module, without types.
-import { annotation, budgetMode, bytesOver, holdBytes, keptOvers, oversMarkdown, reportOver } from "../scripts/lib/budget-mode.mjs";
+import { annotation, budgetMode, budgetModeOnBranch, byteClaim, bytesOver, holdBytes, keptOvers, oversMarkdown, reportOver } from "../scripts/lib/budget-mode.mjs";
 // @ts-expect-error — a plain .mjs module, without types.
 import { budgetFailures } from "../scripts/lib/bundle-budget.mjs";
 
@@ -61,6 +61,45 @@ describe("the switch", () => {
     expect(budgetFailures(measured({ defers: ["@graview/studio"] }), warn)).toEqual(["every face leaves @graview/studio in a chunk fetched later, which must load at once"]);
     expect(budgetFailures(measured(), warn)).toEqual([]);
     expect(budgetFailures(measured(), { env: {} })).toHaveLength(1);
+  });
+});
+
+describe("a run dispatched on a branch (verify.yml)", () => {
+  it("takes a byte ceiling as CI takes it on that branch: warns on a build's branch, fails on main, a batch and the Version packages branch", () => {
+    expect(budgetModeOnBranch("process/verify-on-github-lessons")).toBe("warn");
+    expect(budgetModeOnBranch("build/fr-300")).toBe("warn");
+    expect(budgetModeOnBranch("main")).toBe("fail");
+    expect(budgetModeOnBranch("batch/0-2-39")).toBe("fail");
+    expect(budgetModeOnBranch("changeset-release/main")).toBe("fail");
+    expect(budgetModeOnBranch("")).toBe("fail");
+    expect(budgetModeOnBranch(undefined)).toBe("fail");
+  });
+
+  it("holds a harness's byte claim as a warning when warned, kept in its verdict, and fails it otherwise", () => {
+    const warned: unknown[] = [];
+    const warnedClaim = byteClaim(over, { env: { GRAVIEW_BUDGET: "warn" }, warn: (one: unknown) => warned.push(one) });
+    expect(warnedClaim).toMatchObject({ ok: true, warned: "every face is 234 B minified and 56 B gzipped over its budget: 1,234 / 456 B against 1,000 / 400 B" });
+    expect(warned).toHaveLength(1);
+    expect(byteClaim(over, { env: {} })).toMatchObject({ ok: false });
+    expect(byteClaim(over, { env: {} })).not.toHaveProperty("warned");
+    expect(byteClaim(within, { env: { GRAVIEW_BUDGET: "warn" } })).toEqual({ kb: 1, budgetKb: 1, ok: true });
+  });
+
+  it("is decided by the plan job from the branch dispatched on, and handed to every shard", () => {
+    const verify = readFileSync(resolve(repo, ".github/workflows/verify.yml"), "utf8");
+    expect(verify).toMatch(/budget: \$\{\{ steps\.plan\.outputs\.budget \}\}/);
+    expect(verify).toMatch(/GRAVIEW_BUDGET: \$\{\{ needs\.plan\.outputs\.budget \}\}/);
+    const shards = readFileSync(resolve(repo, "scripts/verify-shards.mjs"), "utf8");
+    expect(shards).toContain("budgetModeOnBranch(process.env.GITHUB_REF_NAME)");
+    expect(shards).toMatch(/budget=\$\{/);
+  });
+
+  it("holds the hosted page's byte ceilings through it, and its zod share and what it carries fail whatever the branch", () => {
+    const hosted = readFileSync(resolve(repo, "scripts/verify-hosted-page.mjs"), "utf8");
+    for (const claim of ["atMostTheBudgetMinifiedUpFront", "atMostTheBudgetGzippedUpFront", "handedACompiledAppAtMostItsBudgetUpFront", "handedACompiledAppAtMostItsBudgetGzippedUpFront"]) {
+      expect(hosted, claim).toMatch(new RegExp(`${claim}: byteClaim\\(`));
+    }
+    expect(hosted).toMatch(/atMost150KbOfZodUpFront: \{[^}]*ok: upFront\.zod <= HOSTED_PAGE_BUDGET\.zod/);
   });
 });
 

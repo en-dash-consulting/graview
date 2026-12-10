@@ -29,7 +29,12 @@ in is [`docs/process.md`](../../docs/process.md); the project itself is
    that will move, or a change no harness reads, it buys nothing.
 6. **Run unit tests and `pnpm verify <name> --quick` locally; run full
    harnesses with `pnpm verify:github <names>`.** Full runs on
-   a power-limited laptop were most of a build's hours. Run one harness chain
+   a power-limited laptop were most of a build's hours. In a worktree, run
+   it as `GRAVIEW_GH_USER=dnaniel node scripts/verify-on-github.mjs <names>`,
+   a command of its own (no `$(…)`, nothing chained): the worktree guard
+   has refused a command line naming `verify:github` or a token set in
+   front of it. A dispatched run takes a byte budget over as CI takes it on
+   that branch (rule 7). Run one harness chain
    per machine at a time, on your slot's `GRAVIEW_PORT_BASE` (slot N is
    `5600+100*N`; a build with no slot picks a free hundred outside
    5190–5289): harnesses hold ports and CPU, and two chains on one machine
@@ -38,7 +43,10 @@ in is [`docs/process.md`](../../docs/process.md); the project itself is
    into main whose head is not `batch/*`, CI sets `GRAVIEW_BUDGET=warn`: a
    byte budget that is over is a warning in the job's summary and an
    annotation, and the `batch/*` branch, main, Nightly and the release fail
-   while it is over. What guards a mistake a PR can fix itself (a package a
+   while it is over. A `verify.yml` run dispatched on a branch takes the
+   same mode as CI there (`budgetModeOnBranch`, `scripts/lib/budget-mode.mjs`),
+   so the `hosted` harness keeps an over as `warned` in its verdict on a
+   build's branch. What guards a mistake a PR can fix itself (a package a
    bundle must not carry, one left in a lazy chunk, the studio or a compiler
    up front, zod's share, a chunk count) fails on the PR too. Raises written
    per PR conflicted with each other and summed wrong once merged.

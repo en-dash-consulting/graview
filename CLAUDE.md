@@ -28,7 +28,13 @@ What is specific to Claude Code:
   unit tests and `pnpm verify <name> --quick` locally, and every full
   harness with `pnpm verify:github <names>` (push the branch first): it
   runs on GitHub's runners, downloads the verdicts into `docs/` and
-  prints each failing claim by name, so the laptop stays free. A subagent in a
+  prints each failing claim by name, so the laptop stays free. In a
+  worktree the agent's guard can refuse a command line naming
+  `verify:github`, so a subagent there runs the script itself as
+  `GRAVIEW_GH_USER=dnaniel node scripts/verify-on-github.mjs <names>`, a
+  command of its own with no `$(…)` and nothing chained to it. A dispatched
+  run takes byte budgets as CI takes them on that branch: a warning on a
+  build's, a failure on main and `batch/*`. A subagent in a
   worktree runs every harness with `GRAVIEW_PORT_BASE=5600` (any free
   hundred), which puts all its servers on 5600–5699, never 5190–5289; a
   harness names what it serves and asks `scripts/lib/ports.mjs` for the
