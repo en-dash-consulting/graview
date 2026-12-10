@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -42,6 +42,8 @@ export function readSkills(dir: string = SKILLS_DIR): readonly SkillFile[] {
     .filter((entry) => entry.isDirectory())
     .map((entry) => {
       const path = join(dir, entry.name, "SKILL.md");
+      // A skill being written has its directory before its SKILL.md; say which one, not ENOENT.
+      if (!existsSync(path)) throw new Error(`The skill directory ${entry.name} has no SKILL.md yet: write it, or remove the directory.`);
       const body = readFileSync(path, "utf8");
       const fields = frontmatter(body);
       return {
