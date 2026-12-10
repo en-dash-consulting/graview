@@ -232,7 +232,9 @@ function made<S extends AnySchema>(
    * A moment of what a host served one seat is still only what it served
    * (Graview HQ feature:f-via-sight-in-history-and-follows): it shows what
    * it holds, as the present does (`FIELD_SIGHT.served`), and is never read
-   * as the host's own store (`markServed`).
+   * as the host's own store (`markServed`). What the page holds now, as it
+   * stood then: a record shown through the seat's own person reads as the
+   * seat's at every moment it is held (`ownLinksJudgedThere`).
    */
   if (FIELD_SIGHT.served.has(store)) FIELD_SIGHT.served.add(past);
   if (servedStore(store)) markServed(past, servedTold(store));

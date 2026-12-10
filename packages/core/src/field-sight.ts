@@ -34,7 +34,7 @@ import type { Operation } from "./ops/types.js";
 import { keptOf, withoutKeptFields } from "./ops/kept-fields.js";
 import { namesUnseen, whole, withhold, type SeatLens } from "./ops/withheld.js";
 import { actingAs, grantsTo, isSystem, ownsId, seatedIn } from "./permissions/policy.js";
-import { admitsSeat, FIELD_SIGHT, HOST_JUDGES, heldAsOwner, meetsHeld, ownLinksJudgedThere, partialSight, recordsOf, refusesWrite, type FieldsKept, type Records } from "./permissions/sight.js";
+import { admitsSeat, FIELD_SIGHT, heldAsOwner, meetsHeld, ownLinksJudgedThere, partialSight, recordsOf, type FieldsKept, type Records } from "./permissions/sight.js";
 import type { Policy, Principal, Sight } from "./permissions/types.js";
 import { labelOf } from "./schema/define-node.js";
 import type { AnySchema } from "./schema/schema.js";
@@ -95,19 +95,19 @@ export function fieldsKept(policy: Policy | undefined, principal: Principal, nod
   if (!linksJudged || keeps === undefined) return keeps;
   /*
    * Its links to the seat's own judged by the host that served it
-   * (`ownLinksJudgedThere`): an `own` or `via` sight showed it there only if
-   * the record is the seat's. Where no other sight shows it, it is; where
-   * one does, it is only if the host served a field that sight keeps.
-   * Where it holds none of them, nothing here says which (Graview HQ
-   * feature:f-via-sight-in-history-and-follows): such a field reads as
-   * kept, which shows nothing it holds, and a write to it is the host's to
-   * judge (`hostJudgesWrite`), never refused here.
+   * (`ownLinksJudgedThere`): an `own`, `via` or `mine` sight showed it
+   * there only if the record is the seat's. Where no other sight shows it,
+   * it is; where one does, it is only if the host served a field that sight
+   * keeps. Where the seat's own record leaves every such field unset,
+   * nothing here tells it from another's whose fields were withheld: it is
+   * judged kept, which shows nothing, and a write to such a field is
+   * refused here though the host would take it. Telling the two apart
+   * needs the host to say which records are the seat's own, which it does
+   * not serve (Graview HQ feature:f-via-sight-in-history-and-follows).
    */
   const linked = keptBy(policy.sees.filter(showing(policy, principal, node, graph, records, true)));
   if (shown.length === 0) return linked;
-  if (Object.keys(node).some((field) => !MARKS.has(field) && field !== "id" && field !== "kind" && keeps(field))) return linked;
-  HOST_JUDGES.set(keeps, (field) => !(linked?.(field) ?? false));
-  return keeps;
+  return Object.keys(node).some((field) => !MARKS.has(field) && field !== "id" && field !== "kind" && keeps(field)) ? linked : keeps;
 }
 
 /** The fields the sights that show a record keep of it: undefined when one shows them all. */
@@ -288,7 +288,7 @@ function compiling<O extends Compiling>(store: Store<AnySchema>, author: Princip
   return {
     ...options,
     seen: reader,
-    keepUnchanged: (value: unknown, field: string, node: object) => given?.(value, field, node) === true || refusesWrite(kept?.(node as Node), field),
+    keepUnchanged: (value: unknown, field: string, node: object) => given?.(value, field, node) === true || kept?.(node as Node)?.(field) === true,
     check(primitives, definition) {
       for (let at = primitives.length - 1; kept && at >= 0; at--) {
         const primitive = primitives[at]!;
@@ -298,7 +298,7 @@ function compiling<O extends Compiling>(store: Store<AnySchema>, author: Princip
         if (!keeps) continue;
         // A splice is always a write: it has no value to leave unset.
         const fields = (primitive.op === "add-node" ? primitive.node : primitive.op === "splice-text" ? { [primitive.field]: primitive.inserted } : primitive.after) as Record<string, unknown>;
-        const stray = Object.keys(fields).filter((field) => field !== "id" && field !== "kind" && refusesWrite(keeps, field));
+        const stray = Object.keys(fields).filter((field) => field !== "id" && field !== "kind" && keeps(field));
         if (stray.some((field) => !isUnset(fields[field]))) {
           throw new InvalidArguments(definition.name, [{ path: [], message: doesNotTake(stray, (argumentsTaken(definition) ?? []).filter((key) => !keeps(key))) }]);
         }

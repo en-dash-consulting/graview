@@ -32,17 +32,6 @@ export interface Judged {
 /** Which fields of a record a seat may not see: a test of a field, or undefined when it sees them all. */
 export type FieldsKept = (node: { readonly id: string; readonly kind: string }) => ((field: string) => boolean) | undefined;
 
-/** The fields a record's test (`fieldsKept`) reads as kept, though they may be the seat's to write: what the host that served it judges. */
-export const HOST_JUDGES = new WeakMap<(field: string) => boolean, (field: string) => boolean>();
-
-/**
- * WHETHER A WRITE OF A FIELD KEPT FROM A SEAT IS REFUSED HERE: a field
- * `fieldsKept` keeps, unless it keeps it only because this store cannot
- * tell whether the record is the seat's own (`ownLinksJudgedThere`), in
- * which case the host that served it judges the write.
- */
-export const refusesWrite = (kept: ((field: string) => boolean) | undefined, field: string): boolean => kept?.(field) === true && HOST_JUDGES.get(kept)?.(field) !== true;
-
 /**
  * A SIGHT THAT SHOWS ONLY SOME FIELDS (Roadmap f-field-sight) — `hide` or
  * `fields` — is judged by `@graview/core/field-sight`, which fills these in
@@ -414,26 +403,39 @@ export function sees(
  * its host served one seat (`openRemote`'s, `FIELD_SIGHT.served`) holds no
  * record of the seat's own when the seat may not see the people kind: the
  * host left that record out, and every link to it with it. An `own` or
- * `via` sight there has no link left to read, though the host read it and
- * served the record for it. Such a store shows what it holds by those
- * sights, as it shows a field the host judged: never a record it was not
- * served. Only the seat it was served to, with the roles it was served
- * as: another seat judged on the same store, or the same one with other
- * roles (a preview as somebody else), reads the links as it always has. A
- * store that holds the seat's own record reads its links as the host does,
- * and any other store judges as it always has.
+ * `via` sight there, or a `mine` that names the seat through a relation,
+ * has no link left to read, though the host read it and served the record
+ * for it. Such a store shows what it holds by those sights, as it shows a
+ * field the host judged: never a record it was not served. Only the seat
+ * it was served to, with the roles it was served as: another seat judged
+ * on the same store, or the same one with other roles (a preview as
+ * somebody else), reads the links as it always has. A store that holds
+ * the seat's own record reads its links as the host does, and any other
+ * store judges as it always has. A moment of such a store (`pastOf`) and a
+ * rehearsal of it (`previewAll`) are such stores too (Graview HQ
+ * feature:f-via-sight-in-history-and-follows); a moment shows what the
+ * page holds now as it stood then, so a record that became the seat's
+ * later reads as the seat's before it was, as nothing on the page can say
+ * when its link was made.
  *
  * Asked of the seat as it is bound there (`seatedIn`).
  */
-export function ownLinksJudgedThere(store: Pick<Judged, "graph">, principal: Principal): boolean {
+export function ownLinksJudgedThere(store: Pick<Judged, "graph" | "log">, principal: Principal): boolean {
   if (!FIELD_SIGHT.served.has(store) || isSystem(principal)) return false;
   const me = actingAs(principal).id;
   // The seat the store was opened for (`Store`'s own, as `offersTouches` reads it).
   const seat = (store as { readonly by?: Principal }).by;
   if (me === undefined || seat === undefined || isSystem(seat) || actingAs(seat).id !== me || !sameRoles(actingAs(seat).roles, actingAs(principal).roles)) return false;
   const bound = boundPersonOf(principal);
-  return store.graph.getNode(me) === undefined && (bound === undefined || store.graph.getNode(bound) === undefined);
+  // A person a rehearsal made itself (a profile's, made first as `apply` would) is none the host served: it has no link the host read.
+  const made = (store as { readonly rehearsing?: boolean }).rehearsing === true ? madeInRehearsal(store.log.all()) : undefined;
+  const held = (id: string) => store.graph.getNode(id) !== undefined && made?.has(id) !== true;
+  return !held(me) && (bound === undefined || !held(bound));
 }
+
+/** The records a rehearsal's own ops made (batch `preview`, `Store.previewAll`). */
+const madeInRehearsal = (ops: readonly Operation[]): ReadonlySet<string> =>
+  new Set(ops.flatMap((op) => (op.batch === "preview" ? op.primitives.flatMap((one) => (one.op === "add-node" ? [one.node.id] : [])) : [])));
 
 /** Whether two seats hold the same roles, in any order. */
 const sameRoles = (one: readonly string[] | undefined, other: readonly string[] | undefined): boolean => {
@@ -498,7 +500,7 @@ export function meetsHeld(
   // Whose the record says it is (Graview HQ feature:f-conversations-in-the-graph): the seat's own account, or the person it is bound to.
   if (sight.mine !== undefined) {
     const named = namedBy(node, sight.mine, graph);
-    // A relation to the seat's own record left out where the host served this seat (`ownLinksJudgedThere`): the host read it, as it reads `own` and `via`. A field that names the seat is still read here.
+    // A relation to the seat's own record left out where the host served this seat (`ownLinksJudgedThere`): the host read it, as it reads `own` and `via`. Any relation, since such a store holds no record of the seat's to read one to. A field that names the seat is still read here.
     if (!(linksJudged && named.relation) && !named.ids.some((id) => mineBy(principal, id))) return false;
   }
   return true;

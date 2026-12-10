@@ -181,42 +181,35 @@ describe("a mine or follows sight on the page, when the member cannot see the pe
   }
 });
 
-describe("a write on the page to a field another sight keeps, when the member cannot see the people kind", () => {
-  // Every participant sees every match without its wish, and her own whole (via givenBy); she may write a match's wish.
-  const wishes: Document = {
-    ...organizersOnly,
-    kinds: { ...organizersOnly.kinds, match: { ...organizersOnly.kinds.match, fields: { ...organizersOnly.kinds.match.fields, wish: { type: "string" } } } },
-    policy: {
-      ...organizersOnly.policy,
-      grants: [...organizersOnly.policy.grants, { roles: ["participant"], mutations: ["edit-match"], kinds: ["match"] }],
-      sees: [...organizersOnly.policy.sees, { roles: ["participant"], kinds: ["match"], hide: ["wish"] }],
-    },
-  };
-  const app = compile(wishes);
+describe("a change rehearsed on the page, when the member cannot see the people kind", () => {
+  // She may change the note on a match.
+  const app = compile({ ...organizersOnly, policy: { ...organizersOnly.policy, grants: [...organizersOnly.policy.grants, { roles: ["participant"], mutations: ["edit-match"], kinds: ["match"] }] } });
 
-  it("is not refused on the page where the host takes it, and the host still refuses one to a record not hers", async () => {
-    const seed = { nodes: [{ id: "p_ann", kind: "participant", name: "Ann" }, { id: "p_bo", kind: "participant", name: "Bo" }], edges: [] };
-    const handler = await createStoreHandler({ app, adapter: createMemoryAdapter(), seed: seed as never, trustSeatHeaders: true });
-    // Her own match with no wish yet, and Bo's with one.
-    handler.store.apply({ name: "draw", args: { note: "Ann for Bo", giver: "p_ann", receiver: "p_bo" } }, { author: organizer });
-    handler.store.apply({ name: "draw", args: { note: "Bo for Ann", wish: "a kite", giver: "p_bo", receiver: "p_ann" } }, { author: organizer });
-    const byNote = (note: string) => (handler.store.graph.nodesOfKind("match" as never) as unknown as { id: string; note: string; wish?: string }[]).find((match) => match.note === note)!;
-    const fetcher = ((input: RequestInfo, init?: RequestInit) => handler.handle(new Request(input, { ...init, headers: { ...Object.fromEntries(new Headers(init?.headers).entries()), ...seatHeaders(annSeat) } }))) as typeof fetch;
-    const remote = (await openRemote({ app: app as never, url: "https://store.example", principal: annSeat, live: false, pollMs: 0, fetch: fetcher } as never)) as unknown as { store: Store<AnySchema>; settled(): Promise<void>; close?(): void };
-    // The host takes a wish on her own match.
-    expect(() => remote.store.apply({ name: "edit-match", args: { id: byNote("Ann for Bo").id, wish: "socks" } }, { author: annSeat })).not.toThrow();
-    await remote.settled();
-    expect(byNote("Ann for Bo").wish).toBe("socks");
-    // And refuses one on Bo's, which she is never served: whatever the page says, it holds what it held.
-    try {
-      remote.store.apply({ name: "edit-match", args: { id: byNote("Bo for Ann").id, wish: "a bike" } }, { author: annSeat });
-    } catch {
-      // Refused on the page: as well.
-    }
-    await remote.settled();
-    expect(byNote("Bo for Ann").wish).toBe("a kite");
-    expect(JSON.stringify(remote.store.seenBy(annSeat).graph.snapshot())).not.toContain("a kite");
-    remote.close?.();
+  it("is rehearsed on her own match as the host would apply it", async () => {
+    const handler = await drawn(app);
+    const { store, close } = await page(app, handler, annSeat);
+    const mine = (store.graph.nodesOfKind("match" as never) as unknown as { id: string; note: string }[]).find((match) => match.note === "Ann for Bo")!;
+    const call = { name: "edit-match", args: { id: mine.id, note: "Ann for Bo, wrapped" } };
+    const hostSays = handler.store.previewAll([call], { author: annSeat });
+    expect(JSON.stringify(hostSays.ops)).toContain("Ann for Bo, wrapped");
+    expect(JSON.stringify(store.previewAll([call], { author: annSeat }).ops)).toContain("Ann for Bo, wrapped");
+    close();
+    await handler.close();
+  });
+
+  it("is rehearsed on her own match as the host would apply it, for a seat with a profile whose person the page was not served", async () => {
+    const seat: Principal = { kind: "human", id: "acct_ann", roles: ["participant"], profile: { id: "home", name: "Ann" } } as Principal;
+    const handler = await drawn(app);
+    bindPerson(handler.store, seat, "p_ann", { author: host });
+    expect(notes(handler.store.seenBy(seat))).toEqual(["Ann for Bo"]);
+    const { wire, store, close } = await page(app, handler, seat);
+    expect(wire).not.toContain("p_bo");
+    expect(notes(store.seenBy(seat))).toEqual(["Ann for Bo"]);
+    const mine = (store.graph.nodesOfKind("match" as never) as unknown as { id: string; note: string }[]).find((match) => match.note === "Ann for Bo")!;
+    const call = { name: "edit-match", args: { id: mine.id, note: "Ann for Bo, wrapped" } };
+    expect(JSON.stringify(handler.store.previewAll([call], { author: seat }).ops)).toContain("Ann for Bo, wrapped");
+    expect(JSON.stringify(store.previewAll([call], { author: seat }).ops)).toContain("Ann for Bo, wrapped");
+    close();
     await handler.close();
   });
 });
