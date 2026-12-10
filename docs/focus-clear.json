@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-10T21:10:24.958Z",
+  "at": "2026-12-10T22:32:23.256Z",
   "engines": [
     "chromium",
     "webkit",
@@ -973,13 +973,13 @@
   },
   "passed": true,
   "timing": {
-    "wall": 336,
-    "cpu": 157.7,
+    "wall": 328,
+    "cpu": 145.9,
     "serverStartup": 0,
     "servers": [],
-    "beforeFirstBrowser": 654,
+    "beforeFirstBrowser": 639,
     "browsers": 3,
-    "browserLaunch": 348,
+    "browserLaunch": 345,
     "fixedWaits": 3600,
     "fixedWaitCount": 6,
     "fixedWaitSites": [
