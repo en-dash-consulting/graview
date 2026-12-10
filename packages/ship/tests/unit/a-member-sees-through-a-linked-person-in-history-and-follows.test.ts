@@ -79,7 +79,7 @@ const seats: [string, (handler: Awaited<ReturnType<typeof drawn>>) => Principal]
 describe("a via sight on the page's past and history, when the member cannot see the people kind", () => {
   const app = compile(organizersOnly);
   for (const [said, seatOf] of seats) {
-    it(`shows ${said} her match in the app as it stood, as the host does`, async () => {
+    it(`shows ${said} her match, never moved to another, in the app as it stood, as the host does`, async () => {
       const handler = await drawn(app);
       const ann = seatOf(handler);
       const { wire, store, close } = await page(app, handler, ann);

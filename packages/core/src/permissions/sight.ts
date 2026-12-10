@@ -433,7 +433,7 @@ export function ownLinksJudgedThere(store: Pick<Judged, "graph" | "log">, princi
   return !held(me) && (bound === undefined || !held(bound));
 }
 
-/** The records a rehearsal's own ops made (batch `preview`, `Store.previewAll`). */
+/** The records a rehearsal's own ops made (batch `preview`, `Store.previewAll`): a store mints that batch only while it rehearses, so no host keeps one. */
 const madeInRehearsal = (ops: readonly Operation[]): ReadonlySet<string> =>
   new Set(ops.flatMap((op) => (op.batch === "preview" ? op.primitives.flatMap((one) => (one.op === "add-node" ? [one.node.id] : [])) : [])));
 
