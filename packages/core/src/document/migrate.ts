@@ -430,6 +430,8 @@ export function planMigration(before: GraviewDocument, after: GraviewDocument, g
   if (roomless > 0) words.push(roomless === 1 ? "1 message in a removed room is kept; it shows again with the room if the change is undone." : `${roomless} messages in removed rooms are kept; they show again with the rooms if the change is undone.`);
   if (counts.talkTaken > 0) words.push(`The app would declare a kind named "${MESSAGE_KIND}", the name the framework keeps its ${plural(counts.talkTaken, "message")} under; the app could not be opened over them. Give the kind another name.`);
   if (missingRequired > 0) words.push(`${plural(missingRequired, "required value")} would be missing; those records need ${missingRequired === 1 ? "it" : "them"} filled in.`);
+  // The framework's message, which no document declares, holds its pictures for as long as the change keeps it (Graview HQ feature:f-chat-pictures): never said to be let go.
+  if (before.kinds[MESSAGE_KIND] === undefined) for (const node of graph.nodes) if (node["kind"] === MESSAGE_KIND && !removedIds.has(String(node["id"]))) for (const file of Object.values(node).flatMap(filesOf)) held.add(file.href);
   const files = [...new Map(graph.nodes.flatMap((node) => Object.values(node).flatMap(filesOf)).filter((file) => !held.has(file.href)).map((file) => [file.href, file])).values()];
   if (files.length > 0) words.push(`${plural(files.length, "file")} no record would hold any more (${files.map((file) => file.name).join(", ")}); the host decides what becomes of ${files.length === 1 ? "it" : "them"}.`);
   return { primitives, words, counts, missingRequired, files };

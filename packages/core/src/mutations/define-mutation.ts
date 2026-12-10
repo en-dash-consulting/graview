@@ -294,6 +294,8 @@ export function compileMutation<S extends AnySchema>(
      * of the removed record would be taken for the new one's.
      */
     readonly everHeld?: (id: string) => boolean;
+    /** Whether the acting seat may attach a stored picture, by its href (`MutationContext.mayAttach`). */
+    readonly mayAttach?: (href: string) => boolean;
     /** The seat's profile has no person here and can have none: an act that reads `ctx.me` is refused, in words. */
     readonly noRecord?: boolean;
     /** The seat's sight keeps its own person from it: an act done as its author (`doneAsMe`) that reads `ctx.me` is refused, in words. */
@@ -393,6 +395,7 @@ export function compileMutation<S extends AnySchema>(
     },
     by: options.by,
     now: options.now,
+    mayAttach: options.mayAttach,
     emit(primitive) {
       if (primitive.op === "add-node") refuseProfileId(primitive.node.id, options.hostsOwn);
       primitives.push(primitive);

@@ -33,7 +33,8 @@ import { actSpelledAs, nearestAct } from "./mutations/act-spelling.js";
 import { InvalidArguments } from "./mutations/invalid-arguments.js";
 import { deriveMutations, derivedVia, editMutationName, editVia, removeVia } from "./mutations/derive-edits.js";
 import { repeatingFields, repeatMakes } from "./mutations/derive-repeats.js";
-import type { AnyMutationDefinition, MutationCall } from "./mutations/types.js";
+import type { ActingSeat, AnyMutationDefinition, MutationCall } from "./mutations/types.js";
+import { uploadedHere } from "./schema/files.js";
 import { namesMade, resolveMade } from "./mutations/made.js";
 import { OperationLog, type Epoch, type LogArchive } from "./ops/log.js";
 import type { Author, Batch, Operation, SentOut, Via } from "./ops/types.js";
@@ -211,6 +212,16 @@ export interface StoreOptions<S extends AnySchema> {
    * still turns every room off. Unsaid, only the app's own rooms.
    */
   readonly talk?: TalkSwitch;
+  /**
+   * WHICH STORED PICTURES A SEAT MAY ATTACH (Graview HQ
+   * feature:f-chat-pictures): asked of each picture `post-message` or
+   * `keep-ai-turn` is handed, by the href its host's upload answered, with
+   * the seat acting. A host that stores files answers it from what it
+   * stored. Unsaid, a seat attaches only a picture this page's own upload
+   * answered this session (`uploadedHere`), so a server's store, which
+   * uploads nothing, attaches none until its host says.
+   */
+  readonly mayAttach?: (href: string, seat: ActingSeat | undefined) => boolean;
   /**
    * The app's declared intelligence providers, so an AGENT is held to the
    * allowlist it was declared with.
@@ -709,6 +720,8 @@ export class Store<S extends AnySchema> {
   private projected: { readonly projection: ModuleProjection; readonly length: number; readonly last: string | undefined; readonly said: readonly string[] | undefined } | undefined;
   private readonly nextId: () => string;
   private readonly now: () => string;
+  /** Which stored pictures a seat may attach, as the host said (`StoreOptions.mayAttach`). */
+  private readonly mayAttach: StoreOptions<S>["mayAttach"];
   private readonly validate: boolean;
   private readonly mintBatch: (kind: "batch" | "undo") => string;
   /**
@@ -790,6 +803,7 @@ export class Store<S extends AnySchema> {
     this.chat = options.chat !== false;
     this.nextId = options.ids ?? (() => `op${++this.opCount}`);
     this.now = options.now ?? (() => new Date().toISOString());
+    this.mayAttach = options.mayAttach;
     this.validate = options.validate ?? true;
     const tag = storeTag();
     this.batchTag = options.batchIds ? undefined : tag;
@@ -1606,6 +1620,8 @@ export class Store<S extends AnySchema> {
       // Who acts as themselves, and when (Graview HQ feature:f-chat-rooms): a message's author and its time.
       by: author && actingSeat(author),
       now: this.now(),
+      // Which stored pictures this seat may attach (Graview HQ feature:f-chat-pictures): the host's say, else what this page uploaded.
+      mayAttach: (href: string) => (this.mayAttach ? this.mayAttach(href, author && actingSeat(author)) === true : uploadedHere(href)),
       everHeld: (id: string) => recordsOf(this.log).kindOf(id) !== undefined,
       keeps: (kind: string, field: string) => mayKeepField(this.policy?.sees, kind, field),
       ...(author && this.hasNoRecord(author, false) ? { noRecord: true } : {}),

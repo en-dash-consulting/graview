@@ -1,6 +1,7 @@
 import { fileSrc, isFileValue, isImage, labelOf, localeFor, momentAsRead, safeFileHref, timeAsRead, timeZoneFor, weekdayAsRead, type AnySchema, type MessageRecord, type RequestAction, type RequestActionResult, type RequestAsked, type Store } from "@graview/core";
 import { answersRequests, mayEdit, mayRemove, mentionsIn, talkSeatOf, LONGEST_MESSAGE, REQUEST_STATUS_LABELS, type Mentionable, type ResolvedRoom } from "@graview/core/rooms";
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { Files } from "@graview/primitives/pages";
 import type { PageContext } from "./page-context.js";
 import { GROUPED_WITHIN_MS } from "./chat-look.js";
 
@@ -185,6 +186,13 @@ export const CloseIcon = () => (
     <path d="m6 6 12 12" />
   </svg>
 );
+export const PictureIcon = () => (
+  <svg {...svg} width={20} height={20}>
+    <rect x="3" y="4" width="18" height="16" rx="2" />
+    <circle cx="9" cy="10" r="1.6" />
+    <path d="m21 16-5-5-9 9" />
+  </svg>
+);
 
 /* ------------------------------------------------------------- the message */
 
@@ -339,11 +347,17 @@ export function MessageRow({ context, message, acts, reply, first }: { readonly 
               backTo(message.id);
             }}
           />
-        ) : (
+        ) : message.body.trim() !== "" || !message.pictures?.length ? (
           <div data-testid="message-body" className="gv-body">
             <MessageBody body={message.body} people={people} {...(me !== undefined ? { me } : {})} />
           </div>
-        )}
+        ) : null}
+        {/* The pictures it carries (Graview HQ feature:f-chat-pictures): small under its words, each opening full size, as a record's pictures do. */}
+        {!message.removed && message.pictures && message.pictures.some(isFileValue) ? (
+          <div className="gv-pictures" data-testid="message-pictures">
+            <Files as="block" field="pictures" view="gallery" files={message.pictures.filter(isFileValue)} label={mine ? "Your pictures" : `${who}'s pictures`} />
+          </div>
+        ) : null}
         {/* Where a request to the owners stands, as its host or the owners said it: drawn to whoever asked and to the owners alike. */}
         {room.to === "owners" && !message.removed && (message.status || requestActions) ? (
           <div className="gv-request">
