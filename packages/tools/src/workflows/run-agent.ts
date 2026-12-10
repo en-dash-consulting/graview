@@ -1,4 +1,4 @@
-import { labelOf, type AnyGraphNode, type AnySchema, type Store } from "@graview/core";
+import { labelOf, roomsOfferedIn, roomsOpenToPrincipal, type AnyGraphNode, type AnySchema, type Principal, type Store } from "@graview/core";
 import { mutationToolSchema } from "@graview/core/json-schema";
 import { farReferenceOf, isFarReference, policyInstruction, type AgentStep } from "@graview/core/workflows";
 import { firstJsonObject, resolveProposal, toCall, validateProposals, type ProposedCall } from "../intelligence.js";
@@ -77,7 +77,11 @@ export const runAgentStep: StepRunner<AgentStep> = {
         return [{ name, ...(found.shape.title ? { title: found.shape.title } : {}), description: found.shape.description ?? found.shape.title ?? found.ref.name, inputSchema: found.shape.input, app: found.app.shape.name ?? found.ref.address }];
       }
       try {
-        return [mutationToolSchema(seen.mutation(name) as never)];
+        // A room act's rooms as the run's actor may use them, as the agent tool surface says them; none, and it is not offered.
+        const mutation = seen.mutation(name);
+        const tool = mutationToolSchema(mutation as never);
+        const input = roomsOfferedIn(mutation, tool.inputSchema, roomsOpenToPrincipal(seen.schema, context.principal as Principal));
+        return input ? [{ ...tool, inputSchema: input }] : [];
       } catch {
         return [];
       }

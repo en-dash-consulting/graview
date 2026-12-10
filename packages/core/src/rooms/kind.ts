@@ -117,6 +117,19 @@ export const roomsOfSchema = (schema: AnySchema): AppRooms | undefined => {
 /** The rooms of an app's schema a principal may use, by id (`roomsOpenTo`), as `post-message` reads its acting seat: what its tool offers that seat. */
 export const roomsOpenToPrincipal = (schema: AnySchema, principal: Principal): readonly string[] => roomsOpenTo(roomsOfSchema(schema), actingSeat(principal));
 
+/**
+ * An act's tool input as a seat is offered it: a room act's `room` lists
+ * the rooms that seat may use (`roomsOpenToPrincipal`), and a seat with none
+ * is not offered the act (undefined). Every other act's input is as it was.
+ * What every surface that knows its seat hands an agent.
+ */
+export function roomsOfferedIn<T extends Readonly<Record<string, unknown>>>(act: { readonly name: string }, input: T, rooms: readonly string[]): T | undefined {
+  const properties = input["properties"] as Readonly<Record<string, Readonly<Record<string, unknown>>>> | undefined;
+  if (!isRoomAct(act) || !properties?.["room"]) return input;
+  if (rooms.length === 0) return undefined;
+  return { ...input, properties: { ...properties, room: { ...properties["room"], enum: [...rooms] } } };
+}
+
 /** The app's rooms, unless its host turned chat off for this store (`chatOn`): what a page draws a room, a thread or the bell for. */
 export const roomsOn = (store: ChatSwitched & { readonly schema: AnySchema }): AppRooms | undefined => (chatOn(store) ? roomsOfSchema(store.schema) : undefined);
 

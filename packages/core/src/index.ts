@@ -551,7 +551,7 @@ export { talkedParts, withTalk } from "./rooms/talk.js";
 export { threadRoomsFor } from "./rooms/shape.js";
 export type { ActingSeat } from "./mutations/types.js";
 // What a page reads a store's rooms from, before it fetches `@graview/core/rooms` to draw one; and keeping the last few things its person could not do, for their own support thread.
-export { roomsOfSchema, roomsOn, roomsOpenToPrincipal, talkOn } from "./rooms/kind.js";
+export { roomsOfSchema, roomsOfferedIn, roomsOn, roomsOpenToPrincipal, talkOn } from "./rooms/kind.js";
 // Whether a host turned chat off for a store (Graview HQ feature:f-host-turns-chat-off): `chat: false` where it opened it.
 export { chatOn } from "./rooms/shape.js";
 export type { ChatSwitched } from "./rooms/shape.js";

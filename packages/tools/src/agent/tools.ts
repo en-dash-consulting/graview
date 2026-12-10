@@ -5,6 +5,7 @@ import {
   isBindingAct,
   isAiRoomAct,
   isRoomAct,
+  roomsOfferedIn,
   roomsOpenToPrincipal,
   talkedParts,
   type TalkSwitch,
@@ -822,18 +823,15 @@ function actTool(mutation: AnyMutationDefinition, name: string, kept: ReadonlySe
   // Its properties in the order every form asks (`askedArguments`): a model fills them as a person would.
   const tool = mutationToolSchema(mutation, askedArguments(schema, mutation as never));
   // A room act's `room` offers the rooms this seat may use, and none it may not; a seat with none is not offered the act.
-  const properties = (tool.inputSchema["properties"] ?? {}) as Record<string, JsonSchema>;
-  if (isRoomAct(mutation) && properties["room"]) {
-    if (rooms.length === 0) return undefined;
-    properties["room"] = { ...properties["room"], enum: [...rooms] };
-  }
+  const input = roomsOfferedIn(mutation, tool.inputSchema, rooms);
+  if (!input) return undefined;
   const title = actTitle(mutation);
   const description = tool.nodeRefs.length > 0 ? `${tool.description}${/[.!?]$/.test(tool.description) ? "" : "."} ${BY_NAME}` : tool.description;
   return {
     name,
     title,
     description,
-    inputSchema: without(tool.inputSchema, kept),
+    inputSchema: without(input, kept),
     mutating: true,
     annotations: {
       title,

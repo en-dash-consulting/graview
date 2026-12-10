@@ -1,4 +1,4 @@
-import type { AnySchema, Primitive, Principal, Store } from "@graview/core";
+import { roomsOfferedIn, roomsOpenToPrincipal, type AnySchema, type Primitive, type Principal, type Store } from "@graview/core";
 import { mutationToolSchema } from "@graview/core/json-schema";
 import { linkedRecordsOver } from "@graview/core/linked";
 import { suggest } from "@graview/core/tidying";
@@ -29,12 +29,20 @@ export interface FarHome {
   readonly refuses?: (origin: FarOrigin) => string | undefined;
 }
 
-/** What a store's app is, said for a workflow in another app: its name, its kinds, and every act with its input schema. */
-export function farAppShapeOf(store: Store<AnySchema>, name?: string): FarAppShape {
+/**
+ * What a store's app is, said for a workflow in another app: its name, its
+ * kinds, and every act with its input schema — as `seat` is offered them
+ * where one is given: a room act's rooms only those it may use there, and
+ * none of them where it may use none.
+ */
+export function farAppShapeOf(store: Store<AnySchema>, name?: string, seat?: Principal): FarAppShape {
   const acts: Record<string, FarAppShape["acts"][string]> = {};
+  const rooms = seat ? roomsOpenToPrincipal(store.schema, seat) : undefined;
   for (const mutation of store.allMutations()) {
     const tool = mutationToolSchema(mutation as never);
-    acts[tool.name] = { ...(tool.title ? { title: tool.title } : {}), description: tool.description, input: tool.inputSchema };
+    const input = rooms ? roomsOfferedIn(mutation, tool.inputSchema, rooms) : tool.inputSchema;
+    if (!input) continue;
+    acts[tool.name] = { ...(tool.title ? { title: tool.title } : {}), description: tool.description, input };
   }
   return { ...(name ? { name } : {}), kinds: [...(store.schema.kinds as readonly string[])], acts };
 }
@@ -64,7 +72,7 @@ export function farAppsOver(homes: Readonly<Record<string, FarHome>>): FarApps {
       const actor = origin.author as Principal;
       const reader = linkedRecordsOver({ [address]: { store, ...(home.name ? { name: home.name } : {}) } });
       return {
-        shape: farAppShapeOf(store, home.name),
+        shape: farAppShapeOf(store, home.name, actor),
         read: (kind, { limit }) => reader.find({ address, kinds: [kind], query: "", limit }, { kind: actor.kind, ...(actor.id !== undefined ? { id: actor.id } : {}) }),
         async act(call): Promise<FarActAnswer> {
           const calls = [{ name: call.act, args: { ...call.args } }];
