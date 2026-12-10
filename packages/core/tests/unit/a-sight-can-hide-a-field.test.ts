@@ -19,7 +19,8 @@ import { coach, parent, world } from "../support/hidden-phones.js";
  * the parent reads that differs: the graph, the log, its problems, a
  * search, a name, its own acts and their refusals.
  */
-const NUMBERS = /0101|0202|asthma/;
+// A number is matched with the space before it: an op's minted batch id can hold "0101" by chance.
+const NUMBERS = / 0101| 0202|asthma/;
 
 /** Everything one seat reads of a store, minted ids and clocks said alike. */
 function reads(store: Store<AnySchema>, seat: Principal): string {
