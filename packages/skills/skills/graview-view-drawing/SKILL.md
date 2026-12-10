@@ -109,12 +109,11 @@ is refused, and said once in its console and to the host:
   host made a `preview`. `thumb: 240` (< `width`) adds a smaller
   `thumb`: draw `thumb || src`; `{ width: 240, aspect: 1 }` crops it
   around `focus`.
-- **The pictures budget: 12,000,000 bytes per view, per draw.** Only the
-  pictures it chose count, each at `width` (its `thumb` too). Past it, the
-  ones that do not fit get `left` and a problem naming them (code
-  pictures-over-budget). Stay
-  under: `width`, `thumb`, kinds, `records`, `most`
-  (`examples/pictures-budget.md`).
+- **The pictures budget: 12,000,000 bytes per view, in sight.** They load
+  as they near the screen; the chosen ones in sight count, each at
+  `width` (and `thumb`). Past it, they wait, named by a problem (code
+  pictures-over-budget). Stay under: `width`, `thumb`, kinds,
+  `records`, `most` (`examples/pictures-budget.md`).
 
 Without `pictures`, a file's `href` draws only as the app's own image.
 

@@ -1051,7 +1051,7 @@ view, the relation and the kind — so a host files a standing fault once. The l
 | `own-face-refused` | A face the view's own stylesheet declares was refused by the open kit. |
 | `own-face-not-loaded` | A face the view's own stylesheet declares could not be read as a font. |
 | `picture-left-out` | A picture on a record the view is handed was left out: too heavy, past the most, or not loaded. |
-| `pictures-over-budget` | The pictures the view chose come to more than it is handed in one draw (12,000,000 bytes by default); those past it are left out. A headless run says it once, naming them (`problems`, and `audit.pictures`). |
+| `pictures-over-budget` | The pictures the view chose come to more than it is handed in one draw (12,000,000 bytes by default): in a worker view, those in sight past it wait for room; in a frame, those past it are left out. A headless run says it once, naming them (`problems`, and `audit.pictures`). |
 | `picture-thumb-unsound` | The thumb the host asked pictures be made at is no sound one. |
 | `image-refused` | An image the view drew by address was refused. |
 | `link-refused` | A link out the view drew goes nowhere it was handed or the host lists. |
@@ -1121,9 +1121,26 @@ page's origin). Nothing is loaded in a run. A view whose manifest asks for
 its `<img>` is drawn and judged as it will be once the page has the bytes.
 The page draws a picture it handed at any size, as handed; one it would
 leave out before fetching it — heavier than the host fetches, or past the
-view's budget for its pictures, as `limits` says them — comes with
-no `src` and the page's sentence in `left`, said among the problems at
-`pictures` (FR-192).
+most the view said — comes with no `src` and the page's sentence in
+`left`, said among the problems at `pictures` (FR-192).
+
+A worker view's pictures load as they come into sight (Graview HQ
+f-view-pictures-lazy). Each picture it chose is handed a `src` (and
+`thumb`) at once: a token of the page's own, `blob:<origin>/graview-picture-<n>`,
+that loads nothing and names no path. The page draws a token as a blank of
+the picture's size until the picture is fetched; it fetches it once an
+element the view drew it on is within a screen of sight
+(`IntersectionObserver`, on what scrolls the view), draws it on that
+element in place, and lets it go — its address revoked, its bytes off the
+budget — once none is. The budget counts the pictures in sight: one in
+sight past it waits for room, said by `pictures-over-budget`.
+`data-worker-view-drawn` waits for the pictures in sight. A token stands
+only for a picture its view was handed; any other draws a blank. A
+headless run has no scroll: it reckons the budget for the pictures a desk
+screen and the one below it hold (`IN_SIGHT_AREA`), each drawn as wide as
+the view draws one, so a long list is not over its budget and a first
+screen that is, is. A frame view is handed every picture at once, as a
+`data:` image, and says each past its budget to `onProblem`.
 
 A document's preview is a picture too (HQ f-file-values-carry-a-preview).
 Where the host made one and keeps it on the file's value (`preview: { src,

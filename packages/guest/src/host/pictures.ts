@@ -112,7 +112,7 @@ export function pictureRecordsOf(pictures: GuestPictures, props: Pick<GuestProps
 const mostOf = (pictures: GuestPictures): number => (pictures === true || isKindList(pictures) || typeof pictures.most !== "number" ? Infinity : pictures.most);
 
 /** A picture past the most a view said it is handed: handed by its facts and this sentence, said once for them all. */
-const pastTheMost = (view: string, most: number) => `The view ${view} is handed at most ${said(most)} ${most === 1 ? "picture" : "pictures"} ("most"), so those after, in the order its records are handed, come without an address.`;
+export const pastTheMost = (view: string, most: number) => `The view ${view} is handed at most ${said(most)} ${most === 1 ? "picture" : "pictures"} ("most"), so those after, in the order its records are handed, come without an address.`;
 
 /** The thumb a guest asked for, as a width or a shape: a number or `{ width, aspect }` under `thumb`, never a kind called `thumb`'s fields. */
 const askedThumb = (pictures: GuestPictures): unknown => (pictures === true || isKindList(pictures) || !(typeof pictures.thumb === "number" || isThumbShape(pictures.thumb)) ? undefined : pictures.thumb);
@@ -174,6 +174,8 @@ export const PICTURE_WIDTH = 1_200;
 export const PICTURE_STAND_IN = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 /** The least time between two pushes for pictures that settled, in ms: those that settle within it go together (FR-207). */
 export const PICTURES_SETTLE_MS = 100;
+/** How long a worker view's drawn mark waits to know whether a picture it drew is in sight, in ms, before taking it as out of sight. */
+export const SIGHT_WAIT_MS = 2_000;
 /** A file larger than this, as the record says it, is not fetched for a guest at all. */
 export const PICTURE_FETCH_BYTES = 40_000_000;
 
@@ -323,6 +325,38 @@ export interface GuestPicturesOptions {
   readonly shrink?: (blob: Blob, width: number, bytes: number, crop?: ThumbCrop) => Promise<Blob | undefined>;
   /** How a picture's pixels are read for its shape (HQ f-view-picture-shape): its size and whether it is a cutout. The canvas, by default (`lookOnCanvas`). */
   readonly look?: (blob: Blob) => Promise<PictureLook | undefined>;
+  /**
+   * AS THEY COME INTO SIGHT (Graview HQ f-view-pictures-lazy), for a worker
+   * view (`as: "blob"`), whose drawing is this page's own: each picture is
+   * handed a token for its `src` at once, fetched only once an element the
+   * view drew it on comes near the screen (`seen`), and let go once none is;
+   * the budget counts the pictures in sight. `within` is the element the
+   * view is drawn in: what scrolls it is where sight is reckoned. `inSight`
+   * is host/pictures-in-sight.ts's, which the view host fetches beside this
+   * module, so a frame's host and a headless run carry none of it.
+   */
+  readonly lazy?: { readonly within: Element; readonly settled: () => void; readonly inSight: (at: PicturesAtHand) => GuestPictureHand };
+}
+
+/** What a page's pictures host lends the one that loads a worker view's pictures as they come into sight (host/pictures-in-sight.ts). */
+export interface PicturesAtHand {
+  readonly window: Window & typeof globalThis;
+  readonly options: GuestPicturesOptions;
+  readonly lazy: NonNullable<GuestPicturesOptions["lazy"]>;
+  readonly budget: ReturnType<typeof pictureBudget>;
+  /** Fetch a picture as the reader, made as small as the view draws it, and its address made. */
+  readonly make: (file: FileValue, on: GuestNode) => Promise<PictureEntry>;
+  /** Let go of the addresses a picture was made at. */
+  readonly release: (entry: PictureEntry | undefined) => void;
+  /** Say a picture left out or waiting, once. */
+  readonly tell: (text: string, code?: "picture-left-out" | "pictures-over-budget") => void;
+  /** Push the view again, at most once in `PICTURES_SETTLE_MS`. */
+  readonly moved: () => void;
+  readonly named: (file: FileValue, on: GuestNode) => string;
+  /** Whether a push is on its way. */
+  readonly pushing: () => boolean;
+  /** Push no more. */
+  readonly stop: () => void;
 }
 
 export interface GuestPictureHand {
@@ -336,8 +370,12 @@ export interface GuestPictureHand {
    * as handed, never refused for its length.
    */
   drawn(src: string): string | undefined;
-  /** Whether a picture handed is still being fetched: the view is pushed again once it is (FR-188). */
+  /** Whether a picture handed is still being fetched: the view is pushed again once it is (FR-188). Lazily, only those in sight are waited for. */
   waiting(): boolean;
+  /** Lazily: the view's drawing gave `element`'s image attribute `name` this value, or took it away (`null`). */
+  seen?(element: Element, name: string, value: string | null): void;
+  /** Lazily: what the view's drawing no longer holds is let go. */
+  refresh?(): void;
   /** Let go of every address made. */
   dispose(): void;
 }
@@ -348,6 +386,8 @@ export interface ThumbCrop {
   readonly focus: { readonly x: number; readonly y: number };
 }
 
+/** A picture as the host has it: being fetched, made (its addresses), or left out and why. */
+export type PictureEntry = Entry;
 type Entry =
   | { readonly state: "pending" }
   /* `url` is what the guest is handed; `drawn` what the page draws for it — the same, but where the page will not load its own `blob:` images. */
@@ -357,7 +397,7 @@ type Entry =
 const said = (n: number) => n.toLocaleString("en-US");
 
 /** The picture, as a sentence about it names it. */
-const namedPicture = (file: FileValue, on: GuestNode) => `${file.type === PREVIEW_TYPE ? "The preview of" : "The picture"} "${file.name}" on ${on.label ? `"${on.label}"` : "a record"}`;
+export const namedPicture = (file: FileValue, on: GuestNode) => `${file.type === PREVIEW_TYPE ? "The preview of" : "The picture"} "${file.name}" on ${on.label ? `"${on.label}"` : "a record"}`;
 
 /**
  * HOW MANY BYTES A VIEW'S PICTURES COME TO, BEFORE ANY IS FETCHED: the
@@ -396,7 +436,7 @@ export function pictureBudget(pictures: GuestPictures, limits: GuestPictureLimit
 }
 
 /** A picture heavier, as the record says it, than the host fetches for a view: left out unfetched. */
-const tooHeavyToFetch = (file: FileValue, on: GuestNode) => `${namedPicture(file, on)} is left out: at ${said(file.bytes)} bytes it is more than the host fetches for a view.`;
+export const tooHeavyToFetch = (file: FileValue, on: GuestNode) => `${namedPicture(file, on)} is left out: at ${said(file.bytes)} bytes it is more than the host fetches for a view.`;
 /**
  * A picture past the view's budget for its pictures together: left out
  * unfetched. Which is left out is the same on every push and in a headless
@@ -429,6 +469,26 @@ export interface PicturesPastBudget {
   readonly asked: number;
   readonly handed: number;
   readonly left: readonly PictureLeftOut[];
+  /** Reckoned for the first screen alone, as a worker view's pictures load as they come into sight (`IN_SIGHT_AREA`). */
+  readonly screen?: true;
+}
+
+/** The screen a headless run reckons a worker view's first sight on, in CSS pixels: a desk's. */
+export const PICTURES_SCREEN = { width: 1_280, height: 800 } as const;
+/** What a worker view's pictures in sight may cover at first: the screen, and the screen below it the page fetches ahead. */
+export const IN_SIGHT_AREA = PICTURES_SCREEN.width * PICTURES_SCREEN.height * 2;
+
+/**
+ * THE AREA A PICTURE IS RECKONED TO COVER ON A SCREEN, headless (Graview HQ
+ * f-view-pictures-lazy): drawn at the widest the view draws one — its
+ * `thumb`, where it asked for one, as a grid draws — no wider than it is or
+ * than the screen, at its own aspect (the thumb's, where that crops it) or
+ * square where its record says none.
+ */
+function areaOf(file: FileValue, width: number, thumb: ThumbShape | undefined): number {
+  const across = Math.min(thumb?.width ?? width, file.width ?? Infinity, PICTURES_SCREEN.width);
+  const aspect = thumb?.aspect !== undefined && file.cutout !== true ? thumb.aspect : file.width && file.height ? file.width / file.height : 1;
+  return across * (across / aspect);
 }
 
 /**
@@ -442,9 +502,19 @@ export interface PicturesPastBudget {
  */
 export function standInPictures(
   props: GuestProps,
-  options: { readonly view: string; readonly pictures: GuestPictures; readonly limits?: GuestPictureLimits; readonly standIn: string },
+  options: { readonly view: string; readonly pictures: GuestPictures; readonly limits?: GuestPictureLimits; readonly standIn: string; readonly inSight?: true },
 ): { readonly props: GuestProps; readonly left: readonly string[]; readonly besides: readonly string[]; readonly past?: PicturesPastBudget } {
-  const { perView, reckon, chosen, most, thumbNeed, thumbIsSrc } = pictureBudget(options.pictures, options.limits, 2);
+  const { width, perView, reckon, chosen, most, thumbNeed, thumbIsSrc } = pictureBudget(options.pictures, options.limits, 2);
+  /*
+   * AS A WORKER VIEW'S PAGE FETCHES THEM (Graview HQ f-view-pictures-lazy):
+   * only the pictures in sight count, and a headless run has no scroll. It
+   * reckons those the first screen and the one below it would hold, in the
+   * order the view is handed its records, each drawn as wide as the view
+   * draws one (`areaOf`): a long list is not over its budget, one screen
+   * that is over still is. Those after are handed a `src` and not reckoned.
+   */
+  const thumb = pictureThumbShapeOf(options.pictures);
+  let covered = 0;
   const records = pictureRecordsOf(options.pictures, props);
   const left: string[] = [];
   /* What is left out for any reason but the budget: said each on its own, beside the finding. */
@@ -463,17 +533,25 @@ export function standInPictures(
     };
     if (picture.bytes > PICTURE_FETCH_BYTES) return leave(tooHeavyToFetch(picture, on));
     if (count >= most) return leave(pastTheMost(options.view, most));
+    const standIn = () => guestFileOf(file, { pictured: true, src: options.standIn, ...(thumbNeed !== undefined && !thumbIsSrc(picture) ? { thumb: options.standIn } : {}) });
+    count += 1;
+    if (options.inSight) {
+      if (covered >= IN_SIGHT_AREA) return standIn();
+      covered += areaOf(picture, width, thumb);
+    }
     const bytes = reckon(picture);
     asked += bytes;
     if (total + bytes > perView) {
       past.push({ record: on.id, ...(on.label ? { label: on.label } : {}), field, name: picture.name, bytes });
+      /* In sight, a picture past the budget is handed its `src` and waits for room, as the page does; said in the finding all the same. */
+      if (options.inSight) return standIn();
+      count -= 1;
       return leave(pastTheViewsBudget(picture, on, options.view, perView), true);
     }
     total += bytes;
-    count += 1;
-    return guestFileOf(file, { pictured: true, src: options.standIn, ...(thumbNeed !== undefined && !thumbIsSrc(picture) ? { thumb: options.standIn } : {}) });
+    return standIn();
   });
-  return { props: handed, left, besides, ...(past.length > 0 ? { past: { budget: perView, asked, handed: total, left: past } } : {}) };
+  return { props: handed, left, besides, ...(past.length > 0 ? { past: { budget: perView, asked, handed: total, left: past, ...(options.inSight ? { screen: true as const } : {}) } } : {}) };
 }
 
 /**
@@ -482,7 +560,8 @@ export function standInPictures(
  * no more, and let go when no record handed holds them.
  */
 export function createGuestPictures(window: Window & typeof globalThis, options: GuestPicturesOptions): GuestPictureHand {
-  const { width, perFile, perView, need, thumbNeed, aspect, thumbIsSrc, reckon, chosen, most } = pictureBudget(options.pictures, options.limits, window.devicePixelRatio);
+  const budget = pictureBudget(options.pictures, options.limits, window.devicePixelRatio);
+  const { width, perFile, perView, need, thumbNeed, aspect, thumbIsSrc, reckon, chosen, most } = budget;
   const shrink = options.shrink ?? ((blob: Blob, across: number, bytes: number, crop?: ThumbCrop) => shrinkOnCanvas(window, blob, across, bytes, crop));
   const look = options.look ?? ((blob: Blob) => lookOnCanvas(window, blob));
   const entries = new Map<string, Entry>();
@@ -644,6 +723,26 @@ export function createGuestPictures(window: Window & typeof globalThis, options:
     if (entry.state === "left") tell(entry.said);
     moved();
   };
+
+  /* A worker view's, as they come into sight (Graview HQ f-view-pictures-lazy): the module that does it was lent beside this one. */
+  if (options.lazy && options.as === "blob") {
+    return options.lazy.inSight({
+      window,
+      options,
+      lazy: options.lazy,
+      budget,
+      make,
+      release,
+      tell,
+      moved,
+      named,
+      pushing: () => moving !== undefined,
+      stop: () => {
+        disposed = true;
+        if (moving !== undefined && moving !== true) window.clearTimeout(moving);
+      },
+    });
+  }
 
   return {
     hand(props) {

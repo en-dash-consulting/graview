@@ -110,6 +110,8 @@ export interface OpenDrawingOptions {
   readonly imageOrigins?: readonly string[];
   /** What the page draws for a record's picture the host handed the view (JudgeContext.picture). */
   readonly picture?: (value: string) => string | undefined;
+  /** A record's picture the host handed was drawn on an element, or taken off it (OpenRendererOptions.onPicture). */
+  readonly onPicture?: (element: Element, name: string, value: string | null) => void;
   /** The address the page draws for a view's link out, where the host allows it (JudgeContext.link). */
   readonly link?: (value: string) => string | undefined;
   /** Something the view drew was refused, as it was. */
@@ -197,6 +199,7 @@ export function createOpenDrawing(shadow: ShadowRoot, options: OpenDrawingOption
     ...(options.asset ? { asset: options.asset } : {}),
     ...(options.imageOrigins ? { imageOrigins: options.imageOrigins } : {}),
     ...(options.picture ? { picture: options.picture } : {}),
+    ...(options.onPicture ? { onPicture: options.onPicture } : {}),
     ...(options.link ? { link: options.link } : {}),
     ...(options.onRefused ? { onRefused: options.onRefused } : {}),
     ...(options.maxNodes !== undefined ? { maxNodes: options.maxNodes } : {}),

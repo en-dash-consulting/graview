@@ -226,6 +226,21 @@ describe("a frame whose host asks for pictures", () => {
     port.close();
     frame.dispose();
   });
+
+  it("over its pictures budget, says each picture it left out, by the code pictures-over-budget (Graview HQ f-view-pictures-lazy)", async () => {
+    page();
+    const element = document.createElement("div");
+    document.body.appendChild(element);
+    const problems: { said: string; code: string }[] = [];
+    const frame = mountGuestView(element, { url: "https://jobs.example/photos.html", view: "photos", title: "Job photos", store: store(), principal: ana, input: () => ({ nodes: [{ id: "job:porch" }] }), pictures: { width: 400 }, limits: { picturesBytes: 1 }, onProblem: (said, problem) => void problems.push({ said, code: problem.code }) });
+    const posted = vi.spyOn(frame.iframe.contentWindow!, "postMessage");
+    window.dispatchEvent(new MessageEvent("message", { data: { graview: "guest-ready", protocol: GUEST_PROTOCOL }, origin: "null", source: frame.iframe.contentWindow }));
+    await vi.waitFor(() => expect(posted).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(problems.filter((one) => one.code === "pictures-over-budget")).toHaveLength(2));
+    expect(problems.map((one) => one.said).join("\n")).toContain('"porch.png" on "Porch repair" is left out: the view "Job photos" is handed at most 1 bytes of pictures');
+    expect(fetched).toEqual([]);
+    frame.dispose();
+  });
 });
 
 describe("a view that does not ask", () => {

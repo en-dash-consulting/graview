@@ -37,8 +37,16 @@
  * short blob: address and the page draws the data: image behind it.
  *
  * Then sixty-four jobs, each with a small photograph answered a little
- * after the one before (FR-207, Graview Cloud's "the-faces"): the view
- * draws every one and is not stopped as a flood.
+ * after the one before (FR-207, Graview Cloud's "the-faces"): scrolled
+ * through, the view draws every one and is not stopped as a flood.
+ *
+ * Then ninety-six portraits handed full size (Graview HQ
+ * f-view-pictures-lazy): a worker view's pictures load as they come into
+ * sight, so at its first draw only those within a screen are fetched;
+ * scrolled from the first to the last, every one is drawn, never more at
+ * once than the view's budget takes, and none is said to wait. The same
+ * portraits in a frame view, handed all at once: those past its budget are
+ * each said to its host by the code pictures-over-budget.
  */
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -53,6 +61,27 @@ export const JOURNEY_MANIFEST = { ...PHOTOS_MANIFEST, pictures: true };
 const MOMENT = "/graview/files/harbor-6d1f.jpg";
 /* How many jobs, each with a small photograph, the "?many" page draws (FR-207): more than half the 120 messages a view may send in a second. */
 const MANY = 64;
+/*
+ * A WALL OF PORTRAITS (Graview HQ f-view-pictures-lazy): how many, the view
+ * that draws them a column of tiles 360 pixels tall, as a phone's grid of
+ * faces scrolls, and the frame that is handed them all at once.
+ */
+const PORTRAITS = 96;
+export const PORTRAITS_MANIFEST = { name: "portraits", title: "Portraits", attach: "job", cardinality: "many", pictures: true };
+export const PORTRAITS_JS = `
+graview.style(\`.wall { display: grid; gap: 12px; padding: 12px; max-width: 640px; } .wall img { display: block; width: 100%; height: 360px; object-fit: cover; border-radius: var(--graview-radius); }\`);
+graview.onProps((props) => graview.render(graview.html\`<div class="wall">\${props.nodes.map((job) => graview.html\`<div data-key="\${job.id}">\${(job.photos || []).map((photo) => photo.src
+  ? graview.html\`<img data-key="\${photo.name}" data-name="\${photo.name}" alt="\${job.label}" src="\${photo.src}">\`
+  : graview.html\`<p data-key="\${photo.name}">\${photo.left || photo.name}</p>\`)}</div>\`)}</div>\`));
+`;
+/* The frame's page, at another origin: the client, inlined, and each portrait it is handed drawn. */
+const PORTRAITS_FRAME = (client) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Portraits</title></head><body><ul id="wall"></ul>
+<script>${client.replace(/<\/script/gi, "<\\/script")}</script>
+<script>
+GraviewGuest.connect().subscribe((props) => {
+  document.getElementById("wall").replaceChildren(...props.nodes.map((node) => Object.assign(document.createElement("li"), { textContent: node.label + ((node.photos || [])[0] && node.photos[0].src ? " drawn" : "") })));
+});
+</script></body></html>`;
 /*
  * Each face's photograph is answered this many ms after the one before,
  * counted from when the first was asked for — not from when each is asked,
@@ -165,8 +194,21 @@ async function exifJpeg(browser, width, height) {
   }
 }
 
-export async function picturesSuite({ repoRoot, build, browser, claim, report, HOST, HOST_PORT }) {
+export async function picturesSuite({ repoRoot, build, browser, claim, report, HOST, HOST_PORT, GUEST, GUEST_PORT }) {
   const moment = await exifJpeg(browser, 1_200, 900);
+  /* One portrait, 1 600 by 2 000, served at each sitter's path (Graview HQ f-view-pictures-lazy). */
+  const portrait = png(1_600, 2_000, [150, 110, 90]);
+  const client = readFileSync(resolve(repoRoot, "packages/guest/client.js"), "utf8");
+  const guestServer = GUEST_PORT
+    ? createServer((request, response) => {
+        if (request.url !== "/portraits.html") {
+          response.writeHead(404);
+          return response.end();
+        }
+        response.writeHead(200, { "content-type": "text/html", "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'" });
+        response.end(PORTRAITS_FRAME(client));
+      }).listen(GUEST_PORT, "localhost")
+    : undefined;
   /* The paths the fixture's records keep (FILES in scripts/fixtures/jobs-app.ts). */
   const files = {
     porch: "/graview/files/porch-3f9a.png",
@@ -187,6 +229,7 @@ export async function picturesSuite({ repoRoot, build, browser, claim, report, H
     [MOMENT]: { type: "image/jpeg", body: moment },
     /* The faces (FR-207), each a little later than the one before. */
     ...Object.fromEntries(Array.from({ length: MANY }, (_, i) => [`/graview/files/face-${i}.png`, { type: "image/png", body: png(40, 40, [(i * 37) % 256, 120, 200]), at: i * FACE_STAGGER_MS }])),
+    ...Object.fromEntries(Array.from({ length: PORTRAITS }, (_, i) => [`/graview/files/portrait-${i}.png`, { type: "image/png", body: portrait }])),
   };
   const js = (
     await build({
@@ -194,11 +237,13 @@ export async function picturesSuite({ repoRoot, build, browser, claim, report, H
         contents: `
 import { mount } from "@graview/embed";
 import { registerWorkerView } from "@graview/guest/host/views";
+import { guestView } from "@graview/guest/host";
 import { recordPath } from "@graview/pages";
 import { filesAt } from "@graview/ship/browser";
 import { ana, FILES, jobsApp, jobsSeed } from ${JSON.stringify(resolve(repoRoot, "scripts/fixtures/jobs-app.ts"))};
 window.__failures = [];
 window.__problems = [];
+window.__codes = [];
 /* Served under a base (Graview Cloud's /a/<app>/), the host says where a record's files are: on the view ("file"), or once for the page ("?files", filesAt under the base, as Cloud hands it). */
 const base = location.pathname.startsWith("/a/jobs/") ? "/a/jobs" : "";
 const asked = new URLSearchParams(location.search);
@@ -211,16 +256,23 @@ const full = asked.has("moment");
 const many = asked.has("many");
 const faces = Array.from({ length: ${MANY} }, (_, i) => ({ id: "job:face-" + i, kind: "job", label: "Face " + i, photos: [{ href: "/graview/files/face-" + i + ".png", name: "face-" + i + ".png", type: "image/png", bytes: 120, width: 40, height: 40 }] }));
 const moment = { href: ${JSON.stringify(MOMENT)}, name: "IMG_4032.jpg", type: "image/jpeg", bytes: ${moment.length}, width: 1200, height: 900, caption: "The harbor at dusk" };
-const definition = { manifest: reel ? ${JSON.stringify(REEL_MANIFEST)} : full || many ? ${JSON.stringify(JOURNEY_MANIFEST)} : ${JSON.stringify(PHOTOS_MANIFEST)}, worker: { source: reel ? ${JSON.stringify(REEL_JS)} : ${JSON.stringify(PHOTOS_JS)} }, ...(base && !once ? { file: (href) => base + href } : {}), onFailure: (reason, detail) => window.__failures.push([reason, detail]), onProblem: (said) => window.__problems.push(said) };
+/* "?portraits": ninety-six jobs Ana is on, each with a portrait handed full size, drawn as they come into sight (Graview HQ f-view-pictures-lazy); with "&frame", by a frame view, handed them all at once. */
+const portraits = asked.has("portraits");
+const framed = asked.has("frame");
+const sitters = Array.from({ length: ${PORTRAITS} }, (_, i) => ({ id: "job:sitter-" + i, kind: "job", label: "Sitter " + i, photos: [{ href: "/graview/files/portrait-" + i + ".png", name: "portrait-" + i + ".png", type: "image/png", bytes: 2000000, width: 1600, height: 2000 }] }));
+/* A desk screen's height, so what scrolls the view is as tall as what a person sees. */
+if (portraits) document.getElementById("app").style.height = "100vh";
+const said = (one, problem) => (window.__problems.push(one), window.__codes.push(problem?.code));
+const definition = { manifest: portraits ? ${JSON.stringify(PORTRAITS_MANIFEST)} : reel ? ${JSON.stringify(REEL_MANIFEST)} : full || many ? ${JSON.stringify(JOURNEY_MANIFEST)} : ${JSON.stringify(PHOTOS_MANIFEST)}, worker: { source: portraits ? ${JSON.stringify(PORTRAITS_JS)} : reel ? ${JSON.stringify(REEL_JS)} : ${JSON.stringify(PHOTOS_JS)} }, ...(base && !once ? { file: (href) => base + href } : {}), onFailure: (reason, detail) => window.__failures.push([reason, detail]), onProblem: said };
 const clip = { href: FILES.clip, name: "porch.webm", type: "video/webm", bytes: 624, width: 32, height: 32, duration: 1, poster: FILES.clipPoster, caption: "The porch, panned" };
 window.__handle = mount(document.getElementById("app"), {
   // The routed face and its scene, which this harness holds: an embed draws the one face unless told otherwise.
   sceneUnderPages: false,
   app: jobsApp,
-  seed: reel ? { ...jobsSeed, nodes: jobsSeed.nodes.map((node) => (node.id === "job:porch" ? { ...node, clip } : node)) } : full ? { ...jobsSeed, nodes: jobsSeed.nodes.map((node) => (node.id === "job:porch" ? { ...node, photos: [moment], papers: [] } : node)) } : many ? { ...jobsSeed, nodes: [...jobsSeed.nodes.filter((node) => node.kind !== "job"), ...faces], edges: faces.map((face) => ({ kind: "on", from: face.id, to: "crew:ana" })) } : jobsSeed,
+  seed: portraits ? { ...jobsSeed, nodes: [...jobsSeed.nodes.filter((node) => node.kind !== "job"), ...sitters], edges: sitters.map((sitter) => ({ kind: "on", from: sitter.id, to: "crew:ana" })) } : reel ? { ...jobsSeed, nodes: jobsSeed.nodes.map((node) => (node.id === "job:porch" ? { ...node, clip } : node)) } : full ? { ...jobsSeed, nodes: jobsSeed.nodes.map((node) => (node.id === "job:porch" ? { ...node, photos: [moment], papers: [] } : node)) } : many ? { ...jobsSeed, nodes: [...jobsSeed.nodes.filter((node) => node.kind !== "job"), ...faces], edges: faces.map((face) => ({ kind: "on", from: face.id, to: "crew:ana" })) } : jobsSeed,
   principal: ana,
   face: "pages",
-  path: asked.has("record") ? recordPath(jobsApp.schema, "job", asked.get("record")) : reel ? "/places/job-reel" : "/places/job-photos",
+  path: asked.has("record") ? recordPath(jobsApp.schema, "job", asked.get("record")) : portraits ? (framed ? "/places/portrait-frame" : "/places/portraits") : reel ? "/places/job-reel" : "/places/job-photos",
   ...(once ? { files: filesAt(base + "/graview/files", { maxBytes: 1000000, kinds: ["image/*", "application/pdf"] }) } : {}),
   scheme: "light",
   label: "Jobs",
@@ -228,7 +280,11 @@ window.__handle = mount(document.getElementById("app"), {
   height: "100%",
   fonts: false,
   studio: false,
-  views: (schema, registry) => registerWorkerView(registry, definition),
+  views: (schema, registry) => {
+    if (!framed) return registerWorkerView(registry, definition);
+    registry.register("job", { cardinality: "many", fidelity: "full" }, guestView({ url: ${JSON.stringify(`${GUEST}/portraits.html`)}, name: "portrait-frame", title: "Portrait frame", pictures: true, onProblem: said }), { title: "Portrait frame" });
+    return registry;
+  },
 });
 `,
         resolveDir: resolve(repoRoot, "packages/embed"),
@@ -308,7 +364,7 @@ window.__handle = mount(document.getElementById("app"), {
     await until(() => {
       const root = document.querySelector('[data-worker-view="job-photos"]')?.shadowRoot;
       const images = [...(root?.querySelectorAll("img") ?? [])];
-      return images.length === 2 && images.every((image) => image.complete && image.naturalWidth > 0);
+      return images.length === 2 && images.every((image) => image.complete && image.naturalWidth > 0 && !/^data:image\/(svg\+xml,|gif;base64,R0lGODlhAQABAIAAAAAAAP)/.test(image.getAttribute("src")));
     }, "the porch's two pictures, drawn");
     await tab.waitForTimeout(300);
     const seen = await tab.evaluate(async () => {
@@ -353,7 +409,7 @@ window.__handle = mount(document.getElementById("app"), {
     await until(() => {
       const root = document.querySelector('[data-worker-view="job-photos"]')?.shadowRoot;
       const images = [...(root?.querySelectorAll("img") ?? [])];
-      return images.length === 2 && images.every((image) => image.complete && image.naturalWidth > 0);
+      return images.length === 2 && images.every((image) => image.complete && image.naturalWidth > 0 && !/^data:image\/(svg\+xml,|gif;base64,R0lGODlhAQABAIAAAAAAAP)/.test(image.getAttribute("src")));
     }, "the porch's two pictures, drawn under the base");
     await tab.waitForTimeout(300);
     const based = await tab.evaluate(() => {
@@ -373,7 +429,7 @@ window.__handle = mount(document.getElementById("app"), {
     await until(() => {
       const root = document.querySelector('[data-worker-view="job-photos"]')?.shadowRoot;
       const images = [...(root?.querySelectorAll("img") ?? [])];
-      return images.length === 2 && images.every((image) => image.complete && image.naturalWidth > 0);
+      return images.length === 2 && images.every((image) => image.complete && image.naturalWidth > 0 && !/^data:image\/(svg\+xml,|gif;base64,R0lGODlhAQABAIAAAAAAAP)/.test(image.getAttribute("src")));
     }, "the porch's two pictures, drawn under the base from the page's files");
     const once = asked.map((one) => one.path).sort();
     claim("under a base, a host that hands filesAt under it and no file on the view has the view's pictures fetched under /a/jobs", once.length === 2 && once.every((path) => path.startsWith("/a/jobs/graview/files/")) && !requests.some((one) => new URL(one.url).pathname.startsWith("/graview/files/")), { asked, requests: requests.filter((one) => one.url.includes("/graview/files/")) });
@@ -382,7 +438,7 @@ window.__handle = mount(document.getElementById("app"), {
     await tab.goto(`${HOST}/a/jobs/?files&record=job:porch`, { waitUntil: "load" });
     await until(() => {
       const images = [...document.querySelectorAll("[data-graview-gallery] img")];
-      return images.length === 3 && images.every((image) => image.complete && image.naturalWidth > 0);
+      return images.length === 3 && images.every((image) => image.complete && image.naturalWidth > 0 && !/^data:image\/(svg\+xml,|gif;base64,R0lGODlhAQABAIAAAAAAAP)/.test(image.getAttribute("src")));
     }, "the porch's own page, its three pictures loaded under the base");
     const record = await tab.evaluate(() => ({
       pictures: [...document.querySelectorAll("[data-graview-gallery] img")].map((image) => ({ src: image.getAttribute("src"), natural: image.naturalWidth })),
@@ -518,7 +574,7 @@ window.__handle = mount(document.getElementById("app"), {
     await tab.goto(`${HOST}/?moment`, { waitUntil: "load" });
     await until(() => {
       const image = document.querySelector('[data-worker-view="job-photos"]')?.shadowRoot?.querySelector("img");
-      return Boolean(image?.complete && image.naturalWidth > 0);
+      return Boolean(image?.complete && image.naturalWidth > 0 && !/^data:image\/(svg\+xml,|gif;base64,R0lGODlhAQABAIAAAAAAAP)/.test(image.getAttribute("src")));
     }, "the full-size photograph, drawn by the view");
     await tab.waitForTimeout(300);
     const full = await tab.evaluate(() => {
@@ -539,21 +595,110 @@ window.__handle = mount(document.getElementById("app"), {
      */
     asked.length = 0;
     await tab.goto(`${HOST}/?many`, { waitUntil: "load" });
-    await until(() => {
-      const root = document.querySelector('[data-worker-view="job-photos"]')?.shadowRoot;
-      const images = [...(root?.querySelectorAll("img") ?? [])];
-      return window.__failures.length > 0 || (images.length === 64 && images.every((image) => image.complete && image.naturalWidth > 0));
-    }, "the sixty-four faces, drawn, or the view failed");
+    await until(() => window.__failures.length > 0 || document.querySelector('[data-worker-view="job-photos"]')?.shadowRoot?.querySelectorAll("img").length === 64, "the sixty-four faces, laid out, or the view failed");
+    /* Its pictures load as they come into sight (Graview HQ f-view-pictures-lazy): scrolled through, each is drawn. */
+    const faces = await scrollThrough(tab, "job-photos", 4);
     await tab.waitForTimeout(1_200);
-    const crowd = await tab.evaluate(() => {
-      const root = document.querySelector('[data-worker-view="job-photos"]')?.shadowRoot;
-      const images = [...(root?.querySelectorAll("img") ?? [])];
-      return { drawn: images.filter((image) => image.complete && image.naturalWidth > 0 && image.getAttribute("src")?.startsWith("blob:")).length, failures: window.__failures, problems: window.__problems, fellBack: document.querySelector('[data-worker-view-failed]')?.getAttribute("data-worker-view-failed") ?? null };
-    });
-    claim("a pictures: true view of sixty-four records, their pictures settling one by one within a second, is not stopped as a flood and draws every picture", crowd.drawn === MANY && crowd.failures.length === 0 && crowd.fellBack === null, crowd);
+    const crowd = await tab.evaluate(() => ({ failures: window.__failures, problems: window.__problems, fellBack: document.querySelector('[data-worker-view-failed]')?.getAttribute("data-worker-view-failed") ?? null }));
+    claim("a pictures: true view of sixty-four records, their pictures settling one by one within a second, is not stopped as a flood and draws every picture", faces.drawn.length === MANY && crowd.failures.length === 0 && crowd.fellBack === null, { drawn: faces.drawn.length, ...crowd });
     claim("the host fetched each of the sixty-four pictures once, with the reader's session", asked.length === MANY && new Set(asked.map((one) => one.path)).size === MANY && asked.every((one) => one.signed), { asked: asked.length, distinct: new Set(asked.map((one) => one.path)).size });
+
+    /*
+     * NINETY-SIX PORTRAITS HANDED FULL SIZE, AS THEY COME INTO SIGHT (Graview
+     * HQ f-view-pictures-lazy, request:picture-budget-per-view). Each record
+     * says its portrait is the phone's own, 2 000 000 bytes and 1 600 by
+     * 2 000: a pictures: true view counts each at 1 125 000, so fetched all
+     * at once only ten fit the view's 12 000 000 bytes. On a desk screen
+     * the page fetches what is within a screen of sight, and scrolled from
+     * the first to the last, every one is drawn and none is said to wait.
+     */
+    asked.length = 0;
+    const desk = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1, colorScheme: "light" });
+    const wall = await desk.newPage();
+    wall.on("pageerror", (error) => report.pageErrors.push(String(error).slice(0, 200)));
+    await wall.goto(`${HOST}/?portraits`, { waitUntil: "load" });
+    await wall.waitForFunction(() => document.querySelector('[data-worker-view="portraits"][data-worker-view-drawn]')?.shadowRoot?.querySelectorAll("img").length === 96, null, { timeout: 30_000 });
+    const first = asked.length;
+    const atFirst = await wall.evaluate(() => {
+      const root = document.querySelector('[data-worker-view="portraits"]');
+      const image = root.shadowRoot.querySelector("img");
+      return { region: root.getBoundingClientRect().toJSON(), image: image.getBoundingClientRect().toJSON(), src: image.getAttribute("src").slice(0, 40), scrollY: window.scrollY };
+    });
+    await wall.waitForTimeout(1_000);
+    claim("at its first draw, a view of 96 full-size portraits fetches only those within a screen of sight", first > 0 && first <= 12, { fetched: first, aSecondLater: asked.length, atFirst });
+    const portraits = await scrollThrough(wall, "portraits", 2);
+    const said = await wall.evaluate(() => ({ failures: window.__failures, problems: window.__problems }));
+    claim("scrolled from the first to the last, every one of the 96 portraits is drawn, from an address the host made", portraits.drawn.length === PORTRAITS && portraits.addresses.every((one) => one === "blob"), { drawn: portraits.drawn.length, missing: portraits.missing.slice(0, 12), addresses: [...new Set(portraits.addresses)], swapped: portraits.swapped.slice(0, 24) });
+    claim("the view never holds more portraits at once than its 12,000,000 bytes take, ten at 1,125,000", portraits.most > 0 && portraits.most <= 10, { most: portraits.most });
+    claim("none of the 96 is said to wait for room or to be left out, and the view did not fail", said.failures.length === 0 && said.problems.length === 0, said);
+    claim("each portrait was fetched with the reader's session, as it came into sight", asked.length >= PORTRAITS && new Set(asked.map((one) => one.path)).size === PORTRAITS && asked.every((one) => one.signed), { fetched: asked.length, distinct: new Set(asked.map((one) => one.path)).size });
+    await desk.close();
+
+    /*
+     * A FRAME VIEW OVER ITS BUDGET SAYS THE PICTURES IT LEFT OUT (Graview HQ
+     * f-view-pictures-lazy). A frame draws at another origin, so its pictures
+     * are handed all at once, as data: images: past its budget, each it left
+     * out is said to its host by the code pictures-over-budget.
+     */
+    if (GUEST) {
+      asked.length = 0;
+      await tab.goto(`${HOST}/?portraits&frame`, { waitUntil: "load" });
+      await until(() => window.__problems.length >= 86 || window.__failures.length > 0, "the frame's pictures, those past its budget said");
+      await tab.waitForTimeout(500);
+      const framed = await tab.evaluate(() => ({ codes: window.__codes, failures: window.__failures, problems: window.__problems.length }));
+      const over = framed.codes.filter((code) => code === "pictures-over-budget").length;
+      claim("a frame view over its pictures budget says each picture it left out, by the code pictures-over-budget: 86 of 96", over === 86 && framed.problems === 86, { over, said: framed.problems, failures: framed.failures });
+      claim("the frame's host fetched only the ten pictures its budget takes", asked.length === 10, { fetched: asked.length });
+    }
     await context.close();
   } finally {
     server.close();
+    guestServer?.close();
   }
+}
+
+/**
+ * SCROLLED THROUGH A VIEW'S PICTURES (Graview HQ f-view-pictures-lazy), each
+ * `step`th brought to the top of sight and waited for: the names drawn at
+ * any time from an address the host made (not the blank a picture stands
+ * as until it is fetched), the most drawn at once, and what each was drawn
+ * from.
+ */
+async function scrollThrough(page, view, step) {
+  const drawn = new Set();
+  const addresses = [];
+  let most = 0;
+  const count = await page.evaluate((view) => document.querySelector(`[data-worker-view="${view}"]`).shadowRoot.querySelectorAll("img").length, view);
+  await page.evaluate((view) => {
+    window.__swapped = [];
+    new MutationObserver((changes) => {
+      for (const change of changes) window.__swapped.push([change.target.getAttribute("data-name"), (change.target.getAttribute("src") ?? "").slice(0, 12), Math.round(performance.now())]);
+    }).observe(document.querySelector(`[data-worker-view="${view}"]`).shadowRoot, { subtree: true, attributes: true, attributeFilter: ["src"] });
+  }, view);
+  const look = (view) =>
+    [...document.querySelector(`[data-worker-view="${view}"]`).shadowRoot.querySelectorAll("img")].flatMap((image) => {
+      const src = image.getAttribute("src") ?? "";
+      return image.complete && image.naturalWidth > 0 && !/^data:image\/(svg\+xml,|gif;base64,R0lGODlhAQABAIAAAAAAAP)/.test(src) ? [[image.getAttribute("data-name"), src.slice(0, src.indexOf(":"))]] : [];
+    });
+  for (let at = 0; at < count + step; at += step) {
+    const to = Math.min(at, count - 1);
+    await page.evaluate(({ view, to }) => document.querySelector(`[data-worker-view="${view}"]`).shadowRoot.querySelectorAll("img")[to].scrollIntoView({ block: "start" }), { view, to });
+    /* Every picture on the screen, drawn: a person who stops here sees them all. */
+    for (let i = 0; i < 100; i += 1) {
+      const shown = new Set((await page.evaluate(look, view)).map(([one]) => one));
+      const onScreen = await page.evaluate((view) => [...document.querySelector(`[data-worker-view="${view}"]`).shadowRoot.querySelectorAll("img")].filter((image) => image.getBoundingClientRect().bottom > 0 && image.getBoundingClientRect().top < innerHeight).map((image) => image.getAttribute("data-name")), view);
+      if (onScreen.length > 0 && onScreen.every((one) => shown.has(one))) break;
+      await page.waitForTimeout(50);
+    }
+    const shown = await page.evaluate(look, view);
+    most = Math.max(most, shown.length);
+    for (const [name, scheme] of shown) {
+      if (!drawn.has(name)) addresses.push(scheme);
+      drawn.add(name);
+    }
+  }
+  const names = await page.evaluate((view) => [...document.querySelector(`[data-worker-view="${view}"]`).shadowRoot.querySelectorAll("img")].map((image) => image.getAttribute("data-name")), view);
+  const missing = names.filter((name) => !drawn.has(name));
+  const swapped = await page.evaluate((missing) => window.__swapped.filter(([name]) => missing.includes(name)), missing);
+  return { drawn: [...drawn], missing, most, addresses, swapped };
 }
