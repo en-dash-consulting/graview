@@ -6,10 +6,9 @@ import type { FileValue } from "../../src/index.js";
  * A PICTURE ON A MESSAGE GOES ONLY WITH ITS MESSAGE (Graview HQ
  * feature:f-chat-pictures). A message's pictures are the framework's own
  * field, never declared by a document, so a change to the app says nothing
- * new of them: the plan lists a picture among the files no record holds
- * any more exactly when it removes the message that holds it, and a change
- * that keeps the message keeps its picture held (Graview HQ
- * feature:f-app-change-keeps-messages keeps every message through a change).
+ * new of them: a change to the app keeps every message (Graview HQ
+ * feature:f-app-change-keeps-messages), so it keeps every picture a message
+ * holds, and the plan lets none of them go.
  */
 
 const screenshot: FileValue = { href: "/graview/files/3f9a.png", name: "screenshot.png", type: "image/png", bytes: 48_213 };
@@ -34,12 +33,12 @@ const graph = {
 };
 
 describe("a picture on a message, through a change to the app", () => {
-  it("is said to be let go exactly when the message that holds it is removed", () => {
+  it("is kept with its message, and the plan lets no file go", () => {
     const plan = planMigration(tasks("Chores at home"), tasks("Chores at home, and who does them"), graph as never);
     const messageGoes = plan.primitives.some((one) => one.op === "remove-node" && (one as { node: { id: string } }).node.id === "comments-ab12cd34ef");
-    expect(plan.files.map((file) => file.href)).toEqual(messageGoes ? [screenshot.href] : []);
-    // A record's own picture, which the change keeps, is held either way.
-    expect(plan.files.map((file) => file.href)).not.toContain(photo.href);
+    expect(messageGoes).toBe(false);
+    // Neither the message's picture nor a record's own picture is let go.
+    expect(plan.files).toEqual([]);
   });
 
   it("a change that adds no field and keeps the message adds nothing to what breaks", () => {
