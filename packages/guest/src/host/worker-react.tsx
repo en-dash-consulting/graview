@@ -466,7 +466,11 @@ export function workerView(definition: WorkerViewDefinition, options: { readonly
     );
     /* A deck (`present: true`) on its own place opens full screen, a slide at a time (Graview HQ feature:f-places-and-views-by-role). */
     if (definition.manifest.present === true && !definition.draft && page !== null && props.mode === "fullscreen" && props.fidelity === "full" && props.cardinality === "many")
-      return <Presenting title={definition.manifest.title ?? definition.manifest.name}>{mount}</Presenting>;
+      return (
+        <Presenting title={definition.manifest.title ?? definition.manifest.name} name={definition.manifest.name}>
+          {mount}
+        </Presenting>
+      );
     if (!Beside) return mount;
     return (
       <div data-worker-view-beside={definition.manifest.name} style={{ display: "grid", gap: 12, minWidth: 0 }}>

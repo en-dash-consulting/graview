@@ -77,6 +77,8 @@ export const OWN = {
   "section-host": 5213,
   /** The host's page `verify-present` mounts the tasks into with a deck that presents full screen and a view said for the owners (Graview HQ feature:f-places-and-views-by-role). */
   "present-host": 5215,
+  /** The host's page `verify-present-together` mounts the tasks into, three people presenting one deck over a shared presence channel (Graview HQ feature:f-present-lead-and-follow). */
+  "present-together-host": 5216,
   /** The host's page `verify-page-better` mounts the tasks into with a door to change the app and the host's views, to make a built-in page better (Roadmap f-make-any-page-better). */
   "page-better-host": 5214,
   /** Deep Time at its size on the one face — eleven kinds, 294 records, ten worker views — for `verify-one-face` to hold City and Nearby to reading clean (`lib/one-face-rich-host.mjs`). */

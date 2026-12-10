@@ -1,0 +1,264 @@
+{
+  "at": "2026-12-10T09:09:21.481Z",
+  "engine": "chromium",
+  "checks": {
+    "aFollowerStaysOnTheLeadsSlideAndBuildStep": {
+      "adaLeads": {
+        "together": "You lead",
+        "lead": "Stop leading"
+      },
+      "offered": {
+        "together": "Ada leads",
+        "follow": "Follow Ada",
+        "lead": null
+      },
+      "following": {
+        "together": "Following Ada",
+        "follow": "Stop following",
+        "notesShown": false
+      },
+      "steps": [
+        {
+          "key": "ArrowRight",
+          "want": {
+            "heading": "Opening",
+            "built": 1
+          },
+          "lead": {
+            "heading": "Opening",
+            "built": 1
+          },
+          "follower": {
+            "heading": "Opening",
+            "built": 1,
+            "keyboard": "present-follow"
+          }
+        },
+        {
+          "key": "ArrowRight",
+          "want": {
+            "heading": "Opening",
+            "built": 2
+          },
+          "lead": {
+            "heading": "Opening",
+            "built": 2
+          },
+          "follower": {
+            "heading": "Opening",
+            "built": 2,
+            "keyboard": "present-follow"
+          }
+        },
+        {
+          "key": "ArrowRight",
+          "want": {
+            "heading": "Write the brief",
+            "built": 0
+          },
+          "lead": {
+            "heading": "Write the brief",
+            "built": 0
+          },
+          "follower": {
+            "heading": "Write the brief",
+            "built": 0,
+            "keyboard": "present-follow"
+          }
+        },
+        {
+          "key": "ArrowLeft",
+          "want": {
+            "heading": "Opening",
+            "built": 2
+          },
+          "lead": {
+            "heading": "Opening",
+            "built": 2
+          },
+          "follower": {
+            "heading": "Opening",
+            "built": 2,
+            "keyboard": "present-follow"
+          }
+        },
+        {
+          "key": "ArrowRight",
+          "want": {
+            "heading": "Write the brief",
+            "built": 0
+          },
+          "lead": {
+            "heading": "Write the brief",
+            "built": 0
+          },
+          "follower": {
+            "heading": "Write the brief",
+            "built": 0,
+            "keyboard": "present-follow"
+          }
+        }
+      ],
+      "ok": true
+    },
+    "aFollowerWhoseRoleHidesASlideHoldsAndIsNeverShownIt": {
+      "counts": {
+        "ada": 5,
+        "grace": 4
+      },
+      "together": {
+        "heading": "Book the hall",
+        "count": "3 / 4"
+      },
+      "onHidden": {
+        "heading": "Print the flyers",
+        "count": "4 / 5"
+      },
+      "held": {
+        "heading": "Book the hall",
+        "together": "Following Ada, on a slide not shown to you",
+        "count": "3 / 4",
+        "saysTheHiddenTask": false
+      },
+      "close": {
+        "lead": {
+          "heading": "Close",
+          "count": "5 / 5"
+        },
+        "follower": {
+          "heading": "Close",
+          "count": "4 / 4",
+          "together": "Following Ada"
+        }
+      },
+      "ok": true
+    },
+    "aFollowerStopsFollowingAndComesBack": {
+      "stepped": {
+        "heading": "Opening",
+        "built": 1,
+        "together": "Ada leads",
+        "follow": "Follow Ada"
+      },
+      "stayed": {
+        "heading": "Opening",
+        "built": 1,
+        "together": "Ada leads"
+      },
+      "back": {
+        "heading": "Close",
+        "together": "Following Ada",
+        "follow": "Stop following",
+        "keyboard": "present-follow"
+      },
+      "ok": true
+    },
+    "theLeadIsHandedOverToAnotherEditor": {
+      "offered": {
+        "together": "Ada leads",
+        "lead": "Take the lead"
+      },
+      "linLeads": {
+        "together": "You lead",
+        "lead": "Stop leading"
+      },
+      "ada": {
+        "together": "Following Lin",
+        "lead": "Take the lead",
+        "heading": "Write the brief"
+      },
+      "grace": {
+        "together": "Following Lin",
+        "lead": null,
+        "heading": "Write the brief"
+      },
+      "lin": {
+        "heading": "Write the brief"
+      },
+      "ok": true
+    },
+    "aPresenterViewInASecondWindowStaysInStep": {
+      "opened": {
+        "heading": "Opening",
+        "built": 0,
+        "notes": "Welcome everyone, then the two points.",
+        "next": "Write the brief",
+        "nextInert": true,
+        "timer": "0:00",
+        "pace": "On pace for 6 planned"
+      },
+      "followedLin": {
+        "heading": "Write the brief",
+        "built": 0,
+        "notes": "Say who has Write the brief.",
+        "next": "Book the hall",
+        "nextInert": true,
+        "timer": "0:01",
+        "pace": "2 min ahead of 6 planned"
+      },
+      "stepped": {
+        "heading": "Book the hall",
+        "built": 0,
+        "notes": "Say who has Book the hall.",
+        "next": "Print the flyers",
+        "nextInert": true,
+        "timer": "0:01",
+        "pace": "3 min ahead of 6 planned"
+      },
+      "lin": {
+        "heading": "Book the hall"
+      },
+      "grace": {
+        "heading": "Book the hall",
+        "together": "Following Lin"
+      },
+      "timer": {
+        "then": "0:01",
+        "later": "0:02"
+      },
+      "stillLeads": {
+        "lin": "You lead",
+        "grace": "Following Lin",
+        "sessions": [
+          "6146d9ad",
+          "aced39a5"
+        ]
+      },
+      "ok": true
+    }
+  },
+  "pageErrors": [],
+  "passed": true,
+  "timing": {
+    "wall": 7,
+    "cpu": 5.1,
+    "serverStartup": 0,
+    "servers": [],
+    "beforeFirstBrowser": 669,
+    "browsers": 1,
+    "browserLaunch": 313,
+    "fixedWaits": 2500,
+    "fixedWaitCount": 3,
+    "fixedWaitSites": [
+      {
+        "at": "verify-present-together.mjs:438",
+        "ms": 1100,
+        "count": 1
+      },
+      {
+        "at": "verify-present-together.mjs:421",
+        "ms": 1000,
+        "count": 1
+      },
+      {
+        "at": "verify-present-together.mjs:337",
+        "ms": 400,
+        "count": 1
+      }
+    ],
+    "settledWaits": 0,
+    "settledWaitCount": 0,
+    "settledWaitSites": [],
+    "worker": 0
+  }
+}
