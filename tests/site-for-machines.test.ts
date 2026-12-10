@@ -48,6 +48,8 @@ const textOf = (html: string) =>
     .replace(/<[^>]+>/g, " ")
     .replace(/&[a-z]+;/g, " ")
     .replace(/\s+/g, " ");
+/** An attribute's text as written, its entities read back: what the same words are in JSON-LD. */
+const decoded = (text: string) => text.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 const metaOf = (html: string, name: string) => new RegExp(`<meta (?:name|property)="${name}" content="([^"]*)"`).exec(html)?.[1];
 const ldOf = (html: string) =>
   [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(([, json]) => JSON.parse(json!) as { "@graph": Record<string, unknown>[] });
@@ -141,13 +143,23 @@ describe("what an answer engine reads in the structured data", () => {
     });
   });
 
+  it("writes a straight quote in a description so the meta description reads back as the JSON-LD says it", async () => {
+    // A skill's description with a straight quote ended `content="…"` early, and the page and its article disagreed.
+    const { attr } = (await import(pathToFileURL(resolve(repoRoot, "apps/site/prose.mjs")).href)) as { attr: (text: string) => string };
+    const design = (await import(pathToFileURL(resolve(repoRoot, "apps/site/design.mjs")).href)) as { metaOf: (html: string, name: string) => string };
+    const said = 'Say "Make this better" & <mean> it, don\'t guess';
+    const html = `<meta name="description" content="${attr(said)}">`;
+    expect(design.metaOf(html, "description")).toBe(said);
+    expect(decoded(metaOf(html, "description") ?? "")).toBe(said);
+  });
+
   it("makes every docs page an article with the trail back to the home page", () => {
     for (const file of docsPages) {
       const nodes = nodesOf(read(file));
       const article = nodes.find((n) => n["@type"] === "TechArticle");
       const trail = nodes.find((n) => n["@type"] === "BreadcrumbList") as { itemListElement: { item: string; position: number }[] };
       expect(article?.["url"], file).toBe(urlOf(file));
-      expect(article?.["description"], file).toBe(metaOf(read(file), "description")?.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">"));
+      expect(article?.["description"], file).toBe(decoded(metaOf(read(file), "description") ?? ""));
       expect(trail.itemListElement[0]?.item, file).toBe(`${SITE}/`);
       expect(trail.itemListElement.at(-1)?.item, file).toBe(urlOf(file));
     }
@@ -296,10 +308,21 @@ describe("what the site says about itself", () => {
     const nouns: Record<string, string> = { packages: "packages", skills: "skills", lenses: "lenses", chapters: "chapters" };
     const words = Array.from({ length: 100 }, (_, n) => numbers.spelled(n));
     const said = new RegExp(`\\b(${words.join("|")}|\\d+)\\s+(?:(?:npm|live|authoring|more)\\s+)?(packages|skills|lenses|chapters)\\b`, "gi");
+    /* Only the site's own claims: a skill's prose, which the skill pages and llms-full.txt quote whole, says
+       "two lenses" of an example, not of the tree. A phrase a skill says is the skill's. */
+    const skillsDir = resolve(repoRoot, "packages/skills/skills");
+    const skillProse = walk(skillsDir)
+      .filter((file) => file.endsWith(".md"))
+      .map((file) => readFileSync(resolve(SITE_DIR, file), "utf8"))
+      .join("\n")
+      .replace(/[*_`]/g, "")
+      .replace(/\s+/g, " ")
+      .toLowerCase();
     const wrong: string[] = [];
     for (const file of [...pages, "llms.txt", "llms-full.txt"]) {
       const text = file.endsWith(".html") ? textOf(read(file)) : read(file);
       for (const [whole, number, noun] of text.matchAll(said)) {
+        if (skillProse.includes(whole.replace(/\s+/g, " ").toLowerCase())) continue;
         const value = /^\d+$/.test(number!) ? Number(number) : words.indexOf(number!.toLowerCase());
         const expected = counts[nouns[noun!.toLowerCase()]!];
         if (value !== expected) wrong.push(`${file}: "${whole}" — the tree has ${expected}`);

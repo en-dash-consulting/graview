@@ -15,6 +15,13 @@ export const REPOSITORY = "https://github.com/en-dash-consulting/graview";
 export const escape = (text) =>
   text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
+/**
+ * Text for inside a double-quoted attribute: `escape`, and the quote too. A
+ * straight quote in a skill's description ended the meta description's
+ * `content="…"` early, so the page and its JSON-LD said different things.
+ */
+export const attr = (text) => escape(text).replace(/"/g, "&quot;");
+
 export function inline(text) {
   return escape(text)
     .replace(/`([^`]+)`/g, "<code>$1</code>")

@@ -17,7 +17,7 @@
  * design's own prose, the reason the repository is shaped the way it is.
  */
 import { createHash } from "node:crypto";
-import { escape, inline, render, REPOSITORY, section } from "./prose.mjs";
+import { attr, escape, inline, render, REPOSITORY, section } from "./prose.mjs";
 import { sharedHead, siteFooter, siteHeader } from "./chrome.mjs";
 import { releasesBody } from "./releases.mjs";
 
@@ -354,19 +354,19 @@ function shell(css, { path, title, blurb, here, body, scripts = [], data = "" })
 <meta charset="utf-8">
 ${sharedHead({ base })}
 <title>${escape(title)} — Graview docs</title>
-<meta name="description" content="${escape(blurb)}">
+<meta name="description" content="${attr(blurb)}">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#F7F7F2" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0A0F1F" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Graview">
-<meta property="og:title" content="${escape(title)} — Graview docs">
-<meta property="og:description" content="${escape(blurb)}">
+<meta property="og:title" content="${attr(title)} — Graview docs">
+<meta property="og:description" content="${attr(blurb)}">
 <meta property="og:type" content="article">
 <meta property="og:url" content="${url}">
 <meta property="og:image" content="${SITE}/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="${escape(OG_ALT)}">
+<meta property="og:image:alt" content="${attr(OG_ALT)}">
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="${url}">
@@ -693,7 +693,7 @@ const DOCS = {
   /* The demos: the garden's surfaces, live, and the example apps. */
   demos(page, site) {
     const frame = (n, label, aria, extra = "") =>
-      `      <div class="chapter-live" data-graview-chapter="${n}" data-label="${escape(label)}" role="region" aria-label="${escape(aria)}"${extra}><p class="chapter-loading">${escape(label)}, loading…</p></div>`;
+      `      <div class="chapter-live" data-graview-chapter="${n}" data-label="${attr(label)}" role="region" aria-label="${attr(aria)}"${extra}><p class="chapter-loading">${escape(label)}, loading…</p></div>`;
     return (
       `    <section id="what" aria-labelledby="h-what" style="padding-top: 6px;">\n` +
       `      <h1 id="h-what">Live demos</h1>\n` +
@@ -735,7 +735,7 @@ const DOCS = {
       `    <section id="what" aria-labelledby="h-what" style="padding-top: 6px;">\n` +
       `      <h1 id="h-what">${escape(page.fields.title)}</h1>\n` +
       `      <p class="lede" style="margin-top: 18px;">${escape(starter.pitch ?? "")} Start from a trim starter that is small enough to read in one sitting, then take add-ons one command at a time as the project needs them.</p>\n` +
-      `      <div class="cta"><div class="cta-line"><code>${escape(create)}</code><button type="button" class="copy" data-copy="${escape(create)}">Copy</button></div>\n` +
+      `      <div class="cta"><div class="cta-line"><code>${escape(create)}</code><button type="button" class="copy" data-copy="${attr(create)}">Copy</button></div>\n` +
       `      <p class="cta-sub sm dim">Node 22 or later. The starter is one file, <a class="inl" href="${REPOSITORY}/blob/main/${starter.file}"><code>${escape(starter.file)}</code></a>, a <code>graview-template</code> that Graview Cloud reads as it stands.</p></div>\n` +
       `    </section>\n` +
       section("starter", "What it starts with",
@@ -794,12 +794,12 @@ const DOCS = {
       `    <section id="what" aria-labelledby="h-what" style="padding-top: 6px;">\n` +
       `      <h1 id="h-what">${escape(r.title)}</h1>\n` +
       `      <p class="lede" style="margin-top: 18px;">${r.face.length > 0 ? "This recipe is one prompt, the app it makes, and the face a team gives that app next." : "This recipe is what an agent made of one prompt, in a repository it had never seen."} ${escape(r.blurb)}</p>\n` +
-      `      <div class="cta"><div class="cta-line"><code>${escape(r.prompt)}</code><button type="button" class="copy" data-copy="${escape(r.prompt)}">Copy</button></div>\n` +
+      `      <div class="cta"><div class="cta-line"><code>${escape(r.prompt)}</code><button type="button" class="copy" data-copy="${attr(r.prompt)}">Copy</button></div>\n` +
       `      <p class="cta-sub sm dim">Paste it into Claude Code, Codex or Cursor at the root of your repository. <a class="inl" href="../../start.md">start.md</a> is the page the agent reads.</p></div>\n` +
       `    </section>\n` +
       section("live", "The app, running",
         `      <p>This is the declaration below, compiled in your browser by the same compiler <code>graview check</code> uses, over the seed below. Press a district; open the problems; take a repair.</p>\n` +
-        `      <div class="chapter-live" data-graview-recipe="${r.slug}" data-label="${escape(r.name)}" role="region" aria-label="${escape(`The app the ${r.task} prompt made, live`)}"><p class="chapter-loading">${escape(r.title)}, loading…</p></div>`) +
+        `      <div class="chapter-live" data-graview-recipe="${r.slug}" data-label="${attr(r.name)}" role="region" aria-label="${attr(`The app the ${r.task} prompt made, live`)}"><p class="chapter-loading">${escape(r.title)}, loading…</p></div>`) +
       section("declared", "What the agent declared",
         `      <p><b>${escape(r.name)}</b>: ${escape(r.description)} ${r.kinds.length} kinds, ${r.acts} acts and ${r.rules.length} rules, each rule with the act that repairs it.</p>\n` +
         kindsTable + `\n` + `      <h3>The rules</h3>\n` + rulesList) +
@@ -826,7 +826,7 @@ const DOCS = {
       `    <section id="what" aria-labelledby="h-what" style="padding-top: 6px;">\n` +
       `      <h1 id="h-what">Recipes</h1>\n` +
       `      <p class="lede" style="margin-top: 18px;">A recipe is one prompt to hand your agent, with a different task each, and the app an agent made of it. Each is over Larkspur, a made-up repository, and each runs on its page; each page says how it was made.</p>\n` +
-      `      <div class="cta"><div class="cta-line"><code>${escape(rcps[0].prompt)}</code><button type="button" class="copy" data-copy="${escape(rcps[0].prompt)}">Copy</button></div></div>\n` +
+      `      <div class="cta"><div class="cta-line"><code>${escape(rcps[0].prompt)}</code><button type="button" class="copy" data-copy="${attr(rcps[0].prompt)}">Copy</button></div></div>\n` +
       `    </section>\n` +
       section("list", "The recipes",
         `      <ul class="cards">\n` + rcps.map((r) => `        <li><a href="recipes/${r.slug}.html"><strong>${escape(r.title)}</strong><span>${escape(r.blurb)}</span></a></li>`).join("\n") + `\n      </ul>`)
