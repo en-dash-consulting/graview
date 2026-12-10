@@ -164,6 +164,10 @@ export interface HostFiles {
   src?(href: string): string;
 }
 
+/** Whether a host takes pictures at all (Graview HQ feature:f-chat-pictures): it takes files, and pictures among them (`image/*`, a picture's own type, or anything). */
+export const takesPictures = (host: HostFiles | undefined): boolean =>
+  host !== undefined && host.maxBytes > 0 && (host.kinds.length === 0 || host.kinds.some((kind) => kind.startsWith("image/") || kind === "*" || kind === "*/*"));
+
 /** Where the page draws, links or downloads a record's file: where its host says it serves it (`HostFiles.src`), else the href as the record keeps it. */
 export const fileSrc = (files: HostFiles | undefined, href: string): string => files?.src?.(href) ?? href;
 

@@ -1,11 +1,12 @@
 import { excerpt, labelOf, layer, roomsOfSchema, talkOfSchema, threadRoomsFor, type AnySchema, type MessageRecord, type Principal } from "@graview/core";
-import { allMessages, askerSeenAs, talkSeatOf, conversationsOf, editorRolesOf, isVisitorPrincipal, talksAsVisitor, talkSeenBy, frameworkRoomTitle, INTENT_LABELS, isFrameworkRoom, LONGEST_MESSAGE, mayPostIn, mentionablesOf, REQUEST_STATUS_LABELS, roomKey, threadRootOf, threadTouchpoints, threadsTouching, type Conversation, type Intent, type RequestStatus, type ResolvedRoom } from "@graview/core/rooms";
+import { allMessages, askerSeenAs, talkSeatOf, conversationsOf, editorRolesOf, isVisitorPrincipal, talksAsVisitor, talkSeenBy, frameworkRoomTitle, INTENT_LABELS, isFrameworkRoom, LONGEST_MESSAGE, mayPostIn, mentionablesOf, messageGist, REQUEST_STATUS_LABELS, roomKey, threadRootOf, threadTouchpoints, threadsTouching, type Conversation, type Intent, type RequestStatus, type ResolvedRoom } from "@graview/core/rooms";
 import { HOST_GUESS_PAUSE_MS, useIntentGuess } from "./intent-guess.js";
 import { openQuickAsk, useQuickAskDrawn } from "@graview/primitives/pages";
 import { useGraviewIfAny } from "@graview/react/provider";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { useHref } from "react-router";
 import { Avatar, CloseIcon, momentWords, nameOf, SendIcon, sends, useGrows } from "./chat-message.js";
+import { AttachButton, AttachedPictures, usePictureAttach, type PictureAttaching } from "./chat-pictures.js";
 import { ChatLog, frameworkRoom, glanceWords, Look, roomsHere } from "./chat.js";
 import { useStoreTick, type PageContext } from "./page-context.js";
 import { SMALL, quiet } from "./page-typography.js";
@@ -416,7 +417,7 @@ function ConversationRow({ context, conversation: one, people, onChoose }: { rea
         <span style={{ ...quiet, fontSize: SMALL, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", ...(one.unread > 0 ? { color: "var(--graview-ink)" } : {}) }}>
           {recordName ? `${one.title} · ` : ""}
           {status ? `${REQUEST_STATUS_LABELS[status]} · ` : intent && intent !== "discussion" ? `${INTENT_LABELS[intent]} · ` : ""}
-          {who}: {excerpt(one.last.body, 100)}
+          {who}: {excerpt(messageGist(one.last), 100)}
         </span>
       </span>
       <span style={{ display: "grid", justifyItems: "end", gap: 2, alignSelf: "start", paddingTop: 2 }}>
@@ -498,6 +499,8 @@ function TalkComposer({ context, dock, rooms, chosen, here, field }: { readonly 
   const [said, setSaid] = useState<{ readonly words: string; readonly bad?: boolean } | null>(null);
   const hint = useId();
   useGrows(field, text);
+  // Pictures pasted, dropped or picked (Graview HQ feature:f-chat-pictures), for the ways that post a message: never asking the AI.
+  const attachingAny = usePictureAttach(context);
   // A person on a link who is not a member is held to the visitors' limits only where the host supplied talk, as the store holds them.
   const visitor = isVisitorPrincipal(principal) || (talksAsVisitor(principal) && talkOfSchema(store.schema) !== undefined);
   const editors = editorRolesOf(store.policy);
@@ -563,9 +566,12 @@ function TalkComposer({ context, dock, rooms, chosen, here, field }: { readonly 
   }, [offered, field]);
   const sentIntent = (to: Way): Intent => (to === "owners" ? (intent === "report" ? "report" : "request") : to === "people" ? "discussion" : intent === "act" || intent === "change" ? intent : "answer");
 
+  const attaching: PictureAttaching = { ...attachingAny, on: attachingAny.on && target !== null && target.way !== "ai" && target.why === undefined };
+  const pictures = attaching.on ? attaching.pictures : [];
+  const ready = (text.trim() !== "" || pictures.length > 0) && attaching.busy === null && target !== null && target.why === undefined;
   const send = () => {
     const body = text.trim();
-    if (body === "" || !target || target.why) return;
+    if (!ready || !target || target.why || (body === "" && (target.way === "ai" || pictures.length === 0))) return;
     try {
       if (target.way === "ai") {
         openQuickAsk(desk!, { asked: body, ...(here ? { pointed: { on: here.id, about: [here.id] } } : {}), returnTo: field.current });
@@ -579,7 +585,8 @@ function TalkComposer({ context, dock, rooms, chosen, here, field }: { readonly 
          * message of its own there would begin another, seen by its sayer.
          */
         const replyTo = chosen && chosen.room.id === room.id && room.to === "owners" ? lastThreadOf(store, principal, room.id) : undefined;
-        store.apply({ name: "post-message", args: { room: room.id, ...(target.about !== undefined ? { about: target.about } : {}), body, intent: intentSent, ...(replyTo ? { replyTo } : {}) } }, context.principal ? { author: context.principal } : {});
+        store.apply({ name: "post-message", args: { room: room.id, ...(target.about !== undefined ? { about: target.about } : {}), body, ...(pictures.length > 0 ? { pictures } : {}), intent: intentSent, ...(replyTo ? { replyTo } : {}) } }, context.principal ? { author: context.principal } : {});
+        attaching.clear();
         const key = roomKey(room.id, target.about);
         dock.choose(key, threadTouchpoints(store as never, key, principal).all);
         setSaid({ words: replyTo ? `Answered in ${room.title}.` : target.way === "owners" ? `Sent to the owners as ${intentSent === "report" ? "a problem report" : "a request"}. You will hear back here.` : `Said in ${room.title}${target.about !== undefined && here && target.about === here.id ? ` on ${here.name}` : ""}.` });
@@ -604,6 +611,8 @@ function TalkComposer({ context, dock, rooms, chosen, here, field }: { readonly 
       data-testid="talk-composer"
       aria-label="Say something"
       style={{ position: "relative", display: "grid", padding: "10px 16px max(12px, env(safe-area-inset-bottom, 0px))", borderTop: "1px solid var(--gv-chat-line)", background: "var(--graview-ground)" }}
+      {...attaching.listen}
+      {...(attaching.over ? { "data-dropping": "" } : {})}
       onSubmit={(event) => {
         event.preventDefault();
         send();
@@ -629,7 +638,9 @@ function TalkComposer({ context, dock, rooms, chosen, here, field }: { readonly 
           ))}
         </div>
       ) : null}
+      <AttachedPictures attaching={attaching} field={field} />
       <div className="gv-box">
+        <AttachButton attaching={attaching} />
         <textarea
           ref={field}
           className="gv-field"
@@ -652,7 +663,7 @@ function TalkComposer({ context, dock, rooms, chosen, here, field }: { readonly 
             }
           }}
         />
-        <button type="submit" className="gv-send" data-testid="talk-send" aria-label={target ? `Send — ${target.label}` : "Send"} title="Send" disabled={text.trim() === "" || !target}>
+        <button type="submit" className="gv-send" data-testid="talk-send" aria-label={target ? `Send — ${target.label}` : "Send"} title="Send" disabled={!ready || (text.trim() === "" && target?.way === "ai")}>
           <SendIcon />
         </button>
       </div>

@@ -1,5 +1,5 @@
 import { roomsOf } from "../rooms/read.js";
-import { AI_ROOM_ACTS, ASKS_ROOM, DESIGN_ROOM, frameworkRoomTitle, MESSAGE_KIND } from "../rooms/shape.js";
+import { AI_ROOM_ACTS, ASKS_ROOM, DESIGN_ROOM, frameworkRoomTitle, MESSAGE_KIND, MOST_PICTURES } from "../rooms/shape.js";
 import { isPlaceless, unfoldedApp } from "../rooms/kind.js";
 import { capitalize } from "../capital.js";
 import { gridSortOf } from "../grid-sort.js";
@@ -150,6 +150,7 @@ export function describeApp<S extends AnySchema>(
       lines.push(`  ${room.id} — "${room.title}": ${room.about ? `a thread on each ${room.about}` : "one room for the whole app"}; read by ${who(room.read, room.about ? `whoever may see the ${room.about}` : "everyone")}, posted in by ${who(room.post ?? room.read, "whoever may read it")}${room.moderate ? `, moderated by ${who(room.moderate, "")}` : ""}${room.mentions ? "; @Name tells that person" : ""}.`);
     }
     lines.push(`  What is said is ${withArticle(MESSAGE_KIND)}, made with post-message, changed with edit-message (its author's) and taken out with remove-message. A reply is a post-message with replyTo, the message it answers; a reply to a reply is filed under the message its thread began with, one level deep.`);
+    lines.push(`  A message may carry pictures (pictures: up to ${MOST_PICTURES}, each a picture the host's upload answered, its href a path on the host), with or without words; whoever may read the message may open them, and removing the message takes them off it.`);
   }
 
   /*

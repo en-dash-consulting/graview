@@ -1,4 +1,4 @@
-import { archivedFrom, isArchived, labelOf, PERSON_SEAT, type AnySchema, type Policy, type Principal, type SearchResult, type Store, type Violation } from "@graview/core";
+import { archivedFrom, isArchived, isFileValue, labelOf, PERSON_SEAT, type AnySchema, type Policy, type Principal, type SearchResult, type Store, type Violation } from "@graview/core";
 import { editorRolesOf, mayReadAiTurn, mayReadShared } from "@graview/core/rooms";
 import { computedValues } from "@graview/core/blocks";
 import { changedOnce } from "@graview/core/words";
@@ -239,7 +239,27 @@ export interface ConversationRead {
   readonly door?: string;
   readonly about?: string;
   readonly shared?: string;
-  readonly said: readonly { readonly id: string; readonly by: string; readonly kind: string; readonly at: string; readonly text: string; readonly interaction?: string; readonly outcome?: string }[];
+  readonly said: readonly { readonly id: string; readonly by: string; readonly kind: string; readonly at: string; readonly text: string; readonly pictures?: readonly PictureRead[]; readonly interaction?: string; readonly outcome?: string }[];
+}
+
+/**
+ * A PICTURE A MESSAGE CARRIES, AS AN AGENT READS IT (Graview HQ
+ * feature:f-chat-pictures): where the host serves it (`href`, a path on the
+ * host, opened as whoever reads the message), what it is called and what it
+ * shows. The bytes are the host's to hand over.
+ */
+export interface PictureRead {
+  readonly href: string;
+  readonly name: string;
+  readonly type: string;
+  readonly caption?: string;
+  readonly width?: number;
+  readonly height?: number;
+}
+
+/** The pictures a message carries, as `PictureRead`s; none where it carries none. */
+export function picturesRead(pictures: unknown): readonly PictureRead[] {
+  return (Array.isArray(pictures) ? pictures : []).filter(isFileValue).map((one) => ({ href: one.href, name: one.name, type: one.type, ...(one.caption ? { caption: one.caption } : {}), ...(one.width ? { width: one.width } : {}), ...(one.height ? { height: one.height } : {}) }));
 }
 
 /**
@@ -253,7 +273,7 @@ export interface ConversationRead {
 export function conversationsOf(graph: { nodesOfKind(kind: string): readonly unknown[] }, reader?: { readonly principal: Principal; readonly asker: string | undefined; readonly policy?: Policy | undefined }): readonly ConversationRead[] {
   const editors = reader ? editorRolesOf(reader.policy) : "*";
   const shown = (one: { readonly room: string; readonly asker?: string; readonly shared?: "editors" | "everyone" }): boolean => !reader || (mayReadAiTurn(one, reader.asker) && mayReadShared(one, reader.principal, editors));
-  type One = { readonly id: string; readonly room?: unknown; readonly door?: string; readonly asker?: string; readonly replyTo?: string; readonly at: string; readonly body: string; readonly authorKind?: string; readonly removed?: boolean } & { readonly authorName?: string; readonly about?: string; readonly shared?: string; readonly interaction?: string; readonly outcome?: string };
+  type One = { readonly id: string; readonly room?: unknown; readonly door?: string; readonly asker?: string; readonly replyTo?: string; readonly at: string; readonly body: string; readonly pictures?: unknown; readonly authorKind?: string; readonly removed?: boolean } & { readonly authorName?: string; readonly about?: string; readonly shared?: string; readonly interaction?: string; readonly outcome?: string };
   const said = (graph.nodesOfKind("message") as readonly One[]).filter((one) => AI_ROOMS.includes(String(one.room)) && !one.removed && shown(one as never));
   const threads = new Map<string, One[]>();
   for (const one of said) {
@@ -270,7 +290,7 @@ export function conversationsOf(graph: { nodesOfKind(kind: string): readonly unk
       ...(opener.door ? { door: opener.door } : {}),
       ...(opener.about ? { about: opener.about } : {}),
       ...(opener.shared ? { shared: opener.shared } : {}),
-      said: ordered.map((one) => ({ id: one.id, by: one.authorName ?? (one.authorKind === "agent" ? "AI" : "someone"), kind: one.authorKind ?? "human", at: one.at, text: one.body, ...(one.interaction ? { interaction: one.interaction } : {}), ...(one.outcome ? { outcome: one.outcome } : {}) })),
+      said: ordered.map((one) => ({ id: one.id, by: one.authorName ?? (one.authorKind === "agent" ? "AI" : "someone"), kind: one.authorKind ?? "human", at: one.at, text: one.body, ...(picturesRead(one.pictures).length > 0 ? { pictures: picturesRead(one.pictures) } : {}), ...(one.interaction ? { interaction: one.interaction } : {}), ...(one.outcome ? { outcome: one.outcome } : {}) })),
     };
   });
   return out.sort((a, b) => (a.said.at(-1)!.at < b.said.at(-1)!.at ? 1 : -1));

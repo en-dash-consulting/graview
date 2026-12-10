@@ -1,3 +1,5 @@
+import type { FileValue } from "../schema/files.js";
+
 /**
  * ROOMS: WHERE THE PEOPLE IN AN APP TALK TO EACH OTHER (Graview HQ
  * feature:f-chat-rooms).
@@ -248,6 +250,8 @@ export const chatOn = (store: ChatSwitched): boolean => store.chat !== false;
 export const MOST_ROOMS = 24;
 export const LONGEST_MESSAGE = 4000;
 export const LONGEST_ROOM_TITLE = 60;
+/** The most pictures one message carries (Graview HQ feature:f-chat-pictures): a screenshot or a few photographs, not an album. */
+export const MOST_PICTURES = 10;
 
 /** The view name a person's "read up to" markers are kept under (`ViewerState`), one key a room or thread. */
 export const ROOMS_READ_STATE = "graview:rooms";
@@ -262,6 +266,13 @@ export interface MessageRecord {
   readonly about?: string;
   /** What was said, in markdown-lite: paragraphs, `*emphasis*`, `**strong**`, `code`, links. Empty once removed. */
   readonly body: string;
+  /**
+   * THE PICTURES IT CARRIES (Graview HQ feature:f-chat-pictures): each a
+   * picture the host's upload answered (`HostFiles.upload`), kept as a
+   * record's picture field keeps one. Seen by whoever may read the message,
+   * and by nobody else; gone from it once it is removed.
+   */
+  readonly pictures?: readonly FileValue[];
   /** Who said it: the acting seat's id (a person, or an agent posting as itself). */
   readonly author: string;
   /** The author's name as it was when they posted, for a reader who cannot look them up. */

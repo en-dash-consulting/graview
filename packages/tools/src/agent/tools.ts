@@ -430,7 +430,7 @@ const READ_TOOLS: readonly ToolDefinition[] = [
     name: "list_conversations",
     title: "Read your conversations with the AI",
     description:
-      "Read back what you were asked and what you answered, earlier: the conversations with the app's AI kept in the app — its quick asks, the seat's turns and its design changes — newest first, 10 a page, each with what it was about and every message in it. Only the person you act for's own, and those shared with them.",
+      "Read back what you were asked and what you answered, earlier: the conversations with the app's AI kept in the app — its quick asks, the seat's turns and its design changes — newest first, 10 a page, each with what it was about and every message in it, with the pictures a message carries (each an href the host serves to whoever may read it). Only the person you act for's own, and those shared with them.",
     inputSchema: { type: "object", properties: { offset: OFFSET }, additionalProperties: false },
     mutating: false,
     annotations: read("Read your conversations with the AI"),

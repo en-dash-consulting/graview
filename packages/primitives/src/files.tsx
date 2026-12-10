@@ -1,4 +1,4 @@
-import { fieldWords, fileSrc, filesOf, isFileValue, isImage, isPictured, isVideo, LOCAL_LAYERS, previewOf, videoWords, type FileValue, type HostFiles } from "@graview/core";
+import { fieldWords, fileSrc, filesOf, isFileValue, isImage, isPictured, isVideo, LOCAL_LAYERS, previewOf, takesPictures, videoWords, type FileValue, type HostFiles } from "@graview/core";
 import { fileFieldsOf, fileWords, sizeWords, typeWords, videoClock } from "@graview/core/blocks";
 import { useEditableFields } from "@graview/react/drawing";
 import { useGraview, useHostFiles, useNode, usePlayback } from "@graview/react/provider"; // A door a form fetches, tied by this import to what every page that draws a form drew first, which a visitor's form is too: never to `./frame.js`, which a visitor's form never draws (TIED DOORS, packages/primitives/src/frame.ts).
@@ -917,7 +917,30 @@ export type FilesProps =
   | { readonly as: "unfilled"; readonly nodeId: string; readonly skip: readonly string[]; readonly labels?: Readonly<Record<string, string>>; readonly labelStyle?: CSSProperties; readonly style?: CSSProperties }
   | { readonly as: "thumb"; readonly file: FileValue; readonly size?: number; readonly style?: CSSProperties }
   | ({ readonly as: "block"; readonly field: string; readonly files: readonly FileValue[]; readonly label: string; readonly view: "thumb" | "gallery" } & VideoWay)
-  | { readonly as: "control"; readonly value: unknown; readonly onChange: (next: unknown) => void; readonly several: boolean; readonly image: boolean; readonly video?: boolean; readonly label: string; readonly title?: string };
+  | { readonly as: "control"; readonly value: unknown; readonly onChange: (next: unknown) => void; readonly several: boolean; readonly image: boolean; readonly video?: boolean; readonly label: string; readonly title?: string }
+  | AttachProps;
+
+/**
+ * A COMPOSER'S PICTURES (Graview HQ feature:f-chat-pictures): the button
+ * that picks pictures, and what was pasted or dropped on the composer
+ * (`incoming`, handed back with `onTaken` once it is picked up), each sent
+ * to the host's upload as a picture field's are and added to `value`. What
+ * it is doing (`onBusy`) and what was refused (`onProblems`) are the
+ * composer's to say. Without a host that takes pictures it draws nothing.
+ */
+export interface AttachProps {
+  readonly as: "attach";
+  readonly value: readonly FileValue[];
+  readonly onChange: (next: readonly FileValue[]) => void;
+  readonly most: number;
+  readonly label: string;
+  readonly incoming?: readonly File[] | null;
+  readonly onTaken?: () => void;
+  readonly onBusy?: (said: string | null) => void;
+  readonly onProblems?: (lines: readonly string[]) => void;
+  readonly className?: string;
+  readonly icon?: ReactNode;
+}
 
 export function drawFiles(props: FilesProps): ReactNode {
   switch (props.as) {
@@ -937,8 +960,10 @@ export function drawFiles(props: FilesProps): ReactNode {
           {props.view === "thumb" ? <FileThumb file={props.files[0]!} size={72} /> : <FilesShown files={props.files} label={props.label} {...(props.autoplay ? { autoplay: true } : {})} {...(props.cover ? { cover: true } : {})} />}
         </span>
       ) : null;
+    case "attach":
+      return <PictureAttach {...props} />;
     case "control": {
-      const editor = <FilesEditor value={filesOf(props.value)} several={props.several} image={props.image} video={props.video === true} label={props.label} onChange={(next) => props.onChange(props.several ? next : next[next.length - 1])} />;
+      const editor =<FilesEditor value={filesOf(props.value)} several={props.several} image={props.image} video={props.video === true} label={props.label} onChange={(next) => props.onChange(props.several ? next : next[next.length - 1])} />;
       return props.title === undefined ? (
         editor
       ) : (
@@ -949,6 +974,67 @@ export function drawFiles(props: FilesProps): ReactNode {
       );
     }
   }
+}
+
+function PictureAttach({ value, onChange, most, label, incoming, onTaken, onBusy, onProblems, className, icon }: AttachProps) {
+  const host = useHostFiles();
+  const picker = useRef<HTMLInputElement | null>(null);
+  const [busy, setBusy] = useState(false);
+  // What the message carries as each upload answers: the composer may have taken one off meanwhile.
+  const latest = useRef(value);
+  latest.current = value;
+  const add = async (given: readonly File[]) => {
+    if (!host || given.length === 0) return;
+    const room = Math.max(0, most - latest.current.length);
+    const chosen = given.slice(0, room);
+    const problems: string[] = [];
+    if (chosen.length < given.length) problems.push(`A message carries up to ${most} pictures, so ${given.length - chosen.length === 1 ? "one was" : `${given.length - chosen.length} were`} left out.`);
+    setBusy(true);
+    const kept: FileValue[] = [];
+    for (const file of chosen) {
+      onBusy?.(`Sending ${file.name || "the picture"}…`);
+      const prepared = await prepare(file, host, { image: true });
+      if ("refused" in prepared) {
+        problems.push(prepared.refused);
+        continue;
+      }
+      const sent = await send(prepared, host, true);
+      if ("refused" in sent) problems.push(sent.refused);
+      else if (![...latest.current, ...kept].some((held) => held.href === sent.href)) kept.push(sent);
+    }
+    setBusy(false);
+    onBusy?.(null);
+    onProblems?.(problems);
+    if (kept.length > 0) onChange([...latest.current, ...kept]);
+  };
+  // What was pasted or dropped on the composer, picked up once.
+  useEffect(() => {
+    if (!incoming || incoming.length === 0) return;
+    onTaken?.();
+    void add(incoming);
+  }, [incoming]);
+  if (!takesPictures(host)) return null;
+  return (
+    <>
+      <input
+        ref={picker}
+        type="file"
+        hidden
+        multiple
+        accept={host!.kinds.filter((kind) => kind.startsWith("image/")).join(",") || "image/*"}
+        data-testid="composer-picture-input"
+        aria-label={label}
+        onChange={(event) => {
+          const picked = Array.from(event.currentTarget.files ?? []);
+          event.currentTarget.value = "";
+          void add(picked);
+        }}
+      />
+      <button type="button" className={className} data-testid="composer-attach" aria-label={label} title={label} disabled={busy || value.length >= most} onClick={() => picker.current?.click()}>
+        {icon ?? "+"}
+      </button>
+    </>
+  );
 }
 
 /** The file fields a record holds none in yet, where an act may put one: each drawn as its editor, under its label (FR-163). */

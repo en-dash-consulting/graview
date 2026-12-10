@@ -1,5 +1,5 @@
 import { excerpt, labelOf, recordPath, roomsOfSchema, talkOfSchema, threadRoomsFor, type AnySchema, type MessageRecord, type Principal, type Store } from "@graview/core";
-import { allMessages, askerSeenAs, talkSeatOf, conversationsOf, editorRolesOf, threadsTouching, type TouchKind, frameworkRoomTitle, talksAsVisitor, mayPostIn, mayReadToOwners, mayReadShared, talkSeenBy, mayReadAiTurn, mayReadRoom, mentionablesOf, messagesIn, roomKey, roomsOf, roomWords, threadKey, threadsIn, LONGEST_MESSAGE, type ResolvedRoom } from "@graview/core/rooms";
+import { allMessages, askerSeenAs, talkSeatOf, conversationsOf, editorRolesOf, threadsTouching, type TouchKind, frameworkRoomTitle, talksAsVisitor, mayPostIn, mayReadToOwners, mayReadShared, talkSeenBy, mayReadAiTurn, mayReadRoom, mentionablesOf, messageGist, messagesIn, roomKey, roomsOf, roomWords, threadKey, threadsIn, LONGEST_MESSAGE, type ResolvedRoom } from "@graview/core/rooms";
 import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { CHAT_CSS, NARROW } from "./chat-look.js";
 import { authorWords, Avatar, quoted, CloseIcon, continues, dayOf, dayWords, DownIcon, MessageRow, momentWords, nameOf, SendIcon, sends, timeWords, useGrows, type MessageActs } from "./chat-message.js";
@@ -10,6 +10,7 @@ import { SMALL, h1, h2, lede, quiet } from "./page-typography.js";
 import { roomReadsFor, useRoomReads } from "./room-reads.js";
 import { threadWanted, wantThread } from "./thread-wanted.js";
 import { useTalkDock } from "./talk-door.js";
+import { AttachButton, AttachedPictures, usePictureAttach } from "./chat-pictures.js";
 
 /*
  * A ROOM, DRAWN (Graview HQ feature:f-chat-rooms): what was said, live as
@@ -294,7 +295,7 @@ export function ChatLog({ context, room, about, label, fill, empty, readOnly }: 
                       </button>
                     ) : null}
                     {isOpen && narrow ? (
-                      <ThreadSheet toField={replying?.root === root} title={`Replies to ${authorWords(thread.root, context.store, me)}`} said={excerpt(thread.root.removed ? "This message was removed." : thread.root.body, 80)} onClose={() => closeThread(root)}>
+                      <ThreadSheet toField={replying?.root === root} title={`Replies to ${authorWords(thread.root, context.store, me)}`} said={excerpt(messageGist(thread.root), 80)} onClose={() => closeThread(root)}>
                         {replies}
                       </ThreadSheet>
                     ) : isOpen ? (
@@ -388,6 +389,8 @@ export function Composer({ context, room, about, label, placeholder, replyTo, fo
   const area = useRef<HTMLTextAreaElement>(null);
   const id = useId();
   const hint = `${id}-hint`;
+  // Pictures pasted, dropped or picked (Graview HQ feature:f-chat-pictures): where the host takes them and the seat may attach them.
+  const attaching = usePictureAttach(context);
   useEffect(() => {
     if (focus) area.current?.focus({ preventScroll: false });
     // Each ask a number of its own: asked again, the keyboard goes there again.
@@ -403,11 +406,15 @@ export function Composer({ context, room, about, label, placeholder, replyTo, fo
       </p>
     );
   }
+  const pictures = attaching.on ? attaching.pictures : [];
+  // Something to send: words, or a picture; never while a picture is still on its way to the host.
+  const ready = (text.trim() !== "" || pictures.length > 0) && attaching.busy === null;
   const send = () => {
-    if (text.trim() === "") return;
+    if (!ready) return;
     try {
-      context.store.apply({ name: "post-message", args: { room: room.id, ...(about ? { about } : {}), body: text, ...(replyTo ? { replyTo } : {}) } }, context.principal ? { author: context.principal } : {});
+      context.store.apply({ name: "post-message", args: { room: room.id, ...(about ? { about } : {}), body: text, ...(pictures.length > 0 ? { pictures } : {}), ...(replyTo ? { replyTo } : {}) } }, context.principal ? { author: context.principal } : {});
       setText("");
+      attaching.clear();
       setSaid(null);
       onSent?.();
     } catch (error) {
@@ -421,6 +428,8 @@ export function Composer({ context, room, about, label, placeholder, replyTo, fo
       className="gv-composer"
       aria-label={label}
       style={{ display: "grid", position: "relative", ...style }}
+      {...attaching.listen}
+      {...(attaching.over ? { "data-dropping": "" } : {})}
       onSubmit={(event) => {
         event.preventDefault();
         send();
@@ -428,7 +437,9 @@ export function Composer({ context, room, about, label, placeholder, replyTo, fo
         area.current?.focus({ preventScroll: true });
       }}
     >
+      <AttachedPictures attaching={attaching} field={area} />
       <div className="gv-box">
+        <AttachButton attaching={attaching} />
         <textarea
           ref={area}
           id={id}
@@ -453,13 +464,14 @@ export function Composer({ context, room, about, label, placeholder, replyTo, fo
             }
           }}
         />
-        <button type="submit" className="gv-send" data-testid="composer-send" aria-label="Send" title="Send" disabled={text.trim() === ""}>
+        <button type="submit" className="gv-send" data-testid="composer-send" aria-label="Send" title="Send" disabled={!ready}>
           <SendIcon />
         </button>
       </div>
       {reply ? null : (
         <span id={hint} data-testid="composer-hint" className="gv-hint">
           {room.mentions ? "Enter to send · @ to mention" : "Enter to send"}
+          {attaching.on ? " · paste or drop a picture" : ""}
         </span>
       )}
       {said ? (
@@ -703,7 +715,7 @@ function TouchedBy({ context, record, own, tick }: { readonly context: PageConte
                   <span style={{ fontWeight: 600, overflowWrap: "anywhere" }}>{title}</span>
                   <span style={{ ...quiet, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                     {one.via.map((via) => VIA_WORDS[via]).join(" · ")}
-                    {root ? ` — ${excerpt(root.body, 100)}` : ""}
+                    {root ? ` — ${excerpt(messageGist(root), 100)}` : ""}
                   </span>
                 </span>
                 <time dateTime={one.lastAt} title={momentWords(one.lastAt)} style={{ ...quiet, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
@@ -816,7 +828,7 @@ export function ConversationsPage({ context }: { readonly context: PageContext<A
                   <span style={{ fontWeight: one.unread > 0 ? 700 : 600, overflowWrap: "anywhere" }}>{recordName ?? one.title}</span>
                   <span style={{ ...quiet, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", ...(one.unread > 0 ? { color: "var(--graview-ink)" } : {}) }}>
                     {recordName ? `${one.title} · ` : ""}
-                    {who}: {excerpt(one.last.body, 120)}
+                    {who}: {excerpt(messageGist(one.last), 120)}
                   </span>
                 </span>
                 <span style={{ display: "grid", justifyItems: "end", gap: 2, alignSelf: "start", paddingTop: 2 }}>
