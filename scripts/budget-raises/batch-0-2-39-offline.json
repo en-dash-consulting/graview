@@ -1,0 +1,6 @@
+{
+  "budget": "the offline embed handed a compiled app, as one file",
+  "minified": 1000,
+  "gzipped": 300,
+  "note": "Raised with the 0.2.39 batch together (2026-12-10): a member whose role sees records through a linked person seeing them on the page (#877) and in history, past views, mine and follows and a previewed change (#879), focus reached with the keyboard kept clear of the level control and the bar (#880), and harness and script fixes (#874, #875, #876, #878). Measured against main: 766 / 193 B over, held to 900 / 300. Measured at 2,336,366 / 793,193 B against 2,335,600 / 793,000 B. Re-measured with the rooms fix (#882): 8 B more, held to 1,000."
+}

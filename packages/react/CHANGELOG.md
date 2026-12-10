@@ -1,5 +1,21 @@
 # @graview/react
 
+## 0.2.39
+
+### Patch Changes
+
+- 8fdfe22: Escape out of editing a message leaves the keyboard on the message, not on its Reply button. The message put the keyboard back on itself a frame after its edit field closed, and the rule that keeps the keyboard off `<body>` (`useTheKeyboardLandsSomewhere`), asked for a frame by an Enter a moment before, could come due in the same frame first, find the keyboard on nothing and land it on the message's first control. Now the message lands it in the same commit that closes the field, on its own element rather than the first element in the document with its id, and the rule asks after a frame rather than in it, so a surface that lands the keyboard itself in that frame goes first. Held by a unit test of react (`the-keyboard-always-lands-somewhere`, "lets a surface's own landing in the same frame go first") and by the rooms harness's `keyboardOnly`.
+  
+  Compatibility: ops and primitives, stored formats, the wire, the declaration and check finding codes, derived tool names and input schemas, and the JavaScript API — unchanged. Where nothing else moves the keyboard, the rule lands it where it did before, a task later.
+- Updated dependencies [5ce991a]
+- Updated dependencies [004dff0]
+- Updated dependencies [8869ed0]
+- Updated dependencies [6a062a3]
+  - @graview/core@0.2.39
+  - @graview/tools@0.2.39
+  - @graview/layout@0.2.39
+  - @graview/render@0.2.39
+
 ## 0.2.38
 
 ### Patch Changes

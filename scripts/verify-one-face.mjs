@@ -54,6 +54,7 @@ import { serving } from "./lib/serve.mjs";
 import { serveRich } from "./lib/one-face-rich-host.mjs";
 import { settled } from "./lib/settled.mjs";
 import { document as deepTime, seed as deepTimeSeed } from "./fixtures/one-face-rich/deep-time.mjs";
+import { takeKeyboardOff } from "./lib/leave.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const asked = process.argv.find((arg) => arg.startsWith("--engine="))?.slice("--engine=".length);
@@ -2693,7 +2694,7 @@ async function nearbyByHand(page, where) {
     const away = await cameraZoom(page);
     if (how === "control") await press(page, '[data-testid="altitude-stop-1"]');
     else {
-      await page.evaluate(() => (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : undefined));
+      await takeKeyboardOff(page);
       await page.keyboard.press("2");
     }
     await page.waitForTimeout(900);

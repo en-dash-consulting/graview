@@ -43,8 +43,10 @@ describe("a guest view registered with a title", () => {
     await act(async () => root.render(<PagesApp context={{ store: store(), views: registered() as never, principal: lin }} initialPath="/places/the-price-sheet" />));
     await act(async () => new Promise((done) => setTimeout(done, 20)));
     // The frame's host is fetched as the view is first drawn (FR-179).
-    await vi.waitFor(() => expect(host.querySelector('iframe[data-guest-view="prices"]')).not.toBeNull());
-    const frame = host.querySelector<HTMLIFrameElement>('iframe[data-guest-view="prices"]');
+    // The page's own frame, not the first in the document: the one face's city draws every view again, ahead of the page, once its part arrives.
+    const own = '[data-testid="place-lens"] iframe[data-guest-view="prices"]';
+    await vi.waitFor(() => expect(host.querySelector(own)).not.toBeNull());
+    const frame = host.querySelector<HTMLIFrameElement>(own);
     expect(frame!.getAttribute("title")).toBe("The price sheet");
     expect(host.querySelector("[data-graview-page-title]")?.textContent).toBe("The price sheet");
     await act(async () => root.unmount());

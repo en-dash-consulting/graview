@@ -38,7 +38,8 @@ async function scene(principal: Principal) {
   const root = createRoot(host);
   await act(async () => root.render(<Embed app={app} seed={seed as never} face="scene" principal={principal} fonts={false} label="The tasks" />));
   await act(async () => new Promise((done) => setTimeout(done, 30)));
-  const board = host.querySelector('[data-testid="columns-lens"]');
+  // The page's own board, not the first in the document: the one face's city draws every view again, ahead of the page, once its part arrives.
+  const board = host.querySelector('[data-testid="place-lens"] [data-testid="columns-lens"]');
   const columns = [...(board?.querySelectorAll("[data-graview-column]") ?? [])].map((column) => [column.getAttribute("data-graview-column"), column.querySelector('[data-testid="columns-count"]')?.textContent]);
   // A card that moves is one a pointer drags, the keyboard carries and its menu moves: no button under it (Roadmap f-board-move-without-buttons).
   const moves = board?.querySelectorAll('[data-graview-listed][draggable="true"]').length ?? 0;

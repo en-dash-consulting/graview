@@ -34,7 +34,7 @@ import type { Operation } from "./ops/types.js";
 import { keptOf, withoutKeptFields } from "./ops/kept-fields.js";
 import { namesUnseen, whole, withhold, type SeatLens } from "./ops/withheld.js";
 import { actingAs, grantsTo, isSystem, ownsId, seatedIn } from "./permissions/policy.js";
-import { admitsSeat, FIELD_SIGHT, heldAsOwner, meetsHeld, partialSight, recordsOf, type FieldsKept, type Records } from "./permissions/sight.js";
+import { admitsSeat, FIELD_SIGHT, heldAsOwner, meetsHeld, ownLinksJudgedThere, partialSight, recordsOf, type FieldsKept, type Records } from "./permissions/sight.js";
 import type { Policy, Principal, Sight } from "./permissions/types.js";
 import { labelOf } from "./schema/define-node.js";
 import type { AnySchema } from "./schema/schema.js";
@@ -62,7 +62,7 @@ export function partialKinds(policy: Policy | undefined): ReadonlySet<string> {
 }
 
 /** Whether one sight shows a principal one record — its kind, its roles, and with `own` or `via`, theirs — as `sees` judges it. */
-function showing(policy: Policy, principal: Principal, node: Node, graph: Joined, records?: Pick<Records, "creatorOf">): (sight: Sight) => boolean {
+function showing(policy: Policy, principal: Principal, node: Node, graph: Joined, records?: Pick<Records, "creatorOf">, linksJudged = false): (sight: Sight) => boolean {
   const acting = actingAs(principal);
   const me = acting.id;
   const mine = (other: { readonly id: string }) => ownsId(principal, other.id);
@@ -71,9 +71,11 @@ function showing(policy: Policy, principal: Principal, node: Node, graph: Joined
   return (sight) => {
     if (!sight.kinds.includes(node.kind) || !grantsTo(sight, acting) || !admitsSeat(sight, principal) || (bound && sight.owner !== "bound")) return false;
     // What the record holds (`where`, `unless`, `follows`, `mine`), as `sees` reads it.
-    if (!meetsHeld(policy, acting, sight, node, graph, records)) return false;
+    if (!meetsHeld(policy, acting, sight, node, graph, records, undefined, linksJudged)) return false;
     if (!sight.own && !sight.via) return true;
     if (me === undefined) return false;
+    // Its link to the seat's own record judged by the host that served it, as `sees` reads it (`ownLinksJudgedThere`).
+    if (linksJudged) return true;
     return sight.via
       ? graph.out(node.id, sight.via).some(mine) || graph.in(node.id, sight.via).some(mine)
       : mine(node) || graph.out(node.id).some(mine) || graph.in(node.id).some(mine) || (!bound && records?.creatorOf(node.id) === me);
@@ -86,9 +88,30 @@ function showing(policy: Policy, principal: Principal, node: Node, graph: Joined
  * field is shown when any sight that shows the principal the record shows
  * it, so one sight with neither `fields` nor `hide` shows them all.
  */
-export function fieldsKept(policy: Policy | undefined, principal: Principal, node: Node, graph: Joined, records?: Pick<Records, "creatorOf">): ((field: string) => boolean) | undefined {
+export function fieldsKept(policy: Policy | undefined, principal: Principal, node: Node, graph: Joined, records?: Pick<Records, "creatorOf">, linksJudged = false): ((field: string) => boolean) | undefined {
   if (!policy?.sees?.length || isSystem(principal) || !partialKinds(policy).has(node.kind)) return undefined;
   const shown = policy.sees.filter(showing(policy, principal, node, graph, records));
+  const keeps = keptBy(shown);
+  if (!linksJudged || keeps === undefined) return keeps;
+  /*
+   * Its links to the seat's own judged by the host that served it
+   * (`ownLinksJudgedThere`): an `own`, `via` or `mine` sight showed it
+   * there only if the record is the seat's. Where no other sight shows it,
+   * it is; where one does, it is only if the host served a field that sight
+   * keeps. Where the seat's own record leaves every such field unset,
+   * nothing here tells it from another's whose fields were withheld: it is
+   * judged kept, which shows nothing, and a write to such a field is
+   * refused here though the host would take it. Telling the two apart
+   * needs the host to say which records are the seat's own, which it does
+   * not serve (Graview HQ feature:f-via-sight-in-history-and-follows).
+   */
+  const linked = keptBy(policy.sees.filter(showing(policy, principal, node, graph, records, true)));
+  if (shown.length === 0) return linked;
+  return Object.keys(node).some((field) => !MARKS.has(field) && field !== "id" && field !== "kind" && keeps(field)) ? linked : keeps;
+}
+
+/** The fields the sights that show a record keep of it: undefined when one shows them all. */
+function keptBy(shown: readonly Sight[]): ((field: string) => boolean) | undefined {
   if (shown.some((sight) => !partial(sight))) return undefined;
   return (field) => !MARKS.has(field) && !shown.some((sight) => (sight.fields === undefined || sight.fields.includes(field)) && !sight.hide?.includes(field));
 }
@@ -106,7 +129,8 @@ export function keptFrom(store: Judged, principal: Principal): FieldsKept | unde
     const records = recordsOf(store.log);
     const maker = { creatorOf: (id: string) => records.creatorOf(id) ?? (id === node.id && !store.graph.getNode(id) ? actingAs(principal).id : undefined) };
     // The seat as it is bound now (`seatedIn`), asked of each record: a binding taken back keeps what it kept before.
-    return fieldsKept(store.policy, seatedIn(store.graph, principal), node, store.graph, maker);
+    const seated = seatedIn(store.graph, principal);
+    return fieldsKept(store.policy, seated, node, store.graph, maker, ownLinksJudgedThere(store, seated));
   };
 }
 

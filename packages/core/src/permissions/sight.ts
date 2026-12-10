@@ -2,7 +2,7 @@ import type { GraphEdge } from "../graph/types.js";
 import type { ArchivedOption } from "../graph/archived.js";
 import type { Epoch, LogReading } from "../ops/log.js";
 import type { Operation } from "../ops/types.js";
-import { actingAs, grantsTo, isLinkVisitor, isSystem, isVisitorSeat, ownsId, visitorAskerOf } from "./policy.js";
+import { actingAs, boundPersonOf, grantsTo, isLinkVisitor, isSystem, isVisitorSeat, ownsId, visitorAskerOf } from "./policy.js";
 import type { SeatLens } from "../ops/withheld.js";
 import type { Policy, Principal, Sight } from "./types.js";
 import type { AnySchema } from "../schema/schema.js";
@@ -368,6 +368,8 @@ export function sees(
   records?: Pick<Records, "creatorOf">,
   /** Whether a sight that shows only some fields may show the record (`fieldsJudged`); without it, only when field sight is loaded. */
   judged: boolean = FIELD_SIGHT.on === true,
+  /** Whether the record's links to the seat's own were judged by the host that served it and cannot be read here (`ownLinksJudgedThere`). */
+  linksJudged: boolean = false,
 ): boolean {
   if (!policy?.sees?.length) return true;
   // The system sees what it keeps; an agent sees what it AND its person may (FR-06, FR-17).
@@ -381,10 +383,12 @@ export function sees(
   const bound = heldAsOwner(policy, asked, node.kind);
   return sights.some((sight) => {
     if (!grantsTo(sight, principal) || !admitsSeat(sight, asked) || (bound && sight.owner !== "bound")) return false;
-    if (!meetsHeld(policy, principal, sight, node, graph, records, judged)) return false;
+    if (!meetsHeld(policy, principal, sight, node, graph, records, judged, linksJudged)) return false;
     if (!sight.own && !sight.via) return true;
     const me = principal.id;
     if (me === undefined) return false;
+    // Held where the host served this seat, and its link to the seat's own record left there: the host read it, and served the record.
+    if (linksJudged) return true;
     // `via` reads the one relation, at either end, and nothing else (Roadmap: visibility scoped by relation).
     const mine = (other: { readonly id: string }) => ownsId(principal, other.id);
     return sight.via
@@ -392,6 +396,53 @@ export function sees(
       : mine(node) || graph.out(node.id).some(mine) || graph.in(node.id).some(mine) || (!bound && records?.creatorOf(node.id) === me);
   });
 }
+
+/**
+ * WHETHER A STORE CANNOT READ A SEAT'S LINKS TO ITS OWN RECORD (Graview HQ
+ * feature:f-via-sight-without-people-sight). A store that holds only what
+ * its host served one seat (`openRemote`'s, `FIELD_SIGHT.served`) holds no
+ * record of the seat's own when the seat may not see the people kind: the
+ * host left that record out, and every link to it with it. An `own` or
+ * `via` sight there, or a `mine` that names the seat through a relation,
+ * has no link left to read, though the host read it and served the record
+ * for it. Such a store shows what it holds by those sights, as it shows a
+ * field the host judged: never a record it was not served. Only the seat
+ * it was served to, with the roles it was served as: another seat judged
+ * on the same store, or the same one with other roles (a preview as
+ * somebody else), reads the links as it always has. A store that holds
+ * the seat's own record reads its links as the host does, and any other
+ * store judges as it always has. A moment of such a store (`pastOf`) and a
+ * rehearsal of it (`previewAll`) are such stores too (Graview HQ
+ * feature:f-via-sight-in-history-and-follows); a moment shows what the
+ * page holds now as it stood then, so a record that became the seat's
+ * later reads as the seat's before it was, as nothing on the page can say
+ * when its link was made.
+ *
+ * Asked of the seat as it is bound there (`seatedIn`).
+ */
+export function ownLinksJudgedThere(store: Pick<Judged, "graph" | "log">, principal: Principal): boolean {
+  if (!FIELD_SIGHT.served.has(store) || isSystem(principal)) return false;
+  const me = actingAs(principal).id;
+  // The seat the store was opened for (`Store`'s own, as `offersTouches` reads it).
+  const seat = (store as { readonly by?: Principal }).by;
+  if (me === undefined || seat === undefined || isSystem(seat) || actingAs(seat).id !== me || !sameRoles(actingAs(seat).roles, actingAs(principal).roles)) return false;
+  const bound = boundPersonOf(principal);
+  // A person a rehearsal made itself (a profile's, made first as `apply` would) is none the host served: it has no link the host read.
+  const made = (store as { readonly rehearsing?: boolean }).rehearsing === true ? madeInRehearsal(store.log.all()) : undefined;
+  const held = (id: string) => store.graph.getNode(id) !== undefined && made?.has(id) !== true;
+  return !held(me) && (bound === undefined || !held(bound));
+}
+
+/** The records a rehearsal's own ops made (batch `preview`, `Store.previewAll`): a store mints that batch only while it rehearses, so no host keeps one. */
+const madeInRehearsal = (ops: readonly Operation[]): ReadonlySet<string> =>
+  new Set(ops.flatMap((op) => (op.batch === "preview" ? op.primitives.flatMap((one) => (one.op === "add-node" ? [one.node.id] : [])) : [])));
+
+/** Whether two seats hold the same roles, in any order. */
+const sameRoles = (one: readonly string[] | undefined, other: readonly string[] | undefined): boolean => {
+  const a = new Set(one ?? []);
+  const b = new Set(other ?? []);
+  return a.size === b.size && [...a].every((role) => b.has(role));
+};
 
 /**
  * THE RECORDS A RECORD NAMES BY ONE NAME: the records its relation of that
@@ -427,6 +478,7 @@ export function meetsHeld(
   graph: Joined,
   records?: Pick<Records, "creatorOf">,
   judged: boolean = FIELD_SIGHT.on === true,
+  linksJudged: boolean = false,
 ): boolean {
   if (sight.where && !sight.where.is.includes((node as Record<string, unknown>)[sight.where.field])) return false;
   if (sight.unless && sight.unless.is.includes((node as Record<string, unknown>)[sight.unless.field])) return false;
@@ -439,14 +491,18 @@ export function meetsHeld(
     try {
       for (const id of named.ids) {
         const other = graph.getNode(id);
-        if (!other || other.kind === node.kind || !sees(policy, principal, other, graph, records, judged)) return false;
+        if (!other || other.kind === node.kind || !sees(policy, principal, other, graph, records, judged, linksJudged)) return false;
       }
     } finally {
       FOLLOWING.delete(node.id);
     }
   }
   // Whose the record says it is (Graview HQ feature:f-conversations-in-the-graph): the seat's own account, or the person it is bound to.
-  if (sight.mine !== undefined && !namedBy(node, sight.mine, graph).ids.some((named) => mineBy(principal, named))) return false;
+  if (sight.mine !== undefined) {
+    const named = namedBy(node, sight.mine, graph);
+    // A relation to the seat's own record left out where the host served this seat (`ownLinksJudgedThere`): the host read it, as it reads `own` and `via`. Any relation, since such a store holds no record of the seat's to read one to. A field that names the seat is still read here.
+    if (!(linksJudged && named.relation) && !named.ids.some((id) => mineBy(principal, id))) return false;
+  }
   return true;
 }
 

@@ -54,6 +54,7 @@ import { FOUND_IN_EACH, HIDDEN, writeGraverseApps } from "./lib/graverse-fixture
 import { portFor } from "./lib/ports.mjs";
 import { scrub } from "./lib/serve-key.mjs";
 import { vacant } from "./lib/serve.mjs";
+import { takeKeyboardOff } from "./lib/leave.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const CLI = resolve(repoRoot, "packages/graview/dist/cli.js");
@@ -331,7 +332,7 @@ try {
         /* ---- the keyboard alone: an app, then a record */
         if (width === "desk") {
           const { page } = await openHub(context, `${where} keyboard`);
-          await page.evaluate(() => document.activeElement?.blur());
+          await takeKeyboardOff(page);
           const onRow = await tabTo(page, "app:@home/kitchen");
           await page.keyboard.press("Enter");
           await page.waitForSelector(".gv-detail:not([hidden]) h2");
@@ -344,7 +345,7 @@ try {
 
           await page.goto(entry, { waitUntil: "load" });
           await page.waitForFunction(() => document.querySelector(".gv")?.dataset.graverse === "ready", null, { timeout: 30_000 });
-          await page.evaluate(() => document.activeElement?.blur());
+          await takeKeyboardOff(page);
           await tabTo(page, "app:@club/roster");
           await page.keyboard.press("Enter");
           await page.waitForSelector("[data-key^='record:']", { timeout: 20_000 });
@@ -399,7 +400,7 @@ try {
             }));
           // From the find box ("/"), the switch is the next stop: a browser that tabs on from the last press never wanders the panel for it.
           const pressSwitch = async () => {
-            await page.evaluate(() => document.activeElement?.blur());
+            await takeKeyboardOff(page);
             await page.keyboard.press("/");
             const reached = await tabTo(page, "by-folder", 6);
             await page.keyboard.press("Enter");
@@ -478,7 +479,7 @@ try {
           const { page, requested } = await openHub(flat, `${where} no WebGL`);
           await page.waitForTimeout(500);
           const space = await drawn(page);
-          await page.evaluate(() => document.activeElement?.blur());
+          await takeKeyboardOff(page);
           const onRow = await tabTo(page, "app:@club/fixtures");
           await page.keyboard.press("Enter");
           await page.waitForSelector("[data-key^='record:']", { timeout: 20_000 });
@@ -555,7 +556,7 @@ try {
             });
           const indexed = (address) => page.locator(`.gv-listed [data-key="app:${address}"]`).count();
 
-          await page.evaluate(() => document.activeElement?.blur());
+          await takeKeyboardOff(page);
           await pressOn("manage-toggle");
           await page.waitForSelector("[data-testid='managed'] li", { timeout: 15_000 });
           const managedAtFirst = await page.$$eval("[data-testid='managed'] .gv-managed-app", (items) => items.map((one) => one.dataset.address));

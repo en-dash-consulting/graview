@@ -28,6 +28,7 @@ import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync, existsSy
 import { execFileSync } from "node:child_process";
 import { dirname, resolve } from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
+import ts from "typescript";
 import { faqs, inlineMd, metaOf, SITE, siteDesign } from "../apps/site/design.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -224,31 +225,64 @@ function skills() {
   });
 }
 
-/** The checker's source: `check.ts` and the families it asks, in `check/`, and the roles and facts it judges with a document's checked compile. */
-function checkerSource() {
+/** The checker's files: `check.ts` and the families it asks, in `check/`, and the roles and facts it judges with a document's checked compile. */
+function checkerFiles() {
   const dir = at("packages/core/src/cli/check");
   return [
-    readFileSync(at("packages/core/src/cli/check.ts"), "utf8"),
-    ...readdirSync(dir).map((name) => readFileSync(at("packages/core/src/cli/check", name), "utf8")),
-    readFileSync(at("packages/core/src/document/facts-and-roles.ts"), "utf8"),
-  ].join("\n");
+    at("packages/core/src/cli/check.ts"),
+    ...readdirSync(dir).map((name) => at("packages/core/src/cli/check", name)),
+    at("packages/core/src/document/facts-and-roles.ts"),
+  ];
 }
 
 /**
  * Every finding the checker can produce, with how loudly it says it. Read
  * out of the source, because a list of error codes maintained by hand is a
  * list of the error codes that existed once.
+ *
+ * Read as TypeScript, not as lines: a finding is an object with a `code`
+ * and a `severity`, written on one line or several, in either order.
+ * Matching `severity` on the line above `code` once listed every warning
+ * written on one line as an error
+ * (`tests/the-checks-page-says-each-finding-as-loudly-as-the-checker.test.ts`).
+ * A code chosen between two (`known ? "a" : "b"`) is both. A code said more
+ * than one way takes the first, in source order. A code written with no
+ * severity beside it (one a helper such as `no(…)` adds as an error) is
+ * still a code, and is listed as an error. A code forwarded from another
+ * module's finding (`code: finding.code`) is not a literal here, and is
+ * not listed.
  */
 function findings() {
-  const source = checkerSource();
   const out = new Map();
-  for (const m of source.matchAll(/severity:\s*"(error|warning|note)",\s*\n\s*code:\s*"([a-z0-9-]+)"/g)) {
-    if (!out.has(m[2])) out.set(m[2], { code: m[2], severity: m[1] });
-  }
-  /* Codes declared without a severity on the line above are still codes. */
-  for (const m of source.matchAll(/code:\s*"([a-z0-9-]+)"/g)) {
-    if (!out.has(m[1])) out.set(m[1], { code: m[1], severity: "error" });
-  }
+  const unsaid = new Set();
+  const strings = (expression) => {
+    if (ts.isStringLiteral(expression)) return [expression.text];
+    if (ts.isParenthesizedExpression(expression)) return strings(expression.expression);
+    if (ts.isConditionalExpression(expression)) return [...strings(expression.whenTrue), ...strings(expression.whenFalse)];
+    return [];
+  };
+  const literal = (object, key) => {
+    for (const property of object.properties) {
+      if (!ts.isPropertyAssignment(property)) continue;
+      const { name, initializer } = property;
+      if ((ts.isIdentifier(name) || ts.isStringLiteral(name)) && name.text === key) return strings(initializer);
+    }
+    return [];
+  };
+  const visit = (node) => {
+    if (ts.isObjectLiteralExpression(node)) {
+      const [severity] = literal(node, "severity");
+      for (const code of literal(node, "code")) {
+        if (!/^[a-z0-9-]+$/.test(code)) continue;
+        if (severity === "error" || severity === "warning" || severity === "note") {
+          if (!out.has(code)) out.set(code, { code, severity });
+        } else unsaid.add(code);
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  for (const file of checkerFiles()) visit(ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true));
+  for (const code of unsaid) if (!out.has(code)) out.set(code, { code, severity: "error" });
   return [...out.values()].sort((a, b) => a.code.localeCompare(b.code));
 }
 

@@ -96,7 +96,14 @@ export function useTheKeyboardLandsSomewhere(root: RefObject<HTMLElement | null>
     const doc = at.ownerDocument;
     const live = () => !gone && doc.defaultView !== null;
     const after = (ms: number, run: () => void) => void setTimeout(() => live() && run(), ms);
-    const nextFrame = (run: () => void) => void requestAnimationFrame(() => live() && run());
+    /*
+     * After the next frame, not in it: a surface that knows better lands the
+     * keyboard in a frame of its own, and one it asked for after this rule
+     * asked comes due in the same frame, after this one. Run in it, the rule
+     * found the keyboard on <body> a moment before the surface moved it, and
+     * put it on the first control instead (a message's Escape on Reply).
+     */
+    const nextFrame = (run: () => void) => void requestAnimationFrame(() => void setTimeout(() => live() && run(), 0));
     const land = (afterAnAct: boolean) => {
       queued = false;
       if (gone) return;

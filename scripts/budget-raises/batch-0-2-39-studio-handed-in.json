@@ -1,0 +1,6 @@
+{
+  "budget": "embed with the studio handed in",
+  "minified": 1300,
+  "gzipped": 500,
+  "note": "Raised with the 0.2.39 batch together (2026-12-10): a member whose role sees records through a linked person seeing them on the page (#877) and in history, past views, mine and follows and a previewed change (#879), and harness and script fixes (#874, #875, #876, #878). Measured against main: 811 / 302 B over, held to 900 / 400. Measured at 2,208,640 / 779,734 B against 2,207,829 / 779,432 B. Re-measured with the rooms fix (#882): 327 / 58 B more, held to 1,300 / 500."
+}

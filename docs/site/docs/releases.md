@@ -4,6 +4,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.2.39`](https://graview.dev/docs/releases.html#v0-2-39)
 - [`0.2.38`](https://graview.dev/docs/releases.html#v0-2-38)
 - [`0.2.37`](https://graview.dev/docs/releases.html#v0-2-37)
 - [`0.2.36`](https://graview.dev/docs/releases.html#v0-2-36)
@@ -115,9 +116,24 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
+## 0.2.39
+
+Published December 11, 2026 · the current version
+
+A member who sees records through a person they're linked to now sees them everywhere on the page, and the keyboard never lands under the bar.
+
+- **Records seen through a linked person show on the page**: a member whose role sees records through their own person record (an `own` or `via` sight), though their role may not see the people kind itself, now sees those records on the page, in history and the app as it stood, through `mine` and `follows` sights, and in a change they preview, where the page showed nothing. Nothing more is sent to them than before.
+- **The keyboard stays in sight**: a link or button reached with Tab is never left under the one face's Page/Nearby/Map control or its bar, at desk and phone widths, on derived pages and in a view's own drawing.
+- **Smaller things**: Escape out of editing a message leaves the keyboard on the message, not on its Reply button.
+- Security and reliability fixes.
+
+**Before you upgrade:** Breaks: nothing a host calls. A page opened with `openRemote` for a seat that cannot see its own person record now shows, live, in its past and through `mine` sights, the records its host served it by `own` and `via` sights, and previews a change to them; in its past, a record that became the seat's later reads as the seat's at every moment the page holds it. Nothing a host serves changes, and the page relies on `openRemote` being handed the seat's `principal`. While the one face is drawn it sets `scroll-padding-top` and `--graview-bar-room` on whatever scrolls the page, keeping a host's larger value and putting it back when the face goes. A refusal to post may name fewer rooms, an agent's post-message tool may offer fewer, and `@graview/core` adds `roomsOpenToPrincipal`. A hosted page carries 1.1 KB more up front. Ops, stored formats and the wire are unchanged.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.2.39) · [The full changelog for 0.2.39](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0239)
+
 ## 0.2.38
 
-Published December 10, 2026 · the current version
+Published December 10, 2026
 
 Pictures in comments and chat, a deck people present together, and a change to an app that keeps what its people said.
 

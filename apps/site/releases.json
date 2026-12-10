@@ -2,6 +2,14 @@
   "about": "The release records of graview.dev: one per version in packages/core/CHANGELOG.md, newest first, written with the Version packages pull request. A version npm never got says which version carried it (shippedIn) and is said inside that version's section. The date is the day npm published it (UTC). tests/the-releases-page-says-what-each-version-brought.test.ts fails while a version in the changelog has no record here.",
   "releases": [
     {
+      "version": "0.2.39",
+      "date": "2026-12-11",
+      "headline": "A member who sees records through a person they're linked to now sees them everywhere on the page, and the keyboard never lands under the bar.",
+      "summary": "- **Records seen through a linked person show on the page**: a member whose role sees records through their own person record (an `own` or `via` sight), though their role may not see the people kind itself, now sees those records on the page, in history and the app as it stood, through `mine` and `follows` sights, and in a change they preview, where the page showed nothing. Nothing more is sent to them than before.\n- **The keyboard stays in sight**: a link or button reached with Tab is never left under the one face's Page/Nearby/Map control or its bar, at desk and phone widths, on derived pages and in a view's own drawing.\n- **Smaller things**: Escape out of editing a message leaves the keyboard on the message, not on its Reply button.\n- Security and reliability fixes.",
+      "compatibility": "Breaks: nothing a host calls. A page opened with `openRemote` for a seat that cannot see its own person record now shows, live, in its past and through `mine` sights, the records its host served it by `own` and `via` sights, and previews a change to them; in its past, a record that became the seat's later reads as the seat's at every moment the page holds it. Nothing a host serves changes, and the page relies on `openRemote` being handed the seat's `principal`. While the one face is drawn it sets `scroll-padding-top` and `--graview-bar-room` on whatever scrolls the page, keeping a host's larger value and putting it back when the face goes. A refusal to post may name fewer rooms, an agent's post-message tool may offer fewer, and `@graview/core` adds `roomsOpenToPrincipal`. A hosted page carries 1.1 KB more up front. Ops, stored formats and the wire are unchanged.",
+      "published": true
+    },
+    {
       "version": "0.2.38",
       "date": "2026-12-10",
       "headline": "Pictures in comments and chat, a deck people present together, and a change to an app that keeps what its people said.",

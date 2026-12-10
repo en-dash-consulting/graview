@@ -1,5 +1,22 @@
 # @graview/core
 
+## 0.2.39
+
+### Patch Changes
+
+- 5ce991a: A member who sees records through a linked person, though their role may not see the people kind itself, now sees them in history too: the app as it stood (`pastOf`, `pastAt`) on a page `openRemote` opened shows what the present on that page shows. A sight that names the member through a relation (`mine`) now shows its records on such a page as the host serves them, as `own` and `via` already did, and so does a sight that follows one of them (`follows`). A change such a member may make to one of those records is now previewed on the page as the host would apply it. Nothing more is served. `openRemote`'s `principal` and the embed's README now say to open the store as the seat the host serves, which is what lets the page show these records.
+  
+  Compatibility: no surface changes shape. A page opened with `openRemote` for a seat that cannot see its own person record now shows, in its past and through `mine` sights, the records its host served it, where it showed none, and previews a change to them where it refused one; in its past, a record that became the seat's later reads as the seat's at every moment the page holds it. No other store, and nothing a host serves, changes.
+- 004dff0: A member whose role sees records through a linked person now sees them on the page, though their role may not see the people kind itself. Such a sight (`via` or `own`) is judged by the link between a record and the member's own person record. The host served the member the records it shows them and, rightly, no person record, so the page had no link left to read and showed none of them. A page's store made from what its host served one seat (`openRemote`'s) now shows what it was served by those sights when it holds no record of that seat's own, as it already shows a field the host judged. Nothing more is served: the host's judgment is unchanged, another seat judged on the same page reads the links as before, and a store that holds the seat's own record, or every record, judges as it did.
+  
+  Compatibility: no surface changes shape. A page opened with `openRemote` for a seat that cannot see its own person record now shows the records its host served it by `own` and `via` sights, where it showed none; no other store, and nothing a host serves, changes.
+- 8869ed0: A hosted page carries 1.1 KB more up front, and 1.0 KB more when it is handed a compiled app, for what this release adds together: a member whose role sees records through a linked person now sees them on the page, in history and past views, and in a change they preview. The store every hosted page carries reads it.
+  
+  Compatibility: no surface changes; a host's first load is larger by the bytes above.
+- 6a062a3: Security and reliability fixes.
+  
+  Compatibility: a refusal's wording may name fewer rooms, an agent's post-message tool may offer fewer, and `@graview/core` adds one export; nothing else changes for a host.
+
 ## 0.2.38
 
 ### Patch Changes

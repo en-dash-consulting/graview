@@ -114,7 +114,7 @@ describe("two people in a room", () => {
     const agent: Principal = { kind: "agent", id: "agent:helper", name: "Helper", onBehalfOf: sam };
     post(store, agent, { room: "household", body: "I booked the van for Saturday." });
     expect(messagesIn(store.graph as never, "household")[0]).toMatchObject({ author: "agent:helper", authorName: "Helper", authorKind: "agent" });
-    expect(() => post(store, { ...agent, onBehalfOf: gus }, { room: "keepers", body: "psst" })).toThrow(/Only a keeper may post in Keepers/);
+    expect(() => post(store, { ...agent, onBehalfOf: gus }, { room: "keepers", body: "psst" })).toThrow(/There is no room "keepers" here/);
   });
 });
 
@@ -125,7 +125,7 @@ describe("who reads a room", () => {
     expect(said(store, nora, "keepers")).toEqual(["Nora Quinn: The budget is tight this month."]);
     expect(said(store, sam, "keepers")).toEqual([]);
     expect(store.seenBy(sam).log.all().some((op) => JSON.stringify(op).includes("budget"))).toBe(false);
-    expect(() => post(store, sam, { room: "keepers", body: "can I see?" })).toThrow(/Only a keeper/);
+    expect(() => post(store, sam, { room: "keepers", body: "can I see?" })).toThrow(/There is no room "keepers" here/);
   });
 
   it("a room that reads only some roles keeps everything else as it was, in an app with no sight of its own", () => {
@@ -175,7 +175,7 @@ describe("rooms keep nothing else from a seat", () => {
 
   it("the host's seat acting for a person is held to that person's roles", () => {
     const store = open(household());
-    expect(() => post(store, { kind: "system", id: "host", onBehalfOf: gus }, { room: "keepers", body: "psst" })).toThrow(/Only a keeper/);
+    expect(() => post(store, { kind: "system", id: "host", onBehalfOf: gus }, { room: "keepers", body: "psst" })).toThrow(/There is no room "keepers" here/);
     post(store, { kind: "system", id: "host" }, { room: "keepers", body: "From the host." });
   });
 

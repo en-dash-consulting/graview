@@ -1,5 +1,26 @@
 # @graview/pages
 
+## 0.2.39
+
+### Patch Changes
+
+- 8fdfe22: Escape out of editing a message leaves the keyboard on the message, not on its Reply button. The message put the keyboard back on itself a frame after its edit field closed, and the rule that keeps the keyboard off `<body>` (`useTheKeyboardLandsSomewhere`), asked for a frame by an Enter a moment before, could come due in the same frame first, find the keyboard on nothing and land it on the message's first control. Now the message lands it in the same commit that closes the field, on its own element rather than the first element in the document with its id, and the rule asks after a frame rather than in it, so a surface that lands the keyboard itself in that frame goes first. Held by a unit test of react (`the-keyboard-always-lands-somewhere`, "lets a surface's own landing in the same frame go first") and by the rooms harness's `keyboardOnly`.
+  
+  Compatibility: ops and primitives, stored formats, the wire, the declaration and check finding codes, derived tool names and input schemas, and the JavaScript API — unchanged. Where nothing else moves the keyboard, the rule lands it where it did before, a task later.
+- e650f66: What the keyboard reaches is never left under the one face's level control or its bar. Tab to a link near the window's bottom edge scrolled it just into sight, and the Page · Nearby · Map control (with the timeline beside it) stood over it; going back up, the app's bar at the top did the same. Whatever scrolls the page — the window, the page held to a box, the panel at Nearby — now keeps the bar's height as its top scroll padding, and what the keyboard lands on is moved clear of the control wherever the control stands over it, measured where the control stands now, so it follows the control where a phone's safe area or a conversation's sheet lifts it, and reaches the links a worker view draws. What stands beside the control does not move, and where the control is not drawn nothing is added. A room's held message keeps 16 pixels of air below the bar, as before, and a list's group heading jumped to from its index keeps its own room only where the bar's padding does not already keep it, so it lands just below the bar rather than a bar's height further down.
+  
+  Compatibility: additive. While the one face is drawn it sets `scroll-padding-top` on the document (or on the page's own element, held to a box or at Nearby), keeping a host's own value where it is larger, and puts it back when the face goes; an element a host scrolls into view on that page lands below the bar. It also sets `--graview-bar-room` (the bar's room in pixels) on the same element, which a group heading's `scroll-margin-top` subtracts from its own 4rem.
+- Updated dependencies [5ce991a]
+- Updated dependencies [004dff0]
+- Updated dependencies [8fdfe22]
+- Updated dependencies [8869ed0]
+- Updated dependencies [6a062a3]
+  - @graview/core@0.2.39
+  - @graview/react@0.2.39
+  - @graview/tools@0.2.39
+  - @graview/layout@0.2.39
+  - @graview/primitives@0.2.39
+
 ## 0.2.38
 
 ### Patch Changes

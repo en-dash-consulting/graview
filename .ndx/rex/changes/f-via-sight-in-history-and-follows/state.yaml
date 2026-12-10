@@ -1,0 +1,7 @@
+schema: "rex/v2"
+items:
+  "9dfc8c81-4e42-4657-94d4-81674f8da749":
+    status: "completed"
+    startedAt: "2026-12-10T19:40:00.000Z"
+    completedAt: "2026-12-10T20:40:00.000Z"
+    lastModified: "2026-12-10T20:40:00.000Z"

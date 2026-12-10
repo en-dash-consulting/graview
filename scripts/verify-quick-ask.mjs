@@ -27,6 +27,7 @@ import { serving } from "./lib/serve.mjs";
 import { at, portFor } from "./lib/ports.mjs";
 import { deadline } from "./lib/deadline.mjs";
 import { openActivity } from "./lib/bar.mjs";
+import { settled } from "./lib/settled.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const asked = process.argv.find((arg) => arg.startsWith("--engine="))?.slice("--engine=".length);
@@ -309,9 +310,19 @@ async function drive(engine, checks, errors) {
     const one = await context.newPage();
     one.on("pageerror", (error) => errors.push(error.message));
     await one.goto(`${at("todo")}${path}?${DAY}&ai=off`, { waitUntil: "load", timeout: 90_000 });
-    await one.waitForTimeout(1500);
+    /*
+     * The app drawn and still, then ⌘K, then until the keyboard is in Find:
+     * not 1.5 s and half a second. Firefox on a loaded runner took the key
+     * before the scene had put its keys on the page, and Find was never
+     * asked (2026-12-09). A ⌘K that never reaches Find still fails by name.
+     */
+    await one.waitForFunction(() => "__todoReady" in window, undefined, { timeout: 120_000 });
+    await settled(one, { most: 5_000 });
     await one.keyboard.press("ControlOrMeta+K");
-    await one.waitForTimeout(500);
+    await one
+      .waitForFunction(() => ["find-box", "nav-find"].includes(document.activeElement?.getAttribute("data-testid") ?? ""), undefined, { timeout: 5_000 })
+      .catch(() => undefined);
+    await settled(one, { most: 1_000 });
     off[face] = await one.evaluate((selector) => ({
       marker: document.querySelector("[data-graview-quick-ask]") !== null,
       card: document.querySelector('[data-testid="quick-ask"]') !== null,
