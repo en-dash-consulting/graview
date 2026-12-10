@@ -958,13 +958,15 @@ function preamble(site) {
 
 /**
  * THE SITE'S DESIGN, for `renderPlace`. `template(path)` reads a hand
- * designed page (`apps/site/pages/…`), `served(path)` what the site served
- * at an address before this run (the sitemap keeps a page's day when its
- * words have not moved), `today` the day it is, and `data` the declaration
- * and the records as JSON, which the page about this site carries so that
- * it opens live; `declaration` is that declaration, parsed.
+ * designed page (`apps/site/pages/…`), `dated` the sitemap graview.dev
+ * served before this run, which only the Pages deploy gives (the sitemap
+ * keeps a page's day when its words have not moved; without it, it lists
+ * the addresses alone), `today` the day it is, and `data` what the page
+ * about this site carries so that it opens live: the declaration, and the
+ * script beside it that holds the records; `declaration` is that
+ * declaration, parsed.
  */
-export function siteDesign({ template, served, today, declaration, data }) {
+export function siteDesign({ template, dated, today, declaration, data }) {
   const pageByPath = (site, path) => pagesOf(site).find((page) => page.fields.path === path);
   const css = () => template("docs/site/site.css").trimEnd();
 
@@ -1079,14 +1081,19 @@ export function siteDesign({ template, served, today, declaration, data }) {
       ].join("\n"),
 
     /**
-     * THE SITEMAP, with the day each page last changed. Not the build's
-     * date — every page would claim to change every build — and not git's,
-     * which cannot be known until the very commit that would carry it. Each
-     * entry keeps a short hash of the page's <main>: a page whose words are
-     * the same keeps its date, and a page whose words moved takes today's.
+     * THE SITEMAP, with the day each page last changed, dated by the Pages
+     * deploy rather than by a branch. Not the build's date — every page
+     * would claim to change every build — and not git's, which cannot be
+     * known until the very commit that would carry it. Each entry keeps a
+     * short hash of the page's <main>: a page whose words are the same keeps
+     * the day the sitemap graview.dev served had for it, and a page whose
+     * words moved takes today's. A branch writes the addresses alone
+     * (`dated` undefined): a day and a hash per page in the committed file
+     * made any two branches that changed one page — the skills index, say —
+     * conflict on its line, and a pull request that conflicts gets no checks.
      */
     sitemap: (page, site) => {
-      const previous = served(page.fields.path);
+      const previous = dated ?? "";
       const before = new Map([...previous.matchAll(/<url><loc>([^<]+)<\/loc><lastmod>([^<]+)<\/lastmod><!-- ([0-9a-f]+) --><\/url>/g)].map(([, loc, day, hash]) => [loc, { day, hash }]));
       const listed = [
         pageByPath(site, "index.html"),
@@ -1096,6 +1103,7 @@ export function siteDesign({ template, served, today, declaration, data }) {
       ];
       const urls = listed.map((p) => {
         const loc = p.fields.path === "index.html" ? `${SITE}/` : `${SITE}/${p.fields.path}`;
+        if (dated === undefined) return `  <url><loc>${loc}</loc></url>`;
         const hash = hashOf(write(p, site));
         const day = before.get(loc)?.hash === hash ? before.get(loc).day : today;
         return `  <url><loc>${loc}</loc><lastmod>${day}</lastmod><!-- ${hash} --></url>`;

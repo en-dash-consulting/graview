@@ -22,6 +22,7 @@
  *
  *   node scripts/site-docs.mjs            # write docs/site/**
  *   node scripts/site-docs.mjs --check    # fail if any of it is stale
+ *   node scripts/site-docs.mjs --dated <sitemap served before>   # the Pages deploy: the sitemap with each page's day
  */
 import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync, existsSync } from "node:fs";
 import { execFileSync } from "node:child_process";
@@ -511,7 +512,7 @@ export function recordsScript({ nodes, edges }) {
  * anonymous reader, which is who reads graview.dev. A docs page's Markdown
  * twin is the same record in the twin's design.
  */
-export async function renderSite() {
+export async function renderSite({ dated } = {}) {
   const { compileDocument } = await import(pathToFileURL(at("packages/core/dist/check.js")).href);
   const { Store } = await import(pathToFileURL(at("packages/core/dist/index.js")).href);
   const { renderPlace } = await import(pathToFileURL(at("packages/pages/dist/static.js")).href);
@@ -526,7 +527,7 @@ export async function renderSite() {
   const json = (id, value) => `<script type="application/json" id="${id}">${JSON.stringify(value).replace(/</g, "\\u003c")}</script>\n`;
   const design = siteDesign({
     template: (path) => readFileSync(at(path), "utf8"),
-    served: (path) => (existsSync(resolve(OUT, path)) ? readFileSync(resolve(OUT, path), "utf8") : ""),
+    dated,
     today: new Date().toISOString().slice(0, 10),
     declaration,
     /* The records are not on the page but beside it (RECORDS_SCRIPT), so the page stays the same when a record changes. */
@@ -552,7 +553,12 @@ export async function renderSite() {
 const main = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (main) {
   const checking = process.argv.includes("--check");
-  const { files, snapshot } = await renderSite();
+  /* `--dated <file>`: the sitemap graview.dev served before, which only the Pages deploy passes, so the sitemap it uploads carries each page's day. A file that is missing (the first deploy, or graview.dev unreachable) dates every page today. */
+  const datedAt = process.argv.indexOf("--dated");
+  const datedFile = datedAt >= 0 ? process.argv[datedAt + 1] : undefined;
+  if (datedAt >= 0 && !datedFile) throw new Error("--dated takes the path of the sitemap graview.dev served before.");
+  const dated = datedFile === undefined ? undefined : existsSync(datedFile) ? readFileSync(datedFile, "utf8") : "";
+  const { files, snapshot } = await renderSite({ dated });
   let stale = 0;
   for (const [name, text] of files) {
     const path = resolve(OUT, name);

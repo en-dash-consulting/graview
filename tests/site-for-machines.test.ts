@@ -206,12 +206,30 @@ describe("what the crawlers are told", () => {
     expect(robots).toContain(`${SITE}/llms.txt`);
   });
 
-  it("lists every page in the sitemap, at its own address, with the day it last changed — and nothing else", () => {
+  it("lists every page in the sitemap, at its own address — and nothing else", () => {
     const sitemap = read("sitemap.xml");
-    const listed = [...sitemap.matchAll(/<url><loc>([^<]+)<\/loc><lastmod>(\d{4}-\d{2}-\d{2})<\/lastmod>/g)].map(([, loc]) => loc!);
+    const listed = [...sitemap.matchAll(/<url><loc>([^<]+)<\/loc><\/url>/g)].map(([, loc]) => loc!);
     expect(listed.length).toBe(sitemap.match(/<url>/g)?.length);
     expect([...listed].sort()).toEqual(pages.map(urlOf).sort());
   });
+
+  it("dates every page in the sitemap the deploy uploads, keeping the day graview.dev had for a page whose words did not move", async () => {
+    /* The committed sitemap carries no days: a day and a hash a page made two branches that changed one page conflict.
+       The Pages deploy dates it against the sitemap graview.dev serves (`site-docs.mjs --dated`). */
+    const { renderSite } = (await import(pathToFileURL(resolve(repoRoot, "scripts/site-docs.mjs")).href)) as {
+      renderSite: (options?: { dated?: string }) => Promise<{ files: Map<string, string> }>;
+    };
+    const today = new Date().toISOString().slice(0, 10);
+    const first = (await renderSite({ dated: "" })).files.get("sitemap.xml")!;
+    const days = [...first.matchAll(/<url><loc>([^<]+)<\/loc><lastmod>(\d{4}-\d{2}-\d{2})<\/lastmod><!-- [0-9a-f]+ --><\/url>/g)];
+    expect(days.length).toBe(pages.length);
+    expect(days.every(([, , day]) => day === today)).toBe(true);
+    // Served before with older days: an unchanged page keeps its day, and one whose hash moved takes today's.
+    const before = first.replaceAll(`<lastmod>${today}</lastmod>`, "<lastmod>2026-01-02</lastmod>").replace(/(<loc>https:\/\/graview\.dev\/docs\/cli\.html<\/loc><lastmod>2026-01-02<\/lastmod><!-- )[0-9a-f]+/, "$1000000000000");
+    const again = (await renderSite({ dated: before })).files.get("sitemap.xml")!;
+    expect(again).toContain(`<loc>${SITE}/docs/cli.html</loc><lastmod>${today}</lastmod>`);
+    expect(again).toContain(`<loc>${SITE}/docs/agents.html</loc><lastmod>2026-01-02</lastmod>`);
+  }, 60_000);
 });
 
 describe("what the pages link to", () => {
