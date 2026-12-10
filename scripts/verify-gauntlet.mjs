@@ -32,6 +32,7 @@ import { serving } from "./lib/serve.mjs";
 import { at, portFor } from "./lib/ports.mjs";
 import { openActivity } from "./lib/bar.mjs";
 import { settled } from "./lib/settled.mjs";
+import { takeKeyboardOff } from "./lib/leave.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const ENGINE = engineName();
@@ -522,7 +523,7 @@ async function sceneWalk(browser, { width, scheme, seat, who }) {
 
   await reach(page, where, "the keyboard walked from the page and Escape pressed", async () => {
     await go(page, focusHash(RECORDS.longTalk), 1500);
-    await page.evaluate(() => document.activeElement?.blur?.());
+    await takeKeyboardOff(page);
     for (let i = 0; i < 12; i++) await page.keyboard.press("Tab");
     await page.keyboard.press("Escape");
     await settled(page, { most: 400 });
