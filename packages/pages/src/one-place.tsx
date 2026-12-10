@@ -1588,7 +1588,7 @@ function FootRoom({ fab, sheet, inBox }: { readonly fab: RefObject<HTMLDivElemen
       const holder = fab.current;
       const spacer = room.current;
       if (!plane || !holder || !spacer) return;
-      const parts = [holder.querySelector("[data-graview-one-face-dock]"), holder.querySelector("[data-graview-past-slot] > *")].flatMap((el) => {
+      const parts = [holder.querySelector("[data-graview-one-face-dock]"), ...holder.querySelectorAll("[data-graview-past-slot] > *")].flatMap((el) => {
         const r = el?.getBoundingClientRect();
         return r && r.width > 0 && r.height > 0 ? [r] : [];
       });

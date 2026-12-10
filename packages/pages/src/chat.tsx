@@ -751,7 +751,8 @@ const THREAD_BOX: CSSProperties = {
   gap: 6,
   boxSizing: "border-box",
   width: "100%",
-  scrollMarginTop: "calc(var(--graview-one-face-bar, 0px) + 16px)",
+  // The one face's bar is kept clear by the page's own scroll padding (`focus-clear.ts`): only the air is the message's.
+  scrollMarginTop: 16,
 };
 
 function Thread({ context, room, record, name, readOnly }: { readonly context: PageContext<AnySchema>; readonly room: ResolvedRoom; readonly record: string; readonly name: string; readonly readOnly?: boolean }) {

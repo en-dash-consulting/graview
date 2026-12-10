@@ -19,7 +19,7 @@
  *     phone's safe area or a sheet below lifts it), the page keeps clear of
  *     where it now is;
  *   · where the control is not drawn (the routed face alone), nothing is
- *     added: the page's scroll keeps no room at its foot.
+ *     added: the page's scroll keeps no room at its top or foot.
  *
  *   node scripts/verify-focus-clear.mjs [--engine=chromium|webkit|firefox] [--quick]
  *
@@ -258,13 +258,13 @@ try {
           seen.lastLink.push({ where: { ...where, level: "page" }, ...last });
           if (pageName === "derived") {
             // Lifted, as a phone's safe area or a sheet below lifts it: the room follows.
-            await page.evaluate(() => document.documentElement.style.setProperty("--graview-talk-sheet", "48px"));
+            await page.evaluate(() => (document.documentElement.style.setProperty("--graview-talk-sheet", "48px"), document.documentElement.setAttribute("data-graview-talk-sheet", ""), dispatchEvent(new Event("resize"))));
             await settle(page);
             await page.evaluate(() => window.scrollTo(0, 0));
             const lifted = await walk(page);
             const liftedLast = await lastLinkClear(page);
             seen.followsTheControl.push({ where, stops: lifted.stops, under: lifted.under, last: liftedLast, ok: lifted.stops >= 30 && lifted.under.length === 0 && liftedLast.ok });
-            await page.evaluate(() => document.documentElement.style.removeProperty("--graview-talk-sheet"));
+            await page.evaluate(() => (document.documentElement.style.removeProperty("--graview-talk-sheet"), document.documentElement.removeAttribute("data-graview-talk-sheet"), dispatchEvent(new Event("resize"))));
             await page.evaluate(() => window.scrollTo(0, 0));
             await toNearby(page);
             const sheet = "[data-graview-one-place]";
@@ -286,8 +286,9 @@ try {
       // The routed face alone draws no control: the page's scroll keeps no room at its foot for one.
       const { page, context } = await open(browser, size, "/features?routed");
       try {
-        const read = await page.evaluate(() => ({ control: Boolean(document.querySelector('[data-testid="altitude"]')), padding: getComputedStyle(document.documentElement).scrollPaddingBottom, body: getComputedStyle(document.body).scrollPaddingBottom }));
-        seen.nothingWhereNoControl.push({ where: { engine, size: `${sizeName} ${size.width}×${size.height}` }, ...read, ok: !read.control && (read.padding === "auto" || read.padding === "0px") && (read.body === "auto" || read.body === "0px") });
+        const read = await page.evaluate(() => ({ control: Boolean(document.querySelector('[data-testid="altitude"]')), padding: getComputedStyle(document.documentElement).scrollPaddingBottom, top: getComputedStyle(document.documentElement).scrollPaddingTop, body: getComputedStyle(document.body).scrollPaddingBottom }));
+        const none = (value) => value === "auto" || value === "0px";
+        seen.nothingWhereNoControl.push({ where: { engine, size: `${sizeName} ${size.width}×${size.height}` }, ...read, ok: !read.control && none(read.padding) && none(read.top) && none(read.body) });
       } finally {
         await context.close();
       }
