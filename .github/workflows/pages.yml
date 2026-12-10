@@ -14,6 +14,7 @@
 # --release`, then the docs generator again for the sitemap and the llms
 # files that read the landing page. So this runs on every push to main, not
 # only on one that touched docs/site, and graview.dev says the count main has.
+# The same holds for the sitemap's days (`site-docs.mjs --dated`, below).
 #
 # One-time setup in the repository: Settings → Pages → Source: "GitHub
 # Actions", and the custom domain graview.dev with a CNAME at the registrar
@@ -55,8 +56,14 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # The docs generator reads the built packages (what `graview create` writes).
       - run: pnpm build
-      - name: The test count, and what reads it
-        run: node scripts/site-numbers.mjs --release && node scripts/site-docs.mjs
+      # The sitemap's days are this job's to write too: a branch commits the
+      # addresses alone, since a day and a hash per page made two branches that
+      # changed one page conflict. Each page keeps the day the sitemap
+      # graview.dev serves now has for it unless its words moved.
+      - name: The test count, what reads it, and the sitemap dated against the one graview.dev serves
+        run: |
+          curl -fsSL https://graview.dev/sitemap.xml -o "$RUNNER_TEMP/sitemap-before.xml" || echo "graview.dev served no sitemap; every page is dated today"
+          node scripts/site-numbers.mjs --release && node scripts/site-docs.mjs --dated "$RUNNER_TEMP/sitemap-before.xml"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

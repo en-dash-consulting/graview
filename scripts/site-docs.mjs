@@ -22,6 +22,7 @@
  *
  *   node scripts/site-docs.mjs            # write docs/site/**
  *   node scripts/site-docs.mjs --check    # fail if any of it is stale
+ *   node scripts/site-docs.mjs --dated <sitemap served before>   # the Pages deploy: the sitemap with each page's day
  */
 import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync, existsSync } from "node:fs";
 import { execFileSync } from "node:child_process";
@@ -482,13 +483,36 @@ export async function siteRecords() {
 /* ── rendering them ───────────────────────────────────────────────────── */
 
 /**
+ * THE RECORDS, BESIDE THE PAGE THAT OPENS THEM. They were one line of JSON
+ * inside `docs/site.html`, so every branch that changed a skill or any other
+ * record rewrote that one line, any two such branches conflicted, and a pull
+ * request that conflicts gets no checks. Here they are a script of their
+ * own, a record a line, which fills the page's empty `site-records` element
+ * as it loads (a script, not a fetch, so the page opens from `file://` too):
+ * two branches that change different records change different lines, and
+ * git merges them.
+ */
+export const RECORDS_SCRIPT = "docs/site-records.js";
+
+export function recordsScript({ nodes, edges }) {
+  const lines = (list) => list.map((item) => JSON.stringify(item)).join(",\n");
+  return (
+    "/* graview.dev's records, written by scripts/site-docs.mjs, a record a line; docs/site.html mounts them. Never edited by hand. */\n" +
+    'document.getElementById("site-records").textContent = JSON.stringify({\n' +
+    `"nodes": [\n${lines(nodes)}\n],\n` +
+    `"edges": [\n${lines(edges)}\n]\n` +
+    "});\n"
+  );
+}
+
+/**
  * EVERY ADDRESS, RENDERED FROM ITS RECORD. The declaration compiles with
  * the checker's own compiler, the records load into a store, and each page
  * record goes through `renderPlace` with the site's design — as an
  * anonymous reader, which is who reads graview.dev. A docs page's Markdown
  * twin is the same record in the twin's design.
  */
-export async function renderSite() {
+export async function renderSite({ dated } = {}) {
   const { compileDocument } = await import(pathToFileURL(at("packages/core/dist/check.js")).href);
   const { Store } = await import(pathToFileURL(at("packages/core/dist/index.js")).href);
   const { renderPlace } = await import(pathToFileURL(at("packages/pages/dist/static.js")).href);
@@ -503,12 +527,13 @@ export async function renderSite() {
   const json = (id, value) => `<script type="application/json" id="${id}">${JSON.stringify(value).replace(/</g, "\\u003c")}</script>\n`;
   const design = siteDesign({
     template: (path) => readFileSync(at(path), "utf8"),
-    served: (path) => (existsSync(resolve(OUT, path)) ? readFileSync(resolve(OUT, path), "utf8") : ""),
+    dated,
     today: new Date().toISOString().slice(0, 10),
     declaration,
-    data: () => json("site-app", declaration) + json("site-records", snapshot),
+    /* The records are not on the page but beside it (RECORDS_SCRIPT), so the page stays the same when a record changes. */
+    data: () => json("site-app", declaration) + `<script type="application/json" id="site-records"></script>\n<script src="${RECORDS_SCRIPT.slice("docs/".length)}"></script>\n`,
   });
-  const files = new Map();
+  const files = new Map([[RECORDS_SCRIPT, recordsScript(snapshot)]]);
   const served = new Map();
   for (const page of snapshot.nodes.filter((n) => n.kind === "page")) {
     const rendered = renderPlace(store, app, page.id, { design: design.page });
@@ -528,7 +553,12 @@ export async function renderSite() {
 const main = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (main) {
   const checking = process.argv.includes("--check");
-  const { files, snapshot } = await renderSite();
+  /* `--dated <file>`: the sitemap graview.dev served before, which only the Pages deploy passes, so the sitemap it uploads carries each page's day. A file that is missing (the first deploy, or graview.dev unreachable) dates every page today. */
+  const datedAt = process.argv.indexOf("--dated");
+  const datedFile = datedAt >= 0 ? process.argv[datedAt + 1] : undefined;
+  if (datedAt >= 0 && !datedFile) throw new Error("--dated takes the path of the sitemap graview.dev served before.");
+  const dated = datedFile === undefined ? undefined : existsSync(datedFile) ? readFileSync(datedFile, "utf8") : "";
+  const { files, snapshot } = await renderSite({ dated });
   let stale = 0;
   for (const [name, text] of files) {
     const path = resolve(OUT, name);
