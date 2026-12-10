@@ -285,9 +285,13 @@ export function deckLead(who: Iterable<Presence>, view: string): Presence | unde
   return lead;
 }
 
+/** How far ahead of a host's clock a claim to lead a deck may be dated: a page's clock a little fast, never a claim made to hold the lead. */
+export const LEAD_AHEAD_MS = 30_000;
+
 /**
  * WHETHER A SEAT MAY LEAD A DECK: it has edit access — the store takes
- * changes, and the seat may take at least one of the app's acts. A host
+ * changes, and the seat may take at least one of the app's acts (any act:
+ * a seat that may only answer an RSVP may lead too). A host
  * reads it before it keeps a claim to lead (`deckOf`), as a page does
  * before it offers the lead.
  */
@@ -299,9 +303,11 @@ export function mayLeadDeck<P>(store: { readonly readOnly: boolean; permittedMut
  * A DECK AS A CLIENT SAID IT, kept only when it is one: a view's name, a
  * slide and a build step, a slide's name and three times, each in bounds.
  * `mayLead` false drops a claim to lead: only a seat with edit access may
- * take the lead. What a host runs on everything a client says of a deck.
+ * take the lead. A claim dated more than `LEAD_AHEAD_MS` past `now` is
+ * dropped too, so no clock holds the lead by being set ahead. What a host
+ * runs on everything a client says of a deck.
  */
-export function deckOf(said: unknown, mayLead: boolean): PresenceDeck | undefined {
+export function deckOf(said: unknown, mayLead: boolean, now: number = Date.now()): PresenceDeck | undefined {
   if (typeof said !== "object" || said === null) return undefined;
   const { view, slide, build, key, leads, moved, started } = said as Record<string, unknown>;
   const count = (value: unknown): value is number => typeof value === "number" && Number.isSafeInteger(value) && value >= 0 && value < 10_000;
@@ -312,7 +318,7 @@ export function deckOf(said: unknown, mayLead: boolean): PresenceDeck | undefine
     slide,
     build,
     ...(typeof key === "string" && key.length <= 200 ? { key } : {}),
-    ...(mayLead && time(leads) ? { leads } : {}),
+    ...(mayLead && time(leads) && Date.parse(leads) <= now + LEAD_AHEAD_MS ? { leads } : {}),
     ...(time(moved) ? { moved } : {}),
     ...(time(started) ? { started } : {}),
   };

@@ -417,6 +417,11 @@ try {
       });
     const opened = await presenter();
     await shot(second, "presenter-view");
+    // A second window of Lin's is a figure of its own that leads nothing: Lin still leads, and Grace still follows her.
+    await second.waitForTimeout(1_000);
+    const linStill = await deck(lin);
+    const graceStill = await deck(grace);
+    const sessions = await Promise.all([lin, second].map((one) => one.evaluate(() => sessionStorage.getItem(window.name.startsWith("graview-presenter:") ? `graview:session:${window.name}` : "graview:session"))));
     // Lin steps in her deck: the presenter view moves with her.
     await press(lin, "ArrowRight");
     await press(lin, "ArrowRight");
@@ -439,7 +444,11 @@ try {
       lin: { heading: linMoved.heading },
       grace: { heading: graceMoved.heading, together: graceMoved.together },
       timer: { then: stepped.timer, later: later.timer },
+      stillLeads: { lin: linStill.together, grace: graceStill.together, sessions },
       ok:
+        linStill.together === "You lead" &&
+        graceStill.together === "Following Lin" &&
+        sessions[1] !== null && sessions[1] !== sessions[0] &&
         opened.heading === "Opening" &&
         opened.notes === "Welcome everyone, then the two points." &&
         opened.next === "Write the brief" &&

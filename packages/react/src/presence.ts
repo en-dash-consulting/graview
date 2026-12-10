@@ -32,10 +32,13 @@ export function tabSession(memory?: ReaderMemory): string {
     typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID().slice(0, 8) : Math.random().toString(36).slice(2, 10);
   try {
     const kept = memory ?? sessionStorage;
-    const held = kept.getItem(SESSION_KEY);
+    /* A deck's presenter view (Graview HQ feature:f-present-lead-and-follow) is opened with a copy of its opener's session storage: it keeps a session of its own, so it is never its opener's figure. */
+    const name = typeof window === "undefined" ? "" : (window.name ?? "");
+    const key = name.startsWith("graview-presenter:") ? `${SESSION_KEY}:${name}` : SESSION_KEY;
+    const held = kept.getItem(key);
     if (held) return held;
     const made = fresh();
-    kept.setItem(SESSION_KEY, made);
+    kept.setItem(key, made);
     return made;
   } catch {
     // A private window or a test: this visit still has a session, it is just not remembered.
@@ -190,11 +193,14 @@ export function usePresenceState<S extends AnySchema>(inputs: PresenceInputs<S>)
     caret.current = next;
     say(mine);
   }, [channel, mine]);
+  /* The same function for the tab's life, so a deck that says where it stands is not told to say nothing each time this tab moves elsewhere. */
+  const mineNow = useRef(mine);
+  mineNow.current = mine;
   const sayDeck = useCallback((next: PresenceDeck | null) => {
     if (JSON.stringify(next) === JSON.stringify(deck.current)) return;
     deck.current = next;
-    say(mine);
-  }, [channel, mine]);
+    say(mineNow.current);
+  }, [channel]);
 
   /* Say it: on change, and on the heartbeat while it stands. */
   useEffect(() => {

@@ -609,7 +609,7 @@ function nameAtTheScreen(author: Author, account: string | undefined): string | 
 export function presenceFrom(told: Presence, seat: Principal, now: Date = new Date(), participant?: string, mayLead = false): Presence {
   const { participant: claimed, kind: _kind, name: claimedName, onBehalfOf: _for, onBehalfOfName: _forName, until: _until, held: _held, at: _at, caret: claimedCaret, deck: claimedDeck, ...said } = told;
   const caret = caretOf(claimedCaret);
-  const deck = deckOf(claimedDeck, mayLead);
+  const deck = deckOf(claimedDeck, mayLead, now.getTime());
   // The session is what follows the seat's own `kind:id:` — an id may hold a colon (`shopper:bethan`).
   const own = `${seat.kind}:${seat.id ?? ""}:`;
   const after = claimed.startsWith(own) ? claimed.slice(own.length) : (claimed.split(":").at(-1) ?? "");

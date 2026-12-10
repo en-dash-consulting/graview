@@ -36,10 +36,13 @@ source: "Graview HQ feature:f-present-lead-and-follow"
   changes and the seat may take at least one act, `mayLeadDeck`) may press
   Take the lead; there is no separate "hand to" step. The one it was taken
   from follows the new lead, and followers follow whoever leads, not a person.
-  Stop leading leaves the deck with no lead.
+  Stop leading leaves the deck with no lead, and its followers stop following.
+  "Edit access" is any one act the seat may take. A claim to lead is the
+  page's clock, taken a millisecond after the lead it takes over where that
+  clock is behind; a host drops one dated more than 30 s ahead of its own.
 - **Following is chosen.** A deck where somebody leads says so and offers
   Follow. A follower's own step (a key, a button, a thumbnail) stops
-  following, as Escape and Leave do; Follow again jumps to the lead's slide.
+  following, as leaving the deck does; Follow again jumps to the lead's slide.
 - **Slides are found by name where roles differ.** A view names a slide with
   `data-slide="name"`; a follower's deck goes to its own slide of the lead's
   name, so differing counts do not matter. A follower whose deck has no
@@ -47,12 +50,14 @@ source: "Graview HQ feature:f-present-lead-and-follow"
   not shown to you". Only where the lead stands is ever sent, never what a
   slide shows: each deck is drawn from what its own seat may see. A served
   store says a slide named for a record the seat may not see as `key: ""`,
-  so its id does not reach that seat either. A deck that names no slides is
-  followed by slide number.
+  so its id does not reach that seat either. A view names a slide by a
+  record's id exactly or by fixed words, never by a record's own words. A
+  deck that names no slides is followed by slide number.
 - **A view names its build steps, notes and planned minutes in markup.**
   `data-build` marks a build step (unseen, its room kept, until stepped to;
   going back shows the slide before whole), `data-notes` the speaker notes
-  (never drawn in the deck), `data-minutes` a slide's planned minutes.
+  (never drawn in the view, though in every viewer's page), `data-minutes`
+  a slide's planned minutes.
 - **The presenter view is the same place in a second window,** opened from
   the deck's Presenter view button under a window name that names the deck
   and a pair. The pair speak over the browser's own `BroadcastChannel`, so a
@@ -61,12 +66,14 @@ source: "Graview HQ feature:f-present-lead-and-follow"
   opener leads). It shows the slide, the next slide drawn small and inert,
   the notes, a timer and the pace. The timer is shared: the lead's start
   time rides its presence, and every presenter view shows the lead's; the
-  lead may restart it.
+  lead may restart it. The presenter view keeps a tab session of its own,
+  so it is never its opener's figure, and says where its opener stands
+  without its claim to lead.
 - **Frame views** follow and lead by slide number; build steps, notes and the
   presenter view are for script views, whose slides the host can read.
 - **What a host carries between people** (Graview Cloud's half): the
   presence word's `deck` field, as it carries `caret`. On every word a
-  client says, run `deckOf(said, mayLeadDeck(store, seat))` (the served
+  client says, run `deckOf(said, mayLeadDeck(store, seat), now)` (the served
   store's `presenceFrom` takes `mayLead` as its fifth argument), and pass
   `deck` through `presenceSeenBy`/`whoFor`, which blank a slide name that is
   a record the reader may not see. A change to `deck` is a change of

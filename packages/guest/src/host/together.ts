@@ -50,6 +50,8 @@ export interface DeckTogether {
 }
 
 const now = () => new Date().toISOString();
+/** How long a lead may be missing from who is here before its followers stop following: past a reload or a reconnect. */
+const LEAD_GONE_MS = 5_000;
 
 /** Which leads later: a presence's claim against this tab's own, the participant key breaking a tie, as `deckLead` does. */
 function later(theirs: Presence, mine: string, me: string): boolean {
@@ -101,7 +103,9 @@ export function useDeckTogether({
   /* The lead among the others, and whether it is later than this tab's own claim. */
   const others = useMemo(() => (who && view ? deckLead(who.values(), view) : undefined), [who, view]);
   const taken = leads !== null && others !== undefined && me !== null && later(others, leads, me);
-  const leading = leads !== null && !taken;
+  /* A presenter view leads where its opener does: the opener is then among the others, and is this person. */
+  const mirrorLeads = mirror?.leads !== undefined;
+  const leading = mirror !== undefined ? mirrorLeads : leads !== null && !taken;
   const theLead = leading ? null : (others ?? null);
 
   /* The lead taken over: this tab follows whoever took it, as the room it was leading does. */
@@ -111,7 +115,7 @@ export function useDeckTogether({
     setFollowing(true);
   }, [taken]);
 
-  const started = theLead?.deck?.started ?? (leading ? ownStart : null) ?? ownStart;
+  const started = theLead?.deck?.started ?? ownStart;
   const said = useMemo<PresenceDeck | null>(() => {
     if (!view || !presenting) return null;
     return {
@@ -125,8 +129,18 @@ export function useDeckTogether({
     };
   }, [view, presenting, spot.slide, spot.build, spot.key, leading, leads, movedAt, ownStart]);
 
-  /* Said with this tab's presence as it moves; a presenter view says its opener's. */
-  const sayNow = mirror === undefined ? said : mirror;
+  /*
+   * Said with this tab's presence as it moves. A presenter view says where its
+   * opener stands, but never its claim to lead or its timer: two claims of one
+   * time would be told apart by their keys, and the opener could lose the lead
+   * to its own second window.
+   */
+  const sayNow = useMemo(() => {
+    if (mirror === undefined) return said;
+    if (mirror === null) return null;
+    const { leads: _leads, started: _started, ...where } = mirror;
+    return where;
+  }, [mirror, said]);
   useEffect(() => {
     if (!view || !sayDeck) return;
     sayDeck(sayNow);
@@ -144,13 +158,16 @@ export function useDeckTogether({
     latest.current(found, target.build);
   }, [presenting, target?.slide, target?.build, target?.key, found]);
 
+  /* Later than the lead it takes, whatever this page's clock says: a clock behind the others' still takes the lead. */
+  const othersSince = others?.deck?.leads;
   const takeLead = useCallback(() => {
     if (!mayLead) return;
-    const at = now();
+    const was = othersSince === undefined ? Number.NaN : Date.parse(othersSince);
+    const at = Number.isFinite(was) && was >= Date.now() ? new Date(was + 1).toISOString() : now();
     setLeads(at);
     setFollowing(false);
     setOwnStart((was) => was ?? at);
-  }, [mayLead]);
+  }, [mayLead, othersSince]);
   const stopLeading = useCallback(() => setLeads(null), []);
   const follow = useCallback((on: boolean) => setFollowing(on), []);
   const moved = useCallback(() => {
@@ -162,10 +179,20 @@ export function useDeckTogether({
   useEffect(() => {
     if (presenting) setOwnStart((was) => was ?? now());
   }, [presenting]);
-  /* Out of the deck, nobody is followed. */
+  /* Out of the deck, nobody is followed and nobody is led: Present again leads only once Lead is pressed again. */
   useEffect(() => {
-    if (!presenting) setFollowing(false);
+    if (presenting) return;
+    setFollowing(false);
+    setLeads(null);
   }, [presenting]);
+  /* A lead who stops leading or goes is followed no longer: whoever leads next is followed only by those who choose to. */
+  const leadGone = live && following && !leading && others === undefined;
+  useEffect(() => {
+    if (!leadGone) return;
+    /* Gone for a while, not between two words: a reload or a reconnect keeps its followers. */
+    const after = setTimeout(() => setFollowing(false), LEAD_GONE_MS);
+    return () => clearTimeout(after);
+  }, [leadGone]);
 
   const leadName = leading ? "You" : theLead ? presenceName(theLead) || "Somebody" : null;
   return useMemo(() => {

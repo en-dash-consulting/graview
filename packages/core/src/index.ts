@@ -562,7 +562,7 @@ export { isRoomAct } from "./rooms/kind.js";
 export { openSupport, supportRowLabel, whenSupportOpened } from "./rooms/support-open.js";
 export { keepRecentFriction } from "./friction-record.js";
 export type { SupportContext, SupportDeclaration, SupportDraft, SupportMessage, SupportReply, SupportTransport } from "./rooms/support.js";
-export { deckLead, deckOf, foldPresence, mayLeadDeck, nextExpiry, parseParticipant, participantKey, PRESENCE_TTL_MS, presenceName, presenceStands, REMOTE_PRESENCE_TTL_MS, samePresence, VISITOR_PRESENCE_TTL_MS } from "./presence.js";
+export { deckLead, deckOf, foldPresence, LEAD_AHEAD_MS, mayLeadDeck, nextExpiry, parseParticipant, participantKey, PRESENCE_TTL_MS, presenceName, presenceStands, REMOTE_PRESENCE_TTL_MS, samePresence, VISITOR_PRESENCE_TTL_MS } from "./presence.js";
 export type { Participant, Presence, PresenceCaret, PresenceChannel, PresenceDeck, PresenceRobot } from "./presence.js";
 export { FRESH_KEY, freshAddress } from "./fresh.js";
 export type { FreshStorage } from "./fresh.js";

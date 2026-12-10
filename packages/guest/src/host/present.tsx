@@ -116,6 +116,8 @@ function styleThePage(document: Document): void {
 
 const NEXT = new Set(["ArrowRight", "ArrowDown", "PageDown"]);
 const BEFORE = new Set(["ArrowLeft", "ArrowUp", "PageUp"]);
+/** How long after a frame's deck is sent a slide what it says is still that send's echo, in ms. */
+const FRAME_ECHO_MS = 500;
 /** How near the mouse is to the control, in CSS pixels, before it shows. */
 const NEAR = 96;
 /** How long the control shows after a touch, in ms. */
@@ -185,6 +187,8 @@ function drawPreview(host: HTMLElement, source: ShadowRoot | null, slide: Elemen
     copy.setAttribute("data-graview-slide-on", "");
     copy.querySelectorAll("[data-build]").forEach((step) => step.setAttribute("data-graview-built", ""));
     copy.querySelectorAll("[data-notes]").forEach((notes) => notes.remove());
+    /* A preview plays nothing. */
+    copy.querySelectorAll("video, audio").forEach((media) => media.removeAttribute("autoplay"));
     root.append(copy);
   }
   const styles = source ? [...source.children].filter((child) => child.tagName === "STYLE").map((style) => style.cloneNode(true)) : [];
@@ -459,7 +463,7 @@ export function Presenting({
   const where = useRef({ at: shown, build });
   where.current = { at: shown, build };
   /* The slide a frame's deck was last sent to as following, so the slide it then says is not taken for a step of this person's own. */
-  const sentFrame = useRef<number | null>(null);
+  const sentFrame = useRef<{ readonly slide: number; readonly at: number } | null>(null);
   /* Presenting together, read by what is made before it (Graview HQ feature:f-present-lead-and-follow). */
   const togetherNow = useRef<DeckTogether | null>(null);
 
@@ -470,7 +474,7 @@ export function Presenting({
       setAt(to);
       setBuild(remote ? 0 : steps);
       if (remote) {
-        sentFrame.current = to;
+        sentFrame.current = { slide: to, at: performance.now() };
         if (open.current) remote.step(to);
         else pending.current = to;
       }
@@ -491,7 +495,7 @@ export function Presenting({
         setBuild(0);
         togetherNow.current?.moved();
         if (remote) {
-          sentFrame.current = to;
+          sentFrame.current = { slide: to, at: performance.now() };
           if (open.current) remote.step(to);
           else pending.current = to;
         }
@@ -516,9 +520,10 @@ export function Presenting({
       slide(now, of) {
         setCount(of);
         setAt(now);
-        /* A slide the frame stepped to itself, not one it was sent to: a step of this person's own. */
-        if (sentFrame.current !== now && where.current.at !== now) togetherNow.current?.moved();
-        sentFrame.current = null;
+        /* A slide the frame stepped to itself, not one it was sent to (or said while slides sent in a quick run arrive): a step of this person's own. */
+        const sent = sentFrame.current;
+        const echo = sent !== null && performance.now() - sent.at < (sent.slide === now ? FRAME_ECHO_MS * 4 : FRAME_ECHO_MS);
+        if (!echo && where.current.at !== now) togetherNow.current?.moved();
       },
       leave() {
         /* The keyboard was in the frame: back on the deck first, so it goes on to Present rather than falling to the body as the deck closes. */
@@ -590,7 +595,6 @@ export function Presenting({
   useEffect(() => {
     if (!heardAt) return;
     moveTo(heardAt.slide, heardAt.build);
-    setOn(true);
   }, [heardAt, moveTo]);
   /* The opener tells each presenter view it opened where it stands, and steps as one asks. */
   const pairState = useMemo(() => ({ t: "at" as const, slide: shown, build, started: together?.started ?? null, deck: together?.said ?? null }), [shown, build, together?.started, together?.said]);
@@ -702,7 +706,7 @@ export function Presenting({
                   {pace}
                 </p>
               ) : null}
-              {together?.lead && !together.lead.me && !together.following ? null : (
+              {together?.lead && !together.lead.me ? null : (
                 <button type="button" data-testid="presenter-restart" onClick={() => (paired.heard ? paired.ask({ t: "restart" }) : together?.restart())}>
                   Restart timer
                 </button>

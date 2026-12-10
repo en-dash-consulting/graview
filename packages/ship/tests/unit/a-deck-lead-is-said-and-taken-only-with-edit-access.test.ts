@@ -45,7 +45,7 @@ const bo: Principal = { kind: "human", id: "person:bo", name: "Bo", roles: ["vie
 const SEATS: Record<string, Principal> = { ada, bo };
 const at = (path: string, who: string) => new Request(`https://talk.example${path}`, { headers: { authorization: who } });
 const tick = () => new Promise((settle) => setTimeout(settle, 1));
-const LEADS = "2026-12-10T09:00:00.000Z";
+const LEADS = "2026-12-01T09:00:00.000Z";
 
 async function socket(handler: Awaited<ReturnType<typeof createStoreHandler<typeof schema>>>, who: string, deck?: PresenceDeck) {
   const heard: LiveServerMessage[] = [];
@@ -79,6 +79,10 @@ describe("a deck in a presence", () => {
     expect(deckOf({ view: "", slide: 0, build: 0 }, true)).toBeUndefined();
     expect(deckOf({ view: "talk", slide: 0, build: 0, leads: "not a time" }, true)).toEqual({ view: "talk", slide: 0, build: 0 });
     expect(deckOf("talk:1", true)).toBeUndefined();
+    // No clock holds the lead by being set ahead: a claim dated past the host's clock and its grace is dropped.
+    const hostNow = Date.parse(LEADS);
+    expect(deckOf({ view: "talk", slide: 0, build: 0, leads: "2099-01-01T00:00:00.000Z" }, true, hostNow)).toEqual({ view: "talk", slide: 0, build: 0 });
+    expect(deckOf({ view: "talk", slide: 0, build: 0, leads: "2026-12-01T09:00:20.000Z" }, true, hostNow)?.leads).toBe("2026-12-01T09:00:20.000Z");
     const now = new Date("2026-12-10T09:00:00Z");
     expect(presenceFrom(here("human:person:ada:tab", { view: "talk", slide: 0, build: 0, leads: LEADS }), ada, now).deck?.leads).toBeUndefined();
     expect(presenceFrom(here("human:person:ada:tab", { view: "talk", slide: 0, build: 0, leads: LEADS }), ada, now, undefined, true).deck?.leads).toBe(LEADS);

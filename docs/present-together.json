@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-10T08:45:26.637Z",
+  "at": "2026-12-10T09:09:21.481Z",
   "engine": "chromium",
   "checks": {
     "aFollowerStaysOnTheLeadsSlideAndBuildStep": {
@@ -193,7 +193,7 @@
         "notes": "Say who has Write the brief.",
         "next": "Book the hall",
         "nextInert": true,
-        "timer": "0:00",
+        "timer": "0:01",
         "pace": "2 min ahead of 6 planned"
       },
       "stepped": {
@@ -202,7 +202,7 @@
         "notes": "Say who has Book the hall.",
         "next": "Print the flyers",
         "nextInert": true,
-        "timer": "0:00",
+        "timer": "0:01",
         "pace": "3 min ahead of 6 planned"
       },
       "lin": {
@@ -213,8 +213,16 @@
         "together": "Following Lin"
       },
       "timer": {
-        "then": "0:00",
-        "later": "0:01"
+        "then": "0:01",
+        "later": "0:02"
+      },
+      "stillLeads": {
+        "lin": "You lead",
+        "grace": "Following Lin",
+        "sessions": [
+          "6146d9ad",
+          "aced39a5"
+        ]
       },
       "ok": true
     }
@@ -222,19 +230,24 @@
   "pageErrors": [],
   "passed": true,
   "timing": {
-    "wall": 5,
-    "cpu": 4.5,
+    "wall": 7,
+    "cpu": 5.1,
     "serverStartup": 0,
     "servers": [],
-    "beforeFirstBrowser": 476,
+    "beforeFirstBrowser": 669,
     "browsers": 1,
-    "browserLaunch": 137,
-    "fixedWaits": 1500,
-    "fixedWaitCount": 2,
+    "browserLaunch": 313,
+    "fixedWaits": 2500,
+    "fixedWaitCount": 3,
     "fixedWaitSites": [
       {
-        "at": "verify-present-together.mjs:433",
+        "at": "verify-present-together.mjs:438",
         "ms": 1100,
+        "count": 1
+      },
+      {
+        "at": "verify-present-together.mjs:421",
+        "ms": 1000,
         "count": 1
       },
       {
@@ -246,6 +259,6 @@
     "settledWaits": 0,
     "settledWaitCount": 0,
     "settledWaitSites": [],
-    "worker": 1
+    "worker": 0
   }
 }
