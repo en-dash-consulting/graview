@@ -15,9 +15,11 @@ import { describe, expect, it } from "vitest";
  * the page matches what the script reads, never that the script read it
  * right.
  *
- * So this reads the same files another way — as TypeScript, each object
- * literal with a `code` and a `severity` — and holds the generated page
- * (`docs/site/docs/checks.md`) to it, code by code.
+ * So this reads the checker's files as TypeScript, each object literal with
+ * a `code` and a `severity` in either order, on one line or several, and
+ * holds the generated page (`docs/site/docs/checks.md`) to it, code by
+ * code: a script that goes back to reading lines lists one of them wrong.
+ * The page also names no code the checker's source does not.
  */
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -36,6 +38,14 @@ function checkerFiles(): string[] {
   ];
 }
 
+/** A string literal, or each branch of `a ? "x" : "y"`. */
+function strings(expression: ts.Expression): string[] {
+  if (ts.isStringLiteral(expression)) return [expression.text];
+  if (ts.isParenthesizedExpression(expression)) return strings(expression.expression);
+  if (ts.isConditionalExpression(expression)) return [...strings(expression.whenTrue), ...strings(expression.whenFalse)];
+  return [];
+}
+
 /** Every code with a literal severity beside it in one object, in source order, and each severity it is said with. */
 function declared(): Map<string, Severity[]> {
   const out = new Map<string, Severity[]>();
@@ -43,21 +53,22 @@ function declared(): Map<string, Severity[]> {
     const source = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true);
     const visit = (node: ts.Node): void => {
       if (ts.isObjectLiteralExpression(node)) {
-        const literal = (key: string) => {
+        const literal = (key: string): string[] => {
           for (const property of node.properties) {
             if (!ts.isPropertyAssignment(property)) continue;
             const name = property.name;
             if (!(ts.isIdentifier(name) || ts.isStringLiteral(name)) || name.text !== key) continue;
-            if (ts.isStringLiteral(property.initializer)) return property.initializer.text;
+            return strings(property.initializer);
           }
-          return undefined;
+          return [];
         };
-        const code = literal("code");
-        const severity = literal("severity");
-        if (code !== undefined && severity !== undefined && SEVERITIES.has(severity)) {
-          const said = out.get(code) ?? [];
-          if (!said.includes(severity as Severity)) said.push(severity as Severity);
-          out.set(code, said);
+        const [severity] = literal("severity");
+        if (severity !== undefined && SEVERITIES.has(severity)) {
+          for (const code of literal("code")) {
+            const said = out.get(code) ?? [];
+            if (!said.includes(severity as Severity)) said.push(severity as Severity);
+            out.set(code, said);
+          }
         }
       }
       ts.forEachChild(node, visit);
@@ -103,6 +114,11 @@ describe("the checks page says each finding as loudly as the checker", () => {
       if (shown !== said[0]) wrong.push(`${code}: the checker says ${said[0]}, the page lists ${shown ?? "nothing"}`);
     }
     expect(wrong).toEqual([]);
+  });
+
+  it("names no code the checker's source does not", () => {
+    const text = checkerFiles().map((file) => readFileSync(file, "utf8")).join("\n");
+    expect([...page.keys()].filter((code) => !text.includes(`"${code}"`))).toEqual([]);
   });
 
   it("lists a code the checker says several ways under one of them", () => {

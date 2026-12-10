@@ -245,26 +245,35 @@ function checkerFiles() {
  * Matching `severity` on the line above `code` once listed every warning
  * written on one line as an error
  * (`tests/the-checks-page-says-each-finding-as-loudly-as-the-checker.test.ts`).
- * A code said more than one way takes the first, in source order. A code
- * whose severity is not written beside it (handed on from another module's
- * finding) is still a code, and is listed as an error.
+ * A code chosen between two (`known ? "a" : "b"`) is both. A code said more
+ * than one way takes the first, in source order. A code written with no
+ * severity beside it (one a helper such as `no(…)` adds as an error) is
+ * still a code, and is listed as an error. A code forwarded from another
+ * module's finding (`code: finding.code`) is not a literal here, and is
+ * not listed.
  */
 function findings() {
   const out = new Map();
   const unsaid = new Set();
+  const strings = (expression) => {
+    if (ts.isStringLiteral(expression)) return [expression.text];
+    if (ts.isParenthesizedExpression(expression)) return strings(expression.expression);
+    if (ts.isConditionalExpression(expression)) return [...strings(expression.whenTrue), ...strings(expression.whenFalse)];
+    return [];
+  };
   const literal = (object, key) => {
     for (const property of object.properties) {
       if (!ts.isPropertyAssignment(property)) continue;
       const { name, initializer } = property;
-      if ((ts.isIdentifier(name) || ts.isStringLiteral(name)) && name.text === key && ts.isStringLiteral(initializer)) return initializer.text;
+      if ((ts.isIdentifier(name) || ts.isStringLiteral(name)) && name.text === key) return strings(initializer);
     }
-    return undefined;
+    return [];
   };
   const visit = (node) => {
     if (ts.isObjectLiteralExpression(node)) {
-      const code = literal(node, "code");
-      const severity = literal(node, "severity");
-      if (code !== undefined && /^[a-z0-9-]+$/.test(code)) {
+      const [severity] = literal(node, "severity");
+      for (const code of literal(node, "code")) {
+        if (!/^[a-z0-9-]+$/.test(code)) continue;
         if (severity === "error" || severity === "warning" || severity === "note") {
           if (!out.has(code)) out.set(code, { code, severity });
         } else unsaid.add(code);
