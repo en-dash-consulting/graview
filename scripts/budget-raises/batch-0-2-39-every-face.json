@@ -1,0 +1,6 @@
+{
+  "budget": "every face",
+  "minified": 700,
+  "gzipped": 100,
+  "note": "Raised with the 0.2.39 batch together (2026-12-10): a member whose role sees records through a linked person seeing them on the page (#877) and in history, past views, mine and follows and a previewed change (#879), focus reached with the keyboard kept clear of the level control and the bar (#880), and harness and script fixes (#874, #875, #876, #878). Measured against main: 603 / 34 B over, held to 700 / 100. Measured at 3,795,021 / 1,380,835 B against 3,794,418 / 1,380,801 B."
+}
