@@ -169,14 +169,21 @@ describe("a headless run of a pictures: true view", () => {
   it("says what the page would leave out: a picture heavier than the host fetches for a view", async () => {
     const result = await runWorkerViewHeadless({ manifest: journey, source, store: store(moment(PICTURE_FETCH_BYTES + 1)), principal: ana, run: nodeIsolate() });
     if (!result.ok) throw new Error(`${result.reason}: ${result.detail}`);
-    expect(result.description.problems).toContainEqual({ at: "pictures", says: `The picture "IMG_4032.jpg" on "Porch repair" is left out: at ${(PICTURE_FETCH_BYTES + 1).toLocaleString("en-US")} bytes it is more than the host fetches for a view.` });
+    expect(result.description.problems).toContainEqual({ at: "pictures", code: "picture-left-out", says: `The picture "IMG_4032.jpg" on "Porch repair" is left out: at ${(PICTURE_FETCH_BYTES + 1).toLocaleString("en-US")} bytes it is more than the host fetches for a view.` });
     expect(photo(result.props).src).toBeUndefined();
     expect(photo(result.props).left).toMatch(/is left out/);
   });
 
-  it("says what the page would leave out past the view's budget for pictures together", async () => {
+  it("says the picture its first screen holds past the view's budget, which waits for room", async () => {
     const result = await runWorkerViewHeadless({ manifest: journey, source, store: store(), principal: ana, run: nodeIsolate(), limits: { picturesBytes: 100_000 } });
     if (!result.ok) throw new Error(`${result.reason}: ${result.detail}`);
-    expect(result.description.problems).toContainEqual({ at: "pictures", says: 'The picture "IMG_4032.jpg" on "Porch repair" is left out: the view "Journey" is handed at most 100,000 bytes of pictures, and the pictures before it, in the order its records are handed, took them. A view that draws only some kinds\' pictures says which ("pictures": ["<kind>"]), and one that draws only some records\' says which ("records": { "subject": true }, or their "ids").' });
+    /* Said once for the view, as the finding a host files it by (Graview HQ f-view-pictures-under-budget), naming the picture. */
+    const over = result.description.problems.find((one) => one.code === "pictures-over-budget")!;
+    expect(over).toMatchObject({ at: "pictures", key: "pictures-over-budget:journey", pictures: [{ record: "job:porch", label: "Porch repair", field: "photos", name: "IMG_4032.jpg" }] });
+    expect(over.says).toContain('The view "Journey" is over its pictures budget');
+    /* Its pictures load as they come into sight (Graview HQ f-view-pictures-lazy): one past the budget on its first screen waits, handed its src. */
+    expect(over.says).toContain('a view is handed at most 100,000 bytes of pictures in sight at once, so 1 waits until others leave sight — "IMG_4032.jpg" on "Porch repair".');
+    expect(photo(result.props).src).toBeDefined();
+    expect(photo(result.props).left).toBeUndefined();
   });
 });

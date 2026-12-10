@@ -40,13 +40,8 @@ An `img`'s `src` is drawn only when it is one of these; any other address is ref
 - **The app's logo**: `<img src="${props.theme.logo}">`, which the host made from the brand's mark; absent when it has none.
 - **An image the app holds**, by the content address it was stored at: `/graview/assets/<sha256>.<ext>` (what Graview Cloud's `add_image` answers), alone or under the app's base or the page's own address. It is drawn only where the host says where those live (`asset` on the view's definition, and on a headless run).
 - **An `https:` image on an origin the host lists** — `images: { origins: ["https://upload.wikimedia.org"] }` on the view's definition (and on a headless run), asked for with no referrer. Unlisted, a URL on a record is refused.
-- **A picture on a record.** Say `pictures: true` in the manifest, or `{ width: 400 }`, the widest it draws one. Each picture is then `{ name, type, bytes, width, height, aspect, cutout, focus, caption, src, thumb, left }`, never the host's path. Size a tile by `aspect`; draw a `cutout` (transparent, or on a plain ground) whole (`object-fit: contain`) and crop the rest (`cover`) at `object-position: ${x*100}% ${y*100}%` of `focus`. `src` is fetched as the reader, made smaller to `width`; absent until later. `left` says why one never will. An SVG has no `src`; a document keeps its `href`, plus `src` where its host made a `preview`. They share 12 MB: choose kinds, `records: { subject: true }` or `{ ids }`, and `most: 12`. `thumb: 240` (< `width`) adds a smaller `thumb`: draw `thumb || src`; `{ width: 240, aspect: 1 }` crops it around `focus`.
-
-```js
-const photos = (job.photos || []).map((photo) => photo.src
-  ? graview.html`<img data-key="${photo.name}" src="${photo.src}" alt="${photo.caption || photo.name}">`
-  : graview.html`<p data-key="${photo.name}">${photo.left || photo.name}</p>`);
-```
+- **A picture on a record.** Say `pictures: true` in the manifest, or `{ width: 400 }`, the widest it draws one. Each picture is then `{ name, type, bytes, width, height, aspect, cutout, focus, caption, src, thumb, left }`, never the host's path. Size a tile by `aspect`; draw a `cutout` (transparent, or on a plain ground) whole (`object-fit: contain`) and crop the rest (`cover`) at `object-position: ${x*100}% ${y*100}%` of `focus`. `src` is fetched as the reader, made smaller to `width`; absent until later. `left` says why one never will. An SVG has no `src`; a document keeps its `href`, plus `src` where its host made a `preview`. `thumb: 240` (< `width`) adds a smaller `thumb`: draw `thumb || src`; `{ width: 240, aspect: 1 }` crops it around `focus`.
+- **The pictures budget: 12,000,000 bytes per view, in sight.** They load as they near the screen; the chosen ones in sight count, each at `width` (and `thumb`). Past it, they wait, named by a problem (code pictures-over-budget). Stay under: `width`, `thumb`, kinds, `records`, `most` (`examples/pictures-budget.md`).
 
 Without `pictures`, a file's `href` draws only as the app's own image.
 

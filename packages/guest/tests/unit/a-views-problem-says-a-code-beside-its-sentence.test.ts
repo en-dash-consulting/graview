@@ -35,6 +35,7 @@ describe("the codes a view's problems are said with", () => {
       "own-face-refused",
       "own-face-not-loaded",
       "picture-left-out",
+      "pictures-over-budget",
       "picture-thumb-unsound",
       "image-refused",
       "link-refused",

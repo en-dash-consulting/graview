@@ -4,6 +4,7 @@ import { lineageWords } from "@graview/core/provenance";
 import { digestWords, foldDigests, typedRowWords } from "@graview/core/history";
 import { lazyModule, POPOVER_STYLE, useGoTo, useGraview, useLiveStore, usePlayback, usePopover } from "@graview/react/provider";
 import { prefetchTimeline } from "../past-bar.js";
+import { useHistoryOffered } from "../history-offered.js";
 import type { ToolCall } from "@graview/tools";
 import { Suspense, useMemo, useState, type ComponentProps, type ReactNode } from "react";
 import { VISUALLY_HIDDEN } from "../primitives/index.js";
@@ -379,7 +380,9 @@ export function UndoTurn({ batch, label = "Undo" }: { readonly batch: string | r
  */
 export function ShowAsItWas({ seq, intent }: { readonly seq: number; readonly intent: string }) {
   const playback = usePlayback();
-  if (!playback) return null;
+  // None where the declaration switches History off (`pages: { history: false }`).
+  const offered = useHistoryOffered();
+  if (!playback || !offered) return null;
   const here = playback.past?.seq === seq;
   return (
     <button

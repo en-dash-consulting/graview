@@ -505,6 +505,16 @@ export interface PagesArrangement {
   /** WHAT THE SWITCH CALLS THE ROUTED FACE (FR-137): "Pages" when the declaration says none. */
   readonly pages?: string;
   /**
+   * WHETHER THE APP OFFERS ITS HISTORY (Roadmap f-host-opens-history): on
+   * when unsaid. `false` offers it nowhere — no History in the app menu,
+   * no "As it was" on a row of Activity, and a host's `showHistory()`
+   * answers `false` — for an app whose graph is its seed alone, with
+   * nothing to look back on.
+   *
+   *   pages: { history: false }
+   */
+  readonly history?: boolean;
+  /**
    * THE PLACES THAT STAND ON THE BAR (FR-145, ranked): kinds by name or
    * plural and pictures by title or address word, each of which stands on
    * the bar's row beside Home when there is room; every other place folds

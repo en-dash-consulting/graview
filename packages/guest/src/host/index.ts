@@ -6,7 +6,8 @@
  */
 export type { GuestFrame, MountGuestViewOptions } from "./frame.js";
 export type { GuestHost, GuestHostOptions, GuestLimiter, GuestLimits, GuestReads, GuestStats, GuestViewInput } from "./session.js";
-export type { GuestPictureLimits, GuestPictures } from "./pictures.js";
+export type { GuestPictureLimits, GuestPictures, PictureLeftOut } from "./pictures.js";
+export type { PicturesOverBudget } from "./pictures-over-budget.js";
 export type { GuestBrand } from "./theme.js";
 /*
  * A worker guest's host — mountGuestWorker and the kit's renderer — is
@@ -25,7 +26,7 @@ export type { FrameViewManifest } from "./manifest.js";
  * what it may be handed, ask and run — is `@graview/guest/host/views`, so a
  * page that draws only frames carries none of it.
  */
-export type { GuestFile, GuestFont, GuestLinked, GuestPlace, GuestProps, GuestReel, GuestTheme, GuestUnseen } from "../protocol.js";
+export type { GuestDeck, GuestFile, GuestFont, GuestLinked, GuestPlace, GuestProps, GuestReel, GuestStep, GuestTheme, GuestUnseen } from "../protocol.js";
 /*
  * What a view's host says went wrong, by a code that stays when the words
  * change (HQ f-view-problem-codes): the types here, the list itself

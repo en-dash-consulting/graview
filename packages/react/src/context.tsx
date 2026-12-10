@@ -11,6 +11,7 @@ import type {
   NodeOfSchema,
   Person,
   Presence,
+  PresenceDeck,
   PresenceChannel,
   Principal,
   SearchRanker,
@@ -26,7 +27,7 @@ import { NO_AI, type AffordanceProvider, type HostAi } from "@graview/tools/fram
 import { honorSetting, loadSetting, rememberSetting, type ReaderMemory } from "./settings.js";
 import { createSeatTalk, type ComposeChangeHost, type DraftChangeHost, type KeepLensHost, type ProposeChangeHost, type SeatTalk } from "./seat-talk.js";
 import { createAiDesk, type AiDesk, type AiDeskGraph } from "./ai-desk.js";
-import { PRESENCE_SETTINGS, tabSession, usePresenceState, type AiPresence } from "./presence.js";
+import { PRESENCE_SETTINGS, PresenceContext, tabSession, usePresenceState, type AiPresence } from "./presence.js";
 import { useActivityState, type ActivityMark, type Attention } from "./activity.js";
 import type { ViewState } from "@graview/layout/view";
 import { EMPTY_VIEW, aggregateId, edgeOfSelection, isBandAggregate, kindOfCard, kindsOfAggregate, withFocus, withSelection } from "@graview/layout/view";
@@ -299,6 +300,8 @@ export interface GraviewContextValue<S extends AnySchema> {
    * reader is on either face (FR-155); null hands it back to the scene's view.
    */
   sayWhere(stop: string | null): void;
+  /** Where this tab stands in a deck it presents, and whether it leads it; null once it has left it (`PresenceState.sayDeck`, Graview HQ feature:f-present-lead-and-follow). */
+  sayDeck(deck: PresenceDeck | null): void;
   readonly sharing: { readonly participant: string; readonly name: string } | null;
   readonly session: string;
   /**
@@ -1355,7 +1358,7 @@ export function GraviewProvider<S extends AnySchema>({
     [setView],
   );
 
-  const { who: others, aiHere, following, follow, sayWhere, sayCaret, sharing } = usePresenceState<S>({
+  const { who: others, aiHere, following, follow, sayWhere, sayCaret, sayDeck, sharing } = usePresenceState<S>({
     channel: presence,
     store,
     view: current,
@@ -1400,6 +1403,7 @@ export function GraviewProvider<S extends AnySchema>({
       following,
       follow,
       sayWhere,
+      sayDeck,
       sharing,
       session,
       ai,
@@ -1512,6 +1516,8 @@ export function GraviewProvider<S extends AnySchema>({
   );
 
   const live = useMemo(() => (typing ? { typing, sayCaret, who: others } : null), [typing, sayCaret, others]);
+  /* The presence this provider carries, for what is drawn under a provider nested in it that carries none (Graview HQ feature:f-present-lead-and-follow). */
+  const here = useMemo(() => (presence ? { who: others, sharing, sayDeck } : null), [presence, others, sharing, sayDeck]);
   /* What views of the app's own drew on pages left, for going back to them: this store's and this seat's alone, let go as either changes, the registry does, or a person signs in or out. */
   const keptDrawings = useOwnKeptDrawings(given, store, who, views, signIn !== undefined);
   const assetsHeld = assetsAt ? <HostAssetsContext.Provider value={assetsAt}>{children}</HostAssetsContext.Provider> : children;
@@ -1519,7 +1525,8 @@ export function GraviewProvider<S extends AnySchema>({
   const stateHeld = viewerState ? <HostViewerStateContext.Provider value={viewerState}>{filesHeld}</HostViewerStateContext.Provider> : filesHeld;
   /* Always held, so a reel handed, changed or taken away moves only the value: the views under it are pushed again, never mounted afresh. */
   const filed = <HostReelContext.Provider value={reel ?? reelAround}>{stateHeld}</HostReelContext.Provider>;
-  const drawn = <KeptDrawingsContext.Provider value={keptDrawings}>{filed}</KeptDrawingsContext.Provider>;
+  const kept = <KeptDrawingsContext.Provider value={keptDrawings}>{filed}</KeptDrawingsContext.Provider>;
+  const drawn = here ? <PresenceContext.Provider value={here}>{kept}</PresenceContext.Provider> : kept;
   return (
     <GraviewContext.Provider value={value as unknown as GraviewContextValue<AnySchema>}>
       <PlaybackContext.Provider value={playback as unknown as Playback}>

@@ -4,6 +4,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.2.38`](https://graview.dev/docs/releases.html#v0-2-38)
 - [`0.2.37`](https://graview.dev/docs/releases.html#v0-2-37)
 - [`0.2.36`](https://graview.dev/docs/releases.html#v0-2-36)
 - [`0.2.35`](https://graview.dev/docs/releases.html#v0-2-35)
@@ -114,9 +115,26 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
+## 0.2.38
+
+Published December 10, 2026 · the current version
+
+Pictures in comments and chat, a deck people present together, and a change to an app that keeps what its people said.
+
+- **Pictures in comments and chat**: paste a screenshot, drop a photo or pick one into any comment, room message or request to the owners, and the thread shows it small and opens it full size. A picture is seen only by whoever may read its message. A host decides which stored pictures a seat may attach with `mayAttach`, and a visitor attaches one only where the owner allowed it.
+- **A change to an app keeps what its people said**: comments, room messages and conversations with the AI now survive every change to the app, along with the pictures they carry, where a change used to preview as breaking and delete them. A message about a record the change removes is kept, and the change says so.
+- **Presenting together**: a presented view knows which slide it is on and can set it, with a control that stays out of the way, full screen and better scrolling for tall slides. One person can lead and everyone else presenting follows their slide and build steps, and a Presenter view in a second window shows the next slide, the notes, a shared timer and the pace against the planned minutes.
+- **A view's pictures load as they come into sight**: a worker view's long roster now draws every picture, and the pictures budget counts only what is on screen. A view over that budget says which pictures it left out, in `graview view check` and to a frame view's host.
+- **History can be switched off**: `pages: { history: false }` offers History nowhere, for an app whose graph is only its seed.
+- **Smaller things**: the view check flags a count of records ("15 slides") that leads nowhere and gives the link that fixes it, and the skills reader names a skill directory that has no `SKILL.md` yet.
+
+**Before you upgrade:** Breaks for a host: `presenceFrom` drops a client's claim to lead a deck unless the host passes its new fifth argument (`mayLeadDeck(store, seat)` lets editors lead), and a presence channel that drops fields it does not know carries no lead until it passes `deck` through. A host that builds its own `DeckHears` adds `fullScreen`. A server's store takes no pictures on messages until it is handed `mayAttach`. A picture a view leaves out past its pictures budget is now said as `pictures-over-budget`, not `picture-left-out`, and a worker view is handed a token as each picture's `src`, not a `blob:` address. A stored document whose `pages.history` is not true or false is now refused. `planMigration` no longer removes the framework's message records, and `MigrationPlan.counts` gains `talkTaken`. Otherwise additive: pictures on messages, `Presence.deck`, `PresenceContext`, `deckLead`, `deckOf`, `mayLeadDeck` and `pages.history` are new, and the finding codes gain `pages-history-not-a-boolean`. A hosted page carries 3.0 KB more up front. Ops and the wire are unchanged.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.2.38) · [The full changelog for 0.2.38](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0238)
+
 ## 0.2.37
 
-Published December 9, 2026 · the current version
+Published December 9, 2026
 
 Sights say more and warn sooner: a record can stay private to its writer until a form is submitted, and a change that adds sights says what it keeps before it applies.
 

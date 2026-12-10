@@ -1,6 +1,7 @@
 import { retryingImport } from "@graview/core/retry";
 import { HistoryDoorContext, lazyModule, usePlayback } from "@graview/react/provider";
 import { Suspense, useContext, useEffect, useRef } from "react";
+import { useHistoryOffered } from "./history-offered.js";
 
 /*
  * THE TIMELINE'S DOOR (Roadmap f-playback). Nothing of playback is in a
@@ -28,12 +29,14 @@ export function PastBar({ face }: { readonly face: TimelineFace }) {
   /*
    * WHERE A HOST'S `showHistory()` IS HEARD (Roadmap f-host-opens-history):
    * here, where the timeline is drawn, so a mount whose face draws none
-   * (a picture, a studio's own map) is told so rather than opened unseen.
+   * (a picture, a studio's own map) is told so rather than opened unseen —
+   * and so is one whose declaration switches History off
+   * (`pages: { history: false }`): nothing listens, and it answers `false`.
    */
   const door = useContext(HistoryDoorContext);
   const held = useRef(playback);
   held.current = playback;
-  const here = playback !== null;
+  const here = useHistoryOffered();
   useEffect(() => {
     if (!door || !here) return;
     return door.listen(({ focus }) => {
@@ -41,7 +44,12 @@ export function PastBar({ face }: { readonly face: TimelineFace }) {
       now?.show(now.live.log.length, { focus });
     });
   }, [door, here]);
-  if (!playback?.open) return null;
+  // Switched off while it is open (the declaration changed in place): back to now, not left in the past with no way out.
+  const open = playback?.open === true;
+  useEffect(() => {
+    if (!here && open) held.current?.show(null);
+  }, [here, open]);
+  if (!here || !open) return null;
   return (
     <Suspense fallback={null}>
       <Timeline face={face} />

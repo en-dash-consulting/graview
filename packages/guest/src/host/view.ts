@@ -7,7 +7,7 @@ import { readsOnlyUnseen, unseenOf, viewKinds } from "./unseen.js";
 import { createMine, keptForTheVisit, viewerOf, visitOf } from "./mine.js";
 import { storedFilesOf } from "./marks.js";
 import { retryingImport } from "@graview/core/retry";
-import type { GuestDomEvent, GuestPlace, GuestProps, GuestTheme } from "../protocol.js";
+import type { GuestDeck, GuestDomEvent, GuestPlace, GuestProps, GuestTheme } from "../protocol.js";
 import { PART_SHARE } from "../part.js";
 import { createViewRecords } from "./view-records.js";
 import { checkManifest, checkProposedManifest, edgesReadWithoutTheirKindsProblems, readsComputed, workerViewProps, type ComputedOn, type WorkerViewManifest } from "./manifest.js";
@@ -46,6 +46,8 @@ const openDrawChunk = retryingImport(() => import("./open-draw.js"));
 const pressChunk = retryingImport(() => import("./press.js"));
 /* The pictures' host (FR-175), fetched only for a view whose manifest asks for pictures. */
 const picturesChunk = retryingImport(() => import("./pictures.js"));
+/* What loads them as they come into sight (Graview HQ f-view-pictures-lazy), a worker view's alone, fetched beside it. */
+const inSightChunk = retryingImport(() => import("./pictures-in-sight.js"));
 /* A record's video placed by a view, and the full-screen viewer (0.1.37), fetched with the first view that places one. */
 const mediaChunk = retryingImport(() => import("./media.js"));
 /* The faces the app lends its views, fetched with the first view a brand that lends any dresses. */
@@ -361,6 +363,13 @@ export interface MountWorkerViewOptions<S extends AnySchema> {
    * than a part with nothing in it.
    */
   readonly signIn?: () => SignIn | undefined;
+  /**
+   * THE DECK IT IS DRAWN IN (Graview HQ feature:f-present-mode-view-control):
+   * where it stands, handed on every push as `props.deck`, and what the
+   * view asks of it (`graview.present`). Read when asked: a view in no
+   * deck is told none, and its asks go nowhere.
+   */
+  readonly deck?: () => { readonly state: GuestDeck; go(presenting: boolean, slide?: number, byView?: boolean): void } | undefined;
 }
 
 export interface WorkerView {
@@ -817,7 +826,7 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
   /* What is dropped on what it draws (FR-193): below, with the drawing. */
   let drops: GuestDrops | undefined;
   const picturesReady: Promise<unknown> = manifest.pictures
-    ? picturesChunk().then(({ createGuestPictures }) => {
+    ? Promise.all([picturesChunk(), inSightChunk()]).then(([{ createGuestPictures }, { inSight }]) => {
         if (failed) return;
         pictures = createGuestPictures(window, {
           as: "blob",
@@ -826,6 +835,8 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
           ...(options.limits ? { limits: options.limits } : {}),
           ...(options.file ? { file: options.file } : {}),
           moved: () => session?.push(),
+          /* Fetched as they come into sight (Graview HQ f-view-pictures-lazy): what is drawn is marked again as each lands. */
+          lazy: { within: region, settled: () => void mark(), inSight },
           onLeft: (said, problem) => {
             port?.postMessage({ type: "notice", text: said });
             options.onProblem?.(said, problem);
@@ -1190,6 +1201,8 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
       links.refresh(shadow);
       markPresses(shadow);
       quietPictures(shadow);
+      /* A record's picture on an element the view took away is let go. */
+      pictures?.refresh?.();
       fillPrefills(shadow, reader, prefilled, (asked) => prefillOf(options.store, options.principal, manifest, shown, asked), (asked) => selectPrefillOf(options.store, options.principal, manifest, shown, asked));
       if (media) media.refresh(shadow);
       else if (mediaMissed) wantMedia(false);
@@ -1214,7 +1227,7 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
       ...(options.asset ? { asset: options.asset } : {}),
       ...(options.images ? { imageOrigins: options.images.origins } : {}),
       /* A record's picture the host handed is drawn as handed, at any size (FR-192). */
-      ...(manifest.pictures ? { picture: (value: string) => pictures?.drawn(value) } : {}),
+      ...(manifest.pictures ? { picture: (value: string) => pictures?.drawn(value), onPicture: (element: Element, name: string, value: string | null) => pictures?.seen?.(element, name, value) } : {}),
       /* An image's address refused is said once, with why and what would do — not left to be found in `refused`. */
       onRefused: (refusal) => {
         /* A link out refused is said once, with why and what a view links to. */
@@ -1434,6 +1447,15 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
         /* Past the message allowance, a view is stopped, not read on (FR-94). */
         onFlood: () => fail("flood"),
         onStyle: (sheets) => draw(["style", sheets]),
+        /* The deck it is drawn in (Graview HQ feature:f-present-mode-view-control): told where it stands, and asked for. */
+        ...(options.deck
+          ? {
+              deck: () => options.deck?.()?.state,
+              onDeck: (presenting: boolean, slide?: number) => {
+                if (!failed) options.deck?.()?.go(presenting, slide, true);
+              },
+            }
+          : {}),
         places: () => [...new Set([...vocabulary().map((place) => place.as), ...lists().map((list) => list.slug)])],
         ...(options.limits ? { limits: options.limits } : {}),
         limiter,

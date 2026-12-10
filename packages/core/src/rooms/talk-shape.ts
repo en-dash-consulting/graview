@@ -20,6 +20,13 @@ export interface TalkOptions {
    * moderates, is the host's.
    */
   readonly visitors?: false | "limited";
+  /**
+   * WHETHER A VISITOR'S MESSAGE MAY CARRY PICTURES (Graview HQ
+   * feature:f-chat-pictures), where the owner allowed it. `false` (unsaid):
+   * a visitor says it in words, and a picture they add is refused. Members
+   * attach pictures wherever they may post.
+   */
+  readonly visitorPictures?: boolean;
 }
 
 /** The switch as a host passes it: on (`true`, the standard set), off (`false`, unsaid), or said in full. */
@@ -28,4 +35,6 @@ export type TalkSwitch = boolean | TalkOptions;
 /** What a store keeps of the switch once it is on: its visitors' say. */
 export interface TalkSettings {
   readonly visitors: false | "limited";
+  /** Set only where the owner let visitors attach pictures (`TalkOptions.visitorPictures`). */
+  readonly visitorPictures?: true;
 }

@@ -1,0 +1,6 @@
+{
+  "budget": "the offline embed handed a compiled app, as one file",
+  "minified": 35600,
+  "gzipped": 12700,
+  "note": "Raised with the 0.2.38 batch together (2026-12-10): pictures on a comment, a room's message and a request to the owners, with the host's mayAttach (#870), a change to an app keeping its messages (#863), an app switching its History off (#854), a count of records in a view said where it leads nowhere (#866), a view over its pictures budget saying so (#867) and its pictures loading as they come into sight (#871), and a presented view knowing and setting its slide (#868), led and followed together with a presenter view (#872). Measured against main: 32,360 / 11,498 B over, held to 35,600 / 12,700. Measured at 2,332,360 / 791,798 B against 2,300,000 / 780,300 B."
+}

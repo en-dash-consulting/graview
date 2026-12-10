@@ -24,13 +24,14 @@
  * manifest, its drawing drawn by the open kit's own renderer into a tree of
  * plain objects, and said as a place is said.
  */
-import { actsFromCode, HOME_SLUG, OVERVIEW_SLUG, type AnySchema, type AppVideo, type BrandViews, type GraviewApp, type LinkedReader, type Principal, type Store } from "@graview/core";
+import { actsFromCode, HOME_SLUG, isArchived, OVERVIEW_SLUG, pluralOf, type AnySchema, type AppVideo, type BrandViews, type GraviewApp, type LinkedReader, type Principal, type Store } from "@graview/core";
 import type { PlaceDescription } from "@graview/core/describe";
 // Static, not fetched: the headless run is itself fetched where a page presses a draft, and a door to the seat's file from there split the page's first chunk.
 import { placesFrom, placesOf, viewPlaceOf } from "@graview/core/seat";
 import { datesPinned } from "@graview/core/revisions";
 import { checkManifest, checkProposedManifest, edgesReadWithoutTheirKindsProblems, manifestActs, readsComputed, workerViewProps, type WorkerViewManifest } from "../host/manifest.js";
 import { PICTURE_STAND_IN, standInPictures } from "../host/pictures.js";
+import { picturesOverBudget } from "../host/pictures-over-budget.js";
 import { judgeDestination, listsOf, placeVocabulary } from "../host/links.js";
 import { guestPlacesOf, placeNamed } from "../host/links-words.js";
 import type { EmbedHost } from "../host/embeds.js";
@@ -42,6 +43,7 @@ import type { WorkerViewLimits } from "../host/view.js";
 import type { GuestPlace, GuestProps, GuestTheme } from "../protocol.js";
 import { reelFacts } from "../host/theme.js";
 import { judgeTranscript } from "./judge.js";
+import { countsLeadingNowhere } from "./counts.js";
 import { sightIsTotal } from "../host/writes.js";
 import { judgeHeadlessPress, type HeadlessPress } from "./press.js";
 import type { PressCheck, PressCheckContext } from "./presses.js";
@@ -62,7 +64,8 @@ export { againstKept } from "./kept-presses.js";
 /** What presses every control: `checkPresses` from `@graview/guest/headless/presses`, handed in so a host that never asks carries none of it. */
 export type PressChecker = <S extends AnySchema>(context: PressCheckContext<S>) => Promise<PressCheck>;
 export type { Judged } from "./judge.js";
-export { PICTURE_STAND_IN } from "../host/pictures.js";
+export { PICTURE_STAND_IN, type PictureLeftOut } from "../host/pictures.js";
+export { UNDER_THE_PICTURES_BUDGET, type PicturesOverBudget } from "../host/pictures-over-budget.js";
 export type { ImageHost } from "../host/open-judge.js";
 export { HEADLESS_ENTRY, HEADLESS_VIEW } from "./protocol.js";
 export type { HeadlessFailureReason, HeadlessInput, HeadlessOutcome, HeadlessTranscript } from "./protocol.js";
@@ -459,14 +462,23 @@ export async function runWorkerViewHeadless<S extends AnySchema>(options: RunWor
    * stand-in `src` — a blank image — as it comes once the host has made it
    * on the page: the view's `<img>` is drawn and judged as it will be there.
    * A picture the page would leave out before fetching it — heavier than
-   * the host fetches, or past the view's budget as the page reckons it —
-   * comes with no `src` and the page's sentence, which the run says among
-   * its problems (FR-192).
+   * the host fetches, or past what it said is the most — comes with no
+   * `src` and the page's sentence, which the run says among its problems
+   * (FR-192). The page fetches a worker view's pictures as they come into
+   * sight (Graview HQ f-view-pictures-lazy), so the budget is reckoned for
+   * its first screen: what that holds past it is the finding below.
    */
   const handed = manifest.pictures
-    ? standInPictures(shown, { view: `"${manifest.title ?? manifest.name}"`, pictures: manifest.pictures, standIn: PICTURE_STAND_IN, limits: { ...(options.limits?.pictureBytes !== undefined ? { pictureBytes: options.limits.pictureBytes } : {}), ...(options.limits?.picturesBytes !== undefined ? { picturesBytes: options.limits.picturesBytes } : {}) } })
-    : { props: shown, left: [] };
+    ? standInPictures(shown, { view: `"${manifest.title ?? manifest.name}"`, pictures: manifest.pictures, standIn: PICTURE_STAND_IN, inSight: true, limits: { ...(options.limits?.pictureBytes !== undefined ? { pictureBytes: options.limits.pictureBytes } : {}), ...(options.limits?.picturesBytes !== undefined ? { picturesBytes: options.limits.picturesBytes } : {}) } })
+    : { props: shown, left: [], besides: [] };
   const props = handed.props;
+  /*
+   * OVER ITS PICTURES BUDGET (Graview HQ f-view-pictures-under-budget): the
+   * pictures past it said once, as one finding naming each, by its code and
+   * a key a host files it once by — not a sentence a picture.
+   */
+  const over = "past" in handed && handed.past ? picturesOverBudget(`"${manifest.title ?? manifest.name}"`, handed.past) : undefined;
+  const overBudget = over ? [{ at: "pictures", code: over.code, key: `${over.code}:${manifest.name}`, says: over.says, pictures: over.left }] : [];
   const input: HeadlessInput = {
     props,
     acts: manifestActs(manifest).map((one) => one.as ?? one.act),
@@ -592,7 +604,19 @@ export async function runWorkerViewHeadless<S extends AnySchema>(options: RunWor
   const fromCode = !manifest.accepts && !sightIsTotal(store) && (actsFromCode(source) || (shared !== undefined && actsFromCode(shared)))
     ? [{ at: "acts", key: `view-acts-from-code:${manifest.name}`, says: `It asks for acts from its own code (graview.act), and in this app some members may not see some records, so the host refuses each of them unless a person pressed it. Bind each act to a button instead: data-act="<the act>", with data-record for its record.` }]
     : [];
-  const problems = [...fromCode, ...edgesReadWithoutTheirKindsProblems(store, manifest).map(({ says, key }) => ({ at: "reads", says, key })), ...handed.left.map((says) => ({ at: "pictures", says })), ...judged.problems, ...narrowing, ...gestureProblems(manifest, transcript), ...pressProblems, ...(presses?.problems ?? []).map((one) => ({ at: `press ${one.control}`, says: one.says })), ...(presses?.standing ?? []).map((one) => ({ at: `press ${one.control}`, says: `${one.says} It failed the same way in the kept version.` })), ...pinned.map(({ at, says }) => ({ at, says })), ...keptUnrun];
+  /* A count of a kind's records drawn as words that lead nowhere (HQ f-summary-figure-links-its-records): said with the link that fixes it. */
+  /* A view of one record counts that record's own ("4 ingredients"), which the kind's whole list is not: it is not judged by this. */
+  const ofOne = manifest.cardinality === "one" && manifest.attach !== "home";
+  const seen = ofOne ? undefined : store.seenBy(principal).graph;
+  const counts = seen
+    ? countsLeadingNowhere(
+        judged.drawn.root as unknown as TreeElement,
+        lists.map(({ kind, slug }) => ({ kind, slug, plural: pluralOf(store.schema, kind), count: seen.nodesOfKind(kind as never).filter((node) => !isArchived(node)).length })),
+        manifest.name,
+        { clicked: new Set((transcript.clicks ?? []).flatMap((id) => judged.drawn.elementOf(id) ?? [])) },
+      )
+    : [];
+  const problems = [...fromCode, ...edgesReadWithoutTheirKindsProblems(store, manifest).map(({ says, key }) => ({ at: "reads", says, key })), ...handed.besides.map((says) => ({ at: "pictures", code: "picture-left-out", says })), ...overBudget, ...judged.problems, ...narrowing, ...gestureProblems(manifest, transcript), ...pressProblems, ...(presses?.problems ?? []).map((one) => ({ at: `press ${one.control}`, says: one.says })), ...(presses?.standing ?? []).map((one) => ({ at: `press ${one.control}`, says: `${one.says} It failed the same way in the kept version.` })), ...pinned.map(({ at, says }) => ({ at, says })), ...counts, ...keptUnrun];
   const slug = manifest.title ? slugOf(manifest.title) : manifest.name;
   const kind = manifest.attach === "home" ? null : manifest.attach;
   const description: Omit<PlaceDescription, "text"> = {
@@ -611,7 +635,7 @@ export async function runWorkerViewHeadless<S extends AnySchema>(options: RunWor
   if (options.audit === true) {
     const { auditView } = await import("../audit/index.js");
     const clicked = (transcript.clicks ?? []).flatMap((id) => judged.drawn.elementOf(id) ?? []);
-    audit = auditView(judged.drawn.root, { host: "pending", clicked });
+    audit = auditView(judged.drawn.root, { host: "pending", clicked, ...(over ? { pictures: over } : {}) });
     /* After the audit, which gave the tree the host's marks: what a page would hold. */
     if (options.drawing === true) drawing = { root: judged.drawn.root as unknown as TreeElement, clicked: clicked as unknown as TreeElement[] };
   }

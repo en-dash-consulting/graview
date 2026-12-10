@@ -1,5 +1,5 @@
 import { excerpt, labelOf, recordPath, roomsOn, type AnySchema, type Principal, type Store } from "@graview/core";
-import { editorRolesOf, mentionablesOf, mentionsIn, messagesIn, roomsOf, talkSeenBy, unreadFor, mayReadRoom } from "@graview/core/rooms";
+import { editorRolesOf, mentionablesOf, mentionsIn, messageGist, messagesIn, roomsOf, talkSeenBy, unreadFor, mayReadRoom } from "@graview/core/rooms";
 
 /*
  * WHAT IS NEW IN THE ROOMS, AS THE BELL SAYS IT (Graview HQ
@@ -47,7 +47,7 @@ export function roomNotices(store: Store<AnySchema>, principal: Principal, readU
     out.push({
       id: `room:${key}`,
       title: named ? `${who(fresh.find((one) => mentionsIn(one.body, people).includes(principal.id!))!.author)} mentioned you in ${where}` : `${count} new in ${where}`,
-      ...(last ? { body: `${who(last.author)}: ${excerpt(last.body, 90)}`, at: last.at } : {}),
+      ...(last ? { body: `${who(last.author)}: ${excerpt(messageGist(last), 90)}`, at: last.at } : {}),
       path: record ? recordPath(store.schema, record.kind as string, record.id) : `/~rooms/${roomId}`,
       read: false,
       ...(named ? { needs: true as const } : {}),

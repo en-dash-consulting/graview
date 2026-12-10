@@ -25,6 +25,7 @@
  */
 import { clickedOf } from "../host/clicked.js";
 import { carriesItsLink, clicksItself, focusable, isEntry, isKeyControl, isPress, opensOnPress, takesRole, type PressedElement } from "../host/pressable.js";
+import type { PicturesOverBudget } from "../host/pictures-over-budget.js";
 import { measureView } from "./measure.js";
 import { AUDIT_RULES, type AuditImpact, type AuditProblem, type AuditRuleId, type ViewAudit } from "./rules.js";
 
@@ -69,6 +70,8 @@ export interface AuditViewOptions {
   readonly chrome?: boolean;
   /** How many elements the measured rules focus or read, at most. 400 by default. */
   readonly limit?: number;
+  /** The view is over its pictures budget, as the run that drew it found (`standInPictures`): carried on the audit as it is (`ViewAudit.pictures`). */
+  readonly pictures?: PicturesOverBudget;
 }
 
 const HTML = "http://www.w3.org/1999/xhtml";
@@ -439,5 +442,5 @@ export function auditView(root: AuditedNode, options: AuditViewOptions = {}): Vi
     skipped.push({ rule: "focus-visible", why }, { rule: "contrast", why });
   }
   skipped.push({ rule: "keyboard-trap", why: "It needs keys pressed in a browser: a harness's Tab walk presses them (pnpm verify a11y)." });
-  return { problems, ran, skipped, unmeasured, measured: counted };
+  return { problems, ran, skipped, unmeasured, measured: counted, ...(options.pictures ? { pictures: options.pictures } : {}) };
 }

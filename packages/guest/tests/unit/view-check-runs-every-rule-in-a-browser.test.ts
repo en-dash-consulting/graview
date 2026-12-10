@@ -58,6 +58,41 @@ describe("what a headless run hands the page", () => {
   });
 });
 
+describe("graview view check --audit --browser, of a view over its pictures budget", () => {
+  afterEach(() => {
+    vi.doUnmock("../../src/audit/browser.js");
+    vi.resetModules();
+  });
+
+  it("carries the run's finding on the audit the browser measured, as audit.pictures (Graview HQ f-view-pictures-under-budget)", async () => {
+    /* The browser's audit, measured: it knows nothing of pictures, which only the run reckons. */
+    const measured = { problems: [], ran: ["focus-visible", "contrast"], skipped: [], unmeasured: {}, measured: { contrast: 3 } };
+    const asked: unknown[] = [];
+    vi.doMock("../../src/audit/browser.js", async (real) => ({
+      ...(await real<typeof import("../../src/audit/browser.js")>()),
+      loadPlaywright: async () => ({}),
+      auditInBrowser: async (drawing: unknown) => (asked.push(drawing), measured),
+    }));
+    const { view } = await import("../../src/cli.js");
+    /* A contact sheet of square thumbs: its first screen holds every detection, more than its budget. */
+    const fixture = (name: string) => new URL(`../fixtures/survey/${name}`, import.meta.url).pathname;
+    const out: string[] = [];
+    const stdout = vi.spyOn(process.stdout, "write").mockImplementation((chunk) => (out.push(String(chunk)), true));
+    try {
+      await view(["check", fixture("contact-sheet.js"), "--app", fixture("app.mjs"), "--manifest", fixture("contact-sheet-grid.manifest.json"), "--seed", fixture("seed.json"), "--audit", "--browser", "--json"]);
+    } finally {
+      stdout.mockRestore();
+    }
+    expect(asked).toHaveLength(1);
+    const said = JSON.parse(out.join("")) as { audit: { measured: unknown; pictures?: { code: string; left: readonly { record: string }[] } }; problems: readonly { code?: string; pictures?: readonly unknown[] }[] };
+    expect(said.audit.measured).toEqual({ contrast: 3 });
+    expect(said.audit.pictures?.code).toBe("pictures-over-budget");
+    const finding = said.problems.find((one) => one.code === "pictures-over-budget")!;
+    expect(said.audit.pictures!.left).toEqual(finding.pictures);
+    expect(said.audit.pictures!.left.length).toBeGreaterThan(0);
+  });
+});
+
 describe("without Playwright", () => {
   afterEach(() => {
     vi.doUnmock("playwright");

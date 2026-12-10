@@ -33,13 +33,23 @@
  * shows one slide at a time and says which it is on:
  *
  *   host  → guest    { type: "present", on }                         (over the port: open as a deck, or left)
- *   host  → guest    { type: "step", to }                            (over the port: "next", "previous", "first" or "last")
+ *   host  → guest    { type: "step", to }                            (over the port: "next", "previous", "first", "last", or a slide from 0)
  *   guest → host     { type: "slide", nonce, at, count }             (over the port: the slide it shows, from 0, of how many)
  *   guest → host     { type: "leave", nonce }                        (over the port: Escape was pressed in the frame)
+ *   guest → host     { type: "full-screen", nonce }                  (over the port: F was pressed in the frame)
  *
  * A key pressed in the frame steps it too, so the host's count and the
- * keyboard agree wherever the keyboard is. A host takes `leave` only while
- * the deck is open.
+ * keyboard agree wherever the keyboard is. A host takes `leave` and
+ * `full-screen` only while the deck is open.
+ *
+ * A VIEW IS TOLD IT IS PRESENTED, AND SETS ITS SLIDE (Graview HQ
+ * feature:f-present-mode-view-control), a worker view's and a frame's
+ * alike: every push to a view that presents on its place carries
+ * `props.deck` — whether the deck is open, the slide it shows from 0, and
+ * of how many — pushed again as any of them moves; and the view asks for
+ * the deck:
+ *
+ *   guest → host     { type: "deck", nonce, presenting, slide? }     (over the port: open it, at a slide or where it stood, or leave it)
  *
  * A GUEST IN A WORKER (FR-68) says the same things. Its `guest-ready` goes
  * to the worker's owner (`self.postMessage`), which is the host by
@@ -404,6 +414,21 @@ export interface GuestProps {
    * more. `graview.linked(node, "person")` reads it from a record.
    */
   readonly linked?: Readonly<Record<string, GuestLinked>>;
+  /**
+   * WHETHER IT IS PRESENTED, AND WHICH SLIDE SHOWS (Graview HQ
+   * feature:f-present-mode-view-control): for a view whose manifest says
+   * `present: true`, drawn on its place, and for no other. A view draws a
+   * thumbnail grid while `presenting` is false and speaker notes that
+   * follow `slide`; `graview.present(slide)` opens the deck there.
+   */
+  readonly deck?: GuestDeck;
+}
+
+/** A deck as a view is told it: open or left, the slide it shows (from 0), and how many it has. */
+export interface GuestDeck {
+  readonly presenting: boolean;
+  readonly slide: number;
+  readonly slides: number;
 }
 
 /**
@@ -685,8 +710,8 @@ export interface GuestFont {
   readonly src: string;
 }
 
-/** Which way a deck steps: a slide on, a slide back, to the first or to the last. */
-export type GuestStep = "next" | "previous" | "first" | "last";
+/** Which way a deck steps: a slide on, a slide back, to the first or to the last, or to a slide by its place from 0. */
+export type GuestStep = "next" | "previous" | "first" | "last" | number;
 
 /** The most slides a frame's deck is counted to have. */
 export const MOST_SLIDES = 500;
@@ -738,6 +763,10 @@ export type GuestRequest =
   | { readonly type: "slide"; readonly nonce: string; readonly at: number; readonly count: number }
   /** Escape was pressed in a frame whose deck is open: the host leaves the deck. */
   | { readonly type: "leave"; readonly nonce: string }
+  /** F was pressed in a frame whose deck is open: the host goes full screen, or back. */
+  | { readonly type: "full-screen"; readonly nonce: string }
+  /** A view that presents asks for its deck (`graview.present`): open (`presenting`), at `slide` from 0 or where it stood, or left. */
+  | { readonly type: "deck"; readonly nonce: string; readonly presenting: boolean; readonly slide?: number }
   /**
    * The records a frame marks with `data-record` (Graview HQ
    * feature:f-one-face-lines-from-frame-views): every one it shows, and

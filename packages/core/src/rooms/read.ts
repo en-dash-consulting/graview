@@ -61,6 +61,23 @@ export const isVisitorPrincipal = (seat: Principal | undefined): boolean =>
 export const talksAsVisitor = (seat: Principal | undefined): boolean => isVisitorPrincipal(seat) || isLinkVisitor(seat);
 
 /**
+ * WHETHER A SEAT MAY ATTACH PICTURES TO WHAT IT SAYS (Graview HQ
+ * feature:f-chat-pictures): anybody who joined the app, wherever they may
+ * post; a visitor only where the owner allowed it (`talk.visitorPictures`).
+ * `post-message` holds to the same, so a composer offers only what the act
+ * takes.
+ */
+export const mayAttachPictures = (seat: Principal | undefined, talk: TalkSettings | undefined): boolean => !talksAsVisitor(seat) || talk?.visitorPictures === true;
+
+/** A message in a few words, for a line that names it: its words, else what it carries ("A picture", "3 pictures"), else that it was removed. */
+export function messageGist(message: Pick<MessageRecord, "body" | "pictures" | "removed">): string {
+  if (message.removed) return "This message was removed.";
+  if (message.body.trim() !== "") return message.body;
+  const pictures = message.pictures?.length ?? 0;
+  return pictures === 0 ? "" : pictures === 1 ? "A picture" : `${pictures} pictures`;
+}
+
+/**
  * WHETHER A SEAT ANSWERS THE APP'S REQUESTS: the host's own seat, or one of
  * the app's owners (`ownerRolesOf`) who joined the app — the seats
  * `graview:set-request-status` admits. Never a visitor or a person on a

@@ -49,7 +49,10 @@ go by the same rules. A place or a view whose manifest says `roles:
 ["coach", "visitor"]` is a place only to those roles: any other seat is not
 offered it and its address lands nowhere. A view of many that says
 `present: true` opens its place full screen, a `data-slide` at a time:
-arrows and Page Up/Down step, Escape leaves.
+arrows and Page Up/Down step, F goes full screen, Escape leaves. After
+Leave the place is drawn in the page with every slide shown, unless the
+view draws otherwise: `examples/a-deck.js` draws thumbnails that open it
+(`props.deck`, `graview.present(n)`); `a-talk.js` leads.
 
 In SVG the same `<a data-record>` is a link — a timeline's dot, a map's
 pin — with its address, the keyboard and Enter: `<svg role="group"
