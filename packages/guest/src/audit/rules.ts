@@ -5,6 +5,7 @@
  * plain objects, or a page), a browser's layout and styles, or a person's
  * keys pressed in one.
  */
+import type { PicturesOverBudget } from "../host/pictures-over-budget.js";
 
 export type AuditRuleId =
   | "keyboard"
@@ -82,4 +83,12 @@ export interface ViewAudit {
   readonly unmeasured: Readonly<Partial<Record<AuditRuleId, number>>>;
   /** How many elements each measured rule read: what a pass under it stands on. */
   readonly measured: Readonly<Partial<Record<AuditRuleId, number>>>;
+  /**
+   * THE VIEW IS OVER ITS PICTURES BUDGET (Graview HQ
+   * f-view-pictures-under-budget), where a headless run found it so: the
+   * pictures left out, named. Beside the rules, not one of them — no
+   * person on a keyboard meets it, and nothing gates a view on it — but
+   * what a reader of the audit is owed: the drawing it judged lacks them.
+   */
+  readonly pictures?: PicturesOverBudget;
 }

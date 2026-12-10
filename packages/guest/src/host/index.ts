@@ -6,7 +6,8 @@
  */
 export type { GuestFrame, MountGuestViewOptions } from "./frame.js";
 export type { GuestHost, GuestHostOptions, GuestLimiter, GuestLimits, GuestReads, GuestStats, GuestViewInput } from "./session.js";
-export type { GuestPictureLimits, GuestPictures } from "./pictures.js";
+export type { GuestPictureLimits, GuestPictures, PictureLeftOut } from "./pictures.js";
+export type { PicturesOverBudget } from "./pictures-over-budget.js";
 export type { GuestBrand } from "./theme.js";
 /*
  * A worker guest's host — mountGuestWorker and the kit's renderer — is

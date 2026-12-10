@@ -80,6 +80,26 @@ export interface DescribedProblem {
   readonly code?: string;
   /** What names this one fault, the same in every version of the app and whatever `says` says, where it has one: a host files it once by this. A worker view's relation read without its far kind (`far-kind-not-handed:<view>:<relation>:<kinds joined by |>`). */
   readonly key?: string;
+  /**
+   * The pictures it left out, where it is a view over its pictures budget
+   * (`pictures-over-budget`): each by its record, field and file name, and
+   * the bytes it was reckoned at drawn, in the order the view's records are
+   * handed.
+   */
+  readonly pictures?: readonly DescribedPictureLeft[];
+}
+
+/** A picture a view's pictures budget left out, as a problem names it. */
+export interface DescribedPictureLeft {
+  /** The record's id. */
+  readonly record: string;
+  /** The record's name, where it has one. */
+  readonly label?: string;
+  readonly field: string;
+  /** The file's name. */
+  readonly name: string;
+  /** What it was reckoned at, drawn as wide as the view draws a picture. */
+  readonly bytes: number;
 }
 
 /**

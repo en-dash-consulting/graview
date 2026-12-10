@@ -203,10 +203,13 @@ export async function view(argv: readonly string[]): Promise<number> {
     try {
       const { AUDIT_PAGE_SCRIPT } = await import("./audit/page.generated.js");
       /* Its stylesheets as the host draws them (`result.css`): judged by the run, the app's own for every view first. */
-      audit = await auditInBrowser(
+      const measured = await auditInBrowser(
         { markup: markupOf(result.drawing.root, new Set(result.drawing.clicked), mark), clicked: `[${mark}]`, css: result.css, title: manifest.title ?? manifest.name },
         { playwright: await loadPlaywright(), script: AUDIT_PAGE_SCRIPT, theme: HEADLESS_THEME, ...(width ? { width: Number(width) } : {}) },
       );
+      /* The run found the view over its pictures budget, which no browser measures: carried on (Graview HQ f-view-pictures-under-budget). */
+      const pictures = result.audit?.pictures;
+      audit = pictures ? { ...measured, pictures } : measured;
     } catch (error) {
       if (!(error instanceof BrowserMissing)) throw error;
       process.stderr.write(`${error.message}\n`);
