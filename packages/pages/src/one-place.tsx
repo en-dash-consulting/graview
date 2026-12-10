@@ -11,6 +11,7 @@ import { pluralOf } from "./page-typography.js";
 import { kindOfSlug, recordPath, pluralSlug } from "./registry.js";
 import { OneFaceContext, type OneFace } from "./one-place-control.js";
 import { HeldHere } from "./held-element.js";
+import { useFocusClear } from "./focus-clear.js";
 import { talkDockWidth, talkSheetHeight } from "./talk-door.js";
 import { BOARD_ASPECT, boardFaceWidth, belowTheStrip, boardsInTheirPlaces, faceView, sameFit, titleThatFits, frameOrigin, frameSpacing, ONE_FACE_BOX, smallWindow, CITY, LEVEL_NAMES, nearestThatWay, PAGE, PANEL, panelBox, panelRange, panelStoreKey, PHONE, type Box, type PageWhere, type TitleFit, type View } from "./one-place-geometry.js";
 
@@ -898,6 +899,8 @@ export function OnePlace<S extends AnySchema>({
     onFace?.(face);
   }, [face, onFace]);
   useLayoutEffect(() => () => onFace?.(null), [onFace]);
+  /* What scrolls the page keeps the room the control and the bar stand in, so the keyboard is never left under either (`focus-clear.ts`). */
+  useFocusClear({ control: fab, sheet, bar, ownScroll: now.away || inBox, again: `${now.level}:${now.moving}:${now.away}` });
 
   const away = now.away;
   /*

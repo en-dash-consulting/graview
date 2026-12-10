@@ -179,6 +179,8 @@ const CHAIN = [
   ["frame-lines", "verify-frame-lines.mjs"],
   // A custom page gone back to: page A to B and back, frame by frame on the routed face and the one face, in three engines — no blank frame and nothing in its stead, what was typed, the scroll and the keyboard as they were, what changed drawn in place, a press made before that waiting for it, and a drawing kept for no other seat.
   ["view-return", "verify-view-return.mjs"],
+  // What the keyboard reaches is never left under the one face's level control or its bar: Tab forward and back through a long list and a record page a worker view draws, at Nearby, the last link at the page's end, the control lifted, at 1280 and 375 wide, in three engines; and no room kept where no control is drawn (HQ f-focus-clear-of-the-level-bar).
+  ["focus-clear", "verify-focus-clear.mjs"],
   // The studio's whole path, on a scratch copy of seedbed: said, rewritten, written, compiled, migrated.
   ["rehearsal", "rehearse-studio.mjs"],
   ["remember", "verify-remember.mjs"],

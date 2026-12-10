@@ -123,6 +123,8 @@ export const OWN = {
   "frame-lines-host": 5244,
   /** The host's page `verify-view-return` draws a roadmap's pages into, its views' code and a frame arriving late, to see what stands as a person goes back to a page. */
   "view-return-host": 5246,
+  /** The host's page `verify-focus-clear` draws a long roadmap into on the one face, a record's page drawn by a worker view, to tab through it with the level control standing over the page's foot. */
+  "focus-clear-host": 5270,
   /** The host's page `verify-viewport` mounts the embed into at the screen's height, to turn a phone and back (FR-165). */
   "viewport-host": 5266,
   /** The host's page `verify-a11y` mounts Cloud's two shapes of app into, inside `#graview-app`, for axe. */
