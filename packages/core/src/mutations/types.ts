@@ -44,6 +44,13 @@ export interface MutationContext<S extends AnySchema> {
   readonly by?: ActingSeat | undefined;
   /** When the act is run, an ISO instant from the store's clock: what a message's `at` is. */
   readonly now?: string | undefined;
+  /**
+   * WHETHER THE ACTING SEAT MAY ATTACH A STORED PICTURE (Graview HQ
+   * feature:f-chat-pictures), by its href: the host's `mayAttach` where it
+   * handed the store one, else whether this page's own upload answered it
+   * this session (`uploadedHere`). Undefined, nothing may be attached.
+   */
+  readonly mayAttach?: ((href: string) => boolean) | undefined;
   addNode(node: NodeOfSchema<S>): void;
   /** Removes a node together with every edge touching it. */
   removeNode(id: string): void;

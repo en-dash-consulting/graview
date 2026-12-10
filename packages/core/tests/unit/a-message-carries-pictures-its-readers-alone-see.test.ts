@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createSchema, declareInstallation, defineApp, defineMutation, defineNode, labelOf, Store, talkOfSchema, z, type AnySchema, type FileValue, type GraviewApp, type MessageRecord, type Principal } from "../../src/index.js";
+import { createSchema, declareInstallation, defineApp, defineMutation, defineNode, labelOf, rememberUpload, Store, talkOfSchema, z, type AnySchema, type FileValue, type GraviewApp, type MessageRecord, type Principal } from "../../src/index.js";
 import { describeApp } from "../../src/check.js";
 import { mayAttachPictures, messageGist, MOST_PICTURES } from "../../src/rooms.js";
 
@@ -40,14 +40,19 @@ const people = [
 
 const screenshot: FileValue = { href: "/graview/files/3f9a.png", name: "screenshot.png", type: "image/png", bytes: 48_213, width: 1280, height: 800 };
 const porch: FileValue = { href: "/graview/files/77c1.jpg", name: "porch.jpg", type: "image/jpeg", bytes: 912_400, caption: "The porch light" };
+// Both uploaded from this page, as its composer does: what a store whose host says nothing of pictures lets a seat attach.
+rememberUpload(screenshot.href);
+rememberUpload(porch.href);
 
-function open(talk: ConstructorParameters<typeof Store<AnySchema>>[0]["talk"] = true, from: GraviewApp<AnySchema> = app) {
+type Options = ConstructorParameters<typeof Store<AnySchema>>[0];
+function open(talk: Options["talk"] = true, from: GraviewApp<AnySchema> = app, mayAttach?: Options["mayAttach"]) {
   let clock = 0;
   return new Store<AnySchema>({
     schema: from.schema,
     mutations: from.mutations as never,
     policy: from.policy,
     talk,
+    ...(mayAttach ? { mayAttach } : {}),
     now: () => `2026-12-10T10:00:${String(clock++).padStart(2, "0")}.000Z`,
     snapshot: { nodes: [...people, { id: "task:van", kind: "task", label: "Book the van" }], edges: [] } as never,
   });
@@ -165,5 +170,31 @@ describe("an agent is told a message may carry pictures", () => {
     expect(store.talk).toEqual({});
     const act = lobby.mutations!.find((one) => one.name === "post-message")!;
     expect(act.description).toMatch(/pictures/);
+  });
+});
+
+describe("a host decides which stored pictures a seat may attach", () => {
+  const elsewhere: FileValue = { href: "/graview/files/9e0d.png", name: "plan.png", type: "image/png", bytes: 20_100 };
+
+  it("unsaid, a seat attaches only a picture this page uploaded this session", () => {
+    const store = open();
+    expect(() => post(store, sam, { room: "everyone", body: "Look", pictures: [elsewhere] })).toThrow(/can't be added here/);
+    expect(() => store.apply({ name: "keep-ai-turn", args: { room: "~asks", ask: "What is this?", askPictures: [elsewhere], answer: "A plan." } }, { author: { kind: "agent", id: "ai", name: "Graview", onBehalfOf: sam } })).toThrow(/can't be added here/);
+    expect(messages(store)).toEqual([]);
+    post(store, sam, { room: "everyone", body: "Look", pictures: [screenshot] });
+    expect(messages(store)[0]!.pictures).toEqual([screenshot]);
+  });
+
+  it("said, the host's mayAttach decides alone, asked with the seat acting", () => {
+    const asked: { href: string; seat: string | undefined }[] = [];
+    // Sam stored the plan; this page uploaded nothing the host knows of.
+    const store = open(true, app, (href, seat) => (asked.push({ href, seat: seat?.id }), href === elsewhere.href && seat?.id === "user:sam"));
+    post(store, sam, { room: "everyone", body: "The plan", pictures: [elsewhere] });
+    expect(messages(store)[0]!.pictures).toEqual([elsewhere]);
+    expect(asked).toContainEqual({ href: elsewhere.href, seat: "user:sam" });
+    expect(() => post(store, ada, { room: "everyone", body: "Mine too", pictures: [elsewhere] })).toThrow(/can't be added here/);
+    // What this page uploaded is not the host's say.
+    expect(() => post(store, sam, { room: "everyone", body: "Look", pictures: [screenshot] })).toThrow(/can't be added here/);
+    expect(messages(store)).toHaveLength(1);
   });
 });

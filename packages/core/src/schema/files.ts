@@ -164,6 +164,20 @@ export interface HostFiles {
   src?(href: string): string;
 }
 
+/**
+ * THE PICTURES THIS PAGE'S OWN UPLOAD ANSWERED, this session (Graview HQ
+ * feature:f-chat-pictures): what a message may carry where the host hands
+ * its store no `mayAttach`. Kept as each upload answers (`rememberUpload`),
+ * by href, for as long as the page is open.
+ */
+const UPLOADED_HERE = new Set<string>();
+
+/** Keeps a picture this page's upload answered, so a message here may carry it. */
+export const rememberUpload = (href: string): void => void UPLOADED_HERE.add(href);
+
+/** Whether this page's own upload answered this href, this session. */
+export const uploadedHere = (href: string): boolean => UPLOADED_HERE.has(href);
+
 /** Whether a host takes pictures at all (Graview HQ feature:f-chat-pictures): it takes files, and pictures among them (`image/*`, a picture's own type, or anything). */
 export const takesPictures = (host: HostFiles | undefined): boolean =>
   host !== undefined && host.maxBytes > 0 && (host.kinds.length === 0 || host.kinds.some((kind) => kind.startsWith("image/") || kind === "*" || kind === "*/*"));

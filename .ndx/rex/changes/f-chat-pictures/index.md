@@ -12,6 +12,7 @@ acceptanceCriteria:
   - "A picture pasted into a composer is sent to the host's upload, waits above the field, is posted and shows small in the thread, opening full size (pages unit test)"
   - "An agent reads a message's pictures with get_node and list_conversations, as whoever it acts for may see them, and attaches one with post-message (tools unit test)"
   - "planMigration says a message's picture is let go exactly when it removes the message, so a change that keeps comments (feature:f-app-change-keeps-messages) keeps their pictures held (document test)"
+  - "A host decides which stored pictures a seat may attach (StoreOptions.mayAttach, asked with the seat by post-message and keep-ai-turn); unsaid, a store takes only a picture this page's own upload answered this session (unit tests: one not uploaded is refused, one uploaded is taken, the host's say decides alone)"
   - "The graview-chat skill teaches pictures (examples/pictures.md) and says what a host provides"
 priority: "medium"
 tags:

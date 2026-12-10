@@ -221,6 +221,8 @@ function picturesGiven(ctx: MutationContext<AnySchema>, given: readonly unknown[
   const kept: FileValue[] = [];
   for (const one of given) {
     if (!isFileValue(one) || !isImage(one)) throw new ActRefusal("A message carries pictures the host stored, at a path on this host.", "invalid");
+    // The host decides which stored pictures this seat may attach (`StoreOptions.mayAttach`); without its say, only one this page uploaded. Anything else is refused.
+    if (ctx.mayAttach?.(one.href) !== true) throw new ActRefusal(`“${one.name}” can't be added here: add the picture again from this page.`, "forbidden");
     if (!kept.some((held) => held.href === one.href)) kept.push(one);
   }
   if (kept.length > MOST_PICTURES) throw new ActRefusal(`A message carries up to ${MOST_PICTURES} pictures; this one has ${kept.length}.`, "invalid");

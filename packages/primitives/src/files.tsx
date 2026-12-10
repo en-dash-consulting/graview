@@ -1,4 +1,4 @@
-import { fieldWords, fileSrc, filesOf, isFileValue, isImage, isPictured, isVideo, LOCAL_LAYERS, previewOf, takesPictures, videoWords, type FileValue, type HostFiles } from "@graview/core";
+import { fieldWords, fileSrc, filesOf, isFileValue, isImage, isPictured, isVideo, LOCAL_LAYERS, previewOf, rememberUpload, takesPictures, videoWords, type FileValue, type HostFiles } from "@graview/core";
 import { fileFieldsOf, fileWords, sizeWords, typeWords, videoClock } from "@graview/core/blocks";
 import { useEditableFields } from "@graview/react/drawing";
 import { useGraview, useHostFiles, useNode, usePlayback } from "@graview/react/provider"; // A door a form fetches, tied by this import to what every page that draws a form drew first, which a visitor's form is too: never to `./frame.js`, which a visitor's form never draws (TIED DOORS, packages/primitives/src/frame.ts).
@@ -121,6 +121,8 @@ export async function send(prepared: Prepared, host: HostFiles, image: boolean, 
   if (image && !isImage(answered)) return { refused: `“${prepared.name}” isn’t a picture.` };
   if (video && !isVideo(answered)) return { refused: `The host kept “${prepared.name}” as ${typeWords(answered)}, not as a video.` };
   const value: FileValue = { ...answered, ...(answered.width === undefined && prepared.width ? { width: prepared.width } : {}), ...(answered.height === undefined && prepared.height ? { height: prepared.height } : {}) };
+  // Uploaded from this page: a message here may carry it where the host says nothing of which pictures a seat may attach (`uploadedHere`).
+  rememberUpload(value.href);
   return value;
 }
 

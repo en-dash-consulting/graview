@@ -21,11 +21,24 @@ message keeps (`href`, a path on the host, `name`, `type`, `bytes`). A host
 that takes no pictures (no `files`, `maxBytes: 0`, or no `image/*` among
 its kinds) is offered no picture button, and a paste stays in the field.
 
+The host decides which stored pictures a seat may attach, with
+`mayAttach` where it opens the store (`StoreOptions.mayAttach`, or
+`createStoreHandler`'s `mayAttach` on a server):
+
+```ts
+mayAttach: (href, seat) => myFiles.uploadedBy(href) === seat?.id && myFiles.appOf(href) === appId
+```
+
+`post-message` and `keep-ai-turn` ask it of each picture, with the seat
+acting; anything it does not answer `true` is refused. Unsaid, a store
+takes only a picture this page's own upload answered this session
+(`uploadedHere`, kept by the composer through `rememberUpload`), so a
+server's store takes none until its host answers. Answer from what you
+stored: the seat that uploaded each file, and the app it was uploaded in.
+
 The host serves a picture's bytes only to a seat that may read a message
 of this app that holds it now, the same rule as a record's picture: the
-message's sight decides. It keeps which seat each upload answered, and
-takes onto a message only a picture its own upload answered for that seat
-in this app, or one that seat may already open. Removing the message takes
+message's sight decides. Removing the message takes
 `pictures` off it, but undo puts them back and another record may hold the
 same file: the host lets the bytes go only once no record holds them and
 no change that could bring one back is kept.

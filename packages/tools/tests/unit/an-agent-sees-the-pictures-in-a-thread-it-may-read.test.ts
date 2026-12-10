@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createSchema, declareInstallation, defineApp, defineNode, Store, z, type AnySchema, type FileValue, type Principal } from "@graview/core";
+import { createSchema, declareInstallation, defineApp, defineNode, rememberUpload, Store, z, type AnySchema, type FileValue, type Principal } from "@graview/core";
 import { createToolRuntime } from "../../src/index.js";
 
 /**
@@ -17,6 +17,8 @@ const app = defineApp({ name: "chores", schema: createSchema([task, ...installat
 const sam: Principal = { kind: "human", id: "user:sam", name: "Sam", roles: ["member"] };
 const ada: Principal = { kind: "human", id: "user:ada", name: "Ada", roles: ["member"] };
 const screenshot: FileValue = { href: "/graview/files/3f9a.png", name: "screenshot.png", type: "image/png", bytes: 48_213, caption: "The booking page" };
+// Uploaded from this page: a store whose host says nothing of pictures lets a seat attach it.
+rememberUpload(screenshot.href);
 
 function open() {
   return new Store<AnySchema>({
@@ -43,6 +45,9 @@ describe("an agent and the pictures in what was said", () => {
     const sams = agentFor(store, sam);
     const posted = (await sams.call("post-message", { room: "owners", body: "This is what I see", pictures: [screenshot] })) as { ok: boolean };
     expect(posted.ok).toBe(true);
+    // A picture nothing here stored for it: refused.
+    const stray = (await sams.call("post-message", { room: "owners", body: "And this", pictures: [{ ...screenshot, href: "/graview/files/0b1c.png" }] })) as { ok: boolean };
+    expect(stray.ok).toBe(false);
     const id = (store.graph.nodesOfKind("message")[0] as unknown as { id: string }).id;
     const read = (await sams.call("get_node", { id })) as { ok: boolean; data: { node: { pictures?: { href: string; name: string; caption?: string }[] } } };
     expect(read.ok).toBe(true);
