@@ -26,6 +26,7 @@ import { serving } from "./lib/serve.mjs";
 import { unfold } from "./lib/menu-more.mjs";
 import { at, portFor } from "./lib/ports.mjs";
 import { settled } from "./lib/settled.mjs";
+import { takeKeyboardOff } from "./lib/leave.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const ENGINE = engineName();
@@ -1387,7 +1388,7 @@ async function aSearchIsAStop() {
       return id ? document.getElementById(id)?.getAttribute("aria-selected") : null;
     });
     // Out of the box, then the lit district's count: into it, narrowed.
-    await find.evaluate(() => document.activeElement?.blur());
+    await takeKeyboardOff(find);
     await find.click('[data-testid="hits-task"]');
     /*
      * Until the district has drawn, not 1.2 s: on the nightly's GPU leg the
@@ -1416,7 +1417,7 @@ async function aSearchIsAStop() {
       box: document.querySelector('[data-testid="find-box"]')?.value,
       lit: document.querySelectorAll('.graview-kind-card[data-graview-emphasis="lit"]').length,
     }));
-    await find.evaluate(() => document.activeElement?.blur());
+    await takeKeyboardOff(find);
     await find.keyboard.press("Escape");
     await find.waitForTimeout(500);
     const cleared = await find.evaluate(() => ({

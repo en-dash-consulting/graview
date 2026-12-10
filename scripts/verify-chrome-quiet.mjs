@@ -167,6 +167,7 @@ import { partPath } from "./lib/parts.mjs";
 import { closeAppMenu, faceShown, openAppMenu, toFace } from "./lib/bar.mjs";
 import { arrangeByKeyboard, endClearsTheFoot, FIRST_RECORD_WITHIN, listHead } from "./lib/arranging-line.mjs";
 import { settled, until } from "./lib/settled.mjs";
+import { takeKeyboardOff } from "./lib/leave.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const asked = process.argv.find((arg) => arg.startsWith("--engine="))?.slice("--engine=".length);
@@ -1765,7 +1766,7 @@ async function findInEveryForm(page) {
     }
   }
   await page.keyboard.press("Escape");
-  await page.evaluate(() => document.activeElement?.blur?.());
+  await takeKeyboardOff(page);
   await page.waitForTimeout(150);
   await page.keyboard.press("ControlOrMeta+k");
   await page.waitForTimeout(200);

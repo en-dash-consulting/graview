@@ -33,6 +33,7 @@ import { ENGINES, launchEngine } from "./lib/engine.mjs";
 import { graviewSources } from "./lib/graview-sources.mjs";
 import { at, portFor } from "./lib/ports.mjs";
 import { vacant } from "./lib/serve.mjs";
+import { takeKeyboardOff } from "./lib/leave.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const asked = process.argv.find((arg) => arg.startsWith("--engine="))?.slice("--engine=".length);
@@ -170,7 +171,7 @@ try {
       await until(page, () => page.evaluate(() => document.querySelector("[data-graview-blank-fact]") !== null), 30_000);
       const slots = await slotsOf(page);
       // Tab from the top of the page until the keyboard stands on the allocation's slot.
-      await page.evaluate(() => (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : undefined));
+      await takeKeyboardOff(page);
       let reached = false;
       for (let step = 0; step < 80 && !reached; step++) {
         await page.keyboard.press("Tab");

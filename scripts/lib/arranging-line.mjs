@@ -11,6 +11,8 @@
  * rota's shifts, and `verify-chrome-quiet` of Cloud's workshop.
  */
 
+import { takeKeyboardOff } from "./leave.mjs";
+
 /**
  * How far a list's first record stands from the top of the page's content,
  * at most, by the window's width. A phone's line holds Filter as a word of
@@ -114,7 +116,7 @@ export async function arrangeByKeyboard(page, prefix) {
   for (const word of words) {
     const trigger = `button[data-testid="${prefix}-${word}"]`;
     // Reached as a person reaches it: Tab from the page until the keyboard is on it.
-    await page.evaluate(() => (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : undefined));
+    await takeKeyboardOff(page);
     let reached = false;
     for (let presses = 0; presses < 80 && !reached; presses++) {
       await page.keyboard.press("Tab");
