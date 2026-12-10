@@ -408,36 +408,72 @@ const tooHeavyToFetch = (file: FileValue, on: GuestNode) => `${namedPicture(file
 const pastTheViewsBudget = (file: FileValue, on: GuestNode, view: string, perView: number) =>
   `${namedPicture(file, on)} is left out: the view ${view} is handed at most ${said(perView)} bytes of pictures, and the pictures before it, in the order its records are handed, took them. A view that draws only some kinds' pictures says which ("pictures": ["<kind>"]), and one that draws only some records' says which ("records": { "subject": true }, or their "ids").`;
 
+/** One picture a view's budget left out, as the finding names it: the record it is on, its field, its file's name and what it was reckoned at, drawn as wide as the view draws one. */
+export interface PictureLeftOut {
+  readonly record: string;
+  readonly label?: string;
+  readonly field: string;
+  readonly name: string;
+  readonly bytes: number;
+}
+
+/**
+ * WHAT A VIEW'S PICTURES BUDGET LEFT OUT, as a headless run reckons it
+ * (Graview HQ f-view-pictures-under-budget): the budget, what the pictures
+ * reckoned against it came to (handed and left out), what those handed came
+ * to, and each left out. Said as a finding by `picturesOverBudget`
+ * (host/pictures-over-budget.ts), which no page carries.
+ */
+export interface PicturesPastBudget {
+  readonly budget: number;
+  readonly asked: number;
+  readonly handed: number;
+  readonly left: readonly PictureLeftOut[];
+}
+
 /**
  * THE PICTURES A HEADLESS RUN HANDS A VIEW (FR-192): each picture the page
  * would fetch with `standIn` as its `src`, and each it would leave out
  * before fetching — heavier than the host fetches, or past the view's
  * budget as the page reckons it on a screen of two device pixels to a CSS
  * pixel, the most it reckons for — with no `src` and the page's own
- * sentence, said again in `left`.
+ * sentence, said again in `left`. Those past the budget are named together
+ * as well (`past`), and what is left out for any other reason is `besides`.
  */
-export function standInPictures(props: GuestProps, options: { readonly view: string; readonly pictures: GuestPictures; readonly limits?: GuestPictureLimits; readonly standIn: string }): { readonly props: GuestProps; readonly left: readonly string[] } {
+export function standInPictures(
+  props: GuestProps,
+  options: { readonly view: string; readonly pictures: GuestPictures; readonly limits?: GuestPictureLimits; readonly standIn: string },
+): { readonly props: GuestProps; readonly left: readonly string[]; readonly besides: readonly string[]; readonly past?: PicturesPastBudget } {
   const { perView, reckon, chosen, most, thumbNeed, thumbIsSrc } = pictureBudget(options.pictures, options.limits, 2);
   const records = pictureRecordsOf(options.pictures, props);
   const left: string[] = [];
+  /* What is left out for any reason but the budget: said each on its own, beside the finding. */
+  const besides: string[] = [];
+  const past: PictureLeftOut[] = [];
   let total = 0;
+  let asked = 0;
   let count = 0;
   const handed = handFiles(props, (file, on, field) => {
     const picture = pictureOf(file);
     if (!picture || !chosen(on.kind, field) || !records(on.id)) return guestFileOf(file);
-    const leave = (said: string) => {
+    const leave = (said: string, byBudget = false) => {
       if (!left.includes(said)) left.push(said);
+      if (!byBudget && !besides.includes(said)) besides.push(said);
       return guestFileOf(file, { pictured: true, left: said });
     };
     if (picture.bytes > PICTURE_FETCH_BYTES) return leave(tooHeavyToFetch(picture, on));
     if (count >= most) return leave(pastTheMost(options.view, most));
     const bytes = reckon(picture);
-    if (total + bytes > perView) return leave(pastTheViewsBudget(picture, on, options.view, perView));
+    asked += bytes;
+    if (total + bytes > perView) {
+      past.push({ record: on.id, ...(on.label ? { label: on.label } : {}), field, name: picture.name, bytes });
+      return leave(pastTheViewsBudget(picture, on, options.view, perView), true);
+    }
     total += bytes;
     count += 1;
     return guestFileOf(file, { pictured: true, src: options.standIn, ...(thumbNeed !== undefined && !thumbIsSrc(picture) ? { thumb: options.standIn } : {}) });
   });
-  return { props: handed, left };
+  return { props: handed, left, besides, ...(past.length > 0 ? { past: { budget: perView, asked, handed: total, left: past } } : {}) };
 }
 
 /**
@@ -480,10 +516,11 @@ export function createGuestPictures(window: Window & typeof globalThis, options:
       queueMicrotask(go);
     } else moving = window.setTimeout(go, wait);
   };
-  const tell = (text: string) => {
+  /* A picture past the view's budget says so by its own code (`pictures-over-budget`), as the describer's finding does; any other left out, `picture-left-out`. */
+  const tell = (text: string, code: "picture-left-out" | "pictures-over-budget" = "picture-left-out") => {
     if (told.has(text)) return;
     told.add(text);
-    options.onLeft?.(text, { code: "picture-left-out" });
+    options.onLeft?.(text, { code });
   };
   const release = (entry: Entry | undefined) => {
     if (entry?.state !== "ready") return;
@@ -642,7 +679,7 @@ export function createGuestPictures(window: Window & typeof globalThis, options:
         const bytes = reckon(file);
         if (total + bytes > perView) {
           const left = pastTheViewsBudget(file, on, options.view, perView);
-          tell(left);
+          tell(left, "pictures-over-budget");
           return guestFileOf(record, { pictured: true, left });
         }
         total += bytes;

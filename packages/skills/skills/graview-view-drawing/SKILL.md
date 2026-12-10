@@ -106,16 +106,15 @@ is refused, and said once in its console and to the host:
   ${y*100}%` of `focus`. `src` is fetched as the reader, made smaller to
   `width`; absent until later. `left` says why one never will. An
   SVG has no `src`; a document keeps its `href`, plus `src` where its
-  host made a `preview`. They share
-  12 MB: choose kinds, `records: { subject: true }` or `{ ids }`, and
-  `most: 12`. `thumb: 240` (< `width`) adds a smaller `thumb`: draw
-  `thumb || src`; `{ width: 240, aspect: 1 }` crops it around `focus`.
-
-```js
-const photos = (job.photos || []).map((photo) => photo.src
-  ? graview.html`<img data-key="${photo.name}" src="${photo.src}" alt="${photo.caption || photo.name}">`
-  : graview.html`<p data-key="${photo.name}">${photo.left || photo.name}</p>`);
-```
+  host made a `preview`. `thumb: 240` (< `width`) adds a smaller
+  `thumb`: draw `thumb || src`; `{ width: 240, aspect: 1 }` crops it
+  around `focus`.
+- **The pictures budget: 12,000,000 bytes per view, per draw.** Only the
+  pictures it chose count, each at `width` (its `thumb` too). Past it, the
+  ones that do not fit get `left` and a problem naming them (code
+  pictures-over-budget). Stay
+  under: `width`, `thumb`, kinds, `records`, `most`
+  (`examples/pictures-budget.md`).
 
 Without `pictures`, a file's `href` draws only as the app's own image.
 

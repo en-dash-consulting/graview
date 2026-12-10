@@ -415,7 +415,8 @@ Every problem a view's host reports is a sentence for a person and, beside it, w
 | `face-several-files` | One name is lent from several files; this says which draws. |
 | `own-face-refused` | A face the view's own stylesheet declares was refused by the open kit. |
 | `own-face-not-loaded` | A face the view's own stylesheet declares could not be read as a font. |
-| `picture-left-out` | A picture on a record the view is handed was left out. |
+| `picture-left-out` | A picture on a record the view is handed was left out: too heavy, past the most, or not loaded. |
+| `pictures-over-budget` | The pictures the view chose come to more than it is handed in one draw (12,000,000 bytes by default); those past it are left out. A headless run says it once, naming them (`problems`, and `audit.pictures`). |
 | `picture-thumb-unsound` | The thumb the host asked pictures be made at is no sound one. |
 | `image-refused` | An image the view drew by address was refused. |
 | `link-refused` | A link out the view drew goes nowhere it was handed or the host lists. |

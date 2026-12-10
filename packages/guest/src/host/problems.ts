@@ -36,6 +36,8 @@ export const VIEW_PROBLEM_CODES = [
   "own-face-not-loaded",
   /** A picture on a record the view is handed was left out: too heavy, past the most, or not loaded. */
   "picture-left-out",
+  /** The pictures the view chose come to more than it is handed in one draw (`picturesBytes`, 12 000 000 bytes by default): those past it are left out, each said. A headless run and its audit say it once for the view, naming them. */
+  "pictures-over-budget",
   /** The thumb the host asked pictures be made at is no sound one, so none is made. */
   "picture-thumb-unsound",
   /** An image the view drew by address was refused. */
