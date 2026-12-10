@@ -286,6 +286,8 @@ describe("the site is a Graview app", () => {
       // What is on disk is what the record renders to, byte for byte.
       expect(readFileSync(resolve(SITE_DIR, file), "utf8") === site.files.get(file), file).toBe(true);
     }
+    // The records the page about the site opens sit beside it, current too.
+    expect(readFileSync(resolve(SITE_DIR, "docs/site-records.js"), "utf8") === site.files.get("docs/site-records.js"), "docs/site-records.js").toBe(true);
     // Reading the repository runs the CLI on each recipe: seconds alone, longer beside the whole suite.
   }, 60_000);
 
@@ -303,9 +305,21 @@ describe("the site is a Graview app", () => {
     const scene = read("docs/site.html");
     expect(scene).toContain('data-graview-document="site-app" data-graview-seed="site-records"');
     expect(JSON.parse(/<script type="application\/json" id="site-app">([\s\S]*?)<\/script>/.exec(scene)![1]!)).toEqual(JSON.parse(readFileSync(resolve(repoRoot, "apps/site/app.json"), "utf8")));
-    const records = JSON.parse(/<script type="application\/json" id="site-records">([\s\S]*?)<\/script>/.exec(scene)![1]!) as { nodes: { kind: string; path?: string }[] };
+    // The records are beside the page, not on it: an empty element the records' script fills as it loads, before chapters.js mounts it.
+    expect(scene).toContain('<script type="application/json" id="site-records"></script>\n<script src="site-records.js"></script>\n<script src="../chapters.js"></script>');
+    const filled = { textContent: "" };
+    new Function("document", read("docs/site-records.js"))({ getElementById: (id: string) => (id === "site-records" ? filled : null) });
+    const records = JSON.parse(filled.textContent) as { nodes: { kind: string; path?: string }[] };
     for (const kind of ["package", "skill", "check", "page"]) expect(records.nodes.some((node) => node.kind === kind), kind).toBe(true);
     expect(records.nodes.filter((node) => node.kind === "page").map((node) => node.path)).toContain("docs/site.html");
-    expect(scene).toContain('<script src="../chapters.js"></script>');
+  });
+
+  it("keeps the records out of every page, a record a line, so two branches that change different records merge", () => {
+    const read = (file: string) => readFileSync(resolve(SITE_DIR, file), "utf8");
+    const script = read("docs/site-records.js").split("\n");
+    const skillLines = script.filter((line) => line.startsWith('{"id":"skill:'));
+    expect(skillLines.length).toBe(readdirSync(resolve(repoRoot, "packages/skills/skills")).filter((d) => statSync(resolve(repoRoot, "packages/skills/skills", d)).isDirectory()).length);
+    // No page carries the records: the one that opens them only names their script.
+    expect(read("docs/site.html")).not.toContain('"kind":"skill"');
   });
 });

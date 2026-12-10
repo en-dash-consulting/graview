@@ -158,6 +158,7 @@ pnpm verify --failed           # only what failed last time
 pnpm verify --quick            # fewer widths, schemes and seats where a harness sweeps them
 GRAVIEW_SLOW=4 pnpm verify <name>  # every page's CPU throttled like the nightly's runner
 pnpm verify:github <name> [<name>] [--quick] [--ref <branch>]  # the same harnesses on GitHub's runners (verify.yml): the branch pushed, the verdicts downloaded into docs/, each failing claim printed by name; no names for the whole chain
+export GRAVIEW_GH_USER=<login>  # once, in the shell's profile: with GH_TOKEN unset, verify:github asks `gh auth token --user <login>` itself, so no token is typed before the command
 
 pnpm dev                       # apps/todo → http://localhost:5193
 ANTHROPIC_API_KEY=… pnpm dev   # the same, its seat lent a model by the dev server — or XAI_API_KEY or OPENAI_API_KEY (aiDevProxy; GRAVIEW_AI_PROVIDER when several, GRAVIEW_AI_MODEL to choose; TYPESAFE_API_KEY makes Jev the Fast slot; never in a build, never in a harness)

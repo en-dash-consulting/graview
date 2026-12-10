@@ -16,7 +16,7 @@
  * THE COUNT THAT MOVES WITH EVERY PULL REQUEST IS THE RELEASE'S TO WRITE.
  * Nearly every pull request adds a test, so a page that had to carry the
  * current test count made every pull request rewrite the same line of
- * `index.html` (and the landing page's hash in the sitemap) and conflict
+ * `index.html` and conflict
  * with the one merged before it. So the counts in `VOLATILE` are written
  * only with `--release`: by the release step (`pnpm release:prepare`, or `pnpm
  * version-packages`) and by the Pages deploy, which fills them in before it
