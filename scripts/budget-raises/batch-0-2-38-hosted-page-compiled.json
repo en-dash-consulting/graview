@@ -1,0 +1,7 @@
+{
+  "budget": "a hosted page handed a compiled app",
+  "minified": 2600,
+  "gzipped": 900,
+  "changeset": "batch-0-2-38-up-front.md",
+  "note": "Raised with the 0.2.38 batch together (2026-12-10): pictures on a comment, a room's message and a request to the owners, with the host's mayAttach (#870), a change to an app keeping its messages (#863), an app switching its History off (#854), a count of records in a view said where it leads nowhere (#866), a view over its pictures budget saying so (#867), and a presented view knowing and setting its slide (#868). Measured against main: 2,363 / 776 B over, held to 2,600 / 900. Measured at 722,860 / 252,378 B against 720,497 / 251,602 B."
+}

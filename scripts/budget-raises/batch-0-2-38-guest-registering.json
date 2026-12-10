@@ -1,0 +1,6 @@
+{
+  "budget": "the guest host, registering a worker view",
+  "minified": 4000,
+  "gzipped": 1300,
+  "note": "Raised with the 0.2.38 batch together (2026-12-10): pictures on a comment, a room's message and a request to the owners, with the host's mayAttach (#870), a change to an app keeping its messages (#863), an app switching its History off (#854), a count of records in a view said where it leads nowhere (#866), a view over its pictures budget saying so (#867), and a presented view knowing and setting its slide (#868). Measured against main: 3,595 / 1,121 B over, held to 4,000 / 1,300. Measured at 85,930 / 36,143 B against 82,335 / 35,022 B."
+}
