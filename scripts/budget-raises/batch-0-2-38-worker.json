@@ -1,5 +1,5 @@
 {
   "budget": "Cloud's worker",
-  "bytes": 16100,
-  "note": "Raised with the 0.2.38 batch together (2026-12-10): pictures on a comment, a room's message and a request to the owners, with the host's mayAttach (#870), a change to an app keeping its messages (#863), an app switching its History off (#854), a count of records in a view said where it leads nowhere (#866), a view over its pictures budget saying so (#867), and a presented view knowing and setting its slide (#868). Measured against main: 14,562 B over, held to 16,100. Measured at 3,132,869 B against 3,118,307 B."
+  "bytes": 19600,
+  "note": "Raised with the 0.2.38 batch together (2026-12-10): pictures on a comment, a room's message and a request to the owners, with the host's mayAttach (#870), a change to an app keeping its messages (#863), an app switching its History off (#854), a count of records in a view said where it leads nowhere (#866), a view over its pictures budget saying so (#867) and its pictures loading as they come into sight (#871), and a presented view knowing and setting its slide (#868), led and followed together with a presenter view (#872). Measured against main: 17,778 B over, held to 19,600. Measured at 3,136,085 B against 3,118,307 B."
 }

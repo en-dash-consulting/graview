@@ -1,6 +1,6 @@
 {
   "budget": "embed with the studio handed in",
-  "minified": 2200,
-  "gzipped": 800,
-  "note": "Raised with the 0.2.38 batch together (2026-12-10): pictures on a comment, a room's message and a request to the owners, with the host's mayAttach (#870), a change to an app keeping its messages (#863), an app switching its History off (#854), a count of records in a view said where it leads nowhere (#866), a view over its pictures budget saying so (#867), and a presented view knowing and setting its slide (#868). Measured against main: 1,941 / 725 B over, held to 2,200 / 800. Measured at 2,206,770 / 779,057 B against 2,204,829 / 778,332 B."
+  "minified": 3000,
+  "gzipped": 1100,
+  "note": "Raised with the 0.2.38 batch together (2026-12-10): pictures on a comment, a room's message and a request to the owners, with the host's mayAttach (#870), a change to an app keeping its messages (#863), an app switching its History off (#854), a count of records in a view said where it leads nowhere (#866), a view over its pictures budget saying so (#867) and its pictures loading as they come into sight (#871), and a presented view knowing and setting its slide (#868), led and followed together with a presenter view (#872). Measured against main: 2,677 / 987 B over, held to 3,000 / 1,100. Measured at 2,207,506 / 779,319 B against 2,204,829 / 778,332 B."
 }

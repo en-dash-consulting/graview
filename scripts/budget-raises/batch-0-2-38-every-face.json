@@ -1,6 +1,6 @@
 {
   "budget": "every face",
-  "minified": 18800,
-  "gzipped": 6500,
-  "note": "Raised with the 0.2.38 batch together (2026-12-10): pictures on a comment, a room's message and a request to the owners, with the host's mayAttach (#870), a change to an app keeping its messages (#863), an app switching its History off (#854), a count of records in a view said where it leads nowhere (#866), a view over its pictures budget saying so (#867), and a presented view knowing and setting its slide (#868). Measured against main: 17,001 / 5,889 B over, held to 18,800 / 6,500. Measured at 3,771,319 / 1,371,890 B against 3,754,318 / 1,366,001 B."
+  "minified": 40100,
+  "gzipped": 14800,
+  "note": "Raised with the 0.2.38 batch together (2026-12-10): pictures on a comment, a room's message and a request to the owners, with the host's mayAttach (#870), a change to an app keeping its messages (#863), an app switching its History off (#854), a count of records in a view said where it leads nowhere (#866), a view over its pictures budget saying so (#867) and its pictures loading as they come into sight (#871), and a presented view knowing and setting its slide (#868), led and followed together with a presenter view (#872). Measured against main: 36,404 / 13,395 B over, held to 40,100 / 14,800. Measured at 3,790,722 / 1,379,396 B against 3,754,318 / 1,366,001 B."
 }
