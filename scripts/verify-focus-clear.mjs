@@ -35,6 +35,7 @@ import { ENGINES, launchEngine } from "./lib/engine.mjs";
 import { graviewSources } from "./lib/graview-sources.mjs";
 import { at, portFor } from "./lib/ports.mjs";
 import { vacant } from "./lib/serve.mjs";
+import { takeKeyboardOff } from "./lib/leave.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const asked = process.argv.find((arg) => arg.startsWith("--engine="))?.slice("--engine=".length);
@@ -173,7 +174,8 @@ async function open(browser, size, path) {
 async function walk(page, { within, from } = {}) {
   if (from) await page.evaluate((selector) => document.querySelector(selector)?.focus(), from);
   else {
-    await page.evaluate(() => (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : undefined, window.scrollTo(0, 0)));
+    await takeKeyboardOff(page);
+    await page.evaluate(() => window.scrollTo(0, 0));
     await page.mouse.click(1, Math.round((await page.evaluate(() => innerHeight)) / 2)).catch(() => {});
   }
   const stops = [];
@@ -221,7 +223,7 @@ async function lastLinkClear(page, { scroller } = {}) {
 
 /** Nearby, rested: the page a panel that scrolls itself. */
 async function toNearby(page) {
-  await page.evaluate(() => (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : undefined));
+  await takeKeyboardOff(page);
   const stop = page.locator('[data-testid="altitude-stop-1"]');
   if (await stop.count()) await stop.click();
   else await page.keyboard.press("]");

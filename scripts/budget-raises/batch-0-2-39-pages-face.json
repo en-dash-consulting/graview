@@ -1,6 +1,6 @@
 {
   "budget": "the pages face alone",
-  "minified": 600,
-  "gzipped": 400,
-  "note": "Raised with the 0.2.39 batch together (2026-12-10): a member whose role sees records through a linked person seeing them on the page (#877) and in history, past views, mine and follows and a previewed change (#879), and harness and script fixes (#874, #875, #876, #878). Measured against main: 510 / 314 B over, held to 600 / 400. Measured at 911,317 / 333,661 B against 910,807 / 333,347 B."
+  "minified": 1000,
+  "gzipped": 500,
+  "note": "Raised with the 0.2.39 batch together (2026-12-10): a member whose role sees records through a linked person seeing them on the page (#877) and in history, past views, mine and follows and a previewed change (#879), and harness and script fixes (#874, #875, #876, #878). Measured against main: 510 / 314 B over, held to 600 / 400. Measured at 911,317 / 333,661 B against 910,807 / 333,347 B. Re-measured with the rooms fix (#882): 275 / 49 B more, held to 1,000 / 500."
 }

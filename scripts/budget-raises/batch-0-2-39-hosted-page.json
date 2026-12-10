@@ -1,7 +1,7 @@
 {
   "budget": "a hosted page",
-  "minified": 900,
-  "gzipped": 300,
+  "minified": 1100,
+  "gzipped": 400,
   "changeset": "batch-0-2-39-up-front.md",
-  "note": "Raised with the 0.2.39 batch together (2026-12-10): a member whose role sees records through a linked person seeing them on the page (#877) and in history, past views, mine and follows and a previewed change (#879), and harness and script fixes (#874, #875, #876, #878). Measured against main: 757 / 232 B over, held to 900 / 300. Measured at 794,126 / 276,471 B against 793,369 / 276,239 B."
+  "note": "Raised with the 0.2.39 batch together (2026-12-10): a member whose role sees records through a linked person seeing them on the page (#877) and in history, past views, mine and follows and a previewed change (#879), and harness and script fixes (#874, #875, #876, #878). Measured against main: 757 / 232 B over, held to 900 / 300. Measured at 794,126 / 276,471 B against 793,369 / 276,239 B. Re-measured with the rooms fix (#882): 169 / 41 B more, held to 1,100 / 400."
 }
