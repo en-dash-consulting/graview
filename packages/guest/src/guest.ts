@@ -150,7 +150,7 @@ function frameDeck(window: () => (Window & typeof globalThis) | undefined, send:
   const step = (to: GuestStep) => {
     const count = slides().length;
     if (!on || count === 0) return;
-    at = to === "first" ? 0 : to === "last" ? count - 1 : Math.max(0, Math.min(count - 1, at + (to === "next" ? 1 : -1)));
+    at = typeof to === "number" ? Math.min(count - 1, to) : to === "first" ? 0 : to === "last" ? count - 1 : Math.max(0, Math.min(count - 1, at + (to === "next" ? 1 : -1)));
     mark();
     window()?.scrollTo?.(0, 0);
   };
@@ -163,6 +163,12 @@ function frameDeck(window: () => (Window & typeof globalThis) | undefined, send:
     }
     const target = event.target;
     if (target instanceof Element && (target.matches("input, textarea, select") || (target as HTMLElement).isContentEditable)) return;
+    /* F asks the host for full screen: the press is the person's, and the page that goes full screen is the host's. */
+    if (event.key === "f" || event.key === "F") {
+      event.preventDefault();
+      send({ type: "full-screen" });
+      return;
+    }
     const to: GuestStep | undefined = NEXT_KEYS.has(event.key) ? "next" : BEFORE_KEYS.has(event.key) ? "previous" : event.key === "Home" ? "first" : event.key === "End" ? "last" : undefined;
     if (!to) return;
     event.preventDefault();
@@ -193,7 +199,7 @@ function frameDeck(window: () => (Window & typeof globalThis) | undefined, send:
   return {
     heard(message) {
       if (message.type === "present" && typeof message.on === "boolean") open(message.on);
-      else if (message.type === "step" && (message.to === "next" || message.to === "previous" || message.to === "first" || message.to === "last")) step(message.to);
+      else if (message.type === "step" && (message.to === "next" || message.to === "previous" || message.to === "first" || message.to === "last" || (typeof message.to === "number" && Number.isInteger(message.to) && message.to >= 0))) step(message.to);
     },
     stop() {
       open(false);

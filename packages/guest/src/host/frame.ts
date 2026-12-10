@@ -1,7 +1,7 @@
 import type { ViewProblemSaid } from "./problems.js";
 import type { AnySchema, AppVideo, Principal, Store } from "@graview/core";
 import { holdRecordBoxes, judgeRecordBoxes, judgeRecordIds, MOST_RECORD_BOXES, recordBoxesMoved } from "@graview/core/record-boxes";
-import { GUEST_PROTOCOL, GUEST_SANDBOX, OPAQUE_ORIGIN, isGuestReady, type GuestFont, type GuestPlace, type GuestStep, type GuestTheme, type HostHello, type HostMessage } from "../protocol.js";
+import { GUEST_PROTOCOL, GUEST_SANDBOX, OPAQUE_ORIGIN, isGuestReady, type GuestDeck, type GuestFont, type GuestPlace, type GuestStep, type GuestTheme, type HostHello, type HostMessage } from "../protocol.js";
 import { mintNonce } from "./nonce.js";
 import { createGuestHost, createGuestLimiter, type GuestHost, type GuestLimits, type GuestReads, type GuestStats, type GuestViewInput } from "./session.js";
 import { retryingImport } from "@graview/core/retry";
@@ -130,6 +130,17 @@ export interface MountGuestViewOptions<S extends AnySchema> {
   readonly onSlide?: (at: number, count: number) => void;
   /** Escape was pressed in the frame while its deck is open. */
   readonly onLeave?: () => void;
+  /** F was pressed in the frame while its deck is open. */
+  readonly onFullScreen?: () => void;
+  /**
+   * THE VIEW SETS ITS SLIDE (Graview HQ feature:f-present-mode-view-control):
+   * the guest asked for its deck (`guest.present`), open at a slide from 0
+   * or where it stood, or left. Taken whether or not the deck is open: a
+   * thumbnail drawn while it is left opens it.
+   */
+  readonly onDeck?: (presenting: boolean, slide?: number) => void;
+  /** The deck the frame is drawn in, handed on every push as `props.deck`. */
+  readonly deck?: () => GuestDeck | undefined;
 }
 
 export interface GuestFrame {
@@ -155,7 +166,7 @@ export interface GuestFrame {
    * through `onSlide`.
    */
   present(on: boolean): void;
-  /** Step the deck the frame presents. Nothing while it is not open. */
+  /** Step the deck the frame presents, or go to a slide by its place from 0. Nothing while it is not open. */
   step(to: GuestStep): void;
   /** What this frame has been refused or had dropped, across every document it has loaded. */
   readonly stats: Readonly<GuestStats>;
@@ -473,6 +484,9 @@ export function mountGuestView<S extends AnySchema>(element: HTMLElement, option
       ...(options.onSlide ? { onSlide: (at: number, count: number) => (presenting ? options.onSlide!(at, count) : undefined) } : {}),
       /* Taken only while the deck is open: a frame says nothing to a deck it is not in. */
       ...(options.onLeave ? { onLeave: () => (presenting ? options.onLeave!() : undefined) } : {}),
+      ...(options.onFullScreen ? { onFullScreen: () => (presenting ? options.onFullScreen!() : undefined) } : {}),
+      ...(options.onDeck ? { onDeck: options.onDeck } : {}),
+      ...(options.deck ? { deck: options.deck } : {}),
       onSize: (height) => {
         if (options.onSize) options.onSize(height);
         else iframe.style.height = `${height}px`;

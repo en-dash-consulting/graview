@@ -7,7 +7,7 @@ import { readsOnlyUnseen, unseenOf, viewKinds } from "./unseen.js";
 import { createMine, keptForTheVisit, viewerOf, visitOf } from "./mine.js";
 import { storedFilesOf } from "./marks.js";
 import { retryingImport } from "@graview/core/retry";
-import type { GuestDomEvent, GuestPlace, GuestProps, GuestTheme } from "../protocol.js";
+import type { GuestDeck, GuestDomEvent, GuestPlace, GuestProps, GuestTheme } from "../protocol.js";
 import { PART_SHARE } from "../part.js";
 import { createViewRecords } from "./view-records.js";
 import { checkManifest, checkProposedManifest, edgesReadWithoutTheirKindsProblems, readsComputed, workerViewProps, type ComputedOn, type WorkerViewManifest } from "./manifest.js";
@@ -361,6 +361,13 @@ export interface MountWorkerViewOptions<S extends AnySchema> {
    * than a part with nothing in it.
    */
   readonly signIn?: () => SignIn | undefined;
+  /**
+   * THE DECK IT IS DRAWN IN (Graview HQ feature:f-present-mode-view-control):
+   * where it stands, handed on every push as `props.deck`, and what the
+   * view asks of it (`graview.present`). Read when asked: a view in no
+   * deck is told none, and its asks go nowhere.
+   */
+  readonly deck?: () => { readonly state: GuestDeck; go(presenting: boolean, slide?: number, byView?: boolean): void } | undefined;
 }
 
 export interface WorkerView {
@@ -1434,6 +1441,15 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
         /* Past the message allowance, a view is stopped, not read on (FR-94). */
         onFlood: () => fail("flood"),
         onStyle: (sheets) => draw(["style", sheets]),
+        /* The deck it is drawn in (Graview HQ feature:f-present-mode-view-control): told where it stands, and asked for. */
+        ...(options.deck
+          ? {
+              deck: () => options.deck?.()?.state,
+              onDeck: (presenting: boolean, slide?: number) => {
+                if (!failed) options.deck?.()?.go(presenting, slide, true);
+              },
+            }
+          : {}),
         places: () => [...new Set([...vocabulary().map((place) => place.as), ...lists().map((list) => list.slug)])],
         ...(options.limits ? { limits: options.limits } : {}),
         limiter,

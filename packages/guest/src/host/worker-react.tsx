@@ -11,7 +11,7 @@ import type { GuestBrand } from "./theme.js";
 import { untilItArrives, viewPressing, workerChunk } from "./arrive.js";
 import type { WorkerView, WorkerViewFailure, WorkerViewLimits } from "./view.js";
 import { codeOf, type SharedViewCode, type SharedViewLoad, type WorkerViewCode, type WorkerViewLoad } from "./code-of.js";
-import { Presenting } from "./present.js";
+import { DeckContext, Presenting, type DeckLink } from "./present.js";
 
 
 /** A worker view as an app registers it: its manifest, its code, and how far it may go. */
@@ -145,6 +145,7 @@ interface Reads {
   told: ContextType<typeof ViewContentHeight>;
   signIn: SignIn | undefined;
   linked: LinkedReader | undefined;
+  deck: DeckLink | null;
 }
 
 /** Whether two seats are one: who, with which roles, for whom. */
@@ -216,8 +217,10 @@ function WorkerViewMount({ definition: given, store, principal, input, goTo, pla
   /* The page's reader of other apps' records, as this seat: only where the view is drawn for the seat the provider reads as. */
   // Compared with whom the reader was made for, never the provider's seat now: the reader follows a change of seat a render late.
   const linked = graviewHere?.linkedReads && sameSeat(graviewHere.linkedReads.viewer, principal) ? graviewHere.linkedReads.read : undefined;
-  const latest = useRef<Reads>({ input, goTo, places, arrangement, onFailure, brand: served, reel, hostFiles, hostAssets, viewerState, told, signIn, linked });
-  latest.current = { input, goTo, places, arrangement, onFailure, brand: served, reel, hostFiles, hostAssets, viewerState, told, signIn, linked };
+  /* The deck it is drawn in, where it presents (Graview HQ feature:f-present-mode-view-control): told where it stands, and asked for by the view. */
+  const deck = useContext(DeckContext);
+  const latest = useRef<Reads>({ input, goTo, places, arrangement, onFailure, brand: served, reel, hostFiles, hostAssets, viewerState, told, signIn, linked, deck });
+  latest.current = { input, goTo, places, arrangement, onFailure, brand: served, reel, hostFiles, hostAssets, viewerState, told, signIn, linked, deck };
   /*
    * THE PAGE IS LEFT, AND GONE BACK TO (Graview HQ
    * f-custom-pages-do-not-flash). The view is put by as it stands when the
@@ -326,6 +329,7 @@ function WorkerViewMount({ definition: given, store, principal, input, goTo, pla
         ...(definition.draft || definition.keepsNothing ? { draft: true } : { viewerState: () => box.reads.current.viewerState }),
         onContentHeight: (height) => box.reads.current.told?.(height),
         signIn: () => box.reads.current.signIn,
+        deck: () => box.reads.current.deck ?? undefined,
       });
     const stop = untilItArrives(workerChunk, (module) => {
       const view = module.mountWorkerView(element, optionsFor(definition.worker));
@@ -347,7 +351,9 @@ function WorkerViewMount({ definition: given, store, principal, input, goTo, pla
   }, [definition, store, principal, anew]);
   /* The reel by what it says, so a host that hands a new object each render with the same facts pushes nothing. */
   const reelSaid = reel ? JSON.stringify(reel) : "";
-  useEffect(() => mounted.current?.update(), [scheme, served, reelSaid, tick]);
+  /* Where its deck stands, by what it says: pushed again as the deck opens, leaves or shows another slide. */
+  const deckSaid = deck ? `${deck.state.presenting} ${deck.state.slide} ${deck.state.slides}` : "";
+  useEffect(() => mounted.current?.update(), [scheme, served, reelSaid, tick, deckSaid]);
   /* Never wider than what holds it (Roadmap f-view-place-min-width): a grid item at its content's min-content width took a phone's page past its edge. */
   const place = <div ref={holder} data-worker-view-place={definition.manifest.name} style={{ minWidth: 0 }} />;
   if (!definition.draft) return place;
