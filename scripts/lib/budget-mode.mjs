@@ -36,6 +36,37 @@ export function budgetMode(env = process.env) {
   throw new Error(`GRAVIEW_BUDGET is "${said}": it is "warn" (a pull request's byte ceilings warn) or "fail", or unset to fail`);
 }
 
+/**
+ * The mode CI would take on a branch, for a run that is not a pull request:
+ * verify.yml, dispatched by `pnpm verify:github` on a build's branch, ran
+ * the hosted page's byte ceilings as failures while that build's own pull
+ * request warned of them. A build's branch warns; `main`, a `batch/*`
+ * branch and the Version packages branch (`changeset-release/*`) fail, as
+ * ci.yml's `GRAVIEW_BUDGET` does — and a branch nobody named fails.
+ */
+export function budgetModeOnBranch(branch) {
+  const name = String(branch ?? "").trim();
+  if (name === "" || name === "main" || name.startsWith("batch/") || name.startsWith("changeset-release/")) return "fail";
+  return "warn";
+}
+
+/**
+ * A harness's claim on one byte ceiling, minified or gzipped (`of`), as its
+ * verdict keeps it: within, it holds; over and warned, it holds and keeps
+ * the sentence as `warned` (and says the over once, as `holdBytes` does);
+ * over otherwise, it fails. Only ever a byte ceiling: a harness's guard
+ * against a mistake is its own claim, never this.
+ */
+export function byteClaim(measure, { of = "minified", env = process.env, warn = reportOver } = {}) {
+  const over = bytesOver(measure);
+  const kb = (bytes) => Math.round(bytes / 1024);
+  const claim = { kb: kb(measure[of]), budgetKb: kb(measure.budget[of]), ok: over[of] === 0 };
+  if (claim.ok || budgetMode(env) !== "warn") return claim;
+  // Two claims on one measure (minified, gzipped) say its over once.
+  if (of === "minified" || over.minified === 0) warn({ ...measure, over }, env);
+  return { ...claim, ok: true, warned: overSentence(measure, over) };
+}
+
 /** How many bytes a measure is over its budget, minified and gzipped: 0 for a size within it, or one the budget does not hold. */
 export function bytesOver({ name, minified, gzipped, budget }) {
   // A measure that broke is not a size within its budget, nor one to warn of: it fails, saying so.

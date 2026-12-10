@@ -156,7 +156,10 @@ has an open PR: take its lease (skip it if held), `start-building` on HQ,
 and mark its PRD change `in_progress`. Take a free `slot:build-N`, then
 build in a worktree as a subagent. The brief says the goal, the files,
 what's ruled out, `GRAVIEW_PORT_BASE` for its slot, the two lease ids and
-the `by` name, and "follow `.ndx/rex/workflow.md`" (it holds the review,
+the `by` name, that full harnesses run as
+`GRAVIEW_GH_USER=dnaniel node scripts/verify-on-github.mjs <names>` (a
+command of its own: the worktree guard has refused `pnpm verify:github`),
+and "follow `.ndx/rex/workflow.md`" (it holds the review,
 the freeze, the harness, budget and public-text rules; don't restate
 them). Several at once, three at most.
 

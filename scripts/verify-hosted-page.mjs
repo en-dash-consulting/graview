@@ -20,6 +20,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { COMPILER_MODULES, HOSTED_PAGE_BUDGET, HOSTED_PAGE_COMPILED_BUDGET, HOSTED_PAGE_COMPILED_ENTRY, measureHostedPage } from "./lib/hosted-page.mjs";
 import { hostedPageMarkdown } from "./lib/hosted-page-notes.mjs";
+import { budgetMode, byteClaim } from "./lib/budget-mode.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const kb = (bytes) => Math.round(bytes / 1024);
@@ -37,19 +38,29 @@ const own = await measureHostedPage(repoRoot, undefined, { eagerOnly: true });
 // The same shell handed the compiled app its server made (FR-123): no compiler up front.
 const handed = await measureHostedPage(repoRoot, HOSTED_PAGE_COMPILED_ENTRY);
 const compilerUpFront = COMPILER_MODULES.filter((module) => Object.keys(handed.upFront.modules).includes(module));
+/*
+ * THE BYTE CEILINGS, as CI takes them on this branch (lib/budget-mode.mjs):
+ * with GRAVIEW_BUDGET=warn — a build's branch, dispatched by verify.yml —
+ * one that is over holds and keeps what it is over by as `warned`; on
+ * main, a batch, Nightly and the release it fails. Zod's share and what
+ * the page carries are guards against a mistake, and fail everywhere.
+ */
+const upFrontMeasure = { name: "a hosted page", minified: upFront.minified, gzipped: upFront.gzipped, budget: HOSTED_PAGE_BUDGET };
+const handedMeasure = { name: "a hosted page handed a compiled app", minified: handed.upFront.minified, gzipped: handed.upFront.gzipped, budget: HOSTED_PAGE_COMPILED_BUDGET };
 const checks = {
-  atMostTheBudgetMinifiedUpFront: { kb: kb(upFront.minified), budgetKb: kb(HOSTED_PAGE_BUDGET.minified), ok: upFront.minified <= HOSTED_PAGE_BUDGET.minified },
-  atMostTheBudgetGzippedUpFront: { kb: kb(upFront.gzipped), budgetKb: kb(HOSTED_PAGE_BUDGET.gzipped), ok: upFront.gzipped <= HOSTED_PAGE_BUDGET.gzipped },
+  atMostTheBudgetMinifiedUpFront: byteClaim(upFrontMeasure),
+  atMostTheBudgetGzippedUpFront: byteClaim(upFrontMeasure, { of: "gzipped" }),
   atMost150KbOfZodUpFront: { kb: kb(upFront.zod), budgetKb: kb(HOSTED_PAGE_BUDGET.zod), ok: upFront.zod <= HOSTED_PAGE_BUDGET.zod },
   theStudioIsNotCarried: { ok: !Object.keys(upFront.packages).includes("@graview/studio") && !Object.keys(whenAsked.packages).includes("@graview/studio") },
-  handedACompiledAppAtMostItsBudgetUpFront: { kb: kb(handed.upFront.minified), budgetKb: kb(HOSTED_PAGE_COMPILED_BUDGET.minified), ok: handed.upFront.minified <= HOSTED_PAGE_COMPILED_BUDGET.minified },
-  handedACompiledAppAtMostItsBudgetGzippedUpFront: { kb: kb(handed.upFront.gzipped), budgetKb: kb(HOSTED_PAGE_COMPILED_BUDGET.gzipped), ok: handed.upFront.gzipped <= HOSTED_PAGE_COMPILED_BUDGET.gzipped },
+  handedACompiledAppAtMostItsBudgetUpFront: byteClaim(handedMeasure),
+  handedACompiledAppAtMostItsBudgetGzippedUpFront: byteClaim(handedMeasure, { of: "gzipped" }),
   handedACompiledAppCarriesNoCompilerUpFront: { carried: compilerUpFront, ok: compilerUpFront.length === 0 && handed.whenAsked.doors.some((door) => door.module === "core/src/document/compile.ts") },
 };
 const passed = Object.values(checks).every((check) => check.ok);
 const verdict = {
   at: new Date().toISOString(),
   page: "openRemote + mount(…, { studio: false }) over the vendors document, built as Graview Cloud's packages/client/bundles.mjs builds its shell",
+  budgetMode: budgetMode(),
   checks,
   upFront: { kb: kb(upFront.minified), gzippedKb: kb(upFront.gzipped), bytes: upFront.minified, gzippedBytes: upFront.gzipped, chunks: upFront.chunks, packagesKb: inKb(upFront.packages), ownNeedKb: kb(own.upFront.minified) },
   budget: { minified: Math.floor(HOSTED_PAGE_BUDGET.minified), gzipped: Math.floor(HOSTED_PAGE_BUDGET.gzipped), raises: HOSTED_PAGE_BUDGET.raises },
@@ -70,7 +81,7 @@ mkdirSync(resolve(repoRoot, "docs"), { recursive: true });
 writeFileSync(resolve(repoRoot, "docs/hosted-page.json"), `${JSON.stringify(verdict, null, 2)}\n`, "utf8");
 writeFileSync(resolve(repoRoot, "docs/hosted-page.md"), hostedPageMarkdown(measured, { heading: "#", handed }), "utf8");
 
-for (const [name, check] of Object.entries(checks)) process.stdout.write(`${check.ok ? "ok  " : "FAIL"} ${name}${check.kb !== undefined ? ` — ${check.kb} KB (at most ${check.budgetKb} KB)` : ""}\n`);
+for (const [name, check] of Object.entries(checks)) process.stdout.write(`${!check.ok ? "FAIL" : check.warned ? "warn" : "ok  "} ${name}${check.kb !== undefined ? ` — ${check.kb} KB (at most ${check.budgetKb} KB)` : ""}${check.warned ? `: ${check.warned}, a warning on this branch` : ""}\n`);
 process.stdout.write(
   `up front ${kb(upFront.minified)} KB: ${Object.entries(upFront.packages)
     .map(([name, bytes]) => `${name} ${kb(bytes)}`)

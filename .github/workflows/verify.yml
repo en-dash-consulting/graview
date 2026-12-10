@@ -59,6 +59,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
+      budget: ${{ steps.plan.outputs.budget }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -132,6 +133,10 @@ jobs:
           SLOW: ${{ inputs.slow }}
           GRAVIEW_JOURNEYS_PARALLEL: "4"
           GRAVIEW_RENDERER: ${{ inputs.renderer }}
+          # A byte ceiling over, as CI takes it on this branch: a warning on a
+          # build's (its pull request runs with GRAVIEW_BUDGET=warn), a failure
+          # on main and a batch (scripts/lib/budget-mode.mjs, budgetModeOnBranch).
+          GRAVIEW_BUDGET: ${{ needs.plan.outputs.budget }}
         run: |
           if [ -n "$SLOW" ]; then
             case "$SLOW" in
