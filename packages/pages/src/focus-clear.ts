@@ -115,11 +115,21 @@ export function useFocusClear({ control, sheet, bar, ownScroll, again }: { reado
 
     /* Where the keyboard lands, once the browser has scrolled it into sight: moved clear of the bar or the control where either stands over it. */
     let landing = 0;
+    /** What the keyboard was last seen on: a key that moved it nowhere new (typing, Space, an arrow scrolling) moves nothing. */
+    let seen: Element | null = null;
     const landed = () => {
       landing = 0;
       let el = document.activeElement;
       while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
-      if (!el || el === document.body || el === document.documentElement) return;
+      const fresh = el !== seen;
+      seen = el;
+      if (!fresh || !el || el === document.body || el === document.documentElement) return;
+      // Where the browser shows where the keyboard is: a press of the pointer is left where it pressed, so its click lands.
+      try {
+        if (!el.matches(":focus-visible")) return;
+      } catch {
+        // An engine that cannot say goes on.
+      }
       const host = el.getRootNode() instanceof ShadowRoot ? (el.getRootNode() as ShadowRoot).host : el;
       if (host.closest(THEIRS) || (ownScroll && !target.contains(host))) return;
       const box = edgesOf(el);
@@ -131,10 +141,12 @@ export function useFocusClear({ control, sheet, bar, ownScroll, again }: { reado
       const under = clearOfBar(box, edgesOf(bar));
       const by = under < 0 ? under : clearOfControl(box, parts, ceiling);
       if (by === 0) return;
-      const scrolls = ownScroll ? target : window;
-      scrolls.scrollBy({ top: by, behavior: "instant" as ScrollBehavior });
-      // What this scroll does not carry (fixed to the window, or in a box of its own that scrolls) stays where it was: the page is put back.
-      if (Math.abs((el.getBoundingClientRect().top ?? 0) - box.top) < 1) scrolls.scrollBy({ top: -by, behavior: "instant" as ScrollBehavior });
+      const position = () => (ownScroll ? target.scrollTop : window.scrollY);
+      const before = position();
+      (ownScroll ? target : window).scrollBy({ top: by, behavior: "instant" as ScrollBehavior });
+      const moved = position() - before;
+      // What this scroll does not carry (fixed to the window, or in a box of its own that scrolls) stays where it was: only what the scroll moved is put back.
+      if (Math.abs(moved) >= 1 && Math.abs((el.getBoundingClientRect().top ?? 0) - box.top) < 1) (ownScroll ? target : window).scrollBy({ top: -moved, behavior: "instant" as ScrollBehavior });
     };
     const focused = () => {
       if (!landing) landing = requestAnimationFrame(landed);
