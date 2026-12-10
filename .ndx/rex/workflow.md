@@ -71,7 +71,8 @@ in is [`docs/process.md`](../../docs/process.md); the project itself is
     not. Scrub what a tool wrote before committing.
 13. **Spell in American English.** A test holds the tree to it
     (`tests/the-repo-spells-in-american-english.test.ts`), and two spellings
-    of one name are two names. Graview is source-available under the Elastic
+    of one name are two names. It reads only tracked files: `git add` a new
+    file before you run it, or its spelling shows up first in CI. Graview is source-available under the Elastic
     License 2.0; never call it "open source".
 14. **Set a fresh worktree up before the first test, and run tests through
     pnpm.** A new worktree has no `node_modules` or `dist`: run `pnpm install
@@ -106,3 +107,19 @@ in is [`docs/process.md`](../../docs/process.md); the project itself is
     (`packages/skills/tests/unit/skills.test.ts` says why). When yours is
     tight, put the new topic in a skill of its own, or in the skill's
     `examples/`, and say so in your report.
+19. **Before widening a shared helper, read every caller.** Grep its
+    callers and ask of each whether the new case holds there (a read with no
+    viewer to read as, a workflow step). Pass the widening as an option only
+    the intended callers set. A checker helper widened for one surface once
+    taught five workflow steps a case they can't honor.
+20. **Prove a guard test fails without its guard.** Replace the guard with
+    `true` (or remove it) and see the test go red, then put it back. Pin the
+    test on a case that is wrong for good, not on timing: in jsdom a race
+    often settles the same way every run, so a guard test can pass with the
+    guard gone.
+21. **Don't import up front what a lazy entry already reaches.** A module
+    imported both from an up-front module and from a lazy chunk becomes an
+    up-front chunk of its own, and the hosted page's chunk count fails even
+    under `GRAVIEW_BUDGET=warn`. Fetch it through the lazy entry, and run
+    `tests/a-hosted-page-keeps-to-its-budget.test.ts` locally after touching
+    `@graview/guest/host` imports.
