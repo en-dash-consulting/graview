@@ -1,5 +1,7 @@
 schema: "rex/v2"
 items:
   "07cf5240-dba7-4293-bb16-167651364434":
-    status: "in_progress"
-    lastModified: "2026-12-10T07:45:00.000Z"
+    status: "completed"
+    lastModified: "2026-12-10T22:15:00Z"
+    completedAt: "2026-12-10T22:15:00Z"
+    resolutionDetail: "Shipped in 0.2.38 (#867, batch #873)."
