@@ -3,6 +3,7 @@ import "@graview/core/typing";
 import {
   AUTHOR_KINDS,
   foldPresence,
+  mayLeadDeck,
   memorySubscriptions,
   memoryViews,
   nextExpiry,
@@ -852,7 +853,7 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
         return send(400, { error: "A presence is a participant and a stop.", reason: "invalid" });
       }
       const asking = await seat();
-      const mine = presenceFrom(body.presence, asking);
+      const mine = presenceFrom(body.presence, asking, new Date(), undefined, mayLeadDeck(serving.store as unknown as Store<AnySchema>, asking));
       arrive(mine);
       tellWhoIsHere();
       const from = seqAt(body.seq);

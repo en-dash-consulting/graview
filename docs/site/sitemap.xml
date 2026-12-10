@@ -11,7 +11,7 @@
   <url><loc>https://graview.dev/docs/getting-started.html</loc><lastmod>2026-12-07</lastmod><!-- bb06ccb0c812 --></url>
   <url><loc>https://graview.dev/docs/index.html</loc><lastmod>2026-12-09</lastmod><!-- ec6aa692391d --></url>
   <url><loc>https://graview.dev/docs/packages.html</loc><lastmod>2026-11-30</lastmod><!-- 1334b722b097 --></url>
-  <url><loc>https://graview.dev/docs/packages/core.html</loc><lastmod>2026-12-09</lastmod><!-- 78383fe95e15 --></url>
+  <url><loc>https://graview.dev/docs/packages/core.html</loc><lastmod>2026-12-10</lastmod><!-- c3696edd8438 --></url>
   <url><loc>https://graview.dev/docs/packages/create-graview.html</loc><lastmod>2026-11-30</lastmod><!-- 33be2f8e21d4 --></url>
   <url><loc>https://graview.dev/docs/packages/embed.html</loc><lastmod>2026-12-04</lastmod><!-- 13b26e8a5547 --></url>
   <url><loc>https://graview.dev/docs/packages/graverse.html</loc><lastmod>2026-12-01</lastmod><!-- 1a8ee95bc769 --></url>
@@ -21,7 +21,7 @@
   <url><loc>https://graview.dev/docs/packages/layout.html</loc><lastmod>2026-11-30</lastmod><!-- c5086a44d67f --></url>
   <url><loc>https://graview.dev/docs/packages/pages.html</loc><lastmod>2026-12-04</lastmod><!-- fb6613251292 --></url>
   <url><loc>https://graview.dev/docs/packages/primitives.html</loc><lastmod>2026-12-04</lastmod><!-- 1f63713b2313 --></url>
-  <url><loc>https://graview.dev/docs/packages/react.html</loc><lastmod>2026-12-05</lastmod><!-- d2c963a442e9 --></url>
+  <url><loc>https://graview.dev/docs/packages/react.html</loc><lastmod>2026-12-10</lastmod><!-- 5ebceb9c7d50 --></url>
   <url><loc>https://graview.dev/docs/packages/render.html</loc><lastmod>2026-11-30</lastmod><!-- 4e13a90f4a86 --></url>
   <url><loc>https://graview.dev/docs/packages/ship.html</loc><lastmod>2026-12-09</lastmod><!-- 414f7945b3f5 --></url>
   <url><loc>https://graview.dev/docs/packages/skills.html</loc><lastmod>2026-11-30</lastmod><!-- a114548429f4 --></url>
@@ -64,7 +64,7 @@
   <url><loc>https://graview.dev/docs/skills/graview-todoist.html</loc><lastmod>2026-12-07</lastmod><!-- 22ddb806a20a --></url>
   <url><loc>https://graview.dev/docs/skills/graview-view-drawing.html</loc><lastmod>2026-12-09</lastmod><!-- 43add51a9294 --></url>
   <url><loc>https://graview.dev/docs/skills/graview-view-forms.html</loc><lastmod>2026-12-09</lastmod><!-- a9b9b067ac2f --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-view-links.html</loc><lastmod>2026-12-10</lastmod><!-- 5abb77be89f0 --></url>
+  <url><loc>https://graview.dev/docs/skills/graview-view-links.html</loc><lastmod>2026-12-10</lastmod><!-- a3d9d5654989 --></url>
   <url><loc>https://graview.dev/docs/skills/graview-view-specs.html</loc><lastmod>2026-12-07</lastmod><!-- 4b4fc9aba591 --></url>
   <url><loc>https://graview.dev/docs/skills/graview-visitor-forms.html</loc><lastmod>2026-12-07</lastmod><!-- 6c49473c8487 --></url>
   <url><loc>https://graview.dev/docs/skills/graview-worker-view.html</loc><lastmod>2026-12-09</lastmod><!-- 87d2a83bd3b8 --></url>

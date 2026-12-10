@@ -328,7 +328,7 @@ export function guestView(options: GuestViewOptions): ViewComponent<AnySchema> {
     /* A deck on its own place opens full screen, a slide at a time, as a script view's does (Graview HQ feature:f-frame-view-present). */
     if (presents && Deck)
       return (
-        <Deck title={options.title ?? options.name} remote={remote} heard={deck} onDeck={onDeck}>
+        <Deck title={options.title ?? options.name} name={options.name} remote={remote} heard={deck} onDeck={onDeck}>
           {drawn}
         </Deck>
       );

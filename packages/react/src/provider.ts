@@ -35,7 +35,8 @@ export type { ActsDoor, AdministeredModule, AwaySummary, DrawnBox, GraviewContex
 // Typing together (Roadmap f-collab-text): the host's `typing`, where an editor of a field typed together finds it.
 export { TypingContext } from "./typing.js";
 export type { FieldTyping, LiveTyping } from "./typing.js";
-export { HEARTBEAT_MS, PRESENCE_SETTINGS, SHARE_OVER, SHARE_WHERE, tabSession, usePresenceState } from "./presence.js";
+export { HEARTBEAT_MS, PRESENCE_SETTINGS, PresenceContext, SHARE_OVER, SHARE_WHERE, tabSession, usePresenceState } from "./presence.js";
+export type { PresenceHere } from "./presence.js";
 export type { PresenceInputs, PresenceState } from "./presence.js";
 export { foldRobots, participantOf, standingFor, VISIT_EACH_UP_TO } from "./robot.js";
 export type { RobotEvent, RobotMode, RobotState, SeatNote } from "./robot.js";

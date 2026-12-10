@@ -91,6 +91,8 @@ const CHAIN = [
   ["section", "verify-section.mjs"],
   // A deck drawn as a view presents full screen over the bar, a slide at a time with the arrow keys and Page Up and Down, Escape back with the keyboard on Present; and a view said for the owners is drawn and offered to them alone.
   ["present", "verify-present.mjs"],
+  // Presenting together: one person leads, another follows the lead's slide and build step live — holding where a slide is not shown to them — stops following and comes back; another editor takes the lead over; and a presenter view in a second window shows the notes, the next slide, a timer and the pace, in step both ways.
+  ["present-together", "verify-present-together.mjs"],
   // Make any page better: a right-click anywhere on a built-in page — a row, the heading, a task's page, the home — offers "Make “Tasks” better"; words about the look typed in the menu go there and record words to the quick ask; the view spec is tried first, drawn as a draft and kept as one change with one Undo; what it cannot say is offered as the page's own view, kept with the built-in page under Also as; and nobody who may not change the app is offered it.
   ["page-better", "verify-page-better.mjs"],
   // The scene's menu on a place and in a list's column: a right-click between a list's tasks is about that list and offers its acts; on the place itself Better UI is offered and opens on the place's page, and the empty menu never says the app declares nothing; and the menu opens at the pointer, inside the window, on a card, the ground and a task on the place's page, in three engines.

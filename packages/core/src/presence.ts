@@ -36,6 +36,36 @@ export interface PresenceCaret {
   readonly rev: number;
 }
 
+/**
+ * WHERE SOMEBODY STANDS IN A DECK (Graview HQ feature:f-present-lead-and-follow):
+ * a view that presents, the slide and build step their page shows, and
+ * whether they lead it. Said with the rest of their presence, never kept:
+ * the lead moves with every key press, and a key press is no act with an
+ * undo and a line in history. Only where they stand is said, never what a
+ * slide shows: a follower's page draws its own slides from what it may see.
+ */
+export interface PresenceDeck {
+  /** The view presented, by its name. */
+  readonly view: string;
+  /** The slide shown, from 0, as this person's page counts its slides. */
+  readonly slide: number;
+  /** How many of that slide's build steps are shown, from 0. */
+  readonly build: number;
+  /**
+   * The slide's own name (`data-slide="intro"`), where the view names its
+   * slides: how a follower whose role hides some slides finds the same one,
+   * though they count them differently. `""` when it names a record the
+   * reader may not see; absent where the view names none.
+   */
+  readonly key?: string;
+  /** Since when they lead this deck, ISO: the latest to take the lead leads. Absent for one who does not lead. */
+  readonly leads?: string;
+  /** When they last moved the deck by their own hand, ISO. */
+  readonly moved?: string;
+  /** When the talk's timer started, ISO: the lead's is the one every presenter view shows. */
+  readonly started?: string;
+}
+
 export interface Presence {
   /** `kind:id:session` — the op log's own reading of an author, so a figure and its edits agree. */
   readonly participant: string;
@@ -56,6 +86,8 @@ export interface Presence {
   readonly robot?: PresenceRobot;
   /** Where their caret stands in a field typed together (Roadmap f-collab-text), while they are typing in it. */
   readonly caret?: PresenceCaret;
+  /** Where they stand in a deck they present, and whether they lead it (Graview HQ feature:f-present-lead-and-follow). */
+  readonly deck?: PresenceDeck;
   /** When they last said so, ISO. */
   readonly at: string;
   /**
@@ -230,6 +262,58 @@ export function samePresence(a: Presence | undefined, b: Presence | undefined): 
     (a.over ?? null) === (b.over ?? null) &&
     (a.robot?.at ?? null) === (b.robot?.at ?? null) &&
     (a.robot?.mode ?? null) === (b.robot?.mode ?? null) &&
-    JSON.stringify(a.caret) === JSON.stringify(b.caret)
+    JSON.stringify(a.caret) === JSON.stringify(b.caret) &&
+    JSON.stringify(a.deck) === JSON.stringify(b.deck)
   );
+}
+
+/**
+ * WHO LEADS A DECK (Graview HQ feature:f-present-lead-and-follow): of those
+ * presenting `view` who say they lead it, the latest to take the lead —
+ * so taking it over needs nobody's leave, and the one it was taken from
+ * reads that they no longer lead from the same words. Ties go to the
+ * participant key, so every page names the same lead.
+ */
+export function deckLead(who: Iterable<Presence>, view: string): Presence | undefined {
+  let lead: Presence | undefined;
+  for (const presence of who) {
+    const since = presence.deck?.view === view ? presence.deck.leads : undefined;
+    if (since === undefined) continue;
+    const held = lead?.deck?.leads;
+    if (!lead || held === undefined || Date.parse(since) > Date.parse(held) || (since === held && presence.participant > lead.participant)) lead = presence;
+  }
+  return lead;
+}
+
+/**
+ * WHETHER A SEAT MAY LEAD A DECK: it has edit access — the store takes
+ * changes, and the seat may take at least one of the app's acts. A host
+ * reads it before it keeps a claim to lead (`deckOf`), as a page does
+ * before it offers the lead.
+ */
+export function mayLeadDeck<P>(store: { readonly readOnly: boolean; permittedMutations(principal: P): readonly unknown[] }, principal: P): boolean {
+  return !store.readOnly && store.permittedMutations(principal).length > 0;
+}
+
+/**
+ * A DECK AS A CLIENT SAID IT, kept only when it is one: a view's name, a
+ * slide and a build step, a slide's name and three times, each in bounds.
+ * `mayLead` false drops a claim to lead: only a seat with edit access may
+ * take the lead. What a host runs on everything a client says of a deck.
+ */
+export function deckOf(said: unknown, mayLead: boolean): PresenceDeck | undefined {
+  if (typeof said !== "object" || said === null) return undefined;
+  const { view, slide, build, key, leads, moved, started } = said as Record<string, unknown>;
+  const count = (value: unknown): value is number => typeof value === "number" && Number.isSafeInteger(value) && value >= 0 && value < 10_000;
+  const time = (value: unknown): value is string => typeof value === "string" && value.length <= 40 && Number.isFinite(Date.parse(value));
+  if (typeof view !== "string" || view.length === 0 || view.length > 200 || !count(slide) || !count(build)) return undefined;
+  return {
+    view,
+    slide,
+    build,
+    ...(typeof key === "string" && key.length <= 200 ? { key } : {}),
+    ...(mayLead && time(leads) ? { leads } : {}),
+    ...(time(moved) ? { moved } : {}),
+    ...(time(started) ? { started } : {}),
+  };
 }

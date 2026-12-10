@@ -23,6 +23,8 @@ import {
   TYPE_TEXT,
   UNSET,
   VISITOR_PRESENCE_TTL_MS,
+  deckOf,
+  mayLeadDeck,
   WIRE_PROTOCOL,
   withInverse,
   type AnySchema,
@@ -600,11 +602,14 @@ function nameAtTheScreen(author: Author, account: string | undefined): string | 
  * acts, are the seat's (FR-47): a claimed `kind`, `onBehalfOf`, `until` or
  * `held` is dropped, and the seat's name stands over a claimed one. `participant`
  * is the key the server already gave this socket (its welcome said it):
- * given, the claimed key is not read at all.
+ * given, the claimed key is not read at all. A deck is kept only as one
+ * (`deckOf`), and its claim to lead only when `mayLead` says the seat has
+ * edit access (Graview HQ feature:f-present-lead-and-follow).
  */
-export function presenceFrom(told: Presence, seat: Principal, now: Date = new Date(), participant?: string): Presence {
-  const { participant: claimed, kind: _kind, name: claimedName, onBehalfOf: _for, onBehalfOfName: _forName, until: _until, held: _held, at: _at, caret: claimedCaret, ...said } = told;
+export function presenceFrom(told: Presence, seat: Principal, now: Date = new Date(), participant?: string, mayLead = false): Presence {
+  const { participant: claimed, kind: _kind, name: claimedName, onBehalfOf: _for, onBehalfOfName: _forName, until: _until, held: _held, at: _at, caret: claimedCaret, deck: claimedDeck, ...said } = told;
   const caret = caretOf(claimedCaret);
+  const deck = deckOf(claimedDeck, mayLead);
   // The session is what follows the seat's own `kind:id:` — an id may hold a colon (`shopper:bethan`).
   const own = `${seat.kind}:${seat.id ?? ""}:`;
   const after = claimed.startsWith(own) ? claimed.slice(own.length) : (claimed.split(":").at(-1) ?? "");
@@ -613,7 +618,7 @@ export function presenceFrom(told: Presence, seat: Principal, now: Date = new Da
   // Always the seat's own namespace: one with no id is `kind::session`, where no identified person stands.
   const key = participant ?? participantKey({ kind: seat.kind, ...(seat.id ? { id: seat.id } : {}), session });
   const name = nameAtTheScreen(seat, seat.name ?? claimedName);
-  return { ...said, participant: key, kind: seat.kind, ...(name ? { name } : {}), ...forWhom(seat), ...(caret ? { caret } : {}), at: now.toISOString() };
+  return { ...said, participant: key, kind: seat.kind, ...(name ? { name } : {}), ...forWhom(seat), ...(caret ? { caret } : {}), ...(deck ? { deck } : {}), at: now.toISOString() };
 }
 
 /**
@@ -709,7 +714,7 @@ export function presenceSeenBy(who: readonly Presence[], sees: (id: string) => b
     })
     .map((presence) => {
       // An agent is shown; for whom it acts is not, to a seat that may not see that person (FR-47).
-      const { onBehalfOf, onBehalfOfName, caret, ...rest } = presence;
+      const { onBehalfOf, onBehalfOfName, caret, deck, ...rest } = presence;
       const forWhom = onBehalfOf !== undefined && sees(onBehalfOf) ? { onBehalfOf, ...(onBehalfOfName !== undefined ? { onBehalfOfName } : {}) } : {};
       return {
         ...rest,
@@ -719,6 +724,8 @@ export function presenceSeenBy(who: readonly Presence[], sees: (id: string) => b
         ...(presence.robot?.at && !sees(presence.robot.at) ? { robot: { ...presence.robot, at: null } } : {}),
         // A caret in a field the seat may not see is not said at all: where somebody types says what is there (Roadmap f-collab-text).
         ...(caret && sees(caret.node) && (seesField?.(caret.node, caret.field) ?? true) ? { caret } : {}),
+        // A slide named for a record the seat may not see is said by no name: the follower holds where it is (Graview HQ feature:f-present-lead-and-follow).
+        ...(deck ? { deck: deck.key !== undefined && deck.key !== "" && !sees(deck.key) ? { ...deck, key: "" } : deck } : {}),
       };
     });
 }
@@ -1682,7 +1689,7 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
             return unchanged();
           }
           // Held by this socket: it stands while the socket does, with no heartbeat to keep it.
-          const presence: Presence = { ...presenceFrom(told, seat, new Date(), peer.participant), held: "socket" };
+          const presence: Presence = { ...presenceFrom(told, seat, new Date(), peer.participant, mayLeadDeck(store, seat)), held: "socket" };
           peer.participant = presence.participant;
           return { ...unchanged(), presence };
         }

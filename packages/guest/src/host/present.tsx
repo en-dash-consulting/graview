@@ -1,5 +1,6 @@
 import { createContext, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import type { GuestDeck, GuestStep } from "../protocol.js";
+import { openPresenterView, presenterPair, useDeckTogether, useOpenerPair, usePresenterPair, type DeckTogether } from "./together.js";
 
 /*
  * A VIEW THAT PRESENTS (Graview HQ feature:f-places-and-views-by-role): a
@@ -70,8 +71,13 @@ export interface DeckLink {
 /** The deck what is drawn in it stands in: null outside one. */
 export const DeckContext = createContext<DeckLink | null>(null);
 
-/** What the host keeps of a slide the deck is not on: drawn nowhere until it is stepped to. */
-const SLIDE_RULE = "[data-slide]:not([data-graview-slide-on]){display:none!important}";
+/**
+ * What the host keeps of a slide the deck is not on: drawn nowhere until it is stepped to; and of a build step
+ * not yet stepped to on the slide it is on: its room kept, drawn nowhere (Graview HQ feature:f-present-lead-and-follow).
+ */
+const SLIDE_RULE = "[data-slide]:not([data-graview-slide-on]){display:none!important}[data-slide][data-graview-slide-on] [data-build]:not([data-graview-built]){visibility:hidden!important}";
+/** A slide's speaker notes are for the presenter view alone: drawn nowhere in the view itself. */
+const NOTES_RULE = "[data-notes]{display:none!important}";
 const STYLE_ID = "graview-present-style";
 const CONTROLS = "[data-graview-present-controls]";
 const PAGE_CSS = `dialog[data-graview-present]:not([open]){display:block;position:static;inset:auto;width:auto;height:auto;max-width:none;max-height:none;margin:0;padding:0;border:0;background:none;color:inherit;overflow:visible}
@@ -85,7 +91,19 @@ ${CONTROLS}:hover,${CONTROLS}:focus-within,${CONTROLS}[data-near]{opacity:1}
 @media (prefers-reduced-motion:reduce){${CONTROLS}{transition:none}}
 ${CONTROLS} button{font:inherit;color:var(--graview-ink,CanvasText);background:var(--graview-panel,Canvas);border:1px solid var(--graview-edge,GrayText);border-radius:6px;min-width:32px;min-height:32px;padding:2px 10px;cursor:pointer}
 [data-graview-present-again]{display:flex;justify-content:flex-end;margin:0 0 8px}
-[data-graview-present-again] button{font:inherit;font-size:0.875rem;color:var(--graview-ink,CanvasText);background:none;border:1px solid var(--graview-edge,GrayText);border-radius:6px;min-height:32px;padding:2px 12px;cursor:pointer}`;
+[data-graview-present-again] button{font:inherit;font-size:0.875rem;color:var(--graview-ink,CanvasText);background:none;border:1px solid var(--graview-edge,GrayText);border-radius:6px;min-height:32px;padding:2px 12px;cursor:pointer}
+${CONTROLS} [data-graview-present-together]{max-width:16rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+[data-graview-presenter-layout]{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:16px;height:100%;box-sizing:border-box;padding:16px}
+[data-graview-presenter-current]{min-width:0;overflow:auto;border:1px solid var(--graview-edge,GrayText);border-radius:8px}
+[data-graview-presenter-aside]{min-width:0;overflow:auto;display:flex;flex-direction:column;gap:12px;padding-bottom:56px}
+[data-graview-presenter-aside] [data-graview-presenter-label]{margin:0;font-size:0.8125rem;color:var(--graview-ink-muted,GrayText)}
+[data-graview-presenter-next]{position:relative;aspect-ratio:16/10;overflow:hidden;border:1px solid var(--graview-edge,GrayText);border-radius:8px}
+[data-graview-presenter-notes]{margin:0;white-space:pre-line;font-size:1.125rem;line-height:1.5}
+[data-graview-presenter-timer]{margin:0;font-size:2rem;font-variant-numeric:tabular-nums}
+[data-graview-presenter-aside] button{font:inherit;color:var(--graview-ink,CanvasText);background:var(--graview-panel,Canvas);border:1px solid var(--graview-edge,GrayText);border-radius:6px;min-height:32px;padding:2px 10px;cursor:pointer;align-self:flex-start}
+@media (max-width:700px){[data-graview-presenter-layout]{grid-template-columns:1fr;height:auto}}`;
+/** The next slide as the presenter view shows it: the view's own styles, a quarter of the size. */
+const PREVIEW_CSS = ":host{display:block}[data-graview-view-root]{width:400%;transform:scale(0.25);transform-origin:0 0}";
 
 function styleThePage(document: Document): void {
   const there = document.getElementById(STYLE_ID);
@@ -118,6 +136,62 @@ function slidesIn(dialog: HTMLElement): { readonly shadow: ShadowRoot | null; re
   return { shadow, slides: shadow ? [...shadow.querySelectorAll("[data-slide]")] : [] };
 }
 
+/** How many build steps a slide has: each element in it the view marks `data-build`, in the order drawn. */
+const buildsOf = (slide: Element | undefined): number => (slide ? slide.querySelectorAll("[data-build]").length : 0);
+
+/** The names the view gives its slides (`data-slide="intro"`), or null where it names none. */
+function namesOf(slides: readonly Element[]): readonly string[] | null {
+  const names = slides.map((slide) => slide.getAttribute("data-slide") ?? "");
+  return names.some((name) => name !== "") ? names : null;
+}
+
+/** A presenter view's time, as a clock says it: 4:05, 1:02:09. */
+function clock(ms: number): string {
+  const seconds = Math.max(0, Math.floor(ms / 1000));
+  const two = (n: number) => String(n).padStart(2, "0");
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  return hours > 0 ? `${hours}:${two(minutes)}:${two(seconds % 60)}` : `${minutes}:${two(seconds % 60)}`;
+}
+
+/**
+ * PACE AGAINST PLANNED MINUTES (Graview HQ feature:f-present-lead-and-follow):
+ * each slide's `data-minutes`, summed up to the slide shown, against the
+ * time since the timer started. Null where no slide plans any.
+ */
+export function paceOf(minutes: readonly number[], shown: number, elapsedMs: number): string | null {
+  const planned = minutes.reduce((sum, one) => sum + one, 0);
+  if (planned <= 0) return null;
+  const before = minutes.slice(0, shown).reduce((sum, one) => sum + one, 0);
+  const through = before + (minutes[shown] ?? 0);
+  const elapsed = elapsedMs / 60_000;
+  const said = (by: number) => `${Math.max(1, Math.round(by))} min`;
+  if (elapsed < before) return `${said(before - elapsed)} ahead of ${planned} planned`;
+  if (elapsed > through) return `${said(elapsed - through)} behind ${planned} planned`;
+  return `On pace for ${planned} planned`;
+}
+
+/** The next slide drawn small, as the view styles it, where nothing in it can be pressed or reached by the keyboard. */
+function drawPreview(host: HTMLElement, source: ShadowRoot | null, slide: Element | undefined, own: readonly (CSSStyleSheet | null)[]): void {
+  const shadow = host.shadowRoot ?? host.attachShadow({ mode: "open" });
+  if (!host.hasAttribute("inert")) host.setAttribute("inert", "");
+  const document = host.ownerDocument;
+  const scale = document.createElement("style");
+  scale.textContent = PREVIEW_CSS;
+  const root = document.createElement("div");
+  root.setAttribute("data-graview-view-root", "");
+  if (slide) {
+    const copy = slide.cloneNode(true) as Element;
+    copy.setAttribute("data-graview-slide-on", "");
+    copy.querySelectorAll("[data-build]").forEach((step) => step.setAttribute("data-graview-built", ""));
+    copy.querySelectorAll("[data-notes]").forEach((notes) => notes.remove());
+    root.append(copy);
+  }
+  const styles = source ? [...source.children].filter((child) => child.tagName === "STYLE").map((style) => style.cloneNode(true)) : [];
+  shadow.replaceChildren(...styles, scale, root);
+  if (source && "adoptedStyleSheets" in shadow) shadow.adoptedStyleSheets = source.adoptedStyleSheets.filter((sheet) => !own.includes(sheet));
+}
+
 /** Whether this page can go full screen at all: not on an iPhone, nor in a frame that was not allowed it. */
 function fullScreenOffered(document: Document | undefined): boolean {
   return document?.fullscreenEnabled === true && typeof document.documentElement.requestFullscreen === "function";
@@ -129,6 +203,7 @@ export function Presenting({
   remote = null,
   heard,
   onDeck,
+  name,
 }: {
   readonly title: string;
   readonly children: ReactNode;
@@ -136,6 +211,8 @@ export function Presenting({
   readonly heard?: { current: DeckHears | null };
   /** Where the deck stands, each time it moves, with the way to move it: for whoever drew the deck. */
   readonly onDeck?: (deck: DeckLink) => void;
+  /** The view's name: what people presenting the same deck lead and follow by (Graview HQ feature:f-present-lead-and-follow). */
+  readonly name?: string;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const again = useRef<HTMLButtonElement>(null);
@@ -143,6 +220,17 @@ export function Presenting({
   const [on, setOn] = useState(true);
   const [at, setAt] = useState(0);
   const [count, setCount] = useState(0);
+  /* The build steps shown on the slide the deck is on (Graview HQ feature:f-present-lead-and-follow). */
+  const [build, setBuild] = useState(0);
+  /* The names the view gives its slides, by what they say, for a follower to find the lead's slide by. */
+  const [names, setNames] = useState<readonly string[] | null>(null);
+  /* A presenter view (in the window its deck opened), what it shows beside the slide, and the presenter views this deck opened. */
+  const [presenter] = useState(() => (remote ? null : presenterPair(name)));
+  const [beside, setBeside] = useState<{ readonly notes: string | null; readonly next: boolean; readonly minutes: readonly number[] }>({ notes: null, next: false, minutes: [] });
+  const [pairs, setPairs] = useState<readonly string[]>([]);
+  const preview = useRef<HTMLDivElement>(null);
+  const notesSheet = useRef<CSSStyleSheet | null>(null);
+  const paired = usePresenterPair(presenter);
   const [near, setNear] = useState(false);
   const [full, setFull] = useState(false);
   const [offered] = useState(() => fullScreenOffered(typeof document === "undefined" ? undefined : document));
@@ -181,20 +269,50 @@ export function Presenting({
         else slide.removeAttribute("data-graview-slide-on");
       }
     });
+    /* The build steps stepped to on the slide shown; the rest keep their room, unseen. */
+    const steps = slides[shown] ? [...slides[shown].querySelectorAll("[data-build]")] : [];
+    if (slides.length > 0 && build > steps.length) setBuild(steps.length);
+    steps.forEach((step, index) => {
+      const want = index < build;
+      if (want !== step.hasAttribute("data-graview-built")) {
+        if (want) step.setAttribute("data-graview-built", "");
+        else step.removeAttribute("data-graview-built");
+      }
+    });
+    if (slides.length > 0) {
+      const named = namesOf(slides);
+      setNames((was) => (was?.join("\u0000") === named?.join("\u0000") ? was : named));
+    }
+    /* A presenter view: the slide's notes, whether there is a next slide and how it looks, and the minutes each slide plans. */
+    if (presenter && slides.length > 0) {
+      const notes = slides[shown]?.querySelector("[data-notes]")?.textContent?.trim() || null;
+      const minutes = slides.map((slide) => {
+        const planned = Number(slide.getAttribute("data-minutes"));
+        return Number.isFinite(planned) && planned > 0 ? planned : 0;
+      });
+      const next = shown + 1 < slides.length;
+      setBeside((was) => (was.notes === notes && was.next === next && was.minutes.join() === minutes.join() ? was : { notes, next, minutes }));
+      if (preview.current) drawPreview(preview.current, shadow, slides[shown + 1], [sheet.current, notesSheet.current]);
+    }
     if (!shadow) return;
     if (!sheet.current && typeof CSSStyleSheet === "function" && "replaceSync" in CSSStyleSheet.prototype) {
       sheet.current = new CSSStyleSheet();
       sheet.current.replaceSync(SLIDE_RULE);
+      notesSheet.current = new CSSStyleSheet();
+      notesSheet.current.replaceSync(NOTES_RULE);
     }
     const one = sheet.current;
     if (!one || !("adoptedStyleSheets" in shadow)) return;
+    /* Notes are never drawn in the view, in the deck or out of it. */
+    const notesRule = notesSheet.current;
+    if (notesRule && !shadow.adoptedStyleSheets.includes(notesRule)) shadow.adoptedStyleSheets = [...shadow.adoptedStyleSheets, notesRule];
     const has = shadow.adoptedStyleSheets.includes(one);
     if (on && !has) shadow.adoptedStyleSheets = [...shadow.adoptedStyleSheets, one];
     if (!on && has) shadow.adoptedStyleSheets = shadow.adoptedStyleSheets.filter((other) => other !== one);
     /* The keyboard on something in a slide stepped away from would fall to the page's body: it goes to the deck. */
     const focused = shadow.activeElement?.closest("[data-slide]");
     if (on && focused && !focused.hasAttribute("data-graview-slide-on")) element.focus({ preventScroll: true });
-  }, [on, at, count, remote]);
+  }, [on, at, count, remote, build, presenter]);
 
   /* A frame's deck is told whether it is open, as it is handed over and as that changes, then sent to the slide it was opened at; and, out of the deck, that it is no deck, so a frame kept for a return opens as one again in the next. */
   useEffect(() => {
@@ -337,6 +455,29 @@ export function Presenting({
     leave();
   }, [leave, outOfFullScreen]);
 
+  /* Where the deck stands now, read by what runs outside a render: a step works out the next slide and build step from both. */
+  const where = useRef({ at: shown, build });
+  where.current = { at: shown, build };
+  /* The slide a frame's deck was last sent to as following, so the slide it then says is not taken for a step of this person's own. */
+  const sentFrame = useRef<number | null>(null);
+  /* Presenting together, read by what is made before it (Graview HQ feature:f-present-lead-and-follow). */
+  const togetherNow = useRef<DeckTogether | null>(null);
+
+  /* Moved as following, or as its presenter view's opener says: never a step of this person's own. */
+  const moveTo = useCallback(
+    (slide: number, steps: number) => {
+      const to = count > 0 ? Math.min(slide, count - 1) : slide;
+      setAt(to);
+      setBuild(remote ? 0 : steps);
+      if (remote) {
+        sentFrame.current = to;
+        if (open.current) remote.step(to);
+        else pending.current = to;
+      }
+    },
+    [count, remote],
+  );
+
   const go = useCallback(
     (presenting: boolean, slide?: number, byView?: boolean) => {
       if (!presenting) return leave();
@@ -347,7 +488,10 @@ export function Presenting({
       if (slide !== undefined && Number.isInteger(slide) && slide >= 0) {
         const to = count > 0 ? Math.min(slide, count - 1) : slide;
         setAt(to);
+        setBuild(0);
+        togetherNow.current?.moved();
         if (remote) {
+          sentFrame.current = to;
           if (open.current) remote.step(to);
           else pending.current = to;
         }
@@ -369,9 +513,12 @@ export function Presenting({
   useEffect(() => {
     if (!heard) return;
     const hears: DeckHears = {
-      slide(where, of) {
+      slide(now, of) {
         setCount(of);
-        setAt(where);
+        setAt(now);
+        /* A slide the frame stepped to itself, not one it was sent to: a step of this person's own. */
+        if (sentFrame.current !== now && where.current.at !== now) togetherNow.current?.moved();
+        sentFrame.current = null;
       },
       leave() {
         /* The keyboard was in the frame: back on the deck first, so it goes on to Present rather than falling to the body as the deck closes. */
@@ -385,19 +532,90 @@ export function Presenting({
       if (heard.current === hears) heard.current = null;
     };
   }, [heard, escape, toggleFullScreen]);
-  const step = useCallback(
+  /* A step of this person's own: a build step on the slide before the next slide, and back through them; Home to the first slide bare, End to the last whole. */
+  const stepHere = useCallback(
     (by: number | "first" | "last") => {
+      togetherNow.current?.moved();
       if (remote) {
         remote.step(by === "first" || by === "last" ? by : by > 0 ? "next" : "previous");
         return;
       }
       const element = dialog.current;
-      const total = element ? slidesIn(element).slides.length : count;
+      const slides = element ? slidesIn(element).slides : [];
+      const total = element ? slides.length : count;
       if (total === 0) return;
-      setAt((was) => (by === "first" ? 0 : by === "last" ? total - 1 : Math.max(0, Math.min(total - 1, was + by))));
+      const { at: was, build: built } = where.current;
+      let to = was;
+      let steps = built;
+      if (by === "first") [to, steps] = [0, 0];
+      else if (by === "last") [to, steps] = [total - 1, buildsOf(slides[total - 1])];
+      else if (by > 0) {
+        if (built < buildsOf(slides[was])) steps = built + 1;
+        else if (was < total - 1) [to, steps] = [was + 1, 0];
+      } else if (built > 0) steps = built - 1;
+      else if (was > 0) [to, steps] = [was - 1, buildsOf(slides[was - 1])];
+      setAt(to);
+      setBuild(steps);
     },
     [count, remote],
   );
+  /* A presenter view its opener answers asks the opener to step, and shows where it stands; one on its own steps itself. */
+  const step = useCallback(
+    (by: number | "first" | "last") => {
+      if (presenter && paired.heard) {
+        paired.ask({ t: "step", by: by === "first" || by === "last" ? by : by > 0 ? "next" : "previous" });
+        return;
+      }
+      stepHere(by);
+    },
+    [presenter, paired, stepHere],
+  );
+
+  /* PRESENTING TOGETHER (Graview HQ feature:f-present-lead-and-follow): the lead said, followed, handed over. */
+  const slideNamed = useCallback((key: string) => {
+    const index = names?.indexOf(key) ?? -1;
+    return index >= 0 ? index : undefined;
+  }, [names]);
+  const together = useDeckTogether({
+    view: name,
+    presenting: on,
+    spot: { slide: shown, build, ...(names?.[shown] ? { key: names[shown] } : {}) },
+    slideNamed,
+    moveTo,
+    ...(presenter ? { mirror: paired.heard?.deck ?? null } : {}),
+  });
+  togetherNow.current = together;
+  /* A presenter view stands where its opener says. */
+  const heardAt = paired.heard;
+  useEffect(() => {
+    if (!heardAt) return;
+    moveTo(heardAt.slide, heardAt.build);
+    setOn(true);
+  }, [heardAt, moveTo]);
+  /* The opener tells each presenter view it opened where it stands, and steps as one asks. */
+  const pairState = useMemo(() => ({ t: "at" as const, slide: shown, build, started: together?.started ?? null, deck: together?.said ?? null }), [shown, build, together?.started, together?.said]);
+  useOpenerPair({ pairs, state: pairState, step: (by) => stepHere(by === "next" ? 1 : by === "previous" ? -1 : by), restart: () => together?.restart() });
+  const openPresenter = () => {
+    if (!name) return;
+    const pair = openPresenterView(name);
+    if (pair) setPairs((was) => [...was, pair]);
+  };
+  /* The presenter view's clock: a tick a second while it shows. */
+  const [tick, setTick] = useState(() => Date.now());
+  useEffect(() => {
+    if (!presenter || !on) return;
+    const beat = setInterval(() => setTick(Date.now()), 1000);
+    return () => clearInterval(beat);
+  }, [presenter, on]);
+  const started = presenter ? (paired.heard ? paired.heard.started : (together?.started ?? null)) : null;
+  const elapsed = started ? Math.max(0, tick - Date.parse(started)) : 0;
+  const pace = presenter ? paceOf(beside.minutes, shown, elapsed) : null;
+  /* A button gone from under the keyboard (Follow, as the lead stops) leaves it on the deck, never on the body. */
+  const leadSaid = together?.lead ? `${together.lead.name} ${together.lead.me}` : "";
+  useLayoutEffect(() => {
+    const element = dialog.current;
+    if (element?.open && element.ownerDocument.activeElement === element.ownerDocument.body) element.focus({ preventScroll: true });
+  }, [leadSaid]);
 
   const onKeyDown = (event: ReactKeyboardEvent<HTMLDialogElement>) => {
     if (!on || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
@@ -468,7 +686,38 @@ export function Presenting({
           escape();
         }}
       >
-        <DeckContext.Provider value={link}>{children}</DeckContext.Provider>
+        {presenter ? (
+          /* THE PRESENTER VIEW (Graview HQ feature:f-present-lead-and-follow): the slide, and beside it the next one, the notes, the timer and the pace. */
+          <div data-graview-presenter-layout="">
+            <div data-graview-presenter-current="">
+              <DeckContext.Provider value={link}>{children}</DeckContext.Provider>
+            </div>
+            <div data-graview-presenter-aside="" role="group" aria-label="Presenter view">
+              <p data-graview-presenter-label="">Time</p>
+              <p data-graview-presenter-timer="" data-testid="presenter-timer" role="timer" aria-live="off">
+                {clock(elapsed)}
+              </p>
+              {pace ? (
+                <p data-testid="presenter-pace" style={{ margin: 0 }}>
+                  {pace}
+                </p>
+              ) : null}
+              {together?.lead && !together.lead.me && !together.following ? null : (
+                <button type="button" data-testid="presenter-restart" onClick={() => (paired.heard ? paired.ask({ t: "restart" }) : together?.restart())}>
+                  Restart timer
+                </button>
+              )}
+              <p data-graview-presenter-label="">Notes</p>
+              <p data-graview-presenter-notes="" data-testid="presenter-notes">
+                {beside.notes ?? "No notes for this slide."}
+              </p>
+              <p data-graview-presenter-label="">{beside.next ? "Next slide" : "This is the last slide."}</p>
+              <div ref={preview} data-graview-presenter-next="" data-testid="presenter-next" hidden={!beside.next} />
+            </div>
+          </div>
+        ) : (
+          <DeckContext.Provider value={link}>{children}</DeckContext.Provider>
+        )}
         <div ref={controls} data-graview-present-controls="" data-near={near ? "" : undefined}>
           {/* Never disabled: a button disabled under the keyboard would leave it on the page's body. */}
           <button type="button" aria-label="Previous slide" onClick={() => step(-1)} aria-disabled={count === 0 || shown === 0}>
@@ -483,6 +732,27 @@ export function Presenting({
           {offered ? (
             <button type="button" data-testid="present-full-screen" aria-pressed={full} aria-keyshortcuts="F" onClick={toggleFullScreen}>
               Full screen
+            </button>
+          ) : null}
+          {/* Who leads, and whether this deck follows: said as it changes. */}
+          {together && together.lead ? (
+            <span data-graview-present-together="" data-testid="present-together" aria-live="polite">
+              {together.lead.me ? "You lead" : together.following ? (together.elsewhere ? `Following ${together.lead.name}, on a slide not shown to you` : `Following ${together.lead.name}`) : `${together.lead.name} leads`}
+            </span>
+          ) : null}
+          {together && together.lead && !together.lead.me && !presenter ? (
+            <button type="button" data-testid="present-follow" aria-pressed={together.following} onClick={() => together.follow(!together.following)}>
+              {together.following ? "Stop following" : `Follow ${together.lead.name}`}
+            </button>
+          ) : null}
+          {together?.mayLead ? (
+            <button type="button" data-testid="present-lead" aria-pressed={together.lead?.me === true} onClick={() => (together.lead?.me ? together.stopLeading() : together.takeLead())}>
+              {together.lead?.me ? "Stop leading" : together.lead ? "Take the lead" : "Lead"}
+            </button>
+          ) : null}
+          {name && !remote && !presenter ? (
+            <button type="button" data-testid="present-presenter" onClick={openPresenter}>
+              Presenter view
             </button>
           ) : null}
           <button type="button" data-testid="present-leave" onClick={leave}>

@@ -1,6 +1,6 @@
-import { foldPresence, hueFor, nameOfAuthor, REMOTE_PRESENCE_TTL_MS, type AnySchema, type Person, type Presence, type PresenceCaret, type PresenceChannel, type Principal, type SettingDeclaration, type Store } from "@graview/core";
+import { foldPresence, hueFor, nameOfAuthor, REMOTE_PRESENCE_TTL_MS, type AnySchema, type Person, type Presence, type PresenceCaret, type PresenceChannel, type PresenceDeck, type Principal, type SettingDeclaration, type Store } from "@graview/core";
 import { fromUrl, sameView, toUrl, type ViewState } from "@graview/layout/view";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { pickedFrom } from "./picked.js";
 import { participantOf as keyOf, type RobotState } from "./robot.js";
 import type { ReaderMemory } from "./settings.js";
@@ -78,6 +78,20 @@ export const PRESENCE_SETTINGS: readonly SettingDeclaration[] = [SHARE_WHERE, SH
 /** How often a tab says where it is, unprompted: the served poll's own pace. */
 export const HEARTBEAT_MS = 800;
 
+/**
+ * WHO IS HERE, AS THE PROVIDER THAT CARRIES THE CHANNEL HOLDS IT (Graview HQ
+ * feature:f-present-lead-and-follow). A provider nested under another — the
+ * one the routed face puts under its pages — is handed no channel, so the
+ * presence is said once per page; what is drawn under it reaches the outer
+ * one's here. Null where no provider was given a channel.
+ */
+export interface PresenceHere {
+  readonly who: ReadonlyMap<string, Presence>;
+  readonly sharing: { readonly participant: string; readonly name: string } | null;
+  sayDeck(deck: PresenceDeck | null): void;
+}
+export const PresenceContext = createContext<PresenceHere | null>(null);
+
 /* ------------------------------------------------------------------ state */
 
 export interface PresenceInputs<S extends AnySchema> {
@@ -119,6 +133,8 @@ export interface PresenceState {
   sayWhere(stop: string | null): void;
   /** Where this tab's caret stands in a field typed together, or null once it has left it (Roadmap f-collab-text). */
   sayCaret(caret: PresenceCaret | null): void;
+  /** Where this tab stands in a deck it presents, and whether it leads it, or null once it has left it (Graview HQ feature:f-present-lead-and-follow). */
+  sayDeck(deck: PresenceDeck | null): void;
 }
 
 /**
@@ -167,9 +183,16 @@ export function usePresenceState<S extends AnySchema>(inputs: PresenceInputs<S>)
 
   /* THE CARET (Roadmap f-collab-text): in a ref, so a caret moved with each keystroke re-renders nothing; said with the rest. */
   const caret = useRef<PresenceCaret | null>(null);
-  const say = (presence: Presence | null) => presence && channel?.here({ ...presence, caret: caret.current ?? undefined, at: new Date().toISOString() });
+  /* THE DECK (Graview HQ feature:f-present-lead-and-follow): in a ref too, a key press re-rendering nothing here; said at once, and with the rest. */
+  const deck = useRef<PresenceDeck | null>(null);
+  const say = (presence: Presence | null) => presence && channel?.here({ ...presence, caret: caret.current ?? undefined, deck: deck.current ?? undefined, at: new Date().toISOString() });
   const sayCaret = useCallback((next: PresenceCaret | null) => {
     caret.current = next;
+    say(mine);
+  }, [channel, mine]);
+  const sayDeck = useCallback((next: PresenceDeck | null) => {
+    if (JSON.stringify(next) === JSON.stringify(deck.current)) return;
+    deck.current = next;
     say(mine);
   }, [channel, mine]);
 
@@ -310,7 +333,8 @@ export function usePresenceState<S extends AnySchema>(inputs: PresenceInputs<S>)
       follow,
       sayWhere,
       sayCaret,
+      sayDeck,
     }),
-    [everyone, aiHere, sharing, following, follow, sayCaret],
+    [everyone, aiHere, sharing, following, follow, sayCaret, sayDeck],
   );
 }
