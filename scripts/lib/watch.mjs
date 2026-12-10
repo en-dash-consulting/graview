@@ -720,6 +720,8 @@ function watchInPage() {
   window.__graviewWatch = {
     /** How many looks are still to be taken (`later`). */
     looking: () => looks,
+    /** A harness takes the keyboard off on purpose (a blur): a press before it that left the keyboard somewhere is not charged with it. */
+    leave: () => movedOnPurpose(),
     learn({ ids: learned, words: said, unsaid: plain = [], kinds: declaredKinds = [] }) {
       for (const id of learned) ids.add(id);
       for (const kind of declaredKinds) kinds.add(kind);
@@ -794,9 +796,40 @@ function watchInPage() {
    * fixed — which is noise a person then has to read. Reported only if the
    * keyboard is still on nothing a second and a half later.
    */
-  const stillNowhere = (then) => settle(() => {
-    if (nowhere()) later(() => nowhere() && then(), 1500);
-  });
+  const stillNowhere = (then) => {
+    const asked = moves;
+    settle(() => {
+      if (nowhere() && moves === asked) later(() => nowhere() && moves === asked && then(), 1500);
+    });
+  };
+  /*
+   * AND NOT CHARGED WITH WHAT CAME AFTER IT. A press that left the keyboard
+   * on its control is judged a second or two later, and by then a harness
+   * may have taken the keyboard off itself — a blur before the level keys,
+   * a press on the page's heading — and moved on to something slow. On a
+   * loaded machine the watch then found it on <body> and blamed the press
+   * (embed-one-face's profile button and share setting; rooms' comment
+   * field). So a press elsewhere, or a harness saying it takes the keyboard
+   * off (`leave()`), while the keyboard is still somewhere ends every
+   * judgment waiting; one already on nothing is still judged, since the
+   * press before it is what dropped it.
+   */
+  let moves = 0;
+  const movedOnPurpose = () => {
+    if (!nowhere()) moves += 1;
+  };
+  // A press counts only where it moved the keyboard: one inside the focused control, or one whose mousedown is prevented, leaves it where it was, and a drop still to come is still the earlier press's.
+  document.addEventListener(
+    "pointerdown",
+    () => {
+      if (nowhere()) return;
+      const was = document.activeElement;
+      setTimeout(() => {
+        if (document.activeElement !== was) moves += 1;
+      }, 0);
+    },
+    true,
+  );
   const TEXT_ENTRY = "input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=reset]),textarea,[contenteditable='true'],[contenteditable='']";
   const KEYS = { Enter: "Enter", " ": "Space", Escape: "Escape", Delete: "Delete", Backspace: "Backspace" };
   /* Where the last press came from, for a refusal by an act's own input to be told apart (`refusedInput`). */

@@ -152,6 +152,42 @@ await page.keyboard.press("Escape");
 await settle();
 checks.theKeyboardLeftOnBodyIsCaught = takeViolations().some((v) => v.rule === "keyboard-lands-nowhere" && v.detail.startsWith("Escape"));
 
+/*
+ * keyboard-lands-nowhere, and what a harness or a person did after: a press
+ * that left the keyboard on its control is not charged with the harness
+ * taking it off (a blur it says it makes, a press on the page's heading)
+ * before the watch looked. A press that dropped it is still caught when a
+ * press elsewhere follows: the keyboard was already on nothing.
+ */
+await show(`<main><h1>Heading</h1><button id="kept">Keep</button><button id="taken">Take</button><div id="pop"><button id="dropped">Close</button></div></main>
+<script>document.getElementById("dropped").addEventListener("keydown", (e) => { if (e.key === "Enter") document.getElementById("pop").remove(); });</script>`);
+await page.focus("#kept");
+await page.keyboard.press("Enter");
+await page.evaluate(() => {
+  window.__graviewWatch.leave?.();
+  document.activeElement.blur();
+});
+await page.focus("#taken");
+await page.keyboard.press("Enter");
+await page.click("h1");
+await settle();
+const movedOn = takeViolations().filter((v) => v.rule === "keyboard-lands-nowhere");
+checks.aKeyboardTheHarnessMovedIsNotCharged = movedOn.length === 0;
+await page.focus("#dropped");
+await page.keyboard.press("Enter");
+await page.click("h1");
+await settle();
+checks.aKeyboardDroppedBeforeAPressElsewhereIsCaught = takeViolations().some((v) => v.rule === "keyboard-lands-nowhere" && v.detail.startsWith("Enter on <button") && v.detail.includes("Close"));
+/* A drop that comes late, after a press that never moved the keyboard (its mousedown prevented): still the Enter's. */
+await show(`<main><button id="still">Bold</button><div id="later"><button id="slow">Close slowly</button></div></main>
+<script>document.getElementById("still").addEventListener("mousedown", (e) => e.preventDefault());
+document.getElementById("slow").addEventListener("keydown", (e) => { if (e.key === "Enter") setTimeout(() => document.getElementById("later").remove(), 300); });</script>`);
+await page.focus("#slow");
+await page.keyboard.press("Enter");
+await page.click("#still");
+await settle();
+checks.aLateDropAfterAPressThatMovedNothingIsCaught = takeViolations().some((v) => v.rule === "keyboard-lands-nowhere" && v.detail.includes("Close slowly"));
+
 /* machine-words-shown: an act's name on a button, and a field key in a tooltip. */
 await show(`<main><button>close-deal</button><span title="closedAt">09:00</span><p>Close the deal — a sales manager can.</p><code>close-deal</code></main>`);
 await learn();

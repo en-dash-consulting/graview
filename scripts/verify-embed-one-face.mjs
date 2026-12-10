@@ -221,8 +221,17 @@ async function personMenuOpens(page) {
   return opened;
 }
 
-/** Off any control, so the keys are the page's. */
-const blur = (page) => page.evaluate(() => (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : undefined));
+/**
+ * Off any control, so the keys are the page's. Said to the watch first: the
+ * press before it left the keyboard where it was, and the harness took it
+ * off (a profile button and a share setting were charged with this blur
+ * when the next level was slow to come).
+ */
+const blur = (page) =>
+  page.evaluate(() => {
+    window.__graviewWatch?.leave?.();
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  });
 
 async function profile(browser, url, { name, options }, errors) {
   const context = await browser.newContext({ ...options, colorScheme: "light", reducedMotion: "no-preference" });
