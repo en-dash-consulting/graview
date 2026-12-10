@@ -322,7 +322,9 @@ describe("what the site says about itself", () => {
     for (const file of [...pages, "llms.txt", "llms-full.txt"]) {
       const text = file.endsWith(".html") ? textOf(read(file)) : read(file);
       for (const [whole, number, noun] of text.matchAll(said)) {
-        if (skillProse.includes(whole.replace(/\s+/g, " ").toLowerCase())) continue;
+        // Only where a page quotes a skill: its own page and llms-full.txt, which carries every page whole.
+        const quotes = file === "llms-full.txt" || file.startsWith("docs/skills/");
+        if (quotes && skillProse.includes(whole.replace(/\s+/g, " ").toLowerCase())) continue;
         const value = /^\d+$/.test(number!) ? Number(number) : words.indexOf(number!.toLowerCase());
         const expected = counts[nouns[noun!.toLowerCase()]!];
         if (value !== expected) wrong.push(`${file}: "${whole}" — the tree has ${expected}`);

@@ -314,11 +314,12 @@ export function tokenFor(env, ask) {
   if (!user) return null;
   if (!/^[A-Za-z0-9-]+$/.test(user)) throw new Error(`GRAVIEW_GH_USER is a GitHub login, not ${JSON.stringify(user)}`);
   let token = "";
+  let said = "";
   try {
     token = ask(["auth", "token", "--user", user]).trim();
-  } catch {
-    token = "";
+  } catch (error) {
+    said = String(error?.stderr || error?.message || "").trim();
   }
-  if (!token) throw new Error(`gh has no token for ${user} (GRAVIEW_GH_USER): run \`gh auth login\` as ${user}, or set GH_TOKEN`);
+  if (!token) throw new Error(`gh has no token for ${user} (GRAVIEW_GH_USER): run \`gh auth login\` as ${user} (gh 2.40 or later), or set GH_TOKEN${said ? `. gh said: ${said}` : ""}`);
   return token;
 }

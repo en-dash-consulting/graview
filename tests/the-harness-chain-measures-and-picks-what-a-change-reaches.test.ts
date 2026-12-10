@@ -243,6 +243,14 @@ describe("the harnesses a change reaches", () => {
     expect(picked("packages/core/src/index.ts").names).toEqual(["hosted", "device", "seat", "menu", "pages"]);
   });
 
+  it("is the harnesses that open the site over file:// for a change to the site, its design, its scripts or a skill", () => {
+    const withSite = [...chain, "site", "embed-one-face"];
+    const covered = mergeCoverage(kept, new Map([["site", ["scripts/verify-site.mjs"]], ["embed-one-face", ["scripts/verify-embed-one-face.mjs"]]]), { sha: "recorded", whole: new Set() });
+    for (const path of ["docs/site/docs/site.html", "apps/site/design.mjs", "scripts/site-docs.mjs", "packages/skills/skills/graview-brand/SKILL.md"]) {
+      expect(selectHarnesses([{ path, added: false }], { chain: withSite, kept: covered }).names, path).toEqual(["hosted", "device", "seat", "site", "embed-one-face"]);
+    }
+  });
+
   it("is every harness that read beside a file the branch adds, since a listing finds it too", () => {
     const { names } = selectHarnesses([{ path: "packages/primitives/src/new.tsx", added: true }], { chain, kept });
     expect(names).toEqual(["hosted", "device", "seat", "menu"]);

@@ -109,6 +109,18 @@ const escaped = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
  */
 export const IMPORTABLE = /\.(m?[jt]sx?|c[jt]s|json|css)$/;
 
+/**
+ * WHAT A HARNESS READS THAT ITS COVERAGE CANNOT SAY. `site` and
+ * `embed-one-face` open docs/site over file://, which the coverage hook does
+ * not see, so neither the site's pages nor what writes them (the skills, the
+ * site's design, the site scripts) appear as read by them. Before, a skill
+ * reached every harness by accident and these with it; named here, a change
+ * to the site reaches them on purpose.
+ */
+export const READS = [
+  [/^(docs\/site\/|apps\/site\/|scripts\/site-[^/]+\.mjs$|packages\/skills\/skills\/)/, ["site", "embed-one-face"]],
+];
+
 /** For `a/b/new/FILE.md`, a pattern for `a/b/<another>/FILE.md`: the same file in a sibling folder. */
 const siblingTwin = (path) => {
   const match = /^(.*\/)[^/]+\/([^/]+)$/.exec(path);
@@ -167,6 +179,10 @@ export function selectHarnesses(changes, { chain, kept = readCoverage(), movedSi
   for (const { path, added } of changes) {
     if (RUNNER.some((pattern) => pattern.test(path))) continue;
     let reached = false;
+    for (const [pattern, names] of READS) if (pattern.test(path)) for (const name of names) {
+      because(name, `${path} (read over file://, which the coverage cannot see)`);
+      reached = true;
+    }
     const readers = kept.files[path];
     if (readers?.length) {
       for (const index of readers) because(kept.harnesses[index]?.name, path);
