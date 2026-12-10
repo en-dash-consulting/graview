@@ -1049,7 +1049,9 @@ export interface EmbedHandle {
    * mount over the same store; the keyboard goes on to its scrubber where
    * nothing else holds it. Whether a timeline will draw: `false` on the
    * picture, which draws none, and after `unmount`; `false` too before the
-   * face has drawn, which then opens it as it arrives.
+   * face has drawn, which then opens it as it arrives; and always `false`
+   * where the app's declaration switches History off
+   * (`pages: { history: false }`), which opens nothing.
    */
   showHistory(): boolean;
   readonly store: Store<AnySchema>;

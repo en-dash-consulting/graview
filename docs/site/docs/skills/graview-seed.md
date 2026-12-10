@@ -45,6 +45,8 @@ pnpm build:domain && npx graview describe ./dist/domain/app.js
 
 1. **Write the prompt from the graph, not from your head.** The model needs the kinds, the acts and their arguments — which `generateLlmsTxt(app)` (`@graview/core/check`) already writes — plus what is already there, so it does not propose a second Back Lawn.
 
+1. **If the app is its seed alone, switch its History off.** A seed is never an operation, so the timeline has nothing to show but "No changes yet". `pages: { history: false }` in the declaration offers History nowhere: no row in the app menu, no "As it was" in Activity, and a host's `showHistory()` answers `false`. Unsaid, it is on; `graview check` says `pages-history-not-a-boolean` of anything but true or false.
+
 ### Then find out whether it worked
 
 ```sh

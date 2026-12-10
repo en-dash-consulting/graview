@@ -1162,6 +1162,9 @@ chain.unreachable;  // what nothing here can make — often right, always worth 
 <ol>
 <li><strong>Write the prompt from the graph, not from your head.</strong> The model needs the kinds, the acts and their arguments — which <code>generateLlmsTxt(app)</code> (<code>@graview/core/check</code>) already writes — plus what is already there, so it does not propose a second Back Lawn.</li>
 </ol>
+<ol>
+<li><strong>If the app is its seed alone, switch its History off.</strong> A seed is never an operation, so the timeline has nothing to show but "No changes yet". <code>pages: { history: false }</code> in the declaration offers History nowhere: no row in the app menu, no "As it was" in Activity, and a host's <code>showHistory()</code> answers <code>false</code>. Unsaid, it is on; <code>graview check</code> says <code>pages-history-not-a-boolean</code> of anything but true or false.</li>
+</ol>
 <h3>Then find out whether it worked</h3>
 <div class="code" data-scroller><pre><code class="language-sh">pnpm build:domain &amp;&amp; npx graview check ./dist/domain/app.js
 npx graview describe ./dist/domain/app.js</code></pre></div>

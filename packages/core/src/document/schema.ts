@@ -631,6 +631,8 @@ function build() {
      */
     scene: z.optional(str(1, 40)),
     pages: z.optional(str(1, 40)),
+    /* False where the app offers its History nowhere: the app menu's row, Activity's "As it was", a host's `showHistory()`. On when unsaid. */
+    history: z.optional(z.boolean()),
     /*
      * What each kind's list offers to filter by, by kind (`pages.lists.request.filters`): fields, relations,
      * `is`, and `<relation>.<field>` for a choice at a relation's far end. Its choice fields stand as chips.
