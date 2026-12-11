@@ -162,7 +162,7 @@ interface Drawn {
   readonly part: Point;
 }
 
-export function OnePlaceCity({ where, out, frame, sheet, connected, boards, current, boardEls, boardLayer, fab, view, lessMotion, resolve, openRecord, openKind, onGround, motion, onAltitude, sceneRules }: OnePlaceCityProps) {
+export function OnePlaceCity({ where, out, frame, sheet, connected, boards, current, boardEls, boardLayer, fab, view, lessMotion, resolve, openRecord, openKind, opensList, onGround, motion, onAltitude, sceneRules }: OnePlaceCityProps) {
   /*
    * THE SCENE'S OWN RULES, where the host's sheet has none (the embed's
    * frame writes `themeBaseCss`): fetched with this part, after the page's
@@ -2406,9 +2406,16 @@ export function OnePlaceCity({ where, out, frame, sheet, connected, boards, curr
             className="graview-one-place-district"
             style={{ visibility: "hidden" }}
           >
-            <button type="button" data-graview-district-open={one.kind} aria-label={`${one.plural}, ${one.count === 0 ? "none yet" : one.count.toLocaleString()}: open the list`} title={`${one.plural}, ${one.count}`} onClick={() => openKind(one.kind, PANEL)}>
-              <span data-graview-district-tag-name="">{one.plural}</span> <span data-graview-district-tag-count="">{one.count === 0 ? "none yet" : one.count.toLocaleString()}</span>
-            </button>
+            {opensList(one.kind) ? (
+              <button type="button" data-graview-district-open={one.kind} aria-label={`${one.plural}, ${one.count === 0 ? "none yet" : one.count.toLocaleString()}: open the list`} title={`${one.plural}, ${one.count}`} onClick={() => openKind(one.kind, PANEL)}>
+                <span data-graview-district-tag-name="">{one.plural}</span> <span data-graview-district-tag-count="">{one.count === 0 ? "none yet" : one.count.toLocaleString()}</span>
+              </button>
+            ) : (
+              // A list this seat is not offered: the district says its name and count, and opens nothing.
+              <span data-graview-district-closed={one.kind} title={`${one.plural}, ${one.count}`}>
+                <span data-graview-district-tag-name="">{one.plural}</span> <span data-graview-district-tag-count="">{one.count === 0 ? "none yet" : one.count.toLocaleString()}</span>
+              </span>
+            )}
             {one.problems > 0 ? (
               <button type="button" data-graview-district-problems={one.kind} aria-label={`${one.problems} ${one.problems === 1 ? "problem" : "problems"} in ${one.plural}`} title={`${one.problems} ${one.problems === 1 ? "problem" : "problems"} in ${one.plural}: press to see them`} onClick={() => face?.openPath(`/problems?kind=${encodeURIComponent(one.kind)}`, PANEL)}>
                 ⚠ {one.problems}

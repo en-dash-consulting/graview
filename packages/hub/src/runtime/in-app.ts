@@ -1,5 +1,5 @@
 import "@graview/core/field-sight";
-import { isArchived, isoToday, kindPath, labelOf, MOST_WALKED, recordPath, roomsOfferedIn, roomsOpenToPrincipal, touchedOf, type AnySchema, type GraviewApp, type LinkedViewer, type Principal, type Store, type Why } from "@graview/core";
+import { isArchived, isoToday, kindPath, labelOf, listSeenBy, MOST_WALKED, recordPath, roomsOfferedIn, roomsOpenToPrincipal, touchedOf, type AnySchema, type GraviewApp, type LinkedViewer, type Principal, type Store, type Why } from "@graview/core";
 import { argumentsNeverShown, mutationToolSchema } from "@graview/core/json-schema";
 import { readLinkedRecord, walkLinkedRecord } from "@graview/core/linked";
 import { conditionWords, fold, fragmentOf, search } from "@graview/core/search";
@@ -69,7 +69,7 @@ export function answerInApp<Q extends AppQuestion>(store: Store<AnySchema>, app:
     case "may-run":
       return mayRunIn(store, principal, question.asks, question.budget) as AppAnswerTo<Q>;
     case "cloud":
-      return cloud(store, principal, question.most, spent) as AppAnswerTo<Q>;
+      return cloud(store, app, principal, question.most, spent) as AppAnswerTo<Q>;
     case "linked":
       return linked(store, app, principal, question, spent) as AppAnswerTo<Q>;
     default:
@@ -297,10 +297,11 @@ function mayRunIn(store: Store<AnySchema>, principal: Principal, asks: readonly 
   return { answers, ...(most < asks.length ? { more: { said: `Stopped at its budget: ${asks.length - most} of the acts asked were not judged.` } } : {}) };
 }
 
-function cloud(store: Store<AnySchema>, principal: Principal, most: number, spent: Spent): AppCloud {
+function cloud(store: Store<AnySchema>, app: GraviewApp, principal: Principal, most: number, spent: Spent): AppCloud {
   const view = viewOf(store, principal);
   const kinds = seenKinds(store, principal);
-  const counted = kinds.map((kind) => ({ kind, count: view.graph.count(kind), path: kindPath(view.schema, kind) }));
+  // A kind's list said for roles this seat holds none of is not handed (Graview HQ feature:f-kind-list-roles-every-door): where its records open is.
+  const counted = kinds.map((kind) => ({ kind, count: view.graph.count(kind), records: kindPath(view.schema, kind), ...(listSeenBy(app.pages, kind, principal) ? { path: kindPath(view.schema, kind) } : {}) }));
   const index = new Map(kinds.map((kind, k) => [kind, k]));
   const all = kinds.flatMap((kind) => view.graph.nodesOfKind(kind as never) as unknown as Node[]);
   const stamp = (node: Node) => touchedOf(node).updatedAt ?? touchedOf(node).createdAt ?? "";

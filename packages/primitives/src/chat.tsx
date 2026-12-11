@@ -276,6 +276,8 @@ export function ChatPanel<S extends AnySchema>({
         principal: { ...author, ...(principal.roles ? { roles: principal.roles } : {}) },
         // Arranged as the bar arranges them, the scene called what the bar calls it.
         places: placesFromViews(store.schema, views.places(), arranged ? { pages: arranged } : {}),
+        // And the arrangement itself, which says whom each kind's own list is drawn for.
+        ...(arranged ? { pages: arranged } : {}),
         ...(here ? { place: here } : {}),
         ...(today ? { today } : {}),
         // And a host's turn reads with the same tools: its `describe_place` knows the app too.
