@@ -1,5 +1,5 @@
 import { excerpt, labelOf, recordPath, roomsOfSchema, talkOfSchema, threadRoomsFor, type AnySchema, type MessageRecord, type Principal, type Store } from "@graview/core";
-import { allMessages, askerSeenAs, talkSeatOf, conversationsOf, editorRolesOf, threadsTouching, type TouchKind, frameworkRoomTitle, talksAsVisitor, mayPostIn, mayReadToOwners, mayReadShared, talkSeenBy, mayReadAiTurn, mayReadRoom, mentionablesOf, messageGist, messagesIn, roomKey, roomsOf, roomWords, threadKey, threadsIn, LONGEST_MESSAGE, type ResolvedRoom } from "@graview/core/rooms";
+import { allMessages, askerSeenAs, talkSeatOf, conversationsOf, editorRolesOf, threadsTouching, type TouchKind, frameworkRoomTitle, talksAsVisitor, mayPostIn, mayReadToOwners, mayReadShared, talkSeenBy, mayReadAiTurn, mayReadRoom, mentionablesOf, messageGist, messagesIn, roomKey, roomsOf, roomWords, threadKey, threadsIn, isResolved, LONGEST_MESSAGE, REOPEN_THREAD, RESOLVE_THREAD, type ResolvedRoom } from "@graview/core/rooms";
 import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { CHAT_CSS, NARROW } from "./chat-look.js";
 import { authorWords, Avatar, quoted, CloseIcon, continues, dayOf, dayWords, DownIcon, MessageRow, momentWords, nameOf, SendIcon, sends, timeWords, useGrows, type MessageActs } from "./chat-message.js";
@@ -130,6 +130,15 @@ export function ChatLog({ context, room, about, label, fill, empty, readOnly }: 
   const [below, setBelow] = useState(0);
   const [away, setAway] = useState(false);
   const threads = useMemo(() => threadsIn(messages), [messages]);
+  /*
+   * A RESOLVED THREAD FOLDS AT THE FOOT (Graview HQ
+   * feature:f-resolve-a-chat-thread): "2 resolved", opened in place, every
+   * message of it kept; Reopen, a new reply or undo brings one back.
+   */
+  const openThreads = useMemo(() => threads.filter((thread) => !isResolved(thread.root)), [threads]);
+  const resolvedThreads = useMemo(() => threads.filter((thread) => isResolved(thread.root)), [threads]);
+  const [foldOpen, setFoldOpen] = useState(false);
+  const foldId = `${logId}resolved`;
   // A read-only store takes no message (Graview HQ feature:f-embed-read-only-mount): nothing to reply or post with is drawn.
   const posts = !readOnly && !context.store.readOnly && mayPostIn(room, principal.roles, visitorTalk(context));
   const key = roomKey(room.id, about);
@@ -183,7 +192,7 @@ export function ChatLog({ context, room, about, label, fill, empty, readOnly }: 
     setBelow(0);
     setAway(false);
     // The keyboard stays in the log, on the newest message, never on the page's body.
-    requestAnimationFrame(() => at.querySelector<HTMLElement>('[data-testid="thread"]:last-child > [data-testid="message"]')?.focus({ preventScroll: true }));
+    requestAnimationFrame(() => [...at.querySelectorAll<HTMLElement>(':scope > ol > [data-testid="thread"] > [data-testid="message"]')].at(-1)?.focus({ preventScroll: true }));
   };
   const act = (name: string, args: Record<string, unknown>) => {
     try {
@@ -205,8 +214,89 @@ export function ChatLog({ context, room, about, label, fill, empty, readOnly }: 
     // The keyboard goes back to where the thread was opened from, never to the page's body.
     requestAnimationFrame(() => (box.current?.querySelector<HTMLElement>(`[data-thread="${quoted(root)}"] [data-testid="thread-toggle"]`) ?? box.current?.querySelector<HTMLElement>(`[data-message-id="${quoted(root)}"]`))?.focus({ preventScroll: true }));
   };
-  const base: Omit<MessageActs, "onReply"> = { people, me, editing, setEditing, act, room, roles: principal.roles };
+  // Resolved, the thread leaves the open ones: the keyboard goes to the fold it went into. Reopened from the fold, back onto its first message.
+  const settle = (opener: string, resolve: boolean) => {
+    if (!act(resolve ? RESOLVE_THREAD : REOPEN_THREAD, { id: opener })) return;
+    requestAnimationFrame(() => (resolve ? box.current?.querySelector<HTMLElement>('[data-testid="threads-resolved-toggle"]') : box.current?.querySelector<HTMLElement>(`[data-message-id="${quoted(opener)}"]`))?.focus({ preventScroll: true }));
+  };
+  const settles = !readOnly && !context.store.readOnly;
+  const base: Omit<MessageActs, "onReply"> = { people, me, editing, setEditing, act, room, roles: principal.roles, ...(settles ? { onSettle: settle } : {}) };
   let previous: { readonly message: MessageRecord; readonly replies: number } | undefined;
+  /* One thread as the log draws it: its first message, "N replies", and the replies opened in place. */
+  const drawThread = (thread: (typeof threads)[number]) => {
+    const root = thread.root.id;
+    const count = thread.replies.length;
+    const isOpen = open.has(root);
+    const tkey = threadKey(room.id, about, root);
+    const readTo = marks[tkey];
+    // A resolved thread has nothing new to say: it left the unread count.
+    const fresh = isResolved(thread.root) ? 0 : thread.replies.filter((one) => !one.removed && one.author !== me && (readTo === undefined || one.at > readTo)).length;
+    const repliesId = `${logId}${root}-replies`;
+    const day = dayOf(thread.root.at);
+    const newDay = previous === undefined || dayOf(previous.message.at) !== day;
+    const first = newDay || !continues(previous?.message, thread.root, (previous?.replies ?? 0) > 0);
+    previous = { message: thread.root, replies: count };
+    const replyActs = { ...base, ...(posts ? { onReply: () => openThread(root, true) } : {}) };
+    const replies = (
+      <div id={repliesId} data-testid="thread-replies" className="gv-replies">
+        {thread.replies.map((reply, at) => (
+          <MessageRow key={reply.id} context={context} message={reply} reply first={!continues(thread.replies[at - 1], reply, false)} acts={replyActs} />
+        ))}
+        {posts ? (
+          <Composer
+            context={context}
+            room={room}
+            {...(about ? { about } : {})}
+            replyTo={root}
+            label={`Reply to ${authorWords(thread.root, context.store, me)}`}
+            placeholder="Reply…"
+            focus={replying?.root === root ? replying.asked : 0}
+            onEscape={() => closeThread(root)}
+            // A reply reopens a resolved thread, which moves out of the fold and is drawn anew: the keyboard follows it to its new field.
+            {...(isResolved(thread.root) ? { onSent: () => setReplying((was) => ({ root, asked: (was?.asked ?? 0) + 1 })) } : {})}
+          />
+        ) : null}
+      </div>
+    );
+    return (
+      <Fragment key={root}>
+        {newDay ? (
+          <li className="gv-day" data-testid="chat-day" data-day={day}>
+            {dayWords(day)}
+          </li>
+        ) : null}
+        <li data-testid="thread" data-thread={root} data-replies={count} {...(isResolved(thread.root) ? { "data-resolved": "" } : {})} style={{ display: "grid", minWidth: 0 }}>
+          <MessageRow context={context} message={thread.root} first={first} acts={replyActs} />
+          {thread.root.resolvedAt !== undefined ? (
+            <p data-testid="thread-resolved-says" style={{ ...quiet, fontSize: SMALL, margin: "0 0 2px", marginInlineStart: 40 }}>
+              {`Resolved${thread.root.resolvedBy !== undefined && thread.root.resolvedBy === me ? " by you" : ""} · ${glanceWords(thread.root.resolvedAt)}`}
+            </p>
+          ) : null}
+          {count > 0 ? (
+            <button
+              type="button"
+              className="gv-thread-line"
+              data-testid="thread-toggle"
+              aria-expanded={isOpen}
+              aria-controls={repliesId}
+              onClick={() => (isOpen ? closeThread(root) : openThread(root, false))}
+              style={{ marginInlineStart: 40 }}
+            >
+              {isOpen && !narrow ? "Hide replies" : `${count} ${count === 1 ? "reply" : "replies"}`}
+              {fresh > 0 && !isOpen ? <span data-testid="thread-new" style={{ fontWeight: 400, color: "var(--graview-ink-muted)" }}>{` · ${fresh} new`}</span> : null}
+            </button>
+          ) : null}
+          {isOpen && narrow ? (
+            <ThreadSheet toField={replying?.root === root} title={`Replies to ${authorWords(thread.root, context.store, me)}`} said={excerpt(messageGist(thread.root), 80)} onClose={() => closeThread(root)}>
+              {replies}
+            </ThreadSheet>
+          ) : isOpen ? (
+            replies
+          ) : null}
+        </li>
+      </Fragment>
+    );
+  };
   return (
     <div data-graview-chat="" style={{ position: "relative", display: "flex", flexDirection: "column", minWidth: 0, minHeight: 0, ...(fill ? { flex: "1 1 auto" } : {}) }}>
       <Look />
@@ -239,72 +329,29 @@ export function ChatLog({ context, room, about, label, fill, empty, readOnly }: 
           </p>
         ) : (
           <ol className="gv-list">
-            {threads.map((thread) => {
-              const root = thread.root.id;
-              const count = thread.replies.length;
-              const isOpen = open.has(root);
-              const tkey = threadKey(room.id, about, root);
-              const readTo = marks[tkey];
-              const fresh = thread.replies.filter((one) => !one.removed && one.author !== me && (readTo === undefined || one.at > readTo)).length;
-              const repliesId = `${logId}${root}-replies`;
-              const day = dayOf(thread.root.at);
-              const newDay = previous === undefined || dayOf(previous.message.at) !== day;
-              const first = newDay || !continues(previous?.message, thread.root, (previous?.replies ?? 0) > 0);
-              previous = { message: thread.root, replies: count };
-              const replyActs = { ...base, ...(posts ? { onReply: () => openThread(root, true) } : {}) };
-              const replies = (
-                <div id={repliesId} data-testid="thread-replies" className="gv-replies">
-                  {thread.replies.map((reply, at) => (
-                    <MessageRow key={reply.id} context={context} message={reply} reply first={!continues(thread.replies[at - 1], reply, false)} acts={replyActs} />
-                  ))}
-                  {posts ? (
-                    <Composer
-                      context={context}
-                      room={room}
-                      {...(about ? { about } : {})}
-                      replyTo={root}
-                      label={`Reply to ${authorWords(thread.root, context.store, me)}`}
-                      placeholder="Reply…"
-                      focus={replying?.root === root ? replying.asked : 0}
-                      onEscape={() => closeThread(root)}
-                    />
-                  ) : null}
-                </div>
-              );
-              return (
-                <Fragment key={root}>
-                  {newDay ? (
-                    <li className="gv-day" data-testid="chat-day" data-day={day}>
-                      {dayWords(day)}
-                    </li>
-                  ) : null}
-                  <li data-testid="thread" data-thread={root} data-replies={count} style={{ display: "grid", minWidth: 0 }}>
-                    <MessageRow context={context} message={thread.root} first={first} acts={replyActs} />
-                    {count > 0 ? (
-                      <button
-                        type="button"
-                        className="gv-thread-line"
-                        data-testid="thread-toggle"
-                        aria-expanded={isOpen}
-                        aria-controls={repliesId}
-                        onClick={() => (isOpen ? closeThread(root) : openThread(root, false))}
-                        style={{ marginInlineStart: 40 }}
-                      >
-                        {isOpen && !narrow ? "Hide replies" : `${count} ${count === 1 ? "reply" : "replies"}`}
-                        {fresh > 0 && !isOpen ? <span data-testid="thread-new" style={{ fontWeight: 400, color: "var(--graview-ink-muted)" }}>{` · ${fresh} new`}</span> : null}
-                      </button>
-                    ) : null}
-                    {isOpen && narrow ? (
-                      <ThreadSheet toField={replying?.root === root} title={`Replies to ${authorWords(thread.root, context.store, me)}`} said={excerpt(messageGist(thread.root), 80)} onClose={() => closeThread(root)}>
-                        {replies}
-                      </ThreadSheet>
-                    ) : isOpen ? (
-                      replies
-                    ) : null}
-                  </li>
-                </Fragment>
-              );
-            })}
+            {openThreads.map((thread) => drawThread(thread))}
+            {resolvedThreads.length > 0 ? (
+              <li data-testid="threads-resolved" className="gv-resolved" style={{ display: "grid", minWidth: 0 }}>
+                <button
+                  type="button"
+                  className="gv-thread-line"
+                  data-testid="threads-resolved-toggle"
+                  aria-expanded={foldOpen}
+                  aria-controls={foldId}
+                  onClick={() => setFoldOpen((was) => !was)}
+                >
+                  {`${resolvedThreads.length} resolved`}
+                </button>
+                {foldOpen ? (
+                  <ol id={foldId} className="gv-list" data-testid="threads-resolved-list" aria-label={`Resolved threads in ${label}`}>
+                    {(() => {
+                      previous = undefined;
+                      return resolvedThreads.map((thread) => drawThread(thread));
+                    })()}
+                  </ol>
+                ) : null}
+              </li>
+            ) : null}
           </ol>
         )}
       </div>
