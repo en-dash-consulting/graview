@@ -184,6 +184,8 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
   private readonly seats = new Map<string, Set<string>>();
   private readonly listeners = new Set<GraphListener<S>>();
   private readonly validate: boolean;
+  /* How many times anything held here was written: what `revision` says. */
+  private written = 0;
 
   constructor(
     readonly schema: S,
@@ -513,12 +515,26 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
     if (!node) return;
     const record = node as Record<string, unknown>;
     if (TOUCHED_FIELDS.every((key) => record[key] === (said as Record<string, unknown>)[key])) return;
+    this.written++;
     this.nodes.set(id, withTouches(node, said) as NodeOfSchema<S>);
   }
 
   /** Whether a record holds when it was last touched (`touched.ts`): one from before they were kept may not. */
   hasTouched(id: string): boolean {
     return touchedOf(this.nodes.get(id)).updatedAt !== undefined;
+  }
+
+  /**
+   * HOW MANY TIMES THIS GRAPH HAS BEEN WRITTEN: a change it told its
+   * listeners of (`emit`: records and links added, patched or taken out,
+   * a load), a record stamped, the order settled, the whole put back. The
+   * same number, the same graph as far as anything reading it can tell,
+   * whether or not a listener heard it (a rollback and a stamp are silent).
+   * What keeps an answer worked out from the whole graph keys it on this
+   * (`Store.violations`).
+   */
+  get revision(): number {
+    return this.written;
   }
 
   subscribe(listener: GraphListener<S>): () => void {
@@ -530,6 +546,7 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
 
   /** Puts the graph back to a snapshot it held, as stored and silently: nothing a listener saw ever changed. */
   private restore(snapshot: GraphSnapshot<NodeOfSchema<S>>): void {
+    this.written++;
     const stood = new Map([...this.lapsed, ...this.ranks]);
     for (const held of [this.nodes, this.edges, this.linkIds, this.outIndex, this.inIndex, this.ranks, this.lapsed, this.counts, this.archived, this.seats]) held.clear();
     this.reordered = false;
@@ -584,6 +601,7 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
   private settleOrder(): void {
     if (!this.reordered) return;
     this.reordered = false;
+    this.written++;
     const byRank = (prefix: string) => (a: [string, unknown], b: [string, unknown]) => this.ranks.get(prefix + a[0])! - this.ranks.get(prefix + b[0])!;
     const nodes = [...this.nodes.entries()].sort(byRank(NODE));
     this.nodes.clear();
@@ -603,6 +621,7 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
     ) {
       return;
     }
+    this.written++;
     for (const listener of this.listeners) listener(diff);
   }
 

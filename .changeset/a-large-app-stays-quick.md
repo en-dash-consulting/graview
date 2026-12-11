@@ -1,0 +1,7 @@
+---
+"@graview/core": patch
+---
+
+A large app stays quick as it is typed in and changed by others. A store judged every rule over every record each time it was asked for its problems, and one change asked several times over: before and after the apply, for the page's standing, a record's facts and the bar's count. On an app of about 2,000 records and seventeen rules that was most of what a keystroke in a record's field cost, and most of what an open page paid when another session renewed a lease. Now `store.violations()` keeps what it judged for each state of its graph, and judges again only once something it reads has moved: a record or link written, a change put back, a record stamped, the day turning, the rules in force. A store whose rules read the time of day (`now()`, a rule in code that says it reads the clock, or a computed field worked out with `now()`), or read another app's records, judges fresh every time, as before. Measured on a large app in the preview shell, a keystroke in a record's field went from 128 ms to 48 ms at a desk and from 568 ms to 192 ms on a phone with its CPU slowed four times, and a lease renewed elsewhere cost an open record's page nothing at a desk, down from 157 ms. `isoToday` works out the day in a zone once a minute rather than on every call.
+
+Compatibility: additive. `Graph.revision` is new: how many times the graph has been written. `store.violations()` answers as it did; each call still gets an array of its own.
