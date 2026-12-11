@@ -1,6 +1,6 @@
 ---
 name: graview-sight
-description: Say who sees which records of a Graview app — by role, their own, or only what a relation joins to their own record, the owner held to it where it must be — so a seat is served only what it may see, on every surface at once, verified by graview check and by comparing what a seat is told with a hidden record and without one.
+description: Say who sees which records of a Graview app, and which of their fields — by role, their own, or only what a relation joins to their own record, the owner held to it where it must be — so a seat is served only what it may see, on every surface at once, verified by graview check and by comparing what a seat is told with a hidden record and without one.
 ---
 
 # Say who sees what
@@ -45,9 +45,13 @@ to remember.
 2. **Hide a field, not only a kind.** `hide` and `fields` keep some of a
    record's fields from a role — the parents see every player's name, not
    their phone — and need the field judge loaded where the store is:
-   `graview-field-sight`.
+   `examples/field-sight.md`.
 
-3. **A notification is a read too.** "Notify me" (`@graview/core/subscriptions`)
+3. **Edit it as a document.** `add-sight` and `remove-sight` take each
+   key, `where`, `unless`, `follows`, `mine` too (a record's state:
+   `examples/exit-interview.md`); what its kinds lack is refused.
+
+4. **A notification is a read too.** "Notify me" (`@graview/core/subscriptions`)
    judges each commit as the subscriber's seat: a change to a record they
    cannot see never matches, a field kept from them is neither said in the
    match nor read by its condition, and a change withheld from them says
@@ -55,7 +59,7 @@ to remember.
    for a world with the hidden record answers `[]`
    (`packages/core/tests/unit/a-subscription-is-told-what-its-subscriber-may-see.test.ts`).
 
-4. **What a seat reads beside a record keeps to its sight too.**
+5. **What a seat reads beside a record keeps to its sight too.**
    - An id is served wherever its record is, so it is never minted from a
      field some sight keeps from a role: a tip whose title the public may
      not see is `tip:tip-2`, not `tip:secret-merger-plan` — an act, an
@@ -77,11 +81,11 @@ to remember.
 
 Which record is the person at the screen — the people kind, a profile at a
 shared screen, a joining account bound to the person entered for them, and
-why only the host's own seat binds — is `graview-people`. A host always
+why only the host's own seat binds — is `graview-permissions/examples/people.md`. A host always
 reads through `seenBy` and forwards a change through `answerSeenBy`, never
 what a listener is handed.
 
-What a view keeps for that viewer (`graview.mine`, `graview-view-remember`) goes
+What a view keeps for that viewer (`graview.mine`, `graview-view-forms/examples/remember.md`) goes
 where the host says, for the viewer it knows, handed to `mount`, `<Embed>` and
 `PagesApp` as `viewerState`:
 
@@ -120,7 +124,7 @@ pnpm build && npx graview check ./dist/domain/app.js
 ```
 
 - `sight-unnamed-kind`: a kind no sight names, seen by nobody but the
-  system. The field findings are `graview-field-sight`'s.
+  system. The field findings are `examples/field-sight.md`'s.
 - `act-reads-hidden-kind` (a warning): an act a role may run reads a kind
   that role may not see — its condition, its refusal, a value it sets, or
   what a TypeScript act declares it `reads`. Let the role see the kind,
@@ -134,7 +138,7 @@ pnpm build && npx graview check ./dist/domain/app.js
 **And try it.** The test that matters is a world with the hidden record
 and the same world without it: everything the seat reads — its snapshot,
 its log, its problems, what Find says, an act's answer — must be the same.
-`graview-field-sight` shows the comparison in full.
+`examples/field-sight.md` shows the comparison in full.
 
 ## Worked examples
 

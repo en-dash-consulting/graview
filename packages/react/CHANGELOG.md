@@ -1,5 +1,74 @@
 # @graview/react
 
+## 0.2.40
+
+### Patch Changes
+
+- Updated dependencies [c09b726]
+- Updated dependencies [c90ff05]
+- Updated dependencies [839ce83]
+  - @graview/core@0.2.40
+  - @graview/tools@0.2.40
+  - @graview/layout@0.2.40
+  - @graview/render@0.2.40
+
+## 0.2.39
+
+### Patch Changes
+
+- 8fdfe22: Escape out of editing a message leaves the keyboard on the message, not on its Reply button. The message put the keyboard back on itself a frame after its edit field closed, and the rule that keeps the keyboard off `<body>` (`useTheKeyboardLandsSomewhere`), asked for a frame by an Enter a moment before, could come due in the same frame first, find the keyboard on nothing and land it on the message's first control. Now the message lands it in the same commit that closes the field, on its own element rather than the first element in the document with its id, and the rule asks after a frame rather than in it, so a surface that lands the keyboard itself in that frame goes first. Held by a unit test of react (`the-keyboard-always-lands-somewhere`, "lets a surface's own landing in the same frame go first") and by the rooms harness's `keyboardOnly`.
+  
+  Compatibility: ops and primitives, stored formats, the wire, the declaration and check finding codes, derived tool names and input schemas, and the JavaScript API — unchanged. Where nothing else moves the keyboard, the rule lands it where it did before, a task later.
+- Updated dependencies [5ce991a]
+- Updated dependencies [004dff0]
+- Updated dependencies [8869ed0]
+- Updated dependencies [6a062a3]
+  - @graview/core@0.2.39
+  - @graview/tools@0.2.39
+  - @graview/layout@0.2.39
+  - @graview/render@0.2.39
+
+## 0.2.38
+
+### Patch Changes
+
+- 14e7cfe: People present a deck together. Someone presenting a view whose manifest says `present: true` can press Lead; everybody else presenting the same view is told who leads and can press Follow, and their deck then stays on the lead's slide and build step as the lead presses the arrow keys. A follower who steps themselves or leaves the deck stops following, as they do when the lead stops leading, and Follow brings them back to the lead's slide. Anybody with edit access (a seat that may take any of the app's acts) can take the lead over, and the one it was taken from follows the new lead; a seat without edit access can follow but is not offered the lead, and a host drops its claim to it. Where somebody stands in a deck rides their presence and is never kept: no act, no undo and no line in history. A view names a slide with `data-slide="name"` — a record's id exactly, or fixed words, never a record's own words — and a follower's deck finds the lead's slide by that name, so a follower whose role hides some slides lands on the same one; on a slide their deck does not have, they stay where they are and are told the lead is on a slide not shown to them, and nothing of that slide is sent to them. A view marks build steps with `data-build`, speaker notes with `data-notes` and a slide's planned minutes with `data-minutes`. Notes are drawn nowhere in the view, but they are in every viewer's page, so they are no place for what the audience may not read. The deck's Presenter view button opens the same place in a second window that shows the slide, the next slide, the notes, a timer shared from the lead, and the pace against the planned minutes, and stays in step with the deck both ways. The `graview-view-links` skill names an example of a talk presented together.
+  
+  Compatibility: `Presence` gains `deck` (`PresenceDeck`), compared by `samePresence`; `@graview/core` adds `deckLead`, `deckOf` and `mayLeadDeck`. `presenceFrom` takes a fifth argument, `mayLead`: unsaid, a client's claim to lead is dropped, so a host that builds presence with it passes `mayLeadDeck(store, seat)` to let editors lead. `deckOf` drops a claim to lead dated more than `LEAD_AHEAD_MS` (30 s) past the host's clock. `presenceSeenBy` and `whoFor` say a slide named for a record the reader may not see as `key: ""`. A presenter view keeps a tab session of its own (`tabSession`, by its window's name). The provider's context gains `sayDeck`, and `@graview/react` adds `PresenceContext`, the presence of the provider that carries the channel. `Presenting` takes the view's `name`. A host whose presence channel drops fields it does not know carries no lead until it passes `deck` through.
+- Updated dependencies [ba159cf]
+- Updated dependencies [d089d62]
+- Updated dependencies [017e9cd]
+- Updated dependencies [7737eac]
+- Updated dependencies [4c3b66a]
+- Updated dependencies [14e7cfe]
+  - @graview/core@0.2.38
+  - @graview/tools@0.2.38
+  - @graview/layout@0.2.38
+  - @graview/render@0.2.38
+
+## 0.2.37
+
+### Patch Changes
+
+- Updated dependencies [d04e0e3]
+- Updated dependencies [d12fa45]
+- Updated dependencies [d1d88b6]
+  - @graview/core@0.2.37
+  - @graview/layout@0.2.37
+  - @graview/render@0.2.37
+  - @graview/tools@0.2.37
+
+## 0.2.36
+
+### Patch Changes
+
+- Updated dependencies [aa141b4]
+- Updated dependencies [0b1e0d7]
+  - @graview/core@0.2.36
+  - @graview/layout@0.2.36
+  - @graview/render@0.2.36
+  - @graview/tools@0.2.36
+
 ## 0.2.35
 
 ### Patch Changes

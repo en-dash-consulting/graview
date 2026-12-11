@@ -96,6 +96,11 @@ These are pinned by tests, not by convention:
   `@graview/ship/cli`, `skills` to `@graview/skills/cli`, `hub` to
   `@graview/hub/cli`, everything else to `@graview/core/cli`. Do not add a
   bin to core, ship, skills or hub.
+- **A helper a test or a page needs lives in a module that imports no
+  CLI.** No test pins this one, and the failure does not say why: a vitest
+  file under `@vitest-environment jsdom` that imports
+  `packages/guest/src/cli.ts` fails with a bare "Expected ident". The
+  frame check the CLI shares is `frame-check.ts`, which a test imports alone.
 - **A linked project needs every package in `LINKED_PACKAGES` built**
   (`packages/core/src/scaffold/project.ts`) — that is `GRAVIEW_PACKAGES`
   plus `skills`, `hub` and `graview`. Add a package a product depends on to
@@ -158,6 +163,7 @@ pnpm verify --failed           # only what failed last time
 pnpm verify --quick            # fewer widths, schemes and seats where a harness sweeps them
 GRAVIEW_SLOW=4 pnpm verify <name>  # every page's CPU throttled like the nightly's runner
 pnpm verify:github <name> [<name>] [--quick] [--ref <branch>]  # the same harnesses on GitHub's runners (verify.yml): the branch pushed, the verdicts downloaded into docs/, each failing claim printed by name; no names for the whole chain
+export GRAVIEW_GH_USER=<login>  # once, in the shell's profile: with GH_TOKEN unset, verify:github asks `gh auth token --user <login>` itself, so no token is typed before the command
 
 pnpm dev                       # apps/todo → http://localhost:5193
 ANTHROPIC_API_KEY=… pnpm dev   # the same, its seat lent a model by the dev server — or XAI_API_KEY or OPENAI_API_KEY (aiDevProxy; GRAVIEW_AI_PROVIDER when several, GRAVIEW_AI_MODEL to choose; TYPESAFE_API_KEY makes Jev the Fast slot; never in a build, never in a harness)

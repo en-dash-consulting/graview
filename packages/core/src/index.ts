@@ -27,7 +27,7 @@ export type { ZodDef } from "./schema/zod.js";
 // Schema — the single declaration everything else derives from.
 export { defineNode, isCurrent, labelOf } from "./schema/define-node.js";
 // A picture or a document on a record (FR-162), and the host that stores them (FR-163).
-export { fileAt, fileKindOf, fileSrc, filesOf, isFilePreview, isFileValue, isFocus, isImage, isPictured, isVideo, previewOf, safeFileHref, videoWords } from "./schema/files.js";
+export { fileAt, fileKindOf, fileSrc, filesOf, isFilePreview, isFileValue, isFocus, isImage, isPictured, isVideo, previewOf, rememberUpload, safeFileHref, takesPictures, uploadedHere, videoWords } from "./schema/files.js";
 export type { AppVideo, FileKind, FilePreview, FileValue, HostFiles } from "./schema/files.js";
 export type { ViewerState, ViewerStateAnswer } from "./viewer-state.js";
 export { fileField, imageField, videoField } from "./schema/file-field.js";
@@ -360,6 +360,7 @@ export type { Layer } from "./theme/layers.js";
 export type { Brand, BrandLogo, BrandViewFont, BrandViews, FaviconSpec, Scheme, TextPair, ThemeTokens } from "./theme/types.js";
 export type { Grant, Policy, Principal, Refusal, Sight } from "./permissions/types.js";
 export { FIELD_SIGHT, ownerBoundKinds, recordsOf, sees, sightedKinds, sightReaches } from "./permissions/sight.js";
+export { actsFromCode, everyKindSeenWhole } from "./permissions/total-sight.js";
 export { writersOf, type Writers } from "./ops/writers.js";
 export type { FieldsKept, RecordedLog, Records } from "./permissions/sight.js";
 export { boundPeopleFor, hidesFrom, toldTouches, touchesSaid, logSeenBy, namedAuthors, seatLens, seenBy, seesId, servesReaders, type SeenOptions } from "./seen.js";
@@ -550,7 +551,7 @@ export { talkedParts, withTalk } from "./rooms/talk.js";
 export { threadRoomsFor } from "./rooms/shape.js";
 export type { ActingSeat } from "./mutations/types.js";
 // What a page reads a store's rooms from, before it fetches `@graview/core/rooms` to draw one; and keeping the last few things its person could not do, for their own support thread.
-export { roomsOfSchema, roomsOn, talkOn } from "./rooms/kind.js";
+export { roomsOfSchema, roomsOfferedIn, roomsOn, roomsOpenToPrincipal, talkOn } from "./rooms/kind.js";
 // Whether a host turned chat off for a store (Graview HQ feature:f-host-turns-chat-off): `chat: false` where it opened it.
 export { chatOn } from "./rooms/shape.js";
 export type { ChatSwitched } from "./rooms/shape.js";
@@ -561,8 +562,8 @@ export { isRoomAct } from "./rooms/kind.js";
 export { openSupport, supportRowLabel, whenSupportOpened } from "./rooms/support-open.js";
 export { keepRecentFriction } from "./friction-record.js";
 export type { SupportContext, SupportDeclaration, SupportDraft, SupportMessage, SupportReply, SupportTransport } from "./rooms/support.js";
-export { foldPresence, nextExpiry, parseParticipant, participantKey, PRESENCE_TTL_MS, presenceName, presenceStands, REMOTE_PRESENCE_TTL_MS, samePresence, VISITOR_PRESENCE_TTL_MS } from "./presence.js";
-export type { Participant, Presence, PresenceCaret, PresenceChannel, PresenceRobot } from "./presence.js";
+export { deckLead, deckOf, foldPresence, LEAD_AHEAD_MS, mayLeadDeck, nextExpiry, parseParticipant, participantKey, PRESENCE_TTL_MS, presenceName, presenceStands, REMOTE_PRESENCE_TTL_MS, samePresence, VISITOR_PRESENCE_TTL_MS } from "./presence.js";
+export type { Participant, Presence, PresenceCaret, PresenceChannel, PresenceDeck, PresenceRobot } from "./presence.js";
 export { FRESH_KEY, freshAddress } from "./fresh.js";
 export type { FreshStorage } from "./fresh.js";
 export { suggestionsMayWait } from "./suggestions-may-wait.js";

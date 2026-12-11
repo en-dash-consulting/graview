@@ -1,12 +1,12 @@
 ---
 name: graview-view-links
-description: Send a person from a Graview worker view to a record, a place or a list — an <a data-record> or <a data-place>, a link out to an address a record holds, a jump to a section of the view or a record's file — narrowed and to a section, and prove each lands by pressing it on a phone as well as a desk rather than assuming a link the describer lists goes where it says.
+description: Send a person from a Graview worker view to a record, a place or a list — an <a data-record> or <a data-place>, a whole card or row that opens on a click, a phone's tap and Enter, a link out to an address a record holds, a jump to a section — narrowed and to a section, and prove each lands by pressing it on a phone as well as a desk rather than assuming a link the describer lists goes where it says.
 ---
 
 # Links in a worker view
 
 A worker view (`graview-worker-view`: its manifest and its global;
-`graview-view-limits`: its limits)
+`graview-worker-view/examples/limits.md`: its limits)
 writes no address of the page's: an `href` it built is never drawn. What it
 may link to is a record, a named place or a kind's list of this app, and
 the host makes that a link and follows it, on its page and in the city, only to what the
@@ -50,7 +50,10 @@ go by the same rules. A place or a view whose manifest says `roles:
 ["coach", "visitor"]` is a place only to those roles: any other seat is not
 offered it and its address lands nowhere. A view of many that says
 `present: true` opens its place full screen, a `data-slide` at a time:
-arrows and Page Up/Down step, Escape leaves.
+arrows and Page Up/Down step, F goes full screen, Escape leaves. After
+Leave the place is drawn in the page with every slide shown, unless the
+view draws otherwise: `examples/a-deck.js` draws thumbnails that open it
+(`props.deck`, `graview.present(n)`); `a-talk.js` leads.
 
 In SVG the same `<a data-record>` is a link — a timeline's dot, a map's
 pin — with its address, the keyboard and Enter: `<svg role="group"
@@ -72,7 +75,7 @@ carry what it reads out.
 A whole card or row with `data-record` opens its record on a click, a
 phone's tap anywhere inside it and Enter, with an `<a>` to the same record
 on its heading for the keyboard; a button or field inside keeps its own
-press. How, and what makes a card no link: `graview-view-cards`.
+press. How, and what makes a card no link: `examples/cards.md`.
 
 ## Narrowed, and to a section
 
@@ -88,7 +91,7 @@ narrowed (`in.filter`); a section is looked for there too. A filter on a
 field the kind lacks, or a choice it lacks, goes nowhere and says why
 (`Features have no field "stag" to filter by; they filter by …`), so link
 to the list narrowed rather than to a lens per filter; a lens kept only
-as a link target can be hidden (set-lens-hidden, `graview-arrange-places`).
+as a link target can be hidden (set-lens-hidden, `graview-pages/examples/arrange-places.md`).
 
 ## A jump, what is in sight, and a file
 
@@ -121,9 +124,9 @@ status board's column, offers "Add a task in Doing" — the add act with
    goes nowhere fails. `--press ".card h3"` presses there and says where
    the host would go, or that the press is a button's of its own.
    `--audit` holds what it drew to the keyboard and screen-reader rules
-   (`graview-view-accessibility`).
+   (`graview-worker-view/examples/accessibility.md`).
 3. Open it on a phone, 390 pixels wide with touch, and tap each link and
-   card (`graview-view-cards`). On a desk, Tab through the view: every
+   card (`examples/cards.md`). On a desk, Tab through the view: every
    link is reached, with a ring; Enter follows it, and Cmd-click on an
    `<a data-record>` opens it in a new tab.
 4. Follow each link narrowed and to a section, and see it land where it

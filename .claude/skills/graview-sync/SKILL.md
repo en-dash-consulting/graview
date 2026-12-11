@@ -54,9 +54,9 @@ a sentence, where that system owns it. Storing and serving the app is
    `"both"`), `conflicts`, `every` and `paused`. `serve` and `preview` run
    it, the cursor in `connections.json` beside the data; `--no-sync` leaves
    it off. A host calls `runConnections({ app, store, state, token,
-   onReport })`: each pass's reports, whole; `firstPass`. Each system has a
-   skill of its own: a Google calendar is `graview-google-calendar`, a
-   Notion database `graview-notion`, a Todoist project `graview-todoist`.
+   onReport })`: each pass's reports, whole; `firstPass`. Each system has its
+   own page: a Google calendar is `examples/google-calendar.md`, a Notion
+   database `examples/notion.md`, a Todoist project the `graview-todoist` skill.
 
    What a change there lands through, credited to the system: a page or
    event made there becomes a record through `add-<kind>`, or else the

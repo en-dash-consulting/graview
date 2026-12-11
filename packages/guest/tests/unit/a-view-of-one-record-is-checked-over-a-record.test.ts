@@ -51,7 +51,13 @@ describe("graview view check, for a view of one record", () => {
   });
 
   it("reckons the pictures over the record's own before the rest it reads", async () => {
-    const { text } = await said(args("--json"));
+    /*
+     * As a grid of square thumbs, so the first screen holds every detection
+     * and is over the budget (Graview HQ f-view-pictures-lazy): a view's
+     * pictures are reckoned for what one screen draws.
+     */
+    const grid = args("--json").map((one) => (one === fixture("contact-sheet.manifest.json") ? fixture("contact-sheet-grid.manifest.json") : one));
+    const { text } = await said(grid);
     const described = JSON.parse(text) as { problems?: readonly { at: string; says: string }[] };
     const left = (described.problems ?? []).filter((one) => one.at === "pictures").map((one) => one.says);
     expect(left.length).toBeGreaterThan(0);

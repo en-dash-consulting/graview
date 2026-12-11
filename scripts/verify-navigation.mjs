@@ -25,6 +25,8 @@ import { engineName, launchEngine } from "./lib/engine.mjs";
 import { serving } from "./lib/serve.mjs";
 import { unfold } from "./lib/menu-more.mjs";
 import { at, portFor } from "./lib/ports.mjs";
+import { settled } from "./lib/settled.mjs";
+import { takeKeyboardOff } from "./lib/leave.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const ENGINE = engineName();
@@ -1386,9 +1388,23 @@ async function aSearchIsAStop() {
       return id ? document.getElementById(id)?.getAttribute("aria-selected") : null;
     });
     // Out of the box, then the lit district's count: into it, narrowed.
-    await find.evaluate(() => document.activeElement?.blur());
+    await takeKeyboardOff(find);
     await find.click('[data-testid="hits-task"]');
-    await find.waitForTimeout(1200);
+    /*
+     * Until the district has drawn, not 1.2 s: on the nightly's GPU leg the
+     * address had moved by then and the district had not drawn its row or a
+     * task yet (2026-12-10, run 48483767896). Its row and a task in it, and
+     * the page still after them; a district that never draws is read as it
+     * stands after fifteen seconds and fails by name.
+     */
+    await find
+      .waitForFunction(
+        () => location.hash.includes("in.q=") && document.querySelector('[data-testid="arrange-query"]') !== null && document.querySelector("[data-graview-pick^='t-']") !== null,
+        undefined,
+        { timeout: 15_000 },
+      )
+      .catch(() => {});
+    await settled(find, { most: 5_000 });
     const landed = await find.evaluate(() => ({
       url: location.hash,
       row: document.querySelector('[data-testid="arrange-query"]')?.value ?? null,
@@ -1401,7 +1417,7 @@ async function aSearchIsAStop() {
       box: document.querySelector('[data-testid="find-box"]')?.value,
       lit: document.querySelectorAll('.graview-kind-card[data-graview-emphasis="lit"]').length,
     }));
-    await find.evaluate(() => document.activeElement?.blur());
+    await takeKeyboardOff(find);
     await find.keyboard.press("Escape");
     await find.waitForTimeout(500);
     const cleared = await find.evaluate(() => ({

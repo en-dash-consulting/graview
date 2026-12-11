@@ -8,7 +8,7 @@ import { PurposeSpec } from "./document/purpose-spec.js";
 import { documentListFields } from "./kind-list.js";
 import { derivedActOf, givenWhenNeverArchived } from "./mutations/derived-names.js";
 import { deriveMutations, subjectKindsOf } from "./mutations/derive-edits.js";
-import { linkedEdges, localEdges } from "./schema/linked.js";
+import { linkedEdges, linkedRelations, localEdges } from "./schema/linked.js";
 import type { AnySchema } from "./schema/schema.js";
 import { analyzeExpr } from "./document/expr/analyze.js";
 import { ExprSyntaxError, parseExpr } from "./document/expr/parse.js";
@@ -31,6 +31,8 @@ import { MOST_JOBS, type AppPurpose, type JobDeclaration } from "./job-shape.js"
 /** A kind as a job is judged against it: its fields as a list sorts by them, and its relations. */
 export interface JobKind extends ListFields {
   readonly edges: ReadonlySet<string>;
+  /** Its relations to another app's kinds (FR-171): a walk on from one is that app's to judge. */
+  readonly linked?: ReadonlySet<string>;
 }
 
 /** What a job may name, read off whichever declaration it is in. */
@@ -58,18 +60,25 @@ const quotedList = (names: Iterable<string>): string => [...names].map((name) =>
 
 /** What is wrong with one job's `where`, said in sentences, or nothing. */
 function whereProblems(job: JobDeclaration, kind: JobKind, world: JobWorld): string[] {
-  return job.where === undefined ? [] : conditionProblems(job.where, job.kind, kind, world);
+  // A job is answered for a person, as they see: a walk on from a linked record is theirs to read.
+  return job.where === undefined ? [] : conditionProblems(job.where, job.kind, kind, world, { linked: true });
 }
 
 /**
  * What is wrong with a rule-language condition read with a record of `kindName` as its subject, said as
  * "its where …" sentences, or nothing: what a job's `where` and a workflow's are held to alike.
  */
-export function conditionProblems(where: string, kindName: string, kind: JobKind, world: JobWorld): string[] {
+export function conditionProblems(where: string, kindName: string, kind: JobKind, world: JobWorld, options: { readonly linked?: boolean } = {}): string[] {
   const job = { kind: kindName };
   let shape: ReturnType<typeof analyzeExpr>;
   try {
-    shape = analyzeExpr(parseExpr(where));
+    /*
+     * With `linked`, a walk on from a linked record is the far app's to judge
+     * (a bare name is the record's; after a dot, any kind's). A workflow's
+     * where is judged by no viewer, who alone may read another app, so a
+     * walk there is held to this app's relations.
+     */
+    shape = analyzeExpr(parseExpr(where), options.linked ? { linked: (name, bare) => (bare ? (kind.linked?.has(name) ?? false) : [...world.kinds.values()].some((one) => one.linked?.has(name) ?? false)) } : {});
   } catch (e) {
     if (!(e instanceof ExprSyntaxError)) throw e;
     return [`its where does not read: ${e.sentence} (at character ${e.at + 1})`];
@@ -174,7 +183,7 @@ export function jobWorldOfApp<S extends AnySchema>(app: GraviewApp<S>): JobWorld
   const kinds = new Map<string, JobKind>();
   for (const kind of schema.kinds as readonly string[]) {
     const definition = schema.tryDefinition(kind) as { edges?: Record<string, unknown> } | undefined;
-    kinds.set(kind, { ...listFieldsOf(schema, kind), edges: new Set(Object.keys(definition?.edges ?? {})) });
+    kinds.set(kind, { ...listFieldsOf(schema, kind), edges: new Set(Object.keys(definition?.edges ?? {})), linked: new Set(linkedRelations(definition as never).keys()) });
   }
   const declared = app.mutations ?? [];
   const acts = new Map([...declared, ...deriveMutations(schema, declared)].map((mutation) => [mutation.name, mutation]));
@@ -196,7 +205,7 @@ export function jobWorldOfDocument(document: GraviewDocument): JobWorld {
     const listed = documentListFields(spec);
     // A relation to another app's kind is kept in a field of the record that links (FR-171): read like a relation, sorted by nothing.
     const linked = Object.fromEntries([...linkedEdges(spec.edges).keys()].map((name) => [name, { type: "other" as const }]));
-    kinds.set(kind, { fields: { ...listed.fields, ...linked }, computed: listed.computed, edges: new Set(Object.keys(localEdges(spec.edges))) });
+    kinds.set(kind, { fields: { ...listed.fields, ...linked }, computed: listed.computed, edges: new Set(Object.keys(localEdges(spec.edges))), linked: new Set(Object.keys(linked)) });
   }
   const acts = document.acts ?? {};
   return {

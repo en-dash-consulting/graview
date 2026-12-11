@@ -1,0 +1,6 @@
+{
+  "budget": "the guest host, drawing a worker view on the open kit",
+  "minified": 8700,
+  "gzipped": 4000,
+  "note": "Raised with the 0.2.38 batch together (2026-12-10): pictures on a comment, a room's message and a request to the owners, with the host's mayAttach (#870), a change to an app keeping its messages (#863), an app switching its History off (#854), a count of records in a view said where it leads nowhere (#866), a view over its pictures budget saying so (#867) and its pictures loading as they come into sight (#871), and a presented view knowing and setting its slide (#868), led and followed together with a presenter view (#872). Measured against main: 7,894 / 3,591 B over, held to 8,700 / 4,000. Measured at 360,748 / 138,901 B against 352,854 / 135,310 B."
+}

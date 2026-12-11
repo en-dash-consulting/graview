@@ -1,6 +1,6 @@
 ---
 name: graview-brand
-description: Put an installation's own name, mark, typeface and palette on a Graview app without forking a package, and let graview check measure the contrast rather than trusting it.
+description: Put an installation's own name, mark, typeface and palette on a Graview app without forking a package, and dress what its scene draws (kind colors, lines, captions, tags) on the brand's kit, and let graview check measure the contrast rather than trusting it.
 ---
 
 # Brand an installation
@@ -51,7 +51,7 @@ somebody with a bright office files a bug — so the framework measures it.
 
 5. **Color the kinds and dress the lines** — `brand.accents`, a hue per
    kind, and `brand.kit`, everything the scene draws that is not a view —
-   are `graview-kit`.
+   are `examples/kit.md`.
 
 6. **Say its money and its days** on the brand too: `currency`, `locale`
    and `timeZone`, and a field kept as money, are `graview-locale`.
@@ -121,7 +121,7 @@ because the whole look is one serializable declaration:
 
 - **palette** → change `accent` (or supply explicit scheme tokens) and let
   `brandFromAccent` move lightness the minimum distance that clears AA;
-- **lines** and **kind colors** → `kit` and `accents` (`graview-kit`);
+- **lines** and **kind colors** → `kit` and `accents` (`examples/kit.md`);
 - **feel** → `shape.radius` (square = formal) and `shape.density` (tight =
   dense) — one number each;
 - **voice** → `typography.body/display/mono` with real fallback stacks

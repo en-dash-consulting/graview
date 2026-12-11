@@ -36,13 +36,13 @@ img { max-width: 100%; }
 [hidden] { display: none !important; }
 </style>
 <title>graview-worker-view — Graview docs</title>
-<meta name="description" content="Write a Graview worker view — one plain script, no imports and no build, that draws HTML, SVG and CSS for a kind or the home through the graview global — with a manifest the host enforces, and prove it runs rather than assuming it does.">
+<meta name="description" content="Write a Graview worker view — one plain script, no imports and no build, that draws HTML, SVG and CSS for a kind or the home through the graview global — with a manifest the host enforces, its registration, limits, gestures, shared script and keyboard, and prove it runs rather than assuming it does.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#F7F7F2" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0A0F1F" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Graview">
 <meta property="og:title" content="graview-worker-view — Graview docs">
-<meta property="og:description" content="Write a Graview worker view — one plain script, no imports and no build, that draws HTML, SVG and CSS for a kind or the home through the graview global — with a manifest the host enforces, and prove it runs rather than assuming it does.">
+<meta property="og:description" content="Write a Graview worker view — one plain script, no imports and no build, that draws HTML, SVG and CSS for a kind or the home through the graview global — with a manifest the host enforces, its registration, limits, gestures, shared script and keyboard, and prove it runs rather than assuming it does.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://graview.dev/docs/skills/graview-worker-view.html">
 <meta property="og:image" content="https://graview.dev/og.png">
@@ -61,7 +61,7 @@ img { max-width: 100%; }
    "@type": "TechArticle",
    "@id": "https://graview.dev/docs/skills/graview-worker-view.html#article",
    "headline": "graview-worker-view — Graview docs",
-   "description": "Write a Graview worker view — one plain script, no imports and no build, that draws HTML, SVG and CSS for a kind or the home through the graview global — with a manifest the host enforces, and prove it runs rather than assuming it does.",
+   "description": "Write a Graview worker view — one plain script, no imports and no build, that draws HTML, SVG and CSS for a kind or the home through the graview global — with a manifest the host enforces, its registration, limits, gestures, shared script and keyboard, and prove it runs rather than assuming it does.",
    "url": "https://graview.dev/docs/skills/graview-worker-view.html",
    "inLanguage": "en",
    "image": "https://graview.dev/og.png",
@@ -1125,7 +1125,7 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
   <main class="col" id="main" tabindex="-1">
     <section id="what" aria-labelledby="h-what" style="padding-top: 6px;">
       <h1 id="h-what">graview-worker-view</h1>
-      <p class="lede" style="margin-top: 18px;"><code>graview-worker-view</code> is one of Graview's 69 authoring skills: instructions an AI coding assistant such as Claude Code or Codex reads before it changes a Graview app. What it teaches: Write a Graview worker view — one plain script, no imports and no build, that draws HTML, SVG and CSS for a kind or the home through the graview global — with a manifest the host enforces, and prove it runs rather than assuming it does.</p>
+      <p class="lede" style="margin-top: 18px;"><code>graview-worker-view</code> is one of Graview's 34 authoring skills: instructions an AI coding assistant such as Claude Code or Codex reads before it changes a Graview app. What it teaches: Write a Graview worker view — one plain script, no imports and no build, that draws HTML, SVG and CSS for a kind or the home through the graview global — with a manifest the host enforces, its registration, limits, gestures, shared script and keyboard, and prove it runs rather than assuming it does.</p>
       <p class="sm dim">Installed into a project by <code>graview skills install .</code>, and read by whichever assistant is working beside you.</p>
     </section>
     <section id="skill" aria-labelledby="h-skill">
@@ -1144,8 +1144,8 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
 <li><code>reads</code> lists the other kinds and the edges it is shown. Nothing else is handed to it. A view of one reading an edge from its kind to its kind (rock <code>becomes</code> rock) is handed the records linked to it. An edge to a kind it is not handed brings nothing, and the check says so.</li>
 <li><code>acts</code> lists the acts it may ask for, by name. An entry with <code>as</code> and <code>constants</code> is another name for the same act with arguments the view cannot change.</li>
 <li>A view of one record (<code>cardinality: "one"</code>) is drawn above the kind's page blocks and the record's own fields, which stay editable. <code>replaces: "page"</code> draws it alone, and the page blocks never (<code>graview-view-specs</code>). On a view of many, it is its kind's list page (<code>/&lt;plural&gt;</code>).</li>
-<li><code>gestures: true</code> hears wheels, drags and pinches (<code>graview-view-gestures</code>). How tall and wide it draws — <code>flows</code>, <code>scene</code>, <code>bleed</code>, <code>heading</code>, <code>create</code> — is <code>graview-view-drawing</code>'s.</li>
-<li><code>pictures: true</code> hands each picture on a record at an address the host made from its bytes, never its path (<code>graview-view-images</code>), and lets the view place a record's video (<code>graview-view-video</code>).</li>
+<li><code>gestures: true</code> hears wheels, drags and pinches (<code>examples/gestures.md</code>). How tall and wide it draws — <code>flows</code>, <code>scene</code>, <code>bleed</code>, <code>heading</code>, <code>create</code> — is <code>graview-view-drawing</code>'s.</li>
+<li><code>pictures: true</code> hands each picture on a record at an address the host made from its bytes, never its path, and lets the view place a record's video (<code>graview-view-drawing</code>'s <code>examples/</code>).</li>
 </ul>
 <p>A manifest that names a kind, an edge or an act the app does not declare is refused before the view starts.</p>
 <h3>The global</h3>
@@ -1159,31 +1159,178 @@ graview.on("click", ".card", (event) =&gt; …)   // also input, change, keydown
 graview.act(name, args)         // ask for an act: resolves { ok, intent } or { ok: false, reason, message }
 graview.navigate("offer:7")     // a record, else a place or a kind's list by slug
 graview.navigate({ place: "features", where: { stage: "building" }, section: "Shipping soon" })</code></pre></div>
-<p><code>props</code> holds <code>node</code>, the record a view of one is drawn for, and <code>nodes</code>, the records a view of many is drawn for and those it reads. A record is plain data: <code>id</code>, <code>kind</code>, <code>label</code>, and each field and computed value by name (<code>props.node.draft</code>), as the viewer sees it; no <code>fields</code> key. A view of one finds its record in <code>node</code>, never in <code>nodes</code>. A choice holds its option's id; draw the label <code>props.choices</code> gives by kind, field and option: <code>props.choices.actor.motive[node.motive]</code>. Then <code>edges</code> (<code>{ kind, from, to }</code> among them), <code>label</code> (its title), <code>acts</code> (<code>{ name, title }</code>, those the viewer may run), <code>places</code> (<code>{ as, title }</code>), <code>theme</code> (<code>scheme</code>, <code>accent</code>, <code>ink</code>, <code>radius</code> …, the app's <code>name</code> and <code>logo</code>), and <code>locale</code> and <code>timeZone</code>: say a kept instant with <code>new Intl.DateTimeFormat(props.locale, { timeZone: props.timeZone, hour: "numeric", minute: "2-digit" })</code>, the clock the rest of the app says it on, never your own zone or today (<code>graview.today</code>, <code>graview-locale</code>). Cited: <code>graview.cite</code>. <code>render</code> keeps what it can, by element and by <code>data-key</code> or <code>id</code>, so give repeated rows a <code>data-key</code>: a field being typed in keeps its text across a push. An event carries <code>value</code>, <code>checked</code>, <code>key</code>, <code>pressed</code> for a bound press, and <code>element</code>, what the selector matched: read its <code>data-*</code>. Elements lack <code>closest</code>, <code>matches</code> and <code>dataset</code>. <code>props.unseen</code>: what the seat cannot see (<code>graview-sight</code>).</p>
+<p><code>props</code> holds <code>node</code>, the record a view of one is drawn for, and <code>nodes</code>, the records a view of many is drawn for and those it reads. A record is plain data: <code>id</code>, <code>kind</code>, <code>label</code>, and each field and computed value by name (<code>props.node.draft</code>), as the viewer sees it; no <code>fields</code> key. A view of one finds its record in <code>node</code>, never in <code>nodes</code>. A choice holds its option's id; draw the label <code>props.choices</code> gives by kind, field and option: <code>props.choices.actor.motive[node.motive]</code>. Then <code>edges</code> (<code>{ kind, from, to }</code> among them), <code>label</code> (its title), <code>acts</code> (<code>{ name, title }</code>, those the viewer may run), <code>places</code> (<code>{ as, title }</code>), <code>theme</code> (<code>scheme</code>, <code>accent</code>, <code>ink</code>, <code>radius</code> …, the app's <code>name</code> and <code>logo</code>), and <code>locale</code> and <code>timeZone</code>: say a kept instant with <code>new Intl.DateTimeFormat(props.locale, { timeZone: props.timeZone, hour: "numeric", minute: "2-digit" })</code>, the clock the rest of the app says it on, never your own zone or today (<code>graview.today</code>, <code>graview-locale</code>). Cited: <code>graview.cite</code>. <code>render</code> keeps what it can, by element and by <code>data-key</code> or <code>id</code>, so give repeated rows a <code>data-key</code>: a field being typed in keeps its text across a push. An event is <code>{ type, target, element }</code> and carries <code>value</code>, <code>checked</code>, <code>key</code>, <code>pressed</code> for a bound press, and <code>element</code>, what the selector matched: read its <code>data-*</code>. Elements lack <code>closest</code>, <code>matches</code> and <code>dataset</code>. <code>props.unseen</code>: what the seat cannot see (<code>graview-sight</code>).</p>
 <h3>Drawing</h3>
-<p>HTML, SVG and stylesheets, drawn with the app's <code>--graview-*</code> tokens so light and dark follow the app's toggle; nothing that loads or escapes. What the host keeps, the tokens and faces are <code>graview-view-drawing</code>; images, a video and files dropped on it are <code>graview-view-images</code>, <code>graview-view-video</code> and <code>graview-view-drop</code>. What the host leaves out it lists in <code>refused</code>.</p>
+<p>HTML, SVG and stylesheets, drawn with the app's <code>--graview-*</code> tokens so light and dark follow the app's toggle; nothing that loads or escapes. What the host keeps, the tokens and faces are <code>graview-view-drawing</code>; images, a video and files dropped on it are its <code>examples/</code> (<code>images.md</code>, <code>video.md</code>, <code>drop.md</code>). What the host leaves out it lists in <code>refused</code>.</p>
 <h3>Links, buttons and writes</h3>
-<p>Go somewhere with <code>&lt;a data-record="offer:7"&gt;</code>, <code>&lt;a data-place="the-packages"&gt;</code> or a card with <code>data-record</code> (<code>graview-view-links</code>); do something with a <code>&lt;button&gt;</code>, never a <code>&lt;div&gt;</code> heard only by <code>graview.on("click")</code>, which no keyboard reaches (<code>graview-view-accessibility</code>). An act must be in the manifest. Where every member sees every record, <code>graview.act</code> applies it as given; anywhere else <strong>only a press applies an act</strong>: a person's click on a <code>data-act</code>, or a field of theirs that saves. How those are written and heard is <code>graview-view-forms</code>.</p>
+<p>Go somewhere with <code>&lt;a data-record="offer:7"&gt;</code>, <code>&lt;a data-place="the-packages"&gt;</code> or a card with <code>data-record</code> (<code>graview-view-links</code>); do something with a <code>&lt;button&gt;</code>, never a <code>&lt;div&gt;</code> heard only by <code>graview.on("click")</code>, which no keyboard reaches (<code>examples/accessibility.md</code>). An act must be in the manifest. Where every member sees every record, <code>graview.act</code> applies it as given; anywhere else <strong>only a press applies an act</strong>: a person's click on a <code>data-act</code>, or a field of theirs that saves. How those are written and heard is <code>graview-view-forms</code>.</p>
 <h3>Limits</h3>
-<p>256 kB of source, 120 messages a second, 1 000 ms a push, 100 ms a second of drawing (fitted to a slow device). Past any, the view stops and its records' plain face is drawn, with why; past 25 000 nodes, what fits. Draw summaries, and divide a big view into parts that fail alone (<code>graview.part</code>): <code>graview-view-limits</code>.</p>
+<p>256 kB of source, 120 messages a second, 1 000 ms a push, 100 ms a second of drawing (fitted to a slow device). Past any, the view stops and its records' plain face is drawn, with why; past 25 000 nodes, what fits. Draw summaries, and divide a big view into parts that fail alone (<code>graview.part</code>): <code>examples/limits.md</code>.</p>
 <h3>Shared code</h3>
-<p>What several views work out alike goes once in the app's shared script, <code>views/_shared.js</code>, run first in each view's worker: <code>graview-view-shared-script</code>.</p>
+<p>What several views work out alike goes once in the app's shared script, <code>views/_shared.js</code>, run first in each view's worker: <code>examples/shared-script.md</code>.</p>
 <h3>Worked examples</h3>
-<p><code>examples/offers-list.js</code> is a list lens: rows linking to their records, and a note typed and pressed in. <code>examples/front-page.js</code> is a home: a headline, a figure, an SVG ring and cards linking to a place. <code>examples/a-record.js</code> is a view of one record: a deliverable's draft read off <code>props.node</code>, and "Edit draft" prefilled. <code>examples/a-map-that-pans-and-zooms.js</code> is an SVG map a wheel and a pinch zoom at the pointer, and a drag pans (<code>graview-view-gestures</code>). <code>examples/shared.js</code> is an app's shared script. Each opens with its manifest.</p>
+<p><code>examples/offers-list.js</code> is a list lens: rows linking to their records, and a note typed and pressed in. <code>examples/front-page.js</code> is a home: a headline, a figure, an SVG ring and cards linking to a place. <code>examples/a-record.js</code> is a view of one record: a deliverable's draft read off <code>props.node</code>, and "Edit draft" prefilled. <code>examples/a-map-that-pans-and-zooms.js</code> is an SVG map a wheel and a pinch zoom at the pointer, and a drag pans (<code>examples/gestures.md</code>). <code>examples/shared.js</code> is an app's shared script. Each opens with its manifest.</p>
 <h3>Registering it</h3>
 <div class="code" data-scroller><pre><code class="language-ts">import { registerWorkerView } from "@graview/guest/host/views";
 views: (schema, registry) =&gt; registerWorkerView(registry, { manifest, worker: { source } }),</code></pre></div>
-<p>A view with <code>attach: "home"</code> is the home's own view, the page the app opens on. The home, code fetched when first drawn, and what a definition opens to a view (origins, assets, faces, limits) are <code>graview-view-host</code>.</p>
+<p>A view with <code>attach: "home"</code> is the home's own view, the page the app opens on. The home, code fetched when first drawn, and what a definition opens to a view (origins, assets, faces, limits) are <code>examples/host.md</code>.</p>
 <h3>Then find out whether it worked</h3>
 <ol>
 <li><code>graview check</code> the app the view names. <code>checkManifest(manifest, store)</code> and <code>checkViewSource(source)</code> from <code>@graview/guest/host/views</code> must both say nothing.</li>
-<li>Run it headless, with no network, as each seat, over a seed: `graview view check view.js --app &lt;app&gt; --manifest manifest.json --seed &lt;seed.json&gt; --seats<code> (</code>--roles &lt;role&gt;<code>, one; </code>--shared views/_shared.js`). It says what it drew, said as <code>graview describe</code> says a place, or why it will not do: <code>error</code> (what it threw), <code>nodes</code>, <code>flood</code>, <code>slow</code>, <code>act</code> (an act its manifest does not name), <code>manifest</code> or <code>source</code>. A view of one record runs over the first of its kind the seat sees, or <code>--record &lt;id&gt;</code>. It presses each control (<code>graview-view-press-check</code>). In code, <code>runWorkerViewHeadless</code> and <code>runWorkerViewForEachSeat</code> from <code>@graview/guest/headless</code> do the same in an isolate you supply.</li>
-<li>Open the place as that member, as a page and on the Map. Is anything shown that they should not see? Does the region carry no <code>data-worker-view-failed</code>? <code>start</code> there means it never ran: the note under the plain face names what the page's Content-Security-Policy lacks (<code>graview-view-host</code>).</li>
+<li>Run it headless, with no network, as each seat, over a seed: `graview view check view.js --app &lt;app&gt; --manifest manifest.json --seed &lt;seed.json&gt; --seats<code> (</code>--roles &lt;role&gt;<code>, one; </code>--shared views/_shared.js`). It says what it drew, said as <code>graview describe</code> says a place, or why it will not do: <code>error</code> (what it threw), <code>nodes</code>, <code>flood</code>, <code>slow</code>, <code>act</code> (an act its manifest does not name), <code>manifest</code> or <code>source</code>. A view of one record runs over the first of its kind the seat sees, or <code>--record &lt;id&gt;</code>. It presses each control (<code>graview-view-forms</code>). In code, <code>runWorkerViewHeadless</code> and <code>runWorkerViewForEachSeat</code> from <code>@graview/guest/headless</code> do the same in an isolate you supply.</li>
+<li>Open the place as that member, as a page and on the Map. Is anything shown that they should not see? Does the region carry no <code>data-worker-view-failed</code>? <code>start</code> there means it never ran: the note under the plain face names what the page's Content-Security-Policy lacks (<code>examples/host.md</code>).</li>
 <li>Toggle to dark: does it restyle?</li>
-<li>Follow each link, and tap each card on a phone, as <code>graview-view-links</code> says. A view that writes is pressed as <code>graview-view-press-check</code> says; a revision is judged as <code>graview-view-drawing</code> says.</li>
+<li>Follow each link, and tap each card on a phone, as <code>graview-view-links</code> says. A view that writes is pressed as <code>graview-view-forms</code> says; a revision is judged as <code>graview-view-drawing</code> says.</li>
 </ol>
 <h3>What the check cannot see</h3>
 <p><code>graview check</code> judges the declaration, not the script. It cannot see a view that throws on an empty graph, draws the wrong number, or takes too long on a big one. Only running it does: <code>graview view check</code> on an empty app, a full one, and a member with narrow sight. A headless run is one push, timers unfired, nothing laid out: an animation or a layout that breaks at 390 is the faces' to show. Nor can it see a view that misleads. The host keeps it from reaching or leaking anything, not from arranging what the person may see badly.</p>
+<h3>A worker view anybody can use</h3>
+<p>A worker view (<code>graview-worker-view</code>) draws into a region the host owns, and the host does much of the keyboard's work for it: it gives a link the host made and a bound press the keyboard, Enter and Space, and a ring.</p>
+<p><strong>Draw what a thing is — a link to go, a button to do — and the host does the rest; draw a <code>&lt;div&gt;</code> that only looks pressable, and nobody on a keyboard or a screen reader can use it.</strong></p>
+<h4>Links and buttons, by default</h4>
+<p>To go somewhere, <code>&lt;a data-record="offer:7"&gt;</code>, <code>&lt;a data-place="the-packages"&gt;</code> or a card with <code>data-record</code>, where the viewer may see (<code>graview-view-links</code>); to do something, a <code>&lt;button&gt;</code> (<code>data-act</code> to run an act, <code>graview-view-forms</code>). Style either freely: the host resets both to the words around them at no specificity, and your class wins. A <code>&lt;div&gt;</code> or <code>&lt;span&gt;</code> with only <code>graview.on("click")</code> is reached by no keyboard and named nothing: do not draw one. A list of records is a list of <code>&lt;a data-record&gt;</code>, never <code>graview.on("click", "[data-id]", … navigate)</code>.</p>
+<h4>A control of your own</h4>
+<p>A control you hear yourself keeps its role and state, and every <code>aria-*</code>: <code>&lt;span role="checkbox" aria-checked="true" tabindex="0"&gt;</code>, <code>switch</code>, <code>aria-pressed</code>, <code>aria-expanded</code> with <code>aria-controls</code> naming an id you drew, tabs, <code>slider</code>. Given <code>role="button"</code>, <code>"checkbox"</code>, <code>"switch"</code> or <code>"tab"</code>, <code>aria-pressed</code> or <code>aria-expanded</code>, the host gives it the keyboard where it has none and hears Enter or Space on it as the key and then a <code>click</code>, with the page not scrolled. Say the state again each time you draw: a toggle that changes only a class says nothing to a screen reader. Hear Space and Enter on <code>keydown</code> for a slider or tabs' arrows.</p>
+<h4>What a view never says</h4>
+<p>A view never speaks as the app's chrome. <code>nav</code>, <code>header</code>, <code>footer</code>, <code>aside</code> and <code>search</code> are drawn as <code>div</code> and <code>output</code> as <code>span</code>, each keeping what it holds; they lose their landmark or status role, and a selector for them still matches. A <code>section</code> is named only by a heading it draws: <code>&lt;section aria-labelledby="h"&gt;</code> with its own <code>&lt;h2 id="h"&gt;</code>. <code>role</code> takes no landmark or notice's role (<code>navigation</code>, <code>status</code>, <code>alert</code>, …) but a named <code>region</code>.</p>
+<h4>The ring, and words for a screen reader</h4>
+<p>The keyboard shows the host's ring, in the app's accent. Restyle it with <code>--graview-focus-color</code> (a plain opaque color: a hex or a name), <code>--graview-focus-width</code> (2–8px) and <code>--graview-focus-offset</code>; never <code>outline: none</code>, which the host's rule outlasts anyway. <code>class="graview-sr"</code> is words for a screen reader alone: an icon button's name, a chart's figures. An <code>&lt;img&gt;</code> needs <code>alt</code> (<code>alt=""</code> for decoration). An <code>&lt;svg&gt;</code> with no role, <code>aria-label</code> or <code>&lt;title&gt;</code> is hidden from a screen reader; one that means something is <code>role="img"</code> with a name. A box that scrolls by itself takes <code>tabindex="0"</code>, <code>role="region"</code> and a name, or flows with the page.</p>
+<h4>Then find out whether it worked</h4>
+<ol>
+<li><code>graview check</code> the app the view names, and `checkManifest(manifest, store)<code> from </code>@graview/guest/host/views`: both must say nothing.</li>
+<li>`graview view check view.js --app &lt;app&gt; --manifest manifest.json --seed &lt;seed.json&gt; --roles &lt;role&gt; --audit` holds what it drew to the keyboard and screen-reader rules, as the host draws it: a <code>&lt;div&gt;</code> heard only by <code>graview.on("click")</code>, a control or link with no name, a toggle with no state, a button inside a card that opens, an <code>&lt;img&gt;</code> with no alt, an SVG with a role and no name, a scrolling box the keyboard cannot reach. Each comes with its WCAG criterion and a one-line fix, and the check fails on what the view must fix. Contrast and the ring need a browser: add <code>--browser</code> (the project's Playwright and its Chromium) to measure them.</li>
+<li>Open the place at a desk and Tab through the view: every link and button is reached, with a ring you can see in both schemes, and Tab leaves the view at its end. Enter on a card opens it; Space on a toggle turns it.</li>
+<li>Turn on a screen reader (VoiceOver: Command-F5) and walk the view: each control says what it is, its name and its state.</li>
+</ol>
+<h4>What the check cannot see</h4>
+<p>The audit holds markup to rules; it cannot hear whether a name says what the control does ("Button" and "Click here" are names), whether the order Tab takes makes sense, or whether a chart's <code>graview-sr</code> words carry what the picture does. A keyboard trap needs keys pressed in a browser. Only using the view from the keyboard, and listening to it, does.</p>
+<p>*From <code>examples/accessibility.md</code>.*</p>
+<h3>Gestures in a worker view</h3>
+<p>A worker view (<code>graview-worker-view</code>: its manifest and its global; <code>examples/limits.md</code>: its limits) hears clicks, keys and fields by default. A wheel, a drag and a pinch are the page's — the page scrolls under them — until the view asks for them.</p>
+<p><strong>Ask in the manifest, and listen only where you draw what moves.</strong></p>
+<h4>Ask for them</h4>
+<div class="code" data-scroller><pre><code class="language-js">{ name: "map", title: "Architecture map", attach: "zone", cardinality: "many",
+  reads: { edges: ["dependsOn"] }, gestures: true }</code></pre></div>
+<p>With <code>gestures: true</code>, <code>graview.on("wheel" | "drag" | "pinch", selector, fn)</code> hears them over what the selector matches, at most once a frame, with the deltas summed over that frame. A view that listens for one without the flag hears nothing, and the check says so.</p>
+<h4>What each carries</h4>
+<p>Every one carries <code>x</code>, <code>y</code>, where the pointer is in CSS pixels from the top left of the element the selector matched, and that element's <code>width</code> and <code>height</code>, so a zoom can keep the point under the pointer still.</p>
+<ul>
+<li><strong><code>wheel</code></strong>: <code>deltaX</code>, <code>deltaY</code>, how far it scrolled since the view last heard, in <code>deltaMode</code>'s units (0 pixels, 1 lines, 2 pages), and <code>ctrlKey</code>, <code>metaKey</code>, whether Control or Meta was held.</li>
+<li><strong><code>drag</code></strong>: <code>phase</code> (<code>start</code>, <code>move</code>, <code>end</code>), <code>pointerId</code>, the <code>button</code> it went down with, <code>pressure</code> (0 to 1), and <code>dx</code>, <code>dy</code>, how far it moved since the view last heard of that pointer.</li>
+<li><strong><code>pinch</code></strong>: <code>phase</code> (<code>start</code>, <code>change</code>, <code>end</code>), <code>scale</code>, the factor it grew by since the view last heard (above 1 apart, below 1 together), and <code>rotation</code> in degrees. A trackpad's pinch is a wheel with Control held: where the view listens for <code>pinch</code>, it is heard as one, Safari's too.</li>
+</ul>
+<h4>Keep the page usable</h4>
+<p>The page scrolls everywhere else, so a person on a phone is never caught in the view. Say <code>touch-action: none</code> on what drags, and only on that, so a finger there moves the drawing and not the page. A click that ends a drag is still a click: count how far the drag went and ignore a click that follows a real one, as the example does. Give what the gesture does a keyboard way too — buttons that zoom in, out and back — since a wheel is no one's only way in.</p>
+<h4>Worked example</h4>
+<p><code>graview-worker-view</code>'s <code>examples/a-map-that-pans-and-zooms.js</code> is an architecture map: every zone a circle, every dependency a line, in one SVG that a wheel zooms around the pointer, a pinch zooms (a trackpad's, or Safari's) and a drag pans, by moving its <code>viewBox</code>. A click on a zone that was not the end of a drag opens it. It opens with its manifest.</p>
+<h4>Then find out whether it worked</h4>
+<ol>
+<li><code>graview check</code> the app the view names, and `checkManifest(manifest, store)<code> from </code>@graview/guest/host/views`: it must say nothing.</li>
+<li>`graview view check view.js --app &lt;app&gt; --manifest manifest.json --seed &lt;seed.json&gt; --roles &lt;role&gt;`: it says what the view drew, that it listens for a gesture its manifest does not ask for (the page would scroll under it), or that its manifest asks and it listens for none.</li>
+<li>Open the place at a desk: wheel over the drawing and see it zoom at the pointer; drag and see it pan; wheel beside it and see the page scroll. Pinch on a trackpad, in Safari as well as Chromium.</li>
+<li>On a phone, 390 pixels wide with touch: drag the drawing with one finger and pinch with two; then drag beside it and see the page scroll. Tap a record after a drag and see it open only when you did not drag.</li>
+</ol>
+<h4>What the check cannot see</h4>
+<p><code>graview check</code> judges the declaration, and a headless run hears no gesture: nothing is laid out and no pointer moves. Whether a zoom keeps the point under the pointer still, whether a drag feels like it holds the drawing, and whether a phone's page can still be scrolled past the view are only seen by doing them, on a phone and at a desk.</p>
+<p>*From <code>examples/gestures.md</code>.*</p>
+<h3>Registering worker views in a host</h3>
+<p>A worker view (<code>graview-worker-view</code>) is a script and a manifest. The host — the code that builds the app's page — registers it, and decides what the view may reach beyond the records it is shown. <strong>Everything a view may load is the host's choice, said on its definition; nothing is open by default.</strong></p>
+<h4>Registering one</h4>
+<div class="code" data-scroller><pre><code class="language-ts">import { registerWorkerView, workerHome } from "@graview/guest/host/views";
+views: (schema, registry) =&gt; registerWorkerView(registry, { manifest, worker: { source } }),
+pages.surface("home", workerHome({ manifest: front, worker: { source: frontSource } }));</code></pre></div>
+<p>A view with <code>attach: "home"</code> given to <code>registerWorkerView</code> is the home's own view: the routed home's body, the page the app opens on — full width under the bar on a desk too — and the app's declared home is drawn if it fails. <code>workerHome</code> puts one on a design's own home surface, with a <code>fallback</code> component drawn if it fails. <code>mountWorkerView</code> (<code>@graview/guest/host/worker</code>) mounts one into an element of a page of your own.</p>
+<p>A host with many views hands each one's code as a function (<code>worker: () =&gt; fetch(url).then((r) =&gt; r.text()).then((source) =&gt; ({ source }))</code>): the manifest registers the place, and the code is fetched only when the view is first drawn. The app's shared script goes beside it as <code>shared</code> (<code>examples/shared-script.md</code>).</p>
+<h4>What a definition opens</h4>
+<p>Each is off until the definition says it, and a headless run takes the same options, so <code>graview view check</code> judges what the page will do:</p>
+<ul>
+<li><strong><code>asset</code></strong>: where an image the app holds (<code>/graview/assets/&lt;sha256&gt;.&lt;ext&gt;</code>) is loaded from, so a view may draw it by that path; <strong><code>file</code></strong>: where a record's file is fetched for the pictures a view is handed, for a host serving the app under a base (<code>graview-view-drawing/examples/images.md</code>).</li>
+<li><strong><code>images: { origins }</code></strong>: the <code>https:</code> origins its images may come from by address. <strong><code>fonts: { origins }</code></strong>: those the faces the app lends may come from, none taken from <code>images</code> (<code>graview-view-drawing</code>).</li>
+<li><strong><code>links: { origins }</code></strong>: the <code>https:</code> origins its links may go to beyond what a record handed it (<code>graview-view-links</code>).</li>
+<li><strong><code>embeds</code></strong>: the providers it may play a video from — YouTube and Vimeo unsaid, none for <code>{ providers: [] }</code> (<code>graview-view-drawing/examples/video.md</code>).</li>
+<li><strong><code>ownFaces: false</code></strong>: none of the view's own <code>data:</code> faces is drawn, each said as refused, while the faces the app lends still draw.</li>
+<li><strong><code>limits</code></strong>: the host's own numbers (<code>examples/limits.md</code>).</li>
+<li><strong><code>author</code></strong>: who made it, said under it ("Made by Claude for Nick").</li>
+<li><strong><code>onFailure</code></strong> and <strong><code>onProblem</code></strong>: hear a view stop, and each thing it was refused, to say them where the host keeps its problems.</li>
+</ul>
+<h4>The page's own policy</h4>
+<p>A view runs in a worker the page starts from a <code>blob:</code> address. A page with a Content-Security-Policy says <code>worker-src blob:</code>, and <code>frame-src</code> for the video providers it allows; without them the view never starts, and the note under its plain face names what the policy lacks.</p>
+<h4>Then find out whether it worked</h4>
+<ol>
+<li><code>graview check</code> the app, and <code>checkManifest(manifest, store)</code> and <code>checkViewSource(source)</code> from <code>@graview/guest/host/views</code> for each view: all must say nothing.</li>
+<li>`graview view check view.js --app &lt;app&gt; --manifest manifest.json --seed &lt;seed.json&gt; --seats`, handed the origins your definition opens, says what each view drew and what it would be refused.</li>
+<li>Open the host's real page, with its real policy, as a member: each view's region carries no <code>data-worker-view-failed</code>. <code>start</code> there means it never ran; read the note for what the policy lacks.</li>
+<li>Open a place whose view is fetched when drawn, and see the code asked for only then (the network panel).</li>
+</ol>
+<h4>What the check cannot see</h4>
+<p><code>graview check</code> judges the declaration, not the host. Whether an origin the host opened is one it trusts, and whether a fallback says enough when a view fails, are the host's to judge; only the real page, under its real policy and its real base, shows that the views start at all.</p>
+<p>*From <code>examples/host.md</code>.*</p>
+<h3>A worker view within its limits</h3>
+<p>A worker view (<code>graview-worker-view</code>) runs on the person's device, in a worker the host watches. A view that takes too long or says too much is stopped, and its records' plain face is drawn in its place, with why.</p>
+<p><strong>Draw what a person can take in — summaries, not every row — and divide the view so a failing part costs only that part.</strong></p>
+<h4>What the host holds a view to</h4>
+<ul>
+<li><strong>256 kB of source</strong> (the app's shared script has 256 kB of its own: <code>examples/shared-script.md</code>). Longer, and it never starts (<code>source</code>).</li>
+<li><strong>120 messages a second.</strong> More, and it is stopped (<code>flood</code>).</li>
+<li><strong>1 000 ms a push</strong>: from what it is shown to what it draws. Longer, and it is stopped as <code>slow</code>.</li>
+<li><strong>100 ms a second of the page's time drawing it.</strong> More, and it is <code>slow</code>.</li>
+<li><strong>5 s silent.</strong> The host's heartbeat is answered by the runtime, not your code; a worker that blocks its own event loop that long is stopped (<code>silent</code>). Timers go untimed, but a worker busy under the heartbeat spends the person's CPU and battery: never spin, never poll.</li>
+</ul>
+<p>The two times are fitted to the device once the worker has started, up to fourfold on a slow one; the counts and the bytes never. A host may give its own numbers (<code>limits</code> on the view's definition).</p>
+<p>Past <strong>25 000 nodes</strong> drawn at once, what fits stays drawn with a "too large" notice; the view is not stopped, but what is past it is not seen.</p>
+<h4>Parts that fail alone</h4>
+<div class="code" data-scroller><pre><code class="language-js">graview.render(graview.html`&lt;main&gt;
+  ${graview.part("vendors", () =&gt; graview.html`&lt;ul&gt;${vendors.map(row)}&lt;/ul&gt;`)}
+  ${graview.part("totals", () =&gt; graview.html`&lt;p&gt;${total(vendors)}&lt;/p&gt;`, { as: "p" })}
+&lt;/main&gt;`);</code></pre></div>
+<p>A part (a <code>&lt;div data-part&gt;</code>; <code>{ as: "li" }</code> for another element) that throws, or takes a quarter of the push, is a note instead, the rest drawn, and why is said in the console. A slow part rests three pushes, then runs again. Name each part apart; a loop's same-named rows are told apart by their order. Only the runtime marks a part failed: a <code>data-part</code> your markup writes is never taken for one.</p>
+<h4>Drawing less</h4>
+<ul>
+<li><strong>Summaries first.</strong> A count, a figure, the five that matter, and a link to the list narrowed (<code>graview-view-links</code>), rather than every record.</li>
+<li><strong>Read what is worked out.</strong> A computed field is on the record already (<code>graview-view-specs</code>); summing it again in the view costs every push.</li>
+<li><strong>Give repeated rows a <code>data-key</code></strong>, so <code>render</code> keeps what it can and a push redraws only what changed.</li>
+<li><strong>Read <code>reads</code> narrowly.</strong> A view is handed only the kinds and edges its manifest names; each one more is more to walk every push.</li>
+</ul>
+<h4>Then find out whether it worked</h4>
+<ol>
+<li><code>graview check</code> the app, and <code>checkManifest(manifest, store)</code> from <code>@graview/guest/host/views</code>: both must say nothing.</li>
+<li>Run it over a full graph, not the seed: `graview view check view.js --app &lt;app&gt; --manifest manifest.json --seed &lt;full.json&gt; --seats`. It says what it drew, or why it will not do: <code>error</code>, <code>nodes</code>, <code>flood</code>, <code>slow</code>, <code>manifest</code> or <code>source</code>.</li>
+<li>Run it again on an empty app: a view that throws on nothing to draw is the commonest failure.</li>
+<li>Open the place on a phone, and with the CPU slowed (Chromium's performance panel, 4x): does it draw, and does the region carry no <code>data-worker-view-failed</code>? <code>slow</code> there is the same view on a desk's budget.</li>
+</ol>
+<h4>What the check cannot see</h4>
+<p>A headless run is one push with no layout, timed on the machine it runs on: it cannot see a view that is fast on a desk and stopped on a four-year-old phone, a push that grows with the graph past the seed, or a summary that leaves out what the person came for. Only opening it on a slow device, over the real graph, does.</p>
+<p>*From <code>examples/limits.md</code>.*</p>
+<h3>The app's shared view script</h3>
+<p>Several worker views (<code>graview-worker-view</code>) of one app often work the same thing out: who is on today, which covers stand, what a day holds. Each with its own copy, the copies drift and the pages disagree with the records.</p>
+<p><strong>Write it once, in the app's shared script, and let each view only draw.</strong></p>
+<h4>Where it lives and how it runs</h4>
+<p><code>views/_shared.js</code>, beside the views. The host hands every view of the app the same script — <code>shared: { source }</code>, or a function answering it, beside <code>worker</code> on <code>registerWorkerView</code> and <code>mountWorkerView</code> — and each view runs it first, in its own worker, against the same <code>graview</code> global. A view calls what it declares, and may declare a name of its own over one.</p>
+<p>It draws nothing itself, and is held to what a view's source is held to: nothing loaded, nothing exported, no <code>import</code> even in a comment, and <code>maxSharedBytes</code> (256 kB) of its own, while a view's 256 kB counts only its own script. A refusal or a throw as it first runs names "The app's shared view script"; one that returns before the view begins is said, not drawn as nothing. A new shared script draws every view that runs it anew.</p>
+<h4>Read what the app declares before working anything out</h4>
+<p>A computed field is on the record already (<code>node.hours</code>, as <code>graview-view-specs</code> declares it): read it, never sum it again. A repeating date's days, skips left out, are <code>graview.occurrences(node, "startsAt")</code>, from a month before <code>graview.today</code> to three months after; past that, the rule. A detached occurrence (a cover, a moved pickup) is a record of its own. Never pin a day: say today as <code>graview.today</code>.</p>
+<div class="code" data-scroller><pre><code class="language-js">/** The shifts that fall on a day (YYYY-MM-DD). */
+function onDay(day) {
+  return graview.props.nodes.filter((node) =&gt; node.kind === "shift" &amp;&amp;
+    graview.occurrences(node, "startsAt").some((at) =&gt; at.slice(0, 10) === day));
+}</code></pre></div>
+<p>A view then only draws:</p>
+<div class="code" data-scroller><pre><code class="language-js">graview.onProps(() =&gt; graview.render(graview.html`&lt;ul&gt;${
+  onDay(graview.today).map((shift) =&gt; graview.html`&lt;li&gt;${whoCovers(shift)}&lt;/li&gt;`)}&lt;/ul&gt;`));</code></pre></div>
+<p>Each view's manifest still <code>reads</code> the kinds and edges the script reads: the script sees only what its view was handed. <code>graview-worker-view</code>'s <code>examples/shared.js</code> is a whole one.</p>
+<h4>A host that serves the whole script</h4>
+<p>A host may hand the shared script as a function too, fetched when the first view is drawn (<code>examples/host.md</code>). One that serves the whole script itself joins the two with <code>viewScript(source, shared)</code> from <code>@graview/guest/host/views</code> (and <code>headlessScript(source, shared)</code> from <code>@graview/guest/headless</code> for a headless run).</p>
+<h4>In a template</h4>
+<p>A template says <code>sharedViewScript: true</code> and keeps the script beside its views as <code>views/&lt;template id&gt;/_shared.js</code>. <code>graview create --template</code> writes it to <code>views/_shared.js</code>, hands it to every worker view it registers, and runs it with each in <code>npm run check</code>; a template that says it shares a script it does not carry is refused.</p>
+<h4>Then find out whether it worked</h4>
+<ol>
+<li><code>graview check</code> the app; <code>checkSharedViewSource(source)</code> from <code>@graview/guest/host/views</code> must say nothing of the script.</li>
+<li>Run each view with it: `graview view check view.js --app &lt;app&gt; --manifest manifest.json --seed &lt;seed.json&gt; --seats --shared views/_shared.js`. A script that does not parse, throws, or returns early is said as the shared script's, not the view's; a day it pins is said as its own. <code>runWorkerViewHeadless</code> and <code>runWorkerViewForEachSeat</code> take <code>shared</code> too.</li>
+<li>Open two views that show the same thing — a week and today, say — as the same seat, and see them agree with each other and with the records.</li>
+</ol>
+<h4>What the check cannot see</h4>
+<p><code>graview check</code> judges the declaration, and a headless run judges one view's push. Neither sees that a helper is right: who covers a shift when two covers overlap, a day across a time zone's change. Work one record out by hand and compare. Nor can it see a view that still carries its own copy of what the script says.</p>
+<p>*From <code>examples/shared-script.md</code>.*</p>
     </section>
 
   </main>

@@ -77,6 +77,8 @@ export const OWN = {
   "section-host": 5213,
   /** The host's page `verify-present` mounts the tasks into with a deck that presents full screen and a view said for the owners (Graview HQ feature:f-places-and-views-by-role). */
   "present-host": 5215,
+  /** The host's page `verify-present-together` mounts the tasks into, three people presenting one deck over a shared presence channel (Graview HQ feature:f-present-lead-and-follow). */
+  "present-together-host": 5216,
   /** The host's page `verify-page-better` mounts the tasks into with a door to change the app and the host's views, to make a built-in page better (Roadmap f-make-any-page-better). */
   "page-better-host": 5214,
   /** Deep Time at its size on the one face — eleven kinds, 294 records, ten worker views — for `verify-one-face` to hold City and Nearby to reading clean (`lib/one-face-rich-host.mjs`). */
@@ -121,6 +123,8 @@ export const OWN = {
   "frame-lines-host": 5244,
   /** The host's page `verify-view-return` draws a roadmap's pages into, its views' code and a frame arriving late, to see what stands as a person goes back to a page. */
   "view-return-host": 5246,
+  /** The host's page `verify-focus-clear` draws a long roadmap into on the one face, a record's page drawn by a worker view, to tab through it with the level control standing over the page's foot. */
+  "focus-clear-host": 5270,
   /** The host's page `verify-viewport` mounts the embed into at the screen's height, to turn a phone and back (FR-165). */
   "viewport-host": 5266,
   /** The host's page `verify-a11y` mounts Cloud's two shapes of app into, inside `#graview-app`, for axe. */

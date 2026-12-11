@@ -1,6 +1,6 @@
 ---
 name: graview-node-kind
-description: Add a node kind to a Graview app — fields, edges, label, plural and field roles — and verify it with graview check rather than claiming it worked.
+description: Add a node kind to a Graview app — fields, edges, label, plural and field roles, and the acts that change it (what each creates, writes, connects and sets, when it may run and why not) — and verify it with graview check rather than claiming it worked.
 ---
 
 # Add a node kind
@@ -13,7 +13,7 @@ agent tool that walks the graph.
 How its card, row and page read as data, and the values worked out from
 others that they show, is `graview-view-specs`. The acts that change it —
 what each creates, writes and connects, and when it may run — are
-`graview-acts`.
+`examples/acts.md`.
 
 ## Do this
 
@@ -93,7 +93,7 @@ what each creates, writes and connects, and when it may run — are
    "$new", "to": "$to" }` is a picker that may be left empty; left empty,
    the record is made and the link skipped. Every settable field no act
    writes is changed by a derived `edit-<kind>`; `writes`, `fixed`, the id
-   a caller names and the far end's reading are `graview-acts`.
+   a caller names and the far end's reading are `examples/acts.md`.
 
 ## Worked examples
 
@@ -105,7 +105,7 @@ data; `fieldRoles` for the timeline); `apps/seedbed/src/domain/schema.ts` (a
 
 - **`creates`** on the act that adds this kind, so the empty kind card
   offers "Add a fixture" and a blank graph onboards itself from the root
-  of the chain (`graview-acts`).
+  of the chain (`examples/acts.md`).
 - **`display.page`** when a record should not read in declared order:
   `page: { fields: ["subject", "draft"], groups: [{ title: "Schedule",
   fields: ["due"] }] }` puts those first, the rest under "Details" (a

@@ -29,7 +29,12 @@ in is [`docs/process.md`](../../docs/process.md); the project itself is
    that will move, or a change no harness reads, it buys nothing.
 6. **Run unit tests and `pnpm verify <name> --quick` locally; run full
    harnesses with `pnpm verify:github <names>`.** Full runs on
-   a power-limited laptop were most of a build's hours. Run one harness chain
+   a power-limited laptop were most of a build's hours. In a worktree, run
+   it as `GRAVIEW_GH_USER=dnaniel node scripts/verify-on-github.mjs <names>`,
+   a command of its own (no `$(…)`, nothing chained): the worktree guard
+   has refused a command line naming `verify:github` or a token set in
+   front of it. A dispatched run takes a byte budget over as CI takes it on
+   that branch (rule 7). Run one harness chain
    per machine at a time, on your slot's `GRAVIEW_PORT_BASE` (slot N is
    `5600+100*N`; a build with no slot picks a free hundred outside
    5190–5289): harnesses hold ports and CPU, and two chains on one machine
@@ -38,7 +43,10 @@ in is [`docs/process.md`](../../docs/process.md); the project itself is
    into main whose head is not `batch/*`, CI sets `GRAVIEW_BUDGET=warn`: a
    byte budget that is over is a warning in the job's summary and an
    annotation, and the `batch/*` branch, main, Nightly and the release fail
-   while it is over. What guards a mistake a PR can fix itself (a package a
+   while it is over. A `verify.yml` run dispatched on a branch takes the
+   same mode as CI there (`budgetModeOnBranch`, `scripts/lib/budget-mode.mjs`),
+   so the `hosted` harness keeps an over as `warned` in its verdict on a
+   build's branch. What guards a mistake a PR can fix itself (a package a
    bundle must not carry, one left in a lazy chunk, the studio or a compiler
    up front, zod's share, a chunk count) fails on the PR too. Raises written
    per PR conflicted with each other and summed wrong once merged.
@@ -71,7 +79,8 @@ in is [`docs/process.md`](../../docs/process.md); the project itself is
     not. Scrub what a tool wrote before committing.
 13. **Spell in American English.** A test holds the tree to it
     (`tests/the-repo-spells-in-american-english.test.ts`), and two spellings
-    of one name are two names. Graview is source-available under the Elastic
+    of one name are two names. It reads only tracked files: `git add` a new
+    file before you run it, or its spelling shows up first in CI. Graview is source-available under the Elastic
     License 2.0; never call it "open source".
 14. **Set a fresh worktree up before the first test, and run tests through
     pnpm.** A new worktree has no `node_modules` or `dist`: run `pnpm install
@@ -79,7 +88,9 @@ in is [`docs/process.md`](../../docs/process.md); the project itself is
     "Cannot find package 'zod/mini'". Run tests with `pnpm test` or `pnpm
     vitest`, never `npx vitest`: under npx, `create-command`'s link-mode
     test reads npm as the package manager, writes `file:` and fails as if
-    it were a regression.
+    it were a regression. `pnpm --filter <pkg> test` runs nothing (the
+    packages have no `test` script) and exits 0: name the paths instead,
+    `pnpm vitest run packages/core tests/site.test.ts`.
 15. **Commit only the verdicts your change owns.** `pnpm verify` rewrites
     `docs/watch/coverage.json`, `last-run.json`, `ledger.json` and
     `times.json`, `pnpm test` rewrites `docs/menu-eval.json` and
@@ -89,7 +100,9 @@ in is [`docs/process.md`](../../docs/process.md); the project itself is
 16. **A PR that conflicts with main gets no checks at all.** When GitHub
     shows it DIRTY (most often on generated `docs/site/` pages), merge main
     into the branch and rerun `pnpm site:build:all` before it freezes, then
-    push once.
+    push once. A change to the Software Factory template or its floor view
+    needs `pnpm site:factory` first: `site:build:all` doesn't rebuild
+    `docs/site/factory.js`.
 17. **Say what cost you time.** A build's report lists candidate lessons:
     what went wrong or slowed it, with the evidence and the fix. The pass
     files them on HQ, which is how the loop sharpens itself
@@ -102,3 +115,26 @@ in is [`docs/process.md`](../../docs/process.md); the project itself is
     (`packages/skills/tests/unit/skills.test.ts` says why). When yours is
     tight, put the new topic in a skill of its own, or in the skill's
     `examples/`, and say so in your report.
+19. **Before widening a shared helper, read every caller.** Grep its
+    callers and ask of each whether the new case holds there (a read with no
+    viewer to read as, a workflow step). Pass the widening as an option only
+    the intended callers set. A checker helper widened for one surface once
+    taught five workflow steps a case they can't honor.
+20. **Prove a guard test fails without its guard.** Replace the guard with
+    `true` (or remove it) and see the test go red, then put it back. Pin the
+    test on a case that is wrong for good, not on timing: in jsdom a race
+    often settles the same way every run, so a guard test can pass with the
+    guard gone.
+21. **Don't import up front what a lazy entry already reaches.** A module
+    imported both from an up-front module and from a lazy chunk becomes an
+    up-front chunk of its own, and the hosted page's chunk count fails even
+    under `GRAVIEW_BUDGET=warn`. Fetch it through the lazy entry, and run
+    `tests/a-hosted-page-keeps-to-its-budget.test.ts` locally after touching
+    `@graview/guest/host` imports.
+22. **Prove a change to how things are wired across components or frames
+    with a harness claim before it freezes.** jsdom passes what a browser
+    does not: a context provider rendered by the component that read it
+    passed every unit test and never stepped in a browser. A unit test
+    holds the logic; the claim that a press in one component or frame
+    reaches another is a harness's (`pnpm verify <name> --quick` locally,
+    `pnpm verify:github <name>` for the whole verdict).

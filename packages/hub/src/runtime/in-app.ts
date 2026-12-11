@@ -1,5 +1,5 @@
 import "@graview/core/field-sight";
-import { isArchived, isoToday, kindPath, labelOf, MOST_WALKED, recordPath, touchedOf, type AnySchema, type GraviewApp, type LinkedViewer, type Principal, type Store, type Why } from "@graview/core";
+import { isArchived, isoToday, kindPath, labelOf, MOST_WALKED, recordPath, roomsOfferedIn, roomsOpenToPrincipal, touchedOf, type AnySchema, type GraviewApp, type LinkedViewer, type Principal, type Store, type Why } from "@graview/core";
 import { argumentsNeverShown, mutationToolSchema } from "@graview/core/json-schema";
 import { readLinkedRecord, walkLinkedRecord } from "@graview/core/linked";
 import { conditionWords, fold, fragmentOf, search } from "@graview/core/search";
@@ -231,12 +231,14 @@ function routeIn(store: Store<AnySchema>, app: GraviewApp, principal: Principal,
 
   // Its acts this seat may run (none for a seat that may not act), each with its subject and what it makes.
   const known = new Map(actsHeld(app).map((a) => [a.name, a]));
+  const rooms = roomsOpenToPrincipal(store.schema, principal);
   const acts = question.readOnly
     ? []
     : store.permittedMutations(principal).flatMap((m) => {
         const s = known.get(m.name);
-        // Its arguments as this seat is shown them: never one that writes a field its sight keeps from it.
-        return s ? [{ summary: s, schema: mutationToolSchema(m as never).inputSchema, hidden: argumentsNeverShown(store.schema, store.policy, principal, m) }] : [];
+        // Its arguments as this seat is shown them: never one that writes a field its sight keeps from it, and a room only among those it may use (none: not offered).
+        const schema = s ? roomsOfferedIn(m, mutationToolSchema(m as never).inputSchema, rooms) : undefined;
+        return s && schema ? [{ summary: s, schema, hidden: argumentsNeverShown(store.schema, store.policy, principal, m) }] : [];
       });
   const work = workOf(said);
   const kindsNamed = new Set(summary.kinds.filter((k) => wordsOf(`${k.noun} ${k.plural} ${k.kind}`).some((w) => words.has(w))).map((k) => k.kind));

@@ -10,7 +10,11 @@
  *     now names (imports) runs that harness when it read the importer: the
  *     coverage may be stale there;
  *   - a file the branch adds runs every harness that read a file beside it
- *     (in its directory), since a listing finds it as well as an import;
+ *     (in its directory), since a listing finds it as well as an import, and
+ *     a new prose file (a new skill's SKILL.md) every harness that read its
+ *     namesake in a sibling folder;
+ *   - only a module (code, JSON, CSS) is followed to the files that name it:
+ *     a skill or a PRD change's Markdown is read, never imported;
  *   - a file nothing read, and nothing changed since names, is no
  *     harness's: a module no page and no process loaded cannot change what a
  *     harness sees;
@@ -96,6 +100,34 @@ const stemOf = (path) => path.slice(path.lastIndexOf("/") + 1).replace(/\.[^.]+$
 const escaped = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /**
+ * What an import can name: code, JSON and CSS. Only these are followed to the
+ * files that name them. A skill's `SKILL.md` or a PRD change's `index.md` is
+ * read, never imported, and following its stem found every file that says
+ * "SKILL.md" (add-on.ts, check.ts) or imports an `index`, which every harness
+ * stands on, so one skill edit ran the whole chain. Who read a Markdown file
+ * is in the coverage, file by file.
+ */
+export const IMPORTABLE = /\.(m?[jt]sx?|c[jt]s|json|css)$/;
+
+/**
+ * WHAT A HARNESS READS THAT ITS COVERAGE CANNOT SAY. `site` and
+ * `embed-one-face` open docs/site over file://, which the coverage hook does
+ * not see, so neither the site's pages nor what writes them (the skills, the
+ * site's design, the site scripts) appear as read by them. Before, a skill
+ * reached every harness by accident and these with it; named here, a change
+ * to the site reaches them on purpose.
+ */
+export const READS = [
+  [/^(docs\/site\/|apps\/site\/|scripts\/site-[^/]+\.mjs$|packages\/skills\/skills\/)/, ["site", "embed-one-face"]],
+];
+
+/** For `a/b/new/FILE.md`, a pattern for `a/b/<another>/FILE.md`: the same file in a sibling folder. */
+const siblingTwin = (path) => {
+  const match = /^(.*\/)[^/]+\/([^/]+)$/.exec(path);
+  return match ? new RegExp(`^${escaped(match[1])}[^/]+/${escaped(match[2])}$`) : null;
+};
+
+/**
  * The harnesses to run for `changes`, and why each one.
  *
  * @param {{ path: string, added: boolean }[]} changes
@@ -147,6 +179,10 @@ export function selectHarnesses(changes, { chain, kept = readCoverage(), movedSi
   for (const { path, added } of changes) {
     if (RUNNER.some((pattern) => pattern.test(path))) continue;
     let reached = false;
+    for (const [pattern, names] of READS) if (pattern.test(path)) for (const name of names) {
+      because(name, `${path} (read over file://, which the coverage cannot see)`);
+      reached = true;
+    }
     const readers = kept.files[path];
     if (readers?.length) {
       for (const index of readers) because(kept.harnesses[index]?.name, path);
@@ -166,6 +202,17 @@ export function selectHarnesses(changes, { chain, kept = readCoverage(), movedSi
         because(one.name, `${path} (new beside what it read)`);
         reached = true;
       }
+      // And a new folder's file is found as its siblings' are: a new skill's SKILL.md by whoever read another skill's.
+      const twin = IMPORTABLE.test(path) ? null : siblingTwin(path);
+      if (twin) for (const one of kept.harnesses) if ([...files.get(one.name)].some((read) => twin.test(read))) {
+        because(one.name, `${path} (new, as the ones it sits beside were read)`);
+        reached = true;
+      }
+    }
+    // An import names a module; prose (a skill, a PRD change) is read, and the coverage already says by whom.
+    if (!IMPORTABLE.test(path)) {
+      if (!reached) unreached.push(path);
+      continue;
     }
     const stem = stemOf(path);
     const importersBy = new Map();

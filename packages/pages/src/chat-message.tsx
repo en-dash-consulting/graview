@@ -1,6 +1,7 @@
 import { fileSrc, isFileValue, isImage, labelOf, localeFor, momentAsRead, safeFileHref, timeAsRead, timeZoneFor, weekdayAsRead, type AnySchema, type MessageRecord, type RequestAction, type RequestActionResult, type RequestAsked, type Store } from "@graview/core";
 import { answersRequests, mayEdit, mayRemove, mentionsIn, talkSeatOf, LONGEST_MESSAGE, REQUEST_STATUS_LABELS, type Mentionable, type ResolvedRoom } from "@graview/core/rooms";
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { Files } from "@graview/primitives/pages";
 import type { PageContext } from "./page-context.js";
 import { GROUPED_WITHIN_MS } from "./chat-look.js";
 
@@ -185,6 +186,13 @@ export const CloseIcon = () => (
     <path d="m6 6 12 12" />
   </svg>
 );
+export const PictureIcon = () => (
+  <svg {...svg} width={20} height={20}>
+    <rect x="3" y="4" width="18" height="16" rx="2" />
+    <circle cx="9" cy="10" r="1.6" />
+    <path d="m21 16-5-5-9 9" />
+  </svg>
+);
 
 /* ------------------------------------------------------------- the message */
 
@@ -242,6 +250,23 @@ export function MessageRow({ context, message, acts, reply, first }: { readonly 
   const opened = useRef(false);
   const isEditing = editing === message.id;
   const acting = !message.removed && !isEditing;
+  /*
+   * THE EDIT CLOSED, THE KEYBOARD ON THE MESSAGE IN THE SAME COMMIT. Landed a
+   * frame later, the root's rule (`useTheKeyboardLandsSomewhere`) could find
+   * the keyboard on <body> first and put it on Reply (the rooms harness). Its
+   * own element, not the first of its id in the document.
+   */
+  const row = useRef<HTMLDivElement>(null);
+  const backFromEditing = useRef(false);
+  useLayoutEffect(() => {
+    if (isEditing || !backFromEditing.current) return;
+    backFromEditing.current = false;
+    if (lost()) row.current?.focus({ preventScroll: true });
+  }, [isEditing]);
+  const leaveEditing = () => {
+    backFromEditing.current = true;
+    setEditing(null);
+  };
   // The host's own actions on a request, beside where it stands: on the message the request began with, to the owners and the host's seat alone.
   const requestActions = room.to === "owners" && !message.removed && message.replyTo === undefined && (context.requestActions?.length ?? 0) > 0 && answersRequests(context.principal, context.store.policy) ? context.requestActions! : null;
   const canCopy = typeof navigator !== "undefined" && !!navigator.clipboard;
@@ -263,6 +288,7 @@ export function MessageRow({ context, message, acts, reply, first }: { readonly 
   };
   return (
     <div
+      ref={row}
       data-testid="message"
       data-message-id={message.id}
       className="gv-msg"
@@ -329,21 +355,21 @@ export function MessageRow({ context, message, acts, reply, first }: { readonly 
             body={message.body}
             label={`Edit your message from ${when}`}
             onSave={(body) => {
-              if (act("edit-message", { id: message.id, body })) {
-                setEditing(null);
-                backTo(message.id);
-              }
+              if (act("edit-message", { id: message.id, body })) leaveEditing();
             }}
-            onCancel={() => {
-              setEditing(null);
-              backTo(message.id);
-            }}
+            onCancel={leaveEditing}
           />
-        ) : (
+        ) : message.body.trim() !== "" || !message.pictures?.length ? (
           <div data-testid="message-body" className="gv-body">
             <MessageBody body={message.body} people={people} {...(me !== undefined ? { me } : {})} />
           </div>
-        )}
+        ) : null}
+        {/* The pictures it carries (Graview HQ feature:f-chat-pictures): small under its words, each opening full size, as a record's pictures do. */}
+        {!message.removed && message.pictures && message.pictures.some(isFileValue) ? (
+          <div className="gv-pictures" data-testid="message-pictures">
+            <Files as="block" field="pictures" view="gallery" files={message.pictures.filter(isFileValue)} label={mine ? "Your pictures" : `${who}'s pictures`} />
+          </div>
+        ) : null}
         {/* Where a request to the owners stands, as its host or the owners said it: drawn to whoever asked and to the owners alike. */}
         {room.to === "owners" && !message.removed && (message.status || requestActions) ? (
           <div className="gv-request">

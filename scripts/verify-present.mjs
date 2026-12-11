@@ -21,10 +21,26 @@
  * same; a key pressed in the frame steps it too; Escape pressed in the frame
  * leaves, every slide drawn again; and Present opens it where it stood.
  *
+ * A PRESENTED VIEW KNOWS AND SETS ITS SLIDE (Graview HQ
+ * feature:f-present-mode-view-control): "The talk", four slides, the second
+ * taller than the window, which hears where its deck stands on every push
+ * and says so under its slides, and draws a thumbnail grid once left. A
+ * thumbnail opens the deck on its slide; the tall slide scrolls in the
+ * deck, never the page; the control fades until the mouse is near, and
+ * shows on the keyboard and on a touch; F and the button put the page full
+ * screen and back, Escape leaving full screen before the deck, and a page
+ * that cannot go full screen offers no button. The frame deck's own button
+ * opens it on its first slide, and it hears where it stands too.
+ *
  * Claims (docs/present.json):
  *   aViewPresentsFullScreenAndStepsWithTheKeys
  *   aViewSaidForARoleIsDrawnOnlyForIt
  *   aFrameViewPresentsAndStepsItsOwnSlides
+ *   aFrameViewIsToldItsSlideAndSetsIt
+ *   aPresentedViewIsToldItsSlideAndOpensOnAThumbnail
+ *   aTallSlideScrollsInTheDeckNotThePage
+ *   theControlFadesUntilTheMouseIsNearAndShowsOnTheKeyboardAndATouch
+ *   fullScreenGoesOnAndOffByTheButtonAndF
  */
 import { createServer } from "node:http";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -72,15 +88,49 @@ const PLAN = { name: "plan", title: "The plan", attach: "task", cardinality: "ma
 const PLAN_SOURCE = `graview.onProps((props) => {
   graview.render(graview.html\`<p data-plan>The team's plan for \${props.nodes.length} tasks.</p>\`);
 });`;
+const TALK = { name: "talk", title: "The talk", attach: "task", cardinality: "many", present: true };
+/** Four slides, the second taller than the window; what it heard of its deck under them; a thumbnail grid once left, each opening the deck on its slide. */
+const TALK_SOURCE = `graview.style(\`
+  .tk-slide { box-sizing: border-box; min-height: 100vh; padding: 48px; }
+  .tk-slide h2 { font-size: 3rem; margin: 0; }
+  .tk-tall { min-height: 260vh; }
+  .tk-bottom { margin-top: 200vh; }
+  .tk-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; padding: 24px; }
+\`);
+const titles = ["Opening", "The long one", "Numbers", "Close"];
+const heard = [];
+graview.on("click", "[data-thumb]", (event) => graview.present(Number(event.element.getAttribute("data-thumb"))));
+graview.onProps((props) => {
+  const deck = props.deck;
+  if (deck) {
+    const said = (deck.presenting ? "on " : "off ") + (deck.slide + 1) + "/" + deck.slides;
+    if (heard[heard.length - 1] !== said) heard.push(said);
+  }
+  const presenting = !deck || deck.presenting;
+  const slides = titles.map((title, index) => graview.html\`<section class="tk-slide\${index === 1 ? " tk-tall" : ""}" data-slide data-key="s\${index}"><h2>\${title}</h2>\${index === 1 ? graview.html\`<p class="tk-bottom" data-bottom>The bottom of the long one.</p>\` : ""}\${index === 3 ? graview.html\`<label>A note <input data-note data-key="note"></label>\` : ""}</section>\`);
+  const grid = graview.html\`<div class="tk-grid">\${titles.map((title, index) => graview.html\`<button type="button" data-thumb="\${index}" data-key="t\${index}">\${title}</button>\`)}</div>\`;
+  graview.render(graview.html\`<div>\${presenting ? slides : grid}<p data-heard data-key="heard">\${heard.join(" | ")}</p></div>\`);
+});`;
 const FRAME_DECK = { name: "frame-deck", title: "The frame deck", attach: "task", cardinality: "many", present: true };
 /** The frame's page: three slides in its own document, each as tall as the window, the second a flex box of the page's own. */
 const FRAME_DECK_PAGE = () => `<!doctype html><html lang="en"><head><meta charset="utf-8"><style>body{margin:0;font-family:system-ui}section{box-sizing:border-box;min-height:320px;padding:48px;text-align:center}section.flex{display:flex;flex-direction:column;align-items:center}</style></head><body>
 <section data-slide><h2>One</h2><p><a href="#one">The first slide.</a></p></section>
 <section data-slide class="flex"><h2>Two</h2><p><a href="#two">The second slide.</a></p></section>
 <section data-slide><h2>Three</h2><p><a href="#three">The last slide.</a></p></section>
-<script>${readFileSync(resolve(repoRoot, "packages/guest/client.js"), "utf8").replace(/<\/script/gi, "<\\/script")}</script><script>
+<script>${readFileSync(resolve(repoRoot, "packages/guest/client.js"), "utf8").replace(/<\/script/gi, "<\\/script")}</script><p><button type="button" id="to-first">Present from the first slide</button></p>
+<p id="heard"></p>
+<script>
 const guest = GraviewGuest.connect();
 guest.autoSize();
+const heard = [];
+guest.subscribe((props) => {
+  const deck = props.deck;
+  if (!deck) return;
+  const said = (deck.presenting ? "on " : "off ") + (deck.slide + 1) + "/" + deck.slides;
+  if (heard[heard.length - 1] !== said) heard.push(said);
+  document.getElementById("heard").textContent = heard.join(" | ");
+});
+document.getElementById("to-first").addEventListener("click", () => guest.present(0));
 </script></body></html>`;
 const SEED = {
   nodes: [
@@ -120,6 +170,7 @@ async function serveHost() {
           views: (schema, registry) => {
             registerWorkerView(registry, { manifest: ${JSON.stringify(DECK)}, worker: { source: ${JSON.stringify(DECK_SOURCE)} } });
             registerWorkerView(registry, { manifest: ${JSON.stringify(PLAN)}, worker: { source: ${JSON.stringify(PLAN_SOURCE)} } });
+            registerWorkerView(registry, { manifest: ${JSON.stringify(TALK)}, worker: { source: ${JSON.stringify(TALK_SOURCE)} } });
             registerFrameView(registry, { manifest: ${JSON.stringify(FRAME_DECK)}, url: "/frame-deck.html" });
             return registry;
           },
@@ -409,6 +460,257 @@ try {
         onAgain.count === "3 / 3" &&
         onAgain.shown.join() === "Three",
     };
+
+    // Left on its last slide: the frame's own button opens the deck on its first, and the frame heard each.
+    reach("aFrameViewIsToldItsSlideAndSetsIt");
+    await page.waitForFunction(() => document.querySelector("dialog[data-graview-present]")?.open === false, null, { timeout: 5_000 }).catch(() => {});
+    const heardLeft = await inside.evaluate(() => document.getElementById("heard")?.textContent ?? "");
+    await inside.click("#to-first");
+    await page.waitForFunction(() => document.querySelector("dialog[data-graview-present]")?.open === true, null, { timeout: 5_000 }).catch(() => {});
+    await settle("1 / 3");
+    await inside.waitForFunction(() => (document.getElementById("heard")?.textContent ?? "").endsWith("on 1/3"), null, { timeout: 5_000 }).catch(() => {});
+    const set = await framed();
+    const heardSet = await inside.evaluate(() => document.getElementById("heard")?.textContent ?? "");
+    await shot(page, "frame-present-set-by-the-frame");
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(60);
+    report.checks.aFrameViewIsToldItsSlideAndSetsIt = {
+      heardLeft,
+      set: { open: set.open, count: set.count, shown: set.shown, keyboard: set.keyboard },
+      heardSet,
+      ok: heardLeft.endsWith("off 3/3") && heardLeft.includes("on 2/3") && set.open && set.count === "1 / 3" && set.shown.join() === "One" && set.keyboardInDeck && heardSet.endsWith("on 1/3"),
+    };
+  }
+
+  /** What "The talk" stands as now: its deck, what it heard, its control, full screen and where the deck and the page are scrolled. */
+  const talk = (one) =>
+    one.evaluate(() => {
+      const dialog = document.querySelector("dialog[data-graview-present]");
+      const root = dialog?.querySelector('[data-worker-view="talk"]')?.shadowRoot;
+      const slides = root ? [...root.querySelectorAll("[data-slide]")] : [];
+      const active = document.activeElement;
+      const controls = dialog?.querySelector("[data-graview-present-controls]");
+      const full = dialog?.querySelector('[data-testid="present-full-screen"]') ?? null;
+      return {
+        open: dialog?.open === true,
+        count: document.querySelector('[data-testid="present-count"]')?.textContent ?? null,
+        heading: slides.find((slide) => getComputedStyle(slide).display !== "none")?.querySelector("h2")?.textContent ?? null,
+        thumbs: root ? root.querySelectorAll("[data-thumb]").length : 0,
+        heard: root?.querySelector("[data-heard]")?.textContent ?? "",
+        keyboard: active === document.body ? "body" : active === dialog ? "deck" : (active?.getAttribute("data-testid") ?? active?.getAttribute("aria-label") ?? active?.tagName.toLowerCase() ?? null),
+        controls: controls ? Number(getComputedStyle(controls).opacity) : null,
+        fullOffered: full !== null,
+        fullPressed: full?.getAttribute("aria-pressed") ?? null,
+        fullScreen: Boolean(document.fullscreenElement),
+        fullEnabled: document.fullscreenEnabled === true,
+        scrollTop: dialog ? Math.round(dialog.scrollTop) : null,
+        scrollHeight: dialog ? dialog.scrollHeight : null,
+        height: window.innerHeight,
+        pageScrolled: Math.round(window.scrollY + (document.scrollingElement?.scrollTop ?? 0)),
+      };
+    });
+  const counted = (one, want) => one.waitForFunction((count) => document.querySelector('[data-testid="present-count"]')?.textContent === count, want, { timeout: 10_000 }).catch(() => {});
+  const heardLast = (one, want) =>
+    one.waitForFunction((said) => (document.querySelector('dialog[data-graview-present] [data-worker-view="talk"]')?.shadowRoot?.querySelector("[data-heard]")?.textContent ?? "").endsWith(said), want, { timeout: 10_000 }).catch(() => {});
+  const openTalk = async (one) => {
+    await ready(one, "/places/the-talk");
+    await one.waitForFunction(() => document.querySelector('dialog[data-graview-present] [data-worker-view="talk"]')?.shadowRoot?.querySelectorAll("[data-slide]").length === 4, null, { timeout: 30_000 });
+    await counted(one, "1 / 4");
+  };
+
+  reach("aPresentedViewIsToldItsSlideAndOpensOnAThumbnail");
+  {
+    await openTalk(page);
+    await heardLast(page, "on 1/4");
+    const opened = await talk(page);
+    await page.keyboard.press("ArrowRight");
+    await heardLast(page, "on 2/4");
+    const stepped = await talk(page);
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => document.querySelector('[data-worker-view="talk"]')?.shadowRoot?.querySelectorAll("[data-thumb]").length === 4, null, { timeout: 10_000 }).catch(() => {});
+    const left = await talk(page);
+    await shot(page, "talk-thumbnails");
+    await page.locator('[data-worker-view="talk"] [data-thumb="2"]').click();
+    await counted(page, "3 / 4");
+    await heardLast(page, "on 3/4");
+    await page.waitForTimeout(100);
+    const thumbed = await talk(page);
+    await shot(page, "talk-opened-on-a-thumbnail");
+    report.checks.aPresentedViewIsToldItsSlideAndOpensOnAThumbnail = {
+      opened,
+      stepped: { count: stepped.count, heard: stepped.heard },
+      left: { open: left.open, thumbs: left.thumbs, heard: left.heard, keyboard: left.keyboard },
+      thumbed: { open: thumbed.open, count: thumbed.count, heading: thumbed.heading, heard: thumbed.heard, keyboard: thumbed.keyboard },
+      ok:
+        opened.open &&
+        opened.heading === "Opening" &&
+        opened.heard.endsWith("on 1/4") &&
+        stepped.count === "2 / 4" &&
+        stepped.heard.endsWith("on 2/4") &&
+        !left.open &&
+        left.thumbs === 4 &&
+        left.heard.endsWith("off 2/4") &&
+        left.keyboard === "present-again" &&
+        thumbed.open &&
+        thumbed.count === "3 / 4" &&
+        thumbed.heading === "Numbers" &&
+        thumbed.heard.endsWith("on 3/4") &&
+        thumbed.keyboard === "deck",
+    };
+  }
+
+  reach("aTallSlideScrollsInTheDeckNotThePage");
+  {
+    await page.keyboard.press("ArrowLeft");
+    await counted(page, "2 / 4");
+    const before = await talk(page);
+    await page.mouse.move(640, 400);
+    await page.mouse.wheel(0, 1200);
+    await page.waitForTimeout(500);
+    const scrolled = await talk(page);
+    const bottom = await page.evaluate(() => {
+      const dialog = document.querySelector("dialog[data-graview-present]");
+      dialog.scrollTop = dialog.scrollHeight;
+      const box = dialog.querySelector('[data-worker-view="talk"]')?.shadowRoot?.querySelector("[data-bottom]")?.getBoundingClientRect();
+      return box ? { top: Math.round(box.top), bottom: Math.round(box.bottom), height: window.innerHeight } : null;
+    });
+    await shot(page, "talk-tall-slide-scrolled");
+    await page.keyboard.press("ArrowRight");
+    await counted(page, "3 / 4");
+    await page.waitForTimeout(60);
+    const next = await talk(page);
+    report.checks.aTallSlideScrollsInTheDeckNotThePage = {
+      before: { count: before.count, heading: before.heading, scrollHeight: before.scrollHeight, height: before.height },
+      scrolled: { scrollTop: scrolled.scrollTop, pageScrolled: scrolled.pageScrolled },
+      bottom,
+      next: { count: next.count, scrollTop: next.scrollTop, pageScrolled: next.pageScrolled },
+      ok:
+        before.heading === "The long one" &&
+        before.scrollHeight > before.height * 2 &&
+        scrolled.scrollTop > 0 &&
+        scrolled.pageScrolled === 0 &&
+        bottom !== null &&
+        bottom.top >= 0 &&
+        bottom.bottom <= bottom.height &&
+        next.count === "3 / 4" &&
+        next.scrollTop === 0 &&
+        next.pageScrolled === 0,
+    };
+  }
+
+  reach("theControlFadesUntilTheMouseIsNearAndShowsOnTheKeyboardAndATouch");
+  {
+    const CONTROL_NAMES = ["Previous slide", "Next slide", "present-full-screen", "present-leave"];
+    await page.mouse.move(200, 200);
+    await page.waitForTimeout(400);
+    const far = await talk(page);
+    const box = await page.locator("dialog[data-graview-present] [data-graview-present-controls]").boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y - 40);
+    await page.waitForTimeout(400);
+    const near = await talk(page);
+    await page.mouse.move(200, 200);
+    await page.waitForTimeout(400);
+    const away = await talk(page);
+    let tabbed = null;
+    for (let press = 0; press < 10 && !tabbed; press += 1) {
+      await page.keyboard.press("Tab");
+      const now = await talk(page);
+      if (CONTROL_NAMES.includes(now.keyboard)) tabbed = now;
+    }
+    await page.waitForTimeout(400);
+    if (tabbed) tabbed = await talk(page);
+    await page.evaluate(() => document.querySelector("dialog[data-graview-present]")?.focus());
+
+    const touching = await browser.newContext({ viewport: { width: 1280, height: 800 }, hasTouch: true });
+    const touch = await touching.newPage();
+    touch.on("pageerror", (error) => errors.push(error.message));
+    await openTalk(touch);
+    const hoverless = await touch.evaluate(() => matchMedia("(hover: none)").matches);
+    await touch.touchscreen.tap(640, 300);
+    await touch.waitForTimeout(400);
+    const tapped = await talk(touch);
+    const next = await touch.locator("dialog[data-graview-present] [aria-label='Next slide']").boundingBox();
+    await touch.touchscreen.tap(next.x + next.width / 2, next.y + next.height / 2);
+    await counted(touch, "2 / 4");
+    const steppedByTouch = await talk(touch);
+    await shot(touch, "talk-control-on-a-touch");
+    await touching.close();
+    report.checks.theControlFadesUntilTheMouseIsNearAndShowsOnTheKeyboardAndATouch = {
+      far: far.controls,
+      near: near.controls,
+      away: away.controls,
+      tabbed: tabbed ? { keyboard: tabbed.keyboard, controls: tabbed.controls } : null,
+      touch: { hoverless, tapped: tapped.controls, stepped: steppedByTouch.count },
+      ok: far.controls === 0 && near.controls === 1 && away.controls === 0 && tabbed !== null && tabbed.controls === 1 && tapped.controls === 1 && steppedByTouch.count === "2 / 4",
+    };
+  }
+
+  reach("fullScreenGoesOnAndOffByTheButtonAndF");
+  {
+    await openTalk(page);
+    const at = await talk(page);
+    /* Full screen as the browser has it, and the button saying so once the deck has heard. */
+    const isFull = (want) =>
+      page
+        .waitForFunction(
+          (full) => Boolean(document.fullscreenElement) === full && (document.querySelector('[data-testid="present-full-screen"]')?.getAttribute("aria-pressed") ?? String(full)) === String(full),
+          want,
+          { timeout: 5_000 },
+        )
+        .catch(() => {});
+    if (!at.fullEnabled) {
+      report.checks.fullScreenGoesOnAndOffByTheButtonAndF = { fullEnabled: false, offered: at.fullOffered, ok: !at.fullOffered };
+    } else {
+      // F typed in a field on a slide is a letter, not full screen.
+      await page.keyboard.press("End");
+      await counted(page, "4 / 4");
+      const noted = await page.locator('[data-worker-view="talk"] [data-note]').click({ timeout: 5_000 }).then(() => "clicked", (error) => String(error).slice(0, 400));
+      await page.keyboard.type("f");
+      await page.waitForTimeout(400);
+      const typed = { ...(await talk(page)), value: await page.locator('[data-worker-view="talk"] [data-note]').inputValue({ timeout: 5_000 }).catch(() => null) };
+      await page.evaluate(() => document.querySelector("dialog[data-graview-present]")?.focus());
+      await page.keyboard.press("Home");
+      await counted(page, "1 / 4");
+      await page.keyboard.press("f");
+      await isFull(true);
+      const byF = await talk(page);
+      await shot(page, "talk-full-screen");
+      await page.keyboard.press("Escape");
+      await isFull(false);
+      await page.waitForTimeout(700);
+      const escaped = await talk(page);
+      await page.locator('dialog[data-graview-present] [data-testid="present-full-screen"]').click({ timeout: 5_000 }).catch(() => {});
+      await isFull(true);
+      const byButton = await talk(page);
+      await page.locator('dialog[data-graview-present] [data-testid="present-leave"]').click({ timeout: 5_000 }).catch(() => {});
+      await isFull(false);
+      await page.waitForTimeout(100);
+      const left = await talk(page);
+      report.checks.fullScreenGoesOnAndOffByTheButtonAndF = {
+        fullEnabled: true,
+        offered: at.fullOffered,
+        byF: { fullScreen: byF.fullScreen, pressed: byF.fullPressed, open: byF.open },
+        escaped: { fullScreen: escaped.fullScreen, open: escaped.open, pressed: escaped.fullPressed },
+        byButton: { fullScreen: byButton.fullScreen, open: byButton.open },
+        left: { fullScreen: left.fullScreen, open: left.open, keyboard: left.keyboard },
+        typed: { noted, fullScreen: typed.fullScreen, value: typed.value, count: typed.count, open: typed.open, keyboard: typed.keyboard },
+        ok:
+          at.fullOffered &&
+          byF.fullScreen &&
+          byF.fullPressed === "true" &&
+          byF.open &&
+          !escaped.fullScreen &&
+          escaped.open &&
+          escaped.fullPressed === "false" &&
+          byButton.fullScreen &&
+          byButton.open &&
+          !left.fullScreen &&
+          !left.open &&
+          left.keyboard === "present-again" &&
+          !typed.fullScreen &&
+          typed.value === "f",
+      };
+    }
   }
 
   reach.done();

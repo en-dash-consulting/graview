@@ -1,6 +1,6 @@
 # graview-software-factory
 
-`graview-software-factory` is one of Graview's 69 authoring skills: instructions an AI coding assistant such as Claude Code or Codex reads before it changes a Graview app. What it teaches: Start an app that runs a software project's loop — requests, features, releases, briefs between agents, jobs and their runs — from the trim Software Factory starter, then take add-ons (leases for several workers, the dev-sync loop, public sync rules, test plans) one command at a time, as they are needed.
+`graview-software-factory` is one of Graview's 34 authoring skills: instructions an AI coding assistant such as Claude Code or Codex reads before it changes a Graview app. What it teaches: Start an app that runs a software project's loop — requests, features, releases, briefs between agents, jobs and their runs — from the trim Software Factory starter, then take add-ons (leases for several workers, the dev-sync loop, public sync rules, test plans) one command at a time, as they are needed.
 
 Installed into a project by `graview skills install .`, and read by whichever assistant is working beside you.
 
@@ -23,9 +23,9 @@ npm run dev
 
 Six kinds, each with the acts that move it and the rules that keep it true:
 
-- **request**: raised in someone's words (`raise-request`), then `accept`, `decline` or `fold-into` a feature; `mark-delivered` once that shipped.
+- **request**: raised in someone's words (`raise-request`), then `accept`, `decline` or `fold-into` a feature (one that has shipped goes back to building); `mark-delivered` once that shipped.
 - **feature**: considering → planned → building → shipped; `needs-first` says what must ship before it.
-- **release**: `draft-release`, then add each feature to its notes, `publish`. Published notes may not list a feature that has not shipped.
+- **release**: `draft-release`, then add each feature to its notes, `publish`. Published notes may not list a feature nobody has built yet.
 - **brief**: a message between workers (`send-brief`, from and to are words: an agent, a team, a person), `take-brief` once acted on.
 - **job** and **job-run**: recurring work with written steps; `log-run` on a job records one run and its outcome.
 

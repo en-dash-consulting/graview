@@ -6,7 +6,7 @@ import type { Mine } from "./mine.js";
 import { unseenOf } from "./unseen.js";
 /* The links' judging — a filter held to the kind's fields — fetched with the first navigate, so a frame's host carries none of it before. */
 const linksChunk = () => import("./links.js");
-import type { GuestAct, GuestAnswer, GuestEdge, GuestNode, GuestPlace, GuestProps, GuestRefusal, GuestTheme, HostMessage } from "../protocol.js";
+import type { GuestAct, GuestAnswer, GuestDeck, GuestEdge, GuestNode, GuestPlace, GuestProps, GuestRefusal, GuestTheme, HostMessage } from "../protocol.js";
 import { MOST_SLIDES } from "../protocol.js";
 
 /**
@@ -122,6 +122,17 @@ export interface GuestHostOptions<S extends AnySchema> {
   readonly onSlide?: (at: number, count: number) => void;
   /** Escape was pressed in a frame that presents (`leave`). Without it, `leave` is dropped unread. */
   readonly onLeave?: () => void;
+  /** F was pressed in a frame that presents (`full-screen`). Without it, `full-screen` is dropped unread. */
+  readonly onFullScreen?: () => void;
+  /**
+   * A view that presents asked for its deck (`deck`, Graview HQ
+   * feature:f-present-mode-view-control): open, at a slide from 0 (a whole
+   * number under `MOST_SLIDES`) or where it stood, or left. Without it,
+   * `deck` is dropped unread.
+   */
+  readonly onDeck?: (presenting: boolean, slide?: number) => void;
+  /** The deck the view is drawn in, put on every push as `props.deck`: undefined where it is in none. */
+  readonly deck?: () => GuestDeck | undefined;
   /**
    * THE GROWTH GUARD (Roadmap f-guest-growth-guard): the guest's height was
    * held, because each height it asked for tracked the one it was last
@@ -624,7 +635,9 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
     growth.pushed();
     unanswered.add(pushes);
     if (unanswered.size > 100) unanswered.delete(unanswered.values().next().value!);
-    const now = props();
+    const given = props();
+    const deck = options.deck?.();
+    const now = deck ? { ...given, deck: { presenting: deck.presenting, slide: deck.slide, slides: deck.slides } } : given;
     handed = new Set([...(now.node ? [now.node.id] : []), ...(now.nodes ?? []).map((node) => node.id)]);
     options.send({ type: "props", props: options.hand ? options.hand(now) : now, push: pushes });
   };
@@ -797,6 +810,18 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
       if (data.type === "leave" && options.onLeave) {
         if (resting) stats.dropped += 1;
         else options.onLeave();
+        return;
+      }
+      if (data.type === "full-screen" && options.onFullScreen) {
+        if (resting) stats.dropped += 1;
+        else options.onFullScreen();
+        return;
+      }
+      if (data.type === "deck" && options.onDeck) {
+        const { presenting, slide } = data as { presenting?: unknown; slide?: unknown };
+        const fits = slide === undefined || (Number.isInteger(slide) && (slide as number) >= 0 && (slide as number) < MOST_SLIDES);
+        if (resting || typeof presenting !== "boolean" || !fits) stats.dropped += 1;
+        else options.onDeck(presenting, slide as number | undefined);
         return;
       }
       if (data.type === "size" && typeof data.height === "number" && Number.isFinite(data.height)) {

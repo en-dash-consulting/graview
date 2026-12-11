@@ -1,6 +1,6 @@
 ---
 name: graview-lists
-description: Keep a Graview app's lists usable as it grows — what a list offers to filter by, the order and groups it opens in, cards read at a glance, several records acted on at once, and a list exported as CSV — and verify each with graview check and the page itself rather than assuming it.
+description: Keep a Graview app's lists usable as it grows — what a list offers to filter by, the order and groups it opens in, cards read at a glance, several records acted on at once, a list printed as a static page or exported as CSV, and a date that repeats rather than a record each time — and verify each with graview check and the page itself rather than assuming it.
 ---
 
 # Lists that stay usable as an app grows
@@ -14,8 +14,8 @@ a date repeats. Setting records aside, merging a duplicate and the app's
 own actor tidying are `graview-tidying`.
 
 A weekly practice kept as one record whose date repeats is
-`graview-repeats`; a place printed as a page with no script, or drawn on
-an e-ink screen, is `graview-static-pages`.
+`examples/repeats.md`; a place printed as a page with no script, or drawn on
+an e-ink screen, is `examples/static-pages.md`.
 
 ## Do this
 

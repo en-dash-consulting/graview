@@ -1,6 +1,6 @@
 ---
 name: graview-invariant
-description: Write a Graview invariant that judges the graph and NAMES the mutations that would repair it, then verify it with graview check and by making it actually fire.
+description: Write a Graview invariant that judges the graph and NAMES the mutations that would repair it, in the rule language a computed field, an act's condition and a view's when share, then verify it with graview check and by making it actually fire.
 ---
 
 # Write a rule that names its own repairs
@@ -114,7 +114,7 @@ badly when spoken (`display.labels`) rather than writing round it.
 
 What `require` may say — fields and hops, counts and sums, sets, words and
 dates, `fact('name')`, and what `graview check` refuses in it — is
-`graview-rule-language`.
+`examples/rule-language.md`.
 
 ## A rule that covers every record
 
@@ -137,7 +137,7 @@ does not get there; `coverageRule` is the TypeScript twin.
 
 A repair can be one declared act that makes the whole change — links it
 replaces, values it sets, the records at the other end — and previews and
-undoes as one: `graview-acts`.
+undoes as one: `graview-node-kind/examples/acts.md`.
 
 ## The horizon
 

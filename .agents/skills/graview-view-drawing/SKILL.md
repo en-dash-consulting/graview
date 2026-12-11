@@ -1,6 +1,6 @@
 ---
 name: graview-view-drawing
-description: Draw in a Graview worker view — the HTML, SVG and CSS the host keeps of it, the app's tokens and brand, a web face the brand lends or a data font of the view's own, how tall and how wide it draws on a page and beside the city — and find out what the host refused rather than assuming it drew.
+description: Draw in a Graview worker view — the HTML, SVG and CSS the host keeps of it, the app's tokens and brand, a lent web face, how tall and wide it draws, the images a view may show (the app's logo, the app's own images, the pictures on records), a record's video, the app's reel or a YouTube or Vimeo video the host plays and its full-screen viewer, files a person drops on it — and find out what the host refused rather than assuming it drew.
 ---
 
 # Drawing in a worker view
@@ -9,9 +9,10 @@ A worker view (`graview-worker-view`: its manifest, its global, its writes
 and its limits) draws by saying markup; the host draws what the open kit
 keeps of it into a shadow root it owns, and lists the rest. **What it may
 draw is broad; what it may load is only what the host chose.** Images are
-`graview-view-images`, a video `graview-view-video`, files a person drops
-`graview-view-drop`, the keyboard and a screen reader
-`graview-view-accessibility`.
+`examples/images.md` (12,000,000 bytes of pictures in sight:
+`examples/pictures-budget.md`), a video `examples/video.md`, files a person drops
+`examples/drop.md`, the keyboard and a screen reader
+`graview-worker-view/examples/accessibility.md`.
 
 ## What it may draw
 
@@ -30,10 +31,10 @@ then the view's own), each judged alone; a sheet given again is not added
 twice: say what changes per push in a class or `style`.
 
 Never drawn: `script`, `iframe`, `object`, `embed`, `link`, `meta`, `base`,
-`style`, `form`, `video` (place a `graview-video`: `graview-view-video`), `canvas`, SVG
+`style`, `form`, `video` (place a `graview-video`: `examples/video.md`), `canvas`, SVG
 `image`, `feImage`, `foreignObject` and SMIL; any `srcset` or `on*`
 attribute; `href` but a link out (`graview-view-links`); `src` on anything
-but `img`, and on `img` any address but those `graview-view-images`
+but `img`, and on `img` any address but those `examples/images.md`
 names. In CSS: `url()`
 except `url(#id)` on `fill`, `stroke`, `clip-path`, `marker` or `filter`;
 `@import`; `@font-face` but a `data:` one (below); `@property`;
@@ -48,7 +49,7 @@ A view never speaks as the app's chrome: `nav`, `header`, `footer`,
 `aside` and `search` are drawn as `div` and `output` as `span`, keeping
 what they hold and their selector, and `role` takes no landmark. A control
 of your own keeps its role, state and every `aria-*`
-(`graview-view-accessibility`).
+(`graview-worker-view/examples/accessibility.md`).
 
 ## The app's look
 

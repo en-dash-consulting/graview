@@ -1,6 +1,6 @@
 ---
 name: graview-ship
-description: Deploy a Graview app — persistence, op-log-native migrations, export and health — with one declaration and one adapter, self-hosted or behind a service.
+description: Deploy a Graview app — persistence, op-log-native migrations, export and health, the store served over HTTP to pages and agents, and edits that reach readers only once published — with one declaration and one adapter, self-hosted or behind a service.
 ---
 
 # Ship a Graview app
@@ -8,7 +8,7 @@ description: Deploy a Graview app — persistence, op-log-native migrations, exp
 `@graview/ship` holds what every deployment needs. One `defineApp`
 declaration plus one persistence adapter is a running deployment; nothing
 here requires a service. A graph projected from another system, or synced back
-to it, is `graview-sync`; serving it over HTTP is `graview-serve`.
+to it, is `graview-sync`; serving it over HTTP is `examples/serve.md`.
 
 ## Do this
 
@@ -118,8 +118,8 @@ to it, is `graview-sync`; serving it over HTTP is `graview-serve`.
    or a PDF is its one line, Open / Download, and no box.
 
 5. **Serve it, and let an agent in** — over HTTP, off Node, or as a
-   document app a host compiles once — is `graview-serve`. Edits that
-   reach readers only when published are `graview-publishing`.
+   document app a host compiles once — is `examples/serve.md`. Edits that
+   reach readers only when published are `examples/publishing.md`.
 
 ## Then find out whether it worked
 

@@ -63,72 +63,37 @@ const skills = readSkills();
 describe("the skills package", () => {
   it("ships the moves it claims to", () => {
     expect(skills.map((skill) => skill.name)).toEqual([
-      "graview-acts",
       "graview-agent-seat",
-      "graview-app-ai",
-      "graview-arrange-places",
       "graview-brand",
       "graview-chat",
-      "graview-computed-values",
       "graview-desk",
       "graview-embed",
-      "graview-field-sight",
-      "graview-frame-view",
-      "graview-google-calendar",
       "graview-host-page",
-      "graview-host-talk",
       "graview-invariant",
-      "graview-kit",
-      "graview-learn",
       "graview-lens",
       "graview-linked-records",
       "graview-lists",
       "graview-locale",
       "graview-logo",
-      "graview-make-it-yours",
       "graview-new-app",
       "graview-node-kind",
-      "graview-notion",
       "graview-pages",
       "graview-pages-design",
-      "graview-people",
       "graview-permissions",
-      "graview-picture-places",
       "graview-port-app",
-      "graview-product-ci",
-      "graview-proposals",
-      "graview-publishing",
-      "graview-repeats",
-      "graview-rule-language",
-      "graview-run-workflows",
       "graview-seed",
-      "graview-serve",
       "graview-ship",
       "graview-shipped-lens",
       "graview-sight",
       "graview-software-factory",
-      "graview-static-pages",
       "graview-studio",
-      "graview-switch-lens",
       "graview-sync",
       "graview-tidying",
       "graview-todoist",
-      "graview-typed-together",
-      "graview-view-accessibility",
-      "graview-view-cards",
       "graview-view-drawing",
-      "graview-view-drop",
       "graview-view-forms",
-      "graview-view-gestures",
-      "graview-view-host",
-      "graview-view-images",
-      "graview-view-limits",
       "graview-view-links",
-      "graview-view-press-check",
-      "graview-view-remember",
-      "graview-view-shared-script",
       "graview-view-specs",
-      "graview-view-video",
       "graview-visitor-forms",
       "graview-worker-view",
       "graview-workflows",
@@ -297,6 +262,44 @@ describe("the skills package", () => {
         expect(read, `${skill.name} names "?${match[1]}=" and nothing reads it`).toContain(match[1]!);
       }
     }
+  });
+
+  /*
+   * A TOPIC MOVED INTO EXAMPLES IS STILL FOUND.
+   *
+   * A skill near its cap keeps a topic in its own `examples/` (the camera,
+   * the frame view, a worker view's limits) and says where in one line, so
+   * the count of skills an assistant carries stays down. A line that points
+   * at a file nobody wrote is a topic lost, so every `examples/…` a skill or
+   * one of its examples names, its own or another skill's
+   * (`graview-worker-view/examples/limits.md`), is held to exist.
+   */
+  it("points only at example files that exist", () => {
+    const cited = /`(?:(?:\.\.\/)?(graview-[a-z-]+)\/)?(examples\/[\w./-]+)`/g;
+    const missing: string[] = [];
+    let seen = 0;
+    for (const skill of skills) {
+      const dir = join(SKILLS_DIR, skill.name);
+      const examples = join(dir, "examples");
+      const texts = [
+        { file: "SKILL.md", text: skill.body },
+        ...(existsSync(examples)
+          ? readdirSync(examples)
+              .filter((file) => file.endsWith(".md"))
+              .map((file) => ({ file: `examples/${file}`, text: readFileSync(join(examples, file), "utf8") }))
+          : []),
+      ];
+      for (const { file, text } of texts) {
+        for (const [, owner, path] of text.matchAll(cited)) {
+          seen += 1;
+          if (!existsSync(join(SKILLS_DIR, owner ?? skill.name, path!))) {
+            missing.push(`${skill.name}/${file} names ${owner ? `${owner}/` : ""}${path}`);
+          }
+        }
+      }
+    }
+    expect(seen).toBeGreaterThan(30);
+    expect(missing).toEqual([]);
   });
 
   it("points at the worked examples rather than restating them", () => {

@@ -4,6 +4,11 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.2.40`](https://graview.dev/docs/releases.html#v0-2-40)
+- [`0.2.39`](https://graview.dev/docs/releases.html#v0-2-39)
+- [`0.2.38`](https://graview.dev/docs/releases.html#v0-2-38)
+- [`0.2.37`](https://graview.dev/docs/releases.html#v0-2-37)
+- [`0.2.36`](https://graview.dev/docs/releases.html#v0-2-36)
 - [`0.2.35`](https://graview.dev/docs/releases.html#v0-2-35)
 - [`0.2.34`](https://graview.dev/docs/releases.html#v0-2-34)
 - [`0.2.33`](https://graview.dev/docs/releases.html#v0-2-33)
@@ -112,9 +117,83 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
+## 0.2.40
+
+Published December 11, 2026 · the current version
+
+A change that removes a room now takes the room's messages out with it, says so, and asks before it applies.
+
+- **A removed room's messages go with it**: a change to an app that removes a room now takes the messages said in that room out in the same step, says how many in the plan, and previews as breaking, so a host asks before applying it. Nobody could read them without the room, and moving them into another room would show them to people that room kept out. Undoing the change brings the room back with its messages and the pictures they carry.
+- Security and reliability fixes.
+
+**Before you upgrade:** Breaks for a host: a change that removes a room holding messages is now breaking and asks for acknowledgment before it applies. `planMigration` returns primitives that remove the framework's `message` records said in that room, and their links, where it left them; `MigrationPlan.counts` gains `talkRemoved`, which `losesData` counts, and the plan says those messages are "taken out" where it said "kept". `describeApp(app, { as })` may name fewer rooms, and a workflow's model step, another app's shape as a run reaches it (`farAppShapeOf`, which takes the seat as an optional third argument) and the hub's route may offer post-message with fewer rooms, or not at all; `@graview/core` adds `roomsOfferedIn`. A hosted page carries 0.3 KB more up front. The declaration, ops, stored formats and the wire are unchanged.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.2.40) · [The full changelog for 0.2.40](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0240)
+
+## 0.2.39
+
+Published December 11, 2026
+
+A member who sees records through a person they're linked to now sees them everywhere on the page, and the keyboard never lands under the bar.
+
+- **Records seen through a linked person show on the page**: a member whose role sees records through their own person record (an `own` or `via` sight), though their role may not see the people kind itself, now sees those records on the page, in history and the app as it stood, through `mine` and `follows` sights, and in a change they preview, where the page showed nothing. Nothing more is sent to them than before.
+- **The keyboard stays in sight**: a link or button reached with Tab is never left under the one face's Page/Nearby/Map control or its bar, at desk and phone widths, on derived pages and in a view's own drawing.
+- **Smaller things**: Escape out of editing a message leaves the keyboard on the message, not on its Reply button.
+- Security and reliability fixes.
+
+**Before you upgrade:** Breaks: nothing a host calls. A page opened with `openRemote` for a seat that cannot see its own person record now shows, live, in its past and through `mine` sights, the records its host served it by `own` and `via` sights, and previews a change to them; in its past, a record that became the seat's later reads as the seat's at every moment the page holds it. Nothing a host serves changes, and the page relies on `openRemote` being handed the seat's `principal`. While the one face is drawn it sets `scroll-padding-top` and `--graview-bar-room` on whatever scrolls the page, keeping a host's larger value and putting it back when the face goes. A refusal to post may name fewer rooms, an agent's post-message tool may offer fewer, and `@graview/core` adds `roomsOpenToPrincipal`. A hosted page carries 1.1 KB more up front. Ops, stored formats and the wire are unchanged.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.2.39) · [The full changelog for 0.2.39](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0239)
+
+## 0.2.38
+
+Published December 10, 2026
+
+Pictures in comments and chat, a deck people present together, and a change to an app that keeps what its people said.
+
+- **Pictures in comments and chat**: paste a screenshot, drop a photo or pick one into any comment, room message or request to the owners, and the thread shows it small and opens it full size. A picture is seen only by whoever may read its message. A host decides which stored pictures a seat may attach with `mayAttach`, and a visitor attaches one only where the owner allowed it.
+- **A change to an app keeps what its people said**: comments, room messages and conversations with the AI now survive every change to the app, along with the pictures they carry, where a change used to preview as breaking and delete them. A message about a record the change removes is kept, and the change says so.
+- **Presenting together**: a presented view knows which slide it is on and can set it, with a control that stays out of the way, full screen and better scrolling for tall slides. One person can lead and everyone else presenting follows their slide and build steps, and a Presenter view in a second window shows the next slide, the notes, a shared timer and the pace against the planned minutes.
+- **A view's pictures load as they come into sight**: a worker view's long roster now draws every picture, and the pictures budget counts only what is on screen. A view over that budget says which pictures it left out, in `graview view check` and to a frame view's host.
+- **History can be switched off**: `pages: { history: false }` offers History nowhere, for an app whose graph is only its seed.
+- **Smaller things**: the view check flags a count of records ("15 slides") that leads nowhere and gives the link that fixes it, and the skills reader names a skill directory that has no `SKILL.md` yet.
+
+**Before you upgrade:** Breaks for a host: `presenceFrom` drops a client's claim to lead a deck unless the host passes its new fifth argument (`mayLeadDeck(store, seat)` lets editors lead), and a presence channel that drops fields it does not know carries no lead until it passes `deck` through. A host that builds its own `DeckHears` adds `fullScreen`. A server's store takes no pictures on messages until it is handed `mayAttach`. A picture a view leaves out past its pictures budget is now said as `pictures-over-budget`, not `picture-left-out`, and a worker view is handed a token as each picture's `src`, not a `blob:` address. A stored document whose `pages.history` is not true or false is now refused. `planMigration` no longer removes the framework's message records, and `MigrationPlan.counts` gains `talkTaken`. Otherwise additive: pictures on messages, `Presence.deck`, `PresenceContext`, `deckLead`, `deckOf`, `mayLeadDeck` and `pages.history` are new, and the finding codes gain `pages-history-not-a-boolean`. A hosted page carries 3.0 KB more up front. Ops and the wire are unchanged.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.2.38) · [The full changelog for 0.2.38](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0238)
+
+## 0.2.37
+
+Published December 9, 2026
+
+Sights say more and warn sooner: a record can stay private to its writer until a form is submitted, and a change that adds sights says what it keeps before it applies.
+
+- **A sight that follows what a record holds**: a declared sight takes `where`, `unless`, `follows` and `mine`, so an exit interview's answers stay with the leaver until one Submit press on the interview. `graview check` and `add-sight` refuse a field, relation or value the sight's kinds don't have, with the edit that fixes it, and the studio keeps all four.
+- **A change to who sees what says what it keeps**: before it applies, a change names the kinds nobody will see, the kinds whose owner still sees every record, and the kept views that act from their own code and will need a press. `graview view check` flags such a view too.
+- **Smaller fixes**: `set-lens-roles` without a title says what to send instead of a schema error, and the owner already entered among the people is used rather than made a second time.
+- Security and reliability fixes.
+
+**Before you upgrade:** Breaks for a host: a runtime sight's `follows` and `mine` now read the relation of that name where the kind declares one, and a record that `follows` links to nothing is not shown. Otherwise additive: `EditOutcome.notices`, `ComposedAppChange.notices`, `ChangeNotice`, `actsFromCode` and `everyKindSeenWhole` are new, a change's `said` may carry a sentence per notice, and the finding codes gain `sight-follows-no-relation` and `sight-mine-misses-people`. A hosted page carries 5.8 KB more up front. Ops, stored formats (a document's sight only gains keys) and the wire are unchanged.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.2.37) · [The full changelog for 0.2.37](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0237)
+
+## 0.2.36
+
+Published December 9, 2026
+
+Linked records hold up further out: a walk on from another app's record is checked everywhere it can be written, and the Software Factory reopens a shipped feature when a new request folds in.
+
+- **Walks on from a linked record, checked everywhere**: a view spec and a job's `where` take `in('owner')` from a record of another app, as computed values and rules already did, and `graview check` no longer refuses one the evaluator reads. A walk that can't be read names the link of this app it went through.
+- **A page keeps what it read only while it holds**: `forget(ref)` drops every walk that started at that record or passed through it, and a kept view is drawn anew where a record of another app it showed is no longer the viewer's to open.
+- **The Software Factory reopens shipped work**: folding a request into a shipped feature puts the feature back to building in the same act, so nobody files a duplicate. A published release stays true when a feature it shipped is reopened.
+
+**Before you upgrade:** Breaks for a host: a walk from a set that mixes this app's records with linked ones (`in(out('next') - people, 'owner')`), let through unjudged before, now has its relation checked, and `UnreadLink.relation` names the link of this app a walk went through. A host that calls `forget(ref)` after a far change has more walks asked again. Otherwise additive: `KindNames.linked` and `JobKind.linked` are new and optional, and `conditionProblems` takes an optional `{ linked }`. A factory made from the starter before this keeps its own declaration. Ops, stored formats and the wire are unchanged.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.2.36) · [The full changelog for 0.2.36](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0236)
+
 ## 0.2.35
 
-Published December 9, 2026 · the current version
+Published December 9, 2026
 
 Worker views grow up: one shared script per app, selects that start on the record's own value, videos that play a list, linked records read across apps, and frame views that present.
 

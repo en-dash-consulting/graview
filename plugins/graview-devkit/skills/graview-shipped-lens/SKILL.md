@@ -1,6 +1,6 @@
 ---
 name: graview-shipped-lens
-description: Declare one of the lenses Graview ships — a calendar, a status board, a coverage, a timeline, a board, a plan, a map, a blocks place — as a titled place with its bindings and options, and read what graview check and add-lens refuse (an option the lens does not take, a lens that cannot draw, a title taken) rather than drawing a lens that quietly ignores a key.
+description: Declare one of the lenses Graview ships — a calendar, a status board, a coverage, a timeline, a board, a plan, a map, a blocks place — as a titled place with its bindings and options, let the owner switch a list between them, and read what graview check and add-lens refuse (an option the lens does not take, a lens that cannot draw, a title taken) rather than drawing a lens that quietly ignores a key.
 ---
 
 # Declare a shipped lens
@@ -142,7 +142,7 @@ each place, as a page and on the Map, and look.
 
 A lens need not be chosen in advance: "Other ways to show this", which lets
 the app's owner flip a list or a place between lenses and keep one, is
-`graview-switch-lens`.
+`examples/switch-lens.md`.
 
 ## What the check cannot see
 

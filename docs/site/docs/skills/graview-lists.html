@@ -36,13 +36,13 @@ img { max-width: 100%; }
 [hidden] { display: none !important; }
 </style>
 <title>graview-lists — Graview docs</title>
-<meta name="description" content="Keep a Graview app's lists usable as it grows — what a list offers to filter by, the order and groups it opens in, cards read at a glance, several records acted on at once, and a list exported as CSV — and verify each with graview check and the page itself rather than assuming it.">
+<meta name="description" content="Keep a Graview app's lists usable as it grows — what a list offers to filter by, the order and groups it opens in, cards read at a glance, several records acted on at once, a list printed as a static page or exported as CSV, and a date that repeats rather than a record each time — and verify each with graview check and the page itself rather than assuming it.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#F7F7F2" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0A0F1F" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Graview">
 <meta property="og:title" content="graview-lists — Graview docs">
-<meta property="og:description" content="Keep a Graview app's lists usable as it grows — what a list offers to filter by, the order and groups it opens in, cards read at a glance, several records acted on at once, and a list exported as CSV — and verify each with graview check and the page itself rather than assuming it.">
+<meta property="og:description" content="Keep a Graview app's lists usable as it grows — what a list offers to filter by, the order and groups it opens in, cards read at a glance, several records acted on at once, a list printed as a static page or exported as CSV, and a date that repeats rather than a record each time — and verify each with graview check and the page itself rather than assuming it.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://graview.dev/docs/skills/graview-lists.html">
 <meta property="og:image" content="https://graview.dev/og.png">
@@ -61,7 +61,7 @@ img { max-width: 100%; }
    "@type": "TechArticle",
    "@id": "https://graview.dev/docs/skills/graview-lists.html#article",
    "headline": "graview-lists — Graview docs",
-   "description": "Keep a Graview app's lists usable as it grows — what a list offers to filter by, the order and groups it opens in, cards read at a glance, several records acted on at once, and a list exported as CSV — and verify each with graview check and the page itself rather than assuming it.",
+   "description": "Keep a Graview app's lists usable as it grows — what a list offers to filter by, the order and groups it opens in, cards read at a glance, several records acted on at once, a list printed as a static page or exported as CSV, and a date that repeats rather than a record each time — and verify each with graview check and the page itself rather than assuming it.",
    "url": "https://graview.dev/docs/skills/graview-lists.html",
    "inLanguage": "en",
    "image": "https://graview.dev/og.png",
@@ -1125,14 +1125,14 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
   <main class="col" id="main" tabindex="-1">
     <section id="what" aria-labelledby="h-what" style="padding-top: 6px;">
       <h1 id="h-what">graview-lists</h1>
-      <p class="lede" style="margin-top: 18px;"><code>graview-lists</code> is one of Graview's 69 authoring skills: instructions an AI coding assistant such as Claude Code or Codex reads before it changes a Graview app. What it teaches: Keep a Graview app's lists usable as it grows — what a list offers to filter by, the order and groups it opens in, cards read at a glance, several records acted on at once, and a list exported as CSV — and verify each with graview check and the page itself rather than assuming it.</p>
+      <p class="lede" style="margin-top: 18px;"><code>graview-lists</code> is one of Graview's 34 authoring skills: instructions an AI coding assistant such as Claude Code or Codex reads before it changes a Graview app. What it teaches: Keep a Graview app's lists usable as it grows — what a list offers to filter by, the order and groups it opens in, cards read at a glance, several records acted on at once, a list printed as a static page or exported as CSV, and a date that repeats rather than a record each time — and verify each with graview check and the page itself rather than assuming it.</p>
       <p class="sm dim">Installed into a project by <code>graview skills install .</code>, and read by whichever assistant is working beside you.</p>
     </section>
     <section id="skill" aria-labelledby="h-skill">
       <div class="head"><span class="tick" aria-hidden="true"></span><h2 id="h-skill">The skill</h2></div>
 <h2>Lists that stay usable as an app grows</h2>
 <p>A list that worked at twelve records stops working at three hundred: Filter lists every record at the far end of every relation, each card prints a thirty-line summary, and a weekly practice is fifty records. None of this needs a custom page: the declaration says what the list offers and the order it opens in, the templates how much of a long text a card shows, and a date repeats. Setting records aside, merging a duplicate and the app's own actor tidying are <code>graview-tidying</code>.</p>
-<p>A weekly practice kept as one record whose date repeats is <code>graview-repeats</code>; a place printed as a page with no script, or drawn on an e-ink screen, is <code>graview-static-pages</code>.</p>
+<p>A weekly practice kept as one record whose date repeats is <code>examples/repeats.md</code>; a place printed as a page with no script, or drawn on an e-ink screen, is <code>examples/static-pages.md</code>.</p>
 <h3>Do this</h3>
 <ol>
 <li><strong>Say what a kind's list filters by.</strong> In a document:</li>
@@ -1162,6 +1162,46 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
 <p>A right-click on a row, a value or the page's ground opens the scene's menu on the pages (Shift or Option held, a text field or selected text keep the browser's). A design's own row takes part as a link to its record or with <code>data-graview-record</code>, its own value with <code>data-graview-field</code> and <code>data-graview-editable</code>, which adds "Change …" to the menu.</p>
 <h3>What the check cannot see</h3>
 <p>Whether the filters you named are the ones a person reaches for — that is a question for someone who uses the list. Whether a card's first sentence is a useful one: <code>excerpt</code> cuts where the text does.</p>
+<h3>A date that repeats</h3>
+<p>A weekly practice entered as fifty records is fifty records to change when the time moves. A date that repeats keeps one record and the rule beside its date, and every surface reads the occurrence it needs. Making dated records from a pattern on a clock is a workflow's <code>generate</code> step (<code>graview-workflows</code>); a Google calendar's repeating event is <code>graview-sync/examples/google-calendar.md</code>.</p>
+<h4>Do this</h4>
+<ol>
+<li><strong>Let a weekly practice be one record, not fifty.</strong> A date that repeats is <code>{ "type": "date", "repeats": true }</code> (or <code>"datetime"</code>) in a document, <code>startsAtRepeat: repeatField()</code> beside <code>startsAt</code> in TypeScript. The record keeps its first occurrence in the date and the rule beside it: <code>"startsAtRepeat": { "every": "week", "on": ["tue"], "until": "2026-12-15" }</code> (<code>every</code> day, week, month or year; <code>interval</code>; <code>on</code> weekdays or days of the month, <code>-1</code> the last; <code>until</code>; <code>count</code>; <code>except</code>). Nothing is stored per occurrence: a rule, a sort, <code>today()</code> and "due in the next 7 days" read the next one, a calendar draws each, marked, and a row says "Every Tuesday, next Oct 27". <code>skip-&lt;kind&gt;</code>, <code>detach-&lt;kind&gt;</code> ("Change just this one") and <code>split-&lt;kind&gt;</code> ("Change from here") take <code>{ id, on }</code>; the record's page changes the rule with a picker beside the date.</li>
+</ol>
+<ol>
+<li><strong>Say it in words where people read it.</strong> A row and a describe line say "Every Tuesday, next Oct 27"; a calendar draws each occurrence, marked. Leave the rule to the field's picker on the record's page rather than a field of your own.</li>
+</ol>
+<h4>Then find out whether it worked</h4>
+<div class="code" data-scroller><pre><code class="language-sh">npx graview check --document app.json</code></pre></div>
+<p>It refuses a repeating field where the kind already has the name its rule is kept under (<code>repeat-clash</code>: <code>startsAt</code> keeps its rule in <code>startsAtRepeat</code>). Report what it said.</p>
+<p>Then make one record that repeats weekly, and read it three ways: the calendar draws each week, marked; a rule on "due in the next 7 days" holds for it every week; and <code>skip-&lt;kind&gt;</code> on one date leaves the rest. Change one occurrence with <code>detach-&lt;kind&gt;</code> and read that the others kept their time.</p>
+<h4>What the check cannot see</h4>
+<ul>
+<li>Whether a rule should count each occurrence or the record once: a rule reads the next occurrence, so a total of practices this month is one record, not four.</li>
+<li>Time zones: a repeat is kept as a wall time in the app's <code>timeZone</code>, and an app with none is on UTC. Say the zone.</li>
+<li>Whether a person meant "every 4 weeks" or "monthly": the picker offers both, and only they know which.</li>
+</ul>
+<p>*From <code>examples/repeats.md</code>.*</p>
+<h3>A place drawn without the live app</h3>
+<p>The routed face is a live app: script, a store, a seat. Some places are read where none of that runs — a link in an email, a page a Worker serves on each change, a tablet on the kitchen wall. The same declaration draws them, in the same words, under the same sight. Lists themselves are <code>graview-lists</code>.</p>
+<h4>Do this</h4>
+<ol>
+<li><strong>Print a place when a fixed link wants one.</strong> `renderPlace(store, app, "/requests", { viewer, locale })<code> from </code>@graview/pages/static` answers <code>{ html, css, title, found }</code>: one self-contained page, no script, in the app's look, under the viewer's sight, the same words the routed face says. It imports no React, so a Worker renders it on each change. A <code>design</code> puts it in the product's own markup — `records[kind](record, site)<code> writes a record's page, </code>document(page)` what goes around it — which is how graview.dev renders its pages (<code>apps/site/design.mjs</code>).</li>
+</ol>
+<ol>
+<li><strong>Draw it on a screen on a wall.</strong> `renderScreen(store, app, place, { profile: "eink", viewport: { width: 758, height: 1024 }, viewer })` from <code>@graview/pages/device</code> draws it at a fixed layout, its colors sixteen grays (the host quantizes the picture to its panel), a long list on pages, with <code>taps</code> — each region's rectangle and what it does (<code>go</code>, <code>open</code>, <code>act</code>, <code>page</code>, <code>refresh</code>) — and a <code>renderId</code>; <code>resolveTap</code> answers a tap with a place to render (never a URL), or an act (<code>{ act, args }</code>) the host applies as its seat, only while the screen still shows it; <code>notice</code> says how it went on the next one. Say the strip along its foot with `devices: { screens: [{ place: "tasks", label: "Tasks" }] }`, at most 4, each word 12 characters at most; <code>graview check</code> says a place it lacks (<code>device-screen-place</code>).</li>
+</ol>
+<h4>Then find out whether it worked</h4>
+<div class="code" data-scroller><pre><code class="language-sh">graview check src/domain/app.ts</code></pre></div>
+<p>It refuses a device screen naming a place the app lacks (<code>device-screen-place</code>), one named twice (<code>device-screen-twice</code>), more than four (<code>device-screens-too-many</code>) and a label longer than a strip holds (<code>device-screen-label</code>), and warns of a screen whose word several places answer to (<code>device-screen-ambiguous</code>). Report what it said.</p>
+<p>Then render the place as the viewer it is for, and read the <code>html</code>: the records a seat may not see are not in it, and <code>found</code> is false for a place that is not there. For a screen, render it, answer a tap with <code>resolveTap</code>, change the store, and read that a tap with the older <code>renderId</code> runs no act.</p>
+<h4>What the check cannot see</h4>
+<ul>
+<li><code>renderPlace</code> writes no history and no acts by design; a host that wants them on paper writes them itself.</li>
+<li>Whether a screen is legible on its panel: the picture is sixteen grays, and the host's quantizing decides what the eye gets. Photograph one.</li>
+<li>Whether a static page is fresh: it is the store as it stood when it was rendered. Render on each change, or say when it was.</li>
+</ul>
+<p>*From <code>examples/static-pages.md</code>.*</p>
     </section>
 
   </main>

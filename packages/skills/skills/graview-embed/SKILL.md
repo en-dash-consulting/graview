@@ -1,6 +1,6 @@
 ---
 name: graview-embed
-description: Put a Graview app on somebody else's page — a picture in an article, a chapter in the docs, a live demo in a landing page — with its own theme scoped to one element, and nothing on the host touched.
+description: Put a Graview app on somebody else's page — a picture in an article, a chapter in the docs, a live demo in a landing page — with its own theme scoped to one element, and nothing on the host touched; and the other way round, somebody's HTML page drawn inside the app in a sandboxed frame.
 ---
 
 # The embed: an app on somebody else's page
@@ -115,7 +115,7 @@ studio, AI or agent tools (2.25 MB minified where the whole embed is
 
 The other way round — somebody's HTML page drawn inside the app as a view,
 in a sandboxed frame (`guestView`, `registerFrameView`) — is
-`graview-frame-view`.
+`examples/frame-view.md`.
 
 A worker view (`registerWorkerView`) runs in a worker the host starts from
 a `blob:` URL, so a host page with a Content-Security-Policy says

@@ -1,6 +1,6 @@
 ---
 name: graview-agent-seat
-description: Wire an agent seat into a Graview app that shares the interface's own actions rather than shadowing them, and verify the diffs are identical rather than assuming they are.
+description: Wire an agent seat into a Graview app that shares the interface's own actions rather than shadowing them, let people ask the app's AI where they are, and verify the diffs are identical rather than assuming they are.
 ---
 
 # Wire an agent seat
@@ -148,7 +148,7 @@ to declared mutations — so adding AI is choosing a provider, never a second
 path to the store. External agents arrive over the derived tool surface
 with a scoped principal; this skill is the seat beside the product. The
 quick ask, the app's conversation and a change to the app proposed in
-words, with the host lending the model once, are `graview-app-ai`; a model
+words, with the host lending the model once, are `examples/app-ai.md`; a model
 INSIDE the product, taking photographs or words and proposing a plan, is
 `graview-desk`.
 

@@ -171,3 +171,41 @@ export function withRecord(records, record) {
   if (records.some((one) => one.version === record.version)) return { records, added: false };
   return { records: [record, ...records], added: true };
 }
+
+/**
+ * PUBLISHED IS WHAT NPM SERVES. `npm publish` can exit 0 long before the
+ * registry serves the version (0.2.40's @graview/tools: taken at 04:36, no
+ * trace of it until npm stamped it 05:31), so a package counts as published
+ * only once `served(name)` says so. Every package is published, then all are
+ * waited for together; one npm said yes to and does not serve yet is
+ * published once more, in case the first never landed, and a refusal saying
+ * npm already took the version means wait for it. What npm said each time is
+ * kept, for the log.
+ *
+ *   publish(name) → { ok, said }     served(name) → boolean
+ *   tries   how many rounds served() is asked after each wave of publishes
+ *   wait    milliseconds between rounds; sleep(ms) waits them
+ */
+export async function publishUntilServed({ names, publish, served, tries = 30, wait = 20_000, sleep = (ms) => new Promise((done) => setTimeout(done, ms)), attempts: most = 2 }) {
+  const result = new Map(names.map((name) => [name, { served: false, attempts: 0, said: [] }]));
+  let waiting = [...names];
+  for (let attempt = 1; attempt <= most && waiting.length > 0; attempt += 1) {
+    const asked = [];
+    for (const name of waiting) {
+      const one = result.get(name);
+      const answer = publish(name);
+      one.attempts = attempt;
+      one.said.push(answer.said);
+      const taken = !answer.ok && /previously published|cannot publish over/i.test(answer.said ?? "");
+      if (answer.ok || taken) asked.push(name);
+      else one.served = served(name);
+    }
+    let pending = asked;
+    for (let round = 0; round < tries && pending.length > 0; round += 1) {
+      if (round > 0) await sleep(wait);
+      pending = pending.filter((name) => !(result.get(name).served = served(name)));
+    }
+    waiting = pending;
+  }
+  return result;
+}

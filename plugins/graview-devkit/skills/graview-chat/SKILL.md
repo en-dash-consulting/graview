@@ -1,6 +1,6 @@
 ---
 name: graview-chat
-description: Let the people in a Graview app talk to each other inside it — a room for the whole app, a thread on each record of a kind, replies, mentions that tell the person named, unread counts on the bell, and the conversations kept with the app's AI — declared as rooms and checked by graview check, then opened as two people.
+description: Let the people in a Graview app talk to each other inside it — a room for the whole app, a thread on each record of a kind, replies, mentions that tell the person named, unread counts on the bell, and the conversations kept with the app's AI — declared as rooms and checked by graview check, then opened as two people; and let a host offer “Chat with …” its own staff, take visitors' requests, or turn chat off.
 ---
 
 # Let people talk inside the app
@@ -72,6 +72,7 @@ removes it. `mentions: false` reads `@Name` as plain words. Every key is in
   and a static export; an export of the app's data carries them. For a
   template or a remix, pass the snapshot through `withoutTalk` from
   `@graview/core/rooms`.
+- **Pictures:** `examples/pictures.md`.
 
 **What people say to the app's AI is kept the same way**, in every app,
 declared rooms or not: a quick ask, the seat's turns and a "Better UI"
@@ -92,7 +93,7 @@ read and a thread on a kind a visitor cannot see.
 Talk a host turns on for an app that declares no room, requests and
 reports to the owners, a link's visitors, "Chat with …" its own staff and
 turning chat off are the host's, not the declaration's:
-`graview-host-talk`.
+`examples/host-talk.md`.
 
 ## Then find out whether it worked
 

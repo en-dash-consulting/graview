@@ -1,6 +1,6 @@
 ---
 name: graview-host-page
-description: Host a Graview app as the page itself — a service that serves it, a chat's widget, the address bar handed over, the sign-in, the host's own menu, news and files inside it, a changed app that keeps the reader's place, and the views the host keeps among the places — and verify each by reloading, pressing Back and signing in rather than assuming the frame holds.
+description: Host a Graview app as the page itself — a service that serves it, a chat's widget, the address bar handed over, the sign-in, the host's own menu, news and files inside it, a changed app that keeps the reader's place — and picture its places honestly: wait for data-graview-drawn or onDrawn rather than a timer, open a page on a view proposed and not kept (draftView), and photograph places with graview preview and graview shots.
 ---
 
 # The host's page: when the page is the app
@@ -87,7 +87,7 @@ decides the frame; the app still decides what is in it.**
 
 Waiting for `data-graview-drawn` or `onDrawn` rather than a timer, a view
 proposed and not kept (`draftView`), and pictures of places with
-`graview preview` and `graview shots` are `graview-picture-places`.
+`graview preview` and `graview shots` are `examples/picture-places.md`.
 
 ## A view the host keeps, in the places
 

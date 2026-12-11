@@ -11,7 +11,13 @@
  *   (BLOCKED while required checks run, UNKNOWN while it computes) waits.
  * - CLEAN with a check still running waits too: a check outside the required
  *   set still has to finish green before anything lands.
+ * - A release branch (`batch/*`, `changeset-release/*`) BEHIND main stops
+ *   rather than updates: the publish needs a green Nightly on the tree main
+ *   gets, and updating it makes a tree no Nightly ran on (0.2.36's batch
+ *   merged that way and its Release run stopped at the gate). Merge main into
+ *   it by hand, push, dispatch Nightly on the new head, then run this again.
  */
+const RELEASE_BRANCH = /^(batch|changeset-release)\//;
 const BAD = new Set(["FAILURE", "CANCELLED", "TIMED_OUT", "ACTION_REQUIRED", "STARTUP_FAILURE", "ERROR"]);
 const DONE = new Set(["SUCCESS", "SKIPPED", "NEUTRAL"]);
 
@@ -19,7 +25,7 @@ const DONE = new Set(["SUCCESS", "SKIPPED", "NEUTRAL"]);
 export const outcomeOf = (check) => (check.conclusion || check.state || "PENDING").toUpperCase();
 
 /**
- * @param {{ state: string, mergeStateStatus?: string, statusCheckRollup?: Array<{ name?: string, context?: string, conclusion?: string, state?: string }> }} pr
+ * @param {{ state: string, headRefName?: string, mergeStateStatus?: string, statusCheckRollup?: Array<{ name?: string, context?: string, conclusion?: string, state?: string }> }} pr
  * @returns {{ do: "merge" | "wait" | "update" | "stop", why: string, failed?: string[] }}
  */
 export function decide(pr) {
@@ -29,6 +35,7 @@ export function decide(pr) {
   const failed = checks.filter((check) => BAD.has(outcomeOf(check))).map((check) => check.name ?? check.context ?? "a check");
   if (failed.length) return { do: "stop", why: `red: ${failed.join(", ")}`, failed };
   const status = (pr.mergeStateStatus ?? "UNKNOWN").toUpperCase();
+  if (status === "BEHIND" && RELEASE_BRANCH.test(pr.headRefName ?? "")) return { do: "stop", why: `main moved since ${pr.headRefName}'s Nightly; merge origin/main into it, push, dispatch Nightly on the new head, then run this again` };
   if (status === "BEHIND") return { do: "update", why: "behind main; updating the branch" };
   if (status === "DIRTY") return { do: "stop", why: "conflicts with main; resolve them by hand" };
   const running = checks.filter((check) => !DONE.has(outcomeOf(check))).length;

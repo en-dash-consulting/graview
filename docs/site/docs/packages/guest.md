@@ -86,7 +86,7 @@ The faces the brand lends its views (`brand.views.fonts`) are lent to a frame as
 </script>
 ```
 
-How to write one, with a worked example, is the `graview-frame-view` skill. `guest-sandbox --transport=client` serves a guest of a few lines under that policy and finds it renders, acts, navigates, resizes and follows the app's toggle in Chromium, WebKit and Firefox.
+How to write one, with a worked example, is the `graview-embed` skill (`examples/frame-view.md`). `guest-sandbox --transport=client` serves a guest of a few lines under that policy and finds it renders, acts, navigates, resizes and follows the app's toggle in Chromium, WebKit and Firefox.
 
 ### In a worker
 
@@ -415,7 +415,8 @@ Every problem a view's host reports is a sentence for a person and, beside it, w
 | `face-several-files` | One name is lent from several files; this says which draws. |
 | `own-face-refused` | A face the view's own stylesheet declares was refused by the open kit. |
 | `own-face-not-loaded` | A face the view's own stylesheet declares could not be read as a font. |
-| `picture-left-out` | A picture on a record the view is handed was left out. |
+| `picture-left-out` | A picture on a record the view is handed was left out: too heavy, past the most, or not loaded. |
+| `pictures-over-budget` | The pictures the view chose come to more than it is handed in one draw (12,000,000 bytes by default): in a worker view, those in sight past it wait for room; in a frame, those past it are left out. A headless run says it once, naming them (`problems`, and `audit.pictures`). |
 | `picture-thumb-unsound` | The thumb the host asked pictures be made at is no sound one. |
 | `image-refused` | An image the view drew by address was refused. |
 | `link-refused` | A link out the view drew goes nowhere it was handed or the host lists. |
@@ -450,7 +451,9 @@ else say(result.reason, result.detail);            // "act": It asks for the act
 
 The reasons are the page's (`source`, `manifest`, `error`, `nodes`, `flood`, `slow`; never the page's `start`, as nothing is started in a worker) and three of a headless run's own: `refused`, the isolate could not be hardened or something called the script's entry before the host did; `act`, an act asked for from the view's code or bound to a press (`data-act`) that its manifest does not name; and `isolate`, the host's isolate could not run it. Nothing is applied: an act the view asks for is written down in the transcript and answered with a refusal.
 
-Hand a run what the live page is handed, so it judges images as the page does: `images` (the `https:` origins listed), `asset` (where the app's own images live: the path `add_image` answers is drawn, and so is that path under the app's base or by `origin`'s address for it) and `origin` (the page's origin). Nothing is loaded in a run. A view whose manifest asks for `pictures` is handed each picture with a stand-in `src`, a blank image, so its `<img>` is drawn and judged as it will be once the page has the bytes. The page draws a picture it handed at any size, as handed; one it would leave out before fetching it — heavier than the host fetches, or past the view's budget for its pictures, as `limits` says them — comes with no `src` and the page's sentence in `left`, said among the problems at `pictures` (FR-192).
+Hand a run what the live page is handed, so it judges images as the page does: `images` (the `https:` origins listed), `asset` (where the app's own images live: the path `add_image` answers is drawn, and so is that path under the app's base or by `origin`'s address for it) and `origin` (the page's origin). Nothing is loaded in a run. A view whose manifest asks for `pictures` is handed each picture with a stand-in `src`, a blank image, so its `<img>` is drawn and judged as it will be once the page has the bytes. The page draws a picture it handed at any size, as handed; one it would leave out before fetching it — heavier than the host fetches, or past the most the view said — comes with no `src` and the page's sentence in `left`, said among the problems at `pictures` (FR-192).
+
+A worker view's pictures load as they come into sight (Graview HQ f-view-pictures-lazy). Each picture it chose is handed a `src` (and `thumb`) at once: a token of the page's own, `blob:<origin>/graview-picture-<n>`, that loads nothing and names no path. The page draws a token as a blank of the picture's size until the picture is fetched; it fetches it once an element the view drew it on is within a screen of sight (an intersection observer on what scrolls the view), draws it on that element in place, and lets it go — its address revoked, its bytes off the budget — once none is. The budget counts the pictures in sight: one in sight past it waits for room, said by `pictures-over-budget`. `data-worker-view-drawn` waits for the pictures in sight. A token stands only for a picture its view was handed; any other draws a blank. A headless run has no scroll: it reckons the budget for the pictures a desk screen (1,280 by 800) and the one below it hold, each drawn as wide as the view draws one, so a long list is not over its budget and a first screen that is, is. A frame view is handed every picture at once, as a `data:` image, and says each past its budget to `onProblem`.
 
 A document's preview is a picture too (HQ f-file-values-carry-a-preview). Where the host made one and keeps it on the file's value (`preview: { src, thumb?, width?, height? }`, paths on the host), a view that asks for `pictures` is handed the document with `src` (and `thumb`) made from the preview's bytes, and its shape, as a picture field's is. Asking for pictures takes nothing from a document: a file that is not an image or a video comes as the record keeps it, `href` included, so a view can still hand it to an act; the preview's own path stays the host's.
 

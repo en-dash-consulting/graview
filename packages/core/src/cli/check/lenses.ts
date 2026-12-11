@@ -421,6 +421,17 @@ export function checkPagesArrangement<S extends AnySchema>(ctx: CheckContext<S>)
   for (const finding of placeRolesFindings(ctx.app, ctx.views)) ctx.add({ severity: finding.severity, code: finding.code, where: finding.path, message: finding.message, fix: finding.fix });
   // A host's view the policy refuses an act it calls or a kind it reads, for every seat it is drawn for (Graview HQ feature:f-places-and-views-by-role).
   for (const one of viewPolicyRefusals(ctx.app as never, ctx.views ?? [])) ctx.add({ severity: "warning", code: one.code, where: `views.${one.view}.${one.at}`, message: one.message, fix: one.fix });
+  // History is switched with true or false: a TypeScript app's switch is judged here, as a document's is by its schema.
+  const history: unknown = (ctx.app.pages as { history?: unknown } | undefined)?.history;
+  if (history !== undefined && typeof history !== "boolean") {
+    ctx.add({
+      severity: "warning",
+      code: "pages-history-not-a-boolean",
+      where: "pages.history",
+      message: `pages says history is ${JSON.stringify(history)}, which is not true or false, so the app offers History.`,
+      fix: `Write "history": false to offer it nowhere, or drop it.`,
+    });
+  }
   const kinds = ctx.app.schema.kinds as readonly string[];
   for (const [kind, list] of Object.entries(ctx.app.pages?.lists ?? {})) {
     if (!kinds.includes(kind)) {

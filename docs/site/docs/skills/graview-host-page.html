@@ -36,13 +36,13 @@ img { max-width: 100%; }
 [hidden] { display: none !important; }
 </style>
 <title>graview-host-page — Graview docs</title>
-<meta name="description" content="Host a Graview app as the page itself — a service that serves it, a chat's widget, the address bar handed over, the sign-in, the host's own menu, news and files inside it, a changed app that keeps the reader's place, and the views the host keeps among the places — and verify each by reloading, pressing Back and signing in rather than assuming the frame holds.">
+<meta name="description" content="Host a Graview app as the page itself — a service that serves it, a chat's widget, the address bar handed over, the sign-in, the host's own menu, news and files inside it, a changed app that keeps the reader's place — and picture its places honestly: wait for data-graview-drawn or onDrawn rather than a timer, open a page on a view proposed and not kept (draftView), and photograph places with graview preview and graview shots.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#F7F7F2" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0A0F1F" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Graview">
 <meta property="og:title" content="graview-host-page — Graview docs">
-<meta property="og:description" content="Host a Graview app as the page itself — a service that serves it, a chat's widget, the address bar handed over, the sign-in, the host's own menu, news and files inside it, a changed app that keeps the reader's place, and the views the host keeps among the places — and verify each by reloading, pressing Back and signing in rather than assuming the frame holds.">
+<meta property="og:description" content="Host a Graview app as the page itself — a service that serves it, a chat's widget, the address bar handed over, the sign-in, the host's own menu, news and files inside it, a changed app that keeps the reader's place — and picture its places honestly: wait for data-graview-drawn or onDrawn rather than a timer, open a page on a view proposed and not kept (draftView), and photograph places with graview preview and graview shots.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://graview.dev/docs/skills/graview-host-page.html">
 <meta property="og:image" content="https://graview.dev/og.png">
@@ -61,7 +61,7 @@ img { max-width: 100%; }
    "@type": "TechArticle",
    "@id": "https://graview.dev/docs/skills/graview-host-page.html#article",
    "headline": "graview-host-page — Graview docs",
-   "description": "Host a Graview app as the page itself — a service that serves it, a chat's widget, the address bar handed over, the sign-in, the host's own menu, news and files inside it, a changed app that keeps the reader's place, and the views the host keeps among the places — and verify each by reloading, pressing Back and signing in rather than assuming the frame holds.",
+   "description": "Host a Graview app as the page itself — a service that serves it, a chat's widget, the address bar handed over, the sign-in, the host's own menu, news and files inside it, a changed app that keeps the reader's place — and picture its places honestly: wait for data-graview-drawn or onDrawn rather than a timer, open a page on a view proposed and not kept (draftView), and photograph places with graview preview and graview shots.",
    "url": "https://graview.dev/docs/skills/graview-host-page.html",
    "inLanguage": "en",
    "image": "https://graview.dev/og.png",
@@ -1125,7 +1125,7 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
   <main class="col" id="main" tabindex="-1">
     <section id="what" aria-labelledby="h-what" style="padding-top: 6px;">
       <h1 id="h-what">graview-host-page</h1>
-      <p class="lede" style="margin-top: 18px;"><code>graview-host-page</code> is one of Graview's 69 authoring skills: instructions an AI coding assistant such as Claude Code or Codex reads before it changes a Graview app. What it teaches: Host a Graview app as the page itself — a service that serves it, a chat's widget, the address bar handed over, the sign-in, the host's own menu, news and files inside it, a changed app that keeps the reader's place, and the views the host keeps among the places — and verify each by reloading, pressing Back and signing in rather than assuming the frame holds.</p>
+      <p class="lede" style="margin-top: 18px;"><code>graview-host-page</code> is one of Graview's 34 authoring skills: instructions an AI coding assistant such as Claude Code or Codex reads before it changes a Graview app. What it teaches: Host a Graview app as the page itself — a service that serves it, a chat's widget, the address bar handed over, the sign-in, the host's own menu, news and files inside it, a changed app that keeps the reader's place — and picture its places honestly: wait for data-graview-drawn or onDrawn rather than a timer, open a page on a view proposed and not kept (draftView), and photograph places with graview preview and graview shots.</p>
       <p class="sm dim">Installed into a project by <code>graview skills install .</code>, and read by whichever assistant is working beside you.</p>
     </section>
     <section id="skill" aria-labelledby="h-skill">
@@ -1143,7 +1143,7 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
 <li><strong>Serve the files you keep.</strong> <code>files: { upload, maxBytes, kinds }</code> on <code>mount</code>; serve each as its bytes' type, <code>nosniff</code>. A page with a CSP allows the files route in <code>object-src</code>, or a record's PDF is its one line — name, type, size, Open / Download — and no box. Under a base: <code>assetsAt</code>.</li>
 </ol>
 <h3>Knowing when a place has drawn, and picturing it</h3>
-<p>Waiting for <code>data-graview-drawn</code> or <code>onDrawn</code> rather than a timer, a view proposed and not kept (<code>draftView</code>), and pictures of places with <code>graview preview</code> and <code>graview shots</code> are <code>graview-picture-places</code>.</p>
+<p>Waiting for <code>data-graview-drawn</code> or <code>onDrawn</code> rather than a timer, a view proposed and not kept (<code>draftView</code>), and pictures of places with <code>graview preview</code> and <code>graview shots</code> are <code>examples/picture-places.md</code>.</p>
 <h3>A view the host keeps, in the places</h3>
 <p>The declaration names a kept view as <code>view:&lt;its manifest name&gt;</code> in <code>pages.order</code>, <code>pages.first</code> and <code>pages.primary</code>; the page lists it among the lists where it is ordered once <code>registerWorkerView</code> has registered it under that name. The host knows its views and the declaration does not, so it hands their manifests (<code>HostView</code>: <code>name</code>, <code>title</code>, <code>attach</code>) as <code>views</code> to <code>editDocument</code> (a title resolves: <code>"To do"</code> is written <code>view:to-do</code>), <code>compileDocument</code> (a name it does not keep is a warning; unsaid, a note), <code>placesOf(app, { views })</code> (each listed with <code>view</code>), <code>describePlace(…, { views })</code> (a titled view's <code>/places/&lt;slug&gt;</code> described as a view's place) and <code>runWorkerViewHeadless({ …, views })</code>, whose check then knows a link to a titled view's place; unsaid, it says such a link as a doubt, not as going nowhere. The place menu's Hide on a kind's list reaches <code>keptViews.lens</code> as <code>{ op: "set-lens-hidden", title: "&lt;kind&gt;", hidden }</code>: written into <code>pages.hide</code>, as any declared lens's is.</p>
 <h3>Then find out whether it worked</h3>
@@ -1156,6 +1156,31 @@ pnpm typecheck                                          # the host's options, no
 <li>Whether the host's furniture is the right furniture. A menu of the host's links, a bar of its presses and its own news are drawn as given; whether a person finds them where they look is for a person to see.</li>
 <li>The host's own sign-in. <code>people</code> names who may sit; whether the person signed in is the person named is the host's to prove.</li>
 </ul>
+<h3>Picture a place once it has drawn</h3>
+<p>A host that serves an app (<code>graview-host-page</code>), a chat that proposes a view, a test or a docs build all need one thing: to know when a place can be read or photographed, and to photograph it. A timer is a guess that is wrong on a slow machine and wasteful on a fast one; the embed says when it is done.</p>
+<h4>Knowing when a place has drawn</h4>
+<p>Once the place the reader is on has drawn and settled — every part drawn on it arrived or said it did not, the fonts and images loaded, each worker view drawn or stopped (what stands in its place drawn), and nothing moving for 200 ms — the embed's root wears <code>data-graview-drawn</code> (<code>DRAWN_ATTRIBUTE</code>), its value the place's path, and <code>mount</code>'s <code>onDrawn(place)</code> is told where it is as <code>where()</code> says it (<code>EmbedWhere</code>: face, path, stop). A move to another page, stop or face takes the attribute off in the commit that moves, and the next place puts it back as it settles; a place that never stops moving is said drawn after ten seconds all the same. A worker view's region says <code>data-worker-view-drawn</code> once it has drawn what it was last shown. A React host that wants the face committed, not settled, passes <code>onFaceDrawn</code> to <code>&lt;Embed&gt;</code>.</p>
+<p>Picture a place by waiting for the attribute, never a timer:</p>
+<div class="code" data-scroller><pre><code class="language-ts">await page.waitForSelector(`[data-graview-drawn="/places/the-week"]`);</code></pre></div>
+<p>An inlined opening screen says the page's own words over the brand's: <code>splashHtml(brand, { title, kicker, fade? })</code>.</p>
+<h4>A view proposed and not kept</h4>
+<p>A chat that proposes a worker view can try it headless and be told what it drew in words; to see it at a phone's width in dark it had to keep it first. <code>draftView</code> (<code>EmbedDraftView</code>) draws one for the seat at the keyboard without keeping it — its <code>manifest</code> and its <code>source</code> (or <code>worker</code>, and anything else a <code>WorkerViewDefinition</code> takes but <code>draft</code>):</p>
+<div class="code" data-scroller><pre><code class="language-ts">mount(root, { app, remote, routing: "address", draftView: { manifest, source, author: "Proposed by Claude" } });</code></pre></div>
+<p>It is drawn where its manifest attaches — the home, a kind's list at the place its title names (<code>/places/&lt;title&gt;</code>), each record's page — under one line, "Draft — &lt;title&gt; · Not kept", in a group named "Draft: &lt;title&gt;" (<code>[data-graview-draft-view="&lt;name&gt;"]</code>). A kept view of the same name is the one it stands in for: it is drawn nowhere beside the draft. A draft that is stopped says why in its place rather than standing the kind's own face there. Nothing of it is kept: it is registered under no name, so the place menu offers no Hide or Delete and <code>keptViews</code> is asked nothing; the store is not written; the next page, handed no draft, has none. A host that registers one itself passes <code>draft: true</code> to <code>registerWorkerView</code>. To picture several proposals, swap them on the same page with <code>handle.setDraftView(next)</code> (<code>null</code> goes back to the app's own views): the attribute comes off and returns once the new draft has settled, and <code>onDrawn</code> is told again. The pages alone (<code>@graview/embed/pages</code>) take the same <code>draftView</code>, <code>onDrawn</code> and <code>setDraftView</code>. A framed guest view holds the attribute back until it has drawn, or until <code>limits.readyMs</code> passes. Writing the view itself is <code>graview-worker-view</code>.</p>
+<h4>Pictures of places, with no product</h4>
+<p><code>graview preview &lt;document.json&gt;</code> serves the store and Graview's own faces over a document, at the address it prints (it carries the run's key, which the page trades for a cookie; nothing but health answers without it); `graview shots &lt;document.json&gt; --places a,b --scheme both</p>
+<p>--width 390,1280<code> photographs places to PNGs, waiting for </code>data-graview-drawn<code> before each. Both take an app declared in code as </code>graview check<code> does (</code>./dist/domain/app.js<code>): the store runs it, and the page is handed its module bundled with the project's esbuild. Both take a proposed view as </code>--view &lt;view.js&gt; --manifest &lt;manifest.json&gt;<code>, drawn as a draft where it attaches; </code>shots<code> takes its place by its title, as a kept view's (</code>--places "The week"`), and lists it among the places.</p>
+<h4>Then find out whether it worked</h4>
+<div class="code" data-scroller><pre><code class="language-sh">pnpm build &amp;&amp; npx graview check ./dist/domain/app.js   # the declaration is still whole
+graview shots app.json --view view.js --manifest manifest.json --places "The week" --scheme both --width 390</code></pre></div>
+<p><code>graview check</code> judges the declaration the pictures are of; it does not take them. Read <code>data-graview-drawn</code> before and after a move: off in the commit that moves, back with the new path. Open a draft and see its line, and reload without it and see none. Then look at every shot <code>graview shots</code> wrote, in both schemes and at a phone's width.</p>
+<h4>What the check cannot see</h4>
+<ul>
+<li>Whether the picture is the right one. <code>data-graview-drawn</code> says the place settled, not that it shows what the article or the proposal says; look at each shot.</li>
+<li>Whether a draft is worth keeping. Drawn is not good; the person decides.</li>
+<li>A place that never stops moving. It is said drawn after ten seconds all the same, so a picture of it may catch it mid-move.</li>
+</ul>
+<p>*From <code>examples/picture-places.md</code>.*</p>
     </section>
 
   </main>

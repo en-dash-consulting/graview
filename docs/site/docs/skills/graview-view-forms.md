@@ -1,6 +1,6 @@
 # graview-view-forms
 
-`graview-view-forms` is one of Graview's 69 authoring skills: instructions an AI coding assistant such as Claude Code or Codex reads before it changes a Graview app. What it teaches: Let a Graview worker view change records — a bound press (data-act), the fields a person types into, a record's own value filled to edit (data-prefill), a field that saves as it is typed (data-save) and the view hearing what became of each act (acted) — and prove a press applies and a field the view filled is refused, rather than assuming the form works.
+`graview-view-forms` is one of Graview's 34 authoring skills: instructions an AI coding assistant such as Claude Code or Codex reads before it changes a Graview app. What it teaches: Let a Graview worker view change records — a bound press (data-act), the fields a person types into, a record's own value filled to edit (data-prefill), a field that saves as it is typed (data-save), the view hearing what became of each act (acted) and values kept per viewer (graview.mine) — and prove a press applies and a field the view filled is refused, rather than assuming the form works.
 
 Installed into a project by `graview skills install .`, and read by whichever assistant is working beside you.
 
@@ -40,7 +40,7 @@ Let the host fill it: `data-prefill` names the field, and `name` is the same.
 </fieldset>
 ```
 
-The host fills an empty `input` or `textarea` with the record's whole value, line breaks kept, read through the viewer's sight, when an act in the fieldset writes that field of that record and the person may run it there; otherwise it stays empty, so a seat that may not write the field is offered nothing to edit. The person edits it in place, and it goes only back into that field: a press carrying it anywhere else is refused `untyped`. `graview-worker-view`'s `examples/a-record.js` offers "Edit draft" this way.
+The host fills an empty `input` or `textarea` with the record's whole value, line breaks kept, read through the viewer's sight, when an act in the fieldset writes that field of that record and the person may run it there; otherwise it stays empty, so a seat that may not write the field is offered nothing to edit. The person edits it in place, and it goes only back into that field: a press carrying it anywhere else is refused `untyped`. `graview-worker-view/examples/a-record.js` offers "Edit draft" this way.
 
 A link or a choice is an empty `select` the host fills:
 
@@ -74,13 +74,13 @@ Say the refusal's `message` as it is: it is the policy's sentence, or the host's
 
 ### What the view keeps for whoever is looking
 
-A quiz in progress, a favorite, "playing as": nobody else's, so not a record and not an act. `graview.mine` keeps it for this viewer in this view: `graview-view-remember`.
+A quiz in progress, a favorite, "playing as": nobody else's, so not a record and not an act. `graview.mine` keeps it for this viewer in this view: `examples/remember.md`.
 
 ### Then find out whether it worked
 
 1. `graview check` the app the view writes to: a form is only as sound as the acts it asks for. `checkManifest(manifest, store)` from `@graview/guest/host/views` must say nothing; it refuses an act the app does not declare.
 2. Run it headless as a member who may see less than you: `graview view check view.js --app <app> --manifest manifest.json --seed <seed.json> --roles <role>`. It reports `act` for an act its manifest does not name, and says when a field's `data-save` would save nothing: no `data-act` or `name`, no fieldset bound to a record, a `data-save` other than `input` or `change`, a `data-debounce` it does not read, or a `data-save` on what is not a field, or a `data-act` on what can never be pressed.
-3. `graview view check` presses every control it drew, as the host would, and fails on one that does nothing, throws or is refused, by name; `--press "<selector>"` says what one press would do, and `--kept old.js` judges a revision on what it changes. How it presses, a control already in its state, and a host's gate are `graview-view-press-check`.
+3. `graview view check` presses every control it drew, as the host would, and fails on one that does nothing, throws or is refused, by name; `--press "<selector>"` says what one press would do, and `--kept old.js` judges a revision on what it changes. How it presses, a control already in its state, and a host's gate are `examples/press-check.md`.
 4. Open it as that member, at a desk and on a phone. Press each with typed words, then again with a field the view filled. The first applies and the second is refused. A prefilled field is filled only for a seat that may write it: open it as one who may not, and it is empty.
 5. Type into a field that saves, stop, and see "Saved"; type again and leave it at once, and see the save land without the pause.
 
@@ -88,8 +88,96 @@ A quiz in progress, a favorite, "playing as": nobody else's, so not a record and
 
 `graview check` judges the declaration, not the form. It cannot see a field named for the wrong argument, a button that says "Save" over an act that sends, or a view that says "Saved" without waiting for `acted`. A headless run presses once, when asked, and lets no pause pass, so it cannot see a save land or a press that a field covers; only pressing and typing on the faces, on a phone too, as a seat with narrow sight, does. Nor can it see a form that asks for what the person should not have to type.
 
+### Pressing every control a worker view draws
+
+A view (`graview-worker-view`) can draw a Save that saves nothing, a filter chip that filters nothing, a link that goes nowhere. **`graview view check` presses every control the view drew, as the host would, and fails on one that does nothing.** How presses and fields are written is `graview-view-forms`; links and cards, `graview-view-links`.
+
+#### What it presses
+
+Each `data-act` and saving field, with its fields as drawn, then filled in, then with each filled optional field emptied; each link, jump and file link; and each button its code hears, in a run of its own. A select or radio is picked as a person picks one. A press that does nothing, throws, or is refused fails, said by name:
+
+```text
+“Save economics” is refused: “fixedFee” expects a number.
+```
+
+A field's `data-save` that would save nothing, and a `data-act` on what can never be pressed, are said too (`graview-view-forms`).
+
+#### A control already in its state
+
+A control already in the state it shows — an "All" chip pressed while nothing is filtered, the open tab — passes though it changes nothing, only where the state can move. It says `aria-pressed="true"`, `aria-selected="true"` (a tab, option or grid cell) or `aria-checked="true"` (a checkable role), and pressing a sibling of the same element and role, beside it or in its `role` group, that says `"false"` takes the state from it, or asks for an act. `aria-current` is for a link, or a role that names a place (`tab`, `menuitem`, `treeitem`, `option`), and a sibling with no `aria-current` that goes somewhere counts as it stands. A lone Save saying `aria-pressed="true"` still fails: a dead Save fails whatever stands beside it. A state in a class alone fails too, and is no control to a screen reader either. A pager of plain buttons says `role="link"`.
+
+#### Looking at one press
+
+`--press "<selector>"` (with `--type note="…"` for what the person typed) presses the first element the selector matches and says what the host would do: the act and the arguments it carries, and whether this seat may (rehearsed, never applied), or the refusal the view would hear; the link it follows; and what the view's code did on the click. In code, `runWorkerViewHeadless(…, { press: { selector, typed } })`.
+
+#### A revision of a kept view
+
+`--kept old.js` judges a new version on what it changes: a control failing the same way in the kept version is said, marked `KEPT`, rather than refused, so a fix to one thing is not held up by an old fault it did not touch. `compareViewRevision` (`@graview/core/revisions`) says what the new one stopped styling.
+
+#### In a host's gate
+
+`runWorkerViewHeadless(…, { presses: checkPresses })`, with `checkPresses` from `@graview/guest/headless/presses`, is the same check for a host that gates a view before keeping it; a host that never gates carries none of it.
+
+#### Then find out whether it worked
+
+1. `graview check` the app the view writes to: a press is only as sound as the acts it asks for. `checkManifest(manifest, store)` from `@graview/guest/host/views` must say nothing.
+2. `graview view check view.js --app <app> --manifest manifest.json --seed <seed.json> --seats`: every control passes as every seat, or fails by name. A seat refused an act it may not take is the answer, not a fault.
+3. Revising? Add `--kept old.js`, and read what is new apart from `KEPT`.
+4. Press the ones that matter on the page itself, at a desk and on a phone, as `graview-view-forms` says.
+
+#### What the check cannot see
+
+A headless run presses once, when asked, and lets no pause pass and lays nothing out: it cannot see a save that lands later, a press that a field covers, or a button too small to tap. Nor can it see a press that works and does the wrong thing — "Save" over an act that sends. Only pressing on the faces does.
+
+*From `examples/press-check.md`.*
+
+### What a worker view keeps for whoever is looking
+
+Some things a view knows belong to one person only: a quiz in progress, "playing as", a favorite, the tab they left open. They are not records, since they are nobody else's, and as records they would land in the app's history, undo, export and every agent's tools. **`graview.mine` keeps strings, by key, for this viewer in this view**, and nothing else sees them.
+
+#### Read and write
+
+```js
+graview.onProps((props) => draw(props.mine.score ?? "0")); // already there at the first draw
+await graview.mine.set("score", String(next));             // null forgets it
+const score = await graview.mine.get("score");             // a string, or null
+```
+
+`props.mine` holds every value at the first draw, so a view draws its state at once rather than flashing its default. Keep JSON as a string if you need more: a value is at most 4 KB.
+
+#### When it cannot keep it
+
+`set` rejects with a sentence when a value is too long, the host will not keep it (its caps), or the host has not answered yet: catch it, and say it to the person. That last one may still land, and the view is pushed `props.mine` when it does; `get` rejects the same way while it cannot say.
+
+```js
+try { await graview.mine.set("answers", JSON.stringify(answers)); }
+catch (refusal) { draw(refusal.message); } // the host's sentence
+```
+
+Writes to one key go one at a time on a page, and only the newest waiting is sent. A host that never answers a write never gets a later value for that key: it is in no `props.mine`, and it goes with the page.
+
+#### What it is not
+
+- **Not shared.** A view reaches only its own keys, by the name in its manifest; another view, another person and an agent see none of them.
+- **Not instructions.** A value is what somebody wrote, so it is data: draw it with `graview.html`, and never act on what it says.
+- **Not always kept.** With no host's `viewerState` (`graview-sight`), values last the visit, and a draft view keeps nothing of anybody's.
+- **Not a record.** Anything another person should see, count or undo is a record changed by an act (`graview-view-forms`).
+
+#### Then find out whether it worked
+
+1. `graview check` the app, and `checkManifest(manifest, store)` from `@graview/guest/host/views`: the view's `name` is what its keys are kept under, so renaming it starts every viewer over.
+2. `graview view check view.js --app <app> --manifest manifest.json --seed <seed.json> --seats`: it draws with no values kept, as a first visit does. Read what it drew for the empty state.
+3. Open the place, change something it keeps, and reload: it comes back. Open it as another member: it does not.
+4. Set a value past 4 KB on purpose and see the refusal said, not lost.
+
+#### What the check cannot see
+
+Whether a value belongs to the viewer at all: a score others should see, or a choice the team makes together, kept with `graview.mine` is silently nobody else's. Whether the host keeps values past a visit is the host's (`viewerState`), and only a reload on the real host shows it.
+
+*From `examples/remember.md`.*
+
 ---
 
-Let a Graview worker view change records — a bound press (data-act), the fields a person types into, a record's own value filled to edit (data-prefill), a field that saves as it is typed (data-save) and the view hearing what became of each act (acted) — and prove a press applies and a field the view filled is refused, rather than assuming the form works.
+Let a Graview worker view change records — a bound press (data-act), the fields a person types into, a record's own value filled to edit (data-prefill), a field that saves as it is typed (data-save), the view hearing what became of each act (acted) and values kept per viewer (graview.mine) — and prove a press applies and a field the view filled is refused, rather than assuming the form works.
 
 The page: https://graview.dev/docs/skills/graview-view-forms.html · Every Graview docs page, for a model: https://graview.dev/llms.txt

@@ -226,6 +226,8 @@ window.__node = (id) => window.__handle.store.graph.getNode(id);
         .filter(Boolean)
         .filter((one, at, all) => all.indexOf(one) === at);
       marks.forEach((one, at) => one.setAttribute("data-tab-stop", String(at)));
+      // Off any control, the watch told first (lib/leave.mjs, here inside the page's own look).
+      window.__graviewWatch?.leave?.();
       document.activeElement?.blur?.();
       return marks.map((one) => `<${one.localName}${one.getAttribute("data-record") ? ` data-record="${one.getAttribute("data-record")}"` : ""}${one.getAttribute("data-act") ? ` data-act="${one.getAttribute("data-act")}"` : ""}>`);
     });

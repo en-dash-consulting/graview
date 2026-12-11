@@ -1,0 +1,998 @@
+{
+  "at": "2026-12-10T22:32:23.256Z",
+  "engines": [
+    "chromium",
+    "webkit",
+    "firefox"
+  ],
+  "checks": {
+    "tabbingThroughALongPageNeverLeavesTheKeyboardUnderTheLevelControl": {
+      "held": [
+        {
+          "where": {
+            "engine": "chromium",
+            "size": "desk 1280×800",
+            "page": "derived"
+          },
+          "stops": 107,
+          "under": [],
+          "underBar": [],
+          "ok": true
+        },
+        {
+          "where": {
+            "engine": "chromium",
+            "size": "desk 1280×800",
+            "page": "view"
+          },
+          "stops": 105,
+          "under": [],
+          "underBar": [],
+          "ok": true
+        },
+        {
+          "where": {
+            "engine": "chromium",
+            "size": "phone 375×667",
+            "page": "derived"
+          },
+          "stops": 113,
+          "under": [],
+          "underBar": [],
+          "ok": true
+        },
+        {
+          "where": {
+            "engine": "chromium",
+            "size": "phone 375×667",
+            "page": "view"
+          },
+          "stops": 94,
+          "under": [],
+          "underBar": [],
+          "ok": true
+        },
+        {
+          "where": {
+            "engine": "webkit",
+            "size": "desk 1280×800",
+            "page": "derived"
+          },
+          "stops": 107,
+          "under": [],
+          "underBar": [],
+          "ok": true
+        },
+        {
+          "where": {
+            "engine": "webkit",
+            "size": "desk 1280×800",
+            "page": "view"
+          },
+          "stops": 105,
+          "under": [],
+          "underBar": [],
+          "ok": true
+        },
+        {
+          "where": {
+            "engine": "webkit",
+            "size": "phone 375×667",
+            "page": "derived"
+          },
+          "stops": 113,
+          "under": [],
+          "underBar": [],
+          "ok": true
+        },
+        {
+          "where": {
+            "engine": "webkit",
+            "size": "phone 375×667",
+            "page": "view"
+          },
+          "stops": 94,
+          "under": [],
+          "underBar": [],
+          "ok": true
+        },
+        {
+          "where": {
+            "engine": "firefox",
+            "size": "desk 1280×800",
+            "page": "derived"
+          },
+          "stops": 86,
+          "under": [],
+          "underBar": [],
+          "ok": true
+        },
+        {
+          "where": {
+            "engine": "firefox",
+            "size": "desk 1280×800",
+            "page": "view"
+          },
+          "stops": 94,
+          "under": [],
+          "underBar": [],
+          "ok": true
+        },
+        {
+          "where": {
+            "engine": "firefox",
+            "size": "phone 375×667",
+            "page": "derived"
+          },
+          "stops": 88,
+          "under": [],
+          "underBar": [],
+          "ok": true
+        },
+        {
+          "where": {
+            "engine": "firefox",
+            "size": "phone 375×667",
+            "page": "view"
+          },
+          "stops": 90,
+          "under": [],
+          "underBar": [],
+          "ok": true
+        }
+      ],
+      "ok": true
+    },
+    "tabbingBackUpALongPageNeverLeavesTheKeyboardUnderTheAppsBar": {
+      "held": [
+        {
+          "where": {
+            "engine": "chromium",
+            "size": "desk 1280×800",
+            "page": "derived"
+          },
+          "underBar": [],
+          "ok": true
+        },
+        {
+          "where": {
+            "engine": "chromium",
+            "size": "desk 1280×800",
+            "page": "view"
+          },
+          "underBar": [],
+          "ok": true
+        },
+        {
+          "where": {
+            "engine": "chromium",
+            "size": "phone 375×667",
+            "page": "derived"
+          },
+          "underBar": [],
+          "ok": true
+        },
+        {
+          "where": {
+            "engine": "chromium",
+            "size": "phone 375×667",
+            "page": "view"
+          },
+          "underBar": [],
+          "ok": true
+        },
+        {
+          "where": {
+            "engine": "webkit",
+            "size": "desk 1280×800",
+            "page": "derived"
+          },
+          "underBar": [],
+          "ok": true
+        },
+        {
+          "where": {
+            "engine": "webkit",
+            "size": "desk 1280×800",
+            "page": "view"
+          },
+          "underBar": [],
+          "ok": true
+        },
+        {
+          "where": {
+            "engine": "webkit",
+            "size": "phone 375×667",
+            "page": "derived"
+          },
+          "underBar": [],
+          "ok": true
+        },
+        {
+          "where": {
+            "engine": "webkit",
+            "size": "phone 375×667",
+            "page": "view"
+          },
+          "underBar": [],
+          "ok": true
+        },
+        {
+          "where": {
+            "engine": "firefox",
+            "size": "desk 1280×800",
+            "page": "derived"
+          },
+          "underBar": [],
+          "ok": true
+        },
+        {
+          "where": {
+            "engine": "firefox",
+            "size": "desk 1280×800",
+            "page": "view"
+          },
+          "underBar": [],
+          "ok": true
+        },
+        {
+          "where": {
+            "engine": "firefox",
+            "size": "phone 375×667",
+            "page": "derived"
+          },
+          "underBar": [],
+          "ok": true
+        },
+        {
+          "where": {
+            "engine": "firefox",
+            "size": "phone 375×667",
+            "page": "view"
+          },
+          "underBar": [],
+          "ok": true
+        }
+      ],
+      "ok": true
+    },
+    "atNearbyTabbingThroughThePanelNeverLeavesTheKeyboardUnderTheLevelControl": {
+      "held": [
+        {
+          "where": {
+            "engine": "chromium",
+            "size": "desk 1280×800",
+            "page": "derived"
+          },
+          "stops": 97,
+          "under": [],
+          "last": {
+            "ok": true,
+            "words": "Feature number 36",
+            "box": {
+              "top": 710,
+              "bottom": 734,
+              "left": 580,
+              "right": 959
+            },
+            "parts": [
+              {
+                "left": 16,
+                "right": 257.171875,
+                "top": 752,
+                "bottom": 784
+              }
+            ]
+          },
+          "ok": true
+        },
+        {
+          "where": {
+            "engine": "chromium",
+            "size": "phone 375×667",
+            "page": "derived"
+          },
+          "stops": 99,
+          "under": [],
+          "last": {
+            "ok": true,
+            "words": "Feature number 36",
+            "box": {
+              "top": 554,
+              "bottom": 578,
+              "left": 58,
+              "right": 351
+            },
+            "parts": [
+              {
+                "left": 16,
+                "right": 312,
+                "top": 263,
+                "bottom": 311
+              }
+            ]
+          },
+          "ok": true
+        },
+        {
+          "where": {
+            "engine": "webkit",
+            "size": "desk 1280×800",
+            "page": "derived"
+          },
+          "stops": 97,
+          "under": [],
+          "last": {
+            "ok": true,
+            "words": "Feature number 36",
+            "box": {
+              "top": 732,
+              "bottom": 756,
+              "left": 580,
+              "right": 959
+            },
+            "parts": [
+              {
+                "left": 16,
+                "right": 268.671875,
+                "top": 752,
+                "bottom": 784
+              }
+            ]
+          },
+          "ok": true
+        },
+        {
+          "where": {
+            "engine": "webkit",
+            "size": "phone 375×667",
+            "page": "derived"
+          },
+          "stops": 99,
+          "under": [],
+          "last": {
+            "ok": true,
+            "words": "Feature number 36",
+            "box": {
+              "top": 578,
+              "bottom": 602,
+              "left": 58,
+              "right": 351
+            },
+            "parts": [
+              {
+                "left": 16,
+                "right": 320.671875,
+                "top": 263,
+                "bottom": 311
+              }
+            ]
+          },
+          "ok": true
+        },
+        {
+          "where": {
+            "engine": "firefox",
+            "size": "desk 1280×800",
+            "page": "derived"
+          },
+          "stops": 102,
+          "under": [],
+          "last": {
+            "ok": true,
+            "words": "Feature number 36",
+            "box": {
+              "top": 708,
+              "bottom": 732,
+              "left": 614,
+              "right": 959
+            },
+            "parts": [
+              {
+                "left": 16,
+                "right": 268.0500030517578,
+                "top": 752,
+                "bottom": 784
+              }
+            ]
+          },
+          "ok": true
+        },
+        {
+          "where": {
+            "engine": "firefox",
+            "size": "phone 375×667",
+            "page": "derived"
+          },
+          "stops": 102,
+          "under": [],
+          "last": {
+            "ok": true,
+            "words": "Feature number 36",
+            "box": {
+              "top": 553,
+              "bottom": 577,
+              "left": 58,
+              "right": 351
+            },
+            "parts": [
+              {
+                "left": 16,
+                "right": 320.04998779296875,
+                "top": 263,
+                "bottom": 311
+              }
+            ]
+          },
+          "ok": true
+        }
+      ],
+      "ok": true
+    },
+    "thePagesLastLinkScrollsClearOfTheLevelControl": {
+      "held": [
+        {
+          "where": {
+            "engine": "chromium",
+            "size": "desk 1280×800",
+            "page": "derived",
+            "level": "page"
+          },
+          "ok": true,
+          "words": "Feature number 36",
+          "box": {
+            "top": 650,
+            "bottom": 674,
+            "left": 260,
+            "right": 692
+          },
+          "parts": [
+            {
+              "left": 16,
+              "right": 254.265625,
+              "top": 752,
+              "bottom": 784
+            }
+          ]
+        },
+        {
+          "where": {
+            "engine": "chromium",
+            "size": "desk 1280×800",
+            "page": "view",
+            "level": "page"
+          },
+          "ok": true,
+          "words": "Original",
+          "box": {
+            "top": 685,
+            "bottom": 701,
+            "left": 260,
+            "right": 315
+          },
+          "parts": [
+            {
+              "left": 16,
+              "right": 254.265625,
+              "top": 752,
+              "bottom": 784
+            }
+          ]
+        },
+        {
+          "where": {
+            "engine": "chromium",
+            "size": "phone 375×667",
+            "page": "derived",
+            "level": "page"
+          },
+          "ok": true,
+          "words": "Feature number 36",
+          "box": {
+            "top": 490,
+            "bottom": 514,
+            "left": 54,
+            "right": 355
+          },
+          "parts": [
+            {
+              "left": 16,
+              "right": 312,
+              "top": 603,
+              "bottom": 651
+            }
+          ]
+        },
+        {
+          "where": {
+            "engine": "chromium",
+            "size": "phone 375×667",
+            "page": "view",
+            "level": "page"
+          },
+          "ok": true,
+          "words": "Original",
+          "box": {
+            "top": 552,
+            "bottom": 568,
+            "left": 20,
+            "right": 75
+          },
+          "parts": [
+            {
+              "left": 16,
+              "right": 312,
+              "top": 603,
+              "bottom": 651
+            }
+          ]
+        },
+        {
+          "where": {
+            "engine": "webkit",
+            "size": "desk 1280×800",
+            "page": "derived",
+            "level": "page"
+          },
+          "ok": true,
+          "words": "Feature number 36",
+          "box": {
+            "top": 672,
+            "bottom": 696,
+            "left": 260,
+            "right": 692
+          },
+          "parts": [
+            {
+              "left": 16,
+              "right": 267.0625,
+              "top": 752,
+              "bottom": 784
+            }
+          ]
+        },
+        {
+          "where": {
+            "engine": "webkit",
+            "size": "desk 1280×800",
+            "page": "view",
+            "level": "page"
+          },
+          "ok": true,
+          "words": "Original",
+          "box": {
+            "top": 685,
+            "bottom": 701,
+            "left": 260,
+            "right": 315
+          },
+          "parts": [
+            {
+              "left": 16,
+              "right": 267.0625,
+              "top": 752,
+              "bottom": 784
+            }
+          ]
+        },
+        {
+          "where": {
+            "engine": "webkit",
+            "size": "phone 375×667",
+            "page": "derived",
+            "level": "page"
+          },
+          "ok": true,
+          "words": "Feature number 36",
+          "box": {
+            "top": 514,
+            "bottom": 538,
+            "left": 54,
+            "right": 355
+          },
+          "parts": [
+            {
+              "left": 16,
+              "right": 314.984375,
+              "top": 603,
+              "bottom": 651
+            }
+          ]
+        },
+        {
+          "where": {
+            "engine": "webkit",
+            "size": "phone 375×667",
+            "page": "view",
+            "level": "page"
+          },
+          "ok": true,
+          "words": "Original",
+          "box": {
+            "top": 552,
+            "bottom": 568,
+            "left": 20,
+            "right": 75
+          },
+          "parts": [
+            {
+              "left": 16,
+              "right": 314.984375,
+              "top": 603,
+              "bottom": 651
+            }
+          ]
+        },
+        {
+          "where": {
+            "engine": "firefox",
+            "size": "desk 1280×800",
+            "page": "derived",
+            "level": "page"
+          },
+          "ok": true,
+          "words": "Feature number 36",
+          "box": {
+            "top": 648,
+            "bottom": 672,
+            "left": 294,
+            "right": 692
+          },
+          "parts": [
+            {
+              "left": 16,
+              "right": 267.9166717529297,
+              "top": 752,
+              "bottom": 784
+            }
+          ]
+        },
+        {
+          "where": {
+            "engine": "firefox",
+            "size": "desk 1280×800",
+            "page": "view",
+            "level": "page"
+          },
+          "ok": true,
+          "words": "Original",
+          "box": {
+            "top": 685,
+            "bottom": 702,
+            "left": 260,
+            "right": 315
+          },
+          "parts": [
+            {
+              "left": 16,
+              "right": 267.9166717529297,
+              "top": 752,
+              "bottom": 784
+            }
+          ]
+        },
+        {
+          "where": {
+            "engine": "firefox",
+            "size": "phone 375×667",
+            "page": "derived",
+            "level": "page"
+          },
+          "ok": true,
+          "words": "Feature number 36",
+          "box": {
+            "top": 489,
+            "bottom": 513,
+            "left": 54,
+            "right": 355
+          },
+          "parts": [
+            {
+              "left": 16,
+              "right": 316.7166748046875,
+              "top": 603,
+              "bottom": 651
+            }
+          ]
+        },
+        {
+          "where": {
+            "engine": "firefox",
+            "size": "phone 375×667",
+            "page": "view",
+            "level": "page"
+          },
+          "ok": true,
+          "words": "Original",
+          "box": {
+            "top": 552,
+            "bottom": 569,
+            "left": 20,
+            "right": 75
+          },
+          "parts": [
+            {
+              "left": 16,
+              "right": 316.7166748046875,
+              "top": 603,
+              "bottom": 651
+            }
+          ]
+        }
+      ],
+      "ok": true
+    },
+    "theRoomFollowsTheControlWhereverItStands": {
+      "held": [
+        {
+          "where": {
+            "engine": "chromium",
+            "size": "desk 1280×800",
+            "page": "derived"
+          },
+          "stops": 107,
+          "under": [],
+          "last": {
+            "ok": true,
+            "words": "Feature number 36",
+            "box": {
+              "top": 650,
+              "bottom": 674,
+              "left": 260,
+              "right": 692
+            },
+            "parts": [
+              {
+                "left": 16,
+                "right": 254.265625,
+                "top": 704,
+                "bottom": 736
+              }
+            ]
+          },
+          "ok": true
+        },
+        {
+          "where": {
+            "engine": "chromium",
+            "size": "phone 375×667",
+            "page": "derived"
+          },
+          "stops": 113,
+          "under": [],
+          "last": {
+            "ok": true,
+            "words": "Feature number 36",
+            "box": {
+              "top": 490,
+              "bottom": 514,
+              "left": 54,
+              "right": 355
+            },
+            "parts": [
+              {
+                "left": 16,
+                "right": 312,
+                "top": 555,
+                "bottom": 603
+              }
+            ]
+          },
+          "ok": true
+        },
+        {
+          "where": {
+            "engine": "webkit",
+            "size": "desk 1280×800",
+            "page": "derived"
+          },
+          "stops": 107,
+          "under": [],
+          "last": {
+            "ok": true,
+            "words": "Feature number 36",
+            "box": {
+              "top": 672,
+              "bottom": 696,
+              "left": 260,
+              "right": 692
+            },
+            "parts": [
+              {
+                "left": 16,
+                "right": 267.0625,
+                "top": 704,
+                "bottom": 736
+              }
+            ]
+          },
+          "ok": true
+        },
+        {
+          "where": {
+            "engine": "webkit",
+            "size": "phone 375×667",
+            "page": "derived"
+          },
+          "stops": 113,
+          "under": [],
+          "last": {
+            "ok": true,
+            "words": "Feature number 36",
+            "box": {
+              "top": 498,
+              "bottom": 522,
+              "left": 54,
+              "right": 355
+            },
+            "parts": [
+              {
+                "left": 16,
+                "right": 314.984375,
+                "top": 555,
+                "bottom": 603
+              }
+            ]
+          },
+          "ok": true
+        },
+        {
+          "where": {
+            "engine": "firefox",
+            "size": "desk 1280×800",
+            "page": "derived"
+          },
+          "stops": 86,
+          "under": [],
+          "last": {
+            "ok": true,
+            "words": "Feature number 36",
+            "box": {
+              "top": 648,
+              "bottom": 672,
+              "left": 294,
+              "right": 692
+            },
+            "parts": [
+              {
+                "left": 16,
+                "right": 267.9166717529297,
+                "top": 704,
+                "bottom": 736
+              }
+            ]
+          },
+          "ok": true
+        },
+        {
+          "where": {
+            "engine": "firefox",
+            "size": "phone 375×667",
+            "page": "derived"
+          },
+          "stops": 88,
+          "under": [],
+          "last": {
+            "ok": true,
+            "words": "Feature number 36",
+            "box": {
+              "top": 489,
+              "bottom": 513,
+              "left": 54,
+              "right": 355
+            },
+            "parts": [
+              {
+                "left": 16,
+                "right": 316.7166748046875,
+                "top": 555,
+                "bottom": 603
+              }
+            ]
+          },
+          "ok": true
+        }
+      ],
+      "ok": true
+    },
+    "whereNoLevelControlIsDrawnNoRoomIsKept": {
+      "held": [
+        {
+          "where": {
+            "engine": "chromium",
+            "size": "desk 1280×800"
+          },
+          "control": false,
+          "padding": "auto",
+          "top": "auto",
+          "body": "auto",
+          "ok": true
+        },
+        {
+          "where": {
+            "engine": "chromium",
+            "size": "phone 375×667"
+          },
+          "control": false,
+          "padding": "auto",
+          "top": "auto",
+          "body": "auto",
+          "ok": true
+        },
+        {
+          "where": {
+            "engine": "webkit",
+            "size": "desk 1280×800"
+          },
+          "control": false,
+          "padding": "auto",
+          "top": "auto",
+          "body": "auto",
+          "ok": true
+        },
+        {
+          "where": {
+            "engine": "webkit",
+            "size": "phone 375×667"
+          },
+          "control": false,
+          "padding": "auto",
+          "top": "auto",
+          "body": "auto",
+          "ok": true
+        },
+        {
+          "where": {
+            "engine": "firefox",
+            "size": "desk 1280×800"
+          },
+          "control": false,
+          "padding": "auto",
+          "top": "auto",
+          "body": "auto",
+          "ok": true
+        },
+        {
+          "where": {
+            "engine": "firefox",
+            "size": "phone 375×667"
+          },
+          "control": false,
+          "padding": "auto",
+          "top": "auto",
+          "body": "auto",
+          "ok": true
+        }
+      ],
+      "ok": true
+    },
+    "noPageThrew": {
+      "errors": [],
+      "ok": true
+    }
+  },
+  "passed": true,
+  "timing": {
+    "wall": 328,
+    "cpu": 145.9,
+    "serverStartup": 0,
+    "servers": [],
+    "beforeFirstBrowser": 639,
+    "browsers": 3,
+    "browserLaunch": 345,
+    "fixedWaits": 3600,
+    "fixedWaitCount": 6,
+    "fixedWaitSites": [
+      {
+        "at": "verify-focus-clear.mjs:230",
+        "ms": 3600,
+        "count": 6
+      }
+    ],
+    "settledWaits": 0,
+    "settledWaitCount": 0,
+    "settledWaitSites": [],
+    "worker": 0,
+    "look": "second"
+  }
+}

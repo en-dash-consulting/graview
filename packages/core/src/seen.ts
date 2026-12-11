@@ -14,7 +14,7 @@ import { PERSON_SEAT } from "./graph/archived.js";
 import { isUnset } from "./graph/primitives.js";
 import { seatsKept, takesBindingBack, unseated } from "./binding-served.js";
 import { presentOf } from "./seat-of.js";
-import { FIELD_SIGHT, fieldsJudged, partialSight, recordsOf, scopedSight, sees, sightReaches, type Judged, type Records } from "./permissions/sight.js";
+import { FIELD_SIGHT, fieldsJudged, ownLinksJudgedThere, partialSight, recordsOf, scopedSight, sees, sightReaches, type Judged, type Records } from "./permissions/sight.js";
 import type { Principal } from "./permissions/types.js";
 import { diffSnapshots } from "./graph/diff.js";
 import { CREATED_BY, isTouchedField, judgedOnTouches, TOUCHED_FIELDS, UPDATED_BY } from "./graph/touched.js";
@@ -204,7 +204,7 @@ export function seesId(store: Judged, asked: Principal): (id: string) => boolean
     const principal = seatedIn(store.graph, asked);
     const records = recordsOf(store.log);
     const node = store.graph.getNode(id);
-    if (node) return !off.has(node.kind) && sees(store.policy, principal, node, store.graph, records, fieldsJudged(store));
+    if (node) return !off.has(node.kind) && sees(store.policy, principal, node, store.graph, records, fieldsJudged(store), ownLinksJudgedThere(store, principal));
     const kind = records.kindOf(id) ?? unplaced(store, records, id);
     if (kind === undefined) return true;
     return !off.has(kind) && sees(store.policy, principal, { id, kind }, { out: () => [], in: () => [] }, records, fieldsJudged(store));
@@ -255,12 +255,13 @@ function pinnedSight(store: Judged, asked: Principal, judged: Map<string, boolea
   const off = turnedOff(store, principal);
   if (!store.policy?.sees?.length && off.size === 0) return () => true;
   const records = recordsOf(store.log);
+  const linksJudged = ownLinksJudgedThere(store, principal);
   return (id) => {
     const held = judged.get(id);
     if (held !== undefined) return held;
     let seen: boolean;
     const node = store.graph.getNode(id);
-    if (node) seen = !off.has(node.kind) && sees(store.policy, principal, node, store.graph, records, fieldsJudged(store));
+    if (node) seen = !off.has(node.kind) && sees(store.policy, principal, node, store.graph, records, fieldsJudged(store), linksJudged);
     else {
       const kind = records.kindOf(id) ?? unplaced(store, records, id);
       // A string that names no record is nothing to keep, and not judged: most strings in a log are not ids. A caller that keeps a reading is told it was asked.

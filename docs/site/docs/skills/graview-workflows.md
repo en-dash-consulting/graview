@@ -1,6 +1,6 @@
 # graview-workflows
 
-`graview-workflows` is one of Graview's 69 authoring skills: instructions an AI coding assistant such as Claude Code or Codex reads before it changes a Graview app. What it teaches: Have a Graview app do something on its own — fill next week from a pattern, keep one record in step with another, set aside what is done, send what is public each morning — declared as a workflow (or a kind that follows another), checked by graview check and proven by a dry run before anything is kept.
+`graview-workflows` is one of Graview's 34 authoring skills: instructions an AI coding assistant such as Claude Code or Codex reads before it changes a Graview app. What it teaches: Have a Graview app do something on its own — fill next week from a pattern, keep one record in step with another, set aside what is done, send what is public each morning — declared as a workflow (or a kind that follows another) and run from a host of your own, checked by graview check and proven by a dry run before anything is kept.
 
 Installed into a project by `graview skills install .`, and read by whichever assistant is working beside you.
 
@@ -37,13 +37,13 @@ Pick the recipe that matches the sentence. Each ends the same way: check, then a
 
 1. **"Sync what's public each morning."** The connection does the sending (`graview-sync`); the workflow decides what goes. An act step over the records a rule picks, keyed so a rerun changes the listing it made rather than making another: ```json { "title": "Send what's public each morning", "when": [{ "every": "day 07:00" }], "steps": [{ "act": "add-listing", "over": { "kind": "event", "where": "public" }, "args": { "name": { "expr": "name" }, "startsAt": { "expr": "startsAt" } }, "key": "{id}" }] } ``` A workflow whose steps write a kind a connection sends out defaults to `"approve": "ask"`: each run waits in the Suggested tray as one suggestion under Needs you, and a person approves it before anything leaves the app. Say `"approve": "apply"` only when the person asked for it unattended; the checker then warns `workflow-sends-out-unasked` — allowed, but said.
 
-1. **"Sync, then publish."** A `publish` step ends the steps in an app that publishes: `graview-publishing`.
+1. **"Sync, then publish."** A `publish` step ends the steps in an app that publishes: `graview-ship/examples/publishing.md`.
 
 **What its changes become.** `apply` makes them. `suggest` makes what it is sure enough of and puts the rest under Needs you. `ask` gathers a run into one suggestion a person approves whole or item by item. A step may say its own `approve`. An `agent` step — `{ "agent": "<instruction>", "reads": [...], "acts": [...] }` — needs the host's model; with none lent the step is skipped and the run says so, never fails.
 
 **Labeling each record.** A `classify` step — `{ "classify": "feedback", "field": "category" }` — asks the model which option fits each record. `"otherwise": "needs-look"` labels a record no option clears (else it is left unlabeled for a person); `"applyAt": { "spam": 0.85 }` sets a label at least that sure without asking, and asks below it. An option in `confirm` is always asked. An option the field lacks, or a number past 0 to 1, is a `workflow-classify-*` finding.
 
-**Reaching another app.** An agent step's `reads` and `acts`, and an act step's `act`, may name another app's kind or act the way a relation to another app does: `"@self/graview-public/ticket"`, `"@self/graview-public/set-ticket-status"` — `@`, the app's address, `/`, the name. The run reaches it only through its host (`graview-run-workflows`).
+**Reaching another app.** An agent step's `reads` and `acts`, and an act step's `act`, may name another app's kind or act the way a relation to another app does: `"@self/graview-public/ticket"`, `"@self/graview-public/set-ticket-status"` — `@`, the app's address, `/`, the name. The run reaches it only through its host (`examples/run-workflows.md`).
 
 **Say it in TypeScript** the same way: `defineApp({ workflows })` takes the same objects.
 
@@ -59,7 +59,7 @@ npx graview workflow ./app.json next-weeks-events --data ./data --dry --now 2026
 
 The dry run prints what the run **would** make, change, set aside and suggest, and keeps nothing. Read it against the sentence: next week's seven days, not this week's; the done lists, not the open ones. Then run it without `--dry` twice: the first after a change is dry whatever you ask (it says "First run after a change: nothing was kept"), the next keeps what it does, and a third over the same records says `nothing-new` — the proof a rerun makes nothing twice. The runs are kept beside the store in `workflow-runs.json`.
 
-Running workflows on their clocks from your own host, and an owner's seat that runs and pauses them, is `graview-run-workflows`.
+Running workflows on their clocks from your own host, and an owner's seat that runs and pauses them, is `examples/run-workflows.md`.
 
 ### What the check cannot see
 
@@ -68,8 +68,43 @@ Running workflows on their clocks from your own host, and an owner's seat that r
 - **A model's judgment.** An `agent` step proposes; whether its proposals are right is a person's to judge in the tray. Keep it on `suggest` or `ask` until it has earned `apply`.
 - **That anything runs it.** A declaration is not a cron. `graview serve`, Graview Cloud or your own host must call `runWorkflow` on its clock; a local folder only runs when you run `graview workflow`.
 
+### Run an app's workflows from a host
+
+A declaration is not a cron. `graview-workflows` says how an app declares what it does on its own; this is the host's half: what calls each workflow on its clock, keeps its runs, meters it, and lets it reach another app. `graview serve` and Graview Cloud already do it; a host of your own does it with these.
+
+#### Do this
+
+1. **Call each workflow on its clock.** `nextRunAt(workflow, after, zone)` and `triggeredBy(workflow, commit, app)` from `@graview/core/workflows` say when, `runWorkflow` from `@graview/tools/workflows` runs one, and its `WorkflowLog` keeps the runs (`memoryWorkflowLog()` in a test; `graview serve` keeps them beside the store in `workflow-runs.json`).
+
+1. **Meter from what the run says.** A run says what its model steps spent (`spent`: calls and tokens, by step and in all) — meter from that, never by wrapping the model.
+
+1. **Pass a trigger's `by`** (the workflow whose run fired it) into the run: it carries its `chain`, and one deeper than `chainLimit` (3) is held and says so, so two workflows that wake each other stop.
+
+1. **Reach another app only through the host.** A step that names another app's kind or act reaches it only through the host's `farApps` (`FarApps.otherApp(address, origin)` → `{ shape, read, act }`), as the workflow's actor; a dry run lists each far act in `run.far`, naming the app, and keeps nothing there; a real one runs it there with the run's lineage, so that app's log says which run made it. A host with none refuses the step: "this host does not let workflows reach other apps". A host refuses in its own words by answering `{ refused: "sentence" }`; the step says that sentence. `farAppsOver({ "@self/graview-public": { store, name, refuses } })` is that host over stores in memory.
+
+1. **Let the owner see and steer them.** From altitude the Scene draws each workflow in the street beside the district it writes, wired to what it reads and writes, a paused one dimmed, saying its last run when the host hands `workflowRuns` (counts, `made: 3`, as well as ids). An owner's seat runs, pauses and resumes one through `run_workflow`, `pause_workflow` and `resume_workflow` when its host hands `seatWorkflows(…)` (`graview mcp --workflows`); Graview Cloud's chat does it through `propose_change` with `add-workflow`, `set-workflow`, `pause-workflow`, `resume-workflow`.
+
+#### Then find out whether it worked
+
+```sh
+npx graview check                     # the workflow-* findings, each with its fix
+npx graview workflow ./app.json next-weeks-events --data ./data --dry --now 2026-11-01T18:00:00
+```
+
+`graview check` refuses another app's name that is not `@<address>/<name>` (`workflow-far-reference`); whether that app has the kind or act is known only to a host that passes `resolveFarApp` (`workflow-far-app-unknown`, `workflow-far-args`). Report what it said.
+
+Then, in a test with `farAppsOver` and `memoryWorkflowLog()`: a dry run lists each far act in `run.far` and keeps nothing there; a real run's far act is in that app's log with the run's lineage; a run fired by a run fired by a run past `chainLimit` is held; and `spent` names each model step's calls.
+
+#### What the check cannot see
+
+- **That your host calls it at all.** Nothing tells a workflow its clock was missed; read `nextRunAt` against the last run in the log.
+- **Whether a far app's owner wants this app acting in it.** `farApps` is the host's grant; keep it to the apps and acts the workflow names.
+- **What a run cost in money.** `spent` is calls and tokens; the price is the model's.
+
+*From `examples/run-workflows.md`.*
+
 ---
 
-Have a Graview app do something on its own — fill next week from a pattern, keep one record in step with another, set aside what is done, send what is public each morning — declared as a workflow (or a kind that follows another), checked by graview check and proven by a dry run before anything is kept.
+Have a Graview app do something on its own — fill next week from a pattern, keep one record in step with another, set aside what is done, send what is public each morning — declared as a workflow (or a kind that follows another) and run from a host of your own, checked by graview check and proven by a dry run before anything is kept.
 
 The page: https://graview.dev/docs/skills/graview-workflows.html · Every Graview docs page, for a model: https://graview.dev/llms.txt

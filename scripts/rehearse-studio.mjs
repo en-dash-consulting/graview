@@ -267,7 +267,12 @@ try {
   const outcome = await Promise.race([
     page
       .waitForSelector('[data-testid="studio-written"], [data-testid="studio-not-written"]', { timeout: 120_000 })
-      .then((found) => found.textContent()),
+      // The reload can land between finding the outcome and reading it.
+      .then((found) => found.textContent())
+      .catch((error) => {
+        if (/context was destroyed|navigation/i.test(String(error))) return "written into the checkout; the page reloaded onto it";
+        throw error;
+      }),
     page.waitForEvent("load", { timeout: 120_000 }).then(() => "written into the checkout; the page reloaded onto it"),
   ]);
   report.checks.itIsWrittenIntoTheCheckout = { outcome: outcome?.slice(0, 400), ok: /written into/.test(outcome ?? "") };

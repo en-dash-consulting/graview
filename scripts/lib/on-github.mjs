@@ -297,3 +297,29 @@ export function terminalLines(harnesses) {
   }
   return out;
 }
+
+/**
+ * THE TOKEN `gh` RUNS WITH, found here rather than typed in front of the
+ * command. A build in a worktree prefixed `GH_TOKEN=$(gh auth token --user
+ * …)` to `pnpm verify:github`, and the worktree guard refuses a command in
+ * that form. So when neither `GH_TOKEN` nor `GITHUB_TOKEN` is set and
+ * `GRAVIEW_GH_USER` names an account `gh` is logged in as, its token is
+ * asked of `gh auth token --user <name>`. `ask(args)` runs `gh` and returns
+ * what it printed. Returns the token to set, or null to leave `gh` to its
+ * own active account.
+ */
+export function tokenFor(env, ask) {
+  if (env.GH_TOKEN || env.GITHUB_TOKEN) return null;
+  const user = env.GRAVIEW_GH_USER?.trim();
+  if (!user) return null;
+  if (!/^[A-Za-z0-9-]+$/.test(user)) throw new Error(`GRAVIEW_GH_USER is a GitHub login, not ${JSON.stringify(user)}`);
+  let token = "";
+  let said = "";
+  try {
+    token = ask(["auth", "token", "--user", user]).trim();
+  } catch (error) {
+    said = String(error?.stderr || error?.message || "").trim();
+  }
+  if (!token) throw new Error(`gh has no token for ${user} (GRAVIEW_GH_USER): run \`gh auth login\` as ${user} (gh 2.40 or later), or set GH_TOKEN${said ? `. gh said: ${said}` : ""}`);
+  return token;
+}

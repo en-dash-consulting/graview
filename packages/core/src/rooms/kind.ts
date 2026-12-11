@@ -5,15 +5,16 @@ import type { GraviewApp } from "../app.js";
 import { defineMutation } from "../mutations/define-mutation.js";
 import { refTo } from "../mutations/node-ref.js";
 import type { ActingSeat, AnyMutationDefinition, MutationContext } from "../mutations/types.js";
-import { rolesSaid } from "../permissions/policy.js";
+import { actingSeat, rolesSaid } from "../permissions/policy.js";
 import { membersOnly, OWNER_ROLE } from "../permissions/sight.js";
-import type { Grant, Policy, Sight } from "../permissions/types.js";
+import type { Grant, Policy, Principal, Sight } from "../permissions/types.js";
 import { ActRefusal } from "../refused.js";
 import { createSchema, type AnySchema } from "../schema/schema.js";
 import { defineNode, labelOf, withArticle } from "../schema/define-node.js";
 import type { AnyNodeDefinition } from "../schema/types.js";
 import { excerpt } from "../excerpt.js";
-import { AI_ROOM_ACTS, ANY_RECORD, ASKS_ROOM, chatOn, DESIGN_ROOM, EDIT_MESSAGE, FRAMEWORK_ROOMS, INTENTS, isFrameworkRoom, HIDE_MESSAGE, KEEP_AI_TURN, LONGEST_MESSAGE, MESSAGE_KIND, POST_MESSAGE, REMOVE_MESSAGE, REQUEST_STATUSES, ROOM_ACTS, SET_MESSAGE_INTENT, SET_REQUEST_STATUS, SETTLE_AI_TURN, SHARE_CONVERSATION, threadRoomsFor, type AppRooms, type ChatSwitched, type Intent, type MessageRecord, type RequestStatus, type RoomDeclaration } from "./shape.js";
+import { fileSchema, isFileValue, isImage, type FileValue } from "../schema/files.js";
+import { AI_ROOM_ACTS, ANY_RECORD, ASKS_ROOM, chatOn, DESIGN_ROOM, EDIT_MESSAGE, FRAMEWORK_ROOMS, INTENTS, isFrameworkRoom, HIDE_MESSAGE, KEEP_AI_TURN, LONGEST_MESSAGE, MESSAGE_KIND, MOST_PICTURES, POST_MESSAGE, REMOVE_MESSAGE, REQUEST_STATUSES, ROOM_ACTS, SET_MESSAGE_INTENT, SET_REQUEST_STATUS, SETTLE_AI_TURN, SHARE_CONVERSATION, roomsOpenTo, threadRoomsFor, type AppRooms, type ChatSwitched, type Intent, type MessageRecord, type RequestStatus, type RoomDeclaration } from "./shape.js";
 import { guessIntent, type IntentContext } from "./intent.js";
 import { touchesIn } from "./touches.js";
 import type { TalkSettings } from "./talk-shape.js";
@@ -113,6 +114,22 @@ export const roomsOfSchema = (schema: AnySchema): AppRooms | undefined => {
   return definition ? ROOMS_OF_KIND.get(definition) : undefined;
 };
 
+/** The rooms of an app's schema a principal may use, by id (`roomsOpenTo`), as `post-message` reads its acting seat: what its tool offers that seat. */
+export const roomsOpenToPrincipal = (schema: AnySchema, principal: Principal): readonly string[] => roomsOpenTo(roomsOfSchema(schema), actingSeat(principal));
+
+/**
+ * An act's tool input as a seat is offered it: a room act's `room` lists
+ * the rooms that seat may use (`roomsOpenToPrincipal`), and a seat with none
+ * is not offered the act (undefined). Every other act's input is as it was.
+ * What every surface that knows its seat hands an agent.
+ */
+export function roomsOfferedIn<T extends Readonly<Record<string, unknown>>>(act: { readonly name: string }, input: T, rooms: readonly string[]): T | undefined {
+  const properties = input["properties"] as Readonly<Record<string, Readonly<Record<string, unknown>>>> | undefined;
+  if (!isRoomAct(act) || !properties?.["room"]) return input;
+  if (rooms.length === 0) return undefined;
+  return { ...input, properties: { ...properties, room: { ...properties["room"], enum: [...rooms] } } };
+}
+
 /** The app's rooms, unless its host turned chat off for this store (`chatOn`): what a page draws a room, a thread or the bell for. */
 export const roomsOn = (store: ChatSwitched & { readonly schema: AnySchema }): AppRooms | undefined => (chatOn(store) ? roomsOfSchema(store.schema) : undefined);
 
@@ -129,6 +146,8 @@ export function messageKind(rooms: AppRooms, talk?: TalkSettings): AnyNodeDefini
       room: ids.length > 0 ? z.enum(ids) : z.string(),
       about: z.optional(z.string()),
       body: z.string().check(z.maxLength(LONGEST_MESSAGE)),
+      // The pictures it carries (Graview HQ feature:f-chat-pictures): a record's picture field, so every face, export and reader that knows a file knows these.
+      pictures: z.optional(z.array(fileSchema("image")).check(z.maxLength(MOST_PICTURES))),
       author: z.string().check(z.minLength(1)),
       authorName: z.optional(z.string()),
       authorKind: z.optional(z.string()),
@@ -150,7 +169,7 @@ export function messageKind(rooms: AppRooms, talk?: TalkSettings): AnyNodeDefini
     }) as never,
     plural: "Messages",
     display: { glance: ["body", "authorName", "at"] },
-    label: (node: MessageRecord) => (node.removed ? "A removed message" : excerpt(node.body, 60) || "A message"),
+    label: (node: MessageRecord) => (node.removed ? "A removed message" : excerpt(node.body, 60) || (node.pictures?.length ? (node.pictures.length === 1 ? "A picture" : `${node.pictures.length} pictures`) : "A message")),
     // A message is talk: kept, changed by its author, taken out by its tombstone — never archived, merged or tidied.
     archives: false,
     tidying: "never",
@@ -173,11 +192,11 @@ function unguessable(): string {
   return random.replace(/-/g, "").slice(0, 10);
 }
 
-/** The room a message names, or a refusal that says which rooms there are. */
-function roomNamed(rooms: AppRooms, id: string): RoomDeclaration {
-  const room = rooms[id];
-  if (!room) throw new ActRefusal(`There is no room "${id}" here. The rooms are: ${Object.keys(rooms).join(", ") || "none"}.`, "missing");
-  return room;
+/** The room a message names, among those this seat may use (`roomsOpenTo`), or a refusal that says which those are: one it may not use is refused as one there is not. */
+function roomNamed(rooms: AppRooms, id: string, by: ActingSeat | undefined): RoomDeclaration {
+  const open = roomsOpenTo(rooms, by);
+  if (!open.includes(id)) throw new ActRefusal(`There is no room "${id}" here. The rooms you may use are: ${open.join(", ") || "none"}.`, "missing");
+  return rooms[id]!;
 }
 
 /** The message an act names, as the seat sees it. */
@@ -198,13 +217,36 @@ function ownMessage(ctx: MutationContext<AnySchema>, message: MessageRecord): bo
   return (ctx.by?.id !== undefined && message.author === ctx.by.id) || (ctx.by?.kind !== "agent" && ctx.me !== undefined && message.author === ctx.me) || (ctx.by?.kind === "agent" && message.author === authorOf(ctx));
 }
 
-/** A body as it is kept: trimmed at its ends, never empty, never longer than a message is. */
-function bodyOf(body: string): string {
+/** A body as it is kept: trimmed at its ends, never longer than a message is, and never empty unless the message carries a picture. */
+function bodyOf(body: string, pictured = false): string {
   const said = body.replace(/\r\n?/g, "\n").trim();
-  if (said === "") throw new ActRefusal("Write something to say first.", "invalid");
+  if (said === "" && !pictured) throw new ActRefusal("Write something to say first.", "invalid");
   if (said.length > LONGEST_MESSAGE) throw new ActRefusal(`A message holds ${LONGEST_MESSAGE} characters; this one has ${said.length}.`, "invalid");
   return said;
 }
+
+/**
+ * THE PICTURES A MESSAGE IS GIVEN (Graview HQ feature:f-chat-pictures), as
+ * it keeps them: each a picture the host's upload answered, each once, no
+ * more than a message carries. A visitor attaches one only where the owner
+ * allowed it (`talk.visitorPictures`).
+ */
+function picturesGiven(ctx: MutationContext<AnySchema>, given: readonly unknown[] | undefined, talk: TalkSettings | undefined): FileValue[] {
+  if (given === undefined || given.length === 0) return [];
+  if (talksAsVisitorSeat(ctx.by) && talk?.visitorPictures !== true) throw new ActRefusal("Visitors may not add pictures here.", "forbidden");
+  const kept: FileValue[] = [];
+  for (const one of given) {
+    if (!isFileValue(one) || !isImage(one)) throw new ActRefusal("A message carries pictures the host stored, at a path on this host.", "invalid");
+    // The host decides which stored pictures this seat may attach (`StoreOptions.mayAttach`); without its say, only one this page uploaded. Anything else is refused.
+    if (ctx.mayAttach?.(one.href) !== true) throw new ActRefusal(`“${one.name}” can't be added here: add the picture again from this page.`, "forbidden");
+    if (!kept.some((held) => held.href === one.href)) kept.push(one);
+  }
+  if (kept.length > MOST_PICTURES) throw new ActRefusal(`A message carries up to ${MOST_PICTURES} pictures; this one has ${kept.length}.`, "invalid");
+  return kept;
+}
+
+/** What a message says in a line, where its words are none: what it carries. */
+const saidOf = (body: string | undefined, pictures: number): string => excerpt(body ?? "", 60) || (pictures === 1 ? "a picture" : pictures > 1 ? `${pictures} pictures` : "");
 
 /** Whether a seat is a visitor: somebody who never joined the app, or an agent acting for one. */
 const isVisitorSeat = (by: ActingSeat | undefined): boolean => by?.visitor === true || by?.kind === "visitor";
@@ -244,7 +286,6 @@ export interface RoomActsOptions {
 
 /** The three acts of an app's rooms: post, edit your own, remove your own (or anybody's, for a role a room lets moderate). */
 export function roomActs(rooms: AppRooms, schema?: AnySchema, options: RoomActsOptions = {}): AnyMutationDefinition<AnySchema>[] {
-  const ids = Object.keys(rooms) as [string, ...string[]];
   const threads = threadKinds(rooms, schema);
   const talk = options.talk;
   /** Whether the acting seat is on a conversation with the owners: whoever began it, the app's owners, or the host's own seat. */
@@ -252,24 +293,26 @@ export function roomActs(rooms: AppRooms, schema?: AnySchema, options: RoomActsO
     ctx.by?.system === true || (asker !== undefined && (askerOf(ctx) === asker || (!isVisitorSeat(ctx.by) && authorOf(ctx) === asker))) || (!talksAsVisitorSeat(ctx.by) && (options.editors === "*" || (options.editors ?? []).some((role) => (ctx.by?.roles ?? []).includes(role))));
   const post = defineMutation(POST_MESSAGE, {
     title: "Post a message",
-    description: "Say something in one of the app's rooms, or in the thread on a record.",
+    description: "Say something in one of the app's rooms, or in the thread on a record. It may carry pictures the host's upload answered (pictures), with or without words.",
     creates: [MESSAGE_KIND],
+    // Any word: which rooms a seat may use is the seat's, so its tool offers those (`roomsOpenTo`) and the act refuses the rest.
     input: z.object({
-      room: ids.length > 0 ? z.enum(ids) : z.string(),
+      room: z.string().check(z.minLength(1)),
       ...(threads.length > 0 ? { about: z.optional(refTo(threads)) } : {}),
-      body: z.string().check(z.minLength(1), z.maxLength(LONGEST_MESSAGE)),
+      body: z.optional(z.string().check(z.maxLength(LONGEST_MESSAGE))),
+      pictures: z.optional(z.array(fileSchema("image")).check(z.maxLength(MOST_PICTURES))),
       replyTo: z.optional(refTo([MESSAGE_KIND])),
       intent: z.optional(z.enum(INTENTS as unknown as [Intent, ...Intent[]])),
-    }) as unknown as ClassicType<{ room: string; about?: string; body: string; replyTo?: string; intent?: Intent }>,
+    }) as unknown as ClassicType<{ room: string; about?: string; body?: string; pictures?: FileValue[]; replyTo?: string; intent?: Intent }>,
     describe: (args, graph) => {
       const room = rooms[args.room];
       const about = "about" in args && typeof args.about === "string" ? graph.getNode(args.about) : undefined;
       // The record's name as its kind says it, never its id.
       const named = about ? labelOf(schema?.tryDefinition(String((about as { kind: unknown }).kind)) as never, about as never) : undefined;
-      return `Post in ${room?.title ?? args.room}${named && named !== (about as { id?: string }).id ? ` about ${named}` : ""}: ${excerpt(args.body, 60)}`;
+      return `Post in ${room?.title ?? args.room}${named && named !== (about as { id?: string }).id ? ` about ${named}` : ""}: ${saidOf(args.body, args.pictures?.length ?? 0)}`;
     },
     apply(ctx, args) {
-      const room = roomNamed(rooms, args.room);
+      const room = roomNamed(rooms, args.room, ctx.by);
       const about = "about" in args && typeof args.about === "string" && args.about !== "" ? args.about : undefined;
       const anyRecord = room.about === ANY_RECORD;
       if (room.about && about === undefined) throw new ActRefusal(anyRecord ? `${room.title} is a thread on a record: say which one this is about.` : `${room.title} is a thread on each ${room.about}: say which one this is about.`, "invalid");
@@ -284,14 +327,15 @@ export function roomActs(rooms: AppRooms, schema?: AnySchema, options: RoomActsO
       if (!admits(allowed, ctx.by)) throw new ActRefusal(`Only ${rolesSaid(allowed!)} may post in ${room.title}.`, "forbidden");
       const answered = args.replyTo !== undefined ? messageNamed(ctx as never, args.replyTo) : undefined;
       if (answered && (answered.room !== args.room || (answered.about ?? undefined) !== about)) throw new ActRefusal("A reply answers a message in the same room, or the same thread.", "invalid");
-      const body = bodyOf(args.body);
-      const guessed = args.intent ?? guessIntent(body, { acts: options.acts?.() ?? [] });
-      const intent = room.to === "owners" ? toOwnersIntent(guessed) : guessed;
       // Visitors, where the host supplied the rooms (`talk.visitors`): kept out unless it lets them send the owners a request or a report. A person on a link who is not a member is one here (`linkVisitor`).
       if (talk && talksAsVisitorSeat(ctx.by)) {
         if (talk.visitors !== "limited") throw new ActRefusal("Visitors may not post here.", "forbidden");
         if (room.to !== "owners") throw new ActRefusal("A visitor may only send the app's owners a request or a report.", "forbidden");
       }
+      const pictures = picturesGiven(ctx as never, args.pictures, talk);
+      const body = bodyOf(args.body ?? "", pictures.length > 0);
+      const guessed = args.intent ?? guessIntent(body, { acts: options.acts?.() ?? [] });
+      const intent = room.to === "owners" ? toOwnersIntent(guessed) : guessed;
       // A visitor's request is kept under that one visitor (`visitorAsker`); a seat every signed-out visitor shares, naming none, keeps none.
       if (room.to === "owners" && isVisitorSeat(ctx.by) && askerOf(ctx as never) === undefined) throw new ActRefusal(SIGN_IN_TO_ASK, "forbidden");
       // Said to the owners: the conversation is its first author's, and seen by them and the owners (`to: "owners"`).
@@ -308,6 +352,7 @@ export function roomActs(rooms: AppRooms, schema?: AnySchema, options: RoomActsO
         room: args.room,
         ...(about !== undefined ? { about } : {}),
         body,
+        ...(pictures.length > 0 ? { pictures } : {}),
         author,
         ...(by?.name ? { authorName: by.name } : {}),
         ...(by?.kind ? { authorKind: by.kind } : {}),
@@ -321,27 +366,31 @@ export function roomActs(rooms: AppRooms, schema?: AnySchema, options: RoomActsO
   });
   const edit = defineMutation(EDIT_MESSAGE, {
     title: "Edit the message",
-    description: "Change what you said. Only its author may.",
+    description: "Change what you said, or take pictures off it (pictures: the ones it keeps). Only its author may.",
     subject: { kinds: [MESSAGE_KIND], arg: "id" },
-    writes: ["body", "editedAt", "touches"],
+    writes: ["body", "pictures", "editedAt", "touches"],
     idempotent: true,
-    input: z.object({ id: refTo([MESSAGE_KIND]), body: z.string().check(z.minLength(1), z.maxLength(LONGEST_MESSAGE)) }) as unknown as ClassicType<{ id: string; body: string }>,
-    describe: (args) => `Edit a message: ${excerpt(args.body, 60)}`,
+    input: z.object({ id: refTo([MESSAGE_KIND]), body: z.optional(z.string().check(z.maxLength(LONGEST_MESSAGE))), pictures: z.optional(z.array(fileSchema("image")).check(z.maxLength(MOST_PICTURES))) }) as unknown as ClassicType<{ id: string; body?: string; pictures?: FileValue[] }>,
+    describe: (args) => (args.body === undefined ? "Take pictures off a message" : `Edit a message: ${excerpt(args.body, 60)}`),
     apply(ctx, args) {
       const message = messageNamed(ctx as never, args.id);
       if (message.removed) throw new ActRefusal("That message was removed; there is nothing to edit.", "invalid");
       if (!ownMessage(ctx as never, message)) throw new ActRefusal("Only whoever said it may edit a message.", "forbidden");
-      const body = bodyOf(args.body);
-      if (body === message.body) return;
+      // An edit keeps pictures the message already carries, or takes them off; a picture is added only with what is posted.
+      const had = message.pictures ?? [];
+      const kept = args.pictures === undefined ? had : had.filter((one) => args.pictures!.some((asked) => isFileValue(asked) && asked.href === one.href));
+      if (args.pictures !== undefined && args.pictures.some((asked) => !had.some((one) => isFileValue(asked) && one.href === asked.href))) throw new ActRefusal("An edit keeps or takes off the pictures a message carries; post a new message to add one.", "invalid");
+      const body = bodyOf(args.body ?? message.body, kept.length > 0);
+      if (body === message.body && kept.length === had.length) return;
       const touches = touchesIn(body, ctx.graph as never, (schema ?? ctx.schema) as AnySchema, message.about);
-      ctx.patchNode(args.id, { body, editedAt: ctx.now ?? new Date().toISOString(), touches: touches.length > 0 ? touches : undefined });
+      ctx.patchNode(args.id, { body, ...(kept.length !== had.length ? { pictures: kept.length > 0 ? kept : undefined } : {}), editedAt: ctx.now ?? new Date().toISOString(), touches: touches.length > 0 ? touches : undefined });
     },
   });
   const remove = defineMutation(REMOVE_MESSAGE, {
     title: "Remove the message",
-    description: "Take a message out. It says it was removed where it stood; undo puts it back.",
+    description: "Take a message out, its pictures with it. It says it was removed where it stood; undo puts it back.",
     subject: { kinds: [MESSAGE_KIND], arg: "id" },
-    writes: ["body", "removed"],
+    writes: ["body", "pictures", "removed"],
     destructive: true,
     idempotent: true,
     input: z.object({ id: refTo([MESSAGE_KIND]) }) as unknown as ClassicType<{ id: string }>,
@@ -353,7 +402,8 @@ export function roomActs(rooms: AppRooms, schema?: AnySchema, options: RoomActsO
       if (!ownMessage(ctx as never, message) && !moderates(room, ctx.by)) {
         throw new ActRefusal(room?.moderate ? `Only whoever said it, or ${rolesSaid(room.moderate)}, may remove a message.` : "Only whoever said it may remove a message.", "forbidden");
       }
-      ctx.patchNode(args.id, { body: "", removed: true });
+      // Its pictures go with it, off what anybody is served. Undo puts them back, so the bytes are the host's to keep while anything can still hold them: another record, or a change that can be undone.
+      ctx.patchNode(args.id, { body: "", removed: true, ...(message.pictures !== undefined ? { pictures: undefined } : {}) });
     },
   });
   for (const act of [post, edit, remove]) FRAMEWORK.add(act);
@@ -434,6 +484,7 @@ export function aiRoomActs(schema?: AnySchema, rooms: AppRooms = {}, acts?: () =
       room: z.enum([ASKS_ROOM, DESIGN_ROOM]),
       about: z.optional(z.string()),
       ask: z.string().check(z.minLength(1)),
+      askPictures: z.optional(z.array(fileSchema("image")).check(z.maxLength(MOST_PICTURES))),
       answer: z.string(),
       follows: z.optional(refTo([MESSAGE_KIND])),
       door: z.optional(z.enum(["menu", "seat", "better"])),
@@ -443,7 +494,7 @@ export function aiRoomActs(schema?: AnySchema, rooms: AppRooms = {}, acts?: () =
       batches: z.optional(z.array(z.string())),
       entry: z.optional(z.string()),
       intent: z.optional(z.enum(INTENTS as unknown as [Intent, ...Intent[]])),
-    }) as unknown as ClassicType<{ room: string; about?: string; ask: string; answer: string; follows?: string; door?: "menu" | "seat" | "better"; agent?: string; interaction?: string; outcome?: string; batches?: string[]; entry?: string; intent?: Intent }>,
+    }) as unknown as ClassicType<{ room: string; about?: string; ask: string; askPictures?: FileValue[]; answer: string; follows?: string; door?: "menu" | "seat" | "better"; agent?: string; interaction?: string; outcome?: string; batches?: string[]; entry?: string; intent?: Intent }>,
     describe: (args) => `Keep a conversation with the AI: ${excerpt(args.ask, 60)}`,
     apply(ctx, args) {
       if (!theAi(ctx as never)) throw new ActRefusal("A conversation with the AI is kept by the app's AI, acting for the person who asked.", "forbidden");
@@ -470,12 +521,15 @@ export function aiRoomActs(schema?: AnySchema, rooms: AppRooms = {}, acts?: () =
       };
       // What the person asked for: as the page said it, else "Better UI" asks a change, else the app's own guess.
       const ask = turnBody(args.ask, "(asked)");
+      // The pictures the person showed the AI (Graview HQ feature:f-chat-pictures), kept on what they asked: a visitor's only where the owner allowed it.
+      const askPictures = picturesGiven(ctx as never, args.askPictures, schema ? talkOfSchema(schema) : undefined);
       const intent: Intent = args.intent ?? (args.room === DESIGN_ROOM || args.door === "better" ? "change" : guessIntent(ask, { acts: acts?.() ?? [] }));
       const touches = touchesIn(ask, ctx.graph as never, (schema ?? ctx.schema) as AnySchema, about);
       ctx.addNode({
         ...common,
         id: askId,
         body: ask,
+        ...(askPictures.length > 0 ? { pictures: askPictures } : {}),
         intent,
         ...(touches.length > 0 ? { touches } : {}),
         author: asker ?? "someone",

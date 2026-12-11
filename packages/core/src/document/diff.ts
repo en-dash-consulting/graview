@@ -14,6 +14,7 @@ import { kindListWords, sortTypeOfDocumentField } from "../kind-list.js";
 import type { HostView, KindList } from "../views/types.js";
 import { derivedActsOf, RELATION_ACTS, relationActName } from "../mutations/derived-names.js";
 import { documentRelations } from "./relation-acts.js";
+import { sightNotices } from "./sight-notices.js";
 import { FIRST_GRANT, FIRST_SIGHT, grantGone, grantSentence, NO_GRANT_LEFT, NO_SIGHT_LEFT, appTidyingSentence, archivesSentence, tidyingSentence, peopleSentence, sightGone, sightSentence, whoWords } from "./policy-words.js";
 
 /*
@@ -409,7 +410,7 @@ function lensSentences(before: readonly LooseLens[], after: readonly LooseLens[]
   return out;
 }
 
-type Arrangement = { order?: readonly string[]; hide?: readonly string[]; first?: string; primary?: readonly string[]; scene?: string; pages?: string; lists?: Readonly<Record<string, KindList>> } | undefined;
+type Arrangement = { order?: readonly string[]; hide?: readonly string[]; first?: string; primary?: readonly string[]; scene?: string; pages?: string; history?: boolean; lists?: Readonly<Record<string, KindList>> } | undefined;
 
 /** The app's workflows (Roadmap f-jobs-declared), by name: added, removed, paused, resumed, or changed. */
 function workflowSentences(before: GraviewDocument["workflows"], after: GraviewDocument["workflows"]): string[] {
@@ -450,6 +451,8 @@ function pagesSentences(before: Arrangement, after: Arrangement, kinds: GraviewD
   if (!same(before?.primary, after?.primary)) out.push(after?.primary && after.primary.length > 0 ? `The bar stands up ${after.primary.map(word).join(", ")} beside Home.` : "The bar stands up the main kinds and their pictures again.");
   if (!same(before?.scene, after?.scene)) out.push(after?.scene === undefined ? "The switch calls the scene Scene again." : `The switch calls the scene "${after.scene}".`);
   if (!same(before?.pages, after?.pages)) out.push(after?.pages === undefined ? "The switch calls the pages Pages again." : `The switch calls the pages "${after.pages}".`);
+  // History is on unless it is switched off: `true` and unsaid are one.
+  if ((before?.history === false) !== (after?.history === false)) out.push(after?.history === false ? "The app offers no History." : "The app offers History again.");
   for (const kind of new Set([...Object.keys(before?.lists ?? {}), ...Object.keys(after?.lists ?? {})])) {
     const filters = after?.lists?.[kind]?.filters;
     if (!same(before?.lists?.[kind]?.filters, filters)) out.push(filters && filters.length > 0 ? `The ${kind} list filters by ${filters.join(", ")}.` : `The ${kind} list offers the filters it works out again.`);
@@ -494,6 +497,8 @@ function policySentences(before: GraviewDocument, after: GraviewDocument): strin
     if (!was?.sees?.length && now.sees?.length) out.push(FIRST_SIGHT);
     out.push(...less(was?.sees ?? [], now.sees ?? []).map((sight) => sightGone(before, sight)), ...less(now.sees ?? [], was?.sees ?? []).map((sight) => sightSentence(after, sight)));
     if (was?.sees?.length && !now.sees?.length) out.push(NO_SIGHT_LEFT);
+    // What it keeps that nobody asked for, as the edit says it (Graview HQ feature:f-sights-sharp-edges).
+    out.push(...sightNotices(before, after).map((notice) => `${notice.message} ${notice.fix}`));
   }
   return out.length > 0 ? out : ["Who may do what changes."];
 }

@@ -22,11 +22,13 @@
  *
  *   node scripts/site-docs.mjs            # write docs/site/**
  *   node scripts/site-docs.mjs --check    # fail if any of it is stale
+ *   node scripts/site-docs.mjs --dated <sitemap served before>   # the Pages deploy: the sitemap with each page's day
  */
 import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync, existsSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { dirname, resolve } from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
+import ts from "typescript";
 import { faqs, inlineMd, metaOf, SITE, siteDesign } from "../apps/site/design.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -219,35 +221,91 @@ function skills() {
         return at_ === -1 ? ["", ""] : [line.slice(0, at_).trim(), line.slice(at_ + 1).trim()];
       }),
     );
-    return { dir, name: meta.name ?? dir, description: meta.description ?? "", body: body.slice(front?.[0].length ?? 0) };
+    return { dir, name: meta.name ?? dir, description: meta.description ?? "", body: body.slice(front?.[0].length ?? 0) + examplesOf(dir) };
   });
 }
 
-/** The checker's source: `check.ts` and the families it asks, in `check/`, and the roles and facts it judges with a document's checked compile. */
-function checkerSource() {
+/**
+ * A skill's topics kept in its `examples/` (`graview-worker-view/examples/limits.md`),
+ * which the skill names in one line, read on its page after the skill, each
+ * a heading lower, so the site and llms-full.txt still carry every topic a
+ * skill teaches. Code examples (`.js`, `.html`) stay files the skill points at.
+ */
+function examplesOf(dir) {
+  const examples = at("packages/skills/skills", dir, "examples");
+  if (!existsSync(examples)) return "";
+  return readdirSync(examples)
+    .filter((name) => name.endsWith(".md"))
+    .sort()
+    .map((name) => {
+      let fenced = false;
+      const lines = readFileSync(resolve(examples, name), "utf8").split("\n").map((line) => {
+        if (/^\s*(```|~~~)/.test(line)) fenced = !fenced;
+        return !fenced && /^#{1,5} /.test(line) ? `#${line}` : line;
+      });
+      return `\n\n${lines.join("\n").trim()}\n\n*From \`examples/${name}\`.*\n`;
+    })
+    .join("");
+}
+
+/** The checker's files: `check.ts` and the families it asks, in `check/`, and the roles and facts it judges with a document's checked compile. */
+function checkerFiles() {
   const dir = at("packages/core/src/cli/check");
   return [
-    readFileSync(at("packages/core/src/cli/check.ts"), "utf8"),
-    ...readdirSync(dir).map((name) => readFileSync(at("packages/core/src/cli/check", name), "utf8")),
-    readFileSync(at("packages/core/src/document/facts-and-roles.ts"), "utf8"),
-  ].join("\n");
+    at("packages/core/src/cli/check.ts"),
+    ...readdirSync(dir).map((name) => at("packages/core/src/cli/check", name)),
+    at("packages/core/src/document/facts-and-roles.ts"),
+  ];
 }
 
 /**
  * Every finding the checker can produce, with how loudly it says it. Read
  * out of the source, because a list of error codes maintained by hand is a
  * list of the error codes that existed once.
+ *
+ * Read as TypeScript, not as lines: a finding is an object with a `code`
+ * and a `severity`, written on one line or several, in either order.
+ * Matching `severity` on the line above `code` once listed every warning
+ * written on one line as an error
+ * (`tests/the-checks-page-says-each-finding-as-loudly-as-the-checker.test.ts`).
+ * A code chosen between two (`known ? "a" : "b"`) is both. A code said more
+ * than one way takes the first, in source order. A code written with no
+ * severity beside it (one a helper such as `no(…)` adds as an error) is
+ * still a code, and is listed as an error. A code forwarded from another
+ * module's finding (`code: finding.code`) is not a literal here, and is
+ * not listed.
  */
 function findings() {
-  const source = checkerSource();
   const out = new Map();
-  for (const m of source.matchAll(/severity:\s*"(error|warning|note)",\s*\n\s*code:\s*"([a-z0-9-]+)"/g)) {
-    if (!out.has(m[2])) out.set(m[2], { code: m[2], severity: m[1] });
-  }
-  /* Codes declared without a severity on the line above are still codes. */
-  for (const m of source.matchAll(/code:\s*"([a-z0-9-]+)"/g)) {
-    if (!out.has(m[1])) out.set(m[1], { code: m[1], severity: "error" });
-  }
+  const unsaid = new Set();
+  const strings = (expression) => {
+    if (ts.isStringLiteral(expression)) return [expression.text];
+    if (ts.isParenthesizedExpression(expression)) return strings(expression.expression);
+    if (ts.isConditionalExpression(expression)) return [...strings(expression.whenTrue), ...strings(expression.whenFalse)];
+    return [];
+  };
+  const literal = (object, key) => {
+    for (const property of object.properties) {
+      if (!ts.isPropertyAssignment(property)) continue;
+      const { name, initializer } = property;
+      if ((ts.isIdentifier(name) || ts.isStringLiteral(name)) && name.text === key) return strings(initializer);
+    }
+    return [];
+  };
+  const visit = (node) => {
+    if (ts.isObjectLiteralExpression(node)) {
+      const [severity] = literal(node, "severity");
+      for (const code of literal(node, "code")) {
+        if (!/^[a-z0-9-]+$/.test(code)) continue;
+        if (severity === "error" || severity === "warning" || severity === "note") {
+          if (!out.has(code)) out.set(code, { code, severity });
+        } else unsaid.add(code);
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  for (const file of checkerFiles()) visit(ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true));
+  for (const code of unsaid) if (!out.has(code)) out.set(code, { code, severity: "error" });
   return [...out.values()].sort((a, b) => a.code.localeCompare(b.code));
 }
 
@@ -482,13 +540,36 @@ export async function siteRecords() {
 /* ── rendering them ───────────────────────────────────────────────────── */
 
 /**
+ * THE RECORDS, BESIDE THE PAGE THAT OPENS THEM. They were one line of JSON
+ * inside `docs/site.html`, so every branch that changed a skill or any other
+ * record rewrote that one line, any two such branches conflicted, and a pull
+ * request that conflicts gets no checks. Here they are a script of their
+ * own, a record a line, which fills the page's empty `site-records` element
+ * as it loads (a script, not a fetch, so the page opens from `file://` too):
+ * two branches that change different records change different lines, and
+ * git merges them.
+ */
+export const RECORDS_SCRIPT = "docs/site-records.js";
+
+export function recordsScript({ nodes, edges }) {
+  const lines = (list) => list.map((item) => JSON.stringify(item)).join(",\n");
+  return (
+    "/* graview.dev's records, written by scripts/site-docs.mjs, a record a line; docs/site.html mounts them. Never edited by hand. */\n" +
+    'document.getElementById("site-records").textContent = JSON.stringify({\n' +
+    `"nodes": [\n${lines(nodes)}\n],\n` +
+    `"edges": [\n${lines(edges)}\n]\n` +
+    "});\n"
+  );
+}
+
+/**
  * EVERY ADDRESS, RENDERED FROM ITS RECORD. The declaration compiles with
  * the checker's own compiler, the records load into a store, and each page
  * record goes through `renderPlace` with the site's design — as an
  * anonymous reader, which is who reads graview.dev. A docs page's Markdown
  * twin is the same record in the twin's design.
  */
-export async function renderSite() {
+export async function renderSite({ dated } = {}) {
   const { compileDocument } = await import(pathToFileURL(at("packages/core/dist/check.js")).href);
   const { Store } = await import(pathToFileURL(at("packages/core/dist/index.js")).href);
   const { renderPlace } = await import(pathToFileURL(at("packages/pages/dist/static.js")).href);
@@ -503,12 +584,13 @@ export async function renderSite() {
   const json = (id, value) => `<script type="application/json" id="${id}">${JSON.stringify(value).replace(/</g, "\\u003c")}</script>\n`;
   const design = siteDesign({
     template: (path) => readFileSync(at(path), "utf8"),
-    served: (path) => (existsSync(resolve(OUT, path)) ? readFileSync(resolve(OUT, path), "utf8") : ""),
+    dated,
     today: new Date().toISOString().slice(0, 10),
     declaration,
-    data: () => json("site-app", declaration) + json("site-records", snapshot),
+    /* The records are not on the page but beside it (RECORDS_SCRIPT), so the page stays the same when a record changes. */
+    data: () => json("site-app", declaration) + `<script type="application/json" id="site-records"></script>\n<script src="${RECORDS_SCRIPT.slice("docs/".length)}"></script>\n`,
   });
-  const files = new Map();
+  const files = new Map([[RECORDS_SCRIPT, recordsScript(snapshot)]]);
   const served = new Map();
   for (const page of snapshot.nodes.filter((n) => n.kind === "page")) {
     const rendered = renderPlace(store, app, page.id, { design: design.page });
@@ -528,7 +610,12 @@ export async function renderSite() {
 const main = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (main) {
   const checking = process.argv.includes("--check");
-  const { files, snapshot } = await renderSite();
+  /* `--dated <file>`: the sitemap graview.dev served before, which only the Pages deploy passes, so the sitemap it uploads carries each page's day. A file that is missing (the first deploy, or graview.dev unreachable) dates every page today. */
+  const datedAt = process.argv.indexOf("--dated");
+  const datedFile = datedAt >= 0 ? process.argv[datedAt + 1] : undefined;
+  if (datedAt >= 0 && !datedFile) throw new Error("--dated takes the path of the sitemap graview.dev served before.");
+  const dated = datedFile === undefined ? undefined : existsSync(datedFile) ? readFileSync(datedFile, "utf8") : "";
+  const { files, snapshot } = await renderSite({ dated });
   let stale = 0;
   for (const [name, text] of files) {
     const path = resolve(OUT, name);

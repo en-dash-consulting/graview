@@ -418,6 +418,11 @@ function build() {
    */
   // Named as a kind spells its fields (`startsAt`), never as a kind is named.
   const fieldNames = z.optional(some(fieldName, 1));
+  /** A field and the values that meet it: `{ "field": "submitted", "is": [true] }`. */
+  const condition = z.strictObject({
+    field: fieldName,
+    is: some(z.union([z.string(), z.number(), z.boolean()]), 1),
+  });
   const SightSpec = z.strictObject({
     roles: z.union([some(name("role"), 1), z.literal("*")]),
     kinds: some(name("kind"), 1),
@@ -431,6 +436,18 @@ function build() {
     hide: fieldNames,
     /** The app's owner is held to it too: on the kinds it names, the owner sees a record only by a sight that says so (Graview HQ feature:f-sight-binds-the-owner). */
     owner: z.optional(z.literal("bound")),
+    /*
+     * WHAT A RECORD HOLDS (Graview HQ feature:f-sight-follows-record-state):
+     * only the records whose field holds one of these values (`where`), not
+     * those whose field holds one (`unless`), only those whose relation
+     * names a record the seat sees (`follows`), and only those whose
+     * relation names the seat's own person (`mine`). An interview is seen
+     * once it is submitted; its answers follow it.
+     */
+    where: z.optional(condition),
+    unless: z.optional(condition),
+    follows: z.optional(edgeName),
+    mine: z.optional(edgeName),
   });
 
   const PolicySpec = z.strictObject({
@@ -614,6 +631,8 @@ function build() {
      */
     scene: z.optional(str(1, 40)),
     pages: z.optional(str(1, 40)),
+    /* False where the app offers its History nowhere: the app menu's row, Activity's "As it was", a host's `showHistory()`. On when unsaid. */
+    history: z.optional(z.boolean()),
     /*
      * What each kind's list offers to filter by, by kind (`pages.lists.request.filters`): fields, relations,
      * `is`, and `<relation>.<field>` for a choice at a relation's far end. Its choice fields stand as chips.

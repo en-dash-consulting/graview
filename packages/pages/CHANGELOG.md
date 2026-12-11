@@ -1,5 +1,83 @@
 # @graview/pages
 
+## 0.2.40
+
+### Patch Changes
+
+- Updated dependencies [c09b726]
+- Updated dependencies [c90ff05]
+- Updated dependencies [839ce83]
+  - @graview/core@0.2.40
+  - @graview/tools@0.2.40
+  - @graview/layout@0.2.40
+  - @graview/primitives@0.2.40
+  - @graview/react@0.2.40
+
+## 0.2.39
+
+### Patch Changes
+
+- 8fdfe22: Escape out of editing a message leaves the keyboard on the message, not on its Reply button. The message put the keyboard back on itself a frame after its edit field closed, and the rule that keeps the keyboard off `<body>` (`useTheKeyboardLandsSomewhere`), asked for a frame by an Enter a moment before, could come due in the same frame first, find the keyboard on nothing and land it on the message's first control. Now the message lands it in the same commit that closes the field, on its own element rather than the first element in the document with its id, and the rule asks after a frame rather than in it, so a surface that lands the keyboard itself in that frame goes first. Held by a unit test of react (`the-keyboard-always-lands-somewhere`, "lets a surface's own landing in the same frame go first") and by the rooms harness's `keyboardOnly`.
+  
+  Compatibility: ops and primitives, stored formats, the wire, the declaration and check finding codes, derived tool names and input schemas, and the JavaScript API — unchanged. Where nothing else moves the keyboard, the rule lands it where it did before, a task later.
+- e650f66: What the keyboard reaches is never left under the one face's level control or its bar. Tab to a link near the window's bottom edge scrolled it just into sight, and the Page · Nearby · Map control (with the timeline beside it) stood over it; going back up, the app's bar at the top did the same. Whatever scrolls the page — the window, the page held to a box, the panel at Nearby — now keeps the bar's height as its top scroll padding, and what the keyboard lands on is moved clear of the control wherever the control stands over it, measured where the control stands now, so it follows the control where a phone's safe area or a conversation's sheet lifts it, and reaches the links a worker view draws. What stands beside the control does not move, and where the control is not drawn nothing is added. A room's held message keeps 16 pixels of air below the bar, as before, and a list's group heading jumped to from its index keeps its own room only where the bar's padding does not already keep it, so it lands just below the bar rather than a bar's height further down.
+  
+  Compatibility: additive. While the one face is drawn it sets `scroll-padding-top` on the document (or on the page's own element, held to a box or at Nearby), keeping a host's own value where it is larger, and puts it back when the face goes; an element a host scrolls into view on that page lands below the bar. It also sets `--graview-bar-room` (the bar's room in pixels) on the same element, which a group heading's `scroll-margin-top` subtracts from its own 4rem.
+- Updated dependencies [5ce991a]
+- Updated dependencies [004dff0]
+- Updated dependencies [8fdfe22]
+- Updated dependencies [8869ed0]
+- Updated dependencies [6a062a3]
+  - @graview/core@0.2.39
+  - @graview/react@0.2.39
+  - @graview/tools@0.2.39
+  - @graview/layout@0.2.39
+  - @graview/primitives@0.2.39
+
+## 0.2.38
+
+### Patch Changes
+
+- d089d62: A comment, a room's message or a request to the owners can carry pictures. Paste a screenshot into any composer, drop a photo on it, or pick one with its picture button: each goes to the host's upload as a record's picture field does (`HostFiles.upload`), waits small above the field with a way to take it off, and is posted with the words or alone. The thread shows it small and opens it full size. The framework's `message` kind has an optional `pictures` field, up to `MOST_PICTURES` (10) `FileValue`s, so a picture is seen by whoever may read its message and by nobody else. `post-message` takes `pictures` and no longer needs `body` when it carries one; `edit-message` keeps or takes off the pictures a message carries and adds none; `remove-message` takes them off with the words, and undo puts them back. `keep-ai-turn` takes `askPictures`, kept on what the person asked. A host decides which stored pictures a seat may attach: `mayAttach(href, seat)` where it opens the store (`StoreOptions.mayAttach`, and `createStoreHandler`'s `mayAttach`), asked of each picture with the seat acting. Unsaid, a store takes only a picture this page's own upload answered this session (`uploadedHere`; the composer keeps each with `rememberUpload`, both on `@graview/core`). A visitor attaches a picture only where the host says the owner allowed it, `talk: { visitorPictures: true }`, and their composer offers no picture button otherwise (`mayAttachPictures` on `@graview/core/rooms`). An agent reads a message's pictures with `get_node`, and `list_conversations` returns the pictures in a conversation with the AI, each an `href` on the host with its name and caption. `planMigration` keeps a picture held for as long as a change keeps its message. `takesPictures` on `@graview/core` says whether a host's files take pictures, and `messageGist` on `@graview/core/rooms` says a message in a line when it has no words.
+  
+  Compatibility: additive. `pictures` on a message, `askPictures` on `keep-ai-turn`, `TalkOptions.visitorPictures` and `edit-message`'s `pictures` are new and optional, and `post-message`'s and `edit-message`'s `body` are now optional. `StoreOptions.mayAttach` and `createStoreHandler`'s `mayAttach` are new and optional; a server whose store should take pictures hands it, since unsaid a server's store takes none. A message kept before reads as it did. A host whose `files` take no pictures, or that hands none, offers no picture button and sees no change.
+- Updated dependencies [ba159cf]
+- Updated dependencies [d089d62]
+- Updated dependencies [017e9cd]
+- Updated dependencies [7737eac]
+- Updated dependencies [4c3b66a]
+- Updated dependencies [14e7cfe]
+  - @graview/core@0.2.38
+  - @graview/tools@0.2.38
+  - @graview/primitives@0.2.38
+  - @graview/react@0.2.38
+  - @graview/layout@0.2.38
+
+## 0.2.37
+
+### Patch Changes
+
+- Updated dependencies [d04e0e3]
+- Updated dependencies [d12fa45]
+- Updated dependencies [d1d88b6]
+  - @graview/core@0.2.37
+  - @graview/layout@0.2.37
+  - @graview/primitives@0.2.37
+  - @graview/react@0.2.37
+  - @graview/tools@0.2.37
+
+## 0.2.36
+
+### Patch Changes
+
+- Updated dependencies [aa141b4]
+- Updated dependencies [0b1e0d7]
+  - @graview/core@0.2.36
+  - @graview/layout@0.2.36
+  - @graview/primitives@0.2.36
+  - @graview/react@0.2.36
+  - @graview/tools@0.2.36
+
 ## 0.2.35
 
 ### Patch Changes

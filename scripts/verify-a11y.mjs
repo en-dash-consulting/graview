@@ -64,6 +64,7 @@ import { graviewSources } from "./lib/graview-sources.mjs";
 import { at, portFor } from "./lib/ports.mjs";
 import { serving, vacant } from "./lib/serve.mjs";
 import { settled } from "./lib/settled.mjs";
+import { takeKeyboardOff } from "./lib/leave.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const QUICK = process.argv.includes("--quick") || process.env["GRAVIEW_QUICK"] === "1";
@@ -393,7 +394,7 @@ async function boardMoves(page) {
  * it — or 300 presses. Says whether a framed place's region took it too.
  */
 async function tabWalk(page, host) {
-  await page.evaluate(() => document.activeElement?.blur?.());
+  await takeKeyboardOff(page);
   let entered = false;
   let left = false;
   let stops = 0;

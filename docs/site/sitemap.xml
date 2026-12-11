@@ -1,109 +1,74 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://graview.dev/</loc><lastmod>2026-12-09</lastmod><!-- 700573f24955 --></url>
-  <url><loc>https://graview.dev/progression.html</loc><lastmod>2026-12-02</lastmod><!-- 72f733326a81 --></url>
-  <url><loc>https://graview.dev/tour.html</loc><lastmod>2026-12-09</lastmod><!-- b965a00b5982 --></url>
-  <url><loc>https://graview.dev/docs/agents.html</loc><lastmod>2026-12-09</lastmod><!-- b9306ca0bd7c --></url>
-  <url><loc>https://graview.dev/docs/checks.html</loc><lastmod>2026-12-09</lastmod><!-- 893d963e8772 --></url>
-  <url><loc>https://graview.dev/docs/cli.html</loc><lastmod>2026-12-09</lastmod><!-- 823e201eb218 --></url>
-  <url><loc>https://graview.dev/docs/concepts.html</loc><lastmod>2026-11-26</lastmod><!-- 671619b74105 --></url>
-  <url><loc>https://graview.dev/docs/demos.html</loc><lastmod>2026-11-26</lastmod><!-- 8e6399e40cb9 --></url>
-  <url><loc>https://graview.dev/docs/getting-started.html</loc><lastmod>2026-12-07</lastmod><!-- bb06ccb0c812 --></url>
-  <url><loc>https://graview.dev/docs/index.html</loc><lastmod>2026-12-09</lastmod><!-- a2c70e89fd29 --></url>
-  <url><loc>https://graview.dev/docs/packages.html</loc><lastmod>2026-11-30</lastmod><!-- 1334b722b097 --></url>
-  <url><loc>https://graview.dev/docs/packages/core.html</loc><lastmod>2026-12-09</lastmod><!-- c0a29f0a0a04 --></url>
-  <url><loc>https://graview.dev/docs/packages/create-graview.html</loc><lastmod>2026-11-30</lastmod><!-- 33be2f8e21d4 --></url>
-  <url><loc>https://graview.dev/docs/packages/embed.html</loc><lastmod>2026-12-04</lastmod><!-- 13b26e8a5547 --></url>
-  <url><loc>https://graview.dev/docs/packages/graverse.html</loc><lastmod>2026-12-01</lastmod><!-- 1a8ee95bc769 --></url>
-  <url><loc>https://graview.dev/docs/packages/graview.html</loc><lastmod>2026-11-30</lastmod><!-- 45feafb84162 --></url>
-  <url><loc>https://graview.dev/docs/packages/guest.html</loc><lastmod>2026-12-09</lastmod><!-- f1c5b6503011 --></url>
-  <url><loc>https://graview.dev/docs/packages/hub.html</loc><lastmod>2026-12-04</lastmod><!-- e455bfd79058 --></url>
-  <url><loc>https://graview.dev/docs/packages/layout.html</loc><lastmod>2026-11-30</lastmod><!-- c5086a44d67f --></url>
-  <url><loc>https://graview.dev/docs/packages/pages.html</loc><lastmod>2026-12-04</lastmod><!-- fb6613251292 --></url>
-  <url><loc>https://graview.dev/docs/packages/primitives.html</loc><lastmod>2026-12-04</lastmod><!-- 1f63713b2313 --></url>
-  <url><loc>https://graview.dev/docs/packages/react.html</loc><lastmod>2026-12-05</lastmod><!-- d2c963a442e9 --></url>
-  <url><loc>https://graview.dev/docs/packages/render.html</loc><lastmod>2026-11-30</lastmod><!-- 4e13a90f4a86 --></url>
-  <url><loc>https://graview.dev/docs/packages/ship.html</loc><lastmod>2026-12-09</lastmod><!-- 414f7945b3f5 --></url>
-  <url><loc>https://graview.dev/docs/packages/skills.html</loc><lastmod>2026-12-09</lastmod><!-- 9d704b7454cf --></url>
-  <url><loc>https://graview.dev/docs/packages/studio.html</loc><lastmod>2026-11-30</lastmod><!-- 4e2209d3708f --></url>
-  <url><loc>https://graview.dev/docs/packages/tools.html</loc><lastmod>2026-11-30</lastmod><!-- 25572e498545 --></url>
-  <url><loc>https://graview.dev/docs/recipes.html</loc><lastmod>2026-10-21</lastmod><!-- 331d99ee6217 --></url>
-  <url><loc>https://graview.dev/docs/recipes/architecture.html</loc><lastmod>2026-11-26</lastmod><!-- 3d0e044271a6 --></url>
-  <url><loc>https://graview.dev/docs/recipes/decisions.html</loc><lastmod>2026-10-18</lastmod><!-- b1bf7e2c74d6 --></url>
-  <url><loc>https://graview.dev/docs/recipes/dependencies.html</loc><lastmod>2026-10-15</lastmod><!-- d9150a746ffe --></url>
-  <url><loc>https://graview.dev/docs/recipes/docs.html</loc><lastmod>2026-10-15</lastmod><!-- ee8dd9450879 --></url>
-  <url><loc>https://graview.dev/docs/releases.html</loc><lastmod>2026-12-09</lastmod><!-- 48da4fa6fc6c --></url>
-  <url><loc>https://graview.dev/docs/site.html</loc><lastmod>2026-12-09</lastmod><!-- 0a229d3f0a4d --></url>
-  <url><loc>https://graview.dev/docs/skills.html</loc><lastmod>2026-12-09</lastmod><!-- 9d46adb4578a --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-acts.html</loc><lastmod>2026-12-09</lastmod><!-- 1fd4bac156b1 --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-agent-seat.html</loc><lastmod>2026-12-09</lastmod><!-- 31369e886688 --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-app-ai.html</loc><lastmod>2026-12-09</lastmod><!-- 1babae0b15b3 --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-arrange-places.html</loc><lastmod>2026-12-09</lastmod><!-- c26c606a7ab7 --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-brand.html</loc><lastmod>2026-12-09</lastmod><!-- a63a6cc0d699 --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-chat.html</loc><lastmod>2026-12-09</lastmod><!-- 8c8cc9abcfda --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-computed-values.html</loc><lastmod>2026-12-09</lastmod><!-- 24dcb043979e --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-desk.html</loc><lastmod>2026-12-09</lastmod><!-- 74b258b2af7c --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-embed.html</loc><lastmod>2026-12-09</lastmod><!-- 8ba6b056d84f --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-field-sight.html</loc><lastmod>2026-12-09</lastmod><!-- b55722bd2407 --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-frame-view.html</loc><lastmod>2026-12-09</lastmod><!-- 86979c5d288e --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-google-calendar.html</loc><lastmod>2026-12-09</lastmod><!-- cd6066cb9222 --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-host-page.html</loc><lastmod>2026-12-09</lastmod><!-- 83574241263d --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-host-talk.html</loc><lastmod>2026-12-09</lastmod><!-- 7f03c44814d2 --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-invariant.html</loc><lastmod>2026-12-09</lastmod><!-- e81ade222187 --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-kit.html</loc><lastmod>2026-12-09</lastmod><!-- ff0856e2b351 --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-learn.html</loc><lastmod>2026-12-09</lastmod><!-- c7165c63b86c --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-lens.html</loc><lastmod>2026-12-09</lastmod><!-- e8228797a218 --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-linked-records.html</loc><lastmod>2026-12-09</lastmod><!-- 23cf8515fc1d --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-lists.html</loc><lastmod>2026-12-09</lastmod><!-- 4ed1e146ea2e --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-locale.html</loc><lastmod>2026-12-09</lastmod><!-- f6cf38c58320 --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-logo.html</loc><lastmod>2026-12-09</lastmod><!-- 1ea84adcb5fe --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-make-it-yours.html</loc><lastmod>2026-12-09</lastmod><!-- 3db96331be2a --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-new-app.html</loc><lastmod>2026-12-09</lastmod><!-- ab9a0ca053b6 --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-node-kind.html</loc><lastmod>2026-12-09</lastmod><!-- ab72284b4748 --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-notion.html</loc><lastmod>2026-12-09</lastmod><!-- e874a9da2e92 --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-pages-design.html</loc><lastmod>2026-12-09</lastmod><!-- cafe006b17cb --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-pages.html</loc><lastmod>2026-12-09</lastmod><!-- 7ce9632368f6 --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-people.html</loc><lastmod>2026-12-09</lastmod><!-- f4c578a38c77 --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-permissions.html</loc><lastmod>2026-12-09</lastmod><!-- 7c9bd48c41ef --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-picture-places.html</loc><lastmod>2026-12-09</lastmod><!-- eb736e7af4a0 --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-port-app.html</loc><lastmod>2026-12-09</lastmod><!-- c776c33335bb --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-product-ci.html</loc><lastmod>2026-12-09</lastmod><!-- dd81ee2e3c43 --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-proposals.html</loc><lastmod>2026-12-09</lastmod><!-- 0a81d2e612eb --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-publishing.html</loc><lastmod>2026-12-09</lastmod><!-- 0a01bdeb8525 --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-repeats.html</loc><lastmod>2026-12-09</lastmod><!-- 8af6e48dd7f6 --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-rule-language.html</loc><lastmod>2026-12-09</lastmod><!-- 75bbcdd0f938 --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-run-workflows.html</loc><lastmod>2026-12-09</lastmod><!-- c1ff2ca9b7ab --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-seed.html</loc><lastmod>2026-12-09</lastmod><!-- 84fb96a1a1f3 --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-serve.html</loc><lastmod>2026-12-09</lastmod><!-- 51382c21cb0d --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-ship.html</loc><lastmod>2026-12-09</lastmod><!-- b62ae389a98a --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-shipped-lens.html</loc><lastmod>2026-12-09</lastmod><!-- 3cd12fd43949 --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-sight.html</loc><lastmod>2026-12-09</lastmod><!-- 8bdf85f544bc --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-software-factory.html</loc><lastmod>2026-12-09</lastmod><!-- 9ef567358c76 --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-static-pages.html</loc><lastmod>2026-12-09</lastmod><!-- 70c042a976bf --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-studio.html</loc><lastmod>2026-12-09</lastmod><!-- 92d523093241 --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-switch-lens.html</loc><lastmod>2026-12-09</lastmod><!-- e8e5be2824f1 --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-sync.html</loc><lastmod>2026-12-09</lastmod><!-- 4de72b6f156a --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-tidying.html</loc><lastmod>2026-12-09</lastmod><!-- c59a867376eb --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-todoist.html</loc><lastmod>2026-12-09</lastmod><!-- c7923bcf4f4f --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-typed-together.html</loc><lastmod>2026-12-09</lastmod><!-- cc22b8c0d0c5 --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-view-accessibility.html</loc><lastmod>2026-12-09</lastmod><!-- 5f4af68cdfbf --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-view-cards.html</loc><lastmod>2026-12-09</lastmod><!-- db7462eeb747 --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-view-drawing.html</loc><lastmod>2026-12-09</lastmod><!-- a900f0123e35 --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-view-drop.html</loc><lastmod>2026-12-09</lastmod><!-- af3ae6c6e0dd --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-view-forms.html</loc><lastmod>2026-12-09</lastmod><!-- 5ca1b658a186 --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-view-gestures.html</loc><lastmod>2026-12-09</lastmod><!-- 9461473d087a --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-view-host.html</loc><lastmod>2026-12-09</lastmod><!-- c247c20ec09f --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-view-images.html</loc><lastmod>2026-12-09</lastmod><!-- 1ff2e73c8b87 --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-view-limits.html</loc><lastmod>2026-12-09</lastmod><!-- 00dd7725008d --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-view-links.html</loc><lastmod>2026-12-09</lastmod><!-- 6a1374b89696 --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-view-press-check.html</loc><lastmod>2026-12-09</lastmod><!-- cb0eab0d424d --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-view-remember.html</loc><lastmod>2026-12-09</lastmod><!-- 17c070bbe522 --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-view-shared-script.html</loc><lastmod>2026-12-09</lastmod><!-- 9d5f5d96d081 --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-view-specs.html</loc><lastmod>2026-12-09</lastmod><!-- 770e93a75cc6 --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-view-video.html</loc><lastmod>2026-12-09</lastmod><!-- 2ec8607d9144 --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-visitor-forms.html</loc><lastmod>2026-12-09</lastmod><!-- 5bc6bae0d15c --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-worker-view.html</loc><lastmod>2026-12-09</lastmod><!-- 29bfacd4c3d6 --></url>
-  <url><loc>https://graview.dev/docs/skills/graview-workflows.html</loc><lastmod>2026-12-09</lastmod><!-- 34852d4dd09f --></url>
-  <url><loc>https://graview.dev/docs/software-factory.html</loc><lastmod>2026-12-07</lastmod><!-- 28d0a0a2a8b7 --></url>
-  <url><loc>https://graview.dev/docs/stability.html</loc><lastmod>2026-12-09</lastmod><!-- 06ee86c88f04 --></url>
+  <url><loc>https://graview.dev/</loc></url>
+  <url><loc>https://graview.dev/progression.html</loc></url>
+  <url><loc>https://graview.dev/tour.html</loc></url>
+  <url><loc>https://graview.dev/docs/agents.html</loc></url>
+  <url><loc>https://graview.dev/docs/checks.html</loc></url>
+  <url><loc>https://graview.dev/docs/cli.html</loc></url>
+  <url><loc>https://graview.dev/docs/concepts.html</loc></url>
+  <url><loc>https://graview.dev/docs/demos.html</loc></url>
+  <url><loc>https://graview.dev/docs/getting-started.html</loc></url>
+  <url><loc>https://graview.dev/docs/index.html</loc></url>
+  <url><loc>https://graview.dev/docs/packages.html</loc></url>
+  <url><loc>https://graview.dev/docs/packages/core.html</loc></url>
+  <url><loc>https://graview.dev/docs/packages/create-graview.html</loc></url>
+  <url><loc>https://graview.dev/docs/packages/embed.html</loc></url>
+  <url><loc>https://graview.dev/docs/packages/graverse.html</loc></url>
+  <url><loc>https://graview.dev/docs/packages/graview.html</loc></url>
+  <url><loc>https://graview.dev/docs/packages/guest.html</loc></url>
+  <url><loc>https://graview.dev/docs/packages/hub.html</loc></url>
+  <url><loc>https://graview.dev/docs/packages/layout.html</loc></url>
+  <url><loc>https://graview.dev/docs/packages/pages.html</loc></url>
+  <url><loc>https://graview.dev/docs/packages/primitives.html</loc></url>
+  <url><loc>https://graview.dev/docs/packages/react.html</loc></url>
+  <url><loc>https://graview.dev/docs/packages/render.html</loc></url>
+  <url><loc>https://graview.dev/docs/packages/ship.html</loc></url>
+  <url><loc>https://graview.dev/docs/packages/skills.html</loc></url>
+  <url><loc>https://graview.dev/docs/packages/studio.html</loc></url>
+  <url><loc>https://graview.dev/docs/packages/tools.html</loc></url>
+  <url><loc>https://graview.dev/docs/recipes.html</loc></url>
+  <url><loc>https://graview.dev/docs/recipes/architecture.html</loc></url>
+  <url><loc>https://graview.dev/docs/recipes/decisions.html</loc></url>
+  <url><loc>https://graview.dev/docs/recipes/dependencies.html</loc></url>
+  <url><loc>https://graview.dev/docs/recipes/docs.html</loc></url>
+  <url><loc>https://graview.dev/docs/releases.html</loc></url>
+  <url><loc>https://graview.dev/docs/site.html</loc></url>
+  <url><loc>https://graview.dev/docs/skills.html</loc></url>
+  <url><loc>https://graview.dev/docs/skills/graview-agent-seat.html</loc></url>
+  <url><loc>https://graview.dev/docs/skills/graview-brand.html</loc></url>
+  <url><loc>https://graview.dev/docs/skills/graview-chat.html</loc></url>
+  <url><loc>https://graview.dev/docs/skills/graview-desk.html</loc></url>
+  <url><loc>https://graview.dev/docs/skills/graview-embed.html</loc></url>
+  <url><loc>https://graview.dev/docs/skills/graview-host-page.html</loc></url>
+  <url><loc>https://graview.dev/docs/skills/graview-invariant.html</loc></url>
+  <url><loc>https://graview.dev/docs/skills/graview-lens.html</loc></url>
+  <url><loc>https://graview.dev/docs/skills/graview-linked-records.html</loc></url>
+  <url><loc>https://graview.dev/docs/skills/graview-lists.html</loc></url>
+  <url><loc>https://graview.dev/docs/skills/graview-locale.html</loc></url>
+  <url><loc>https://graview.dev/docs/skills/graview-logo.html</loc></url>
+  <url><loc>https://graview.dev/docs/skills/graview-new-app.html</loc></url>
+  <url><loc>https://graview.dev/docs/skills/graview-node-kind.html</loc></url>
+  <url><loc>https://graview.dev/docs/skills/graview-pages-design.html</loc></url>
+  <url><loc>https://graview.dev/docs/skills/graview-pages.html</loc></url>
+  <url><loc>https://graview.dev/docs/skills/graview-permissions.html</loc></url>
+  <url><loc>https://graview.dev/docs/skills/graview-port-app.html</loc></url>
+  <url><loc>https://graview.dev/docs/skills/graview-seed.html</loc></url>
+  <url><loc>https://graview.dev/docs/skills/graview-ship.html</loc></url>
+  <url><loc>https://graview.dev/docs/skills/graview-shipped-lens.html</loc></url>
+  <url><loc>https://graview.dev/docs/skills/graview-sight.html</loc></url>
+  <url><loc>https://graview.dev/docs/skills/graview-software-factory.html</loc></url>
+  <url><loc>https://graview.dev/docs/skills/graview-studio.html</loc></url>
+  <url><loc>https://graview.dev/docs/skills/graview-sync.html</loc></url>
+  <url><loc>https://graview.dev/docs/skills/graview-tidying.html</loc></url>
+  <url><loc>https://graview.dev/docs/skills/graview-todoist.html</loc></url>
+  <url><loc>https://graview.dev/docs/skills/graview-view-drawing.html</loc></url>
+  <url><loc>https://graview.dev/docs/skills/graview-view-forms.html</loc></url>
+  <url><loc>https://graview.dev/docs/skills/graview-view-links.html</loc></url>
+  <url><loc>https://graview.dev/docs/skills/graview-view-specs.html</loc></url>
+  <url><loc>https://graview.dev/docs/skills/graview-visitor-forms.html</loc></url>
+  <url><loc>https://graview.dev/docs/skills/graview-worker-view.html</loc></url>
+  <url><loc>https://graview.dev/docs/skills/graview-workflows.html</loc></url>
+  <url><loc>https://graview.dev/docs/software-factory.html</loc></url>
+  <url><loc>https://graview.dev/docs/stability.html</loc></url>
 </urlset>

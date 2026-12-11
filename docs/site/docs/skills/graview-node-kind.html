@@ -36,13 +36,13 @@ img { max-width: 100%; }
 [hidden] { display: none !important; }
 </style>
 <title>graview-node-kind — Graview docs</title>
-<meta name="description" content="Add a node kind to a Graview app — fields, edges, label, plural and field roles — and verify it with graview check rather than claiming it worked.">
+<meta name="description" content="Add a node kind to a Graview app — fields, edges, label, plural and field roles, and the acts that change it (what each creates, writes, connects and sets, when it may run and why not) — and verify it with graview check rather than claiming it worked.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#F7F7F2" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0A0F1F" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Graview">
 <meta property="og:title" content="graview-node-kind — Graview docs">
-<meta property="og:description" content="Add a node kind to a Graview app — fields, edges, label, plural and field roles — and verify it with graview check rather than claiming it worked.">
+<meta property="og:description" content="Add a node kind to a Graview app — fields, edges, label, plural and field roles, and the acts that change it (what each creates, writes, connects and sets, when it may run and why not) — and verify it with graview check rather than claiming it worked.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://graview.dev/docs/skills/graview-node-kind.html">
 <meta property="og:image" content="https://graview.dev/og.png">
@@ -61,7 +61,7 @@ img { max-width: 100%; }
    "@type": "TechArticle",
    "@id": "https://graview.dev/docs/skills/graview-node-kind.html#article",
    "headline": "graview-node-kind — Graview docs",
-   "description": "Add a node kind to a Graview app — fields, edges, label, plural and field roles — and verify it with graview check rather than claiming it worked.",
+   "description": "Add a node kind to a Graview app — fields, edges, label, plural and field roles, and the acts that change it (what each creates, writes, connects and sets, when it may run and why not) — and verify it with graview check rather than claiming it worked.",
    "url": "https://graview.dev/docs/skills/graview-node-kind.html",
    "inLanguage": "en",
    "image": "https://graview.dev/og.png",
@@ -1125,14 +1125,14 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
   <main class="col" id="main" tabindex="-1">
     <section id="what" aria-labelledby="h-what" style="padding-top: 6px;">
       <h1 id="h-what">graview-node-kind</h1>
-      <p class="lede" style="margin-top: 18px;"><code>graview-node-kind</code> is one of Graview's 69 authoring skills: instructions an AI coding assistant such as Claude Code or Codex reads before it changes a Graview app. What it teaches: Add a node kind to a Graview app — fields, edges, label, plural and field roles — and verify it with graview check rather than claiming it worked.</p>
+      <p class="lede" style="margin-top: 18px;"><code>graview-node-kind</code> is one of Graview's 34 authoring skills: instructions an AI coding assistant such as Claude Code or Codex reads before it changes a Graview app. What it teaches: Add a node kind to a Graview app — fields, edges, label, plural and field roles, and the acts that change it (what each creates, writes, connects and sets, when it may run and why not) — and verify it with graview check rather than claiming it worked.</p>
       <p class="sm dim">Installed into a project by <code>graview skills install .</code>, and read by whichever assistant is working beside you.</p>
     </section>
     <section id="skill" aria-labelledby="h-skill">
       <div class="head"><span class="tick" aria-hidden="true"></span><h2 id="h-skill">The skill</h2></div>
 <h2>Add a node kind</h2>
 <p>A kind is the unit of everything here. Declaring one gets you, without another line: a place in the layout, a card at three fidelities, an aggregate view, an accessibility label, a hue, and inclusion in every agent tool that walks the graph.</p>
-<p>How its card, row and page read as data, and the values worked out from others that they show, is <code>graview-view-specs</code>. The acts that change it — what each creates, writes and connects, and when it may run — are <code>graview-acts</code>.</p>
+<p>How its card, row and page read as data, and the values worked out from others that they show, is <code>graview-view-specs</code>. The acts that change it — what each creates, writes and connects, and when it may run — are <code>examples/acts.md</code>.</p>
 <h3>Do this</h3>
 <ol>
 <li><strong>Find the schema.</strong> It is the file calling <code>createSchema</code>. Usually <code>src/domain/schema.ts</code>.</li>
@@ -1149,13 +1149,13 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
 <li><strong>Say what a node of it is called.</strong> <code>label</code> defaults to a <code>label</code> field and then to the id. An id in the interface is a bug you shipped, not a placeholder. And say what ONE of the kind is called where its id does not: <code>noun: "staff member"</code> on a kind called <code>staff</code>, or every sentence about one reads "Change the staff".</li>
 </ol>
 <ol>
-<li><strong>Give it verbs.</strong> A kind no mutation names as a subject can have nothing done to it, and the strip says so. Unless you meant that, add a mutation whose <code>subject.kinds</code> includes it (the rule shape: <code>graview-invariant</code>). In a document an act's <code>args</code> says what its effects do not: a field's shape, or, for a record an effect links, no type — `"args": { "to": { "required": false } }<code> with </code>{ "connect": "broughtBy", "from": "$new", "to": "$to" }` is a picker that may be left empty; left empty, the record is made and the link skipped. Every settable field no act writes is changed by a derived <code>edit-&lt;kind&gt;</code>; <code>writes</code>, <code>fixed</code>, the id a caller names and the far end's reading are <code>graview-acts</code>.</li>
+<li><strong>Give it verbs.</strong> A kind no mutation names as a subject can have nothing done to it, and the strip says so. Unless you meant that, add a mutation whose <code>subject.kinds</code> includes it (the rule shape: <code>graview-invariant</code>). In a document an act's <code>args</code> says what its effects do not: a field's shape, or, for a record an effect links, no type — `"args": { "to": { "required": false } }<code> with </code>{ "connect": "broughtBy", "from": "$new", "to": "$to" }` is a picker that may be left empty; left empty, the record is made and the link skipped. Every settable field no act writes is changed by a derived <code>edit-&lt;kind&gt;</code>; <code>writes</code>, <code>fixed</code>, the id a caller names and the far end's reading are <code>examples/acts.md</code>.</li>
 </ol>
 <h3>Worked examples</h3>
 <p><code>apps/todo/src/domain/schema.ts</code> (a <code>rule</code> kind whose <code>spec</code> makes rules data; <code>fieldRoles</code> for the timeline); <code>apps/seedbed/src/domain/schema.ts</code> (a <code>lifecycle</code>: the past is a horizon, not a delete).</p>
 <h3>The declarations that keep paying</h3>
 <ul>
-<li><strong><code>creates</code></strong> on the act that adds this kind, so the empty kind card offers "Add a fixture" and a blank graph onboards itself from the root of the chain (<code>graview-acts</code>).</li>
+<li><strong><code>creates</code></strong> on the act that adds this kind, so the empty kind card offers "Add a fixture" and a blank graph onboards itself from the root of the chain (<code>examples/acts.md</code>).</li>
 <li><strong><code>display.page</code></strong> when a record should not read in declared order: `page: { fields: ["subject", "draft"], groups: [{ title: "Schedule", fields: ["due"] }] }` puts those first, the rest under "Details" (a document's <code>kinds.&lt;kind&gt;.page</code>; <code>{ op: "set-page-fields" }</code>). A string allowed past 500 characters (<code>.max(5000)</code>, a <code>text</code>) is prose: full width, paragraphs and lists kept, edited in a text area.</li>
 <li><strong><code>lifecycle</code></strong> when members expire — `{ field: "status", retired: ["played"] }<code> or </code>{ field: "until", retired: "date" }`. Every count then aggregates over the horizon ("4, +12 past") instead of drowning, and <code>graview check</code> refuses a lifecycle reading a missing field.</li>
 <li><strong>A figure</strong>, line art of the THING at the city's three-quarter angle — a person, a plot of ground, a gutter — drawn wherever the kind is drawn. Nine ship; any domain that is not an abstract tracker runs out of them at once, so draw the rest: `graview figure ./dist/domain/app.js --kind gutter --from "a gutter along a roof edge"` prints the brief (the rules, the angle, a shipped figure as the style), and <code>--judge &lt;file&gt;</code> reads the answer back, holds it to the rules <code>graview check</code> holds a figure to, and prints the line to paste. Then look at it at twenty pixels, which is the size a chip gives it.</li>
@@ -1180,6 +1180,56 @@ npx graview check --document app.json   # a document</code></pre></div>
 <li>Whether the kind is a *kind* at all, or should have been a field on an existing one. The test: does anything point AT it, and does it have a life of its own? A color is a field. A fixture is a kind.</li>
 <li>Whether the default views read well, and the plural in a sentence ("3 Fixtures", never "3 Person"). Run the app and look.</li>
 </ul>
+<h3>Give a kind its acts</h3>
+<p>A kind is declared in <code>graview-node-kind</code>; an act is what can be DONE to it. Every surface offers the same acts — a record's page, the strip, a form, an agent's tools — because each is derived from the one declaration, so an act said well here is said well everywhere at once. Who may run one is <code>graview-permissions</code>; a rule that names an act as its repair is <code>graview-invariant</code>.</p>
+<h4>Do this</h4>
+<ol>
+<li><strong>Say what an act makes.</strong> <code>creates: ["fixture"]</code> on the mutation that adds the kind: the empty kind card then offers "Add a fixture" by derivation — the blank graph onboards itself, FROM THE ROOT OF THE CHAIN. An act that also takes a <code>nodeRef</code> has no candidates on an empty graph, so it is withheld (a picker with nothing in it is worse than no button) and the district says what it is waiting for instead: *"Place a feature" cannot begin until there is a zone.* Expect exactly one way in on a blank installation, and check that it is the one you meant — this only ever shows up on the graph nobody tests against.</li>
+</ol>
+<ol>
+<li><strong>Let the caller name what it makes.</strong> Every act that declares <code>creates: ["fixture"]</code> takes an optional <code>id</code> argument the framework adds, so a seed being synced or an agent that will refer to the node next call gets exactly the id it asked for, or a refusal by name. Never hardcode a bootstrap id — <code>"today"</code>, <code>"u-nick"</code> — in a mutation body or an invariant; bind a role, a flag or an edge, so a store seeded differently still works.</li>
+</ol>
+<ol>
+<li><strong>Count on what is derived.</strong> Every kind gets <code>remove-&lt;kind&gt;</code>, permitted through the acts that create it; every relation <code>connect-&lt;kind&gt;-&lt;relation&gt;</code> and <code>disconnect-&lt;kind&gt;-&lt;relation&gt;</code> unless your acts do. A field you could set at creation, you can change: every settable field no mutation writes is covered by a derived act per kind (<code>edit-&lt;kind&gt;</code>, "Change the drill"), editable where it is shown and logged like any other.</li>
+</ol>
+<ol>
+<li><strong>Say what an act writes, and what never changes.</strong> <code>writes: ["done"]</code> on a mutation says which fields it sets when its arguments do not (<code>finish()</code> writing <code>done</code>) — and a mutation whose argument merely shares a field's name should say <code>writes: []</code> (a document's act is read, not guessed); the edit refuses an argument it does not take. A number's bounds (<code>.int().min(1).max(5)</code>; a document's <code>min</code>, <code>max</code>, <code>step</code>) bound every form, tool and apply. `fixed: { text: "the client's words, as sent" }` on the kind says a field never changes, and why; the sentence is the documentation.</li>
+</ol>
+<ol>
+<li><strong>Word it from the other end.</strong> An act declaring <code>connects</code> or <code>severs</code> is offered from BOTH ends of the tie, and <code>title</code> is written from the subject's side: "Name a caretaker", offered on the gardener, reads as naming hers. Say how it reads standing there (<code>fromTheOtherEnd: "Take on a plot"</code>).</li>
+</ol>
+<ol>
+<li><strong>Let one act do all of it.</strong> The rule language (<code>graview-invariant/examples/rule-language.md</code>) works out what a document's act sets, so one declared act can make the whole change: org's <code>assign-ownership</code> is <code>on: "component"</code>, `connects: "owns"<code> (from the person given, as the relation is declared), </code>replaces: ["owns", "proposedOwner"]<code> (the links it supersedes), and </code>sets: { ownership: { expr: "if(to == 'person-nick', 'nick_owns', 'owned_elsewhere')" } }<code>; </code>setsOther` sets the record at the link's other end; <code>"setsLinked": { "event": { "title": { "expr": "name" } } }</code> carries a change to the records the subject is already linked to, in the same change, judged by each far record's own edit. Each previews and undoes as one act.</li>
+</ol>
+<ol>
+<li><strong>Say when it may run, and why not.</strong> A grant says who; a document act's <code>allowedWhen</code> says when, and its <code>refusal</code> why not. There a bare name is the call's argument by that name where it gave one, else the record's field; <code>$subject.status</code> is the record's own field and <code>$arg.status</code> the argument (<code>"{name} is already {$subject.status}"</code>). Inside <code>where</code> or <code>every</code>, a member's own field comes first. Where a bare name is both a field and an argument, say which with either. <code>mayRun</code> says <code>unchanged</code> where what an act sets already holds. <code>losesNothing</code> (no remove, sever or typed value written over) is what a host offers in one tap.</li>
+</ol>
+<h4>Worked examples</h4>
+<ul>
+<li><code>apps/todo/src/domain/mutations.ts</code> — acts that create, finish and move a task, with <code>writes</code> where an argument shares a field's name</li>
+<li><code>packages/core/tests/document/fixtures/vendor-steps.gdd.json</code> — document acts with <code>connects</code>, <code>fromTheOtherEnd</code>, <code>allowedWhen</code> and a refusal</li>
+</ul>
+<h4>Then find out whether it worked</h4>
+<div class="code" data-scroller><pre><code class="language-sh">pnpm build &amp;&amp; npx graview check ./dist/domain/app.js
+npx graview check --document app.json   # a document</code></pre></div>
+<p>Report <strong>the actual output</strong>, including warnings. What it catches here:</p>
+<ul>
+<li><code>act-without-far-end-reading</code> — an act offered on an end it has no words for; it names the end</li>
+<li><code>field-without-writer</code> — a field still out of everyone's reach: grant an act, or mark it <code>fixed</code></li>
+<li><code>writes-unknown-field</code>, <code>fixed-unknown-field</code>, and a <code>fixed-but-written</code> contradiction — refused</li>
+<li><code>act-name-means-both</code> — a bare name in a condition or refusal that is both a field and an argument</li>
+<li><code>act-loses-nothing</code> — a declared <code>losesNothing: true</code> the act contradicts</li>
+<li><code>act-sets-linked-relation</code>, <code>act-sets-linked-field</code> — a <code>setsLinked</code> naming a relation or a field the far kind lacks</li>
+<li><code>mutation-untitled</code> / <code>mutation-undescribed</code> — a verb nobody can read</li>
+</ul>
+<p><strong>And run each act.</strong> On a blank store, the one way in is the one you meant; then apply each act once and read the record back, and call it with what its condition refuses and read the sentence.</p>
+<h4>What the check cannot see</h4>
+<ul>
+<li>Whether a title reads as something a person would press, from each end.</li>
+<li>Whether the refusal's sentence helps the person who meets it.</li>
+<li>Whether an act a person would want is missing altogether. Open the app on a blank store and on a full one, and try to do the job.</li>
+</ul>
+<p>*From <code>examples/acts.md</code>.*</p>
     </section>
 
   </main>

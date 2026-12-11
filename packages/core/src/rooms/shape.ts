@@ -1,3 +1,5 @@
+import type { FileValue } from "../schema/files.js";
+
 /**
  * ROOMS: WHERE THE PEOPLE IN AN APP TALK TO EACH OTHER (Graview HQ
  * feature:f-chat-rooms).
@@ -69,6 +71,24 @@ export function threadRoomsFor(rooms: AppRooms | undefined, kind: string | undef
   if (!rooms || kind === undefined || kind === MESSAGE_KIND) return [];
   const own = Object.keys(rooms).filter((id) => rooms[id]!.about === kind);
   return own.length > 0 ? own : Object.keys(rooms).filter((id) => rooms[id]!.about === ANY_RECORD);
+}
+
+/** Whether a seat holding these roles may read a room, by what the room says (its sight says it again, on the store). */
+export const mayReadRoom = (room: RoomDeclaration, roles: readonly string[] | undefined): boolean => room.read === undefined || (roles ?? []).some((role) => room.read!.includes(role));
+
+/** Whether a seat holding these roles may post in a room by its roles alone: its `post`, else its `read`, else anybody. */
+export function rolesMayPostIn(room: RoomDeclaration, roles: readonly string[] | undefined): boolean {
+  const allowed = room.post ?? room.read;
+  return allowed === undefined || (roles ?? []).some((role) => allowed.includes(role));
+}
+
+/**
+ * THE ROOMS A SEAT MAY USE, by id, in the order the app declares them: each
+ * it may read or post in, every one for the host's own seat. What
+ * `post-message` offers a seat and names when it is refused a room.
+ */
+export function roomsOpenTo(rooms: AppRooms | undefined, seat: { readonly roles?: readonly string[] | undefined; readonly system?: boolean | undefined } | undefined): readonly string[] {
+  return Object.keys(rooms ?? {}).filter((id) => seat?.system === true || mayReadRoom(rooms![id]!, seat?.roles) || rolesMayPostIn(rooms![id]!, seat?.roles));
 }
 
 /** An app's rooms, by address word. */
@@ -248,6 +268,8 @@ export const chatOn = (store: ChatSwitched): boolean => store.chat !== false;
 export const MOST_ROOMS = 24;
 export const LONGEST_MESSAGE = 4000;
 export const LONGEST_ROOM_TITLE = 60;
+/** The most pictures one message carries (Graview HQ feature:f-chat-pictures): a screenshot or a few photographs, not an album. */
+export const MOST_PICTURES = 10;
 
 /** The view name a person's "read up to" markers are kept under (`ViewerState`), one key a room or thread. */
 export const ROOMS_READ_STATE = "graview:rooms";
@@ -262,6 +284,13 @@ export interface MessageRecord {
   readonly about?: string;
   /** What was said, in markdown-lite: paragraphs, `*emphasis*`, `**strong**`, `code`, links. Empty once removed. */
   readonly body: string;
+  /**
+   * THE PICTURES IT CARRIES (Graview HQ feature:f-chat-pictures): each a
+   * picture the host's upload answered (`HostFiles.upload`), kept as a
+   * record's picture field keeps one. Seen by whoever may read the message,
+   * and by nobody else; gone from it once it is removed.
+   */
+  readonly pictures?: readonly FileValue[];
   /** Who said it: the acting seat's id (a person, or an agent posting as itself). */
   readonly author: string;
   /** The author's name as it was when they posted, for a reader who cannot look them up. */

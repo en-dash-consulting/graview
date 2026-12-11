@@ -21,6 +21,8 @@
  *   graview.act(name, args)  ask for an act; resolves with the host's answer
  *   graview.navigate(to)     go to a record (its id), else a place by that slug, or a place or a kind's list
  *                            ({ place: slug, where: { stage: "building" }, section: "shipping-soon" })
+ *   graview.present(slide)   a view that presents: open its deck at a slide (from 0) or where it stood, go there, or leave (false);
+ *                            props.deck says whether it is presented, the slide shown, and of how many
  *   graview.html``           markup, with every value put in it escaped
  *   graview.part(name, draw) one part's markup, which falls back alone where draw throws or takes too long
  *   graview.mine.get(key), graview.mine.set(key, value | null)   what it keeps for whoever is looking: its own strings of at most 4 KB

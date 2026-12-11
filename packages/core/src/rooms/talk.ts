@@ -35,7 +35,7 @@ export function talkOptionsOf(talk: TalkSwitch | undefined): TalkOptions | undef
 }
 
 /** What a store keeps of a switch that is on. */
-export const talkSettingsOf = (options: TalkOptions): TalkSettings => ({ visitors: options.visitors === "limited" ? "limited" : false });
+export const talkSettingsOf = (options: TalkOptions): TalkSettings => ({ visitors: options.visitors === "limited" ? "limited" : false, ...(options.visitorPictures === true ? { visitorPictures: true as const } : {}) });
 
 /**
  * THE ROOMS AN APP HAS WITH ITS HOST'S: the app's own first, as declared,

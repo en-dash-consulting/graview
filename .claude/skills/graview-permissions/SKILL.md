@@ -1,6 +1,6 @@
 ---
 name: graview-permissions
-description: Declare who may do what in a Graview app once, so the store enforces it, the actions strip narrows and an agent seat narrows with it — verified by graview check and by trying it.
+description: Declare who may do what in a Graview app once, and who its people are (the people kind, users and invitations, a shared screen), so the store enforces it, the actions strip narrows and an agent seat narrows with it — verified by graview check and by trying it.
 ---
 
 # Declare who may do what
@@ -81,7 +81,7 @@ yesterday and now the button is gone.
 7. **Put the people in the graph.** Which kind is the people, `$me`, a
    sight `via` a person's own links, an own-end grant, the installation's
    users and invitations, and binding a joining account are
-   `graview-people`.
+   `examples/people.md`.
 
 8. **Say who sees what, for every kind — and which fields.** `sees` keeps
    records (and, with `hide` or `fields`, some of their fields) from seats
@@ -106,7 +106,7 @@ yesterday and now the button is gone.
 
 11. **Say when an act may run.** A grant says who; a document act's
     `allowedWhen` says when, and its `refusal` why not, in the rule
-    language: `graview-acts`.
+    language: `graview-node-kind/examples/acts.md`.
 
 ## Worked examples
 
@@ -129,7 +129,7 @@ the point of it), `grant-unknown-mutation` and
 `grant-unknown-kind`. All four are silent at runtime and obvious at build time,
 and the person who finds them otherwise is the person standing in front of a
 button they cannot press. Report the output. The people have theirs
-(`people-ambiguous`, `people-unsaid`, …): `graview-people`.
+(`people-ambiguous`, `people-unsaid`, …): `examples/people.md`.
 
 What a sight keeps, and the checks that say so (`act-reads-hidden-kind`,
 `rule-says-hidden-fact`, the `sight-*` codes), are `graview-sight`'s.

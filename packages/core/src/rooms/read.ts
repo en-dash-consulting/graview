@@ -5,7 +5,7 @@ import { ownerRolesOfFolded, unfoldedApp } from "./kind.js";
 import type { Policy, Principal } from "../permissions/types.js";
 import { actingAs, isLinkVisitor, isSystem, visitorAskerOf } from "../permissions/policy.js";
 import type { TalkSettings } from "./talk-shape.js";
-import { isFrameworkRoom, MESSAGE_KIND, roomKey, type AppRooms, type MessageRecord, type RoomDeclaration } from "./shape.js";
+import { isFrameworkRoom, mayReadRoom, MESSAGE_KIND, roomKey, rolesMayPostIn, type AppRooms, type MessageRecord, type RoomDeclaration } from "./shape.js";
 import { own, nameTable, plainData } from "../own.js";
 
 /*
@@ -38,8 +38,7 @@ export function threadsOf(app: Pick<GraviewApp<AnySchema>, "rooms">, record: { r
 /** The thread a record has — the first room declared `about` its kind — or none. */
 export const threadOf = (app: Pick<GraviewApp<AnySchema>, "rooms">, record: { readonly kind: string } | undefined): ResolvedRoom | undefined => threadsOf(app, record)[0];
 
-/** Whether a seat holding these roles may read a room, by what the room says (its sight says it again, on the store). */
-export const mayReadRoom = (room: RoomDeclaration, roles: readonly string[] | undefined): boolean => room.read === undefined || (roles ?? []).some((role) => room.read!.includes(role));
+export { mayReadRoom } from "./shape.js";
 
 /**
  * Whether a seat holding these roles may post in a room: its `post`, else
@@ -49,8 +48,7 @@ export const mayReadRoom = (room: RoomDeclaration, roles: readonly string[] | un
  */
 export function mayPostIn(room: RoomDeclaration, roles: readonly string[] | undefined, asVisitor?: TalkSettings): boolean {
   if (asVisitor) return asVisitor.visitors === "limited" && room.to === "owners";
-  const allowed = room.post ?? room.read;
-  return allowed === undefined || (roles ?? []).some((role) => allowed.includes(role));
+  return rolesMayPostIn(room, roles);
 }
 
 /** Whether a seat is somebody who never joined the app: a visitor, the shared signed-out seat, or an agent acting for either. */
@@ -59,6 +57,23 @@ export const isVisitorPrincipal = (seat: Principal | undefined): boolean =>
 
 /** Whether Talk holds a seat to its visitor limits (`talk.visitors`): a visitor (`isVisitorPrincipal`), or a person on a link who is not a member (`Principal.linkVisitor`). */
 export const talksAsVisitor = (seat: Principal | undefined): boolean => isVisitorPrincipal(seat) || isLinkVisitor(seat);
+
+/**
+ * WHETHER A SEAT MAY ATTACH PICTURES TO WHAT IT SAYS (Graview HQ
+ * feature:f-chat-pictures): anybody who joined the app, wherever they may
+ * post; a visitor only where the owner allowed it (`talk.visitorPictures`).
+ * `post-message` holds to the same, so a composer offers only what the act
+ * takes.
+ */
+export const mayAttachPictures = (seat: Principal | undefined, talk: TalkSettings | undefined): boolean => !talksAsVisitor(seat) || talk?.visitorPictures === true;
+
+/** A message in a few words, for a line that names it: its words, else what it carries ("A picture", "3 pictures"), else that it was removed. */
+export function messageGist(message: Pick<MessageRecord, "body" | "pictures" | "removed">): string {
+  if (message.removed) return "This message was removed.";
+  if (message.body.trim() !== "") return message.body;
+  const pictures = message.pictures?.length ?? 0;
+  return pictures === 0 ? "" : pictures === 1 ? "A picture" : `${pictures} pictures`;
+}
 
 /**
  * WHETHER A SEAT ANSWERS THE APP'S REQUESTS: the host's own seat, or one of

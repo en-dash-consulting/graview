@@ -1,6 +1,6 @@
 ---
 name: graview-tidying
-description: Tidy a Graview app without losing anything — set records aside (archive, bring back) instead of deleting them, merge a duplicate into the one that stays, and let the app's own actor link and prune by suggestion a person accepts or declines, held to what people said — verified with graview check and by undoing it rather than assuming nothing was lost.
+description: Tidy a Graview app without losing anything — set records aside (archive, bring back) instead of deleting them, merge a duplicate into the one that stays, let the app's own actor link and prune by suggestion a person accepts or declines, held to what people said, let people vote on or propose a change they may not make, and suggest changes to the app itself learned from how several people use it — verified with graview check and by undoing it rather than assuming nothing was lost.
 ---
 
 # Tidy without losing anything
@@ -57,7 +57,7 @@ opens in and how its cards read are `graview-lists`.
    keeps it in the host's `dismissals`, else the browser; a seat says it
    with `withNotNow(runtime, dismissals)`.
    A reader's Accept is a vote, and a person may propose what they may not
-   run: `graview-proposals`.
+   run: `examples/proposals.md`.
 
 3. **Hold it to what people said.** A person says "Leave this one alone" on
    a record (`leave-alone-<kind>`, cleared by `allow-tidying-<kind>`;
@@ -89,8 +89,9 @@ opens in and how its cards read are `graview-lists`.
    `handle.setWhileAway(away)` (a React host changes the prop).
 
 5. **Run it on a schedule of the app's choosing** with a workflow:
-   dreaming is the one every app has (`graview-workflows`). Changes to the
-   app itself, learned from how people use it, are `graview-learn`.
+   dreaming is the one every app has (`workflowsOf`,
+   `@graview/core/workflows`; `graview-workflows`). Changes to the
+   app itself, learned from how people use it, are `examples/learn.md`.
 
 
 ## Then find out whether it worked

@@ -1,5 +1,108 @@
 # @graview/embed
 
+## 0.2.40
+
+### Patch Changes
+
+- Updated dependencies [c09b726]
+- Updated dependencies [c90ff05]
+- Updated dependencies [839ce83]
+  - @graview/core@0.2.40
+  - @graview/tools@0.2.40
+  - @graview/guest@0.2.40
+  - @graview/layout@0.2.40
+  - @graview/pages@0.2.40
+  - @graview/primitives@0.2.40
+  - @graview/react@0.2.40
+  - @graview/studio@0.2.40
+
+## 0.2.39
+
+### Patch Changes
+
+- 5ce991a: A member who sees records through a linked person, though their role may not see the people kind itself, now sees them in history too: the app as it stood (`pastOf`, `pastAt`) on a page `openRemote` opened shows what the present on that page shows. A sight that names the member through a relation (`mine`) now shows its records on such a page as the host serves them, as `own` and `via` already did, and so does a sight that follows one of them (`follows`). A change such a member may make to one of those records is now previewed on the page as the host would apply it. Nothing more is served. `openRemote`'s `principal` and the embed's README now say to open the store as the seat the host serves, which is what lets the page show these records.
+  
+  Compatibility: no surface changes shape. A page opened with `openRemote` for a seat that cannot see its own person record now shows, in its past and through `mine` sights, the records its host served it, where it showed none, and previews a change to them where it refused one; in its past, a record that became the seat's later reads as the seat's at every moment the page holds it. No other store, and nothing a host serves, changes.
+- Updated dependencies [5ce991a]
+- Updated dependencies [004dff0]
+- Updated dependencies [8fdfe22]
+- Updated dependencies [8869ed0]
+- Updated dependencies [e650f66]
+- Updated dependencies [6a062a3]
+  - @graview/core@0.2.39
+  - @graview/react@0.2.39
+  - @graview/pages@0.2.39
+  - @graview/tools@0.2.39
+  - @graview/guest@0.2.39
+  - @graview/layout@0.2.39
+  - @graview/primitives@0.2.39
+  - @graview/studio@0.2.39
+
+## 0.2.38
+
+### Patch Changes
+
+- 7737eac: An app may switch its History off: `pages: { history: false }`. An app whose graph is its seed alone has nothing to look back on: a seed is never an operation, so its timeline only ever said "No changes yet", and the app menu offered History all the same. Declared in `defineApp` or in `app.json`, `history: false` offers History nowhere, on the scene, the routed face and the one face alike, under `mount`, `<Embed>`, `@graview/embed/pages` and a Shell: the app menu has no History row (and no chevron beside the app's name where History would have been its only row), a row of Activity offers no "As it was", and a host's `showHistory()` answers `false` and opens nothing, so a host can leave the row out of its own menu too. The faces read it from the app the provider holds as well as from the views' arrangement, so a Shell whose views never had the declared lenses registered still honors it; and switched off while the timeline is open (the declaration changed in place), the face comes back to now rather than staying in the past with no way out. Unsaid or `true`, History is offered as before.
+  
+  The switch is judged where the rest of `pages` is: a document's schema refuses a `history` that is not true or false, and `graview check` says `pages-history-not-a-boolean` (a warning) of a TypeScript app's. `toDocument` writes it back, and a diff says "The app offers no History." and "The app offers History again." The graview-seed skill says when to switch it off, and what each way in does then.
+  
+  Tests: `an-app-that-switches-its-history-off-offers-it-nowhere` (embed) runs every case on the same app with History unsaid and switched off: History in the app menu on the routed face, the scene and the one face; the chevron where History would be the menu's only row; "As it was" in Activity on the routed face, and in a Shell over the declared views and over views that were never told; back to now when it is switched off under an open timeline; and `showHistory()`'s answer and the timeline it opens on every face and on the pages alone. `an-app-may-switch-its-history-off` (core) carries it from a document to the compiled app, refuses a value that is not true or false, finds `pages-history-not-a-boolean`, writes it back with `toDocument` and says it in a diff.
+  
+  A hosted page before its pages face draws grows by 158 B minified, every face by 130 B, and the embed with the studio handed in by 105 B minified (about 30 B gzipped); the batch raises their budgets.
+  
+  Compatibility: ops and primitives — unchanged. Stored formats — unchanged, but for one document: `pages` is read loosely so a key nobody honored still parsed, and a stored document that said `history` under `pages` as anything but true or false, which was accepted and ignored, is now refused. The wire — unchanged. The declaration and check finding codes gain `pages.history` and `pages-history-not-a-boolean`; nothing is taken away, and a declaration that does not say it draws as before. Derived tool names and input schemas — unchanged; `arrange-pages` does not take `history` yet. The JavaScript API gains `history` on the `PagesArrangement` type; nothing is taken away.
+  
+  What Graview Cloud does: nothing it must. A History row in its own menu may be left out where the app's `pages.history` is `false`; `handle.showHistory()` answers `false` there either way.
+- Updated dependencies [ba159cf]
+- Updated dependencies [ec36380]
+- Updated dependencies [d089d62]
+- Updated dependencies [99d71e8]
+- Updated dependencies [315f3f6]
+- Updated dependencies [017e9cd]
+- Updated dependencies [3d56fcc]
+- Updated dependencies [7737eac]
+- Updated dependencies [4c3b66a]
+- Updated dependencies [14e7cfe]
+  - @graview/core@0.2.38
+  - @graview/guest@0.2.38
+  - @graview/tools@0.2.38
+  - @graview/primitives@0.2.38
+  - @graview/pages@0.2.38
+  - @graview/react@0.2.38
+  - @graview/layout@0.2.38
+  - @graview/studio@0.2.38
+
+## 0.2.37
+
+### Patch Changes
+
+- Updated dependencies [d04e0e3]
+- Updated dependencies [d12fa45]
+- Updated dependencies [d1d88b6]
+  - @graview/core@0.2.37
+  - @graview/guest@0.2.37
+  - @graview/studio@0.2.37
+  - @graview/layout@0.2.37
+  - @graview/pages@0.2.37
+  - @graview/primitives@0.2.37
+  - @graview/react@0.2.37
+  - @graview/tools@0.2.37
+
+## 0.2.36
+
+### Patch Changes
+
+- Updated dependencies [aa141b4]
+- Updated dependencies [0b1e0d7]
+  - @graview/core@0.2.36
+  - @graview/guest@0.2.36
+  - @graview/layout@0.2.36
+  - @graview/pages@0.2.36
+  - @graview/primitives@0.2.36
+  - @graview/react@0.2.36
+  - @graview/studio@0.2.36
+  - @graview/tools@0.2.36
+
 ## 0.2.35
 
 ### Patch Changes

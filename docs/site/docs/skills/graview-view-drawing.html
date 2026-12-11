@@ -36,13 +36,13 @@ img { max-width: 100%; }
 [hidden] { display: none !important; }
 </style>
 <title>graview-view-drawing — Graview docs</title>
-<meta name="description" content="Draw in a Graview worker view — the HTML, SVG and CSS the host keeps of it, the app's tokens and brand, a web face the brand lends or a data font of the view's own, how tall and how wide it draws on a page and beside the city — and find out what the host refused rather than assuming it drew.">
+<meta name="description" content="Draw in a Graview worker view — the HTML, SVG and CSS the host keeps of it, the app's tokens and brand, a lent web face, how tall and wide it draws, the images a view may show (the app's logo, the app's own images, the pictures on records), a record's video, the app's reel or a YouTube or Vimeo video the host plays and its full-screen viewer, files a person drops on it — and find out what the host refused rather than assuming it drew.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#F7F7F2" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0A0F1F" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Graview">
 <meta property="og:title" content="graview-view-drawing — Graview docs">
-<meta property="og:description" content="Draw in a Graview worker view — the HTML, SVG and CSS the host keeps of it, the app's tokens and brand, a web face the brand lends or a data font of the view's own, how tall and how wide it draws on a page and beside the city — and find out what the host refused rather than assuming it drew.">
+<meta property="og:description" content="Draw in a Graview worker view — the HTML, SVG and CSS the host keeps of it, the app's tokens and brand, a lent web face, how tall and wide it draws, the images a view may show (the app's logo, the app's own images, the pictures on records), a record's video, the app's reel or a YouTube or Vimeo video the host plays and its full-screen viewer, files a person drops on it — and find out what the host refused rather than assuming it drew.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://graview.dev/docs/skills/graview-view-drawing.html">
 <meta property="og:image" content="https://graview.dev/og.png">
@@ -61,7 +61,7 @@ img { max-width: 100%; }
    "@type": "TechArticle",
    "@id": "https://graview.dev/docs/skills/graview-view-drawing.html#article",
    "headline": "graview-view-drawing — Graview docs",
-   "description": "Draw in a Graview worker view — the HTML, SVG and CSS the host keeps of it, the app's tokens and brand, a web face the brand lends or a data font of the view's own, how tall and how wide it draws on a page and beside the city — and find out what the host refused rather than assuming it drew.",
+   "description": "Draw in a Graview worker view — the HTML, SVG and CSS the host keeps of it, the app's tokens and brand, a lent web face, how tall and wide it draws, the images a view may show (the app's logo, the app's own images, the pictures on records), a record's video, the app's reel or a YouTube or Vimeo video the host plays and its full-screen viewer, files a person drops on it — and find out what the host refused rather than assuming it drew.",
    "url": "https://graview.dev/docs/skills/graview-view-drawing.html",
    "inLanguage": "en",
    "image": "https://graview.dev/og.png",
@@ -1125,17 +1125,17 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
   <main class="col" id="main" tabindex="-1">
     <section id="what" aria-labelledby="h-what" style="padding-top: 6px;">
       <h1 id="h-what">graview-view-drawing</h1>
-      <p class="lede" style="margin-top: 18px;"><code>graview-view-drawing</code> is one of Graview's 69 authoring skills: instructions an AI coding assistant such as Claude Code or Codex reads before it changes a Graview app. What it teaches: Draw in a Graview worker view — the HTML, SVG and CSS the host keeps of it, the app's tokens and brand, a web face the brand lends or a data font of the view's own, how tall and how wide it draws on a page and beside the city — and find out what the host refused rather than assuming it drew.</p>
+      <p class="lede" style="margin-top: 18px;"><code>graview-view-drawing</code> is one of Graview's 34 authoring skills: instructions an AI coding assistant such as Claude Code or Codex reads before it changes a Graview app. What it teaches: Draw in a Graview worker view — the HTML, SVG and CSS the host keeps of it, the app's tokens and brand, a lent web face, how tall and wide it draws, the images a view may show (the app's logo, the app's own images, the pictures on records), a record's video, the app's reel or a YouTube or Vimeo video the host plays and its full-screen viewer, files a person drops on it — and find out what the host refused rather than assuming it drew.</p>
       <p class="sm dim">Installed into a project by <code>graview skills install .</code>, and read by whichever assistant is working beside you.</p>
     </section>
     <section id="skill" aria-labelledby="h-skill">
       <div class="head"><span class="tick" aria-hidden="true"></span><h2 id="h-skill">The skill</h2></div>
 <h2>Drawing in a worker view</h2>
-<p>A worker view (<code>graview-worker-view</code>: its manifest, its global, its writes and its limits) draws by saying markup; the host draws what the open kit keeps of it into a shadow root it owns, and lists the rest. <strong>What it may draw is broad; what it may load is only what the host chose.</strong> Images are <code>graview-view-images</code>, a video <code>graview-view-video</code>, files a person drops <code>graview-view-drop</code>, the keyboard and a screen reader <code>graview-view-accessibility</code>.</p>
+<p>A worker view (<code>graview-worker-view</code>: its manifest, its global, its writes and its limits) draws by saying markup; the host draws what the open kit keeps of it into a shadow root it owns, and lists the rest. <strong>What it may draw is broad; what it may load is only what the host chose.</strong> Images are <code>examples/images.md</code> (12,000,000 bytes of pictures in sight: <code>examples/pictures-budget.md</code>), a video <code>examples/video.md</code>, files a person drops <code>examples/drop.md</code>, the keyboard and a screen reader <code>graview-worker-view/examples/accessibility.md</code>.</p>
 <h3>What it may draw</h3>
 <p>HTML's sectioning, headings, text, lists, tables, <code>details</code>/<code>summary</code>, <code>button</code>, <code>input</code>, <code>select</code>, <code>textarea</code>, <code>label</code>, <code>fieldset</code>, <code>meter</code>, <code>progress</code> and <code>img</code>. SVG's <code>svg</code>, <code>g</code>, shapes, <code>path</code>, <code>text</code>, gradients, <code>clipPath</code>, <code>mask</code>, <code>marker</code>, <code>pattern</code>, <code>symbol</code>, <code>use href="#id"</code>, <code>filter</code> and its <code>fe*</code>. Attributes: <code>id</code>, <code>class</code>, <code>style</code>, <code>title</code>, <code>role</code>, <code>aria-*</code>, <code>data-*</code>, and each element's own. CSS for layout, grid, flex, columns and <code>break-inside</code>, color, type, <code>mask-image</code>, scroll margins, transitions, <code>@keyframes</code>, <code>animation-timeline</code>, <code>@media</code>, <code>@supports</code> and <code>@container</code>; reduced motion holds motion still. Every property kept is in <code>CSS_PROPERTIES</code> (functions <code>CSS_FUNCTIONS</code>, at-rules <code>CSS_AT_RULES</code>) on <code>@graview/core/css</code>. Each <code>graview.style(css)</code> adds a sheet after the last (a shared design system's, then the view's own), each judged alone; a sheet given again is not added twice: say what changes per push in a class or <code>style</code>.</p>
-<p>Never drawn: <code>script</code>, <code>iframe</code>, <code>object</code>, <code>embed</code>, <code>link</code>, <code>meta</code>, <code>base</code>, <code>style</code>, <code>form</code>, <code>video</code> (place a <code>graview-video</code>: <code>graview-view-video</code>), <code>canvas</code>, SVG <code>image</code>, <code>feImage</code>, <code>foreignObject</code> and SMIL; any <code>srcset</code> or <code>on*</code> attribute; <code>href</code> but a link out (<code>graview-view-links</code>); <code>src</code> on anything but <code>img</code>, and on <code>img</code> any address but those <code>graview-view-images</code> names. In CSS: <code>url()</code> except <code>url(#id)</code> on <code>fill</code>, <code>stroke</code>, <code>clip-path</code>, <code>marker</code> or <code>filter</code>; <code>@import</code>; <code>@font-face</code> but a <code>data:</code> one (below); <code>@property</code>; <code>image-set()</code>, <code>attr()</code> and other unlisted functions; <code>position: fixed</code>; <code>:host</code>. <code>position: sticky</code> is kept — a header held in place sticks within the view, whose region is painted contained — and <code>all</code> takes its keywords (<code>all: unset</code> takes a button's chrome off). What the host leaves out it lists in <code>refused</code> (below). <code>summary::marker</code> and <code>::-webkit-details-marker</code> style a disclosure's triangle.</p>
-<p>A view never speaks as the app's chrome: <code>nav</code>, <code>header</code>, <code>footer</code>, <code>aside</code> and <code>search</code> are drawn as <code>div</code> and <code>output</code> as <code>span</code>, keeping what they hold and their selector, and <code>role</code> takes no landmark. A control of your own keeps its role, state and every <code>aria-*</code> (<code>graview-view-accessibility</code>).</p>
+<p>Never drawn: <code>script</code>, <code>iframe</code>, <code>object</code>, <code>embed</code>, <code>link</code>, <code>meta</code>, <code>base</code>, <code>style</code>, <code>form</code>, <code>video</code> (place a <code>graview-video</code>: <code>examples/video.md</code>), <code>canvas</code>, SVG <code>image</code>, <code>feImage</code>, <code>foreignObject</code> and SMIL; any <code>srcset</code> or <code>on*</code> attribute; <code>href</code> but a link out (<code>graview-view-links</code>); <code>src</code> on anything but <code>img</code>, and on <code>img</code> any address but those <code>examples/images.md</code> names. In CSS: <code>url()</code> except <code>url(#id)</code> on <code>fill</code>, <code>stroke</code>, <code>clip-path</code>, <code>marker</code> or <code>filter</code>; <code>@import</code>; <code>@font-face</code> but a <code>data:</code> one (below); <code>@property</code>; <code>image-set()</code>, <code>attr()</code> and other unlisted functions; <code>position: fixed</code>; <code>:host</code>. <code>position: sticky</code> is kept — a header held in place sticks within the view, whose region is painted contained — and <code>all</code> takes its keywords (<code>all: unset</code> takes a button's chrome off). What the host leaves out it lists in <code>refused</code> (below). <code>summary::marker</code> and <code>::-webkit-details-marker</code> style a disclosure's triangle.</p>
+<p>A view never speaks as the app's chrome: <code>nav</code>, <code>header</code>, <code>footer</code>, <code>aside</code> and <code>search</code> are drawn as <code>div</code> and <code>output</code> as <code>span</code>, keeping what they hold and their selector, and <code>role</code> takes no landmark. A control of your own keeps its role, state and every <code>aria-*</code> (<code>graview-worker-view/examples/accessibility.md</code>).</p>
 <h3>The app's look</h3>
 <p><strong>Draw with the app's tokens</strong>, so light and dark follow the app's own toggle: <code>var(--graview-panel)</code>, <code>--graview-ground</code>, <code>--graview-ink</code>, <code>--graview-ink-muted</code>, <code>--graview-edge</code>, <code>--graview-accent</code>, <code>--graview-font-body</code>, <code>--graview-font-display</code> (headings), <code>--graview-font-mono</code>, <code>--graview-radius</code>. Presentation attributes do not take <code>var()</code>; put paints in the stylesheet. <code>props.theme</code> says the same tokens as values, with <code>scheme</code>, <code>name</code> and <code>logo</code>, pushed again when the brand or the toggle changes.</p>
 <p>Shared rules go in <code>brand.views.css</code> (<code>graview-brand</code>), drawn before each view's own. <strong>The theme wins</strong>: it is in a cascade layer after the view's own sheets, so where both style one element its rule wins whatever the view's specificity. A view's <code>!important</code> and a <code>style</code> attribute go past it; a theme rule on an ancestor is only inherited.</p>
@@ -1154,6 +1154,132 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
 </ol>
 <h3>What the check cannot see</h3>
 <p><code>graview check</code> judges the declaration, and <code>refused</code> judges the markup; neither sees whether the drawing reads. A token used for a meaning it does not carry, a chart whose colors fail in dark, a face that does not suit the words: only looking does, as a page and on the Map, at 390 and on a desk, in both schemes.</p>
+<h3>Files a person drops on a worker view</h3>
+<p>A worker view (<code>graview-worker-view</code>) never reads a file's bytes and never uploads: it has no network. <strong>The host owns the drop</strong>: it draws the target while files are dragged over it, says what dropping does, holds each file to the field its type fits and to the host's files, and stores it. On a phone the same element is a tap that opens the picker.</p>
+<h4>Say where files go</h4>
+<p>Say which fields files become, in the manifest:</p>
+<div class="code" data-scroller><pre><code class="language-js">accepts: [{ kind: "moment", field: "photo" }, { kind: "moment", field: "clip" }]</code></pre></div>
+<p>and mark the element they are dropped on:</p>
+<div class="code" data-scroller><pre><code class="language-html">&lt;section data-drop="moment" data-drop-connect="takenOn:${day.id}"&gt;…&lt;/section&gt;</code></pre></div>
+<p>It is a target only where this seat may make that kind and the host takes files. <code>data-drop-field</code> narrows a target to one field.</p>
+<h4>What becomes of them</h4>
+<p>A view that does not hear <code>drop</code> gets a record of the kind per file, its file on its field, linked as <code>data-drop-connect</code> says, in one change one undo takes back. One that does hear it is told once, and decides:</p>
+<div class="code" data-scroller><pre><code class="language-js">graview.on("drop", "[data-drop]", (event) =&gt; {
+  const day = event.element.getAttribute("data-day");
+  // event.files: [{ href, name, type, bytes, width, height, poster, duration, at, field }], never bytes
+  // event.refused: a sentence for each file the host would not take
+  graview.act("add-moment-to-day", event.files.map((file) =&gt; ({ id: day, [file.field]: file })));
+});</code></pre></div>
+<p><code>field</code> is the field of the <code>data-drop</code> kind each file is for, by its type (a picture to the image field, a video to the video field); <code>at</code> is when the file was made, as the upload read it. <code>graview.act(name, [args, …])</code> is several as one change. Hand an act a file only as you were handed it; any other <code>href</code> is refused. Say <code>event.refused</code> to the person: a file too large or of a type no field takes is not silently lost.</p>
+<p>Keep a picture in an <code>image</code> field (what <code>add_image</code> stores), never its bytes as words: a <code>data:</code> URI in a text field is cut at 20,000 characters. How a view then draws the pictures is <code>examples/images.md</code>.</p>
+<h4>Then find out whether it worked</h4>
+<ol>
+<li><code>graview check</code> the app, and <code>checkManifest(manifest, store)</code> from <code>@graview/guest/host/views</code>: it refuses an <code>accepts</code> that names a kind or field the app lacks.</li>
+<li>`graview view check view.js --app &lt;app&gt; --manifest manifest.json --seed &lt;seed.json&gt; --roles &lt;role&gt;` says each drop target the host would not offer: a kind or a <code>data-drop-field</code> its <code>accepts</code> does not name, or a <code>data-drop-connect</code> that is not <code>&lt;relation&gt;:&lt;record id&gt;</code> or names a record this seat was not shown.</li>
+<li>Open the place at a desk and drop a photo and a video on a target: see the records made and linked, then undo once and see them all gone. Drop a file no field takes and see it said.</li>
+<li>On a phone, tap the target: the picker opens, and a picked photo lands as a dropped one does. Open it as a seat that may not make the kind: no target.</li>
+</ol>
+<h4>What the check cannot see</h4>
+<p>Whether a drop does what the person expects — a photo landing on the day they dropped it on, not today — and whether a large upload on a phone's connection is said while it goes. Only dropping real files, at a desk and on a phone, shows that.</p>
+<p>*From <code>examples/drop.md</code>.*</p>
+<h3>Images in a worker view</h3>
+<p>A worker view (<code>graview-worker-view</code>; what else it may draw is <code>graview-view-drawing</code>) loads nothing of its own: it has no network. An <code>&lt;img&gt;</code> is drawn only when its <code>src</code> is one of the addresses below, which the host chose, so a view can never send what it reads anywhere. <strong>Any other address is refused, and said once in the view's console and to the host, with the address.</strong> SVG <code>image</code>, <code>feImage</code>, <code>srcset</code> and CSS <code>url()</code> to an image are never drawn.</p>
+<h4>The images a view may show</h4>
+<ul>
+<li><strong>A <code>data:</code> image</strong> the view holds: PNG, GIF, JPEG, WebP, AVIF, BMP or SVG, at most 512,000 characters as its URL.</li>
+<li><strong>The app's logo</strong>: <code>&lt;img src="${props.theme.logo}"&gt;</code>, which the host made from the brand's mark (<code>graview-logo</code>); absent when it has none.</li>
+<li><strong>An image the app holds</strong>, by the content address it was stored at: <code>/graview/assets/&lt;sha256&gt;.&lt;ext&gt;</code> (what Graview Cloud's <code>add_image</code> answers) — or that path under the app's base, or by the page's own address for it, each the same image. It is drawn only where the host says where those live (<code>asset</code> on the view's definition, and on a headless run), and refused elsewhere.</li>
+<li><strong>An <code>https:</code> image on an origin the host lists</strong> — `images: { origins: ["https://upload.wikimedia.org"] }` on the view's definition (and on a headless run), asked for with no referrer. The view never chooses an origin: an open list would let it send what it reads anywhere. Unlisted, a URL on a record is refused.</li>
+<li><strong>A picture on a record</strong>, below.</li>
+</ul>
+<h4>A picture on a record</h4>
+<p>Say <code>pictures: true</code> in the manifest; the kinds whose pictures it draws, <code>["circuit"]</code>; or <code>{ width: 400 }</code>, the widest it draws one in CSS pixels, with the fields it draws them from by kind (<code>{ circuit: "photo" }</code>). Each picture on a record it is handed is then</p>
+<p><code>{ name, type, bytes, width, height, aspect, cutout, focus, caption, src, thumb, left }</code></p>
+<p>in its field, never the host's path to it.</p>
+<ul>
+<li><strong>Size a tile by <code>aspect</code>.</strong> Draw a <code>cutout</code> (transparent, or on a plain ground) whole (<code>object-fit: contain</code>), and crop the rest (<code>cover</code>) at <code>object-position: ${x*100}% ${y*100}%</code> of <code>focus</code>, where its subject is.</li>
+<li><strong><code>src</code></strong> is the host's address for it, made from its bytes, fetched as the reader and made smaller to <code>width</code>; absent on the first push, with a push following when it is ready. <strong><code>left</code></strong> says why one never will: past one picture's budget or the view's, or what the host answered.</li>
+<li><strong>An SVG</strong> has no <code>src</code>; <strong>a document</strong> keeps its <code>href</code>, plus <code>src</code> where its host made a <code>preview</code>. Show its name, type and size.</li>
+<li><strong>The pictures budget: 12,000,000 bytes per view, in sight.</strong> They load as they near the screen; the chosen ones in sight count, each at <code>width</code> (and <code>thumb</code>). Past it, they wait, named by a problem (code pictures-over-budget). Stay under: <code>width</code>, <code>thumb</code>, kinds, `records: { subject: true }<code> (its record and what links to it) or </code>{ ids }`, and <code>most: 12</code> (<code>examples/pictures-budget.md</code>).</li>
+<li><strong>Two sizes.</strong> <code>thumb: 240</code> (less than <code>width</code>) adds a smaller <code>thumb</code> where one is smaller: draw <code>thumb || src</code>. <code>{ width: 240, aspect: 1 }</code> crops the thumb to that shape around <code>focus</code>, and keeps a cutout whole.</li>
+</ul>
+<div class="code" data-scroller><pre><code class="language-js">const photos = (job.photos || []).map((photo) =&gt; photo.src
+  ? graview.html`&lt;img data-key="${photo.name}" src="${photo.thumb || photo.src}" alt="${photo.caption || photo.name}"&gt;`
+  : graview.html`&lt;p data-key="${photo.name}"&gt;${photo.left || photo.name}&lt;/p&gt;`);</code></pre></div>
+<p>Without <code>pictures</code>, a record's file comes as the record keeps it: its <code>href</code> draws only where it is the app's own image (<code>/graview/assets/…</code>). <code>&lt;button data-lightbox&gt;</code> opens one full screen (<code>examples/video.md</code>).</p>
+<h4>Keep a picture as a file</h4>
+<p>Keep a picture in an <code>image</code> field, which holds the uploaded file (what <code>add_image</code> stores), never its bytes as words: a <code>data:</code> URI in a text field is cut at 20,000 characters, and in the view's source it counts against its size. Files a person drops on the view are <code>examples/drop.md</code>.</p>
+<h4>Then find out whether it worked</h4>
+<ol>
+<li><code>graview check</code> the app, and <code>checkManifest(manifest, store)</code> from <code>@graview/guest/host/views</code>: it says what is wrong with <code>pictures</code> (a kind the app lacks, or whose records the view is not handed).</li>
+<li>`graview view check view.js --app &lt;app&gt; --manifest manifest.json --seed &lt;seed.json&gt; --roles &lt;role&gt;`: headless, a picture comes with a stand-in <code>src</code>, so its <code>&lt;img&gt;</code> is drawn and judged; one the page would leave out comes with <code>left</code>, said among the problems.</li>
+<li>Open the place and read the view's <code>refused</code> (<code>WorkerView.refused</code>, or <code>graview.refused</code> in its console): every address the host left out, and why.</li>
+<li>As each seat (<code>--seats</code>): are the pictures on records it may not see absent, not merely hidden? A kind in <code>props.unseen</code> gets a sentence, not a hole.</li>
+</ol>
+<h4>What the check cannot see</h4>
+<p>Whether an image says what it shows (<code>alt</code>), whether a crop keeps the subject's face, and whether a picture drawn full width on a phone is worth its bytes. Look at 390 and on a desk, in both schemes.</p>
+<p>*From <code>examples/images.md</code>.*</p>
+<h3>A view's pictures budget, and staying under it</h3>
+<p>The pictures one view is handed in one draw may come to <strong>12,000,000 bytes</strong> together (the guest's <code>picturesBytes</code>; a host may set another). It is per view: another view on the same page, or the same view on another record, has its own. An app's or workspace's pictures are otherwise held only to its storage.</p>
+<h4>As they come into sight</h4>
+<p>A worker view's pictures load as they come into sight. Every picture it chose comes with a <code>src</code> at once (a token the host draws, which loads nothing on its own), so lay the grid out from <code>aspect</code> or the record's size. The page fetches a picture once the element drawn with it is within a screen of sight, and lets it go once it is further away; until it arrives, an <code>&lt;img&gt;</code> draws a blank as large as the picture will be. So the budget counts the pictures <strong>in sight</strong>, a screen above and below: a long roster scrolls through every one. Up to the budget's worth that left sight is kept besides, so scrolling back draws them at once. Use <code>src</code> and <code>thumb</code> as they are handed; a changed one is judged like any image the view makes.</p>
+<p>A frame view is at another origin: it is handed every picture at once, and the budget counts them all, as below.</p>
+<h4>What counts</h4>
+<ul>
+<li>Only the pictures the view <strong>chose</strong>: every picture on the records it is handed under <code>pictures: true</code>, else only the kinds and fields it names, the records it names (<code>records</code>), and no more than <code>most</code>. A picture it did not choose is never fetched and costs nothing.</li>
+<li>Each is reckoned <strong>before it is fetched, as its record says it</strong>: its <code>bytes</code>, made smaller by the square of how much narrower it is drawn than it is wide, at <code>width</code> (1,200 by default) times the screen's pixel ratio, up to two. Each size of a picture counts at most 1,500,000. A record that says no width is counted at its full bytes. A document's preview counts 250,000.</li>
+<li>A <code>thumb</code> is counted beside its <code>src</code>, the same way at the thumb's width, unless the picture is no wider than the thumb and the thumb is no crop (<code>{ width, aspect }</code> crops all but a cutout).</li>
+<li>They are counted in the order the view is handed its records: its own record first, then the rest. In a worker view, one in sight that does not fit in what is left of the budget waits, blank, until others leave sight. In a frame, it comes with <code>left</code> and no <code>src</code>, and is never fetched; a smaller one after it may still fit. A picture over 40,000,000 bytes is never fetched at all, and counts nothing.</li>
+</ul>
+<h4>What says so</h4>
+<p>On the page, each picture past the budget is said with the code <code>pictures-over-budget</code>. <code>graview view check</code> (a headless run) says it once for the view: a problem at <code>pictures</code> with code <code>pictures-over-budget</code>, key <code>pictures-over-budget:&lt;view&gt;</code>, and <code>pictures</code> listing each one past it by <code>record</code>, <code>field</code>, <code>name</code> and the <code>bytes</code> it was reckoned at. With <code>--audit</code>, the audit carries the same finding as <code>audit.pictures</code>. The check has no scroll: it reckons the pictures a desk screen (1,280 by 800) and the one below it would hold, in order, each drawn as wide as the view draws one (its <code>thumb</code>, where it asks for one). A long list is not over; a grid whose first screen is, is. It reckons for two device pixels to a CSS pixel, the most the page reckons for, so it names what a sharp screen leaves waiting; a plainer screen may leave fewer.</p>
+<h4>Staying under it</h4>
+<p>Ninety-six portraits, each 2,000,000 bytes and 4,000 pixels across, handed all at once (a frame, or one screen that holds them all):</p>
+<div data-scroller class="tablewrap"><table><thead><tr><th>Manifest <code>pictures</code></th><th>Each counts</th><th>Handed</th></tr></thead><tbody><tr><td><code>true</code> (<code>width</code> 1,200, so 2,400 device pixels)</td><td>720,000</td><td>16 of 96</td></tr><tr><td><code>{ width: 480 }</code> (960 device pixels)</td><td>115,200</td><td>all 96</td></tr><tr><td><code>{ width: 480, thumb: 160 }</code></td><td>115,200 + 12,800</td><td>93 of 96</td></tr><tr><td><code>{ thumb: 160, records: { subject: true } }</code></td><td>the subject's and its linked records'</td><td>only those</td></tr></tbody></table></div>
+<ul>
+<li><strong><code>width</code></strong>: the widest the view draws a picture, in CSS pixels. The largest saving: a grid of 200-pixel tiles that says nothing is counted as if each were 1,200 across.</li>
+<li><strong><code>thumb</code></strong>: a second, smaller size for a chip or a grid. It is counted too, so ask for it only where the view draws both.</li>
+<li><strong>Kinds and fields</strong>: <code>["hero"]</code>, or <code>{ hero: "portrait" }</code>, so a heavy kind the view never draws spends nothing.</li>
+<li><strong><code>records</code></strong>: <code>{ subject: true }</code> for a view of one record and what is linked to it, or <code>{ ids: [...] }</code>.</li>
+<li><strong><code>most</code></strong>: the most pictures it is handed, in order: <code>most: 12</code> for a "latest twelve" strip.</li>
+<li>Smaller files help where the record says its width: a portrait kept at 480 pixels as a JPEG is counted at what it weighs.</li>
+</ul>
+<h4>Drawing what was left out</h4>
+<p>A picture too heavy to fetch, past <code>most</code>, or (in a frame) past the budget comes with <code>left</code> and no <code>src</code>. Draw <code>left</code> in its place, or the record's name; never an empty frame:</p>
+<div class="code" data-scroller><pre><code class="language-js">const photos = (job.photos || []).map((photo) =&gt; photo.src
+  ? graview.html`&lt;img data-key="${photo.name}" src="${photo.thumb || photo.src}" alt="${photo.caption || photo.name}"&gt;`
+  : graview.html`&lt;p data-key="${photo.name}"&gt;${photo.left || photo.name}&lt;/p&gt;`);</code></pre></div>
+<p>*From <code>examples/pictures-budget.md</code>.*</p>
+<h3>Video in a worker view</h3>
+<p>A worker view (<code>graview-worker-view</code>) never draws <code>&lt;video&gt;</code>, an <code>iframe</code> or <code>position: fixed</code>: it has no network and owns nothing outside its box.</p>
+<p><strong>It names the video, and the host draws the player</strong> — poster first, its controls, captions — from the records it was shown. The view sizes the box in its stylesheet (<code>graview-video { width: 100% }</code>); nothing inside it is the view's to style or hear.</p>
+<h4>What it may name</h4>
+<ul>
+<li><strong>A record's video</strong>: `&lt;graview-video data-record="${node.id}" data-field="clip"&gt;<code> (and </code>data-index` in a list of files), for a manifest that says <code>pictures</code> (<code>examples/images.md</code>). The host plays that record's video — poster first, the browser's controls, captions where the value has them. The view is handed its facts, `{ name, type, bytes, width, height, caption, duration, poster }<code>, never a </code>src`: draw its length beside it if you like.</li>
+<li><strong>The app's reel</strong>: <code>&lt;graview-video data-app="reel"&gt;</code>, the video its host keeps, with no <code>pictures</code> needed. Its facts are in <code>props.theme.reel</code> — `{ name, caption, type, duration, poster, playable }`, never an address; absent, the host handed none, so draw without it.</li>
+<li><strong>A YouTube or Vimeo video</strong>: `&lt;graview-video data-provider="youtube" data-video="dQw4w9WgXcQ" title="The keynote"&gt;<code> (or </code>vimeo`, or <code>data-watch="${node.link}"</code> with a watch address of either): a poster and a play button, its player once pressed, and always a link out to it. <code>poster</code> is a picture you may show; <code>data-start="1m30s"</code>; <code>data-shape</code> is 16:9, 4:3, 1:1 or 9:16. Any other provider is refused (<code>embed-refused</code>): draw an <code>&lt;a&gt;</code> to it instead. No script of a provider's is loaded by the page or the view.</li>
+</ul>
+<h4>On its own, and several in turn</h4>
+<ul>
+<li><strong><code>autoplay muted</code></strong> starts it on its own where the browser allows — never where the person asked for less motion, and never in the Scene's card — with a Pause and Play button of the host's that the keyboard reaches. <code>cover</code> fills the box. One clip alone with <code>autoplay</code> loops, as a background does, still at its poster under reduced motion. A muted start neither stops a video a person is watching nor is stopped by one.</li>
+<li><strong>Several in turn</strong>: ids (<code>data-video</code>), watch addresses (<code>data-watch</code>), records (<code>data-record</code>) or one record's files (<code>data-index="0 1"</code>), apart by spaces, play one after another in the one player, 50 at most; <code>loop</code> starts over from the first.</li>
+<li><strong>Hear each end</strong>: <code>graview.on("ended", "graview-video", (e) =&gt; …)</code>, with <code>e.index</code> and <code>e.last</code>. A video whose owner bars it from other sites is passed over in a list, or, the last, stands as its link.</li>
+</ul>
+<p>A record the view was not shown, a field with no video, a view without <code>pictures</code>, or a reel the host did not hand draws nothing, and says why.</p>
+<h4>The full-screen viewer</h4>
+<p><code>&lt;button data-lightbox data-record="${node.id}" data-field="photos" data-index="0"&gt;</code>: the viewer's press opens the host's full-screen viewer for that picture or video, over the app; Escape closes it, and the keyboard comes back to the button. The view's code cannot open it: only a person's press does.</p>
+<h4>A host that frames the app</h4>
+<p>A page with a content security policy allows the two players' frames (<code>frame-src</code>). A host that frames the whole app in a page of its own lets that frame autoplay (<code>allow="autoplay; fullscreen; encrypted-media; picture-in-picture"</code>) and sends no <code>Permissions-Policy</code> that turns <code>autoplay</code> off.</p>
+<h4>Then find out whether it worked</h4>
+<ol>
+<li><code>graview check</code> the app, and <code>checkManifest(manifest, store)</code> from <code>@graview/guest/host/views</code>: both must say nothing.</li>
+<li>`graview view check view.js --app &lt;app&gt; --manifest manifest.json --seed &lt;seed.json&gt; --roles &lt;role&gt;` lists each video it placed and whether it is playable — MP4 or WebM, with a poster to stand at — and why not, and says a list plays in turn. Confirm each there.</li>
+<li>Open the place at a desk and on a phone: press play; let an <code>autoplay</code> one start, Pause it from the keyboard; let a list play through and see the view hear <code>ended</code>.</li>
+<li>Turn on reduced motion (the system's setting): nothing starts on its own, and each stands at its poster.</li>
+</ol>
+<h4>What the check cannot see</h4>
+<p>Whether the video is worth its weight on a phone, whether a caption says what is said, and whether a provider still lets the video play on other sites today: a headless run judges the source's type and the poster, not the provider's answer. Only playing it, on a phone too, shows that.</p>
+<p>*From <code>examples/video.md</code>.*</p>
     </section>
 
   </main>

@@ -1,6 +1,6 @@
 # graview-seed
 
-`graview-seed` is one of Graview's 69 authoring skills: instructions an AI coding assistant such as Claude Code or Codex reads before it changes a Graview app. What it teaches: Get a Graview app from a blank graph to a useful one — the order the declaration already states, a plan a model proposes, and one turn that can be taken back.
+`graview-seed` is one of Graview's 34 authoring skills: instructions an AI coding assistant such as Claude Code or Codex reads before it changes a Graview app. What it teaches: Get a Graview app from a blank graph to a useful one — the order the declaration already states, a plan a model proposes, and one turn that can be taken back.
 
 Installed into a project by `graview skills install .`, and read by whichever assistant is working beside you.
 
@@ -44,6 +44,8 @@ pnpm build:domain && npx graview describe ./dist/domain/app.js
 1. **If the data is already a spreadsheet, import it, don't retype it.** `importRows(store, kind, rows, mapping, { by })` (`@graview/core/import`) reads each cell by its field's type, links a cell to a record by its name, lands one undoable batch and says each refused row in words; offer `proposeMapping` and `previewImport` first. Import the far ends (events) before the kind that names them (vendors). Imported again, pass `match: "label"` (or `{ column, field }`): a row changes the record it finds, through its edit act, instead of making a second. See `docs/import.md`.
 
 1. **Write the prompt from the graph, not from your head.** The model needs the kinds, the acts and their arguments — which `generateLlmsTxt(app)` (`@graview/core/check`) already writes — plus what is already there, so it does not propose a second Back Lawn.
+
+1. **If the app is its seed alone, switch its History off.** A seed is never an operation, so the timeline has nothing to show but "No changes yet". `pages: { history: false }` in the declaration offers History nowhere: no row in the app menu, no "As it was" in Activity, and a host's `showHistory()` answers `false`. Unsaid, it is on; `graview check` says `pages-history-not-a-boolean` of anything but true or false.
 
 ### Then find out whether it worked
 

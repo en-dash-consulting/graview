@@ -1,6 +1,6 @@
 ---
 name: graview-view-forms
-description: Let a Graview worker view change records — a bound press (data-act), the fields a person types into, a record's own value filled to edit (data-prefill), a field that saves as it is typed (data-save) and the view hearing what became of each act (acted) — and prove a press applies and a field the view filled is refused, rather than assuming the form works.
+description: Let a Graview worker view change records — a bound press (data-act), the fields a person types into, a record's own value filled to edit (data-prefill), a field that saves as it is typed (data-save), the view hearing what became of each act (acted) and values kept per viewer (graview.mine) — and prove a press applies and a field the view filled is refused, rather than assuming the form works.
 ---
 
 # Forms in a worker view
@@ -84,7 +84,7 @@ the fieldset writes that field of that record and the person may run it
 there; otherwise it stays empty, so a seat that may not write the field is
 offered nothing to edit. The person edits it in place, and it goes only
 back into that field: a press carrying it anywhere else is refused
-`untyped`. `graview-worker-view`'s `examples/a-record.js` offers "Edit
+`untyped`. `graview-worker-view/examples/a-record.js` offers "Edit
 draft" this way.
 
 A link or a choice is an empty `select` the host fills:
@@ -144,7 +144,7 @@ and "Saved" on `acted`.
 
 A quiz in progress, a favorite, "playing as": nobody else's, so not a
 record and not an act. `graview.mine` keeps it for this viewer in this
-view: `graview-view-remember`.
+view: `examples/remember.md`.
 
 ## Then find out whether it worked
 
@@ -164,7 +164,7 @@ view: `graview-view-remember`.
    would, and fails on one that does nothing, throws or is refused, by
    name; `--press "<selector>"` says what one press would do, and `--kept
    old.js` judges a revision on what it changes. How it presses, a control
-   already in its state, and a host's gate are `graview-view-press-check`.
+   already in its state, and a host's gate are `examples/press-check.md`.
 4. Open it as that member, at a desk and on a phone. Press each with
    typed words, then again with a field the view filled. The first
    applies and the second is refused. A prefilled field is filled only

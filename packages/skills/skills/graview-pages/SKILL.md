@@ -1,6 +1,6 @@
 ---
 name: graview-pages
-description: Give a Graview app the routed face it wants — from the derived pages, to one page in the app's own words, to the door of a product design that replaces every surface (graview-pages-design).
+description: Give a Graview app the routed face it wants — from the derived pages, arranged on the bar and the home, to one page in the app's own words, prose two people type at once, to the door of a product design that replaces every surface (graview-pages-design).
 ---
 
 # The routed face
@@ -44,7 +44,7 @@ section, the kind's list, the page itself current), its hrefs under the base.
 
 **Arrange it, declared**: which kinds and lenses stand on the bar and in
 what order, which hide, where a visit lands and what the home opens on
-(blocks, or the jobs its people bring) is `graview-arrange-places`.
+(blocks, or the jobs its people bring) is `examples/arrange-places.md`.
 
 **With `views`** (plus `settings`/`presence`) the face puts the scene's
 provider under its routes:
@@ -58,7 +58,7 @@ provider under its routes:
   false` no add forms under it (`graview-worker-view`).
 - `/map` — `kindMap(store)`: every declared relation in its words with
   its live count, also a section on the home page. A kind's list says what
-  it relates to; a list arranged is a link (`graview-arrange-places`). A
+  it relates to; a list arranged is a link (`examples/arrange-places.md`). A
   record links back.
 - `/search?q=` — the Find box's matcher: hits by kind, each with why; a
   nav box narrows a list, else lands here. Find and the way back ("Take
@@ -83,7 +83,7 @@ fact is done there, not under What can be done (`actsBeyondFacts`; draw
 **Typed together.** Over a served store, hand the face `typing`
 (`openRemote`'s `remote.typing`; an embed passes it) and prose is edited
 live, others' carets drawn: which fields are, and the act a keystroke
-rides, is `graview-typed-together`.
+rides, is `examples/typed-together.md`.
 
 **On a phone it is the same face**: Nearby's panel is a sheet from the foot.
 

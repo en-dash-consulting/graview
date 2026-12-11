@@ -1,6 +1,6 @@
 ---
 name: graview-new-app
-description: Start a product on Graview in its own repository — the shape of the declaration, the shell that comes for free, and the CI that keeps it honest afterwards.
+description: Start a product on Graview in its own repository — the shape of the declaration, the shell that comes for free, the order that turns a scaffold into a product, and the CI that keeps it honest afterwards.
 ---
 
 # Start a product on Graview
@@ -123,13 +123,13 @@ In a framework checkout, `pnpm graview:link` puts `graview` on PATH.
 8. **Add the check to your build.** `"check": "graview check
    ./dist/domain/app.js"`, and a `verify` that runs typecheck, test, build
    and check in that order. The scaffold writes both; the CI around them,
-   and the browsers it holds to, are `graview-product-ci`.
+   and the browsers it holds to, are `examples/product-ci.md`.
 
 ## What to make yours next
 
 The scaffold is deliberately the framework's own face. What a product
 replaces, in order — who it is for, its words, a named lens, its pages, a
-seat and a policy, a brand and shipping — is `graview-make-it-yours`.
+seat and a policy, a brand and shipping — is `examples/make-it-yours.md`.
 
 ## Then find out whether it worked
 

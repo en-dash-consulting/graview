@@ -39,9 +39,9 @@ export type EmbedFace = "scene" | "graview" | "pages" | "picture";
 export interface EmbedBar {
   /** `false`: no switch between the scene and the pages. */
   readonly faces?: false;
-  /** `false`: no app mark and name, the way home; the host's own bar says it. Say `heading: false` too where the host's heading names the app. The app menu offers no History then: the host's own menu does, by `showHistory()`. */
+  /** `false`: no app mark and name, the way home; the host's own bar says it. Say `heading: false` too where the host's heading names the app. The app menu offers no History then: the host's own menu does, by `showHistory()` (unless the declaration switches History off, `pages: { history: false }`). */
   readonly name?: false;
-  /** `false`: the app menu offers no History (Roadmap f-host-opens-history); the host's own menu does, by `showHistory()`. */
+  /** `false`: the app menu offers no History (Roadmap f-host-opens-history); the host's own menu does, by `showHistory()`. The declaration's `pages: { history: false }` offers it nowhere, the host's menu included. */
   readonly history?: false;
 }
 

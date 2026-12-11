@@ -119,7 +119,8 @@ Read what changed since `through` (`history`) and what is open:
 - a release npm has that HQ lacks → `draft-release`, `follows-release`,
   `publish`, with notes per HQ's rules;
 - `building` with no branch, PR, lease or PRD change behind it → back to
-  `planned`, said in the run's notes;
+  `planned`, said in the run's notes; unless an open request was folded in
+  since it shipped (fold-into reopens it): that is new work, so triage it;
 - a stale WHY NOT NOW or a priority the briefs overtook → `set-priority`;
 - an open feature past its `revisitBy` (HQ flags it), or whose premise a
   release or a decision has changed → re-read it, then move it on, rewrite
@@ -155,9 +156,15 @@ has an open PR: take its lease (skip it if held), `start-building` on HQ,
 and mark its PRD change `in_progress`. Take a free `slot:build-N`, then
 build in a worktree as a subagent. The brief says the goal, the files,
 what's ruled out, `GRAVIEW_PORT_BASE` for its slot, the two lease ids and
-the `by` name, and "follow `.ndx/rex/workflow.md`" (it holds the review,
+the `by` name, that full harnesses run as
+`GRAVIEW_GH_USER=dnaniel node scripts/verify-on-github.mjs <names>` (a
+command of its own: the worktree guard has refused `pnpm verify:github`),
+and "follow `.ndx/rex/workflow.md`" (it holds the review,
 the freeze, the harness, budget and public-text rules; don't restate
-them). Several at once, three at most.
+them). Several at once, three at most. A brief names an existing rule,
+helper or schema only after you have found it (`grep`, a test that holds
+it); otherwise it says "find whether X exists, and make it if not", so
+the build plans from the code and not from the brief.
 
 The build renews its feature and slot leases at each of its step
 boundaries, releases the slot when its local harnesses are done, and
@@ -175,11 +182,19 @@ When the open PRs are green and reviewed, or something urgent stands:
   release:prepare`: it spends the changesets, bumps the version and
   scaffolds the record in `apps/site/releases.json`. Rewrite the record
   (it leads with what breaks for a host; no `WRITE ME`, no FR numbers),
-  run `pnpm site:build:all` and the budget tests, commit, push. Dispatch
-  Nightly on the batch head after that last push, and merge on green while
-  main has not moved (the publish needs a green Nightly on the tree main
-  gets; if main moved, dispatch Nightly on main after the merge and re-run
-  the Release run). No Version packages PR is opened. One opens only for a
+  run `pnpm site:build:all` and the budget tests, commit, push. A
+  changeset the batch writes itself (one a hosted page's raise names)
+  carries a `Compatibility:` line like any other: run
+  `node scripts/require-changeset.mjs` on the batch before Nightly, since
+  the PR's check reads a spent changeset as it last stood. **Before that
+  last push, `git merge origin/main`** into the batch, so its head's tree
+  is the tree main will get, and from then on merge nothing else into main
+  (hold PRD and process PRs until the batch lands). Dispatch Nightly on the
+  batch head after that last push, and merge on green with
+  `scripts/merge-when-green.mjs`, which stops rather than updates a batch
+  that fell behind main (the publish needs a green Nightly on the tree main
+  gets; if main moved anyway, merge it in, push, and dispatch Nightly on
+  the new head before merging). No Version packages PR is opened. One opens only for a
   changeset merged outside a batch: write its record there, dispatch
   Nightly on `changeset-release/main`, and merge it on green.
 - **Publish waits for Nick.** Nick approves the npm publish job; nothing

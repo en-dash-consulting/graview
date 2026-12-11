@@ -1,4 +1,4 @@
-import { ActRefusal, bindSchema, nodeRef, refusalOf, Store, z, type AnySchema, type Principal } from "@graview/core";
+import { ActRefusal, bindSchema, isRoomAct, nodeRef, refusalOf, roomsOpenToPrincipal, Store, z, type AnySchema, type Principal } from "@graview/core";
 import "@graview/core/field-sight";
 import { compileDocument } from "@graview/core/check";
 import { coach, MUTATIONS, parent, schema as rosterSchema, world } from "../packages/core/tests/support/hidden-phones.js";
@@ -202,9 +202,16 @@ const apps: { readonly name: string; readonly fresh: () => Store<AnySchema>; rea
   },
 ];
 
+/** What a seat's tools offer for an act's arguments beyond its form: a room act's `room`, the first room the seat may use (`roomsOpenToPrincipal`). */
+function offeredTo(store: Store<AnySchema>, seat: Principal, act: string): Record<string, unknown> {
+  const mutation = store.allMutations().find((one) => one.name === act);
+  const room = mutation && isRoomAct(mutation) ? roomsOpenToPrincipal(store.schema, seat)[0] : undefined;
+  return room !== undefined ? { room } : {};
+}
+
 /** A value for each argument an act cannot do without, as a person filling its form might give: the first record of a kind, a choice's first option. */
-function filled(store: Store<AnySchema>, fields: readonly FormField[], given: Readonly<Record<string, unknown>>, every = false): Record<string, unknown> | undefined {
-  const out: Record<string, unknown> = { ...given };
+function filled(store: Store<AnySchema>, fields: readonly FormField[], given: Readonly<Record<string, unknown>>, every = false, offered: Readonly<Record<string, unknown>> = {}): Record<string, unknown> | undefined {
+  const out: Record<string, unknown> = { ...offered, ...given };
   for (const field of fields) {
     if (out[field.name] !== undefined || (field.optional && !every)) continue;
     // Every argument given, an optional one and one with a default too: a yes where a default is no.
@@ -287,7 +294,7 @@ describe("whether a seat may run an act on a record", () => {
       for (const seat of seats) {
         for (const every of [false, true]) for (const ask of asks(store)) {
           const given = ask.subject && ask.record ? { [ask.subject]: ask.record } : {};
-          const args = filled(store, ask.fields, given, every);
+          const args = filled(store, ask.fields, given, every, offeredTo(store, seat, ask.act));
           if (!args) continue;
           const told = mayRun(store, seat, { act: ask.act, args });
           const did = applied(fresh, seat, ask.act, args);
@@ -315,7 +322,7 @@ describe("whether a seat may run an act on a record", () => {
         for (const every of [false, true]) for (const ask of asks(store)) {
           const given = ask.subject && ask.record ? { [ask.subject]: ask.record } : {};
           const told = mayRun(store, seat, { act: ask.act, ...(ask.record ? { record: ask.record } : {}) });
-          const args = filled(store, ask.fields, given, every);
+          const args = filled(store, ask.fields, given, every, offeredTo(store, seat, ask.act));
           if (!args) continue;
           const did = applied(fresh, seat, ask.act, args);
           const at = `${seat.id} · ${ask.act}${ask.record ? ` · ${ask.record}` : ""}`;

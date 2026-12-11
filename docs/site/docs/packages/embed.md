@@ -360,6 +360,8 @@ handle.setHostContext({ theme: "dark" });   // the chat changed theme
 handle.setPeople(next);                     // an agent who first acted after the page opened
 ```
 
+Open the store as the same `principal` the host serves: the page shows what it was served as that seat, and a record a sight shows through a person record the seat may not see (`own`, `via`, `mine`) is shown only to the seat it was served to.
+
 `subscriptions` is the store the sheet "Notify me…" adds to and Activity's list of what the reader is told of reads, on every face. A served store's is `remoteSubscriptions({ url, principal })` from `@graview/ship/browser`, a module of its own: asking the route brings none of the rule language its server judges a subscription with into the page's first chunk. Unsaid, a reader's subscriptions live in the page's memory and go when it closes.
 
 `signIn` is handed only while the reader is a visitor: `{ label: "Sign in to make changes", run }`, with `roles`, the roles signing in gives, when the host knows them. Where every act withheld from the reader is one a member could take, the context menu, the Inspector and the pages' acts say `label` as one press that calls `run`, in place of each act struck through with the policy's sentence; the face's own rows (Open, Show in the scene) stay, and "Notify me" is not offered, there being nobody to tell. A member lacking one role is still told each act they may not take and who could. `signInInstead(withheld, signIn)` from `@graview/core` is the same judgment, for a page of your own.

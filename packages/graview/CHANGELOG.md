@@ -1,5 +1,83 @@
 # graview
 
+## 0.2.40
+
+### Patch Changes
+
+- Updated dependencies [c09b726]
+- Updated dependencies [c90ff05]
+- Updated dependencies [839ce83]
+  - @graview/core@0.2.40
+  - @graview/tools@0.2.40
+  - @graview/hub@0.2.40
+  - @graview/guest@0.2.40
+  - @graview/ship@0.2.40
+  - @graview/skills@0.2.40
+
+## 0.2.39
+
+### Patch Changes
+
+- Updated dependencies [5ce991a]
+- Updated dependencies [004dff0]
+- Updated dependencies [8869ed0]
+- Updated dependencies [6a062a3]
+  - @graview/core@0.2.39
+  - @graview/ship@0.2.39
+  - @graview/tools@0.2.39
+  - @graview/guest@0.2.39
+  - @graview/hub@0.2.39
+  - @graview/skills@0.2.39
+
+## 0.2.38
+
+### Patch Changes
+
+- Updated dependencies [ba159cf]
+- Updated dependencies [ec36380]
+- Updated dependencies [61881d4]
+- Updated dependencies [d089d62]
+- Updated dependencies [99d71e8]
+- Updated dependencies [315f3f6]
+- Updated dependencies [017e9cd]
+- Updated dependencies [3d56fcc]
+- Updated dependencies [7737eac]
+- Updated dependencies [4c3b66a]
+- Updated dependencies [14e7cfe]
+  - @graview/core@0.2.38
+  - @graview/guest@0.2.38
+  - @graview/skills@0.2.38
+  - @graview/tools@0.2.38
+  - @graview/ship@0.2.38
+  - @graview/hub@0.2.38
+
+## 0.2.37
+
+### Patch Changes
+
+- Updated dependencies [d04e0e3]
+- Updated dependencies [d12fa45]
+- Updated dependencies [d1d88b6]
+  - @graview/core@0.2.37
+  - @graview/guest@0.2.37
+  - @graview/skills@0.2.37
+  - @graview/hub@0.2.37
+  - @graview/ship@0.2.37
+  - @graview/tools@0.2.37
+
+## 0.2.36
+
+### Patch Changes
+
+- Updated dependencies [aa141b4]
+- Updated dependencies [0b1e0d7]
+  - @graview/core@0.2.36
+  - @graview/guest@0.2.36
+  - @graview/skills@0.2.36
+  - @graview/hub@0.2.36
+  - @graview/ship@0.2.36
+  - @graview/tools@0.2.36
+
 ## 0.2.35
 
 ### Patch Changes

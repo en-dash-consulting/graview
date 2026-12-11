@@ -1,5 +1,65 @@
 # @graview/ship
 
+## 0.2.40
+
+### Patch Changes
+
+- Updated dependencies [c09b726]
+- Updated dependencies [c90ff05]
+- Updated dependencies [839ce83]
+  - @graview/core@0.2.40
+
+## 0.2.39
+
+### Patch Changes
+
+- 5ce991a: A member who sees records through a linked person, though their role may not see the people kind itself, now sees them in history too: the app as it stood (`pastOf`, `pastAt`) on a page `openRemote` opened shows what the present on that page shows. A sight that names the member through a relation (`mine`) now shows its records on such a page as the host serves them, as `own` and `via` already did, and so does a sight that follows one of them (`follows`). A change such a member may make to one of those records is now previewed on the page as the host would apply it. Nothing more is served. `openRemote`'s `principal` and the embed's README now say to open the store as the seat the host serves, which is what lets the page show these records.
+  
+  Compatibility: no surface changes shape. A page opened with `openRemote` for a seat that cannot see its own person record now shows, in its past and through `mine` sights, the records its host served it, where it showed none, and previews a change to them where it refused one; in its past, a record that became the seat's later reads as the seat's at every moment the page holds it. No other store, and nothing a host serves, changes.
+- 004dff0: A member whose role sees records through a linked person now sees them on the page, though their role may not see the people kind itself. Such a sight (`via` or `own`) is judged by the link between a record and the member's own person record. The host served the member the records it shows them and, rightly, no person record, so the page had no link left to read and showed none of them. A page's store made from what its host served one seat (`openRemote`'s) now shows what it was served by those sights when it holds no record of that seat's own, as it already shows a field the host judged. Nothing more is served: the host's judgment is unchanged, another seat judged on the same page reads the links as before, and a store that holds the seat's own record, or every record, judges as it did.
+  
+  Compatibility: no surface changes shape. A page opened with `openRemote` for a seat that cannot see its own person record now shows the records its host served it by `own` and `via` sights, where it showed none; no other store, and nothing a host serves, changes.
+- Updated dependencies [5ce991a]
+- Updated dependencies [004dff0]
+- Updated dependencies [8869ed0]
+- Updated dependencies [6a062a3]
+  - @graview/core@0.2.39
+
+## 0.2.38
+
+### Patch Changes
+
+- d089d62: A comment, a room's message or a request to the owners can carry pictures. Paste a screenshot into any composer, drop a photo on it, or pick one with its picture button: each goes to the host's upload as a record's picture field does (`HostFiles.upload`), waits small above the field with a way to take it off, and is posted with the words or alone. The thread shows it small and opens it full size. The framework's `message` kind has an optional `pictures` field, up to `MOST_PICTURES` (10) `FileValue`s, so a picture is seen by whoever may read its message and by nobody else. `post-message` takes `pictures` and no longer needs `body` when it carries one; `edit-message` keeps or takes off the pictures a message carries and adds none; `remove-message` takes them off with the words, and undo puts them back. `keep-ai-turn` takes `askPictures`, kept on what the person asked. A host decides which stored pictures a seat may attach: `mayAttach(href, seat)` where it opens the store (`StoreOptions.mayAttach`, and `createStoreHandler`'s `mayAttach`), asked of each picture with the seat acting. Unsaid, a store takes only a picture this page's own upload answered this session (`uploadedHere`; the composer keeps each with `rememberUpload`, both on `@graview/core`). A visitor attaches a picture only where the host says the owner allowed it, `talk: { visitorPictures: true }`, and their composer offers no picture button otherwise (`mayAttachPictures` on `@graview/core/rooms`). An agent reads a message's pictures with `get_node`, and `list_conversations` returns the pictures in a conversation with the AI, each an `href` on the host with its name and caption. `planMigration` keeps a picture held for as long as a change keeps its message. `takesPictures` on `@graview/core` says whether a host's files take pictures, and `messageGist` on `@graview/core/rooms` says a message in a line when it has no words.
+  
+  Compatibility: additive. `pictures` on a message, `askPictures` on `keep-ai-turn`, `TalkOptions.visitorPictures` and `edit-message`'s `pictures` are new and optional, and `post-message`'s and `edit-message`'s `body` are now optional. `StoreOptions.mayAttach` and `createStoreHandler`'s `mayAttach` are new and optional; a server whose store should take pictures hands it, since unsaid a server's store takes none. A message kept before reads as it did. A host whose `files` take no pictures, or that hands none, offers no picture button and sees no change.
+- 14e7cfe: People present a deck together. Someone presenting a view whose manifest says `present: true` can press Lead; everybody else presenting the same view is told who leads and can press Follow, and their deck then stays on the lead's slide and build step as the lead presses the arrow keys. A follower who steps themselves or leaves the deck stops following, as they do when the lead stops leading, and Follow brings them back to the lead's slide. Anybody with edit access (a seat that may take any of the app's acts) can take the lead over, and the one it was taken from follows the new lead; a seat without edit access can follow but is not offered the lead, and a host drops its claim to it. Where somebody stands in a deck rides their presence and is never kept: no act, no undo and no line in history. A view names a slide with `data-slide="name"` — a record's id exactly, or fixed words, never a record's own words — and a follower's deck finds the lead's slide by that name, so a follower whose role hides some slides lands on the same one; on a slide their deck does not have, they stay where they are and are told the lead is on a slide not shown to them, and nothing of that slide is sent to them. A view marks build steps with `data-build`, speaker notes with `data-notes` and a slide's planned minutes with `data-minutes`. Notes are drawn nowhere in the view, but they are in every viewer's page, so they are no place for what the audience may not read. The deck's Presenter view button opens the same place in a second window that shows the slide, the next slide, the notes, a timer shared from the lead, and the pace against the planned minutes, and stays in step with the deck both ways. The `graview-view-links` skill names an example of a talk presented together.
+  
+  Compatibility: `Presence` gains `deck` (`PresenceDeck`), compared by `samePresence`; `@graview/core` adds `deckLead`, `deckOf` and `mayLeadDeck`. `presenceFrom` takes a fifth argument, `mayLead`: unsaid, a client's claim to lead is dropped, so a host that builds presence with it passes `mayLeadDeck(store, seat)` to let editors lead. `deckOf` drops a claim to lead dated more than `LEAD_AHEAD_MS` (30 s) past the host's clock. `presenceSeenBy` and `whoFor` say a slide named for a record the reader may not see as `key: ""`. A presenter view keeps a tab session of its own (`tabSession`, by its window's name). The provider's context gains `sayDeck`, and `@graview/react` adds `PresenceContext`, the presence of the provider that carries the channel. `Presenting` takes the view's `name`. A host whose presence channel drops fields it does not know carries no lead until it passes `deck` through.
+- Updated dependencies [ba159cf]
+- Updated dependencies [d089d62]
+- Updated dependencies [017e9cd]
+- Updated dependencies [7737eac]
+- Updated dependencies [4c3b66a]
+- Updated dependencies [14e7cfe]
+  - @graview/core@0.2.38
+
+## 0.2.37
+
+### Patch Changes
+
+- Updated dependencies [d04e0e3]
+- Updated dependencies [d12fa45]
+- Updated dependencies [d1d88b6]
+  - @graview/core@0.2.37
+
+## 0.2.36
+
+### Patch Changes
+
+- Updated dependencies [aa141b4]
+- Updated dependencies [0b1e0d7]
+  - @graview/core@0.2.36
+
 ## 0.2.35
 
 ### Patch Changes

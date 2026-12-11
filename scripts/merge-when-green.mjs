@@ -7,7 +7,8 @@
  * Polls `gh pr view` every `--every` seconds for at most `--for` minutes and
  * does what `scripts/lib/merge-when-green.mjs` decides: merges (a merge
  * commit) when GitHub calls it CLEAN and every check is green, updates a
- * branch that is behind main, and stops on a red check, a conflict or a
+ * branch that is behind main (a release branch stops instead: its Nightly
+ * must run on the tree main gets), and stops on a red check, a conflict or a
  * closed pull request. Exits 0 once merged, 1 otherwise. gh's own login is
  * used; set GH_TOKEN for another account.
  */
@@ -29,7 +30,7 @@ const until = Date.now() + option("--for", 120) * 60_000;
 const gh = (...rest) => execFileSync("gh", rest, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 
 for (;;) {
-  const pr = JSON.parse(gh("pr", "view", number, "--json", "state,mergeStateStatus,statusCheckRollup"));
+  const pr = JSON.parse(gh("pr", "view", number, "--json", "state,headRefName,mergeStateStatus,statusCheckRollup"));
   const next = decide(pr);
   process.stdout.write(`#${number}: ${next.why}\n`);
   if (next.do === "merge") {

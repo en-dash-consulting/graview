@@ -1,5 +1,5 @@
 import { roomsOf } from "../rooms/read.js";
-import { AI_ROOM_ACTS, ASKS_ROOM, DESIGN_ROOM, frameworkRoomTitle, MESSAGE_KIND } from "../rooms/shape.js";
+import { AI_ROOM_ACTS, ASKS_ROOM, DESIGN_ROOM, frameworkRoomTitle, MESSAGE_KIND, MOST_PICTURES, roomsOpenTo } from "../rooms/shape.js";
 import { isPlaceless, unfoldedApp } from "../rooms/kind.js";
 import { capitalize } from "../capital.js";
 import { gridSortOf } from "../grid-sort.js";
@@ -140,9 +140,11 @@ export function describeApp<S extends AnySchema>(
    * WHERE ITS PEOPLE TALK (Graview HQ feature:f-chat-rooms): each room by
    * its address word, who reads and posts in it, and a thread on each
    * record of a kind; what is said is a record of the framework's
-   * `message` kind, made by `post-message`.
+   * `message` kind, made by `post-message`. Asked as a seat, only the rooms
+   * it may use (`roomsOpenTo`), as its `post-message` offers them.
    */
-  const rooms = roomsOf(app);
+  const open = options.as ? new Set(roomsOpenTo(unfoldedApp(app).rooms, options.as)) : undefined;
+  const rooms = roomsOf(app).filter((room) => !open || open.has(room.id));
   if (rooms.length > 0) {
     lines.push("", "## Where its people talk");
     const who = (roles: readonly string[] | undefined, everyone: string) => (roles ? list(roles.map((role) => `"${role}"`)) : everyone);
@@ -150,6 +152,7 @@ export function describeApp<S extends AnySchema>(
       lines.push(`  ${room.id} — "${room.title}": ${room.about ? `a thread on each ${room.about}` : "one room for the whole app"}; read by ${who(room.read, room.about ? `whoever may see the ${room.about}` : "everyone")}, posted in by ${who(room.post ?? room.read, "whoever may read it")}${room.moderate ? `, moderated by ${who(room.moderate, "")}` : ""}${room.mentions ? "; @Name tells that person" : ""}.`);
     }
     lines.push(`  What is said is ${withArticle(MESSAGE_KIND)}, made with post-message, changed with edit-message (its author's) and taken out with remove-message. A reply is a post-message with replyTo, the message it answers; a reply to a reply is filed under the message its thread began with, one level deep.`);
+    lines.push(`  A message may carry pictures (pictures: up to ${MOST_PICTURES}, each a picture the host's upload answered, its href a path on the host), with or without words; whoever may read the message may open them, and removing the message takes them off it.`);
   }
 
   /*

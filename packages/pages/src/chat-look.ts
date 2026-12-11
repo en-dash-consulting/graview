@@ -83,6 +83,16 @@ export const CHAT_CSS = `
 [data-graview-chat] .gv-send{box-shadow:none;flex:none;display:grid;place-items:center;width:44px;height:40px;border:none;border-radius:9px;background:var(--graview-accent);color:var(--graview-accent-ink);cursor:pointer}
 [data-graview-chat] .gv-send:disabled{background:transparent;color:var(--graview-ink-muted);cursor:default;opacity:.7}
 [data-graview-chat] .gv-send:focus-visible{outline:2px solid var(--graview-accent);outline-offset:2px}
+[data-graview-chat] .gv-box:has(.gv-attach){padding-inline-start:3px}
+[data-graview-chat] .gv-attach{flex:none;width:40px;height:40px}
+[data-graview-chat] .gv-attach[aria-disabled=true]{opacity:.5;cursor:default}
+[data-graview-chat] .gv-composer[data-dropping] .gv-box,[data-graview-chat] form[data-dropping] .gv-box{border-style:dashed;border-color:var(--graview-accent)}
+[data-graview-chat] .gv-attached{display:grid;gap:4px;margin:0 0 6px}
+[data-graview-chat] .gv-attached-list{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+[data-graview-chat] .gv-attached-list>li{position:relative;display:flex}
+[data-graview-chat] .gv-attached-off{position:absolute;inset-block-start:-8px;inset-inline-end:-8px;min-width:24px;width:24px;height:24px;padding:0;border-radius:50%;background:var(--graview-panel,var(--graview-ground));border:1px solid var(--graview-edge-bright)}
+[data-graview-chat] .gv-attached-said{margin:0;font-size:.75rem;color:var(--graview-ink-muted)}
+[data-graview-chat] .gv-pictures{max-width:420px;margin-top:6px}
 [data-graview-chat] .gv-hint{display:block;margin:4px 2px 0;font-size:.75rem;color:var(--graview-ink-muted)}
 @media (hover:none){[data-graview-chat] .gv-hint{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
 [data-graview-chat] .gv-edit-keys{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin-top:4px;font-size:.75rem;color:var(--graview-ink-muted)}

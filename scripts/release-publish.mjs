@@ -25,6 +25,7 @@ import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { hostedPageNotes } from "./lib/hosted-page-notes.mjs";
+import { publishUntilServed } from "./lib/release.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 const out = mkdtempSync(join(tmpdir(), "graview-publish-"));
@@ -51,8 +52,9 @@ if (!version || packages.some((one) => one.version !== version)) {
   process.exit(1);
 }
 
-/* 1. Publish each package npm does not have yet. */
+/* 1. Publish each package npm does not have yet, and wait until npm serves each. */
 let failed = 0;
+const tarballs = new Map();
 for (const one of packages) {
   const spec = `${one.name}@${version}`;
   if (onNpm(one.name, version)) {
@@ -61,16 +63,35 @@ for (const one of packages) {
   }
   try {
     const packed = run("pnpm", ["pack", "--pack-destination", out], join(root, "packages", one.dir)).trim().split("\n").at(-1).trim();
-    const tarball = packed.startsWith("/") ? packed : join(out, packed);
-    run("npm", ["publish", tarball, "--access", "public", ...(dryRun ? ["--dry-run"] : ["--provenance"])], root, PUBLISH_TIMEOUT_MS);
-    console.log(`published ${spec}`);
+    tarballs.set(one.name, packed.startsWith("/") ? packed : join(out, packed));
   } catch (error) {
-    if (!dryRun && onNpm(one.name, version)) {
-      console.log(`published ${spec} (npm answered with an error, but it has the version)`);
-      continue;
-    }
     failed += 1;
-    console.log(`FAILED    ${spec}\n${String(error.stderr ?? error.message).trim()}`);
+    console.log(`FAILED    ${spec} (pack)\n${String(error.stderr ?? error.message).trim()}`);
+  }
+}
+if (dryRun) {
+  for (const [name, tarball] of tarballs) {
+    run("npm", ["publish", tarball, "--access", "public", "--dry-run"], root, PUBLISH_TIMEOUT_MS);
+    console.log(`published ${name}@${version} (dry run)`);
+  }
+} else if (tarballs.size > 0) {
+  /* Published is what npm serves: in 0.2.40 npm served @graview/tools an hour after its publish exited 0. */
+  const results = await publishUntilServed({
+    names: [...tarballs.keys()],
+    publish: (name) => {
+      const npm = spawnSync("npm", ["publish", tarballs.get(name), "--access", "public", "--provenance"], { cwd: root, encoding: "utf8", timeout: PUBLISH_TIMEOUT_MS });
+      return { ok: npm.status === 0, said: `${npm.stdout ?? ""}${npm.stderr ?? ""}`.trim().split("\n").slice(-12).join("\n") };
+    },
+    served: (name) => onNpm(name, version),
+  });
+  for (const [name, result] of results) {
+    const spec = `${name}@${version}`;
+    if (result.served) {
+      console.log(`published ${spec}${result.attempts > 1 ? " (served only after a second publish)" : ""}`);
+    } else {
+      failed += 1;
+      console.log(`FAILED    ${spec}: npm does not serve it yet, after ${result.attempts} publish(es) and the wait after each; run the job again later, and a version npm took then will read as had. npm said:\n${result.said.join("\n---\n")}`);
+    }
   }
 }
 if (failed > 0) {

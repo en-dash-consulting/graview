@@ -1,6 +1,6 @@
 ---
 name: graview-workflows
-description: Have a Graview app do something on its own — fill next week from a pattern, keep one record in step with another, set aside what is done, send what is public each morning — declared as a workflow (or a kind that follows another), checked by graview check and proven by a dry run before anything is kept.
+description: Have a Graview app do something on its own — fill next week from a pattern, keep one record in step with another, set aside what is done, send what is public each morning — declared as a workflow (or a kind that follows another) and run from a host of your own, checked by graview check and proven by a dry run before anything is kept.
 ---
 
 # Let the app do it on its own
@@ -96,7 +96,7 @@ then a dry run, then the real one.
    the checker then warns `workflow-sends-out-unasked` — allowed, but said.
 
 5. **"Sync, then publish."** A `publish` step ends the steps in an app
-   that publishes: `graview-publishing`.
+   that publishes: `graview-ship/examples/publishing.md`.
 
 **What its changes become.** `apply` makes them. `suggest` makes what it
 is sure enough of and puts the rest under Needs you. `ask` gathers a
@@ -118,7 +118,7 @@ step's `act`, may name another app's kind or act the way a relation to
 another app does: `"@self/graview-public/ticket"`,
 `"@self/graview-public/set-ticket-status"` — `@`, the app's address, `/`,
 the name. The run reaches it only through its host
-(`graview-run-workflows`).
+(`examples/run-workflows.md`).
 
 **Say it in TypeScript** the same way: `defineApp({ workflows })` takes the
 same objects.
@@ -152,7 +152,7 @@ proof a rerun makes nothing twice. The runs are kept beside the store in
 `workflow-runs.json`.
 
 Running workflows on their clocks from your own host, and an owner's seat
-that runs and pauses them, is `graview-run-workflows`.
+that runs and pauses them, is `examples/run-workflows.md`.
 
 ## What the check cannot see
 

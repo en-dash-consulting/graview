@@ -20,7 +20,7 @@ import { checkViewSource } from "../../src/host/view-source.js";
  * --transport=plain`.
  */
 const read = (path: string) => readFileSync(new URL(`../../../../${path}`, import.meta.url), "utf8");
-const EXAMPLES = ["packages/skills/skills/graview-worker-view/examples/offers-list.js", "packages/skills/skills/graview-worker-view/examples/front-page.js", "scripts/fixtures/views/packages.js", "scripts/fixtures/views/notes.js"];
+const EXAMPLES = ["packages/skills/skills/graview-worker-view/examples/offers-list.js", "packages/skills/skills/graview-worker-view/examples/front-page.js", "scripts/fixtures/views/packages.js", "scripts/fixtures/views/notes.js", "packages/skills/skills/graview-view-links/examples/a-deck.js"];
 
 describe("the runtime the host holds", () => {
   it("is current with the runtime's source (pnpm guest:runtime)", async () => {

@@ -1,6 +1,6 @@
 ---
 name: graview-worker-view
-description: Write a Graview worker view — one plain script, no imports and no build, that draws HTML, SVG and CSS for a kind or the home through the graview global — with a manifest the host enforces, and prove it runs rather than assuming it does.
+description: Write a Graview worker view — one plain script, no imports and no build, that draws HTML, SVG and CSS for a kind or the home through the graview global — with a manifest the host enforces, its registration, limits, gestures, shared script and keyboard, and prove it runs rather than assuming it does.
 ---
 
 # A worker view
@@ -30,8 +30,8 @@ Every view comes with a manifest the host enforces:
 - `reads` lists the other kinds and the edges it is shown. Nothing else is handed to it. A view of one reading an edge from its kind to its kind (rock `becomes` rock) is handed the records linked to it. An edge to a kind it is not handed brings nothing, and the check says so.
 - `acts` lists the acts it may ask for, by name. An entry with `as` and `constants` is another name for the same act with arguments the view cannot change.
 - A view of one record (`cardinality: "one"`) is drawn above the kind's page blocks and the record's own fields, which stay editable. `replaces: "page"` draws it alone, and the page blocks never (`graview-view-specs`). On a view of many, it is its kind's list page (`/<plural>`).
-- `gestures: true` hears wheels, drags and pinches (`graview-view-gestures`). How tall and wide it draws — `flows`, `scene`, `bleed`, `heading`, `create` — is `graview-view-drawing`'s.
-- `pictures: true` hands each picture on a record at an address the host made from its bytes, never its path (`graview-view-images`), and lets the view place a record's video (`graview-view-video`).
+- `gestures: true` hears wheels, drags and pinches (`examples/gestures.md`). How tall and wide it draws — `flows`, `scene`, `bleed`, `heading`, `create` — is `graview-view-drawing`'s.
+- `pictures: true` hands each picture on a record at an address the host made from its bytes, never its path, and lets the view place a record's video (`graview-view-drawing`'s `examples/`).
 
 A manifest that names a kind, an edge or an act the app does not declare is
 refused before the view starts.
@@ -67,8 +67,8 @@ Intl.DateTimeFormat(props.locale, { timeZone: props.timeZone, hour:
 on, never your own zone or today (`graview.today`, `graview-locale`).
 Cited: `graview.cite`. `render` keeps what it
 can, by element and by `data-key` or `id`, so give repeated rows a
-`data-key`: a field being typed in keeps its text across a push. An event
-carries `value`, `checked`, `key`, `pressed` for a bound press, and
+`data-key`: a field being typed in keeps its text across a push. An event is
+`{ type, target, element }` and carries `value`, `checked`, `key`, `pressed` for a bound press, and
 `element`, what the selector matched: read its `data-*`. Elements lack
 `closest`, `matches` and `dataset`. `props.unseen`: what the seat cannot see
 (`graview-sight`).
@@ -78,16 +78,15 @@ carries `value`, `checked`, `key`, `pressed` for a bound press, and
 HTML, SVG and stylesheets, drawn with the app's `--graview-*` tokens so
 light and dark follow the app's toggle; nothing that loads or escapes.
 What the host keeps, the tokens and faces are `graview-view-drawing`;
-images, a video and files dropped on it are `graview-view-images`,
-`graview-view-video` and `graview-view-drop`. What the host leaves out it
-lists in `refused`.
+images, a video and files dropped on it are its `examples/` (`images.md`,
+`video.md`, `drop.md`). What the host leaves out it lists in `refused`.
 
 ## Links, buttons and writes
 
 Go somewhere with `<a data-record="offer:7">`, `<a data-place="the-packages">`
 or a card with `data-record` (`graview-view-links`); do something with a
 `<button>`, never a `<div>` heard only by `graview.on("click")`, which no
-keyboard reaches (`graview-view-accessibility`). An act must be in the
+keyboard reaches (`examples/accessibility.md`). An act must be in the
 manifest. Where every member sees every record, `graview.act` applies it
 as given; anywhere else **only a press applies an act**: a person's click
 on a `data-act`, or a field of theirs that saves. How those are written
@@ -99,12 +98,12 @@ and heard is `graview-view-forms`.
 of drawing (fitted to a slow device). Past any, the view stops and its
 records' plain face is drawn, with why; past 25 000 nodes, what fits.
 Draw summaries, and divide a big view into parts that fail alone (`graview.part`):
-`graview-view-limits`.
+`examples/limits.md`.
 
 ## Shared code
 
 What several views work out alike goes once in the app's shared script,
-`views/_shared.js`, run first in each view's worker: `graview-view-shared-script`.
+`views/_shared.js`, run first in each view's worker: `examples/shared-script.md`.
 
 ## Worked examples
 
@@ -114,7 +113,7 @@ headline, a figure, an SVG ring and cards linking to a place.
 `examples/a-record.js` is a view of one record: a deliverable's draft read
 off `props.node`, and "Edit draft" prefilled.
 `examples/a-map-that-pans-and-zooms.js` is an SVG map a wheel and a pinch
-zoom at the pointer, and a drag pans (`graview-view-gestures`).
+zoom at the pointer, and a drag pans (`examples/gestures.md`).
 `examples/shared.js` is an app's shared script. Each opens with its
 manifest.
 
@@ -127,7 +126,7 @@ views: (schema, registry) => registerWorkerView(registry, { manifest, worker: { 
 
 A view with `attach: "home"` is the home's own view, the page the app
 opens on. The home, code fetched when first drawn, and what a definition
-opens to a view (origins, assets, faces, limits) are `graview-view-host`.
+opens to a view (origins, assets, faces, limits) are `examples/host.md`.
 
 ## Then find out whether it worked
 
@@ -142,16 +141,16 @@ opens to a view (origins, assets, faces, limits) are `graview-view-host`.
    `slow`, `act` (an act its manifest does not name), `manifest` or
    `source`. A view of one record runs over the first of its kind the seat
    sees, or `--record <id>`. It presses each control
-   (`graview-view-press-check`). In code, `runWorkerViewHeadless` and
+   (`graview-view-forms`). In code, `runWorkerViewHeadless` and
    `runWorkerViewForEachSeat` from `@graview/guest/headless` do the same
    in an isolate you supply.
 3. Open the place as that member, as a page and on the Map. Is anything shown that
    they should not see? Does the region carry no `data-worker-view-failed`?
    `start` there means it never ran: the note under the plain face names
-   what the page's Content-Security-Policy lacks (`graview-view-host`).
+   what the page's Content-Security-Policy lacks (`examples/host.md`).
 4. Toggle to dark: does it restyle?
 5. Follow each link, and tap each card on a phone, as `graview-view-links`
-   says. A view that writes is pressed as `graview-view-press-check` says; a
+   says. A view that writes is pressed as `graview-view-forms` says; a
    revision is judged as `graview-view-drawing` says.
 
 ## What the check cannot see

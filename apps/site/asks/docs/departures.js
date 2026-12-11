@@ -103,7 +103,7 @@ function draw(props) {
   });
   graview.render(graview.html`
     <section class="board">
-      <div class="top"><h2>DEPARTURES</h2><p>${modules.length} modules${props.theme && props.theme.name ? " · " + props.theme.name : ""}</p></div>
+      <div class="top"><h2>DEPARTURES</h2><p><a data-place="modules">${modules.length} modules</a>${props.theme && props.theme.name ? " · " + props.theme.name : ""}</p></div>
       <div class="head" aria-hidden="true"><span>MODULE</span><span class="gate">GATE</span><span class="crew">CREW</span><span>STATUS</span></div>
       <ul class="rows">${rows}</ul>
       <p class="foot">${written > 0 ? graview.html`<b>WRITTEN</b> ${written === 1 ? "one doc" : written + " docs"} written today. ` : ""}DELAYED: no owner in CODEOWNERS. NO DOC: nothing covers it yet.</p>

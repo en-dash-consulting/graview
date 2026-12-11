@@ -1,5 +1,67 @@
 # @graview/tools
 
+## 0.2.40
+
+### Patch Changes
+
+- 839ce83: Security and reliability fixes.
+  
+  Compatibility: `describeApp` asked as a seat may name fewer rooms; a workflow's model step, another app's shape as a run reaches it (`farAppShapeOf`, which takes the seat as an optional third argument) and the hub's route may offer post-message with fewer rooms, or not at all; `@graview/core` adds one export. Nothing else changes for a host.
+- Updated dependencies [c09b726]
+- Updated dependencies [c90ff05]
+- Updated dependencies [839ce83]
+  - @graview/core@0.2.40
+  - @graview/ship@0.2.40
+
+## 0.2.39
+
+### Patch Changes
+
+- 6a062a3: Security and reliability fixes.
+  
+  Compatibility: a refusal's wording may name fewer rooms, an agent's post-message tool may offer fewer, and `@graview/core` adds one export; nothing else changes for a host.
+- Updated dependencies [5ce991a]
+- Updated dependencies [004dff0]
+- Updated dependencies [8869ed0]
+- Updated dependencies [6a062a3]
+  - @graview/core@0.2.39
+  - @graview/ship@0.2.39
+
+## 0.2.38
+
+### Patch Changes
+
+- d089d62: A comment, a room's message or a request to the owners can carry pictures. Paste a screenshot into any composer, drop a photo on it, or pick one with its picture button: each goes to the host's upload as a record's picture field does (`HostFiles.upload`), waits small above the field with a way to take it off, and is posted with the words or alone. The thread shows it small and opens it full size. The framework's `message` kind has an optional `pictures` field, up to `MOST_PICTURES` (10) `FileValue`s, so a picture is seen by whoever may read its message and by nobody else. `post-message` takes `pictures` and no longer needs `body` when it carries one; `edit-message` keeps or takes off the pictures a message carries and adds none; `remove-message` takes them off with the words, and undo puts them back. `keep-ai-turn` takes `askPictures`, kept on what the person asked. A host decides which stored pictures a seat may attach: `mayAttach(href, seat)` where it opens the store (`StoreOptions.mayAttach`, and `createStoreHandler`'s `mayAttach`), asked of each picture with the seat acting. Unsaid, a store takes only a picture this page's own upload answered this session (`uploadedHere`; the composer keeps each with `rememberUpload`, both on `@graview/core`). A visitor attaches a picture only where the host says the owner allowed it, `talk: { visitorPictures: true }`, and their composer offers no picture button otherwise (`mayAttachPictures` on `@graview/core/rooms`). An agent reads a message's pictures with `get_node`, and `list_conversations` returns the pictures in a conversation with the AI, each an `href` on the host with its name and caption. `planMigration` keeps a picture held for as long as a change keeps its message. `takesPictures` on `@graview/core` says whether a host's files take pictures, and `messageGist` on `@graview/core/rooms` says a message in a line when it has no words.
+  
+  Compatibility: additive. `pictures` on a message, `askPictures` on `keep-ai-turn`, `TalkOptions.visitorPictures` and `edit-message`'s `pictures` are new and optional, and `post-message`'s and `edit-message`'s `body` are now optional. `StoreOptions.mayAttach` and `createStoreHandler`'s `mayAttach` are new and optional; a server whose store should take pictures hands it, since unsaid a server's store takes none. A message kept before reads as it did. A host whose `files` take no pictures, or that hands none, offers no picture button and sees no change.
+- Updated dependencies [ba159cf]
+- Updated dependencies [d089d62]
+- Updated dependencies [017e9cd]
+- Updated dependencies [7737eac]
+- Updated dependencies [4c3b66a]
+- Updated dependencies [14e7cfe]
+  - @graview/core@0.2.38
+  - @graview/ship@0.2.38
+
+## 0.2.37
+
+### Patch Changes
+
+- Updated dependencies [d04e0e3]
+- Updated dependencies [d12fa45]
+- Updated dependencies [d1d88b6]
+  - @graview/core@0.2.37
+  - @graview/ship@0.2.37
+
+## 0.2.36
+
+### Patch Changes
+
+- Updated dependencies [aa141b4]
+- Updated dependencies [0b1e0d7]
+  - @graview/core@0.2.36
+  - @graview/ship@0.2.36
+
 ## 0.2.35
 
 ### Patch Changes

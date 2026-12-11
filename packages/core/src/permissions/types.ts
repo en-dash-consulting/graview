@@ -136,13 +136,18 @@ export interface Sight {
    * ONLY THE RECORDS WHOSE FIELD NAMES A RECORD THE SEAT SEES, or names
    * none: a thread's message follows the sight of the record it is on
    * (`follows: "about"`), so a seat that may not see the record sees none
-   * of what was said about it.
+   * of what was said about it. A record with no such field — a document's,
+   * whose links are relations — follows the records its relation of that
+   * name joins it to (`follows: "forInterview"`: an answer is seen once its
+   * interview is).
    */
   readonly follows?: string;
   /**
    * ONLY THE RECORDS WHOSE FIELD NAMES THE SEAT (Graview HQ
    * feature:f-conversations-in-the-graph): its account, or the person it is
    * bound to. A conversation with the AI is its asker's (`mine: "asker"`).
+   * A record with no such field reads its relation of that name, as
+   * `follows` does.
    */
   readonly mine?: string;
   /**

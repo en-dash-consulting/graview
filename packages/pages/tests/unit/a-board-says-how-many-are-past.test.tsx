@@ -45,7 +45,13 @@ async function rendered() {
   const root = createRoot(host);
   await act(async () => root.render(<PagesApp context={{ store, views: declaredViews(app), principal: OWNER }} initialPath="/places/the-board" />));
   await act(async () => new Promise((done) => setTimeout(done, 20)));
-  const column = (value: string) => host.querySelector<HTMLElement>(`[data-graview-column="${value}"]`)!;
+  /*
+   * The page's own board, not the first one in the document. The one face's
+   * city draws every view again as a board of its own (no controls, no
+   * "+N past"), ahead of the page, once its part arrives; in a full run that
+   * came after the press, and the city's column was read for the page's.
+   */
+  const column = (value: string) => host.querySelector<HTMLElement>(`[data-testid="place-lens"] [data-graview-column="${value}"]`)!;
   const cards = (value: string) => [...column(value).querySelectorAll("[data-graview-listed]")].map((card) => card.getAttribute("data-graview-listed")).sort();
   const done = async () => {
     await act(async () => root.unmount());
