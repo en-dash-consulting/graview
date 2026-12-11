@@ -1,0 +1,6 @@
+{
+  "budget": "a visitor's form alone",
+  "minified": 200,
+  "gzipped": 0,
+  "note": "Raised with the 0.2.41 batch together (2026-12-11): a slash typed in a field staying in the field, including inside a worker view or a guest's frame (#893), a record's comments scrolling with the page (#894), and a member able to fill in a kept field of their own record that is still empty (#895). Measured against main: 121 B minified over, held to 200. Measured at 309,992 / 110,580 B against 309,871 / 111,546 B."
+}

@@ -1,0 +1,6 @@
+{
+  "budget": "the offline embed handed a compiled app, as one file",
+  "minified": 500,
+  "gzipped": 300,
+  "note": "Raised with the 0.2.41 batch together (2026-12-11): a slash typed in a field staying in the field, including inside a worker view or a guest's frame (#893), a record's comments scrolling with the page (#894), and a member able to fill in a kept field of their own record that is still empty (#895). Measured against main: 427 to 428 / 127 to 163 B over (the gzipped size varies by run), held to 500 / 300. Measured at 2,337,028 / 793,463 B against 2,336,600 / 793,300 B."
+}

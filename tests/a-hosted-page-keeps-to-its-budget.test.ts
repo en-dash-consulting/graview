@@ -256,7 +256,8 @@ describe("a hosted page", () => {
     // 1249 KB with the 0.2.37 batch together (2026-12-09): a declared sight taking where, unless, follows and mine, and a change that adds sights saying what it keeps, measured against main: the pages face measured 1_278_016 B, 5,185 over the 1243 KB ceiling before it.
     // 1252 KB with the 0.2.38 batch together (2026-12-10): pictures on a comment, a room's message and a request to the owners, a change to an app keeping its messages, an app switching its History off, and a presented view knowing its slide, led and followed together, measured against main: the pages face measured 1_281_503 B, 2,528 over the 1249 KB ceiling before it.
     // 1253 KB with the 0.2.39 batch together (2026-12-10): a member whose role sees records through a linked person seeing them on the page, in history and past views, and in a change they preview, measured against main: the pages face measured 1_282_548 B, 501 over the 1252 KB ceiling before it.
-    for (const [face, one] of Object.entries(measured.beforeDrawn)) expect(holdBytes({ name: `a hosted page before its ${face} face draws`, minified: one.minified, budget: { minified: 1253 * 1024 - 1 } })).toEqual([]);
+    // 1254 KB with the 0.2.41 batch together (2026-12-11): a slash typed in a field staying in the field, a record's comments scrolling with the page, and a member able to fill in a kept field of their own record that is still empty, measured against main: the pages face measured 1_283_745 B, 674 over the 1253 KB ceiling before it.
+    for (const [face, one] of Object.entries(measured.beforeDrawn)) expect(holdBytes({ name: `a hosted page before its ${face} face draws`, minified: one.minified, budget: { minified: 1254 * 1024 - 1 } })).toEqual([]);
   });
 
   it("fetches the inspector's pane, and the seat's tools behind it, when an act is first wanted or the page is idle, not with the scene", () => {
