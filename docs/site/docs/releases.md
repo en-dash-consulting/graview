@@ -4,6 +4,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.2.40`](https://graview.dev/docs/releases.html#v0-2-40)
 - [`0.2.39`](https://graview.dev/docs/releases.html#v0-2-39)
 - [`0.2.38`](https://graview.dev/docs/releases.html#v0-2-38)
 - [`0.2.37`](https://graview.dev/docs/releases.html#v0-2-37)
@@ -116,9 +117,22 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
-## 0.2.39
+## 0.2.40
 
 Published December 11, 2026 · the current version
+
+A change that removes a room now takes the room's messages out with it, says so, and asks before it applies.
+
+- **A removed room's messages go with it**: a change to an app that removes a room now takes the messages said in that room out in the same step, says how many in the plan, and previews as breaking, so a host asks before applying it. Nobody could read them without the room, and moving them into another room would show them to people that room kept out. Undoing the change brings the room back with its messages and the pictures they carry.
+- Security and reliability fixes.
+
+**Before you upgrade:** Breaks for a host: a change that removes a room holding messages is now breaking and asks for acknowledgment before it applies. `planMigration` returns primitives that remove the framework's `message` records said in that room, and their links, where it left them; `MigrationPlan.counts` gains `talkRemoved`, which `losesData` counts, and the plan says those messages are "taken out" where it said "kept". `describeApp(app, { as })` may name fewer rooms, and a workflow's model step, another app's shape as a run reaches it (`farAppShapeOf`, which takes the seat as an optional third argument) and the hub's route may offer post-message with fewer rooms, or not at all; `@graview/core` adds `roomsOfferedIn`. A hosted page carries 0.3 KB more up front. The declaration, ops, stored formats and the wire are unchanged.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.2.40) · [The full changelog for 0.2.40](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0240)
+
+## 0.2.39
+
+Published December 11, 2026
 
 A member who sees records through a person they're linked to now sees them everywhere on the page, and the keyboard never lands under the bar.
 

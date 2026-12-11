@@ -2,6 +2,14 @@
   "about": "The release records of graview.dev: one per version in packages/core/CHANGELOG.md, newest first, written with the Version packages pull request. A version npm never got says which version carried it (shippedIn) and is said inside that version's section. The date is the day npm published it (UTC). tests/the-releases-page-says-what-each-version-brought.test.ts fails while a version in the changelog has no record here.",
   "releases": [
     {
+      "version": "0.2.40",
+      "date": "2026-12-11",
+      "headline": "A change that removes a room now takes the room's messages out with it, says so, and asks before it applies.",
+      "summary": "- **A removed room's messages go with it**: a change to an app that removes a room now takes the messages said in that room out in the same step, says how many in the plan, and previews as breaking, so a host asks before applying it. Nobody could read them without the room, and moving them into another room would show them to people that room kept out. Undoing the change brings the room back with its messages and the pictures they carry.\n- Security and reliability fixes.",
+      "compatibility": "Breaks for a host: a change that removes a room holding messages is now breaking and asks for acknowledgment before it applies. `planMigration` returns primitives that remove the framework's `message` records said in that room, and their links, where it left them; `MigrationPlan.counts` gains `talkRemoved`, which `losesData` counts, and the plan says those messages are \"taken out\" where it said \"kept\". `describeApp(app, { as })` may name fewer rooms, and a workflow's model step, another app's shape as a run reaches it (`farAppShapeOf`, which takes the seat as an optional third argument) and the hub's route may offer post-message with fewer rooms, or not at all; `@graview/core` adds `roomsOfferedIn`. A hosted page carries 0.3 KB more up front. The declaration, ops, stored formats and the wire are unchanged.",
+      "published": true
+    },
+    {
       "version": "0.2.39",
       "date": "2026-12-11",
       "headline": "A member who sees records through a person they're linked to now sees them everywhere on the page, and the keyboard never lands under the bar.",
