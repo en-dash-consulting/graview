@@ -1,6 +1,6 @@
 {
   "budget": "embed with the studio handed in",
-  "minified": 500,
-  "gzipped": 100,
-  "note": "Raised with the 0.2.41 batch together (2026-12-11): a slash typed in a field staying in the field, including inside a worker view or a guest's frame (#893), a record's comments scrolling with the page (#894), and a member able to fill in a kept field of their own record that is still empty (#895). Measured against main: 361 / 2 B over, held to 500 / 100. Measured at 2,209,590 / 780,034 B against 2,209,229 / 780,032 B."
+  "minified": 8500,
+  "gzipped": 2700,
+  "note": "Raised with the 0.2.41 batch together (2026-12-11): a slash typed in a field staying in the field (#893), a record's comments scrolling with the page (#894), a member able to fill in a kept field of their own record that is still empty (#895), a chat thread resolved and folded into one line (#896), a kind's own list taking roles as a lens does (#897), the crowded skills' topics kept in examples (#850), a card's menu moving it to another column and a record's menu opening its choices (#899), and a declared job offered from the bar (#900). Measured against main: 8,370 / 2,564 B over, held to 8,500 / 2,700. Measured at 2,217,599 / 782,596 B against 2,209,229 / 780,032 B."
 }

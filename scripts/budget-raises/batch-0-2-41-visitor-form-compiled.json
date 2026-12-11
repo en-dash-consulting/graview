@@ -1,6 +1,6 @@
 {
   "budget": "a visitor's form handed a compiled app",
-  "minified": 200,
+  "minified": 1300,
   "gzipped": 0,
-  "note": "Raised with the 0.2.41 batch together (2026-12-11): a slash typed in a field staying in the field, including inside a worker view or a guest's frame (#893), a record's comments scrolling with the page (#894), and a member able to fill in a kept field of their own record that is still empty (#895). Measured against main: 123 B minified over, held to 200. Measured at 399,121 / 143,735 B against 398,998 / 145,644 B."
+  "note": "Raised with the 0.2.41 batch together (2026-12-11): a slash typed in a field staying in the field (#893), a record's comments scrolling with the page (#894), a member able to fill in a kept field of their own record that is still empty (#895), a chat thread resolved and folded into one line (#896), a kind's own list taking roles as a lens does (#897), the crowded skills' topics kept in examples (#850), a card's menu moving it to another column and a record's menu opening its choices (#899), and a declared job offered from the bar (#900). Measured against main: 1,178 B minified over, held to 1,300. Measured at 400,176 / 144,035 B against 398,998 / 145,644 B."
 }
