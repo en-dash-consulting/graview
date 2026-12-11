@@ -106,8 +106,11 @@ export const Look = () => <style>{CHAT_CSS}</style>;
  * Reading the room reads its messages; a thread's replies are read once
  * the thread is opened.
  *
- * `fill` takes the height its parent gives it (a room's page); otherwise it
- * stays compact, as under a record's page.
+ * `fill` takes the height its parent gives it (a room's page, Talk) and
+ * scrolls inside it. Otherwise it is part of the page it stands in, under a
+ * record's page: no box of its own, as tall as what is said, so a wheel over
+ * it scrolls the page in one piece (Graview HQ
+ * feature:f-record-thread-scrolls-with-the-page).
  */
 export function ChatLog({ context, room, about, label, fill, empty, readOnly }: { readonly context: PageContext<AnySchema>; readonly room: ResolvedRoom; readonly about?: string; readonly label: string; readonly fill?: boolean; readonly empty: string; readonly readOnly?: boolean }) {
   const { messages, people } = useRoom(context, room.id, about);
@@ -219,7 +222,7 @@ export function ChatLog({ context, room, about, label, fill, empty, readOnly }: 
         data-testid="chat-log"
         data-room={room.id}
         {...(about ? { "data-about": about } : {})}
-        {...(total > 0 ? { tabIndex: 0 } : {})}
+        {...(total > 0 && fill ? { tabIndex: 0 } : {})}
         className="gv-log"
         {...(fill ? { "data-fill": "" } : {})}
         onScroll={(event) => {
@@ -231,7 +234,7 @@ export function ChatLog({ context, room, about, label, fill, empty, readOnly }: 
           if (near.current && below > 0) setBelow(0);
           setAway(gap > Math.max(240, at.clientHeight * 0.6));
         }}
-        style={fill ? { flex: "1 1 auto", minHeight: 0 } : { maxHeight: "min(60dvh, 560px)" }}
+        {...(fill ? { style: { flex: "1 1 auto", minHeight: 0 } } : {})}
       >
         {threads.length === 0 ? (
           <p data-testid="chat-empty" className="gv-empty">

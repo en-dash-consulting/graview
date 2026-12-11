@@ -1102,6 +1102,78 @@ try {
     await page.close();
   }
 
+  /* ------------- a record's thread grows with its page, which scrolls in one piece (Graview HQ feature:f-record-thread-scrolls-with-the-page) */
+  reach("aRecordsThreadScrollsWithThePage");
+  {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    page.on("pageerror", (error) => errors.push(`long thread: ${error.message}`));
+    await page.addInitScript(() => {
+      const watch = (window.__graviewWatch ??= {});
+      const handed = watch.store;
+      watch.store = (store) => {
+        handed?.(store);
+        (window.__chatStores ??= []).push(store);
+      };
+    });
+    await page.goto(`${at("todo")}/tasks/t-boxes?${DAY}&fresh=1&as=user-nora`, { waitUntil: "load", timeout: 90_000 });
+    await ready(page);
+    const LONG = '[data-testid="record-thread"][data-about="t-boxes"]';
+    await page.waitForSelector(`${LONG} [data-testid="composer-field"]`, { timeout: 30_000 });
+    // Far more said than a window holds, from two people so each message stands under its own name.
+    await page.evaluate(() => {
+      const store = window.__chatStores.findLast((one) => one.schema.kinds.includes("message"));
+      for (let n = 1; n <= 30; n++) {
+        const author = n % 2 ? { kind: "human", id: "user-nora", roles: ["keeper"] } : { kind: "human", id: "user-sam", roles: ["member"] };
+        store.apply({ name: "post-message", args: { room: "task-talk", about: "t-boxes", body: `Box ${n}: books, then the kitchen.` } }, { author });
+      }
+    });
+    const allSaid = await said(page, "Box 30: books, then the kitchen.", LONG);
+    await page.waitForTimeout(500);
+    // Every box from the thread down to its messages that scrolls on its own, and the whole page's scroll and the thread's.
+    const measure = () =>
+      page.$eval(LONG, (thread) => {
+        const scrollers = [thread, ...thread.querySelectorAll("*")].filter((one) => /auto|scroll/.test(getComputedStyle(one).overflowY) && one.scrollHeight > one.clientHeight + 1).map((one) => ({ testid: one.getAttribute("data-testid"), className: one.className || null, scrollHeight: one.scrollHeight, clientHeight: one.clientHeight, overscroll: getComputedStyle(one).overscrollBehaviorY }));
+        let pageScroll = 0;
+        for (let at = thread.parentElement; at; at = at.parentElement) pageScroll += at.scrollTop;
+        const inside = [...thread.querySelectorAll("*")].reduce((sum, one) => sum + one.scrollTop, 0);
+        const log = thread.querySelector('[data-testid="chat-log"]');
+        return { scrollers, pageScroll: Math.round(pageScroll), inside: Math.round(inside), thread: Math.round(thread.getBoundingClientRect().height), log: log ? { height: Math.round(log.getBoundingClientRect().height), scrollHeight: log.scrollHeight } : null, window: innerHeight };
+      });
+    // The middle of the thread under the pointer, with page above and below it to scroll to.
+    await page.$eval(LONG, (thread) => thread.querySelectorAll('[data-testid="message"]')[15]?.scrollIntoView({ block: "center" }));
+    await page.waitForTimeout(400);
+    const before = await measure();
+    const middle = await page.$eval(LONG, (thread) => {
+      const box = thread.querySelectorAll('[data-testid="message"]')[15].getBoundingClientRect();
+      return { x: Math.round(box.left + 40), y: Math.round(box.top + box.height / 2) };
+    });
+    await page.mouse.move(middle.x, middle.y);
+    await page.mouse.wheel(0, -400);
+    await page.waitForTimeout(600);
+    const afterUp = await measure();
+    await page.mouse.wheel(0, 400);
+    await page.waitForTimeout(600);
+    const afterDown = await measure();
+    await shot(page, "thread-long-desk");
+    report.checks.aRecordsThreadScrollsWithThePage = {
+      allSaid,
+      before,
+      afterUp: { pageScroll: afterUp.pageScroll, inside: afterUp.inside },
+      afterDown: { pageScroll: afterDown.pageScroll, inside: afterDown.inside },
+      ok:
+        allSaid &&
+        before.scrollers.length === 0 &&
+        before.log !== null &&
+        before.log.height >= before.log.scrollHeight - 1 &&
+        before.thread > before.window &&
+        afterUp.pageScroll < before.pageScroll - 200 &&
+        afterUp.inside === before.inside &&
+        afterDown.pageScroll > afterUp.pageScroll + 200 &&
+        afterDown.inside === before.inside,
+    };
+    await page.close();
+  }
+
   reach("withTalkOffNoTalkIsOffered");
   {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
