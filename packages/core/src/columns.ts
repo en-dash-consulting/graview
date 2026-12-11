@@ -186,6 +186,27 @@ export interface ColumnReach<S extends AnySchema = AnySchema> {
  * asks the policy and the record about.
  */
 export function columnReach<S extends AnySchema>(schema: S, mutations: readonly AnyMutationDefinition<S>[], kind: string, field: string, columns: readonly StatusColumn[] = statusColumns(schema, kind, field)): readonly ColumnReach<S>[] {
+  /*
+   * READ ONCE FOR A BOARD (HQ feature:f-large-app-lists-and-views-quick): a
+   * board of a thousand cards asked it once for each card on every draw,
+   * each time sifting every act of the app. What it says depends only on
+   * the schema, the acts and the columns, so it is kept for the acts and
+   * columns it was asked with.
+   */
+  const key = JSON.stringify([kind, field, columns.map((column) => [column.value, column.label])]);
+  let bySchema = REACH.get(schema);
+  if (!bySchema) REACH.set(schema, (bySchema = new Map()));
+  const had = bySchema.get(key);
+  if (had && had.mutations.length === mutations.length && had.mutations.every((one, at) => one === mutations[at])) return had.reach as readonly ColumnReach<S>[];
+  const reach = reachOf(schema, mutations, kind, field, columns);
+  bySchema.set(key, { mutations: [...mutations], reach });
+  return reach;
+}
+
+/** What `columnReach` said, by schema and the kind, field and columns asked, with the acts it was said for. */
+const REACH = new WeakMap<object, Map<string, { readonly mutations: readonly unknown[]; readonly reach: readonly unknown[] }>>();
+
+function reachOf<S extends AnySchema>(schema: S, mutations: readonly AnyMutationDefinition<S>[], kind: string, field: string, columns: readonly StatusColumn[]): readonly ColumnReach<S>[] {
   const steps = columnSteps(schema, mutations, kind, field);
   const free = columnActs(schema, mutations, kind, field);
   return columns.flatMap((column): ColumnReach<S>[] => {
