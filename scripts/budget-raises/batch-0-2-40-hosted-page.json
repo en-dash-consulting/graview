@@ -1,0 +1,7 @@
+{
+  "budget": "a hosted page",
+  "minified": 300,
+  "gzipped": 100,
+  "changeset": "batch-0-2-40-up-front.md",
+  "note": "Raised with the 0.2.40 batch together (2026-12-11): security and reliability fixes in rooms (#884), and a change that removes a room taking its messages out with it (#887). Measured against main: 119 / 11 B over, held to 300 / 100. Measured at 794,588 / 276,649 B against 794,469 / 276,639 B."
+}

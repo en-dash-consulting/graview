@@ -1,0 +1,6 @@
+{
+  "budget": "embed with the studio handed in",
+  "minified": 100,
+  "gzipped": 100,
+  "note": "Raised with the 0.2.40 batch together (2026-12-11): security and reliability fixes in rooms (#884), and a change that removes a room taking its messages out with it (#887). Measured against main: 5 / 6 to 17 B over (the gzipped size varies by run), held to 100 / 100. Measured at 2,209,134 / 779,949 B against 2,209,129 / 779,932 B."
+}
