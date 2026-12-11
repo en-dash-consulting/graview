@@ -650,6 +650,8 @@ function build() {
           export: z.optional(z.boolean()),
           /* The place this list opens as, by its title (Roadmap f-display-options-switch): its lens is drawn at the list's own address. */
           opens: z.optional(str(1, 80)),
+          /* The roles this list's page is drawn for, as a lens's (Graview HQ feature:f-kind-list-roles); its records are the sights'. */
+          roles: z.optional(z.array(z.string())),
         }),
       ),
     ),

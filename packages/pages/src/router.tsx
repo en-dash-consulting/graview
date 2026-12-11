@@ -1,7 +1,7 @@
 import { numberAsRead, pluralLabel, type AnySchema, type Principal, type Store } from "@graview/core";
 import { askerOfReader, readsSharedTalk, talkSeenOf } from "./asker-of-reader.js";
 import { BrowserRouter, HashRouter, Link, MemoryRouter, Navigate, Route, Routes } from "react-router";
-import { HOME_SLUG, openingOf, OVERVIEW_PATH, OVERVIEW_SLUG, roleSeatKey, sayIn, viewsSeenBy } from "@graview/core";
+import { HOME_SLUG, listSeenBy, openingOf, OVERVIEW_PATH, OVERVIEW_SLUG, roleSeatKey, sayIn, viewsSeenBy } from "@graview/core";
 import { narrowedPath } from "@graview/core/navigate";
 import { revealSection } from "./section.js";
 import { pluralSlug } from "./registry.js";
@@ -327,7 +327,8 @@ function KindSwitch<S extends AnySchema>({
   const params = useParams();
   const kind = kindOfSlug(context.store.schema, params["slug"] ?? "");
   const Fallback = page === "list" ? DefaultListPage : DefaultRecordPage;
-  const Registered = kind ? registry?.lookup(kind, page) : undefined;
+  // A product's own list page is not drawn for a seat its kind's list is not said for (Graview HQ feature:f-kind-list-roles): the default says there is no such list.
+  const Registered = kind && (page === "record" || listSeenBy(context.views?.arrangement?.(), kind, context.principal)) ? registry?.lookup(kind, page) : undefined;
   const Component = (Registered ?? Fallback) as PageComponent<S>;
   // A record of a kind a room is about has its thread under its page, whoever designed the page (Graview HQ feature:f-chat-rooms).
   // And a record something is said about in one of the framework's own rooms (an ask of the inline AI): read there too (Graview HQ feature:f-conversations-in-the-graph).
@@ -619,7 +620,9 @@ function Opening<S extends AnySchema>({ context, Home }: { readonly context: Pag
   useEffect(() => {
     if (views) markLanded(views);
   }, [views]);
-  const opening = arriving ? openingOf(context.views?.arrangement?.()?.first, context.store.schema, context.views?.places() ?? []) : undefined;
+  const opened = arriving ? openingOf(context.views?.arrangement?.()?.first, context.store.schema, context.views?.places() ?? []) : undefined;
+  // A kind's list said for roles this seat holds none of is no place it opens on: it opens at the home (Graview HQ feature:f-kind-list-roles).
+  const opening = opened?.to === "kind" && !listSeenBy(context.views?.arrangement?.(), opened.kind, context.principal) ? undefined : opened;
   const to =
     opening?.to === "place" ? pathOfPlace(context, opening.place) : opening?.to === "kind" ? `/${pluralSlug(context.store.schema, opening.kind)}` : undefined;
   return to ? <Navigate to={to} replace /> : <Home context={context} />;

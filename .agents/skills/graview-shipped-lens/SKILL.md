@@ -86,7 +86,8 @@ page drops the forms that add one), `hidden: true` to keep it off the
 lists while it stays a link target, `roles: ["coach", "visitor"]` to draw
 it only for those roles (any other seat is not offered it nor told of it,
 and the checker refuses a role the app does not declare; `{ op: "set-lens-roles" }`
-changes them on a lens already declared, `null` for everybody), and `arrangedBy`
+changes them on a lens already declared, and on a kind's own list (the page
+only: its records stay the sights'), `null` for everybody), and `arrangedBy`
 in the grammar (`{ group: "held-at" }`) for how it opens, held to the
 bound kind.
 

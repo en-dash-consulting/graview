@@ -10,6 +10,7 @@ import {
   isAppLinkField,
   isCurrent,
   labelOf,
+  listSeenBy,
   LOCAL_LAYERS,
   type AnyNodeDefinition,
   type AnySchema,
@@ -137,7 +138,8 @@ export function DefaultListPage<S extends AnySchema>({ context }: { context: Pag
   const [address] = useSearchParams();
   const builtIn = address.get("drawn") === BUILT_IN;
   const kind = kindOfSlug(context.store.schema, params["slug"] ?? "");
-  if (!kind) {
+  // A kind's own list said for roles this seat holds none of lands as an address the app does not have, as such a lens's does (Graview HQ feature:f-kind-list-roles); its records' own pages still open.
+  if (!kind || !listSeenBy(context.views?.arrangement?.(), kind, context.principal)) {
     return (
       <PageMain context={context}>
         <PageTitle context={context}>No such kind of thing here.</PageTitle>

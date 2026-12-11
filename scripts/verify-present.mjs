@@ -14,6 +14,13 @@
  * The owner is drawn the plan and offered it; a viewer is neither, and its
  * address draws them no plan.
  *
+ * A KIND'S LIST SAID BY ROLE (Graview HQ feature:f-kind-list-roles): the
+ * list of people is said for the owners (`pages.lists.person.roles`). The
+ * owner is offered it on the bar and it opens at /people; a viewer is not
+ * offered it on the bar or the home, /people lands as no such list, and
+ * Ada's own page, a record the viewer's sight shows them, still opens, its
+ * trail naming the list without a link to it.
+ *
  * A FRAME VIEW THAT PRESENTS (Graview HQ feature:f-frame-view-present):
  * "The frame deck", three slides marked `data-slide` in a sandboxed frame's
  * own document, whose manifest says `present: true`. The host's keys step
@@ -35,6 +42,7 @@
  * Claims (docs/present.json):
  *   aViewPresentsFullScreenAndStepsWithTheKeys
  *   aViewSaidForARoleIsDrawnOnlyForIt
+ *   aKindsListSaidForARoleIsDrawnOnlyForItAndItsRecordsStillOpen
  *   aFrameViewPresentsAndStepsItsOwnSlides
  *   aFrameViewIsToldItsSlideAndSetsIt
  *   aPresentedViewIsToldItsSlideAndOpensOnAThumbnail
@@ -159,7 +167,7 @@ async function serveHost() {
         import { compileDocumentWithoutCheck } from "@graview/core/document";
         import tasks from ${JSON.stringify(TASKS)};
         const viewer = new URLSearchParams(location.search).get("seat") === "viewer";
-        const compiled = compileDocumentWithoutCheck({ ...tasks, pages: {} }, { today: () => "2026-09-01" });
+        const compiled = compileDocumentWithoutCheck({ ...tasks, pages: { lists: { person: { roles: ["owner"] } } } }, { today: () => "2026-09-01" });
         if (!compiled.ok) throw new Error("the document did not compile");
         window.__handle = mount(document.getElementById("app"), {
           sceneUnderPages: false,
@@ -366,6 +374,45 @@ try {
     const owner = await seen("");
     const viewer = await seen("?seat=viewer");
     report.checks.aViewSaidForARoleIsDrawnOnlyForIt = { owner, viewer, ok: owner.offered && owner.plan !== null && !viewer.offered && viewer.plan === null && !viewer.named };
+  }
+
+  reach("aKindsListSaidForARoleIsDrawnOnlyForItAndItsRecordsStillOpen");
+  {
+    const seen = async (query) => {
+      const one = await context.newPage();
+      one.on("pageerror", (error) => errors.push(error.message));
+      await ready(one, "/", query);
+      await one.waitForTimeout(300);
+      // Offered: a link to the list anywhere on the page, a closed More's among them.
+      const offeredBy = await one.evaluate(() => [...document.querySelectorAll("a[href]")].filter((a) => /\/people$/.test(a.getAttribute("href") ?? "")).map((a) => `${a.closest("[data-testid]")?.getAttribute("data-testid") ?? "?"}: ${a.textContent?.trim()}`));
+      const offered = offeredBy.length > 0;
+      const at = async (path) => {
+        await one.goto(URL_OF(path, query));
+        await one.waitForFunction(() => window.__ready === true, null, { timeout: 60_000 });
+        await one.waitForTimeout(300);
+        return one.evaluate(() => ({ title: document.querySelector("[data-graview-page-title]")?.textContent ?? null, text: document.body.innerText, listLinked: [...document.querySelectorAll("a[href]")].some((a) => /\/people$/.test(a.getAttribute("href") ?? "")) }));
+      };
+      const list = await at("/people");
+      await shot(one, query ? "people-as-viewer" : "people-as-owner");
+      const record = await at("/people/p1");
+      await one.close();
+      return { offered, offeredBy, list: { title: list.title, names: list.text.includes("Ada") && list.text.includes("Grace") }, record: { title: record.title, listLinked: record.listLinked } };
+    };
+    const owner = await seen("");
+    const viewer = await seen("?seat=viewer");
+    report.checks.aKindsListSaidForARoleIsDrawnOnlyForItAndItsRecordsStillOpen = {
+      owner,
+      viewer,
+      ok:
+        owner.offered &&
+        owner.list.names &&
+        owner.list.title !== "No such kind of thing here." &&
+        !viewer.offered &&
+        viewer.list.title === "No such kind of thing here." &&
+        !viewer.list.names &&
+        (viewer.record.title ?? "").includes("Ada") &&
+        !viewer.record.listLinked,
+    };
   }
 
   reach("aFrameViewPresentsAndStepsItsOwnSlides");

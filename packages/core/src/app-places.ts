@@ -4,7 +4,7 @@ import { LENSES_THAT_LIST, listsRecords } from "./lenses-that-list.js";
 import { arrangedEntries, bindsOf, declaredLenses, HOME_SLUG, isShippedLens, MOST_STANDING, openingOf, OVERVIEW_PATH, OVERVIEW_SLUG, pagesTitle, sceneTitle, viewReference, type PlaceFinding, type ShippedLensName } from "./places.js";
 import type { AnySchema } from "./schema/schema.js";
 import type { Principal } from "./permissions/types.js";
-import { declaredRolesOf, rolesListFindings, seesByRole, type PlaceRolesFinding } from "./views/seen-by-role.js";
+import { declaredRolesOf, listRolesOf, rolesListFindings, seesByRole, type PlaceRolesFinding } from "./views/seen-by-role.js";
 import { allLabel, nounOf, pluralLabel, pluralOf } from "./schema/define-node.js";
 import { kindPath, onePerPicture, placePath, placeSlug, samePicture, sharesItsName, type HostView, type PagesArrangement, type Place } from "./views/types.js";
 
@@ -244,7 +244,7 @@ export interface AppPlace {
   readonly hidden?: boolean;
   /** Where the app opens (`pages.first`). */
   readonly first?: boolean;
-  /** The roles it is drawn for (a lens's or a view's `roles`); everybody where unsaid. */
+  /** The roles it is drawn for (a lens's or a view's `roles`, a kind's list's `pages.lists.<kind>.roles`); everybody where unsaid. */
   readonly roles?: readonly string[];
 }
 
@@ -260,7 +260,9 @@ export interface AppPlace {
 export function placesOf<S extends AnySchema>(app: GraviewApp<S>, options: { readonly views?: readonly HostView[]; readonly principal?: Principal } = {}): readonly AppPlace[] {
   /* Given a seat, only the places it is drawn (Graview HQ feature:f-places-and-views-by-role): one said for roles it holds none of is not listed, nor first. */
   const lensPlaces = placesOfLenses(app, options.views);
-  return placesFrom(app.schema, options.principal ? lensPlaces.filter((place) => seesByRole(place.roles, options.principal)) : lensPlaces, { ...(app.pages ? { pages: app.pages } : {}), lenses: declaredLenses(app).drawn, home: (app.home?.length ?? 0) > 0 });
+  const all = placesFrom(app.schema, options.principal ? lensPlaces.filter((place) => seesByRole(place.roles, options.principal)) : lensPlaces, { ...(app.pages ? { pages: app.pages } : {}), lenses: declaredLenses(app).drawn, home: (app.home?.length ?? 0) > 0 });
+  /* A kind's own list said for roles it holds none of, likewise (Graview HQ feature:f-kind-list-roles); its records are still the sights'. */
+  return options.principal ? all.filter((place) => seesByRole(place.roles, options.principal)) : all;
 }
 
 /**
@@ -325,6 +327,7 @@ export function placesFrom(
       address: kindPath(schema, kind),
       stop: `#focus=aggregate:${kind}`,
       ...(hidden.has(kind) ? { hidden: true } : {}),
+      ...(listRolesOf(pages, kind) ? { roles: listRolesOf(pages, kind)! } : {}),
       ...(opening?.to === "kind" && opening.kind === kind ? { first: true } : {}),
     });
   }
@@ -457,5 +460,7 @@ export function placeRolesFindings<S extends AnySchema>(app: GraviewApp<S>, view
   const out: PlaceRolesFinding[] = [];
   (app.lenses ?? []).forEach((lens, index) => out.push(...rolesListFindings((lens as { roles?: unknown }).roles, declared, typeof lens.title === "string" && lens.title ? `"${lens.title}"` : `lenses.${index}`, `lenses.${index}.roles`)));
   for (const view of views) out.push(...rolesListFindings((view as { roles?: unknown }).roles, declared, `The view "${view.name}"`, `views.${view.name}.roles`));
+  // A kind's own list said for roles, as a lens is (Graview HQ feature:f-kind-list-roles).
+  for (const [kind, list] of Object.entries(app.pages?.lists ?? {})) out.push(...rolesListFindings((list as { roles?: unknown } | undefined)?.roles, declared, `The list of ${pluralOf(app.schema, kind)}`, `pages.lists.${kind}.roles`));
   return out;
 }

@@ -5,7 +5,7 @@ import { kindMap, type KindRelation } from "./facts.js";
 import { useGraviewIfAny } from "@graview/react/provider";
 import { pluralSlug, recordPath } from "./registry.js";
 import { type PageContext, useStoreTick } from "./page-context.js";
-import { KindMark, eyebrow, h2, lede, link, liveKinds, plain, pluralOf, quiet, rule } from "./page-typography.js";
+import { KindMark, eyebrow, h2, lede, link, listDrawn, liveKinds, plain, pluralOf, quiet, rule } from "./page-typography.js";
 import { PageMain, PageTitle } from "./page-shell.js";
 import { capitalize } from "./page-typography.js";
 
@@ -24,8 +24,13 @@ function endOf<S extends AnySchema>(store: Store<S>, kind: string): { readonly l
  */
 function RelationLine<S extends AnySchema>({ context, relation }: { context: PageContext<S>; relation: KindRelation }) {
   const { store } = context;
-  const from = endOf(store, relation.from);
-  const to = endOf(store, relation.to);
+  // A kind's list said for roles this seat holds none of is named, not linked (Graview HQ feature:f-kind-list-roles).
+  const ended = (kind: string) => {
+    const one = endOf(store, kind);
+    return one.path && !listDrawn(context, kind) ? { ...one, path: null } : one;
+  };
+  const from = ended(relation.from);
+  const to = ended(relation.to);
   const end = (one: typeof from) => (one.path ? <Link to={one.path} style={{ ...plain, fontWeight: 550 }}>{one.label}</Link> : <span>{one.label}</span>);
   return (
     <li
@@ -118,9 +123,13 @@ export function DefaultMapPage<S extends AnySchema>({ context }: { context: Page
           .map((entry) => (
             <li key={entry.kind} style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
               <KindMark kind={entry.kind} brand={context.brand} schema={store.schema} size={7} />
-              <Link to={`/${pluralSlug(store.schema, entry.kind)}`} style={link}>
-                {entry.plural}
-              </Link>
+              {listDrawn(context, entry.kind) ? (
+                <Link to={`/${pluralSlug(store.schema, entry.kind)}`} style={link}>
+                  {entry.plural}
+                </Link>
+              ) : (
+                <span>{entry.plural}</span>
+              )}
               <span style={quiet}>{entry.count}</span>
             </li>
           ))}

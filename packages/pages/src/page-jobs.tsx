@@ -6,7 +6,7 @@ import { recordFacts } from "./facts.js";
 import { DerivedForm } from "./form.js";
 import type { PageContext } from "./page-context.js";
 import { PageTitle } from "./page-shell.js";
-import { button, Glance, glanceRuns, h2, lede, onward, Onward, pluralOf, quiet, ROWS_CSS } from "./page-typography.js";
+import { button, Glance, glanceRuns, h2, lede, listDrawn, onward, Onward, pluralOf, quiet, ROWS_CSS } from "./page-typography.js";
 import { pluralSlug, recordPath } from "./registry.js";
 
 /*
@@ -110,9 +110,11 @@ function Job<S extends AnySchema>({ context, answered, leads = false }: { contex
       </ul>
       <p style={{ ...quiet, margin: 0, display: "flex", flexWrap: "wrap", gap: "0 12px", alignItems: "baseline" }}>
         {count > shown.length ? <span data-testid="job-more">{count - shown.length} more</span> : null}
-        <Link to={`/${pluralSlug(store.schema, job.kind)}`} style={onward} data-testid="job-all">
-          <Onward>All {plural.toLowerCase()}</Onward>
-        </Link>
+        {listDrawn(context, job.kind) ? (
+          <Link to={`/${pluralSlug(store.schema, job.kind)}`} style={onward} data-testid="job-all">
+            <Onward>All {plural.toLowerCase()}</Onward>
+          </Link>
+        ) : null}
       </p>
     </section>
   );
