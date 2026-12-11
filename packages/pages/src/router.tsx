@@ -16,6 +16,7 @@ import { FaceControlsRoot } from "./face-controls.js";
 import { PagesContextMenu } from "./context-menu.js";
 import { DefaultHomePage, DefaultListPage, DefaultMapPage, DefaultPlacePage, DefaultPlacesPage, DefaultProblemsPage, DefaultRecordPage, DefaultSearchPage, DefaultShell, onTheOneFace, type PageContext } from "./pages.js";
 import { pathOfPlace, placesOf } from "./page-places.js";
+import { JobPage } from "./page-jobs.js";
 import { createPageRegistry, kindOfSlug, type PageRegistry } from "./registry.js";
 import { useHref, useLocation, useNavigate, useNavigationType, useParams } from "react-router";
 // The page over the Scene's own city is fetched only on the one face (`onTheOneFace`), after the page's first draw: a face that is the routed face alone draws none of it.
@@ -731,6 +732,8 @@ export function PagesRoutes<S extends AnySchema>({
         {roomsOn(inside.store) ? <Route path="/~rooms/:room" element={<Suspense fallback={null}><RoomPage context={inside as unknown as PageContext<AnySchema>} /></Suspense>} /> : null}
         {/* Every conversation this reader may see, rooms and records' threads together, newest first (Graview HQ feature:f-conversations-in-the-graph). */}
         {talkOn(inside.store) ? <Route path="/~conversations" element={<Suspense fallback={null}><ConversationsPage context={inside as unknown as PageContext<AnySchema>} /></Suspense>} /> : null}
+        {/* A job the app declares, at its name (Graview HQ feature:f-declared-job-drawn-somewhere): what the bar offers while the home is a view of its own. Under `~`, so no kind's list (a crew's Jobs) is shadowed. */}
+        <Route path="/~jobs/:name" element={<JobPage context={inside} />} />
         <Route path="/:slug" element={<KindSwitch context={inside} registry={registry} page="list" />} />
         <Route
           path="/:slug/:id"

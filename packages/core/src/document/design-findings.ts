@@ -1,3 +1,4 @@
+import { placeAnsweringJob } from "../job-places.js";
 import { MOST_STANDING } from "../places.js";
 import { parseExpr, type Expr } from "./expr/parse.js";
 import { dollarOf } from "./expr/subject.js";
@@ -213,8 +214,16 @@ const removeLens = (document: GraviewDocument, lens: Lens): Record<string, unkno
   return { op: "remove-lens", title, ...(twice && typeof lens.on === "string" ? { on: lens.on } : {}) };
 };
 
-/** Places that show what another already shows: a lens bound as another is, or one column of a split shown whole. */
-function repeatedPlaces(document: GraviewDocument): { findings: Finding[]; removed: Set<number> } {
+/**
+ * Places that show what another already shows: a lens bound as another is, or one column of a split shown whole.
+ *
+ * A PLACE THAT ANSWERS A JOB IS NO REPEAT (Graview HQ feature:f-declared-job-drawn-somewhere):
+ * a blocks place listing exactly the records a declared job asks for — its
+ * kind, narrowed by its `where` — is the job given a place, which the bar
+ * offers by its question's name; that a board also shows those records in
+ * one of its columns does not make it the column again.
+ */
+function repeatedPlaces(document: GraviewDocument, jobs: readonly DesignJob[]): { findings: Finding[]; removed: Set<number> } {
   const findings: Finding[] = [];
   const removed = new Set<number>();
   const lenses = lensesOf(document);
@@ -238,9 +247,10 @@ function repeatedPlaces(document: GraviewDocument): { findings: Finding[]; remov
   });
   // A blocks place whose every list is one value of a field another place shows split whole.
   const splits = wholeSplits(document);
+  const answering = new Set(jobs.map((job) => placeAnsweringJob(lenses, job)).filter((lens) => lens !== undefined));
   const slices = new Map<string, { index: number; lens: Lens; value: string }[]>();
   lenses.forEach((lens, index) => {
-    if (lens.name !== "blocks" || !listed(lens) || removed.has(index)) return;
+    if (lens.name !== "blocks" || !listed(lens) || removed.has(index) || answering.has(lens)) return;
     const lists = listsOf(lens);
     const each = lists.map((block) => sliceOf(block["list"] as string));
     const one = each[0];
@@ -644,7 +654,8 @@ function jobBlocks(job: DesignJob): Block[] {
  * Exported from `@graview/core/check` for a host to ask alone.
  */
 export function designFindings(document: GraviewDocument, options: DesignOptions = {}): Finding[] {
-  const repeated = repeatedPlaces(document);
+  const jobs = options.jobs ?? jobsSaid(document);
+  const repeated = repeatedPlaces(document, jobs);
   return [
     ...repeated.findings,
     ...tooManyPlaces(document, repeated.removed),
@@ -652,6 +663,6 @@ export function designFindings(document: GraviewDocument, options: DesignOptions
     ...cardsRepeatTitles(document),
     ...rawValues(document),
     ...noCardForMainKind(document),
-    ...jobFindings(document, options.jobs ?? jobsSaid(document)),
+    ...jobFindings(document, jobs),
   ];
 }

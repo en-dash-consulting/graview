@@ -1,12 +1,12 @@
 import { counted, labelOf, type AnySchema, type Principal } from "@graview/core";
 import { answerJob, jobsFor, jobsOf, type ResolvedJob } from "@graview/core/jobs";
 import { useRef, useState } from "react";
-import { Link } from "react-router";
+import { Link, useParams } from "react-router";
 import { recordFacts } from "./facts.js";
 import { DerivedForm } from "./form.js";
-import type { PageContext } from "./page-context.js";
-import { PageTitle } from "./page-shell.js";
-import { button, Glance, glanceRuns, h2, lede, onward, Onward, pluralOf, quiet, ROWS_CSS } from "./page-typography.js";
+import { useStoreTick, type PageContext } from "./page-context.js";
+import { PageMain, PageTitle } from "./page-shell.js";
+import { button, Glance, glanceRuns, h2, lede, link, onward, Onward, pluralOf, quiet, ROWS_CSS } from "./page-typography.js";
 import { pluralSlug, recordPath } from "./registry.js";
 
 /*
@@ -74,6 +74,41 @@ export function JobsOnTheHome<S extends AnySchema>({ context, answered }: { cont
   );
 }
 
+/*
+ * A JOB'S OWN PAGE (Graview HQ feature:f-declared-job-drawn-somewhere), at
+ * `/~jobs/<name>`: what the bar offers for a job while the app's home is a
+ * view of its own, which may draw the job nowhere. The job as the derived
+ * home draws it — its question as the title, how many, its records each
+ * with the job's act — and every one of its records, not the first few. A
+ * job this seat's roles do not hold, or over a kind kept from it, is not
+ * here: the page says so, and the way home.
+ */
+export function JobPage<S extends AnySchema>({ context }: { context: PageContext<S> }) {
+  useStoreTick(context.store);
+  const { name } = useParams();
+  const { store } = context;
+  // Not a job over a kind kept from this seat, or one a disabled module holds: the bar offers neither.
+  const answered = answeredJobs(context).find((one) => one.job.name === name && !store.kindsKeptFrom(context.principal ?? ANYBODY).has(one.job.kind) && !store.modules.disabledKinds.has(one.job.kind));
+  return (
+    <PageMain context={context} data-testid="job-page">
+      {answered ? (
+        <div style={{ display: "grid", gap: 40, maxWidth: "46rem", outline: "none" }} data-testid="jobs" tabIndex={-1}>
+          <style>{ROWS_CSS}</style>
+          {/* Keyed by the job: another job's page opens with no act's form left open. */}
+          <Job key={answered.job.name} context={context} answered={answered} leads rows={answered.count} />
+        </div>
+      ) : (
+        <header style={{ display: "grid", gap: 12 }}>
+          <PageTitle context={context}>Nothing to answer here</PageTitle>
+          <p style={{ ...lede, margin: 0 }}>
+            This app asks no such question of you. <Link to="/" style={link}>Go home</Link>
+          </p>
+        </header>
+      )}
+    </PageMain>
+  );
+}
+
 /**
  * ONE JOB: its question, how many answer it, its first records — each its
  * name (the way to its page), its glance and the job's act — and the way to
@@ -81,10 +116,10 @@ export function JobsOnTheHome<S extends AnySchema>({ context, answered }: { cont
  * a field's value (`?filter=status:open`), not by a job's rule, so the link
  * says the kind and not the job.
  */
-function Job<S extends AnySchema>({ context, answered, leads = false }: { context: PageContext<S>; answered: AnsweredJob; leads?: boolean }) {
+function Job<S extends AnySchema>({ context, answered, leads = false, rows }: { context: PageContext<S>; answered: AnsweredJob; leads?: boolean; rows?: number }) {
   const { store } = context;
   const { job, count, ids } = answered;
-  const shown = ids.slice(0, leads ? LEAD_ROWS : ROWS);
+  const shown = ids.slice(0, rows ?? (leads ? LEAD_ROWS : ROWS));
   const plural = pluralOf(store, job.kind);
   const heading = leads ? (
     <PageTitle context={context} data-testid="job-ask">
