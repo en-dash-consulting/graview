@@ -47,5 +47,7 @@ describe("a record's page under the host's base", () => {
     expect(papers.filter((href) => href?.startsWith("/graview/"))).toEqual([]);
     await act(async () => root.unmount());
     host.remove();
+    // The test is over: a lazy part that finishes loading after it pings a root nobody draws, and is not to warn into a worker vitest is closing.
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = false;
   });
 });
