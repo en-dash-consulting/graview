@@ -1,5 +1,5 @@
 import type { ViewProblem } from "./problems.js";
-import { choiceWords, citedFieldsOf, holdsValue, InvalidArguments, isRepeat, isSystem, occurrences, repeatedBy, sightMayKeep, isoToday, localeFor, offersTouches, PermissionDeniedError, timeZoneFor, unseated, type AnySchema, type Policy, type Principal, type Store } from "@graview/core";
+import { choiceWords, citedFieldsOf, holdsValue, InvalidArguments, isRepeat, isRoomAct, isSystem, occurrences, repeatedBy, sightMayKeep, isoToday, localeFor, offersTouches, PermissionDeniedError, roomsOpenToPrincipal, timeZoneFor, unseated, type AnySchema, type Policy, type Principal, type Store } from "@graview/core";
 import type { GuestPictureLimits } from "./pictures.js";
 import type { Arrival, Destination } from "./links.js";
 import type { Mine } from "./mine.js";
@@ -576,7 +576,9 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
     for (const edge of read.edges) if (!said.has(`${edge.kind} ${edge.from} ${edge.to}`)) edges.push(edge);
     const listed = read.nodes.length > 0 ? [...(nodes ?? []), ...read.nodes] : nodes;
     const visible = (ids: readonly string[] | undefined) => ids?.filter((id) => graph.has(id));
-    const acts: GuestAct[] = store.permittedMutations(options.principal).map((mutation) => ({
+    // A room act only where a room admits the seat (`roomsOpenToPrincipal`): never a button the store refuses.
+    const roomed = roomsOpenToPrincipal(store.schema, options.principal).length > 0;
+    const acts: GuestAct[] = store.permittedMutations(options.principal).filter((mutation) => roomed || !isRoomAct(mutation)).map((mutation) => ({
       name: mutation.name,
       title: mutation.title ?? mutation.name,
       ...(mutation.description !== undefined ? { description: mutation.description } : {}),

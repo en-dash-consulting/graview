@@ -1,5 +1,5 @@
 import "@graview/core/field-sight";
-import { isArchived, isoToday, kindPath, labelOf, MOST_WALKED, recordPath, roomsOfferedIn, roomsOpenToPrincipal, touchedOf, type AnySchema, type GraviewApp, type LinkedViewer, type Principal, type Store, type Why } from "@graview/core";
+import { isArchived, isoToday, kindPath, labelOf, MOST_WALKED, recordPath, roomsOfferedIn, roomsOpenToPrincipal, touchedOf, withTalk, type AnySchema, type GraviewApp, type LinkedViewer, type Principal, type Store, type Why } from "@graview/core";
 import { argumentsNeverShown, mutationToolSchema } from "@graview/core/json-schema";
 import { readLinkedRecord, walkLinkedRecord } from "@graview/core/linked";
 import { conditionWords, fold, fragmentOf, search } from "@graview/core/search";
@@ -43,9 +43,11 @@ const actsHeld = (app: GraviewApp): readonly ActSummary[] => {
 };
 
 const shapes = new WeakMap<object, AppShape>();
-const shapeHeld = (app: GraviewApp): AppShape => {
-  let shape = shapes.get(app);
-  if (!shape) shapes.set(app, (shape = shapeOf(app)));
+/** The app's shape as its store holds it: with the rooms its host adds (`talk`), kept once per app and switch. */
+const shapeHeld = (app: GraviewApp, store: Store<AnySchema>): AppShape => {
+  const key = store.talk ? withTalk(app, store.talk) : app;
+  let shape = shapes.get(key);
+  if (!shape) shapes.set(key, (shape = shapeOf(app, store.talk ? { talk: store.talk } : {})));
   return shape;
 };
 
@@ -202,7 +204,7 @@ function argumentsOf(schema: unknown): { readonly all: readonly string[]; readon
 function routeIn(store: Store<AnySchema>, app: GraviewApp, principal: Principal, question: Extract<AppQuestion, { q: "route" }>, spent: Spent, today: string): AppRouteCandidates {
   const said = question.said;
   const view = viewOf(store, principal);
-  const summary = routable(shapeSeenBy(shapeHeld(app), principal));
+  const summary = routable(shapeSeenBy(shapeHeld(app, store), principal));
   // The person's own zone where the host knows it, else the app's: what "tomorrow" means and what day a record is on.
   const zone = question.zone ?? summary.zone;
   const day = dayNamed(said, question.zone || summary.zone ? isoToday(zone ?? undefined) : today);

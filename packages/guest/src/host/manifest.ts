@@ -1,4 +1,4 @@
-import { declaredRolesOf, farKindsRefused, isSystem, linkedKeyOf, linkedRefsOf, linkedRelations, rolesListFindings, isoToday, localeFor, profileOf, timeZoneFor, unhandedEdgeProblems, unhandedEdges, type AnySchema, type FileKind, type LinkedReader, type Principal, type Store } from "@graview/core";
+import { declaredRolesOf, farKindsRefused, isRoomAct, isSystem, linkedKeyOf, linkedRefsOf, linkedRelations, rolesListFindings, isoToday, localeFor, profileOf, roomsOpenToPrincipal, timeZoneFor, unhandedEdgeProblems, unhandedEdges, type AnySchema, type FileKind, type LinkedReader, type Principal, type Store } from "@graview/core";
 // What names one standing fault of a view, core's, which a template's views are judged by too.
 export { farKindKey } from "@graview/core";
 import { fileFieldKind } from "./marks.js";
@@ -702,9 +702,11 @@ export function workerViewProps<S extends AnySchema>(store: Store<S>, principal:
   const shown = new Set([...own.map((one) => one.id), ...listed.keys()]);
   const edges: GuestEdge[] = [...read.edges];
   const declared = new Set(manifestActs(manifest).map((one) => one.act));
+  // A room act only where a room admits the seat (`roomsOpenToPrincipal`), though the manifest names it.
+  const roomed = roomsOpenToPrincipal(store.schema, principal).length > 0;
   const acts: GuestAct[] = store
     .permittedMutations(principal)
-    .filter((mutation) => declared.has(mutation.name))
+    .filter((mutation) => declared.has(mutation.name) && (roomed || !isRoomAct(mutation)))
     .map((mutation) => ({
       name: mutation.name,
       title: mutation.title ?? mutation.name,
