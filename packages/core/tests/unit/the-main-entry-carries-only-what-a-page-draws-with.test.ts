@@ -78,7 +78,7 @@ const OFF_THE_PAGE = {
   // FR-171: another app's records, read as the viewer — the in-memory host, a page's reads, a far change kept in the history.
   "@graview/core/linked": { from: linked, names: ["linkedChange", "linkedRecordsOver", "linkedRelationWords", "readLinkedRecord", "recordLinkedChange", "recordsLinking", "walkLinkedRecord"] },
   "@graview/core/blocks": { from: blocks, names: ["compileBlocks", "homeSaysTheLine", "fieldSpecsOf", "isTallBlock", "resolveBlocks", "safeHref", "sayNumber", "whatBlocksSay", "blocksName", "computedNames", "computedValues", "withComputed", "factNames", "factValues", "blockContextFor", "CARD_BUDGET", "PAGE_BUDGET", "fieldSpecOf", "fileFieldsOf", "fileWords", "firstPicture", "sizeWords", "typeWords", "videoClock"] },
-  "@graview/core/field-sight": { from: fieldSight, names: ["fieldsKept", "keptFrom", "partialKinds", "withoutKeptFields"] },
+  "@graview/core/field-sight": { from: fieldSight, names: ["fieldsKept", "keptFrom", "ownServedTo", "partialKinds", "withoutKeptFields"] },
   "@graview/core/forms": { from: forms, names: ["askedFormFields", "changedArgs", "editStart", "formArgs", "formComplete", "formField", "formFields", "keptArguments", "undecidableArguments", "VISITOR_ROLE", "formReceived", "formVisitor", "pickersIn", "visitorForm", "visitorSeesKind"] },
   "@graview/core/import": { from: importing, names: ["coerceCell", "ImportMappingError", "importRows", "parseCsv", "previewImport", "proposeMapping", "readBoolean", "readDateTime", "readDay", "readNumber", "readOption"] },
   // Roadmap f-device-nav-bar: the screens a device offers, read by the e-ink render, the checker and the edits — on no page.

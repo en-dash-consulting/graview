@@ -6,7 +6,7 @@ import { talkOfSchema } from "./rooms/kind.js";
 import type { TalkOptions, TalkSwitch } from "./rooms/talk-shape.js";
 import { judgedOnTouches } from "./graph/touched.js";
 import { everBound, hidesFrom, readingOf, seatLens, seenBy, seesEveryRecord, seesId, toldTouches, type SeenOptions } from "./seen.js";
-import { markServed, offersTouches, servedStore, servedTold, TOLD_TO, UNSEATED } from "./served-touches.js";
+import { offersTouches, servedLike, servedTold, TOLD_TO, UNSEATED } from "./served-touches.js";
 import { isoToday } from "./days.js";
 import type { IntelligenceProviderDeclaration } from "./app.js";
 import { Graph, GraphError, MissingRecordError } from "./graph/graph.js";
@@ -2299,9 +2299,9 @@ export class Store<S extends AnySchema> {
     // Its own acts, so "Type text" reads the text back off the rehearsal's log, as the apply would off this one's.
     const typer = this.typer && TYPING.typeText!(twin);
     Object.assign(twin as unknown as Record<string, unknown>, { typer, mutations: typer ? new Map(this.mutations).set(TYPE_TEXT, typer) : new Map(this.mutations) });
-    // A rehearsal of what a host served one seat holds only what it served, and judges as this store does (`FIELD_SIGHT.served`, `markServed`).
+    // A rehearsal of what a host served one seat holds only what it served, and judges as this store does (`FIELD_SIGHT.served`), and holds what its host said of it (`markServed`).
     if (FIELD_SIGHT.served.has(this)) FIELD_SIGHT.served.add(twin);
-    if (servedStore(this)) markServed(twin, servedTold(this));
+    servedLike(twin, this);
     return twin;
   }
 
