@@ -145,7 +145,7 @@ function OwnBar<S extends AnySchema>({ context }: { readonly context: PageContex
   const base = useHref("/").replace(/\/$/, "");
   const toldFind = useContext(OwnBarFind);
   // A shell with a rail of its own (`without: ["places"]`) keeps the bar and its tools; the bar names no place.
-  const derived = toldFind?.places === false ? [] : barPlaces({ store: store as never, principal: context.principal, views: context.views });
+  const derived = toldFind?.places === false ? [] : barPlaces({ store: store as never, principal: context.principal, views: context.views, app: context.app as never });
   const places = derived;
   /*
    * THE APP'S ROOMS, IN THE PERSON'S MENU (Graview HQ feature:f-chat-rooms):
