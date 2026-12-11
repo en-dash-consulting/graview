@@ -173,13 +173,14 @@ export function withRecord(records, record) {
 }
 
 /**
- * PUBLISHED IS WHAT NPM SERVES. `npm publish` can exit 0 for a version the
- * registry never serves (0.2.40's @graview/tools: no version, no unpublish,
- * its record untouched), so a package counts as published only once
- * `served(name)` says so. Every package is published, then all are waited for
- * together; one npm said yes to and never served is published once more, and
- * a refusal saying npm already took the version means wait for it. What npm
- * said each time is kept, for the log.
+ * PUBLISHED IS WHAT NPM SERVES. `npm publish` can exit 0 long before the
+ * registry serves the version (0.2.40's @graview/tools: taken at 04:36, no
+ * trace of it until npm stamped it 05:31), so a package counts as published
+ * only once `served(name)` says so. Every package is published, then all are
+ * waited for together; one npm said yes to and does not serve yet is
+ * published once more, in case the first never landed, and a refusal saying
+ * npm already took the version means wait for it. What npm said each time is
+ * kept, for the log.
  *
  *   publish(name) → { ok, said }     served(name) → boolean
  *   tries   how many rounds served() is asked after each wave of publishes

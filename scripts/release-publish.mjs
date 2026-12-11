@@ -75,7 +75,7 @@ if (dryRun) {
     console.log(`published ${name}@${version} (dry run)`);
   }
 } else if (tarballs.size > 0) {
-  /* Published is what npm serves: in 0.2.40 an exit of 0 alone left @graview/tools a version npm never served. */
+  /* Published is what npm serves: in 0.2.40 npm served @graview/tools an hour after its publish exited 0. */
   const results = await publishUntilServed({
     names: [...tarballs.keys()],
     publish: (name) => {
@@ -87,10 +87,10 @@ if (dryRun) {
   for (const [name, result] of results) {
     const spec = `${name}@${version}`;
     if (result.served) {
-      console.log(`published ${spec}${result.attempts > 1 ? " (published again: npm took the first and never served it)" : ""}`);
+      console.log(`published ${spec}${result.attempts > 1 ? " (served only after a second publish)" : ""}`);
     } else {
       failed += 1;
-      console.log(`FAILED    ${spec}: npm does not serve it after ${result.attempts} publish(es). npm said:\n${result.said.join("\n---\n")}`);
+      console.log(`FAILED    ${spec}: npm does not serve it yet, after ${result.attempts} publish(es) and the wait after each; run the job again later, and a version npm took then will read as had. npm said:\n${result.said.join("\n---\n")}`);
     }
   }
 }
