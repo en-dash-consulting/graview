@@ -7642,7 +7642,7 @@ A list or a lens may be gone to **narrowed**: `where: { stage: "building" }` in 
 
 ### A column the menu knows
 
-Mark a region that holds one value of a field `data-column="status:doing"` (and `data-column-kind="task"` where the place is not that kind's; a heading's words in `data-column-label`). A right-click there, as on a status board's column, offers "Add a task in Doing" — the add act with `status` given — and "Show only Doing", the place narrowed as above.
+Mark a region that holds one value of a field `data-column="status:doing"` (and `data-column-kind="task"` where the place is not that kind's; a heading's words in `data-column-label`). A right-click there offers "Add a task in Doing" — the add act with `status` given — and "Show only Doing"; on a card, "Move to Done" (`examples/columns.js`).
 
 ### Then find out whether it worked
 

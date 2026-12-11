@@ -1,4 +1,4 @@
-import { argumentsTaken, fieldWords, humanizeField, layer, nounOf, pluralLabel, withArticle, type AnySchema, type Place } from "@graview/core";
+import { argumentsTaken, fieldWords, humanizeField, layer, nounOf, pluralLabel, withArticle, type AnySchema, type MutationCall, type Place } from "@graview/core";
 import { narrowedPath } from "@graview/core/navigate";
 import { aggregateId } from "@graview/layout/view";
 import { GhostDoor, Inspector, NotifyDoor, SectionBetterDoor, useBoardMoveSection, useDisplayOptionsSection, useInlineAiSection, useNotifySection, useSectionBetterSection, useViewTidyingSection } from "@graview/primitives/pages";
@@ -12,6 +12,7 @@ import { kindMap } from "./facts.js";
 import { kindOfSlug, pluralSlug, recordPath, type PageRegistry } from "./registry.js";
 import { useOneFace } from "./one-place-control.js";
 import { HrefOfContext } from "./href-of.js";
+import type { MarkedColumns } from "./menu-moves.js";
 
 /**
  * THE CONTEXT MENU ON THE ROUTED FACE — the scene's own menu (`Inspector`
@@ -33,6 +34,17 @@ import { HrefOfContext } from "./href-of.js";
  * in Doing" and "Show only Doing". A Ctrl+click — a one-button trackpad's
  * right-click on a Mac — opens this menu like any right-click.
  */
+
+/*
+ * "MOVE TO NEXT" ON A CARD IN A VIEW'S COLUMN, AND A RECORD'S CHOICES
+ * (`menu-moves.tsx`, Graview HQ feature:f-menu-moves-a-card-between-columns):
+ * fetched as a menu on a record is got ready (the pointer resting on it, the
+ * keyboard landing on it), else with the first right-click on one, and that
+ * menu opens once it is here.
+ */
+type Moves = typeof import("./menu-moves.js");
+let moves: Moves | undefined;
+const loadMoves = () => import("./menu-moves.js").then((module) => (moves = module));
 
 /** What a menu opened here is about, before it is placed. */
 type Aimed = Omit<PointerMenu, "x" | "y">;
@@ -141,7 +153,7 @@ export const listStandsAsItIs = (registry: Pick<PageRegistry<never, unknown>, "l
 };
 
 function Menu<S extends AnySchema>({ context, root, registry, children }: { readonly context: PageContext<S>; readonly root: RefObject<HTMLElement | null>; readonly registry?: Pick<PageRegistry<S, unknown>, "lookup"> | undefined; readonly children: ReactNode }) {
-  const { setMenuAt } = useGraview<S>();
+  const { setMenuAt, principal } = useGraview<S>();
   const { store } = context;
   const schema = store.schema;
   const navigate = useNavigate();
@@ -253,8 +265,8 @@ function Menu<S extends AnySchema>({ context, root, registry, children }: { read
    * — a status board's column, or a region a worker view marked — of the
    * kind it says (`data-column-kind`), else the kind the place or list is of.
    */
-  const columnAt = useCallback(
-    (element: Element, aimed: Aimed): MenuColumn | undefined => {
+  const columnMarkAt = useCallback(
+    (element: Element, aimed: Aimed): { readonly column: MenuColumn; readonly marked: Element; readonly kindOf: (element: Element) => string | undefined } | undefined => {
       const marked = nearestWith(element, "data-column");
       const said = marked?.getAttribute("data-column") ?? "";
       const split = said.indexOf(":");
@@ -262,12 +274,16 @@ function Menu<S extends AnySchema>({ context, root, registry, children }: { read
       const field = said.slice(0, split);
       const value = said.slice(split + 1);
       const place = aimed.place === undefined ? undefined : context.views?.places().find((one) => one.as === aimed.place);
-      const kind = nearestWith(marked, "data-column-kind")?.getAttribute("data-column-kind") ?? place?.kind ?? (aimed.about?.length === 1 && aimed.about[0]!.startsWith("aggregate:") ? kindOfAggregate(aimed.about[0]!) : undefined);
+      // Where the view names no kind: the place's, the list's, else the card's own record's.
+      const unsaid = place?.kind ?? (aimed.about?.length === 1 && aimed.about[0]!.startsWith("aggregate:") ? kindOfAggregate(aimed.about[0]!) : aimed.on !== undefined ? store.graph.getNode(aimed.on)?.kind : undefined);
+      const kindOf = (one: Element) => nearestWith(one, "data-column-kind")?.getAttribute("data-column-kind") ?? unsaid;
+      const kind = kindOf(marked);
       if (kind === undefined || !schema.tryDefinition(kind)) return undefined;
-      return { kind, field, value, label: marked.getAttribute("data-column-label") ?? humanizeField(value) };
+      return { column: { kind, field, value, label: marked.getAttribute("data-column-label") ?? humanizeField(value) }, marked, kindOf };
     },
-    [context.views, schema],
+    [context.views, schema, store],
   );
+  const columnAt = useCallback((element: Element, aimed: Aimed): MenuColumn | undefined => columnMarkAt(element, aimed)?.column, [columnMarkAt]);
 
   /** What resting on an element in this face gets ready (FR-186): the menu a right-click there would open, as the Inspector's sections are told it. */
   const readyAt = useCallback(
@@ -282,20 +298,25 @@ function Menu<S extends AnySchema>({ context, root, registry, children }: { read
 
   /** The menu last opened here, so a row of it can open it again with an act begun ("Add a task in Doing"). */
   const last = useRef<PointerMenu | null>(null);
+  /** The columns beside the card's own the menu last opened on a card in a view's column: what "Move to Next" offers. */
+  const marked = useRef<MarkedColumns | null>(null);
   /** The text selected when it opened, which "Copy" copies. */
   const selection = useRef<string | null>(null);
 
   /** Opens the menu about what is at `element`, at a point; `inner` is what was under it inside a worker view. */
   const open = useCallback(
     (element: Element, x: number, y: number, inner: Element = element, waited = false, pointed = true): void => {
-      /* The first right-click inside a view fetches what finds its section, and the menu opens once it is here (without one, should it not arrive). */
-      if (!waited && (sectionsWanted(inner) || partsWanted())) {
+      const aimed = aimAt(inner, pointed ? { x, y } : undefined);
+      /* The first right-click inside a view fetches what finds its section, and the menu opens once it is here (without one, should it not arrive); the first on a record, what moves it. */
+      const finding = sectionsWanted(inner) || partsWanted();
+      if (!waited && (finding || (moves === undefined && aimed.on !== undefined))) {
         const then = () => open(element, x, y, inner, true, pointed);
-        void sectionsArrive().then(then, then);
+        void Promise.all([finding ? sectionsArrive() : undefined, aimed.on !== undefined ? loadMoves() : undefined]).then(then, then);
         return;
       }
-      const aimed = aimAt(inner, pointed ? { x, y } : undefined);
-      const column = columnAt(inner, aimed);
+      const mark = columnMarkAt(inner, aimed);
+      const column = mark?.column;
+      marked.current = mark && aimed.on !== undefined ? { on: aimed.on, column: mark.column, values: moves?.siblingColumns(mark.marked, mark.column, mark.kindOf) ?? [] } : null;
       /* A section of a worker view under the cursor names the menu ("This week") and is outlined while it is open — unless a record the view drew there is what it is about, which names it. */
       const section = sectionUnderNow(inner);
       const onRecord = aimed.on !== undefined && recordInView(inner, pointed ? { x, y } : undefined)?.id === aimed.on;
@@ -306,7 +327,7 @@ function Menu<S extends AnySchema>({ context, root, registry, children }: { read
       last.current = menu;
       setMenuAt(menu);
     },
-    [aimAt, aimAtPage, columnAt, setMenuAt, root, pathname],
+    [aimAt, aimAtPage, columnMarkAt, setMenuAt, root, pathname],
   );
 
   /* "Link copied", said quietly at the foot of the page and gone. */
@@ -489,6 +510,41 @@ function Menu<S extends AnySchema>({ context, root, registry, children }: { read
   const notify = useNotifySection();
   /* "Move to ›" on a card on a status board: the columns it may go to, and the ones withheld with the reason. */
   const board = useBoardMoveSection();
+  /** An act the menu runs itself, as this seat: in the log under its name, and offered back by the page's Take back. */
+  const runAct = useCallback(
+    (call: MutationCall) => {
+      try {
+        store.apply(call, { author: principal });
+      } catch (error) {
+        say(error instanceof Error ? error.message : String(error));
+      }
+    },
+    [store, principal, say],
+  );
+  /* "Move to Next" on a card in a column a worker view marked; a status board's card has the board's own "Move to ›". */
+  const columnMoves = useMemo<MenuSectionSource>(
+    () => (target: MenuTarget) => {
+      const here = marked.current;
+      const column = target.column;
+      if (target.face !== "pages" || !moves || !here || !column || here.on !== target.on) return null;
+      if (here.column.kind !== column.kind || here.column.field !== column.field || here.column.value !== column.value || board(target)) return null;
+      return moves.columnMoveSection(store as never, principal, here, runAct);
+    },
+    [store, principal, runAct, board],
+  );
+  /* "Priority ›" on a record's menu: a choice field with an act of its own, its choices, the current one marked. */
+  const choices = useMemo<MenuSectionSource>(
+    () => (target: MenuTarget) => {
+      if (target.face !== "pages" || target.on === undefined) return null;
+      // Not here yet: fetched as the menu is got ready, so it opens whole.
+      if (!moves) return { id: "choices", at: "start", prepare: () => void loadMoves().catch(() => undefined) };
+      const kind = store.graph.getNode(target.on)?.kind;
+      // The field the card's column marks is moved by the column's rows, or a board's "Move to ›".
+      const skip = target.column && target.column.kind === kind ? target.column.field : undefined;
+      return moves.choiceSection(store as never, principal, target.on, skip, runAct);
+    },
+    [store, principal, runAct],
+  );
   /* Hide and Delete for a place this viewer may tidy (Roadmap f-place-menu-views), after the face's own rows. */
   /* Deleting the place this page is: to the kind's own place, else home (`placeAfter`), rather than what the address falls back to. */
   const away = useCallback(
@@ -502,7 +558,7 @@ function Menu<S extends AnySchema>({ context, root, registry, children }: { read
   const better = useSectionBetterSection();
   /* "Other ways to show this" on a kind's list or a place, for a seat that may change the app, with AI on or off (Roadmap f-display-options-switch). */
   const otherWays = useDisplayOptionsSection(listStandsAsItIs(registry as never, search, (kind) => kindMap(store).relations.filter((relation) => relation.from === kind || relation.to === kind).map((relation) => relation.edgeKind), (kind) => listOpensAs(context, kind)?.flows ?? true), new URLSearchParams(search).get("filter"));
-  const sections = useMemo(() => [copy, change, board, own, ...(tidy ? [tidy] : []), ...(notify ? [notify] : []), ...(better ? [better] : []), ...(otherWays ? [otherWays] : []), ...(inlineAi ? [inlineAi] : [])], [copy, change, board, own, tidy, notify, better, inlineAi]);
+  const sections = useMemo(() => [copy, change, board, columnMoves, choices, own, ...(tidy ? [tidy] : []), ...(notify ? [notify] : []), ...(better ? [better] : []), ...(otherWays ? [otherWays] : []), ...(inlineAi ? [inlineAi] : [])], [copy, change, board, columnMoves, choices, own, tidy, notify, better, inlineAi]);
   /*
    * The app's link a host's own row is handed (Roadmap f-host-context-menu-items): these pages' home, whole, at the host's own
    * address for it where it says one. Where the face's paths are no page of the host's (memory routing), the provider's link
