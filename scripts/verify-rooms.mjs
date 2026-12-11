@@ -43,6 +43,10 @@
  * why; a record lists the threads elsewhere that named it; and with chat
  * off there is no Talk at all.
  *
+ * And (Graview HQ feature:f-resolve-a-chat-thread): a thread resolved from
+ * its menu folds into "1 resolved" at the foot of its room, the keyboard on
+ * that line; Enter opens it in place, and Reopen brings the thread back.
+ *
  *   node scripts/verify-rooms.mjs [--engine=chromium|webkit|firefox] [--quick]
  *
  * Writes docs/rooms.json; with ROOMS_SHOTS=<dir>, photographs into it.
@@ -1170,6 +1174,62 @@ try {
         afterUp.inside === before.inside &&
         afterDown.pageScroll > afterUp.pageScroll + 200 &&
         afterDown.inside === before.inside,
+    };
+    await page.close();
+  }
+
+  /* ------------------- a resolved thread folds into one line at the foot of its room */
+  reach("aResolvedThreadFoldsAtTheFoot");
+  {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    page.on("pageerror", (error) => errors.push(`resolve: ${error.message}`));
+    await page.goto(`${at("todo")}/~rooms/household?${DAY}&fresh=1&as=user-sam`, { waitUntil: "load", timeout: 90_000 });
+    await ready(page);
+    const ROOM = '[data-testid="room-page"]';
+    await page.waitForSelector(`${ROOM} [data-testid="composer-field"]`, { timeout: 30_000 });
+    await write(page, ROOM, "Is the boiler fixed yet?");
+    await said(page, "Is the boiler fixed yet?", ROOM);
+    await write(page, ROOM, "Bins go out tonight.");
+    await said(page, "Bins go out tonight.", ROOM);
+    const boilerId = await page.$$eval(`${ROOM} [data-testid="thread"] > [data-testid="message"]`, (all) => all.find((one) => one.textContent?.includes("boiler"))?.getAttribute("data-message-id") ?? null);
+    const MESSAGE = `${ROOM} [data-message-id="${boilerId}"]`;
+    await fromMenu(page, MESSAGE, "message-resolve");
+    const FOLD = `${ROOM} [data-testid="threads-resolved-toggle"]`;
+    const folded = await page.waitForSelector(FOLD, { timeout: 10_000 }).then(() => true, () => false);
+    await page.waitForTimeout(200);
+    const afterResolve = await page.evaluate((id) => {
+      const log = document.querySelector('[data-testid="room-page"] [data-testid="chat-log"]');
+      const toggle = log?.querySelector('[data-testid="threads-resolved-toggle"]');
+      const list = log?.querySelector(":scope > ol");
+      return {
+        says: toggle?.textContent?.trim() ?? null,
+        expanded: toggle?.getAttribute("aria-expanded") ?? null,
+        atTheFoot: list?.lastElementChild?.getAttribute("data-testid") ?? null,
+        stillShown: [...(list?.querySelectorAll(':scope > [data-testid="thread"] > [data-testid="message"]') ?? [])].some((one) => one.getAttribute("data-message-id") === id),
+        keyboardOn: document.activeElement?.getAttribute("data-testid") ?? null,
+      };
+    }, boilerId);
+    // Opened in place from the keyboard: the keyboard is on the fold, and Enter opens it.
+    await page.focus(FOLD);
+    await page.keyboard.press("Enter");
+    const opened = await page.waitForSelector(`${ROOM} [data-testid="threads-resolved-list"] [data-message-id="${boilerId}"]`, { timeout: 10_000 }).then(() => true, () => false);
+    const inTheFold = await page.evaluate(() => ({
+      expanded: document.querySelector('[data-testid="room-page"] [data-testid="threads-resolved-toggle"]')?.getAttribute("aria-expanded") ?? null,
+      resolvedSays: document.querySelector('[data-testid="room-page"] [data-testid="threads-resolved-list"] [data-testid="thread-resolved-says"]')?.textContent ?? null,
+    }));
+    await shot(page, "resolved-desk");
+    // Reopened from its menu in the fold, it stands among the open threads again and the fold is gone.
+    await fromMenu(page, `${ROOM} [data-testid="threads-resolved-list"] [data-message-id="${boilerId}"]`, "message-reopen");
+    const reopened = await page.waitForFunction((id) => document.querySelector('[data-testid="threads-resolved-toggle"]') === null && [...document.querySelectorAll('[data-testid="room-page"] [data-testid="chat-log"] > ol > [data-testid="thread"] > [data-testid="message"]')].some((one) => one.getAttribute("data-message-id") === id), boilerId, { timeout: 10_000 }).then(() => true, () => false);
+    const afterReopen = await page.evaluate((id) => ({ body: document.activeElement === document.body, onTheMessage: document.activeElement?.getAttribute("data-message-id") === id }), boilerId);
+    report.checks.aResolvedThreadFoldsAtTheFoot = {
+      folded,
+      afterResolve,
+      opened,
+      inTheFold,
+      reopened,
+      afterReopen,
+      ok: folded && afterResolve.says === "1 resolved" && afterResolve.expanded === "false" && afterResolve.atTheFoot === "threads-resolved" && !afterResolve.stillShown && afterResolve.keyboardOn === "threads-resolved-toggle" && opened && inTheFold.expanded === "true" && /^Resolved by you/.test(inTheFold.resolvedSays ?? "") && reopened && !afterReopen.body && afterReopen.onTheMessage,
     };
     await page.close();
   }

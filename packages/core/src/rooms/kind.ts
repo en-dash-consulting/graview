@@ -14,7 +14,7 @@ import { defineNode, labelOf, withArticle } from "../schema/define-node.js";
 import type { AnyNodeDefinition } from "../schema/types.js";
 import { excerpt } from "../excerpt.js";
 import { fileSchema, isFileValue, isImage, type FileValue } from "../schema/files.js";
-import { AI_ROOM_ACTS, ANY_RECORD, ASKS_ROOM, chatOn, DESIGN_ROOM, EDIT_MESSAGE, FRAMEWORK_ROOMS, INTENTS, isFrameworkRoom, HIDE_MESSAGE, KEEP_AI_TURN, LONGEST_MESSAGE, MESSAGE_KIND, MOST_PICTURES, POST_MESSAGE, REMOVE_MESSAGE, REQUEST_STATUSES, ROOM_ACTS, SET_MESSAGE_INTENT, SET_REQUEST_STATUS, SETTLE_AI_TURN, SHARE_CONVERSATION, roomsOpenTo, threadRoomsFor, type AppRooms, type ChatSwitched, type Intent, type MessageRecord, type RequestStatus, type RoomDeclaration } from "./shape.js";
+import { AI_ROOM_ACTS, ANY_RECORD, ASKS_ROOM, chatOn, DESIGN_ROOM, EDIT_MESSAGE, FRAMEWORK_ROOMS, INTENTS, isFrameworkRoom, HIDE_MESSAGE, KEEP_AI_TURN, LONGEST_MESSAGE, MESSAGE_KIND, MOST_PICTURES, POST_MESSAGE, REMOVE_MESSAGE, REOPEN_THREAD, REQUEST_STATUSES, RESOLVE_THREAD, ROOM_ACTS, SET_MESSAGE_INTENT, SET_REQUEST_STATUS, SETTLE_AI_TURN, SHARE_CONVERSATION, roomsOpenTo, threadRoomsFor, type AppRooms, type ChatSwitched, type Intent, type MessageRecord, type RequestStatus, type RoomDeclaration } from "./shape.js";
 import { guessIntent, type IntentContext } from "./intent.js";
 import { touchesIn } from "./touches.js";
 import type { TalkSettings } from "./talk-shape.js";
@@ -79,6 +79,9 @@ export function unfoldedApp<A extends object>(app: A): A {
   return own as unknown as A;
 }
 
+/** The rooms a thread act (`graview:resolve-thread`, `graview:reopen-thread`) was made for, by the act: which of a seat's rooms hold a thread it could settle. */
+const THREAD_ACT_ROOMS = new WeakMap<object, AppRooms>();
+
 /** Whether an app had its rooms folded in. */
 export const roomsFolded = (app: object): boolean => UNFOLDED.has(app);
 
@@ -124,6 +127,9 @@ export const roomsOpenToPrincipal = (schema: AnySchema, principal: Principal): r
  * What every surface that knows its seat hands an agent.
  */
 export function roomsOfferedIn<T extends Readonly<Record<string, unknown>>>(act: { readonly name: string }, input: T, rooms: readonly string[]): T | undefined {
+  // Resolve and Reopen: offered to a seat that may use a room where a thread is resolved — any but one to the owners, whose requests keep their status.
+  const declared = THREAD_ACT_ROOMS.get(act);
+  if (declared) return rooms.some((id) => declared[id] !== undefined && declared[id]!.to !== "owners") ? input : undefined;
   const properties = input["properties"] as Readonly<Record<string, Readonly<Record<string, unknown>>>> | undefined;
   if (!isRoomAct(act) || !properties?.["room"]) return input;
   if (rooms.length === 0) return undefined;
@@ -166,6 +172,9 @@ export function messageKind(rooms: AppRooms, talk?: TalkSettings): AnyNodeDefini
       touches: z.optional(z.array(z.string())),
       status: z.optional(z.enum(REQUEST_STATUSES as unknown as [RequestStatus, ...RequestStatus[]])),
       hidden: z.optional(z.boolean()),
+      // On the message a thread began with: resolved, when and by whom (Graview HQ feature:f-resolve-a-chat-thread).
+      resolvedAt: z.optional(z.string()),
+      resolvedBy: z.optional(z.string()),
     }) as never,
     plural: "Messages",
     display: { glance: ["body", "authorName", "at"] },
@@ -362,6 +371,9 @@ export function roomActs(rooms: AppRooms, schema?: AnySchema, options: RoomActsO
         intent,
         ...(touches.length > 0 ? { touches } : {}),
       } as never);
+      // A reply to a resolved thread reopens it, in the same change, so nothing said is folded away unseen.
+      const opener = answered ? threadOpener(ctx as never, answered) : undefined;
+      if (opener?.resolvedAt !== undefined) ctx.patchNode(opener.id, { resolvedAt: undefined, resolvedBy: undefined });
     },
   });
   const edit = defineMutation(EDIT_MESSAGE, {
@@ -406,8 +418,44 @@ export function roomActs(rooms: AppRooms, schema?: AnySchema, options: RoomActsO
       ctx.patchNode(args.id, { body: "", removed: true, ...(message.pictures !== undefined ? { pictures: undefined } : {}) });
     },
   });
-  for (const act of [post, edit, remove]) FRAMEWORK.add(act);
-  return [post, edit, remove] as unknown as AnyMutationDefinition<AnySchema>[];
+  /**
+   * The thread a message is part of, by the message it began with, as the
+   * acting seat may resolve or reopen it: its opener's author, or a role the
+   * room lets moderate (`moderates`, the rule `remove-message` takes anybody's
+   * message out by), or the host's own seat. A thread in a room to the owners
+   * is a request or a report, whose status is its state.
+   */
+  /**
+   * RESOLVE AND REOPEN (Graview HQ feature:f-resolve-a-chat-thread), one
+   * act each, kept on the message the thread began with, as the acting seat
+   * may: its author, a role the room lets moderate (`moderates`, the rule
+   * `remove-message` takes anybody's message out by), or the host's own seat.
+   * A thread in a room to the owners is a request or a report, whose status
+   * is its state.
+   */
+  const settling = (name: string, resolves: boolean) =>
+    defineMutation(name, {
+      title: `${resolves ? "Resolve" : "Reopen"} the thread`,
+      description: resolves ? "Fold a settled thread into one line at the foot of its room." : "Bring a resolved thread back.",
+      subject: { kinds: [MESSAGE_KIND], arg: "id" },
+      writes: ["resolvedAt", "resolvedBy"],
+      idempotent: true,
+      input: z.object({ id: refTo([MESSAGE_KIND]) }) as unknown as ClassicType<{ id: string }>,
+      describe: () => `${resolves ? "Resolve" : "Reopen"} a thread`,
+      apply(ctx, args) {
+        const opener = threadOpener(ctx as never, messageNamed(ctx as never, args.id));
+        const room = rooms[opener.room];
+        if (!room || room.to === "owners") throw new ActRefusal("A request says where it stands instead.", "invalid");
+        if (!ownMessage(ctx as never, opener) && ctx.by?.system !== true && !moderates(room, ctx.by)) throw new ActRefusal(`Only whoever began the thread${room.moderate ? `, or ${rolesSaid(room.moderate)},` : ""} may resolve or reopen it.`, "forbidden");
+        if ((opener.resolvedAt !== undefined) !== resolves) ctx.patchNode(opener.id, resolves ? { resolvedAt: ctx.now ?? new Date().toISOString(), resolvedBy: authorOf(ctx as never) } : { resolvedAt: undefined, resolvedBy: undefined });
+      },
+    });
+  const resolve = settling(RESOLVE_THREAD, true);
+  const reopen = settling(REOPEN_THREAD, false);
+  const all = [post, edit, remove, resolve, reopen];
+  for (const act of all) FRAMEWORK.add(act);
+  for (const act of [resolve, reopen]) THREAD_ACT_ROOMS.set(act, rooms);
+  return all as unknown as AnyMutationDefinition<AnySchema>[];
 }
 
 /** The instant one thousandth of a second after another, so an answer is read after what it answers. */

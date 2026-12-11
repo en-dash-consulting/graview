@@ -72,7 +72,7 @@ removes it. `mentions: false` reads `@Name` as plain words. Every key is in
   and a static export; an export of the app's data carries them. For a
   template or a remix, pass the snapshot through `withoutTalk` from
   `@graview/core/rooms`.
-- **Pictures:** `examples/pictures.md`.
+- **Pictures, resolved threads:** `examples/`.
 
 **What people say to the app's AI is kept the same way**, in every app,
 declared rooms or not: a quick ask, the seat's turns and a "Better UI"
