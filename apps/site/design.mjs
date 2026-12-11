@@ -177,7 +177,7 @@ function landingData(html, version) {
       },
       {
         "@type": "SoftwareApplication", "@id": `${SITE}/#software`, name: "Graview", description, url: `${SITE}/`,
-        applicationCategory: "DeveloperApplication", operatingSystem: "Any platform with Node.js 22 or later",
+        applicationCategory: "DeveloperApplication", operatingSystem: "Any platform with Node.js 22.22 or later",
         softwareVersion: version, license: LICENSE, isAccessibleForFree: true,
         offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
         downloadUrl: "https://www.npmjs.com/package/graview", installUrl: `${SITE}/docs/getting-started.html`,
@@ -187,7 +187,7 @@ function landingData(html, version) {
       {
         "@type": "SoftwareSourceCode", "@id": `${SITE}/#source`, name: "Graview", description,
         codeRepository: REPOSITORY, programmingLanguage: { "@type": "ComputerLanguage", name: "TypeScript" },
-        runtimePlatform: "Node.js 22", license: LICENSE, version,
+        runtimePlatform: "Node.js 22.22", license: LICENSE, version,
         targetProduct: { "@id": `${SITE}/#software` }, author: { "@id": `${SITE}/#endash` },
       },
       {
@@ -611,7 +611,7 @@ const DOCS = {
       `      <h1 id="h-what">Getting started</h1>\n` +
       `      <p class="lede" style="margin-top: 18px;">Starting a product on Graview takes one command, <code>npm create graview</code>, which writes a running app for your own domain. Everything on this page below the command is read out of the generator that writes it, so it is what you will actually get.</p>\n` +
       `      <div class="cta"><div class="cta-line"><code>npm create graview@latest my-app</code><button type="button" class="copy" data-copy="npm create graview@latest my-app">Copy</button></div>\n` +
-      `      <p class="cta-sub sm dim">Or <code>pnpm create graview my-app</code>, or <code>npx graview create my-app</code>. Node 22 or later.</p></div>\n` +
+      `      <p class="cta-sub sm dim">Or <code>pnpm create graview my-app</code>, or <code>npx graview create my-app</code>. Node 22.22 or later; Node 24 from March 2027.</p></div>\n` +
       `    </section>\n` +
       section("asks", "What it asks",
         `      <p>The directory is the only thing it needs; the rest has a default it says out loud. Give it the product's name and the first kind of thing your domain has — <code>--kind shift</code>, <code>--kind work-order</code> — and it writes chapter one for that domain rather than for a placeholder.</p>\n` +
@@ -736,7 +736,7 @@ const DOCS = {
       `      <h1 id="h-what">${escape(page.fields.title)}</h1>\n` +
       `      <p class="lede" style="margin-top: 18px;">${escape(starter.pitch ?? "")} Start from a trim starter that is small enough to read in one sitting, then take add-ons one command at a time as the project needs them.</p>\n` +
       `      <div class="cta"><div class="cta-line"><code>${escape(create)}</code><button type="button" class="copy" data-copy="${attr(create)}">Copy</button></div>\n` +
-      `      <p class="cta-sub sm dim">Node 22 or later. The starter is one file, <a class="inl" href="${REPOSITORY}/blob/main/${starter.file}"><code>${escape(starter.file)}</code></a>, a <code>graview-template</code> that Graview Cloud reads as it stands.</p></div>\n` +
+      `      <p class="cta-sub sm dim">Node 22.22 or later; Node 24 from March 2027. The starter is one file, <a class="inl" href="${REPOSITORY}/blob/main/${starter.file}"><code>${escape(starter.file)}</code></a>, a <code>graview-template</code> that Graview Cloud reads as it stands.</p></div>\n` +
       `    </section>\n` +
       section("starter", "What it starts with",
         `      <p>${(starter.kinds ?? []).length} kinds, with the acts that move each one and the rules that keep them true:</p>\n` +
@@ -946,7 +946,7 @@ function preamble(site) {
     `> ${summary(site)}`,
     "",
     `- Start with an agent: ${SITE}/start.md is the procedure, written for the agent — hand it "Read ${SITE}/start.md, then map this repo as a Graview app and show me what's in it."`,
-    "- Start a product: `npm create graview@latest my-app` (Node 22 or later)",
+    "- Start a product: `npm create graview@latest my-app` (Node 22.22 or later; Node 24 from March 2027)",
     "- License: Elastic License 2.0 — source-available, free to build with and to ship products on",
     `- Source: ${REPOSITORY}`,
     `- npm: https://www.npmjs.com/package/graview — ${packagesOf(site).length} packages, one version (${versionOf(site)})`,

@@ -6,7 +6,7 @@ Starting a product on Graview takes one command, `npm create graview`, which wri
 npm create graview@latest my-app
 ```
 
-Or `pnpm create graview my-app`, or `npx graview create my-app`. Node 22 or later.
+Or `pnpm create graview my-app`, or `npx graview create my-app`. Node 22.22 or later; Node 24 from March 2027.
 
 ## What it asks
 

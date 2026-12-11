@@ -1,5 +1,44 @@
 import type { Ids } from "./names.js";
 import { documentReadmeLayout } from "./from-template.js";
+import { NODE_FLOOR } from "../node-floor.js";
+
+/**
+ * THE VITE AND VITEST A NEW PROJECT BUILDS AND TESTS WITH, BY THE NPM THAT
+ * WILL INSTALL IT.
+ *
+ * vite 7 and vitest 4 are current, and a fresh project on them audits
+ * clean. npm 10 — the npm Node 22 ships — cannot install vitest 4: it stops
+ * with "Cannot read properties of null (reading 'edgesOut')" resolving its
+ * peers, before anything is written. So a project npm 10 will install takes
+ * the pair before (vite 5, vitest 2), which it installs, and every other
+ * one (npm 11 and later, which Node 24 ships, and pnpm) takes the current
+ * pair. `graview create` picks with `devToolsFor`.
+ */
+export const DEV_TOOLS = {
+  current: { vite: "^7.3.8", vitest: "^4.1.12" },
+  "npm-10": { vite: "^5.4.11", vitest: "^2.1.8" },
+} as const;
+
+export type DevTools = keyof typeof DEV_TOOLS;
+
+/**
+ * Which pair a project takes: the current one under pnpm, and under npm by
+ * npm's own major (11 or later installs vitest 4); when npm's version is
+ * not known, by Node's, since Node 24 ships npm 11.
+ */
+export function devToolsFor(given: {
+  readonly packageManager: "pnpm" | "npm";
+  /** The npm that will install the project, as `npm --version` says it. */
+  readonly npm?: string | undefined;
+  /** The Node that is running, as `process.versions.node` says it. */
+  readonly node: string;
+}): DevTools {
+  if (given.packageManager === "pnpm") return "current";
+  const major = (version: string | undefined) => Number(/^v?(\d+)\./.exec(version?.trim() ?? "")?.[1]);
+  const npm = major(given.npm);
+  if (Number.isFinite(npm)) return npm >= 11 ? "current" : "npm-10";
+  return major(given.node) >= 24 ? "current" : "npm-10";
+}
 
 /** The packages a product depends on, in the order the skill lists them. */
 export const GRAVIEW_PACKAGES = [
@@ -111,7 +150,7 @@ export function workspaceRoot(ids: Ids, link: string | undefined): string {
       private: true,
       type: "module",
       description: `${ids.name}, on Graview.`,
-      engines: { node: ">=22.22.0" },
+      engines: { node: NODE_FLOOR },
       ...(ids.packageManager === "npm" ? { workspaces: ["app"] } : {}),
       scripts: {
         dev: inApp("dev"),
@@ -126,7 +165,8 @@ export function workspaceRoot(ids: Ids, link: string | undefined): string {
         a11y: "node scripts/a11y.mjs",
       },
       ...(ids.packageManager === "pnpm" ? { pnpm: { onlyBuiltDependencies: ["esbuild"] } } : {}),
-      devDependencies: { typescript: "^5.7.2", vitest: "^2.1.8" },
+      // vite beside vitest, or npm gives the root its own newer vite and the tests run on another major than the app builds with.
+      devDependencies: { typescript: "^5.7.2", ...DEV_TOOLS[ids.devTools] },
       // Where the app's declaration and its data are, from here (FR-243): what the local hub reads when it adds this folder.
       graview: { ...(link ? { link } : {}), entry: "./app/dist/domain/app.js", data: "./app/data" },
     },
@@ -203,7 +243,7 @@ export function packageJson(ids: Ids, workspace: boolean): string {
     type: "module",
     description: `${ids.name}, on Graview.`,
     // Top-level await in main.tsx, and the framework's own floor.
-    engines: { node: ">=22.22.0" },
+    engines: { node: NODE_FLOOR },
     scripts: {
       dev: "vite",
       typecheck: "tsc -p tsconfig.json",
@@ -262,8 +302,7 @@ export function packageJson(ids: Ids, workspace: boolean): string {
       "@types/react": types("@types/react"),
       "@types/react-dom": types("@types/react-dom"),
       typescript: "^5.7.2",
-      vite: "^5.4.11",
-      vitest: "^2.1.8",
+      ...DEV_TOOLS[ids.devTools],
     },
   };
   return `${JSON.stringify(manifest, null, 2)}\n`;
@@ -666,7 +705,7 @@ jobs:
       - uses: actions/checkout@v4
 ${pnpm ? "      - uses: pnpm/action-setup@v4\n" : ""}      - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: ${pnpm ? "pnpm" : "npm"}
       - run: ${pnpm ? "pnpm install --frozen-lockfile" : "npm ci"}
       # typecheck: an edge to an undeclared kind fails here.
@@ -716,7 +755,7 @@ jobs:
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
       - name: Build the framework
         working-directory: ${sibling}
         run: pnpm install --frozen-lockfile && pnpm build

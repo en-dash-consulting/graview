@@ -15,6 +15,6 @@
   },
   "devDependencies": {
     "@graview/ship": "workspace:*",
-    "vite": "^5.4.11"
+    "vite": "^7.3.8"
   }
 }
