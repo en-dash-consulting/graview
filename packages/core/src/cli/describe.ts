@@ -1,5 +1,5 @@
 import { roomsOf } from "../rooms/read.js";
-import { AI_ROOM_ACTS, ASKS_ROOM, DESIGN_ROOM, frameworkRoomTitle, MESSAGE_KIND, MOST_PICTURES } from "../rooms/shape.js";
+import { AI_ROOM_ACTS, ASKS_ROOM, DESIGN_ROOM, frameworkRoomTitle, MESSAGE_KIND, MOST_PICTURES, roomsOpenTo } from "../rooms/shape.js";
 import { isPlaceless, unfoldedApp } from "../rooms/kind.js";
 import { capitalize } from "../capital.js";
 import { gridSortOf } from "../grid-sort.js";
@@ -140,9 +140,11 @@ export function describeApp<S extends AnySchema>(
    * WHERE ITS PEOPLE TALK (Graview HQ feature:f-chat-rooms): each room by
    * its address word, who reads and posts in it, and a thread on each
    * record of a kind; what is said is a record of the framework's
-   * `message` kind, made by `post-message`.
+   * `message` kind, made by `post-message`. Asked as a seat, only the rooms
+   * it may use (`roomsOpenTo`), as its `post-message` offers them.
    */
-  const rooms = roomsOf(app);
+  const open = options.as ? new Set(roomsOpenTo(unfoldedApp(app).rooms, options.as)) : undefined;
+  const rooms = roomsOf(app).filter((room) => !open || open.has(room.id));
   if (rooms.length > 0) {
     lines.push("", "## Where its people talk");
     const who = (roles: readonly string[] | undefined, everyone: string) => (roles ? list(roles.map((role) => `"${role}"`)) : everyone);
