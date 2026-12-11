@@ -4,12 +4,12 @@ import { publishUntilServed } from "../scripts/lib/release.mjs";
 
 /**
  * A PACKAGE IS PUBLISHED ONLY ONCE NPM SERVES IT. In 0.2.40, `npm publish`
- * for @graview/tools exited 0 and npm never served the version: no version,
- * no unpublish, the package's record untouched. The publish step said
- * "published", tagged and released it, and only the check after it found the
- * version missing. A publish now counts only when npm serves the version; a
- * version npm took no word of is published once more; and what npm said is
- * kept, so a silent drop is seen in the log.
+ * for @graview/tools exited 0 at 04:36 and npm served the version only from
+ * 05:31, with no trace of it before. The publish step said "published",
+ * tagged and released it, and the check after it gave up at ten minutes. A
+ * publish now counts only when npm serves the version; one npm does not serve
+ * yet is published once more, in case it never landed; and what npm said is
+ * kept for the log.
  */
 const quick = { wait: 0, tries: 3, sleep: async () => {} };
 const said = { ok: true, said: "" };
@@ -35,7 +35,7 @@ describe("a package is published only once npm serves it", () => {
     expect(result.get("a")).toMatchObject({ served: true, attempts: 1 });
   });
 
-  it("publishes again only the package npm said yes to and never served", async () => {
+  it("publishes again only the package npm said yes to and does not serve yet", async () => {
     const published: string[] = [];
     const result = await publishUntilServed({
       ...quick,
