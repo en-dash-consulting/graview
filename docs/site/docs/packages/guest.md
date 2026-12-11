@@ -86,7 +86,7 @@ The faces the brand lends its views (`brand.views.fonts`) are lent to a frame as
 </script>
 ```
 
-How to write one, with a worked example, is the `graview-embed` skill. `guest-sandbox --transport=client` serves a guest of a few lines under that policy and finds it renders, acts, navigates, resizes and follows the app's toggle in Chromium, WebKit and Firefox.
+How to write one, with a worked example, is the `graview-embed` skill (`examples/frame-view.md`). `guest-sandbox --transport=client` serves a guest of a few lines under that policy and finds it renders, acts, navigates, resizes and follows the app's toggle in Chromium, WebKit and Firefox.
 
 ### In a worker
 

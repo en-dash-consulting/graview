@@ -36,13 +36,13 @@ img { max-width: 100%; }
 [hidden] { display: none !important; }
 </style>
 <title>graview-agent-seat — Graview docs</title>
-<meta name="description" content="Wire an agent seat into a Graview app that shares the interface's own actions rather than shadowing them, and verify the diffs are identical rather than assuming they are.">
+<meta name="description" content="Wire an agent seat into a Graview app that shares the interface's own actions rather than shadowing them, let people ask the app's AI where they are, and verify the diffs are identical rather than assuming they are.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#F7F7F2" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0A0F1F" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Graview">
 <meta property="og:title" content="graview-agent-seat — Graview docs">
-<meta property="og:description" content="Wire an agent seat into a Graview app that shares the interface's own actions rather than shadowing them, and verify the diffs are identical rather than assuming they are.">
+<meta property="og:description" content="Wire an agent seat into a Graview app that shares the interface's own actions rather than shadowing them, let people ask the app's AI where they are, and verify the diffs are identical rather than assuming they are.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://graview.dev/docs/skills/graview-agent-seat.html">
 <meta property="og:image" content="https://graview.dev/og.png">
@@ -61,7 +61,7 @@ img { max-width: 100%; }
    "@type": "TechArticle",
    "@id": "https://graview.dev/docs/skills/graview-agent-seat.html#article",
    "headline": "graview-agent-seat — Graview docs",
-   "description": "Wire an agent seat into a Graview app that shares the interface's own actions rather than shadowing them, and verify the diffs are identical rather than assuming they are.",
+   "description": "Wire an agent seat into a Graview app that shares the interface's own actions rather than shadowing them, let people ask the app's AI where they are, and verify the diffs are identical rather than assuming they are.",
    "url": "https://graview.dev/docs/skills/graview-agent-seat.html",
    "inLanguage": "en",
    "image": "https://graview.dev/og.png",
@@ -1125,7 +1125,7 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
   <main class="col" id="main" tabindex="-1">
     <section id="what" aria-labelledby="h-what" style="padding-top: 6px;">
       <h1 id="h-what">graview-agent-seat</h1>
-      <p class="lede" style="margin-top: 18px;"><code>graview-agent-seat</code> is one of Graview's 34 authoring skills: instructions an AI coding assistant such as Claude Code or Codex reads before it changes a Graview app. What it teaches: Wire an agent seat into a Graview app that shares the interface's own actions rather than shadowing them, and verify the diffs are identical rather than assuming they are.</p>
+      <p class="lede" style="margin-top: 18px;"><code>graview-agent-seat</code> is one of Graview's 34 authoring skills: instructions an AI coding assistant such as Claude Code or Codex reads before it changes a Graview app. What it teaches: Wire an agent seat into a Graview app that shares the interface's own actions rather than shadowing them, let people ask the app's AI where they are, and verify the diffs are identical rather than assuming they are.</p>
       <p class="sm dim">Installed into a project by <code>graview skills install .</code>, and read by whichever assistant is working beside you.</p>
     </section>
     <section id="skill" aria-labelledby="h-skill">
@@ -1187,17 +1187,46 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
 <li>Whether the tool descriptions are good instructions. They are prose an agent reasons from, and "get the graph" is worse than "read the whole graph: start here when you need the shape of the domain rather than one thing in it".</li>
 <li>Whether the agent should be doing this at all.</li>
 </ul>
-<h3>The seat is one of four surfaces on one seam</h3>
-<p>Everything intelligent travels the same contract — validated proposed calls to declared mutations — so adding AI is choosing a provider, never a second path to the store:</p>
-<ul>
-<li><strong>Providers</strong> whisper suggestions into the acts every surface derives (<code>insightProvider</code> ships in the defaults; <code>intelligenceProvider(...)</code> wraps any <code>Intelligence</code>).</li>
-<li><strong>The seat</strong> (this skill) runs one-press turns.</li>
-<li><strong>The quick ask</strong> is where a person asks in words, where the host's <code>ai</code> gives a model: ⌘K opens a bar beside the selection (a page's route on Pages) completing its acts, "Show …", places and records; words that complete nothing are answered on a card beside it, a change proposed there a ghost the person accepts as one batch. A follow-up on the card replaces the answer: no thread. <code>quickAsk: false</code> on <code>Shell</code>, a routed face's context or the embed draws none; <code>quickAskOf</code> reads a kept <code>"field" | "hidden"</code>. <strong>The host decides the AI, once</strong>: <code>ai</code> on <code>GraviewProvider</code> (or <code>mount</code>/<code>&lt;Embed&gt;</code>); <code>ai.answer</code> answers the quick ask (<code>{ said, targetLabel, state, catalog, follows }</code> in, <code>{ text, pick }</code> out), else <code>ai.thinking</code>, else <code>ai.fast</code>. No reader picks one.</li>
-<li><strong>The conversation</strong> belongs to the app (the provider's <code>seatTalk</code>); no face draws it, and <code>ChatPanel</code> is there for a product that places one. Keyless it answers from the graph (<code>graphResponder</code>); <code>ai.turn</code> hands the model the seat's read tools as the person (FR-160), at most twelve calls, <code>turnThroughMessages(post)</code> the loop over Messages requests; <code>complete</code> answers from the prompt alone (`{ prompt, system?, images?, signal? }<code> in, </code>{ text, usage? }<code> out). Call </code>seatResponder` or <code>llmResponder</code> with <code>principal</code> in the context: the prompt is what that seat sees. Proposals are logged <code>via: "ai:&lt;name&gt;"</code>. "Why do I still have mosquitoes?" is a walk through THIS graph, not a paragraph about gardens. <strong>A change to the app itself</strong> ("we also need to track who's driving") is a card, not a chat: hand the host's <code>onProposeChange(proposal)</code> to <code>GraviewProvider</code>, <code>mount</code> or the pages' context and the conversation reads such words through <code>ai.decide</code> as the starter's questions (<code>@graview/tools/reshape</code>), the person toggles added, kept and dropped as chips and presses Accept, and the host composes the edits from the proposal's <code>add</code> and <code>drop</code> (<code>composeReshape</code>, <code>@graview/core/compose</code>, on the server — never on a page), previews them and applies them as the person, as one undoable change — or answers <code>"declined"</code>. <code>ai.turn</code> is offered <code>propose_change</code> for it. Only a seat whose role may change the declaration (<code>mayChangeDeclaration</code>, the studio's own gate) is offered it; a viewer never is, and without the hook the tool does not exist. An app declared in code remembers itself as a document first (<code>rememberDocument(app, toDocument(app).document)</code>) or is offered none.</li>
-<li><strong>External agents</strong> arrive over the derived tool surface with a scoped principal.</li>
-<li><strong>A desk</strong> — the model INSIDE the product, taking photographs or words and proposing a plan somebody reviews. That is <code>graview-desk</code>; this skill is the seat beside the product rather than the surface in it.</li>
-</ul>
+<h3>The seat is one of several surfaces on one seam</h3>
+<p>Everything intelligent travels the same contract — validated proposed calls to declared mutations — so adding AI is choosing a provider, never a second path to the store. External agents arrive over the derived tool surface with a scoped principal; this skill is the seat beside the product. The quick ask, the app's conversation and a change to the app proposed in words, with the host lending the model once, are <code>examples/app-ai.md</code>; a model INSIDE the product, taking photographs or words and proposing a plan, is <code>graview-desk</code>.</p>
 <p>Declare what runs where on the app: <code>intelligence: [{ name, kind: "graph" | "llm" | "external" | "decision", may: [...mutations] }]</code> — <code>graview check</code> refuses an allowlist naming a mutation nobody registered, refuses a <code>"decision"</code> provider (one that answers typed questions — a choice, a truth, a score — and never prose) any act whose required arguments want text, and the STORE enforces it: hand the store <code>intelligence</code> and an author <code>{ kind: "agent", id: "&lt;provider name&gt;" }</code> is refused anything outside its <code>may</code>, on <code>apply</code> as on a tool call. <code>openStore</code> and the embed pass it through for you.</p>
+<h3>The app's AI, where the person is</h3>
+<p>A model reaches a Graview app through the same contract as everything else: validated proposed calls to declared acts, under the asking seat's policy. So the AI a person meets is not a second path to the store; it is another way of choosing an act. The agent seat beside the product is <code>graview-agent-seat</code>; a model inside it reading photographs is <code>graview-desk</code>.</p>
+<h4>Do this</h4>
+<ol>
+<li><strong>The host decides the AI, once.</strong> <code>ai</code> on <code>GraviewProvider</code> (or <code>mount</code>/<code>&lt;Embed&gt;</code>); with no <code>ai</code>, none of what follows is drawn. No reader picks a model. <code>ai.answer</code> answers the quick ask (`{ said, targetLabel, state, catalog, follows }<code> in, </code>{ text, pick }` out), else <code>ai.thinking</code>, else <code>ai.fast</code>.</li>
+</ol>
+<ol>
+<li><strong>Let providers whisper.</strong> Providers suggest into the acts every surface derives: <code>insightProvider</code> ships in the defaults; <code>intelligenceProvider(...)</code> wraps any <code>Intelligence</code>. What may run where is the app's <code>intelligence</code> declaration (<code>graview-agent-seat</code>).</li>
+</ol>
+<ol>
+<li><strong>The quick ask.</strong> Where the host's <code>ai</code> gives a model, ⌘K opens a bar beside the selection (a page's route on Pages) completing its acts, "Show …", places and records; words that complete nothing are answered on a card beside it, a change proposed there a ghost the person accepts as one batch. A follow-up on the card replaces the answer: no thread. <code>quickAsk: false</code> on <code>Shell</code>, a routed face's context or the embed draws none; <code>quickAskOf</code> reads a kept <code>"field" | "hidden"</code>.</li>
+</ol>
+<ol>
+<li><strong>The conversation belongs to the app</strong> (the provider's <code>seatTalk</code>); no face draws it, and <code>ChatPanel</code> is there for a product that places one. Keyless it answers from the graph (<code>graphResponder</code>); <code>ai.turn</code> hands the model the seat's read tools as the person (FR-160), at most twelve calls, <code>turnThroughMessages(post)</code> the loop over Messages requests; <code>complete</code> answers from the prompt alone (`{ prompt, system?, images?, signal? }<code> in, </code>{ text, usage? }<code> out). Call </code>seatResponder` or <code>llmResponder</code> with <code>principal</code> in the context: the prompt is what that seat sees. Proposals are logged <code>via: "ai:&lt;name&gt;"</code>. "Why do I still have mosquitoes?" is a walk through THIS graph, not a paragraph about gardens.</li>
+</ol>
+<ol>
+<li><strong>A change to the app itself</strong> ("we also need to track who's driving") is a card, not a chat. Hand the host's <code>onProposeChange(proposal)</code> to <code>GraviewProvider</code>, <code>mount</code> or the pages' context, and the conversation reads such words through <code>ai.decide</code> as the starter's questions (<code>@graview/tools/reshape</code>). The person toggles added, kept and dropped as chips and presses Accept, and the host composes the edits from the proposal's <code>add</code> and <code>drop</code> (<code>composeReshape</code>, <code>@graview/core/compose</code>, on the server — never on a page), previews them and applies them as the person, as one undoable change — or answers <code>"declined"</code>. <code>ai.turn</code> is offered <code>propose_change</code> for it.</li>
+</ol>
+<ol>
+<li><strong>Only a seat that may change the app is offered it.</strong> A seat whose role may change the declaration (<code>mayChangeDeclaration</code>, the studio's own gate) is offered the change card; a viewer never is, and without the hook the tool does not exist. An app declared in code remembers itself as a document first (<code>rememberDocument(app, toDocument(app).document)</code>) or is offered none.</li>
+</ol>
+<h4>Worked examples</h4>
+<ul>
+<li><code>apps/todo/src/ui/app.tsx</code> — the seat, the runtime and the face the quick ask stands on</li>
+<li><code>packages/tools/src/reshape.ts</code> — a seat's words read as a change to the app</li>
+</ul>
+<h4>Then find out whether it worked</h4>
+<div class="code" data-scroller><pre><code class="language-sh">pnpm build &amp;&amp; npx graview check ./dist/domain/app.js</code></pre></div>
+<p>The checker judges what the AI may run, not what it says: an <code>intelligence</code> allowlist naming a mutation nobody registered, and a <code>"decision"</code> provider given an act whose required arguments want text. <code>mutation-untitled</code> and <code>mutation-undescribed</code> matter more here than anywhere: the model reads those strings to choose.</p>
+<p><strong>And ask it.</strong> With <code>ai</code> lent (<code>ANTHROPIC_API_KEY=… pnpm dev</code> lends one in development), select a record and press ⌘K: the bar completes its acts, and a question gets a card. Ask for a change and accept it: one batch, one undo, logged <code>via: "ai:&lt;name&gt;"</code>. Then, as a viewer, say "we also need to track who's driving": no change card is offered. Without <code>ai</code>, nothing is drawn.</p>
+<h4>What the check cannot see</h4>
+<ul>
+<li>Whether the answers are any good. A model can choose a legal act that is the wrong one; read its proposals before you trust its turns.</li>
+<li>Whether the prompt says too much. It is built from what the seat sees; whether that seat should see it is <code>graview-sight</code>'s question.</li>
+<li>Whether a person understands a ghost is not yet a change. Watch somebody meet one.</li>
+</ul>
+<p>*From <code>examples/app-ai.md</code>.*</p>
     </section>
 
   </main>

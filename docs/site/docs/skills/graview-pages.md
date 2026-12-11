@@ -1,6 +1,6 @@
 # graview-pages
 
-`graview-pages` is one of Graview's 34 authoring skills: instructions an AI coding assistant such as Claude Code or Codex reads before it changes a Graview app. What it teaches: Give a Graview app the routed face it wants — from the derived pages, to one page in the app's own words, to the door of a product design that replaces every surface (graview-pages-design).
+`graview-pages` is one of Graview's 34 authoring skills: instructions an AI coding assistant such as Claude Code or Codex reads before it changes a Graview app. What it teaches: Give a Graview app the routed face it wants — from the derived pages, arranged on the bar and the home, to one page in the app's own words, prose two people type at once, to the door of a product design that replaces every surface (graview-pages-design).
 
 Installed into a project by `graview skills install .`, and read by whichever assistant is working beside you.
 
@@ -28,24 +28,18 @@ root.render(<PagesApp context={{ store, brand, principal, views: views() }} />);
 
 The app bar, one row over any shell (`barAbove`): the name, the place you are on — whose list holds the home, the Lists, the Pictures (standing on a wide bar, else under More, as an empty kind is) — Find, standing, person. A shell with a rail of its own says `surface("shell", Shell, { without: ["places"] })`: the bar keeps all that and names no place. Each list, record and picture opens with a trail (`nav` "You are here": the section, the kind's list, the page itself current), its hrefs under the base.
 
-**Arrange it, declared**: `pages: { order: ["offer", "package"], hide: ["party"], first: "The offers" }`. `order` sorts gallery, nav, city; `hide` keeps kinds off the home and the bar's places (listed only while you are on one), each still at its address and in Find; `first` (place, kind or `"home"`) is where a new visit lands; a drawn home stays Home, on the bar and at `/`. `primary` stands on the bar. `placesOf(app)` (`/seat`) lists them. A lens only a home links to may be `hidden: true` (set-lens-hidden): off the bar and the page list, still at its address; set-lens-hidden on a kind (`title: "party"`) writes `hide`.
-
-**A view the host keeps** (a script view, by its manifest `name`) is `view:<name>` in `order`, `first` and `primary`: listed among the lists where ordered, opened on, stood up. The declaration cannot know the host's views, so `graview check` notes one not registered here ("not drawn here yet") rather than refusing it; a host hands its manifests as `views` to `editDocument` (a title then resolves: `order: ["To do"]` writes `view:to-do`), `compileDocument` and `placesOf(app, { views })`.
-
-**Home as data** (FR-81): `home`, blocks as in `graview-view-specs` (`views.home`), replaces this body, and the app opens on it (FR-136): 40 blocks at its top (a group is one; 120 in all), and a `figure` may say `emphasis: "large"`.
-
-**No home, and `purpose.jobs`** (the face handed `app`): the home opens on the jobs. The first with records waiting is the title, its count, five records, its `act` on each; the rest smaller, the gallery after. A drawn home answers a job only by listing its kind (`design-job-unanswered`). `composeDesign(document)` (`@graview/core/compose`) proposes jobs, a home, rows and glances where missing, the critic's edits and an accent.
+**Arrange it, declared**: which kinds and lenses stand on the bar and in what order, which hide, where a visit lands and what the home opens on (blocks, or the jobs its people bring) is `examples/arrange-places.md`.
 
 **With `views`** (plus `settings`/`presence`) the face puts the scene's provider under its routes:
 
-- `/places`, `/places/<as>` — every named lens as a page (fullscreen, over the kind's members, the beginning acts beneath unless the lens says `create: false`). A kind's page lists its pictures; a pick in a lens travels to the record. A kind's own row (one × glyph) is each line of its list, and its own page view (one × full) heads its record. A script view that draws its own heading says `heading: "own"` in its manifest: its place, or the page it replaces, draws nothing over it; `create: false`, no add forms under it. A frame view's manifest says the same.
-- `/map` — `kindMap(store)`: every declared relation in its words with its live count, also a section on the home page. A kind's list says what it relates to, arranged in the shared words (`?sort=due:desc`, `?filter=done:false`, `?group=due:month`, `?q=tape`) a lens carries in its fragment, so an arrangement is a link; `?by=`, `?<edge>=<id>`, `?with=` and `?past=1` still land. A record links back.
+- `/places`, `/places/<as>` — every named lens as a page (fullscreen, over the kind's members, the beginning acts beneath unless the lens says `create: false`). A kind's page lists its pictures; a pick in a lens travels to the record. A kind's own row (one × glyph) is each line of its list, and its own page view (one × full) heads its record. A view whose manifest says `heading: "own"` has nothing drawn over it, and `create: false` no add forms under it (`graview-worker-view`).
+- `/map` — `kindMap(store)`: every declared relation in its words with its live count, also a section on the home page. A kind's list says what it relates to; a list arranged is a link (`examples/arrange-places.md`). A record links back.
 - `/search?q=` — the Find box's matcher: hits by kind, each with why; a nav box narrows a list, else lands here. Find and the way back ("Take back “…”", ⌘Z) are on every face: a shell places `<PageFind>` or `<PageUndo>` where it wants them, else they are drawn around it (`without: ["find"]` goes without; at a bar's height, `graview-pages-design`).
 - **The quick ask** (⌘K, where `ai` gives a model): a bar and answer card by the page's heading, the ROUTE what "this" means. `context.quickAsk: false` draws none.
 
-Everything a page shows is a derivation the scene uses too: `recordFacts`, `deriveAffordances`, `store.permits`. **A page never decides what an act is or who may take it** — it strikes through what the seat may not, and says why. A record's facts are one sheet, each by its type (graview-node-kind), as `display.page` groups them; an act that is one fact's control leaves What can be done (`actsBeyondFacts`, `FactSheet`).
+Everything a page shows is a derivation the scene uses too: `recordFacts`, `deriveAffordances`, `store.permits`. **A page never decides what an act is or who may take it** — it strikes through what the seat may not, and says why. A record's facts are one sheet, each changed by its type — a switch, a day and how far off, a choice's options, a relation's chips with a picker (`graview-node-kind`) — in declared order or as `display.page` groups them. A blank the seat's act writes says how to fill it ("Pick a day"); one nothing writes stays unsaid. An act whose whole effect is one drawn fact is done there, not under What can be done (`actsBeyondFacts`; draw `FactSheet` on yours).
 
-**Typed together.** Over a served store, hand the face `typing` (`openRemote`'s `remote.typing`; an embed passes it) and prose is edited live: each keystroke a splice, no Save, others' carets drawn. Markdown, a document's `text` and a string past 500 characters are; a short string is not, and stays a whole value with a Save: a name or a title is changed whole, two people merging letters into one name is a worse name, and a whole write keeps its stale-write check (`markCollaborative` overrides). A keystroke rides an act that writes the field and would run on the record now — its `allowedWhen`, its `allowedOn`, or its `apply` asked — so a record the act refuses is read only to typing too.
+**Typed together.** Over a served store, hand the face `typing` (`openRemote`'s `remote.typing`; an embed passes it) and prose is edited live, others' carets drawn: which fields are, and the act a keystroke rides, is `examples/typed-together.md`.
 
 **On a phone it is the same face**: Nearby's panel is a sheet from the foot.
 
@@ -111,8 +105,90 @@ Render each registered page with `PagesApp` and `initialPath` in a test (`apps/s
 - Whether the design's words are the domain's. The derived pages use the declaration's `description` and `inverse`; a design's own sentences must stay true as the declaration changes.
 - Whether a page gives every act `facts.actions` offers room: only a person can see that.
 
+### Arrange the places
+
+The routed face (`graview-pages`) derives a place for every kind and every titled lens: a home, a list per kind, a page per named lens. Which of them a person meets first, in what order, and which stand on the bar is declared, not drawn: one `pages` key, a `home` and a `purpose`, read by every face, the city and `placesOf` alike.
+
+#### Do this
+
+1. **Order and hide, declared.** `pages: { order: ["offer", "package"], hide: ["party"], first: "The offers" }`. `order` sorts gallery, nav, city; `hide` keeps kinds off the home and the bar's places (listed only while you are on one), each still at its address and in Find; `first` (place, kind or `"home"`) is where a new visit lands; a drawn home stays Home, on the bar and at `/`. `primary` stands on the bar. `placesOf(app)` (`/seat`) lists them.
+2. **Keep a lens only a home links to off the bar.** A lens may be `hidden: true` (the set-lens-hidden edit): off the bar and the page list, still at its address; set-lens-hidden on a kind (`title: "party"`) writes `hide`.
+3. **Name a view the host keeps** (a script view, by its manifest `name`) as `view:<name>` in `order`, `first` and `primary`: listed among the lists where ordered, opened on, stood up. The declaration cannot know the host's views, so `graview check` notes one not registered here ("not drawn here yet") rather than refusing it; how a host hands its manifests (`views` to `editDocument`, `compileDocument`, `placesOf`) is `graview-host-page`.
+4. **Draw the home as data** (FR-81): `home`, blocks as in `graview-view-specs` (`views.home`), replaces the gallery's body, and the app opens on it (FR-136): 40 blocks at its top (a group is one; 120 in all), and a `figure` may say `emphasis: "large"`.
+5. **Or let the jobs lead it.** No home, and `purpose.jobs` (the face handed `app`): the home opens on the jobs. The first with records waiting is the title, its count, five records, its `act` on each; others follow smaller, one with nothing waiting a quiet line, the gallery after. A drawn home answers a job only by listing its kind (`design-job-unanswered`). `composeDesign(document)` (`@graview/core/compose`) proposes jobs (`inferJobs`), a home, rows and glances where missing, the critic's edits and an accent, as one change.
+
+#### A list arranged is a link
+
+A kind's list is arranged in the shared words a lens carries in its fragment — `?sort=due:desc`, `?filter=done:false`, `?group=due:month`, `?q=tape` — so an arrangement is a link somebody can send; `?by=`, `?<edge>=<id>`, `?with=` and `?past=1` still land. What a list offers to filter by and opens in is `graview-lists`.
+
+#### Worked examples
+
+- `apps/todo/src/domain/app.ts` — the places that stand on the bar, and the jobs its home leads with
+- `apps/rota/src/domain/app.ts` — a rota's kinds and the lenses on its bar
+- `packages/core/src/app-places.ts` — every finding below, said in one place
+
+#### Then find out whether it worked
+
+```sh
+pnpm build && npx graview check ./dist/domain/app.js   # or: graview check --document app.json
+graview describe ./dist/domain/app.js                  # the lenses drawn as places, and their addresses
+```
+
+`graview check` says `pages-kind-unknown` for a kind `order` or `hide` names and nobody declared, `pages-first-unknown` for a `first` that is no place, `pages-first-beside-home` when a visit lands beside a drawn home, `pages-primary-unknown`, `pages-primary-hidden` and `pages-primary-many` for a bar that cannot stand what it was asked to, `pages-view-unknown` and `pages-view-not-drawn-here` for a kept view it cannot find, and `job-*` for a job it cannot answer. Each names the edit.
+
+Then open the app as a new visitor: it lands where `first` says, the bar stands what `primary` names in `order`, a hidden kind is still at its address and in Find, and a list's arranged address, sent and opened, opens arranged.
+
+#### What the check cannot see
+
+- Whether the order is the one people work in. It holds the names to real places; which leads is a judgment about the people.
+- Whether a hidden kind is missed. Off the bar is still at its address; whether anybody finds it there is for a person to see.
+- Whether the jobs are the right jobs. `inferJobs` proposes from the declaration; the questions people bring are theirs to say.
+
+*From `examples/arrange-places.md`.*
+
+### Type a record's prose together
+
+A note, a brief, an essay: two people open the same record and type. A whole-value save makes the second Save overwrite the first. A field
+
+**typed together** sends each keystroke as a splice instead, at once, with no Save, and draws the others' carets, so both keep their words.
+
+#### Which fields are typed together
+
+- **By default, prose.** A Markdown field, a document's `text` field, and a string declared to hold more than 500 characters (`z.string().max(20_000)`) are typed together.
+- **A short string is not**, and stays a whole value with a Save: a name or a title is changed whole, two people merging letters into one name is a worse name, and a whole write keeps its stale-write check.
+- **Say otherwise where you mean it.** In TypeScript, `markCollaborative(schema, false)` (`@graview/core`) writes a long field whole, and `markCollaborative(schema)` types a short one together. A document's field says `"collaborative": false` or `true`; only a `text` or `string` field may (`field-collaborative`).
+
+#### Do this
+
+1. **Hand the face the store's typing.** Over a served store, give the face `typing` — `openRemote`'s `remote.typing` — in `PagesApp`'s context; an embed passes it from the `remote` it was handed. Without it every field is a whole value with a Save, which is right for a page alone over a store in memory.
+2. **Give the field an act that writes it.** A keystroke rides an act that writes the field and would run on the record now — its `allowedWhen`, its `allowedOn`, or its `apply` asked — so a record the act refuses is read only to typing too, and no keystroke gets past a rule a Save would have met.
+3. **Declare `allowedOn` on a TypeScript act that needs more than the record.** A keystroke gives the act its subject and the field's value and nothing else, so an act whose `apply` reads another required argument, or refuses its absence first, is asked without it — and would lend typing on a record it would refuse. `allowedOn` is its rule about the record alone, judged without the other arguments. A document's act and a derived edit are asked faithfully as they are.
+
+#### Worked example
+
+- `packages/pages/tests/unit/the-pages-alone-type-together-when-handed-typing.test.tsx` — an essay's body typed live with no Save, its name still saved whole
+- `packages/core/tests/unit/typing-rides-an-act-only-while-its-rule-holds.test.ts` — a record the act refuses is read only to typing
+
+#### Then find out whether it worked
+
+```sh
+pnpm build && npx graview check ./dist/domain/app.js
+```
+
+`typing-act-without-allowed-on` names a TypeScript act that writes a field typed together and needs an argument a keystroke never gives, and says to declare `allowedOn`. A document's `"collaborative"` on a field that is neither text nor string is an error, `field-collaborative`.
+
+Then open one record in two browsers on one served store (`graview serve`): type into the prose in both, see each other's caret and both sets of words kept, and no Save; change the name in one and see it saved whole; sit as a seat the act refuses and find the prose read only.
+
+#### What the check cannot see
+
+- Whether a field should be typed together. A long code or an address is a string past 500 characters only if declared so; whether people write it as prose is yours to judge.
+- The network. Splices sent while a browser is offline are carried over what lands under them once it is back; how long people work apart is not something a declaration says.
+- An act's rule that reads the world outside the record. `allowedOn` judges the record; a rule about something else is asked only on a Save.
+
+*From `examples/typed-together.md`.*
+
 ---
 
-Give a Graview app the routed face it wants — from the derived pages, to one page in the app's own words, to the door of a product design that replaces every surface (graview-pages-design).
+Give a Graview app the routed face it wants — from the derived pages, arranged on the bar and the home, to one page in the app's own words, prose two people type at once, to the door of a product design that replaces every surface (graview-pages-design).
 
 The page: https://graview.dev/docs/skills/graview-pages.html · Every Graview docs page, for a model: https://graview.dev/llms.txt

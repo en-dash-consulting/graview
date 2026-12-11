@@ -36,13 +36,13 @@ img { max-width: 100%; }
 [hidden] { display: none !important; }
 </style>
 <title>graview-permissions — Graview docs</title>
-<meta name="description" content="Declare who may do what in a Graview app once, so the store enforces it, the actions strip narrows and an agent seat narrows with it — verified by graview check and by trying it.">
+<meta name="description" content="Declare who may do what in a Graview app once, and who its people are (the people kind, users and invitations, a shared screen), so the store enforces it, the actions strip narrows and an agent seat narrows with it — verified by graview check and by trying it.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#F7F7F2" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0A0F1F" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Graview">
 <meta property="og:title" content="graview-permissions — Graview docs">
-<meta property="og:description" content="Declare who may do what in a Graview app once, so the store enforces it, the actions strip narrows and an agent seat narrows with it — verified by graview check and by trying it.">
+<meta property="og:description" content="Declare who may do what in a Graview app once, and who its people are (the people kind, users and invitations, a shared screen), so the store enforces it, the actions strip narrows and an agent seat narrows with it — verified by graview check and by trying it.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://graview.dev/docs/skills/graview-permissions.html">
 <meta property="og:image" content="https://graview.dev/og.png">
@@ -61,7 +61,7 @@ img { max-width: 100%; }
    "@type": "TechArticle",
    "@id": "https://graview.dev/docs/skills/graview-permissions.html#article",
    "headline": "graview-permissions — Graview docs",
-   "description": "Declare who may do what in a Graview app once, so the store enforces it, the actions strip narrows and an agent seat narrows with it — verified by graview check and by trying it.",
+   "description": "Declare who may do what in a Graview app once, and who its people are (the people kind, users and invitations, a shared screen), so the store enforces it, the actions strip narrows and an agent seat narrows with it — verified by graview check and by trying it.",
    "url": "https://graview.dev/docs/skills/graview-permissions.html",
    "inLanguage": "en",
    "image": "https://graview.dev/og.png",
@@ -1125,7 +1125,7 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
   <main class="col" id="main" tabindex="-1">
     <section id="what" aria-labelledby="h-what" style="padding-top: 6px;">
       <h1 id="h-what">graview-permissions</h1>
-      <p class="lede" style="margin-top: 18px;"><code>graview-permissions</code> is one of Graview's 34 authoring skills: instructions an AI coding assistant such as Claude Code or Codex reads before it changes a Graview app. What it teaches: Declare who may do what in a Graview app once, so the store enforces it, the actions strip narrows and an agent seat narrows with it — verified by graview check and by trying it.</p>
+      <p class="lede" style="margin-top: 18px;"><code>graview-permissions</code> is one of Graview's 34 authoring skills: instructions an AI coding assistant such as Claude Code or Codex reads before it changes a Graview app. What it teaches: Declare who may do what in a Graview app once, and who its people are (the people kind, users and invitations, a shared screen), so the store enforces it, the actions strip narrows and an agent seat narrows with it — verified by graview check and by trying it.</p>
       <p class="sm dim">Installed into a project by <code>graview skills install .</code>, and read by whichever assistant is working beside you.</p>
     </section>
     <section id="skill" aria-labelledby="h-skill">
@@ -1157,35 +1157,28 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
 <li><strong>The derived edits ride your grants.</strong> <code>edit-&lt;kind&gt;</code> — the act the framework derives for fields nobody writes — is permitted to whoever may already run an act that writes a field of that kind or creates one, on that kind. An analyst who may <code>resize-drill</code> may change a drill's other fields; a player who may not, may not. Nothing to add to the policy; a grant may still name <code>edit-drill</code> outright, and <code>*</code> reaches it. When no role may write or create a kind at all, <code>graview check</code> says so per field (<code>field-without-writer</code>): grant an act, or mark the field <code>fixed</code>.</li>
 </ol>
 <ol>
-<li><strong>Put the installation in the graph.</strong> Who may use the app, who has been asked to, and what each holds are nodes and acts, not a second app:</li>
+<li><strong>Put the people in the graph.</strong> Which kind is the people, <code>$me</code>, a sight <code>via</code> a person's own links, an own-end grant, the installation's users and invitations, and binding a joining account are <code>examples/people.md</code>.</li>
 </ol>
-<p>``<code>ts    const installation = declareInstallation({ roles: ["coach", "analyst", "player"], admin: "coach" });    createSchema([...yours, ...installation.kinds]);        // user, invitation — typed, so                                                           // an edge may say to: ["user"]    mutations: [...yours, ...installation.mutations];        // invite, welcome, remove-user, grant, revoke, revoke-invitation    modules: installation.modules;                           // drawn only for those who administer it    policy: installation.withPolicy(policy);                 // the admin's grants, and "you, on yours" for a profile    </code>``</p>
-<p>The coach sees "Show the installation" in the person's menu on the app bar    and the people and invitations rise as ordinary districts; nobody else    ever sees them. A person's record page is their profile, and the derived    <code>edit-user</code> is theirs alone through a <code>self: true</code> grant. Register    <code>reachLens</code> over the people with a title and the policy is a picture:    roles down the side, acts across the top, a mark where the store would    say yes. Chapter 14 of <code>apps/seedbed</code> is the worked example.</p>
-<p><strong>Pointing at a person?</strong> <code>declareInstallation({ …, required: true })</code>.    An edge into a module the app can turn off earns a <code>module-edge-leak</code>    warning, and for people the only answer is "it is never off" — an    installation without people is a household of one, not a disabled module.    Say it once and the checker stops asking.</p>
 <ol>
 <li><strong>Say who sees what, for every kind — and which fields.</strong> <code>sees</code> keeps records (and, with <code>hide</code> or <code>fields</code>, some of their fields) from seats the way grants keep acts. It is a job of its own: the <code>graview-sight</code> skill. A place or a view says <code>roles</code> to be drawn for those alone. A policy edit handed the host's views names each view that loses an act or a kind, and is refused while a lens or view names a role it drops; the checker handed them names a view refused.</li>
-</ol>
-<ol>
-<li><strong>Say which kind is the people.</strong> <code>people: true</code> on one kind (a document's <code>"people": true</code>; the installation's <code>user</code> says it): a record of it whose id is a principal's id IS that person. Then: - <code>{ roles: ["participant"], kinds: ["match"], via: "givenBy" }</code> shows a seat a match only where <code>givenBy</code> joins it to their own record — each Secret Santa giver sees their match, not the one they receive in (<code>own</code> would show both). - <code>{ mutations: ["take-back"], ownEnd: true }</code> holds a connect or sever to the seat's own end of the link: a voter takes back their own vote. Every link the act touches is held, so a connect on a relation of one that would replace somebody else's is refused. - A document act's <code>"to": "$me"</code> (or <code>"set": { "champion": "$me" }</code>) is the acting person's record — the tool stops asking who, a seat with no record is refused with a sentence, and only that person can undo it. - A document says each by a named edit, previewed in words: <code>set-people</code> (<code>kind</code>, <code>people</code>), <code>add-grant</code> / <code>remove-grant</code>, <code>add-sight</code> / <code>remove-sight</code> (a removal names it by roles and acts or kinds).</li>
 </ol>
 <ol>
 <li><strong>Open one act to people with no account.</strong> An RSVP or a sign-up is a grant to a <code>visitor</code> role the host mints per answer, a sight that never names it, and <code>forms.&lt;name&gt;</code> saying the act: the <code>graview-visitor-forms</code> skill.</li>
 </ol>
 <ol>
-<li><strong>Let a role propose what it may not run.</strong> `{ roles: ["helper"], mutations: [], propose: ["close-task"] }`: the form reads "Propose", an agent acting for them gets <code>propose_changes</code>, and the change waits in the Suggested tray as "Proposed by Ada" until a seat that may run it accepts it, as themselves (lineage <code>proposedBy</code>), or declines it. Reviewing is running: no grant of its own.</li>
+<li><strong>Let a role propose what it may not run.</strong> `{ roles: ["helper"], mutations: [], propose: ["close-task"] }`: the act's form reads "Propose", an agent acting for them gets <code>propose_changes</code>, and the change waits in the Suggested tray as "Proposed by Ada" until a seat that may run it accepts it, as themselves (lineage <code>proposedBy</code>), or declines it. Reviewing is running: no grant of its own.</li>
 </ol>
 <ol>
-<li><strong>Say when an act may run.</strong> A grant says who; a document act's <code>allowedWhen</code> says when, and its <code>refusal</code> why not. There a bare name is the call's argument where it gave one, else the record's field; <code>$subject.status</code> is the field, <code>$arg.status</code> the argument (`graview check<code>: </code>act-name-means-both<code>); in </code>where<code> or </code>every` a member's own field comes first. <code>mayRun</code> says <code>unchanged</code> where what an act sets already holds. <code>losesNothing</code> (no remove, sever or typed value written over) is what a host offers in one tap; a declared true the act contradicts is <code>act-loses-nothing</code>.</li>
+<li><strong>Say when an act may run.</strong> A grant says who; a document act's <code>allowedWhen</code> says when, and its <code>refusal</code> why not, in the rule language: <code>graview-node-kind/examples/acts.md</code>.</li>
 </ol>
 <h3>Worked examples</h3>
 <ul>
 <li><code>packages/core/tests/unit/permissions.test.ts</code> — grants by role, by mutation and by subject kind, and the refusal that names who could</li>
 <li><code>packages/tools/tests/unit/affordances.test.ts</code> — a guarded store: what a principal is offered, what is withheld and said, and how the agent seat narrows with it</li>
-<li><code>packages/core/tests/document/fixtures/secret-santa.gdd.json</code> and <code>idea-board.gdd.json</code> — a sight via a relation, <code>$me</code> and an own-end grant</li>
 </ul>
 <h3>Then find out whether it worked</h3>
 <div class="code" data-scroller><pre><code class="language-sh">pnpm build &amp;&amp; npx graview check ./dist/domain/app.js</code></pre></div>
-<p>The checker reports <code>mutation-unreachable-by-any-role</code> (declared and unreachable), <code>role-may-do-nothing</code> (a role that can neither run a mutation nor see a kind; a viewer that only reads is not reported, since reading is the point of it), <code>grant-unknown-mutation</code> and <code>grant-unknown-kind</code>: silent at runtime, obvious at build time. Report the output. The people have theirs: <code>people-ambiguous</code> (two kinds say it), <code>people-unsaid</code> (a <code>via</code>, an <code>ownEnd</code> or a <code>$me</code> and no people kind), <code>sight-via-misses-people</code> (a relation that never reaches them) and <code>grant-own-end-without-link</code>.</p>
+<p>The checker reports <code>mutation-unreachable-by-any-role</code> (declared and unreachable), <code>role-may-do-nothing</code> (a role that can neither run a mutation nor see a kind; a viewer that only reads is not reported, since reading is the point of it), <code>grant-unknown-mutation</code> and <code>grant-unknown-kind</code>. All four are silent at runtime and obvious at build time, and the person who finds them otherwise is the person standing in front of a button they cannot press. Report the output. The people have theirs (<code>people-ambiguous</code>, <code>people-unsaid</code>, …): <code>examples/people.md</code>.</p>
 <p>What a sight keeps, and the checks that say so (<code>act-reads-hidden-kind</code>, <code>rule-says-hidden-fact</code>, the <code>sight-*</code> codes), are <code>graview-sight</code>'s.</p>
 <p><strong>And try it.</strong> Two tests that matter more than the check:</p>
 <div class="code" data-scroller><pre><code class="language-ts">it("refuses at the store, where nothing can go around it", () =&gt; {
@@ -1204,6 +1197,50 @@ it("narrows the agent seat from the same policy", () =&gt; {
 <li>Whether a withheld action's message helps. It names the roles that could; whether that is useful depends on whether a person knows who holds them.</li>
 <li>Whether the principal is who they say they are. Graview authorizes; it does not authenticate. Wire that to your own identity provider and pass the result in as the principal.</li>
 </ul>
+<h3>Say who the people are</h3>
+<p>A role says what a seat may do (<code>graview-permissions</code>); a sight what it may see (<code>graview-sight</code>). Neither says WHICH record is the person at the screen. Once the app says that, "my match", "my vote", "assign it to me" and "what I made" are declarations, not code — and the store, every face and an agent's tools read them from one place.</p>
+<h4>Do this</h4>
+<ol>
+<li><strong>Say which kind is the people.</strong> <code>people: true</code> on one kind (a document's <code>"people": true</code>; the installation's <code>user</code> says it): a record of it whose id is a principal's id IS that person. Then: - <code>{ roles: ["participant"], kinds: ["match"], via: "givenBy" }</code> shows a seat a match only where <code>givenBy</code> joins it to their own record — each Secret Santa giver sees their match, not the one they receive in (<code>own</code> would show both). - <code>{ mutations: ["take-back"], ownEnd: true }</code> holds a connect or sever to the seat's own end of the link: a voter takes back their own vote. Every link the act touches is held, so a connect on a relation of one that would replace somebody else's is refused. - A document act's <code>"to": "$me"</code> (or <code>"set": { "champion": "$me" }</code>) is the acting person's record — the tool stops asking who, a seat with no record is refused with a sentence, and only that person can undo it. - A document says each by a named edit, previewed in words: <code>set-people</code> (<code>kind</code>, <code>people</code>), <code>add-grant</code> / <code>remove-grant</code>, <code>add-sight</code> / <code>remove-sight</code> (a removal names it by roles and acts or kinds).</li>
+</ol>
+<ol>
+<li><strong>Put the installation in the graph.</strong> Who may use the app, who has been asked to, and what each holds are nodes and acts, not a second app:</li>
+</ol>
+<p>``<code>ts    const installation = declareInstallation({ roles: ["coach", "analyst", "player"], admin: "coach" });    createSchema([...yours, ...installation.kinds]);        // user, invitation — typed, so                                                           // an edge may say to: ["user"]    mutations: [...yours, ...installation.mutations];        // invite, welcome, remove-user, grant, revoke, revoke-invitation    modules: installation.modules;                           // drawn only for those who administer it    policy: installation.withPolicy(policy);                 // the admin's grants, and "you, on yours" for a profile    </code>``</p>
+<p>The coach sees "Show the installation" in the person's menu on the app bar    and the people and invitations rise as ordinary districts; nobody else    ever sees them. A person's record page is their profile, and the derived    <code>edit-user</code> is theirs alone through a <code>self: true</code> grant. Register    <code>reachLens</code> over the people with a title and the policy is a picture:    roles down the side, acts across the top, a mark where the store would    say yes. Chapter 14 of <code>apps/seedbed</code> is the worked example.</p>
+<p><strong>Pointing at a person?</strong> <code>declareInstallation({ …, required: true })</code>.    An edge into a module the app can turn off earns a <code>module-edge-leak</code>    warning, and for people the only answer is "it is never off" — an    installation without people is a household of one, not a disabled module.    Say it once and the checker stops asking.</p>
+<ol>
+<li><strong>Several people at one sign-in.</strong> A host says who is at a shared screen on the seat: <code>principal: { ..., profile: { id: "prf_mia", name: "Mia" } }</code> (an id of letters, digits, <code>_</code> and <code>-</code>). <code>$me</code>, a sight <code>via</code> the people or <code>own</code>, and a view's <code>props.me</code> then read Mia's person, a record of the people kind made on her first act, its id <code>&lt;account&gt;~prf_mia</code>, so it can only ever be that account's. It is a name, not a seat: the roles, grants and <code>seatOf</code> stay the account's, and everything the account could reach it still reaches. History says "Mia (Nick)". Without a profile, nothing changes. A person removed stays removed, and a kind that requires more than a name has none for a profile (<code>people-unmakeable</code>): <code>$me</code> then refuses, and the act is not offered. The seat headers carry it only where a host trusts them; otherwise it is the host's <code>seatOf</code>.</li>
+</ol>
+<ol>
+<li><strong>Bind a joining account to the person entered for them.</strong> An organizer enters Bud before he joins; when his account accepts, the host binds it rather than making a second Bud: <code>bindPerson(store, joining, "person:bud", { author })</code> (<code>@graview/core/binding</code>, on no page); <code>$me</code>, <code>own</code> and <code>self</code> then read that record. <code>unbindPerson</code> ends one; <code>rebindPerson</code> moves it, acts and links, to the right one; <code>mergePerson</code> folds a joiner's own record into it. Only the host's own seat binds: <code>hostSeat()</code> makes it, and its mark is lost in JSON or RPC, so a host calls <code>hostSeat()</code> on its own side of the wire, never on what a caller sent. No grant binds (<code>grant-gives-binding</code>). A seat sees its own binding, the host all; others read its acts, ended or not, as the record's. A host always reads through <code>seenBy</code> and forwards a change through <code>answerSeenBy</code>, never what a listener is handed.</li>
+</ol>
+<h4>Worked examples</h4>
+<ul>
+<li><code>packages/core/tests/document/fixtures/secret-santa.gdd.json</code> and <code>idea-board.gdd.json</code> — a sight via a relation, <code>$me</code> and an own-end grant</li>
+<li><code>packages/core/tests/unit/a-member-is-bound-to-their-person.test.ts</code> — binding, moving and merging a person</li>
+<li>Chapter 14 of <code>apps/seedbed</code> — the installation and its reach lens</li>
+</ul>
+<h4>Then find out whether it worked</h4>
+<div class="code" data-scroller><pre><code class="language-sh">pnpm build &amp;&amp; npx graview check ./dist/domain/app.js
+npx graview check --document app.json   # a document</code></pre></div>
+<p>Report the output. What it catches here:</p>
+<ul>
+<li><code>people-ambiguous</code> — two kinds say they are the people</li>
+<li><code>people-unsaid</code> — a <code>via</code>, an <code>ownEnd</code> or a <code>$me</code> and no people kind</li>
+<li><code>people-unmakeable</code> — a people kind that requires more than a name, so a profile has no record</li>
+<li><code>sight-via-misses-people</code> — a relation that never reaches them</li>
+<li><code>grant-own-end-without-link</code> — an own-end grant on an act that links nothing</li>
+<li><code>grant-gives-binding</code> — a grant that tries to bind</li>
+<li><code>module-edge-leak</code> — an edge into the installation while it may be off</li>
+</ul>
+<p><strong>And act as each person.</strong> Two seats with records of their own: each is shown their own match and not the other's, each takes back only their own vote, and an act with <code>$me</code> run by a seat with no record is refused with a sentence. Bind, then move, a person, and read the record's acts back.</p>
+<h4>What the check cannot see</h4>
+<ul>
+<li>Whether the record a host binds is the right person. That is the host's judgment, made once, and <code>rebindPerson</code> is how it is put right.</li>
+<li>Whether a shared screen's profiles are who they say they are. A profile is a name the host trusts, not a sign-in.</li>
+</ul>
+<p>*From <code>examples/people.md</code>.*</p>
     </section>
 
   </main>

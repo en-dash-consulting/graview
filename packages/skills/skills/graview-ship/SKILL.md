@@ -1,14 +1,14 @@
 ---
 name: graview-ship
-description: Deploy a Graview app — persistence, op-log-native migrations, export and health — with one declaration and one adapter, self-hosted or behind a service.
+description: Deploy a Graview app — persistence, op-log-native migrations, export and health, the store served over HTTP to pages and agents, and edits that reach readers only once published — with one declaration and one adapter, self-hosted or behind a service.
 ---
 
 # Ship a Graview app
 
 `@graview/ship` holds what every deployment needs. One `defineApp`
 declaration plus one persistence adapter is a running deployment; nothing
-here requires a service. A graph projected from another system, synced back
-to it, or kept in step with a Google calendar is `graview-sync`.
+here requires a service. A graph projected from another system, or synced back
+to it, is `graview-sync`; serving it over HTTP is `examples/serve.md`.
 
 ## Do this
 
@@ -117,63 +117,9 @@ to it, or kept in step with a Google calendar is `graview-sync`.
    holding it. A page with a CSP allows the files route in `object-src`,
    or a PDF is its one line, Open / Download, and no box.
 
-5. **Serve it, and let an agent in.** `graview serve <entry> --data ./data`
-   puts the store behind HTTP with the op log as the wire; `graview mcp
-   <entry> --remote-url <url>` and `graview apply … --remote-url <url>` are
-   the same commands an agent uses against a folder, now against the server,
-   judged under the seat the request carries. Put `serve` and `mcp` in the
-   app's scripts. The routes are `WIRE`, exported and pinned by a test, and
-   `serveStore({ seatOf })` is where a host reads its own credential from
-   the `Request` — `openRemote({ headers })` carries whatever it asks for.
-   Off Node (a Worker, a Durable Object, Deno), `createStoreHandler` from
-   `@graview/ship/runtime` answers the same routes as `handle(request)`. A store believes
-   the seat headers the framework's clients send only with
-   `trustSeatHeaders: true` (`graview serve` sets it on 127.0.0.1 and
-   refuses another `--host` without `--trust-seat-headers`); with neither,
-   it answers 401. On 127.0.0.1 it answers only its own origin, and a page
-   on another one `--allow-origin` names (a dev server's app that opens
-   the store with `openRemote`), and no header there names the system's seat.
-   Each run there mints a key and believes only a request carrying it, so
-   another account on the machine cannot claim a seat: hand `openRemote`,
-   `--remote-url` and a page's own server parameter the address it printed, whole
-   (`?graview_key=…`); health answers without it.
-
-6. **A host serving document apps compiles once, on the server.** Send
-   `serializeCompiled(compileDocument(document))` beside the document, and
-   build the app in the page with `appFromOrCompile({ compiled, document })`
-   from `@graview/core/compiled` — never `@graview/core/document`, which
-   brings the compiler back into the first chunk. A compiled app of another
-   format (`graview-compiled@1` today), or made from another document than
-   the one beside it, is not built and the document is compiled instead;
-   `pnpm verify hosted` says what the page carries.
-
-7. **Look at a document with no product.** `graview preview <document.json>
-   --seed <snapshot.json>` is `serve` with Graview's own faces over the
-   store — the scene and Pages, in memory unless `--data` says where, which
-   it then holds: `sync-seed --apply` and `apply` refuse until it stops
-   (Ctrl-C or `kill` stops it within seconds, open pages or not; a hold
-   whose process died is taken over, and says so) — and
-   `graview shots … --places home,overview --out shots` photographs named
-   places headless (Playwright is yours to install). Like `serve`, each
-   preview run mints a key and every address it prints carries it: open one
-   of those, since nothing but health answers without it. Prove a change to an
-   emitted document with these, not hand-written screenshots. In a test,
-   `compileDocumentFiles(path, { seed })` from `@graview/core/testing`
-   reads the document where it lives — no fixture copy to drift.
-
-8. **Edits reach readers when published, if you say so.**
-   `publishing: { mode: "on-publish", working: ["editor"] }` on the
-   declaration (absent, `"live"`: as they are made). The working roles, and
-   an agent acting for one, edit the head live; every other seat — a
-   visitor, an embed, a static page, a linked read — is served the last
-   publish. A publisher (`publishers`, else `working`) runs the built-in
-   `publish` act; undoing it takes readers back. Writes always land on the
-   head: a visitor's answer reaches readers with the next publish.
-   `?as=published` shows a collaborator what readers see, and
-   `unpublished(store)` from `@graview/core/history` says what is waiting.
-   A server loads `@graview/core/publishing` (ship does). Hand
-   `app.publishing` to any store you make yourself — `openStore` and
-   the embed do — and prove it by opening the app as a visitor.
+5. **Serve it, and let an agent in** — over HTTP, off Node, or as a
+   document app a host compiles once — is `examples/serve.md`. Edits that
+   reach readers only when published are `examples/publishing.md`.
 
 ## Then find out whether it worked
 

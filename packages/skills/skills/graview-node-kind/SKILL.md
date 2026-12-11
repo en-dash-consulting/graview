@@ -1,6 +1,6 @@
 ---
 name: graview-node-kind
-description: Add a node kind to a Graview app — fields, edges, label, plural and field roles — and verify it with graview check rather than claiming it worked.
+description: Add a node kind to a Graview app — fields, edges, label, plural and field roles, and the acts that change it (what each creates, writes, connects and sets, when it may run and why not) — and verify it with graview check rather than claiming it worked.
 ---
 
 # Add a node kind
@@ -11,7 +11,9 @@ accessibility label, a hue, and inclusion in every
 agent tool that walks the graph.
 
 How its card, row and page read as data, and the values worked out from
-others that they show, is `graview-view-specs`.
+others that they show, is `graview-view-specs`. The acts that change it —
+what each creates, writes and connects, and when it may run — are
+`examples/acts.md`.
 
 ## Do this
 
@@ -82,16 +84,6 @@ others that they show, is `graview-view-specs`.
    `noun: "staff member"` on a kind called `staff`, or every sentence about
    one reads "Change the staff".
 
-   An id is still a name a caller may choose: every act that declares
-   `creates: ["fixture"]` takes an optional `id` argument the framework adds,
-   so a seed being synced or an agent that will refer to the node next call
-   gets exactly the id it asked for, or a refusal by name. Never hardcode a
-   bootstrap id — `"today"`, `"u-nick"` — in a mutation body or an
-   invariant; bind a role, a flag or an edge, so a store seeded
-   differently still works. And every kind gets `remove-<kind>` derived,
-   permitted through the acts that create it; every relation
-   `connect-<kind>-<relation>` and `disconnect-` unless your acts do.
-
 5. **Give it verbs.** A kind no mutation names as a subject can have nothing
    done to it, and the strip says so. Unless you meant that, add a mutation
    whose `subject.kinds` includes it (the rule shape: `graview-invariant`).
@@ -99,23 +91,9 @@ others that they show, is `graview-view-specs`.
    shape, or, for a record an effect links, no type — `"args": { "to":
    { "required": false } }` with `{ "connect": "broughtBy", "from":
    "$new", "to": "$to" }` is a picker that may be left empty; left empty,
-   the record is made and the link skipped.
-
-6. **Let the fields be changed, or say why not.** A field you could set at
-   creation, you can change: every settable field no mutation writes is
-   covered by a derived act per kind (`edit-<kind>`, "Change the drill"),
-   editable where it is shown and logged like any other. Two declarations
-   shape it. `writes: ["done"]` on a mutation says which fields it sets when
-   its arguments do not (`finish()` writing `done`) — and a mutation whose
-   argument merely shares a field's name should say `writes: []` (a
-   document's act is read, not guessed); the edit refuses an argument it
-   does not take. A number's bounds (`.int().min(1).max(5)`; a document's
-   `min`, `max`, `step`) bound every form, tool and apply. `fixed:
-   { text: "the client's words, as sent" }` on the kind says a field never
-   changes, and why; the sentence is the documentation. The checker warns
-   `field-without-writer` when a field is still out of everyone's reach,
-   and refuses `writes-unknown-field`, `fixed-unknown-field` and a
-   `fixed-but-written` contradiction.
+   the record is made and the link skipped. Every settable field no act
+   writes is changed by a derived `edit-<kind>`; `writes`, `fixed`, the id
+   a caller names and the far end's reading are `examples/acts.md`.
 
 ## Worked examples
 
@@ -125,21 +103,9 @@ data; `fieldRoles` for the timeline); `apps/seedbed/src/domain/schema.ts` (a
 
 ## The declarations that keep paying
 
-- **`creates`** on the mutation that adds this kind (`creates: ["fixture"]`):
-  the empty kind card then offers "Add a fixture" by derivation — the blank
-  graph onboards itself, FROM THE ROOT OF THE CHAIN. An act that also takes
-  a `nodeRef` has no candidates on an empty graph, so it is withheld (a
-  picker with nothing in it is worse than no button) and the district says
-  what it is waiting for instead: *"Place a feature" cannot begin until there
-  is a zone.* Expect exactly one way in on a blank installation, and check
-  that it is the one you meant — this only ever shows up on the graph nobody
-  tests against.
-- **`fromTheOtherEnd`** on the act that makes or breaks the edge. An act
-  declaring `connects` or `severs` is offered from BOTH ends of the tie, and
-  `title` is written from the subject's side: "Name a caretaker", offered on
-  the gardener, reads as naming hers. Say how it reads standing there
-  (`fromTheOtherEnd: "Take on a plot"`) — `graview check` warns
-  `act-without-far-end-reading` and names the end it has no words for.
+- **`creates`** on the act that adds this kind, so the empty kind card
+  offers "Add a fixture" and a blank graph onboards itself from the root
+  of the chain (`examples/acts.md`).
 - **`display.page`** when a record should not read in declared order:
   `page: { fields: ["subject", "draft"], groups: [{ title: "Schedule",
   fields: ["due"] }] }` puts those first, the rest under "Details" (a
@@ -187,7 +153,6 @@ Report **the actual output**, including warnings. What it catches here:
 
 - `edge-target-undeclared` — an edge to a kind nobody declared
 - `edge-without-inverse` — a relation with words for one of its two readings
-- `act-without-far-end-reading` — an act offered on an end it has no words for
 - `field-role-missing-field`, `field-role-ill-typed` — a role naming no field;
   a `when` no date, a `who` no name
 - `required-invariant-unregistered` — `requiresInvariant` naming no rule
