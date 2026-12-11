@@ -1,4 +1,4 @@
-import { kindPath, placePath, placeSlug, pluralLabel, sharesItsName, type AnySchema } from "@graview/core";
+import { HOME_SLUG, kindPath, listSeenBy, placePath, placeSlug, pluralLabel, sharesItsName, type AnySchema } from "@graview/core";
 import { useGraview, type KeepLensAnswer, type SeatKept } from "@graview/react/provider";
 import type { SeatMove } from "@graview/tools";
 import type { AddLensEdit, SeatDraft } from "@graview/tools/draft";
@@ -78,7 +78,7 @@ export interface LensKeeping {
 
 /** Keeping and taking back, moving the face through `go` (the scene's stops, the router's paths). */
 export function useLensKeeping(go: (move: SeatMove) => void): LensKeeping {
-  const { store, views, brand, seatTalk, onKeepLens } = useGraview<AnySchema>();
+  const { store, views, brand, seatTalk, onKeepLens, principal } = useGraview<AnySchema>();
   const board = useContext(NoticeBoardContext);
   const app = appKeyOf(brand, store.schema);
 
@@ -98,9 +98,10 @@ export function useLensKeeping(go: (move: SeatMove) => void): LensKeeping {
       ...turns.map((turn) => (turn.kept && turn.kept.edit.title === edit.title && !turn.kept.taken ? { ...turn, kept: { ...turn.kept, taken: true } } : turn)),
       { role: "seat" as const, text: `Took “${edit.title}” back out of the places.` },
     ]);
-    // Wherever the reader stood, the place is gone: its kind's own list is the nearest place that is not.
+    // Wherever the reader stood, the place is gone: its kind's own list is the nearest place that is not, where this seat is offered it, else the home (Graview HQ feature:f-kind-list-roles-every-door).
     const title = pluralLabel(store.schema, edit.on);
-    go({ to: "kind", kind: edit.on, title, address: kindPath(store.schema, edit.on), said: `Went to ${title}.` });
+    if (listSeenBy(views.arrangement?.(), edit.on, principal)) go({ to: "kind", kind: edit.on, title, address: kindPath(store.schema, edit.on), said: `Went to ${title}.` });
+    else go({ to: "place", slug: HOME_SLUG, title: "Home", address: "/", said: "Went to Home." });
   };
 
   const keep = async (draft: SeatDraft): Promise<void> => {

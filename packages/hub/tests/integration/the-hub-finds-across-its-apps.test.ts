@@ -160,7 +160,7 @@ describe("the hub finds across its apps", () => {
       const cloud = await post(`${running.url}/universe/cloud`, { app: "@club/roster" });
       expect(cloud.status).toBe(200);
       const answer = cloud.body as { kinds: { kind: string; count: number; path: string }[]; points: { id: string; k: number; label: string }[]; beyond: number };
-      expect(answer.kinds).toEqual([{ kind: "player", count: 2, path: "/players" }]);
+      expect(answer.kinds).toEqual([{ kind: "player", count: 2, records: "/players", path: "/players" }]);
       expect(answer.points.map((point) => point.label).sort()).toEqual(["Ann Hollis", "Bo Fenwick"]);
       expect(answer.beyond).toBe(0);
       // The parent's sight keeps the phone numbers: not one reaches the page.
