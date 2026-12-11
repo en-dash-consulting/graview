@@ -161,7 +161,10 @@ the `by` name, that full harnesses run as
 command of its own: the worktree guard has refused `pnpm verify:github`),
 and "follow `.ndx/rex/workflow.md`" (it holds the review,
 the freeze, the harness, budget and public-text rules; don't restate
-them). Several at once, three at most.
+them). Several at once, three at most. A brief names an existing rule,
+helper or schema only after you have found it (`grep`, a test that holds
+it); otherwise it says "find whether X exists, and make it if not", so
+the build plans from the code and not from the brief.
 
 The build renews its feature and slot leases at each of its step
 boundaries, releases the slot when its local harnesses are done, and
