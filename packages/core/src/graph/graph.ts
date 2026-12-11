@@ -373,6 +373,8 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
      * way back: on any failure the graph is put back as it was, nobody is
      * told anything changed, and the error goes on up.
      */
+    // Counted whatever the diff says: a link put back with other data, or a field under a touch's name cleared, is a write a diff does not name.
+    if (primitives.length > 0) this.written++;
     try {
       for (const primitive of primitives) this.applyOne(primitive, options.restoring === true, options.inPlace === true);
       this.settleOrder();
@@ -525,9 +527,9 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
   }
 
   /**
-   * HOW MANY TIMES THIS GRAPH HAS BEEN WRITTEN: a change it told its
-   * listeners of (`emit`: records and links added, patched or taken out,
-   * a load), a record stamped, the order settled, the whole put back. The
+   * HOW MANY TIMES THIS GRAPH HAS BEEN WRITTEN: primitives applied
+   * (records and links added, patched or taken out), a load, a record
+   * stamped, the order settled, the whole put back. The
    * same number, the same graph as far as anything reading it can tell,
    * whether or not a listener heard it (a rollback and a stamp are silent).
    * What keeps an answer worked out from the whole graph keys it on this
@@ -621,7 +623,6 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
     ) {
       return;
     }
-    this.written++;
     for (const listener of this.listeners) listener(diff);
   }
 

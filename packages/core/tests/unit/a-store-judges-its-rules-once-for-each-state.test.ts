@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bindSchema, createSchema, defineNode, isoToday, nodeRef, Store, z } from "../../src/index.js";
+import { bindSchema, createSchema, defineNode, isoToday, nodeRef, sayingIn, Store, z } from "../../src/index.js";
 
 /*
  * A STORE JUDGES ITS RULES ONCE FOR EACH STATE (HQ feature:f-hq-feels-laggy).
@@ -51,7 +51,7 @@ function counted(options: { readonly clock?: boolean } = {}) {
     evaluate({ graph, subject }) {
       judged.count += 1;
       if (subject.status !== "selected" || graph.in(subject.id, "shows").length > 0) return [];
-      return [{ invariant: "screened", subjectId: subject.id, label: subject.label, message: `"${subject.label}" is selected and not screened`, nodeIds: [subject.id], repairs: [{ mutation: "schedule", args: { filmId: subject.id }, label: "Schedule it" }] }];
+      return [{ invariant: "screened", subjectId: subject.id, label: subject.label, message: `"${subject.label}" is selected and not screened since 2026-08-28`, nodeIds: [subject.id], repairs: [{ mutation: "schedule", args: { filmId: subject.id }, label: "Schedule it" }] }];
     },
   });
   const store = new Store({ schema, mutations: [select, schedule, failing], invariants: [screened], snapshot: { nodes: structuredClone(FILMS) as never, edges: [] } });
@@ -96,6 +96,15 @@ describe("a store judges its rules once for each state", () => {
     expect(store.violations().map((violation) => violation.subjectId)).toEqual(["f2"]);
     expect(() => store.apply({ name: "select-then-fail", args: { filmId: "f5" } })).toThrow();
     expect(store.violations().map((violation) => violation.subjectId)).toEqual(["f2"]);
+  });
+
+  it("says its problems again in the locale a page reads them in", () => {
+    const { store } = counted();
+    store.apply({ name: "select-film", args: { filmId: "f6" } });
+    const inEnglish = store.violations()[0]!.message;
+    const inGerman = sayingIn({ reader: "de-DE" }, () => store.violations()[0]!.message);
+    expect(inGerman).not.toBe(inEnglish);
+    expect(store.violations()[0]!.message).toBe(inEnglish);
   });
 
   it("hands each caller an array of its own", () => {

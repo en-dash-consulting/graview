@@ -7,7 +7,7 @@ import type { TalkOptions, TalkSwitch } from "./rooms/talk-shape.js";
 import { judgedOnTouches } from "./graph/touched.js";
 import { everBound, hidesFrom, readingOf, seatLens, seenBy, seesEveryRecord, seesId, toldTouches, type SeenOptions } from "./seen.js";
 import { markServed, offersTouches, servedStore, servedTold, TOLD_TO, UNSEATED } from "./served-touches.js";
-import { isoToday } from "./days.js";
+import { dayZoneFor, isoToday, localeFor } from "./days.js";
 import type { IntelligenceProviderDeclaration } from "./app.js";
 import { Graph, GraphError, MissingRecordError } from "./graph/graph.js";
 import { resolveModules, type ModuleMap, type ModuleProjection } from "./modules.js";
@@ -2000,7 +2000,8 @@ export class Store<S extends AnySchema> {
    * (`Graph.revision`, a record's four stamped and a change put back
    * included), the day (`tick`, and the quarter hour, since every zone's
    * day turns on one), the rules in force, how a judgment is said
-   * (`judgedWith`), or what the seat is told of a record's four. A rule
+   * (`judgedWith`) and the locale and zone it is said in (`sayIn`), or
+   * what the seat is told of a record's four. A rule
    * that reads the time of day (`now()`, or a rule in code that says it
    * reads the clock) could answer otherwise with nothing else moved, and so
    * may one that reads another app's records (a graph read with a
@@ -2017,7 +2018,8 @@ export class Store<S extends AnySchema> {
      */
     const keeps = context === undefined && over === this.graph && linkedReaderOf(over) === undefined && !(this.timeOfDay ??= readsTheTimeOfDay(this.schema, this.invariants as never));
     // The quarter hour (9e5 ms), as well as the store's day: every zone's midnight falls on one, so whatever zone a rule reads today() in, the day it reads is the day it was judged on.
-    const state = `${over.revision}|${this.today()}|${Math.floor(Date.now() / 9e5)}|${offersTouches(this)}`;
+    // And the page's locale and zone, which a problem's words say its days in, and a store with no zone of its own reads today() in.
+    const state = `${over.revision}|${this.today()}|${Math.floor(Date.now() / 9e5)}|${offersTouches(this)}|${localeFor()}|${dayZoneFor()}`;
     // And how a judgment is said (its lines, once loaded).
     const said = judgedWithNow();
     const kept = this.judgedKept;
