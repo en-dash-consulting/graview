@@ -1217,6 +1217,22 @@ npx graview describe .       # "Where its people talk"</code></pre></div>
 <li>As a visitor with <code>visitorPictures</code> unsaid, a post with a picture is refused.</li>
 </ol>
 <p>*From <code>examples/pictures.md</code>.*</p>
+<h3>Resolving a thread</h3>
+<p>Threads pile up. A thread is a message and the replies under it, in a room for the whole app or in a record's thread, and somebody may resolve it once it is settled.</p>
+<h4>Who may</h4>
+<p>Whoever began the thread, a role the room lets moderate (<code>moderate</code>, the roles that may remove anybody's message there), and the host's own seat. Anybody else is refused. Declare <code>moderate</code> on a room where somebody should tidy what others began:</p>
+<div class="code" data-scroller><pre><code class="language-ts">rooms: {
+  household: { title: "Household", moderate: ["keeper"] },
+}</code></pre></div>
+<h4>What it does</h4>
+<ul>
+<li><code>graview:resolve-thread</code> with any message of the thread keeps <code>resolvedAt</code> and <code>resolvedBy</code> on the message it began with; <code>graview:reopen-thread</code> takes them off. Both are on that message's menu, and an agent's tools where its seat may use a room.</li>
+<li>A resolved thread folds into "N resolved" at the foot of its room, opened in place. It leaves the unread count and the bell; nothing of it is deleted, and undo takes a resolve back.</li>
+<li>A new reply reopens it, in the same change as the reply.</li>
+<li>A request or a report to the owners (<code>to: "owners"</code>) is never resolved: its status says where it stands (<code>graview:set-request-status</code>).</li>
+</ul>
+<p>The names are the framework's own form, so an act of your app named <code>resolve-thread</code> stays yours. Read a thread's state with <code>isResolved</code> and who may with <code>mayResolve</code>, both on <code>@graview/core/rooms</code>.</p>
+<p>*From <code>examples/resolved-threads.md</code>.*</p>
     </section>
 
   </main>
