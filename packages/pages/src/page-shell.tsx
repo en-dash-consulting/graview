@@ -1,6 +1,6 @@
 import { supportRowLabel, useSupportHere } from "./support-door.js";
 import { TalkButton } from "./talk-door.js";
-import { AppBar, barPlaceAt, barPlaces, focusInto, Profile, SkipLinks, StandingDot, standingWords, toolStyle, useFavicon, useThemeColor } from "@graview/primitives/pages";
+import { AppBar, barPlaceAt, barPlaces, focusInto, keysAreWriting, Profile, SkipLinks, StandingDot, standingWords, toolStyle, useFavicon, useThemeColor } from "@graview/primitives/pages";
 import { PagesInbox } from "./pages-activity.js";
 import { assetSrc, faviconHref, pagesTitle, pluralLabel, roomsOn, sceneTitle, talkOn } from "@graview/core";
 import { askerOfReader, readsSharedTalk, talkSeenOf } from "./asker-of-reader.js";
@@ -452,9 +452,8 @@ export function PageFind<S extends AnySchema>({
       if (event.defaultPrevented || event.altKey) return;
       const chord = !event.shiftKey && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k";
       /* `/` too, as the scene's Find hears it, unless the keys are writing somewhere: where the quick ask holds ⌘K, it is the way to Find. */
-      const at = document.activeElement;
-      const writing = at instanceof HTMLInputElement || at instanceof HTMLTextAreaElement || at instanceof HTMLSelectElement || (at instanceof HTMLElement && at.isContentEditable);
-      const slash = event.key === "/" && !event.metaKey && !event.ctrlKey && !writing;
+      // Where the key was typed, a worker view's shadow root or a guest's frame included: `document.activeElement` names only their host.
+      const slash = event.key === "/" && !event.metaKey && !event.ctrlKey && !keysAreWriting(event);
       if (!chord && !slash) return;
       const input = box.current;
       const root = input?.closest("[data-graview-embed]");

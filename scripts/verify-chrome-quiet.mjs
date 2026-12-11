@@ -1268,7 +1268,7 @@ try {
     },
     findIsReachedByTheKeyboardAndItsShortcutInEveryForm: {
       seen: boxes.map((one) => ({ ...whereOf(one), find: one.find })),
-      ok: allBoxes && boxes.every((one) => one.find.byTab && one.find.byShortcut && one.find.typed),
+      ok: allBoxes && boxes.every((one) => one.find.byTab && one.find.byShortcut && one.find.typed && one.find.slashStays),
     },
     theScenesFirstFrameStandsInsideItsBox: {
       seen: results.firstFrames,
@@ -1777,7 +1777,45 @@ async function findInEveryForm(page) {
     await page.waitForTimeout(150);
     typed = await page.evaluate(() => document.activeElement?.value === "bud");
   }
-  return { byTab, byShortcut, typed };
+  const slashStays = await slashStaysInAShadowField(page);
+  return { byTab, byShortcut, typed, slashStays };
+}
+
+/**
+ * `/` TYPED IN A FIELD STAYS IN THE FIELD (Roadmap f-slash-stays-in-the-field),
+ * where the field is in an open shadow root inside the app, as a worker view
+ * draws one: outside the root its host is the active element, and Find took
+ * the slash for one typed on nothing. The field is the app's for the moment
+ * it is typed into, out of the way of the bar, and gone after.
+ */
+async function slashStaysInAShadowField(page) {
+  await page.keyboard.press("Escape");
+  await takeKeyboardOff(page);
+  await page.waitForTimeout(150);
+  const placed = await page.evaluate(() => {
+    const app = document.querySelector("[data-graview-embed]") ?? document.body;
+    const region = document.createElement("div");
+    region.setAttribute("data-slash-check", "");
+    region.style.cssText = "position:fixed;left:0;bottom:0;width:120px;height:24px;opacity:0.01;z-index:1";
+    const field = document.createElement("input");
+    field.setAttribute("aria-label", "A view's own field");
+    region.attachShadow({ mode: "open" }).append(field);
+    app.append(region);
+    field.focus();
+    return region.shadowRoot.activeElement === field;
+  });
+  if (!placed) return false;
+  await page.keyboard.type("12/4");
+  await page.waitForTimeout(200);
+  const stays = await page.evaluate(() => {
+    const region = document.querySelector("[data-slash-check]");
+    const field = region?.shadowRoot?.querySelector("input");
+    const ok = field?.value === "12/4" && document.activeElement === region;
+    region?.remove();
+    return ok;
+  });
+  await takeKeyboardOff(page);
+  return stays;
 }
 
 /** The faces off the row (Roadmap f-app-bar-calm): the app menu's control and its name, what it says the menu holds, and any control standing on the row itself that says "Scene" or "Pages". */
