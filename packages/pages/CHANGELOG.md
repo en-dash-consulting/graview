@@ -1,5 +1,18 @@
 # @graview/pages
 
+## 0.2.40
+
+### Patch Changes
+
+- Updated dependencies [c09b726]
+- Updated dependencies [c90ff05]
+- Updated dependencies [839ce83]
+  - @graview/core@0.2.40
+  - @graview/tools@0.2.40
+  - @graview/layout@0.2.40
+  - @graview/primitives@0.2.40
+  - @graview/react@0.2.40
+
 ## 0.2.39
 
 ### Patch Changes

@@ -1,5 +1,19 @@
 # @graview/core
 
+## 0.2.40
+
+### Patch Changes
+
+- c09b726: A change that removes a room now says what becomes of the messages said in it, and leaves a store that fits the new declaration. Since 0.2.38 `planMigration` kept those messages as they were, but a message's `room` names one of the app's rooms, so a message in a room the change removed no longer fit, and a host that validates the result refused the change ("Room does not fit what message declares"). Nobody can read a room the app no longer has, and moving its messages into another room would show them to that room's readers, whom their own room may have kept out. So they are taken out in the same op as the rest of the change, with their links, and undoing the change brings them back with the room. The plan says so, a sentence a room ("2 messages in the removed room "Planning" are taken out with it; nobody could read them without the room, and undoing the change brings them back."), counts them in `counts.talkRemoved`, and `losesData` calls the change breaking, so a host asks before it applies it. A message already removed goes with its room unsaid and uncounted. A room the host folds in under the same id (its standard `everyone` or `comments`) does not take the app's room's messages, since its readers are the host's, not the room's. The pictures a taken-out message carries stay held, so a host does not let them go while an undo can bring the message back. Held by a unit test of core (`a-change-that-drops-a-room-says-what-becomes-of-its-messages`).
+  
+  Compatibility: the declaration, ops and primitives, stored formats and the wire are unchanged. `planMigration` now returns primitives that remove the framework's `message` records said in a room the change removes, and their links, where it left them; `MigrationPlan.counts` has a new field, `talkRemoved`, which `losesData` counts, so such a change is breaking where it was not. Its sentence for those messages changes from "kept" to "taken out".
+- c90ff05: A hosted page carries 0.3 KB more up front, and 0.3 KB more when it is handed a compiled app, for what this release adds together: security and reliability fixes in rooms, and a change that removes a room saying what becomes of its messages. The store every hosted page carries reads them.
+  
+  Compatibility: no surface changes; a host's first load is larger by the bytes above.
+- 839ce83: Security and reliability fixes.
+  
+  Compatibility: `describeApp` asked as a seat may name fewer rooms; a workflow's model step, another app's shape as a run reaches it (`farAppShapeOf`, which takes the seat as an optional third argument) and the hub's route may offer post-message with fewer rooms, or not at all; `@graview/core` adds one export. Nothing else changes for a host.
+
 ## 0.2.39
 
 ### Patch Changes

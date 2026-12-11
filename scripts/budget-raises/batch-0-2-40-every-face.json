@@ -1,0 +1,6 @@
+{
+  "budget": "every face",
+  "minified": 100,
+  "gzipped": 0,
+  "note": "Raised with the 0.2.40 batch together (2026-12-11): security and reliability fixes in rooms (#884), and a change that removes a room taking its messages out with it (#887). Measured against main: 47 B minified over, held to 100. Measured at 3,795,465 / 1,380,967 B against 3,795,418 / 1,381,101 B."
+}

@@ -63,7 +63,7 @@ describe("a change to an app keeps what its people said", () => {
     for (const message of messages) (compiled.app.schema as unknown as { parseNode(n: unknown): unknown }).parseNode(message);
   });
 
-  it("a comment on a record whose kind the change removes is kept, its room's removal too, and the plan says so", () => {
+  it("a comment on a record whose kind the change removes is kept, one in a room the change removes is taken out with it, and the plan says both", () => {
     const before = applyPatch(withComments, [
       { op: "add", path: "/rooms/category-talk", value: { title: "Notes", about: "category" } },
       { op: "add", path: "/rooms/planning", value: { title: "Planning" } },
@@ -80,13 +80,18 @@ describe("a change to an app keeps what its people said", () => {
     // Drop the fixture's rules over the removed relation, so the after-document stands alone; the plan reads its kinds and rooms.
     const after = { ...removed, rules: Object.fromEntries(Object.entries(removed.rules ?? {}).filter(([, rule]) => !JSON.stringify(rule).includes("fills"))) } as GraviewDocument;
     const plan = planMigration(before, after, stored);
-    // The category and its link go, as before; the comment on it and the AI's answer about it stay, naming the record they were about as it was.
+    // The category and its link go, as before; the AI's answer about it stays, naming the record it was about as it was.
     expect(plan.counts.removedNodes).toBe(1);
     expect(plan.primitives.some((p) => (p as { op: string; node?: { id: string } }).op === "remove-node" && (p as { node: { id: string } }).node.id === "category:venue")).toBe(true);
-    expect(plan.primitives.some((p) => [(p as { id?: string }).id, (p as { node?: { id: string } }).node?.id].some((id) => id === onCategory.id || id === inPlanning.id))).toBe(false);
     expect(touched(plan)).toEqual([]);
-    expect(plan.words).toContain("2 messages about removed records are kept; they show again with the records if the change is undone.");
-    expect(plan.words).toContain("1 message in a removed room is kept; it shows again with the room if the change is undone.");
+    expect(plan.words).toContain("1 message about a removed record is kept; it shows again with the record if the change is undone.");
+    // The thread on the category and the planning room go with the change: what was said in them is taken out with them, each said once, by its room.
+    const taken = (id: string) => plan.primitives.filter((p) => (p as { node?: { id: string } }).node?.id === id).map((p) => (p as { op: string }).op);
+    expect(taken(onCategory.id)).toEqual(["remove-node"]);
+    expect(taken(inPlanning.id)).toEqual(["remove-node"]);
+    expect(plan.counts.talkRemoved).toBe(2);
+    expect(plan.words).toContain('1 message in the removed room "Notes" is taken out with it; nobody could read it without the room, and undoing the change brings it back.');
+    expect(plan.words).toContain('1 message in the removed room "Planning" is taken out with it; nobody could read it without the room, and undoing the change brings it back.');
     expect(plan.words.some((sentence) => sentence.includes("message record"))).toBe(false);
   });
 

@@ -34,8 +34,11 @@ import { MESSAGE_KIND } from "../rooms/shape.js";
  * thread, and to the app's AI), is folded into the store and never written
  * in a document, so a change to the app never touches its records: they
  * stay as they are, a comment on a record the change removes included
- * (kept, and said). An app that declares a kind of its own by that name
- * migrates it as any other.
+ * (kept, and said). A message in a room the change removes is the one
+ * exception: its room would no longer fit, and nobody could read it, so it
+ * is taken out in the same op, counted and said (`counts.talkRemoved`).
+ * An app that declares a kind of its own by that name migrates it as any
+ * other.
  *
  * A relation to another app's kind (FR-171) is kept on the record that links
  * it rather than as a link: its value stays, moves with its rename, and goes
@@ -53,7 +56,7 @@ export interface MigrationPlan {
   readonly primitives: readonly Primitive[];
   /** What happens, counted, in sentences. Empty when nothing moves. */
   readonly words: readonly string[];
-  readonly counts: { readonly moved: number; readonly coerced: number; readonly defaulted: number; readonly filled: number; readonly cleared: number; readonly removedNodes: number; readonly removedEdges: number; readonly broughtBack: number; readonly talkTaken: number };
+  readonly counts: { readonly moved: number; readonly coerced: number; readonly defaulted: number; readonly filled: number; readonly cleared: number; readonly removedNodes: number; readonly removedEdges: number; readonly broughtBack: number; readonly talkTaken: number; readonly talkRemoved: number };
   /** Values a field that is required (and has no default) would still lack after the migration. */
   readonly missingRequired: number;
   /**
@@ -64,9 +67,9 @@ export interface MigrationPlan {
   readonly files: readonly FileValue[];
 }
 
-/** Whether a plan loses anything: a value cleared, a record or link removed, a required value left missing, the framework's messages taken by a kind of the app's (`counts.talkTaken`). */
+/** Whether a plan loses anything: a value cleared, a record or link removed, a required value left missing, the framework's messages taken by a kind of the app's (`counts.talkTaken`) or taken out with a room the change removes (`counts.talkRemoved`). */
 export function losesData(plan: MigrationPlan): boolean {
-  return plan.counts.cleared + plan.counts.removedNodes + plan.counts.removedEdges + plan.counts.talkTaken + plan.missingRequired > 0;
+  return plan.counts.cleared + plan.counts.removedNodes + plan.counts.removedEdges + plan.counts.talkTaken + plan.counts.talkRemoved + plan.missingRequired > 0;
 }
 
 /**
@@ -207,7 +210,7 @@ export function planMigration(before: GraviewDocument, after: GraviewDocument, g
   // A framework kind the app did not declare before is the framework's, whatever the change does: kept as it is. One the app declared is the app's.
   const frameworkKinds = new Set(FRAMEWORK_KINDS.filter((kind) => before.kinds[kind] === undefined));
   const frameworkIds = new Set(graph.nodes.filter((node) => frameworkKinds.has(String(node["kind"]))).map((node) => String(node["id"])));
-  const counts = { moved: 0, coerced: 0, defaulted: 0, filled: 0, cleared: 0, removedNodes: 0, removedEdges: 0, broughtBack: 0, talkTaken: 0 };
+  const counts = { moved: 0, coerced: 0, defaulted: 0, filled: 0, cleared: 0, removedNodes: 0, removedEdges: 0, broughtBack: 0, talkTaken: 0, talkRemoved: 0 };
   let missingRequired = 0;
   const fills = options.fills ?? [];
   const words: string[] = [];
@@ -229,7 +232,33 @@ export function planMigration(before: GraviewDocument, after: GraviewDocument, g
   }
   for (const spec of Object.values(before.kinds)) for (const name of Object.keys(spec.edges ?? {})) if (!edgeAfter.has(name) && Object.values(after.kinds).some((k) => k.edges?.[name])) edgeAfter.set(name, name);
 
-  const removedIds = new Set<string>();
+  /*
+   * A MESSAGE IN A ROOM THE CHANGE REMOVES IS TAKEN OUT WITH IT. Its room
+   * field names one of the app's rooms, so it would not fit the new
+   * declaration, and with no room to read it in nobody could. Moving it into
+   * another room would show it to that room's readers, whom its own room may
+   * have kept out — a room the host folds in under the same id included,
+   * whose readers are the host's. So it goes in the same op, with its links,
+   * and an undo of the change brings it back with the room, its pictures
+   * held for it. The framework's own rooms (`~asks`, `~design`) are never an
+   * app's to declare, so never removed.
+   * Only a message somebody could read counts: one already removed (a
+   * tombstone) goes unsaid.
+   */
+  const roomsBefore = before.rooms ?? {};
+  const roomsAfter = after.rooms ?? {};
+  const roomGone = (room: unknown): room is string => typeof room === "string" && Object.hasOwn(roomsBefore, room) && !Object.hasOwn(roomsAfter, room);
+  const foldedAfter = frameworkKinds.has(MESSAGE_KIND) && after.kinds[MESSAGE_KIND] === undefined;
+  const takenWithRoom = foldedAfter ? graph.nodes.filter((node) => node["kind"] === MESSAGE_KIND && frameworkIds.has(String(node["id"])) && roomGone(node["room"])) : [];
+  const takenIds = new Set(takenWithRoom.map((node) => String(node["id"])));
+  const takenByRoom = new Map<string, number>();
+  for (const node of takenWithRoom) {
+    if (node["removed"] === true) continue;
+    takenByRoom.set(String(node["room"]), (takenByRoom.get(String(node["room"])) ?? 0) + 1);
+    counts.talkRemoved++;
+  }
+
+  const removedIds = new Set<string>(takenIds);
   const rekinded = new Map<string, Record<string, unknown>>();
   // Every file a record holds afterwards, by its address; what a record held before and none holds after is lost.
   const held = new Set<string>();
@@ -367,6 +396,11 @@ export function planMigration(before: GraviewDocument, after: GraviewDocument, g
   // Links: kept, renamed (removed and added under the new name), or removed.
   const keptEdges: GraphEdge[] = [];
   for (const edge of graph.edges) {
+    // A link of a message taken out with its room goes with it, whatever its relation, said with it.
+    if (takenIds.has(edge.from) || takenIds.has(edge.to)) {
+      primitives.push({ op: "remove-edge", edge } as Primitive);
+      continue;
+    }
     // A link of the framework's own record, which no document declares, stays with it: made again where its other end is, and removed only with a record the change removes.
     if ((frameworkIds.has(edge.from) || frameworkIds.has(edge.to)) && !edgeAfter.has(edge.kind)) {
       const gone = (id: string) => removedIds.has(id) && !rekinded.has(id);
@@ -409,15 +443,12 @@ export function planMigration(before: GraviewDocument, after: GraviewDocument, g
    * A MESSAGE ABOUT A RECORD THE CHANGE REMOVES IS KEPT: what somebody said
    * is never lost with the record it was said on. It keeps the record it
    * was about as it was, so it shows again if the change is undone and the
-   * record is back. A message in a room the change removes is kept the same
-   * way. Both are said, and neither is counted as lost.
+   * record is back. It is said, and not counted as lost. One in a room the
+   * change removes is taken out with the room (above), and said so instead.
    */
-  const talk = graph.nodes.filter((node) => frameworkIds.has(String(node["id"])) && node["kind"] === MESSAGE_KIND && node["removed"] !== true);
+  const talk = graph.nodes.filter((node) => frameworkIds.has(String(node["id"])) && !takenIds.has(String(node["id"])) && node["kind"] === MESSAGE_KIND && node["removed"] !== true);
   const aboutRemoved = (node: Record<string, unknown>) => typeof node["about"] === "string" && removedIds.has(node["about"]) && !rekinded.has(node["about"]);
   const orphaned = talk.filter(aboutRemoved).length;
-  const roomsAfter = after.rooms ?? {};
-  // Each message is said once: one about a removed record is said so, whether or not its room goes too.
-  const roomless = talk.filter((node) => !aboutRemoved(node) && typeof node["room"] === "string" && Object.hasOwn(before.rooms ?? {}, node["room"]) && !Object.hasOwn(roomsAfter, node["room"])).length;
   /*
    * A KIND OF THE APP'S OWN NAMED `message`, brought in by the change (added
    * or renamed to it) while the store keeps the framework's messages, would
@@ -427,11 +458,11 @@ export function planMigration(before: GraviewDocument, after: GraviewDocument, g
   if (frameworkKinds.has(MESSAGE_KIND) && after.kinds[MESSAGE_KIND] !== undefined && frameworkIds.size > 0) counts.talkTaken = frameworkIds.size;
   for (const [sentence, n] of tally) words.push(sentence.includes("record(s)") || sentence.includes("link(s)") || sentence.includes("value(s)") ? `${n} ${sentence.replace(/\(s\)/g, n === 1 ? "" : "s")}.` : `${sentence} (${plural(n, "record")}).`);
   if (orphaned > 0) words.push(orphaned === 1 ? "1 message about a removed record is kept; it shows again with the record if the change is undone." : `${orphaned} messages about removed records are kept; they show again with the records if the change is undone.`);
-  if (roomless > 0) words.push(roomless === 1 ? "1 message in a removed room is kept; it shows again with the room if the change is undone." : `${roomless} messages in removed rooms are kept; they show again with the rooms if the change is undone.`);
+  for (const [room, n] of takenByRoom) words.push(`${plural(n, "message")} in the removed room "${roomsBefore[room]!.title}" ${n === 1 ? "is" : "are"} taken out with it; nobody could read ${n === 1 ? "it" : "them"} without the room, and undoing the change brings ${n === 1 ? "it" : "them"} back.`);
   if (counts.talkTaken > 0) words.push(`The app would declare a kind named "${MESSAGE_KIND}", the name the framework keeps its ${plural(counts.talkTaken, "message")} under; the app could not be opened over them. Give the kind another name.`);
   if (missingRequired > 0) words.push(`${plural(missingRequired, "required value")} would be missing; those records need ${missingRequired === 1 ? "it" : "them"} filled in.`);
-  // The framework's message, which no document declares, holds its pictures for as long as the change keeps it (Graview HQ feature:f-chat-pictures): never said to be let go.
-  if (before.kinds[MESSAGE_KIND] === undefined) for (const node of graph.nodes) if (node["kind"] === MESSAGE_KIND && !removedIds.has(String(node["id"]))) for (const file of Object.values(node).flatMap(filesOf)) held.add(file.href);
+  // The framework's message, which no document declares, holds its pictures for as long as the change keeps it (Graview HQ feature:f-chat-pictures), and while one taken out with its room can come back with an undo: never said to be let go.
+  if (before.kinds[MESSAGE_KIND] === undefined) for (const node of graph.nodes) if (node["kind"] === MESSAGE_KIND && (!removedIds.has(String(node["id"])) || takenIds.has(String(node["id"])))) for (const file of Object.values(node).flatMap(filesOf)) held.add(file.href);
   const files = [...new Map(graph.nodes.flatMap((node) => Object.values(node).flatMap(filesOf)).filter((file) => !held.has(file.href)).map((file) => [file.href, file])).values()];
   if (files.length > 0) words.push(`${plural(files.length, "file")} no record would hold any more (${files.map((file) => file.name).join(", ")}); the host decides what becomes of ${files.length === 1 ? "it" : "them"}.`);
   return { primitives, words, counts, missingRequired, files };

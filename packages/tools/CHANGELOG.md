@@ -1,5 +1,18 @@
 # @graview/tools
 
+## 0.2.40
+
+### Patch Changes
+
+- 839ce83: Security and reliability fixes.
+  
+  Compatibility: `describeApp` asked as a seat may name fewer rooms; a workflow's model step, another app's shape as a run reaches it (`farAppShapeOf`, which takes the seat as an optional third argument) and the hub's route may offer post-message with fewer rooms, or not at all; `@graview/core` adds one export. Nothing else changes for a host.
+- Updated dependencies [c09b726]
+- Updated dependencies [c90ff05]
+- Updated dependencies [839ce83]
+  - @graview/core@0.2.40
+  - @graview/ship@0.2.40
+
 ## 0.2.39
 
 ### Patch Changes

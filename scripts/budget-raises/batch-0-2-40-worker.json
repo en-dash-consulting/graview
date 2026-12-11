@@ -1,0 +1,5 @@
+{
+  "budget": "Cloud's worker",
+  "bytes": 1000,
+  "note": "Raised with the 0.2.40 batch together (2026-12-11): security and reliability fixes in rooms (#884), and a change that removes a room taking its messages out with it (#887). Measured against main: 875 B over, held to 1,000. Measured at 3,140,782 B against 3,139,907 B."
+}

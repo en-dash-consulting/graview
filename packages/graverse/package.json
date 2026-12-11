@@ -1,6 +1,6 @@
 {
   "name": "@graview/graverse",
-  "version": "0.2.39",
+  "version": "0.2.40",
   "type": "module",
   "description": "The Graverse: every app the local hub reaches drawn as one space, read and found across from a search box, each app and record opened through the hub. A plain page that works from the keyboard and without WebGL, and a lazy drawing in three dimensions. Experimental.",
   "keywords": [

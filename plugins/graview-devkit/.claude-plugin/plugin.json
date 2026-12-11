@@ -1,6 +1,6 @@
 {
   "name": "graview-devkit",
-  "version": "0.2.39",
+  "version": "0.2.40",
   "description": "The Graview authoring skills — add a kind, a lens, an invariant, a view, permissions, sync and the rest, each ending in a real graview check verdict.",
   "author": {
     "name": "En Dash Consulting",
