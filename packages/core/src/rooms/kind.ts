@@ -128,7 +128,7 @@ export const roomsOpenToPrincipal = (schema: AnySchema, principal: Principal): r
  */
 export function roomsOfferedIn<T extends Readonly<Record<string, unknown>>>(act: { readonly name: string }, input: T, rooms: readonly string[]): T | undefined {
   // Resolve and Reopen: offered to a seat that may use a room where a thread is resolved — any but one to the owners, whose requests keep their status.
-  const declared = isRoomAct(act) ? THREAD_ACT_ROOMS.get(act) : undefined;
+  const declared = THREAD_ACT_ROOMS.get(act);
   if (declared) return rooms.some((id) => declared[id] !== undefined && declared[id]!.to !== "owners") ? input : undefined;
   const properties = input["properties"] as Readonly<Record<string, Readonly<Record<string, unknown>>>> | undefined;
   if (!isRoomAct(act) || !properties?.["room"]) return input;
@@ -425,44 +425,33 @@ export function roomActs(rooms: AppRooms, schema?: AnySchema, options: RoomActsO
    * message out by), or the host's own seat. A thread in a room to the owners
    * is a request or a report, whose status is its state.
    */
-  const threadToSettle = (ctx: MutationContext<AnySchema>, id: string, what: string): MessageRecord => {
-    const opener = threadOpener(ctx, messageNamed(ctx, id));
-    const room = rooms[opener.room];
-    if (!room || isFrameworkRoom(opener.room)) throw new ActRefusal(`Only a thread in one of the app's rooms ${what}.`, "invalid");
-    if (room.to === "owners") throw new ActRefusal(`A conversation in ${room.title} is a request or a report: say where it stands instead.`, "invalid");
-    if (!ownMessage(ctx, opener) && ctx.by?.system !== true && !moderates(room, ctx.by)) {
-      throw new ActRefusal(room.moderate ? `Only whoever began the thread, or ${rolesSaid(room.moderate)}, ${what}.` : `Only whoever began the thread ${what}.`, "forbidden");
-    }
-    return opener;
-  };
-  const resolve = defineMutation(RESOLVE_THREAD, {
-    title: "Resolve the thread",
-    description: "Settle a conversation: the thread folds into one line at the foot of its room, and leaves the unread count. Nothing is deleted; a new reply, Reopen or undo brings it back.",
-    subject: { kinds: [MESSAGE_KIND], arg: "id" },
-    writes: ["resolvedAt", "resolvedBy"],
-    idempotent: true,
-    input: z.object({ id: refTo([MESSAGE_KIND]) }) as unknown as ClassicType<{ id: string }>,
-    describe: () => "Resolve a thread",
-    apply(ctx, args) {
-      const opener = threadToSettle(ctx as never, args.id, "may resolve it");
-      if (opener.resolvedAt !== undefined) return;
-      ctx.patchNode(opener.id, { resolvedAt: ctx.now ?? new Date().toISOString(), resolvedBy: authorOf(ctx as never) });
-    },
-  });
-  const reopen = defineMutation(REOPEN_THREAD, {
-    title: "Reopen the thread",
-    description: "Bring a resolved thread back among the room's open conversations.",
-    subject: { kinds: [MESSAGE_KIND], arg: "id" },
-    writes: ["resolvedAt", "resolvedBy"],
-    idempotent: true,
-    input: z.object({ id: refTo([MESSAGE_KIND]) }) as unknown as ClassicType<{ id: string }>,
-    describe: () => "Reopen a thread",
-    apply(ctx, args) {
-      const opener = threadToSettle(ctx as never, args.id, "may reopen it");
-      if (opener.resolvedAt === undefined) return;
-      ctx.patchNode(opener.id, { resolvedAt: undefined, resolvedBy: undefined });
-    },
-  });
+  /**
+   * RESOLVE AND REOPEN (Graview HQ feature:f-resolve-a-chat-thread), one
+   * act each, kept on the message the thread began with, as the acting seat
+   * may: its author, a role the room lets moderate (`moderates`, the rule
+   * `remove-message` takes anybody's message out by), or the host's own seat.
+   * A thread in a room to the owners is a request or a report, whose status
+   * is its state.
+   */
+  const settling = (name: string, resolves: boolean) =>
+    defineMutation(name, {
+      title: `${resolves ? "Resolve" : "Reopen"} the thread`,
+      description: resolves ? "Fold a settled thread into one line at the foot of its room." : "Bring a resolved thread back.",
+      subject: { kinds: [MESSAGE_KIND], arg: "id" },
+      writes: ["resolvedAt", "resolvedBy"],
+      idempotent: true,
+      input: z.object({ id: refTo([MESSAGE_KIND]) }) as unknown as ClassicType<{ id: string }>,
+      describe: () => `${resolves ? "Resolve" : "Reopen"} a thread`,
+      apply(ctx, args) {
+        const opener = threadOpener(ctx as never, messageNamed(ctx as never, args.id));
+        const room = rooms[opener.room];
+        if (!room || room.to === "owners") throw new ActRefusal("A request says where it stands instead.", "invalid");
+        if (!ownMessage(ctx as never, opener) && ctx.by?.system !== true && !moderates(room, ctx.by)) throw new ActRefusal(`Only whoever began the thread${room.moderate ? `, or ${rolesSaid(room.moderate)},` : ""} may resolve or reopen it.`, "forbidden");
+        if ((opener.resolvedAt !== undefined) !== resolves) ctx.patchNode(opener.id, resolves ? { resolvedAt: ctx.now ?? new Date().toISOString(), resolvedBy: authorOf(ctx as never) } : { resolvedAt: undefined, resolvedBy: undefined });
+      },
+    });
+  const resolve = settling(RESOLVE_THREAD, true);
+  const reopen = settling(REOPEN_THREAD, false);
   const all = [post, edit, remove, resolve, reopen];
   for (const act of all) FRAMEWORK.add(act);
   for (const act of [resolve, reopen]) THREAD_ACT_ROOMS.set(act, rooms);

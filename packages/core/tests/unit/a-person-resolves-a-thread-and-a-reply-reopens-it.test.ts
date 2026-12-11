@@ -84,9 +84,9 @@ describe("resolving a thread", () => {
 
   it("is refused to another member, even one who replied, and where the room names no moderator", () => {
     const { store, opener } = aThread();
-    expect(() => store.apply({ name: RESOLVE_THREAD, args: { id: opener } }, { author: ada })).toThrow(/Only whoever began the thread, or a keeper, may resolve it/);
+    expect(() => store.apply({ name: RESOLVE_THREAD, args: { id: opener } }, { author: ada })).toThrow(/Only whoever began the thread, or a keeper, may resolve or reopen it/);
     post(store, sam, { room: "task-talk", about: "task:van", body: "Saturday?" });
-    expect(() => store.apply({ name: RESOLVE_THREAD, args: { id: message(store, "Saturday?").id } }, { author: nora })).toThrow(/Only whoever began the thread may resolve it/);
+    expect(() => store.apply({ name: RESOLVE_THREAD, args: { id: message(store, "Saturday?").id } }, { author: nora })).toThrow(/Only whoever began the thread may resolve or reopen it/);
     expect(message(store, "Who has the van keys?").resolvedAt).toBeUndefined();
     // And the page draws Resolve to the same seats the act admits.
     const room = roomsOf({ rooms }).find((one) => one.id === "household");
@@ -100,7 +100,7 @@ describe("resolving a thread", () => {
     const store = open();
     post(store, sam, { room: "owners", body: "Please add a garage list." });
     const request = message(store, "Please add a garage list.");
-    expect(() => store.apply({ name: RESOLVE_THREAD, args: { id: request.id } }, { author: sam })).toThrow(/say where it stands instead/);
+    expect(() => store.apply({ name: RESOLVE_THREAD, args: { id: request.id } }, { author: sam })).toThrow(/A request says where it stands instead/);
     expect(mayResolve(roomsOf({ rooms }).find((one) => one.id === "owners"), request, { id: "user:sam", roles: ["member"] })).toBe(false);
   });
 
