@@ -427,7 +427,7 @@ export { farKindKey, farKindsRefused, unhandedEdgeProblems, unhandedEdges } from
 export type { EdgesOf, ViewReads } from "./views/far-kinds.js";
 export type { DisplayChoice, DisplayChoiceHeard, DisplayOptionOffer, DisplayOptionsAsked, DisplayOptionsHost } from "./views/display-options.js";
 // A place or a view said by role (Graview HQ feature:f-places-and-views-by-role): who is drawn it, and the registry as one seat is drawn it.
-export { declaredRolesOf, roleSeatKey, rolesListFindings, seesByRole, viewsSeenBy, VISITOR_SEAT } from "./views/seen-by-role.js";
+export { declaredRolesOf, listRolesOf, listSeenBy, roleSeatKey, rolesListFindings, seesByRole, viewsSeenBy, VISITOR_SEAT } from "./views/seen-by-role.js";
 export type { PlaceRolesFinding } from "./views/seen-by-role.js";
 export { createViewRegistry, FIDELITIES, kindPath, offeredPlaces, onePerPicture, placeLabel, placePath, placeSlug, recordPath, samePicture, sharesItsName } from "./views/types.js";
 // Declared lenses that draw (FR-79), the arrangement (FR-80) and every place an app has.

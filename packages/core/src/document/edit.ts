@@ -205,6 +205,9 @@ function rolesStillNamed(before: Doc, after: Doc, views: readonly HostView[], at
   const findings: Finding[] = [];
   for (const role of gone) {
     const lenses = (Array.isArray(after.lenses) ? (after.lenses as Doc[]) : []).filter((lens) => isObject(lens) && Array.isArray(lens["roles"]) && (lens["roles"] as unknown[]).includes(role)).map((lens) => `the lens "${String(lens["title"] ?? lens["name"])}"`);
+    // A kind's own list drawn for it, as a lens is (Graview HQ feature:f-kind-list-roles).
+    const lists = Object.entries(isObject(after.pages) && isObject((after.pages as Doc)["lists"]) ? ((after.pages as Doc)["lists"] as Doc) : {}).filter(([kind, list]) => isObject(list) && Array.isArray(list["roles"]) && (list["roles"] as unknown[]).includes(role) && isObject(after.kinds) && (after.kinds as Doc)[kind] !== undefined).map(([kind]) => `the list of ${pluralWords(after, kind)}`);
+    lenses.push(...lists);
     const named = views.filter((view) => Array.isArray(view.roles) && view.roles.includes(role)).map((view) => `the view "${view.title ?? view.name}"`);
     const places = [...lenses, ...named];
     if (places.length === 0) continue;
@@ -1987,16 +1990,15 @@ class Editor {
    * WHICH ROLES A DECLARED LENS IS DRAWN FOR, set, changed or cleared (Graview
    * HQ feature:f-set-lens-roles-edit): the lens by its title (and its kind,
    * with "on", where two share a title), its roles judged as add-lens judges
-   * them. Null draws it for everybody again. A kind's list has no roles of its
-   * own: who sees its records is the policy's sights.
+   * them. Null draws it for everybody again. A kind's own list, named by its
+   * plural or its kind, takes roles the same way (Graview HQ
+   * feature:f-kind-list-roles), kept as `pages.lists.<kind>.roles`: the page
+   * is drawn only for them, and who sees its records is still the sights'.
    */
   private setLensRoles(i: number, e: Doc) {
     // A kind's list named by its kind alone ("on" and no title) is a list, as one named by its plural is (Graview HQ feature:f-sights-sharp-edges).
     const kind = e.title === undefined ? (e.on !== undefined && this.doc.kinds[e.on] ? (e.on as string) : undefined) : e.on === undefined ? this.listNamed(e.title) : undefined;
-    if (kind !== undefined) {
-      const plural = pluralWords(this.doc, kind);
-      return this.failAs("place-roles-shape", i, "title", `the list of ${plural} is drawn for every seat that sees ${plural}, so it takes no roles of its own`, `say who sees ${plural} with a sight ({"op": "add-sight", "roles": [...], "kinds": ["${kind}"]}), or name a lens over ${plural} by its title`);
-    }
+    if (kind !== undefined) return this.setListRoles(i, kind, e.roles);
     if (e.title === undefined) {
       const titles = (this.doc.lenses ?? []).flatMap((lens: Doc) => (isObject(lens) && typeof lens["title"] === "string" ? [`"${lens["title"]}"`] : []));
       return this.failAs("place-roles-shape", i, "title", `set-lens-roles names the lens it sets by its title, and this one names none${e.on !== undefined ? `, and "${e.on}" is not a kind this app has` : ""}`, `"title": the lens's title${titles.length ? ` (${listOf(titles)})` : ""}, with "on" its kind where two lenses share a title`);
@@ -2018,6 +2020,39 @@ class Editor {
     const who = listOf(roles.map((role) => (role === VISITOR_SEAT ? "visitors" : `"${role}"`)));
     if (was && was.length === roles.length && was.every((role) => roles.includes(role))) this.said.push(`The lens "${title}" was already drawn only for ${who}.`);
     else this.said.push(`The lens "${title}" is drawn only for ${who}${was ? "" : "; every other seat is not offered it"}.`);
+  }
+
+  /**
+   * WHICH ROLES A KIND'S OWN LIST IS DRAWN FOR (Graview HQ
+   * feature:f-kind-list-roles): one more page, as a lens is. Kept as
+   * `pages.lists.<kind>.roles`; null draws it for everybody again. The
+   * page only: what records a seat sees is still its sights', and a
+   * record's own page still opens for a seat that may see the record.
+   */
+  private setListRoles(i: number, kind: string, given: unknown) {
+    const plural = pluralWords(this.doc, kind);
+    const lists: Doc | undefined = this.doc.pages?.lists;
+    const was: readonly string[] | undefined = Array.isArray(lists?.[kind]?.roles) ? lists![kind].roles : undefined;
+    if (given === null) {
+      if (was) {
+        delete lists![kind].roles;
+        if (Object.keys(lists![kind]).length === 0) delete lists![kind];
+        if (Object.keys(lists!).length === 0) delete this.doc.pages.lists;
+        if (Object.keys(this.doc.pages).length === 0) delete this.doc.pages;
+      }
+      return void this.said.push(was ? `The list of ${plural} is drawn for everybody again.` : `The list of ${plural} was already drawn for everybody.`);
+    }
+    if (given === undefined) return this.failAs("place-roles-shape", i, "roles", `set-lens-roles says which roles the list of ${plural} is drawn for, and this one says none`, `"roles": ["${declaredRolesOfDocument(this.doc)[0] ?? "member"}"], or "roles": null to draw it for everybody`);
+    const refused = rolesListFindings(given, declaredRolesOfDocument(this.doc), `The list of ${plural}`, "roles")[0];
+    if (refused) return this.failAs(refused.code, i, "roles", refused.message, refused.fix);
+    const roles = [...new Set(given as string[])];
+    const pages = (this.doc.pages ??= {});
+    const all = (pages.lists ??= {});
+    const list = own(all, kind) ?? (all[kind] = {} as NonNullable<(typeof all)[string]>);
+    list.roles = roles;
+    const who = listOf(roles.map((role) => (role === VISITOR_SEAT ? "visitors" : `"${role}"`)));
+    if (was && was.length === roles.length && was.every((role) => roles.includes(role))) this.said.push(`The list of ${plural} was already drawn only for ${who}.`);
+    else this.said.push(`The list of ${plural} is drawn only for ${who}${was ? "" : "; every other seat is not offered it"}. Who sees which ${plural} is still the sights', and each one's own page still opens for them.`);
   }
 
   /** A kind's list offering "Export CSV", or offering it to nobody. */
@@ -2932,6 +2967,11 @@ class Editor {
       for (const part of ["order", "hide", "primary"] as const) {
         const named = this.doc.pages[part];
         if (Array.isArray(named)) this.doc.pages[part] = named.filter((k: string) => k !== kind);
+      }
+      // Its list's filters, order and roles go with it (Graview HQ feature:f-kind-list-roles: roles left behind were judged and could not be cleared).
+      if (isObject(this.doc.pages.lists) && own(this.doc.pages.lists, kind) !== undefined) {
+        delete this.doc.pages.lists[kind];
+        if (Object.keys(this.doc.pages.lists).length === 0) delete this.doc.pages.lists;
       }
       const first = this.doc.pages.first;
       if (typeof first === "string" && (first === kind || placeSlug(first) === placeSlug(removedPlural))) {

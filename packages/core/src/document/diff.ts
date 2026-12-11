@@ -463,6 +463,9 @@ function pagesSentences(before: Arrangement, after: Arrangement, kinds: GraviewD
     if (!same(before?.lists?.[kind]?.group, after?.lists?.[kind]?.group)) out.push(words.group ? `The ${kind} list opens ${words.group}.` : `The ${kind} list opens ungrouped again.`);
     if (!same(before?.lists?.[kind]?.opens, after?.lists?.[kind]?.opens)) out.push(after?.lists?.[kind]?.opens ? `The ${kind} list opens as "${after.lists[kind]!.opens}".` : `The ${kind} list opens as a list again.`);
     if ((before?.lists?.[kind]?.export === false) !== (after?.lists?.[kind]?.export === false)) out.push(after?.lists?.[kind]?.export === false ? `The ${kind} list offers Export CSV to nobody.` : `The ${kind} list offers Export CSV again.`);
+    // Who its page is drawn for (Graview HQ feature:f-kind-list-roles): the page only, its records are the sights'.
+    const roles = after?.lists?.[kind]?.roles;
+    if (!same(before?.lists?.[kind]?.roles, roles)) out.push(roles && roles.length > 0 ? `The ${kind} list is drawn only for ${roles.map((role) => `"${role}"`).join(", ")}.` : `The ${kind} list is drawn for everybody again.`);
   }
   if (out.length === 0) out.push("The app's pages change.");
   return out;

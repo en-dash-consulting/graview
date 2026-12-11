@@ -6,7 +6,7 @@ import type { Principal } from "../permissions/types.js";
 import type { Store } from "../store.js";
 import { declaredLenses, orderKinds } from "../places.js";
 import { placesOf, type AppPlace } from "../app-places.js";
-import { seesByRole } from "../views/seen-by-role.js";
+import { listSeenBy, seesByRole } from "../views/seen-by-role.js";
 import type { AnySchema } from "../schema/schema.js";
 import { fieldWords, humanizeField, isCurrent, labelOf, pluralOf } from "../schema/define-node.js";
 import { pageSections, readableFields } from "../schema/reading.js";
@@ -294,7 +294,8 @@ export function describePlace<S extends AnySchema>(store: Store<S>, principal: P
       // Not a kind kept from this seat (an administered module's it does not administer, one it sees none of) or a disabled module's: the routed home lists neither (FR-174).
       const kept = new Set([...store.kindsKeptFrom(principal), ...store.modules.disabledKinds]);
       const hidden = new Set([...(app.pages?.hide ?? []), ...kept]);
-      const shown = orderKinds(schema.kinds as readonly string[], app.pages?.order).filter((kind) => !hidden.has(kind));
+      // Nor a kind whose own list is said for roles this seat holds none of (Graview HQ feature:f-kind-list-roles), as the routed home leaves it off.
+      const shown = orderKinds(schema.kinds as readonly string[], app.pages?.order).filter((kind) => !hidden.has(kind) && listSeenBy(app.pages, kind, principal));
       const me = store.personOf(principal);
       const current = (kind: string) => graph.nodesOfKind(kind).filter((node) => isCurrent(schema.tryDefinition(kind), node));
       // Where to begin, in the act's own words: one this seat may take, as the face's home names it.

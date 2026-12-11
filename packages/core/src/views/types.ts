@@ -564,6 +564,15 @@ export interface KindList {
    * list's own address, with the list the app draws by itself one link away.
    */
   readonly opens?: string;
+  /**
+   * WHO IS DRAWN THIS LIST (Graview HQ feature:f-kind-list-roles): the roles
+   * its page is for, `"visitor"` among them, as a lens's `roles` are. A seat
+   * holding none is not offered it in the bar, `placesOf` or the static
+   * page, and its address lands as one the app does not have. Its records
+   * are not hidden: the sights decide those, and a record's own page still
+   * opens for a seat that may see it. Everybody where unsaid.
+   */
+  readonly roles?: readonly string[];
 }
 
 export interface KindListSort {

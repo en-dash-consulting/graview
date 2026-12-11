@@ -73,6 +73,12 @@ any other.
    `{ op: "set-lens-hidden" }` (`hidden: true` keeps a lens off the bar and the page
    list, still reached by its address, a link or `navigate`),
    `{ op: "set-lens-roles" }` (`roles: ["coach"]` draws it for those alone; `null` for everybody),
+   which takes a kind's own list too, by its plural (`title: "tasks"`) or
+   `on: "task"`, kept as `pages.lists.task.roles`: the list's page leaves the
+   bar, `placesOf` and the static page for every other seat, and its address
+   lands as no such list. It hides the page, never the records: what a seat
+   sees of tasks is still its sights', and a task's own page still opens for
+   a seat whose sight shows it,
    `set-home`, `arrange-pages` (`order`, `hide`, `first`, `scene` and `pages` — the switch's words; `null` clears),
    `set-computed` (`expr: null` removes it and what reads it),
    `set-format` (a number's `format` — `money`, `percent`, `duration` —
