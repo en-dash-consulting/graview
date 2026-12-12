@@ -78,7 +78,7 @@ describe("the universe's layout", () => {
       { kind: "ingredient" },
       { kind: "note" },
     ]);
-    const cloud = { kinds: ["meal", "recipe", "ingredient", "note"].map((kind) => ({ kind, count: 5, path: `/${kind}s` })) };
+    const cloud = { kinds: ["meal", "recipe", "ingredient", "note"].map((kind) => ({ kind, count: 5, records: `/${kind}s`, path: `/${kind}s` })) };
     const places = kindPlaces(kitchen, cloud, 100);
     const at = Object.fromEntries(places.map((one) => [one.kind, one.at]));
     const apart = (a: string, b: string) => Math.hypot(at[a]!.x - at[b]!.x, at[a]!.z - at[b]!.z);
@@ -123,7 +123,7 @@ describe("the labels", () => {
   it("names an app, then its kinds, as the camera comes near", () => {
     const roster = layout.apps.find((one) => one.address === "@club/roster")!;
     const near = { ...home, target: roster.at, distance: roster.radius * 2 };
-    const kinds = new Map([["@club/roster" as const, kindPlaces(APPS[0]!, { kinds: [{ kind: "player", count: 28, path: "/players" }, { kind: "team", count: 4, path: "/teams" }] }, roster.radius)]]);
+    const kinds = new Map([["@club/roster" as const, kindPlaces(APPS[0]!, { kinds: [{ kind: "player", count: 28, records: "/players", path: "/players" }, { kind: "team", count: 4, records: "/teams", path: "/teams" }] }, roster.radius)]]);
     const labels = labelsFor(layout, near, VIEW, { selected: {}, matches: null, kinds });
     expect(labels.some((one) => one.kind === "app" && one.app === "@club/roster")).toBe(true);
     expect(labels.filter((one) => one.kind === "kind").map((one) => one.text).sort()).toEqual(["player", "team"]);

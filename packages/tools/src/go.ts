@@ -6,7 +6,9 @@ import {
   labelOf,
   nounOf,
   pluralOf as pluralOfKind,
+  listSeenBy,
   recordPath,
+  seesByRole,
   violationsTouching,
   withArticle,
   type AnySchema,
@@ -105,6 +107,8 @@ export interface AskContext {
   readonly place?: string;
   /** The day a week starts on: 1 (Monday) when unsaid, 0 for Sunday. */
   readonly weekStartsOn?: 0 | 1;
+  /** The app's arrangement (`app.pages`, `views.arrangement()`): which roles each kind's own list is drawn for. */
+  readonly pages?: PagesArrangement;
 }
 
 export const NOTHING_BY_THAT_NAME = "Nothing by that name here.";
@@ -270,7 +274,19 @@ export function resolveAsk<S extends AnySchema>(store: Store<S>, text: string, c
   const off = store.modules.disabledKinds;
   const visibleKinds = (schema.kinds as readonly string[]).filter((kind) => !kept.has(kind) && !off.has(kind));
   const visible = new Set(visibleKinds);
-  const places = (context.places ?? []).filter((place) => place.kind === null || visible.has(place.kind));
+  /*
+   * A KIND'S OWN LIST SAID FOR ROLES THIS SEAT HOLDS NONE OF is no place to
+   * go (Graview HQ feature:f-kind-list-roles-every-door): judged by
+   * `listSeenBy` over the arrangement where it is handed, else by the roles
+   * its place carries (`placesFrom`), and "go to the tasks" is answered as
+   * for a list there is not. Its records are still the sights' to show, by
+   * name. With no seat said, the whole app is read, as `placesOf` reads it.
+   */
+  const isList = (place: AppPlace) => place.kind !== null && place.address === kindPath(schema, place.kind);
+  const listOffered = (kind: string) =>
+    context.principal === undefined ||
+    (context.pages !== undefined ? listSeenBy(context.pages, kind, context.principal) : seesByRole((context.places ?? []).find((place) => place.kind === kind && isList(place))?.roles, context.principal));
+  const places = (context.places ?? []).filter((place) => place.kind === null || (visible.has(place.kind) && (!isList(place) || listOffered(place.kind))));
   const graph = seen.graph as unknown as { getNode(id: string): AnyNode | undefined; nodesOfKind(kind: string): readonly AnyNode[]; allNodes(): readonly AnyNode[] };
 
   const asked = fold(text).replace(/[?.!]+$/, "").trim();
@@ -379,7 +395,7 @@ export function resolveAsk<S extends AnySchema>(store: Store<S>, text: string, c
      * that is nothing this seat can see is "nothing by that name".
      */
     const kind = kindIn(words);
-    if (kind) {
+    if (kind && listOffered(kind.kind)) {
       if (kind.rest.split(" ").every((word) => word === "" || FILLER.has(word))) {
         const title = pluralOf(kind.kind);
         const move: SeatMove = { to: "kind", kind: kind.kind, title, address: listAddress(kind.kind), said: `Went to the ${title.toLowerCase()}.` };
@@ -515,7 +531,8 @@ export function resolveAsk<S extends AnySchema>(store: Store<S>, text: string, c
       if (only.length !== 1) return undefined;
       kind = only[0]!;
     }
-    if (!kind) return undefined;
+    // A list this seat is not offered is no list to narrow either.
+    if (!kind || !listOffered(kind)) return undefined;
     const offers = arrangeable(schema, kind, { touched }).filters;
     const conditions: Condition[] = [];
     /* How it is said: "overdue tasks", "open decisions", "tasks due this week". */
@@ -696,7 +713,7 @@ export function resolveAsk<S extends AnySchema>(store: Store<S>, text: string, c
     // Among several, the one whose date the words name; else it is not plain which was meant.
     const naming = readings.filter((reading) => said.some((word) => fold(reading.field.key) === word || fold(reading.field.label) === word));
     const chosen = readings.length === 1 ? readings[0]! : naming.length === 1 ? naming[0]! : undefined;
-    if (!chosen) return undefined;
+    if (!chosen || !listOffered(chosen.kind)) return undefined;
 
     const { kind, field, relation } = chosen;
     const conditions: Condition[] = [
@@ -908,6 +925,8 @@ export function askContextOf(context: ChatContext & AskContext, today?: string):
   return {
     ...(context.principal ? { principal: context.principal } : {}),
     ...(context.places ? { places: context.places } : {}),
+    // The arrangement a kind's list's roles are said in: handed, else the app's.
+    ...((context.pages ?? context.app?.pages) ? { pages: (context.pages ?? context.app?.pages)! } : {}),
     ...(context.selection ? { selection: context.selection } : {}),
     ...(context.place ? { place: context.place } : {}),
     ...((today ?? context.today) ? { today: today ?? context.today } : {}),

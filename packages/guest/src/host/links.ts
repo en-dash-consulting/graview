@@ -85,9 +85,12 @@ export interface GuestList {
   readonly kind: string;
 }
 
-/** Every kind's list a viewer sees, by the address its list has (`/<plural>`). */
-export function listsOf(schema: AnySchema, kept: ReadonlySet<string> = new Set()): readonly GuestList[] {
-  return (schema.kinds as readonly string[]).filter((kind) => !kept.has(kind)).map((kind) => ({ slug: kindPath(schema, kind).slice(1), kind }));
+/**
+ * Every kind's list a viewer sees, by the address its list has (`/<plural>`); where `offered` is given, only the lists it
+ * offers the seat (`listSeenBy`: a list said for roles the seat holds none of is no list to it, Graview HQ feature:f-kind-list-roles-every-door).
+ */
+export function listsOf(schema: AnySchema, kept: ReadonlySet<string> = new Set(), offered?: (kind: string) => boolean): readonly GuestList[] {
+  return (schema.kinds as readonly string[]).filter((kind) => !kept.has(kind) && (offered?.(kind) ?? true)).map((kind) => ({ slug: kindPath(schema, kind).slice(1), kind }));
 }
 
 /**
@@ -98,7 +101,7 @@ export function listsOf(schema: AnySchema, kept: ReadonlySet<string> = new Set()
  * is kept from. The Scene's title is the arrangement's word for it, or the
  * one a handed `overview` carries, else "Scene".
  */
-export function placeVocabulary(schema: AnySchema, handed: readonly unknown[], options: { readonly kept?: ReadonlySet<string>; readonly pages?: PagesArrangement } = {}): readonly PlaceName[] {
+export function placeVocabulary(schema: AnySchema, handed: readonly unknown[], options: { readonly kept?: ReadonlySet<string>; readonly pages?: PagesArrangement; readonly listOffered?: (kind: string) => boolean } = {}): readonly PlaceName[] {
   const places: Place[] = [];
   let sceneTitle: string | undefined;
   for (const one of handed) {
@@ -120,7 +123,10 @@ export function placeVocabulary(schema: AnySchema, handed: readonly unknown[], o
     });
   }
   const pages = options.pages ?? (sceneTitle !== undefined ? { scene: sceneTitle } : undefined);
-  return placeNamesFrom(schema, places, { ...(pages ? { pages } : {}), ...(options.kept ? { kept: options.kept } : {}) });
+  const names = placeNamesFrom(schema, places, { ...(pages ? { pages } : {}), ...(options.kept ? { kept: options.kept } : {}) });
+  // A kind's list the seat is not offered is no name of a place to it either; every place over the kind still is.
+  const offered = options.listOffered;
+  return offered ? names.filter((name) => name.is !== "list" || name.kind === null || offered(name.kind)) : names;
 }
 
 export interface LinksOptions {

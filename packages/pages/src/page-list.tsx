@@ -51,7 +51,7 @@ import {
 } from "./page-typography.js";
 import { Bleed, PageMain, PageTitle } from "./page-shell.js";
 import { HeadTrail } from "./place-here.js";
-import { capitalize } from "./page-typography.js";
+import { capitalize, listDrawn } from "./page-typography.js";
 
 /**
  * From how many records a list offers to sort, group and filter itself.
@@ -986,8 +986,9 @@ export function ListPage<S extends AnySchema>({ context, kind, opening, row: own
                   {roads.map(({ relation, far, words }, index) => (
                     <span key={`${relation.edgeKind}|${relation.from}|${relation.to}`} data-relation={relation.edgeKind}>
                       {index > 0 ? <span aria-hidden="true"> · </span> : null}
-                      {far === "*" ? (
-                        capitalize(words ?? humanizeField(relation.edgeKind))
+                      {/* A related kind's list this seat is not offered is said, not linked (Graview HQ feature:f-kind-list-roles-every-door). */}
+                      {far === "*" || !listDrawn(context, far) ? (
+                        capitalize(words ?? (far === "*" ? humanizeField(relation.edgeKind) : pluralOf(store, far)))
                       ) : (
                         <Link to={`/${pluralSlug(store.schema, far)}`} style={link} title={pluralOf(store, far)}>
                           {words && saidTwice.has(words.toLowerCase()) ? `${capitalize(words)}: ${pluralOf(store, far).toLowerCase()}` : capitalize(words ?? pluralOf(store, far))}

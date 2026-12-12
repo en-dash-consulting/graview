@@ -317,8 +317,11 @@ export interface AppMayRun {
 }
 
 export interface AppCloud {
-  /** Each kind this seat sees, its live count, and the path of its list under the app (a record's page is that path, then its id). */
-  readonly kinds: readonly { readonly kind: string; readonly count: number; readonly path: string }[];
+  /**
+   * Each kind this seat sees, its live count, where its records' pages are under the app (`records`, then a record's id), and
+   * the path of its list (`path`) where the seat is offered the list: not where `pages.lists.<kind>.roles` names none of its roles.
+   */
+  readonly kinds: readonly { readonly kind: string; readonly count: number; readonly records: string; readonly path?: string }[];
   /** Up to `most` seen records: id, kind index, label, last change, and links as indexes into this list. */
   readonly points: readonly { readonly id: string; readonly k: number; readonly label: string; readonly at?: string; readonly to: readonly number[] }[];
   readonly beyond: number;

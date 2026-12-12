@@ -1,4 +1,4 @@
-import { LOCAL_LAYERS, OVERVIEW_PATH, ONE_FACE_LAYERS, counted, hueFor, labelOf, type AnySchema } from "@graview/core";
+import { LOCAL_LAYERS, OVERVIEW_PATH, ONE_FACE_LAYERS, counted, hueFor, labelOf, listSeenBy, type AnySchema } from "@graview/core";
 import { RECORD_BOXES_ATTRIBUTE, RECORD_BOXES_MOVED, recordBoxesOf } from "@graview/core/record-boxes";
 import { retryingImport } from "@graview/core/retry";
 import { barPlaces, HOME_KEY, PastBar } from "@graview/primitives/pages";
@@ -112,6 +112,8 @@ export interface OnePlaceCityProps {
   /** That record (or that kind's list), at a level. */
   readonly openRecord: (id: string, level: number) => void;
   readonly openKind: (kind: string, level: number) => void;
+  /** Whether this seat is offered a kind's own list (`listSeenBy`): a district's name opens it only then. */
+  readonly opensList: (kind: string) => boolean;
   /** A press on bare ground: at the city, no view chosen. */
   readonly onGround: () => void;
   readonly motion: { readonly current: Motion };
@@ -610,13 +612,15 @@ export function OnePlace<S extends AnySchema>({
     },
     [has, schema, openAt],
   );
+  /* A kind's list said for roles this seat holds none of is not opened from the scene (Graview HQ feature:f-kind-list-roles-every-door): its records still are. */
+  const opensList = useCallback((kind: string) => listSeenBy(context.views?.arrangement?.(), kind, context.principal), [context.views, context.principal]);
   const openKind = useCallback(
     (kind: string, level: number) => {
       // A place that shows this kind is already its page.
       if (where.type === "place" && where.kinds.includes(kind)) return goLevel(level);
-      openAt(`/${pluralSlug(schema, kind)}`, level);
+      if (opensList(kind)) openAt(`/${pluralSlug(schema, kind)}`, level);
     },
-    [schema, where, goLevel, openAt],
+    [schema, where, goLevel, openAt, opensList],
   );
 
   const resolve = useCallback(
@@ -983,7 +987,7 @@ export function OnePlace<S extends AnySchema>({
       <div ref={hostProbe} aria-hidden="true" data-graview-host-top="" style={{ position: "fixed", left: 0, top: 0, width: 0, height: "var(--graview-host-top, 0px)", visibility: "hidden", pointerEvents: "none" }} />
       <div ref={holdBar} data-testid="one-place-bar" data-graview-one-face-bar="" style={{ position: "fixed", left: 0, right: 0, top: view.host, zIndex: ONE_FACE_LAYERS.bar, background: "var(--graview-ground, Canvas)" }} />
       <Suspense fallback={null}>
-        <OnePlaceCity where={where} out={now.away} frame={frame} sheet={sheet} connected={connected} boards={standing} current={current} boardEls={boardEls} boardLayer={boardLayer} fab={fab} view={view} lessMotion={lessMotion()} resolve={resolve} openRecord={openRecord} openKind={openKind} onGround={onGround} motion={motion} onAltitude={onAltitude} {...(context.sceneRules ? { sceneRules: context.sceneRules } : {})} />
+        <OnePlaceCity where={where} out={now.away} frame={frame} sheet={sheet} connected={connected} boards={standing} current={current} boardEls={boardEls} boardLayer={boardLayer} fab={fab} view={view} lessMotion={lessMotion()} resolve={resolve} openRecord={openRecord} openKind={openKind} opensList={opensList} onGround={onGround} motion={motion} onAltitude={onAltitude} {...(context.sceneRules ? { sceneRules: context.sceneRules } : {})} />
       </Suspense>
       <div ref={sheet} data-graview-one-place={now.level} {...(away ? { "data-graview-away": "" } : {})} {...(inPanel ? { "data-graview-in-panel": "" } : {})} data-graview-standing-on={where.type === "record" ? where.id : where.type === "list" ? `kind:${where.kind}` : where.type} style={sheetStyle}>
         <div {...(now.level >= CITY ? { inert: true, "aria-hidden": true } : {})} style={away ? { minHeight: "100%", display: "flex", flexDirection: "column" } : { display: "contents" }}>
