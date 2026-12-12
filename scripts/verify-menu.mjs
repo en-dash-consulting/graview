@@ -27,7 +27,9 @@
  * own menu kept on the selected text and a finger resting on text left to
  * the phone's selection; and a column — a status board's, and one a worker
  * view marked `data-column` — offering a task added in it and the place
- * narrowed to it.
+ * narrowed to it; and a card in such a view's column moved to another one
+ * from its own menu ("Move to Doing", Graview HQ
+ * feature:f-menu-moves-a-card-between-columns).
  *
  * And typing in the menu (Roadmap f-menu-type-anything), on both faces: a
  * letter typed goes into the menu's field and narrows every row to those
@@ -88,7 +90,7 @@ const MENU = '[data-testid="context-menu"]';
 const TASKS = resolve(repoRoot, "packages/core/tests/document/fixtures/tasks.gdd.json");
 const MENU_BASE = "/menu";
 const BY_HAND = { name: "by-hand", title: "By hand", attach: "task", cardinality: "many" };
-const BY_HAND_SOURCE = `graview.onProps((props) => graview.render(graview.html\`<div class="by-hand">\${["todo", "doing", "done"].map((status) => graview.html\`<section data-column=\${"status:" + status} style="min-height:120px;padding:8px;border:1px solid"><h3>\${status}</h3><ul>\${props.nodes.filter((task) => task.status === status).map((task) => graview.html\`<li>\${task.label}</li>\`)}</ul></section>\`)}</div>\`));`;
+const BY_HAND_SOURCE = `graview.onProps((props) => graview.render(graview.html\`<div class="by-hand">\${["todo", "doing", "done"].map((status) => graview.html\`<section data-column=\${"status:" + status} style="min-height:120px;padding:8px;border:1px solid"><h3>\${status}</h3><ul>\${props.nodes.filter((task) => task.status === status).map((task) => graview.html\`<li data-record=\${task.id}>\${task.label}</li>\`)}</ul></section>\`)}</div>\`));`;
 const BOARD_SEED = {
   nodes: [
     { id: "t1", kind: "task", label: "Write the brief", status: "todo" },
@@ -894,6 +896,7 @@ try {
   menuHost = await serveMenuHost();
   const hostAt = (path) => `http://localhost:${portFor("menu-host")}${MENU_BASE}${path}`;
   const columns = {};
+  const moved = {};
   for (const [width, height, size] of [
     [1440, 900, "desk"],
     [390, 844, "phone"],
@@ -968,13 +971,42 @@ try {
         { timeout: 10_000 },
       )
       .then(() => true, () => false);
+
+    /*
+     * A CARD IN THE VIEW'S COLUMN, MOVED FROM ITS MENU: "Write the brief"
+     * is to do; its menu offers "Move to Doing" and "Move to Done", not To
+     * do, and Move to Doing runs the act that sets its status, the card
+     * then drawn in the Doing column.
+     */
+    await on.goto(hostAt("/places/by-hand"), { waitUntil: "load" });
+    await on.waitForFunction(() => window.__ready === true, null, { timeout: 60_000 });
+    await on.waitForFunction(() => [...document.querySelectorAll("*")].some((element) => element.shadowRoot?.querySelector('[data-column="status:todo"] [data-record="t1"]')), null, { timeout: 30_000 }).catch(() => undefined);
+    const cardPoint = await columnPoint('[data-column="status:todo"] [data-record="t1"]', true);
+    const card = cardPoint ? await rightAt(cardPoint) : null;
+    await on.click(`${MENU} [data-menu-item="move-to-column-doing"]`).catch(() => undefined);
+    const cardMoved = await on
+      .waitForFunction(
+        () => {
+          const drawn = [...document.querySelectorAll("*")].map((element) => element.shadowRoot?.querySelector(".by-hand")).find(Boolean);
+          return (drawn?.querySelector('[data-column="status:doing"]')?.textContent ?? "").includes("Write the brief") && !(drawn?.querySelector('[data-column="status:todo"]')?.textContent ?? "").includes("Write the brief");
+        },
+        null,
+        { timeout: 10_000 },
+      )
+      .then(() => true, () => false);
     columns[size] = { board, added, narrowed, view, viewNarrowed };
+    moved[size] = { card, cardMoved };
     await context.close();
   }
   const offers = (rows) => rows !== null && /^Add a task in Doing$/i.test(rows["add-in-column"] ?? "") && /^Show only Doing$/i.test(rows["show-only-column"] ?? "");
   report.checks.aColumnOffersAddInItAndShowOnlyIt = {
     ...columns,
     ok: Object.values(columns).every((one) => offers(one.board) && one.added && one.narrowed && offers(one.view) && one.viewNarrowed),
+  };
+  reach("aCardMovesToAnotherColumnFromItsMenu");
+  report.checks.aCardMovesToAnotherColumnFromItsMenu = {
+    ...moved,
+    ok: Object.values(moved).every((one) => one.card !== null && one.card["move-to-column-doing"] === "Move to Doing" && one.card["move-to-column-done"] === "Move to Done" && !("move-to-column-todo" in one.card) && one.cardMoved),
   };
 
   /* ================================================ THE SCENE'S GROUND IS OURS TOO (FR-228) */

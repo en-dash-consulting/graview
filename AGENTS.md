@@ -242,8 +242,13 @@ pinned at 1.49.1 on purpose.
   hub's `./runtime` (the universe: `UniverseHost`, `describeUniverse`, `findEverywhere`, `route`, `universeTools`, `shapeOf`, `shapeSeenBy`) and `./runtime/in-app` (`answerInApp` alone);
   `./cli`, `./browser`, `./dev`, `./gpu`, `./sqlite` and the rest). `files` is an allowlist and
   `scripts/inspect-pack.mjs` asserts against the real tarball.
-- **Node 22.** Top-level await in the scaffolded app, and the engines field
-  on every package.
+- **Node 22.22+, with Node 24 required from March 2027.** Top-level await
+  in the scaffolded app, and `>=22.22.0` in the engines field on every
+  package and the scaffold (react-router 8 asks for that much). From the first
+  version after `NODE_24_REQUIRED_AFTER` (`packages/core/src/node-floor.ts`)
+  the floor is 24; until then `graview doctor` and `graview create` say so on
+  older Node. CI runs the tests, the packages and the scaffold on 22.22.0 and 24; `.nvmrc` is 24
+  (`tests/graview-runs-on-node-22-and-warns-of-24.test.ts`).
 
 ## Dependencies
 

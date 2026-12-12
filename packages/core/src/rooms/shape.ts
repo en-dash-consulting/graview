@@ -97,11 +97,24 @@ export type AppRooms = Readonly<Record<string, RoomDeclaration>>;
 /** The framework's own kind every room's messages are records of. An app that declares rooms may not declare one of its own by this name (`room-kind-taken`). */
 export const MESSAGE_KIND = "message";
 
-/** The three acts an app with rooms is given. */
+/** The acts on a message an app with rooms is given. */
 export const POST_MESSAGE = "post-message";
 export const EDIT_MESSAGE = "edit-message";
 export const REMOVE_MESSAGE = "remove-message";
-export const ROOM_ACTS = [POST_MESSAGE, EDIT_MESSAGE, REMOVE_MESSAGE] as const;
+/**
+ * RESOLVE A THREAD, AND REOPEN IT (Graview HQ feature:f-resolve-a-chat-thread):
+ * a conversation that is settled folds into one line at the foot of its
+ * room, out of the unread count and the bell, and nothing of it is
+ * deleted. Kept on the message the thread began with (`resolvedAt`,
+ * `resolvedBy`); a new reply reopens it. Its opener's author, or a role the
+ * room lets moderate, runs them. Named in the framework's own form, so an
+ * app's own act by the plain name stands beside them as the app's.
+ */
+export const RESOLVE_THREAD = "graview:resolve-thread";
+export const REOPEN_THREAD = "graview:reopen-thread";
+export const THREAD_ACTS = [RESOLVE_THREAD, REOPEN_THREAD] as const;
+/** The acts an app with rooms is given: post, edit and remove a message, and resolve and reopen a thread. */
+export const ROOM_ACTS = [POST_MESSAGE, EDIT_MESSAGE, REMOVE_MESSAGE, ...THREAD_ACTS] as const;
 /** Switch what a message is (its `intent`): its author's, a moderator's or the host's (Graview HQ feature:f-talk-to-the-app). */
 export const SET_MESSAGE_INTENT = "set-message-intent";
 
@@ -327,6 +340,10 @@ export interface MessageRecord {
   readonly status?: RequestStatus;
   /** In a room to the owners: held back by the host or the owners (`graview:hide-message`), shown to nobody and told to nobody. */
   readonly hidden?: boolean;
+  /** On the message a thread began with: when the thread was resolved (`graview:resolve-thread`); unsaid while it is open. */
+  readonly resolvedAt?: string;
+  /** Who resolved it: the acting seat as a message's author is said. */
+  readonly resolvedBy?: string;
 }
 
 /** Where a room's messages are, said as one key: the room alone, or the room and the record a thread is on. */

@@ -107,6 +107,8 @@ export type Ids = {
   frameworkRepo: string | undefined;
   range: string;
   packageManager: "pnpm" | "npm";
+  /** The vite and vitest the project takes (`DEV_TOOLS`). */
+  devTools: "current" | "npm-10";
   packageName: string;
   /** The act the starter seat is gated on: one that creates the kind. */
   gate: string;

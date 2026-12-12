@@ -79,7 +79,7 @@ What it installs: the framework's packages, React and the router, and Vite. No f
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "typescript": "^5.7.2",
-    "vite": "^5.4.11"
+    "vite": "^7.3.8"
   }
 }
 ```

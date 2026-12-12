@@ -1,6 +1,6 @@
 # graview-shipped-lens
 
-`graview-shipped-lens` is one of Graview's 34 authoring skills: instructions an AI coding assistant such as Claude Code or Codex reads before it changes a Graview app. What it teaches: Declare one of the lenses Graview ships — a calendar, a status board, a coverage, a timeline, a board, a plan, a map, a blocks place — as a titled place with its bindings and options, and read what graview check and add-lens refuse (an option the lens does not take, a lens that cannot draw, a title taken) rather than drawing a lens that quietly ignores a key.
+`graview-shipped-lens` is one of Graview's 34 authoring skills: instructions an AI coding assistant such as Claude Code or Codex reads before it changes a Graview app. What it teaches: Declare one of the lenses Graview ships — a calendar, a status board, a coverage, a timeline, a board, a plan, a map, a blocks place — as a titled place with its bindings and options, let the owner switch a list between them, and read what graview check and add-lens refuse (an option the lens does not take, a lens that cannot draw, a title taken) rather than drawing a lens that quietly ignores a key.
 
 Installed into a project by `graview skills install .`, and read by whichever assistant is working beside you.
 
@@ -62,7 +62,19 @@ The checker holds every titled lens and says, at its path, what it will not draw
 
 `graview describe` lists the places that draw, saying which are hidden. Report the output, then open each place, as a page and on the Map, and look.
 
-### Let the owner choose
+A lens need not be chosen in advance: "Other ways to show this", which lets the app's owner flip a list or a place between lenses and keep one, is `examples/switch-lens.md`.
+
+### What the check cannot see
+
+- Whether the place is the right picture. A calendar of what has no date that matters, or a board over a field nobody moves, draws without a finding; open it and ask whether a person would reach for it.
+- Whether its options read well. `cap`, `collapsed` and `sort` are held to the kind, not to what a person needs first; look at it full.
+- Whether a card can be moved by the seat who needs to. The board moves by the acts the seat may run; sit as them and try it (`graview-permissions`).
+
+### Other ways to show this
+
+Declaring a lens chooses the picture in advance (`graview-shipped-lens`). Often the person who knows which picture fits is the one using the app: the owner flips between a few and keeps the one that reads. Writing a picture of your own is `graview-lens`.
+
+#### Do this
 
 A lens need not be chosen in advance. On a routed page, "Other ways to show this" (the page's menu, under More… or by typing) offers whoever may change the app two to four ways to show a kind's list or a place: a board where a choice has values, a calendar where a date has them this month, a grid where a link joins two kinds, cards, rows, and the places the kind already has. They are drawn ahead in real records, so a flip is instant, and nothing is written until Keep, which is one change with one Undo. It needs `onProposeChange` and `composeChange` from the host, and no model.
 
@@ -78,14 +90,26 @@ A design that replaces a kind's list page (`graview-pages-design`) is offered no
 
 A host adds options and hears the choice with `displayOptions`: `offers(asked)` hands in lenses (`{ id, label, lens: { lens, title, bindings, options }, weight }`), judged like the rest; `chosen()` adds what it remembers; `onChoice(heard)` is told what was kept and when that is undone.
 
-### What the check cannot see
+#### Then find out whether it worked
 
-- Whether the place is the right picture. A calendar of what has no date that matters, or a board over a field nobody moves, draws without a finding; open it and ask whether a person would reach for it.
-- Whether its options read well. `cap`, `collapsed` and `sort` are held to the kind, not to what a person needs first; look at it full.
-- Whether a card can be moved by the seat who needs to. The board moves by the acts the seat may run; sit as them and try it (`graview-permissions`).
+```sh
+npx graview check --document app.json
+```
+
+It warns `list-opens-no-place` of a list that opens on a title that is no lens over the kind. Report what it said.
+
+Then open a kind's list as its owner, choose "Other ways to show this", flip between two, and read that nothing was written; Keep one, read the list's address draw it, and Undo: the list is back as it was. Sit as a seat that may not change the app and read that it is not offered.
+
+#### What the check cannot see
+
+- Whether the way kept is the one the people who read it would choose: the owner chose it from their own seat. Open it as a reader.
+- Whether a host's offered lenses are good ones: they are judged like the rest for drawing, not for sense.
+- Whether a kept lens still fits as the records grow: a calendar kept in a busy month draws an empty one later. Look again when the list has.
+
+*From `examples/switch-lens.md`.*
 
 ---
 
-Declare one of the lenses Graview ships — a calendar, a status board, a coverage, a timeline, a board, a plan, a map, a blocks place — as a titled place with its bindings and options, and read what graview check and add-lens refuse (an option the lens does not take, a lens that cannot draw, a title taken) rather than drawing a lens that quietly ignores a key.
+Declare one of the lenses Graview ships — a calendar, a status board, a coverage, a timeline, a board, a plan, a map, a blocks place — as a titled place with its bindings and options, let the owner switch a list between them, and read what graview check and add-lens refuse (an option the lens does not take, a lens that cannot draw, a title taken) rather than drawing a lens that quietly ignores a key.
 
 The page: https://graview.dev/docs/skills/graview-shipped-lens.html · Every Graview docs page, for a model: https://graview.dev/llms.txt

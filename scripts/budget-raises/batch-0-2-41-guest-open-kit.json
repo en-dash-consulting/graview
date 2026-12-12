@@ -1,0 +1,6 @@
+{
+  "budget": "the guest host, drawing a worker view on the open kit",
+  "minified": 2500,
+  "gzipped": 900,
+  "note": "Raised with the 0.2.41 batch together (2026-12-11) for a large app opening and scrolling quickly (#906: the guest host keeping a worker view's plain copy of a record and its label until the record is written). The host holds the view's runtime as text, so its growth is counted here too. Fetched only when a worker view first draws; a page's first load is unchanged. Measured against main: 2,354 / 807 B over, held to 2,500 / 900. Measured at 363,908 / 140,117 B against 361,554 / 139,310 B."
+}

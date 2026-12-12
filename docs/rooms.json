@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-05T04:36:41.060Z",
+  "at": "2026-12-11T06:13:47.828Z",
   "engine": "chromium",
   "checks": {
     "twoSeatsSeeEachOtherLive": {
@@ -50,7 +50,7 @@
     "unreadCounts": {
       "bell": "Inbox — 1 needs you: 1 rule broken",
       "listed": [
-        "2 new in Household, unreadSam: And the recycling.Dec 4, 11:36 PM"
+        "2 new in Household, unreadSam: And the recycling.Dec 11, 6:14 AM"
       ],
       "afterReading": [],
       "ok": true
@@ -58,7 +58,7 @@
     "aMentionReachesTheirNotices": {
       "bell": "Inbox — 2 need you: 1 rule broken",
       "listed": [
-        "Sam mentioned you in Household, unreadSam: @Nora can you take the van back on Monday?Dec 4, 11:36 PM"
+        "Sam mentioned you in Household, unreadSam: @Nora can you take the van back on Monday?Dec 11, 6:14 AM"
       ],
       "shownAsMention": [
         "@Nora:user-nora"
@@ -72,14 +72,14 @@
         {
           "key": "household",
           "unread": "1",
-          "at": "2026-12-05T04:36:58.361Z",
-          "text": "SHouseholdSam: @Nora can you take the van back on Monday?11:36 PM1 new · mentions you"
+          "at": "2026-12-11T06:14:11.548Z",
+          "text": "SHouseholdSam: @Nora can you take the van back on Monday?6:14 AM1 new · mentions you"
         },
         {
           "key": "task-talk@t-book",
           "unread": null,
-          "at": "2026-12-05T04:36:52.014Z",
-          "text": "NBook the vanComments · You: Then Saturday it is.11:36 PM"
+          "at": "2026-12-11T06:14:03.092Z",
+          "text": "NBook the vanComments · You: Then Saturday it is.6:14 AM"
         }
       ],
       "newestFirst": true,
@@ -91,14 +91,14 @@
         "count": "3",
         "label": "3 messages about Book the van: read them",
         "box": {
-          "x": 221.125,
-          "y": 425.6875,
-          "width": 34.484375,
+          "x": 220.875,
+          "y": 425.09375,
+          "width": 34,
           "height": 24,
-          "top": 425.6875,
-          "right": 255.609375,
-          "bottom": 449.6875,
-          "left": 221.125
+          "top": 425.09375,
+          "right": 254.875,
+          "bottom": 449.09375,
+          "left": 220.875
         }
       },
       "onItsBuilding": true,
@@ -132,10 +132,10 @@
       "sheet": {
         "box": {
           "x": 0,
-          "y": 575.953125,
+          "y": 569.953125,
           "width": 390,
-          "height": 268.046875,
-          "top": 575.953125,
+          "height": 274.046875,
+          "top": 569.953125,
           "right": 390,
           "bottom": 844,
           "left": 0
@@ -308,9 +308,9 @@
     },
     "theMessageMenuIsQuietUntilAsked": {
       "quietly": {
-        "id": "message:household-b0c0e9c941",
+        "id": "message:household-b799baed15",
         "tools": "0",
-        "says": "11:37 PM\n\nI'll take them.",
+        "says": "6:14 AM\n\nI'll take them.",
         "menus": 0,
         "wordsOnButtons": 0
       },
@@ -455,9 +455,9 @@
         "roles": [
           "member"
         ],
-        "version": "0.2.28",
+        "version": "0.2.40",
         "friction": [],
-        "at": "2026-12-05T04:37:30.403Z"
+        "at": "2026-12-11T06:14:53.636Z"
       },
       "reply": true,
       "panel": {
@@ -493,9 +493,9 @@
         "roles": [
           "member"
         ],
-        "version": "0.2.28",
+        "version": "0.2.40",
         "friction": [],
-        "at": "2026-12-05T04:37:33.299Z"
+        "at": "2026-12-11T06:14:57.080Z"
       },
       "reply": true,
       "panel": {
@@ -607,6 +607,7 @@
           "talk-filter-about",
           "talk-way-owners",
           "talk-way-people",
+          "composer-attach",
           "talk-field"
         ],
         "unusable": {
@@ -691,6 +692,7 @@
           "talk-filter-about",
           "talk-way-owners",
           "talk-way-people",
+          "composer-attach",
           "talk-field"
         ],
         "unusable": {
@@ -735,7 +737,7 @@
         "badge": true
       },
       "frames": {
-        "count": 43,
+        "count": 42,
         "between": 9,
         "sameElement": true,
         "first": 1,
@@ -854,6 +856,29 @@
       },
       "ok": true
     },
+    "aRecordsThreadScrollsWithThePage": {
+      "allSaid": true,
+      "before": {
+        "scrollers": [],
+        "pageScroll": 1641,
+        "inside": 0,
+        "thread": 2143,
+        "log": {
+          "height": 1991,
+          "scrollHeight": 1991
+        },
+        "window": 900
+      },
+      "afterUp": {
+        "pageScroll": 1241,
+        "inside": 0
+      },
+      "afterDown": {
+        "pageScroll": 1641,
+        "inside": 0
+      },
+      "ok": true
+    },
     "withTalkOffNoTalkIsOffered": {
       "page": {
         "door": 0,
@@ -889,33 +914,33 @@
   "pageErrors": [],
   "passed": true,
   "timing": {
-    "wall": 111,
-    "cpu": 80.8,
+    "wall": 146,
+    "cpu": 49.7,
     "serverStartup": 0,
     "servers": [
       {
         "name": "todo",
-        "port": 5803,
-        "ms": 164,
+        "port": 5193,
+        "ms": 81,
         "borrowed": true
       },
       {
         "name": "gauntlet",
-        "port": 5801,
-        "ms": 163,
+        "port": 5191,
+        "ms": 45,
         "borrowed": true
       }
     ],
-    "beforeFirstBrowser": 644,
+    "beforeFirstBrowser": 1148,
     "browsers": 1,
-    "browserLaunch": 112,
-    "fixedWaits": 62150,
-    "fixedWaitCount": 92,
+    "browserLaunch": 88,
+    "fixedWaits": 65050,
+    "fixedWaitCount": 97,
     "fixedWaitSites": [
       {
         "at": "verify-rooms.mjs:142",
-        "ms": 25600,
-        "count": 32
+        "ms": 26400,
+        "count": 33
       },
       {
         "at": "verify-rooms.mjs:172",
@@ -933,7 +958,7 @@
         "count": 1
       },
       {
-        "at": "verify-rooms.mjs:1149",
+        "at": "verify-rooms.mjs:1221",
         "ms": 1500,
         "count": 1
       },

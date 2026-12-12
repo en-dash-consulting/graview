@@ -95,6 +95,18 @@ describe("a change to an app keeps what its people said", () => {
     expect(plan.words.some((sentence) => sentence.includes("message record"))).toBe(false);
   });
 
+  it("a resolved thread is kept resolved through a change, and still fits the app after it (Graview HQ feature:f-resolve-a-chat-thread)", () => {
+    const resolved = { ...comment, resolvedAt: "2026-12-01T12:00:00.000Z", resolvedBy: "person:ann" };
+    const stored = { nodes: [...graph.nodes.filter((node) => node.id !== comment.id), resolved], edges: graph.edges };
+    const after = applyPatch(withComments, [{ op: "add", path: "/kinds/vendor/fields/phone", value: { type: "string" } }]);
+    const plan = planMigration(withComments, after, stored);
+    expect(plan.primitives.filter((p) => JSON.stringify(p).includes(resolved.id))).toEqual([]);
+    expect(losesData(plan)).toBe(false);
+    const compiled = compileDocumentWithoutCheck(after);
+    if (!compiled.ok) throw new Error(JSON.stringify(compiled.findings));
+    expect((compiled.app.schema as unknown as { parseNode(n: unknown): Record<string, unknown> }).parseNode(resolved)).toMatchObject({ resolvedAt: "2026-12-01T12:00:00.000Z", resolvedBy: "person:ann" });
+  });
+
   it("a link a message holds goes only with a record the change removes, and is made again with one whose kind is renamed", () => {
     const renamed = applyPatch(withComments, [
       { op: "remove", path: "/kinds/vendor" },

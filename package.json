@@ -3,6 +3,9 @@
   "private": true,
   "type": "module",
   "packageManager": "pnpm@10.33.0",
+  "engines": {
+    "node": ">=22.22.0"
+  },
   "scripts": {
     "build": "tsc -b packages/core packages/layout packages/tools packages/render packages/react packages/primitives packages/pages packages/ship packages/studio packages/embed packages/guest packages/skills packages/hub packages/graverse packages/graview packages/create-graview apps/rota apps/todo && node packages/core/scripts/write-document-schema.mjs && node scripts/build-preview-page.mjs && node scripts/build-graverse-page.mjs",
     "typecheck": "tsc -b packages/core packages/layout packages/tools packages/render packages/react packages/primitives packages/pages packages/ship packages/studio packages/embed packages/guest packages/skills packages/hub packages/graverse packages/graview packages/create-graview apps/todo apps/launcher apps/seedbed apps/rota apps/discography apps/gauntlet && tsc -p tsconfig.tests.json",
@@ -85,7 +88,7 @@
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "typescript": "^5.7.2",
-    "vitest": "^2.1.8"
+    "vitest": "^4.1.12"
   },
   "pnpm": {
     "onlyBuiltDependencies": [

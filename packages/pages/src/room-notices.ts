@@ -1,5 +1,5 @@
 import { excerpt, labelOf, recordPath, roomsOn, type AnySchema, type Principal, type Store } from "@graview/core";
-import { editorRolesOf, mentionablesOf, mentionsIn, messageGist, messagesIn, roomsOf, talkSeenBy, unreadFor, mayReadRoom } from "@graview/core/rooms";
+import { editorRolesOf, isResolved, threadRootOf, mentionablesOf, mentionsIn, messageGist, messagesIn, roomsOf, talkSeenBy, unreadFor, mayReadRoom } from "@graview/core/rooms";
 
 /*
  * WHAT IS NEW IN THE ROOMS, AS THE BELL SAYS IT (Graview HQ
@@ -36,7 +36,10 @@ export function roomNotices(store: Store<AnySchema>, principal: Principal, readU
     const about = at < 0 ? undefined : key.slice(at + 1);
     const room = rooms.find((one) => one.id === roomId);
     if (!room) continue;
-    const messages = messagesIn(graph, roomId, about).filter((one) => !one.removed);
+    const every = messagesIn(graph, roomId, about);
+    const byId = new Map(every.map((one) => [one.id, one] as const));
+    // What a resolved thread holds is folded away, as the count it is not in (Graview HQ feature:f-resolve-a-chat-thread).
+    const messages = every.filter((one) => !one.removed && !isResolved(byId.get(threadRootOf(one, byId)) ?? one));
     const last = messages.at(-1);
     const fresh = messages.filter((one) => one.author !== principal.id && (readUpTo[key] === undefined || one.at > readUpTo[key]!));
     const named = principal.id !== undefined && fresh.some((one) => mentionsIn(one.body, people).includes(principal.id!));

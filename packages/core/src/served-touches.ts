@@ -54,18 +54,45 @@ export function offersTouches(store: object): boolean {
 /** What `offersTouches` answered of a store, while its log is as long and ends on the same op. */
 const OFFERED = new WeakMap<object, { readonly length: number; readonly last: string | undefined; readonly told: boolean }>();
 
+/** What a store's server said of the seat it was made for (`markServed`). */
+interface ServedMark {
+  readonly told?: boolean;
+  readonly own?: ReadonlySet<string>;
+}
+
+const markOf = (store: object): ServedMark | undefined => (store as { readonly [SERVED_STORE]?: ServedMark })[SERVED_STORE];
+
 /** Whether a store was made from what a seat is served (`markServed`). */
-export const servedStore = (store: object): boolean => (store as { readonly [SERVED_STORE]?: object })[SERVED_STORE] !== undefined;
+export const servedStore = (store: object): boolean => markOf(store) !== undefined;
 
 /** What a store's server said of whether its seat is told a record's four (`markServed`); undefined where it said nothing, or it is no served store. */
-export const servedTold = (store: object): boolean | undefined => (store as { readonly [SERVED_STORE]?: { readonly told?: boolean } })[SERVED_STORE]?.told;
+export const servedTold = (store: object): boolean | undefined => markOf(store)?.told;
+
+/**
+ * THE RECORDS A STORE'S SERVER SAID ARE ITS SEAT'S OWN (`markServed`'s
+ * `own`, Graview HQ feature:f-served-own-record-marker): undefined where it
+ * said nothing, or it is no served store.
+ */
+export const servedOwn = (store: object): ReadonlySet<string> | undefined => markOf(store)?.own;
 
 /**
  * Mark a store made from what a seat is served, so it is never read as the
  * host's own store (`offersTouches`); `told`, where its server said whether
- * that seat is told a record's four (`toldTouches`), is what it answers.
+ * that seat is told a record's four (`toldTouches`), is what it answers;
+ * `own`, where its server said which of the records it served are the
+ * seat's own, is what a field sight that reads the seat's links reads
+ * (`servedOwn`). Said once, `own` stands until it is said again.
  */
-export function markServed<T extends object>(store: T, told?: boolean): T {
-  Object.defineProperty(store, SERVED_STORE, { value: typeof told === "boolean" ? { told } : {}, enumerable: false, configurable: true, writable: false });
+export function markServed<T extends object>(store: T, told?: boolean, own?: Iterable<string>): T {
+  const held = own !== undefined ? new Set(own) : markOf(store)?.own;
+  const mark: ServedMark = { ...(typeof told === "boolean" ? { told } : {}), ...(held !== undefined ? { own: held } : {}) };
+  Object.defineProperty(store, SERVED_STORE, { value: mark, enumerable: false, configurable: true, writable: false });
+  return store;
+}
+
+/** Mark a store made from a served one (a moment of it, a rehearsal) as that one is marked: what its server said holds of it too. */
+export function servedLike<T extends object>(store: T, from: object): T {
+  const mark = markOf(from);
+  if (mark !== undefined) Object.defineProperty(store, SERVED_STORE, { value: mark, enumerable: false, configurable: true, writable: false });
   return store;
 }

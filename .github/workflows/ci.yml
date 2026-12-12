@@ -40,13 +40,16 @@ jobs:
   # rules ask for, and it passes only when every one of them did.
 
   # The tests, a third of the files each (vitest's own sharding).
+  # On Node 22 at the packages' floor (22.22.0) as well as on 24: Node 24 is
+  # required only from the first version after March 1, 2027.
   test:
-    name: test (${{ matrix.shard }}/3)
+    name: test (node ${{ matrix.node }}, ${{ matrix.shard }}/3)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
+        node: [22.22.0, 24]
         shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
@@ -56,7 +59,7 @@ jobs:
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: ${{ matrix.node }}
           cache: pnpm
       - run: pnpm install --frozen-lockfile
 
@@ -76,9 +79,13 @@ jobs:
         run: node scripts/budget-report.mjs "$RUNNER_TEMP/budget-over.jsonl"
 
   packages:
-    name: typecheck, build and the tarballs
+    name: typecheck, build and the tarballs (node ${{ matrix.node }})
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22.22.0, 24]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -87,7 +94,7 @@ jobs:
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: ${{ matrix.node }}
           cache: pnpm
       - run: pnpm install --frozen-lockfile
 
@@ -135,10 +142,16 @@ jobs:
   # skills land, and a real browser opens it — because "it typechecks"
   # is not "it runs". Then the same by path, the way the first-party
   # products consume the framework.
+  # On Node 22 the npm is 10, which cannot install vitest 4, so the project
+  # takes vite 5 and vitest 2 there; on Node 24, vite 7 and vitest 4.
   scaffold:
-    name: scaffold a project, install it, verify it, open it
+    name: scaffold a project, install it, verify it, open it (node ${{ matrix.node }})
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22.22.0, 24]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -147,7 +160,7 @@ jobs:
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: ${{ matrix.node }}
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Typecheck
@@ -174,7 +187,7 @@ jobs:
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Typecheck
@@ -202,7 +215,7 @@ jobs:
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Build
@@ -257,7 +270,7 @@ jobs:
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: No high or critical advisory reaches a published package
@@ -280,7 +293,7 @@ jobs:
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: A package change needs a changeset

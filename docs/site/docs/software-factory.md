@@ -6,7 +6,7 @@ Run a software project's loop: requests, features, releases, briefs between agen
 npx graview create my-factory --template software-factory
 ```
 
-Node 22 or later. The starter is one file, [`packages/core/starters/software-factory/software-factory.template.json`](https://github.com/en-dash-consulting/graview/blob/main/packages/core/starters/software-factory/software-factory.template.json), a `graview-template` that Graview Cloud reads as it stands.
+Node 22.22 or later; Node 24 from March 2027. The starter is one file, [`packages/core/starters/software-factory/software-factory.template.json`](https://github.com/en-dash-consulting/graview/blob/main/packages/core/starters/software-factory/software-factory.template.json), a `graview-template` that Graview Cloud reads as it stands.
 
 ## What it starts with
 

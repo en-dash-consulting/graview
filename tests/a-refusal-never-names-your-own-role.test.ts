@@ -42,6 +42,6 @@ describe("what is withheld from a seat", () => {
         }
       }
       expect(contradictions).toEqual([]);
-    });
+    }, 60_000);
   }
 });

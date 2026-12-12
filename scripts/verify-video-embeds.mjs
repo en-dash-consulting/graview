@@ -388,6 +388,8 @@ try {
     {
       const { context, page, off, until, shot } = await open("?banner");
       const now = await until((one) => one.banner.frame !== null && one.banner.toggle !== null, "the banner, started on its own");
+      // The player's request is written down once its headers are read, which can land after the frame is drawn (Firefox on a runner): waited for, not raced.
+      for (let i = 0; i < 100 && !off.some((one) => one.url.includes("nocookie")); i += 1) await page.waitForTimeout(50);
       await shot("banner");
       say(
         "a banner with autoplay muted starts its first video on its own, muted, pressed by nobody, the keyboard left on the page, with a Pause button",

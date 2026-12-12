@@ -103,7 +103,7 @@ export function roomFindings(rooms: AppRooms | undefined, world: RoomWorld): Roo
   }
   if (entries.length > MOST_ROOMS) out.push({ code: "rooms-too-many", severity: "error", message: `The app declares ${entries.length} rooms; it may declare ${MOST_ROOMS}.`, fix: "Keep the rooms people talk in; a thread on a kind is one room however many records it is on." });
   if (world.kinds.includes(MESSAGE_KIND)) out.push({ code: "room-kind-taken", severity: "error", message: `The app declares a kind "${MESSAGE_KIND}", the name of the framework's own kind a room's messages are records of.`, fix: `Give your kind another name, or drop it and keep what is said in a room.` });
-  for (const act of ROOM_ACTS) if (world.acts.includes(act)) out.push({ code: "room-act-taken", severity: "error", message: `The app declares an act "${act}", which the framework gives every app with rooms.`, fix: "Give your act another name; the framework's posts, edits and removes a room's messages." });
+  for (const act of ROOM_ACTS) if (!isFrameworkActName(act) && world.acts.includes(act)) out.push({ code: "room-act-taken", severity: "error", message: `The app declares an act "${act}", which the framework gives every app with rooms.`, fix: "Give your act another name; the framework's posts, edits and removes a room's messages." });
   const titles = new Map<string, string>();
   const known = world.roles ? new Set(world.roles) : undefined;
   for (const [id, room] of entries) {

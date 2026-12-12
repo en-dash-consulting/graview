@@ -173,6 +173,24 @@ export function mayRemove(room: RoomDeclaration | undefined, message: MessageRec
   return room?.moderate !== undefined && (seat.roles ?? []).some((role) => room.moderate!.includes(role));
 }
 
+/**
+ * WHETHER A SEAT MAY RESOLVE OR REOPEN A THREAD (Graview HQ
+ * feature:f-resolve-a-chat-thread), by the message it began with: its
+ * author, or a role the room lets moderate — the seats `remove-message`
+ * lets take out anybody's message there. A thread in a room to the owners
+ * is a request or a report, whose status says where it stands
+ * (`graview:set-request-status`), and is never resolved; nor is a
+ * conversation with the AI.
+ */
+export function mayResolve(room: RoomDeclaration | undefined, opener: MessageRecord, seat: TalkSeat): boolean {
+  if (room === undefined || room.to === "owners" || isFrameworkRoom(opener.room)) return false;
+  if (saidBy(opener, seat)) return true;
+  return room.moderate !== undefined && (seat.roles ?? []).some((role) => room.moderate!.includes(role));
+}
+
+/** Whether a thread is resolved: the message it began with says when (`resolvedAt`). */
+export const isResolved = (opener: Pick<MessageRecord, "resolvedAt">): boolean => opener.resolvedAt !== undefined;
+
 /** Whether a seat may edit a message: its own, and not removed. */
 export const mayEdit = (message: MessageRecord, seat: TalkSeat): boolean => !message.removed && saidBy(message, seat);
 
@@ -361,6 +379,8 @@ export function unreadFor(person: string | undefined, graph: { nodesOfKind(kind:
     if (message.removed || (person !== undefined && message.author === person)) continue;
     const key = roomKey(message.room, message.about);
     const root = threadRootOf(message, byId);
+    // A resolved thread is folded away, and counts as nothing new (Graview HQ feature:f-resolve-a-chat-thread); a reply reopens it.
+    if (isResolved(byId.get(root) ?? message)) continue;
     const thread = root === message.id ? undefined : threadKey(message.room, message.about, root);
     const read = own(readUpTo, thread ?? key);
     if (read !== undefined && message.at <= read) continue;

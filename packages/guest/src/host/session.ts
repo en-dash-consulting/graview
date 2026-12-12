@@ -1,5 +1,5 @@
 import type { ViewProblem } from "./problems.js";
-import { choiceWords, citedFieldsOf, holdsValue, InvalidArguments, isRepeat, isSystem, occurrences, repeatedBy, sightMayKeep, isoToday, localeFor, offersTouches, PermissionDeniedError, timeZoneFor, unseated, type AnySchema, type Policy, type Principal, type Store } from "@graview/core";
+import { choiceWords, citedFieldsOf, dayZoneFor, holdsValue, InvalidArguments, isRepeat, isSystem, occurrences, repeatedBy, sightMayKeep, isoToday, localeFor, offersTouches, PermissionDeniedError, timeZoneFor, unseated, zoneFor, type AnySchema, type Policy, type Principal, type Store } from "@graview/core";
 import type { GuestPictureLimits } from "./pictures.js";
 import type { Arrival, Destination } from "./links.js";
 import type { Mine } from "./mine.js";
@@ -369,8 +369,43 @@ export function citesFor(
  * the field `GuestNode` always promised and a guest had to work out itself.
  */
 export function plainNode<S extends AnySchema>(store: Store<S>, node: unknown): GuestNode {
+  /*
+   * COPIED ONCE FOR EACH STATE OF THE RECORD (HQ
+   * feature:f-large-app-lists-and-views-quick). A view of the home that reads
+   * every kind is handed every record again on each change, and copying each
+   * was most of what a change elsewhere cost an open page on an app of some
+   * 2,000 records. A record is replaced, never changed in place, when it is
+   * written, so the copy made of it stands until it is; each caller is handed
+   * a copy of its own (what it holds, a list or a file, frozen and shared),
+   * and the label is said again on another day or in another locale or zone.
+   */
+  if (typeof node !== "object" || node === null) return said(store, structuredClone(unseated(node)) as GuestNode & Record<string, unknown>);
+  let copies = PLAIN.get(store.schema);
+  if (!copies) PLAIN.set(store.schema, (copies = new WeakMap()));
+  // Said in the page's locale and zone, on the app's day, which a label's template may read (a date that repeats reads as its next one).
+  const locale = `${localeFor()}|${zoneFor() ?? ""}|${dayZoneFor() ?? ""}|${isoToday(dayZoneFor())}`;
+  let copy = copies.get(node);
   // Never the seat a person is bound to: an account's id, the host's alone (Roadmap f-invite-binds-existing-person).
-  const copy = structuredClone(unseated(node)) as GuestNode & Record<string, unknown>;
+  if (copy?.locale !== locale) copies.set(node, (copy = { locale, plain: frozenWithin(said(store, structuredClone(unseated(node)) as GuestNode & Record<string, unknown>)) }));
+  return { ...copy.plain };
+}
+
+/** Each record's plain copy, labeled in the page's locale, by the record as the graph holds it, for each schema. */
+const PLAIN = new WeakMap<object, WeakMap<object, { readonly locale: string; readonly plain: GuestNode }>>();
+
+/** What a kept copy holds, frozen: the lists and records in its fields are handed to every caller after. */
+function frozenWithin(plain: GuestNode): GuestNode {
+  const freeze = (value: unknown): void => {
+    if (value === null || typeof value !== "object" || Object.isFrozen(value)) return;
+    Object.values(value).forEach(freeze);
+    Object.freeze(value);
+  };
+  Object.values(plain).forEach(freeze);
+  return plain;
+}
+
+/** A plain copy with its `label` as the host labels it. */
+function said<S extends AnySchema>(store: Store<S>, copy: GuestNode & Record<string, unknown>): GuestNode {
   /* `labelOf`'s rule, said here: core's module for it carries zod, which a page drawing guests need not load. */
   const definition = store.schema.tryDefinition(copy.kind) as { label?: (node: never) => string } | undefined;
   const own = copy["label"];

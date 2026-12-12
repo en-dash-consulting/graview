@@ -234,6 +234,17 @@ async function buildHost() {
             ],
           },
         };
+        /*
+         * And the same jobs under a home of the app's own, with a place answering one of them (Graview HQ
+         * feature:f-declared-job-drawn-somewhere): the bar offers the other jobs as places, and the answering
+         * place once.
+         */
+        const homed = asked.get("doc") === "jobs-home";
+        const jobbedHome = {
+          ...jobbed,
+          views: { ...(jobbed.views ?? {}), home: [{ headline: "{count(all('task')) | words | capital} tasks on the board" }] },
+          lenses: [...(jobbed.lenses ?? []), { name: "blocks", on: "task", title: "Late tasks", options: { blocks: [{ list: "all('task') where status != 'done' and due < today()", as: "row" }] } }],
+        };
         const proposal = asked.get("doc") === "lifelogics";
         const board = asked.get("doc") === "tasks";
         const org = asked.get("doc") === "strengths";
@@ -241,19 +252,19 @@ async function buildHost() {
         const dollars = asked.get("doc") === "money";
         /* A document as a store that sorts its keys keeps it: the deal's fields alphabetical, its name among them. */
         const kept = asked.get("sorted") === "1" ? { ...money, kinds: { ...money.kinds, deal: { ...money.kinds.deal, fields: Object.fromEntries(Object.entries(money.kinds.deal.fields).sort(([a], [b]) => a.localeCompare(b))) } } } : money;
-        const compiled = compileDocumentWithoutCheck(working ? jobbed : tripped ? trips : fab ? discography : laidOut ? layout : proposal ? lifelogics : board ? tasks : org ? strengths : changed ? changes : dollars ? kept : reviewed ? review : hall, { today: () => "2026-09-01" });
+        const compiled = compileDocumentWithoutCheck(homed ? jobbedHome : working ? jobbed : tripped ? trips : fab ? discography : laidOut ? layout : proposal ? lifelogics : board ? tasks : org ? strengths : changed ? changes : dollars ? kept : reviewed ? review : hall, { today: () => "2026-09-01" });
         if (!compiled.ok) throw new Error("the document did not compile");
         window.__handle = mount(document.getElementById("app"), {
           // The routed face and its scene, which this harness holds: an embed draws the one face unless told otherwise.
           sceneUnderPages: false,
           app: compiled.app,
-          seed: working ? ${JSON.stringify(JOBS_SEED)} : tripped ? tripsSeed : fab ? beatlesSeed : laidOut ? layoutSeed : proposal ? lifelogicsSeed : board ? ${JSON.stringify(TASKS_SEED)} : org ? strengthsSeed : changed ? ${JSON.stringify(CHANGES_SEED)} : dollars ? ${JSON.stringify(MONEY_SEED)} : reviewed ? reviewSeed : ${JSON.stringify(SEED)},
+          seed: working || homed ? ${JSON.stringify(JOBS_SEED)} : tripped ? tripsSeed : fab ? beatlesSeed : laidOut ? layoutSeed : proposal ? lifelogicsSeed : board ? ${JSON.stringify(TASKS_SEED)} : org ? strengthsSeed : changed ? ${JSON.stringify(CHANGES_SEED)} : dollars ? ${JSON.stringify(MONEY_SEED)} : reviewed ? reviewSeed : ${JSON.stringify(SEED)},
           /* "none": the app's to choose — its home view, else the scene (FR-136). */
           ...(asked.get("face") === "none" ? {} : { face: asked.get("face") ?? "scene" }),
           ...(asked.get("path") ? { path: asked.get("path") } : {}),
           principal: proposal || org || changed || dollars || reviewed || laidOut || fab || tripped
             ? { kind: "human", id: "u:owner", roles: ["owner"] }
-            : board || working
+            : board || working || homed
               ? asked.get("as") === "viewer" ? { kind: "human", id: "p2", roles: ["viewer"] } : { kind: "human", id: "p1", roles: ["owner"] }
               : { kind: "human", id: "m1", roles: ["keeper"] },
           label: "The hall",
@@ -1175,6 +1186,50 @@ try {
     }));
     await page.close();
     report.checks.theJobsActIsTakenFromTheHomeAndItsRecordLeavesTheJob = { acted, ok: acted.count === "6 tasks" && acted.first === "j2" && acted.focus };
+  }
+
+  /*
+   * ---- A declared job is drawn somewhere (Graview HQ feature:f-declared-job-drawn-somewhere): the same
+   * jobs under a home of the app's own, which draws none of them, and a place ("Late tasks") listing
+   * exactly what "What's late?" asks for. The bar offers each other job by its question, at its own
+   * address, and the answering place once — never a second entry for its job. Opening a job from the
+   * bar lists its records, each with the job's act.
+   */
+  {
+    const page = await open("doc=jobs-home&face=pages&path=%2F");
+    const offered = await page.evaluate(() =>
+      [...document.querySelectorAll("[data-graview-embed] [data-place-path]")].map((entry) => ({ key: entry.getAttribute("data-testid")?.replace(/^app-place-/, "") ?? "", label: entry.textContent?.trim() ?? "", path: entry.getAttribute("data-place-path") })),
+    );
+    const job = offered.find((one) => one.key === "job:unassigned");
+    // Pressed as a person presses it: on the row where it stands, else from the list "More" opens.
+    const entry = page.locator('[data-graview-embed] [data-testid="app-place-job:unassigned"]').first();
+    if (!(await entry.isVisible())) await page.locator('[data-graview-embed] [data-testid="app-places-open"]').first().click().catch(() => {});
+    await entry.click().catch(() => {});
+    await page.waitForSelector('[data-testid="job-page"]', { timeout: 10_000 }).catch(() => {});
+    await settled(page, { most: 800 });
+    const opened = await page.evaluate(() => ({
+      title: document.querySelector("[data-graview-page-title]")?.textContent?.trim() ?? null,
+      rows: document.querySelectorAll('[data-testid="job-page"] [data-testid="job-row"]').length,
+      acts: [...document.querySelectorAll('[data-testid="job-page"] [data-testid="job-act"]')].map((act) => act.getAttribute("data-graview-act")),
+    }));
+    await shoot(page, "jobs-under-an-own-home");
+    await page.close();
+    // Each place once by its key: the row and the list "More" opens may both draw one.
+    const keysOf = (label) => [...new Set(offered.filter((one) => one.label === label).map((one) => one.key))];
+    report.checks.aDeclaredJobIsOfferedFromTheBarUnderAHomeOfTheAppsOwnAndOpensItsRecords = {
+      offered,
+      opened,
+      ok:
+        job?.label === "What has nobody on it?" &&
+        job.path === "/~jobs/unassigned" &&
+        offered.some((one) => one.key === "job:due-today") &&
+        !offered.some((one) => one.key === "job:late") &&
+        keysOf("Late tasks").length === 1 &&
+        opened.title === "What has nobody on it?" &&
+        opened.rows > 0 &&
+        opened.acts.length === opened.rows &&
+        opened.acts.every((act) => act === "assign"),
+    };
   }
 
   report.checks.noPageThrew = { errors, ok: errors.length === 0 };

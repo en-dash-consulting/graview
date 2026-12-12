@@ -58,6 +58,11 @@ describe("a store opened with chat off", () => {
     for (const act of ROOM_NAMES) expect(offered).not.toContain(act);
     for (const act of ROOM_NAMES) expect(() => store.mutation(act)).toThrow(/chat/);
     expect(() => store.apply({ name: "post-message", args: { room: "household", body: "Hello" } }, { author: sam })).toThrow();
+    // Resolve and Reopen are the rooms' too (Graview HQ feature:f-resolve-a-chat-thread): gone with chat.
+    for (const act of ["graview:resolve-thread", "graview:reopen-thread"]) {
+      expect(offered).not.toContain(act);
+      expect(() => store.mutation(act)).toThrow(/chat/);
+    }
   });
 
   it("tells the framework's room acts from an app's own by the act, not its name", () => {

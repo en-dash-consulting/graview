@@ -216,6 +216,11 @@ export function judgedWith(say: Lined | undefined): void {
   lined = say;
 }
 
+/** How every judgment is said now (`judgedWith`): a store keeping what it judged keeps it only while this stands. */
+export function judgedWithNow(): unknown {
+  return lined;
+}
+
 /** Violations that implicate any of the given node ids. */
 export function violationsTouching(
   violations: readonly Violation[],

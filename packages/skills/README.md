@@ -31,15 +31,15 @@ skills say which parts of their work the checker cannot see.
 
 | Skill | The move it teaches |
 |---|---|
-| `graview-node-kind` | Add a node kind: fields, edges, plural, roles, verbs, and what renders for free |
+| `graview-node-kind` | Add a node kind: fields, edges, plural, roles, verbs, its acts, and what renders for free |
 | `graview-view-specs` | Say a kind's card, row and page as data, and the values worked out from others that they show |
 | `graview-lists` | Keep lists usable as an app grows: filters, order and groups, cards at a glance, several at once, a static page, a date that repeats |
 | `graview-tidying` | Set records aside instead of deleting them, merge a duplicate, and let the app's own actor tidy by suggestion |
-| `graview-invariant` | Write a rule that names the mutations that would repair it |
+| `graview-invariant` | Write a rule that names the mutations that would repair it, in the rule language |
 | `graview-lens` | Build a lens that binds roles rather than field names, so another domain can reuse it |
 | `graview-shipped-lens` | Declare a lens the framework ships as a titled place, with the options it takes and what the checker and `add-lens` refuse |
 | `graview-agent-seat` | Wire an agent seat that shares the interface's actions rather than shadowing them |
-| `graview-permissions` | Declare who may do what, once, and let the strip and the seat narrow themselves |
+| `graview-permissions` | Declare who may do what, once, and who the people are, and let the strip and the seat narrow themselves |
 | `graview-brand` | Put someone's name on an installation without forking a package |
 | `graview-locale` | Say money, days and times the way the app's people do: a currency, a locale and a time zone, once |
 | `graview-logo` | Put a client's logo and page icon on an app: one for each scheme, an inverted fallback only when asked, an emoji icon |
@@ -52,10 +52,17 @@ skills say which parts of their work the checker cannot see.
 | `graview-host-page` | Host an app as the page itself: the address bar, a chat's widget, the host's menu and news, when a place has drawn, a view proposed and not kept, and pictures of places |
 | `graview-port-app` | Port an existing application onto Graview, deciding what is a node and what is a field |
 | `graview-studio` | Open the declaration as a graph, change it with acts, check before applying, migrate, and write it back as the scaffold's files |
-| `graview-worker-view` | Write a worker view: one plain script with a manifest the host enforces, its limits, and a headless run |
+| `graview-worker-view` | Write a worker view: one plain script with a manifest the host enforces, its registration, limits, gestures and keyboard, and a headless run |
 | `graview-view-links` | Link from a worker view to a record, a place or a list: an `<a>`, or a whole card or row that opens on a click, a phone's tap and Enter, narrowed and to a section |
 | `graview-view-forms` | Let a worker view change records: a bound press, a record's text filled to edit, a field that saves as it is typed, and hearing what became of each |
 | `graview-view-drawing` | Draw in a worker view: what the host keeps, the app's tokens, the images a view may show — the logo, the app's own images, the pictures on records — and a record's video the host plays, with its full-screen viewer |
+
+A topic a skill has no room for in its `SKILL.md` is a file of its own in
+the skill's `examples/`, named in one line where the skill reaches it
+(`graview-worker-view/examples/limits.md`, `graview-ship/examples/serve.md`):
+it costs an assistant nothing until it is read, where another skill's name
+and description are carried in every session. A test holds each such line
+to a file that exists.
 
 The worked examples live in `apps/` in the framework repository. The skills
 point at them rather than restating them — a skill that copies an example goes

@@ -2,7 +2,8 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { LINKED_PACKAGES, LINKED_TYPES, scaffoldProject, validateScaffoldOptions, type ScaffoldOptions } from "../scaffold/index.js";
+import { devToolsFor, LINKED_PACKAGES, LINKED_TYPES, scaffoldProject, validateScaffoldOptions, type ScaffoldOptions } from "../scaffold/index.js";
+import { nodeWarning } from "../node-floor.js";
 import { SHARED_VIEW_SCRIPT, templateViewSources } from "../scaffold/from-template.js";
 import type { GraviewTemplate } from "../document/graview-template.js";
 import { instantiateTemplate } from "../document/instantiate-template.js";
@@ -64,6 +65,10 @@ export interface CreateIo {
   readonly run: (command: string, args: readonly string[], cwd: string) => boolean;
   /** Runs a command quietly and returns what it printed, or undefined when it failed. */
   readonly ask: (command: string, args: readonly string[], cwd: string) => string | undefined;
+  /** The Node that is running, as `process.versions.node` says it; that one when unsaid. */
+  readonly node?: string;
+  /** The environment, for the user agent of the npm that ran this; `process.env` when unsaid. */
+  readonly env?: NodeJS.ProcessEnv;
 }
 
 const defaultIo: CreateIo = {
@@ -82,6 +87,16 @@ function flag(argv: readonly string[], name: string): string | undefined {
   if (index === -1) return undefined;
   const value = argv[index + 1];
   return value === undefined || value.startsWith("--") ? "" : value;
+}
+
+/**
+ * The npm that will install the project: the one that ran this, as its user
+ * agent says (`npm create graview`, `npx`), else whatever `npm --version`
+ * answers here; undefined when neither says.
+ */
+export function npmVersionOf(env: NodeJS.ProcessEnv, io: CreateIo, cwd: string): string | undefined {
+  const agent = /^npm\/(\d+\.\d+\.\d+)/.exec(env["npm_config_user_agent"] ?? "")?.[1];
+  return agent ?? io.ask("npm", ["--version"], cwd)?.trim() ?? undefined;
 }
 
 /** pnpm when it ran this (`pnpm create graview`, `pnpm dlx`), else npm. */
@@ -187,6 +202,12 @@ export async function create(argv: readonly string[], io: CreateIo = defaultIo):
   const pmFlag = flag(argv, "--pm");
   const packageManager: "pnpm" | "npm" =
     pmFlag === "pnpm" || pmFlag === "npm" ? pmFlag : packageManagerFromEnv();
+  const node = io.node ?? process.versions.node;
+  // Said once, before anything is written: the Node the next major version will need.
+  const older = nodeWarning(node);
+  if (older) io.stdout(`graview create: ${older}\n`);
+  // vite 7 and vitest 4 where the npm that installs the project can; the pair before under npm 10 (DEV_TOOLS).
+  const devTools = devToolsFor({ packageManager, node, npm: packageManager === "npm" ? npmVersionOf(io.env ?? process.env, io, process.cwd()) : undefined });
   const portFlag = flag(argv, "--port");
   const linkFlag = flag(argv, "--link");
 
@@ -205,6 +226,7 @@ export async function create(argv: readonly string[], io: CreateIo = defaultIo):
     ...(flag(argv, "--accent") ? { accent: flag(argv, "--accent") } : {}),
     ...(portFlag ? { port: Number(portFlag) } : {}),
     packageManager,
+    devTools,
     ...(argv.includes("--workspace") ? { workspace: true } : {}),
     range: `^${version}`,
   };

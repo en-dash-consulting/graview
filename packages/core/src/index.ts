@@ -540,6 +540,9 @@ export { defineApp } from "./app.js";
 export type { EntityBinding, GraviewApp, LensDeclaration } from "./app.js";
 export type { VisitorFormDeclaration } from "./visitor-form-shape.js";
 export type { AppPurpose, JobDeclaration, JobSort } from "./job-shape.js";
+// Graview HQ feature:f-declared-job-drawn-somewhere: the jobs the bar offers as places, and the place that answers one, read by the words without the parser.
+export { jobPath, jobsOffered, listAnswersJob, placeAnsweringJob } from "./job-places.js";
+export type { OfferedJob } from "./job-places.js";
 export type { AppDevices, DeviceScreen } from "./device-shape.js";
 // Graview HQ feature:f-chat-rooms: the shape of a room and a message; reading them is `@graview/core/rooms`.
 export type { AppRooms, Intent, MessageRecord, RequestAction, RequestActionResult, RequestAsked, RequestStatus, RoomDeclaration } from "./rooms/shape.js";

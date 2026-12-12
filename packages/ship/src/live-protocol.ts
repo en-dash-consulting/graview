@@ -46,7 +46,7 @@ import {
   toldTouches,
 } from "@graview/core";
 // What a seat is served keeps the fields its sight keeps (Roadmap f-field-sight): the protocol judges them.
-import "@graview/core/field-sight";
+import { ownServedTo } from "@graview/core/field-sight";
 import "@graview/core/publishing";
 // And a vote on a suggestion (Roadmap f-suggestion-votes): the op a vote keeps is made where the log is.
 import { servedStops, type ServedStops } from "@graview/core/tidying";
@@ -813,7 +813,9 @@ export interface Wire<S extends AnySchema> {
    */
   behind(principal: Principal, seq: number): boolean;
   /** `{ servedThrough }` for a seat of an app that publishes, as a cursor (the position after the last op it is served); nothing otherwise. */
-  servedOf(principal: Principal, stops?: boolean): { servedThrough?: Cursor; stops?: ServedStops["stops"]; stoppedKinds?: ServedStops["kinds"]; toldTouches: boolean };
+  servedOf(principal: Principal, stops?: boolean): { servedThrough?: Cursor; stops?: ServedStops["stops"]; stoppedKinds?: ServedStops["kinds"]; toldTouches: boolean; own?: readonly string[] };
+  /** The records served that are the seat's own, where its page cannot read its links to them (`ownServedTo`); nothing where nothing is said. */
+  ownOf(principal: Principal): { own?: readonly string[] };
   /** The store as the seat sees it. */
   seenFor(principal: Principal): Store<S>;
   /** The store's log as the seat sees it: every op in place, withheld ones under an opaque batch. */
@@ -1033,6 +1035,11 @@ export function wireOf<S extends AnySchema>(store: Store<S>, withheldKey?: strin
     }
     return out;
   };
+  /** The records served that are this seat's own, where its page cannot read its links to them (`ownServedTo`): only when asked, and never where nothing is said. */
+  const ownOf = (principal: Principal, asked = true): { own?: readonly string[] } => {
+    const own = asked ? ownServedTo(store as never, principal) : undefined;
+    return own !== undefined ? { own } : {};
+  };
   // Where a seat is served through: the head in a live app, without judging its sight; what was published, for a reader of one that publishes.
   const servedTo = (principal: Principal): number => (store.publishing?.mode === "on-publish" ? seenBy(store, principal).servedSeq : store.log.length);
   return {
@@ -1046,6 +1053,7 @@ export function wireOf<S extends AnySchema>(store: Store<S>, withheldKey?: strin
       return shown(principal, store.log.opsFrom(Math.max(0, Math.floor(seq) + 1)).filter((op) => op.seq < served));
     },
     behind: (principal, seq) => Number.isFinite(seq) && (Math.floor(seq) + 1 < store.log.horizon || (Math.floor(seq) >= servedTo(principal) && servedTo(principal) < store.log.length)),
+    ownOf: (principal) => ownOf(principal),
     servedOf: (principal, stops = true) => {
       // What this seat may be told of the stops standing, which the log it is sent may not hold (`servedStops`).
       const stopped = stops ? servedStops(store, principal) : undefined;
@@ -1055,6 +1063,8 @@ export function wireOf<S extends AnySchema>(store: Store<S>, withheldKey?: strin
         ...(stopped?.kinds.length ? { stoppedKinds: stopped.kinds } : {}),
         // Whether this seat is told when each record was made and touched (`toldTouches`): its page answers by this, not by its own reading of the policy.
         toldTouches: toldTouches(store as never, principal),
+        // Which records served are the seat's own, where its page cannot read its links to them (`ownServedTo`): worked out with what is new, as the stops are.
+        ...ownOf(principal, stops),
       };
     },
     seenFor: (principal) => seenBy(store, principal),
@@ -1306,7 +1316,7 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
     // The ops handed in, when they are the whole of what this peer is missing; the log otherwise.
     const after = (ops && ops.length > 0 && ops[0]!.seq <= from && ops.at(-1)!.seq >= last ? ops.filter((op) => op.seq >= from) : store.log.opsFrom(from)).filter((op) => op.seq <= last);
     // Whether the seat is told a record's four, with every push: a binding or a role that lands mid-session can change it.
-    const text = after.length > 0 ? JSON.stringify({ t: "ops", seq: cursorAt(last), ops: opsFor(peer.opFormat, wire.shown(seat, after), served), toldTouches: toldTouches(store as never, seat) } satisfies LiveServerMessage) : "";
+    const text = after.length > 0 ? JSON.stringify({ t: "ops", seq: cursorAt(last), ops: opsFor(peer.opFormat, wire.shown(seat, after), served), toldTouches: toldTouches(store as never, seat), ...wire.ownOf(seat) } satisfies LiveServerMessage) : "";
     if (key !== undefined) sight!.texts.set(key, text);
     if (text.length > 0) sayText(peer, text);
   };

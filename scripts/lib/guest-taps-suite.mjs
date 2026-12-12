@@ -39,6 +39,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { gotoThroughWebKitHiccup } from "./engine.mjs";
 import { graviewSources } from "./graview-sources.mjs";
 
 const PHISHING = "threat:phishing";
@@ -142,7 +143,7 @@ window.__node = (id) => window.__handle.store.graph.getNode(id);
   }).listen(HOST_PORT, "127.0.0.1");
 
   const open = async (on, query = "") => {
-    await on.goto(`${HOST}/${query}`, { waitUntil: "load" });
+    await gotoThroughWebKitHiccup(on, `${HOST}/${query}`);
     await on.waitForFunction(() => window.__ready === true, null, { timeout: 30_000 });
     await on.waitForFunction((id) => window.__card?.(id)?.querySelector("h3") != null, PHISHING, { timeout: 15_000 });
     await on.waitForTimeout(300);

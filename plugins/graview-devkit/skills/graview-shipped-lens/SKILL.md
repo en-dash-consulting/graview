@@ -1,6 +1,6 @@
 ---
 name: graview-shipped-lens
-description: Declare one of the lenses Graview ships — a calendar, a status board, a coverage, a timeline, a board, a plan, a map, a blocks place — as a titled place with its bindings and options, and read what graview check and add-lens refuse (an option the lens does not take, a lens that cannot draw, a title taken) rather than drawing a lens that quietly ignores a key.
+description: Declare one of the lenses Graview ships — a calendar, a status board, a coverage, a timeline, a board, a plan, a map, a blocks place — as a titled place with its bindings and options, let the owner switch a list between them, and read what graview check and add-lens refuse (an option the lens does not take, a lens that cannot draw, a title taken) rather than drawing a lens that quietly ignores a key.
 ---
 
 # Declare a shipped lens
@@ -67,7 +67,20 @@ when the bindings do not (reach; a coverage over its columns).
   `label` the name, held to the kind. A coverage with no columns, or no
   link over its relation, says so ("No genres yet: link songs to
   genres.") and lists no rows.
-- **A map** pins each record where it is: `bindings: { trip: { place: "where" } }`, a place field (bound to nothing, the kind's first place field), or `{ stop: { lat: "lat", lng: "lng" } }`, two number fields. The framework never looks a place up: the host keeps the point it found beside the words, `"whereGeo": { "lat": 51.4787, "lng": -0.2956 }`, through the kind's edit act; no form asks for it, a worker view reads it, and a sight that hides the place hides it. Nothing is fetched: the ground is drawn in Web Mercator with lines of latitude and longitude, and a host may hand tiles (`MapTilesContext`). Each pin is a link to its record (pins at one spot are set out around it); Find and the chips arrange its first bound kind; records with no point are said ("2 trips have no place yet"). Over a kind with neither it does not draw: `lens-no-coordinates`. In code, declare the point beside the place: `whereGeo: placeGeoField()`.
+- **A map** pins each record where it is: `bindings: { trip: { place:
+  "where" } }`, a place field (bound to nothing, the kind's first place
+  field), or `{ stop: { lat: "lat", lng: "lng" } }`, two number fields.
+  The framework never looks a place up: the host keeps the point it found
+  beside the words, `"whereGeo": { "lat": 51.4787, "lng": -0.2956 }`,
+  through the kind's edit act; no form asks for it, a worker view reads
+  it, and a sight that hides the place hides it. Nothing is fetched: the
+  ground is drawn in Web Mercator with lines of latitude and longitude,
+  and a host may hand tiles (`MapTilesContext`). Each pin is a link to its
+  record (pins at one spot are set out around it); Find and the chips
+  arrange its first bound kind; records with no point are said ("2 trips
+  have no place yet"). Over a kind with neither it does not draw:
+  `lens-no-coordinates`. In code, declare the point beside the place:
+  `whereGeo: placeGeoField()`.
 - **A blocks place** is drawn from the closed block set (headline,
   figure, list — `graview-view-specs`), each record by its own row or card:
   `{ name: "blocks", title: "What we heard", on: "signal", options: {
@@ -108,7 +121,8 @@ not draw and what it ignores:
   sent as a JSON patch or a whole document is judged by
   `lensOptionsRefused(stored, proposed)` (`@graview/core/document`): an
   error for each such key the same lens did not already carry.
-- `lens-no-coordinates` — a map over a kind with no place field and no latitude and longitude; `add-lens` refuses it.
+- `lens-no-coordinates` — a map over a kind with no place field and no
+  latitude and longitude; `add-lens` refuses it.
 - `lens-cannot-draw` — it binds no kind, its board's column field is not a
   choice, its timeline has no columns or binds a field that is not a
   number (its fix names the bindings a timeline takes, and the calendar), its calendar's `today` is not a
@@ -127,41 +141,9 @@ not draw and what it ignores:
 `graview describe` lists the places that draw, saying which are hidden. Report the output, then open
 each place, as a page and on the Map, and look.
 
-## Let the owner choose
-
-A lens need not be chosen in advance. On a routed page, "Other ways to show
-this" (the page's menu, under More… or by typing) offers whoever may change
-the app two to four ways to show a kind's list or a place: a board where a
-choice has values, a calendar where a date has them this month, a grid where
-a link joins two kinds, cards, rows, and the places the kind already has.
-They are drawn ahead in real records, so a flip is instant, and nothing is
-written until Keep, which is one change with one Undo. It needs
-`onProposeChange` and `composeChange` from the host, and no model.
-
-A place that keeps to some records (`where`, a `limit`, hidden columns, a `cap`) or says
-more than them is offered none. Kept on a place, the lens is drawn in the
-place's own title. Kept on a list,
-it is a lens off the bar and `pages.lists.<kind>.opens`, which you may also
-declare yourself:
-
-```json
-"pages": { "lists": { "task": { "opens": "Tasks by status" } } }
-```
-
-`arrange-pages` sets it (`"opens": { "task": "Tasks by status" }`, `null`
-gives the list back). The list's address then draws that place under the
-list's heading; `?drawn=built-in` is the list itself, as is an address that
-narrows it (`?q=`, `?archived=`, a relation). `list-opens-no-place`
-warns of a title that is no lens over the kind.
-
-A design that replaces a kind's list page (`graview-pages-design`) is offered
-no other ways there, since a kept one would not change its page; a place still
-is. It may read `pages.lists.<kind>.opens` to honor one set elsewhere.
-
-A host adds options and hears the choice with `displayOptions`: `offers(asked)`
-hands in lenses (`{ id, label, lens: { lens, title, bindings, options }, weight }`),
-judged like the rest; `chosen()` adds what it remembers; `onChoice(heard)` is
-told what was kept and when that is undone.
+A lens need not be chosen in advance: "Other ways to show this", which lets
+the app's owner flip a list or a place between lenses and keep one, is
+`examples/switch-lens.md`.
 
 ## What the check cannot see
 

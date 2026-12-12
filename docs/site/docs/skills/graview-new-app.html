@@ -36,13 +36,13 @@ img { max-width: 100%; }
 [hidden] { display: none !important; }
 </style>
 <title>graview-new-app — Graview docs</title>
-<meta name="description" content="Start a product on Graview in its own repository — the shape of the declaration, the shell that comes for free, and the CI that keeps it honest afterwards.">
+<meta name="description" content="Start a product on Graview in its own repository — the shape of the declaration, the shell that comes for free, the order that turns a scaffold into a product, and the CI that keeps it honest afterwards.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#F7F7F2" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0A0F1F" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Graview">
 <meta property="og:title" content="graview-new-app — Graview docs">
-<meta property="og:description" content="Start a product on Graview in its own repository — the shape of the declaration, the shell that comes for free, and the CI that keeps it honest afterwards.">
+<meta property="og:description" content="Start a product on Graview in its own repository — the shape of the declaration, the shell that comes for free, the order that turns a scaffold into a product, and the CI that keeps it honest afterwards.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://graview.dev/docs/skills/graview-new-app.html">
 <meta property="og:image" content="https://graview.dev/og.png">
@@ -61,7 +61,7 @@ img { max-width: 100%; }
    "@type": "TechArticle",
    "@id": "https://graview.dev/docs/skills/graview-new-app.html#article",
    "headline": "graview-new-app — Graview docs",
-   "description": "Start a product on Graview in its own repository — the shape of the declaration, the shell that comes for free, and the CI that keeps it honest afterwards.",
+   "description": "Start a product on Graview in its own repository — the shape of the declaration, the shell that comes for free, the order that turns a scaffold into a product, and the CI that keeps it honest afterwards.",
    "url": "https://graview.dev/docs/skills/graview-new-app.html",
    "inLanguage": "en",
    "image": "https://graview.dev/og.png",
@@ -1125,7 +1125,7 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
   <main class="col" id="main" tabindex="-1">
     <section id="what" aria-labelledby="h-what" style="padding-top: 6px;">
       <h1 id="h-what">graview-new-app</h1>
-      <p class="lede" style="margin-top: 18px;"><code>graview-new-app</code> is one of Graview's 34 authoring skills: instructions an AI coding assistant such as Claude Code or Codex reads before it changes a Graview app. What it teaches: Start a product on Graview in its own repository — the shape of the declaration, the shell that comes for free, and the CI that keeps it honest afterwards.</p>
+      <p class="lede" style="margin-top: 18px;"><code>graview-new-app</code> is one of Graview's 34 authoring skills: instructions an AI coding assistant such as Claude Code or Codex reads before it changes a Graview app. What it teaches: Start a product on Graview in its own repository — the shape of the declaration, the shell that comes for free, the order that turns a scaffold into a product, and the CI that keeps it honest afterwards.</p>
       <p class="sm dim">Installed into a project by <code>graview skills install .</code>, and read by whichever assistant is working beside you.</p>
     </section>
     <section id="skill" aria-labelledby="h-skill">
@@ -1139,7 +1139,7 @@ pnpm graview create ../my-app --link . --name "My App" --kind thing
 # once published, from anywhere:
 npm create graview@latest my-app        # or: pnpm create graview my-app</code></pre></div>
 <p>Put the product BESIDE the framework, never inside its git tree; <code>--link</code> names it relative to where you run the command. <code>--workspace</code> writes the layout every real product ends up with (a root, the app under <code>app/</code>, the harnesses beside it); <code>--merge</code> starts in a repository that already has a README, naming collisions rather than writing over them.</p>
-<p>It claims <code>address: "@&lt;space&gt;/&lt;app&gt;"</code> (<code>--space</code>): two checkouts claiming one are one app; a host of many apps may give it another.</p>
+<p>It claims an address, <code>address: "@&lt;space&gt;/&lt;app&gt;"</code> (<code>--space</code>, else the git remote's owner): two checkouts claiming one are one app; a host of many apps may give it another.</p>
 <p>It writes exactly the shape below — one kind with <code>creates</code>, <code>connects</code>, <code>writes</code> and a <code>lifecycle</code>, one rule with its repair, the one routed face at <code>/</code>, a headless test, a CI workflow — installs it, installs these skills into it, and makes the first commit ("My App, on Graview"; staged instead when git has no identity). <code>AGENTS.md</code> at the root says the loop, the rules and the skills, and <code>CLAUDE.md</code> imports it; <code>verify</code> rewrites <code>docs/agents.md</code> and <code>docs/llms.txt</code>, which are committed. Run its <code>verify</code>, then replace the first kind with the product's own. The rest of this skill is what each part is for.</p>
 <h3>The shape</h3>
 <div class="code" data-scroller><pre><code class="language-text">src/
@@ -1180,29 +1180,10 @@ npm create graview@latest my-app        # or: pnpm create graview my-app</code><
 <li><strong>Keep content in the graph.</strong> What a page shows — a pitch's sections, a chart's tags — is records of a kind, seeded, never a JSON file a view imports: <code>graview check</code> names a face module that reads one (<code>face-reads-content-beside-the-graph</code>). A declaration change that loses nothing is made without asking; git keeps the way back.</li>
 </ol>
 <ol>
-<li><strong>Add the check to your build.</strong> `"check": "graview check ./dist/domain/app.js"<code>, and a </code>verify` that runs typecheck, test, build and check in that order. The scaffold writes both.</li>
+<li><strong>Add the check to your build.</strong> `"check": "graview check ./dist/domain/app.js"<code>, and a </code>verify` that runs typecheck, test, build and check in that order. The scaffold writes both; the CI around them, and the browsers it holds to, are <code>examples/product-ci.md</code>.</li>
 </ol>
 <h3>What to make yours next</h3>
-<p>The scaffold is deliberately the framework's own face. A product replaces it in this order, and each step has a skill and a worked chapter in <code>apps/seedbed</code> behind it:</p>
-<ol>
-<li><strong>Who it is for.</strong> <code>purpose: { for, jobs }</code> on <code>defineApp</code> or the document: the questions its people bring, each a <code>kind</code>, a rule-language <code>where</code>, a <code>sort</code> and the next <code>act</code>. <code>graview check</code> holds each (<code>job-*</code>); describe and the seat read them (<code>@graview/core/jobs</code>).</li>
-<li><strong>The words.</strong> Every edge gets <code>description</code> and <code>inverse</code> — how it reads from each end — or <code>graview check</code> says <code>edge-without-inverse</code> and the far end is captioned with the edge kind's name. Every mutation gets a <code>title</code> and <code>description</code>; they are the button and the tool schema. (<code>graview-node-kind</code>.)</li>
-<li><strong>A lens with a name.</strong> A lens registered over a group with a <code>title</code> is a PLACE — a tab on the app bar, one press from anywhere. Start from the three that ship; write your own when the domain has a picture of itself, the way the garden has a map. (<code>graview-lens</code>, chapters 10-13.)</li>
-<li><strong>The pages.</strong> One page in the product's words first, then, when the product needs to look like a product, every surface: the shell, the home, the lists, the records, the problems — over the same store, acts, rules and permissions. (<code>graview-pages</code>, chapters 9 and 13.)</li>
-<li><strong>A seat and a policy.</strong> Who may do what, declared once; the strip, the pages and the agent's tools all narrow from it. (<code>graview-permissions</code>, <code>graview-agent-seat</code>, chapters 5 and 7.)</li>
-<li><strong>A brand, and shipping.</strong> The name, the mark, the typefaces, the palette the checker holds to AA; a version and a migration so a stored graph is carried forward. (<code>graview-brand</code>, <code>graview-ship</code>, chapters 8 and 12.)</li>
-</ol>
-<p>Work with an agent beside the declaration: describe a kind, let it draft, run <code>pnpm verify</code>, look, declare more.</p>
-<h3>The CI a product on Graview needs</h3>
-<p>Copy the shape from the framework's own <code>.github/workflows/ci.yml</code>, minus the packaging steps you do not need. What earns its place:</p>
-<ul>
-<li><strong><code>tsc</code></strong> — an edge to an undeclared kind is a typecheck failure, so this catches a whole class before anything runs.</li>
-<li><strong><code>graview check</code></strong> — everything <code>tsc</code> cannot see: a repair naming a mutation nobody registered, a lens role bound to a missing field, a role that may do nothing, a palette pair below AA. <strong>Fail the build on errors.</strong> Warnings are a judgment call; errors are not.</li>
-<li><strong>Headless tests</strong> — the domain tier has no DOM in it. Test that your rules fire on graphs that break them and that their repairs resolve them; that is the test that catches a real regression.</li>
-<li><strong>An accessibility run, in BOTH schemes.</strong> Copy <code>apps/todo/scripts/run-a11y.mjs</code>: the real accessibility tree through CDP, plus axe-core. A light palette that clears AA in the dark is what it catches.</li>
-</ul>
-<h3>Supported browsers</h3>
-<p>Chromium, WebKit and Firefox, all verified (<code>pnpm engines</code>); the floor is <code>document.adoptedStyleSheets</code> (Safari 16.4+, Firefox 101+, Chromium 99+). The altitude morph rides <code>@property</code> and cuts cleanly where it is missing — write no fallback. <code>ai.onDevice</code> needs WebGPU or Chrome's Prompt API, else the seat says AI isn't available. The GPU is never a requirement.</p>
+<p>The scaffold is deliberately the framework's own face. What a product replaces, in order — who it is for, its words, a named lens, its pages, a seat and a policy, a brand and shipping — is <code>examples/make-it-yours.md</code>.</p>
 <h3>Then find out whether it worked</h3>
 <div class="code" data-scroller><pre><code class="language-sh">pnpm verify        # typecheck, tests, build, graview check
 graview doctor     # one Graview release everywhere; React's pair; PATH from a checkout</code></pre></div>
@@ -1214,6 +1195,51 @@ graview doctor     # one Graview release everywhere; React's pair; PATH from a c
 <li>Whether your mutations are the acts a person would name. They are the labels in the strip and the instructions in an agent's tool schema, so an opaque one costs twice.</li>
 <li>Whether the interface is any good. Run it at the size it will have: seed a real catalog, not a dozen rows. The scene groups a relation too long for its band or closes it on "+N more", so a thousand records are a picture; whether the groups are the ones a person would ask for is yours to judge.</li>
 </ul>
+<h3>Make the scaffold yours</h3>
+<p><code>graview create</code> (<code>graview-new-app</code>) writes a working app that is deliberately the framework's own face: one kind, one act, one rule, the derived pages. A product replaces it a step at a time, and the order matters — each step makes the next cheaper, and a brand on an app whose edges say nothing is paint on a form.</p>
+<h4>In this order</h4>
+<p>Each step has a skill and a worked chapter in <code>apps/seedbed</code> behind it:</p>
+<ol>
+<li><strong>Who it is for.</strong> <code>purpose: { for, jobs }</code> on <code>defineApp</code> or the document: the questions its people bring, each a <code>kind</code>, a rule-language <code>where</code>, a <code>sort</code> and the next <code>act</code>. <code>graview check</code> holds each (<code>job-*</code>); describe and the seat read them (<code>@graview/core/jobs</code>).</li>
+<li><strong>The words.</strong> Every edge gets <code>description</code> and <code>inverse</code> — how it reads from each end — or <code>graview check</code> says <code>edge-without-inverse</code> and the far end is captioned with the edge kind's name. Every mutation gets a <code>title</code> and <code>description</code>; they are the button and the tool schema. (<code>graview-node-kind</code>.)</li>
+<li><strong>A lens with a name.</strong> A lens registered over a group with a <code>title</code> is a PLACE — a tab on the app bar, one press from anywhere. Start from the three that ship; write your own when the domain has a picture of itself, the way the garden has a map. (<code>graview-lens</code>, chapters 10-13.)</li>
+<li><strong>The pages.</strong> One page in the product's words first, then, when the product needs to look like a product, every surface: the shell, the home, the lists, the records, the problems — over the same store, acts, rules and permissions. (<code>graview-pages</code>, chapters 9 and 13.)</li>
+<li><strong>A seat and a policy.</strong> Who may do what, declared once; the strip, the pages and the agent's tools all narrow from it. (<code>graview-permissions</code>, <code>graview-agent-seat</code>, chapters 5 and 7.)</li>
+<li><strong>A brand, and shipping.</strong> The name, the mark, the typefaces, the palette the checker holds to AA; a version and a migration so a stored graph is carried forward. (<code>graview-brand</code>, <code>graview-ship</code>, chapters 8 and 12.)</li>
+</ol>
+<p>Work with an agent beside the declaration: describe a kind, let it draft, run <code>pnpm verify</code>, look, declare more.</p>
+<h4>Then find out whether it worked</h4>
+<div class="code" data-scroller><pre><code class="language-sh">pnpm verify        # typecheck, tests, build, graview check</code></pre></div>
+<p>Run it after every step, not at the end. The findings that say a step is not done: <code>job-*</code> for a job the app cannot answer, <code>edge-without-inverse</code> and <code>mutation-undescribed</code> for words still missing, a lens's findings for a picture that cannot draw, <code>theme-contrast-below-aa</code> for a palette. Then look at the step in the app, at a phone's width and at a desk's, before taking the next.</p>
+<h4>What the check cannot see</h4>
+<ul>
+<li>Whether the order fits this product. It is the order that has paid for the products built so far; a product whose people live in one picture may want its lens before its pages.</li>
+<li>Whether each step is finished. The check says what is missing, not whether what is there is good; the person who will use it decides that.</li>
+</ul>
+<p>*From <code>examples/make-it-yours.md</code>.*</p>
+<h3>The CI a product on Graview needs</h3>
+<p>A product lives in its own repository (<code>graview-new-app</code>), and nothing in the framework's CI sees it. <code>graview create</code> writes a <code>verify</code> script — typecheck, test, build, check, in that order — and a workflow that runs it. This is what each step is for, and what to add as the product grows.</p>
+<h4>What earns its place</h4>
+<p>Copy the shape from the framework's own <code>.github/workflows/ci.yml</code>, minus the packaging steps you do not need. What earns its place:</p>
+<ul>
+<li><strong><code>tsc</code></strong> — an edge to an undeclared kind is a typecheck failure, so this catches a whole class before anything runs.</li>
+<li><strong><code>graview check</code></strong> — everything <code>tsc</code> cannot see: a repair naming a mutation nobody registered, a lens role bound to a missing field, a role that may do nothing, a palette pair below AA. <strong>Fail the build on errors.</strong> Warnings are a judgment call; errors are not.</li>
+<li><strong>Headless tests</strong> — the domain tier has no DOM in it. Test that your rules fire on graphs that break them and that their repairs resolve them; that is the test that catches a real regression.</li>
+<li><strong>An accessibility run, in BOTH schemes.</strong> Copy <code>apps/todo/scripts/run-a11y.mjs</code>: the real accessibility tree through CDP, plus axe-core. A light palette that clears AA in the dark is what it catches.</li>
+</ul>
+<h4>Supported browsers</h4>
+<p>Chromium, WebKit and Firefox, all verified (<code>pnpm engines</code>); the floor is <code>document.adoptedStyleSheets</code> (Safari 16.4+, Firefox 101+, Chromium 99+). The altitude morph rides <code>@property</code> and cuts cleanly where it is missing — write no fallback. <code>ai.onDevice</code> needs WebGPU or Chrome's Prompt API, else the seat says AI isn't available. The GPU is never a requirement.</p>
+<h4>Then find out whether it worked</h4>
+<div class="code" data-scroller><pre><code class="language-sh">pnpm verify        # typecheck, tests, build, graview check
+graview doctor     # one Graview release everywhere; React's pair; PATH from a checkout</code></pre></div>
+<p>Run the project's own <code>graview</code>, not <code>npx -y graview@&lt;pin&gt;</code>: inside a pnpm workspace holding the release, npx finds no bin. Then break it on purpose once: point an edge at an undeclared kind and see <code>tsc</code> fail; name a repair nobody registered and see <code>graview check</code> fail the job; and see the job red, not a warning in a log nobody reads.</p>
+<h4>What the check cannot see</h4>
+<ul>
+<li>Whether the tests test anything. A rule test that never builds a graph that breaks the rule passes forever; make each one fail first.</li>
+<li>Whether a warning matters. Errors fail the build; a warning is a judgment the product makes, and one ignored for months is a decision.</li>
+<li>A browser the run does not open. The accessibility run covers the engines it starts; a phone's own browser is seen only on a phone.</li>
+</ul>
+<p>*From <code>examples/product-ci.md</code>.*</p>
     </section>
 
   </main>

@@ -91,8 +91,24 @@ export const isMoment = (s: string): boolean => !Number.isNaN(Date.parse(s));
  */
 export const isoToday = (timeZone?: string, at: number = Date.now()): string => {
   const zone = dayZoneFor(timeZone);
-  return zone ? wallIn(at, zone).day : new Date(at).toISOString().slice(0, 10);
+  if (!zone) return new Date(at).toISOString().slice(0, 10);
+  /*
+   * THE DAY IN A ZONE, ASKED ONCE A MINUTE (HQ feature:f-hq-feels-laggy):
+   * every computed value and rule that reads today() asks, and a list of a
+   * thousand records asked it a thousand times a change, each through
+   * `Intl`. A zone's day turns on a minute, so within one minute it is the
+   * day it was.
+   */
+  const minute = Math.floor(at / 6e4);
+  const known = daysAsked.get(zone);
+  if (known?.[0] === minute) return known[1];
+  const day = wallIn(at, zone).day;
+  daysAsked.set(zone, [minute, day]);
+  return day;
 };
+
+/** The minute `isoToday` last said the day in each zone for, and the day. */
+const daysAsked = new Map<string, readonly [number, string]>();
 
 /** The zone today() turns in: the app's (`app`, else the page's), never the reader's. Undefined is UTC. */
 export const dayZoneFor = (app?: string): string | undefined => usableZone(app) ?? drawnZone;

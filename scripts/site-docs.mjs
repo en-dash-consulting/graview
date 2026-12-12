@@ -221,8 +221,31 @@ function skills() {
         return at_ === -1 ? ["", ""] : [line.slice(0, at_).trim(), line.slice(at_ + 1).trim()];
       }),
     );
-    return { dir, name: meta.name ?? dir, description: meta.description ?? "", body: body.slice(front?.[0].length ?? 0) };
+    return { dir, name: meta.name ?? dir, description: meta.description ?? "", body: body.slice(front?.[0].length ?? 0) + examplesOf(dir) };
   });
+}
+
+/**
+ * A skill's topics kept in its `examples/` (`graview-worker-view/examples/limits.md`),
+ * which the skill names in one line, read on its page after the skill, each
+ * a heading lower, so the site and llms-full.txt still carry every topic a
+ * skill teaches. Code examples (`.js`, `.html`) stay files the skill points at.
+ */
+function examplesOf(dir) {
+  const examples = at("packages/skills/skills", dir, "examples");
+  if (!existsSync(examples)) return "";
+  return readdirSync(examples)
+    .filter((name) => name.endsWith(".md"))
+    .sort()
+    .map((name) => {
+      let fenced = false;
+      const lines = readFileSync(resolve(examples, name), "utf8").split("\n").map((line) => {
+        if (/^\s*(```|~~~)/.test(line)) fenced = !fenced;
+        return !fenced && /^#{1,5} /.test(line) ? `#${line}` : line;
+      });
+      return `\n\n${lines.join("\n").trim()}\n\n*From \`examples/${name}\`.*\n`;
+    })
+    .join("");
 }
 
 /** The checker's files: `check.ts` and the families it asks, in `check/`, and the roles and facts it judges with a document's checked compile. */

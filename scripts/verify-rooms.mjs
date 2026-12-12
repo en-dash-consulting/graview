@@ -43,6 +43,10 @@
  * why; a record lists the threads elsewhere that named it; and with chat
  * off there is no Talk at all.
  *
+ * And (Graview HQ feature:f-resolve-a-chat-thread): a thread resolved from
+ * its menu folds into "1 resolved" at the foot of its room, the keyboard on
+ * that line; Enter opens it in place, and Reopen brings the thread back.
+ *
  *   node scripts/verify-rooms.mjs [--engine=chromium|webkit|firefox] [--quick]
  *
  * Writes docs/rooms.json; with ROOMS_SHOTS=<dir>, photographs into it.
@@ -1098,6 +1102,134 @@ try {
       rows,
       opened,
       ok: listed && heading === "Talked about elsewhere" && rows.length === 1 && rows[0].conversation === "task-talk@t-book" && /names it/.test(rows[0].says ?? "") && opened.chosen === "task-talk@t-book" && opened.lit === 2 && opened.focus.inPanel,
+    };
+    await page.close();
+  }
+
+  /* ------------- a record's thread grows with its page, which scrolls in one piece (Graview HQ feature:f-record-thread-scrolls-with-the-page) */
+  reach("aRecordsThreadScrollsWithThePage");
+  {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    page.on("pageerror", (error) => errors.push(`long thread: ${error.message}`));
+    await page.addInitScript(() => {
+      const watch = (window.__graviewWatch ??= {});
+      const handed = watch.store;
+      watch.store = (store) => {
+        handed?.(store);
+        (window.__chatStores ??= []).push(store);
+      };
+    });
+    await page.goto(`${at("todo")}/tasks/t-boxes?${DAY}&fresh=1&as=user-nora`, { waitUntil: "load", timeout: 90_000 });
+    await ready(page);
+    const LONG = '[data-testid="record-thread"][data-about="t-boxes"]';
+    await page.waitForSelector(`${LONG} [data-testid="composer-field"]`, { timeout: 30_000 });
+    // Far more said than a window holds, from two people so each message stands under its own name.
+    await page.evaluate(() => {
+      const store = window.__chatStores.findLast((one) => one.schema.kinds.includes("message"));
+      for (let n = 1; n <= 30; n++) {
+        const author = n % 2 ? { kind: "human", id: "user-nora", roles: ["keeper"] } : { kind: "human", id: "user-sam", roles: ["member"] };
+        store.apply({ name: "post-message", args: { room: "task-talk", about: "t-boxes", body: `Box ${n}: books, then the kitchen.` } }, { author });
+      }
+    });
+    const allSaid = await said(page, "Box 30: books, then the kitchen.", LONG);
+    await page.waitForTimeout(500);
+    // Every box from the thread down to its messages that scrolls on its own, and the whole page's scroll and the thread's.
+    const measure = () =>
+      page.$eval(LONG, (thread) => {
+        const scrollers = [thread, ...thread.querySelectorAll("*")].filter((one) => /auto|scroll/.test(getComputedStyle(one).overflowY) && one.scrollHeight > one.clientHeight + 1).map((one) => ({ testid: one.getAttribute("data-testid"), className: one.className || null, scrollHeight: one.scrollHeight, clientHeight: one.clientHeight, overscroll: getComputedStyle(one).overscrollBehaviorY }));
+        let pageScroll = 0;
+        for (let at = thread.parentElement; at; at = at.parentElement) pageScroll += at.scrollTop;
+        const inside = [...thread.querySelectorAll("*")].reduce((sum, one) => sum + one.scrollTop, 0);
+        const log = thread.querySelector('[data-testid="chat-log"]');
+        return { scrollers, pageScroll: Math.round(pageScroll), inside: Math.round(inside), thread: Math.round(thread.getBoundingClientRect().height), log: log ? { height: Math.round(log.getBoundingClientRect().height), scrollHeight: log.scrollHeight } : null, window: innerHeight };
+      });
+    // The middle of the thread under the pointer, with page above and below it to scroll to.
+    await page.$eval(LONG, (thread) => thread.querySelectorAll('[data-testid="message"]')[15]?.scrollIntoView({ block: "center" }));
+    await page.waitForTimeout(400);
+    const before = await measure();
+    const middle = await page.$eval(LONG, (thread) => {
+      const box = thread.querySelectorAll('[data-testid="message"]')[15].getBoundingClientRect();
+      return { x: Math.round(box.left + 40), y: Math.round(box.top + box.height / 2) };
+    });
+    await page.mouse.move(middle.x, middle.y);
+    await page.mouse.wheel(0, -400);
+    await page.waitForTimeout(600);
+    const afterUp = await measure();
+    await page.mouse.wheel(0, 400);
+    await page.waitForTimeout(600);
+    const afterDown = await measure();
+    await shot(page, "thread-long-desk");
+    report.checks.aRecordsThreadScrollsWithThePage = {
+      allSaid,
+      before,
+      afterUp: { pageScroll: afterUp.pageScroll, inside: afterUp.inside },
+      afterDown: { pageScroll: afterDown.pageScroll, inside: afterDown.inside },
+      ok:
+        allSaid &&
+        before.scrollers.length === 0 &&
+        before.log !== null &&
+        before.log.height >= before.log.scrollHeight - 1 &&
+        before.thread > before.window &&
+        afterUp.pageScroll < before.pageScroll - 200 &&
+        afterUp.inside === before.inside &&
+        afterDown.pageScroll > afterUp.pageScroll + 200 &&
+        afterDown.inside === before.inside,
+    };
+    await page.close();
+  }
+
+  /* ------------------- a resolved thread folds into one line at the foot of its room */
+  reach("aResolvedThreadFoldsAtTheFoot");
+  {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    page.on("pageerror", (error) => errors.push(`resolve: ${error.message}`));
+    await page.goto(`${at("todo")}/~rooms/household?${DAY}&fresh=1&as=user-sam`, { waitUntil: "load", timeout: 90_000 });
+    await ready(page);
+    const ROOM = '[data-testid="room-page"]';
+    await page.waitForSelector(`${ROOM} [data-testid="composer-field"]`, { timeout: 30_000 });
+    await write(page, ROOM, "Is the boiler fixed yet?");
+    await said(page, "Is the boiler fixed yet?", ROOM);
+    await write(page, ROOM, "Bins go out tonight.");
+    await said(page, "Bins go out tonight.", ROOM);
+    const boilerId = await page.$$eval(`${ROOM} [data-testid="thread"] > [data-testid="message"]`, (all) => all.find((one) => one.textContent?.includes("boiler"))?.getAttribute("data-message-id") ?? null);
+    const MESSAGE = `${ROOM} [data-message-id="${boilerId}"]`;
+    await fromMenu(page, MESSAGE, "message-resolve");
+    const FOLD = `${ROOM} [data-testid="threads-resolved-toggle"]`;
+    const folded = await page.waitForSelector(FOLD, { timeout: 10_000 }).then(() => true, () => false);
+    await page.waitForTimeout(200);
+    const afterResolve = await page.evaluate((id) => {
+      const log = document.querySelector('[data-testid="room-page"] [data-testid="chat-log"]');
+      const toggle = log?.querySelector('[data-testid="threads-resolved-toggle"]');
+      const list = log?.querySelector(":scope > ol");
+      return {
+        says: toggle?.textContent?.trim() ?? null,
+        expanded: toggle?.getAttribute("aria-expanded") ?? null,
+        atTheFoot: list?.lastElementChild?.getAttribute("data-testid") ?? null,
+        stillShown: [...(list?.querySelectorAll(':scope > [data-testid="thread"] > [data-testid="message"]') ?? [])].some((one) => one.getAttribute("data-message-id") === id),
+        keyboardOn: document.activeElement?.getAttribute("data-testid") ?? null,
+      };
+    }, boilerId);
+    // Opened in place from the keyboard: the keyboard is on the fold, and Enter opens it.
+    await page.focus(FOLD);
+    await page.keyboard.press("Enter");
+    const opened = await page.waitForSelector(`${ROOM} [data-testid="threads-resolved-list"] [data-message-id="${boilerId}"]`, { timeout: 10_000 }).then(() => true, () => false);
+    const inTheFold = await page.evaluate(() => ({
+      expanded: document.querySelector('[data-testid="room-page"] [data-testid="threads-resolved-toggle"]')?.getAttribute("aria-expanded") ?? null,
+      resolvedSays: document.querySelector('[data-testid="room-page"] [data-testid="threads-resolved-list"] [data-testid="thread-resolved-says"]')?.textContent ?? null,
+    }));
+    await shot(page, "resolved-desk");
+    // Reopened from its menu in the fold, it stands among the open threads again and the fold is gone.
+    await fromMenu(page, `${ROOM} [data-testid="threads-resolved-list"] [data-message-id="${boilerId}"]`, "message-reopen");
+    const reopened = await page.waitForFunction((id) => document.querySelector('[data-testid="threads-resolved-toggle"]') === null && [...document.querySelectorAll('[data-testid="room-page"] [data-testid="chat-log"] > ol > [data-testid="thread"] > [data-testid="message"]')].some((one) => one.getAttribute("data-message-id") === id), boilerId, { timeout: 10_000 }).then(() => true, () => false);
+    const afterReopen = await page.evaluate((id) => ({ body: document.activeElement === document.body, onTheMessage: document.activeElement?.getAttribute("data-message-id") === id }), boilerId);
+    report.checks.aResolvedThreadFoldsAtTheFoot = {
+      folded,
+      afterResolve,
+      opened,
+      inTheFold,
+      reopened,
+      afterReopen,
+      ok: folded && afterResolve.says === "1 resolved" && afterResolve.expanded === "false" && afterResolve.atTheFoot === "threads-resolved" && !afterResolve.stillShown && afterResolve.keyboardOn === "threads-resolved-toggle" && opened && inTheFold.expanded === "true" && /^Resolved by you/.test(inTheFold.resolvedSays ?? "") && reopened && !afterReopen.body && afterReopen.onTheMessage,
     };
     await page.close();
   }

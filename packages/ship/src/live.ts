@@ -157,6 +157,8 @@ export type LiveServerMessage =
       readonly stoppedKinds?: ServedStops["kinds"];
       /** Whether this seat is told when each record was made and touched, and by whom (`toldTouches`); absent from a server before them. */
       readonly toldTouches?: boolean;
+      /** The ids of the records served that are this seat's own, where its page cannot read its links to them (`ownServedTo`); absent where it can, or from a server before it. */
+      readonly own?: readonly string[];
       /** `horizon`: the seq `log` begins at, when the store was compacted (FR-23); absent, 0. */
       readonly state?: { readonly version: number; readonly snapshot: GraphSnapshot; readonly log: readonly Operation[]; readonly migrated: readonly string[]; readonly enabledModules?: readonly string[]; readonly chat?: false; readonly talk?: TalkOptions; readonly horizon?: number };
     }
@@ -183,7 +185,7 @@ export type LiveServerMessage =
   /** A stale write: each field that moved since the call's base, theirs and yours. Nothing landed. */
   | { readonly t: "conflict"; readonly cid: string; readonly sentence: string; readonly conflicts: readonly FieldConflict[] }
   /** Ops that landed, everybody's, in seq order and none skipped; `seq` is the last of them. */
-  | { readonly t: "ops"; readonly seq: Cursor; readonly ops: readonly Operation[]; /** Whether the seat is told when each record was made and touched (`toldTouches`); absent from a server before them. */ readonly toldTouches?: boolean }
+  | { readonly t: "ops"; readonly seq: Cursor; readonly ops: readonly Operation[]; /** Whether the seat is told when each record was made and touched (`toldTouches`); absent from a server before them. */ readonly toldTouches?: boolean; /** The records served that are the seat's own, where its page cannot read its links to them (`ownServedTo`); absent where it can, or from a server before it. */ readonly own?: readonly string[] }
   /** Who else is here now. */
   | { readonly t: "presence"; readonly who: readonly Presence[] }
   /**

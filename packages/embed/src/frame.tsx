@@ -1182,10 +1182,10 @@ export function FrameBar({
   readonly keeping?: ReactNode;
   readonly onFind: (find: BarFind | null) => void;
 }) {
-  const { brand, store, principal, views } = useGraview();
+  const { brand, store, principal, views, app } = useGraview();
   // Drawn again as the graph changes: a kind's first record brings it back to the row (`barPlaces`).
   useGraph();
-  const places = without?.has("places") ? [] : barPlaces({ store, principal, views });
+  const places = without?.has("places") ? [] : barPlaces({ store, principal, views, app });
   // On the scene, what it can show, from the view it holds (FR-144).
   const scene = useScenePlaces();
   return (

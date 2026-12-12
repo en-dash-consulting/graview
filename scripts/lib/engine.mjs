@@ -194,3 +194,26 @@ export async function arriveWithoutWebfonts(page, url) {
   await page.route(WEBFONTS, (route) => route.abort());
   await page.goto(url, { waitUntil: "load" });
 }
+
+/** What WebKit's page.goto throws when its own process fails mid-load, not anything the page did. */
+const WEBKIT_INTERNAL_ERROR = /WebKit encountered an internal error/;
+
+/**
+ * GO TO A PAGE, ONCE MORE IF WEBKIT ITSELF FAILED ON THE WAY.
+ *
+ * Under Nightly's throttle (GRAVIEW_SLOW=4), WebKit on Linux has thrown
+ * "WebKit encountered an internal error" from `page.goto` to the guest
+ * harness's own static page (the taps suite, on its second look, with the
+ * same page loading in every other run of the harness). That is the
+ * browser's failure, not a claim, so the navigation is asked again once,
+ * said on stderr; any other error, or the same one twice, fails as before.
+ */
+export async function gotoThroughWebKitHiccup(page, url, options = { waitUntil: "load" }) {
+  try {
+    return await page.goto(url, options);
+  } catch (error) {
+    if (!WEBKIT_INTERNAL_ERROR.test(String(error?.message ?? error))) throw error;
+    process.stderr.write(`WebKit failed loading ${url} (internal error); asking once more\n`);
+    return page.goto(url, options);
+  }
+}
