@@ -1,5 +1,25 @@
 # @graview/ship
 
+## 0.2.41
+
+### Patch Changes
+
+- 979e1cd: A member can now fill in a kept field of their own record that is still empty, on the page, where they see that record through a linked person they may not see themselves. A sight that shows a member the whole of their own records (`own`, `via` or `mine`), beside one that shows everybody's with some fields kept, left the page unable to tell the member's own record with such a field unset from somebody else's whose value was kept from them: it refused the member's write the host would take, and its form left the field out. The host now tells that seat, and that seat alone, which of the records it serves it are its own, and the page offers the field and takes the write on those. A record that is not the seat's is never named, a seat that sees its own person record is told nothing, since its page reads its links itself, and a reader of an app that publishes is told none, since what it holds is what was published. What a page was told holds in the app as it stood (`pastOf`) and in a rehearsal (`previewAll`).
+  
+  Compatibility: the wire gains one field, added and never required. `GET /graview/state`, `GET /graview/since` when it brings ops, and a socket's `welcome` and `ops` carry `own`, the ids of the records served that are the seat's own, only for a seat that cannot see its own person record and has a sight that keeps fields and shows a record for being its own; a reader that does not know it ignores it, and a page on a host that does not send it judges as before. A host that serves through `createStoreHandler`, `liveProtocol` or `servePreview` sends it with nothing to do; a host that builds its own state for `openRemote` adds `own: ownServedTo(store, seat)` (from `@graview/core/field-sight`) beside `toldTouches` where it is defined. `markServed` takes the ids as a third argument.
+- 4b08b59: Graview keeps running on Node 22: every package still asks for Node 22.22 or later, and `graview doctor` and `graview create` (and so `npm create graview`) say once, on Node older than 24, that Graview will need Node 24 from its first version after March 1, 2027. A project `graview create` writes takes vite 7 and vitest 4 where the npm that installs it can (npm 11 and later, which Node 24 ships, and pnpm), and a fresh one's `npm audit` then reports nothing; under npm 10, the npm Node 22 ships, which stops with "Cannot read properties of null (reading 'edgesOut')" installing vitest 4, it takes vite 5 and vitest 2 as before. The pair is chosen once, when the project is made, so a project on vitest 4 is installed with npm 11 or pnpm afterwards too. Its CI runs on Node 24. The framework's tests, packages and scaffold run on Node 22.22.0 and 24.
+  
+  Compatibility: Graview still needs Node 22.22 or later, as before; Node 24 will be required from the first version after March 1, 2027, and `graview doctor` and `graview create` say so on older Node. A new project takes vite 7 and vitest 4 unless npm 10 installs it; a project made before keeps its own vite and vitest until it moves them. Nothing in the framework's entries, the wire or a stored format changes.
+- Updated dependencies [5a66f08]
+- Updated dependencies [df257c8]
+- Updated dependencies [d73a547]
+- Updated dependencies [f8bcf6f]
+- Updated dependencies [979e1cd]
+- Updated dependencies [f306b12]
+- Updated dependencies [4b08b59]
+- Updated dependencies [5f3d437]
+  - @graview/core@0.2.41
+
 ## 0.2.40
 
 ### Patch Changes
