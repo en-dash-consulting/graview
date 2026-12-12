@@ -7,7 +7,7 @@ import type { TalkOptions, TalkSwitch } from "./rooms/talk-shape.js";
 import { judgedOnTouches } from "./graph/touched.js";
 import { everBound, hidesFrom, readingOf, seatLens, seenBy, seesEveryRecord, seesId, toldTouches, type SeenOptions } from "./seen.js";
 import { offersTouches, servedLike, servedTold, TOLD_TO, UNSEATED } from "./served-touches.js";
-import { isoToday } from "./days.js";
+import { dayZoneFor, isoToday, localeFor } from "./days.js";
 import type { IntelligenceProviderDeclaration } from "./app.js";
 import { Graph, GraphError, MissingRecordError } from "./graph/graph.js";
 import { resolveModules, type ModuleMap, type ModuleProjection } from "./modules.js";
@@ -20,7 +20,7 @@ import { LabelIndex, refusalFor, type RefCandidate, type RefResolution } from ".
 import { heldRefKinds, nodeRefArgs, type NodeRefArg } from "./mutations/node-ref.js";
 import type { GraphSnapshot } from "./graph/types.js";
 import { verifyFold, type VerifyResult } from "./integrity.js";
-import { evaluate } from "./invariants/engine.js";
+import { evaluate, judgedWithNow } from "./invariants/engine.js";
 import type {
   EvaluateOptions,
   InvariantContext,
@@ -669,6 +669,22 @@ function storeTag(): string {
   else for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
   return [...bytes].map((byte) => byte.toString(36).padStart(2, "0")).join("");
 }
+
+/** Whether anything in a parsed expression calls `now()`. */
+const callsNow = (value: unknown): boolean => typeof value === "object" && value !== null && (((value as { t?: unknown }).t === "call" && (value as { fn?: unknown }).fn === "now") || Object.values(value).some(callsNow));
+
+/**
+ * WHETHER A STORE'S RULES MAY ANSWER OTHERWISE WITH NOTHING BUT THE TIME OF
+ * DAY MOVED: one calls `now()`, or is written in code and says it reads the
+ * clock (its body cannot be read), or the app works a computed field out
+ * with `now()`, which any rule may read. Over-counting is safe: such a
+ * store judges its rules fresh each time, as every store once did. A rule
+ * reading `today()` alone is not one: the day is part of what
+ * `Store.violations` keys on.
+ */
+const readsTheTimeOfDay = (schema: AnySchema, rules: readonly InvariantDefinition[]): boolean =>
+  /\bnow\s*\(/.test(JSON.stringify([schema.computed, schema.definitions.map((definition) => (definition as { computed?: unknown }).computed)])) ||
+  rules.some((rule) => rule.readsTheClock || callsNow([rule.shape?.require, rule.shape?.when, rule.shape?.covers, rule.shape?.says]));
 
 export class Store<S extends AnySchema> {
   readonly schema: S;
@@ -1969,14 +1985,56 @@ export class Store<S extends AnySchema> {
   }
 
   /**
-   * Current violations, evaluated fresh — nothing is cached or stale. `over`
-   * judges them over another reading of this graph: a seat's (FR-55).
+   * Current violations. `over` judges them over another reading of this
+   * graph: a seat's (FR-55).
+   *
+   * JUDGED ONCE FOR EACH STATE OF THE STORE (HQ feature:f-hq-feels-laggy).
+   * Every rule is judged over every record, and a change asks it several
+   * times over — before and after the apply, the page's standing, a
+   * record's facts, the bar's count — and a page asks again for each
+   * render: on a large app (some 2,000 records and seventeen rules) that
+   * was most of a keystroke in a field and most of what a lease renewed
+   * by somebody else cost an open page. So the answer over this store's
+   * own graph, in its own context, is kept, and worked out again only
+   * when anything it could read has moved: the graph written
+   * (`Graph.revision`, a record's four stamped and a change put back
+   * included), the day (`tick`, and the quarter hour, since every zone's
+   * day turns on one), the rules in force, how a judgment is said
+   * (`judgedWith`) and the locale and zone it is said in (`sayIn`), or
+   * what the seat is told of a record's four. A rule
+   * that reads the time of day (`now()`, or a rule in code that says it
+   * reads the clock) could answer otherwise with nothing else moved, and so
+   * may one that reads another app's records (a graph read with a
+   * `linkedReaderOf` reader), whose answers arrive as they are fetched: a
+   * store with either judges fresh every time, as every store did. Each
+   * caller is handed its own array.
    */
   violations(context?: InvariantContext, over: Graph<S> = this.graph): Violation[] {
-    const judged = evaluate(over, this.allInvariants(), this.judging(context)).map((violation) => this.asking(violation));
+    const invariants = this.allInvariants();
+    /*
+     * Kept only over its own graph in its own context; and never where a
+     * rule may read another app's records through the graph's reader,
+     * whose answers arrive as they are fetched, or the time of day.
+     */
+    const keeps = context === undefined && over === this.graph && linkedReaderOf(over) === undefined && !(this.timeOfDay ??= readsTheTimeOfDay(this.schema, this.invariants as never));
+    // The quarter hour (9e5 ms), as well as the store's day: every zone's midnight falls on one, so whatever zone a rule reads today() in, the day it reads is the day it was judged on.
+    // And the page's locale and zone, which a problem's words say its days in, and a store with no zone of its own reads today() in.
+    const state = `${over.revision}|${this.today()}|${Math.floor(Date.now() / 9e5)}|${offersTouches(this)}|${localeFor()}|${dayZoneFor()}`;
+    // And how a judgment is said (its lines, once loaded).
+    const said = judgedWithNow();
+    const kept = this.judgedKept;
+    if (keeps && kept?.[0] === over && kept[1] === state && kept[2] === said && kept[3].length === invariants.length && kept[3].every((rule, at) => rule === invariants[at])) return [...kept[4]];
+    const all = evaluate(over, invariants, this.judging(context)).map((violation) => this.asking(violation));
     // A store whose seat is told none of a record's four (a page's, as its server said) reports no rule its judgment read them for: it was judged on blanks.
-    return offersTouches(this) ? judged : judged.filter((violation) => !judgedOnTouches(violation));
+    const judged = offersTouches(this) ? all : all.filter((violation) => !judgedOnTouches(violation));
+    if (keeps) this.judgedKept = [over, state, said, invariants, judged];
+    return keeps ? [...judged] : judged;
   }
+
+  /** What `violations` keeps, never handed out: the graph, the state it was judged at, how a judgment was said, the rules in force, and the answer. */
+  private judgedKept: readonly [Graph<S>, string, unknown, readonly InvariantDefinition<S>[], readonly Violation[]] | undefined;
+  /** Whether its rules read the time of day (`readsTheTimeOfDay`), worked out once. */
+  private timeOfDay: boolean | undefined;
 
   /*
    * A REPAIR SAYS WHAT IT STILL ASKS FOR (the twelfth walk). A rule written
