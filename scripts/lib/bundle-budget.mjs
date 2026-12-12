@@ -1207,9 +1207,12 @@ export async function bundleSize(repo, entry, load = "all", { split = true } = {
       if (found && bytesInOutput > 0) modules.add(found[1]);
     }
   }
+  // What the page loads before anything is turned on, whichever `load` the budget holds: a build's report says it beside the whole (`budget-delta.mjs`).
+  const upFrontFiles = result.outputFiles.filter((file) => [...statically].some((path) => name(path) === relative(join(repo, "out"), file.path)));
   return {
     minified: files.reduce((sum, file) => sum + file.contents.length, 0),
     gzipped: files.reduce((sum, file) => sum + gzipSync(file.contents).length, 0),
+    upFront: { minified: upFrontFiles.reduce((sum, file) => sum + file.contents.length, 0), gzipped: upFrontFiles.reduce((sum, file) => sum + gzipSync(file.contents).length, 0) },
     chunks: files.length,
     packages: packagesIn(loaded),
     vendors: vendorsIn(loaded),
@@ -1233,7 +1236,7 @@ export const NO_PAGE_CARRIES = ["@graview/hub", "@graview/graverse", "three"];
 export async function measureBudgets(repo, budgets = BUDGETS) {
   const measured = [];
   for (const budget of budgets) {
-    const { packages, vendors, lazy, modules, ...size } = await bundleSize(repo, budget.entry, budget.load ?? "all", { split: budget.split ?? true });
+    const { packages, vendors, lazy, modules, upFront, ...size } = await bundleSize(repo, budget.entry, budget.load ?? "all", { split: budget.split ?? true });
     const carries = [
       ...[...(budget.lacks ?? []), ...NO_PAGE_CARRIES.filter((name) => !(budget.own ?? []).includes(name))].filter((name) => packages.includes(name) || vendors.includes(name)),
       // A module it must not carry, named from its package's directory (`lacksModules`).
