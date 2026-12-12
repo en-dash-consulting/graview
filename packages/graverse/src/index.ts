@@ -215,11 +215,11 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
   };
   const matches = (): Map<AppAddress, number> | null => (search ? new Map(search.groups.map((group) => [group.app.address, group.total])) : null);
 
-  /** The url of a record of an app's cloud: its kind's list under the app, then its id. */
+  /** The url of a record of an app's cloud: where its kind's records are under the app, then its id. */
   const recordUrl = (app: DescribedApp, cloud: AppCloud, point: AppCloud["points"][number]) => {
     const kind = cloud.kinds[point.k];
     const base = app.app.url.endsWith("/") ? app.app.url.slice(0, -1) : app.app.url;
-    return `${base}${kind?.path ?? `/${encodeURIComponent(kind?.kind ?? "")}`}/${encodeURIComponent(point.id)}`;
+    return `${base}${kind?.records ?? `/${encodeURIComponent(kind?.kind ?? "")}`}/${encodeURIComponent(point.id)}`;
   };
 
   /* ── asking ───────────────────────────────────────────────────────── */

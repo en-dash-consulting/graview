@@ -999,6 +999,13 @@ export function namedAuthors(store: Judged, lens: Pick<SeatLens, "shows" | "serv
   return out;
 }
 
+/**
+ * Each graph a seat's view is served (`seatView`): its revision moves with the
+ * graph, the store and what the seat may see, so the store keeps what its rules
+ * judge over one as it keeps what they judge over its own (`Store.violations`).
+ */
+export const SERVED_GRAPHS = new WeakSet<object>();
+
 /** The app as a seat is served it at the head: what its sight reaches, as the store grows. */
 export function seatView<T extends Viewed>(store: T, principal: Principal): T {
   // A module off keeps its kinds from every seat as a sight would (FR-12); the view reads which are off as it goes. The system is kept from nothing.
@@ -1165,6 +1172,8 @@ export function seatView<T extends Viewed>(store: T, principal: Principal): T {
       }
     },
   });
+
+  SERVED_GRAPHS.add(graph);
 
   const batches = (): Batch[] => {
     const all = ops();

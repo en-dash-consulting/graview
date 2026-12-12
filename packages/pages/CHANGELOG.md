@@ -1,5 +1,25 @@
 # @graview/pages
 
+## 0.2.42
+
+### Patch Changes
+
+- 6923089: A static render of a large app judges its rules once, not once for each record's page. `renderSite` asked the seat's store for every problem on each record's page, and a seat's view under a sight judged every rule over every record each time it was asked, since it judges over the graph its seat is served rather than the store's own; a rule that reads the time of day was judged afresh on every page even without a sight. An export of a large app spent nearly all its time there: Cloud measured 34 ms a page and 34 s for a thousand record pages. Now a seat's view keeps what its rules judged for each state, as the store does over its own graph, and judges again once a record is written or what the seat may see moves; and a render judges once for all its pages, each record's page shown the problems that name it, as its seat may see them. Measured on a generated app of 2,107 records and fourteen rules, rendered as one seat under a sight, the whole file of 2,112 pages went from 28 s to 0.33 s (13 ms a page to 0.16 ms), and from 33 s to 0.32 s where half its rules read the clock.
+  
+  Compatibility: additive. `store.seenBy(seat).violations()` answers as it did; it is judged once for each state rather than on every call. `renderSite` and `renderPlace` write the same pages.
+- 3179389: Every door to a kind's own list keeps to the list's roles (`pages.lists.<kind>.roles`), as the bar and the home already did, so a seat outside them is never sent to "No such kind of thing here." The seat's "go to the tasks", a model's move there, and an ask that narrows the list ("doing tasks") are answered for that seat as for a list the app does not have. The menu about a kind as a whole, from the scene or the bar, offers it no Open, new tab or way to the map, a list page's "Related:" names that list without linking it, and the city's district of that kind says its name and count without opening the list. The hub's in-app end leaves the list's `path` out of its cloud answer for that seat, and a worker view's link to the list goes nowhere for it. Taking a kept lens back out goes home, rather than to a list the seat is not offered. Each door judges the seat with `listSeenBy`; the seat's resolver reads the arrangement from `AskContext.pages` or the turn's `app`, so a host handing places already kept to the seat is judged the same; a record of the kind still opens on its own page wherever its sight shows it.
+  
+  Compatibility: the hub's cloud answer (`AppCloud.kinds`) now carries `records`, where a kind's records' pages are under the app, on every kind, and `path` only where the seat is offered the kind's list; a host that built a record's address from `path` builds it from `records`. Nothing changes for an app whose lists say no roles.
+- Updated dependencies [8cd4847]
+- Updated dependencies [6923089]
+- Updated dependencies [3179389]
+- Updated dependencies [a24d570]
+  - @graview/core@0.2.42
+  - @graview/tools@0.2.42
+  - @graview/primitives@0.2.42
+  - @graview/layout@0.2.42
+  - @graview/react@0.2.42
+
 ## 0.2.41
 
 ### Patch Changes

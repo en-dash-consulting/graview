@@ -1045,6 +1045,27 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
    * thing it wrote: once per agent per change, and not at all for one that
    * holds a socket here, which is in the room as itself already.
    */
+  // A socket keeps its seat, or the host's key for it (`seatKey`).
+  const seated = (live: Live): Principal | undefined => (typeof live.seat === "string" ? options.seatOfKey?.(live.seat) : live.seat);
+  /*
+   * A LEAD IS JUDGED AGAIN WHEN THE DECLARATION CHANGES: a socket's deck
+   * stands while the socket does, so a seat the new declaration lets take
+   * no act leads no longer: every page that asks who is here after the
+   * change, a socket's on its hello again, reads no lead from it.
+   */
+  function leadsJudgedAgain(): boolean {
+    let dropped = false;
+    for (const live of sockets) {
+      const presence = live.participant ? here.get(live.participant) : undefined;
+      if (presence?.deck?.leads === undefined) continue;
+      const seat = seated(live);
+      if (seat && mayLeadDeck(serving.store, seat)) continue;
+      const { leads: _leads, ...deck } = presence.deck;
+      here = new Map(here).set(presence.participant, { ...presence, deck });
+      dropped = true;
+    }
+    return dropped;
+  }
   function agentsWereHere(ops: readonly Operation[]): void {
     const last = new Map<string, Operation>();
     for (const op of ops) if (op.author.kind === "agent") last.set(`${op.author.id ?? ""}`, op);
@@ -1055,8 +1076,6 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
   /** Stands an agent seat in the room for `agentsFor`, unless it is not an agent, is held by a socket here, or the host said not to. */
   function agentIsHere(author: Parameters<typeof visitorPresence>[0], standing: { readonly over?: string | null } = {}): boolean {
     if (agentsFor <= 0 || author.kind !== "agent") return false;
-    // A socket keeps its seat, or the host's key for it (`seatKey`).
-    const seated = (live: Live): Principal | undefined => (typeof live.seat === "string" ? options.seatOfKey?.(live.seat) : live.seat);
     if ([...sockets].some((live) => seated(live)?.kind === "agent" && seated(live)?.id === author.id)) return false;
     const now = Date.now();
     here = foldPresence(here, announcePresence([], visitorPresence(author, { ...standing, now: new Date(now) }), agentsFor, now), now, ttl);
@@ -1206,6 +1225,7 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
       serving = serve(app, next.store, next.flush ?? serving.flush, next.migrated);
       unsubscribe = watch(serving.store);
       serving.protocol.declared(sockets);
+      if (leadsJudgedAgain()) tellWhoIsHere();
     } finally {
       changing = undefined;
       done();

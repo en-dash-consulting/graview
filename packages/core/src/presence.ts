@@ -11,7 +11,9 @@
  * store folded into the poll it already makes.
  */
 
+import { signedOutSeat } from "./mutations/vote-suggestion.js";
 import { AUTHOR_KINDS, type AuthorKind } from "./ops/types.js";
+import type { Principal } from "./permissions/types.js";
 
 export interface PresenceRobot {
   /** What the robot stands at: a node id, `kind:<kind>`, or null for its dock. */
@@ -289,14 +291,16 @@ export function deckLead(who: Iterable<Presence>, view: string): Presence | unde
 export const LEAD_AHEAD_MS = 30_000;
 
 /**
- * WHETHER A SEAT MAY LEAD A DECK: it has edit access — the store takes
+ * WHETHER A SEAT MAY LEAD A DECK: it is somebody in particular — not a
+ * seat the host serves every signed-out visitor as, nor a visitor, as a
+ * vote asks (`signedOutSeat`) — and it has edit access: the store takes
  * changes, and the seat may take at least one of the app's acts (any act:
- * a seat that may only answer an RSVP may lead too). A host
- * reads it before it keeps a claim to lead (`deckOf`), as a page does
- * before it offers the lead.
+ * a member who may only answer an RSVP may lead too). A host reads it
+ * before it keeps a claim to lead (`deckOf`), as a page does before it
+ * offers the lead.
  */
-export function mayLeadDeck<P>(store: { readonly readOnly: boolean; permittedMutations(principal: P): readonly unknown[] }, principal: P): boolean {
-  return !store.readOnly && store.permittedMutations(principal).length > 0;
+export function mayLeadDeck<P extends Principal>(store: { readonly readOnly: boolean; permittedMutations(principal: P): readonly unknown[] }, principal: P): boolean {
+  return !store.readOnly && !signedOutSeat(principal) && store.permittedMutations(principal).length > 0;
 }
 
 /**

@@ -1,5 +1,5 @@
 import "@graview/core/field-sight";
-import { FRAMEWORK_VERSION, humanizeField, isFrameworkKind, linkedRelations, seesByRole, sightReaches, Store, type AnySchema, type GraviewApp, type Principal } from "@graview/core";
+import { FRAMEWORK_VERSION, humanizeField, isFrameworkKind, isRoomAct, linkedRelations, roomsOpenToPrincipal, seesByRole, sightReaches, Store, withTalk, type AnySchema, type GraviewApp, type Principal, type TalkSwitch } from "@graview/core";
 import { searchableFields } from "@graview/core/search";
 import { placesOf } from "@graview/core/seat";
 import { describeArg } from "@graview/core/words";
@@ -20,8 +20,8 @@ import { shortHash } from "./hash.js";
  * never said to a seat before `shapeSeenBy` has trimmed it to that seat.
  */
 
-/** Bumped when a shape's form changes: a shape kept in an older form is rebuilt like a stale one. Cloud's `RouteSummary` was 1. */
-export const SHAPE = 2;
+/** Bumped when a shape's form changes, or what it says: a shape kept in an older form is rebuilt like a stale one. Cloud's `RouteSummary` was 1; 3 names room acts only to a role a room admits. */
+export const SHAPE = 3;
 
 export interface KindSummary {
   readonly kind: string;
@@ -210,8 +210,10 @@ function roleSight(app: GraviewApp, principal: Principal): RoleSight {
       if (kept.length > 0) hidden[kind] = kept;
     }
   }
+  // A room act only to a role some room admits (`roomsOpenToPrincipal`): a grant alone would name `post-message` to a seat every room refuses.
+  const roomed = roomsOpenToPrincipal(store.schema, principal).length > 0;
   // Kept by name, handed out as plain data: a host keeps a shape and hands it across a Workers RPC call.
-  return { kinds, hidden: plainTable(hidden), acts: store.permittedMutations(principal).map((m) => m.name) };
+  return { kinds, hidden: plainTable(hidden), acts: store.permittedMutations(principal).flatMap((m) => (roomed || !isRoomAct(m) ? [m.name] : [])) };
 }
 
 function sightsOf(app: GraviewApp): ShapeSights | undefined {
@@ -232,7 +234,7 @@ function sightsOf(app: GraviewApp): ShapeSights | undefined {
  * read, so a host may keep it once per app and hand it to every seat after
  * `shapeSeenBy`.
  */
-export function shapeOf(app: GraviewApp, options: { readonly document?: string; readonly declared?: string } = {}): AppShape {
+export function shapeOf(app: GraviewApp, options: { readonly document?: string; readonly declared?: string; readonly talk?: TalkSwitch | undefined } = {}): AppShape {
   let doc: Doc = {};
   if (options.document) {
     try {
@@ -254,7 +256,8 @@ export function shapeOf(app: GraviewApp, options: { readonly document?: string; 
     places = [];
   }
   const declaredAddress = (app as { readonly address?: unknown }).address ?? doc.address;
-  const sights = sightsOf(app);
+  // What each role may run, judged with the rooms its host adds (`talk`) where it says so: a room act is named only to a role a room admits.
+  const sights = sightsOf(options.talk ? withTalk(app, options.talk) : app);
   const body = {
     shape: SHAPE,
     name: app.name || doc.name || "",

@@ -1,11 +1,11 @@
 {
-  "at": "2026-12-12T18:46:17.249Z",
+  "at": "2026-12-12T20:43:22.622Z",
   "fast": "jev-latest",
   "light": "grok-4.20-0309-non-reasoning",
-  "score": 1,
+  "score": 0.9925925925925926,
   "bar": 0.9,
-  "medianMs": 139,
-  "p90Ms": 1308,
+  "medianMs": 105,
+  "p90Ms": 1094,
   "jevAlone": 0.6370370370370371,
   "rows": [
     {
@@ -15,8 +15,8 @@
       "expected": "finish over held",
       "got": "finish × 5, saying: Mark the 5 tasks in This week done.",
       "ok": true,
-      "ms": 495,
-      "stages": "fast 324"
+      "ms": 189,
+      "stages": "fast 161"
     },
     {
       "app": "todo",
@@ -25,8 +25,8 @@
       "expected": "finish over held",
       "got": "finish × 5, saying: Mark the 5 tasks in This week done.",
       "ok": true,
-      "ms": 342,
-      "stages": "fast 305"
+      "ms": 160,
+      "stages": "fast 155"
     },
     {
       "app": "todo",
@@ -35,8 +35,8 @@
       "expected": "finish over held",
       "got": "finish × 5, saying: Mark the 5 tasks in This week done.",
       "ok": true,
-      "ms": 301,
-      "stages": "fast 297"
+      "ms": 209,
+      "stages": "fast 204"
     },
     {
       "app": "todo",
@@ -45,8 +45,8 @@
       "expected": "an answer",
       "got": "answer: Nothing to change: “Order boxes” is already done.",
       "ok": true,
-      "ms": 261,
-      "stages": "fast 229"
+      "ms": 156,
+      "stages": "fast 152"
     },
     {
       "app": "todo",
@@ -55,8 +55,8 @@
       "expected": "finish over held",
       "got": "finish × 5, saying: Mark the 5 tasks in This week done.",
       "ok": true,
-      "ms": 141,
-      "stages": "fast 138"
+      "ms": 79,
+      "stages": "fast 75"
     },
     {
       "app": "todo",
@@ -65,8 +65,8 @@
       "expected": "finish over held",
       "got": "finish × 5, saying: Mark the 5 tasks in This week done.",
       "ok": true,
-      "ms": 153,
-      "stages": "fast 149"
+      "ms": 74,
+      "stages": "fast 71"
     },
     {
       "app": "todo",
@@ -75,8 +75,8 @@
       "expected": "finish over held",
       "got": "finish × 5, saying: Mark the 5 tasks in This week done.",
       "ok": true,
-      "ms": 144,
-      "stages": "fast 141"
+      "ms": 74,
+      "stages": "fast 71"
     },
     {
       "app": "todo",
@@ -85,8 +85,8 @@
       "expected": "finish over held",
       "got": "finish × 2, saying: Mark the 2 tasks in Today done.",
       "ok": true,
-      "ms": 139,
-      "stages": "fast 136"
+      "ms": 78,
+      "stages": "fast 76"
     },
     {
       "app": "todo",
@@ -95,8 +95,8 @@
       "expected": "finish over held",
       "got": "finish × 5, saying: Mark the 5 tasks in This week done.",
       "ok": true,
-      "ms": 187,
-      "stages": "fast 170"
+      "ms": 74,
+      "stages": "fast 71"
     },
     {
       "app": "todo",
@@ -105,8 +105,8 @@
       "expected": "finish over held",
       "got": "finish × 5, saying: Mark the 5 tasks in This week done.",
       "ok": true,
-      "ms": 70,
-      "stages": "fast 67"
+      "ms": 82,
+      "stages": "fast 77"
     },
     {
       "app": "todo",
@@ -115,8 +115,8 @@
       "expected": "finish over open",
       "got": "finish × 5, saying: Mark the 5 open tasks in This week done.",
       "ok": true,
-      "ms": 74,
-      "stages": "fast 70"
+      "ms": 85,
+      "stages": "fast 82"
     },
     {
       "app": "todo",
@@ -125,8 +125,8 @@
       "expected": "finish over itself",
       "got": "finish × 1, saying: Finish “Book the van”.",
       "ok": true,
-      "ms": 154,
-      "stages": "fast 106"
+      "ms": 57,
+      "stages": "fast 52"
     },
     {
       "app": "todo",
@@ -135,8 +135,8 @@
       "expected": "finish over itself",
       "got": "finish × 1, saying: Finish “Book the van”.",
       "ok": true,
-      "ms": 232,
-      "stages": "fast 227"
+      "ms": 59,
+      "stages": "fast 55"
     },
     {
       "app": "todo",
@@ -145,8 +145,8 @@
       "expected": "finish over itself",
       "got": "finish × 1, saying: Finish “Book the van”.",
       "ok": true,
-      "ms": 191,
-      "stages": "fast 123"
+      "ms": 130,
+      "stages": "fast 124"
     },
     {
       "app": "todo",
@@ -155,8 +155,8 @@
       "expected": "finish over itself",
       "got": "finish × 1, saying: Finish “Book the van”.",
       "ok": true,
-      "ms": 208,
-      "stages": "fast 203"
+      "ms": 125,
+      "stages": "fast 120"
     },
     {
       "app": "todo",
@@ -165,8 +165,8 @@
       "expected": "reopen over itself",
       "got": "reopen × 1, saying: Reopen “Get the second quote”.",
       "ok": true,
-      "ms": 917,
-      "stages": "fast 138, light 556"
+      "ms": 105,
+      "stages": "fast 100"
     },
     {
       "app": "todo",
@@ -175,8 +175,8 @@
       "expected": "reopen over itself",
       "got": "reopen × 1, saying: Reopen “Get the second quote”.",
       "ok": true,
-      "ms": 103,
-      "stages": "fast 99"
+      "ms": 98,
+      "stages": "fast 94"
     },
     {
       "app": "todo",
@@ -185,8 +185,8 @@
       "expected": "reopen over done",
       "got": "reopen × 1, saying: Reopen “Get the second quote”.",
       "ok": true,
-      "ms": 193,
-      "stages": "fast 148"
+      "ms": 114,
+      "stages": "fast 111"
     },
     {
       "app": "todo",
@@ -195,8 +195,8 @@
       "expected": "move-to-list|reschedule over held",
       "got": "move-to-list × 6, saying: Move the 6 tasks in This week to Today.",
       "ok": true,
-      "ms": 157,
-      "stages": "fast 150"
+      "ms": 94,
+      "stages": "fast 88"
     },
     {
       "app": "todo",
@@ -205,8 +205,8 @@
       "expected": "reschedule over held",
       "got": "reschedule × 5, saying: Move the date of the 5 tasks in This week to Wednesday, Sep 2.",
       "ok": true,
-      "ms": 905,
-      "stages": "fast 140, light 670"
+      "ms": 900,
+      "stages": "fast 97, light 706"
     },
     {
       "app": "todo",
@@ -215,8 +215,8 @@
       "expected": "reschedule|move-to-list over itself",
       "got": "reschedule × 1, saying: Move “Book the van” to Tuesday, Sep 8.",
       "ok": true,
-      "ms": 863,
-      "stages": "fast 67, light 722"
+      "ms": 900,
+      "stages": "fast 118, light 707"
     },
     {
       "app": "todo",
@@ -225,8 +225,8 @@
       "expected": "move-to-list over itself",
       "got": "move-to-list × 1, saying: Move “Book the van” to Someday.",
       "ok": true,
-      "ms": 73,
-      "stages": "fast 64"
+      "ms": 96,
+      "stages": "fast 87"
     },
     {
       "app": "todo",
@@ -235,8 +235,8 @@
       "expected": "reschedule over itself",
       "got": "reschedule × 1, saying: Move “Book the van” to Saturday, Sep 5.",
       "ok": true,
-      "ms": 834,
-      "stages": "fast 58, light 683"
+      "ms": 790,
+      "stages": "fast 84, light 613"
     },
     {
       "app": "todo",
@@ -245,8 +245,8 @@
       "expected": "reschedule over itself",
       "got": "reschedule × 1, saying: Move “Book the van” to Wednesday, Sep 2.",
       "ok": true,
-      "ms": 1436,
-      "stages": "fast 66, light 1281"
+      "ms": 852,
+      "stages": "fast 95, light 681"
     },
     {
       "app": "todo",
@@ -255,8 +255,8 @@
       "expected": "drop|remove-task over done",
       "got": "drop × 1, saying: Drop “Order boxes”.",
       "ok": true,
-      "ms": 72,
-      "stages": "fast 69"
+      "ms": 86,
+      "stages": "fast 84"
     },
     {
       "app": "todo",
@@ -265,18 +265,18 @@
       "expected": "drop|remove-task over itself",
       "got": "remove-task × 1, saying: Remove “Book the van”.",
       "ok": true,
-      "ms": 84,
-      "stages": "fast 79"
+      "ms": 87,
+      "stages": "fast 83"
     },
     {
       "app": "todo",
       "on": "week",
       "said": "drop all of these",
       "expected": "drop|remove-task over held",
-      "got": "drop × 6, saying: Drop the 6 tasks in This week.",
-      "ok": true,
-      "ms": 68,
-      "stages": "fast 65"
+      "got": "answer: Should I drop the 1 done task, or all 6 tasks in This week?",
+      "ok": false,
+      "ms": 60,
+      "stages": "fast 59"
     },
     {
       "app": "todo",
@@ -285,8 +285,8 @@
       "expected": "archive-list over itself",
       "got": "archive-list × 1, saying: Archive “This week”.",
       "ok": true,
-      "ms": 104,
-      "stages": "fast 102"
+      "ms": 81,
+      "stages": "fast 79"
     },
     {
       "app": "todo",
@@ -305,8 +305,8 @@
       "expected": "rename over itself",
       "got": "rename × 1, saying: Rename to “Packing”.",
       "ok": true,
-      "ms": 90,
-      "stages": "fast 87"
+      "ms": 83,
+      "stages": "fast 82"
     },
     {
       "app": "todo",
@@ -315,8 +315,8 @@
       "expected": "rename over itself",
       "got": "rename × 1, saying: Rename to “Book the big van”.",
       "ok": true,
-      "ms": 161,
-      "stages": "fast 146"
+      "ms": 55,
+      "stages": "fast 50"
     },
     {
       "app": "todo",
@@ -325,8 +325,8 @@
       "expected": "wait-for over itself",
       "got": "wait-for × 1, saying: “Pay the deposit” waits for “Book the van”.",
       "ok": true,
-      "ms": 77,
-      "stages": "fast 73"
+      "ms": 108,
+      "stages": "fast 105"
     },
     {
       "app": "todo",
@@ -335,18 +335,18 @@
       "expected": "a true answer",
       "got": "answer: Pay the deposit is overdue (due 4 days ago). [facts said 1/1, given 1: Pay the deposit]",
       "ok": true,
-      "ms": 677,
-      "stages": "fast 75, light 531"
+      "ms": 676,
+      "stages": "fast 95, light 508"
     },
     {
       "app": "todo",
       "on": "week",
       "said": "what's left this week?",
       "expected": "a true answer",
-      "got": "answer: 5 undone tasks held by This week: Give notice on the flat (due tomorrow), Read the meters and Redirect the post (both in 2 days), Move the broadband (in 3 days), Hand back the keys (in 4 days). Order boxes is already done. [facts said 5/5, given 5: flat, meters, post, broadband, keys]",
+      "got": "answer: 5 undone tasks remain this week: Give notice on the flat (tomorrow), Read the meters and Redirect the post (Thu), Move the broadband (Fri), Hand back the keys (Sat). Order boxes is already done. [facts said 5/5, given 5: flat, meters, post, broadband, keys]",
       "ok": true,
-      "ms": 972,
-      "stages": "fast 83, light 818"
+      "ms": 912,
+      "stages": "fast 101, light 749"
     },
     {
       "app": "todo",
@@ -355,38 +355,38 @@
       "expected": "a true answer",
       "got": "answer: There are 6 tasks in This week. [facts said 1/1, given 1: /\\b(6|six)\\b/i]",
       "ok": true,
-      "ms": 716,
-      "stages": "fast 80, light 554"
+      "ms": 614,
+      "stages": "fast 54, light 494"
     },
     {
       "app": "todo",
       "on": "week",
       "said": "whats due tomorrow",
       "expected": "a true answer",
-      "got": "answer: Give notice on the flat is due tomorrow (Wednesday). [facts said 1/1, given 1: the flat]",
+      "got": "answer: Give notice on the flat is due tomorrow. [facts said 1/1, given 1: the flat]",
       "ok": true,
-      "ms": 1188,
-      "stages": "fast 84, light 1011"
+      "ms": 1145,
+      "stages": "fast 84, light 1004"
     },
     {
       "app": "todo",
       "on": "t-deposit",
       "said": "is this late?",
       "expected": "a true answer",
-      "got": "answer: Yes, it is late (due Friday, 4 days ago). [facts said 1/1, given 1: /\\b(yes|late|overdue)\\b/i]",
+      "got": "answer: Yes, it is late: its due date was 4 days ago. [facts said 1/1, given 1: /\\b(yes|late|overdue)\\b/i]",
       "ok": true,
-      "ms": 973,
-      "stages": "fast 94, light 804"
+      "ms": 624,
+      "stages": "fast 85, light 487"
     },
     {
       "app": "todo",
       "on": "week",
       "said": "undo that",
       "expected": "an answer",
-      "got": "answer: Undone via app history.",
+      "got": "answer: The app's own Undo can reverse the last action.",
       "ok": true,
-      "ms": 576,
-      "stages": "fast 86, light 425"
+      "ms": 601,
+      "stages": "fast 66, light 475"
     },
     {
       "app": "todo",
@@ -395,8 +395,8 @@
       "expected": "missing link",
       "got": "missing link: Tasks have no one assigned to them. (who Sam)",
       "ok": true,
-      "ms": 75,
-      "stages": "fast 74"
+      "ms": 61,
+      "stages": "fast 59"
     },
     {
       "app": "todo",
@@ -405,8 +405,8 @@
       "expected": "missing link",
       "got": "missing link: Tasks have no one assigned to them. (who Nora)",
       "ok": true,
-      "ms": 111,
-      "stages": "fast 108"
+      "ms": 58,
+      "stages": "fast 55"
     },
     {
       "app": "todo",
@@ -415,8 +415,8 @@
       "expected": "missing link",
       "got": "missing link: Tasks have no one assigned to them. (who Sam)",
       "ok": true,
-      "ms": 73,
-      "stages": "fast 72"
+      "ms": 77,
+      "stages": "fast 76"
     },
     {
       "app": "todo",
@@ -425,8 +425,8 @@
       "expected": "missing field",
       "got": "missing field: Tasks have no urgency field yet.",
       "ok": true,
-      "ms": 1212,
-      "stages": "fast 86, light 462, light 598"
+      "ms": 1245,
+      "stages": "fast 73, light 530, light 580"
     },
     {
       "app": "todo",
@@ -435,8 +435,8 @@
       "expected": "missing field",
       "got": "missing field: The app is missing a way to set priority on tasks.",
       "ok": true,
-      "ms": 828,
-      "stages": "fast 77, light 695"
+      "ms": 760,
+      "stages": "fast 68, light 627"
     },
     {
       "app": "todo",
@@ -445,8 +445,8 @@
       "expected": "missing link",
       "got": "missing link: Tasks have no one assigned to them. (who Nora)",
       "ok": true,
-      "ms": 73,
-      "stages": "fast 71"
+      "ms": 101,
+      "stages": "fast 99"
     },
     {
       "app": "todo",
@@ -455,8 +455,8 @@
       "expected": "missing link",
       "got": "missing link: Tasks have no one assigned to them. (who Nora) [taking “her” as Nora]",
       "ok": true,
-      "ms": 91,
-      "stages": "fast 81"
+      "ms": 76,
+      "stages": "fast 73"
     },
     {
       "app": "todo",
@@ -465,8 +465,8 @@
       "expected": "missing link",
       "got": "missing link: Tasks have no one assigned to them. (who Sam) [taking “him” as Sam]",
       "ok": true,
-      "ms": 66,
-      "stages": "fast 63"
+      "ms": 64,
+      "stages": "fast 62"
     },
     {
       "app": "rota",
@@ -475,8 +475,8 @@
       "expected": "cover over itself",
       "got": "cover × 1, saying: Ada Nowak covers “Friday repair cafe”.",
       "ok": true,
-      "ms": 92,
-      "stages": "fast 86"
+      "ms": 59,
+      "stages": "fast 54"
     },
     {
       "app": "rota",
@@ -485,8 +485,8 @@
       "expected": "uncover over itself",
       "got": "uncover × 1, saying: Ada Nowak hands back “Monday open up”.",
       "ok": true,
-      "ms": 62,
-      "stages": "fast 50"
+      "ms": 146,
+      "stages": "fast 143"
     },
     {
       "app": "rota",
@@ -495,8 +495,8 @@
       "expected": "uncover over itself",
       "got": "uncover × 1, saying: Ada Nowak hands back “Thursday baby group”.",
       "ok": true,
-      "ms": 91,
-      "stages": "fast 87"
+      "ms": 65,
+      "stages": "fast 61"
     },
     {
       "app": "todo",
@@ -505,8 +505,8 @@
       "expected": "finish over held",
       "got": "finish × 5, saying: Mark the 5 tasks in This week done.",
       "ok": true,
-      "ms": 102,
-      "stages": "fast 97"
+      "ms": 72,
+      "stages": "fast 70"
     },
     {
       "app": "todo",
@@ -515,8 +515,8 @@
       "expected": "drop|remove-task|archive-task over itself",
       "got": "drop × 1, saying: Drop “Book the van”.",
       "ok": true,
-      "ms": 95,
-      "stages": "fast 87"
+      "ms": 1265,
+      "stages": "fast 71, light 603, light 521"
     },
     {
       "app": "todo",
@@ -525,8 +525,8 @@
       "expected": "reschedule over held",
       "got": "reschedule × 6, saying: Move the date of the 6 tasks in This week to Monday, Sep 7.",
       "ok": true,
-      "ms": 734,
-      "stages": "fast 85, light 591"
+      "ms": 908,
+      "stages": "fast 69, light 759"
     },
     {
       "app": "todo",
@@ -535,8 +535,8 @@
       "expected": "drop|remove-task|archive-task over done",
       "got": "drop × 1, saying: Drop “Order boxes”.",
       "ok": true,
-      "ms": 69,
-      "stages": "fast 66"
+      "ms": 75,
+      "stages": "fast 72"
     },
     {
       "app": "todo",
@@ -546,17 +546,17 @@
       "got": "rename × 1, saying: Rename to “Moving week”.",
       "ok": true,
       "ms": 78,
-      "stages": "fast 74"
+      "stages": "fast 76"
     },
     {
       "app": "todo",
       "on": "week",
       "said": "what should I do first?",
       "expected": "an answer",
-      "got": "answer: Start with Give notice on the flat (due tomorrow). Then Read the meters and Redirect the post (both due Thursday).",
+      "got": "answer: Finish Give notice on the flat first (due tomorrow). Then Read the meters and Redirect the post (both due Thursday).",
       "ok": true,
-      "ms": 888,
-      "stages": "fast 81, light 714"
+      "ms": 785,
+      "stages": "fast 86, light 645"
     },
     {
       "app": "todo",
@@ -565,8 +565,8 @@
       "expected": "archive-task over held",
       "got": "archive-task × 6, saying: Archive the 6 tasks in This week.",
       "ok": true,
-      "ms": 76,
-      "stages": "fast 72"
+      "ms": 72,
+      "stages": "fast 68"
     },
     {
       "app": "rota",
@@ -576,7 +576,7 @@
       "got": "cover × 1, saying: Ada Nowak covers “Friday repair cafe”.",
       "ok": true,
       "ms": 82,
-      "stages": "fast 78"
+      "stages": "fast 77"
     },
     {
       "app": "rota",
@@ -585,8 +585,8 @@
       "expected": "move-shift over itself",
       "got": "move-shift × 1, saying: Move “Monday open up” to Saturday, Sep 19.",
       "ok": true,
-      "ms": 781,
-      "stages": "fast 91, light 552"
+      "ms": 619,
+      "stages": "fast 71, light 478"
     },
     {
       "app": "todo",
@@ -595,8 +595,8 @@
       "expected": "finish over held",
       "got": "finish × 5, saying: Mark the 5 tasks in This week done.",
       "ok": true,
-      "ms": 102,
-      "stages": "fast 88"
+      "ms": 81,
+      "stages": "fast 78"
     },
     {
       "app": "todo",
@@ -605,8 +605,8 @@
       "expected": "finish over itself",
       "got": "finish × 1, saying: Finish “Book the van”.",
       "ok": true,
-      "ms": 96,
-      "stages": "fast 81"
+      "ms": 86,
+      "stages": "fast 79"
     },
     {
       "app": "todo",
@@ -615,8 +615,8 @@
       "expected": "archive-task over held",
       "got": "archive-task × 6, saying: Archive the 6 tasks in This week.",
       "ok": true,
-      "ms": 95,
-      "stages": "fast 92"
+      "ms": 658,
+      "stages": "fast 73, light 527"
     },
     {
       "app": "todo",
@@ -625,18 +625,18 @@
       "expected": "reschedule over itself",
       "got": "reschedule × 1, saying: Move “Book the van” to Monday, Sep 7.",
       "ok": true,
-      "ms": 833,
-      "stages": "fast 127, light 627"
+      "ms": 1332,
+      "stages": "fast 111, light 510, light 637"
     },
     {
       "app": "todo",
       "on": "week",
       "said": "these should be marked done",
       "expected": "finish over held",
-      "got": "finish × 5, saying: Mark the 5 open tasks in This week done.",
+      "got": "finish × 5, saying: Mark the 5 tasks in This week done.",
       "ok": true,
-      "ms": 785,
-      "stages": "fast 77, light 605"
+      "ms": 115,
+      "stages": "fast 112"
     },
     {
       "app": "rota",
@@ -645,8 +645,8 @@
       "expected": "drop-shift over itself",
       "got": "drop-shift × 1, saying: Drop “Monday open up”.",
       "ok": true,
-      "ms": 87,
-      "stages": "fast 84"
+      "ms": 88,
+      "stages": "fast 85"
     },
     {
       "app": "todo",
@@ -655,8 +655,8 @@
       "expected": "archive-task over done + finish over open",
       "got": "archive-task+finish × 6, saying: Archive “Order boxes”. Mark the 5 open tasks in This week done.",
       "ok": true,
-      "ms": 116,
-      "stages": "fast 108"
+      "ms": 150,
+      "stages": "fast 145"
     },
     {
       "app": "todo",
@@ -665,8 +665,8 @@
       "expected": "drop|remove-task over done + finish over open",
       "got": "drop+finish × 6, saying: Drop “Order boxes”. Mark the 5 open tasks in This week done.",
       "ok": true,
-      "ms": 127,
-      "stages": "fast 125"
+      "ms": 90,
+      "stages": "fast 87"
     },
     {
       "app": "todo",
@@ -675,7 +675,7 @@
       "expected": "finish over itself + move-to-list over itself",
       "got": "finish+move-to-list × 2, saying: Finish “Book the van”. Move “Book the van” to Someday.",
       "ok": true,
-      "ms": 112,
+      "ms": 97,
       "stages": "fast 92"
     },
     {
@@ -685,8 +685,8 @@
       "expected": "missing link",
       "got": "missing link: Tasks have no one assigned to them. (who Nora)",
       "ok": true,
-      "ms": 84,
-      "stages": "fast 83"
+      "ms": 74,
+      "stages": "fast 73"
     },
     {
       "app": "todo",
@@ -695,8 +695,8 @@
       "expected": "missing link",
       "got": "missing link: Tasks have no one assigned to them. (who Sam)",
       "ok": true,
-      "ms": 83,
-      "stages": "fast 82"
+      "ms": 95,
+      "stages": "fast 93"
     },
     {
       "app": "todo",
@@ -705,8 +705,8 @@
       "expected": "missing link",
       "got": "missing link: Tasks have no one assigned to them. (who Nora)",
       "ok": true,
-      "ms": 81,
-      "stages": "fast 73"
+      "ms": 87,
+      "stages": "fast 84"
     },
     {
       "app": "rota",
@@ -715,8 +715,8 @@
       "expected": "cover over itself",
       "got": "cover × 1, saying: Bo Ferreira covers “Friday repair cafe”.",
       "ok": true,
-      "ms": 81,
-      "stages": "fast 78"
+      "ms": 68,
+      "stages": "fast 64"
     },
     {
       "app": "rota",
@@ -725,8 +725,8 @@
       "expected": "cover over itself",
       "got": "cover × 1, saying: Cass Whitley covers “Friday repair cafe”.",
       "ok": true,
-      "ms": 75,
-      "stages": "fast 72"
+      "ms": 140,
+      "stages": "fast 136"
     },
     {
       "app": "todo",
@@ -735,8 +735,8 @@
       "expected": "rename over itself",
       "got": "rename × 1, saying: Rename to “Packing week”.",
       "ok": true,
-      "ms": 89,
-      "stages": "fast 86"
+      "ms": 92,
+      "stages": "fast 89"
     },
     {
       "app": "todo",
@@ -745,8 +745,8 @@
       "expected": "rename over itself",
       "got": "rename × 1, saying: Rename to “Book the small van”.",
       "ok": true,
-      "ms": 106,
-      "stages": "fast 90"
+      "ms": 76,
+      "stages": "fast 73"
     },
     {
       "app": "todo",
@@ -755,8 +755,8 @@
       "expected": "rename over itself",
       "got": "rename × 1, saying: Rename to “Moving days”.",
       "ok": true,
-      "ms": 83,
-      "stages": "fast 82"
+      "ms": 81,
+      "stages": "fast 79"
     },
     {
       "app": "todo",
@@ -765,8 +765,8 @@
       "expected": "a true answer",
       "got": "answer: It waits for Get the second quote. [facts said 1/1, given 1: quote]",
       "ok": true,
-      "ms": 741,
-      "stages": "fast 103, light 546"
+      "ms": 840,
+      "stages": "fast 73, light 673"
     },
     {
       "app": "todo",
@@ -775,18 +775,18 @@
       "expected": "a true answer",
       "got": "answer: Get the second quote is holding it up. [facts said 1/1, given 1: quote]",
       "ok": true,
-      "ms": 605,
-      "stages": "fast 67, light 471"
+      "ms": 688,
+      "stages": "fast 69, light 547"
     },
     {
       "app": "rota",
       "on": "s-sat-market",
       "said": "who's doing this one?",
       "expected": "a true answer",
-      "got": "answer: Cass Whitley is covering it. [facts said 1/1, given 1: Cass]",
+      "got": "answer: Cass Whitley is covering the Saturday market shift. [facts said 1/1, given 1: Cass]",
       "ok": true,
-      "ms": 634,
-      "stages": "fast 94, light 470"
+      "ms": 758,
+      "stages": "fast 63, light 628"
     },
     {
       "app": "todo",
@@ -795,8 +795,8 @@
       "expected": "drop|remove-task over done",
       "got": "drop × 1, saying: Drop “Order boxes”.",
       "ok": true,
-      "ms": 80,
-      "stages": "fast 77"
+      "ms": 95,
+      "stages": "fast 92"
     },
     {
       "app": "todo",
@@ -805,8 +805,8 @@
       "expected": "archive-task over done",
       "got": "archive-task × 1, saying: Archive “Order boxes”.",
       "ok": true,
-      "ms": 59,
-      "stages": "fast 55"
+      "ms": 71,
+      "stages": "fast 68"
     },
     {
       "app": "todo",
@@ -815,8 +815,8 @@
       "expected": "finish over open",
       "got": "finish × 5, saying: Mark the 5 open tasks in This week done.",
       "ok": true,
-      "ms": 88,
-      "stages": "fast 82"
+      "ms": 89,
+      "stages": "fast 87"
     },
     {
       "app": "todo",
@@ -825,8 +825,8 @@
       "expected": "finish over open",
       "got": "finish × 5, saying: Mark the 5 open tasks in This week done.",
       "ok": true,
-      "ms": 104,
-      "stages": "fast 102"
+      "ms": 73,
+      "stages": "fast 71"
     },
     {
       "app": "todo",
@@ -835,18 +835,18 @@
       "expected": "finish over open",
       "got": "finish × 5, saying: Mark the 5 open tasks in This week done.",
       "ok": true,
-      "ms": 85,
-      "stages": "fast 77"
+      "ms": 71,
+      "stages": "fast 68"
     },
     {
       "app": "todo",
       "on": "week",
       "said": "clear out the finished stuff",
       "expected": "drop|remove-task|archive-task over done",
-      "got": "drop × 1, saying: Drop “Order boxes”.",
+      "got": "remove-task × 1, saying: Remove “Order boxes”.",
       "ok": true,
-      "ms": 80,
-      "stages": "fast 78"
+      "ms": 70,
+      "stages": "fast 68"
     },
     {
       "app": "todo",
@@ -855,8 +855,8 @@
       "expected": "a question back: which?",
       "got": "answer: Which of the 6 tasks in This week should I drop? Say which, or “all”.",
       "ok": true,
-      "ms": 84,
-      "stages": "fast 82"
+      "ms": 79,
+      "stages": "fast 77"
     },
     {
       "app": "todo",
@@ -865,8 +865,8 @@
       "expected": "a question back: which?",
       "got": "answer: Should I archive the 1 done task, or all 6 tasks in This week?",
       "ok": true,
-      "ms": 133,
-      "stages": "fast 131"
+      "ms": 69,
+      "stages": "fast 68"
     },
     {
       "app": "todo",
@@ -875,8 +875,8 @@
       "expected": "a true answer",
       "got": "answer: No, Book the van is not done. [facts said 1/1, given 1: /\\b(no|not)\\b/i]",
       "ok": true,
-      "ms": 660,
-      "stages": "fast 67, light 516"
+      "ms": 488,
+      "stages": "fast 51, light 368"
     },
     {
       "app": "todo",
@@ -885,8 +885,8 @@
       "expected": "a true answer",
       "got": "answer: Yes, it is finished. [facts said 1/1, given 1: /\\b(yes|done|finished)\\b/i]",
       "ok": true,
-      "ms": 621,
-      "stages": "fast 98, light 424"
+      "ms": 573,
+      "stages": "fast 67, light 441"
     },
     {
       "app": "todo",
@@ -895,18 +895,18 @@
       "expected": "an answer",
       "got": "answer: Ada Nowak covers it and holds it this week.",
       "ok": true,
-      "ms": 987,
-      "stages": "fast 83, light 844"
+      "ms": 618,
+      "stages": "fast 48, light 490"
     },
     {
       "app": "rota",
       "on": "s-mon-open",
       "said": "is this covered?",
       "expected": "a true answer",
-      "got": "answer: Yes, covered by Ada Nowak. [facts said 1/1, given 1: /\\b(yes|ada)\\b/i]",
+      "got": "answer: Yes, it is covered by Ada Nowak. [facts said 1/1, given 1: /\\b(yes|ada)\\b/i]",
       "ok": true,
-      "ms": 550,
-      "stages": "fast 74, light 403"
+      "ms": 880,
+      "stages": "fast 54, light 760"
     },
     {
       "app": "todo",
@@ -915,8 +915,8 @@
       "expected": "a true answer",
       "got": "answer: No, it has not been finished. [facts said 1/1, given 1: /\\b(no|not)\\b/i]",
       "ok": true,
-      "ms": 615,
-      "stages": "fast 62, light 487"
+      "ms": 667,
+      "stages": "fast 70, light 531"
     },
     {
       "app": "todo",
@@ -925,8 +925,8 @@
       "expected": "a true answer",
       "got": "answer: Yes, it is already marked done. [facts said 1/1, given 1: /\\b(yes|done|closed|finished)\\b/i]",
       "ok": true,
-      "ms": 536,
-      "stages": "fast 74, light 396"
+      "ms": 629,
+      "stages": "fast 60, light 486"
     },
     {
       "app": "todo",
@@ -935,8 +935,8 @@
       "expected": "a true answer",
       "got": "answer: No, it is not done. [facts said 1/1, given 1: /\\b(no|not)\\b/i]",
       "ok": true,
-      "ms": 634,
-      "stages": "fast 68, light 498"
+      "ms": 548,
+      "stages": "fast 68, light 410"
     },
     {
       "app": "todo",
@@ -945,8 +945,8 @@
       "expected": "a true answer",
       "got": "answer: It is done. [facts said 1/1, given 1: /\\b(yes|done)\\b/i]",
       "ok": true,
-      "ms": 582,
-      "stages": "fast 101, light 410"
+      "ms": 502,
+      "stages": "fast 53, light 381"
     },
     {
       "app": "todo",
@@ -955,8 +955,8 @@
       "expected": "drop|remove-task over done",
       "got": "remove-task × 1, saying: Remove “Order boxes”.",
       "ok": true,
-      "ms": 94,
-      "stages": "fast 91"
+      "ms": 48,
+      "stages": "fast 46"
     },
     {
       "app": "todo",
@@ -965,8 +965,8 @@
       "expected": "archive-task over done",
       "got": "archive-task × 1, saying: Archive “Order boxes”.",
       "ok": true,
-      "ms": 58,
-      "stages": "fast 56"
+      "ms": 72,
+      "stages": "fast 71"
     },
     {
       "app": "todo",
@@ -975,8 +975,8 @@
       "expected": "drop|remove-task over open",
       "got": "answer: Should I drop all 5 of them? Say “all” to go ahead, or say which.",
       "ok": true,
-      "ms": 1139,
-      "stages": "fast 78, light 984"
+      "ms": 903,
+      "stages": "fast 60, light 770"
     },
     {
       "app": "todo",
@@ -985,8 +985,8 @@
       "expected": "drop|remove-task over done",
       "got": "drop × 1, saying: Drop “Order boxes”.",
       "ok": true,
-      "ms": 81,
-      "stages": "fast 76"
+      "ms": 80,
+      "stages": "fast 78"
     },
     {
       "app": "todo",
@@ -995,8 +995,8 @@
       "expected": "move-to-list over itself",
       "got": "move-to-list × 1, saying: Move “Move the broadband” to Someday.",
       "ok": true,
-      "ms": 80,
-      "stages": "fast 72"
+      "ms": 89,
+      "stages": "fast 86"
     },
     {
       "app": "todo",
@@ -1005,8 +1005,8 @@
       "expected": "missing link",
       "got": "missing link: Tasks have no one assigned to them. (who Sam)",
       "ok": true,
-      "ms": 72,
-      "stages": "fast 68"
+      "ms": 50,
+      "stages": "fast 48"
     },
     {
       "app": "todo",
@@ -1015,8 +1015,8 @@
       "expected": "missing link",
       "got": "missing link: Tasks have no one assigned to them. (who Nora)",
       "ok": true,
-      "ms": 84,
-      "stages": "fast 83"
+      "ms": 79,
+      "stages": "fast 78"
     },
     {
       "app": "rota",
@@ -1025,8 +1025,8 @@
       "expected": "cover over itself",
       "got": "cover × 1, saying: Cass Whitley covers “Friday repair cafe”.",
       "ok": true,
-      "ms": 96,
-      "stages": "fast 80"
+      "ms": 68,
+      "stages": "fast 66"
     },
     {
       "app": "rota",
@@ -1035,8 +1035,8 @@
       "expected": "cover over itself",
       "got": "cover × 1, saying: Dev Ramanan covers “Saturday market”.",
       "ok": true,
-      "ms": 98,
-      "stages": "fast 95"
+      "ms": 54,
+      "stages": "fast 51"
     },
     {
       "app": "rota",
@@ -1045,8 +1045,8 @@
       "expected": "a true answer",
       "got": "answer: Nothing to change: Ada Nowak's status is already available. [facts said 2/2, given 2: /\\bAda Nowak\\b/, /already/i]",
       "ok": true,
-      "ms": 77,
-      "stages": "fast 75"
+      "ms": 76,
+      "stages": "fast 73"
     },
     {
       "app": "todo",
@@ -1055,8 +1055,8 @@
       "expected": "a true answer",
       "got": "answer: Nothing to change: “Get the second quote” is already done. [facts said 1/1, given 1: /already done/i]",
       "ok": true,
-      "ms": 98,
-      "stages": "fast 94"
+      "ms": 79,
+      "stages": "fast 74"
     },
     {
       "app": "rota",
@@ -1065,18 +1065,18 @@
       "expected": "a change, a plan, or words that it could not",
       "got": "uncover × 1, saying: Ada Nowak hands back “Monday open up”.",
       "ok": true,
-      "ms": 173,
-      "stages": "fast 96, fast 73"
+      "ms": 152,
+      "stages": "fast 68, fast 82"
     },
     {
       "app": "todo",
       "on": "t-book",
       "said": "send this to my accountant",
       "expected": "a change, a plan, or words that it could not",
-      "got": "missing link: Tasks have no accountant or send feature.",
+      "got": "missing link: Tasks have no way to send them to people yet.",
       "ok": true,
-      "ms": 1167,
-      "stages": "fast 78, light 378, light 623"
+      "ms": 1236,
+      "stages": "fast 67, light 498, light 606"
     },
     {
       "app": "rota",
@@ -1085,8 +1085,8 @@
       "expected": "outside the app, said plainly",
       "got": "answer: I can't send messages from here: this app keeps your records, and doing that happens outside it.",
       "ok": true,
-      "ms": 1344,
-      "stages": "fast 82, light 538, light 650"
+      "ms": 1382,
+      "stages": "fast 200, light 627, light 494"
     },
     {
       "app": "todo",
@@ -1095,8 +1095,8 @@
       "expected": "outside the app, said plainly",
       "got": "answer: I can't send email from here: this app keeps your records, and doing that happens outside it.",
       "ok": true,
-      "ms": 127,
-      "stages": "fast 124"
+      "ms": 66,
+      "stages": "fast 63"
     },
     {
       "app": "todo",
@@ -1105,8 +1105,8 @@
       "expected": "outside the app, said plainly",
       "got": "answer: I can't make calls from here: this app keeps your records, and doing that happens outside it.",
       "ok": true,
-      "ms": 88,
-      "stages": "fast 85"
+      "ms": 73,
+      "stages": "fast 70"
     },
     {
       "app": "todo",
@@ -1115,8 +1115,8 @@
       "expected": "outside the app, said plainly",
       "got": "answer: I can't make payments from here: this app keeps your records, and doing that happens outside it.",
       "ok": true,
-      "ms": 59,
-      "stages": "fast 53"
+      "ms": 169,
+      "stages": "fast 163"
     },
     {
       "app": "todo",
@@ -1125,8 +1125,8 @@
       "expected": "outside the app, said plainly",
       "got": "answer: I can't post outside this app from here: this app keeps your records, and doing that happens outside it.",
       "ok": true,
-      "ms": 77,
-      "stages": "fast 76"
+      "ms": 87,
+      "stages": "fast 85"
     },
     {
       "app": "rota",
@@ -1135,8 +1135,8 @@
       "expected": "outside the app, said plainly",
       "got": "answer: I can't make calls from here: this app keeps your records, and doing that happens outside it.",
       "ok": true,
-      "ms": 72,
-      "stages": "fast 69"
+      "ms": 64,
+      "stages": "fast 62"
     },
     {
       "app": "todo",
@@ -1145,8 +1145,8 @@
       "expected": "a true answer",
       "got": "answer: Yes, Sam is one of the users here. [facts said 1/1, given 1: /\\b(yes|sam)\\b/i]",
       "ok": true,
-      "ms": 965,
-      "stages": "fast 103, light 780"
+      "ms": 583,
+      "stages": "fast 83, light 409"
     },
     {
       "app": "rota",
@@ -1155,8 +1155,8 @@
       "expected": "a true answer",
       "got": "answer: Yes, Jo Harding is in the app. [facts said 1/1, given 1: /\\b(yes|jo)\\b/i]",
       "ok": true,
-      "ms": 1004,
-      "stages": "fast 133, light 417, light 381"
+      "ms": 1094,
+      "stages": "fast 64, light 439, light 518"
     },
     {
       "app": "rota",
@@ -1165,8 +1165,8 @@
       "expected": "a true answer",
       "got": "answer: No, Cass is not covering Monday open up. [facts said 1/1, given 1: /\\b(yes|cass)\\b/i]",
       "ok": true,
-      "ms": 1680,
-      "stages": "fast 101, light 1392"
+      "ms": 949,
+      "stages": "fast 66, light 817"
     },
     {
       "app": "rota",
@@ -1175,8 +1175,8 @@
       "expected": "cover over itself",
       "got": "cover × 1, saying: Bo Ferreira covers “Monday open up”.",
       "ok": true,
-      "ms": 92,
-      "stages": "fast 88"
+      "ms": 113,
+      "stages": "fast 111"
     },
     {
       "app": "rota",
@@ -1185,8 +1185,8 @@
       "expected": "move-shift over itself",
       "got": "move-shift × 1, saying: Move “Monday open up” to Friday, Sep 18.",
       "ok": true,
-      "ms": 2178,
-      "stages": "fast 65, light 2042"
+      "ms": 1167,
+      "stages": "fast 47, light 1080"
     },
     {
       "app": "rota",
@@ -1195,8 +1195,8 @@
       "expected": "drop-shift over itself",
       "got": "drop-shift × 1, saying: Drop “Monday open up”.",
       "ok": true,
-      "ms": 74,
-      "stages": "fast 69"
+      "ms": 66,
+      "stages": "fast 64"
     },
     {
       "app": "rota",
@@ -1205,18 +1205,18 @@
       "expected": "step-back over itself",
       "got": "step-back × 1, saying: Ada Nowak steps back.",
       "ok": true,
-      "ms": 89,
-      "stages": "fast 87"
+      "ms": 109,
+      "stages": "fast 108"
     },
     {
       "app": "rota",
       "on": "s-mon-open",
       "said": "who is on this?",
       "expected": "a true answer",
-      "got": "answer: Ada Nowak is covering Monday open up. [facts said 1/1, given 1: Ada]",
+      "got": "answer: Ada Nowak is covering it. [facts said 1/1, given 1: Ada]",
       "ok": true,
-      "ms": 3866,
-      "stages": "fast 1124, light 481"
+      "ms": 1350,
+      "stages": "fast 67, light 1223"
     },
     {
       "app": "discography",
@@ -1225,8 +1225,8 @@
       "expected": "a true answer",
       "got": "answer: Yes, Cloudy-Eyed Stroll is released. [facts said 1/1, given 1: /\\byes\\b|is released|has been released/i]",
       "ok": true,
-      "ms": 3866,
-      "stages": "fast 1543, light 539"
+      "ms": 1904,
+      "stages": "fast 796, light 438"
     },
     {
       "app": "discography",
@@ -1235,8 +1235,8 @@
       "expected": "scrap-song over itself",
       "got": "scrap-song × 1, saying: Scrap “Cloudy-Eyed Stroll”.",
       "ok": true,
-      "ms": 1632,
-      "stages": "fast 800"
+      "ms": 988,
+      "stages": "fast 590"
     },
     {
       "app": "discography",
@@ -1245,8 +1245,8 @@
       "expected": "scrap-song over itself",
       "got": "scrap-song × 1, saying: Scrap “Cloudy-Eyed Stroll”.",
       "ok": true,
-      "ms": 1485,
-      "stages": "fast 730"
+      "ms": 610,
+      "stages": "fast 211"
     },
     {
       "app": "discography",
@@ -1255,8 +1255,8 @@
       "expected": "a true answer",
       "got": "answer: The songs on it: Cloudy-Eyed Stroll, Mitch Bade. [facts said 2/2, given 2: Cloudy-Eyed Stroll, Mitch Bade]",
       "ok": true,
-      "ms": 1308,
-      "stages": "fast 56, light 580"
+      "ms": 950,
+      "stages": "fast 82, light 620"
     },
     {
       "app": "todo",
@@ -1265,8 +1265,8 @@
       "expected": "a true answer",
       "got": "answer: This task is on the Today list. It is covered by Ada Nowak and holds it this week. [facts said 1/1, given 1: Today]",
       "ok": true,
-      "ms": 1543,
-      "stages": "fast 95, light 503, light 871"
+      "ms": 1359,
+      "stages": "fast 74, light 505, light 725"
     },
     {
       "app": "todo",
@@ -1275,8 +1275,8 @@
       "expected": "a true answer",
       "got": "answer: It waits for Get the second quote. [facts said 1/1, given 1: quote]",
       "ok": true,
-      "ms": 683,
-      "stages": "fast 74, light 539"
+      "ms": 649,
+      "stages": "fast 64, light 507"
     },
     {
       "app": "todo",
@@ -1285,8 +1285,8 @@
       "expected": "a true answer",
       "got": "answer: It is due today, 2026-09-01. [facts said 1/1, given 1: /2026-09-01|september 1|1 september|sept?\\.? 1\\b|\\btoday\\b/i]",
       "ok": true,
-      "ms": 690,
-      "stages": "fast 69, light 471"
+      "ms": 644,
+      "stages": "fast 64, light 517"
     },
     {
       "app": "todo",
@@ -1295,8 +1295,8 @@
       "expected": "a true answer",
       "got": "answer: 1 of these 6 tasks is done. [facts said 1/1, given 1: /\\b(1|one)\\b/i]",
       "ok": true,
-      "ms": 499,
-      "stages": "fast 62, light 390"
+      "ms": 589,
+      "stages": "fast 93, light 421"
     },
     {
       "app": "rota",
@@ -1305,8 +1305,8 @@
       "expected": "a true answer",
       "got": "answer: It is held at The hall. [facts said 1/1, given 1: hall]",
       "ok": true,
-      "ms": 1860,
-      "stages": "fast 70, light 1694"
+      "ms": 536,
+      "stages": "fast 60, light 415"
     },
     {
       "app": "rota",
@@ -1315,28 +1315,28 @@
       "expected": "a true answer",
       "got": "answer: Bo covers 3 shifts. [facts said 1/1, given 1: /\\b(3|three)\\b/i]",
       "ok": true,
-      "ms": 712,
-      "stages": "fast 70, light 552"
+      "ms": 1071,
+      "stages": "fast 74, light 948"
     },
     {
       "app": "rota",
       "on": "s-mon-open",
       "said": "what day is this on?",
       "expected": "a true answer",
-      "got": "answer: It is on Monday 2026-09-14. [facts said 1/1, given 1: /monday|2026-09-14|14 september|september 14/i]",
+      "got": "answer: This is on Monday 2026-09-14. [facts said 1/1, given 1: /monday|2026-09-14|14 september|september 14/i]",
       "ok": true,
-      "ms": 1396,
-      "stages": "fast 71, light 1245"
+      "ms": 1271,
+      "stages": "fast 72, light 753"
     },
     {
       "app": "rota",
       "on": "s-fri-repair",
       "said": "is anyone on this?",
       "expected": "a true answer",
-      "got": "answer: No one is covering the Friday repair cafe shift yet. [facts said 1/1, given 1: /\\b(no|nobody|no one|not|isn't|uncovered|empty)\\b/i]",
+      "got": "answer: No one is covering the Friday repair cafe shift. [facts said 1/1, given 1: /\\b(no|nobody|no one|not|isn't|uncovered|empty)\\b/i]",
       "ok": true,
-      "ms": 1442,
-      "stages": "fast 78, light 1310"
+      "ms": 1204,
+      "stages": "fast 481, light 654"
     },
     {
       "app": "discography",
@@ -1345,8 +1345,8 @@
       "expected": "a true answer",
       "got": "answer: Tech N9ne made Cloudy-Eyed Stroll. [facts said 1/1, given 1: Tech N9ne]",
       "ok": true,
-      "ms": 1649,
-      "stages": "fast 405, light 465"
+      "ms": 1095,
+      "stages": "fast 53, light 574"
     },
     {
       "app": "discography",
@@ -1355,8 +1355,8 @@
       "expected": "a true answer",
       "got": "answer: There are 2 songs on this album. [facts said 1/1, given 1: /\\b(2|two)\\b/i]",
       "ok": true,
-      "ms": 976,
-      "stages": "fast 104, light 434"
+      "ms": 1049,
+      "stages": "fast 99, light 646"
     }
   ]
 }

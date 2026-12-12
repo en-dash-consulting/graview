@@ -55,6 +55,7 @@ import {
   type Scheme,
   type Store,
   type ThemeTokens,
+  type Violation,
 } from "@graview/core";
 import { fileFieldsOf, fileWords, firstPicture, sizeWords, typeWords, videoClock } from "@graview/core/blocks";
 import { describeNode } from "@graview/core/words";
@@ -274,12 +275,14 @@ function siteRendered<S extends AnySchema>(store: Store<S>, declaration: Graview
   const link = (path: string) => `${mark}${linked.push(path.split(/[?#]/)[0]!) - 1}\u0002`;
   // One reading of the app for every page, so a design that reads every record reads it once.
   const site = staticSite(seen, kept, link);
+  // One judgment of the rules for every page, each record's page given its own problems from it.
+  const problems = problemsOnce(seen);
   const written = new Map<string, { readonly title: string; readonly main: string; readonly place: boolean }>();
   const tried = new Set<string>();
   const write = (place: string | AppPlace, address: string, isPlace: boolean) => {
     if (tried.has(address)) return;
     tried.add(address);
-    const page = pageOf(store, declaration, place, { ...options, viewer }, link, site);
+    const page = pageOf(store, declaration, place, { ...options, viewer }, link, site, problems);
     if (page.found) written.set(address, { title: page.title, main: page.main, place: isPlace });
   };
   // The places, in the order the routed face lists them; then every record this seat may see, kind by kind.
@@ -342,7 +345,7 @@ function documentOf({ title, lang, scheme, css, body, site = false }: { title: s
 }
 
 /** One page, written: what it says and what goes around it, every address it names put through `link`. */
-function pageOf<S extends AnySchema>(store: Store<S>, declaration: GraviewApp<S>, place: string | AppPlace, options: RenderPlaceOptions, link: (path: string) => string, shared?: StaticSite) {
+function pageOf<S extends AnySchema>(store: Store<S>, declaration: GraviewApp<S>, place: string | AppPlace, options: RenderPlaceOptions, link: (path: string) => string, shared?: StaticSite, problems?: ProblemsOf) {
   // What the place holds for this seat, read as the device's screen reads it (`./static-read.ts`).
   const { brand, locale, seen, kept, described, there } = readPlace(store, declaration, place, { viewer: options.viewer, brand: options.look?.brand, locale: options.locale, today: options.today });
   const scheme: Scheme = options.look?.scheme ?? (brand.scheme === "dark" || brand.scheme === "light" ? brand.scheme : "light");
@@ -374,7 +377,7 @@ function pageOf<S extends AnySchema>(store: Store<S>, declaration: GraviewApp<S>
     record = d.drawnBy === "record" ? site.record(d.place.slug) : undefined;
     const designed = record ? options.design?.records?.[record.kind]?.(record, site) : undefined;
     if (designed !== undefined) write.raw(designed);
-    else if (d.drawnBy === "record") writeRecord(write, store_, d, kept);
+    else if (d.drawnBy === "record") writeRecord(write, store_, d, kept, problems ?? problemsOnce(store_));
     else if (d.place.kind !== null && d.drawnBy === "derived") writeList(write, store_, d, locale);
     else writePlace(write, d);
   }
@@ -419,8 +422,26 @@ function staticSite(seen: Store<AnySchema>, kept: ReadonlySet<string>, link: (pa
 
 /* ------------------------------------------------------------ the places */
 
+/** What is wrong with each record, as one seat may see it: the rule a problem breaks, and what it says. */
+type ProblemsOf = (id: string) => readonly Violation[];
+
+/**
+ * THE RULES JUDGED ONCE FOR A RENDER (HQ feature:f-static-pages-judge-rules-once).
+ * Each record's page asked the seat's store for every problem and kept
+ * those touching its record; where the store cannot keep its answer (a rule
+ * that reads the time of day, or another app's records), every page judged
+ * every rule over every record again — on a large app most of an export.
+ * A render is one moment: the seat's store is asked once, on the first
+ * record's page that needs it, and each page keeps from that one answer the
+ * problems that name its record or are about it.
+ */
+function problemsOnce(seen: Store<AnySchema>): ProblemsOf {
+  let all: readonly Violation[] | undefined;
+  return (id) => violationsTouching((all ??= seen.violations()), [id]);
+}
+
 /** A record's page: its kind, its name, its declared sentence, what is wrong with it, its facts, and what it is related to. */
-function writeRecord(write: Writer, seen: Store<AnySchema>, d: PlaceDescription, kept: ReadonlySet<string>): void {
+function writeRecord(write: Writer, seen: Store<AnySchema>, d: PlaceDescription, kept: ReadonlySet<string>, problemsOf: ProblemsOf): void {
   const id = d.place.slug;
   const node = seen.graph.getNode(id) as ({ id: string; kind: string } & Record<string, unknown>) | undefined;
   const kind = d.place.kind!;
@@ -433,7 +454,7 @@ function writeRecord(write: Writer, seen: Store<AnySchema>, d: PlaceDescription,
   if (said && said !== d.place.title) write.raw(`<p class="gv-lede">${esc(said)}</p>`);
   write.raw(`</header>`);
 
-  const problems = violationsTouching(seen.violations(), [id]);
+  const problems = problemsOf(id);
   if (problems.length > 0) {
     write.raw(`<section class="gv-problems" aria-label="What is wrong">`);
     for (const problem of problems) write.raw(`<p><strong>${esc(problem.label)}</strong> — ${esc(problem.message)}</p>`);

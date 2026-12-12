@@ -2,7 +2,7 @@ import type { ViewProblem, ViewProblemSaid } from "./problems.js";
 import { imageRefusedWords } from "./open-judge.js";
 import { keepClicked } from "./clicked.js";
 import { guestPlacesOf } from "./links-words.js";
-import { type AnySchema, type AppVideo, type FileValue, type HostFiles, type LinkedReader, type PagesArrangement, type Principal, type SignIn, type Store, type ViewerState } from "@graview/core";
+import { listSeenBy, type AnySchema, type AppVideo, type FileValue, type HostFiles, type LinkedReader, type PagesArrangement, type Principal, type SignIn, type Store, type ViewerState } from "@graview/core";
 import { readsOnlyUnseen, unseenOf, viewKinds } from "./unseen.js";
 import { createMine, keptForTheVisit, viewerOf, visitOf } from "./mine.js";
 import { storedFilesOf } from "./marks.js";
@@ -939,10 +939,12 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
   /* Links stay in the app (FR-93): a record the viewer may see, or a place the app has. */
   const keptNow = () => new Set([...options.store.kindsKeptFrom(options.principal), ...options.store.modules.disabledKinds]);
   const kept = () => (batch ? (batch.kept ??= keptNow()) : keptNow());
-  const listsNow = () => listsOf(options.store.schema, kept());
+  /* A kind's list said for roles this seat holds none of is no link's end (Graview HQ feature:f-kind-list-roles-every-door): its records still are. */
+  const listOffered = (kind: string) => listSeenBy(options.arrangement?.(), kind, options.principal);
+  const listsNow = () => listsOf(options.store.schema, kept(), listOffered);
   const lists = () => (batch ? (batch.lists ??= listsNow()) : listsNow());
   /* The one vocabulary (FR-235): the Scene, the home, each kind's list and each titled place, as the headless check reads them. */
-  const vocabularyNow = () => placeVocabulary(options.store.schema, options.places?.() ?? [], { kept: kept(), ...(options.arrangement ? { pages: options.arrangement() } : {}) });
+  const vocabularyNow = () => placeVocabulary(options.store.schema, options.places?.() ?? [], { kept: kept(), listOffered, ...(options.arrangement ? { pages: options.arrangement() } : {}) });
   const vocabulary = () => (batch ? (batch.vocabulary ??= vocabularyNow()) : vocabularyNow());
   const seesNow = (id: string) => options.store.seenBy(options.principal).graph.has(id);
   const sees = (id: string) => {
