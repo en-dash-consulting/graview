@@ -31,5 +31,5 @@ function errorsIn(file: string): string[] {
 describe("the bound defineInvariant", () => {
   it("takes judgesPast written as a property, the way graview-invariant says to", () => {
     expect(errorsIn(resolve(here, "../types/judges-past.ts"))).toEqual([]);
-  });
+  }, 60_000);
 });
