@@ -12,7 +12,9 @@ import { parseDuration } from "../schema/field-words.js";
 import { ISO_MOMENT } from "../days.js";
 import { parseTimeOfDay } from "../time-typed.js";
 import { linkedEdges } from "../schema/linked.js";
-import { MESSAGE_KIND } from "../rooms/shape.js";
+import { MESSAGE_KIND, type AppRooms, type RoomDeclaration } from "../rooms/shape.js";
+import { talkOptionsOf, talkRooms } from "../rooms/talk.js";
+import type { TalkSwitch } from "../rooms/talk-shape.js";
 
 /*
  * A CHANGE TO AN APP THAT KEEPS ITS DATA (docs/operations.md §4).
@@ -37,6 +39,10 @@ import { MESSAGE_KIND } from "../rooms/shape.js";
  * (kept, and said). A message in a room the change removes is the one
  * exception: its room would no longer fit, and nobody could read it, so it
  * is taken out in the same op, counted and said (`counts.talkRemoved`).
+ * Handed the host's talk (`options.talk`), one in a room of the host's the
+ * change displaces — "everyone", once the app has a room for the whole app
+ * of its own — is moved into the app's room that takes its place, counted
+ * and said (`counts.talkMoved`).
  * An app that declares a kind of its own by that name migrates it as any
  * other.
  *
@@ -56,7 +62,7 @@ export interface MigrationPlan {
   readonly primitives: readonly Primitive[];
   /** What happens, counted, in sentences. Empty when nothing moves. */
   readonly words: readonly string[];
-  readonly counts: { readonly moved: number; readonly coerced: number; readonly defaulted: number; readonly filled: number; readonly cleared: number; readonly removedNodes: number; readonly removedEdges: number; readonly broughtBack: number; readonly talkTaken: number; readonly talkRemoved: number };
+  readonly counts: { readonly moved: number; readonly coerced: number; readonly defaulted: number; readonly filled: number; readonly cleared: number; readonly removedNodes: number; readonly removedEdges: number; readonly broughtBack: number; readonly talkTaken: number; readonly talkRemoved: number; readonly talkMoved: number };
   /** Values a field that is required (and has no default) would still lack after the migration. */
   readonly missingRequired: number;
   /**
@@ -205,12 +211,29 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 /** The framework's own kinds, which the store folds in and no document declares: a room's messages, a conversation with the AI. */
 const FRAMEWORK_KINDS: readonly string[] = [MESSAGE_KIND];
 
-export function planMigration(before: GraviewDocument, after: GraviewDocument, graph: StoredGraph, options: { readonly fills?: readonly MigrationFill[] } = {}): MigrationPlan {
+/** What a plan is handed beside the declarations and the records. */
+export interface MigrationOptions {
+  /** Values for existing records in fields the change adds (structural edits' `fill`). */
+  readonly fills?: readonly MigrationFill[];
+  /**
+   * THE HOST'S TALK (Graview HQ feature:f-host-room-messages-fit-after-change):
+   * the same switch the host opens the store with (`StoreOptions.talk`,
+   * `withTalk`). Handed, the plan judges the framework's messages against
+   * the rooms the host folds in before and after (`talkRooms`); unsaid, it
+   * knows only the rooms the app declares.
+   */
+  readonly talk?: TalkSwitch;
+}
+
+/** Whether a room stands in for a room of the host's standard set: one for the whole app, or one to the owners (what `talkRooms` leaves the host's out for). */
+const standsFor = (room: RoomDeclaration, host: RoomDeclaration): boolean => room.about === undefined && host.about === undefined && room.to === host.to;
+
+export function planMigration(before: GraviewDocument, after: GraviewDocument, graph: StoredGraph, options: MigrationOptions = {}): MigrationPlan {
   const primitives: Primitive[] = [];
   // A framework kind the app did not declare before is the framework's, whatever the change does: kept as it is. One the app declared is the app's.
   const frameworkKinds = new Set(FRAMEWORK_KINDS.filter((kind) => before.kinds[kind] === undefined));
   const frameworkIds = new Set(graph.nodes.filter((node) => frameworkKinds.has(String(node["kind"]))).map((node) => String(node["id"])));
-  const counts = { moved: 0, coerced: 0, defaulted: 0, filled: 0, cleared: 0, removedNodes: 0, removedEdges: 0, broughtBack: 0, talkTaken: 0, talkRemoved: 0 };
+  const counts = { moved: 0, coerced: 0, defaulted: 0, filled: 0, cleared: 0, removedNodes: 0, removedEdges: 0, broughtBack: 0, talkTaken: 0, talkRemoved: 0, talkMoved: 0 };
   let missingRequired = 0;
   const fills = options.fills ?? [];
   const words: string[] = [];
@@ -247,9 +270,52 @@ export function planMigration(before: GraviewDocument, after: GraviewDocument, g
    */
   const roomsBefore = before.rooms ?? {};
   const roomsAfter = after.rooms ?? {};
+  const hostTalk = talkOptionsOf(options.talk);
+  const talkedBefore: AppRooms = hostTalk ? talkRooms(before.rooms, hostTalk) : roomsBefore;
+  const talkedAfter: AppRooms = hostTalk ? talkRooms(after.rooms, hostTalk) : roomsAfter;
   const roomGone = (room: unknown): room is string => typeof room === "string" && Object.hasOwn(roomsBefore, room) && !Object.hasOwn(roomsAfter, room);
+  /*
+   * A ROOM OF THE HOST'S THE CHANGE DISPLACES HANDS ITS MESSAGES TO THE
+   * APP'S ROOM THAT TAKES ITS PLACE. With the host's talk on, an app with no
+   * room for the whole app of its own talks in the host's "everyone" (and
+   * one with no room to the owners, in the host's "owners"); a change that
+   * adds one makes `talkRooms` leave the host's out, so its messages would
+   * no longer fit. They were the whole app's conversation (or what was said
+   * to the owners), and the app's new room is where that is had now: they
+   * move into it in the same op — into one everybody reads where the change
+   * adds several, since the host's was read by everybody, and no reader of
+   * the new room was kept out of the host's. Only where no room stands in
+   * for it are they taken out, as a removed room's are.
+   * A room of the app's that takes the word of a host's room for another
+   * purpose displaces it too: its messages would still fit, but be read by
+   * the new room's readers — a request only its sender and the owners saw,
+   * or a comment only those who see its record saw, by everybody. A thread
+   * stands in for no room, so a displaced thread's messages are taken out.
+   */
+  const takenOver = (room: string): boolean => Object.hasOwn(roomsAfter, room) && (roomsAfter[room]!.about !== talkedBefore[room]!.about || roomsAfter[room]!.to !== talkedBefore[room]!.to);
+  const hostGone = (room: unknown): room is string => typeof room === "string" && !Object.hasOwn(roomsBefore, room) && Object.hasOwn(talkedBefore, room) && (!Object.hasOwn(talkedAfter, room) || takenOver(room));
+  const movedTo = new Map<string, string>();
+  for (const [id, host] of Object.entries(talkedBefore)) {
+    if (!hostGone(id)) continue;
+    const standing = Object.keys(roomsAfter).filter((own) => standsFor(roomsAfter[own]!, host));
+    const into = standing.find((own) => roomsAfter[own]!.read === undefined) ?? standing[0];
+    if (into !== undefined) movedTo.set(id, into);
+  }
   const foldedAfter = frameworkKinds.has(MESSAGE_KIND) && after.kinds[MESSAGE_KIND] === undefined;
-  const takenWithRoom = foldedAfter ? graph.nodes.filter((node) => node["kind"] === MESSAGE_KIND && frameworkIds.has(String(node["id"])) && roomGone(node["room"])) : [];
+  const isTalk = (node: Record<string, unknown>) => node["kind"] === MESSAGE_KIND && frameworkIds.has(String(node["id"]));
+  const takenWithRoom = foldedAfter ? graph.nodes.filter((node) => isTalk(node) && (roomGone(node["room"]) || (hostGone(node["room"]) && !movedTo.has(node["room"])))) : [];
+  const movedByRoom = new Map<string, number>();
+  if (foldedAfter) {
+    for (const node of graph.nodes) {
+      const room = node["room"];
+      if (!isTalk(node) || typeof room !== "string" || !movedTo.has(room)) continue;
+      primitives.push({ op: "patch-node", id: String(node["id"]), before: { room }, after: { room: movedTo.get(room) } } as Primitive);
+      // A removed message moves with the rest, so it fits too, unsaid.
+      if (node["removed"] === true) continue;
+      movedByRoom.set(room, (movedByRoom.get(room) ?? 0) + 1);
+      counts.talkMoved++;
+    }
+  }
   const takenIds = new Set(takenWithRoom.map((node) => String(node["id"])));
   const takenByRoom = new Map<string, number>();
   for (const node of takenWithRoom) {
@@ -458,7 +524,17 @@ export function planMigration(before: GraviewDocument, after: GraviewDocument, g
   if (frameworkKinds.has(MESSAGE_KIND) && after.kinds[MESSAGE_KIND] !== undefined && frameworkIds.size > 0) counts.talkTaken = frameworkIds.size;
   for (const [sentence, n] of tally) words.push(sentence.includes("record(s)") || sentence.includes("link(s)") || sentence.includes("value(s)") ? `${n} ${sentence.replace(/\(s\)/g, n === 1 ? "" : "s")}.` : `${sentence} (${plural(n, "record")}).`);
   if (orphaned > 0) words.push(orphaned === 1 ? "1 message about a removed record is kept; it shows again with the record if the change is undone." : `${orphaned} messages about removed records are kept; they show again with the records if the change is undone.`);
-  for (const [room, n] of takenByRoom) words.push(`${plural(n, "message")} in the removed room "${roomsBefore[room]!.title}" ${n === 1 ? "is" : "are"} taken out with it; nobody could read ${n === 1 ? "it" : "them"} without the room, and undoing the change brings ${n === 1 ? "it" : "them"} back.`);
+  for (const [room, n] of movedByRoom) {
+    const into = movedTo.get(room)!;
+    words.push(`${plural(n, "message")} in the host's room "${talkedBefore[room]!.title}" ${n === 1 ? "is" : "are"} moved into "${roomsAfter[into]!.title}", the app's own room ${roomsAfter[into]!.to === "owners" ? "to the owners" : "for the whole app"}, which takes its place.`);
+  }
+  for (const [room, n] of takenByRoom) {
+    if (!Object.hasOwn(roomsBefore, room)) {
+      words.push(`${plural(n, "message")} in the host's room "${talkedBefore[room]!.title}" ${n === 1 ? "is" : "are"} taken out: the app's own rooms leave it out now and none stands in for it; undoing the change brings ${n === 1 ? "it" : "them"} back.`);
+      continue;
+    }
+    words.push(`${plural(n, "message")} in the removed room "${roomsBefore[room]!.title}" ${n === 1 ? "is" : "are"} taken out with it; nobody could read ${n === 1 ? "it" : "them"} without the room, and undoing the change brings ${n === 1 ? "it" : "them"} back.`);
+  }
   if (counts.talkTaken > 0) words.push(`The app would declare a kind named "${MESSAGE_KIND}", the name the framework keeps its ${plural(counts.talkTaken, "message")} under; the app could not be opened over them. Give the kind another name.`);
   if (missingRequired > 0) words.push(`${plural(missingRequired, "required value")} would be missing; those records need ${missingRequired === 1 ? "it" : "them"} filled in.`);
   // The framework's message, which no document declares, holds its pictures for as long as the change keeps it (Graview HQ feature:f-chat-pictures), and while one taken out with its room can come back with an undo: never said to be let go.
