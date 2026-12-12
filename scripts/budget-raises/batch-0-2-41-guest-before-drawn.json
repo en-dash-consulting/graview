@@ -1,6 +1,6 @@
 {
   "budget": "the guest host, before a worker is drawn",
-  "minified": 200,
-  "gzipped": 50,
-  "note": "Raised with the 0.2.41 batch together (2026-12-11): a slash typed in a field staying in the field (#893), a record's comments scrolling with the page (#894), a member able to fill in a kept field of their own record that is still empty (#895), a chat thread resolved and folded into one line (#896), a kind's own list taking roles as a lens does (#897), the crowded skills' topics kept in examples (#850), a card's menu moving it to another column and a record's menu opening its choices (#899), and a declared job offered from the bar (#900). Measured against main: 129 / 17 B over, held to 200 / 50. Measured at 60,480 / 26,793 B against 60,351 / 26,776 B."
+  "minified": 800,
+  "gzipped": 300,
+  "note": "Raised with the 0.2.41 batch together (2026-12-11): a slash typed in a field staying in the field (#893), a record's comments scrolling with the page (#894), a member able to fill in a kept field of their own record that is still empty (#895), a chat thread resolved and folded into one line (#896), a kind's own list taking roles as a lens does (#897), the crowded skills' topics kept in examples (#850), a card's menu moving it to another column and a record's menu opening its choices (#899), and a declared job offered from the bar (#900). Measured against main: 129 / 17 B over, held to 200 / 50. Measured at 60,480 / 26,793 B against 60,351 / 26,776 B. Raised again when the batch took in a large app opening and scrolling quickly (#906: the guest host keeping a worker view's plain copy of a record and its label until the record is written): 510 / 224 B over the raise before, held to 800 / 300 in all. Measured at 61,061 / 27,050 B against 60,551 / 26,826 B."
 }
