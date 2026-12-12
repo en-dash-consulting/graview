@@ -24,7 +24,9 @@ import {
   UNSET,
   VISITOR_PRESENCE_TTL_MS,
   deckOf,
+  labelOf,
   mayLeadDeck,
+  nameKey,
   WIRE_PROTOCOL,
   withInverse,
   type AnySchema,
@@ -703,8 +705,16 @@ const mintSession = (): string => globalThis.crypto.randomUUID().slice(0, 8);
  * the seat may not see is not shown to it at all; anybody else is, without
  * where they stand or what they hover when that names a record the seat
  * may not see. A participant whose id is no record is shown as they are.
+ * `namesHidden` says whether a slide's name names a record the seat may
+ * not see however it is written; unsaid, only a name that is exactly such
+ * a record's id is said by no name. `whoFor` says it from the store.
  */
-export function presenceSeenBy(who: readonly Presence[], sees: (id: string) => boolean, seesField?: (node: string, field: string) => boolean): Presence[] {
+export function presenceSeenBy(
+  who: readonly Presence[],
+  sees: (id: string) => boolean,
+  seesField?: (node: string, field: string) => boolean,
+  namesHidden?: (key: string) => boolean,
+): Presence[] {
   const names = (value: string): boolean => value.split(/[/?#=&,;]/).every((part) => part === "" || sees(decodeURIComponent(part)));
   return who
     .filter((presence) => {
@@ -724,8 +734,8 @@ export function presenceSeenBy(who: readonly Presence[], sees: (id: string) => b
         ...(presence.robot?.at && !sees(presence.robot.at) ? { robot: { ...presence.robot, at: null } } : {}),
         // A caret in a field the seat may not see is not said at all: where somebody types says what is there (Roadmap f-collab-text).
         ...(caret && sees(caret.node) && (seesField?.(caret.node, caret.field) ?? true) ? { caret } : {}),
-        // A slide named for a record the seat may not see is said by no name: the follower holds where it is (Graview HQ feature:f-present-lead-and-follow).
-        ...(deck ? { deck: deck.key !== undefined && deck.key !== "" && !sees(deck.key) ? { ...deck, key: "" } : deck } : {}),
+        // A slide named for a record the seat may not see, however its name is written, is said by no name: the follower holds where it is (Graview HQ feature:f-present-lead-and-follow).
+        ...(deck ? { deck: deck.key !== undefined && deck.key !== "" && (!sees(deck.key) || namesHidden?.(deck.key) === true) ? { ...deck, key: "" } : deck } : {}),
       };
     });
 }
@@ -893,11 +903,73 @@ function boundPresence<S extends AnySchema>(store: Store<S>, principal: Principa
   }).flatMap((one) => (one ? [one] : []));
 }
 
+/**
+ * EVERY RECORD BY THE NAMES IT MAY BE CALLED: its id, label, title and
+ * name, case and accents aside, each to the ids it names. Kept per graph
+ * and built again only after the graph changed, so every seat told who is
+ * here reads the same index. A name of fewer than three letters, or of
+ * digits alone, is left out: it says next to nothing of a record.
+ */
+const recordNames = new WeakMap<object, Map<string, string[]>>();
+const followed = new WeakSet<object>();
+function recordNamesOf<S extends AnySchema>(store: Store<S>): Map<string, string[]> {
+  const graph = store.graph;
+  const kept = recordNames.get(graph);
+  if (kept) return kept;
+  if (!followed.has(graph)) {
+    followed.add(graph);
+    graph.subscribe(() => void recordNames.delete(graph));
+  }
+  const names = new Map<string, string[]>();
+  for (const node of graph.allNodes({ archived: "all" }) as unknown as ({ id: string; kind: string } & Record<string, unknown>)[]) {
+    for (const said of new Set([node.id, labelOf(graph.schema.tryDefinition(node.kind), node), node["title"], node["name"]])) {
+      const name = typeof said === "string" ? nameKey(said) : "";
+      if (name.length < 3 || /^[\p{N}\s]+$/u.test(name)) continue;
+      const ids = names.get(name);
+      if (!ids) names.set(name, [node.id]);
+      else if (!ids.includes(node.id)) ids.push(node.id);
+    }
+  }
+  recordNames.set(graph, names);
+  return names;
+}
+
+/**
+ * WHETHER A SLIDE'S NAME NAMES A RECORD THE SEAT MAY NOT SEE, written any
+ * way: the record's id, or its label, title or name, standing as words of
+ * the slide's name (`vendor:kitchen-intro`, `Kitchen remodel`). A name that
+ * is a record the seat sees is its own. Each run of whole words in the
+ * slide's name is looked up, so the cost is the name's, not the graph's.
+ */
+function hiddenNamesFor<S extends AnySchema>(store: Store<S>, sees: (id: string) => boolean, standing: readonly Presence[]): ((key: string) => boolean) | undefined {
+  if (!standing.some((presence) => presence.deck?.key)) return undefined;
+  return (key) => {
+    if (store.graph.getNode(key) !== undefined && sees(key)) return false;
+    const names = recordNamesOf(store);
+    const said = nameKey(key);
+    const word = /[\p{L}\p{N}]/u;
+    const starts: number[] = [];
+    const ends: number[] = [];
+    for (let at = 0; at <= said.length; at++) {
+      if (at < said.length && (at === 0 || !word.test(said[at - 1]!))) starts.push(at);
+      if (at > 0 && (at === said.length || !word.test(said[at]!))) ends.push(at);
+    }
+    for (const from of starts) {
+      for (const to of ends) {
+        if (to <= from) continue;
+        const ids = names.get(said.slice(from, to));
+        if (ids?.some((id) => !sees(id))) return true;
+      }
+    }
+    return false;
+  };
+}
+
 function seenPresence<S extends AnySchema>(store: Store<S>, principal: Principal, standing: readonly Presence[], behind: boolean): Presence[] {
   const lens = seatLens(store, principal);
   const seen = seesId(store, principal);
   const kept = (node: string, field: string) => keptField(lens, node, field);
-  if (!behind) return presenceSeenBy(standing, seen, (node, field) => !kept(node, field));
+  if (!behind) return presenceSeenBy(standing, seen, (node, field) => !kept(node, field), hiddenNamesFor(store, seen, standing));
   /*
    * WHERE SOMEBODY STANDS, AS A READER IS SERVED THE APP (FR-211): a
    * record not yet published is one the reader may not be told of — an
@@ -909,7 +981,7 @@ function seenPresence<S extends AnySchema>(store: Store<S>, principal: Principal
   const records = recordsOf(store.log);
   const sees = (id: string) => seen(id) && (served.getNode(id) !== undefined || (store.graph.getNode(id) === undefined && records.kindOf(id) === undefined));
   const read = (node: string, field: string) => (served.getNode(node) as Record<string, unknown> | undefined)?.[field] === (store.graph.getNode(node) as Record<string, unknown> | undefined)?.[field];
-  return presenceSeenBy(standing, sees, (node, field) => !kept(node, field) && read(node, field));
+  return presenceSeenBy(standing, sees, (node, field) => !kept(node, field) && read(node, field), hiddenNamesFor(store, sees, standing));
 }
 
 export function wireOf<S extends AnySchema>(store: Store<S>, withheldKey?: string): Wire<S> {

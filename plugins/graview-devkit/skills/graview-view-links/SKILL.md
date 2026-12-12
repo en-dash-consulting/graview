@@ -53,7 +53,10 @@ offered it and its address lands nowhere. A view of many that says
 arrows and Page Up/Down step, F goes full screen, Escape leaves. After
 Leave the place is drawn in the page with every slide shown, unless the
 view draws otherwise: `examples/a-deck.js` draws thumbnails that open it
-(`props.deck`, `graview.present(n)`); `a-talk.js` leads.
+(`props.deck`, `graview.present(n)`); `a-talk.js` leads. A slide about
+one record is named by its id alone (`data-slide="${task.id}"`), never
+its title or a name built around the id: a follower who may not see that
+record is told no name, and holds where they are.
 
 In SVG the same `<a data-record>` is a link — a timeline's dot, a map's
 pin — with its address, the keyboard and Enter: `<svg role="group"
