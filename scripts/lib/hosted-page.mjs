@@ -771,3 +771,30 @@ export async function measureComposerDoor(repo, { subpath = "composer" } = {}) {
     upFront: { minified: withIt.upFront.minified - page.upFront.minified, gzipped: withIt.upFront.gzipped - page.upFront.gzipped, zod: withIt.upFront.zod - page.upFront.zod },
   };
 }
+
+/**
+ * `@graview/core/composer` bundled on its own for the browser, minified: its
+ * bytes and the workspace modules in it, from `packages/`
+ * (`tests/the-composer-alone-carries-no-store.test.ts` holds it to its
+ * ceiling, `budget-delta.mjs` says it in a build's report).
+ */
+export async function measureComposerAlone(repo) {
+  const esbuild = createRequire(join(repo, "package.json"))("esbuild");
+  const result = await esbuild.build({
+    entryPoints: [join(repo, "packages/core/src/composer.ts")],
+    bundle: true,
+    format: "esm",
+    platform: "browser",
+    minify: true,
+    metafile: true,
+    write: false,
+    outfile: "composer.js",
+    logLevel: "silent",
+  });
+  const code = result.outputFiles[0].contents;
+  const modules = [];
+  for (const output of Object.values(result.metafile.outputs)) {
+    for (const [input, { bytesInOutput }] of Object.entries(output.inputs)) if (bytesInOutput > 0) modules.push(input.replace(/^.*?(packages\/)/, "$1"));
+  }
+  return { minified: code.byteLength, gzipped: gzipSync(code).byteLength, modules };
+}

@@ -1,10 +1,10 @@
-import { createRequire } from "node:module";
-import { dirname, join, resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { gzipSync } from "node:zlib";
 import { beforeAll, describe, expect, it } from "vitest";
 // @ts-expect-error — a plain .mjs module, without types.
 import { holdBytes } from "../scripts/lib/budget-mode.mjs";
+// @ts-expect-error — a plain .mjs module, without types.
+import { measureComposerAlone } from "../scripts/lib/hosted-page.mjs";
 
 /**
  * THE COMPOSER, BUNDLED ALONE, CARRIES NO STORE (Graview HQ
@@ -30,24 +30,7 @@ const NO_STORE = ["packages/core/src/store.ts", "packages/core/src/seen.ts", "pa
 
 let bundle: { readonly minified: number; readonly gzipped: number; readonly modules: readonly string[] };
 beforeAll(async () => {
-  const esbuild = createRequire(join(repo, "package.json"))("esbuild");
-  const result = await esbuild.build({
-    entryPoints: [join(repo, "packages/core/src/composer.ts")],
-    bundle: true,
-    format: "esm",
-    platform: "browser",
-    minify: true,
-    metafile: true,
-    write: false,
-    outfile: "composer.js",
-    logLevel: "silent",
-  });
-  const code = result.outputFiles[0].contents as Uint8Array;
-  const modules: string[] = [];
-  for (const output of Object.values(result.metafile.outputs) as { inputs: Record<string, { bytesInOutput: number }> }[]) {
-    for (const [input, { bytesInOutput }] of Object.entries(output.inputs)) if (bytesInOutput > 0) modules.push(input.replace(/^.*?(packages\/)/, "$1"));
-  }
-  bundle = { minified: code.byteLength, gzipped: gzipSync(code).byteLength, modules };
+  bundle = (await measureComposerAlone(repo)) as typeof bundle;
 }, 120_000);
 
 describe("the composer, bundled alone", () => {
