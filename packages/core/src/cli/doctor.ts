@@ -2,6 +2,7 @@ import { accessSync, constants, existsSync, readdirSync, readFileSync, realpathS
 import { basename, delimiter, dirname, join, relative, resolve, sep } from "node:path";
 import { FORMAT, FORMAT_VERSION } from "../document/schema.js";
 import { FRAMEWORK_VERSION } from "../version.js";
+import { nodeWarning } from "../node-floor.js";
 
 /**
  * `graview doctor` — WHETHER A PRODUCT'S GRAVIEW IS ONE RELEASE.
@@ -388,7 +389,9 @@ export function diagnose(dir: string, options: { readonly documents?: readonly s
 
 const MARK: Readonly<Record<DoctorLevel, string>> = { ok: "✓", note: "·", problem: "✗" };
 
-export function doctor(argv: readonly string[]): number {
+export function doctor(argv: readonly string[], options: { readonly node?: string } = {}): number {
+  // The Node the next major version will need, said once whatever the product's state (and in --json as `node`).
+  const older = nodeWarning(options.node ?? process.versions.node);
   const at = (name: string) => {
     const index = argv.indexOf(name);
     return index === -1 ? undefined : argv[index + 1];
@@ -398,9 +401,10 @@ export function doctor(argv: readonly string[]): number {
   const findings = diagnose(dir, document ? { documents: [document] } : {});
   const problems = findings.filter((finding) => finding.level === "problem").length;
   if (argv.includes("--json")) {
-    process.stdout.write(`${JSON.stringify({ ok: problems === 0, findings }, null, 2)}\n`);
+    process.stdout.write(`${JSON.stringify({ ok: problems === 0, findings, ...(older ? { node: older } : {}) }, null, 2)}\n`);
     return problems === 0 ? 0 : 1;
   }
+  if (older) process.stdout.write(`${MARK.note} ${older}\n`);
   for (const finding of findings) process.stdout.write(`${MARK[finding.level]} ${finding.says}${finding.fix ? `\n  ${finding.fix}` : ""}\n`);
   process.stdout.write(problems === 0 ? "graview doctor: one release, nothing to fix.\n" : `graview doctor: ${problems} problem${problems === 1 ? "" : "s"} to fix.\n`);
   return problems === 0 ? 0 : 1;

@@ -24,7 +24,8 @@ const AT_0_2_30 = 483_721;
 // 3% with the 0.2.32 batch together (2026-12-07): set-lens-roles and the words for served faces, measured at 495,636 B, 2,241 over the 2% ceiling #815 set.
 // 4% with the 0.2.35 batch together (2026-12-09): an act's check saying it would change nothing and what loses nothing, and a computed value walking a linked record, measured at 499,553 B, 1,321 over the 3% ceiling.
 // 6% with the 0.2.37 batch together (2026-12-09): a declared sight taking where, unless, follows and mine, each refusal with its sentence and fix, and a change that adds sights saying what it keeps, measured at 508,444 B, 5,375 over the 4% ceiling.
-const BUDGET = { minified: Math.floor(AT_0_2_30 * 1.06) };
+// 7% with the 0.2.41 batch together (2026-12-11): a kind's own list taking roles and a declared job offered from the bar, measured at 513,163 B, 419 over the 6% ceiling.
+const BUDGET = { minified: Math.floor(AT_0_2_30 * 1.07) };
 const NO_STORE = ["packages/core/src/store.ts", "packages/core/src/seen.ts", "packages/core/src/ops/log.ts"];
 
 let bundle: { readonly minified: number; readonly gzipped: number; readonly modules: readonly string[] };

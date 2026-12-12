@@ -105,13 +105,10 @@ describe("a view's script read for acts from its code", () => {
 });
 
 describe("set-lens-roles on a kind and no title", () => {
-  it("is refused in a sentence that says the kind's list takes no roles, never a schema message", () => {
+  it("sets the kind's own list's roles, never a schema message (feature:f-kind-list-roles)", () => {
     const list = editDocument(tasks, [{ op: "set-lens-roles", on: "task", roles: ["owner"] }]);
-    expect(list.ok).toBe(false);
-    if (list.ok) return;
-    expect(list.findings[0]).toMatchObject({ code: "place-roles-shape", path: "edits.0.title" });
-    expect(list.findings[0]!.message).toMatch(/the list of tasks is drawn for every seat that sees tasks, so it takes no roles of its own/);
-    expect(list.findings[0]!.fix).toContain('"op": "add-sight"');
+    if (!list.ok) throw new Error(JSON.stringify(list.findings));
+    expect(list.said[0]).toMatch(/^The list of tasks is drawn only for "owner"/);
   });
 
   it("is refused in a sentence naming the lenses where it names neither a title nor a kind", () => {

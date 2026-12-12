@@ -104,3 +104,5 @@ export { FIRST_LOOK_ANCHORS, FirstLookDoor, firstLookKey } from "./first-look-do
 export type { FirstLook, FirstLookAnchor, FirstLookDoorProps, FirstLookEnd, FirstLookOptions, FirstLookStep } from "./first-look-door.js";
 // The theme's sheet, scoped to one element: what a face with no frame wears — a visitor's form (Roadmap f-public-forms).
 export { themeBaseCss } from "./theme.js";
+// Whether a key is typed into a field, read from where it was typed, a shadow root's field or a frame's included: the face's `/` for Find stays in the field (Roadmap f-slash-stays-in-the-field).
+export { keysAreWriting } from "./writing.js";

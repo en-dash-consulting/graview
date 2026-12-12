@@ -1,4 +1,4 @@
-import { allLabel, arrangedEntries, hueFor, isInlineSvg, kindPath, MOST_STANDING, offeredPlaces, onePerPicture, OVERVIEW_SLUG, placeLabel, placePath, pluralLabel, primaryOf, samePicture, sharesItsName, supportingKinds, type AnySchema, type Brand, type PagesArrangement, type Place, type Principal, type Store } from "@graview/core";
+import { allLabel, arrangedEntries, hueFor, isInlineSvg, jobPath, jobsOffered, kindPath, listSeenBy, MOST_STANDING, offeredPlaces, onePerPicture, OVERVIEW_SLUG, placeLabel, placePath, pluralLabel, primaryOf, samePicture, sharesItsName, supportingKinds, type AnySchema, type Brand, type GraviewApp, type PagesArrangement, type Place, type Principal, type Store } from "@graview/core";
 import { POPOVER_STYLE, useGraviewIfAny, usePopover } from "@graview/react/provider";
 import { useQuickAskDrawn } from "./quick-ask-desk.js";
 import { createContext, Suspense, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from "react";
@@ -109,6 +109,9 @@ export interface BarPlace {
   readonly hidden?: boolean;
 }
 
+/** How many of a home-of-its-own app's jobs stand on the bar's row; the rest are in More (`barPlaces`). */
+export const JOBS_STANDING = 2;
+
 /** The key the home's place has (FR-136): the app's front page, first in the list, at the app's own address. */
 export const HOME_KEY = "home";
 /** The home's address on the routed face: the app's own. */
@@ -126,9 +129,15 @@ export const WHOLE_KEY = "scene:whole";
 export function barPlaces(input: {
   readonly store: Store<AnySchema>;
   readonly principal?: Principal | undefined;
-  readonly views?: { places(): readonly Place[]; arrangement?(): PagesArrangement | undefined } | undefined;
+  readonly views?: { places(): readonly Place[]; arrangement?(): PagesArrangement | undefined; homeView?(): unknown } | undefined;
+  /**
+   * The app, where the bar offers its jobs (`purpose.jobs`) as places while
+   * its home is a view of its own: the bars pass it; a list of places that
+   * draws no job's page leaves it out.
+   */
+  readonly app?: Pick<GraviewApp<AnySchema>, "purpose" | "lenses" | "home"> | undefined;
 }): readonly BarPlace[] {
-  const { store, principal, views } = input;
+  const { store, principal, views, app } = input;
   const kept = store.kindsKeptFrom(principal);
   const live = (store.schema.kinds as readonly string[]).filter((kind) => !store.modules.disabledKinds.has(kind) && !kept.has(kind));
   const arrangement = views?.arrangement?.();
@@ -155,6 +164,29 @@ export function barPlaces(input: {
   // A place at the scene's address is not offered: the address is the scene's (FR-132). Nor one kept off the lists (`hidden`): a link reaches it.
   const pictured = all.filter((place) => live.includes(place.kind) && place.as !== OVERVIEW_SLUG);
   const seen = pictured.filter((place) => !place.hidden);
+  /*
+   * A DECLARED JOB IS ALWAYS SOMEWHERE (Graview HQ feature:f-declared-job-drawn-somewhere).
+   * The derived home opens on the app's jobs; a home of the app's own — a
+   * worker view, a home spec — draws what it draws, and "What's waiting on
+   * me?" was drawn nowhere a person saw it. While the home is its own, each
+   * job this seat's roles hold, over a kind it may see, is a place of its
+   * own right after Home, at `/~jobs/<name>`: its records and its act. Not
+   * one a place this seat is offered already answers — that place is the
+   * job's, and the bar offers it once. The first `JOBS_STANDING` with
+   * records stand on the row, unless `pages.primary` says which places do;
+   * the rest fold into More, so the questions never push every list off.
+   */
+  const ownHome = (app?.home?.length ?? 0) > 0 || views?.homeView?.() !== undefined;
+  if (app && ownHome) {
+    const offered = (title: string) => seen.some((place) => place.title === title);
+    let standing = 0;
+    for (const job of jobsOffered(app, principal?.roles, offered)) {
+      if (!live.includes(job.kind)) continue;
+      const stands = declared === undefined && standing < JOBS_STANDING && (!store.graph.size.nodes || store.graph.count(job.kind) > 0);
+      if (stands) standing += 1;
+      out.push({ key: `job:${job.name}`, label: job.ask, path: jobPath(job.name), group: "lists", kind: job.kind, primary: stands });
+    }
+  }
   /*
    * A PLACE TITLED AS A KIND'S LIST IS (`pages-place-named-as-a-list`):
    * the place the declaration drew is the one by that name — it stands, as
@@ -190,9 +222,10 @@ export function barPlaces(input: {
       out.push({ key: `place:${view.kind}:${view.as}`, label: placeLabel(view, all, store.schema), path: pathOf(view), group: "lists", kind, primary: declared ? declared.places.has(`${kind}|${view.as}`) : true });
       continue;
     }
+    // A kind's own list said for roles this seat holds none of is not offered, as a lens is not (Graview HQ feature:f-kind-list-roles); its records and their pages still are.
     const label = pluralLabel(store.schema, kind);
     const named = titled.has(label.toLowerCase());
-    out.push({ key: `kind:${kind}`, label: named ? allLabel(store.schema, kind) : label, path: kindPath(store.schema, kind), group: "lists", kind, primary: named || hidden.has(kind) ? false : stands(kind), ...(hidden.has(kind) ? { hidden: true } : {}) });
+    if (listSeenBy(arrangement, kind, principal)) out.push({ key: `kind:${kind}`, label: named ? allLabel(store.schema, kind) : label, path: kindPath(store.schema, kind), group: "lists", kind, primary: named || hidden.has(kind) ? false : stands(kind), ...(hidden.has(kind) ? { hidden: true } : {}) });
     for (const form of formsOf(kind)) out.push({ key: `place:${form.kind}:${form.as}`, label: placeLabel(form, all, store.schema), path: pathOf(form), group: "lists", kind, primary: stands(kind, form.as), hidden: form.hidden });
   }
   /*

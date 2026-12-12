@@ -2,7 +2,7 @@
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 import { createSchema, defineApp, defineNode, memoryViews, z, type KeptViews, type ViewForkKept } from "@graview/core";
 import { act } from "react";
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { GUEST_PROTOCOL, type HostHello } from "../../../guest/src/protocol.js";
 import { mount, preload, type EmbedHandle, type EmbedOptions } from "../../src/index.js";
 
@@ -107,7 +107,8 @@ describe("a page made its own view", () => {
     const codes: string[] = [];
     const drawn = await drawnWithAFace({ forkedViews: { ownFaces: false, onProblem: (_said, problem) => void codes.push(problem.code) } });
     await drawn.style();
-    expect(codes).toEqual(["own-face-refused"]);
+    // Waited for rather than read after a fixed pause: under a full suite the refusal has landed later than 80ms.
+    await vi.waitFor(() => expect(codes).toEqual(["own-face-refused"]));
     expect(fonts.size).toBe(0);
   });
 

@@ -1,0 +1,10 @@
+schema: "rex/v2"
+items:
+  "912c0301-a39e-43e7-bac2-d8d84b5623ea":
+    status: "in_progress"
+    startedAt: "2026-12-11T08:07:00.000Z"
+    lastModified: "2026-12-11T09:05:41Z"
+  "476ecd04-f4e4-4dc6-915e-97912227105d":
+    status: "in_progress"
+    startedAt: "2026-12-11T14:00:00.000Z"
+    lastModified: "2026-12-11T14:30:00.000Z"

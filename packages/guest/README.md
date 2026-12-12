@@ -170,7 +170,7 @@ text, and `GUEST_CLIENT_SHA256` its hash for a policy that names it.
 </script>
 ```
 
-How to write one, with a worked example, is the `graview-embed` skill.
+How to write one, with a worked example, is the `graview-embed` skill (`examples/frame-view.md`).
 `guest-sandbox --transport=client` serves a guest of a few lines under that
 policy and finds it renders, acts, navigates, resizes and follows the
 app's toggle in Chromium, WebKit and Firefox.

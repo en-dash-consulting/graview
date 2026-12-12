@@ -1,6 +1,6 @@
 ---
 name: graview-invariant
-description: Write a Graview invariant that judges the graph and NAMES the mutations that would repair it, then verify it with graview check and by making it actually fire.
+description: Write a Graview invariant that judges the graph and NAMES the mutations that would repair it, in the rule language a computed field, an act's condition and a view's when share, then verify it with graview check and by making it actually fire.
 ---
 
 # Write a rule that names its own repairs
@@ -112,31 +112,9 @@ margin 50%". Its title is a second line under that, so keep it short
 margin" only says the shape again, less clearly. Label a field that reads
 badly when spoken (`display.labels`) rather than writing round it.
 
-Fields and one-edge hops by name, `out('edge')`, `in('edge')`, `all('kind')`
-and `S where cond`; `count`, `exists`, `every`/`some(S, cond)`;
-`sum`/`min`/`max(S, expr)` with an expression per member
-(`sum(out('includes'), list * units)`); `sort(S, key, 'asc'|'desc')` (a list
-key sorts by its first value, then its next), `first(S)` for one record,
-`either(a, b)` for the first that is something; `if(cond, a, b)`, which
-works out only the branch it takes; `round(x, places)`; `present`, `len`, dates.
-Words and moments too: `concat(name, ' · ', place)`; `format(start,
-'EEE d MMM · h:mm a')` by a closed pattern (`EEE`, `EEEE`, `d`, `MMM`,
-`MMMM`, `yyyy`, `h:mm a`, `HH:mm`, quoted words) in `brand.locale` on
-`brand.timeZone`; `datetime(due, '09:30')` (or `at`); `addMinutes`;
-`weekday` (`mon`…`sun`); `startOfWeek`; `uncited('f')`. `graview check` types them
-(`expr-type`, `format-pattern`). `out(S, 'edge')` and `in(S, 'edge')` walk from every member of a set
-and give each record reached once; sets meet with `&`, join with `|` and part
-with `-` — LifeLogics' coverage is one figure,
-`count(out(out('includes'), 'answers') & out(client, 'needs'))`, each step
-read from what the seat may see. (Inside a template's braces, a `|` within
-brackets joins; the last bar outside them is the formatter's.) A kind's
-`computed` fields read like stored ones, and `fact('name')` reads a fact of
-the whole graph — a document's top-level `computed`, like `"mapProposed":
-"every(all('area'), proposed)"` — so a rule over the graph, a block and a
-face's own screen say it once (`factValues` from `@graview/core/blocks`;
-`describe_place` on the home lists them). `$subject` is the record itself,
-even inside `where`; `$arg` an act's arguments (graview-permissions). Every evaluation
-has a step budget: a rule that reads too much is `over-budget`, never a hang.
+What `require` may say — fields and hops, counts and sums, sets, words and
+dates, `fact('name')`, and what `graview check` refuses in it — is
+`examples/rule-language.md`.
 
 ## A rule that covers every record
 
@@ -157,16 +135,9 @@ it in one pass over the links; each missing pair is one problem, and `says`
 names either record by its kind. `rule-covers-relation` refuses a walk that
 does not get there; `coverageRule` is the TypeScript twin.
 
-The same language works out what a document's act sets, so a repair can be
-one declared act that does all of it: org's `assign-ownership` is `on:
-"component"`, `connects: "owns"` (from the person given, as the relation is
-declared), `replaces: ["owns", "proposedOwner"]` (the links it supersedes),
-and `sets: { ownership: { expr: "if(to == 'person-nick', 'nick_owns',
-'owned_elsewhere')" } }`; `setsOther` sets the record at the link's other
-end; `"setsLinked": { "event": { "title": { "expr": "name" } } }` carries
-a change to the records the subject is already linked to, in the same
-change, judged by each far record's own edit (`act-sets-linked-relation`,
-`act-sets-linked-field`). Each previews and undoes as one act.
+A repair can be one declared act that makes the whole change — links it
+replaces, values it sets, the records at the other end — and previews and
+undoes as one: `graview-node-kind/examples/acts.md`.
 
 ## The horizon
 

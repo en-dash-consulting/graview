@@ -17,6 +17,7 @@ import {
   Onward,
   onward,
   homeKinds,
+  listDrawn,
   liveKinds,
   plain,
   pluralOf,
@@ -261,9 +262,13 @@ export function DefaultHomePage<S extends AnySchema>({ context }: { context: Pag
           {beginsHere && beginning ? (
             <span>
               Begin with “{beginning.creator?.title ?? beginning.creator?.name}”, under{" "}
-              <Link to={`/${pluralSlug(store.schema, beginning.entry.kind)}`} style={link}>
-                {pluralOf(store, beginning.entry.kind)}
-              </Link>
+              {listDrawn(context, beginning.entry.kind) ? (
+                <Link to={`/${pluralSlug(store.schema, beginning.entry.kind)}`} style={link}>
+                  {pluralOf(store, beginning.entry.kind)}
+                </Link>
+              ) : (
+                pluralOf(store, beginning.entry.kind)
+              )}
               .
             </span>
           ) : null}

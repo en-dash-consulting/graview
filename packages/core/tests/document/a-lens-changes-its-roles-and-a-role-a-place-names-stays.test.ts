@@ -36,15 +36,13 @@ describe("set-lens-roles", () => {
     expect(cleared.said).toEqual(['The lens "The board" is drawn for everybody again.']);
   });
 
-  it("names a lens on a kind with on, and says a kind's list takes no roles of its own", () => {
+  it("names a lens on a kind with on, and sets a kind's own list's roles by its plural (feature:f-kind-list-roles)", () => {
     const on = editDocument(tasks, [{ op: "set-lens-roles", title: "The board", on: "task", roles: ["viewer"] }]);
     if (!on.ok) throw new Error(JSON.stringify(on.findings));
     expect(board(on.document).roles).toEqual(["viewer"]);
     const list = editDocument(tasks, [{ op: "set-lens-roles", title: "tasks", roles: ["owner"] }]);
-    expect(list.ok).toBe(false);
-    if (list.ok) return;
-    expect(list.findings[0]).toMatchObject({ code: "place-roles-shape", path: "edits.0.title" });
-    expect(list.findings[0]!.message).toMatch(/the list of tasks is drawn for every seat that sees tasks/);
+    if (!list.ok) throw new Error(JSON.stringify(list.findings));
+    expect((list.document.pages as { lists: Record<string, { roles?: string[] }> }).lists["task"]!.roles).toEqual(["owner"]);
   });
 
   it("refuses a role the app does not declare and roles that are not a list, as add-lens does", () => {

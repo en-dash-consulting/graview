@@ -1,5 +1,5 @@
 import { fileSrc, isFileValue, isImage, labelOf, localeFor, momentAsRead, safeFileHref, timeAsRead, timeZoneFor, weekdayAsRead, type AnySchema, type MessageRecord, type RequestAction, type RequestActionResult, type RequestAsked, type Store } from "@graview/core";
-import { answersRequests, mayEdit, mayRemove, mentionsIn, talkSeatOf, LONGEST_MESSAGE, REQUEST_STATUS_LABELS, type Mentionable, type ResolvedRoom } from "@graview/core/rooms";
+import { answersRequests, mayEdit, mayRemove, mayResolve, mentionsIn, talkSeatOf, LONGEST_MESSAGE, REQUEST_STATUS_LABELS, type Mentionable, type ResolvedRoom } from "@graview/core/rooms";
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Files } from "@graview/primitives/pages";
 import type { PageContext } from "./page-context.js";
@@ -207,6 +207,8 @@ export interface MessageActs {
   readonly onReply?: () => void;
   readonly room: ResolvedRoom;
   readonly roles: readonly string[] | undefined;
+  /** Resolve or reopen the thread a message began (Graview HQ feature:f-resolve-a-chat-thread); none where the reader changes nothing here. Offered on a thread's first message to whoever may (`mayResolve`). */
+  readonly onSettle?: (opener: string, resolve: boolean) => void;
 }
 
 /** How long a finger rests on a message before its menu opens. */
@@ -235,7 +237,7 @@ const backTo = (id: string) =>
  * is pointed at or reached; a finger holds it for the same menu.
  */
 export function MessageRow({ context, message, acts, reply, first }: { readonly context: PageContext<AnySchema>; readonly message: MessageRecord; readonly acts: MessageActs; readonly reply?: boolean; readonly first: boolean }) {
-  const { me, people, editing, setEditing, act, onReply, room, roles } = acts;
+  const { me, people, editing, setEditing, act, onReply, room, roles, onSettle } = acts;
   const mine = me !== undefined && message.author === me;
   const name = nameOf(message, context.store);
   const who = mine ? "You" : name;
@@ -244,6 +246,8 @@ export function MessageRow({ context, message, acts, reply, first }: { readonly 
   const { visitor, linkVisitor } = talkSeatOf(context.principal);
   const editable = mayEdit(message, { id: me, ...(visitor ? { visitor } : {}) });
   const removable = mayRemove(room, message, { id: me, roles, ...(visitor ? { visitor } : {}), ...(linkVisitor ? { linkVisitor } : {}) });
+  // A thread's first message offers Resolve, or Reopen once it is resolved, to its author and to whoever moderates the room.
+  const settles = onSettle !== undefined && !reply && mayResolve(room, message, { id: me, roles, ...(visitor ? { visitor } : {}), ...(linkVisitor ? { linkVisitor } : {}) });
   const mentionsMe = namesMe(message, people, me);
   const [menu, setMenu] = useState(false);
   const held = useRef<{ timer: ReturnType<typeof setTimeout>; x: number; y: number } | null>(null);
@@ -270,7 +274,7 @@ export function MessageRow({ context, message, acts, reply, first }: { readonly 
   // The host's own actions on a request, beside where it stands: on the message the request began with, to the owners and the host's seat alone.
   const requestActions = room.to === "owners" && !message.removed && message.replyTo === undefined && (context.requestActions?.length ?? 0) > 0 && answersRequests(context.principal, context.store.policy) ? context.requestActions! : null;
   const canCopy = typeof navigator !== "undefined" && !!navigator.clipboard;
-  const hasMenu = acting && (editable || removable || !!onReply || canCopy);
+  const hasMenu = acting && (editable || removable || !!onReply || canCopy || settles);
   const said = (
     <time dateTime={message.at} title={momentWords(message.at)} className="gv-when">
       {when}
@@ -279,6 +283,7 @@ export function MessageRow({ context, message, acts, reply, first }: { readonly 
   const items: MenuItem[] = [
     ...(onReply ? [{ key: "reply", label: "Reply", testid: "message-menu-reply", run: onReply }] : []),
     ...(editable ? [{ key: "edit", label: "Edit", testid: "message-edit", run: () => setEditing(message.id) }] : []),
+    ...(settles ? [message.resolvedAt !== undefined ? { key: "reopen", label: "Reopen thread", testid: "message-reopen", run: () => onSettle!(message.id, false) } : { key: "resolve", label: "Resolve thread", testid: "message-resolve", run: () => onSettle!(message.id, true) }] : []),
     ...(canCopy ? [{ key: "copy", label: "Copy text", testid: "message-copy", run: () => void navigator.clipboard.writeText(message.body).catch(() => undefined) }] : []),
     ...(removable ? [{ key: "remove", label: "Remove", testid: "message-remove", bad: true, run: () => (act("remove-message", { id: message.id }), backTo(message.id)) }] : []),
   ];

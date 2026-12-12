@@ -8,6 +8,7 @@ import { hueFor } from "@graview/render";
 import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { VISUALLY_HIDDEN } from "./primitives/index.js";
 import { openQuickAsk, useQuickAskDrawn } from "./quick-ask-desk.js";
+import { keysAreWriting } from "./writing.js";
 
 // The Find box searches: it hands the provider the matcher as it is fetched (FR-179).
 matchWith({ search, touchWeights });
@@ -146,13 +147,8 @@ export function FindBox<S extends AnySchema>({ compact = false }: { readonly com
       const nowhere = target === document.body || target === document.documentElement || target === window;
       // `/` is a character the host's page may want (a browser's quick find): inside an embed it is the box's only from within.
       if (root && !((chord && nowhere) || (target instanceof Node && root.contains(target)))) return;
-      const at = document.activeElement;
-      const writing =
-        at instanceof HTMLInputElement ||
-        at instanceof HTMLTextAreaElement ||
-        at instanceof HTMLSelectElement ||
-        (at instanceof HTMLElement && at.isContentEditable);
-      if (slash && writing) return;
+      // Where the key was typed, a worker view's shadow root or a guest's frame included: `document.activeElement` names only their host.
+      if (slash && keysAreWriting(event)) return;
       event.preventDefault();
       // A phone's bar keeps the box put away until it is asked for.
       if (box.getClientRects().length === 0) box.closest<HTMLElement>("[data-graview-app-bar]")?.querySelector<HTMLButtonElement>('[data-testid="app-find-open"]')?.click();

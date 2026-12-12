@@ -20,7 +20,7 @@ they have to keep. Graview derives the interface, the permissions and a typed
 tool for every act from that declaration. You write the declaration and the
 records. You never write a screen.
 
-You need Node 22 or later, npm, and access to the npm registry. If your
+You need Node 22.22 or later (Node 24 from March 2027), npm, and access to the npm registry. If your
 sandbox blocks the network, ask the person to allow it for npm.
 
 ## 1. Scaffold

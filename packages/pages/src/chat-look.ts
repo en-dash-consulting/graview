@@ -20,8 +20,8 @@ export const NARROW = "(max-width: 680px)";
 
 export const CHAT_CSS = `
 [data-graview-chat]{--gv-chat-hover:color-mix(in srgb,var(--graview-ink) 5%,transparent);--gv-chat-line:color-mix(in srgb,var(--graview-edge) 75%,transparent);--gv-chat-tint:color-mix(in srgb,var(--graview-accent) 16%,var(--graview-panel, var(--graview-ground)))}
-[data-graview-chat] .gv-log{overflow-x:hidden;padding-inline:10px;margin-inline:-10px;overflow-y:auto;overscroll-behavior:contain;min-width:0;display:flex;flex-direction:column;outline-offset:-2px;scrollbar-gutter:stable}
-[data-graview-chat] .gv-log[data-fill]{-webkit-mask-image:linear-gradient(to bottom,transparent,#000 16px);mask-image:linear-gradient(to bottom,transparent,#000 16px)}
+[data-graview-chat] .gv-log{overflow-x:clip;overflow-y:visible;padding-inline:10px;margin-inline:-10px;min-width:0;display:flex;flex-direction:column;outline-offset:-2px}
+[data-graview-chat] .gv-log[data-fill]{overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;-webkit-mask-image:linear-gradient(to bottom,transparent,#000 16px);mask-image:linear-gradient(to bottom,transparent,#000 16px)}
 [data-graview-chat] ol.gv-list{list-style:none;margin:auto 0 0;padding:14px 0 6px}
 [data-graview-chat] .gv-day{display:flex;align-items:center;gap:12px;margin:18px 0 6px;font-size:var(--graview-text-small);font-weight:600;color:var(--graview-ink-muted)}
 [data-graview-chat] .gv-day::before,[data-graview-chat] .gv-day::after{content:"";flex:1 1 0;border-top:1px solid var(--gv-chat-line)}

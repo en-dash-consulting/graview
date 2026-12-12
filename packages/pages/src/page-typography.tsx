@@ -1,4 +1,4 @@
-import { LOCAL_LAYERS, pluralLabel } from "@graview/core";
+import { listSeenBy, LOCAL_LAYERS, pluralLabel } from "@graview/core";
 import { KindFigure } from "@graview/primitives/pages";
 import {
   humanizeField,
@@ -316,10 +316,15 @@ type Arranged<S extends AnySchema> = { readonly store: Store<S>; readonly princi
 export const arrangedKinds = <S extends AnySchema>(context: Arranged<S>): readonly string[] =>
   orderKinds(liveKinds(context.store, context.principal), context.views?.arrangement?.()?.order);
 
-/** The kinds the home shows: arranged, less the ones `pages.hide` leaves off it — which keep their lists, links and search. */
+/** The kinds the home shows: arranged, less the ones `pages.hide` leaves off it — which keep their lists, links and search — and the ones whose list the seat is not drawn. */
 export const homeKinds = <S extends AnySchema>(context: Arranged<S>): readonly string[] => {
-  const hidden = new Set(context.views?.arrangement?.()?.hide ?? []);
-  return arrangedKinds(context).filter((kind) => !hidden.has(kind));
+  const arrangement = context.views?.arrangement?.();
+  const hidden = new Set(arrangement?.hide ?? []);
+  // Nor a kind whose own list is said for roles this seat holds none of (Graview HQ feature:f-kind-list-roles): its card and its count are the way into that list.
+  return arrangedKinds(context).filter((kind) => !hidden.has(kind) && listSeenBy(arrangement, kind, context.principal));
 };
+
+/** Whether this seat is drawn a kind's own list (`pages.lists.<kind>.roles`, Graview HQ feature:f-kind-list-roles): a link to it is offered only where it is. */
+export const listDrawn = <S extends AnySchema>(context: Arranged<S>, kind: string): boolean => listSeenBy(context.views?.arrangement?.(), kind, context.principal);
 
 export const capitalize = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);

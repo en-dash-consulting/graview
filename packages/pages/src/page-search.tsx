@@ -20,7 +20,7 @@ import { DerivedForm } from "./form.js";
 import { type PageContext, useStoreTick } from "./page-context.js";
 import { PageMain, PageTitle } from "./page-shell.js";
 import { pathOfPlace, placesOf } from "./page-places.js";
-import { KindMark, ROWS_CSS, capitalize, eyebrow, h2, lede, link, pluralOf, quiet, rule } from "./page-typography.js";
+import { KindMark, ROWS_CSS, capitalize, eyebrow, h2, lede, link, listDrawn, pluralOf, quiet, rule } from "./page-typography.js";
 import { pluralSlug, recordPath } from "./registry.js";
 
 /**
@@ -106,7 +106,7 @@ export function DefaultSearchPage<S extends AnySchema>({ context }: { context: P
 
       {named.length > 0 ? (
         <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "grid", gap: 6 }} data-testid="search-named">
-          {named.map((hit) => (
+          {named.filter((hit) => hit.about !== "kind" || listDrawn(context, hit.kind)).map((hit) => (
             <li key={`${hit.about}:${hit.about === "rule" ? hit.name : hit.about === "place" ? hit.as : hit.kind}`} data-testid="search-hit" data-about={hit.about}>
               {hit.about === "kind" ? (
                 <Link replace={fromFind} to={`/${pluralSlug(store.schema, hit.kind)}`} style={link}>
@@ -134,9 +134,13 @@ export function DefaultSearchPage<S extends AnySchema>({ context }: { context: P
           <h2 className="graview-group-head" style={{ alignItems: "center" }}>
             <KindMark kind={kind} brand={brand} schema={store.schema} size={8} />
             {/* The heading is the kind's list, narrowed by the same words. */}
-            <Link to={`/${pluralSlug(store.schema, kind)}?${new URLSearchParams({ q: asked }).toString()}`} style={link} data-testid="search-kind-link">
-              {pluralOf(store, kind)}
-            </Link>
+            {listDrawn(context, kind) ? (
+              <Link to={`/${pluralSlug(store.schema, kind)}?${new URLSearchParams({ q: asked }).toString()}`} style={link} data-testid="search-kind-link">
+                {pluralOf(store, kind)}
+              </Link>
+            ) : (
+              <span>{pluralOf(store, kind)}</span>
+            )}
             <span>{found.byKind[kind]}</span>
           </h2>
           <ul className="graview-rows">

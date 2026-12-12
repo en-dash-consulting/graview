@@ -67,7 +67,7 @@ jobs:
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
 
@@ -138,7 +138,7 @@ jobs:
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
           registry-url: https://registry.npmjs.org
 
@@ -151,9 +151,9 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node scripts/release-state.mjs --gate
 
-      # Trusted publishing and provenance need npm 11.5.1 or later; node 22
-      # ships 10.x. Pinned to 11.15.0 because 11.16.0 broke `npm info`
-      # against npmjs.org metadata.
+      # Trusted publishing and provenance need npm 11.5.1 or later, which
+      # Node 24 ships; pinned to 11.15.0 all the same, because 11.16.0 broke
+      # `npm info` against npmjs.org metadata and the publish reads it.
       - name: npm that can do trusted publishing
         run: npm install -g npm@11.15.0
 
