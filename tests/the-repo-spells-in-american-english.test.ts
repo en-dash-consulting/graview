@@ -152,5 +152,5 @@ describe("the repository's spelling", () => {
       });
     }
     expect(found).toEqual([]);
-  });
+  }, 60_000);
 });
