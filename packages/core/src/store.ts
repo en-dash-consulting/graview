@@ -5,7 +5,7 @@ import { talkedParts, talkOptionsOf } from "./rooms/talk.js";
 import { talkOfSchema } from "./rooms/kind.js";
 import type { TalkOptions, TalkSwitch } from "./rooms/talk-shape.js";
 import { judgedOnTouches } from "./graph/touched.js";
-import { everBound, hidesFrom, readingOf, seatLens, seenBy, seesEveryRecord, seesId, toldTouches, type SeenOptions } from "./seen.js";
+import { everBound, hidesFrom, readingOf, seatLens, seenBy, seesEveryRecord, seesId, SERVED_GRAPHS, toldTouches, type SeenOptions } from "./seen.js";
 import { offersTouches, servedLike, servedTold, TOLD_TO, UNSEATED } from "./served-touches.js";
 import { dayZoneFor, isoToday, localeFor } from "./days.js";
 import type { IntelligenceProviderDeclaration } from "./app.js";
@@ -2008,31 +2008,40 @@ export class Store<S extends AnySchema> {
    * `linkedReaderOf` reader), whose answers arrive as they are fetched: a
    * store with either judges fresh every time, as every store did. Each
    * caller is handed its own array.
+   *
+   * And over what a seat is served (`seenBy`, HQ
+   * feature:f-static-pages-judge-rules-once): a seat's view judges over its
+   * own graph, which is not the store's, so under a sight every ask judged
+   * afresh — an export of a large app as one seat judged every rule over
+   * every record once for each record's page. Its graph's revision moves
+   * with the graph, the store and what the seat may see, so the answer
+   * over it is kept as the store's own is, one for each such graph.
    */
   violations(context?: InvariantContext, over: Graph<S> = this.graph): Violation[] {
     const invariants = this.allInvariants();
     /*
-     * Kept only over its own graph in its own context; and never where a
-     * rule may read another app's records through the graph's reader,
-     * whose answers arrive as they are fetched, or the time of day.
+     * Kept only over its own graph, or one a seat is served, in its own
+     * context; and never where a rule may read another app's records
+     * through that graph's reader or the store's, whose answers arrive as
+     * they are fetched, or the time of day.
      */
-    const keeps = context === undefined && over === this.graph && linkedReaderOf(over) === undefined && !(this.timeOfDay ??= readsTheTimeOfDay(this.schema, this.invariants as never));
+    const keeps = context === undefined && (over === this.graph || SERVED_GRAPHS.has(over)) && ![over, this.graph].some(linkedReaderOf) && !(this.timeOfDay ??= readsTheTimeOfDay(this.schema, this.invariants as never));
     // The quarter hour (9e5 ms), as well as the store's day: every zone's midnight falls on one, so whatever zone a rule reads today() in, the day it reads is the day it was judged on.
     // And the page's locale and zone, which a problem's words say its days in, and a store with no zone of its own reads today() in.
     const state = `${over.revision}|${this.today()}|${Math.floor(Date.now() / 9e5)}|${offersTouches(this)}|${localeFor()}|${dayZoneFor()}`;
     // And how a judgment is said (its lines, once loaded).
     const said = judgedWithNow();
-    const kept = this.judgedKept;
-    if (keeps && kept?.[0] === over && kept[1] === state && kept[2] === said && kept[3].length === invariants.length && kept[3].every((rule, at) => rule === invariants[at])) return [...kept[4]];
+    const kept = this.judgedKept.get(over);
+    if (keeps && kept?.[0] === state && kept[1] === said && kept[2].length === invariants.length && kept[2].every((rule, at) => rule === invariants[at])) return [...kept[3]];
     const all = evaluate(over, invariants, this.judging(context)).map((violation) => this.asking(violation));
     // A store whose seat is told none of a record's four (a page's, as its server said) reports no rule its judgment read them for: it was judged on blanks.
     const judged = offersTouches(this) ? all : all.filter((violation) => !judgedOnTouches(violation));
-    if (keeps) this.judgedKept = [over, state, said, invariants, judged];
+    if (keeps) this.judgedKept.set(over, [state, said, invariants, judged]);
     return keeps ? [...judged] : judged;
   }
 
-  /** What `violations` keeps, never handed out: the graph, the state it was judged at, how a judgment was said, the rules in force, and the answer. */
-  private judgedKept: readonly [Graph<S>, string, unknown, readonly InvariantDefinition<S>[], readonly Violation[]] | undefined;
+  /** What `violations` keeps over each graph it keeps an answer over (its own, and each a seat is served), never handed out: the state it was judged at, how a judgment was said, the rules in force, and the answer. */
+  private readonly judgedKept = new WeakMap<Graph<S>, readonly [string, unknown, readonly InvariantDefinition<S>[], readonly Violation[]]>();
   /** Whether its rules read the time of day (`readsTheTimeOfDay`), worked out once. */
   private timeOfDay: boolean | undefined;
 
