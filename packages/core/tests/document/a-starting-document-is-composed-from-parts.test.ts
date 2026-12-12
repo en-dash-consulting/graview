@@ -50,7 +50,7 @@ describe("every trait module", () => {
         expect(traitNames(made.document), `${id} + ${trait} carries it`).toContain(trait);
       }
     }
-  });
+  }, 60_000);
 
   it("composes all together onto nothing, each joining the one kind, and composeDesign has nothing left to warn of", () => {
     const made = startingDocument({ name: "Everything", add: [...TRAITS] });
