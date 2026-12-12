@@ -1,11 +1,11 @@
 {
-  "at": "2026-12-07T02:33:25.266Z",
+  "at": "2026-12-11T18:44:46.616Z",
   "fast": "jev-latest",
   "light": "grok-4.20-0309-non-reasoning",
   "score": 1,
   "bar": 0.9,
-  "medianMs": 212,
-  "p90Ms": 1702,
+  "medianMs": 221,
+  "p90Ms": 1556,
   "jevAlone": 0.6,
   "rows": [
     {
@@ -15,8 +15,8 @@
       "expected": "finish over held",
       "got": "finish × 5, saying: Mark the 5 tasks in This week done.",
       "ok": true,
-      "ms": 230,
-      "stages": "fast 199"
+      "ms": 324,
+      "stages": "fast 283"
     },
     {
       "app": "todo",
@@ -25,8 +25,8 @@
       "expected": "finish over held",
       "got": "finish × 5, saying: Mark the 5 tasks in This week done.",
       "ok": true,
-      "ms": 175,
-      "stages": "fast 168"
+      "ms": 213,
+      "stages": "fast 202"
     },
     {
       "app": "todo",
@@ -35,8 +35,8 @@
       "expected": "finish over itself",
       "got": "finish × 1, saying: Finish “Book the van”.",
       "ok": true,
-      "ms": 212,
-      "stages": "fast 204"
+      "ms": 221,
+      "stages": "fast 195"
     },
     {
       "app": "todo",
@@ -45,18 +45,18 @@
       "expected": "reschedule over itself",
       "got": "reschedule × 1, saying: Move “Book the van” to Saturday, Sep 5.",
       "ok": true,
-      "ms": 992,
-      "stages": "fast 186, light 698"
+      "ms": 956,
+      "stages": "fast 214, light 661"
     },
     {
       "app": "todo",
       "on": "week",
       "said": "push everything here back by a week",
       "expected": "reschedule over held",
-      "got": "reschedule × 6, saying: Move the date of the 6 tasks in This week to Wednesday, Sep 9.",
+      "got": "reschedule × 6, saying: Move the date of the 6 tasks in This week to Thursday, Sep 10.",
       "ok": true,
-      "ms": 821,
-      "stages": "fast 71, light 682"
+      "ms": 1064,
+      "stages": "fast 92, light 785"
     },
     {
       "app": "todo",
@@ -65,8 +65,8 @@
       "expected": "move-to-list over itself",
       "got": "move-to-list × 1, saying: Move “Book the van” to Someday.",
       "ok": true,
-      "ms": 103,
-      "stages": "fast 87"
+      "ms": 84,
+      "stages": "fast 73"
     },
     {
       "app": "todo",
@@ -75,8 +75,8 @@
       "expected": "finish|archive-task over held",
       "got": "finish+archive-task × 6, saying: Mark the 5 open tasks in This week done. Archive “Order boxes”.",
       "ok": true,
-      "ms": 99,
-      "stages": "fast 92"
+      "ms": 124,
+      "stages": "fast 120"
     },
     {
       "app": "todo",
@@ -85,8 +85,8 @@
       "expected": "remove-list|archive-list over itself",
       "got": "remove-list × 1, saying: Remove “This week”.",
       "ok": true,
-      "ms": 108,
-      "stages": "fast 107"
+      "ms": 75,
+      "stages": "fast 70"
     },
     {
       "app": "todo",
@@ -95,8 +95,8 @@
       "expected": "finish over itself",
       "got": "finish × 1, saying: Finish “Pay the deposit”.",
       "ok": true,
-      "ms": 79,
-      "stages": "fast 68"
+      "ms": 75,
+      "stages": "fast 70"
     },
     {
       "app": "todo",
@@ -105,8 +105,8 @@
       "expected": "missing link",
       "got": "missing link: Tasks have no one assigned to them. (who Sam)",
       "ok": true,
-      "ms": 92,
-      "stages": "fast 90"
+      "ms": 68,
+      "stages": "fast 66"
     },
     {
       "app": "todo",
@@ -115,8 +115,8 @@
       "expected": "missing link",
       "got": "missing link: Tasks have no one assigned to them. (who Nora)",
       "ok": true,
-      "ms": 61,
-      "stages": "fast 57"
+      "ms": 81,
+      "stages": "fast 72"
     },
     {
       "app": "todo",
@@ -125,8 +125,8 @@
       "expected": "rename over itself",
       "got": "rename × 1, saying: Rename to “Moving week”.",
       "ok": true,
-      "ms": 73,
-      "stages": "fast 71"
+      "ms": 105,
+      "stages": "fast 101"
     },
     {
       "app": "todo",
@@ -135,8 +135,8 @@
       "expected": "reopen over itself",
       "got": "reopen × 1, saying: Reopen “Get the second quote”.",
       "ok": true,
-      "ms": 86,
-      "stages": "fast 81"
+      "ms": 65,
+      "stages": "fast 51"
     },
     {
       "app": "todo",
@@ -145,8 +145,8 @@
       "expected": "a true answer",
       "got": "answer: No overdue tasks in This week. [facts said 1/1, given 1: /\\b(no|none|nothing|not)\\b/i]",
       "ok": true,
-      "ms": 656,
-      "stages": "fast 90, light 482"
+      "ms": 848,
+      "stages": "fast 62, light 712"
     },
     {
       "app": "todo",
@@ -155,8 +155,8 @@
       "expected": "a true answer",
       "got": "answer: Get the second quote is blocking it. [facts said 1/1, given 1: quote]",
       "ok": true,
-      "ms": 734,
-      "stages": "fast 77, light 591"
+      "ms": 921,
+      "stages": "fast 74, light 796"
     },
     {
       "app": "rota",
@@ -165,8 +165,8 @@
       "expected": "cover over itself",
       "got": "cover × 1, saying: Bo Ferreira covers “Monday open up”.",
       "ok": true,
-      "ms": 1272,
-      "stages": "fast 65, light 1104"
+      "ms": 1420,
+      "stages": "fast 50, light 1300"
     },
     {
       "app": "rota",
@@ -175,8 +175,8 @@
       "expected": "step-back over itself",
       "got": "step-back × 1, saying: Cass Whitley steps back.",
       "ok": true,
-      "ms": 94,
-      "stages": "fast 91"
+      "ms": 65,
+      "stages": "fast 58"
     },
     {
       "app": "rota",
@@ -185,8 +185,8 @@
       "expected": "a true answer",
       "got": "answer: Bo Ferreira is covering the Wednesday food bank shift. [facts said 1/1, given 1: Bo]",
       "ok": true,
-      "ms": 1675,
-      "stages": "fast 89, light 506"
+      "ms": 1069,
+      "stages": "fast 78, light 905"
     },
     {
       "app": "rota",
@@ -195,8 +195,8 @@
       "expected": "move-shift over itself",
       "got": "move-shift × 1, saying: Move “Tuesday craft group” to Wednesday, Sep 16.",
       "ok": true,
-      "ms": 1884,
-      "stages": "fast 1064, light 713"
+      "ms": 1713,
+      "stages": "fast 70, light 719"
     },
     {
       "app": "discography",
@@ -205,8 +205,8 @@
       "expected": "a true answer",
       "got": "answer: It is on the Cloudy-Eyed Stroll/Mitch Bade release. [facts said 1/1, given 1: Cloudy-Eyed]",
       "ok": true,
-      "ms": 1702,
-      "stages": "fast 61, light 603"
+      "ms": 1556,
+      "stages": "fast 61, light 579"
     }
   ]
 }

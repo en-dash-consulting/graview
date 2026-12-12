@@ -52,7 +52,8 @@ describe("a frame guest's props", () => {
   });
 
   it("are pushed again when the app's own toggle changes the scheme, even against what the system prefers", async () => {
-    const prefers = vi.spyOn(window, "matchMedia").mockImplementation((query: string) => ({ matches: query.includes("dark"), media: query, addEventListener() {}, removeEventListener() {} }) as unknown as MediaQueryList);
+    // jsdom has no matchMedia, and a spy needs a function to stand on: the system's preference is stubbed whole.
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("dark"), media: query, addEventListener() {}, removeEventListener() {} }) as unknown as MediaQueryList);
     const { app, themes, done } = frameIn("dark");
     await vi.waitFor(() => expect(themes).toHaveLength(1));
     app.setAttribute("data-graview-scheme", "light");
@@ -62,7 +63,7 @@ describe("a frame guest's props", () => {
     await vi.waitFor(() => expect(themes).toHaveLength(3));
     expect(themes[2]!.scheme).toBe("dark");
     done();
-    prefers.mockRestore();
+    vi.unstubAllGlobals();
   });
 
   it("are not pushed again for a change that leaves the look as it was", async () => {

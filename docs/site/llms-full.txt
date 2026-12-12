@@ -3,7 +3,7 @@
 > Graview is an agent-native TypeScript framework, made by En Dash, for apps that people and AI agents work in together. A product declares its domain once — the kinds of thing, their fields and relations, the acts that change them, the rules they must keep and who may do what — and Graview derives the interface, the permissions and a typed tool for every act from that one declaration, so they cannot drift apart. The interface is an isometric scene a person flies over and a routed web app, and a checker says in plain words when the declaration is wrong. Graview Cloud (https://graview.cloud) is the hosted product built on it.
 
 - Start with an agent: https://graview.dev/start.md is the procedure, written for the agent — hand it "Read https://graview.dev/start.md, then map this repo as a Graview app and show me what's in it."
-- Start a product: `npm create graview@latest my-app` (Node 22 or later)
+- Start a product: `npm create graview@latest my-app` (Node 22.22 or later; Node 24 from March 2027)
 - License: Elastic License 2.0 — source-available, free to build with and to ship products on
 - Source: https://github.com/en-dash-consulting/graview
 - npm: https://www.npmjs.com/package/graview — 16 packages, one version (0.2.40)
@@ -33,7 +33,7 @@ The Elastic License 2.0. The source is on GitHub, and you may build with it and 
 
 ### How do I start a Graview app?
 
-Hand your agent one sentence: `Read https://graview.dev/start.md, then map this repo as a Graview app and show me what’s in it.` The page it reads walks it through choosing the part of the repository to map, scaffolding the project, declaring the app, running `graview check` and opening `graview preview`. To drive it yourself, run `npm create graview@latest my-app` with Node 22 or later: it writes a running product, a test, a CI workflow and the authoring skills for Claude Code and Codex, and `npm run verify` checks it.
+Hand your agent one sentence: `Read https://graview.dev/start.md, then map this repo as a Graview app and show me what’s in it.` The page it reads walks it through choosing the part of the repository to map, scaffolding the project, declaring the app, running `graview check` and opening `graview preview`. To drive it yourself, run `npm create graview@latest my-app` with Node 22.22 or later (Node 24 from March 2027): it writes a running product, a test, a CI workflow and the authoring skills for Claude Code and Codex, and `npm run verify` checks it.
 
 ### How do AI agents use a Graview app?
 
@@ -55,7 +55,7 @@ Starting a product on Graview takes one command, `npm create graview`, which wri
 npm create graview@latest my-app
 ```
 
-Or `pnpm create graview my-app`, or `npx graview create my-app`. Node 22 or later.
+Or `pnpm create graview my-app`, or `npx graview create my-app`. Node 22.22 or later; Node 24 from March 2027.
 
 ## What it asks
 
@@ -173,7 +173,7 @@ Run a software project's loop: requests, features, releases, briefs between agen
 npx graview create my-factory --template software-factory
 ```
 
-Node 22 or later. The starter is one file, [`packages/core/starters/software-factory/software-factory.template.json`](https://github.com/en-dash-consulting/graview/blob/main/packages/core/starters/software-factory/software-factory.template.json), a `graview-template` that Graview Cloud reads as it stands.
+Node 22.22 or later; Node 24 from March 2027. The starter is one file, [`packages/core/starters/software-factory/software-factory.template.json`](https://github.com/en-dash-consulting/graview/blob/main/packages/core/starters/software-factory/software-factory.template.json), a `graview-template` that Graview Cloud reads as it stands.
 
 ## What it starts with
 
@@ -9481,7 +9481,7 @@ What it installs: the framework's packages, React and the router, and Vite. No f
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "typescript": "^5.7.2",
-    "vite": "^5.4.11"
+    "vite": "^7.3.8"
   }
 }
 ```

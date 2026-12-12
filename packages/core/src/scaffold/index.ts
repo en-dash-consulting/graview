@@ -35,9 +35,10 @@ import { schemaTs, mutationsTs, invariantsTs, brandTs, appTs, domainTest } from 
 import { indexHtml, embedHtml, embedTsx, viewsTsx, pagesTsx, seatTsx, mainTsx } from "./ui.js";
 import { documentAppTs, documentBrandTs, documentJson, documentSchemaTs, documentTest, rawModuleDts, templateJson, templateKind, templateViewFiles, SHARED_VIEW_SCRIPT } from "./from-template.js";
 import type { GraviewTemplate } from "../document/graview-template.js";
+import type { DevTools } from "./project.js";
 
 export { pascal, slugify, titleCase, validateScaffoldOptions } from "./names.js";
-export { GRAVIEW_PACKAGES, LINKED_PACKAGES, LINKED_TYPES } from "./project.js";
+export { DEV_TOOLS, devToolsFor, GRAVIEW_PACKAGES, LINKED_PACKAGES, LINKED_TYPES, type DevTools } from "./project.js";
 
 export interface ScaffoldOptions {
   /** The product's name, as a person would say it: "Field Notes". */
@@ -68,6 +69,12 @@ export interface ScaffoldOptions {
   readonly frameworkRepo?: string;
   /** Which package manager the project's scripts and CI assume. */
   readonly packageManager?: "pnpm" | "npm";
+  /**
+   * The vite and vitest the project takes (`DEV_TOOLS`): the current pair
+   * unless said, and the pair before where npm 10 will install it, which
+   * `graview create` decides with `devToolsFor`.
+   */
+  readonly devTools?: DevTools;
   /** The dev server's port. */
   readonly port?: number;
   /** The brand accent, as a hex color. */
@@ -198,6 +205,7 @@ export function scaffoldProject(given: ScaffoldOptions): Scaffold {
     frameworkRepo: options.frameworkRepo,
     range,
     packageManager,
+    devTools: options.devTools ?? "current",
     packageName,
     gate: led && given.kind === undefined ? led.gate : `add-${kind}`,
     fromTemplate: template !== undefined,
