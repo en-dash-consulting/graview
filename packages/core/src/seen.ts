@@ -1100,6 +1100,8 @@ export function seatView<T extends Viewed>(store: T, principal: Principal): T {
 
   const graph = new Proxy(full, {
     get(target, prop) {
+      // What this seat is served moves with the store as well as the graph (a tick, a reread, a sight opened or closed): a cache keyed on the revision sees both.
+      if (prop === "revision") return `${String((target as { readonly revision?: unknown }).revision)}:${String((store as { readonly version?: unknown }).version)}:${open() ? "open" : "kept"}`;
       if (open()) return bound(target, prop);
       switch (prop) {
         case "getNode":
