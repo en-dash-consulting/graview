@@ -50,6 +50,19 @@ in is [`docs/process.md`](../../docs/process.md); the project itself is
    bundle must not carry, one left in a lazy chunk, the studio or a compiler
    up front, zod's share, a chunk count) fails on the PR too. Raises written
    per PR conflicted with each other and summed wrong once merged.
+   **Every build's report carries its delta against main for every budget
+   entry, not only the ones it puts over.** After the first `pnpm build` on
+   the base commit, `node scripts/budget-delta.mjs --save <file>` (outside
+   the tree, e.g. the scratchpad); after the last build on the branch,
+   `node scripts/budget-delta.mjs --against <file>`, and paste its table
+   whole: every entry (every face, the offline embed, Cloud's worker, the
+   hosted pages, the visitor's forms, the composer and the rest), a zero
+   row too, with what is up front and what is fetched later. Batch 0.2.41
+   measured every face 14.9 KB over main where its builds had reported
+   about 5 KB, and spent an hour attributing the rest before its raises
+   could be trusted. A new byte ceiling joins `scripts/lib/budget-delta.mjs`
+   (`tests/a-builds-report-names-every-byte-budget.test.ts` fails until it
+   does).
 8. **Write a `patch` changeset for every change under `packages/`, with a
    `Compatibility:` line where a surface is touched.** CI refuses a package
    change without one; a bump other than `patch` is a claim somebody must

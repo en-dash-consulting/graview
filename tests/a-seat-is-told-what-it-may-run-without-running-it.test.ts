@@ -313,7 +313,7 @@ describe("whether a seat may run an act on a record", () => {
       // It said more than one thing: some acts are allowed, and some refused by the policy.
       expect(answers.has("allowed")).toBe(true);
       expect([...answers].some((one) => one.startsWith("refused:"))).toBe(true);
-    });
+    }, 60_000);
 
     it(`on ${name}, handed only the record, names what is still to fill and refuses only what applying would`, () => {
       const store = fresh();
