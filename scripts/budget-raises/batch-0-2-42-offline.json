@@ -1,0 +1,7 @@
+{
+  "budget": "the offline embed handed a compiled app, as one file",
+  "minified": 1100,
+  "gzipped": 500,
+  "changeset": "every-door-to-a-kinds-list-keeps-to-its-roles.md",
+  "note": "Raised with the 0.2.42 batch together (2026-12-12): every door to a kind's list keeping to the list's roles: the seat's go-to, the scene's Open and district, the hub's cloud and a view's links (#902), a role's shape and a view's acts listing a room's acts only where the room admits the seat (#904), a change that adds an app's own whole-app room taking in its host's room messages (#905), security and reliability fixes for presenting together (#910), and a static render and a seat's view judging the app's rules once (#911). Measured against main: 1,047 / 434 B more, held to 1,100 / 500. Measured at 2,354,237 / 799,299 B against 2,353,190 / 798,865 B."
+}
