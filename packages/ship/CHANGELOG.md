@@ -1,5 +1,17 @@
 # @graview/ship
 
+## 0.2.42
+
+### Patch Changes
+
+- a24d570: Security and reliability fixes for presenting together. The view-links skill says to name a slide about one record by that record's id alone.
+  
+  Compatibility: the wire — unchanged in shape. The JavaScript API: `mayLeadDeck` takes a `Principal`, and `presenceSeenBy` takes an optional fourth argument.
+- Updated dependencies [8cd4847]
+- Updated dependencies [6923089]
+- Updated dependencies [a24d570]
+  - @graview/core@0.2.42
+
 ## 0.2.41
 
 ### Patch Changes

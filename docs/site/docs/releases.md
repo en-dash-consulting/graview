@@ -4,6 +4,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.2.42`](https://graview.dev/docs/releases.html#v0-2-42)
 - [`0.2.41`](https://graview.dev/docs/releases.html#v0-2-41)
 - [`0.2.40`](https://graview.dev/docs/releases.html#v0-2-40)
 - [`0.2.39`](https://graview.dev/docs/releases.html#v0-2-39)
@@ -118,9 +119,25 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
-## 0.2.41
+## 0.2.42
 
 Published December 12, 2026 · the current version
+
+Every way to a kind's list now keeps to the roles the list is for, a large app exports in a fraction of the time, and an app that gains a room of its own keeps what was said in its host's.
+
+- **A kind's list stays with the roles it is for**: where an app keeps a kind's list to some roles, every other way there keeps to them too. Asking the app to go to the list, a menu's Open, the map's district, a list page's "Related:", a view's link and the hub's answer no longer send somebody outside those roles to a list they are not offered; a record of that kind still opens on its own page wherever they may see it.
+- **Room acts only where a room admits the seat**: a role's kept shape and the acts a view is handed no longer offer posting, editing or removing a message to somebody no room is open to.
+- **A new room for the whole app keeps the conversation**: a change that adds an app's own room for everybody now moves what was said in its host's room for everybody into it, and says so in the plan. Where no room of the app's stands in for a host room, the plan says its messages are taken out and asks before it applies.
+- **A large app exports quickly**: a static render judges the app's rules once for all its pages rather than once for each record's page, so a whole app of two thousand records renders in a third of a second instead of half a minute.
+- Security and reliability fixes for presenting together.
+
+**Before you upgrade:** Breaks for a host: the hub's cloud answer (`AppCloud.kinds`) now carries `records` on every kind and `path` only where the seat is offered the kind's list, so a host that built a record's address from `path` builds it from `records`; a kept shape is now `SHAPE` 3, so one kept before is read as stale and rebuilt once, and a host that adds rooms with `talk` passes the same `talk` to `shapeOf`; `mayLeadDeck` takes a `Principal`. A role's or a view's list of acts may leave out the room acts for a seat no room admits. `planMigration` takes an optional `talk` (`MigrationOptions`, from `@graview/core/document`): a host that passes its talk switch gets primitives that move a displaced host room's messages into the app's room that takes its place, counted in the new `MigrationPlan.counts.talkMoved`, or take them out where none does; a host that passes nothing sees no change. `presenceSeenBy` takes an optional fourth argument. `store.seenBy(seat).violations()`, `renderSite` and `renderPlace` answer as they did. The declaration, ops, stored formats and the wire are unchanged.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.2.42) · [The full changelog for 0.2.42](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0242)
+
+## 0.2.41
+
+Published December 12, 2026
 
 A chat thread can be resolved and reopened, a large app is much quicker to type in and move around, and Graview now says that Node 24 is coming.
 

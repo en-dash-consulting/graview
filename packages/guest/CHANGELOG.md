@@ -1,5 +1,21 @@
 # @graview/guest
 
+## 0.2.42
+
+### Patch Changes
+
+- 3179389: Every door to a kind's own list keeps to the list's roles (`pages.lists.<kind>.roles`), as the bar and the home already did, so a seat outside them is never sent to "No such kind of thing here." The seat's "go to the tasks", a model's move there, and an ask that narrows the list ("doing tasks") are answered for that seat as for a list the app does not have. The menu about a kind as a whole, from the scene or the bar, offers it no Open, new tab or way to the map, a list page's "Related:" names that list without linking it, and the city's district of that kind says its name and count without opening the list. The hub's in-app end leaves the list's `path` out of its cloud answer for that seat, and a worker view's link to the list goes nowhere for it. Taking a kept lens back out goes home, rather than to a list the seat is not offered. Each door judges the seat with `listSeenBy`; the seat's resolver reads the arrangement from `AskContext.pages` or the turn's `app`, so a host handing places already kept to the seat is judged the same; a record of the kind still opens on its own page wherever its sight shows it.
+  
+  Compatibility: the hub's cloud answer (`AppCloud.kinds`) now carries `records`, where a kind's records' pages are under the app, on every kind, and `path` only where the seat is offered the kind's list; a host that built a record's address from `path` builds it from `records`. Nothing changes for an app whose lists say no roles.
+- 9c0163f: A seat no room admits is no longer told it may post: the acts each role may run in an app's kept shape (`shapeOf`'s `sights`, and so `shapeSeenBy` and `describe_universe`), and the acts a view is handed (a frame view's pushed `acts`, a worker view's `workerViewProps(...).acts`), leave `post-message`, `edit-message` and `remove-message` out for a seat whose roles no room is open to, and keep them for a seat one room admits. `shapeOf` takes the host's `talk` (`{ talk }`), so the rooms a host adds count as the store counts them, and the hub's own route passes its store's.
+  
+  Compatibility: a role's or a view's list of acts may be shorter by the room acts, for a seat no room admits; a host that adds rooms with `talk` and keeps shapes passes the same `talk` to `shapeOf`, or a role only the host's rooms admit is named no room act; `SHAPE` is 3, so a shape kept before is read as stale (`shapeRead` answers null) and rebuilt once. Nothing else changes for a host.
+- Updated dependencies [8cd4847]
+- Updated dependencies [6923089]
+- Updated dependencies [a24d570]
+  - @graview/core@0.2.42
+  - @graview/react@0.2.42
+
 ## 0.2.41
 
 ### Patch Changes
