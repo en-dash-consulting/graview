@@ -5,7 +5,8 @@ import type { GuestEdge, GuestLinked } from "../protocol.js";
  * THE RECORDS OF OTHER APPS A VIEW'S RECORDS LINK (HQ
  * feature:f-linked-records-in-views, feature:f-frame-views-get-linked-reader):
  * a script view's props and a frame view's host hand them alike. Its own
- * module, so a guest that reads no other app's records carries none of it.
+ * module, so the host's session (session.ts), which a worker guest's host
+ * carries too, is handed it by the frame's host and carries none of it.
  */
 
 /** A reader that has read nothing: what a view's values walk a link through when it was handed no reader for its own seat. */

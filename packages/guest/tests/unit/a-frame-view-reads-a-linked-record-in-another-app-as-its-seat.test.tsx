@@ -203,6 +203,38 @@ describe("mountGuestView", () => {
   });
 });
 
+describe("a frame drawn before it is handed a record of a kind with computed values", () => {
+  it("fetches the evaluator once it is, and is pushed again with the record's computed values", async () => {
+    const { hrStore, reader } = await readerFor(ADMIN);
+    const element = document.createElement("div");
+    document.body.appendChild(element);
+    // Drawn over nothing at first, as a list is before its records arrive: no kind of what it is handed has computed values.
+    let input: { node?: { id: string } } = {};
+    const frame = mountGuestView(element, { url: "https://cards.example/offboarding.html", view: "offboarding", store: hrStore, principal: ADMIN, input: () => input, reads, linked: () => reader });
+    const heard = ready(frame);
+    await vi.waitFor(() => expect(lastProps(heard)).toBeDefined());
+    expect(lastProps(heard)?.node).toBeUndefined();
+    input = { node: { id: "d1" } };
+    frame.update();
+    await vi.waitFor(() => expect(lastProps(heard)?.node).toMatchObject({ who: "Nick Daniel", owns: 1 }));
+    frame.dispose();
+    element.remove();
+  });
+
+  it("disposed while the evaluator is on its way, says nothing more", async () => {
+    const { hrStore, reader } = await readerFor(ADMIN);
+    const element = document.createElement("div");
+    document.body.appendChild(element);
+    const frame = mountGuestView(element, { url: "https://cards.example/offboarding.html", view: "offboarding", store: hrStore, principal: ADMIN, input: () => ({ node: { id: "d1" } }), reads, linked: () => reader });
+    const posted = vi.spyOn(frame.iframe.contentWindow!, "postMessage");
+    window.dispatchEvent(new MessageEvent("message", { data: { graview: "guest-ready", protocol: GUEST_PROTOCOL }, origin: "null", source: frame.iframe.contentWindow }));
+    frame.dispose();
+    await new Promise((done) => setTimeout(done, 50));
+    expect(posted).not.toHaveBeenCalled();
+    element.remove();
+  });
+});
+
 const roots: { unmount(): void }[] = [];
 afterEach(async () => {
   for (const root of roots.splice(0)) await act(async () => root.unmount());

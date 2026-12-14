@@ -81,7 +81,7 @@ export function readAcross(graph: { nodesOfKind(kind: never): readonly { readonl
   return { nodes: [...nodes.values()], edges };
 }
 
-/** A reader that has read nothing: what a record's computed values walk a link through when no reader was handed for its own seat. */
+/** A reader that has read nothing: what a record's computed values walk a link through when no reader was handed for its own seat. linked-handed.ts says it too: importing it here would put that module in every guest host. */
 const NOT_READ: LinkedReader = () => ({ unread: true });
 
 export interface GuestHostOptions<S extends AnySchema> {
@@ -119,8 +119,9 @@ export interface GuestHostOptions<S extends AnySchema> {
   readonly linked?: () => LinkedReader | undefined;
   /**
    * What hands the far records its records link, through the reader
-   * (`linkedHanded`, linked-handed.ts): given by the frame's host, so a
-   * guest that reads no other app's records carries none of it.
+   * (`linkedHanded`, linked-handed.ts): given by the frame's host
+   * (`mountGuestView`), so a worker guest's host, which builds no props
+   * of its own here, carries none of it. Left out, none is handed.
    */
   readonly handLinked?: (schema: AnySchema, records: readonly unknown[], read: ReadonlySet<string>, reader: LinkedReader | undefined) => { readonly edges: readonly GuestEdge[]; readonly linked: Readonly<Record<string, GuestLinked>> };
   /**

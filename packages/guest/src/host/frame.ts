@@ -388,24 +388,29 @@ export function mountGuestView<S extends AnySchema>(element: HTMLElement, option
   /*
    * ITS RECORDS' COMPUTED VALUES (HQ feature:f-frame-views-get-linked-reader),
    * beside their fields as a worker view is handed them, a link to another
-   * app walked through the viewer's reader (`linked`): the evaluator is
-   * fetched only where a kind the frame is handed records of has computed
-   * values, and a guest that says it is ready first is answered once it is
-   * here; where it did not arrive, it is asked for again once the browser
-   * is back online.
+   * app walked through the viewer's reader (`linked`). The evaluator is
+   * fetched once a kind the frame is handed records of has computed values:
+   * asked at mount, and again at every push, so a list drawn before its
+   * records arrived, or input moved to another kind, still fetches it, and
+   * the frame is pushed again once it is here. A guest that says it is
+   * ready while the evaluator asked for at mount is on its way is answered
+   * once it is here, as a worker view starts once it is: where it did not
+   * arrive, it is asked for again once the browser is back online.
    */
   let computed: ComputedOn | undefined;
-  let computing = handsComputed(options.store, options.input?.(), options.reads);
-  const stopComputed = computing
-    ? untilItArrives(
-        computedChunk,
-        ({ computedOn }) => {
-          computed = computedOn(options.store.schema, { timeZone: options.store.appTimeZone, today: () => options.store.today() });
-          computing = false;
-          if (waiting && !(options.pictures && !pictures)) greet();
-        },
-      )
-    : () => {};
+  let computing = false;
+  let stopComputed = () => {};
+  const wantComputed = (input: GuestViewInput | undefined) => {
+    if (computed || computing || !handsComputed(options.store, input, options.reads)) return;
+    computing = true;
+    stopComputed = untilItArrives(computedChunk, ({ computedOn }) => {
+      computed = computedOn(options.store.schema, { timeZone: options.store.appTimeZone, today: () => options.store.today() });
+      computing = false;
+      if (waiting && !(options.pictures && !pictures)) greet();
+      else session?.push();
+    });
+  };
+  wantComputed(options.input?.());
 
   /*
    * DRAWN, OR NOT IN TIME (FR-188): the frame says `data-guest-view-drawn`
@@ -521,7 +526,8 @@ export function mountGuestView<S extends AnySchema>(element: HTMLElement, option
       ...(options.reads ? { reads: options.reads } : {}),
       ...(options.linked ? { linked: options.linked } : {}),
       handLinked: linkedHanded,
-      ...(computed ? { computed: () => computed } : {}),
+      /* Asked at every push: what the frame is handed now may be of a kind with computed values. */
+      computed: () => (wantComputed(options.input?.()), computed),
       ...(pictures ? { hand: pictures.hand } : {}),
       theme,
       ...(options.places ? { places: () => [...new Set(options.places!().map((place) => place.as))], placesShown: options.places } : {}),

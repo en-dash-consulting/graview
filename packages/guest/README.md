@@ -120,7 +120,9 @@ an edge `{ kind: "person", from, to: "@nick/org/person:p1" }` and
 true }` where they may not open that app, or `{ unread: true }` until it
 is read. `guest.linked(node, "person")` reads them from a record. A
 record's computed values are handed beside its fields, a link to another
-app walked through the same reader.
+app walked through the same reader. A computed value is worked out over
+everything the viewer may see, so it may count or name records of kinds
+the frame does not read, as a script view's do.
 
 Its props carry `theme`, a `GuestTheme`: the scheme, the accent, ground,
 panel, ink, muted ink and edge colors, the body, display and mono fonts
