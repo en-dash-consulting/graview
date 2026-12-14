@@ -1,11 +1,11 @@
 import "@graview/core/field-sight";
-import { isArchived, isoToday, kindPath, labelOf, listSeenBy, MOST_WALKED, recordPath, roomsOfferedIn, roomsOpenToPrincipal, touchedOf, withTalk, type AnySchema, type GraviewApp, type LinkedViewer, type Principal, type Store, type Why } from "@graview/core";
+import { isArchived, isoToday, kindPath, labelOf, listSeenBy, MOST_WALKED, pluralOf, recordPath, roomsOfferedIn, roomsOpenToPrincipal, touchedOf, withTalk, type AnySchema, type GraviewApp, type LinkedViewer, type Principal, type Store, type Why } from "@graview/core";
 import { argumentsNeverShown, mutationToolSchema } from "@graview/core/json-schema";
 import { readLinkedRecord, walkLinkedRecord } from "@graview/core/linked";
-import { conditionWords, fold, fragmentOf, search } from "@graview/core/search";
+import { conditionWords, fold, fragmentOf, search, squeeze } from "@graview/core/search";
 import { mayRunEach, type MayRunAsk } from "@graview/core/seat";
 import { actsOf, own, routable, shapeOf, shapeSeenBy, type ActSummary, type AppShape, type KindSummary } from "./shape.js";
-import { held, seenKinds, Spent, stopped, viewOf } from "./budget.js";
+import { held, seenKinds, Spent, stoppedShort, viewOf } from "./budget.js";
 import { factsOf, type FactsOptions } from "./facts.js";
 import type { AppAnswerTo, AppCloud, AppFound, AppMayRun, AppQuestion, AppRouteCandidates, FoundSummary, InAppHit, LinkedAnswer, More, QuestionBudget, RouteAct } from "./types.js";
 import { dayNamed, dayOfValue, labelLine, MOST_TRIED, namingWords, RECORD_FLOOR, scoreAct, scoreRecord, wordsOf, workOf } from "./words.js";
@@ -154,21 +154,30 @@ function summaryOf(view: Store<AnySchema>, ids: readonly string[]): FoundSummary
   };
 }
 
+/** Whether a `kind:` value names this kind: its name, its noun or its plural, read as the hub's kept shape reads them (`kindShape`). */
+function kindNamed(view: Store<AnySchema>, kind: string, value: string): boolean {
+  const definition = view.schema.tryDefinition(kind) as { readonly noun?: string; readonly plural?: string } | undefined;
+  const noun = definition?.noun ?? kind;
+  const asked = squeeze(value);
+  return [kind, noun, definition?.plural ?? `${noun}s`, pluralOf(view.schema, kind)].some((name) => squeeze(name) === asked);
+}
+
 function find(store: Store<AnySchema>, principal: Principal, question: Extract<AppQuestion, { q: "find" }>, spent: Spent, today: string): AppFound {
+  // Searched as this seat is served the app, as its own page searches it.
   const view = viewOf(store, principal);
-  const asked = (question.kinds ?? seenKinds(store, principal)).filter((kind) => seenKinds(store, principal).includes(kind));
-  const kinds: string[] = [];
-  const left: string[] = [];
-  asked.forEach((kind, at) => {
-    const count = view.graph.count(kind, { archived: "all" });
-    if (left.length > 0 || !spent.fits(count, at === 0)) left.push(kind);
-    else {
-      spent.looked += count;
-      kinds.push(kind);
-    }
-  });
-  const query = [question.words, ...question.conditions.map((condition) => conditionWords({ key: condition.key, value: condition.value, ...(condition.op && condition.op !== "=" ? { op: condition.op } : {}) }))].filter(Boolean).join(" ");
-  const result = kinds.length === 0 ? null : search(store, query, { principal, kinds, limit: question.limit, today, archived: "all", everyCondition: true });
+  const seen = seenKinds(store, principal);
+  // `kind:` is judged here, against the app's own kinds, whether or not its host keeps a shape of it.
+  const named = question.conditions.filter((condition) => condition.key === "kind" && (!condition.op || condition.op === "=")).map((condition) => condition.value);
+  const kinds = (question.kinds ?? seen).filter((kind) => seen.includes(kind) && (named.length === 0 || named.some((value) => kindNamed(view, kind, value))));
+  const conditions = question.conditions.filter((condition) => condition.key !== "kind");
+  const query = [question.words, ...conditions.map((condition) => conditionWords({ key: condition.key, value: condition.value, ...(condition.op && condition.op !== "=" ? { op: condition.op } : {}) }))].filter(Boolean).join(" ");
+  // The budget is kept record by record inside the search, so a kind of any size stops where its records or its time run out.
+  const more = (): boolean => {
+    if (spent.over) return false;
+    spent.looked++;
+    return true;
+  };
+  const result = kinds.length === 0 ? null : search(view, query, { principal, kinds, limit: question.limit, today, archived: "all", everyCondition: true, everyRecord: named.length > 0, more });
   const hits: InAppHit[] = [];
   for (const hit of result?.hits ?? []) {
     if (hit.about !== "node") continue;
@@ -184,12 +193,13 @@ function find(store: Store<AnySchema>, principal: Principal, question: Extract<A
       ...(hit.archived ? { archived: true as const } : {}),
     });
   }
+  const stopped = result?.stopped;
   return {
     total: result?.total ?? 0,
     byKind: { ...(result?.byKind ?? {}) },
     hits,
     summary: summaryOf(view, result?.matched ?? []),
-    ...(left.length > 0 ? { more: stopped(left, "records") } : {}),
+    ...(stopped ? { more: stoppedShort(stopped.kinds, stopped.partly) } : {}),
   };
 }
 
