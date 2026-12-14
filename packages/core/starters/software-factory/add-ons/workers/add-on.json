@@ -34,6 +34,21 @@
           "purpose": {
             "type": "string",
             "description": "One line on what the holder is doing with it."
+          },
+          "heardAt": {
+            "type": "datetime",
+            "label": "Last heard",
+            "description": "When the holder last took or renewed it: a heartbeat. A holder not heard from in a while has probably stopped, though its hold lasts until expiresAt."
+          },
+          "runsOn": {
+            "type": "string",
+            "label": "Runs on",
+            "description": "Where the holder runs: a machine and checkout, a worktree, or a cloud session."
+          },
+          "doing": {
+            "type": "string",
+            "label": "Doing now",
+            "description": "The step the holder is on, said again at each renew; purpose stays what the hold is for."
           }
         },
         "describe": "{holder} · until {expiresAt|datetime} · {purpose}",
@@ -80,7 +95,7 @@
       "take-lease": {
         "title": "Take",
         "on": "lease",
-        "description": "The lock. Refused while another worker's hold is live, so exactly one worker wins. Pass by (the worker's unique name), until (when the hold lapses unless renewed) and why.",
+        "description": "The lock. Refused while another worker's hold is live, so exactly one worker wins. Pass by (the worker's unique name), until (when the hold lapses unless renewed) and why; runsOn (where it runs) and doing (the step it starts on) tell whoever watches.",
         "args": {
           "by": {
             "type": "string",
@@ -95,6 +110,14 @@
           "why": {
             "type": "string",
             "description": "One line on what the holder will do."
+          },
+          "runsOn": {
+            "type": "string",
+            "description": "Where the holder runs: a machine and checkout, a worktree, or a cloud session."
+          },
+          "doing": {
+            "type": "string",
+            "description": "The step it starts on."
           }
         },
         "allowedWhen": "count(all('lease') where resource == $subject.resource and expiresAt != null and expiresAt >= now()) == 0",
@@ -105,7 +128,10 @@
               "holder": "$by",
               "acquiredAt": "$now",
               "expiresAt": "$until",
-              "purpose": "$why"
+              "purpose": "$why",
+              "heardAt": "$now",
+              "runsOn": "$runsOn",
+              "doing": "$doing"
             }
           }
         ]
@@ -113,7 +139,7 @@
       "renew-lease": {
         "title": "Renew",
         "on": "lease",
-        "description": "The holder extends its hold. Refused when another worker holds it or the hold has lapsed.",
+        "description": "The holder extends its hold and says it is still there: renew at every step boundary, with doing (the step it is on now). heardAt tells a working holder from one that stopped. Refused when another worker holds it or the hold has lapsed.",
         "args": {
           "by": {
             "type": "string",
@@ -122,6 +148,14 @@
           "until": {
             "type": "datetime",
             "required": true
+          },
+          "doing": {
+            "type": "string",
+            "description": "The step the holder is on now."
+          },
+          "runsOn": {
+            "type": "string",
+            "description": "Where the holder runs, if it moved."
           }
         },
         "allowedWhen": "holder == by and expiresAt >= now()",
@@ -129,7 +163,14 @@
         "effects": [
           {
             "set": {
-              "expiresAt": "$until"
+              "expiresAt": "$until",
+              "heardAt": "$now",
+              "doing": {
+                "expr": "if(present($arg.doing), $arg.doing, $subject.doing)"
+              },
+              "runsOn": {
+                "expr": "if(present($arg.runsOn), $arg.runsOn, $subject.runsOn)"
+              }
             }
           }
         ]
@@ -137,7 +178,7 @@
       "release-lease": {
         "title": "Release",
         "on": "lease",
-        "description": "The holder frees its lease when done. Its name stays as the last to hold it.",
+        "description": "The holder frees its lease when done. Its name and what the hold was for stay, with heardAt saying when it finished.",
         "args": {
           "by": {
             "type": "string",
@@ -150,7 +191,8 @@
           {
             "set": {
               "expiresAt": "1970-01-01T00:00:00Z",
-              "purpose": "released"
+              "heardAt": "$now",
+              "doing": "released"
             }
           }
         ]
