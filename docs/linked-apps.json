@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-09T10:17:39.440Z",
+  "at": "2026-12-14T13:54:54.642Z",
   "engine": "chromium",
   "checks": {
     "theDeparturesPageNamesThePersonReadFromTheOtherApp": {
@@ -37,6 +37,16 @@
       ],
       "ok": true
     },
+    "aFrameViewIsHandedTheLinkedRecordAndWalksOnFromIt": {
+      "drawn": true,
+      "said": "Leaving: Nick Daniel\n\nOwns: 2",
+      "ok": true
+    },
+    "aFrameViewForASeatTheOtherAppIsNotOpenToIsHandedOnlyTheMarker": {
+      "drawn": true,
+      "said": "Leaving: no access\n\nOwns: 0",
+      "ok": true
+    },
     "noPageThrew": {
       "errors": [],
       "ok": true
@@ -44,13 +54,13 @@
   },
   "passed": true,
   "timing": {
-    "wall": 3,
-    "cpu": 2.3,
+    "wall": 5,
+    "cpu": 3.5,
     "serverStartup": 0,
     "servers": [],
-    "beforeFirstBrowser": 1758,
+    "beforeFirstBrowser": 1684,
     "browsers": 1,
-    "browserLaunch": 239,
+    "browserLaunch": 230,
     "fixedWaits": 0,
     "fixedWaitCount": 0,
     "fixedWaitSites": [],
