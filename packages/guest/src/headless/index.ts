@@ -30,7 +30,7 @@ import type { PlaceDescription } from "@graview/core/describe";
 import { placesFrom, placesOf, viewPlaceOf } from "@graview/core/seat";
 import { datesPinned } from "@graview/core/revisions";
 import { checkManifest, checkProposedManifest, edgesReadWithoutTheirKindsProblems, manifestActs, readsComputed, workerViewProps, type WorkerViewManifest } from "../host/manifest.js";
-import { PICTURE_STAND_IN, standInPictures } from "../host/pictures.js";
+import { PICTURE_STAND_IN, standInPictures, type PictureServedAt } from "../host/pictures.js";
 import { picturesOverBudget } from "../host/pictures-over-budget.js";
 import { judgeDestination, listsOf, placeVocabulary } from "../host/links.js";
 import { guestPlacesOf, placeNamed } from "../host/links-words.js";
@@ -187,6 +187,14 @@ export interface RunWorkerViewHeadlessOptions<S extends AnySchema> {
    */
   readonly views?: readonly { readonly name: string; readonly title?: string; readonly attach: string; readonly cardinality?: "one" | "many"; readonly hidden?: boolean }[];
   readonly limits?: HeadlessLimits;
+  /**
+   * Where the host serves a picture smaller (`HostFiles.picture`, Graview HQ
+   * f-view-pictures-budget-counts-served-copy): asked with the width the
+   * page fetches each picture at on a sharp screen, so the run reckons the
+   * pictures budget at what the copy weighs, as the page does. Unsaid, each
+   * picture is reckoned as its record says it.
+   */
+  readonly picture?: PictureServedAt;
   /**
    * The view is one already kept, judged as it stands (HQ
    * f-view-check-refuses-unread-relation-kind): a relation it reads whose
@@ -469,7 +477,7 @@ export async function runWorkerViewHeadless<S extends AnySchema>(options: RunWor
    * its first screen: what that holds past it is the finding below.
    */
   const handed = manifest.pictures
-    ? standInPictures(shown, { view: `"${manifest.title ?? manifest.name}"`, pictures: manifest.pictures, standIn: PICTURE_STAND_IN, inSight: true, limits: { ...(options.limits?.pictureBytes !== undefined ? { pictureBytes: options.limits.pictureBytes } : {}), ...(options.limits?.picturesBytes !== undefined ? { picturesBytes: options.limits.picturesBytes } : {}) } })
+    ? standInPictures(shown, { view: `"${manifest.title ?? manifest.name}"`, pictures: manifest.pictures, standIn: PICTURE_STAND_IN, inSight: true, ...(options.picture ? { picture: options.picture } : {}), limits: { ...(options.limits?.pictureBytes !== undefined ? { pictureBytes: options.limits.pictureBytes } : {}), ...(options.limits?.picturesBytes !== undefined ? { picturesBytes: options.limits.picturesBytes } : {}) } })
     : { props: shown, left: [], besides: [] };
   const props = handed.props;
   /*

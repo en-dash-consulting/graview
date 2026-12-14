@@ -23,7 +23,7 @@ import { viewScript } from "./view-script.js";
 import { createLinks, listsOf, placeVocabulary, type Arrival, type Destination } from "./links.js";
 import { addressAt, arriveAt } from "./arrive-at.js";
 import type { GoTo } from "@graview/react/provider";
-import type { GuestPictureHand } from "./pictures.js";
+import type { GuestPictureHand, PictureServedAt } from "./pictures.js";
 import type { EmbedHost } from "./embeds.js";
 import type { GuestMedia } from "./media.js";
 import type { GuestDrops } from "./drop.js";
@@ -278,6 +278,16 @@ export interface MountWorkerViewOptions<S extends AnySchema> {
    * this option, in the view's console and to `onProblem`.
    */
   readonly file?: (href: string) => string | undefined;
+  /**
+   * WHERE THE HOST SERVES A PICTURE SMALLER, FOR DRAWING IT (Graview HQ
+   * f-view-pictures-budget-counts-served-copy; `HostFiles.picture`): asked
+   * for each picture the view draws, with the width it is fetched at in
+   * device pixels (`pictureNeedOf`), and answered with a copy's address and,
+   * where known, its bytes, which the pictures budget counts. The
+   * full-screen viewer, a file link and a download ask only `file`, so they
+   * reach the original. Unsaid, or undefined for a file, `file`'s.
+   */
+  readonly picture?: PictureServedAt;
   /**
    * WHERE A VIEW'S IMAGES MAY COME FROM BY ADDRESS (2026-10-15): the
    * `https:` origins the host lists (`["https://upload.wikimedia.org"]`).
@@ -834,6 +844,7 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
           pictures: manifest.pictures!,
           ...(options.limits ? { limits: options.limits } : {}),
           ...(options.file ? { file: options.file } : {}),
+          ...(options.picture ? { picture: options.picture } : {}),
           moved: () => session?.push(),
           /* Fetched as they come into sight (Graview HQ f-view-pictures-lazy): what is drawn is marked again as each lands. */
           lazy: { within: region, settled: () => void mark(), inSight },

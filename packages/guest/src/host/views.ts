@@ -23,6 +23,9 @@ export type { MountWorkerViewOptions, SharedViewCode, SharedViewLoad, WorkerView
 export type { GuestDroppedFile, GuestFile, GuestPlace, GuestTheme } from "../protocol.js";
 export type { GuestPictureLimits, GuestPictures } from "./pictures.js";
 export type { ThumbShape } from "./picture-thumb.js";
+/* The width a view draws its pictures at, and in device pixels the width they are fetched at: what a host serving copies (`HostFiles.picture`) is asked for (Graview HQ f-view-pictures-budget-counts-served-copy). */
+export { PICTURE_WIDTH, pictureNeedOf, pictureWidthOf } from "./picture-thumb.js";
+export type { PictureServedAt } from "./pictures.js";
 export type { GuestBrand } from "./theme.js";
 export { EMBED_ORIGINS, EMBED_PROVIDERS } from "./embeds.js";
 export type { EmbedHost, EmbedProvider } from "./embeds.js";

@@ -33,7 +33,10 @@ the budget counts them all, as below.
   than it is wide, at `width` (1,200 by default) times the screen's pixel
   ratio, up to two. Each size of a picture counts at most 1,500,000. A
   record that says no width is counted at its full bytes. A document's
-  preview counts 250,000.
+  preview counts 250,000. Where the host serves a smaller copy at that
+  width and says what it weighs (`HostFiles.picture`), the copy is what is
+  fetched and counted: ten 4 MB phone photographs drawn at 600 pixels,
+  served as 250 KB copies, count 2,500,000.
 - A `thumb` is counted beside its `src`, the same way at the thumb's width,
   unless the picture is no wider than the thumb and the thumb is no crop
   (`{ width, aspect }` crops all but a cutout).

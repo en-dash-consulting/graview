@@ -162,6 +162,25 @@ export interface HostFiles {
    * `kept` and what the page says of a file still name it by `href`.
    */
   src?(href: string): string;
+  /**
+   * A PICTURE THE HOST SERVES SMALLER, for drawing alone (Graview HQ
+   * f-view-pictures-budget-counts-served-copy): a view that draws a
+   * record's picture at most `width` device pixels across asks here first,
+   * and the host answers a copy it made — its address on this page's own
+   * origin, as `src` answers one, and what it weighs, where the host knows.
+   * The view fetches that copy, and its pictures budget counts those bytes,
+   * not the original's. A copy that does not load (one not made yet) is
+   * fetched as the file itself instead. Only drawing asks: the full-screen
+   * viewer, a file link and a download still go where `src` says, to the
+   * original. Undefined, or unsaid, the file itself as today.
+   */
+  picture?(href: string, width: number): ServedPicture | undefined;
+}
+
+/** A copy of a picture a host serves at a width (`HostFiles.picture`): where it is, and its bytes where the host knows them. */
+export interface ServedPicture {
+  readonly src: string;
+  readonly bytes?: number;
 }
 
 /**
