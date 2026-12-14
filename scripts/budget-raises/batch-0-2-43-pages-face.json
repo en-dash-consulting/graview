@@ -1,0 +1,7 @@
+{
+  "budget": "the pages face alone",
+  "minified": 400,
+  "gzipped": 200,
+  "changeset": "frame-views-read-linked-records.md",
+  "note": "Raised with the 0.2.43 batch together (2026-12-14): security and reliability fixes for the hub's search, with a search kept to a budget saying where it stopped (#920), a frame view reading a linked record in another app as its seat does, its records carrying their computed values (#921), and a view's pictures drawn from the host's smaller copies where it keeps them (#922). Measured against main: 379 / 145 B more, held to 400 / 200. Measured at 922,670 / 337,606 B against 922,291 / 337,461 B."
+}
