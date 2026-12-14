@@ -4,6 +4,7 @@ import { DefaultDrawnElsewhere, HomeFallsBack, isDefaultView, markAhead, markPre
 import { setViewPlace } from "@graview/react/drawing";
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type ContextType, type ReactNode } from "react";
 import type { EmbedHost } from "./embeds.js";
+import type { PictureServedAt } from "./pictures.js";
 import type { GuestPlace } from "../protocol.js";
 import type { WorkerViewManifest } from "./manifest.js";
 import type { GuestViewInput } from "./session.js";
@@ -57,6 +58,8 @@ export interface WorkerViewDefinition {
   readonly asset?: (path: string) => string | undefined;
   /** Where a record's file (`FileValue.href`) is fetched for the pictures the view is handed, so a host serving the app under a base answers `base + href` (WorkerViewOptions.file). The page's host's files say where by default (`HostFiles.src`). */
   readonly file?: (href: string) => string | undefined;
+  /** Where a picture the view draws is served smaller, at a width in device pixels, with what the copy weighs (WorkerViewOptions.picture). The page's host's files say where by default (`HostFiles.picture`); the full-screen viewer and file links still go where `file` says. */
+  readonly picture?: PictureServedAt;
   /** The `https:` origins its images may come from by address (WorkerViewOptions.images): none by default. */
   readonly images?: { readonly origins: readonly string[] };
   /** The `https:` origins the faces its app lends it may come from by address (WorkerViewOptions.fonts): none by default, and none taken from `images`. */
@@ -291,6 +294,8 @@ function WorkerViewMount({ definition: given, store, principal, input, goTo, pla
     const box: KeptView["box"] = { reads: latest, away: false, gone: () => undefined };
     /* Where a record's file is fetched: the definition's word, else where the page's host serves its files (0.1.36). */
     const file = definition.file ?? (latest.current.hostFiles?.src ? (href: string) => box.reads.current.hostFiles?.src?.(href) ?? href : undefined);
+    /* Where a picture it draws is served smaller: the definition's word, else the page's host's copies (HQ f-view-pictures-budget-counts-served-copy) where the definition says no `file` of its own, whose files the host's copies are not. */
+    const picture = definition.picture ?? (!definition.file && latest.current.hostFiles?.picture ? (href: string, width: number) => box.reads.current.hostFiles?.picture?.(href, width) : undefined);
     /* Code fetched when drawn: asked now, beside the worker's host, not after it (the host judges what arrives, and says so where it does not). */
     if (typeof definition.worker === "function") void codeOf(definition.worker).catch(() => undefined);
     if (typeof definition.shared === "function") void codeOf<SharedViewCode>(definition.shared).catch(() => undefined);
@@ -318,6 +323,7 @@ function WorkerViewMount({ definition: given, store, principal, input, goTo, pla
         ...(definition.onProblem ? { onProblem: definition.onProblem } : {}),
         ...(definition.asset ? { asset: definition.asset } : latest.current.hostAssets ? { asset: (path: string) => box.reads.current.hostAssets?.(path) ?? path } : {}),
         ...(file ? { file } : {}),
+        ...(picture ? { picture } : {}),
         ...(definition.images ? { images: definition.images } : {}),
         ...(definition.fonts ? { fonts: definition.fonts } : {}),
         ...(definition.ownFaces === false ? { ownFaces: false } : {}),

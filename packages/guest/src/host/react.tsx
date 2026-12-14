@@ -9,7 +9,7 @@ import { frameChunk, untilItArrives, workerChunk } from "./arrive.js";
 import type { GuestFrame } from "./frame.js";
 import type { GuestLimits, GuestReads, GuestViewInput } from "./session.js";
 import type { KitLinks } from "./kit.js";
-import type { GuestPictures } from "./pictures.js";
+import type { GuestPictures, PictureServedAt } from "./pictures.js";
 import type { GuestWorkerSource } from "./worker.js";
 
 export interface GuestViewOptions {
@@ -39,6 +39,8 @@ export interface GuestViewOptions {
   readonly pictures?: GuestPictures;
   /** Where a record's file is fetched for those pictures, under the app's base (`MountGuestViewOptions.file`). The page's host's files say where by default (`HostFiles.src`). */
   readonly file?: (href: string) => string | undefined;
+  /** Where a picture a frame guest draws is served smaller, at a width in device pixels (`MountGuestViewOptions.picture`). The page's host's copies by default (`HostFiles.picture`); nothing else of the frame asks it. */
+  readonly picture?: PictureServedAt;
   /** Where a file the app holds is read from for the faces its brand lends its views, handed to a frame guest as `data:` fonts (`MountGuestViewOptions.asset`). Where the page's host serves the app's images by default (`HostAssets`). */
   readonly asset?: (path: string) => string | undefined;
   /** The `https:` origins a face lent to a frame guest may be read from by address (`MountGuestViewOptions.fonts`). None by default. */
@@ -275,6 +277,8 @@ export function guestView(options: GuestViewOptions): ViewComponent<AnySchema> {
       element.style.minHeight = `${options.height ?? 160}px`;
       /* Where a record's file is fetched: the view's word, else where the page's host serves its files (0.1.36). */
       const file = options.file ?? (hostFiles.current?.src ? (href: string) => hostFiles.current?.src?.(href) ?? href : undefined);
+      /* Where a picture it draws is served smaller: the view's word, else the page's host's copies (HQ f-view-pictures-budget-counts-served-copy) where the view says no `file` of its own. */
+      const picture = options.picture ?? (!options.file && hostFiles.current?.picture ? (href: string, width: number) => hostFiles.current?.picture?.(href, width) : undefined);
       let mounted: GuestFrame | undefined;
       const stop = untilItArrives(frameChunk, ({ mountGuestView }) => {
         element.style.minHeight = "";
@@ -290,6 +294,7 @@ export function guestView(options: GuestViewOptions): ViewComponent<AnySchema> {
           linked: () => box.linked.current,
           ...(options.pictures ? { pictures: options.pictures } : {}),
           ...(file ? { file } : {}),
+          ...(picture ? { picture } : {}),
           /* The faces the app lends its views, read where the app's own files are served: the view's word, else the page's host's (Roadmap f-faces-lent-to-frames). */
           ...(options.asset ? { asset: options.asset } : hostAssets.current ? { asset: (path: string) => hostAssets.current?.(path) ?? path } : {}),
           ...(options.fonts ? { fonts: options.fonts } : {}),

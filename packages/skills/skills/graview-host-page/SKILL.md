@@ -81,7 +81,10 @@ decides the frame; the app still decides what is in it.**
    `mount`; serve each as its bytes' type, `nosniff`. A page with a CSP
    allows the files route in `object-src`, or a record's PDF is its one
    line — name, type, size, Open / Download — and no box. Under a base:
-   `assetsAt`.
+   `assetsAt`. Keep smaller copies of pictures? Answer
+   `files.picture(href, width)` with `{ src, bytes }`: a view fetches that
+   copy to draw at `width` device pixels and its pictures budget counts
+   `bytes`, while the full-screen viewer and downloads get the original.
 
 ## Knowing when a place has drawn, and picturing it
 

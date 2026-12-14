@@ -7,7 +7,7 @@ import { linkedHanded } from "./linked-handed.js";
 import { createGuestHost, createGuestLimiter, type GuestHost, type GuestLimits, type GuestReads, type GuestStats, type GuestViewInput } from "./session.js";
 import { retryingImport } from "@graview/core/retry";
 import { untilItArrives } from "./arrive.js";
-import type { GuestPictureHand, GuestPictures } from "./pictures.js";
+import type { GuestPictureHand, GuestPictures, PictureServedAt } from "./pictures.js";
 import type { ComputedOn } from "./manifest.js";
 import type { Arrival } from "./links.js";
 import { arriveAt } from "./arrive-at.js";
@@ -101,6 +101,8 @@ export interface MountGuestViewOptions<S extends AnySchema> {
   readonly pictures?: GuestPictures;
   /** Where a record's file (`FileValue.href`) is fetched for those pictures: a host serving the app under a base answers `base + href`. The href resolved against the page by default. */
   readonly file?: (href: string) => string | undefined;
+  /** Where the host serves a picture smaller, for drawing it at a width in device pixels (`HostFiles.picture`): the copy is fetched in place of `file`'s, and the budget counts its bytes. The full-screen viewer and file links still ask `file`. */
+  readonly picture?: PictureServedAt;
   /**
    * Where a file the app holds (`/graview/assets/<sha256>.woff2`) is read
    * from for the faces its brand lends its views (`brand.views.fonts`,
@@ -376,7 +378,7 @@ export function mountGuestView<S extends AnySchema>(element: HTMLElement, option
   let waiting = false;
   const stopPictures = options.pictures
     ? untilItArrives(picturesChunk, ({ createGuestPictures }) => {
-        pictures = createGuestPictures(window as Window & typeof globalThis, { as: "data", view: `"${options.title ?? options.view}"`, pictures: options.pictures!, ...(options.limits ? { limits: options.limits } : {}), ...(options.file ? { file: options.file } : {}), ...(options.onProblem ? { onLeft: options.onProblem } : {}), moved: () => {
+        pictures = createGuestPictures(window as Window & typeof globalThis, { as: "data", view: `"${options.title ?? options.view}"`, pictures: options.pictures!, ...(options.limits ? { limits: options.limits } : {}), ...(options.file ? { file: options.file } : {}), ...(options.picture ? { picture: options.picture } : {}), ...(options.onProblem ? { onLeft: options.onProblem } : {}), moved: () => {
           session?.push();
           // The last picture handed: drawn once the guest has had a moment with it.
           if (handed) soon();
