@@ -1,5 +1,5 @@
 import type { ViewProblemSaid } from "./problems.js";
-import type { AnySchema, KindOfSchema } from "@graview/core";
+import type { AnySchema, KindOfSchema, LinkedReader, LinkedViewer, Principal } from "@graview/core";
 import { markAhead, markViewPlace, PageOfItsOwn, useGoTo, useGraview, useHostAssets, useHostFiles, useHostReel, useKeptDrawings, type KeptDrawing, type ReactViewRegistry, type ViewComponent, type ViewProps } from "@graview/react/provider";
 import type { FrameViewManifest } from "./manifest.js";
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -9,7 +9,7 @@ import { frameChunk, untilItArrives, workerChunk } from "./arrive.js";
 import type { GuestFrame } from "./frame.js";
 import type { GuestLimits, GuestReads, GuestViewInput } from "./session.js";
 import type { KitLinks } from "./kit.js";
-import type { GuestPictures } from "./pictures.js";
+import type { GuestPictures, PictureServedAt } from "./pictures.js";
 import type { GuestWorkerSource } from "./worker.js";
 
 export interface GuestViewOptions {
@@ -39,6 +39,8 @@ export interface GuestViewOptions {
   readonly pictures?: GuestPictures;
   /** Where a record's file is fetched for those pictures, under the app's base (`MountGuestViewOptions.file`). The page's host's files say where by default (`HostFiles.src`). */
   readonly file?: (href: string) => string | undefined;
+  /** Where a picture a frame guest draws is served smaller, at a width in device pixels (`MountGuestViewOptions.picture`). The page's host's copies by default (`HostFiles.picture`); nothing else of the frame asks it. */
+  readonly picture?: PictureServedAt;
   /** Where a file the app holds is read from for the faces its brand lends its views, handed to a frame guest as `data:` fonts (`MountGuestViewOptions.asset`). Where the page's host serves the app's images by default (`HostAssets`). */
   readonly asset?: (path: string) => string | undefined;
   /** The `https:` origins a face lent to a frame guest may be read from by address (`MountGuestViewOptions.fonts`). None by default. */
@@ -101,6 +103,10 @@ export interface GuestViewOptions {
   readonly present?: true;
 }
 
+/* Whether two seats are one: who, with which roles, for whom (worker-react.tsx says it too: a module both shared would be a chunk of its own up front). */
+const sameSeat = (a: LinkedViewer | undefined, b: Principal): boolean =>
+  a !== undefined && a.kind === b.kind && a.id === b.id && (a.roles ?? []).join("\u0000") === (b.roles ?? []).join("\u0000") && JSON.stringify(a.onBehalfOf ?? null) === JSON.stringify(b.onBehalfOf ?? null);
+
 const inputOf = (props: ViewProps<AnySchema>): GuestViewInput => ({
   ...(props.node ? { node: { id: props.node.id } } : {}),
   ...(props.nodes ? { nodes: props.nodes.map((node) => ({ id: node.id })) } : {}),
@@ -126,7 +132,7 @@ let deckHere: typeof PresentingDeck | null = null;
 /** A frame off its page, kept to be gone back to (Graview HQ f-custom-pages-do-not-flash). */
 interface KeptFrame extends KeptDrawing {
   readonly frame: GuestFrame;
-  readonly box: { latest: { current: ViewProps<AnySchema> }; going: { current: ReturnType<typeof useGoTo> }; branded: { current: ReturnType<typeof useGraview<AnySchema>>["brand"] }; reeled: { current: ReturnType<typeof useHostReel> }; gone: () => void };
+  readonly box: { latest: { current: ViewProps<AnySchema> }; going: { current: ReturnType<typeof useGoTo> }; branded: { current: ReturnType<typeof useGraview<AnySchema>>["brand"] }; reeled: { current: ReturnType<typeof useHostReel> }; linked: { current: LinkedReader | undefined }; gone: () => void };
 }
 
 /**
@@ -144,7 +150,17 @@ interface KeptFrame extends KeptDrawing {
 export function guestView(options: GuestViewOptions): ViewComponent<AnySchema> {
   if ((options.url === undefined) === (options.worker === undefined)) throw new Error(`guestView "${options.name}" takes a url or a worker, one of the two`);
   function GuestView(props: ViewProps<AnySchema>) {
-    const { store, principal, setSelection, views, brand } = useGraview<AnySchema>();
+    const { store, principal, setSelection, views, brand, linkedReads } = useGraview<AnySchema>();
+    /*
+     * THE PAGE'S READER OF OTHER APPS' RECORDS, AS THIS SEAT (HQ
+     * feature:f-frame-views-get-linked-reader), as a worker view is handed
+     * it: only where the frame is drawn for the seat it was made for. Read
+     * on every push; a reader made anew (another seat, another host) is
+     * pushed at once.
+     */
+    const linkedNow = linkedReads && sameSeat(linkedReads.viewer, principal) ? linkedReads.read : undefined;
+    const linked = useRef(linkedNow);
+    linked.current = linkedNow;
     const filesNow = useHostFiles();
     const hostFiles = useRef(filesNow);
     hostFiles.current = filesNow;
@@ -195,7 +211,7 @@ export function guestView(options: GuestViewOptions): ViewComponent<AnySchema> {
       const { keep, as, of } = now.current!;
       const back = held.current ? undefined : keep?.take<KeptFrame>(as, of);
       if (element && back) {
-        Object.assign(back.box, { latest, going, branded, reeled });
+        Object.assign(back.box, { latest, going, branded, reeled, linked });
         if (back.frame.wake(element)) {
           held.current = back;
           frame.current = back.frame;
@@ -257,10 +273,12 @@ export function guestView(options: GuestViewOptions): ViewComponent<AnySchema> {
        * when it arrives.
        */
       const { of } = now.current!;
-      const box: KeptFrame["box"] = { latest, going, branded, reeled, gone: () => undefined };
+      const box: KeptFrame["box"] = { latest, going, branded, reeled, linked, gone: () => undefined };
       element.style.minHeight = `${options.height ?? 160}px`;
       /* Where a record's file is fetched: the view's word, else where the page's host serves its files (0.1.36). */
       const file = options.file ?? (hostFiles.current?.src ? (href: string) => hostFiles.current?.src?.(href) ?? href : undefined);
+      /* Where a picture it draws is served smaller: the view's word, else the page's host's copies (HQ f-view-pictures-budget-counts-served-copy) where the view says no `file` of its own. */
+      const picture = options.picture ?? (!options.file && hostFiles.current?.picture ? (href: string, width: number) => hostFiles.current?.picture?.(href, width) : undefined);
       let mounted: GuestFrame | undefined;
       const stop = untilItArrives(frameChunk, ({ mountGuestView }) => {
         element.style.minHeight = "";
@@ -272,8 +290,11 @@ export function guestView(options: GuestViewOptions): ViewComponent<AnySchema> {
           principal,
           input: () => inputOf(box.latest.current),
           ...(options.reads ? { reads: options.reads } : {}),
+          /* Records of other apps the frame's relations to them link, read as this seat (HQ feature:f-frame-views-get-linked-reader). */
+          linked: () => box.linked.current,
           ...(options.pictures ? { pictures: options.pictures } : {}),
           ...(file ? { file } : {}),
+          ...(picture ? { picture } : {}),
           /* The faces the app lends its views, read where the app's own files are served: the view's word, else the page's host's (Roadmap f-faces-lent-to-frames). */
           ...(options.asset ? { asset: options.asset } : hostAssets.current ? { asset: (path: string) => hostAssets.current?.(path) ?? path } : {}),
           ...(options.fonts ? { fonts: options.fonts } : {}),
@@ -321,7 +342,7 @@ export function guestView(options: GuestViewOptions): ViewComponent<AnySchema> {
     }, [store, principal, views, anew, waitsForDeck]);
     /* The reel by what it says, so a host that hands a new object each render with the same facts pushes nothing more. */
     const reelSaid = reelNow ? JSON.stringify(reelNow) : "";
-    useEffect(() => frame.current?.update(), [props, brand, reelSaid, deckSaid]);
+    useEffect(() => frame.current?.update(), [props, brand, reelSaid, deckSaid, linkedNow]);
     // A frame's holder is busy until the frame's host has drawn the frame in it, and the frame is until the guest has drawn (FR-188).
     if (waitsForDeck) return <div data-guest={options.name} aria-busy />;
     const drawn = <div ref={holder} data-guest={options.name} aria-busy={options.url ? true : undefined} />;

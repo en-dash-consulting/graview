@@ -82,7 +82,7 @@ function kindsThatMatch(shape: SeenShape, query: Parsed): { readonly kinds?: rea
 }
 
 /** The answer's sentence: how many, where most, what was left. */
-function saidOf(answer: Omit<EverywhereAnswer, "said">, total: number, left: number): string {
+function saidOf(answer: Omit<EverywhereAnswer, "said">, total: number, left: number, partly: number): string {
   if (answer.of === 0) return "No app this seat reaches can hold what was asked.";
   const apps = answer.groups.filter((group) => group.total > 0);
   const lead =
@@ -96,6 +96,7 @@ function saidOf(answer: Omit<EverywhereAnswer, "said">, total: number, left: num
         })();
   const tail = [
     left > 0 ? `${left} of ${counted(answer.of, "app")} not yet asked` : "",
+    partly > 0 ? `${counted(partly, "app")} read only in part at its budget` : "",
     answer.slow.length > 0 ? `${counted(answer.slow.length, "app")} slow` : "",
     answer.refused.length > 0 ? `${counted(answer.refused.length, "app")} refused` : "",
     answer.pruned.count > 0 ? `${counted(answer.pruned.count, "app")} could not hold it` : "",
@@ -169,9 +170,9 @@ export async function* findEverywhereStream<H>(host: UniverseHost<H>, seat: Univ
   }
   const deadline = Date.now() + limits.callMs;
   const base = { query, groups: [] as EverywhereGroup[], asked: 0, of: 0, pruned: { count: 0, named: [] as { address: AppAddress; why: string }[] }, slow: [] as EverywhereAnswer["slow"][number][], refused: [] as EverywhereAnswer["refused"][number][] };
-  const finish = (summary: EverywhereSummary, next: string | undefined, total: number, left = 0): EverywhereAnswer => {
+  const finish = (summary: EverywhereSummary, next: string | undefined, total: number, left = 0, partly = 0): EverywhereAnswer => {
     const answer = { ...base, summary, ...(next ? { next } : {}), untrusted: options.untrusted ?? UNTRUSTED };
-    return { ...answer, said: saidOf(answer, total, left) };
+    return { ...answer, said: saidOf(answer, total, left, partly) };
   };
   const empty: EverywhereSummary = { apps: [], kinds: [], repeats: [], ranges: [], mostLinked: [] };
   if (read.words === "" && read.conditions.length === 0 && read.kinds.length === 0) {
@@ -193,6 +194,7 @@ export async function* findEverywhereStream<H>(host: UniverseHost<H>, seat: Univ
   const seen = new Map<AppAddress, SeenShape>();
   const asking: { app: ReachedApp; principal: Principal; kinds?: readonly string[] }[] = [];
   const pruned: { address: AppAddress; why: string }[] = [];
+  const shaped = new Set<AppAddress>();
   for (const app of open) {
     const principal = seats.get(app.address)!;
     if (isRefused(principal)) {
@@ -208,6 +210,7 @@ export async function* findEverywhereStream<H>(host: UniverseHost<H>, seat: Univ
     }
     const mine = shapeSeenBy(shape, principal);
     seen.set(app.address, mine);
+    shaped.add(app.address);
     const matching = kindsThatMatch(mine, read);
     if ("why" in matching) pruned.push({ address: app.address, why: matching.why });
     else {
@@ -234,13 +237,16 @@ export async function* findEverywhereStream<H>(host: UniverseHost<H>, seat: Univ
   };
   let next = 0;
   let total = 0;
+  let readInPart = 0;
   // A reader that stops reading (a page left) stops the asking: no app is asked after it.
   const left = new AbortController();
   const worker = async () => {
     while (next < queue.length && base.asked < limits.appsPerCall && Date.now() < deadline && !options.signal?.aborted && !left.signal.aborted) {
       const { app, principal, kinds } = queue[next++]!;
       base.asked++;
-      const question = { q: "find" as const, words: read.words, conditions: read.conditions, ...(kinds ? { kinds } : {}), limit: limits.hitsPerApp, budget: limits.questionBudget };
+      // `kind:` goes to every app it was said for: by the kinds its kept shape resolved, by id, or as said to an app whose shape is not kept yet, which judges it against its own kinds.
+      const said = read.kinds.length === 0 ? [] : shaped.has(app.address) ? (kinds ?? []) : read.kinds;
+      const question = { q: "find" as const, words: read.words, conditions: [...read.conditions, ...said.map((value) => ({ key: "kind", value }))], ...(kinds ? { kinds } : {}), limit: limits.hitsPerApp, budget: limits.questionBudget };
       const got = await askWithin(host, seat, app, principal, question, Math.min(limits.perAppMs, deadline - Date.now()));
       if ("slow" in got) {
         slow.push(keyOf(app));
@@ -257,6 +263,7 @@ export async function* findEverywhereStream<H>(host: UniverseHost<H>, seat: Univ
       const one = got.answer;
       found.set(app.address, one);
       total += one.total;
+      if (one.more?.partly && one.more.partly.length > 0) readInPart++;
       if (one.more?.kinds && one.more.kinds.length > 0) partials[keyOf(app)] = one.more.kinds;
       else answered.add(keyOf(app));
       const group: EverywhereGroup = {
@@ -294,7 +301,7 @@ export async function* findEverywhereStream<H>(host: UniverseHost<H>, seat: Univ
   const nextCursor: Cursor = { q, done: [...answered], slow, partial: partials };
   const more = notAsked > 0 || slow.length > 0 || Object.keys(partials).length > 0;
   base.groups.sort((a, b) => b.total - a.total || a.app.address.localeCompare(b.app.address));
-  yield { type: "done", answer: finish(merged(base.groups, found, seen), more ? writeCursor(nextCursor) : undefined, total, notAsked) };
+  yield { type: "done", answer: finish(merged(base.groups, found, seen), more ? writeCursor(nextCursor) : undefined, total, notAsked, readInPart) };
 }
 
 /** FIND EVERYWHERE, as one answer: every app's group, the summary, and what was slow, refused, pruned or left. */

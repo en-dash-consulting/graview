@@ -1,11 +1,12 @@
-import { declaredRolesOf, farKindsRefused, isRoomAct, isSystem, linkedKeyOf, linkedRefsOf, linkedRelations, rolesListFindings, isoToday, localeFor, profileOf, roomsOpenToPrincipal, timeZoneFor, unhandedEdgeProblems, unhandedEdges, type AnySchema, type FileKind, type LinkedReader, type Principal, type Store } from "@graview/core";
+import { declaredRolesOf, farKindsRefused, isRoomAct, isSystem, linkedRelations, rolesListFindings, isoToday, localeFor, profileOf, roomsOpenToPrincipal, timeZoneFor, unhandedEdgeProblems, unhandedEdges, type AnySchema, type FileKind, type LinkedReader, type Principal, type Store } from "@graview/core";
 // What names one standing fault of a view, core's, which a template's views are judged by too.
 export { farKindKey } from "@graview/core";
 import { fileFieldKind } from "./marks.js";
-import type { GuestAct, GuestEdge, GuestLinked, GuestPlace, GuestProps, GuestTheme } from "../protocol.js";
+import type { GuestAct, GuestEdge, GuestPlace, GuestProps, GuestTheme } from "../protocol.js";
 import type { GuestPictures } from "./pictures.js";
 import { thumbRefusal } from "./picture-thumb.js";
 import { choicesOf, citesFor, occurrencesFor, plainNode, readAcross, type GuestViewInput } from "./session.js";
+import { linkedHanded, NOT_READ } from "./linked-handed.js";
 import { unseenOf, viewKinds } from "./unseen.js";
 
 /*
@@ -379,7 +380,7 @@ export interface FrameViewManifest {
   /** The kind it is a picture of, or "home": the front page's body. */
   readonly attach: string;
   readonly cardinality: "one" | "many";
-  /** The other kinds and the edges it is shown, beyond its own kind. */
+  /** The other kinds and the edges it is shown, beyond its own kind; a relation to another app's kind among the edges hands the records it links, as the viewer reads them (`props.linked`). */
   readonly reads?: { readonly kinds?: readonly string[]; readonly edges?: readonly string[] };
   readonly bleed?: boolean | "full";
   /** "own": a place that says its title to a screen reader only, with no count and no list link over the frame. Only on a view that is a place. */
@@ -423,8 +424,9 @@ export function checkFrameView<S extends AnySchema>(manifest: FrameViewManifest,
   findings.push(...rolesProblems(manifest.roles, store));
   findings.push(...presentProblems(manifest));
   for (const kind of manifest.reads?.kinds ?? []) if (!kinds.has(kind)) findings.push(`The view reads "${kind}", which is no kind of this app.`);
-  // A frame is handed no record of another app: a relation to one is a script view's to read.
-  for (const edge of manifest.reads?.edges ?? []) if (!edges.has(edge)) findings.push(linkedNamesOf(store.schema).has(edge) ? `The view reads "${edge}", a relation to another app, which only a script view is handed.` : `The view reads the edge "${edge}", which no kind of this app declares.`);
+  // A relation to another app's kind is read as a script view reads it: each record it links handed as the viewer's reader says it (HQ feature:f-frame-views-get-linked-reader).
+  const linkedNames = linkedNamesOf(store.schema);
+  for (const edge of manifest.reads?.edges ?? []) if (!edges.has(edge) && !linkedNames.has(edge)) findings.push(`The view reads the edge "${edge}", which no kind of this app declares.`);
   return findings;
 }
 
@@ -436,56 +438,6 @@ export function checkFrameView<S extends AnySchema>(manifest: FrameViewManifest,
  */
 export function linkedNamesOf(schema: AnySchema): ReadonlySet<string> {
   return new Set(schema.definitions.flatMap((definition) => [...linkedRelations(definition).keys()]));
-}
-
-/** A reader that has read nothing: what a view's values walk a link through when it was handed no reader for its own seat. */
-const NOT_READ: LinkedReader = () => ({ unread: true });
-
-/** The most records of other apps one view is handed. */
-const MOST_LINKED = 500;
-
-/**
- * THE FAR RECORDS A VIEW'S RECORDS LINK, BY THE RELATIONS TO OTHER APPS IT
- * READS: an edge from each record to each far record its link keeps, and
- * each far record as the viewer's reader says it — the record, or that it
- * is denied or not read. Without a reader, every one is not read.
- */
-function linkedHanded(schema: AnySchema, records: readonly unknown[], read: ReadonlySet<string>, reader: LinkedReader | undefined): { readonly edges: readonly GuestEdge[]; readonly linked: Readonly<Record<string, GuestLinked>> } {
-  const edges: GuestEdge[] = [];
-  const linked: Record<string, GuestLinked> = {};
-  if (read.size === 0) return { edges, linked };
-  let count = 0;
-  for (const one of records) {
-    const record = one as { readonly id: string; readonly kind: string } & Record<string, unknown>;
-    for (const [name, relation] of linkedRelations(schema.tryDefinition(record.kind as never))) {
-      if (!read.has(name)) continue;
-      for (const ref of linkedRefsOf(Object.hasOwn(record, name) ? record[name] : undefined, relation)) {
-        const key = linkedKeyOf(ref);
-        if (!Object.hasOwn(linked, key)) {
-          if (count >= MOST_LINKED) continue;
-          count++;
-          const answer = reader ? reader(ref) : ({ unread: true } as const);
-          linked[key] =
-            "record" in answer
-              ? {
-                  address: ref.address,
-                  kind: ref.kind,
-                  id: ref.id,
-                  label: answer.record.label,
-                  ...(answer.record.describe ? { describe: answer.record.describe } : {}),
-                  fields: answer.record.fields,
-                  ...(answer.record.app ? { app: answer.record.app } : {}),
-                  ...(answer.record.href ? { href: answer.record.href } : {}),
-                }
-              : "denied" in answer
-                ? { ...ref, denied: true }
-                : { ...ref, unread: true };
-        }
-        edges.push({ kind: name, from: record.id, to: key });
-      }
-    }
-  }
-  return { edges, linked };
 }
 
 /** An act of a manifest, said in full. */

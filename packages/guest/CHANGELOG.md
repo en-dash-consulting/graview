@@ -1,5 +1,22 @@
 # @graview/guest
 
+## 0.2.43
+
+### Patch Changes
+
+- bce68c0: A frame view reads records of another app as its seat does, as a script view already did. `mountGuestView` takes `linked`, the page's reader for its viewer (`linkedReads(host, viewer).read`, read on every push), and `guestView` and `registerFrameView` pass the provider's `linkedReads` for the seat the frame is drawn for, never another's. A relation to another app's kind in the frame's `reads.edges` hands each record it links in `props.linked`, with an edge to it: the record as its own app tells the viewer, `{ denied: true }` where they may not open that app, or `{ unread: true }` until it is read, pushed again once it is. The frame's client reads them with `guest.linked(node, relation)`. A frame's records now carry their computed values beside their fields, as a worker view's do, a link to another app walked through the same reader. `checkFrameView` no longer refuses a relation to another app.
+  
+  Compatibility: `MountGuestViewOptions.linked` and `Guest.linked` are new and optional; a host that passes no reader sees its frame views hand every far record as not read, as before. A frame's records gain their computed values as keys beside their fields; nothing it was handed before is taken away. The frame client's text changed, so a host that names `GUEST_CLIENT_SHA256` in a frame's policy takes the new hash from this version.
+- 2d892d0: A host that keeps smaller copies of its pictures can serve them to the views that draw them. `HostFiles.picture(href, width)` answers a copy's address and, where the host knows it, what it weighs (`ServedPicture`, `{ src, bytes? }`); a worker or frame view asks it for each picture it draws, at the width it fetches that picture at in device pixels, and fetches the copy, or the original where the copy does not load yet. Only drawing asks: the full-screen viewer, a file link and a download still go where `files.src` says, to the original. The pictures budget counts the copy's bytes, so a view of ten 4 MB phone photographs drawn at 600 pixels and served as 250 KB copies is under it rather than over, and a picture too heavy to fetch is judged by its copy; a headless run (`picture` on its options) reckons alike. A view's definition may say its own `picture`, as it may its `file`; one that says its own `file` is not handed the page's host's copies. `pictureWidthOf` and `pictureNeedOf` (the width a view's pictures are fetched at) are on `@graview/guest/host/views`, so no page carries them up front, and the graview-host-page and graview-view-drawing skills say how a copy is served and counted.
+  
+  Compatibility: unchanged for a host that answers no `picture`: its views fetch and count each file as before. `HostFiles.picture`, `ServedPicture`, `PictureServedAt` and the two width helpers are new; nothing is renamed or taken away.
+- Updated dependencies [da32055]
+- Updated dependencies [5b9f2f9]
+- Updated dependencies [3482a92]
+- Updated dependencies [2d892d0]
+  - @graview/core@0.2.43
+  - @graview/react@0.2.43
+
 ## 0.2.42
 
 ### Patch Changes

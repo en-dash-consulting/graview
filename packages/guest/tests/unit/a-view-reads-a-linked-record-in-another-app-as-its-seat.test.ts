@@ -106,9 +106,9 @@ describe("a view's manifest reads a relation to another app", () => {
     expect(checkManifest({ ...departure, reads: { edges: ["nonsense"] } }, hrStore)).toEqual(['The view reads the edge "nonsense", which no kind of this app declares.']);
   });
 
-  it("which a frame view is never handed, and is told so", () => {
+  it("as a frame view's does (HQ feature:f-frame-views-get-linked-reader)", () => {
     const { hrStore } = apps();
-    expect(checkFrameView({ name: "frame", attach: "departure", cardinality: "one", reads: { edges: ["person"] } }, hrStore)).toEqual(['The view reads "person", a relation to another app, which only a script view is handed.']);
+    expect(checkFrameView({ name: "frame", attach: "departure", cardinality: "one", reads: { edges: ["person"] } }, hrStore)).toEqual([]);
   });
 });
 
