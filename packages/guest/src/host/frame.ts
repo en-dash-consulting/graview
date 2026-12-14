@@ -1,12 +1,14 @@
 import type { ViewProblemSaid } from "./problems.js";
-import type { AnySchema, AppVideo, Principal, Store } from "@graview/core";
+import type { AnySchema, AppVideo, LinkedReader, Principal, Store } from "@graview/core";
 import { holdRecordBoxes, judgeRecordBoxes, judgeRecordIds, MOST_RECORD_BOXES, recordBoxesMoved } from "@graview/core/record-boxes";
 import { GUEST_PROTOCOL, GUEST_SANDBOX, OPAQUE_ORIGIN, isGuestReady, type GuestDeck, type GuestFont, type GuestPlace, type GuestStep, type GuestTheme, type HostHello, type HostMessage } from "../protocol.js";
 import { mintNonce } from "./nonce.js";
+import { linkedHanded } from "./linked-handed.js";
 import { createGuestHost, createGuestLimiter, type GuestHost, type GuestLimits, type GuestReads, type GuestStats, type GuestViewInput } from "./session.js";
 import { retryingImport } from "@graview/core/retry";
 import { untilItArrives } from "./arrive.js";
 import type { GuestPictureHand, GuestPictures } from "./pictures.js";
+import type { ComputedOn } from "./manifest.js";
 import type { Arrival } from "./links.js";
 import { arriveAt } from "./arrive-at.js";
 import type { GoTo } from "@graview/react/provider";
@@ -14,6 +16,8 @@ import { createGuestLogo, readTheme, themeWithBrand, watchTheme, type GuestBrand
 
 /* The pictures' host, fetched only for a frame that asks for them (FR-175): a page of frames that do not carries none of it. */
 const picturesChunk = retryingImport(() => import("./pictures.js"));
+/* A record's computed values, fetched only for a frame handed records of a kind that has them (HQ feature:f-frame-views-get-linked-reader). */
+const computedChunk = retryingImport(() => import("./computed.js"));
 /* The faces' reader, fetched only for a frame whose brand lends faces (Roadmap f-faces-lent-to-frames). */
 const fontsChunk = retryingImport(() => import("./fonts.js"));
 /** The longest a frame waits for the faces it is lent before it says it has drawn: as long as a picture is given to load. */
@@ -48,6 +52,20 @@ export interface MountGuestViewOptions<S extends AnySchema> {
    * guest over packages each package's offers, as the viewer sees them.
    */
   readonly reads?: GuestReads;
+  /**
+   * HOW RECORDS OF OTHER APPS ARE READ, AS THE VIEWER (HQ
+   * feature:f-frame-views-get-linked-reader), read on every push: the
+   * page's reader for `principal` (`linkedReads(host, viewer).read`, the
+   * provider's `linkedReads`), as a worker view is handed it
+   * (`MountWorkerViewOptions.linked`). Each record of another app that a
+   * relation in `reads.edges` links is pushed in `props.linked`, with an
+   * edge to it, as the reader says it: the record as its own app tells the
+   * viewer, `{ denied: true }` where they may not open that app, or
+   * `{ unread: true }` until it is read (pushed again once it is). A
+   * record's computed values walk the link through it. Never another
+   * seat's: left out, every far record is handed as not read.
+   */
+  readonly linked?: () => LinkedReader | undefined;
   /**
    * The app's look now (FR-86). Read off the element the frame is drawn in
    * by default — its `--graview-*` tokens, and the app's own scheme — and
@@ -203,6 +221,20 @@ function watchReloads(document: Document, look: () => void): () => void {
   };
 }
 
+/**
+ * Whether a frame is handed records of a kind with computed values: the
+ * kind of the record or the members it is drawn over, or a kind it reads.
+ */
+function handsComputed<S extends AnySchema>(store: Store<S>, input: GuestViewInput | undefined, reads: GuestReads | undefined): boolean {
+  const graph = store.graph;
+  const kinds = new Set<string>(reads?.kinds ?? []);
+  for (const one of [...(input?.node ? [input.node] : []), ...(input?.nodes ?? [])]) {
+    const found = graph.getNode(one.id) as { readonly kind: string } | undefined;
+    if (found) kinds.add(found.kind);
+  }
+  return [...kinds].some((kind) => Object.keys((store.schema.tryDefinition(kind as never) as { readonly computed?: object } | undefined)?.computed ?? {}).length > 0);
+}
+
 /** An element that can be moved to without what is moved being taken down (Chrome 133, Firefox 144). */
 interface Moves {
   moveBefore?(node: Node, child: Node | null): void;
@@ -349,8 +381,30 @@ export function mountGuestView<S extends AnySchema>(element: HTMLElement, option
           // The last picture handed: drawn once the guest has had a moment with it.
           if (handed) soon();
         } });
-        if (waiting) greet();
+        if (waiting && !computing) greet();
       })
+    : () => {};
+
+  /*
+   * ITS RECORDS' COMPUTED VALUES (HQ feature:f-frame-views-get-linked-reader),
+   * beside their fields as a worker view is handed them, a link to another
+   * app walked through the viewer's reader (`linked`): the evaluator is
+   * fetched only where a kind the frame is handed records of has computed
+   * values, and a guest that says it is ready first is answered once it is
+   * here; where it did not arrive, it is asked for again once the browser
+   * is back online.
+   */
+  let computed: ComputedOn | undefined;
+  let computing = handsComputed(options.store, options.input?.(), options.reads);
+  const stopComputed = computing
+    ? untilItArrives(
+        computedChunk,
+        ({ computedOn }) => {
+          computed = computedOn(options.store.schema, { timeZone: options.store.appTimeZone, today: () => options.store.today() });
+          computing = false;
+          if (waiting && !(options.pictures && !pictures)) greet();
+        },
+      )
     : () => {};
 
   /*
@@ -438,7 +492,7 @@ export function mountGuestView<S extends AnySchema>(element: HTMLElement, option
       stats.dropped += 1;
       return;
     }
-    if (options.pictures && !pictures) {
+    if ((options.pictures && !pictures) || computing) {
       waiting = true;
       return;
     }
@@ -465,6 +519,9 @@ export function mountGuestView<S extends AnySchema>(element: HTMLElement, option
       send: (message) => channel.port1.postMessage(message),
       ...(options.input ? { input: options.input } : {}),
       ...(options.reads ? { reads: options.reads } : {}),
+      ...(options.linked ? { linked: options.linked } : {}),
+      handLinked: linkedHanded,
+      ...(computed ? { computed: () => computed } : {}),
       ...(pictures ? { hand: pictures.hand } : {}),
       theme,
       ...(options.places ? { places: () => [...new Set(options.places!().map((place) => place.as))], placesShown: options.places } : {}),
@@ -632,6 +689,7 @@ export function mountGuestView<S extends AnySchema>(element: HTMLElement, option
       clearTimeout(fontsLate);
       logo.dispose();
       stopPictures();
+      stopComputed();
       pictures?.dispose();
       window.removeEventListener("message", onMessage);
       holdRecordBoxes(iframe, undefined);

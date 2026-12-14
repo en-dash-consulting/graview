@@ -87,8 +87,10 @@ host's to say, every time, as the viewer.
    denied: true }` / `{ unread: true }` in its place. Read it from a record
    with `graview.linked(node, "person")` (a list, in the link's order), and
    say the marker rather than drawing nothing. Computed values the view is
-   handed walk the link too (`who = person.name`). A frame view is handed
-   none and is told so.
+   handed walk the link too (`who = person.name`). A frame view
+   (`registerFrameView`) reads it the same way: its manifest names the
+   relation in `reads.edges`, and its client reads it with
+   `guest.linked(props.node, "person")`.
 
    ```js
    graview.onProps((p) => {

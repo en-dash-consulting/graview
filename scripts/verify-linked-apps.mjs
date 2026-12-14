@@ -23,13 +23,20 @@
  *   the checker accepts a walk on from the linked record wherever the
  *   evaluator walks it — in one-argument form inside a where over linked
  *   records, in a view spec and in a job's where — and the value it works
- *   out reaches the view (HQ feature:f-linked-records-in-views-follow-ups).
+ *   out reaches the view (HQ feature:f-linked-records-in-views-follow-ups);
+ *   a frame view (`registerFrameView`) on a page mounted with the host's
+ *   reader is handed the far record as its seat reads it, and a computed
+ *   value that walks on from it; a seat that may not open the other app
+ *   is handed the no-access marker and nothing of the record (HQ
+ *   feature:f-frame-views-get-linked-reader).
  *
  *   node scripts/verify-linked-apps.mjs [--engine=chromium|webkit|firefox] [--quick]
  *
  * Writes docs/linked-apps.json.
  */
 import { spawn, spawnSync } from "node:child_process";
+import { createServer } from "node:http";
+import { createRequire } from "node:module";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -38,6 +45,7 @@ import { engineName, launchEngine } from "./lib/engine.mjs";
 import { admit, keyedFetch, keyHeaders, scrub } from "./lib/serve-key.mjs";
 import { portFor } from "./lib/ports.mjs";
 import { vacant } from "./lib/serve.mjs";
+import { graviewSources } from "./lib/graview-sources.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const ENGINE = engineName();
@@ -157,7 +165,98 @@ async function started(name, cwd, args, base) {
   }
 }
 
+/*
+ * A FRAME VIEW'S PAGE (HQ feature:f-frame-views-get-linked-reader): the HR app
+ * mounted in a page of its own with the Org app's records read in the page
+ * (`linkedRecordsOver`), as a host hands `linkedRecords`, and a frame view of
+ * a departure that names the person leaving with `guest.linked` and what they
+ * own there with a computed value. `?seat=staff` sits a seat the Org app does
+ * not open to.
+ */
+const FRAME_PAGE = () => `<!doctype html><html lang="en"><head><meta charset="utf-8"></head><body>
+<p id="leaving">Leaving: …</p><p id="owns">Owns: …</p>
+<script>${readFileSync(resolve(repoRoot, "packages/guest/client.js"), "utf8").replace(/<\/script/gi, "<\\/script")}</script>
+<script>
+const guest = GraviewGuest.connect();
+guest.autoSize();
+guest.subscribe((props) => {
+  const [person] = guest.linked(props.node, "person");
+  const said = !person ? "no one" : person.denied ? "no access" : person.unread ? "not read yet" : person.label;
+  document.getElementById("leaving").textContent = "Leaving: " + said;
+  document.getElementById("owns").textContent = "Owns: " + (props.node && props.node.ownsCount !== undefined ? props.node.ownsCount : "unread");
+});
+</script></body></html>`;
+async function serveFrameHost() {
+  const esbuild = createRequire(import.meta.url)("esbuild");
+  const out = mkdtempSync(join(tmpdir(), "graview-linked-frame-"));
+  const orgDoc = JSON.parse(readFileSync(join(org, "app.json"), "utf8"));
+  const orgSeed = JSON.parse(readFileSync(join(org, "seed.json"), "utf8"));
+  const hrDoc = JSON.parse(readFileSync(join(hr, "app.json"), "utf8"));
+  hrDoc.kinds.departure.computed = { ...hrDoc.kinds.departure.computed, ownsCount: { expr: "count(in(person, 'owner'))", label: "Owns" } };
+  const hrSeed = JSON.parse(readFileSync(join(hr, "seed.json"), "utf8"));
+  await esbuild.build({
+    stdin: {
+      contents: `
+        import { mount } from "@graview/embed";
+        import { registerFrameView } from "@graview/guest/host";
+        import { compileDocumentWithoutCheck } from "@graview/core/document";
+        import { Store } from "@graview/core";
+        import { linkedRecordsOver } from "@graview/core/linked";
+        const staff = new URLSearchParams(location.search).get("seat") === "staff";
+        const orgApp = compileDocumentWithoutCheck(${JSON.stringify(orgDoc)});
+        const hrApp = compileDocumentWithoutCheck(${JSON.stringify(hrDoc)});
+        if (!orgApp.ok || !hrApp.ok) throw new Error("a document did not compile");
+        const orgStore = new Store({ schema: orgApp.app.schema, mutations: orgApp.app.mutations ?? [], snapshot: ${JSON.stringify(orgSeed)} });
+        // The Org app opens to the owner's seat alone: a staff seat may not open it.
+        const linkedRecords = linkedRecordsOver({ "@nick/en-dash-org": { store: orgStore, name: "En Dash Org", opens: (viewer) => (viewer.roles ?? []).includes("owner") } });
+        window.__handle = mount(document.getElementById("app"), {
+          sceneUnderPages: false,
+          app: hrApp.app,
+          seed: ${JSON.stringify(hrSeed)},
+          principal: staff ? { kind: "human", id: "u:staff", roles: ["staff"] } : { kind: "human", id: "u:owner", roles: ["owner"] },
+          linkedRecords,
+          face: "pages",
+          views: (schema, registry) => registerFrameView(registry, { manifest: { name: "leaving", attach: "departure", cardinality: "one", reads: { edges: ["person"] } }, url: "/leaving.html" }),
+          label: "En Dash HR",
+          height: "100%",
+          fonts: false,
+          studio: false,
+          routing: "address",
+          basePath: "/hr/",
+        });
+        window.__handle.drawn().then(() => { window.__ready = true; });
+      `,
+      resolveDir: resolve(repoRoot, "packages/embed"),
+      loader: "js",
+    },
+    bundle: true,
+    splitting: true,
+    format: "esm",
+    platform: "browser",
+    outdir: out,
+    entryNames: "entry",
+    define: { "process.env.NODE_ENV": '"development"' },
+    jsx: "automatic",
+    plugins: [graviewSources(repoRoot)],
+    logLevel: "silent",
+  });
+  const page = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>En Dash HR</title><style>body{margin:0}#app{position:relative;height:100vh}</style></head><body><div id="app"></div><script type="module" src="/entry.js"></script></body></html>`;
+  const server = createServer((request, response) => {
+    const path = decodeURIComponent((request.url ?? "/").split("?")[0]);
+    const file = join(out, path.replace(/^\/+/, ""));
+    if (path.endsWith(".js") && file.startsWith(out) && existsSync(file)) return void (response.writeHead(200, { "content-type": "text/javascript" }), response.end(readFileSync(file)));
+    if (path === "/leaving.html") return void (response.writeHead(200, { "content-type": "text/html" }), response.end(FRAME_PAGE()));
+    if (path === "/hr" || path.startsWith("/hr/")) return void (response.writeHead(200, { "content-type": "text/html" }), response.end(page));
+    response.writeHead(404);
+    response.end();
+  });
+  await vacant(portFor("linked-frame-host"));
+  await new Promise((ready) => server.listen(portFor("linked-frame-host"), ready));
+  return { stop: () => (server.close(), rmSync(out, { recursive: true, force: true })) };
+}
+
 let browser;
+let frameHost;
 const errors = [];
 try {
   const hubStart = graview(org, "hub", "start", "--port", String(portFor("linked-hub")));
@@ -239,6 +338,32 @@ try {
     report.checks.theHubAnswersALinkedQuestionOnlyWithItsKey = { bare, labels, ok: bare === 401 && JSON.stringify(labels) === JSON.stringify(["Billing engine", "Search index"]) };
   }
 
+  /* ---- a frame view is handed the far record as its seat reads it, and walks on from it */
+  {
+    frameHost = await serveFrameHost();
+    /** What the frame view drew for a seat: the words in its own document, once they name the person or say the marker. */
+    const framed = async (query) => {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, colorScheme: "light" });
+      page.on("pageerror", (error) => errors.push(error.message));
+      await page.goto(`http://localhost:${portFor("linked-frame-host")}/hr/departures/d1${query}`, { waitUntil: "load" });
+      await page.waitForFunction(() => window.__ready === true, null, { timeout: 60_000 }).catch(() => undefined);
+      const drawn = await page.waitForFunction(() => document.querySelector('iframe[data-guest-view="leaving"]')?.hasAttribute("data-guest-view-drawn"), null, { timeout: 30_000 }).then(() => true, () => false);
+      const inside = page.frames().find((one) => one.url().endsWith("/leaving.html"));
+      const said = inside
+        ? await inside.waitForFunction(() => {
+            const words = document.body.innerText;
+            return /Leaving: (?!…|not read yet)/.test(words) && !/Owns: (…|unread)/.test(words) ? words : null;
+          }, null, { timeout: 30_000 }).then((handle) => handle.jsonValue(), async () => inside.evaluate(() => document.body.innerText))
+        : null;
+      await page.close();
+      return { drawn, said };
+    };
+    const owner = await framed("");
+    report.checks.aFrameViewIsHandedTheLinkedRecordAndWalksOnFromIt = { ...owner, ok: owner.drawn && typeof owner.said === "string" && owner.said.includes("Leaving: Nick Daniel") && owner.said.includes("Owns: 2") };
+    const staff = await framed("?seat=staff");
+    report.checks.aFrameViewForASeatTheOtherAppIsNotOpenToIsHandedOnlyTheMarker = { ...staff, ok: staff.drawn && typeof staff.said === "string" && staff.said.includes("Leaving: no access") && !staff.said.includes("Nick Daniel") };
+  }
+
   report.checks.noPageThrew = { errors, ok: errors.length === 0 };
   report.passed = Object.values(report.checks).every((check) => check.ok);
 } catch (error) {
@@ -246,6 +371,7 @@ try {
   report.passed = false;
 } finally {
   await browser?.close();
+  frameHost?.stop();
   graview(org, "hub", "stop");
   for (const child of running) child.kill();
   rmSync(scratch, { recursive: true, force: true });

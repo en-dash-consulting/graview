@@ -1,12 +1,13 @@
 import type { ViewProblem } from "./problems.js";
-import { choiceWords, citedFieldsOf, dayZoneFor, holdsValue, InvalidArguments, isRepeat, isRoomAct, isSystem, occurrences, repeatedBy, sightMayKeep, isoToday, localeFor, offersTouches, PermissionDeniedError, roomsOpenToPrincipal, timeZoneFor, unseated, zoneFor, type AnySchema, type Policy, type Principal, type Store } from "@graview/core";
+import { choiceWords, citedFieldsOf, dayZoneFor, holdsValue, InvalidArguments, isRepeat, isRoomAct, isSystem, occurrences, repeatedBy, sightMayKeep, isoToday, localeFor, offersTouches, PermissionDeniedError, roomsOpenToPrincipal, timeZoneFor, unseated, zoneFor, type AnySchema, type LinkedReader, type Policy, type Principal, type Store } from "@graview/core";
 import type { GuestPictureLimits } from "./pictures.js";
 import type { Arrival, Destination } from "./links.js";
 import type { Mine } from "./mine.js";
+import type { ComputedOn } from "./manifest.js";
 import { unseenOf } from "./unseen.js";
 /* The links' judging — a filter held to the kind's fields — fetched with the first navigate, so a frame's host carries none of it before. */
 const linksChunk = () => import("./links.js");
-import type { GuestAct, GuestAnswer, GuestDeck, GuestEdge, GuestNode, GuestPlace, GuestProps, GuestRefusal, GuestTheme, HostMessage } from "../protocol.js";
+import type { GuestAct, GuestAnswer, GuestDeck, GuestEdge, GuestLinked, GuestNode, GuestPlace, GuestProps, GuestRefusal, GuestTheme, HostMessage } from "../protocol.js";
 import { MOST_SLIDES } from "../protocol.js";
 
 /**
@@ -80,6 +81,9 @@ export function readAcross(graph: { nodesOfKind(kind: never): readonly { readonl
   return { nodes: [...nodes.values()], edges };
 }
 
+/** A reader that has read nothing: what a record's computed values walk a link through when no reader was handed for its own seat. */
+const NOT_READ: LinkedReader = () => ({ unread: true });
+
 export interface GuestHostOptions<S extends AnySchema> {
   /** The store, or the store as the viewer sees it: the host reads it through `seenBy(principal)` either way. */
   readonly store: Store<S>;
@@ -102,6 +106,30 @@ export interface GuestHostOptions<S extends AnySchema> {
   readonly reads?: GuestReads;
   /** The app's look now, pushed as `theme` (FR-86). Read again on every push. */
   readonly theme?: () => GuestTheme;
+  /**
+   * HOW RECORDS OF OTHER APPS ARE READ, AS THE VIEWER (HQ
+   * feature:f-frame-views-get-linked-reader), read on every push: the
+   * page's reader for `principal` (the provider's `linkedReads.read`), as a
+   * worker view is handed it. Each record of another app that a relation in
+   * `reads.edges` links is handed in `props.linked`, with an edge to it, as
+   * the reader says it — the record, `denied` or `unread` — and a computed
+   * value walks the link through it. Never another seat's: left out, or
+   * undefined, every far record is handed as not read.
+   */
+  readonly linked?: () => LinkedReader | undefined;
+  /**
+   * What hands the far records its records link, through the reader
+   * (`linkedHanded`, linked-handed.ts): given by the frame's host, so a
+   * guest that reads no other app's records carries none of it.
+   */
+  readonly handLinked?: (schema: AnySchema, records: readonly unknown[], read: ReadonlySet<string>, reader: LinkedReader | undefined) => { readonly edges: readonly GuestEdge[]; readonly linked: Readonly<Record<string, GuestLinked>> };
+  /**
+   * A record's computed values over the viewer's graph (`computedOn`,
+   * `@graview/guest/host/computed`), read on every push: handed beside its
+   * fields as a worker view's are (Roadmap f-computed-in-views). Undefined
+   * while its evaluator is fetched: the records are handed without them.
+   */
+  readonly computed?: () => ComputedOn | undefined;
   /** The guest asked to go to a record the viewer may see. */
   readonly onNavigate?: (id: string) => void;
   /** The guest asked for a height, and was not held (`onHeld`). */
@@ -581,7 +609,6 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
   /* Read through the viewer's sight every time: the store moves, and what they may see moves with it. */
   const seen = () => options.store.seenBy(options.principal);
 
-  const plain = (node: unknown): GuestNode => plainNode(options.store, node);
   /* The kinds of those its own `reads` names that the seat sees none of, and nothing more: a frame is somebody else's code (Roadmap f-view-knows-what-its-seat-cannot-see). */
   const unseenFor = (kinds: readonly string[]): Pick<GuestProps, "unseen"> => {
     const unseen = unseenOf(options.store, options.principal, [...new Set(kinds)], undefined, true);
@@ -610,6 +637,17 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
     const said = new Set(edges.map((edge) => `${edge.kind} ${edge.from} ${edge.to}`));
     for (const edge of read.edges) if (!said.has(`${edge.kind} ${edge.from} ${edge.to}`)) edges.push(edge);
     const listed = read.nodes.length > 0 ? [...(nodes ?? []), ...read.nodes] : nodes;
+    /*
+     * THE RECORDS OF OTHER APPS THEY LINK (HQ feature:f-frame-views-get-linked-reader),
+     * by a relation to another app it reads, as the viewer's reader says them,
+     * and each record's computed values walking a link through that reader
+     * alone: never the graph's registered one, which may be another seat's.
+     */
+    const reader = options.linked?.();
+    const far = options.handLinked?.(options.store.schema, [...(node ? [node] : []), ...(listed ?? [])], new Set(options.reads?.edges ?? []), reader) ?? { edges: [], linked: {} };
+    edges.push(...far.edges);
+    const computed = options.computed?.();
+    const plain = (one: unknown): GuestNode => (computed ? { ...plainNode(options.store, one), ...computed(graph, one, reader ?? NOT_READ) } : plainNode(options.store, one));
     const visible = (ids: readonly string[] | undefined) => ids?.filter((id) => graph.has(id));
     // A room act only where a room admits the seat (`roomsOpenToPrincipal`): never a button the store refuses.
     const roomed = roomsOpenToPrincipal(store.schema, options.principal).length > 0;
@@ -644,6 +682,7 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
       ...citesFor(store, options.principal, [...(node ? [node] : []), ...(listed ?? [])]),
       ...(options.placesShown ?{ places: options.placesShown().map(({ as, title, kind }) => ({ as, title, kind })) } : {}),
       ...unseenFor(options.reads?.kinds ?? []),
+      ...(Object.keys(far.linked).length > 0 ? { linked: far.linked } : {}),
     };
   };
 

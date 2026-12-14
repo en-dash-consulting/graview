@@ -111,6 +111,17 @@ package's offers, and an offer the viewer may not see is in none of it.
 Drawn as the home (`views.home`), a guest is drawn over nothing and sees
 what it reads: it is the routed home's body, the page the app opens on (FR-136).
 
+A relation to another app's kind among the edges it reads (`"to":
+["@nick/org/person"]`) hands each record it links as the page's reader
+says it for the viewer (`linkedReads`, passed by `guestView` and
+`registerFrameView` from the provider, or `MountGuestViewOptions.linked`):
+an edge `{ kind: "person", from, to: "@nick/org/person:p1" }` and
+`props.linked[to]`, the record as its own app tells the viewer, `{ denied:
+true }` where they may not open that app, or `{ unread: true }` until it
+is read. `guest.linked(node, "person")` reads them from a record. A
+record's computed values are handed beside its fields, a link to another
+app walked through the same reader.
+
 Its props carry `theme`, a `GuestTheme`: the scheme, the accent, ground,
 panel, ink, muted ink and edge colors, the body, display and mono fonts
 and the radius, read off the element the frame is drawn in; and the brand's
