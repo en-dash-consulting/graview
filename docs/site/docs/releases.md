@@ -4,6 +4,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.2.43`](https://graview.dev/docs/releases.html#v0-2-43)
 - [`0.2.42`](https://graview.dev/docs/releases.html#v0-2-42)
 - [`0.2.41`](https://graview.dev/docs/releases.html#v0-2-41)
 - [`0.2.40`](https://graview.dev/docs/releases.html#v0-2-40)
@@ -119,9 +120,25 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
+## 0.2.43
+
+Published December 14, 2026 · the current version
+
+A frame view reads records from other apps as its seat does, views draw a host's smaller copies of its pictures, and the hub's search is safer and keeps to its budget.
+
+- **Frame views read linked records**: a frame view now reads a record in another app the way that app shows it to the person looking, says so where they may not open that app, and shows it once it has been read, as a script view already did. Its records also carry their computed values beside their fields.
+- **Views draw smaller copies of pictures**: a host that keeps smaller copies of its pictures can hand them to the views that draw them. A view fetches the copy at the width it draws, and counts the copy's size against its limit, so a view of large phone photographs stays light. The full-screen viewer, a file link and a download still open the original.
+- **A search across apps keeps to its budget**: a find everywhere stops where its time or records run out inside a kind of any size, and says which kinds it did not reach and which it read only in part. `kind:vendor` alone now finds every vendor.
+- **Leases keep a heartbeat**: in the Software Factory's workers add-on, taking or renewing a lease records when its holder was last heard from, where it runs and what it is doing, so a watcher can tell a worker still working from one that stopped.
+- Security and reliability fixes for the hub's search.
+
+**Before you upgrade:** Breaks for a host: a host that names `GUEST_CLIENT_SHA256` in a frame's policy takes the new hash from this version, since the frame client's text changed; a find question now carries each `kind:` as a condition with the key `kind` (an in-app end of an earlier version also reads it), and a kind read only in part is named in `more.partly` and not asked again by the cursor. A frame's records gain their computed values as keys beside their fields; nothing they were handed before is taken away. New and optional: `HostFiles.picture` with `ServedPicture` and `PictureServedAt`, `pictureWidthOf` and `pictureNeedOf` on `@graview/guest/host/views`, `MountGuestViewOptions.linked` and `Guest.linked`; a host that answers no `picture` and passes no reader sees no change. The Software Factory's lease acts take optional `runsOn` and `doing`; an app that took the add-on before keeps its own acts until it takes it again. A hosted page's first load is 0.5 KB larger. The declaration, ops and stored formats are unchanged.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.2.43) · [The full changelog for 0.2.43](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0243)
+
 ## 0.2.42
 
-Published December 12, 2026 · the current version
+Published December 12, 2026
 
 Every way to a kind's list now keeps to the roles the list is for, a large app exports in a fraction of the time, and an app that gains a room of its own keeps what was said in its host's.
 
