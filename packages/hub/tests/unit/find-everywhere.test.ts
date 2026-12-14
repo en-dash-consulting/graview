@@ -156,7 +156,12 @@ describe("find everywhere", () => {
     expect(first.groups[0]!.more).toMatch(/Stopped at its budget/);
     expect(first.groups[0]!.hits.map((hit) => hit.kind)).toEqual(["person", "person"]);
     const second = await answered(findEverywhere(universe, seatOf(), "florist", { cursor: first.next! }));
-    expect(second.groups[0]!.hits.map((hit) => hit.kind).sort()).toEqual(["deal", "deal", "deal"]);
+    // The kind it did not reach is asked, under the same budget: two of its three records read, and said so.
+    expect(second.groups[0]!.hits.map((hit) => hit.kind).sort()).toEqual(["deal", "deal"]);
+    expect(second.groups[0]!.more).toMatch(/deal read only in part/);
+    expect(second.said).toMatch(/1 app read only in part at its budget/);
+    // A kind read in part is not asked again under the same budget: it would stop in the same place.
+    expect(second.next).toBeUndefined();
   });
 
   it("a stream its reader leaves asks no more apps", async () => {

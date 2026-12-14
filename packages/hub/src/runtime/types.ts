@@ -226,7 +226,7 @@ export type AppAnswer = AppFacts | AppFound | AppRouteCandidates | AppMayRun | A
 export interface More {
   /** The kinds not looked through at all, when it stopped at its budget. */
   readonly kinds?: readonly string[];
-  /** The kinds read only in part, when it stopped inside a kind or at the most it reads of one: their counts are whole, the rest is from the records read. */
+  /** The kinds read only in part, when it stopped inside a kind or at the most it reads of one. Facts keep their counts whole, the rest from the records read; a find's counts and hits are of the records read, and the cursor does not ask the kind again. */
   readonly partly?: readonly string[];
   readonly said: string;
 }

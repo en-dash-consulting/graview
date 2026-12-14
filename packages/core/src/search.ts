@@ -148,6 +148,11 @@ export interface SearchResult {
    */
   readonly matched: readonly string[];
   /**
+   * WHERE IT STOPPED, when `more` answered false: the kinds not read at all,
+   * and those read only in part. The counts and hits are of what was read.
+   */
+  readonly stopped?: { readonly kinds: readonly string[]; readonly partly: readonly string[] };
+  /**
    * THE HOST'S RANKER, STILL ANSWERING: when `rank` was given and the exact
    * hits were few, the same result with the ranker's near hits merged in,
    * as they arrive. Resolves to this result when the ranker fails or adds
@@ -254,6 +259,19 @@ export interface SearchOptions {
    * seat sees; its near hits arrive on `later`. Never asked when `near` is false.
    */
   readonly rank?: SearchRanker | undefined;
+  /**
+   * WORK KEPT TO A BUDGET: asked before each record is read. Once it answers
+   * false no further record is read, and the result says where it stopped
+   * (`stopped`). Every record is read when unsaid.
+   */
+  readonly more?: () => boolean;
+  /**
+   * A QUESTION THAT NAMES ONLY KINDS: with no words and no condition, every
+   * record of the kinds looked in is found, rather than nothing. A box typed
+   * into finds nothing until something is typed; a question asked of an app
+   * (`kind:vendor`) is answered with the kind's records.
+   */
+  readonly everyRecord?: boolean;
 }
 
 /*
@@ -754,7 +772,8 @@ export function search<S extends AnySchema>(store: Store<S>, query: string, opti
 
   const searched = { kinds, past };
   const empty: SearchResult = { hits: [], words: parsed.words, conditions, searched, byKind: {}, total: 0, matched: [] };
-  if (words.length === 0 && fieldConditions.length === 0 && narrowingIs.length === 0) return empty;
+  const everyRecord = options.everyRecord === true && words.length === 0 && fieldConditions.length === 0 && narrowingIs.length === 0;
+  if (words.length === 0 && fieldConditions.length === 0 && narrowingIs.length === 0 && !everyRecord) return empty;
 
   const today = options.today;
   const flagged = options.flagged ?? new Set(store.violations().flatMap((violation) => violation.nodeIds));
@@ -816,11 +835,14 @@ export function search<S extends AnySchema>(store: Store<S>, query: string, opti
     });
   };
 
+  // Where a budget stopped the reading: the kinds not reached, and the one it stopped inside.
+  const notRead: string[] = [];
+  const partly: string[] = [];
   for (const kind of kinds) {
     const definition = schema.tryDefinition(kind);
     const own = conditions.filter((condition) => condition.key !== "is" && condition.admittedBy.includes(kind));
     // Conditions alone find only in the kinds that can be narrowed by them.
-    if (words.length === 0 && own.length === 0 && narrowingIs.length === 0) continue;
+    if (words.length === 0 && own.length === 0 && narrowingIs.length === 0 && !everyRecord) continue;
     // Held to every condition, a kind that cannot be narrowed by one of them finds nothing.
     if (options.everyCondition && own.length < fieldConditions.length) continue;
     /*
@@ -829,7 +851,17 @@ export function search<S extends AnySchema>(store: Store<S>, query: string, opti
      * said "add is:any" — to somebody who had just named the past by name.
      */
     const namesThePast = asksForThePast(definition, own);
+    if (notRead.length > 0 || partly.length > 0) {
+      notRead.push(kind);
+      continue;
+    }
+    let read = 0;
     for (const whole of store.graph.nodesOfKind(kind as never, { archived }) as unknown as Node[]) {
+      if (options.more && !options.more()) {
+        (read === 0 ? notRead : partly).push(kind);
+        break;
+      }
+      read++;
       if (sighted && !sighted(whole.id)) continue;
       // Read as the seat is served it, when its sight keeps some fields: no hit on a field it may not read (Roadmap f-field-sight).
       const node = served ? (served.getNode(whole.id) as Node | undefined) : whole;
@@ -851,7 +883,9 @@ export function search<S extends AnySchema>(store: Store<S>, query: string, opti
           ? matchNode(definition, node, parsed.words)
           : own[0]
             ? { field: own[0].key, reading: humanizeField(own[0].key), fragment: conditionWords(own[0]), strength: "field" as const }
-            : { field: "is", reading: "Is", fragment: `is:${narrowingIs[0]!}`, strength: "field" as const };
+            : narrowingIs[0]
+              ? { field: "is", reading: "Is", fragment: `is:${narrowingIs[0]}`, strength: "field" as const }
+              : { field: "kind", reading: "Kind", fragment: `kind:${kind}`, strength: "field" as const };
       if (why) add(node, kind, definition, current, why);
       else if (words.length > 0) misses.push({ node, kind, definition, current });
     }
@@ -891,7 +925,8 @@ export function search<S extends AnySchema>(store: Store<S>, query: string, opti
    * ranker is asked about the same candidates — only what this seat sees —
    * and what it scores arrives on `later`.
    */
-  const nearing = options.near !== false && words.length > 0 && ranked.length < NEAR_BELOW && misses.length > 0;
+  // Not once a budget stopped the reading: what is spent is not spent again on near words.
+  const nearing = options.near !== false && words.length > 0 && ranked.length < NEAR_BELOW && misses.length > 0 && notRead.length === 0 && partly.length === 0;
   const spelled = new Set<string>();
   if (nearing) {
     for (const miss of misses) {
@@ -973,7 +1008,8 @@ export function search<S extends AnySchema>(store: Store<S>, query: string, opti
     const total = Object.values(byKind).reduce((sum, count) => sum + count, 0);
     const matched = ranked.flatMap((entry) => (entry.hit.about === "node" ? [entry.hit.id] : []));
     const acts = options.subject && kinds.includes(String(store.graph.getNode(options.subject)?.kind)) ? actsOn(store, options.subject, parsed.words, { principal }) : [];
-    return { hits: [...hits, ...acts], words: parsed.words, conditions, searched: widened ? { ...searched, past: true } : searched, byKind: { ...byKind }, total, matched };
+    const stopped = notRead.length > 0 || partly.length > 0 ? { stopped: { kinds: [...notRead], partly: [...partly] } } : {};
+    return { hits: [...hits, ...acts], words: parsed.words, conditions, searched: widened ? { ...searched, past: true } : searched, byKind: { ...byKind }, total, matched, ...stopped };
   };
   const first = answer();
   const rank = options.rank;

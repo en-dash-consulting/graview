@@ -21,15 +21,15 @@ export class Spent {
   get over(): boolean {
     return (this.budget.records !== undefined && this.looked >= this.budget.records) || (this.budget.ms !== undefined && this.now() - this.started >= this.budget.ms);
   }
-  /** Whether `count` more records fit, with at least one step always taken. */
-  fits(count: number, first: boolean): boolean {
-    if (first) return true;
-    if (this.budget.records !== undefined && this.looked + count > this.budget.records) return false;
-    return this.budget.ms === undefined || this.now() - this.started < this.budget.ms;
-  }
 }
 
-export const stopped = (kinds: readonly string[], noun: string): More => ({ kinds, said: `Stopped at its budget with ${kinds.length} ${kinds.length === 1 ? "kind" : "kinds"} of ${noun} not looked through.` });
+/** What a find that stopped at its budget did not get to: the kinds it never reached, and those it read only in part. */
+export function stoppedShort(kinds: readonly string[], partly: readonly string[]): More {
+  const parts: string[] = [];
+  if (kinds.length > 0) parts.push(`${kinds.length} ${kinds.length === 1 ? "kind" : "kinds"} of records not looked through`);
+  if (partly.length > 0) parts.push(`${partly.join(", ")} read only in part (counts and hits are from the records read)`);
+  return { ...(kinds.length > 0 ? { kinds: [...kinds] } : {}), ...(partly.length > 0 ? { partly: [...partly] } : {}), said: `Stopped at its budget: ${parts.join("; ")}.` };
+}
 
 /** The most one question may ask of an app, whatever its sender says: the far end holds itself to these. */
 export const MOST = { ms: 10_000, records: 500_000, limit: 200, most: 10_000 } as const;
