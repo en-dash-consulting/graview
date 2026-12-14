@@ -121,7 +121,7 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 
 ## 0.2.42
 
-Published December 12, 2026 · the current version
+Published December 12, 2026
 
 Every way to a kind's list now keeps to the roles the list is for, a large app exports in a fraction of the time, and an app that gains a room of its own keeps what was said in its host's.
 
