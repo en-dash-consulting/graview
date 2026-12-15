@@ -22,7 +22,7 @@ import type { AnySchema } from "./schema/schema.js";
  * host reads the registry and hands in what it found.
  */
 
-/** Where an app lives: in a repository, travelling with it (`shared`), or outside any, this machine's alone (`personal`). */
+/** Where an app lives: in a repository, traveling with it (`shared`), or outside any, this machine's alone (`personal`). */
 export type AppPlace = "shared" | "personal";
 
 /** Where apps live, as a host that registered them says. */
