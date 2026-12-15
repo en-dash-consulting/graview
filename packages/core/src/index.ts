@@ -366,6 +366,8 @@ export { FIELD_SIGHT, ownerBoundKinds, recordsOf, sees, sightedKinds, sightReach
 export { actsFromCode, everyKindSeenWhole } from "./permissions/total-sight.js";
 export { writersOf, type Writers } from "./ops/writers.js";
 export type { FieldsKept, RecordedLog, Records } from "./permissions/sight.js";
+// Which records the viewer made, and who made each where the seat may be told (HQ feature:f-views-know-who-made-a-record).
+export { madeByFor, type MadeBy, type MadeByStore } from "./made-by.js";
 export { boundPeopleFor, hidesFrom, toldTouches, touchesSaid, logSeenBy, namedAuthors, seatLens, seenBy, seesId, servesReaders, type SeenOptions } from "./seen.js";
 // Asked by a page and a guest without the seat's judging (`served-touches.ts`).
 export { markServed, offersTouches, servedLeftOut } from "./served-touches.js";

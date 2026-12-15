@@ -155,6 +155,20 @@ export interface GuestNode {
   readonly id: string;
   readonly kind: string;
   readonly label?: string;
+  /**
+   * WHETHER THE VIEWER MADE IT (HQ feature:f-views-know-who-made-a-record):
+   * `true` on a record the viewer made, by the judgment an `own` sight reads,
+   * and absent on every other — it only ever says "you". Every seat.
+   */
+  readonly $mine?: true;
+  /**
+   * WHO MADE IT, by name alone, to a seat that sees every record of its kind,
+   * where it is told its maker as Activity tells it: the change that made it
+   * served to the seat whole, its author somebody the seat may be told of. Absent otherwise — and on a record
+   * the app made itself, or whose making its history no longer holds. Never
+   * an id or an email address.
+   */
+  readonly $by?: { readonly name: string };
   readonly [field: string]: unknown;
 }
 
