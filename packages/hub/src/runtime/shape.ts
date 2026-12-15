@@ -1,5 +1,5 @@
 import "@graview/core/field-sight";
-import { FRAMEWORK_VERSION, humanizeField, isBounded, isFrameworkKind, seatsOf, isRoomAct, linkedRelations, roomsOpenToPrincipal, seesByRole, sightReaches, Store, withTalk, type AnySchema, type GraviewApp, type Principal, type TalkSwitch } from "@graview/core";
+import { FRAMEWORK_VERSION, humanizeField, isBounded, isFrameworkKind, seatsOf, isRoomAct, linkedRelations, roomsOfSchema, roomsOpenToPrincipal, seesByRole, sightReaches, Store, withTalk, type AnySchema, type GraviewApp, type Principal, type TalkSwitch } from "@graview/core";
 import { searchableFields } from "@graview/core/search";
 import { placesOf } from "@graview/core/seat";
 import { describeArg } from "@graview/core/words";
@@ -20,8 +20,8 @@ import { shortHash } from "./hash.js";
  * never said to a seat before `shapeSeenBy` has trimmed it to that seat.
  */
 
-/** Bumped when a shape's form changes, or what it says: a shape kept in an older form is rebuilt like a stale one. Cloud's `RouteSummary` was 1; 3 names room acts only to a role a room admits. */
-export const SHAPE = 3;
+/** Bumped when a shape's form changes, or what it says: a shape kept in an older form is rebuilt like a stale one. Cloud's `RouteSummary` was 1; 3 names room acts only to a role a room admits; 4 names the acts of the rooms a host adds. */
+export const SHAPE = 4;
 
 export interface KindSummary {
   readonly kind: string;
@@ -256,21 +256,22 @@ export function shapeOf(app: GraviewApp, options: { readonly document?: string; 
     places = [];
   }
   const declaredAddress = (app as { readonly address?: unknown }).address ?? doc.address;
-  // What each role may run, judged with the rooms its host adds (`talk`) where it says so: a room act is named only to a role a room admits.
-  const sights = sightsOf(options.talk ? withTalk(app, options.talk) : app);
+  // The app as its store holds it, with the rooms its host adds (`talk`) where it says so: its acts, whether it keeps rooms, and what each role may run (a room act named only to a role a room admits).
+  const talked = options.talk ? withTalk(app, options.talk) : app;
+  const sights = sightsOf(talked);
   const body = {
     shape: SHAPE,
     name: app.name || doc.name || "",
     about,
     zone: typeof app.brand?.timeZone === "string" ? app.brand.timeZone : null,
     kinds,
-    acts: actsOf(app).slice(0, MOST_ACTS),
+    acts: actsOf(talked).slice(0, MOST_ACTS),
     declaredAddress: typeof declaredAddress === "string" ? declaredAddress : null,
     framework: FRAMEWORK_VERSION,
     description,
     reachesOut,
     places,
-    rooms: Object.keys(app.rooms ?? {}).length > 0,
+    rooms: Object.keys(roomsOfSchema(talked.schema as AnySchema) ?? app.rooms ?? {}).length > 0,
     workflows: Object.keys(app.workflows ?? {}),
     ...(sights ? { sights } : {}),
   } as const;

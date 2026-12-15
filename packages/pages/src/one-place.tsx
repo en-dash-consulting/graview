@@ -1,4 +1,4 @@
-import { LOCAL_LAYERS, OVERVIEW_PATH, ONE_FACE_LAYERS, counted, hueFor, labelOf, listSeenBy, type AnySchema } from "@graview/core";
+import { LOCAL_LAYERS, OVERVIEW_PATH, ONE_FACE_LAYERS, counted, hueFor, labelOf, layer, listSeenBy, pluralLabel, type AnySchema } from "@graview/core";
 import { RECORD_BOXES_ATTRIBUTE, RECORD_BOXES_MOVED, recordBoxesOf } from "@graview/core/record-boxes";
 import { retryingImport } from "@graview/core/retry";
 import { barPlaces, HOME_KEY, PastBar } from "@graview/primitives/pages";
@@ -615,11 +615,19 @@ export function OnePlace<S extends AnySchema>({
   );
   /* A kind's list said for roles this seat holds none of is not opened from the scene (Graview HQ feature:f-kind-list-roles-every-door): its records still are. */
   const opensList = useCallback((kind: string) => listSeenBy(context.views?.arrangement?.(), kind, context.principal), [context.views, context.principal]);
+  /* A press that would open such a list says why it opens nothing (Graview HQ feature:f-kind-list-roles-last-doors): heard politely and seen at the foot of the page, then gone. */
+  const [listKept, setListKept] = useState<{ readonly sentence: string; readonly at: number } | null>(null);
+  useEffect(() => {
+    if (!listKept) return;
+    const gone = setTimeout(() => setListKept(null), 3200);
+    return () => clearTimeout(gone);
+  }, [listKept]);
   const openKind = useCallback(
     (kind: string, level: number) => {
       // A place that shows this kind is already its page.
       if (where.type === "place" && where.kinds.includes(kind)) return goLevel(level);
       if (opensList(kind)) openAt(`/${pluralSlug(schema, kind)}`, level);
+      else setListKept({ sentence: `The list of ${pluralLabel(schema, kind).toLowerCase()} is not open to you.`, at: Date.now() });
     },
     [schema, where, goLevel, openAt, opensList],
   );
@@ -990,6 +998,9 @@ export function OnePlace<S extends AnySchema>({
       <Suspense fallback={null}>
         <OnePlaceCity where={where} out={now.away} frame={frame} sheet={sheet} connected={connected} boards={standing} current={current} boardEls={boardEls} boardLayer={boardLayer} fab={fab} view={view} lessMotion={lessMotion()} resolve={resolve} openRecord={openRecord} openKind={openKind} opensList={opensList} onGround={onGround} motion={motion} onAltitude={onAltitude} {...(context.sceneRules ? { sceneRules: context.sceneRules } : {})} />
       </Suspense>
+      <p role="status" aria-live="polite" data-graview-list-kept="" style={listKept ? LIST_KEPT : LIST_KEPT_UNSEEN}>
+        {listKept ? <span key={listKept.at}>{listKept.sentence}</span> : null}
+      </p>
       <div ref={sheet} data-graview-one-place={now.level} {...(away ? { "data-graview-away": "" } : {})} {...(inPanel ? { "data-graview-in-panel": "" } : {})} data-graview-standing-on={where.type === "record" ? where.id : where.type === "list" ? `kind:${where.kind}` : where.type} style={sheetStyle}>
         <div {...(now.level >= CITY ? { inert: true, "aria-hidden": true } : {})} style={away ? { minHeight: "100%", display: "flex", flexDirection: "column" } : { display: "contents" }}>
           {/* Under a host's bar (an embed's, in the slot) the shell keeps no room for it: the page keeps it here. */}
@@ -1913,3 +1924,7 @@ function PanelEdge({ view, size, keep, motion, frame }: { readonly view: View; r
     />
   );
 }
+
+/** Where a press that opens nothing says why: at the foot of the page, over the city, as "Link copied" is said. */
+const LIST_KEPT: CSSProperties = { position: "fixed", left: "50%", bottom: 24, transform: "translateX(-50%)", margin: 0, padding: "6px 12px", borderRadius: 8, fontSize: "0.875rem", maxWidth: "min(90vw, 36rem)", background: "var(--graview-panel)", color: "var(--graview-ink)", border: "1px solid var(--graview-edge)", boxShadow: "var(--graview-lift-low)", zIndex: layer("toast"), pointerEvents: "none" };
+const LIST_KEPT_UNSEEN: CSSProperties = { position: "absolute", width: 1, height: 1, margin: -1, padding: 0, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap", border: 0 };
