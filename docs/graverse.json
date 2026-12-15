@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-01T06:19:54.917Z",
+  "at": "2026-12-15T12:39:26.479Z",
   "engines": [
     "chromium",
     "webkit",
@@ -827,42 +827,42 @@
       "runs": {
         "chromium desk": {
           "foundHidden": 0,
-          "answers": 4,
+          "answers": 5,
           "sent": 0,
           "inPage": false,
           "ok": true
         },
         "chromium phone": {
           "foundHidden": 0,
-          "answers": 4,
+          "answers": 5,
           "sent": 0,
           "inPage": false,
           "ok": true
         },
         "webkit desk": {
           "foundHidden": 0,
-          "answers": 4,
+          "answers": 5,
           "sent": 0,
           "inPage": false,
           "ok": true
         },
         "webkit phone": {
           "foundHidden": 0,
-          "answers": 4,
+          "answers": 5,
           "sent": 0,
           "inPage": false,
           "ok": true
         },
         "firefox desk": {
           "foundHidden": 0,
-          "answers": 4,
+          "answers": 5,
           "sent": 0,
           "inPage": false,
           "ok": true
         },
         "firefox phone": {
           "foundHidden": 0,
-          "answers": 4,
+          "answers": 5,
           "sent": 0,
           "inPage": false,
           "ok": true
@@ -907,7 +907,7 @@
         },
         "webkit phone": {
           "moved": {
-            "x": -79.99999999999994,
+            "x": -80.00000000000009,
             "y": 40
           },
           "by": {
@@ -948,7 +948,7 @@
             "Fixtures"
           ],
           "opened": {
-            "origin": "http://127.0.0.1:45035",
+            "origin": "http://127.0.0.1:45237",
             "path": "/",
             "title": "Fixtures",
             "failed": null
@@ -958,7 +958,7 @@
         "chromium phone": {
           "at": {
             "x": 110.66128852584157,
-            "y": 309.26593593789346,
+            "y": 283.58624843789346,
             "depth": 2580.9097321313093
           },
           "again": {
@@ -972,7 +972,7 @@
             "Fixtures"
           ],
           "opened": {
-            "origin": "http://127.0.0.1:45035",
+            "origin": "http://127.0.0.1:45237",
             "path": "/",
             "title": "Fixtures",
             "failed": null
@@ -996,7 +996,7 @@
             "Fixtures"
           ],
           "opened": {
-            "origin": "http://127.0.0.1:45035",
+            "origin": "http://127.0.0.1:45237",
             "path": "/",
             "title": "Fixtures",
             "failed": null
@@ -1005,8 +1005,8 @@
         },
         "webkit phone": {
           "at": {
-            "x": 110.6612737315919,
-            "y": 310.10968593789363,
+            "x": 110.66127373159176,
+            "y": 283.5862484378936,
             "depth": 2580.909732131311
           },
           "again": {
@@ -1020,7 +1020,7 @@
             "Fixtures"
           ],
           "opened": {
-            "origin": "http://127.0.0.1:45035",
+            "origin": "http://127.0.0.1:45237",
             "path": "/",
             "title": "Fixtures",
             "failed": null
@@ -1047,7 +1047,7 @@
           "afterEnter": "detail-heading",
           "onOpen": "open",
           "app": {
-            "origin": "http://127.0.0.1:33583",
+            "origin": "http://127.0.0.1:38331",
             "path": "/",
             "title": "Kitchen",
             "failed": null
@@ -1059,7 +1059,7 @@
           "afterEnter": "detail-heading",
           "onOpen": "open",
           "app": {
-            "origin": "http://127.0.0.1:33583",
+            "origin": "http://127.0.0.1:38331",
             "path": "/",
             "title": "Kitchen",
             "failed": null
@@ -1071,7 +1071,7 @@
           "afterEnter": "detail-heading",
           "onOpen": "open",
           "app": {
-            "origin": "http://127.0.0.1:33583",
+            "origin": "http://127.0.0.1:38331",
             "path": "/",
             "title": "Kitchen",
             "failed": null
@@ -1087,7 +1087,7 @@
           "onRecord": "record:player-0",
           "label": "Ann Hollis",
           "record": {
-            "origin": "http://127.0.0.1:41053",
+            "origin": "http://127.0.0.1:41643",
             "path": "/players/player-0",
             "title": "Roster",
             "failed": null
@@ -1099,7 +1099,7 @@
           "onRecord": "record:player-0",
           "label": "Ann Hollis",
           "record": {
-            "origin": "http://127.0.0.1:41053",
+            "origin": "http://127.0.0.1:41643",
             "path": "/players/player-0",
             "title": "Roster",
             "failed": null
@@ -1111,7 +1111,7 @@
           "onRecord": "record:player-0",
           "label": "Ann Hollis",
           "record": {
-            "origin": "http://127.0.0.1:41053",
+            "origin": "http://127.0.0.1:41643",
             "path": "/players/player-0",
             "title": "Roster",
             "failed": null
@@ -1192,6 +1192,917 @@
         "firefox phone": {
           "said": "This engine drew no WebGL here.",
           "drawn": false,
+          "ok": true
+        }
+      }
+    },
+    "theSwitchShowsEveryAppByItsFolderAndBackFromTheKeyboardRememberedAfterAReloadAndNoAddressChanges": {
+      "ok": true,
+      "runs": {
+        "chromium desk": {
+          "webgl": "on",
+          "atFirst": {
+            "switched": "false",
+            "rows": {
+              "@home/kitchen": "Kitchen",
+              "@club/fixtures": "Fixtures",
+              "@club/roster": "Roster"
+            },
+            "managed": {
+              "@club/fixtures": {
+                "name": "Fixtures",
+                "address": "@club/fixtures"
+              },
+              "@club/roster": {
+                "name": "Roster",
+                "address": "@club/roster"
+              },
+              "@home/kitchen": {
+                "name": "Kitchen",
+                "address": "@home/kitchen"
+              }
+            },
+            "crumbs": [
+              "Everything"
+            ],
+            "remembered": null
+          },
+          "reachedOn": "by-folder",
+          "onFolders": {
+            "switched": "true",
+            "rows": {
+              "@home/kitchen": "kitchen-table",
+              "@club/fixtures": "fixtures",
+              "@club/roster": "roster"
+            },
+            "managed": {
+              "@club/fixtures": {
+                "name": "fixtures",
+                "address": "@club/fixtures"
+              },
+              "@club/roster": {
+                "name": "roster",
+                "address": "@club/roster"
+              },
+              "@home/kitchen": {
+                "name": "kitchen-table",
+                "address": "@home/kitchen"
+              }
+            },
+            "crumbs": [
+              "Everything"
+            ],
+            "remembered": "folder"
+          },
+          "keyAfter": "by-folder",
+          "reloaded": {
+            "switched": "true",
+            "rows": {
+              "@home/kitchen": "kitchen-table",
+              "@club/fixtures": "fixtures",
+              "@club/roster": "roster"
+            },
+            "managed": {
+              "@club/fixtures": {
+                "name": "fixtures",
+                "address": "@club/fixtures"
+              },
+              "@club/roster": {
+                "name": "roster",
+                "address": "@club/roster"
+              },
+              "@home/kitchen": {
+                "name": "kitchen-table",
+                "address": "@home/kitchen"
+              }
+            },
+            "crumbs": [
+              "Everything",
+              "home",
+              "kitchen-table"
+            ],
+            "remembered": "folder"
+          },
+          "heading": "kitchen-table",
+          "offAgain": {
+            "switched": "false",
+            "rows": {
+              "@home/kitchen": "Kitchen",
+              "@club/fixtures": "Fixtures",
+              "@club/roster": "Roster"
+            },
+            "managed": {
+              "@club/fixtures": {
+                "name": "Fixtures",
+                "address": "@club/fixtures"
+              },
+              "@club/roster": {
+                "name": "Roster",
+                "address": "@club/roster"
+              },
+              "@home/kitchen": {
+                "name": "Kitchen",
+                "address": "@home/kitchen"
+              }
+            },
+            "crumbs": [
+              "Everything"
+            ],
+            "remembered": null
+          },
+          "offReloaded": {
+            "switched": "false",
+            "rows": {
+              "@home/kitchen": "Kitchen",
+              "@club/fixtures": "Fixtures",
+              "@club/roster": "Roster"
+            },
+            "managed": {
+              "@club/fixtures": {
+                "name": "Fixtures",
+                "address": "@club/fixtures"
+              },
+              "@club/roster": {
+                "name": "Roster",
+                "address": "@club/roster"
+              },
+              "@home/kitchen": {
+                "name": "Kitchen",
+                "address": "@home/kitchen"
+              }
+            },
+            "crumbs": [
+              "Everything"
+            ],
+            "remembered": null
+          },
+          "addresses": {
+            "before": [
+              "@club/fixtures",
+              "@club/roster",
+              "@home/kitchen"
+            ],
+            "after": [
+              "@club/fixtures",
+              "@club/roster",
+              "@home/kitchen"
+            ]
+          },
+          "ok": true
+        },
+        "chromium phone": {
+          "webgl": "off",
+          "atFirst": {
+            "switched": "false",
+            "rows": {
+              "@home/kitchen": "Kitchen",
+              "@club/fixtures": "Fixtures",
+              "@club/roster": "Roster"
+            },
+            "managed": {
+              "@club/fixtures": {
+                "name": "Fixtures",
+                "address": "@club/fixtures"
+              },
+              "@club/roster": {
+                "name": "Roster",
+                "address": "@club/roster"
+              },
+              "@home/kitchen": {
+                "name": "Kitchen",
+                "address": "@home/kitchen"
+              }
+            },
+            "crumbs": [
+              "Everything"
+            ],
+            "remembered": null
+          },
+          "reachedOn": "by-folder",
+          "onFolders": {
+            "switched": "true",
+            "rows": {
+              "@home/kitchen": "kitchen-table",
+              "@club/fixtures": "fixtures",
+              "@club/roster": "roster"
+            },
+            "managed": {
+              "@club/fixtures": {
+                "name": "fixtures",
+                "address": "@club/fixtures"
+              },
+              "@club/roster": {
+                "name": "roster",
+                "address": "@club/roster"
+              },
+              "@home/kitchen": {
+                "name": "kitchen-table",
+                "address": "@home/kitchen"
+              }
+            },
+            "crumbs": [
+              "Everything"
+            ],
+            "remembered": "folder"
+          },
+          "keyAfter": "by-folder",
+          "reloaded": {
+            "switched": "true",
+            "rows": {
+              "@home/kitchen": "kitchen-table",
+              "@club/fixtures": "fixtures",
+              "@club/roster": "roster"
+            },
+            "managed": {
+              "@club/fixtures": {
+                "name": "fixtures",
+                "address": "@club/fixtures"
+              },
+              "@club/roster": {
+                "name": "roster",
+                "address": "@club/roster"
+              },
+              "@home/kitchen": {
+                "name": "kitchen-table",
+                "address": "@home/kitchen"
+              }
+            },
+            "crumbs": [
+              "Everything",
+              "home",
+              "kitchen-table"
+            ],
+            "remembered": "folder"
+          },
+          "heading": "kitchen-table",
+          "offAgain": {
+            "switched": "false",
+            "rows": {
+              "@home/kitchen": "Kitchen",
+              "@club/fixtures": "Fixtures",
+              "@club/roster": "Roster"
+            },
+            "managed": {
+              "@club/fixtures": {
+                "name": "Fixtures",
+                "address": "@club/fixtures"
+              },
+              "@club/roster": {
+                "name": "Roster",
+                "address": "@club/roster"
+              },
+              "@home/kitchen": {
+                "name": "Kitchen",
+                "address": "@home/kitchen"
+              }
+            },
+            "crumbs": [
+              "Everything"
+            ],
+            "remembered": null
+          },
+          "offReloaded": {
+            "switched": "false",
+            "rows": {
+              "@home/kitchen": "Kitchen",
+              "@club/fixtures": "Fixtures",
+              "@club/roster": "Roster"
+            },
+            "managed": {
+              "@club/fixtures": {
+                "name": "Fixtures",
+                "address": "@club/fixtures"
+              },
+              "@club/roster": {
+                "name": "Roster",
+                "address": "@club/roster"
+              },
+              "@home/kitchen": {
+                "name": "Kitchen",
+                "address": "@home/kitchen"
+              }
+            },
+            "crumbs": [
+              "Everything"
+            ],
+            "remembered": null
+          },
+          "addresses": {
+            "before": [
+              "@club/fixtures",
+              "@club/roster",
+              "@home/kitchen"
+            ],
+            "after": [
+              "@club/fixtures",
+              "@club/roster",
+              "@home/kitchen"
+            ]
+          },
+          "ok": true
+        },
+        "webkit desk": {
+          "webgl": "on",
+          "atFirst": {
+            "switched": "false",
+            "rows": {
+              "@home/kitchen": "Kitchen",
+              "@club/fixtures": "Fixtures",
+              "@club/roster": "Roster"
+            },
+            "managed": {
+              "@club/fixtures": {
+                "name": "Fixtures",
+                "address": "@club/fixtures"
+              },
+              "@club/roster": {
+                "name": "Roster",
+                "address": "@club/roster"
+              },
+              "@home/kitchen": {
+                "name": "Kitchen",
+                "address": "@home/kitchen"
+              }
+            },
+            "crumbs": [
+              "Everything"
+            ],
+            "remembered": null
+          },
+          "reachedOn": "by-folder",
+          "onFolders": {
+            "switched": "true",
+            "rows": {
+              "@home/kitchen": "kitchen-table",
+              "@club/fixtures": "fixtures",
+              "@club/roster": "roster"
+            },
+            "managed": {
+              "@club/fixtures": {
+                "name": "fixtures",
+                "address": "@club/fixtures"
+              },
+              "@club/roster": {
+                "name": "roster",
+                "address": "@club/roster"
+              },
+              "@home/kitchen": {
+                "name": "kitchen-table",
+                "address": "@home/kitchen"
+              }
+            },
+            "crumbs": [
+              "Everything"
+            ],
+            "remembered": "folder"
+          },
+          "keyAfter": "by-folder",
+          "reloaded": {
+            "switched": "true",
+            "rows": {
+              "@home/kitchen": "kitchen-table",
+              "@club/fixtures": "fixtures",
+              "@club/roster": "roster"
+            },
+            "managed": {
+              "@club/fixtures": {
+                "name": "fixtures",
+                "address": "@club/fixtures"
+              },
+              "@club/roster": {
+                "name": "roster",
+                "address": "@club/roster"
+              },
+              "@home/kitchen": {
+                "name": "kitchen-table",
+                "address": "@home/kitchen"
+              }
+            },
+            "crumbs": [
+              "Everything",
+              "home",
+              "kitchen-table"
+            ],
+            "remembered": "folder"
+          },
+          "heading": "kitchen-table",
+          "offAgain": {
+            "switched": "false",
+            "rows": {
+              "@home/kitchen": "Kitchen",
+              "@club/fixtures": "Fixtures",
+              "@club/roster": "Roster"
+            },
+            "managed": {
+              "@club/fixtures": {
+                "name": "Fixtures",
+                "address": "@club/fixtures"
+              },
+              "@club/roster": {
+                "name": "Roster",
+                "address": "@club/roster"
+              },
+              "@home/kitchen": {
+                "name": "Kitchen",
+                "address": "@home/kitchen"
+              }
+            },
+            "crumbs": [
+              "Everything"
+            ],
+            "remembered": null
+          },
+          "offReloaded": {
+            "switched": "false",
+            "rows": {
+              "@home/kitchen": "Kitchen",
+              "@club/fixtures": "Fixtures",
+              "@club/roster": "Roster"
+            },
+            "managed": {
+              "@club/fixtures": {
+                "name": "Fixtures",
+                "address": "@club/fixtures"
+              },
+              "@club/roster": {
+                "name": "Roster",
+                "address": "@club/roster"
+              },
+              "@home/kitchen": {
+                "name": "Kitchen",
+                "address": "@home/kitchen"
+              }
+            },
+            "crumbs": [
+              "Everything"
+            ],
+            "remembered": null
+          },
+          "addresses": {
+            "before": [
+              "@club/fixtures",
+              "@club/roster",
+              "@home/kitchen"
+            ],
+            "after": [
+              "@club/fixtures",
+              "@club/roster",
+              "@home/kitchen"
+            ]
+          },
+          "ok": true
+        },
+        "webkit phone": {
+          "webgl": "off",
+          "atFirst": {
+            "switched": "false",
+            "rows": {
+              "@home/kitchen": "Kitchen",
+              "@club/fixtures": "Fixtures",
+              "@club/roster": "Roster"
+            },
+            "managed": {
+              "@club/fixtures": {
+                "name": "Fixtures",
+                "address": "@club/fixtures"
+              },
+              "@club/roster": {
+                "name": "Roster",
+                "address": "@club/roster"
+              },
+              "@home/kitchen": {
+                "name": "Kitchen",
+                "address": "@home/kitchen"
+              }
+            },
+            "crumbs": [
+              "Everything"
+            ],
+            "remembered": null
+          },
+          "reachedOn": "by-folder",
+          "onFolders": {
+            "switched": "true",
+            "rows": {
+              "@home/kitchen": "kitchen-table",
+              "@club/fixtures": "fixtures",
+              "@club/roster": "roster"
+            },
+            "managed": {
+              "@club/fixtures": {
+                "name": "fixtures",
+                "address": "@club/fixtures"
+              },
+              "@club/roster": {
+                "name": "roster",
+                "address": "@club/roster"
+              },
+              "@home/kitchen": {
+                "name": "kitchen-table",
+                "address": "@home/kitchen"
+              }
+            },
+            "crumbs": [
+              "Everything"
+            ],
+            "remembered": "folder"
+          },
+          "keyAfter": "by-folder",
+          "reloaded": {
+            "switched": "true",
+            "rows": {
+              "@home/kitchen": "kitchen-table",
+              "@club/fixtures": "fixtures",
+              "@club/roster": "roster"
+            },
+            "managed": {
+              "@club/fixtures": {
+                "name": "fixtures",
+                "address": "@club/fixtures"
+              },
+              "@club/roster": {
+                "name": "roster",
+                "address": "@club/roster"
+              },
+              "@home/kitchen": {
+                "name": "kitchen-table",
+                "address": "@home/kitchen"
+              }
+            },
+            "crumbs": [
+              "Everything",
+              "home",
+              "kitchen-table"
+            ],
+            "remembered": "folder"
+          },
+          "heading": "kitchen-table",
+          "offAgain": {
+            "switched": "false",
+            "rows": {
+              "@home/kitchen": "Kitchen",
+              "@club/fixtures": "Fixtures",
+              "@club/roster": "Roster"
+            },
+            "managed": {
+              "@club/fixtures": {
+                "name": "Fixtures",
+                "address": "@club/fixtures"
+              },
+              "@club/roster": {
+                "name": "Roster",
+                "address": "@club/roster"
+              },
+              "@home/kitchen": {
+                "name": "Kitchen",
+                "address": "@home/kitchen"
+              }
+            },
+            "crumbs": [
+              "Everything"
+            ],
+            "remembered": null
+          },
+          "offReloaded": {
+            "switched": "false",
+            "rows": {
+              "@home/kitchen": "Kitchen",
+              "@club/fixtures": "Fixtures",
+              "@club/roster": "Roster"
+            },
+            "managed": {
+              "@club/fixtures": {
+                "name": "Fixtures",
+                "address": "@club/fixtures"
+              },
+              "@club/roster": {
+                "name": "Roster",
+                "address": "@club/roster"
+              },
+              "@home/kitchen": {
+                "name": "Kitchen",
+                "address": "@home/kitchen"
+              }
+            },
+            "crumbs": [
+              "Everything"
+            ],
+            "remembered": null
+          },
+          "addresses": {
+            "before": [
+              "@club/fixtures",
+              "@club/roster",
+              "@home/kitchen"
+            ],
+            "after": [
+              "@club/fixtures",
+              "@club/roster",
+              "@home/kitchen"
+            ]
+          },
+          "ok": true
+        },
+        "firefox desk": {
+          "webgl": "on",
+          "atFirst": {
+            "switched": "false",
+            "rows": {
+              "@home/kitchen": "Kitchen",
+              "@club/fixtures": "Fixtures",
+              "@club/roster": "Roster"
+            },
+            "managed": {
+              "@club/fixtures": {
+                "name": "Fixtures",
+                "address": "@club/fixtures"
+              },
+              "@club/roster": {
+                "name": "Roster",
+                "address": "@club/roster"
+              },
+              "@home/kitchen": {
+                "name": "Kitchen",
+                "address": "@home/kitchen"
+              }
+            },
+            "crumbs": [
+              "Everything"
+            ],
+            "remembered": null
+          },
+          "reachedOn": "by-folder",
+          "onFolders": {
+            "switched": "true",
+            "rows": {
+              "@home/kitchen": "kitchen-table",
+              "@club/fixtures": "fixtures",
+              "@club/roster": "roster"
+            },
+            "managed": {
+              "@club/fixtures": {
+                "name": "fixtures",
+                "address": "@club/fixtures"
+              },
+              "@club/roster": {
+                "name": "roster",
+                "address": "@club/roster"
+              },
+              "@home/kitchen": {
+                "name": "kitchen-table",
+                "address": "@home/kitchen"
+              }
+            },
+            "crumbs": [
+              "Everything"
+            ],
+            "remembered": "folder"
+          },
+          "keyAfter": "by-folder",
+          "reloaded": {
+            "switched": "true",
+            "rows": {
+              "@home/kitchen": "kitchen-table",
+              "@club/fixtures": "fixtures",
+              "@club/roster": "roster"
+            },
+            "managed": {
+              "@club/fixtures": {
+                "name": "fixtures",
+                "address": "@club/fixtures"
+              },
+              "@club/roster": {
+                "name": "roster",
+                "address": "@club/roster"
+              },
+              "@home/kitchen": {
+                "name": "kitchen-table",
+                "address": "@home/kitchen"
+              }
+            },
+            "crumbs": [
+              "Everything",
+              "home",
+              "kitchen-table"
+            ],
+            "remembered": "folder"
+          },
+          "heading": "kitchen-table",
+          "offAgain": {
+            "switched": "false",
+            "rows": {
+              "@home/kitchen": "Kitchen",
+              "@club/fixtures": "Fixtures",
+              "@club/roster": "Roster"
+            },
+            "managed": {
+              "@club/fixtures": {
+                "name": "Fixtures",
+                "address": "@club/fixtures"
+              },
+              "@club/roster": {
+                "name": "Roster",
+                "address": "@club/roster"
+              },
+              "@home/kitchen": {
+                "name": "Kitchen",
+                "address": "@home/kitchen"
+              }
+            },
+            "crumbs": [
+              "Everything"
+            ],
+            "remembered": null
+          },
+          "offReloaded": {
+            "switched": "false",
+            "rows": {
+              "@home/kitchen": "Kitchen",
+              "@club/fixtures": "Fixtures",
+              "@club/roster": "Roster"
+            },
+            "managed": {
+              "@club/fixtures": {
+                "name": "Fixtures",
+                "address": "@club/fixtures"
+              },
+              "@club/roster": {
+                "name": "Roster",
+                "address": "@club/roster"
+              },
+              "@home/kitchen": {
+                "name": "Kitchen",
+                "address": "@home/kitchen"
+              }
+            },
+            "crumbs": [
+              "Everything"
+            ],
+            "remembered": null
+          },
+          "addresses": {
+            "before": [
+              "@club/fixtures",
+              "@club/roster",
+              "@home/kitchen"
+            ],
+            "after": [
+              "@club/fixtures",
+              "@club/roster",
+              "@home/kitchen"
+            ]
+          },
+          "ok": true
+        },
+        "firefox phone": {
+          "webgl": "off",
+          "atFirst": {
+            "switched": "false",
+            "rows": {
+              "@home/kitchen": "Kitchen",
+              "@club/fixtures": "Fixtures",
+              "@club/roster": "Roster"
+            },
+            "managed": {
+              "@club/fixtures": {
+                "name": "Fixtures",
+                "address": "@club/fixtures"
+              },
+              "@club/roster": {
+                "name": "Roster",
+                "address": "@club/roster"
+              },
+              "@home/kitchen": {
+                "name": "Kitchen",
+                "address": "@home/kitchen"
+              }
+            },
+            "crumbs": [
+              "Everything"
+            ],
+            "remembered": null
+          },
+          "reachedOn": "by-folder",
+          "onFolders": {
+            "switched": "true",
+            "rows": {
+              "@home/kitchen": "kitchen-table",
+              "@club/fixtures": "fixtures",
+              "@club/roster": "roster"
+            },
+            "managed": {
+              "@club/fixtures": {
+                "name": "fixtures",
+                "address": "@club/fixtures"
+              },
+              "@club/roster": {
+                "name": "roster",
+                "address": "@club/roster"
+              },
+              "@home/kitchen": {
+                "name": "kitchen-table",
+                "address": "@home/kitchen"
+              }
+            },
+            "crumbs": [
+              "Everything"
+            ],
+            "remembered": "folder"
+          },
+          "keyAfter": "by-folder",
+          "reloaded": {
+            "switched": "true",
+            "rows": {
+              "@home/kitchen": "kitchen-table",
+              "@club/fixtures": "fixtures",
+              "@club/roster": "roster"
+            },
+            "managed": {
+              "@club/fixtures": {
+                "name": "fixtures",
+                "address": "@club/fixtures"
+              },
+              "@club/roster": {
+                "name": "roster",
+                "address": "@club/roster"
+              },
+              "@home/kitchen": {
+                "name": "kitchen-table",
+                "address": "@home/kitchen"
+              }
+            },
+            "crumbs": [
+              "Everything",
+              "home",
+              "kitchen-table"
+            ],
+            "remembered": "folder"
+          },
+          "heading": "kitchen-table",
+          "offAgain": {
+            "switched": "false",
+            "rows": {
+              "@home/kitchen": "Kitchen",
+              "@club/fixtures": "Fixtures",
+              "@club/roster": "Roster"
+            },
+            "managed": {
+              "@club/fixtures": {
+                "name": "Fixtures",
+                "address": "@club/fixtures"
+              },
+              "@club/roster": {
+                "name": "Roster",
+                "address": "@club/roster"
+              },
+              "@home/kitchen": {
+                "name": "Kitchen",
+                "address": "@home/kitchen"
+              }
+            },
+            "crumbs": [
+              "Everything"
+            ],
+            "remembered": null
+          },
+          "offReloaded": {
+            "switched": "false",
+            "rows": {
+              "@home/kitchen": "Kitchen",
+              "@club/fixtures": "Fixtures",
+              "@club/roster": "Roster"
+            },
+            "managed": {
+              "@club/fixtures": {
+                "name": "Fixtures",
+                "address": "@club/fixtures"
+              },
+              "@club/roster": {
+                "name": "Roster",
+                "address": "@club/roster"
+              },
+              "@home/kitchen": {
+                "name": "Kitchen",
+                "address": "@home/kitchen"
+              }
+            },
+            "crumbs": [
+              "Everything"
+            ],
+            "remembered": null
+          },
+          "addresses": {
+            "before": [
+              "@club/fixtures",
+              "@club/roster",
+              "@home/kitchen"
+            ],
+            "after": [
+              "@club/fixtures",
+              "@club/roster",
+              "@home/kitchen"
+            ]
+          },
           "ok": true
         }
       }
@@ -1385,10 +2296,10 @@
       "runs": {
         "chromium desk": {
           "how": "keyboard",
-          "besideLook": "Kitchen, a document app. Another checkout of @home/kitchen: it is added beside the one at <scratch>/apps/home/kitchen, which stays current.",
+          "besideLook": "Kitchen, a document app. Another checkout of @home/kitchen: it is added beside the one at <scratch>/apps/home/kitchen-table, which stays current.",
           "twoCheckouts": [
             {
-              "path": "<scratch>/apps/home/kitchen",
+              "path": "<scratch>/apps/home/kitchen-table",
               "current": true
             },
             {
@@ -1398,7 +2309,7 @@
           ],
           "madeCurrent": [
             {
-              "path": "<scratch>/apps/home/kitchen",
+              "path": "<scratch>/apps/home/kitchen-table",
               "current": false
             },
             {
@@ -1408,7 +2319,7 @@
           ],
           "oneAgain": [
             {
-              "path": "<scratch>/apps/home/kitchen",
+              "path": "<scratch>/apps/home/kitchen-table",
               "current": true
             }
           ],
@@ -1416,10 +2327,10 @@
         },
         "chromium phone": {
           "how": "pointer",
-          "besideLook": "Kitchen, a document app. Another checkout of @home/kitchen: it is added beside the one at <scratch>/apps/home/kitchen, which stays current.",
+          "besideLook": "Kitchen, a document app. Another checkout of @home/kitchen: it is added beside the one at <scratch>/apps/home/kitchen-table, which stays current.",
           "twoCheckouts": [
             {
-              "path": "<scratch>/apps/home/kitchen",
+              "path": "<scratch>/apps/home/kitchen-table",
               "current": true
             },
             {
@@ -1429,7 +2340,7 @@
           ],
           "madeCurrent": [
             {
-              "path": "<scratch>/apps/home/kitchen",
+              "path": "<scratch>/apps/home/kitchen-table",
               "current": false
             },
             {
@@ -1439,7 +2350,7 @@
           ],
           "oneAgain": [
             {
-              "path": "<scratch>/apps/home/kitchen",
+              "path": "<scratch>/apps/home/kitchen-table",
               "current": true
             }
           ],
@@ -1447,10 +2358,10 @@
         },
         "webkit desk": {
           "how": "keyboard",
-          "besideLook": "Kitchen, a document app. Another checkout of @home/kitchen: it is added beside the one at <scratch>/apps/home/kitchen, which stays current.",
+          "besideLook": "Kitchen, a document app. Another checkout of @home/kitchen: it is added beside the one at <scratch>/apps/home/kitchen-table, which stays current.",
           "twoCheckouts": [
             {
-              "path": "<scratch>/apps/home/kitchen",
+              "path": "<scratch>/apps/home/kitchen-table",
               "current": true
             },
             {
@@ -1460,7 +2371,7 @@
           ],
           "madeCurrent": [
             {
-              "path": "<scratch>/apps/home/kitchen",
+              "path": "<scratch>/apps/home/kitchen-table",
               "current": false
             },
             {
@@ -1470,7 +2381,7 @@
           ],
           "oneAgain": [
             {
-              "path": "<scratch>/apps/home/kitchen",
+              "path": "<scratch>/apps/home/kitchen-table",
               "current": true
             }
           ],
@@ -1478,10 +2389,10 @@
         },
         "webkit phone": {
           "how": "pointer",
-          "besideLook": "Kitchen, a document app. Another checkout of @home/kitchen: it is added beside the one at <scratch>/apps/home/kitchen, which stays current.",
+          "besideLook": "Kitchen, a document app. Another checkout of @home/kitchen: it is added beside the one at <scratch>/apps/home/kitchen-table, which stays current.",
           "twoCheckouts": [
             {
-              "path": "<scratch>/apps/home/kitchen",
+              "path": "<scratch>/apps/home/kitchen-table",
               "current": true
             },
             {
@@ -1491,7 +2402,7 @@
           ],
           "madeCurrent": [
             {
-              "path": "<scratch>/apps/home/kitchen",
+              "path": "<scratch>/apps/home/kitchen-table",
               "current": false
             },
             {
@@ -1501,7 +2412,7 @@
           ],
           "oneAgain": [
             {
-              "path": "<scratch>/apps/home/kitchen",
+              "path": "<scratch>/apps/home/kitchen-table",
               "current": true
             }
           ],
@@ -1509,10 +2420,10 @@
         },
         "firefox desk": {
           "how": "keyboard",
-          "besideLook": "Kitchen, a document app. Another checkout of @home/kitchen: it is added beside the one at <scratch>/apps/home/kitchen, which stays current.",
+          "besideLook": "Kitchen, a document app. Another checkout of @home/kitchen: it is added beside the one at <scratch>/apps/home/kitchen-table, which stays current.",
           "twoCheckouts": [
             {
-              "path": "<scratch>/apps/home/kitchen",
+              "path": "<scratch>/apps/home/kitchen-table",
               "current": true
             },
             {
@@ -1522,7 +2433,7 @@
           ],
           "madeCurrent": [
             {
-              "path": "<scratch>/apps/home/kitchen",
+              "path": "<scratch>/apps/home/kitchen-table",
               "current": false
             },
             {
@@ -1532,7 +2443,7 @@
           ],
           "oneAgain": [
             {
-              "path": "<scratch>/apps/home/kitchen",
+              "path": "<scratch>/apps/home/kitchen-table",
               "current": true
             }
           ],
@@ -1540,10 +2451,10 @@
         },
         "firefox phone": {
           "how": "pointer",
-          "besideLook": "Kitchen, a document app. Another checkout of @home/kitchen: it is added beside the one at <scratch>/apps/home/kitchen, which stays current.",
+          "besideLook": "Kitchen, a document app. Another checkout of @home/kitchen: it is added beside the one at <scratch>/apps/home/kitchen-table, which stays current.",
           "twoCheckouts": [
             {
-              "path": "<scratch>/apps/home/kitchen",
+              "path": "<scratch>/apps/home/kitchen-table",
               "current": true
             },
             {
@@ -1553,7 +2464,7 @@
           ],
           "madeCurrent": [
             {
-              "path": "<scratch>/apps/home/kitchen",
+              "path": "<scratch>/apps/home/kitchen-table",
               "current": false
             },
             {
@@ -1563,7 +2474,7 @@
           ],
           "oneAgain": [
             {
-              "path": "<scratch>/apps/home/kitchen",
+              "path": "<scratch>/apps/home/kitchen-table",
               "current": true
             }
           ],
@@ -1645,7 +2556,7 @@
             "<scratch>/more/notes",
             "<scratch>/apps/club/fixtures",
             "<scratch>/apps/club/roster",
-            "<scratch>/apps/home/kitchen"
+            "<scratch>/apps/home/kitchen-table"
           ],
           "alsoAtFirst": {
             "open": false,
@@ -1664,7 +2575,7 @@
             "<scratch>/more/notes",
             "<scratch>/apps/club/fixtures",
             "<scratch>/apps/club/roster",
-            "<scratch>/apps/home/kitchen"
+            "<scratch>/apps/home/kitchen-table"
           ],
           "alsoAtFirst": {
             "open": false,
@@ -1683,7 +2594,7 @@
             "<scratch>/more/notes",
             "<scratch>/apps/club/fixtures",
             "<scratch>/apps/club/roster",
-            "<scratch>/apps/home/kitchen"
+            "<scratch>/apps/home/kitchen-table"
           ],
           "alsoAtFirst": {
             "open": false,
@@ -1702,7 +2613,7 @@
             "<scratch>/more/notes",
             "<scratch>/apps/club/fixtures",
             "<scratch>/apps/club/roster",
-            "<scratch>/apps/home/kitchen"
+            "<scratch>/apps/home/kitchen-table"
           ],
           "alsoAtFirst": {
             "open": false,
@@ -1721,7 +2632,7 @@
             "<scratch>/more/notes",
             "<scratch>/apps/club/fixtures",
             "<scratch>/apps/club/roster",
-            "<scratch>/apps/home/kitchen"
+            "<scratch>/apps/home/kitchen-table"
           ],
           "alsoAtFirst": {
             "open": false,
@@ -1740,7 +2651,7 @@
             "<scratch>/more/notes",
             "<scratch>/apps/club/fixtures",
             "<scratch>/apps/club/roster",
-            "<scratch>/apps/home/kitchen"
+            "<scratch>/apps/home/kitchen-table"
           ],
           "alsoAtFirst": {
             "open": false,
@@ -2003,54 +2914,54 @@
   "passed": true,
   "hubLog": [
     "<scratch>/more/kitchen-2 is now the current checkout of @home/kitchen.",
-    "Removed the checkout <scratch>/more/kitchen-2 of @home/kitchen; <scratch>/apps/home/kitchen is current.",
+    "Removed the checkout <scratch>/more/kitchen-2 of @home/kitchen; <scratch>/apps/home/kitchen-table is current.",
     "Removed @home/notes (<scratch>/more/notes) from the local hub. Its data is untouched.",
     "Registered <scratch>/more/notes as @more/notes. It declares no address; add \"address\": \"@more/notes\" to its declaration so it is the same on every machine.",
     "Removed @more/notes (<scratch>/more/notes) from the local hub. Its data is untouched.",
     "Registered <scratch>/more/notes as @home/notes. It declares no address; add \"address\": \"@home/notes\" to its declaration so it is the same on every machine.",
-    "@home/kitchen is already here at <scratch>/apps/home/kitchen. Added <scratch>/more/kitchen-2 (main) as another checkout; <scratch>/apps/home/kitchen stays current. graview hub use <scratch>/more/kitchen-2 switches.",
+    "@home/kitchen is already here at <scratch>/apps/home/kitchen-table. Added <scratch>/more/kitchen-2 (main) as another checkout; <scratch>/apps/home/kitchen-table stays current. graview hub use <scratch>/more/kitchen-2 switches.",
     "<scratch>/more/kitchen-2 is now the current checkout of @home/kitchen.",
-    "Removed the checkout <scratch>/more/kitchen-2 of @home/kitchen; <scratch>/apps/home/kitchen is current.",
+    "Removed the checkout <scratch>/more/kitchen-2 of @home/kitchen; <scratch>/apps/home/kitchen-table is current.",
     "Removed @home/notes (<scratch>/more/notes) from the local hub. Its data is untouched.",
     "Registered <scratch>/more/notes as @more/notes. It declares no address; add \"address\": \"@more/notes\" to its declaration so it is the same on every machine.",
     "Removed @more/notes (<scratch>/more/notes) from the local hub. Its data is untouched.",
     "Registered <scratch>/more/notes as @home/notes. It declares no address; add \"address\": \"@home/notes\" to its declaration so it is the same on every machine.",
-    "@home/kitchen is already here at <scratch>/apps/home/kitchen. Added <scratch>/more/kitchen-2 (main) as another checkout; <scratch>/apps/home/kitchen stays current. graview hub use <scratch>/more/kitchen-2 switches.",
+    "@home/kitchen is already here at <scratch>/apps/home/kitchen-table. Added <scratch>/more/kitchen-2 (main) as another checkout; <scratch>/apps/home/kitchen-table stays current. graview hub use <scratch>/more/kitchen-2 switches.",
     "<scratch>/more/kitchen-2 is now the current checkout of @home/kitchen.",
-    "Removed the checkout <scratch>/more/kitchen-2 of @home/kitchen; <scratch>/apps/home/kitchen is current.",
+    "Removed the checkout <scratch>/more/kitchen-2 of @home/kitchen; <scratch>/apps/home/kitchen-table is current.",
     "Removed @home/notes (<scratch>/more/notes) from the local hub. Its data is untouched.",
     "Registered <scratch>/more/notes as @more/notes. It declares no address; add \"address\": \"@more/notes\" to its declaration so it is the same on every machine.",
     "Removed @more/notes (<scratch>/more/notes) from the local hub. Its data is untouched.",
     "stopped"
   ],
   "timing": {
-    "wall": 97,
-    "cpu": 105.1,
+    "wall": 95,
+    "cpu": 96,
     "serverStartup": 0,
     "servers": [],
-    "beforeFirstBrowser": 3810,
+    "beforeFirstBrowser": 2298,
     "browsers": 3,
-    "browserLaunch": 1403,
+    "browserLaunch": 1235,
     "fixedWaits": 10300,
     "fixedWaitCount": 52,
     "fixedWaitSites": [
       {
-        "at": "verify-graverse.mjs:153",
+        "at": "verify-graverse.mjs:158",
         "ms": 5700,
         "count": 38
       },
       {
-        "at": "verify-graverse.mjs:381",
+        "at": "verify-graverse.mjs:480",
         "ms": 3000,
         "count": 6
       },
       {
-        "at": "verify-graverse.mjs:253",
+        "at": "verify-graverse.mjs:258",
         "ms": 1200,
         "count": 4
       },
       {
-        "at": "verify-graverse.mjs:304",
+        "at": "verify-graverse.mjs:309",
         "ms": 400,
         "count": 4
       }

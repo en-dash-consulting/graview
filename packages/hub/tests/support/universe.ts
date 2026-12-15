@@ -63,6 +63,8 @@ export interface Recorded {
   readonly writes: { address: AppAddress; write: FarWrite }[];
   /** Every notice handed a linking app. */
   readonly told: { linking: AppAddress; notice: LinkedNotice }[];
+  /** How many times the Graverse app was made. */
+  made: number;
 }
 
 export function host(
@@ -78,9 +80,11 @@ export function host(
     /** Who links whom, by the far app's address; with `linkerSeat`, notices are carried. */
     readonly linkers?: Readonly<Record<string, readonly Linker[]>>;
     readonly linkerSeat?: (linking: AppAddress) => UniverseSeat | null;
+    /** The seat's Graverse app (one of `apps`): none until something is kept, then made (Graview HQ feature:f-graverse-app-and-plans). */
+    readonly graverse?: AppAddress;
   } = {},
 ): UniverseHost & { readonly recorded: Recorded } {
-  const recorded: Recorded = { asked: [], questions: [], admitted: [], maxAtOnce: 0, tieBreaks: [], writes: [], told: [] };
+  const recorded: Recorded = { asked: [], questions: [], admitted: [], maxAtOnce: 0, tieBreaks: [], writes: [], told: [], made: 0 };
   let atOnce = 0;
   const limits: UniverseLimits = { ...LOCAL_LIMITS, ...options.limits };
   const byAddress = new Map(apps.map((one) => [one.address, one]));
@@ -123,6 +127,15 @@ export function host(
       recorded.writes.push({ address, write });
       return actInApp(byAddress.get(address)!.store, principal, write);
     },
+    ...(options.graverse
+      ? {
+          async graverse(_seat: UniverseSeat, asked: { readonly make: boolean }) {
+            if (!asked.make && recorded.made === 0) return null;
+            if (asked.make && recorded.made === 0) recorded.made = 1;
+            return options.graverse!;
+          },
+        }
+      : {}),
     ...(options.linkers && options.linkerSeat
       ? {
           async linkers(far: AppAddress, kinds: readonly string[], most: number) {

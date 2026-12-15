@@ -39,8 +39,10 @@ import { appCloud } from "./runtime/cloud.js";
 import { answerInApp } from "./runtime/in-app.js";
 import { route as routeSaid } from "./runtime/route.js";
 import { universeTools } from "./runtime/tools.js";
+import { graverseTools } from "./runtime/graverse-tools.js";
+import { actInApp } from "./runtime/far.js";
 import { universeLinkedRecords } from "./runtime/linked.js";
-import { isRefused, type UniverseLimits, type UniverseSeat } from "./runtime/types.js";
+import { isRefused, type FarWrite, type FarWritten, type Refused, type UniverseLimits, type UniverseSeat } from "./runtime/types.js";
 import { hubPerson, LocalUniverseHost, seatInApp, type AnswersAt } from "./universe.js";
 import { appPlacesFor } from "./places.js";
 import { personalLinkRefusal } from "@graview/core/check";
@@ -345,22 +347,46 @@ export async function startHub(options: HubOptions = {}): Promise<RunningHub | {
     if (said && said.pid === holder.pid && said.command === holder.command && (holder.url === undefined || sameServer(holder.url, said.url))) return { at: "server", url: said.url, ...(said.key !== undefined ? { key: said.key } : {}) };
     return { refused: `${address} is held by a ${holder.command}${holder.url ? ` on ${holder.url}` : ""} that has not told this hub where it answers; choose Register with local hub in its page, or start graview serve with --hub.` };
   }
-  const universe = new LocalUniverseHost({ home: files.home, answersAt, ...(options.universeLimits ? { limits: options.universeLimits } : {}) });
+  /**
+   * AN ACT IN AN APP, AT ITS DOOR (Graview HQ feature:f-graverse-app-and-plans):
+   * what the Graverse keeps, and a plan's part. The app is opened as the
+   * hub opens it for a page, and the act runs on the store the hub then
+   * holds (`actInApp`), as the seat the registry names there, so its pages
+   * see it at once. An app another process holds is not written behind its
+   * back: the refusal says so, and the plan's part waits to be applied again.
+   */
+  async function actAt(address: AppAddress, principal: Principal, write: FarWrite): Promise<FarWritten | Refused> {
+    const opened = await open(address);
+    if ("refused" in opened) return { refused: opened.refused };
+    const mine = own.get(address);
+    if (opened.command !== "hub" || !mine) {
+      return { refused: `${address} is held by a ${opened.command} on ${opened.url}, and the hub never writes to a store another process holds: stop it and apply this again, or act through that app's own tools.` };
+    }
+    // A seed read into memory keeps a change only until the hub stops: said, rather than lost.
+    if (!mine.hold) return { refused: `${address} is only a seed on this machine, so a change there would last only until the hub stops: give it a store of its own first (graview preview --data keeps one), then apply this again.` };
+    return actInApp(mine.preview.served.opened.store as Store<AnySchema>, principal, write);
+  }
+  const universe = new LocalUniverseHost({ home: files.home, answersAt, act: actAt, ...(options.universeLimits ? { limits: options.universeLimits } : {}) });
   /** Who asks across apps: the registry's person, and the agent for them when the call came through MCP. */
   const seatFor = (via: "web" | "mcp"): UniverseSeat => {
     const person = hubPerson(readRegistry(files.registry));
     return via === "mcp" ? { person, agent: { kind: "agent", id: "hub-agent", name: "An agent through the local hub", onBehalfOf: person }, via: "mcp:hub" } : { person, via: "web" };
   };
-  const universal = universeTools(universe, () => seatFor("mcp"));
+  // The universe's three and the Graverse's (what a person keeps across apps, and plans), each admitted before it reads.
+  const universal = universeTools(universe, () => seatFor("mcp"), { graverse: true });
+  /** The Graverse's tools as the page asks them: the same tools, as the person at the page. */
+  const graverseForPage = graverseTools(universe, () => seatFor("web"));
+  /** The tools that take something away or change other apps: said so to an agent's client. */
+  const DESTRUCTIVE = new Set(["forget_kept", "apply_plan", "undo_plan_part"]);
 
-  /** The hub's own tools: the universe's three (each admitted before it reads), and one app opened. */
+  /** The hub's own tools: the universe's three, the Graverse's, and one app opened. */
   const HUB_TOOLS: McpTool[] = [
     ...universal.map((tool): McpTool => ({
       name: tool.name,
       title: tool.title,
       description: tool.description,
       inputSchema: tool.inputSchema as McpTool["inputSchema"],
-      annotations: { title: tool.title, readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false as const },
+      annotations: { title: tool.title, readOnlyHint: tool.readOnly, destructiveHint: DESTRUCTIVE.has(tool.name), idempotentHint: tool.readOnly, openWorldHint: false as const },
     })),
     {
       name: "open_app",
@@ -377,7 +403,8 @@ export async function startHub(options: HubOptions = {}): Promise<RunningHub | {
     name: "Graview hub",
     version: "1",
     instructions:
-      "This is the Graview hub on this machine. describe_universe says every app registered here as this person may see it; find_everywhere finds records across them; route names the app, the record and the act a sentence is about, and changes nothing. Find or route first, then act in the app through its own tools (open_app gives their address), which judge every call under that app's rules and what this seat may see.",
+      "This is the Graview hub on this machine. describe_universe says every app registered here as this person may see it; find_everywhere finds records across them; route names the app, the record and the act a sentence is about, and changes nothing. Find or route first, then act in the app through its own tools (open_app gives their address), which judge every call under that app's rules and what this seat may see. " +
+      "What the person keeps across apps is their Graverse app: graverse_kept reads it; bookmark_record, make_collection, save_search, run_saved_search, link_records and forget_kept keep it. A change to several apps is a plan: plan_change (or plan_merge, plan_bulk_edit, plan_move) keeps it and previews each app's part, apply_plan applies it app by app and resumes after a part that failed, and undo_plan_part takes one app's part back.",
     adapter: () => ({
       listTools: () => HUB_TOOLS,
       async callTool(name, args = {}) {
@@ -587,6 +614,26 @@ export async function startHub(options: HubOptions = {}): Promise<RunningHub | {
       if (asked.ref) return send(res, 200, { answer: await reader.resolve(asked.ref, seat.person) });
       if (asked.walk) return send(res, 200, { answer: await reader.walk!(asked.walk, seat.person) });
       return send(res, 200, { answer: await reader.find(asked.search!, seat.person) });
+    }
+
+    /*
+     * WHAT THE PERSON KEEPS ACROSS APPS, FROM THE PAGE (Graview HQ
+     * feature:f-graverse-app-and-plans): one of the Graverse's tools, by
+     * name, as the person at the page — the same tools an agent is given.
+     */
+    if (path === "/universe/graverse") {
+      if (method !== "POST") return send(res, 405, { refused: "The Graverse is asked with POST, as JSON: { tool, args }." });
+      let body: Record<string, unknown>;
+      try {
+        body = await readJson(req);
+      } catch (error) {
+        return send(res, 400, { refused: error instanceof Error ? error.message : String(error) });
+      }
+      const tool = graverseForPage.find((one) => one.name === body["tool"]);
+      if (!tool) return send(res, 404, { refused: `The Graverse has no ${JSON.stringify(body["tool"])}.` });
+      const args = typeof body["args"] === "object" && body["args"] !== null && !Array.isArray(body["args"]) ? (body["args"] as Record<string, unknown>) : {};
+      const answered = await tool.run(args, undefined);
+      return send(res, answered.isError ? (answered.retryAfterMs !== undefined ? 429 : 403) : 200, { ...answered.structured, said: answered.text });
     }
 
     if (path === "/universe/describe" || path === "/universe/find" || path === "/universe/route") {
