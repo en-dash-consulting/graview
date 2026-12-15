@@ -180,10 +180,9 @@ export function slug(label: string): string {
 /**
  * A SEAT'S OWN MARK ON THE IDS IT MINTS (FR-55): seven letters and digits,
  * an HMAC-SHA-256 of the seat's id under a secret of the app's own, which
- * its host keeps and never serves (`StoreOptions.seatMarks`). The same for
- * the same seat in one app, different in another, and not worked back to
- * the seat. A page is handed its own seat's mark by its host, so its guess
- * and its host's answer agree.
+ * its host keeps (`StoreOptions.seatMarks`). The same for the same seat in
+ * one app, and different in another. A page is handed its own seat's mark
+ * by its host, so the id it shows and the id its host makes agree.
  */
 export function seatMark(me: string, secret: string): string {
   const bytes = hmacSha256(secret, me);

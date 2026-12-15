@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { bindPerson, hostSeat } from "../../src/binding.js";
 import { findLinkedRecords, readLinkedRecord, walkLinkedRecord } from "../../src/linked.js";
-import { bindSchema, createSchema, defineNode, nodeRef, Store, z, type AnySchema, type Policy, type Principal } from "../../src/index.js";
+import { bindSchema, createSchema, defineNode, nodeRef, Store, valuesSaid, z, type AnySchema, type Policy, type Principal } from "../../src/index.js";
 
 /**
  * ANOTHER APP IS TOLD A NAME, NEVER AN ACCOUNT ID. A record read across a
@@ -42,5 +42,10 @@ describe("another app is told a name, never an account id", () => {
     expect(walked?.map((one) => one.id)).toEqual(["gift:a-ball"]);
     const said = JSON.stringify([kite, ball, found, walked]);
     for (const account of ["bud@mail.example", "ann@mail.example"]) expect(said).not.toContain(account);
+  });
+
+  it("says a maker a value is worked out from as the field itself is said, and leaves every other value as it is", () => {
+    const said = valuesSaid(family())({ maker: "ann@mail.example", makers: ["bud@mail.example", "a kite"], count: 2 });
+    expect(said).toEqual({ maker: "someone", makers: ["participant:bud", "a kite"], count: 2 });
   });
 });

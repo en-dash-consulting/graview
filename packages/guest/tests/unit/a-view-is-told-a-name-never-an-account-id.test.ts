@@ -41,10 +41,12 @@ function family(): Store<AnySchema> {
 }
 
 const manifest: WorkerViewManifest = { name: "gifts", attach: "gift", cardinality: "many" };
-const handed = (store: Store<AnySchema>, principal: Principal): GuestProps => workerViewProps(store as never, principal, { manifest });
+/** A value worked out from who made and touched a record, as an app's `computed` may say it. */
+const computed = (_graph: unknown, one: unknown) => ({ maker: (one as Record<string, unknown>)["createdBy"], makers: [(one as Record<string, unknown>)["updatedBy"], "kept as it is"] });
+const handed = (store: Store<AnySchema>, principal: Principal): GuestProps => workerViewProps(store as never, principal, { manifest, computed });
 const pushed = (store: Store<AnySchema>, principal: Principal): GuestProps => {
   const { said, send } = inbox();
-  createGuestHost({ store: store as never, principal, view: "gifts", nonce: "n", send, input: () => ({ nodes: store.graph.nodesOfKind("gift" as never).map((one: { readonly id: string }) => ({ id: one.id })) }) }).push();
+  createGuestHost({ store: store as never, principal, view: "gifts", nonce: "n", send, computed: () => computed, input: () => ({ nodes: store.graph.nodesOfKind("gift" as never).map((one: { readonly id: string }) => ({ id: one.id })) }) }).push();
   return (said[0] as { props: GuestProps }).props;
 };
 const byTitle = (props: GuestProps): Record<string, GuestNode> => Object.fromEntries((props.nodes ?? []).map((node) => [node["title"] as string, node]));
@@ -67,5 +69,12 @@ describe.each([
     expect(gifts["A book"]?.["updatedBy"]).toBe("someone");
     expect(gifts["A book"]?.["$by"]).toEqual({ name: "Cy" });
     expect(gifts["A ball"]?.["$mine"]).toBe(true);
+  });
+
+  it("says a maker a value is worked out from as the field itself is said", () => {
+    const gifts = byTitle(viewOf(family(), ann));
+    expect(gifts["A kite"]?.["maker"]).toBe("participant:bud");
+    expect(gifts["A ball"]?.["maker"]).toBe("someone");
+    expect(gifts["A book"]?.["makers"]).toEqual(["someone", "kept as it is"]);
   });
 });

@@ -28,7 +28,7 @@ import "./field-sight.js";
 import "./publishing.js";
 import { labelOf } from "./schema/define-node.js";
 import { isTouchedField } from "./graph/touched.js";
-import { touchesSaid } from "./seen.js";
+import { touchesSaid, valuesSaid } from "./touches-said.js";
 import { humanizeField } from "./schema/define-node.js";
 import { readableFields, whoIn } from "./schema/reading.js";
 import { computedValues } from "./document/computed-values.js";
@@ -84,7 +84,7 @@ function recordOf(store: Store<AnySchema>, seen: Store<AnySchema>, held: { id: s
   // Who made or touched it, as another app is told it: a person's record, or a word, never an account (`touchesSaid`).
   const node = touchesSaid(store)(held);
   const definition = seen.schema.tryDefinition(node.kind) as AnyNodeDefinition | undefined;
-  const { values } = computedValues(seen.schema, seen.graph as never, node as never, { timeZone: seen.appTimeZone });
+  const values = valuesSaid(store)(computedValues(seen.schema, seen.graph as never, node as never, { timeZone: seen.appTimeZone }).values);
   const fields: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(node)) if (!NOT_A_FIELD.has(key) && value !== undefined) fields[key] = value;
   for (const [key, value] of Object.entries(values)) fields[key] = typeof value === "object" && value !== null && !Array.isArray(value) ? (value as { label: string }).label : value;

@@ -1,4 +1,4 @@
-import { declaredRolesOf, madeByFor, touchesSaid, farKindsRefused, isRoomAct, isSystem, linkedRelations, rolesListFindings, isoToday, localeFor, profileOf, roomsOpenToPrincipal, timeZoneFor, unhandedEdgeProblems, unhandedEdges, type AnySchema, type FileKind, type LinkedReader, type Principal, type Store } from "@graview/core";
+import { declaredRolesOf, madeByFor, touchesSaid, valuesSaid, farKindsRefused, isRoomAct, isSystem, linkedRelations, rolesListFindings, isoToday, localeFor, profileOf, roomsOpenToPrincipal, timeZoneFor, unhandedEdgeProblems, unhandedEdges, type AnySchema, type FileKind, type LinkedReader, type Principal, type Store } from "@graview/core";
 // What names one standing fault of a view, core's, which a template's views are judged by too.
 export { farKindKey } from "@graview/core";
 import { fileFieldKind } from "./marks.js";
@@ -679,9 +679,10 @@ export function workerViewProps<S extends AnySchema>(store: Store<S>, principal:
   const made = madeByFor(store, principal);
   // Who made or touched each, as a view is told it: a person's record, or a word, never an account (`touchesSaid`).
   const touches = touchesSaid(store);
+  const values = valuesSaid(store);
   const plain = (one: unknown) => {
     const node = touches(plainNode(store, one));
-    return { ...node, ...(computed ? computed(graph, one, reader) : {}), ...made(node) };
+    return { ...node, ...(computed ? values(computed(graph, one, reader)) : {}), ...made(node) };
   };
   /* The records of other apps they link, by a relation to another app it reads, as the viewer's reader says them (HQ feature:f-linked-records-in-views). */
   const far = linkedHanded(store.schema, [...own, ...listed.values()], new Set(manifest.reads?.edges ?? []), given.linked);
