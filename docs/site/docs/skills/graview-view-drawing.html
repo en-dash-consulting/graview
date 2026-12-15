@@ -36,13 +36,13 @@ img { max-width: 100%; }
 [hidden] { display: none !important; }
 </style>
 <title>graview-view-drawing — Graview docs</title>
-<meta name="description" content="Draw in a Graview worker view — the HTML, SVG and CSS the host keeps of it, the app's tokens and brand, a lent web face, how tall and wide it draws, the images a view may show (the app's logo, the app's own images, the pictures on records), a record's video, the app's reel or a YouTube or Vimeo video the host plays and its full-screen viewer, files a person drops on it — and find out what the host refused rather than assuming it drew.">
+<meta name="description" content="Draw in a Graview worker view — the HTML, SVG and CSS the host keeps of it, the app's tokens and brand, a lent web face, how tall and wide it draws, a long list drawn near the screen, the images a view may show (the app's logo, the app's own images, the pictures on records), a record's video, the app's reel or a YouTube or Vimeo video the host plays and its full-screen viewer, files a person drops on it — and find out what the host refused rather than assuming it drew.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#F7F7F2" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0A0F1F" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Graview">
 <meta property="og:title" content="graview-view-drawing — Graview docs">
-<meta property="og:description" content="Draw in a Graview worker view — the HTML, SVG and CSS the host keeps of it, the app's tokens and brand, a lent web face, how tall and wide it draws, the images a view may show (the app's logo, the app's own images, the pictures on records), a record's video, the app's reel or a YouTube or Vimeo video the host plays and its full-screen viewer, files a person drops on it — and find out what the host refused rather than assuming it drew.">
+<meta property="og:description" content="Draw in a Graview worker view — the HTML, SVG and CSS the host keeps of it, the app's tokens and brand, a lent web face, how tall and wide it draws, a long list drawn near the screen, the images a view may show (the app's logo, the app's own images, the pictures on records), a record's video, the app's reel or a YouTube or Vimeo video the host plays and its full-screen viewer, files a person drops on it — and find out what the host refused rather than assuming it drew.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://graview.dev/docs/skills/graview-view-drawing.html">
 <meta property="og:image" content="https://graview.dev/og.png">
@@ -61,7 +61,7 @@ img { max-width: 100%; }
    "@type": "TechArticle",
    "@id": "https://graview.dev/docs/skills/graview-view-drawing.html#article",
    "headline": "graview-view-drawing — Graview docs",
-   "description": "Draw in a Graview worker view — the HTML, SVG and CSS the host keeps of it, the app's tokens and brand, a lent web face, how tall and wide it draws, the images a view may show (the app's logo, the app's own images, the pictures on records), a record's video, the app's reel or a YouTube or Vimeo video the host plays and its full-screen viewer, files a person drops on it — and find out what the host refused rather than assuming it drew.",
+   "description": "Draw in a Graview worker view — the HTML, SVG and CSS the host keeps of it, the app's tokens and brand, a lent web face, how tall and wide it draws, a long list drawn near the screen, the images a view may show (the app's logo, the app's own images, the pictures on records), a record's video, the app's reel or a YouTube or Vimeo video the host plays and its full-screen viewer, files a person drops on it — and find out what the host refused rather than assuming it drew.",
    "url": "https://graview.dev/docs/skills/graview-view-drawing.html",
    "inLanguage": "en",
    "image": "https://graview.dev/og.png",
@@ -1125,7 +1125,7 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
   <main class="col" id="main" tabindex="-1">
     <section id="what" aria-labelledby="h-what" style="padding-top: 6px;">
       <h1 id="h-what">graview-view-drawing</h1>
-      <p class="lede" style="margin-top: 18px;"><code>graview-view-drawing</code> is one of Graview's 34 authoring skills: instructions an AI coding assistant such as Claude Code or Codex reads before it changes a Graview app. What it teaches: Draw in a Graview worker view — the HTML, SVG and CSS the host keeps of it, the app's tokens and brand, a lent web face, how tall and wide it draws, the images a view may show (the app's logo, the app's own images, the pictures on records), a record's video, the app's reel or a YouTube or Vimeo video the host plays and its full-screen viewer, files a person drops on it — and find out what the host refused rather than assuming it drew.</p>
+      <p class="lede" style="margin-top: 18px;"><code>graview-view-drawing</code> is one of Graview's 34 authoring skills: instructions an AI coding assistant such as Claude Code or Codex reads before it changes a Graview app. What it teaches: Draw in a Graview worker view — the HTML, SVG and CSS the host keeps of it, the app's tokens and brand, a lent web face, how tall and wide it draws, a long list drawn near the screen, the images a view may show (the app's logo, the app's own images, the pictures on records), a record's video, the app's reel or a YouTube or Vimeo video the host plays and its full-screen viewer, files a person drops on it — and find out what the host refused rather than assuming it drew.</p>
       <p class="sm dim">Installed into a project by <code>graview skills install .</code>, and read by whichever assistant is working beside you.</p>
     </section>
     <section id="skill" aria-labelledby="h-skill">
@@ -1143,6 +1143,8 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
 <h3>How tall, how wide</h3>
 <p>A view is as tall as it draws, measured by the host: set no height. On Pages it flows with the page; <code>flows: false</code> in the manifest keeps it a frame. On the Scene it is a card held to its box, with a fade and More where it is cut and Open to its page; <code>scene: { maxHeight }</code> holds the card lower (80–4000px).</p>
 <p>On Pages a view draws in the page's column, within its box (a negative margin is clipped, not widened). Beside the city your root has <code>data-graview-in-panel</code> and <code>var(--graview-gutter, 20px)</code> is 16px: space by <code>@container</code>, never <code>vw</code>. <code>bleed: true</code>: on a phone (680px or less) it takes the gutter back, keeping the safe areas, so a hero is the phone's width; at a desk it is the column's. <code>bleed: "full"</code>: the window's width at every width. A home (or a place with <code>heading: "own"</code>) starts flush under the bar, below any trail; <code>create: false</code> leaves off a place's add forms.</p>
+<h3>A long list</h3>
+<p>A list of many rows — every release, every brief — marks the element that holds them <code>data-window</code>: <code>&lt;ol data-window&gt;</code>, one child a row, each with a <code>data-key</code>. The host keeps every row in the page, so its count and order are the list's, but fills only those within a screen of the window; every other row stands empty at the height it last drew, and fills again as it comes near. Draw every row, with no paging of your own: nothing is asked of the view, and it is told nothing. The row the keyboard is in and two either side stay filled, so Tab goes row by row; Cmd/Ctrl-F and printing fill every row. Under 60 rows it draws them as they are. A far row is empty: hide nothing by <code>:empty</code>.</p>
 <h3>Then find out whether it worked</h3>
 <ol>
 <li><code>graview check</code> the app, and <code>checkManifest(manifest, store)</code> from <code>@graview/guest/host/views</code>: both must say nothing. A face the brand lends that cannot be loaded is <code>brand-views-font</code>.</li>

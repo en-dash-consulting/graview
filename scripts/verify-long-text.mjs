@@ -59,7 +59,36 @@
  *   runs, none is drawn as markup, no link leaves the web, and a very long
  *   word or line of code widens nothing.
  *
- *   node scripts/verify-long-text.mjs [--engine=chromium|webkit|firefox] [--quick] [--shots=<dir>]
+ * A LONG LIST DRAWS ONLY WHAT IS NEAR THE SCREEN (Graview HQ
+ * feature:f-long-list-draws-near-the-screen). Nick, on HQ itself: its
+ * Briefs (about three hundred, each a long Markdown body) and its
+ * Changelog (a worker view drawing every release) lagged, every row drawn
+ * and kept however far it was scrolled past. The same document with
+ * `many=300` (and `many=1200`) holds that many briefs, and as many
+ * releases a worker view draws as the releases' list page, every release
+ * a row of its own in an `<ol data-window>`. At a desk and at a phone
+ * whose main thread is four times slower (Chromium, which can throttle and
+ * count long tasks), on React's production build as a host ships it, it
+ * asks:
+ *
+ *   the rows drawn stay near the screen — at the top, the middle and the
+ *   foot, at three hundred and at twelve hundred, a bounded number of the
+ *   list's rows are in the page, and the view's far rows hold their
+ *   height and nothing else;
+ *
+ *   scrolling the whole of either from top to foot takes no long task over
+ *   50 ms;
+ *
+ *   the keyboard reaches every row: the arrows from the first box to the
+ *   last, End to the last, and Tab through every row's link in order, the
+ *   view's too; a row says its place in the whole list (`aria-posinset`
+ *   of `aria-setsize`), and the view's list keeps every item;
+ *
+ *   and finding in the page and printing reach every row: Cmd/Ctrl-F and
+ *   `beforeprint` draw the whole list, and a press after Find, or
+ *   `afterprint`, draws near the screen again.
+ *
+ *   node scripts/verify-long-text.mjs [--engine=chromium|webkit|firefox] [--quick] [--shots=<dir>] [--probe] [--long-lists[=desk|phone]]
  */
 import { createServer } from "node:http";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -81,6 +110,10 @@ const SCHEMES = QUICK ? ["light"] : ["light", "dark"];
 /** `--shots=<dir>`: each screen, for a person to look at. */
 const SHOTS = process.argv.find((arg) => arg.startsWith("--shots="))?.slice("--shots=".length);
 const PROBE = process.argv.includes("--probe");
+/** `--long-lists`: only the long lists, for measuring them (the other claims then fail, unasked). */
+const LONG_ONLY = process.argv.some((arg) => arg === "--long-lists" || arg.startsWith("--long-lists="));
+/** `--long-lists=phone`: only that screen's. */
+const LONG_SCREEN = process.argv.find((arg) => arg.startsWith("--long-lists="))?.slice("--long-lists=".length);
 const WORKSHOP = resolve(repoRoot, "scripts/fixtures/long-text/workshop.gdd.json");
 const WORKSHOP_SEED = resolve(repoRoot, "scripts/fixtures/long-text/workshop.seed.json");
 const ROADMAP = resolve(repoRoot, "scripts/fixtures/long-text/roadmap.gdd.json");
@@ -123,19 +156,39 @@ const SCREENS = [
 
 const report = { at: new Date().toISOString(), engines, schemes: SCHEMES, screens: SCREENS, expected: { paragraphs: PARAGRAPHS, numbered: NUMBERED, bulleted: BULLETED, declared: DECLARED, paged: PAGED }, checks: {} };
 
+/*
+ * THE CHANGELOG, A WORKER VIEW OF EVERY RELEASE (Graview HQ
+ * feature:f-long-list-draws-near-the-screen): the releases' list page, each
+ * release a row of its own with its notes, in a list the host draws near
+ * the screen (`data-window`).
+ */
+const CHANGELOG_MANIFEST = { name: "changelog", title: "Changelog", attach: "release", cardinality: "many", replaces: "page", reads: { kinds: ["release"] } };
+const CHANGELOG_SOURCE = `graview.style("ol{list-style:none;margin:0;padding:0}li{padding:14px 0;border-bottom:1px solid var(--graview-edge)}h3{margin:0 0 6px;font-size:1.1rem}p{margin:6px 0;line-height:1.5}");
+graview.onProps((props) => graview.render(graview.html\`<ol data-window aria-label="Every release">\${props.nodes.filter((node) => node.kind === "release").map((release) => graview.html\`<li data-key="\${release.id}"><h3><a data-record="\${release.id}">\${release.title}</a></h3>\${String(release.notes ?? "").split("\\n\\n").map((said) => graview.html\`<p>\${said}</p>\`)}</li>\`)}</ol>\`));`;
+/** The most rows of a long list in the page at once: a tall phone's screen and its margins, never the list. */
+const NEAR_ROWS_MOST = 160;
+/** The long lists asked at: HQ's three hundred, and four times as many. */
+const MANY = [300, 1200];
+/** Where a long list is scrolled: a desk, and a phone four times slower (Chromium's throttle). */
+const LONG_SCREENS = [
+  { name: "desk", width: 1440, height: 900, slow: 1 },
+  { name: "phone", width: 390, height: 844, slow: 4 },
+];
+
 const HOST_PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>The workshop</title>
 <style>body{margin:0;font:16px/1.4 Georgia,serif;background:#faf8f2;color:#222}</style></head>
-<body><div id="app"></div><script type="module" src="/entry.js"></script></body></html>`;
+<body><div id="app"></div><script type="module">import(new URLSearchParams(location.search).has("many") ? "/prod/entry.js" : "/entry.js");</script></body></html>`;
 
 /** The host's page: the page IS the app, as Cloud's shell mounts it. */
 async function buildHost() {
   const require = createRequire(import.meta.url);
   const esbuild = require("esbuild");
   const out = mkdtempSync(join(tmpdir(), "graview-long-text-host-"));
-  await esbuild.build({
+  const options = {
     stdin: {
       contents: `
         import { mount } from "@graview/embed";
+        import { registerWorkerView } from "@graview/guest/host/views";
         import { compileDocumentWithoutCheck } from "@graview/core/document";
         import workshop from ${JSON.stringify(WORKSHOP)};
         import workshopSeed from ${JSON.stringify(WORKSHOP_SEED)};
@@ -144,8 +197,22 @@ async function buildHost() {
         const asked = new URLSearchParams(location.search);
         /* "doc=roadmap": the briefs, Markdown in a text field (FR-180). */
         const briefs = asked.get("doc") === "roadmap";
-        const seed = briefs ? roadmapSeed : workshopSeed;
+        let seed = briefs ? roadmapSeed : workshopSeed;
         let document_ = briefs ? roadmap : workshop;
+        /* "many=N": N long briefs, and N releases the changelog view draws (Graview HQ feature:f-long-list-draws-near-the-screen). */
+        const many = briefs ? Number(asked.get("many") ?? 0) : 0;
+        if (many > 0) {
+          const kept = roadmapSeed.nodes.filter((node) => node.id !== "brief-hostile");
+          const said = kept.map((node) => node.body.split(/\\n{2,}/).filter((block) => /^[A-Za-z]/.test(block)).slice(0, 4));
+          seed = {
+            nodes: [
+              ...Array.from({ length: many }, (_, at) => ({ ...kept[at % kept.length], id: \`brief-\${String(at).padStart(4, "0")}\`, title: \`\${String(at + 1).padStart(4, "0")} \${kept[at % kept.length].title}\` })),
+              ...Array.from({ length: many }, (_, at) => ({ id: \`release-\${String(at).padStart(4, "0")}\`, kind: "release", title: \`0.\${Math.floor(at / 50)}.\${at % 50}\`, notes: said[at % said.length].join("\\n\\n") })),
+            ],
+            edges: [],
+          };
+          document_ = { ...roadmap, kinds: { ...roadmap.kinds, release: { noun: "release", plural: "releases", fields: { title: { type: "string", required: true }, notes: { type: "text" } } } } };
+        }
         /* "page": the kind's page says its own order and a group (FR-148). */
         if (asked.get("page") === "1") document_ = { ...document_, kinds: { ...document_.kinds, deliverable: { ...document_.kinds.deliverable, page: ${JSON.stringify(PAGE)} } } };
         const compiled = compileDocumentWithoutCheck(document_, { today: () => "2026-10-08" });
@@ -166,6 +233,7 @@ async function buildHost() {
             height: "100dvh",
             fonts: false,
             studio: false,
+            ...(many > 0 ? { views: (schema, registry) => registerWorkerView(registry, { manifest: ${JSON.stringify(CHANGELOG_MANIFEST)}, worker: { source: ${JSON.stringify(CHANGELOG_SOURCE)} } }) } : {}),
           });
           window.__handle.drawn().then(() => { window.__ready = true; });
         }`,
@@ -181,7 +249,10 @@ async function buildHost() {
     define: { "process.env.NODE_ENV": '"development"' },
     plugins: [graviewSources(repoRoot)],
     logLevel: "silent",
-  });
+  };
+  await esbuild.build(options);
+  /* The long lists are timed as a host ships them: React's production build (`/prod/`), which `many=` loads. */
+  await esbuild.build({ ...options, outdir: join(out, "prod"), define: { "process.env.NODE_ENV": '"production"' } });
   writeFileSync(join(out, "index.html"), HOST_PAGE);
   const host = createServer((request, response) => {
     const path = decodeURIComponent((request.url ?? "/").split("?")[0]).replace(/^\/+/, "") || "index.html";
@@ -340,14 +411,38 @@ function measureRows(ids) {
   });
 }
 
+/**
+ * A long list's rows as the page holds them: the routed list's records
+ * drawn, and the changelog view's items, filled or holding a far row's
+ * height. Runs in the page.
+ */
+function measureLong() {
+  // The view's list, found once: walking the page at every step would be the main thread's work the scroll is timed by.
+  if (!window.__windowed?.isConnected) {
+    const roots = [document];
+    for (let at = 0; at < roots.length; at++) for (const element of roots[at].querySelectorAll("*")) if (element.shadowRoot) roots.push(element.shadowRoot);
+    window.__windowed = roots.map((root) => root.querySelector("ol[data-window]")).find(Boolean) ?? null;
+  }
+  const windowed = window.__windowed;
+  const items = windowed ? [...windowed.children] : [];
+  const rows = [...document.querySelectorAll(".graview-list [data-graview-record]")];
+  return {
+    rows: rows.length,
+    set: rows[0]?.getAttribute("aria-setsize") ?? null,
+    placed: rows.every((row) => row.getAttribute("aria-posinset") !== null),
+    items: items.length,
+    filled: items.filter((item) => item.childElementCount > 0).length,
+  };
+}
+
 const host = await buildHost();
 const errors = [];
-const seen = { record: [], paged: [], edited: [], cards: [], markdown: [], rows: [], hostile: [] };
+const seen = { record: [], paged: [], edited: [], cards: [], markdown: [], rows: [], hostile: [], near: [], scrolled: [], keyboard: [], found: [] };
 let browser;
 try {
   for (const engine of engines) {
     browser = await launchEngine(engine, { headless: !process.argv.includes("--headed") });
-    for (const scheme of SCHEMES) {
+    for (const scheme of LONG_ONLY ? [] : SCHEMES) {
       const open = async (path, query, viewport) => {
         const context = await browser.newContext({ viewport, colorScheme: scheme });
         const page = await context.newPage();
@@ -460,6 +555,190 @@ try {
         }
       }
     }
+    /* A LONG LIST, NEAR THE SCREEN (Graview HQ feature:f-long-list-draws-near-the-screen). */
+    for (const screen of LONG_SCREENS) {
+      if ((screen.slow > 1 && engine !== "chromium") || (LONG_SCREEN && screen.name !== LONG_SCREEN)) continue;
+      for (const many of MANY) {
+        if (many > 300 && screen.slow > 1) continue;
+        for (const path of ["/briefs", "/releases"]) {
+          const context = await browser.newContext({ viewport: { width: screen.width, height: screen.height } });
+          const page = await context.newPage();
+          const where = `${engine} ${screen.name} ${path} ${many}`;
+          page.on("pageerror", (error) => errors.push(`${where}: ${error.message}`));
+          if (engine === "chromium") {
+            await page.addInitScript(() => {
+              window.__long = [];
+              new PerformanceObserver((list) => {
+                for (const entry of list.getEntries()) window.__long.push(Math.round(entry.duration));
+              }).observe({ type: "longtask", buffered: true });
+            });
+          }
+          await page.goto(`${at("long-text-host")}${path}?doc=roadmap&face=pages&many=${many}`, { waitUntil: "load" });
+          await page.waitForFunction(() => window.__ready === true, null, { timeout: 120_000 });
+          const view = path === "/releases";
+          await page.waitForFunction((view) => (view ? [...document.querySelectorAll("*")].some((one) => one.shadowRoot?.querySelector("ol[data-window] li")) : document.querySelector(".graview-list [data-graview-record]")), view, { timeout: 60_000 });
+          await settled(page, { most: 4000 });
+          /* The pointer has been over the list: what a row's hover fetches once (the selection bar's code) is fetched before the scroll is timed. */
+          const box0 = page.locator("[data-graview-choose-box]").first();
+          if (!view && (await box0.count()) > 0) {
+            await box0.hover({ force: true }).catch(() => undefined);
+            await settled(page, { most: 2000 });
+          }
+          /* Chromium's own count of the main thread's time (Performance.getMetrics), before and after the scroll. */
+          const cdp = engine === "chromium" ? await page.context().newCDPSession(page) : undefined;
+          await cdp?.send("Performance.enable");
+          const metrics = async () => Object.fromEntries(((await cdp?.send("Performance.getMetrics"))?.metrics ?? []).map(({ name, value }) => [name, value]));
+          if (screen.slow > 1) await cdp.send("Emulation.setCPUThrottlingRate", { rate: screen.slow });
+          const before = await metrics();
+          /* `--probe`: where the main thread's time went while scrolling, by function. */
+          /* `--probe`: Chromium's own timeline of the scroll, for the tasks over 50 ms. */
+          const traced = [];
+          if (PROBE && cdp) {
+            cdp.on("Tracing.dataCollected", ({ value }) => traced.push(...value));
+            await cdp.send("Tracing.start", { categories: "devtools.timeline,disabled-by-default-devtools.timeline", transferMode: "ReportEvents" });
+          }
+          if (PROBE && cdp) {
+            await cdp.send("Profiler.enable");
+            await cdp.send("Profiler.setSamplingInterval", { interval: 200 });
+            await cdp.send("Profiler.start");
+          }
+          /* What drawing it cost: its long tasks until it settled, and the elements in the page. */
+          const load = engine === "chromium" ? await page.evaluate(() => window.__long) : [];
+          const elements = await page.evaluate(() => document.querySelectorAll("*").length);
+          await page.evaluate(() => {
+            window.__long = [];
+            window.__frames = [];
+            let last = performance.now();
+            const tick = (now) => {
+              window.__frames.push(Math.round(now - last));
+              last = now;
+              if (!window.__framesStop) requestAnimationFrame(tick);
+            };
+            requestAnimationFrame(tick);
+          });
+          /* Scrolled from top to foot by the wheel, as a person does, the rows counted at every step. */
+          const box = await page.evaluate(() => ({ x: Math.round(innerWidth / 2), y: Math.round(innerHeight / 2) }));
+          await page.mouse.move(box.x, box.y);
+          const counts = [await page.evaluate(measureLong)];
+          let still = 0;
+          let last = -1;
+          for (let step = 0; step < 4000 && still < 3; step++) {
+            await page.mouse.wheel(0, screen.height * 0.8);
+            await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+            const now = await page.evaluate(measureLong);
+            counts.push(now);
+            // Where the list has scrolled to: whatever scrolls under the wheel, found once.
+            const top = await page.evaluate(() => {
+              window.__scrollers ??= [document.scrollingElement, ...document.querySelectorAll("*")].filter((one) => one === document.scrollingElement || (one.scrollHeight > one.clientHeight + 4 && /(auto|scroll)/.test(getComputedStyle(one).overflowY)));
+              return Math.round(Math.max(...window.__scrollers.map((one) => one.scrollTop)));
+            });
+            still = top === last ? still + 1 : 0;
+            last = top;
+          }
+          const long = engine === "chromium" ? await page.evaluate(() => window.__long) : [];
+          const frames = await page.evaluate(() => ((window.__framesStop = true), window.__frames.slice(1)));
+          const sorted = [...frames].sort((a, b) => a - b);
+          const frame = { p95: sorted[Math.floor(sorted.length * 0.95)] ?? 0, most: sorted[sorted.length - 1] ?? 0, over50: frames.filter((ms) => ms > 50).length, count: frames.length };
+          const after = await metrics();
+          if (PROBE && cdp) {
+            const ended = new Promise((done) => cdp.once("Tracing.tracingComplete", done));
+            await cdp.send("Tracing.end");
+            await ended;
+            const main = traced.filter((event) => event.ph === "X" && event.dur);
+            for (const task of main.filter((event) => event.name === "RunTask" && event.dur > 50_000)) {
+              const sum = new Map();
+              for (const event of traced) if (event.pid === task.pid && event.tid === task.tid && event !== task && event.ts >= task.ts && event.ts <= task.ts + task.dur && event.dur) sum.set(event.name, (sum.get(event.name) ?? 0) + event.dur);
+              process.stdout.write(`${engine} ${screen.name} ${path} ${many} task ${Math.round(task.dur / 1000)}ms: ${[...sum].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([name, us]) => `${name} ${(us / 1000).toFixed(1)}`).join(", ")}\n`);
+            }
+            const { profile } = await cdp.send("Profiler.stop");
+            const self = new Map();
+            const byId = new Map(profile.nodes.map((node) => [node.id, node]));
+            profile.samples.forEach((id, at) => {
+              const frame = byId.get(id).callFrame;
+              const name = `${frame.functionName || "(anonymous)"} ${frame.url.split("/").pop()}:${frame.lineNumber}`;
+              self.set(name, (self.get(name) ?? 0) + (profile.timeDeltas[at] ?? 0) / 1000);
+            });
+            const top = [...self].filter(([name]) => !/^\((idle|program|garbage collector)\)/.test(name)).sort((a, b) => b[1] - a[1]).slice(0, 12);
+            process.stdout.write(`${engine} ${screen.name} ${path} ${many} profile: ${top.map(([name, ms]) => `${name} ${Math.round(ms)}ms`).join(" | ")}\n`);
+          }
+          const spent = Object.fromEntries(["TaskDuration", "LayoutDuration", "RecalcStyleDuration", "ScriptDuration"].map((name) => [name, Math.round(((after[name] ?? 0) - (before[name] ?? 0)) * 1000)]));
+          spent.nodes = after.Nodes ?? null;
+          if (screen.slow > 1) await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+          const most = Math.max(...counts.map((one) => (view ? one.filled : one.rows)));
+          const end = counts[counts.length - 1];
+          seen.near.push({ engine, screen: screen.name, path, many, most, steps: counts.length, items: end.items, set: end.set, placed: end.placed });
+          if (engine === "chromium") seen.scrolled.push({ engine, screen: screen.name, path, many, long, over: long.filter((ms) => ms > 50), frame, spent, elements, loadLong: { count: load.length, most: Math.max(0, ...load), total: load.reduce((sum, ms) => sum + ms, 0) } });
+          if (PROBE) process.stdout.write(`${where}: most ${most} of ${many}, ${counts.length} steps, ${elements} elements, load long tasks ${load.length} (most ${Math.max(0, ...load)} ms, ${load.reduce((sum, ms) => sum + ms, 0)} ms in all), scroll long tasks ${JSON.stringify(long)}, frames ${JSON.stringify(frame)}, main thread while scrolling ${JSON.stringify(spent)}\n`);
+          /* The keyboard, the finding and the printing, at a desk, at three hundred. */
+          if (screen.slow === 1 && many === 300) {
+            // Back to the top, whatever scrolls: the window, or the box the app scrolls in.
+            await page.evaluate(() => {
+              for (const one of [document.scrollingElement, ...document.querySelectorAll("*")]) if (one && one.scrollTop > 0) one.scrollTop = 0;
+            });
+            await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done)))));
+            const reached = { arrows: [], tabs: [], end: null };
+            if (!view) {
+              await page.locator("[data-graview-choose-box]").first().focus();
+              const boxOn = () => page.evaluate(() => document.activeElement?.getAttribute("data-graview-choose-box") ?? null);
+              reached.arrows.push(await boxOn());
+              for (let at = 1; at < many; at++) {
+                await page.keyboard.press("ArrowDown");
+                reached.arrows.push(await boxOn());
+              }
+              await page.keyboard.press("Home");
+              await page.keyboard.press("End");
+              reached.end = await boxOn();
+              // Back to the first row, as Home takes the keyboard there, and Tab from its name.
+              await page.keyboard.press("Home");
+              await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+              await page.locator(`[data-graview-record="${reached.arrows[0]}"] .graview-row-title`).focus();
+              const linkOn = () => page.evaluate(() => document.activeElement?.closest("[data-graview-record]")?.getAttribute("data-graview-record") ?? null);
+              reached.tabs.push(await linkOn());
+              for (let at = 1; at < many; at++) {
+                await page.keyboard.press("Tab");
+                reached.tabs.push(await linkOn());
+              }
+            } else {
+              const linkOn = () => page.evaluate(() => {
+                let at = document.activeElement;
+                while (at?.shadowRoot?.activeElement) at = at.shadowRoot.activeElement;
+                return at?.closest?.("li")?.getAttribute("data-key") ?? null;
+              });
+              await page.evaluate(() => {
+                const root = [...document.querySelectorAll("*")].find((one) => one.shadowRoot?.querySelector("ol[data-window]"))?.shadowRoot;
+                root?.querySelector("ol[data-window] a")?.focus();
+              });
+              reached.tabs.push(await linkOn());
+              for (let at = 1; at < many; at++) {
+                await page.keyboard.press("Tab");
+                reached.tabs.push(await linkOn());
+              }
+            }
+            const order = (list) => list.every((id, at) => id !== null && (at === 0 || id > list[at - 1]));
+            seen.keyboard.push({ engine, path, many, arrows: view ? null : new Set(reached.arrows).size, arrowsInOrder: view ? null : order(reached.arrows), end: reached.end, last: view ? null : reached.arrows[reached.arrows.length - 1], tabs: new Set(reached.tabs).size, tabsInOrder: order(reached.tabs), stray: reached.tabs.filter((id, at) => id === null || (at > 0 && id <= reached.tabs[at - 1])).slice(0, 4) });
+            /* Finding in the page, then a press; printing, then done. */
+            const count = async () => {
+              const one = await page.evaluate(measureLong);
+              return view ? one.filled : one.rows;
+            };
+            await page.mouse.click(4, Math.round(screen.height / 2));
+            await page.keyboard.press(engine === "webkit" ? "Meta+f" : "Control+f");
+            await settled(page, { most: 1500 });
+            const finding = await count();
+            await page.mouse.click(4, Math.round(screen.height / 2));
+            await settled(page, { most: 1500 });
+            const after = await count();
+            await page.evaluate(() => dispatchEvent(new Event("beforeprint")));
+            const printing = await count();
+            await page.evaluate(() => dispatchEvent(new Event("afterprint")));
+            await settled(page, { most: 1500 });
+            const printed = await count();
+            seen.found.push({ engine, path, many, finding, after, printing, printed });
+          }
+          await context.close();
+        }
+      }
+    }
     await browser.close();
     browser = undefined;
   }
@@ -521,6 +800,28 @@ report.checks.aListRowSaysATextFieldAsOneExcerptLineWithNoMarkdownSyntax = {
 report.checks.hostileMarkdownRunsNothing = {
   seen: seen.hostile,
   ok: all(seen.hostile, markdownScreens, (one) => one.found && one.pwned === null && one.dialogs.length === 0 && one.markup.length === 0 && one.handlers.length === 0 && one.links.length === 0 && one.words && !one.wider),
+};
+const longScreens = LONG_SCREENS.reduce((sum, screen) => sum + (screen.slow > 1 ? (engines.includes("chromium") ? 1 : 0) : engines.length) * MANY.filter((many) => many === 300 || screen.slow === 1).length * 2, 0);
+report.checks.aLongListDrawsOnlyTheRowsNearTheScreen = {
+  most: NEAR_ROWS_MOST,
+  seen: seen.near,
+  ok: all(seen.near, longScreens, (one) => one.steps > 3 && one.most > 0 && one.most <= NEAR_ROWS_MOST),
+};
+report.checks.aLongListSaysItsWholeCount = {
+  seen: seen.near.map(({ engine, screen, path, many, set, placed, items }) => ({ engine, screen, path, many, set, placed, items })),
+  ok: all(seen.near, longScreens, (one) => (one.path === "/releases" ? one.items === one.many : one.set === String(one.many) && one.placed)),
+};
+report.checks.scrollingALongListTakesNoLongTaskOver50ms = {
+  seen: seen.scrolled.map(({ engine, screen, path, many, over, long, frame, spent, elements, loadLong }) => ({ engine, screen, path, many, over, longest: Math.max(0, ...long), frame, spent, elements, loadLong })),
+  ok: !engines.includes("chromium") || all(seen.scrolled, longScreens - (engines.length - 1) * MANY.length * 2, (one) => one.over.length === 0),
+};
+report.checks.theKeyboardReachesEveryRowOfALongList = {
+  seen: seen.keyboard,
+  ok: all(seen.keyboard, engines.length * 2, (one) => one.tabs === one.many && one.tabsInOrder && (one.path === "/releases" || (one.arrows === one.many && one.arrowsInOrder && one.end === one.last))),
+};
+report.checks.findingAndPrintingReachEveryRowOfALongList = {
+  seen: seen.found,
+  ok: all(seen.found, engines.length * 2, (one) => one.finding === one.many && one.printing === one.many && one.after <= NEAR_ROWS_MOST && one.printed <= NEAR_ROWS_MOST),
 };
 report.checks.noPageErrors = { errors, ok: errors.length === 0 };
 
