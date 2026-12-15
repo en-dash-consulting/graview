@@ -1,10 +1,10 @@
 import "@graview/core/field-sight";
-import { isArchived, isoToday, kindPath, labelOf, listSeenBy, MOST_WALKED, pluralOf, recordPath, roomsOfferedIn, roomsOpenToPrincipal, touchedOf, withTalk, type AnySchema, type GraviewApp, type LinkedViewer, type Principal, type Store, type Why } from "@graview/core";
-import { argumentsNeverShown, mutationToolSchema } from "@graview/core/json-schema";
+import { isArchived, isoToday, kindPath, labelOf, listSeenBy, MOST_WALKED, pluralOf, recordPath, touchedOf, withTalk, type AnySchema, type GraviewApp, type LinkedViewer, type Principal, type Store, type Why } from "@graview/core";
 import { readLinkedRecord, walkLinkedRecord } from "@graview/core/linked";
 import { conditionWords, fold, fragmentOf, search, squeeze } from "@graview/core/search";
 import { mayRunEach, type MayRunAsk } from "@graview/core/seat";
-import { actsOf, own, routable, shapeOf, shapeSeenBy, type ActSummary, type AppShape, type KindSummary } from "./shape.js";
+import { actsOffered } from "./offered.js";
+import { own, routable, shapeOf, shapeSeenBy, type AppShape, type KindSummary } from "./shape.js";
 import { held, seenKinds, Spent, stoppedShort, viewOf } from "./budget.js";
 import { factsOf, type FactsOptions } from "./facts.js";
 import type { AppAnswerTo, AppCloud, AppFound, AppMayRun, AppQuestion, AppRouteCandidates, FoundSummary, InAppHit, LinkedAnswer, More, QuestionBudget, RouteAct } from "./types.js";
@@ -33,14 +33,6 @@ export interface InAppOptions extends FactsOptions {
 }
 
 type Node = { readonly id: string; readonly kind: string } & Record<string, unknown>;
-
-const everyAct = new WeakMap<object, readonly ActSummary[]>();
-/** Every act the app has, uncut: a shape keeps 120, and the rest are found here, when the app is opened. */
-const actsHeld = (app: GraviewApp): readonly ActSummary[] => {
-  let acts = everyAct.get(app);
-  if (!acts) everyAct.set(app, (acts = actsOf(app)));
-  return acts;
-};
 
 const shapes = new WeakMap<object, AppShape>();
 /** The app's shape as its store holds it: with the rooms its host adds (`talk`), kept once per app and switch. */
@@ -242,16 +234,7 @@ function routeIn(store: Store<AnySchema>, app: GraviewApp, principal: Principal,
   const best = scored.slice(0, question.most);
 
   // Its acts this seat may run (none for a seat that may not act), each with its subject and what it makes.
-  const known = new Map(actsHeld(app).map((a) => [a.name, a]));
-  const rooms = roomsOpenToPrincipal(store.schema, principal);
-  const acts = question.readOnly
-    ? []
-    : store.permittedMutations(principal).flatMap((m) => {
-        const s = known.get(m.name);
-        // Its arguments as this seat is shown them: never one that writes a field its sight keeps from it, and a room only among those it may use (none: not offered).
-        const schema = s ? roomsOfferedIn(m, mutationToolSchema(m as never).inputSchema, rooms) : undefined;
-        return s && schema ? [{ summary: s, schema, hidden: argumentsNeverShown(store.schema, store.policy, principal, m) }] : [];
-      });
+  const acts = question.readOnly ? [] : actsOffered(store, app, principal);
   const work = workOf(said);
   const kindsNamed = new Set(summary.kinds.filter((k) => wordsOf(`${k.noun} ${k.plural} ${k.kind}`).some((w) => words.has(w))).map((k) => k.kind));
 

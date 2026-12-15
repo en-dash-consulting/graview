@@ -123,16 +123,18 @@ export const roomsOpenToPrincipal = (schema: AnySchema, principal: Principal): r
 /**
  * An act's tool input as a seat is offered it: a room act's `room` lists
  * the rooms that seat may use (`roomsOpenToPrincipal`), and a seat with none
- * is not offered the act (undefined). Every other act's input is as it was.
- * What every surface that knows its seat hands an agent.
+ * is offered no room act (undefined) — not post, and not edit or remove,
+ * which name no room. Every other act's input is as it was. What every
+ * surface that knows its seat hands an agent.
  */
 export function roomsOfferedIn<T extends Readonly<Record<string, unknown>>>(act: { readonly name: string }, input: T, rooms: readonly string[]): T | undefined {
   // Resolve and Reopen: offered to a seat that may use a room where a thread is resolved — any but one to the owners, whose requests keep their status.
   const declared = THREAD_ACT_ROOMS.get(act);
   if (declared) return rooms.some((id) => declared[id] !== undefined && declared[id]!.to !== "owners") ? input : undefined;
   const properties = input["properties"] as Readonly<Record<string, Readonly<Record<string, unknown>>>> | undefined;
-  if (!isRoomAct(act) || !properties?.["room"]) return input;
+  if (!isRoomAct(act)) return input;
   if (rooms.length === 0) return undefined;
+  if (!properties?.["room"]) return input;
   return { ...input, properties: { ...properties, room: { ...properties["room"], enum: [...rooms] } } };
 }
 
@@ -206,6 +208,11 @@ function roomNamed(rooms: AppRooms, id: string, by: ActingSeat | undefined): Roo
   const open = roomsOpenTo(rooms, by);
   if (!open.includes(id)) throw new ActRefusal(`There is no room "${id}" here. The rooms you may use are: ${open.join(", ") || "none"}.`, "missing");
   return rooms[id]!;
+}
+
+/** A seat no room of the app admits (`roomsOpenTo`) changes nothing said in one, its own earlier messages included: every list of acts offers it none. */
+function noRoomRefuses(rooms: AppRooms, by: ActingSeat | undefined, doing: "edit" | "remove"): void {
+  if (roomsOpenTo(rooms, by).length === 0) throw new ActRefusal(`None of the app's rooms is open to you, so you may not ${doing} a message.`, "forbidden");
 }
 
 /** The message an act names, as the seat sees it. */
@@ -385,6 +392,7 @@ export function roomActs(rooms: AppRooms, schema?: AnySchema, options: RoomActsO
     input: z.object({ id: refTo([MESSAGE_KIND]), body: z.optional(z.string().check(z.maxLength(LONGEST_MESSAGE))), pictures: z.optional(z.array(fileSchema("image")).check(z.maxLength(MOST_PICTURES))) }) as unknown as ClassicType<{ id: string; body?: string; pictures?: FileValue[] }>,
     describe: (args) => (args.body === undefined ? "Take pictures off a message" : `Edit a message: ${excerpt(args.body, 60)}`),
     apply(ctx, args) {
+      noRoomRefuses(rooms, ctx.by, "edit");
       const message = messageNamed(ctx as never, args.id);
       if (message.removed) throw new ActRefusal("That message was removed; there is nothing to edit.", "invalid");
       if (!ownMessage(ctx as never, message)) throw new ActRefusal("Only whoever said it may edit a message.", "forbidden");
@@ -408,6 +416,7 @@ export function roomActs(rooms: AppRooms, schema?: AnySchema, options: RoomActsO
     input: z.object({ id: refTo([MESSAGE_KIND]) }) as unknown as ClassicType<{ id: string }>,
     describe: () => "Remove a message",
     apply(ctx, args) {
+      noRoomRefuses(rooms, ctx.by, "remove");
       const message = messageNamed(ctx as never, args.id);
       if (message.removed) return;
       const room = rooms[message.room];
