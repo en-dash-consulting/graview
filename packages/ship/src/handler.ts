@@ -58,6 +58,7 @@ import {
   type WireAnswer,
 } from "./live-protocol.js";
 import { openStore, type Compaction, type OpenedStore } from "./open-store.js";
+import type { HostApi, HostApiContext } from "./host-api.js";
 import { boundRead, SEAT_HEADERS, SERVE_KEY } from "./seat-headers.js";
 import { answerSubscriptions } from "./subscriptions.js";
 import { frictionDoor } from "./friction.js";
@@ -337,6 +338,14 @@ interface HandlerOptions<S extends AnySchema> {
   readonly frictionPerMinute?: number;
   /** How long a run of typing is held before the hook is told of it; `TYPING_QUIET_MS` (5 s) unsaid, 0 tells every run at once. */
   readonly typingQuietMs?: number;
+  /**
+   * THE HOST API (Graview HQ feature:f-n8n-node): `hostApi()` from this
+   * package, answering under `/api/` — the app's acts and records, an act
+   * run, and webhooks a client makes for itself — as the asking seat, and
+   * told each commit so its hooks are sent what their owners see of it.
+   * Off unless said; `graview serve` turns it on.
+   */
+  readonly hostApi?: HostApi;
 }
 
 /**
@@ -976,6 +985,11 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
       return send(answer.status, answer.body);
     }
 
+    if (options.hostApi && url.pathname.startsWith("/api/")) {
+      const answer = await options.hostApi.answer(request, seat, hostContext());
+      if (answer) return answer;
+    }
+
     if (url.pathname === "/graview/ops" && request.method === "POST") {
       const text = await request.text();
       // What the calls came through is the host's to say, never the body's (FR-52).
@@ -1011,7 +1025,23 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
       );
       if (agentsFor > 0) agentsWereHere(ops);
       if (options.onSubscriptionMatch && ops.length > 0) notify(store, ops);
+      if (options.hostApi && ops.length > 0) options.hostApi.committed(ops, hostContext());
     });
+  /** What the host API reads and runs through: the store served now, as each seat sees it, and the wire a page's calls land through. */
+  const hostContext = (): HostApiContext => {
+    const { app, store, wire, protocol } = serving;
+    return {
+      app,
+      store,
+      seenFor: (seat) => wire.seenFor(seat),
+      shown: (seat, ops) => wire.shown(seat, ops),
+      post: async (seat, body) => {
+        const answer = await protocol.post(body, { seat, via: "api" });
+        if (answer.landed) heldBackDurable();
+        return { status: answer.status, body: answer.body };
+      },
+    };
+  };
   /*
    * NOTIFY ME (Roadmap f-notify-subscriptions): every commit judged against
    * the subscriptions to this app, each as its subscriber may see it, and
@@ -1307,6 +1337,7 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
       }
       sockets.clear();
       unsubscribe();
+      options.hostApi?.close();
       told.flush();
       await flush();
     },

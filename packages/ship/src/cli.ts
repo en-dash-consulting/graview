@@ -8,6 +8,8 @@ import { unseatedSnapshot, type AnySchema, type GraviewApp, type PersistenceAdap
 import { createFileAdapter, scopeDirectory } from "./file-adapter.js";
 import { fileSubscriptions } from "./file-subscriptions.js";
 import { fileFriction } from "./file-friction.js";
+import { fileHooks } from "./file-hooks.js";
+import { hostApi } from "./host-api.js";
 import { fileTold } from "./file-told.js";
 import { fileViews } from "./file-views.js";
 import { LIVE_PATH } from "./live.js";
@@ -202,6 +204,12 @@ export function subscriptionsFileOf(backend: Pick<StoreBackend, "adapter" | "whe
 }
 
 /** Where `graview serve` keeps the friction log (Roadmap f-friction-log): beside the store, as the subscriptions are. */
+/** Where `graview serve` keeps the hooks clients made: beside the store, as friction is. */
+export function hooksFileOf(backend: Pick<StoreBackend, "adapter" | "where">, scope: string): string {
+  const root = (backend.adapter as { root?: string }).root;
+  return root !== undefined ? join(scopeDirectory(root, scope), "hooks.json") : `${backend.where}.hooks.json`;
+}
+
 export function frictionFileOf(backend: Pick<StoreBackend, "adapter" | "where">, scope: string): string {
   const root = (backend.adapter as { root?: string }).root;
   return root !== undefined ? join(scopeDirectory(root, scope), "friction.json") : `${backend.where}.friction.json`;
@@ -385,6 +393,8 @@ export async function serve(argv: readonly string[], given: ServeWith = {}): Pro
     friction: argv.includes("--no-friction") ? false : fileFriction(frictionFileOf(backend, app.name)),
     // What people told Graview, kept beside the store for a year, or not at all.
     told: argv.includes("--no-told") ? false : fileTold(toldFileOf(backend, app.name)),
+    // The host API: acts, records and the webhooks a client such as n8n makes for itself, kept beside the store.
+    hostApi: hostApi({ hooks: fileHooks(hooksFileOf(backend, app.name)) }),
     onSubscriptionMatch: (match) => {
       process.stdout.write(`graview serve: notify ${match.subscription.who.name ?? match.subscription.who.id}: ${match.said}\n`);
     },

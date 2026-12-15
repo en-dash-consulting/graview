@@ -56,7 +56,7 @@ export interface ServeOptions<S extends AnySchema> extends AdapterStoreHandlerOp
   /**
    * THIS RUN'S KEY (`SERVE_KEY`): when said, no request but health (and a
    * browser's preflight) is answered unless it carries it — in
-   * `x-graview-key`, in the `graview_key` query parameter, or in the
+   * `x-graview-key`, as `Authorization: Bearer <key>`, in the `graview_key` query parameter, or in the
    * cookie the address `?graview_key=<key>` is traded for (303 back to
    * the same address without it; `HttpOnly`, `SameSite=Strict`, a value
    * made from the key rather than the key). How `graview serve` on
@@ -123,6 +123,9 @@ export async function serveStore<S extends AnySchema>(options: ServeOptions<S>):
     if (key === undefined || cookieValue === undefined) return true;
     const header = incoming.headers[SERVE_KEY.header];
     if (typeof header === "string" && sameKey(header, key)) return true;
+    // Or as a bearer token: how a client that sends one token to every host (n8n's credential, Graview HQ feature:f-n8n-node) carries it.
+    const bearer = incoming.headers.authorization;
+    if (typeof bearer === "string" && /^bearer /i.test(bearer) && sameKey(bearer.slice("bearer ".length).trim(), key)) return true;
     const cookie = cookieOf(incoming, cookieName());
     if (cookie !== undefined && sameKey(cookie, cookieValue)) return true;
     const raw = incoming.url ?? "/";
@@ -210,7 +213,7 @@ export async function serveStore<S extends AnySchema>(options: ServeOptions<S>):
         return;
       }
     }
-    void requestOf(incoming, maxBodyBytes)
+    void requestOf(incoming, maxBodyBytes, key)
       .then(async (request) => (answer ? await answer(request) : undefined) ?? handler.handle(request))
       .then((response) => write(outgoing, response, takesGzip(incoming), corsOf(incoming)))
       .catch((error: unknown) => {
@@ -335,7 +338,7 @@ function addressOf(incoming: IncomingMessage): URL | undefined {
 class TooLarge extends Error {}
 
 /** Node's request as the `Request` every other runtime hands a handler, its body no larger than `limit`. */
-async function requestOf(incoming: IncomingMessage, limit = MAX_BODY_BYTES): Promise<Request> {
+async function requestOf(incoming: IncomingMessage, limit = MAX_BODY_BYTES, key?: string): Promise<Request> {
   const headers = new Headers();
   for (const [name, value] of Object.entries(incoming.headers)) {
     if (value === undefined) continue;
@@ -345,6 +348,8 @@ async function requestOf(incoming: IncomingMessage, limit = MAX_BODY_BYTES): Pro
   const body = method !== "GET" && method !== "HEAD" ? await bodyOf(incoming, limit) : undefined;
   // The run's key was asked for at the door: nothing past it — a route, a host's `answer` — is handed it.
   headers.delete(SERVE_KEY.header);
+  const bearer = headers.get("authorization");
+  if (key !== undefined && bearer !== null && /^bearer /i.test(bearer) && sameKey(bearer.slice("bearer ".length).trim(), key)) headers.delete("authorization");
   const url = new URL(incoming.url ?? "/", "http://localhost");
   if (url.searchParams.has(SERVE_KEY.param)) url.searchParams.delete(SERVE_KEY.param);
   return new Request(url, {
