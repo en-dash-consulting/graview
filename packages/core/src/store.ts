@@ -48,7 +48,7 @@ import { TYPE_TEXT, TYPING } from "./text/typing-hook.js";
 import type { FieldRevision } from "./ops/revisions.js";
 import { DECLINES, isAutomated, isTidyingActor, tidyingRefusal, type ActMeanings, type ServedStops } from "./ops/tidying.js";
 import { nameOfAuthor } from "./who.js";
-import { actingAs, actingSeat, asBoundTo, bindable, boundPersonOf, grantsTo, isSystem, meIn, meOf, ownsId, permits, profileOf, rolesSaid, seatedIn, seatPersonOf, withValidProfile, permittedMutations, proposes, subjectKinds, type PolicyWords } from "./permissions/policy.js";
+import { actingAs, actingSeat, asBoundTo, bindable, boundedRefusal, boundPersonOf, grantsTo, isBounded, isSystem, meIn, meOf, ownsId, permits, profileOf, rolesSaid, seatedIn, seatPersonOf, seatsOf, withValidProfile, permittedMutations, proposes, subjectKinds, type PolicyWords } from "./permissions/policy.js";
 import { MOST_PROPOSED, PROPOSE_CHANGES, proposeChangesMutation } from "./mutations/propose-changes.js";
 import { namesUnseen, redact } from "./ops/withheld.js";
 import { writersBehind } from "./ops/writers.js";
@@ -670,7 +670,10 @@ function keptKindsSeat(principal: Principal, depth = 0): string | undefined {
   const roles = given === undefined ? null : [...new Set(given as readonly string[])].sort();
   const profile = profileOf(principal);
   // And the record the store bound it to (`seatedIn`, read before this is asked): a binding and its undo are two seats.
-  return JSON.stringify([kind ?? null, id ?? null, roles, profile ? [profile.id, profile.name] : null, boundPersonOf(principal) ?? null, behind]);
+  // And the seat bounding it (`Principal.boundBy`): a bounded seat is never the seat alone.
+  const within = principal.boundBy === undefined ? null : depth < 8 ? keptKindsSeat(principal.boundBy, depth + 1) : undefined;
+  if (within === undefined) return undefined;
+  return JSON.stringify([kind ?? null, id ?? null, roles, profile ? [profile.id, profile.name] : null, boundPersonOf(principal) ?? null, behind, ...(within === null ? [] : [within])]);
 }
 
 function storeTag(): string {
@@ -1335,6 +1338,8 @@ export class Store<S extends AnySchema> {
     if (this.past) return { ok: false, refusal: { mutation: call.name, wouldNeed: [], message: "Nothing changes while you look back." } } as ReturnType<typeof permits>;
     // Nothing is taken here at all (Graview HQ feature:f-embed-read-only-mount): refused quietly, said by no face.
     if (this.readOnly) return { ok: false, refusal: readOnlyRefusal(call.name) } as ReturnType<typeof permits>;
+    // Nor by a seat bounded by another's sight: it only looks (Graview HQ feature:f-seat-bounded-by-another-seat).
+    if (isBounded(principal)) return { ok: false, refusal: boundedRefusal(call.name) } as ReturnType<typeof permits>;
     const narrowed = this.refusesAgent(call, principal) ?? this.namesTurnedOff(call, principal);
     if (narrowed) return { ok: false, refusal: narrowed } as ReturnType<typeof permits>;
     const mutation = this.mutations.get(call.name) ?? (call.name === PUBLISH ? this.publisher : undefined);
@@ -1844,7 +1849,8 @@ export class Store<S extends AnySchema> {
       const judged = fieldsJudged(this);
       // Every kind: once a policy says who sees what, a kind no sight names is seen by nobody.
       for (const kind of this.schema.kinds as readonly string[]) {
-        const seeing = sights.some((sight) => sight.kinds.includes(kind) && sightReaches(this.policy, sight, principal, kind) && ((!sight.own && !sight.via) || principal.id !== undefined) && (judged || !partialSight(sight)));
+        // Bounded by another seat's sight: a kind both seats may see some record of (Graview HQ feature:f-seat-bounded-by-another-seat).
+        const seeing = seatsOf(principal).every((seat) => isSystem(seat) || sights.some((sight) => sight.kinds.includes(kind) && sightReaches(this.policy, sight, seat, kind) && ((!sight.own && !sight.via) || seat.id !== undefined) && (judged || !partialSight(sight))));
         if (!seeing && !creatable.has(kind)) kept.add(kind);
       }
     }
@@ -1865,6 +1871,8 @@ export class Store<S extends AnySchema> {
 
   /** The mutations the policy offers a principal, read-only or not: what a sight's "who may make it sees it" reads. */
   private offeredTo(principal: Principal): readonly AnyMutationDefinition<S>[] {
+    // A seat bounded by another's sight is offered nothing (Graview HQ feature:f-seat-bounded-by-another-seat).
+    if (isBounded(principal)) return [];
     principal = this.seated(principal);
     const all = this.allMutations();
     const declared = permittedMutations(
@@ -2471,6 +2479,8 @@ export class Store<S extends AnySchema> {
     this.writable(calls[0]?.name ?? "apply");
     const batch = this.ownBatch(options.batch) ?? this.mintBatch("batch");
     const author = withValidProfile(options.author ?? this.by);
+    // A seat bounded by another's sight changes nothing, whatever the policy (Graview HQ feature:f-seat-bounded-by-another-seat).
+    if (isBounded(author as Principal)) throw new PermissionDeniedError(boundedRefusal(calls[0]?.name ?? "apply"));
     const lineage = this.heldLineage(lineageOf(options.lineage), author, calls);
     const ops: Operation[] = [];
     const allPrimitives: Primitive[] = [];
@@ -2958,6 +2968,7 @@ export class Store<S extends AnySchema> {
     this.writable("undo");
     const ids = typeof batchIds === "string" ? [batchIds] : batchIds;
     const author = withValidProfile(options.author ?? this.by);
+    if (isBounded(author as Principal)) throw new PermissionDeniedError(boundedRefusal("undo"));
     const lifted = DECLINES.lift?.(this, ids, options, author);
     if (lifted) return lifted as ApplyResult<S>;
     /*

@@ -1,7 +1,7 @@
 import { seatFromHeaders, type UniverseAnswerer } from "./handler.js";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { extname, join, normalize, resolve, sep } from "node:path";
-import { ANY_APP, createMemoryAdapter, linkedRelations, memoryViews, placeSlug, type AnySchema, type GraviewApp, type LensTidyEdit, type PersistenceAdapter, type Principal, type RemovedView, type Store, type StoreOptions } from "@graview/core";
+import { ANY_APP, createMemoryAdapter, isBounded, linkedRelations, memoryViews, placeSlug, type AnySchema, type GraviewApp, type LensTidyEdit, type PersistenceAdapter, type Principal, type RemovedView, type Store, type StoreOptions } from "@graview/core";
 import { editDocument } from "@graview/core/document";
 import { formVisitor } from "@graview/core/forms";
 import { randomUUID } from "node:crypto";
@@ -340,7 +340,7 @@ export async function servePreview(options: PreviewOptions): Promise<Preview> {
     const address = question.ref?.address ?? question.walk?.from.address ?? question.search?.address;
     if (address === undefined || (!linksAnyApp && !linkedAddresses.has(address))) return json(200, { answer: question.search ? [] : null });
     const asking = seatFromHeaders(request);
-    const same = asking.kind === principal.kind && asking.id === principal.id && (asking.roles ?? []).join(",") === (principal.roles ?? []).join(",") && !asking.onBehalfOf;
+    const same = asking.kind === principal.kind && asking.id === principal.id && (asking.roles ?? []).join(",") === (principal.roles ?? []).join(",") && !asking.onBehalfOf && !isBounded(asking);
     if (!options.linked || !same) return json(200, { answer: { denied: true } });
     return json(200, { answer: (await options.linked(question).catch(() => null)) ?? null });
   };

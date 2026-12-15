@@ -40,6 +40,22 @@ export interface Principal extends Author {
    * otherwise: their own requests are kept under their own account.
    */
   readonly linkVisitor?: true;
+  /**
+   * A SEAT BOUNDED BY ANOTHER SEAT'S SIGHT (Graview HQ
+   * feature:f-seat-bounded-by-another-seat): served only what this seat AND
+   * the bound may both see. How an owner views the app as a member without
+   * being shown what is kept from the owner — a match the owner is bound
+   * not to see, a member's own conversation with the AI, a room the owner
+   * cannot read. A record is shown when both seats see it; a field is kept
+   * when either seat has it kept, and a field naming a record either may
+   * not see is cleared (or the record withheld, where it cannot be
+   * without it). Judged as the store moves, on every surface a seat is
+   * served by, and kept apart from the seat's own view (`viewKey`). Such a
+   * seat runs no act, proposes none and votes on none: it only looks.
+   * Whether anything the seat alone would see was left out is
+   * `leftOut` (`@graview/core/seat`), yes or no.
+   */
+  readonly boundBy?: Principal;
 }
 
 /**

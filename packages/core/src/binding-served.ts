@@ -12,7 +12,7 @@ import { PERSON_SEAT } from "./graph/archived.js";
 import { isUnset, type Primitive } from "./graph/primitives.js";
 import type { MutationCall } from "./mutations/types.js";
 import type { Operation } from "./ops/types.js";
-import { bindable, isSystem, seatPersonOf } from "./permissions/policy.js";
+import { bindable, isBounded, isSystem, seatPersonOf, seatsOf } from "./permissions/policy.js";
 import type { Principal, Refusal } from "./permissions/types.js";
 
 /** The name of the act that binds a seat to a person already entered. */
@@ -167,6 +167,11 @@ export function unseatedSnapshot<T extends { readonly nodes: readonly unknown[] 
 
 /** The seats a reader may be told a record is bound to: every one for the host, which binds people; its own for a person; none for anybody else. */
 export function seatsKept(principal: Principal): KeepsSeat {
+  // Bounded by another seat's sight: told a seat only where both are (Graview HQ feature:f-seat-bounded-by-another-seat).
+  if (isBounded(principal)) {
+    const each = seatsOf(principal).map(seatsKept);
+    return (seat) => each.every((keeps) => keeps(seat));
+  }
   if (isSystem(principal)) return () => true;
   const own = bindable(principal) ? seatPersonOf(principal) : undefined;
   return own === undefined ? NO_SEAT : (seat) => seat === own;

@@ -30,6 +30,7 @@ import {
   withValidProfile,
   type TalkSwitch,
   type StoreOptions,
+  isBounded,
 } from "@graview/core";
 import { judgeWithLines } from "@graview/core/lines";
 import { holdTypingRuns, matchSubscriptions } from "@graview/core/subscriptions";
@@ -57,7 +58,7 @@ import {
   type WireAnswer,
 } from "./live-protocol.js";
 import { openStore, type Compaction, type OpenedStore } from "./open-store.js";
-import { SEAT_HEADERS, SERVE_KEY } from "./seat-headers.js";
+import { boundRead, SEAT_HEADERS, SERVE_KEY } from "./seat-headers.js";
 import { answerSubscriptions } from "./subscriptions.js";
 import { frictionDoor } from "./friction.js";
 import { FRICTION_PATH } from "./remote-friction.js";
@@ -244,6 +245,8 @@ interface HandlerOptions<S extends AnySchema> {
    * every tab of one seat holds one key and `publish` makes one view of
    * it; keep what `seatOfKey` reads where a wake does not empty it. A key
    * it no longer resolves is told to open again, and is opened again.
+   * A seat bounded by another's sight (`Principal.boundBy`) is never asked
+   * for a key: its socket keeps the principal itself.
    */
   readonly seatKey?: (seat: Principal) => string | undefined;
   readonly seatOfKey?: (key: string) => Principal | undefined;
@@ -544,14 +547,28 @@ export function seatFromHeaders(request: Request, { system = false }: { readonly
     return said ? { profile: { id: said, name: decoded(header(name)) ?? "" } } : {};
   };
   return withValidProfile<Principal>({
+    ...withinOf(header(SEAT_HEADERS.within)),
     kind: (kind && (system ? KINDS : KINDS_BUT_SYSTEM).has(kind) ? kind : "human") as Principal["kind"],
     ...(id ? { id } : {}),
     ...(roles ? { roles } : {}),
     ...(name ? { name } : {}),
     ...profile(SEAT_HEADERS.profile, SEAT_HEADERS.profileName),
     ...visitorOf(SEAT_HEADERS.visitor),
-    ...(forId ? { onBehalfOf: { kind: forKind, ...visitorOf(SEAT_HEADERS.forVisitor), id: forId, ...(forRoles ? { roles: forRoles } : {}), ...(forName ? { name: forName } : {}), ...profile(SEAT_HEADERS.forProfile, SEAT_HEADERS.forProfileName) } } : {}),
+    ...(forId ? { onBehalfOf: { kind: forKind, ...visitorOf(SEAT_HEADERS.forVisitor), ...withinOf(header(SEAT_HEADERS.forWithin)), id: forId, ...(forRoles ? { roles: forRoles } : {}), ...(forName ? { name: forName } : {}), ...profile(SEAT_HEADERS.forProfile, SEAT_HEADERS.forProfileName) } } : {}),
   });
+}
+
+/**
+ * The seat whose sight bounds the one a request claims (`SEAT_HEADERS.within`,
+ * `forWithin`): every part of it its sight reads, never the system — it only
+ * narrows what the seat is served. Nothing where the header is absent; a
+ * header there that cannot be read bounds the seat by one that holds no role
+ * and is nobody, rather than serve it unbounded.
+ */
+function withinOf(said: string | null): { boundBy?: Principal } {
+  const read = boundRead(said, KINDS_BUT_SYSTEM);
+  if (read === undefined) return {};
+  return { boundBy: read === false ? { kind: "human" } : withValidProfile(read as Principal) };
 }
 
 /** A browser on another origin is the ordinary case for an embed. */
@@ -870,8 +887,11 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
       }
       const asking = await seat();
       const mine = presenceFrom(body.presence, asking, new Date(), undefined, mayLeadDeck(serving.store as unknown as Store<AnySchema>, asking));
-      arrive(mine);
-      tellWhoIsHere();
+      // A seat bounded by another's sight only looks: it is said to nobody as somebody here (Graview HQ feature:f-seat-bounded-by-another-seat).
+      if (!isBounded(asking)) {
+        arrive(mine);
+        tellWhoIsHere();
+      }
       const from = seqAt(body.seq);
       const since = from === undefined ? undefined : wire.since(asking, from);
       // Folded into the poll: the heartbeat carries back everybody else AND
@@ -892,7 +912,8 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
       const body = (await read(request)) as { participant?: string };
       const asking = await seat();
       // Only your own: a seat says it has gone, never that somebody else has.
-      if (typeof body.participant === "string" && ownsParticipant(asking, body.participant)) {
+      // A seat bounded by another's sight is nobody here, and says nobody has gone (Graview HQ feature:f-seat-bounded-by-another-seat).
+      if (typeof body.participant === "string" && !isBounded(asking) && ownsParticipant(asking, body.participant)) {
         forget(body.participant);
         tellWhoIsHere();
       }
@@ -949,7 +970,8 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
     if (url.pathname === VIEWS_PATH) {
       const asking = await seat();
       const keeps = keepsTheApp(store as never, asking);
-      const may = options.mayTidyViews?.(asking) ?? { views: keeps, lenses: keeps };
+      // A seat bounded by another's sight tidies nothing, whatever its host says of the member.
+      const may = isBounded(asking) ? { views: false, lenses: false } : (options.mayTidyViews?.(asking) ?? { views: keeps, lenses: keeps });
       const answer = await answerViews(request.method, request.method === "POST" ? await read(request) : undefined, may, keptViews);
       return send(answer.status, answer.body);
     }
@@ -1143,7 +1165,8 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
       // The host's key for the seat, when it keeps one, and the build this socket is served by.
       const build = typeof options.build === "function" ? options.build({ seat, via }) : undefined;
       // The seat's key, never its tab's: a key made from the session would be one view per tab.
-      return serving.protocol.open(options.seatKey?.(seatOfTab(seat)) ?? seat, via, build ? { build } : {});
+      // A seat bounded by another's sight keeps itself, never the host's key for it: a key the host makes of an account names the member alone.
+      return serving.protocol.open((isBounded(seat) ? undefined : options.seatKey?.(seatOfTab(seat))) ?? seat, via, build ? { build } : {});
     } catch (error) {
       return unknownSeat(error instanceof Error ? error.message : String(error));
     }

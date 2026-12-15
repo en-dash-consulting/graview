@@ -61,6 +61,8 @@ const asPrincipal = (viewer: LinkedViewer): Principal =>
     ...(viewer.id === undefined ? {} : { id: viewer.id }),
     ...(viewer.roles ? { roles: viewer.roles } : {}),
     ...(viewer.onBehalfOf ? { onBehalfOf: asPrincipal(viewer.onBehalfOf) } : {}),
+    // Bounded by another seat's sight there too (Graview HQ feature:f-seat-bounded-by-another-seat).
+    ...(viewer.boundBy ? { boundBy: asPrincipal(viewer.boundBy) } : {}),
   }) as Principal;
 
 const NOT_A_FIELD = new Set(["id", "kind"]);

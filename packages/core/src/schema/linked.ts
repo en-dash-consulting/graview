@@ -272,7 +272,14 @@ export type LinkedRecordAnswer = LinkedRecord | { readonly denied: true } | null
  * near one does: an agent sees what both may, and a system seat acting for
  * somebody is never the system.
  */
-export type LinkedViewer = { readonly kind: string; readonly id?: string | undefined; readonly roles?: readonly string[] | undefined; readonly onBehalfOf?: LinkedViewer | undefined };
+export type LinkedViewer = {
+  readonly kind: string;
+  readonly id?: string | undefined;
+  readonly roles?: readonly string[] | undefined;
+  readonly onBehalfOf?: LinkedViewer | undefined;
+  /** The seat whose sight bounds this viewer's (`Principal.boundBy`): the far app is read as both see it. */
+  readonly boundBy?: LinkedViewer | undefined;
+};
 
 /** What linking asks the host for: records of these kinds in that app, matching words. */
 export interface LinkedSearch {

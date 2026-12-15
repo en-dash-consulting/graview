@@ -1,5 +1,5 @@
 import "@graview/core/field-sight";
-import { FRAMEWORK_VERSION, humanizeField, isFrameworkKind, isRoomAct, linkedRelations, roomsOpenToPrincipal, seesByRole, sightReaches, Store, withTalk, type AnySchema, type GraviewApp, type Principal, type TalkSwitch } from "@graview/core";
+import { FRAMEWORK_VERSION, humanizeField, isBounded, isFrameworkKind, seatsOf, isRoomAct, linkedRelations, roomsOpenToPrincipal, seesByRole, sightReaches, Store, withTalk, type AnySchema, type GraviewApp, type Principal, type TalkSwitch } from "@graview/core";
 import { searchableFields } from "@graview/core/search";
 import { placesOf } from "@graview/core/seat";
 import { describeArg } from "@graview/core/words";
@@ -289,6 +289,12 @@ export function shapeRead(text: string): AppShape | null {
 
 /** What a principal sees of a declaration, from the shape's own table: the roles it holds add up, and an agent sees what both it and its person may. */
 function sightFor(sights: ShapeSights, principal: Principal): RoleSight {
+  // A seat bounded by another's sight (Graview HQ feature:f-seat-bounded-by-another-seat): the kinds both see, the fields either keeps, and no act.
+  if (isBounded(principal)) {
+    const each = seatsOf(principal).map((seat) => (seat.kind === "system" && !seat.onBehalfOf ? undefined : sightFor(sights, seat))).filter((one): one is RoleSight => one !== undefined);
+    const kinds = each.reduce<string[]>((all, one) => all.filter((kind) => one.kinds.includes(kind)), [...(each[0]?.kinds ?? [])]);
+    return { kinds, hidden: Object.fromEntries(kinds.map((kind) => [kind, [...new Set(each.flatMap((one) => own(one.hidden, kind) ?? []))]])), acts: [] };
+  }
   // A role the table does not know (a host's own, or none the declaration names) grants nothing beyond what every seat is granted.
   const held = (principal.roles ?? []).map((role) => own(sights.roles, role) ?? sights.none);
   const mine: RoleSight =
@@ -327,7 +333,7 @@ export function shapeSeenBy(shape: AppShape, principal: Principal): Omit<AppShap
   const { sights, ...held } = shape;
   // Only the places this seat is drawn: one said for roles it holds none of is no place of the app's to it.
   const rest = held.places.some((place) => place.roles !== undefined) ? { ...held, places: held.places.filter((place) => seesByRole(place.roles, principal)) } : held;
-  if (!sights || (principal.kind === "system" && !principal.onBehalfOf)) return rest;
+  if (!sights || (principal.kind === "system" && !principal.onBehalfOf && !isBounded(principal))) return rest;
   const seen = sightFor(sights, principal);
   const kinds = new Set(seen.kinds);
   const acts = new Set(seen.acts);
