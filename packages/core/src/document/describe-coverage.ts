@@ -1,7 +1,7 @@
 import type { AnyGraphNode, GraphReader } from "../graph/types.js";
 import type { AnySchema } from "../schema/schema.js";
 import { counted, isCurrent, labelOf } from "../schema/define-node.js";
-import { readableFields } from "../schema/reading.js";
+import { readableFields, whoIn } from "../schema/reading.js";
 import { walkKinds } from "../schema/path.js";
 import { coverageUnlinkedWords } from "../coverage-words.js";
 import { sortForGrid } from "../grid-sort.js";
@@ -125,7 +125,7 @@ export function coverageParts(schema: AnySchema, graph: GraphReader, options: Co
     if (!node) return null;
     const definition = schema.tryDefinition(node.kind);
     const title = labelOf(definition, node);
-    const glance = readableFields(node as Record<string, unknown>, definition, { limit: 3, said: [title], glance: true }).map((field) =>
+    const glance = readableFields(node as Record<string, unknown>, definition, { limit: 3, said: [title], glance: true, who: whoIn(graph as never, schema) }).map((field) =>
       field.alone.startsWith(field.label) ? `${field.label.toLowerCase()}${field.alone.slice(field.label.length)}` : field.alone,
     );
     return [title, ...glance].join(", ");

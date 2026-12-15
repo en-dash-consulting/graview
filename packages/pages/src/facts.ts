@@ -10,7 +10,7 @@ import {
   type Store,
   type Violation,
 } from "@graview/core";
-import { readableFields, tellApart } from "@graview/core/words";
+import { readableFields, tellApart, whoIn } from "@graview/core/words";
 import type { AffordanceSet } from "@graview/tools";
 import { deriveAffordances } from "@graview/tools/derive";
 import { editableFields } from "@graview/tools/edit";
@@ -171,7 +171,7 @@ export function recordFacts<S extends AnySchema>(
     kind: node.kind as string,
     label: name(node),
     // Its computed fields beside its stored ones, worked out from the store this page reads — the seat's (FR-83).
-    fields: readableFields(withComputed(store.schema, store.graph as never, node as never) as Record<string, unknown>, definition, options.blanks ? { blanks: options.blanks } : {}),
+    fields: readableFields(withComputed(store.schema, store.graph as never, node as never) as Record<string, unknown>, definition, { who: whoIn(store.graph as never, store.schema), ...(options.blanks ? { blanks: options.blanks } : {}) }),
     violations: violationsTouching(store.violations(options.context), [id]),
     /*
      * The record IS the focus: a page about one task leads with that task's

@@ -1,0 +1,6 @@
+{
+  "budget": "the offline embed handed a compiled app, as one file",
+  "minified": 2200,
+  "gzipped": 900,
+  "note": "Raised with the 0.2.44 batch together (2026-12-15): the bar that says how many records are chosen keeping room under a list's rows, so it never covers the last one (#925), and a glance or a page naming when a record was added or last changed and by whom, said in words and as the person (#926). Measured against main: 2,076 / 845 B more, held to 2,200 / 900. Measured at 2,358,064 / 800,903 B against 2,355,988 / 800,058 B."
+}

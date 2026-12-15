@@ -77,6 +77,67 @@ function SeveralAiDoor(props: SeveralAiProps) {
   );
 }
 
+/**
+ * ROOM UNDER THE ROWS (#733). The bar floats over the foot of the list it is
+ * about, so the list's last rows were under it: the list scrolled, but had
+ * nothing under its rows to scroll them clear of the bar. While it stands,
+ * what scrolls the list keeps room under its rows for as much of the bar as
+ * stands over it, and the keyboard's scrolling stops above it too:
+ * `--graview-several-room` beside the scroller's own padding, on whatever
+ * list the bar is about (a kind's stop, the pages face, a board).
+ */
+const ROOM = "data-graview-several-room";
+/** The gap kept between the last row and the bar over it. */
+const GAP_UNDER = 8;
+
+/** What scrolls the rows `element` is drawn among: the nearest ancestor that scrolls up and down, or the page. */
+function scrollerOf(element: HTMLElement): HTMLElement | null {
+  const page = (document.scrollingElement as HTMLElement | null) ?? document.documentElement;
+  let first: HTMLElement | null = null;
+  for (let at = element.parentElement; at && at !== document.body && at !== document.documentElement; at = at.parentElement) {
+    if (!/(auto|scroll|overlay)/.test(getComputedStyle(at).overflowY)) continue;
+    if (at.scrollHeight > at.clientHeight + 1 || at.hasAttribute(ROOM)) return at;
+    first ??= at;
+  }
+  return page.scrollHeight > page.clientHeight + 1 ? page : (first ?? page);
+}
+
+/** Keeps room under the rows for `bar` where it stands over them; returns what puts the room away. */
+function roomUnderTheRows(bar: HTMLElement): { readonly keep: () => void; readonly away: () => void } {
+  let held: HTMLElement | null = null;
+  let said = "";
+  const away = () => {
+    if (!held) return;
+    held.removeAttribute(ROOM);
+    held.style.removeProperty("--graview-several-room");
+    held.style.removeProperty("--graview-several-under");
+    held = null;
+    said = "";
+  };
+  const keep = () => {
+    const scroller = scrollerOf(bar);
+    if (scroller !== held) away();
+    if (!scroller) return;
+    const page = scroller === document.scrollingElement || scroller === document.documentElement;
+    const own = scroller.getBoundingClientRect();
+    const shows = page ? { top: 0, bottom: innerHeight, left: 0, right: innerWidth } : { top: own.top, left: own.left, right: own.right, bottom: Math.min(innerHeight, own.bottom) };
+    const box = bar.getBoundingClientRect();
+    const over = bar.style.visibility !== "hidden" && box.height > 0 && box.left < shows.right && box.right > shows.left && box.top < shows.bottom && box.bottom > shows.top;
+    const room = over ? `${Math.ceil(shows.bottom - box.top + GAP_UNDER)}px` : "0px";
+    if (!held) {
+      held = scroller;
+      // The scroller's own padding, read before the room is added to it.
+      held.style.setProperty("--graview-several-under", getComputedStyle(held).paddingBottom);
+      held.setAttribute(ROOM, "");
+    }
+    if (room !== said) {
+      said = room;
+      held.style.setProperty("--graview-several-room", room);
+    }
+  };
+  return { keep, away };
+}
+
 export function SeveralBar({ store, chosen, principal, context, via, anchor, of, onChooseAll, onClear, onActed }: SeveralBarProps) {
   const [tick, setTick] = useState(0);
   useEffect(() => store.subscribe(() => setTick((now) => now + 1)), [store]);
@@ -123,11 +184,20 @@ export function SeveralBar({ store, chosen, principal, context, via, anchor, of,
         // The toast rung holds it over every rail where the top layer is not there.
       }
     }
+    const room = roomUnderTheRows(element);
+    /* The room is kept a frame later: written inside the bar's own ResizeObserver, a scroller's new padding is a resize in the same frame (WebKit's "loop completed"). */
+    let frame = 0;
+    const keepRoom = () => {
+      frame = 0;
+      room.keep();
+    };
     const place = () => {
       placeAtTheFoot(element, anchor?.() ?? null);
+      if (!frame) frame = requestAnimationFrame(keepRoom);
       dispatchEvent(new Event(FOOT_MOVED));
     };
     place();
+    room.keep();
     // A scroll places it once a frame, however many boxes scroll in it (Graview HQ feature:f-status-board-quick-on-a-phone).
     let placing = 0;
     const placeSoon = () => {
@@ -139,7 +209,9 @@ export function SeveralBar({ store, chosen, principal, context, via, anchor, of,
     grows?.observe(element);
     return () => {
       grows?.disconnect();
+      if (frame) cancelAnimationFrame(frame);
       cancelAnimationFrame(placing);
+      room.away();
       removeEventListener("resize", placeSoon);
       removeEventListener("scroll", placeSoon, { capture: true });
       if (element.isConnected && inTopLayer(element)) {
@@ -310,6 +382,7 @@ const BAR: CSSProperties = {
 };
 
 const SEVERAL_CSS = `
+[data-graview-several-room]{padding-bottom:calc(var(--graview-several-under,0px) + var(--graview-several-room,0px))!important;scroll-padding-bottom:var(--graview-several-room,0px)!important}
 .graview-several-bar{display:grid;gap:8px;padding:8px 10px;border:1px solid var(--graview-edge);border-radius:var(--graview-radius,12px);background:var(--graview-float);color:var(--graview-ink);box-shadow:var(--graview-lift-high);font-size:.875rem;line-height:1.4;max-height:70vh;overflow:auto}
 .graview-several-line{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;min-width:0}
 .graview-several-count{font-weight:600;white-space:nowrap}

@@ -1,0 +1,6 @@
+{
+  "budget": "every face",
+  "minified": 2300,
+  "gzipped": 900,
+  "note": "Raised with the 0.2.44 batch together (2026-12-15): the bar that says how many records are chosen keeping room under a list's rows, so it never covers the last one (#925), and a glance or a page naming when a record was added or last changed and by whom, said in words and as the person (#926). Measured against main: 2,223 / 834 B more, held to 2,300 / 900. Measured at 3,820,698 / 1,390,459 B against 3,818,475 / 1,389,625 B."
+}

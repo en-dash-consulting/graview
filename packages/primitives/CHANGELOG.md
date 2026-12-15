@@ -1,5 +1,23 @@
 # @graview/primitives
 
+## 0.2.44
+
+### Patch Changes
+
+- d8a5fc8: A kind's glance and page may name the four every record keeps, as the release that brought them said they could (#734). `display: { glance: ["status", "updatedAt"] }` was refused by `graview check` as a field the kind does not declare (`glance-unknown-field`), and so was a page that named one (`page-unknown-field`); a document's `kinds.<kind>.glance` and `page` were refused alike (`glance-field`, `page-field`), and so was the `set-glance` edit. Now `createdAt`, `createdBy`, `updatedAt` and `updatedBy` are a glance's and a page's to name, and a name nothing keeps is still refused, its fix listing the four beside the kind's fields. A document written from a definition carries a glance or a page that names one, and a change to a kind no longer says its glance changed because it names one. Named, each is said in words on every card, row, list, table, record page and description: under the words a list sorts by ("Added", "Added by", "Last changed", "Last changed by"), when as a moment, and who as the person's record by its label, else "someone" — never the seat's id. `readableFields` takes `who`, how a surface says who made or touched a record, and `whoIn(graph, schema)` on `@graview/core/words` makes it from what a seat sees; without one, who is said as "someone". Held by a unit test of core (`a-glance-may-name-a-records-stamps`).
+  
+  Compatibility: a declaration whose glance or page names one of the four now compiles where it was refused; every other finding is unchanged. `whoIn` and `readableFields`' `who` are new and optional.
+- 509f39b: The bar that says how many records are chosen no longer covers a list's last row (#733). It floats at the foot of the list it is about, and the list had no room under its rows: in a 1000×620 window, with two rooms chosen on a kind's stop, the last room's box was under "2 rooms chosen" and could no longer be pressed or chosen, and on the pages face's task list the bar stood over the lower half of the last task's box. While the bar stands, whatever scrolls the list (a kind's stop, the pages face, a board, or the page itself) keeps room under its rows for as much of the bar as stands over them, measured from the bar rather than written as a number, and the keyboard's scrolling stops above the bar too. `pnpm verify kind-stop` chooses two rows on a kind's stop and on the pages face's short and long lists, scrolls each to its end, and finds the last row's box under its own middle and lower corners in Chromium, WebKit and Firefox.
+  
+  Compatibility: the look a host's page reaches; ops, stored formats, the wire, the declaration, check's finding codes and tool schemas are unchanged. While the bar stands, the element that scrolls the chosen list carries `data-graview-several-room`, with `--graview-several-room` (the room kept) and `--graview-several-under` (its own bottom padding) and a bottom padding and `scroll-padding-bottom` set from them. What Graview Cloud changes: nothing.
+- Updated dependencies [d8a5fc8]
+- Updated dependencies [d30c0e1]
+  - @graview/core@0.2.44
+  - @graview/layout@0.2.44
+  - @graview/react@0.2.44
+  - @graview/render@0.2.44
+  - @graview/tools@0.2.44
+
 ## 0.2.43
 
 ### Patch Changes

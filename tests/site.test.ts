@@ -80,7 +80,8 @@ describe("the site says what the repository says", () => {
        sitemap and the landing pages' structured data, all written by the
        same run: tests/site-for-machines.test.ts holds what they promise. */
     expect(run("site-docs.mjs")).toBeNull();
-  });
+    /* Rendering every docs page takes about five seconds, which a loaded runner passes. */
+  }, 60_000);
 });
 
 describe("what the pages promise each other", () => {

@@ -130,6 +130,16 @@ const TOUCHED: ReadonlySet<string> = new Set(TOUCHED_FIELDS);
 /** Whether a key is one of the four the framework keeps. */
 export const isTouchedField = (key: string): boolean => TOUCHED.has(key);
 
+/**
+ * The four as a person reads them, where a glance or a page asks for one:
+ * the words a list sorts and filters by ("Last changed", "Added",
+ * `TOUCHED_OFFERS`), never the key humanized ("Updated at").
+ */
+export const TOUCHED_WORDS: Readonly<Record<string, string>> = { [CREATED_AT]: "Added", [CREATED_BY]: "Added by", [UPDATED_AT]: "Last changed", [UPDATED_BY]: "Last changed by" };
+
+/** Whether a key is one of the two that say who: `createdBy`, `updatedBy`. */
+export const isToucherField = (key: string): boolean => key === CREATED_BY || key === UPDATED_BY;
+
 /** The two that are moments, which a list sorts, filters and groups by as dates. */
 export const TOUCHED_MOMENTS: readonly string[] = [CREATED_AT, UPDATED_AT];
 

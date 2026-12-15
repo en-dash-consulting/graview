@@ -1,6 +1,6 @@
 import { defOf, fieldWords, humanizeField as humanize, TYPE_TEXT, type AnySchema } from "@graview/core";
 import { failureWords, valueWords } from "@graview/core/words";
-import { amountBox, amountInBox, endAfterStartMoved, pageSections, parseDuration, readableFields, readAmount, startAndEndOf } from "@graview/core/words";
+import { amountBox, amountInBox, endAfterStartMoved, pageSections, parseDuration, readableFields, readAmount, startAndEndOf, whoIn } from "@graview/core/words";
 import { fileFieldsOf } from "@graview/core/blocks";
 import { useEditableFields } from "@graview/react/drawing";
 import { afterFirstDraw, TypingContext, useGraview, useGraviewIfAny, useNode } from "@graview/react/provider";
@@ -692,7 +692,7 @@ export function Fields<S extends AnySchema>({
   const node = useNode<S>(id) as (Record<string, unknown> & { id: string }) | undefined;
   if (!node) return null;
   const definition = store.schema.tryDefinition(node["kind"] as string);
-  const rows = readableFields(node, definition, { limit, said: shown }).filter(
+  const rows = readableFields(node, definition, { limit, said: shown, who: whoIn(store.graph as never, store.schema) }).filter(
     (field) => !hide.includes(field.key),
   );
   // A file field that holds nothing yet is still where one is put (FR-163): drawn, behind the files' door, when an act may write it.

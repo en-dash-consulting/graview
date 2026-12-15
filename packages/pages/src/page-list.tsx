@@ -21,7 +21,7 @@ import {
   offersTouches,
 } from "@graview/core";
 import { describeSearched, matchNode, parseQuery } from "@graview/core/search";
-import { readableFields } from "@graview/core/words";
+import { readableFields, whoIn } from "@graview/core/words";
 import { fieldSpecOf, firstPicture, withComputed } from "@graview/core/blocks";
 import { PageOfItsOwn, bleeds, bleedsFull, isDefaultView, listPageViewOf, useGraviewIfAny, type ViewProps } from "@graview/react/provider";
 import { ViewBoundary } from "@graview/react/drawing";
@@ -439,7 +439,7 @@ export function ListPage<S extends AnySchema>({ context, kind, opening, row: own
       return (
         <li key={node.id} data-testid="record-row" data-graview-record={node.id} style={{ minWidth: 0, ...(talked > 0 ? { position: "relative" } : {}) }} {...chooseAt(node.id)}>
           {box(node, label)}
-          {ownRowOf(node as NodeOfSchema<S>, { label, href: recordPath(store.schema, kind, node.id), flagged: flagged.has(node.id), glance: glance(unsaid(node), definition, label) })}
+          {ownRowOf(node as NodeOfSchema<S>, { label, href: recordPath(store.schema, kind, node.id), flagged: flagged.has(node.id), glance: glance(unsaid(node), definition, label, whoIn(store.graph as never, store.schema)) })}
           {/* A design's own row keeps its layout: the talk count stands on its corner. */}
           {talked > 0 ? (
             <span style={{ position: "absolute", top: -8, insetInlineEnd: -6, zIndex: LOCAL_LAYERS.raised, lineHeight: 0 }}>
@@ -457,7 +457,7 @@ export function ListPage<S extends AnySchema>({ context, kind, opening, row: own
        */
       const rowSays = pageSays(ownRow, node as never, store.graph as never);
       const rest = Object.fromEntries(Object.entries(unsaid(node)).filter(([key]) => !rowSays?.fields.has(key)));
-      const facts = rowSays ? glanceRuns(rest, definition, rowSays.title ?? label, isChoice) : [];
+      const facts = rowSays ? glanceRuns(rest, definition, rowSays.title ?? label, isChoice, whoIn(store.graph as never, store.schema)) : [];
       return (
         <li key={node.id} data-testid="record-row" data-graview-record={node.id} style={{ position: "relative", display: "flex", flexWrap: "wrap", alignItems: "baseline", columnGap: 16, rowGap: 2, paddingBlock: 10, borderTop: "1px solid var(--graview-edge)" }} {...chooseAt(node.id)}>
           {box(node, label)}
@@ -476,7 +476,7 @@ export function ListPage<S extends AnySchema>({ context, kind, opening, row: own
       );
     }
     // A glance may say a computed field (FR-83), worked out over what this seat sees.
-    const runs = glanceRuns(unsaid(node), definition, label, isChoice);
+    const runs = glanceRuns(unsaid(node), definition, label, isChoice, whoIn(store.graph as never, store.schema));
     const said = runs.length > 0;
     // Found by the words in a field rather than the name: say which, as the Find box does.
     const why = typed.words ? matchNode(definition, node, typed.words) : undefined;

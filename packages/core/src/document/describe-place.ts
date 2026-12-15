@@ -9,7 +9,7 @@ import { placesOf, type AppPlace } from "../app-places.js";
 import { listSeenBy, seesByRole } from "../views/seen-by-role.js";
 import type { AnySchema } from "../schema/schema.js";
 import { fieldWords, humanizeField, isCurrent, labelOf, pluralOf } from "../schema/define-node.js";
-import { pageSections, readableFields } from "../schema/reading.js";
+import { pageSections, readableFields, whoIn } from "../schema/reading.js";
 import { recordPath } from "../views/types.js";
 import { isoToday } from "../days.js";
 import { columnMoves, columnOf, statusColumns } from "../columns.js";
@@ -152,7 +152,7 @@ export function describePlace<S extends AnySchema>(store: Store<S>, principal: P
     }
     // The default card and row: its title, and what a glance at it says (FR-39, FR-83) — a row's on one line after its name (Roadmap f-better-bare-app-defaults).
     const read = (definition as { computed?: object } | undefined)?.computed ? withComputed(schema, graph, node, { today, timeZone: app.brand?.timeZone, locale: app.brand?.locale }) : node;
-    const fields = readableFields(read as Record<string, unknown>, definition, { limit: 3, said: [title], glance: true, noReader: true, locale: app.brand?.locale, timeZone: app.brand?.timeZone });
+    const fields = readableFields(read as Record<string, unknown>, definition, { limit: 3, said: [title], glance: true, noReader: true, locale: app.brand?.locale, timeZone: app.brand?.timeZone, who: whoIn(graph as never, schema) });
     if (as === "row") return { id: node.id, kind: node.kind, title, parts: fields.length > 0 ? [{ t: "text", text: fields.map((field) => (field.long ? excerptOf(field.stored, { markdown: field.markdown, most: 100 }) : field.alone)).join(" · ") }] : [] };
     return { id: node.id, kind: node.kind, title, parts: fields.map((field) => ({ t: "text", text: field.alone })) };
   };
@@ -246,7 +246,7 @@ export function describePlace<S extends AnySchema>(store: Store<S>, principal: P
       if (page) parts.push(...say(resolved(record, { slot: "page" }), 1, `views.${record.kind}.page`));
       const read = (definition as { computed?: object } | undefined)?.computed ? withComputed(schema, graph, record, { today, timeZone: app.brand?.timeZone, locale: app.brand?.locale }) : record;
       // In the order and the groups its page declares (FR-148), each value as stored: a draft's paragraphs kept (FR-146).
-      for (const section of pageSections(definition, readableFields(read as Record<string, unknown>, definition, { said: [title], locale: app.brand?.locale, timeZone: app.brand?.timeZone }))) {
+      for (const section of pageSections(definition, readableFields(read as Record<string, unknown>, definition, { said: [title], locale: app.brand?.locale, timeZone: app.brand?.timeZone, who: whoIn(graph as never, schema) }))) {
         if (section.title) parts.push({ t: "heading", level: 2, text: section.title });
         for (const field of section.fields) parts.push({ t: "field", label: field.label, text: field.value, ...(field.long ? { long: true as const } : {}), ...(field.markdown ? { markdown: true as const } : {}), ...(field.files && field.files.length > 0 ? { files: field.files } : {}) });
       }

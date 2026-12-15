@@ -21,7 +21,7 @@
  * The types (`ReadableField`, `FieldSection`, `ArgShape`) stay on
  * `@graview/core`.
  */
-export { describeNode, isLongText, pageSections, readableFields, tellApart } from "./schema/reading.js";
+export { describeNode, isLongText, pageSections, readableFields, tellApart, whoIn } from "./schema/reading.js";
 export { argShape, describeArg } from "./mutations/arg-shape.js";
 export { argumentWords, failureWords } from "./mutations/words.js";
 export { capitalize, lowerFirst } from "./capital.js";

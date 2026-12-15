@@ -3,6 +3,7 @@ import { dayZoneFor, isoToday, numberAsRead, wallIn } from "../days.js";
 import { capitalize, nameInPassing } from "../capital.js";
 import { asNameTable } from "../own.js";
 import { humanizeField, humanizeValue } from "./humanize.js";
+import { TOUCHED_WORDS } from "../graph/touched.js";
 import type { FileValue } from "./files.js";
 import type { LinkedRecordRef, LinkedRelation } from "./linked.js";
 import type {
@@ -242,7 +243,8 @@ export function fieldWords(
   // A computed field's own label is its words too (FR-83), where the display does not say otherwise.
   const computed = definition?.computed && Object.hasOwn(definition.computed, key) ? definition.computed[key] : undefined;
   // A kind's `label` is its name: the log said "Change Woodworking: label → …" of a shelf renamed (W-184).
-  return definition?.display?.labels?.[key] ?? (typeof computed === "object" ? computed.label : undefined) ?? (key === "label" ? "Name" : humanizeField(key));
+  // One of the four every record keeps is said as a list says it ("Last changed"), where a glance or a page names it (`touched.ts`).
+  return definition?.display?.labels?.[key] ?? (typeof computed === "object" ? computed.label : undefined) ?? (key === "label" ? "Name" : Object.hasOwn(TOUCHED_WORDS, key) ? TOUCHED_WORDS[key]! : humanizeField(key));
 }
 
 /**

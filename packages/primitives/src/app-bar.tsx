@@ -27,13 +27,22 @@ const Here = barPanes.part((panes, props: { readonly scene: boolean; readonly co
 function TheirChanges() {
   const graview = useGraviewIfAny();
   const [said, setSaid] = useState("");
-  useEffect(
-    () =>
-      graview?.store.subscribe((_diff, ops) => {
-        if (ops.some((op) => op.author.id !== graview.principal.id)) void barPanes.load().then((panes) => panes.sayTheirChange(ops, graview, setSaid), String);
-      }),
-    [graview],
-  );
+  // Said a beat after it lands, so the bar may be gone by then: say nothing into a bar that went.
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
+  useEffect(() => {
+    const say = (words: string) => {
+      if (here.current) setSaid(words);
+    };
+    return graview?.store.subscribe((_diff, ops) => {
+      if (ops.some((op) => op.author.id !== graview.principal.id)) void barPanes.load().then((panes) => panes.sayTheirChange(ops, graview, say), String);
+    });
+  }, [graview]);
   return (
     <span role="status" className="graview-bar-said">
       {said}

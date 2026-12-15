@@ -1,0 +1,6 @@
+{
+  "budget": "embed with the studio handed in",
+  "minified": 800,
+  "gzipped": 400,
+  "note": "Raised with the 0.2.44 batch together (2026-12-15): the bar that says how many records are chosen keeping room under a list's rows, so it never covers the last one (#925), and a glance or a page naming when a record was added or last changed and by whom, said in words and as the person (#926). Measured against main: 694 / 295 B more, held to 800 / 400. Measured at 2,222,744 / 784,633 B against 2,222,050 / 784,338 B."
+}

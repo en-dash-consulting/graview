@@ -26,7 +26,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { launchEngine } from "./lib/engine.mjs";
+import { ENGINES, launchEngine } from "./lib/engine.mjs";
 import { at, portFor } from "./lib/ports.mjs";
 import { serving } from "./lib/serve.mjs";
 
@@ -408,6 +408,72 @@ try {
     for (const key of Object.keys(localStorage)) if (key.startsWith("graview:lenses:")) localStorage.removeItem(key);
   });
   await context.close();
+
+  /*
+   * THE BAR STANDS OVER NO ROW (#733). In a 1000×620 window, with two rows
+   * chosen, the selection bar floated over a district's last row: the list
+   * scrolled, but had no room under its rows, so the last one could no
+   * longer be pressed or chosen. Every list the bar stands at the foot of —
+   * a kind's stop, and the pages face's list, short and long — is scrolled
+   * to its end with two rows chosen, and the last row's box is what is
+   * under its own middle and its lower corners, in each engine.
+   */
+  const LISTS = [
+    { list: "kind-stop", url: () => `${at("gauntlet")}/?theme=light&as=u-4f1c9a#focus=aggregate%3Aroom`, ready: "__graviewReady" },
+    { list: "pages", url: () => `${at("todo")}/tasks?today=2026-09-01` },
+    { list: "pages-long", url: () => `${at("gauntlet")}/pages/rooms?as=u-4f1c9a`, ready: "__graviewReady" },
+  ];
+  const lastRowIsFree = () => {
+    const boxes = [...document.querySelectorAll("[data-graview-choose-box]")].filter((box) => box.getBoundingClientRect().width > 0);
+    if (boxes.length === 0) return { boxes: 0 };
+    let scroller = boxes[0].closest("[data-graview-choosable]")?.parentElement ?? null;
+    while (scroller && scroller !== document.body && !(/(auto|scroll)/.test(getComputedStyle(scroller).overflowY) && scroller.scrollHeight > scroller.clientHeight + 1)) scroller = scroller.parentElement;
+    if (!scroller || scroller === document.body) scroller = document.scrollingElement;
+    scroller.scrollTop = scroller.scrollHeight;
+    const last = boxes.reduce((one, other) => (other.getBoundingClientRect().bottom > one.getBoundingClientRect().bottom ? other : one));
+    const box = last.getBoundingClientRect();
+    const hits = [
+      [box.left + box.width / 2, box.top + box.height / 2],
+      [box.left + 2, box.bottom - 2],
+      [box.right - 2, box.bottom - 2],
+    ].map(([x, y]) => document.elementFromPoint(x, y));
+    const bar = document.querySelector('[data-testid="several-bar"]')?.getBoundingClientRect();
+    return {
+      boxes: boxes.length,
+      box: [box.top, box.bottom].map(Math.round),
+      bar: bar ? [bar.top, bar.bottom].map(Math.round) : null,
+      over: hits.map((hit) => (hit === last ? "box" : hit?.className || hit?.tagName || null)),
+      free: hits.every((hit) => hit === last),
+    };
+  };
+  report.walks.barOverNoRow = [];
+  for (const engine of ENGINES) {
+    const other = engine === "chromium" ? browser : await launchEngine(engine);
+    try {
+      for (const { list, url, ready } of LISTS) {
+        const one = await other.newPage({ viewport: { width: 1000, height: 620 } });
+        one.on("pageerror", (error) => report.pageErrors.push(`bar over no row ${engine} ${list}: ${String(error.message).slice(0, 200)}`));
+        await one.goto(url(), { waitUntil: "load", timeout: 120_000 });
+        if (ready) await one.waitForFunction((flag) => flag in window, ready, { timeout: 120_000 });
+        await one.waitForSelector("[data-graview-choose-box]", { timeout: 30_000 }).catch(() => undefined);
+        await one.waitForTimeout(500);
+        const rowBoxes = one.locator("[data-graview-choose-box]");
+        for (const nth of [0, 1]) {
+          await rowBoxes.nth(nth).hover({ timeout: 5_000 }).catch(() => undefined);
+          await rowBoxes.nth(nth).click({ timeout: 5_000 }).catch(() => undefined);
+        }
+        await one.waitForSelector('[data-testid="several-bar"]', { timeout: 10_000 }).catch(() => undefined);
+        await one.waitForTimeout(400);
+        const said = await one.locator('[data-testid="several-count"]').textContent({ timeout: 2_000 }).catch(() => null);
+        const measured = await one.evaluate(lastRowIsFree);
+        report.walks.barOverNoRow.push({ engine, list, said, ...measured });
+        process.stdout.write(`${measured.free ? "ok  " : "OVER"} bar over no row ${engine} ${list} ${JSON.stringify(measured)}\n`);
+        await one.close();
+      }
+    } finally {
+      if (other !== browser) await other.close();
+    }
+  }
 } catch (error) {
   report.error = String(error?.stack ?? error).slice(0, 600);
 } finally {
@@ -480,6 +546,8 @@ report.checks = {
   targetsAreBigEnough: stops.every((one) => !one.present || one.small.length === 0),
   // axe finds nothing in it.
   axeFindsNothing: stops.every((one) => (one.axe ?? []).length === 0),
+  // With two rows chosen and the list scrolled to its end, the bar stands over no row: the last row's box is under its own middle and lower corners, on a kind's stop and the pages face, in each engine.
+  withRowsChosenTheLastRowIsStillPressed: (walks.barOverNoRow ?? []).length === ENGINES.length * 3 && walks.barOverNoRow.every((one) => /^2 \w+ chosen$/.test(one.said ?? "") && one.free === true),
   noPageErrors: report.pageErrors.length === 0,
   nothingThrew: !report.error,
 };

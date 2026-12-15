@@ -3,6 +3,7 @@ import { nodeRefArgs } from "../../mutations/node-ref.js";
 import { nearestAct } from "../../mutations/act-spelling.js";
 import { roleProblem } from "../../document/facts-and-roles.js";
 import { documentOf } from "../../document/to-document.js";
+import { isTouchedField, TOUCHED_FIELDS } from "../../graph/touched.js";
 import { withArticle } from "../../schema/define-node.js";
 import type { AnySchema } from "../../schema/schema.js";
 
@@ -157,14 +158,14 @@ export function checkActsFromEnds<S extends AnySchema>(ctx: CheckContext<S>, wri
       const hidden = new Set(definition.display?.hide ?? []);
       const readable = Object.keys(shape).filter((key) => key !== "label" && !hidden.has(key));
       for (const key of definition.display?.glance ?? []) {
-        // A computed field is a glance's to say too: the surfaces work it out over the seat's graph (FR-83).
-        if (Object.hasOwn(shape, key) || Object.prototype.hasOwnProperty.call((definition as { computed?: object }).computed ?? {}, key)) continue;
+        // A computed field is a glance's to say too: the surfaces work it out over the seat's graph (FR-83). So is one of the four every record keeps (`touched.ts`), which a card says only where its glance asks.
+        if (Object.hasOwn(shape, key) || isTouchedField(key) || Object.prototype.hasOwnProperty.call((definition as { computed?: object }).computed ?? {}, key)) continue;
         add({
           severity: "error",
           code: "glance-unknown-field",
           where: `defineNode("${definition.kind}").display.glance`,
           message: `A glance at ${withArticle(definition.kind)} is to say "${key}", which it does not declare.`,
-          fix: `Use one of: ${readable.join(", ")}.`,
+          fix: `Use one of: ${[...readable, ...TOUCHED_FIELDS].join(", ")}.`,
         });
       }
       // What a record's page names (FR-148): a field or computed field of the kind, each once.
@@ -183,14 +184,14 @@ export function checkActsFromEnds<S extends AnySchema>(ctx: CheckContext<S>, wri
         });
       }
       for (const [index, key] of named.entries()) {
-        const known = Object.hasOwn(shape, key) || Object.prototype.hasOwnProperty.call((definition as { computed?: object }).computed ?? {}, key);
+        const known = Object.hasOwn(shape, key) || isTouchedField(key) || Object.prototype.hasOwnProperty.call((definition as { computed?: object }).computed ?? {}, key);
         if (known && named.indexOf(key) === index) continue;
         add({
           severity: "error",
           code: known ? "page-field-twice" : "page-unknown-field",
           where: `defineNode("${definition.kind}").display.page`,
           message: known ? `"${key}" is on ${withArticle(definition.kind)}'s page twice.` : `${withArticle(definition.kind).replace(/^./, (first) => first.toUpperCase())}'s page is to show "${key}", which it does not declare.`,
-          fix: known ? "Name each field once: in `fields`, or in one group." : `Use one of: ${readable.join(", ")}.`,
+          fix: known ? "Name each field once: in `fields`, or in one group." : `Use one of: ${[...readable, ...TOUCHED_FIELDS].join(", ")}.`,
         });
       }
       if (readable.length > 5 && !definition.display?.glance) {
