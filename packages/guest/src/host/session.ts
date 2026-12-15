@@ -1,5 +1,5 @@
 import type { ViewProblem } from "./problems.js";
-import { choiceWords, citedFieldsOf, dayZoneFor, holdsValue, InvalidArguments, isRepeat, isRoomAct, isSystem, occurrences, repeatedBy, sightMayKeep, isoToday, localeFor, offersTouches, PermissionDeniedError, roomsOpenToPrincipal, timeZoneFor, unseated, zoneFor, type AnySchema, type LinkedReader, type Policy, type Principal, type Store } from "@graview/core";
+import { choiceWords, madeByFor, citedFieldsOf, dayZoneFor, holdsValue, InvalidArguments, isRepeat, isRoomAct, isSystem, occurrences, repeatedBy, sightMayKeep, isoToday, localeFor, offersTouches, PermissionDeniedError, roomsOpenToPrincipal, timeZoneFor, unseated, zoneFor, type AnySchema, type LinkedReader, type Policy, type Principal, type Store } from "@graview/core";
 import type { GuestPictureLimits } from "./pictures.js";
 import type { Arrival, Destination } from "./links.js";
 import type { Mine } from "./mine.js";
@@ -648,7 +648,12 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
     const far = options.handLinked?.(options.store.schema, [...(node ? [node] : []), ...(listed ?? [])], new Set(options.reads?.edges ?? []), reader) ?? { edges: [], linked: {} };
     edges.push(...far.edges);
     const computed = options.computed?.();
-    const plain = (one: unknown): GuestNode => (computed ? { ...plainNode(options.store, one), ...computed(graph, one, reader ?? NOT_READ) } : plainNode(options.store, one));
+    /* Which records the viewer made, and who made each where the seat is told its maker as Activity tells it (HQ feature:f-views-know-who-made-a-record). */
+    const made = madeByFor(options.store, options.principal);
+    const plain = (one: unknown): GuestNode => {
+      const node = plainNode(options.store, one);
+      return { ...node, ...(computed ? computed(graph, one, reader ?? NOT_READ) : {}), ...made(node) };
+    };
     const visible = (ids: readonly string[] | undefined) => ids?.filter((id) => graph.has(id));
     // A room act only where a room admits the seat (`roomsOpenToPrincipal`): never a button the store refuses.
     const roomed = roomsOpenToPrincipal(store.schema, options.principal).length > 0;
