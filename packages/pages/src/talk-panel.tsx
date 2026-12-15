@@ -1,4 +1,4 @@
-import { excerpt, labelOf, layer, roomsOfSchema, talkOfSchema, threadRoomsFor, type AnySchema, type MessageRecord, type Principal } from "@graview/core";
+import { excerpt, labelOf, layer, roomsOfSchema, seatKeyOf, talkOfSchema, threadRoomsFor, type AnySchema, type MessageRecord, type Principal } from "@graview/core";
 import { allMessages, askerSeenAs, talkSeatOf, conversationsOf, editorRolesOf, isVisitorPrincipal, talksAsVisitor, talkSeenBy, frameworkRoomTitle, INTENT_LABELS, isFrameworkRoom, LONGEST_MESSAGE, mayPostIn, mentionablesOf, messageGist, REQUEST_STATUS_LABELS, roomKey, threadRootOf, threadTouchpoints, threadsTouching, type Conversation, type Intent, type RequestStatus, type ResolvedRoom } from "@graview/core/rooms";
 import { HOST_GUESS_PAUSE_MS, useIntentGuess } from "./intent-guess.js";
 import { openQuickAsk, useQuickAskDrawn } from "@graview/primitives/pages";
@@ -238,11 +238,11 @@ export function TalkPanel({ context, dock }: { readonly context: PageContext<Any
   /* WHAT THE CHOSEN CONVERSATION TOUCHED, lit on the Map and marked on the Page, as it moves — only what this seat may see. */
   useEffect(() => {
     dock.light(state.chosen ? threadTouchpoints(store as never, state.chosen, principal).all : []);
-  }, [state.chosen, store, tick, me]);
+  }, [state.chosen, store, tick, seatKeyOf(principal)]);
 
   // What the seat is served: a conversation on a record it may not see is never listed, nor its name.
   // And a conversation with the owners only to whoever began it and the owners, on a page handed the whole graph too.
-  const seen = useMemo(() => talkSeenBy(typeof store.seenBy === "function" ? store.seenBy(principal).graph : store.graph, roomsOfSchema(store.schema), principal, editorRolesOf(store.policy)), [store, tick, me, asker, (principal.roles ?? []).join("\u0000"), principal.linkVisitor]);
+  const seen = useMemo(() => talkSeenBy(typeof store.seenBy === "function" ? store.seenBy(principal).graph : store.graph, roomsOfSchema(store.schema), principal, editorRolesOf(store.policy)), [store, tick, me, asker, seatKeyOf(principal)]);
   const list = useMemo(() => {
     const all = conversationsOf(seen as never, { rooms, ...(me !== undefined ? { person: me } : {}), ...(asker !== me ? { asker } : {}), ...(principal.roles ? { roles: principal.roles } : {}), readUpTo: reads, people, titleOf: frameworkRoomTitle });
     const messages = allMessages(seen as never);
@@ -509,7 +509,7 @@ function TalkComposer({ context, dock, rooms, chosen, here, field }: { readonly 
 
   /* WHERE THE WAY THIS PERSON LAST SENT BY IS KEPT: this app (its address and its name) and this person. */
   const base = useHref("/").replace(/\/$/, "");
-  const wayKey = `graview:talk-way:${base || "/"}|${context.app?.name ?? context.brand?.name ?? (store.schema.kinds as readonly string[]).join(",")}:${askerSeenAs(talkSeatOf(principal)) ?? principal.id ?? ""}`;
+  const wayKey = `graview:talk-way:${base || "/"}|${context.app?.name ?? context.brand?.name ?? (store.schema.kinds as readonly string[]).join(",")}:${askerSeenAs(talkSeatOf(principal)) ?? principal.id ?? ""}${principal.boundBy || principal.onBehalfOf?.boundBy ? `|${seatKeyOf(principal)}` : ""}`;
   const [lastSent, setLastSent] = useState<Way | null>(() => keptWay(wayKey));
   useEffect(() => setLastSent(keptWay(wayKey)), [wayKey]);
 

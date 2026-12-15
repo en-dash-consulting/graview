@@ -671,7 +671,9 @@ function keptKindsSeat(principal: Principal, depth = 0): string | undefined {
   // And the seat bounding it (`Principal.boundBy`): a bounded seat is never the seat alone.
   const within = principal.boundBy === undefined ? null : depth < 8 ? keptKindsSeat(principal.boundBy, depth + 1) : undefined;
   if (within === undefined) return undefined;
-  return JSON.stringify([kind ?? null, id ?? null, roles, profile ? [profile.id, profile.name] : null, boundPersonOf(principal) ?? null, behind, ...(within === null ? [] : [within])]);
+  // And whether it is a visitor, a shared seat or one on a link (`admitsSeat`): never the member's answer. Which visitor of a shared seat is no part of it.
+  const visiting = [principal.shared === true, principal.linkVisitor === true];
+  return JSON.stringify([kind ?? null, id ?? null, roles, profile ? [profile.id, profile.name] : null, boundPersonOf(principal) ?? null, behind, ...visiting, ...(within === null ? [] : [within])]);
 }
 
 function storeTag(): string {

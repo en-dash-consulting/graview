@@ -652,6 +652,14 @@ function seatKey(principal: Principal): string {
   return `${principal.kind}|${judged.id ?? ""}|${(judged.roles ?? []).join(",")}|${principal.onBehalfOf ? `for:${principal.id ?? ""}` : ""}${profileOf(principal) || meOf(principal) !== actingAs(principal).id ? `|as:${seatPersonOf(principal) ?? ""}>${meOf(principal) ?? ""}` : ""}${visitor !== undefined ? `${VISITOR_PART}${visitor}` : ""}${isLinkVisitor(principal) ? "|link" : ""}`;
 }
 
+/**
+ * A SEAT'S KEY, for a cache of what a seat is shown: everything serving
+ * reads of the principal — its kind, the id and roles its sight is judged
+ * by, whom it acts for, which visitor it is, and the seat bounding it — so
+ * two principals one key names are shown the same.
+ */
+export const seatKeyOf = (principal: Principal): string => seatKey(principal);
+
 /** What marks a seat's key as one visitor's. */
 const VISITOR_PART = "|visitor:";
 

@@ -1,4 +1,4 @@
-import { LOCAL_LAYERS, linkedValue, safeFileHref, type LinkedRecord, type LinkedRecordAnswer, type LinkedRecordRef, type LinkedRelation, type LinkedViewer } from "@graview/core";
+import { LOCAL_LAYERS, linkedValue, safeFileHref, seatKeyOf, type LinkedRecord, type Principal, type LinkedRecordAnswer, type LinkedRecordRef, type LinkedRelation, type LinkedViewer } from "@graview/core";
 import { useEditableFields } from "@graview/react/drawing";
 import { useGraviewIfAny } from "@graview/react/provider"; // A door a form fetches, tied by this import to what every page that draws a form drew first, which a visitor's form is too: never to `./frame.js`, which a visitor's form never draws (TIED DOORS, packages/primitives/src/frame.ts).
 import { useEffect, useId, useState, type CSSProperties, type ReactNode } from "react";
@@ -236,7 +236,7 @@ export function LinkedPicker({ relation, value, onChange, onCancel, label }: Lin
       live = false;
       clearTimeout(soon);
     };
-  }, [host, relation.address, relation.kinds.join(","), query, viewer.kind, viewer.id]);
+  }, [host, relation.address, relation.kinds.join(","), query, seatKeyOf(viewer as Principal)]);
   const kept = new Set([value].flat().filter((one): one is string => typeof one === "string"));
   const pick = (record: LinkedRecord) => {
     const chosen = linkedValue(record);

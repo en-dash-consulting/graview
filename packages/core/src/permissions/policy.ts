@@ -31,22 +31,45 @@ export function actingAs(principal: Principal): Principal {
  */
 export const isBounded = (principal: Principal | undefined): boolean => principal?.boundBy !== undefined || principal?.onBehalfOf?.boundBy !== undefined;
 
+/** The most seats a bounded seat is judged as, itself and its bounds together: one bounded deeper is judged as `NO_SEAT`. */
+export const MOST_BOUNDS = 8;
+
+/**
+ * THE SEAT THAT SEES NOTHING: what a bounded seat is judged as whose bounds
+ * cannot all be read — more than `MOST_BOUNDS` seats, or a bound that
+ * bounds a seat it is bounded by. No sight or grant reaches it, so it is
+ * served nothing a policy keeps, and as a bounded seat it runs no act.
+ */
+export const NO_SEAT: Principal = Object.freeze({ kind: "human", roles: Object.freeze([]) as unknown as string[] });
+
 /**
  * THE SEATS A BOUNDED SEAT IS JUDGED AS: itself without its bound, then the
  * bound (and any bound that bounds it). A seat bounded by none is the one
  * seat. An agent acting for a bounded seat is the agent for the seat, and
- * the bound.
+ * the bound. Bounds more than `MOST_BOUNDS` seats deep, or a bound that
+ * bounds a seat it is bounded by, are judged as `NO_SEAT` alone: never as
+ * the seats that could be read.
  */
 export function seatsOf(principal: Principal): readonly Principal[] {
   // A seat bounded by none is itself, as it was handed: never a copy, which would lose a role read off a getter.
   if (!isBounded(principal)) return [principal];
   const seats: Principal[] = [];
-  // Each bound in turn: the seat's own, and the one bounding the person an agent acts for, so neither is lost.
-  const waiting: Principal[] = [principal];
-  while (waiting.length > 0 && seats.length < 8) {
-    const at = waiting.shift()!;
+  const met = new Set<Principal>();
+  // Each bound in turn: the seat's own, and the one bounding the person an agent acts for, so neither is lost. One bound twice is judged once.
+  const waiting: { readonly seat: Principal; readonly within: ReadonlySet<Principal> }[] = [{ seat: principal, within: new Set() }];
+  while (waiting.length > 0) {
+    const { seat: at, within: above } = waiting.shift()!;
+    if (met.has(at)) continue;
+    if (seats.length >= MOST_BOUNDS) return [NO_SEAT];
+    met.add(at);
     seats.push(unbounded(at));
-    for (const within of [at.boundBy, at.onBehalfOf?.boundBy]) if (within !== undefined) waiting.push(within);
+    const path = new Set([...above, at, ...(at.onBehalfOf ? [at.onBehalfOf] : [])]);
+    for (const bound of [at.boundBy, at.onBehalfOf?.boundBy]) {
+      if (bound === undefined) continue;
+      // A bound that bounds a seat it is bounded by.
+      if (path.has(bound)) return [NO_SEAT];
+      waiting.push({ seat: bound, within: path });
+    }
   }
   return seats;
 }
@@ -282,7 +305,7 @@ export const isSystem = (principal: Principal): boolean => principal.kind === "s
 
 /** Whether a grant (or a sight) covers a principal at all, before looking at the call. */
 export const grantsTo = (grant: Pick<Grant, "roles">, principal: Principal): boolean =>
-  grant.roles === "*" || (principal.roles ?? []).some((role) => grant.roles.includes(role));
+  principal !== NO_SEAT && (grant.roles === "*" || (principal.roles ?? []).some((role) => grant.roles.includes(role)));
 
 /**
  * WHAT A REFUSAL CALLS THINGS. The policy knows acts and roles by their

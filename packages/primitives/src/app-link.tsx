@@ -1,4 +1,4 @@
-import { fieldWords, LOCAL_LAYERS, safeFileHref, type AppResolution, type LinkedApp, type ResolveApp } from "@graview/core";
+import { fieldWords, LOCAL_LAYERS, safeFileHref, seatKeyOf, type AppResolution, type Principal, type LinkedApp, type ResolveApp } from "@graview/core";
 import { useEditableFields } from "@graview/react/drawing";
 import { useGraviewIfAny } from "@graview/react/provider";
 import { useContext, useEffect, useState, type CSSProperties, type ReactNode } from "react";
@@ -29,7 +29,8 @@ type Answer = AppResolution | "asking";
  */
 const ASKED = new WeakMap<ResolveApp, Map<string, Promise<AppResolution>>>();
 const ANSWERED = new WeakMap<ResolveApp, Map<string, AppResolution>>();
-const keyOf = (address: string, viewer: Viewer) => `${viewer.kind}\u0000${viewer.id ?? ""}\u0000${address}`;
+// The whole seat: its roles, whom it acts for and the seat bounding it are what the host answers by.
+const keyOf = (address: string, viewer: Viewer) => `${seatKeyOf(viewer as Principal)}\u0000${address}`;
 
 function ask(resolve: ResolveApp, address: string, viewer: Viewer): Promise<AppResolution> {
   const key = keyOf(address, viewer);
@@ -112,7 +113,7 @@ function useLinkedApp(address: string): Answer {
     return () => {
       live = false;
     };
-  }, [resolve, address, viewer.kind, viewer.id]);
+  }, [resolve, address, seatKeyOf(viewer as Principal)]);
   return answer;
 }
 
