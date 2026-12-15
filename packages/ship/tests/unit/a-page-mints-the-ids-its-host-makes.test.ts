@@ -28,7 +28,7 @@ const ada: Principal = { kind: "human", id: "person:ada", roles: ["writer"] };
 /** A memory adapter that keeps its meta, as a host's does. */
 function keptAdapter() {
   const metas = new Map<string, Record<string, unknown>>();
-  return { metas, adapter: Object.assign(createMemoryAdapter(), { loadMeta: async (scope: string) => (metas.get(scope) ?? null) as never, saveMeta: async (scope: string, meta: Record<string, unknown>) => void metas.set(scope, meta) }) };
+  return { metas, adapter: Object.assign(createMemoryAdapter(), { loadMeta: async (scope: string) => (metas.get(scope) ?? null) as never, saveMeta: async (scope: string, meta: object) => void metas.set(scope, meta as Record<string, unknown>) }) };
 }
 
 const markOf = (id: string) => id.slice(id.lastIndexOf(".") + 1);
