@@ -1381,7 +1381,7 @@ function Altitude({
   const stopTips = [PAGE, PANEL, CITY].map((stop) => intent.on(stop === level ? tip : `${LEVEL_NAMES[stop]} (${LEVEL_KEYS[stop]})`));
   const keys = (stop: number): string => [LEVEL_KEYS[stop], stop === level + 1 ? "] Alt+ArrowUp" : stop === level - 1 ? "[ Alt+ArrowDown Escape" : ""].filter(Boolean).join(" ");
   return (
-    <div ref={box} role="region" aria-label="Where you are" data-testid="altitude" data-graview-one-face-level={level} data-graview-foot="" style={{ position: "fixed", left: 16, right: "calc(16px + var(--graview-talk-dock, 0px))", bottom: "calc(16px + var(--graview-talk-sheet, 0px))", zIndex: ONE_FACE_LAYERS.control, display: "flex", flexWrap: "wrap-reverse", alignItems: "flex-end", gap: 8, pointerEvents: "none" }}>
+    <div ref={box} role="region" aria-label="Where you are" data-testid="altitude" data-graview-one-face-level={level} data-graview-foot="" style={{ position: "fixed", left: "calc(16px + var(--graview-nav-side, 0px))", right: "calc(16px + var(--graview-talk-dock, 0px))", bottom: "calc(16px + var(--graview-talk-sheet, 0px))", zIndex: ONE_FACE_LAYERS.control, display: "flex", flexWrap: "wrap-reverse", alignItems: "flex-end", gap: 8, pointerEvents: "none" }}>
       {/* The legend over the control, in the same column: the room the camera keeps at the foot is theirs together. */}
       <div data-graview-one-face-dock="" style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: keyOpen && !small ? 30 : 8, pointerEvents: "none" }}>
       {keyOpen ? <CityKey close={() => setKeyOpen(false)} /> : null}

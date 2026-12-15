@@ -1,5 +1,6 @@
 import type { AnySchema, KindOfSchema } from "../schema/schema.js";
 import { arrangedPagesOf, type ViewItem } from "../view-items.js";
+import type { NavDeclaration } from "../nav.js";
 
 /** One node, or a group of them standing in for a kind. */
 export type Cardinality = "one" | "many";
@@ -535,6 +536,16 @@ export interface PagesArrangement {
    *   pages: { primary: ["task", "list", "The week"] }
    */
   readonly primary?: readonly string[];
+  /**
+   * HOW THE APP'S NAV IS DRAWN (Graview HQ feature:f-nav-styles-declared):
+   * the full-width `bar` (unsaid), a `pill` that ends before the one
+   * menu's control, or a `side` nav that lists the app's views at the
+   * page's left; and the parts it leaves out (`NAV_PARTS`). On a phone
+   * every style draws as the pill.
+   *
+   *   pages: { nav: { style: "side", omit: ["people"] } }
+   */
+  readonly nav?: NavDeclaration;
 }
 
 /**

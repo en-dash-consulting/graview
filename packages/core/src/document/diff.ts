@@ -1,3 +1,4 @@
+import { navSentences } from "../nav-findings.js";
 import { isTouchedField } from "../graph/touched.js";
 import { withArticle } from "../schema/define-node.js";
 import { canonicalize } from "./canonical.js";
@@ -418,7 +419,7 @@ function lensSentences(before: readonly LooseLens[], after: readonly LooseLens[]
   return out;
 }
 
-type Arrangement = { order?: readonly string[]; hide?: readonly string[]; first?: string; primary?: readonly string[]; history?: boolean } | undefined;
+type Arrangement = { order?: readonly string[]; hide?: readonly string[]; first?: string; primary?: readonly string[]; history?: boolean; nav?: unknown } | undefined;
 
 /** The app's workflows (Roadmap f-jobs-declared), by name: added, removed, paused, resumed, or changed. */
 function workflowSentences(before: GraviewDocument["workflows"], after: GraviewDocument["workflows"]): string[] {
@@ -463,6 +464,8 @@ function pagesSentences(before: Arrangement, after: Arrangement, kinds: GraviewD
   if (!same(before?.primary, after?.primary)) out.push(after?.primary && after.primary.length > 0 ? `The bar stands up ${after.primary.map(word).join(", ")} beside Home.` : "The bar stands up the main kinds and their pictures again.");
   // History is on unless it is switched off: `true` and unsaid are one.
   if ((before?.history === false) !== (after?.history === false)) out.push(after?.history === false ? "The app offers no History." : "The app offers History again.");
+  // How the nav is drawn, said as `set-nav` says it.
+  out.push(...navSentences(before?.nav, after?.nav));
   for (const kind of new Set([...Object.keys(was.lists ?? {}), ...Object.keys(now.lists ?? {})])) {
     const filters = now.lists?.[kind]?.filters;
     if (!same(was.lists?.[kind]?.filters, filters)) out.push(filters && filters.length > 0 ? `The ${kind} list filters by ${filters.join(", ")}.` : `The ${kind} list offers the filters it works out again.`);

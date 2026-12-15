@@ -1,3 +1,4 @@
+import { navFindings } from "../../nav-findings.js";
 import { walkKinds } from "../../schema/path.js";
 import type { AnySchema } from "../../schema/schema.js";
 
@@ -434,6 +435,8 @@ export function checkPagesArrangement<S extends AnySchema>(ctx: CheckContext<S>)
       fix: `Write "history": false to offer it nowhere, or drop it.`,
     });
   }
+  // How the nav is drawn, and what it leaves out (Graview HQ feature:f-nav-styles-declared).
+  for (const finding of navFindings((ctx.app.pages as { nav?: unknown } | undefined)?.nav)) ctx.add({ severity: finding.severity, code: finding.code, where: finding.path, message: finding.message, fix: finding.fix });
   const kinds = ctx.app.schema.kinds as readonly string[];
   for (const [index, item] of itemsOf(ctx.app).entries()) {
     const kind = isListItem(item) ? ofKinds(item)[0] : undefined;

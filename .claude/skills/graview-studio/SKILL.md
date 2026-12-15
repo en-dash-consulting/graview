@@ -80,6 +80,7 @@ any other.
    sees of tasks is still its sights', and a task's own page still opens for
    a seat whose sight shows it,
    `set-home`, `arrange-pages` (`order`, `hide`, `first`, `primary`, naming views by id or title; `null` clears),
+   `set-nav` (`style`: `"bar"`, `"pill"` or `"side"`, `omit`: the nav's parts; `null` clears),
    `set-computed` (`expr: null` removes it and what reads it),
    `set-format` (a number's `format` — `money`, `percent`, `duration` —
    and `unit`, or a text field's `markdown`; `null` clears; said in words,

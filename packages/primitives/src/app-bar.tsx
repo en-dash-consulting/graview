@@ -1,7 +1,7 @@
-import { allLabel, arrangedEntries, hueFor, isInlineSvg, jobPath, jobsOffered, kindPath, listItemTitle, listSeenBy, MOST_STANDING, offeredPlaces, onePerPicture, OVERVIEW_SLUG, placeLabel, placePath, pluralLabel, primaryOf, samePicture, sharesItsName, supportingKinds, type AnySchema, type Brand, type GraviewApp, type PagesArrangement, type Place, type Principal, type Store, type ViewItem } from "@graview/core";
+import { allLabel, appViews, arrangedEntries, hueFor, navDrawnAs, navOf, ofKinds, type AppView, type Nav, type NavPart, isInlineSvg, jobPath, jobsOffered, kindPath, listItemTitle, listSeenBy, MOST_STANDING, offeredPlaces, onePerPicture, OVERVIEW_SLUG, placeLabel, placePath, pluralLabel, primaryOf, samePicture, sharesItsName, supportingKinds, type AnySchema, type Brand, type GraviewApp, type PagesArrangement, type Place, type Principal, type Store, type ViewItem } from "@graview/core";
 import { POPOVER_STYLE, useGraviewIfAny, usePopover } from "@graview/react/provider";
 import { useQuickAskDrawn } from "./quick-ask-desk.js";
-import { createContext, Suspense, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from "react";
+import { createContext, Suspense, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { AppMark } from "./app-title.js";
 import { OneMenu } from "./one-menu.js";
 import { useMarkup } from "./markup.js";
@@ -281,6 +281,8 @@ export interface BarFind {
    * opens on the pages never fetches it.
    */
   readonly own: HTMLElement | null;
+  /** The parts the app's nav leaves out (`pages.nav.omit`): the inbox and Talk are not drawn in `own` where it names them. */
+  readonly omit?: ReadonlySet<NavPart> | undefined;
 }
 export const BarFindContext = createContext<BarFind | null>(null);
 /** The bar's place for a Find box, when a bar above this face has one. */
@@ -581,6 +583,11 @@ export function placesThatStand(input: {
  * The tools (`display:contents`) stand on the row themselves, so Find's
  * box is what gives, not a column around it.
  */
+/** How far the pill stands in from the bar's left edge, and from the one menu's control at its right (Graview HQ feature:f-nav-styles-declared). */
+export const PILL_INSET = 8;
+/** How wide a side nav's rail is on a desk. */
+export const SIDE_NAV_WIDTH = 232;
+
 const BAR_CSS = `
 .graview-bar{display:block;margin:0;padding:0;container:graview-bar/inline-size;flex:0 0 auto;position:relative;background:var(--graview-bar);border-bottom:1px solid var(--graview-edge);color:var(--graview-ink);font-family:var(--graview-font-body,system-ui)}
 .graview-bar-row{display:flex;flex-wrap:nowrap;align-items:center;gap:16px;height:${BAR_HEIGHT - 1}px;margin:0;padding:0 16px}
@@ -644,6 +651,17 @@ a.graview-bar-status{cursor:pointer}
 .graview-bar-line .graview-bar-place{height:auto;min-height:32px}
 .graview-bar-line .graview-bar-place-words{white-space:normal}
 @media (pointer:coarse){.graview-bar-find-keys{display:none}}
+.graview-bar[data-nav-drawn=pill]{background:var(--graview-ground);border-bottom-color:transparent}
+.graview-bar[data-nav-drawn=pill]>.graview-bar-row{box-sizing:border-box;height:${BAR_HEIGHT - 12}px;margin:6px var(--graview-nav-pill-end,${PILL_INSET}px) 5px ${PILL_INSET}px;padding:0 6px 0 12px;border:1px solid var(--graview-edge);border-radius:999px;background:var(--graview-bar)}
+.graview-bar[data-nav-drawn=pill] .graview-bar-menu-at{position:absolute!important;top:0;bottom:1px;right:${PILL_INSET}px;display:flex;align-items:center;margin:0}
+.graview-nav-side{position:absolute;left:0;top:100%;box-sizing:border-box;width:${SIDE_NAV_WIDTH}px;height:var(--graview-nav-side-height,auto);overflow:auto;margin:0;padding:12px 8px;background:var(--graview-bar);border-right:1px solid var(--graview-edge);font-size:.875rem}
+.graview-nav-side ul{display:grid;gap:2px;margin:0;padding:0;list-style:none}
+.graview-nav-side li{display:grid}
+.graview-nav-side p{margin:12px 8px 4px;font-size:.6875rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--graview-ink-muted)}
+.graview-nav-side .graview-bar-item[aria-current]{box-shadow:inset 3px 0 0 var(--graview-accent)}
+.graview-bar-list[data-sheet]{width:var(--graview-bar-width,100vw);max-width:100vw;border-radius:0 0 12px 12px}
+.graview-bar-views{display:flex;flex:0 1 auto;min-width:0}
+[data-graview-nav-side] [data-graview-one-place]:not([data-graview-away]){display:block!important;box-sizing:border-box;padding-inline-start:var(--graview-nav-side,0px)!important}
 @container graview-bar (max-width: ${BAR_FIND_FOLDS - 1}px){
 .graview-bar-find{display:none}
 .graview-bar-find-open{display:inline-flex}
@@ -723,6 +741,7 @@ export function AppBar({
   scheme,
   share,
   status,
+  nav: navGiven,
 }: {
   readonly brand: Brand | undefined;
   readonly name: string;
@@ -791,10 +810,23 @@ export function AppBar({
   readonly share?: BarShare | undefined;
   /** A HOST'S STATUS beside its tools (Roadmap f-bar-status-item); none, and nothing is drawn. */
   readonly status?: BarStatus | undefined;
+  /**
+   * HOW THE NAV IS DRAWN (Graview HQ feature:f-nav-styles-declared): the
+   * declaration's `pages.nav`, read from the provider's arrangement when
+   * not handed. The bar, a pill that ends before the one menu, or a side
+   * nav listing the app's views; every style the pill on a phone.
+   */
+  readonly nav?: Nav | undefined;
 }) {
   const bar = useRef<HTMLElement>(null);
+  const graview = useGraviewIfAny();
   // Anybody else here, by the provider's presence (FR-155); none where no provider is.
-  const company = useGraviewIfAny()?.who.size;
+  const company = graview?.who.size;
+  // One nav for as long as the declaration says the same of it: what reads it (the face's Find, the inbox) is told again only when it changes.
+  const declaredNav: unknown = graview?.views.arrangement?.()?.nav;
+  const navWords = JSON.stringify(declaredNav ?? null);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const nav = useMemo(() => navGiven ?? navOf({ nav: declaredNav }), [navGiven, navWords]);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [own, setOwn] = useState<HTMLElement | null>(null);
   const [compact, setCompact] = useState(false);
@@ -813,8 +845,14 @@ export function AppBar({
    * the one open, it leaves the row and the drop-down at once, and the one
    * control names it only as where you are.
    */
-  const from = onPages ? { places, current, reach } : scenePlaces;
-  const shown = from && { ...from, places: offeredPlaces(from.places), here: from.places.find((place) => place.key === from.current)?.label };
+  const side = nav.style === "side";
+  // Left out where the app says so (`pages.nav.omit`); a side nav is its places, and never leaves them out (`navOf`).
+  const from = nav.omit.has("places") ? undefined : onPages ? { places, current, reach } : scenePlaces;
+  /* A SIDE NAV LISTS THE APP'S VIEWS IN THE ORDER THE APP SAYS THEM (`appViews`), on the rail and in a phone's sheet alike. */
+  const app = graview?.app;
+  const views = side && onPages && app ? appViews(app as never) : null;
+  const offered = from && (views ? sideNavPlaces(offeredPlaces(from.places), views) : offeredPlaces(from.places));
+  const shown = from && offered && { ...from, places: offered, here: from.places.find((place) => place.key === from.current)?.label };
   const list = shown && shown.places.length > 0 ? shown : null;
   const currentAt = list ? list.places.findIndex((place) => place.key === list.current) : -1;
   // Which places may stand, as one word for the weighing to depend on ("110010…").
@@ -838,6 +876,7 @@ export function AppBar({
       setHostStands(width >= BAR_PHONE + (host?.getBoundingClientRect().width ?? 0));
       // What hangs from the bar as wide as it (a phone's Find sheet) is told the bar's width, not the screen's.
       element.style.setProperty("--graview-bar-width", `${Math.round(width)}px`);
+      pillEnds(element);
       weigh();
     };
     read();
@@ -865,8 +904,8 @@ export function AppBar({
   const told = useRef(onFind);
   told.current = onFind;
   useLayoutEffect(() => {
-    told.current?.(find && slot ? { slot, compact: folded, own } : null);
-  }, [find, slot, folded, own]);
+    told.current?.(find && slot ? { slot, compact: folded, own, ...(nav.omit.size > 0 ? { omit: nav.omit } : {}) } : null);
+  }, [find, slot, folded, own, nav.omit]);
   useLayoutEffect(() => () => told.current?.(null), []);
   const openFind = useCallback(() => {
     setFinding(true);
@@ -935,11 +974,20 @@ export function AppBar({
    * where you are ("People"), and the row of places it is not among would
    * say nowhere. Saying where you are is not offering it.
    */
-  const stands = list && !compact && standing !== null && !(currentAt < 0 && list.here) ? standing.split(",").map(Number).filter((at) => at < list.places.length) : null;
-  const placeControl = list ? <Places places={list.places} current={list.current} here={list.here} reach={list.reach} scene={scene} stands={stands} /> : null;
+  const drawnAs = navDrawnAs(nav, compact);
+  // A side nav's places are its rail on a desk, and one control in the pill on a phone, its list a sheet: none stand on the row.
+  const stands = list && !compact && !side && standing !== null && !(currentAt < 0 && list.here) ? standing.split(",").map(Number).filter((at) => at < list.places.length) : null;
+  const placeControl = list && !side ? <Places places={list.places} current={list.current} here={list.here} reach={list.reach} scene={scene} stands={stands} /> : null;
+  const rail = list && side && !compact ? list : null;
+  const sheet = list && side && compact ? <Places places={list.places} current={list.current} here={list.here} reach={list.reach} scene={scene} stands={null} sheet /> : null;
   const said = list ? list.places.map((place) => place.label).join("\n") : "";
   // What the row holds changed — the name, the places, the face, the brand — so the places and the words may fit now, or no longer.
   useLayoutEffect(weigh, [weigh, name, brand, said, list?.current, onPages, compact, folded, find]);
+  // The pill ends before the menu's control wherever the row changes under it.
+  useLayoutEffect(() => {
+    if (bar.current) pillEnds(bar.current);
+  }, [drawnAs, said, compact, folded]);
+  useSideNavRoom(bar, rail !== null);
   // History is This app's wherever the face keeps a playback (Roadmap f-host-opens-history), unless the declaration switches it off.
   const offersHistory = useHistoryOffered() && history && named;
   /*
@@ -970,6 +1018,8 @@ export function AppBar({
         className="graview-bar"
         data-testid="app-bar"
         data-graview-app-bar=""
+        data-nav={nav.style}
+        data-nav-drawn={drawnAs}
         {...(finding && folded ? { "data-finding": "" } : {})}
       >
         <style>{BAR_CSS}</style>
@@ -992,6 +1042,10 @@ export function AppBar({
               </Home>
             </Heading>
           </div> : null}
+          {/* A side nav on a phone: the place you are on, in the pill, its views a sheet from it. */}
+          {sheet ? <div className="graview-bar-views">{sheet}</div> : null}
+          {/* A side nav on a desk: the app's views down the page's left, under the bar. */}
+          {rail ? <SideNav places={rail.places} current={rail.current} reach={rail.reach} /> : null}
           <div className="graview-bar-mid" {...(stands ? { "data-places": "standing" } : !compact && placeControl ? { "data-place": "" } : {})}>
             {compact ? null : placeControl}
           </div>
@@ -1057,7 +1111,7 @@ export function AppBar({
             {/* The host's own buttons (FR-227), before the people: standing, or behind one control on a narrow bar. */}
             {actions && actions.length > 0 ? <HostButtons actions={actions} folded={!(actions.length <= 2 && actions.every((action) => action.iconOnly && action.icon)) && (compact || !hostStands)} /> : null}
             {status ? <StatusItem status={status} /> : null}
-            {company ? (
+            {company && !nav.omit.has("people") ? (
               <Suspense fallback={null}>
                 <Here scene={!onPages} compact={compact} />
               </Suspense>
@@ -1239,12 +1293,13 @@ function ShareLink({ link, testId, close }: { readonly link: BarShareLink; reado
  */
 function overrun(header: HTMLElement): number {
   const row = header.querySelector<HTMLElement>(".graview-bar-row");
-  const box = header.getBoundingClientRect();
+  // The row's own box: the bar's, or the pill's, which ends before the menu's control.
+  const box = row?.getBoundingClientRect() ?? header.getBoundingClientRect();
   if (!row || !(box.width > 0)) return 0;
   const end = box.right - (parseFloat(getComputedStyle(row).paddingRight) || 0);
   let last = end;
   for (const one of row.querySelectorAll<HTMLElement>(":scope > *, .graview-bar-tools > *")) {
-    if (one.classList.contains("graview-bar-tools") || one.classList.contains("graview-bar-ruler") || one.classList.contains("graview-bar-said")) continue;
+    if (one.classList.contains("graview-bar-tools") || one.classList.contains("graview-bar-ruler") || one.classList.contains("graview-bar-said") || one.classList.contains("graview-nav-side") || getComputedStyle(one).position === "absolute") continue;
     const rect = one.getBoundingClientRect();
     if (rect.width > 0) last = Math.max(last, rect.right);
   }
@@ -1503,7 +1558,7 @@ function PlaceGroups({ places, current, reach, id, done }: { readonly places: re
  * `app-places`, as the one control and its list are, so a place that does
  * not stand is reached by the same two presses either way.
  */
-function Places({ places, current, here: named, reach, scene, stands: weighed }: { readonly places: readonly BarPlace[]; readonly current: string | null; readonly here?: string | undefined; readonly reach: BarGo; readonly scene: boolean; readonly stands: readonly number[] | null }) {
+function Places({ places, current, here: named, reach, scene, stands: weighed, sheet = false }: { readonly places: readonly BarPlace[]; readonly current: string | null; readonly here?: string | undefined; readonly reach: BarGo; readonly scene: boolean; readonly stands: readonly number[] | null; readonly sheet?: boolean }) {
   const popover = usePopover("places");
   /*
    * THE LIST RENDERS ONCE AS IT OPENS (FR-158). The row is weighed again
@@ -1555,7 +1610,7 @@ function Places({ places, current, here: named, reach, scene, stands: weighed }:
             )}
             <Chevron />
           </button>
-          <div {...popover.pane} data-testid="app-places" hidden={!popover.open} className="graview-bar-list" style={POPOVER_STYLE}>
+          <div {...popover.pane} data-testid="app-places" hidden={!popover.open} className="graview-bar-list" {...(sheet ? { "data-sheet": "" } : {})} style={POPOVER_STYLE}>
             <PlaceGroups places={rest} current={current} reach={reach} id={popover.pane.id} done={() => popover.setOpen(false)} />
             {tidies && popover.open ? (
               <Suspense fallback={null}>
@@ -1567,6 +1622,101 @@ function Places({ places, current, here: named, reach, scene, stands: weighed }:
       ) : null}
     </nav>
   );
+}
+
+/**
+ * A SIDE NAV'S PLACES, IN THE APP'S ORDER (Graview HQ feature:f-nav-styles-declared):
+ * the home and the jobs it asks, then each of the app's views as
+ * `appViews` lists them — each kind's list, then every other view — and
+ * last whatever else the bar offers (Connections). Only what the bar offers
+ * this seat: `barPlaces` has judged that.
+ */
+export function sideNavPlaces(places: readonly BarPlace[], views: readonly AppView[]): readonly BarPlace[] {
+  const out: BarPlace[] = [];
+  const take = (place: BarPlace | undefined) => {
+    if (place && !out.includes(place)) out.push(place);
+  };
+  for (const place of places) if (place.group === "home" || place.key.startsWith("job:")) take(place);
+  for (const view of views) {
+    if (view.draws === "list") take(places.find((place) => place.key === `kind:${ofKinds(view)[0] ?? ""}`));
+    else take(places.find((place) => place.key.startsWith("place:") && place.key.endsWith(`:${view.id}`)));
+  }
+  for (const place of places) take(place);
+  return out;
+}
+
+/**
+ * THE SIDE NAV ON A DESK (Graview HQ feature:f-nav-styles-declared): a rail
+ * at the page's left, under the bar, that lists every place the bar would
+ * offer — the home, then the app's views in their order — each with its
+ * mark, the one you are on marked current. Nothing the one menu holds is
+ * here: the rail is where you go, the menu is everything else.
+ */
+function SideNav({ places, current, reach }: { readonly places: readonly BarPlace[]; readonly current: string | null; readonly reach: BarGo }) {
+  const gestures = usePlaceGestures(places, current, false);
+  const id = useId();
+  const home = places.filter((place) => place.group === "home");
+  const rest = places.filter((place) => place.group !== "home");
+  const entry = (place: BarPlace) => (
+    <li key={place.key}>
+      <PlaceEntry place={place} current={current} reach={reach} standing={false} done={() => undefined} />
+    </li>
+  );
+  return (
+    <nav className="graview-nav-side" data-graview-nav-side="" data-testid="app-nav-side" aria-label="The app’s views" {...gestures}>
+      <ul>{home.map(entry)}</ul>
+      {rest.length > 0 ? (
+        <>
+          <p id={`${id}-views`}>Views</p>
+          <ul aria-labelledby={`${id}-views`}>{rest.map(entry)}</ul>
+        </>
+      ) : null}
+    </nav>
+  );
+}
+
+/**
+ * THE PILL ENDS BEFORE THE ONE MENU'S CONTROL: the row is the pill, and the
+ * control stands outside it at the bar's right end, so the pill keeps
+ * clear of it by the control's width and a gap either side
+ * (`--graview-nav-pill-end`).
+ */
+function pillEnds(header: HTMLElement): void {
+  if (header.getAttribute("data-nav-drawn") !== "pill") return;
+  const menu = header.querySelector<HTMLElement>(".graview-bar-menu-at");
+  const wide = menu?.getBoundingClientRect().width ?? 0;
+  header.style.setProperty("--graview-nav-pill-end", `${Math.round(wide > 0 ? wide + 2 * PILL_INSET : PILL_INSET)}px`);
+}
+
+/**
+ * THE ROOM THE RAIL TAKES. The rail hangs from the bar down to the foot of
+ * the window, or of the box the face is held to; the one face's page keeps
+ * clear of it (`--graview-nav-side`, read by the page and its level
+ * control), said where the face is — the box, or the document.
+ */
+function useSideNavRoom(bar: { readonly current: HTMLElement | null }, drawn: boolean): void {
+  useLayoutEffect(() => {
+    const header = bar.current;
+    const rail = header?.querySelector<HTMLElement>("[data-graview-nav-side]");
+    if (!drawn || !header || !rail) return;
+    const root = header.closest<HTMLElement>("[data-graview-one-face-box]") ?? header.ownerDocument.documentElement;
+    const tall = () => {
+      const foot = root === header.ownerDocument.documentElement ? window.innerHeight : root.getBoundingClientRect().bottom;
+      header.style.setProperty("--graview-nav-side-height", `${Math.max(0, Math.round(foot - header.getBoundingClientRect().bottom))}px`);
+    };
+    tall();
+    root.style.setProperty("--graview-nav-side", `${Math.round(rail.getBoundingClientRect().width)}px`);
+    root.setAttribute("data-graview-nav-side", "");
+    window.addEventListener("resize", tall);
+    window.addEventListener("scroll", tall, { passive: true });
+    return () => {
+      window.removeEventListener("resize", tall);
+      window.removeEventListener("scroll", tall);
+      root.style.removeProperty("--graview-nav-side");
+      root.removeAttribute("data-graview-nav-side");
+      header.style.removeProperty("--graview-nav-side-height");
+    };
+  }, [bar, drawn]);
 }
 
 /**

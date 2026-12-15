@@ -103,6 +103,8 @@ export const OWN = {
   "embeds-host": 5234,
   /** The host's page `verify-drawn` mounts a roadmap into with a late font, a late image and a view that fails, to hold `data-graview-drawn` to what a person sees (FR-188). */
   "drawn-host": 5259,
+  /** The host's page `verify-nav-styles` mounts the org document into, its nav as the address says (Graview HQ feature:f-nav-styles-declared). */
+  "nav-styles-host": 5261,
   /** The host's page `verify-screen-reader` mounts a roadmap into, in two tabs sat down as two people, to hear what a screen reader is told. */
   "screen-reader-host": 5256,
   /** The host's page `verify-blank-facts` mounts a staffing firm's placements into, sat down as staffing or as a reader. */

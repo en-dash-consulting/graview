@@ -1145,6 +1145,7 @@ root.render(&lt;PagesApp context={{ store, brand, principal, views: views() }} /
 </ul>
 <p>The app bar, one row over any shell (<code>barAbove</code>): the name, the place you are on — whose list holds the home, the Lists, the Pictures (standing on a wide bar, else under More, as an empty kind is) — Find, standing, person. A shell with a rail of its own says <code>surface("shell", Shell, { without: ["places"] })</code>: the bar keeps all that and names no place. Each list, record and picture opens with a trail (<code>nav</code> "You are here": the section, the kind's list, the page itself current), its hrefs under the base.</p>
 <p><strong>Arrange it, declared</strong>: which kinds and lenses stand on the bar and in what order, which hide, where a visit lands and what the home opens on (blocks, or the jobs its people bring) is <code>examples/arrange-places.md</code>.</p>
+<p><strong>Say how the nav is drawn</strong>: <code>pages: { nav: { style, omit } }</code> — the full-width <code>"bar"</code> (unsaid), a <code>"pill"</code> that ends before the menu's control, or a <code>"side"</code> nav listing the app's views (<code>appViews</code>) at the page's left; on a phone every style is the pill, a side nav's views a sheet from it. <code>omit</code> leaves out <code>"places"</code>, <code>"people"</code>, <code>"inbox"</code> or <code>"talk"</code>; <code>graview check</code> refuses any other word, and the <code>set-nav</code> edit switches it in place: <code>examples/nav-styles.md</code>.</p>
 <p><strong>With <code>views</code></strong> (plus <code>settings</code>/<code>presence</code>) the face puts the scene's provider under its routes:</p>
 <ul>
 <li><code>/places</code>, <code>/places/&lt;as&gt;</code> — every named lens as a page (fullscreen, over the kind's members, the beginning acts beneath unless the lens says <code>create: false</code>). A kind's page lists its pictures; a pick in a lens travels to the record. A kind's own row (one × glyph) is each line of its list, and its own page view (one × full) heads its record. A view whose manifest says <code>heading: "own"</code> has nothing drawn over it, and `create: false<code> no add forms under it (</code>graview-worker-view`).</li>
@@ -1231,6 +1232,38 @@ graview describe ./dist/domain/app.js                  # the lenses drawn as pla
 <li>Whether the jobs are the right jobs. <code>inferJobs</code> proposes from the declaration; the questions people bring are theirs to say.</li>
 </ul>
 <p>*From <code>examples/arrange-places.md</code>.*</p>
+<h3>Say how the nav is drawn</h3>
+<p>Every app has the one bar: its name, the places, Find, the tools and the one menu at the right end. How it is drawn is the declaration's to say, once, beside the rest of the arrangement (Graview HQ feature:f-nav-styles-declared):</p>
+<div class="code" data-scroller><pre><code class="language-ts">// code
+defineApp({ …, pages: { nav: { style: "side", omit: ["people"] } } });</code></pre></div>
+<div class="code" data-scroller><pre><code class="language-json">// a document
+{ "pages": { "nav": { "style": "pill", "omit": ["inbox", "talk"] } } }</code></pre></div>
+<h4>The three styles</h4>
+<ul>
+<li><strong><code>"bar"</code></strong> (unsaid): the full-width bar. The places stand on its row where they fit, the rest under More.</li>
+<li><strong><code>"pill"</code></strong>: the same row drawn as a rounded pill that ends before the one menu's control (the host's mark, where the host gives one), which stands outside it at the bar's right end.</li>
+<li><strong><code>"side"</code></strong>: a rail at the page's left, under the bar, listing Home and then the app's views in the order <code>appViews(app)</code> says them — each kind's list (in <code>pages.order</code>, then as declared), then every other view in <code>views.items</code> order — each with its mark, the one you are on marked current. The bar keeps the name, Find, the tools and the menu; the rail holds nothing the menu does. The one face's page and its level control keep clear of it.</li>
+</ul>
+<p><strong>On a phone every style is the pill.</strong> There is no rail on a phone: a side nav's views are one control in the pill (the place you are on), and they open from it as a sheet, in the same order.</p>
+<h4>What a nav may leave out</h4>
+<p><code>omit</code> names parts the bar draws, from a closed set (<code>NAV_PARTS</code>):</p>
+<div data-scroller class="tablewrap"><table><thead><tr><th>Part</th><th>What is not drawn</th></tr></thead><tbody><tr><td><code>"places"</code></td><td>the places on the bar: Home, each list and view, More (not with <code>"side"</code>, which is its places)</td></tr><tr><td><code>"people"</code></td><td>who else is here, beside the tools</td></tr><tr><td><code>"inbox"</code></td><td>the bell: what waits for you, what has happened, what you asked</td></tr><tr><td><code>"talk"</code></td><td>Talk, the button that opens every conversation</td></tr></tbody></table></div>
+<p>The one menu is never left out: it holds the app's search, its scheme and who you are. A place left off the bar is still at its address, in Find and wherever it is linked.</p>
+<h4>Change it as an edit</h4>
+<p>An agent switches the nav with one document edit, checked as it is made:</p>
+<div class="code" data-scroller><pre><code class="language-json">{ "op": "set-nav", "style": "side", "omit": ["people"] }
+{ "op": "set-nav", "style": null, "omit": null }</code></pre></div>
+<p><code>null</code> takes a part of it back; an empty <code>omit</code> draws every part. It says what it did ("The nav is drawn as a side nav listing the app's views; on a phone it is the pill.") and a diff says the same. A host hands the changed app to the page (<code>handle.setApp</code>) and the bar is drawn the new way where the reader is.</p>
+<h4>Then find out whether it worked</h4>
+<p><code>graview check</code> refuses, with the path and the words it knows:</p>
+<ul>
+<li><code>nav-style-unknown</code> — a style that is not <code>"bar"</code>, <code>"pill"</code> or <code>"side"</code>;</li>
+<li><code>nav-omit-unknown</code> — a part the nav does not draw (<code>"sidebar"</code>, <code>"menu"</code>);</li>
+<li><code>nav-side-omits-places</code> — a side nav told to leave out its places;</li>
+<li><code>nav-omit-not-a-list</code>, <code>nav-not-an-object</code> — a shape it cannot read.</li>
+</ul>
+<p>Then open it at a desk's width and a phone's, in the light scheme and the dark: the bar's <code>data-nav-drawn</code> says which style was drawn (<code>pnpm verify nav-styles</code> holds each, with the keyboard and axe).</p>
+<p>*From <code>examples/nav-styles.md</code>.*</p>
 <h3>Type a record's prose together</h3>
 <p>A note, a brief, an essay: two people open the same record and type. A whole-value save makes the second Save overwrite the first. A field</p>
 <p><strong>typed together</strong> sends each keystroke as a splice instead, at once, with no Save, and draws the others' carets, so both keep their words.</p>

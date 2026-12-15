@@ -615,6 +615,12 @@ function build() {
     primary: z.optional(some(str(1, 80), undefined, 40)),
     /* False where the app offers its History nowhere: the one menu's row, Activity's "As it was", a host's `showHistory()`. On when unsaid. */
     history: z.optional(z.boolean()),
+    /*
+     * How the app's nav is drawn (Graview HQ feature:f-nav-styles-declared): `style` is "bar", "pill" or "side",
+     * and `omit` the parts it leaves out ("places", "people", "inbox", "talk"). Words, not a closed set here:
+     * `graview check` says which word is not one (`nav-style-unknown`, `nav-omit-unknown`).
+     */
+    nav: z.optional(z.strictObject({ style: z.optional(str(1, 40)), omit: z.optional(some(str(1, 40), undefined, 20)) })),
   });
 
   /*

@@ -88,6 +88,7 @@ import { quoted } from "./quote.js";
 import { sightConditionProblems } from "./sight-conditions.js";
 import { FIRST_GRANT, FIRST_SIGHT, grantBody, grantGone, grantSentence, NO_GRANT_LEFT, NO_SIGHT_LEFT, peopleKinds, peopleSentence, appTidyingSentence, archivesSentence, tidyingSentence, nounWords, pluralWords as pluralOf, sightGone, sightSentence, sightWords, whoWords, type GrantWords, type SightWords } from "./policy-words.js";
 import { own, plainData } from "../own.js";
+import { navFindings, navSentences } from "../nav-findings.js";
 
 /*
  * STRUCTURAL EDITS — a closed vocabulary for changing what an app declares.
@@ -273,6 +274,7 @@ export const EDIT_OPS = [
   "set-lens-roles",
   "set-home",
   "arrange-pages",
+  "set-nav",
   "set-computed",
   "set-people",
   "set-archives",
@@ -444,6 +446,12 @@ function buildShapes(): Record<EditOp, z.ZodMiniType> {
         group: z.optional(z.record(kindName, z.union([listGroupShape, z.null()]))),
         // The place a kind's list opens as, by a lens's title: `{ "task": "Tasks by status" }`; null opens it as a list again.
         opens: z.optional(z.record(kindName, z.union([lensTitle, z.null()]))),
+      }),
+    // How the app's nav is drawn (Graview HQ feature:f-nav-styles-declared): "bar", "pill" or "side", and the parts it leaves out; null takes either back.
+    "set-nav": z.strictObject({
+        op: z.literal("set-nav"),
+        style: z.optional(z.union([z.string().check(z.minLength(1), z.maxLength(40)), z.null()])),
+        omit: z.optional(z.union([z.array(z.string().check(z.minLength(1), z.maxLength(40))).check(z.maxLength(20)), z.null()])),
       }),
     "set-computed": z.strictObject({
         op: z.literal("set-computed"),
@@ -1276,6 +1284,8 @@ class Editor {
         return this.setHome(i, e.blocks);
       case "arrange-pages":
         return this.arrangePages(i, e);
+      case "set-nav":
+        return this.setNav(i, e);
       case "set-computed":
         return this.setComputed(i, e);
       case "set-people":
@@ -2722,6 +2732,26 @@ class Editor {
    * own actor makes it; null takes it away, and a suggestion waits for
    * somebody who may decide. A `tidying` left saying nothing goes.
    */
+  /** How the app's nav is drawn, and what it leaves out (Graview HQ feature:f-nav-styles-declared): refused as the checker refuses it. */
+  private setNav(i: number, e: Doc) {
+    if (e.style === undefined && e.omit === undefined) return this.fail(i, "", 'set-nav says "style", "omit", or both');
+    const was = this.doc.pages?.nav as Doc | undefined;
+    const nav: Doc = { ...(was ?? {}) };
+    if (e.style === null) delete nav.style;
+    else if (e.style !== undefined) nav.style = e.style;
+    if (e.omit === null || (Array.isArray(e.omit) && e.omit.length === 0)) delete nav.omit;
+    else if (e.omit !== undefined) nav.omit = [...new Set(e.omit as string[])];
+    const [finding] = navFindings(nav, "nav");
+    if (finding) return this.fail(i, finding.path.replace(/^nav\./, "").replace(/^nav$/, ""), finding.message.replace(/\.$/, ""), finding.fix.replace(/\.$/, ""));
+    const pages: Doc = { ...(this.doc.pages ?? {}) };
+    if (Object.keys(nav).length === 0) delete pages.nav;
+    else pages.nav = nav;
+    if (Object.keys(pages).length === 0) delete this.doc.pages;
+    else this.doc.pages = pages;
+    const said = navSentences(was, pages.nav);
+    this.said.push(...(said.length > 0 ? said : ["The nav is drawn as it was."]));
+  }
+
   private setAppTidying(e: Doc) {
     const autoAcceptAt = e.autoAcceptAt as number | null;
     const was = (this.doc.tidying as { autoAcceptAt?: number } | undefined)?.autoAcceptAt;

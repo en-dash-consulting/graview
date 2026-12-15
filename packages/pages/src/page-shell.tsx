@@ -2,7 +2,7 @@ import { supportRowLabel, useSupportHere } from "./support-door.js";
 import { TalkButton } from "./talk-door.js";
 import { AppBar, barPlaceAt, barPlaces, focusInto, keysAreWriting, SkipLinks, StandingDot, standingWords, toolStyle, useFavicon, useThemeColor } from "@graview/primitives/pages";
 import { PagesInbox } from "./pages-activity.js";
-import { assetSrc, faviconHref, PAGES_TITLE, pluralLabel, roomsOn, SCENE_TITLE, talkOn } from "@graview/core";
+import { assetSrc, faviconHref, navOf, PAGES_TITLE, pluralLabel, roomsOn, SCENE_TITLE, talkOn } from "@graview/core";
 import { askerOfReader, readsSharedTalk, talkSeenOf } from "./asker-of-reader.js";
 import type { AnySchema } from "@graview/core";
 import { Link, useHref, useLocation, useNavigate, useSearchParams } from "react-router";
@@ -147,6 +147,8 @@ function OwnBar<S extends AnySchema>({ context }: { readonly context: PageContex
   // A shell with a rail of its own (`without: ["places"]`) keeps the bar and its tools; the bar names no place.
   const derived = toldFind?.places === false ? [] : barPlaces({ store: store as never, principal: context.principal, views: context.views, app: context.app as never });
   const places = derived;
+  // How the app's nav is drawn and what it leaves out (Graview HQ feature:f-nav-styles-declared): the bar reads it too.
+  const nav = navOf(context.views?.arrangement?.());
   /*
    * THE APP'S ROOMS, UNDER THIS APP IN THE ONE MENU (Graview HQ feature:f-chat-rooms):
    * each app-wide room this seat may read, a press away. Not on the bar: a
@@ -249,8 +251,8 @@ function OwnBar<S extends AnySchema>({ context }: { readonly context: PageContex
               * inbox there, so drawing it here too put two side by side on todo's routed face.
               */}
             {/* Talk: every conversation here, docked beside the face (Graview HQ feature:f-talk-to-the-app). */}
-            {toldFind ? null : <TalkButton />}
-            {toldFind ? null : <PagesInbox context={context} />}
+            {toldFind || nav.omit.has("talk") ? null : <TalkButton />}
+            {toldFind || nav.omit.has("inbox") ? null : <PagesInbox context={context} />}
           </>
         }
       />
