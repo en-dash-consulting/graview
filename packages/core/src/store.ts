@@ -754,6 +754,8 @@ export class Store<S extends AnySchema> {
   private readonly mayAttach: StoreOptions<S>["mayAttach"];
   private readonly seatMarks: StoreOptions<S>["seatMarks"];
   private readonly markSecret = storeTag() + storeTag() + storeTag();
+  /** Whether this store has said, once, that it marks with a secret of its own (in development only). */
+  private toldOfOwnSecret = false;
   private readonly validate: boolean;
   private readonly mintBatch: (kind: "batch" | "undo") => string;
   /**
@@ -1644,6 +1646,10 @@ export class Store<S extends AnySchema> {
   seatMarkOf(me: string | Principal | undefined): string | undefined {
     if (typeof me === "object") me = meIn(this.schema, this.seated(me));
     if (me === undefined) return undefined;
+    if (this.seatMarks === undefined && !this.toldOfOwnSecret && (this.policy?.sees?.length ?? 0) > 0 && inDevelopment()) {
+      this.toldOfOwnSecret = true;
+      console.warn("[graview] This store marks the ids its seats mint with a secret it drew when it opened, so the marks change each time it opens again. Keep the app's own secret and pass StoreOptions.seatMarks: (me) => seatMark(me, secret); @graview/ship's openStore does.");
+    }
     return this.seatMarks?.(me) ?? seatMark(me, this.markSecret);
   }
 
@@ -3815,3 +3821,12 @@ export interface CompactOptions {
   readonly format?: number;
 }
 
+/**
+ * A process in development: one whose `NODE_ENV` says neither production
+ * nor test. A page has no `process`, and a production host sets it, so
+ * neither is told what only a developer can act on.
+ */
+function inDevelopment(): boolean {
+  const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
+  return env !== undefined && env["NODE_ENV"] !== "production" && env["NODE_ENV"] !== "test";
+}

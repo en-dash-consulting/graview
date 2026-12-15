@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { bindSchema, createSchema, defineNode, seatMark, Store, z, type Policy, type Principal } from "../../src/index.js";
 
 /**
@@ -47,7 +47,7 @@ describe("record ids are minted per app", () => {
 
   it("is not the same mark under any other secret, or under none said", () => {
     const mark = seatMark("person:ada", "the app's own");
-    for (const other of ["", "the app's own ", "another", "person:ada"]) expect(seatMark("person:ada", other)).not.toBe(mark);
+    for (const other of ["the app's own ", "another", "person:ada"]) expect(seatMark("person:ada", other)).not.toBe(mark);
     // Two stores no host gave a secret mark the same seat apart.
     expect(markOf(minted(app(), ada, "Cake"))).not.toBe(markOf(minted(app(), ada, "Cake")));
   });
@@ -58,5 +58,40 @@ describe("record ids are minted per app", () => {
     store.apply({ name: "jot", args: { id: own, label: "Milk" } }, { author: ada });
     expect(store.graph.getNode(own)).toBeDefined();
     expect(() => store.apply({ name: "jot", args: { id: `note:bread.${seatMark("person:ada", "another")}`, label: "Bread" } }, { author: ada })).toThrow(/makes its own id here/);
+  });
+
+  it("refuses to mark without the app's secret, so a host still calling it with one argument is told", () => {
+    expect(() => (seatMark as (me: string) => string)("person:ada")).toThrow(/takes the app's own secret/);
+    expect(() => seatMark("person:ada", "")).toThrow(/takes the app's own secret/);
+  });
+});
+
+describe("a store that marks with a secret of its own says so in development", () => {
+  const was = process.env["NODE_ENV"];
+  afterEach(() => {
+    process.env["NODE_ENV"] = was;
+    vi.restoreAllMocks();
+  });
+  const warnings = (env: string, store: () => Store<typeof schema>) => {
+    process.env["NODE_ENV"] = env;
+    vi.restoreAllMocks();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const opened = store();
+    minted(opened, ada, "Cake");
+    minted(opened, bo, "Band");
+    return warn.mock.calls.map((call) => String(call[0]));
+  };
+
+  it("once per store, naming StoreOptions.seatMarks, where no host handed it one", () => {
+    const said = warnings("development", () => app());
+    expect(said).toHaveLength(1);
+    expect(said[0]).toMatch(/StoreOptions\.seatMarks/);
+    expect(warnings("development", () => app())).toHaveLength(1);
+  });
+
+  it("not where the host hands one, in production, or in a store whose seats see every record", () => {
+    expect(warnings("development", () => app("the app's own"))).toEqual([]);
+    expect(warnings("production", () => app())).toEqual([]);
+    expect(warnings("development", () => new Store({ schema, mutations: [jot], policy: { grants: policy.grants } }))).toEqual([]);
   });
 });

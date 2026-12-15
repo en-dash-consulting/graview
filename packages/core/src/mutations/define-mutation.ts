@@ -185,6 +185,8 @@ export function slug(label: string): string {
  * by its host, so the id it shows and the id its host makes agree.
  */
 export function seatMark(me: string, secret: string): string {
+  // Called as it was before it took the app's secret, it would mark with no secret at all: refused, so a host cannot miss it.
+  if (typeof secret !== "string" || secret.length === 0) throw new TypeError("seatMark(me, secret) takes the app's own secret as its second argument; a host keeps one and passes StoreOptions.seatMarks.");
   const bytes = hmacSha256(secret, me);
   const word = ((bytes[0]! << 24) | (bytes[1]! << 16) | (bytes[2]! << 8) | bytes[3]!) >>> 0;
   return word.toString(36).padStart(7, "0");
