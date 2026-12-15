@@ -27,7 +27,7 @@ import type {
   InvariantDefinition,
   Violation,
 } from "./invariants/types.js";
-import { compileMutation, emptyRecordsLeftOut, mintPersonId } from "./mutations/define-mutation.js";
+import { compileMutation, emptyRecordsLeftOut, mintPersonId, seatMark } from "./mutations/define-mutation.js";
 import { wouldRun } from "./mutations/would-run.js";
 import { actSpelledAs, nearestAct } from "./mutations/act-spelling.js";
 import { InvalidArguments } from "./mutations/invalid-arguments.js";
@@ -222,6 +222,15 @@ export interface StoreOptions<S extends AnySchema> {
    * uploads nothing, attaches none until its host says.
    */
   readonly mayAttach?: (href: string, seat: ActingSeat | undefined) => boolean;
+  /**
+   * THE MARK ON THE IDS A SEAT MINTS where it may not see every record of a
+   * kind (FR-55), by the seat's id: a host's, `seatMark(me, secret)` under a
+   * secret of the app's it keeps and never serves (`@graview/ship`'s
+   * `openStore` keeps one with the store); a page's, the mark its host
+   * handed its own seat. Unsaid, or saying nothing for a seat, the store
+   * marks with a secret of its own, drawn when it opens.
+   */
+  readonly seatMarks?: (me: string) => string | undefined;
   /**
    * The app's declared intelligence providers, so an AGENT is held to the
    * allowlist it was declared with.
@@ -741,6 +750,8 @@ export class Store<S extends AnySchema> {
   private readonly now: () => string;
   /** Which stored pictures a seat may attach, as the host said (`StoreOptions.mayAttach`). */
   private readonly mayAttach: StoreOptions<S>["mayAttach"];
+  private readonly seatMarks: StoreOptions<S>["seatMarks"];
+  private readonly markSecret = storeTag() + storeTag() + storeTag();
   private readonly validate: boolean;
   private readonly mintBatch: (kind: "batch" | "undo") => string;
   /**
@@ -823,6 +834,7 @@ export class Store<S extends AnySchema> {
     this.nextId = options.ids ?? (() => `op${++this.opCount}`);
     this.now = options.now ?? (() => new Date().toISOString());
     this.mayAttach = options.mayAttach;
+    this.seatMarks = options.seatMarks;
     this.validate = options.validate ?? true;
     const tag = storeTag();
     this.batchTag = options.batchIds ? undefined : tag;
@@ -1623,6 +1635,17 @@ export class Store<S extends AnySchema> {
   }
 
   /**
+   * The mark on the ids a seat mints where it may not see every record of a
+   * kind (`StoreOptions.seatMarks`), by the seat's id (`ctx.me`), or by the
+   * seat itself; nothing for nobody. A host hands a page its own seat's.
+   */
+  seatMarkOf(me: string | Principal | undefined): string | undefined {
+    if (typeof me === "object") me = meIn(this.schema, this.seated(me));
+    if (me === undefined) return undefined;
+    return this.seatMarks?.(me) ?? seatMark(me, this.markSecret);
+  }
+
+  /**
    * AN ACT RUNS UNDER ITS AUTHOR'S SIGHT (FR-55). Its body, its guard, its
    * refusal and its sentence read the store as the author is served it,
    * so a record the author may not see is to the act what one that does
@@ -1638,6 +1661,8 @@ export class Store<S extends AnySchema> {
     // Who `$me` is: the person, for an agent acting for one (Roadmap f-act-as-me).
     const me = {
       me: author && meIn(this.schema, author),
+      // The seat's own mark on the ids it mints, where it may not see every record of a kind.
+      mark: this.seatMarkOf(author),
       // Who acts as themselves, and when (Graview HQ feature:f-chat-rooms): a message's author and its time.
       by: author && actingSeat(author),
       now: this.now(),

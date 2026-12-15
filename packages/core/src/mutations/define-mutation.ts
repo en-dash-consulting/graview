@@ -18,6 +18,7 @@ import type {
 } from "./types.js";
 import { own } from "../own.js";
 import { mergedOneRelations } from "./merge-drops.js";
+import { hmacSha256 } from "../sha256.js";
 
 export function defineMutation<
   S extends AnySchema,
@@ -177,16 +178,17 @@ export function slug(label: string): string {
 }
 
 /**
- * A SEAT'S OWN MARK ON THE IDS IT MINTS (FR-55): seven letters and digits
- * that are the same for the same seat on any store — so a page's guess and
- * its host's answer agree — and that do not spell who the seat is. An id
- * a seat minted is read by every seat that sees the record, and one that
- * may not see the seat's own record was told it by `room:green.person-gus`.
+ * A SEAT'S OWN MARK ON THE IDS IT MINTS (FR-55): seven letters and digits,
+ * an HMAC-SHA-256 of the seat's id under a secret of the app's own, which
+ * its host keeps and never serves (`StoreOptions.seatMarks`). The same for
+ * the same seat in one app, different in another, and not worked back to
+ * the seat. A page is handed its own seat's mark by its host, so its guess
+ * and its host's answer agree.
  */
-export function seatMark(me: string): string {
-  let hash = 0x811c9dc5;
-  for (let at = 0; at < me.length; at++) hash = Math.imul(hash ^ me.charCodeAt(at), 0x01000193);
-  return (hash >>> 0).toString(36).padStart(7, "0");
+export function seatMark(me: string, secret: string): string {
+  const bytes = hmacSha256(secret, me);
+  const word = ((bytes[0]! << 24) | (bytes[1]! << 16) | (bytes[2]! << 8) | bytes[3]!) >>> 0;
+  return word.toString(36).padStart(7, "0");
 }
 
 /** FNV-1a over a text from a starting value: seven letters and digits. */
@@ -214,14 +216,14 @@ export function mintPersonId(kind: string, batch: string, profile: string, held:
 /**
  * AN ID MINTED FOR A SEAT (FR-55), from `base` (`room:green`): stepping only
  * past what the seat `seen`s; where it may not see every record of the
- * kind (`limited`), its own — `room:green.<seatMark>`, which no label and no
- * other seat mints — and where a step would still land on an id something
+ * kind (`limited`), its own — `room:green.<mark>`, the seat's `seatMark`,
+ * which no label and no other seat mints — and where a step would still land on an id something
  * holds, or the seat is nobody, a suffix no guess collides with. What an
  * act's `freshId` and an import mint alike.
  */
-export function mintId(base: string, at: { readonly seen: (id: string) => boolean; readonly held: (id: string) => boolean; readonly limited: boolean; readonly me?: string | undefined }): string {
-  if (at.limited && at.me === undefined) return unguessable(base, at.held);
-  const own = at.limited ? `${base}.${seatMark(at.me!)}` : base;
+export function mintId(base: string, at: { readonly seen: (id: string) => boolean; readonly held: (id: string) => boolean; readonly limited: boolean; readonly mark?: string | undefined }): string {
+  if (at.limited && at.mark === undefined) return unguessable(base, at.held);
+  const own = at.limited ? `${base}.${at.mark!}` : base;
   let id = own;
   for (let n = 2; at.seen(id); n++) id = `${own}-${n}`;
   return at.held(id) ? unguessable(own, at.held) : id;
@@ -265,6 +267,8 @@ export function compileMutation<S extends AnySchema>(
     readonly seen?: GraphReader<NodeOfSchema<S>>;
     /** The id of the seat the act is run by — the person, for an agent acting for one: the act's `ctx.me`. */
     readonly me?: string | undefined;
+    /** The acting seat's own mark on the ids it mints (`seatMark`), as its store keeps it. */
+    readonly mark?: string | undefined;
     /** Who is acting as themselves, and when: the act's `ctx.by` and `ctx.now`. */
     readonly by?: import("./types.js").ActingSeat | undefined;
     readonly now?: string | undefined;
@@ -366,10 +370,10 @@ export function compileMutation<S extends AnySchema>(
   /*
    * Asked the same whether a record the seat may not see holds it or
    * nothing does (FR-55): a seat that does not see everything may ask only
-   * for an id of its own — one that ends `.<seatMark(me)>`, as the ids
-   * minted for it do — which nobody else's label mints.
+   * for an id of its own — one that ends `.<its mark>`, as the ids minted
+   * for it do — which nobody else's label mints.
    */
-  const mark = options.me === undefined ? undefined : `.${seatMark(options.me)}`;
+  const mark = options.mark === undefined ? undefined : `.${options.mark}`;
   const mayAsk = (id: string) => !options.seesInFull || options.seesInFull() || (mark !== undefined && new RegExp(`\\${mark}(-[0-9a-z]+)?$`).test(id));
   // An id any record holds, seen or not: a minted id never lands on one.
   const held = (id: string) => reader.has(id) || graph.has(id) || minted.has(id) || options.everHeld?.(id) === true;
@@ -535,7 +539,7 @@ export function compileMutation<S extends AnySchema>(
       const limited = options.seesInFull !== undefined && !options.seesInFull(prefix);
       // A seat that sees every record of the kind steps past one removed, as past one held: `task:plan-2`.
       const seen = (one: string) => (options.seen ? options.seen.has(one) : graph.has(one)) || minted.has(one) || (!limited && options.everHeld?.(one) === true);
-      const id = mintId(base, { seen, held, limited, me: options.me });
+      const id = mintId(base, { seen, held, limited, mark: options.mark });
       minted.add(id);
       return id;
     },

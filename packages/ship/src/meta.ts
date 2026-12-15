@@ -16,4 +16,10 @@ export interface StoredMeta {
    * it finished. The host's alone, never served to a seat.
    */
   readonly profilePeople?: { readonly renamed: Readonly<Record<string, string>>; readonly done?: true };
+  /**
+   * The app's own secret the marks on the ids its seats mint are keyed by
+   * (`seatMark`), drawn when the store is first opened. The host's alone,
+   * never served to a seat, never exported.
+   */
+  readonly idSecret?: string;
 }
