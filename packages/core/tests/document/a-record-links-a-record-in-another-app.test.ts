@@ -221,17 +221,18 @@ describe("the host reads the far side as the viewer", () => {
     expect(buyer.fields["listPrice"]).toBe(450_000);
     expect(buyer.fields).not.toHaveProperty("notes");
     expect(JSON.stringify(buyer)).not.toContain("Seller will take");
-    expect(await host.resolve(ref, GUEST)).toEqual({ denied: true });
+    // A viewer who may not open the app is answered as at an address with no app.
+    expect(await host.resolve(ref, GUEST)).toBeNull();
     expect(await host.resolve({ ...ref, id: "nope" }, OWNER)).toBeNull();
     expect(await host.resolve({ ...ref, address: "@ana/flat" }, OWNER)).toBeNull();
   });
 
-  it("lists and searches the records a link may pick, as the viewer, and refuses a viewer who may not open the app", async () => {
+  it("lists and searches the records a link may pick, as the viewer, and finds nothing for a viewer who may not open the app", async () => {
     const { host } = twoApps();
     const search = { address: "@nick/house", kinds: ["house"], query: "", limit: 10 };
     expect(((await host.find(search, OWNER)) as LinkedRecord[]).map((one) => one.label)).toEqual(["12 Elm Street", "4 Oak Lane"]);
     expect(((await host.find({ ...search, query: "oak" }, BUYER)) as LinkedRecord[]).map((one) => one.label)).toEqual(["4 Oak Lane"]);
-    expect(await host.find(search, GUEST)).toEqual({ denied: true });
+    expect(await host.find(search, GUEST)).toEqual([]);
   });
 
   it("is asked once per record and viewer, and an expression reads it unread until the answer is in", async () => {
@@ -261,7 +262,7 @@ describe("an expression walks the link, as the viewer", () => {
     const { scenarioApp, scenarioStore } = await readingAs(GUEST);
     const denied = computedValues(scenarioApp.schema, scenarioStore.graph as never, scenarioStore.graph.getNode("s1") as never);
     expect(denied.values).not.toHaveProperty("price");
-    expect(denied.refused["price"]).toBe("the linked record in @nick/house is not one this viewer may open");
+    expect(denied.refused["price"]).toBe("the linked record in @nick/house has not been read");
     // Before any answer is in — or with no host at all — it is said as not read.
     readLinkedThrough(scenarioStore.graph, undefined);
     expect(computedValues(scenarioApp.schema, scenarioStore.graph as never, scenarioStore.graph.getNode("s1") as never).refused["price"]).toBe("the linked record in @nick/house has not been read");
@@ -272,7 +273,7 @@ describe("an expression walks the link, as the viewer", () => {
     expect(owner.scenarioStore.violations().filter((v) => v.invariant === "within-budget")).toEqual([expect.objectContaining({ message: "Buy it outright costs more than its budget" })]);
     const guest = await readingAs(GUEST);
     const judged = guest.scenarioStore.violations().filter((v) => v.invariant === "within-budget");
-    expect(judged).toEqual([expect.objectContaining({ status: "could-not-judge", message: expect.stringContaining("the linked record in @nick/house is not one this viewer may open") })]);
+    expect(judged).toEqual([expect.objectContaining({ status: "could-not-judge", message: expect.stringContaining("the linked record in @nick/house has not been read") })]);
     // A reader handed in the store's context is the one it is judged with.
     expect(guest.scenarioStore.violations({ linked: owner.reads.read }).filter((v) => v.invariant === "within-budget")[0]).toMatchObject({ message: "Buy it outright costs more than its budget" });
   });
