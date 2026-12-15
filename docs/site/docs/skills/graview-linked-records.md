@@ -40,6 +40,8 @@ It is read AS THE VIEWER: a field they may not see there reads as nothing. A lin
 
 **A shared app does not point at a personal one.** An app in a repository travels with it; one outside any (the Graverse app in `~/.graview/graverse/`) is this machine's alone. `graview check` reads the local hub's registry and refuses a relation to a personal app's kind (`linked-personal`); `graview serve`, `preview` and the hub refuse a value that links a record of one. A host of its own hands the store `refusesLinkTo` (`personalLinkRefusal` from `@graview/core/check`).
 
+1. **Keep and change across apps through the Graverse app.** The hub makes it on the first keep: bookmarks (in collections), saved searches and links, each an `@*` reference. The Graverse page bookmarks a found record, saves a find and runs it again, and links, merges, edits or moves chosen results; an agent has the same tools beside `find_everywhere` (`graverse_kept`, `bookmark_record`, `plan_move`, `apply_plan`, `undo_plan_part`…). A change to several apps is a plan: applied app by app as each app's own acts, each part marked done, failed or pending, resumed from the part that failed, and one app's part taken back alone. A move keeps each record's id, sets the old one aside and repoints what the Graverse kept; the target must already declare the kind. The local hub changes only apps it opened itself with a store of their own.
+
 ### Then find out whether it worked
 
 ```sh

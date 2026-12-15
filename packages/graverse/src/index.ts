@@ -1,6 +1,7 @@
 import type { AppAddress, AppCloud, DescribedApp, EverywhereAnswer, EverywhereGroup, Refused, UniverseDescription, UniverseHit } from "@graview/hub/runtime";
 import { hubClient, type GraverseClient } from "./client.js";
 import type { Manage } from "./manage.js";
+import type { ChosenHit, KeptPanel } from "./kept.js";
 import { universeLayout, type UniverseLayout } from "./layout.js";
 import { STYLE } from "./style.js";
 import { agoWords, counted, nounOf, pluralOf, sentence, termsOf, withoutTerm } from "./words.js";
@@ -19,11 +20,16 @@ import type { Space, SpaceHost, Chosen } from "./space-host.js";
  * page is up and drawn behind it; nothing here imports it.
  *
  * Opening an app or a record goes to it through the hub, at its own page.
- * The first pass changes nothing: it reads and navigates.
+ * What a person keeps across apps is their Graverse app (Graview HQ
+ * feature:f-graverse-app-and-plans): a found record is bookmarked with a
+ * press, a find saved, chosen results linked, merged, edited together or
+ * moved to another app as a plan applied app by app; all of it drawn by
+ * `./kept`, fetched once the page is up.
  */
 
 export type { GraverseClient, HubSaid } from "./client.js";
 export type { Manage, ManageOptions } from "./manage.js";
+export type { ChosenHit, KeptOptions, KeptPanel } from "./kept.js";
 export { hubClient } from "./client.js";
 export type { Chosen, Space, SpaceHost, SpaceView } from "./space-host.js";
 
@@ -121,6 +127,7 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
           <label class="sr-only" for="gv-q">Find anything, in any field of any app</label>
           <input id="gv-q" type="search" placeholder="Find anything, in any app" autocomplete="off" spellcheck="false" enterkeyhint="search">
         </form>
+        <p class="gv-kept-said" role="status" aria-live="polite" data-testid="kept-said"></p>
         <div class="gv-names"><button type="button" class="gv-act gv-by-folder" role="switch" aria-checked="false" data-key="by-folder" data-testid="by-folder">Show apps by folder</button></div>
         <div class="gv-list"><div class="gv-listed" aria-live="polite"></div></div>
       </section>
@@ -159,6 +166,43 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
   const manageAt = el("section", { class: "gv-manage", "aria-labelledby": "gv-manage-h", "data-testid": "manage" }, MANAGE_HEAD);
   $<HTMLElement>(".gv-list").append(manageAt);
   const manageToggle = manageAt.querySelector<HTMLButtonElement>(".gv-disclose")!;
+  /*
+   * What is kept across apps, above the apps on this machine, and the bar a
+   * find's chosen results get: each made once and kept across drawings of
+   * the index, their bodies drawn by ./kept once it is fetched.
+   */
+  const keptAt = el("section", { class: "gv-kept", "aria-labelledby": "gv-kept-h", "data-testid": "kept", hidden: "" }, `<h3 id="gv-kept-h">Kept across apps</h3>`);
+  manageAt.before(keptAt);
+  const cleanupAt = el("div", { class: "gv-cleanup-at" });
+  const keptStatus = $<HTMLElement>(".gv-kept-said");
+  /** The results chosen in a find, by their record's whole name. */
+  const chosenHits = new Map<string, ChosenHit>();
+  let kept: Promise<KeptPanel | null> | null = null;
+  const keptPanel = (): Promise<KeptPanel | null> =>
+    (kept ??= import("./kept.js").then(
+      ({ mountKept }) =>
+        destroyed
+          ? null
+          : mountKept(keptAt, {
+              client,
+              status: keptStatus,
+              find: (query) => {
+                input.value = query;
+                find(query);
+              },
+              apps: () => (description?.apps ?? []).filter(readable).map((one) => ({ address: one.app.address, name: nameOf(one) })),
+              made: () => void reload(),
+            }),
+      () => null,
+    ));
+  const chooseChanged = () => {
+    const chosenNow = [...chosenHits.values()];
+    void keptPanel().then((panel) => panel?.cleanup(cleanupAt, chosenNow, () => {
+      chosenHits.clear();
+      chooseChanged();
+      render();
+    }));
+  };
   let manage: Promise<Manage | null> | null = null;
   const manageBody = (): Promise<Manage | null> =>
     (manage ??= import("./manage.js").then(
@@ -368,6 +412,7 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
     shell.classList.toggle("chosen", chosen.app !== undefined || chosen.space !== undefined);
     shell.dataset["graverse"] = description ? "ready" : refused ? "refused" : "loading";
     manageAt.hidden = search !== null || description === null;
+    keptAt.classList.toggle("gv-away", search !== null);
     // Offered only when some app has a folder to be shown by: a switch that would change nothing is not shown.
     byFolderSwitch.parentElement!.hidden = !(description?.apps ?? []).some((one) => one.host.kind === "local" && !!one.host.folder);
     renderCrumbs();
@@ -504,6 +549,9 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
     });
     // One term is the pill's to clear; several are each taken away here.
     if (tokens.length > 1) list.append(chips);
+    const save = el("button", { type: "button", class: "gv-act", "data-key": "save-search", "data-testid": "save-search" }, "Save this search");
+    save.addEventListener("click", () => void keptPanel().then((panel) => panel?.saveSearch(now.query)));
+    list.append(save, cleanupAt);
     if (now.callRefused) {
       list.append(el("p", { class: "gv-said" }, esc(now.callRefused)));
       return;
@@ -517,7 +565,7 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
       header.addEventListener("click", () => choose({ space: group.app.space, app: group.app.address }, { focus: "detail" }));
       list.append(header);
       const ul = el("ul");
-      for (const hit of group.hits) ul.append(hitItem(hit, app));
+      for (const hit of group.hits) ul.append(hitItem(hit, app, group));
       list.append(ul);
       if (group.total > group.hits.length) list.append(el("p", { class: "gv-said" }, `${(group.total - group.hits.length).toLocaleString("en-US")} more in ${esc(nameAt(group.app.address, group.app.name))}: add a word or a field to narrow it.`));
       if (group.more) list.append(el("p", { class: "gv-said" }, esc(group.more)));
@@ -536,8 +584,8 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
     }
   }
 
-  function hitItem(hit: UniverseHit, app: DescribedApp | undefined): HTMLElement {
-    const li = el("li");
+  function hitItem(hit: UniverseHit, app: DescribedApp | undefined, group: EverywhereGroup): HTMLElement {
+    const li = el("li", { class: "gv-hit-at" });
     const noun = nounOf(app?.shape, hit.kind);
     const why = hit.why
       .filter((one) => one.field !== "label" && one.fragment)
@@ -545,7 +593,23 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
       .map((one) => `<span class="gv-why"><i>${esc(one.reading)}</i>${highlight(one.fragment)}</span>`)
       .join("");
     const link = el("a", { class: "gv-hit", href: hit.url, "data-key": `hit:${hit.url}` }, `<span class="l1"><span class="l">${highlight(hit.label)}</span><span class="n">${esc(noun)}</span></span>${why}`);
-    li.append(link);
+    // Kept, or chosen for a change across apps: the record named whole, as the Graverse keeps it.
+    const one: ChosenHit = { address: group.app.address, app: nameAt(group.app.address, group.app.name), kind: hit.kind, id: hit.id, label: hit.label };
+    const whole = `${one.address}/${one.kind}:${one.id}`;
+    const acts = el("span", { class: "gv-hit-acts" });
+    const keep = el("button", { type: "button", class: "gv-act", "data-key": `bookmark:${whole}`, "data-testid": "bookmark", "aria-label": `Bookmark ${hit.label}` }, "Bookmark");
+    keep.addEventListener("click", () => void keptPanel().then((panel) => panel?.bookmark(one)));
+    const choose = el("input", { type: "checkbox", "data-key": `choose:${whole}`, "data-testid": "choose", "aria-label": `Choose ${hit.label}` });
+    choose.checked = chosenHits.has(whole);
+    choose.addEventListener("change", () => {
+      if (choose.checked) chosenHits.set(whole, one);
+      else chosenHits.delete(whole);
+      chooseChanged();
+    });
+    const label = el("label", { class: "gv-choose" });
+    label.append(choose, " Choose");
+    acts.append(keep, label);
+    li.append(link, acts);
     return li;
   }
 
@@ -712,6 +776,8 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
   const ready = (async () => {
     render();
     await describe();
+    // What is kept across apps, drawn once the page is up.
+    void keptPanel().then((panel) => panel?.refresh());
     // With no app registered yet, the way to add one is open.
     if ((description as UniverseDescription | null)?.apps.length === 0) void openManage(true, false);
     render();
@@ -744,6 +810,7 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
       document.removeEventListener("keydown", onKey);
       space?.destroy();
       void manage?.then((body) => body?.destroy());
+      void kept?.then((panel) => panel?.destroy());
       shell.remove();
     },
   };
