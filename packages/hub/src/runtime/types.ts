@@ -1,5 +1,6 @@
-import type { LinkedRecord, Principal, Why } from "@graview/core";
+import type { Lineage, LinkedRecord, Principal, Why } from "@graview/core";
 import type { MayRunAnswer, MayRunAsk } from "@graview/core/seat";
+import type { FarAppShape } from "@graview/core/workflows";
 import type { AppShape } from "./shape.js";
 
 /*
@@ -24,6 +25,15 @@ export type AppAddress = `@${string}/${string}`;
 /**
  * WHO IS ASKING ACROSS APPS. Always a person; an agent asks *for* one, and is
  * judged as both. Never the system seat.
+ *
+ * A READER OUTSIDE A UNIVERSE is a seat too, admitted only to what it may do
+ * (HQ feature:f-universe-host-carries-cross-app): a signed-out visitor
+ * reading a linked record (`person` with no `id`), a session minted on one
+ * app's own domain, or the owner of a linking app or a workflow read for, as
+ * the host's own process (`via: "system"`). The host tells them apart from
+ * `host` and `via` in `admit`, and refuses them `describe`, `find` and
+ * `route` there, while it admits them to `linked` or `far`; `appAt` finds
+ * them an app their door opens that no reach lists.
  */
 export interface UniverseSeat<Host = unknown> {
   readonly person: Principal;
@@ -50,8 +60,12 @@ export interface Refused {
 /** Whether a value is a refusal. */
 export const isRefused = (value: unknown): value is Refused => typeof value === "object" && value !== null && typeof (value as { refused?: unknown }).refused === "string";
 
-/** The calls a seat is admitted to, one at a time. */
-export type UniverseCall = "describe" | "find" | "route" | "cloud" | "linked";
+/**
+ * The calls a seat is admitted to, one at a time: `linked` reads records of
+ * another app for a link (a page, a seat, a notice to a linking app), and
+ * `far` is a workflow's step in another app, which may write there.
+ */
+export type UniverseCall = "describe" | "find" | "route" | "cloud" | "linked" | "far";
 
 /**
  * WHAT ADMITTING A SEAT TO A CALL ANSWERS: the limits this seat is held to
@@ -197,11 +211,15 @@ export type AppQuestion =
     }
   | { readonly q: "may-run"; readonly asks: readonly MayRunAsk[]; readonly budget: QuestionBudget }
   | { readonly q: "cloud"; readonly most: number; readonly budget: QuestionBudget }
+  /** The app's name, kinds and acts with their input schemas, as this seat is offered them: what a workflow's step in another app is handed (`FarApp.shape`). */
+  | { readonly q: "acts"; readonly budget: QuestionBudget }
   | {
       readonly q: "linked";
       /** The address the host knows this app by: what each far record says it is from. */
       readonly address: string;
       readonly ref?: { readonly kind: string; readonly id: string };
+      /** Many records at once, answered in `records` in the order asked (at most `MOST_READ`, `./budget.js`): a link just set, a far change said to the apps that link it. */
+      readonly refs?: readonly { readonly kind: string; readonly id: string }[];
       readonly search?: { readonly kinds: readonly string[]; readonly query: string; readonly limit: number };
       /** One step on from a record of this app, by one of its relations, as the seat sees them: answered in `found` (HQ feature:f-linked-records-in-views). */
       readonly walk?: { readonly kind: string; readonly id: string; readonly direction: "out" | "in"; readonly relation: string };
@@ -218,9 +236,15 @@ export type AppAnswerTo<Q extends AppQuestion> = Q extends { q: "facts" }
         ? AppMayRun
         : Q extends { q: "cloud" }
           ? AppCloud
-          : LinkedAnswer;
+          : Q extends { q: "acts" }
+            ? AppActs
+            : LinkedAnswer;
 
-export type AppAnswer = AppFacts | AppFound | AppRouteCandidates | AppMayRun | AppCloud | LinkedAnswer;
+export type AppAnswer = AppFacts | AppFound | AppRouteCandidates | AppMayRun | AppCloud | AppActs | LinkedAnswer;
+
+/** An app's acts as one seat is offered them, with their input schemas: `FarAppShape`, plain data. */
+export type AppActs = FarAppShape;
+
 
 /** Said on an answer that stopped at its budget: what it did not get to. */
 export interface More {
@@ -330,9 +354,66 @@ export interface AppCloud {
 
 export interface LinkedAnswer {
   readonly record?: LinkedRecord | null;
+  /** For `refs`: each record as the seat sees it, in the order asked; null for one it may not see, or not there. */
+  readonly records?: readonly (LinkedRecord | null)[];
   readonly found?: readonly LinkedRecord[];
   readonly more?: More;
 }
+
+/* ── across apps: a far change, a write ───────────────────────────────── */
+
+/** One record a commit changed, as the app it is in says it: which record, and which fields by name, never a value. */
+export interface FarChange {
+  readonly kind: string;
+  readonly id: string;
+  readonly fields: readonly string[];
+}
+
+/**
+ * WHAT ONE LINKING APP IS TOLD OF ANOTHER APP'S RECORDS (FR-171): each as the
+ * linking app's reader may see it there, and which of its fields changed —
+ * only fields in that reading, so a field kept from the reader is never
+ * named. Empty `fields` when the records are only read (a link just set); a
+ * null `record` when the reader may not see it, or it is gone, which the
+ * linking app forgets. The linking end keeps it with `recordLinkedChange`.
+ */
+export interface LinkedNotice {
+  /** The far app's address as the linking document names it (`@nick/house`). */
+  readonly address: string;
+  /** Whose reading `records` are: the reader's principal id. */
+  readonly reader: string;
+  readonly records: readonly { readonly kind: string; readonly id: string; readonly fields: readonly string[]; readonly record: LinkedRecord | null }[];
+}
+
+/** An app that links another, as the host's index of who links whom keeps it. */
+export interface Linker {
+  /** The linking app, by the host's address. */
+  readonly app: AppAddress;
+  /** The far app's address as the linking document names it: what its notices carry. */
+  readonly address: string;
+  /** The far kinds its relations reach. */
+  readonly kinds: readonly string[];
+}
+
+/** One act a workflow runs in another app, as the host carries it there: what a far room's door takes. */
+export interface FarWrite {
+  readonly act: string;
+  readonly args: Readonly<Record<string, unknown>>;
+  /** "preview": say what it would do and keep nothing; "apply": make it; "suggest": put it in that app's Suggested tray for a person there. */
+  readonly as: "preview" | "apply" | "suggest";
+  /** Who it is said as there: `workflow:<name>@<the source app's id or address>`, "Workflow “<title>” in <source app>". */
+  readonly author: { readonly id: string; readonly name: string };
+  readonly lineage: Lineage;
+  /** The workflow's channel: `workflow:<name>`. */
+  readonly via: string;
+}
+
+/** What became of a far write there: made or previewed, suggested, nothing to change, or refused in that app's words. */
+export type FarWritten =
+  | { readonly as: "applied" | "previewed"; readonly made?: readonly string[]; readonly changed?: readonly string[]; readonly op?: string }
+  | { readonly as: "suggested"; readonly op?: string }
+  | { readonly as: "unchanged" }
+  | { readonly as: "refused"; readonly error: string };
 
 /* ── the host ─────────────────────────────────────────────────────────── */
 
@@ -390,6 +471,52 @@ export interface UniverseHost<Host = unknown> {
    * sentence is said. Absent: plain order, said as such.
    */
   readonly tieBreak?: (seat: UniverseSeat<Host>, said: string, today: string, close: readonly RouteCandidate[]) => Promise<TieBroken | Refused>;
+
+  /* ── across apps (HQ feature:f-universe-host-carries-cross-app); each optional ── */
+
+  /**
+   * REACH BY ADDRESS: the app at `address` (an address a relation or a step
+   * names, or an alias) as this seat's door opens it, whether or not `reach`
+   * lists it — a public app opened by its link, an app another workspace
+   * holds. Null when no app there, or none this seat may know of; a Refused
+   * when it is there and the seat may not open it, which a link reads as
+   * denied. Without it, the app is found in `reach` alone.
+   */
+  appAt?(seat: UniverseSeat<Host>, address: string): Promise<ReachedApp | Refused | null>;
+
+  /**
+   * WHETHER THIS SEAT MAY CHANGE THE APP, for a workflow's step there:
+   * `apply` (it consents there: an owner), `suggest` (its change waits in
+   * that app's Suggested tray for a person there: an editor), or a Refused
+   * with the sentence a run says (it may open the app but not change it:
+   * its records are not read and its acts are refused). `suggest` when unsaid.
+   */
+  mayChange?(seat: UniverseSeat<Host>, address: AppAddress, principal: Principal): Promise<"apply" | "suggest" | Refused>;
+
+  /**
+   * CARRY ONE ACT TO THE APP'S STORE, as `principal` (what `seatIn`
+   * answered): the far end runs it at its own door (`actInApp` where the
+   * host holds the store) as `write.author` on behalf of the seat, with the
+   * run's lineage. Without it no workflow acts in another app on this host.
+   */
+  act?(seat: UniverseSeat<Host>, address: AppAddress, principal: Principal, write: FarWrite, signal: AbortSignal): Promise<FarWritten | Refused>;
+
+  /**
+   * WHO LINKS AN APP: the host's index of the apps whose relations reach
+   * these kinds of `far`, at most `most`; `anybody` says whether any app
+   * links `far` at all, so its store may stop saying its changes for a while.
+   */
+  linkers?(far: AppAddress, kinds: readonly string[], most: number): Promise<{ readonly linkers: readonly Linker[]; readonly anybody: boolean }>;
+
+  /**
+   * THE READER A LINKING APP READS OTHER APPS AS (Cloud: its owner, as the
+   * host's own process, `via: "system"`), or null when it has none: then it
+   * is told nothing.
+   */
+  linkerSeat?(linking: AppAddress): Promise<UniverseSeat<Host> | null>;
+
+  /** HAND A LINKING APP ITS NOTICE, host to host: its store keeps it (`recordLinkedChange`, and the reading for its rules). */
+  tell?(linking: AppAddress, notice: LinkedNotice): Promise<void>;
 }
 
 /** A tie-break's answer: a probability for each close candidate, in the order handed, and what it cost. */
