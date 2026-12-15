@@ -22,7 +22,7 @@ const app = defineApp({ name: "Apiary", schema: createSchema([hive, person]) });
 
 const documentOf = (hiveExtra: Record<string, unknown>) => ({
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Apiary",
   kinds: { hive: { noun: "hive", plural: "hives", label: "{name}", fields: { name: { type: "string", required: true }, status: { type: "string" } }, ...hiveExtra } },
 });
