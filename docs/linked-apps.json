@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-14T13:54:54.642Z",
+  "at": "2026-12-15T12:38:24.746Z",
   "engine": "chromium",
   "checks": {
     "theDeparturesPageNamesThePersonReadFromTheOtherApp": {
@@ -54,13 +54,13 @@
   },
   "passed": true,
   "timing": {
-    "wall": 5,
-    "cpu": 3.5,
+    "wall": 6,
+    "cpu": 3.1,
     "serverStartup": 0,
     "servers": [],
-    "beforeFirstBrowser": 1684,
+    "beforeFirstBrowser": 2143,
     "browsers": 1,
-    "browserLaunch": 230,
+    "browserLaunch": 63,
     "fixedWaits": 0,
     "fixedWaitCount": 0,
     "fixedWaitSites": [],
