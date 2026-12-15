@@ -36,7 +36,7 @@ import { cursorAt } from "./cursor.js";
 import { FRICTION_PATH } from "./remote-friction.js";
 import { LIVE_PATH, LIVE_SUBPROTOCOL, LIVE_WIRE, type LiveClientMessage, type LiveServerMessage } from "./live.js";
 import type { RemoteTyping, TypingInsides } from "./remote-typing.js";
-import { SEAT_HEADERS, SERVE_KEY, servedAddress } from "./seat-headers.js";
+import { boundSaid, SEAT_HEADERS, SERVE_KEY, servedAddress } from "./seat-headers.js";
 import type { GraphSnapshot } from "./snapshot.js";
 
 /**
@@ -2035,8 +2035,8 @@ export function seatHeaders(principal: Principal | undefined): Record<string, st
   for (const [seat, name] of [[principal, SEAT_HEADERS.visitor], [person, SEAT_HEADERS.forVisitor]] as const) {
     if (seat && (seat.shared || seat.kind === "visitor" || seat.linkVisitor)) headers[name] = `${seat.shared ? "s" : ""}${seat.kind === "visitor" ? "v" : ""}${seat.linkVisitor ? "l" : ""}:${encodeURIComponent(seat.visitorKey ?? "")}`;
   }
-  // The seat whose sight bounds this one: its kind, id and roles.
-  const within = principal.boundBy;
-  if (within) headers[SEAT_HEADERS.within] = encodeURIComponent(JSON.stringify({ kind: within.kind, ...(within.id !== undefined ? { id: within.id } : {}), ...(within.roles ? { roles: within.roles } : {}) }));
+  // The seat whose sight bounds this one, and the one bounding the person it acts for: every part of each its sight reads.
+  if (principal.boundBy) headers[SEAT_HEADERS.within] = boundSaid(principal.boundBy);
+  if (person?.boundBy) headers[SEAT_HEADERS.forWithin] = boundSaid(person.boundBy);
   return headers;
 }

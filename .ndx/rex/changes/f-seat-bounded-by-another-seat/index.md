@@ -18,6 +18,9 @@ acceptanceCriteria:
   - "A page holding neither seat's own record judges what it was served as the host judged it (test)"
   - "A bounded seat is said to nobody as somebody here (test)"
   - "A view drawn for a bounded seat is told the kinds and fields kept from either (test in @graview/guest), and a draft reads only the kinds both see (test in @graview/tools)"
+  - "A bounded seat keeps and reads none of the member's subscriptions, tellings, friction or views, and says no tab has gone (test in @graview/ship)"
+  - "A host that trusts seat headers reads a bound, and the bound of the person an agent acts for, whole; an unreadable one narrows the seat to nobody's (test)"
+  - "The hub says a bounded seat the kinds and places both see, no field either keeps and no act (test in @graview/hub)"
 priority: "high"
 tags:
   - "core"

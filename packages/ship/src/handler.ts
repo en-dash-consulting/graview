@@ -58,7 +58,7 @@ import {
   type WireAnswer,
 } from "./live-protocol.js";
 import { openStore, type Compaction, type OpenedStore } from "./open-store.js";
-import { SEAT_HEADERS, SERVE_KEY } from "./seat-headers.js";
+import { boundRead, SEAT_HEADERS, SERVE_KEY } from "./seat-headers.js";
 import { answerSubscriptions } from "./subscriptions.js";
 import { frictionDoor } from "./friction.js";
 import { FRICTION_PATH } from "./remote-friction.js";
@@ -546,25 +546,21 @@ export function seatFromHeaders(request: Request, { system = false }: { readonly
     ...(name ? { name } : {}),
     ...profile(SEAT_HEADERS.profile, SEAT_HEADERS.profileName),
     ...visitorOf(SEAT_HEADERS.visitor),
-    ...(forId ? { onBehalfOf: { kind: forKind, ...visitorOf(SEAT_HEADERS.forVisitor), id: forId, ...(forRoles ? { roles: forRoles } : {}), ...(forName ? { name: forName } : {}), ...profile(SEAT_HEADERS.forProfile, SEAT_HEADERS.forProfileName) } } : {}),
+    ...(forId ? { onBehalfOf: { kind: forKind, ...visitorOf(SEAT_HEADERS.forVisitor), ...withinOf(header(SEAT_HEADERS.forWithin)), id: forId, ...(forRoles ? { roles: forRoles } : {}), ...(forName ? { name: forName } : {}), ...profile(SEAT_HEADERS.forProfile, SEAT_HEADERS.forProfileName) } } : {}),
   });
 }
 
 /**
- * The seat whose sight bounds the one a request claims (`SEAT_HEADERS.within`):
- * a person or an agent by id and roles, never the system — it only narrows
- * what the seat is served. Nothing where the header is absent or unreadable.
+ * The seat whose sight bounds the one a request claims (`SEAT_HEADERS.within`,
+ * `forWithin`): every part of it its sight reads, never the system — it only
+ * narrows what the seat is served. Nothing where the header is absent; a
+ * header there that cannot be read bounds the seat by one that holds no role
+ * and is nobody, rather than serve it unbounded.
  */
 function withinOf(said: string | null): { boundBy?: Principal } {
-  if (!said) return {};
-  try {
-    const { kind, id, roles } = JSON.parse(decodeURIComponent(said)) as { kind?: unknown; id?: unknown; roles?: unknown };
-    if (typeof kind !== "string" || !KINDS_BUT_SYSTEM.has(kind) || (id !== undefined && typeof id !== "string")) return {};
-    const listed = Array.isArray(roles) && roles.every((role) => typeof role === "string") ? (roles as string[]) : undefined;
-    return { boundBy: { kind: kind as Principal["kind"], ...(id !== undefined ? { id } : {}), ...(listed ? { roles: listed } : {}) } };
-  } catch {
-    return {};
-  }
+  const read = boundRead(said, KINDS_BUT_SYSTEM);
+  if (read === undefined) return {};
+  return { boundBy: read === false ? { kind: "human" } : withValidProfile(read as Principal) };
 }
 
 /** A browser on another origin is the ordinary case for an embed. */

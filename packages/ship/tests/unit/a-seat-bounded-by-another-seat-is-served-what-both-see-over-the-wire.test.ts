@@ -181,4 +181,22 @@ describe("a seat bounded by another seat's sight, over the wire", () => {
     for (const hidden of HIDDEN) expect(state).not.toContain(hidden);
     remote.close();
   });
+
+  it("carries the bound of the person an agent acts for, and every part of a bound its sight reads, to a host that trusts seat headers", async () => {
+    const handler = await createStoreHandler({ app, store: club(), trustSeatHeaders: true });
+    const asked = async (who: Principal) => JSON.stringify(await (await handler.handle(new Request("https://club.example/graview/state", { headers: seatHeaders(who) }))).json());
+    const helper: Principal = { kind: "agent", id: "agent:helper", roles: ["member"], onBehalfOf: miaAsOlive };
+    expect(seatHeaders(helper)["x-graview-for-within"]).toBeDefined();
+    for (const hidden of HIDDEN) expect(await asked(helper)).not.toContain(hidden);
+    const refused = await handler.handle(new Request("https://club.example/graview/ops", { method: "POST", headers: { ...seatHeaders(helper), "content-type": "application/json" }, body: JSON.stringify({ calls: [] }) }));
+    expect(refused.status).not.toBe(500);
+    // A bound that is a link visitor is read back as one, never as a plain account.
+    const linkBound: Principal = { ...mia, boundBy: { kind: "human", id: "olive", roles: ["owner"], linkVisitor: true, visitorKey: "k1" } };
+    const said = decodeURIComponent(seatHeaders(linkBound)["x-graview-within"]!);
+    expect(JSON.parse(said)).toMatchObject({ linkVisitor: true, visitorKey: "k1" });
+    // A bound header that cannot be read narrows the seat to nobody's, never to the member's own.
+    const garbled = JSON.stringify(await (await handler.handle(new Request("https://club.example/graview/state", { headers: { ...seatHeaders(mia), "x-graview-within": "%7Bnot-json" } }))).json());
+    for (const hidden of HIDDEN) expect(garbled).not.toContain(hidden);
+    expect(garbled).not.toContain("secret:mine");
+  });
 });

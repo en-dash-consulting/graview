@@ -35,4 +35,11 @@ describe("a bounded seat's shape", () => {
     expect(bounded.kinds[0]!.fields.map((field) => field.key)).not.toContain("phone");
     expect(bounded.acts).toEqual([]);
   });
+
+  it("names no place drawn only for roles the bounding seat holds none of", () => {
+    const shape = shapeOf(app);
+    const withPlaces = { ...shape, places: [...shape.places, { as: "members-only", title: "Members only", roles: ["member"] }] } as typeof shape;
+    expect(shapeSeenBy(withPlaces, mia).places.map((place) => place.as)).toContain("members-only");
+    expect(shapeSeenBy(withPlaces, { ...mia, boundBy: olive }).places.map((place) => place.as)).not.toContain("members-only");
+  });
 });
