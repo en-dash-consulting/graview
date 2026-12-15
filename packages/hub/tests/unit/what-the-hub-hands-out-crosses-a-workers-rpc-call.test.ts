@@ -4,7 +4,9 @@ import { describe, expect, it } from "vitest";
 import { describeUniverse } from "../../src/runtime/describe.js";
 import { answerFacts } from "../../src/runtime/facts.js";
 import { findEverywhere } from "../../src/runtime/find.js";
+import { actInApp } from "../../src/runtime/far.js";
 import { answerInApp } from "../../src/runtime/in-app.js";
+import { tellLinkers } from "../../src/runtime/notices.js";
 import { shapeOf, shapeSeenBy } from "../../src/runtime/shape.js";
 import { held, host, seatOf, type HeldApp } from "../support/universe.js";
 
@@ -121,5 +123,21 @@ describe("what the hub hands out crosses a Workers RPC call", () => {
       plain("describeUniverse", await describeUniverse(universe, seatOf(principal)));
       plain("findEverywhere", await findEverywhere(universe, seatOf(principal), "Named"));
     }
+  });
+
+  it("answers an app's acts, many linked records, a far write and a notice as plain data (HQ feature:f-universe-host-carries-cross-app)", async () => {
+    for (const one of [book, memberApp]) {
+      for (const principal of SEATS) {
+        const who = principal.roles?.join("+") || "no role";
+        plain(`acts for ${who}`, answerInApp(one.store, one.app, principal, { q: "acts", budget }));
+        const refs = (one.store.schema.kinds as readonly string[]).map((kind) => ({ kind, id: `${kind}:one` }));
+        plain(`linked refs for ${who}`, answerInApp(one.store, one.app, principal, { q: "linked", address: one.address, refs: [...refs, { kind: "constructor", id: "constructor:ferrari" }], budget }));
+        plain(`linked search for ${who}`, answerInApp(one.store, one.app, principal, { q: "linked", address: one.address, search: { kinds: [...(one.store.schema.kinds as readonly string[])], query: "Named", limit: 5 }, budget }));
+      }
+    }
+    plain("actInApp", actInApp(book.store, seat("steward"), { act: "add-constructor", args: { name: "Williams" }, as: "preview", author: { id: "workflow:w@app", name: "Workflow" }, lineage: { basis: "test" } as never, via: "workflow:w" }));
+    const universe = host([book], { linkers: { "@league/record-book": [{ app: "@league/fans", address: "@league/record-book", kinds: ["constructor"] }] }, linkerSeat: () => seatOf(seat("constructor")) });
+    await tellLinkers(universe, "@league/record-book", [{ kind: "constructor", id: "constructor:ferrari", fields: ["name", "points"] }]);
+    plain("a linked notice", universe.recorded.told[0]!.notice);
   });
 });

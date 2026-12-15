@@ -31,6 +31,9 @@ export function stoppedShort(kinds: readonly string[], partly: readonly string[]
   return { ...(kinds.length > 0 ? { kinds: [...kinds] } : {}), ...(partly.length > 0 ? { partly: [...partly] } : {}), said: `Stopped at its budget: ${parts.join("; ")}.` };
 }
 
+/** The most records one `linked` question reads by `refs`: the rest are said as not read. */
+export const MOST_READ = 100;
+
 /** The most one question may ask of an app, whatever its sender says: the far end holds itself to these. */
 export const MOST = { ms: 10_000, records: 500_000, limit: 200, most: 10_000 } as const;
 const bounded = (value: unknown, most: number, otherwise: number): number => (typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.min(value, most) : otherwise);

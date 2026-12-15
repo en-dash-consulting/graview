@@ -1,13 +1,13 @@
 import "@graview/core/field-sight";
 import { isArchived, isoToday, kindPath, labelOf, listSeenBy, MOST_WALKED, pluralOf, recordPath, roomsOfferedIn, roomsOpenToPrincipal, touchedOf, withTalk, type AnySchema, type GraviewApp, type LinkedViewer, type Principal, type Store, type Why } from "@graview/core";
 import { argumentsNeverShown, mutationToolSchema } from "@graview/core/json-schema";
-import { readLinkedRecord, walkLinkedRecord } from "@graview/core/linked";
+import { findLinkedRecords, readLinkedRecord, walkLinkedRecord } from "@graview/core/linked";
 import { conditionWords, fold, fragmentOf, search, squeeze } from "@graview/core/search";
 import { mayRunEach, type MayRunAsk } from "@graview/core/seat";
 import { actsOf, own, routable, shapeOf, shapeSeenBy, type ActSummary, type AppShape, type KindSummary } from "./shape.js";
-import { held, seenKinds, Spent, stoppedShort, viewOf } from "./budget.js";
+import { held, MOST_READ, seenKinds, Spent, stoppedShort, viewOf } from "./budget.js";
 import { factsOf, type FactsOptions } from "./facts.js";
-import type { AppAnswerTo, AppCloud, AppFound, AppMayRun, AppQuestion, AppRouteCandidates, FoundSummary, InAppHit, LinkedAnswer, More, QuestionBudget, RouteAct } from "./types.js";
+import type { AppActs, AppAnswerTo, AppCloud, AppFound, AppMayRun, AppQuestion, AppRouteCandidates, FoundSummary, InAppHit, LinkedAnswer, More, QuestionBudget, RouteAct } from "./types.js";
 import { dayNamed, dayOfValue, labelLine, MOST_TRIED, namingWords, RECORD_FLOOR, scoreAct, scoreRecord, wordsOf, workOf } from "./words.js";
 
 /*
@@ -74,6 +74,8 @@ export function answerInApp<Q extends AppQuestion>(store: Store<AnySchema>, app:
       return cloud(store, app, principal, question.most, spent) as AppAnswerTo<Q>;
     case "linked":
       return linked(store, app, principal, question, spent) as AppAnswerTo<Q>;
+    case "acts":
+      return actsOffered(store, app, principal) as AppAnswerTo<Q>;
     default:
       throw new Error(`No such question: ${String((question as { q?: unknown }).q)}`);
   }
@@ -205,6 +207,12 @@ function find(store: Store<AnySchema>, principal: Principal, question: Extract<A
 
 /* ── route ────────────────────────────────────────────────────────────── */
 
+/** The fields an act says it writes on its record (`writes`, and what `sets` fixes), or undefined where it says none. */
+function writtenBy(mutation: { readonly writes?: readonly string[]; readonly sets?: Readonly<Record<string, unknown>> }): readonly string[] | undefined {
+  if (mutation.writes === undefined && mutation.sets === undefined) return undefined;
+  return [...new Set([...(mutation.writes ?? []), ...Object.keys(mutation.sets ?? {})])];
+}
+
 /** The arguments an act takes, from its schema: all of them, and those it must have. */
 function argumentsOf(schema: unknown): { readonly all: readonly string[]; readonly required: readonly string[] } {
   const s = (schema ?? {}) as { properties?: Record<string, unknown>; required?: readonly string[] };
@@ -250,8 +258,26 @@ function routeIn(store: Store<AnySchema>, app: GraviewApp, principal: Principal,
         const s = known.get(m.name);
         // Its arguments as this seat is shown them: never one that writes a field its sight keeps from it, and a room only among those it may use (none: not offered).
         const schema = s ? roomsOfferedIn(m, mutationToolSchema(m as never).inputSchema, rooms) : undefined;
-        return s && schema ? [{ summary: s, schema, hidden: argumentsNeverShown(store.schema, store.policy, principal, m) }] : [];
+        return s && schema ? [{ summary: s, schema, hidden: argumentsNeverShown(store.schema, store.policy, principal, m), writes: writtenBy(m) }] : [];
       });
+  // The fields this seat is served of each kind, from the shape trimmed to it: what "would change nothing" may be judged on.
+  const shownFields = new Map(shapeSeenBy(shapeHeld(app, store), principal).kinds.map((k) => [k.kind, new Set(k.fields.map((f) => f.key))]));
+  const hidesAny = new Map(shapeHeld(app, store).kinds.map((k) => [k.kind, k.fields.some((f) => !shownFields.get(k.kind)?.has(f.key))]));
+  /**
+   * WHETHER "WOULD CHANGE NOTHING" MAY BE SAID OF AN ACT ON A RECORD OF
+   * `kind` FOR THIS SEAT (HQ feature:f-universe-host-carries-cross-app): only
+   * where every field it writes is one the seat is served there. Where it
+   * writes one kept from the seat, or does not say what it writes while the
+   * kind keeps any field from the seat, it is judged as one that would
+   * change something, so which act route offers never turns on a value the
+   * seat may not read.
+   */
+  const judgedOnServed = (writes: readonly string[] | undefined, kind: string | null): boolean => {
+    if (kind === null) return true;
+    if (writes === undefined) return hidesAny.get(kind) !== true;
+    const shown = shownFields.get(kind);
+    return writes.every((field) => shown?.has(field) === true);
+  };
   const work = workOf(said);
   const kindsNamed = new Set(summary.kinds.filter((k) => wordsOf(`${k.noun} ${k.plural} ${k.kind}`).some((w) => words.has(w))).map((k) => k.kind));
 
@@ -278,8 +304,9 @@ function routeIn(store: Store<AnySchema>, app: GraviewApp, principal: Principal,
     });
     // Asked of the store whether this seat may run each, nothing run: a refusal by any rule is never offered.
     const judged = options.length === 0 ? [] : mayRunEach(store, principal, options.map((o): MayRunAsk => ({ act: o.name, args: o.args })));
-    // One that would change something first; one that would change nothing (`unchanged`) only where no other may run.
-    const may = (i: number, unchanged: boolean) => judged[i] !== undefined && judged[i]!.answer !== "refused" && (judged[i]!.answer === "unchanged") === unchanged;
+    // One that would change something first; one that would change nothing (`unchanged`) only where no other may run — said only of fields the seat is served.
+    const unchangedAt = (i: number) => judged[i]!.answer === "unchanged" && judgedOnServed(ranked[i]!.writes, recordKind);
+    const may = (i: number, unchanged: boolean) => judged[i] !== undefined && judged[i]!.answer !== "refused" && unchangedAt(i) === unchanged;
     const act = options.find((_, i) => may(i, false)) ?? options.find((_, i) => may(i, true)) ?? null;
     return { act, score: ranked[0]?.score ?? 0 };
   };
@@ -352,21 +379,37 @@ function linked(store: Store<AnySchema>, app: GraviewApp, principal: Principal, 
     spent.looked += Math.min(most, reached?.length ?? 0);
     return { found: (reached ?? []).slice(0, most) };
   }
+  if (question.refs) {
+    // Many at once, each as the seat sees it, in the order asked: a link just set, a far change said to the apps that link it.
+    const asked = (Array.isArray(question.refs) ? question.refs : []).filter((ref) => typeof ref === "object" && ref !== null && typeof ref.kind === "string" && typeof ref.id === "string");
+    const most = Math.max(0, Math.min(asked.length, MOST_READ, question.budget.records ?? MOST_READ));
+    spent.looked += most;
+    const records = asked.slice(0, most).map((ref) => readLinkedRecord(store, { address: question.address, kind: ref.kind, id: ref.id }, viewer, { app: app.name, href: recordPath(store.schema, ref.kind, ref.id) }));
+    return { records, ...(most < asked.length ? { more: { said: `Stopped at its budget: ${asked.length - most} of the records asked were not read.` } } : {}) };
+  }
   if (!question.search) return {};
   const limit = Math.max(0, Math.min(question.search.limit, question.budget.records ?? question.search.limit));
   spent.looked += limit;
-  // Only kinds this seat sees are looked in at all.
-  const kinds = question.search.kinds.filter((kind) => seenKinds(store, principal).includes(kind));
-  const seen = viewOf(store, principal);
-  const words = question.search.query.trim().toLowerCase();
-  const found: NonNullable<LinkedAnswer["found"]>[number][] = [];
-  for (const kind of kinds) {
-    for (const node of seen.graph.nodesOfKind(kind as never) as unknown as Node[]) {
-      if (found.length >= limit) break;
-      if (words && !labelOf(seen.schema.tryDefinition(kind), node).toLowerCase().includes(words)) continue;
-      const record = readLinkedRecord(store, { address: question.address, kind, id: node.id }, viewer, { app: app.name, href: recordPath(store.schema, kind, node.id) });
-      if (record) found.push(record);
-    }
+  // Only kinds this seat sees are looked in at all; found as the app's own search finds them as the seat, never an archived record.
+  const kinds = (Array.isArray(question.search.kinds) ? question.search.kinds : []).filter((kind) => typeof kind === "string" && seenKinds(store, principal).includes(kind));
+  const query = typeof question.search.query === "string" ? question.search.query.slice(0, 500) : "";
+  return { found: findLinkedRecords(store, { address: question.address, kinds, query, limit }, viewer, { app: app.name, href: (ref) => recordPath(store.schema, ref.kind, ref.id) }) };
+}
+
+/**
+ * THE APP'S ACTS AS THIS SEAT IS OFFERED THEM, with their input schemas
+ * (`FarApp.shape`, `@graview/tools/workflows`' `farAppShapeOf`): its name, its
+ * kinds, and each act the store lets the seat ask for, a room act naming only
+ * the rooms the seat may use and left out where it may use none.
+ */
+function actsOffered(store: Store<AnySchema>, app: GraviewApp, principal: Principal): AppActs {
+  const rooms = roomsOpenToPrincipal(store.schema, principal);
+  const acts: Record<string, AppActs["acts"][string]> = {};
+  for (const mutation of store.allMutations()) {
+    const tool = mutationToolSchema(mutation as never);
+    const input = roomsOfferedIn(mutation, tool.inputSchema, rooms);
+    if (!input) continue;
+    acts[tool.name] = { ...(tool.title ? { title: tool.title } : {}), description: tool.description, input };
   }
-  return { found };
+  return { ...(app.name ? { name: app.name } : {}), kinds: [...(store.schema.kinds as readonly string[])], acts };
 }
