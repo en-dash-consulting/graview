@@ -48,15 +48,16 @@ async function settle(turns = 3, ms = 20) {
 }
 
 async function board(options: Record<string, unknown> | undefined, nodes: readonly Record<string, unknown>[] = FOUR, doc: Record<string, unknown> = tasks, principal: Principal = OWNER) {
-  const lens: Record<string, unknown> = { ...(doc["lenses"] as Record<string, unknown>[])[0], ...(options ? { options } : {}) };
-  const compiled = compileDocument({ ...doc, lenses: [lens] }, { today: () => "2026-10-06" });
+  const views = doc["views"] as { items: Record<string, unknown>[] };
+  const lens: Record<string, unknown> = { ...views.items.find((one) => one["draws"] !== "list")!, ...(options ? { options } : {}) };
+  const compiled = compileDocument({ ...doc, views: { ...views, items: [...views.items.filter((one) => one["draws"] === "list"), lens] } }, { today: () => "2026-10-06" });
   if (!compiled.ok) throw new Error(`the document compiles: ${JSON.stringify(compiled.findings.filter((f) => f.severity === "error"))}`);
   const app = compiled.app as GraviewApp<AnySchema>;
   const store = new Store<AnySchema>({ schema: app.schema, mutations: app.mutations ?? [], ...(app.policy ? { policy: app.policy } : {}), snapshot: { nodes, edges: [] } as never });
   const frame = document.createElement("div");
   document.body.appendChild(frame);
   const root = createRoot(frame);
-  const path = `/places/${String(lens["title"]).toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+  const path = `/places/${String(lens["id"])}`;
   await act(async () => root.render(<PagesApp context={{ store, views: declaredViews(app), principal }} initialPath={path} />));
   await settle();
   await theOneFaceHasCome(frame);

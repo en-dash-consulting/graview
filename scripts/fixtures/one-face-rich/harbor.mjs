@@ -30,7 +30,7 @@ const one = (to, description, inverse) => ({ to: [to], cardinality: "one", descr
 
 export const document = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Harbor",
   description: "A working harbor: its quays and berths, the lines and the ships that call, what they carry and where it waits, and who works the cranes.",
   kinds: {

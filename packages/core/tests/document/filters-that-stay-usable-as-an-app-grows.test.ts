@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { admitArrangement, arrangeable, conditionHolds, throughEdges } from "../../src/arrange.js";
 import { compileDocument } from "../../src/check.js";
 import { diffDocuments, editDocument } from "../../src/document/index.js";
-import { Graph } from "../../src/index.js";
+import { Graph, kindListOf } from "../../src/index.js";
 
 /**
  * FILTERS THAT STAY USABLE AS AN APP GROWS (the Roadmap's f-filters-that-scale).
@@ -12,7 +12,7 @@ import { Graph } from "../../src/index.js";
  * have become — ninety names in one menu. A list reaches through a relation
  * to what is at its far end instead ("became a feature that is: building",
  * `became.stage:building`), and a declaration names what a kind's list
- * offers with `pages.lists.<kind>.filters`, which `graview check` holds to
+ * offers with its list item's `options.filters` (`views.items`), which `graview check` holds to
  * what the kind can be filtered by.
  */
 const roadmap = JSON.parse(readFileSync(new URL("../../../../scripts/fixtures/growing/roadmap.gdd.json", import.meta.url), "utf8"));
@@ -57,21 +57,26 @@ describe("a list's filters through a relation", () => {
   });
 });
 
-describe("pages.lists.<kind>.filters", () => {
+/** The roadmap with lists of its own, said in views.items beside its lens. */
+const withLists = (...lists: readonly Record<string, unknown>[]) => ({ ...roadmap, views: { ...roadmap.views, items: [...roadmap.views.items, ...lists] } });
+const requestsList = (document: { views?: { items?: { draws: string; of?: unknown }[] } }) => document.views?.items?.find((item) => item.draws === "list" && item.of === "request");
+
+describe("a kind's list item's filters", () => {
   it("is a document's key, and graview check names a filter the kind cannot be filtered by", () => {
-    const result = compiled({ ...roadmap, pages: { lists: { request: { filters: ["status", "became", "became.stage", "votes", "ghost"] }, nobody: { filters: ["status"] } } } });
-    expect(result.app.pages?.lists?.["request"]?.filters).toEqual(["status", "became", "became.stage", "votes", "ghost"]);
+    const result = compiled(withLists({ id: "requests", of: "request", draws: "list", options: { filters: ["status", "became", "became.stage", "votes", "ghost"] } }, { id: "nobodies", of: "nobody", draws: "list", options: { filters: ["status"] } }));
+    expect(kindListOf(result.app.viewItems, "request")?.filters).toEqual(["status", "became", "became.stage", "votes", "ghost"]);
     const unknown = result.findings.filter((finding) => finding.code === "check:pages-filter-unknown");
-    expect(unknown.map((finding) => finding.path)).toEqual(["pages.lists.request.filters.4"]);
+    expect(unknown.map((finding) => finding.path)).toEqual(["views.items.1.options.filters.4"]);
     expect(unknown[0]?.message).toContain('cannot be filtered by "ghost"');
-    expect(result.findings.some((finding) => finding.code === "check:pages-kind-unknown" && finding.path === "pages.lists.nobody")).toBe(true);
+    expect(result.findings.some((finding) => finding.code === "check:view-list-of" && finding.path === "views.items.2.of")).toBe(true);
   });
 
   it("is set by arrange-pages, which refuses a filter the kind does not have, and says what it did", () => {
     const changed = editDocument(roadmap, [{ op: "arrange-pages", filters: { request: ["status", "became.stage"] } }]);
     expect(changed.ok).toBe(true);
     if (!changed.ok) return;
-    expect(changed.document.pages).toEqual({ lists: { request: { filters: ["status", "became.stage"] } } });
+    expect(changed.document.pages).toBeUndefined();
+    expect(requestsList(changed.document as never)).toMatchObject({ of: "request", draws: "list", options: { filters: ["status", "became.stage"] } });
     expect(changed.said.join(" ")).toContain('list of requests filters by "status" and "became.stage"');
     expect(diffDocuments(roadmap, changed.document).sentences).toContain("The request list filters by status, became.stage.");
     const refused = editDocument(roadmap, [{ op: "arrange-pages", filters: { request: ["ghost"] } }]);
@@ -80,6 +85,6 @@ describe("pages.lists.<kind>.filters", () => {
     expect(refused.findings[0]?.message).toContain('request cannot be filtered by "ghost"');
     // Null gives the kind back the filters the framework works out.
     const back = editDocument(changed.document, [{ op: "arrange-pages", filters: { request: null } }]);
-    expect(back.ok && back.document.pages).toBeUndefined();
+    expect(back.ok && requestsList(back.document as never)).toBeUndefined();
   });
 });

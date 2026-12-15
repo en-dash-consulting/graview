@@ -11,7 +11,7 @@ import { createToolRuntime, toolDefinitions } from "../../src/index.js";
  */
 const compiled = compileDocument({
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Wedding",
   kinds: { vendor: { fields: { name: { type: "string", required: true }, status: { type: "enum", options: ["asked", "declined"] }, notes: { type: "text" } } } },
   acts: {

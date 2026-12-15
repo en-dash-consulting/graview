@@ -1,6 +1,6 @@
 {
   "format": "graview-document",
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "A proposal",
   "description": "LifeLogics' proposal app rebuilt as data: its front page and its four lenses drawn from the closed block set, with invented content. What was heard, the offers that answer it, the packages they make, and what we do not know yet.",
   "roles": ["owner", "partner"],
@@ -115,57 +115,6 @@
     "order": ["offer", "package", "signal", "question", "party", "stakeholder"],
     "hide": ["stakeholder"]
   },
-  "lenses": [
-    {
-      "name": "blocks",
-      "title": "The offers",
-      "on": "offer",
-      "options": {
-        "blocks": [
-          { "text": "{count(all('offer') where stage == 'start') | words} ways in and {count(all('offer') where stage == 'later') | words} for afterwards, each at list and after the discount." },
-          { "list": "all('offer')", "group": { "by": "stage", "headings": { "start": "The way in", "later": "For afterwards" } }, "as": "card", "empty": "No offers yet." }
-        ]
-      }
-    },
-    {
-      "name": "blocks",
-      "title": "The packages",
-      "on": "package",
-      "options": {
-        "blocks": [
-          { "text": "The same offers in {count(all('package')) | words} sets, compared on price." },
-          { "list": "all('package')", "sort": { "by": "standing", "direction": "choices" }, "as": "row", "empty": "No packages yet." }
-        ]
-      }
-    },
-    {
-      "name": "blocks",
-      "title": "What we heard",
-      "on": "signal",
-      "options": {
-        "blocks": [
-          { "text": "{count(all('signal') where type != 'fact') | words} things that ask for a reply, and the facts around them." },
-          {
-            "list": "all('signal')",
-            "group": { "by": "type", "headings": { "pain": "What hurts", "opportunity": "What they could do", "ask": "What they asked for", "fact": "What is simply true" } },
-            "as": "row",
-            "empty": "Nothing heard yet."
-          }
-        ]
-      }
-    },
-    {
-      "name": "blocks",
-      "title": "Open questions",
-      "on": "question",
-      "options": {
-        "blocks": [
-          { "text": "{count(all('question') where status == 'open') | words} things we do not know yet that the proposal depends on." },
-          { "list": "all('question') where status == 'open'", "sort": "name", "as": "card", "empty": "Nothing is open." }
-        ]
-      }
-    }
-  ],
   "views": {
     "home": [
       { "text": "{first(all('party') where role == 'prime').name} with {first(all('party') where role == 'delivery').name}, for {first(all('party') where role == 'client').name}" },
@@ -230,7 +179,91 @@
         { "text": "{detail}" },
         { "when": "exists(out('about'))", "show": [{ "text": "About {out('about') | and}." }] }
       ]
-    }
+    },
+    "items": [
+      {
+        "id": "the-offers",
+        "title": "The offers",
+        "of": "offer",
+        "draws": "blocks",
+        "options": {
+          "blocks": [
+            {
+              "text": "{count(all('offer') where stage == 'start') | words} ways in and {count(all('offer') where stage == 'later') | words} for afterwards, each at list and after the discount."
+            },
+            {
+              "list": "all('offer')",
+              "group": { "by": "stage", "headings": { "start": "The way in", "later": "For afterwards" } },
+              "as": "card",
+              "empty": "No offers yet."
+            }
+          ]
+        }
+      },
+      {
+        "id": "the-packages",
+        "title": "The packages",
+        "of": "package",
+        "draws": "blocks",
+        "options": {
+          "blocks": [
+            { "text": "The same offers in {count(all('package')) | words} sets, compared on price." },
+            {
+              "list": "all('package')",
+              "sort": { "by": "standing", "direction": "choices" },
+              "as": "row",
+              "empty": "No packages yet."
+            }
+          ]
+        }
+      },
+      {
+        "id": "what-we-heard",
+        "title": "What we heard",
+        "of": "signal",
+        "draws": "blocks",
+        "options": {
+          "blocks": [
+            {
+              "text": "{count(all('signal') where type != 'fact') | words} things that ask for a reply, and the facts around them."
+            },
+            {
+              "list": "all('signal')",
+              "group": {
+                "by": "type",
+                "headings": {
+                  "pain": "What hurts",
+                  "opportunity": "What they could do",
+                  "ask": "What they asked for",
+                  "fact": "What is simply true"
+                }
+              },
+              "as": "row",
+              "empty": "Nothing heard yet."
+            }
+          ]
+        }
+      },
+      {
+        "id": "open-questions",
+        "title": "Open questions",
+        "of": "question",
+        "draws": "blocks",
+        "options": {
+          "blocks": [
+            {
+              "text": "{count(all('question') where status == 'open') | words} things we do not know yet that the proposal depends on."
+            },
+            {
+              "list": "all('question') where status == 'open'",
+              "sort": "name",
+              "as": "card",
+              "empty": "Nothing is open."
+            }
+          ]
+        }
+      }
+    ]
   },
   "policy": {
     "grants": [{ "roles": "*", "mutations": "*" }],

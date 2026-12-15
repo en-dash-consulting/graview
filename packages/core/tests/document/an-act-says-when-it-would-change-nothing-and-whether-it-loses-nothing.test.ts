@@ -12,7 +12,7 @@ import { mayRun, mayRunEach } from "../../src/seat.js";
  */
 const document = (acts: Record<string, unknown> = {}) => ({
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Wedding",
   kinds: {
     vendor: {

@@ -19,7 +19,7 @@ import { Store, type AnySchema, type GraviewApp, type Principal } from "../../sr
  */
 const studio: GraviewDocument = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Studio kit",
   description: "The skills, designs and tools the studio keeps.",
   kinds: {

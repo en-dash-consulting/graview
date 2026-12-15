@@ -1273,8 +1273,9 @@ async function duplicate() {
   const { compileDocument } = await import(pathToFileURL(resolve(repoRoot, "packages/core/dist/check.js")).href);
   const { editDocument } = await import(pathToFileURL(resolve(repoRoot, "packages/core/dist/document/index.js")).href);
   const review = JSON.parse(readFileSync(resolve(repoRoot, "packages/core/tests/document/fixtures/review.gdd.json"), "utf8"));
-  const board = { name: "blocks", title: "Where they stand", on: "root-cause", options: { blocks: [{ headline: "Every cause" }, { list: "all('root-cause')", as: "card" }] } };
-  const twice = { ...review, lenses: [...review.lenses, board, { ...board, title: "Standing" }] };
+  // Two views of one picture under two titles (format 2: each one of the app's views).
+  const board = { id: "where-they-stand", title: "Where they stand", of: "root-cause", draws: "blocks", options: { blocks: [{ headline: "Every cause" }, { list: "all('root-cause')", as: "card" }] } };
+  const twice = { ...review, views: { ...review.views, items: [...(review.views?.items ?? []), board, { ...board, id: "standing", title: "Standing" }] } };
   const found = compileDocument(twice, { today: () => "2026-10-15" }).findings.filter((f) => f.code === "check:view-duplicates-another");
   const standing = found.find((f) => f.message.includes('"Standing"'));
   const fixed = standing?.edits ? editDocument(twice, standing.edits) : null;

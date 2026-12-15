@@ -38,7 +38,7 @@ import { shapesOfSchema } from "../../src/document/rules.js";
 const houses = (): GraviewDocument =>
   ({
     format: "graview-document",
-    formatVersion: 1,
+    formatVersion: 2,
     name: "House",
     roles: ["owner", "buyer"],
     policy: {
@@ -66,7 +66,7 @@ const houses = (): GraviewDocument =>
 const scenarios = (edge: Record<string, unknown> = { to: ["@nick/house/house"], cardinality: "one", description: "the house this scenario buys" }): GraviewDocument =>
   ({
     format: "graview-document",
-    formatVersion: 1,
+    formatVersion: 2,
     name: "Purchase scenarios",
     kinds: {
       scenario: {

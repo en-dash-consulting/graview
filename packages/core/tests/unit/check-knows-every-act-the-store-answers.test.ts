@@ -17,7 +17,7 @@ const app = (): GraviewApp<AnySchema> => {
   const compiled = compileDocument(
     {
       format: "graview-document",
-      formatVersion: 1,
+      formatVersion: 2,
       name: "Keys",
       roles: ["packer"],
       kinds: {

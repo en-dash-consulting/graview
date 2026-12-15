@@ -126,7 +126,8 @@ describe("a compiled app an older build made of it (FR-123)", () => {
     if (!compiled.ok) throw new Error("the 0.1.10 document should compile");
     const wire = JSON.parse(JSON.stringify(serializeCompiled(compiled))) as { findings: unknown[] };
     const marked = { ...wire, findings: [...wire.findings, { severity: "note", code: "handed", path: "", message: "built from what the host handed" }] };
-    const built = await appFromOrCompile({ compiled: marked, document: JSON.stringify(old) });
+    // In the current format, still in the older spelling: a document of another format is compiled again, by design (`compiledFrom`).
+    const built = await appFromOrCompile({ compiled: marked, document: JSON.stringify({ ...old, formatVersion: 2 }) });
     if (!built.ok) throw new Error(JSON.stringify(built.findings));
     expect(built.findings.map((finding) => finding.code)).toContain("handed");
     expect(built.app.settings?.map((setting) => setting.honored)).toEqual(["root-font-size", "root-attribute"]);

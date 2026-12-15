@@ -15,7 +15,7 @@ import { createStudio } from "../../src/index.js";
  */
 const GUIDE: GraviewDocument = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Voter guide",
   kinds: {
     candidate: {

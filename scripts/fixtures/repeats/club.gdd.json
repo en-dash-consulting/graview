@@ -1,6 +1,6 @@
 {
   "format": "graview-document",
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "The running club",
   "description": "A club's practices, one of which happens every Tuesday: a date that repeats, its occurrences worked out and never stored.",
   "roles": ["coach", "runner"],

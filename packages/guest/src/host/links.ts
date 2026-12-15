@@ -1,5 +1,5 @@
 import type { ViewProblemSaid } from "./problems.js";
-import { kindPath, OVERVIEW_SLUG, type AnySchema, type PagesArrangement, type Place } from "@graview/core";
+import { kindPath, type AnySchema, type PagesArrangement, type Place } from "@graview/core";
 import { placeNamesFrom, sectionSlug, type PlaceName } from "@graview/core/navigate";
 import { filterOfWhere } from "./where.js";
 import { nowhere, placeNamed, quoted, whereOfWords, type NamedPlace } from "./links-words.js";
@@ -98,21 +98,16 @@ export function listsOf(schema: AnySchema, kept: ReadonlySet<string> = new Set()
  * it was handed — a registry's (`as`) or an app's as `placesOf` lists them
  * (`slug`), each over a kind — read through `placeNamesFrom`, which adds
  * the Scene, the home and each kind's list and leaves out what the viewer
- * is kept from. The Scene's title is the arrangement's word for it, or the
- * one a handed `overview` carries, else "Scene".
+ * is kept from.
  */
 export function placeVocabulary(schema: AnySchema, handed: readonly unknown[], options: { readonly kept?: ReadonlySet<string>; readonly pages?: PagesArrangement; readonly listOffered?: (kind: string) => boolean } = {}): readonly PlaceName[] {
   const places: Place[] = [];
-  let sceneTitle: string | undefined;
   for (const one of handed) {
     if (typeof one !== "object" || one === null) continue;
     const { as, slug, title, kind, over, hidden, name } = one as { as?: unknown; slug?: unknown; title?: unknown; kind?: unknown; over?: unknown; hidden?: unknown; name?: unknown };
     const word = typeof as === "string" && as.length > 0 ? as : typeof slug === "string" && slug.length > 0 ? slug : undefined;
     if (!word) continue;
-    if (typeof kind !== "string" || kind.length === 0) {
-      if (word === OVERVIEW_SLUG && typeof title === "string" && title.length > 0) sceneTitle = title;
-      continue;
-    }
+    if (typeof kind !== "string" || kind.length === 0) continue;
     places.push({
       kind,
       title: typeof title === "string" && title.length > 0 ? title : word,
@@ -122,8 +117,7 @@ export function placeVocabulary(schema: AnySchema, handed: readonly unknown[], o
       ...(typeof name === "string" ? { name } : {}),
     });
   }
-  const pages = options.pages ?? (sceneTitle !== undefined ? { scene: sceneTitle } : undefined);
-  const names = placeNamesFrom(schema, places, { ...(pages ? { pages } : {}), ...(options.kept ? { kept: options.kept } : {}) });
+  const names = placeNamesFrom(schema, places, { ...(options.pages ? { pages: options.pages } : {}), ...(options.kept ? { kept: options.kept } : {}) });
   // A kind's list the seat is not offered is no name of a place to it either; every place over the kind still is.
   const offered = options.listOffered;
   return offered ? names.filter((name) => name.is !== "list" || name.kind === null || offered(name.kind)) : names;

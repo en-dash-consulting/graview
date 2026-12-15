@@ -14,11 +14,11 @@ A weekly practice kept as one record whose date repeats is `examples/repeats.md`
 
 ### Do this
 
-1. **Say what a kind's list filters by.** In a document:
+1. **Say what a kind's list filters by.** A kind's list is one of the app's views, so in a document:
 
-```json "pages": { "lists": { "request": { "filters": ["status", "area", "became", "became.stage"] } } } ```
+```json "views": { "items": [{ "id": "requests", "of": "request", "draws": "list", "options": { "filters": ["status", "area", "became", "became.stage"] } }] } ```
 
-In TypeScript, the same under `defineApp({ pages: { lists: … } })`. Each key is a field, a relation, `is`, or `<relation>.<field>` — a choice on the record at the far end ("The feature it became · Stage: Building"). The choice fields among them stand over the list as chips with counts; the rest are under Filter, each heading closed until pressed, with a box that finds a filter or a far record by a few letters. Unsaid, a list offers every way but a relation to a kind with more than forty records (offered by that kind's choices instead), and its first two choice fields as chips. An address says the same: `/requests?filter=status:open`. Every kind is also sorted, filtered and grouped by when its records last changed and were added (`updatedAt`, `createdAt`, kept by the framework), by day on the app's clock: `?sort=updatedAt:desc`.
+In TypeScript, the same item under `defineApp({ viewItems: [ … ] })`. Each key is a field, a relation, `is`, or `<relation>.<field>` — a choice on the record at the far end ("The feature it became · Stage: Building"). The choice fields among them stand over the list as chips with counts; the rest are under Filter, each heading closed until pressed, with a box that finds a filter or a far record by a few letters. Unsaid, a list offers every way but a relation to a kind with more than forty records (offered by that kind's choices instead), and its first two choice fields as chips. An address says the same: `/requests?filter=status:open`. Every kind is also sorted, filtered and grouped by when its records last changed and were added (`updatedAt`, `createdAt`, kept by the framework), by day on the app's clock: `?sort=updatedAt:desc`.
 
 **Say the order and grouping it opens in**, beside its filters:
 
@@ -32,7 +32,7 @@ In TypeScript, the same under `defineApp({ pages: { lists: … } })`. Each key i
 
 1. **Let several be done at once — it is already there.** A kind's list, a kind's stop and a board choose records: a box at each row's start on a desk, Shift for a range, Cmd/Ctrl-A, Escape; the boxes one Tab stop, the arrows between them, Space to choose; a long press on a phone. The bar offers the acts every chosen record shares (`actsForSeveral` in `@graview/tools/several`): acts on the subject alone ("Mark it done") and those that ask once for all ("Move the date…"), "Move to <value>" for the kind's state field, archive, merge and remove behind More. One press is `actOnSeveral`: one batch, one undo. A record the act may not run on (the policy, the seat's sight, the act's own refusal) is named and stays chosen; the rest apply. A seat does the same with `act_on_several` (`{ act, records, args }`). So declare acts on a `subject` with as few other arguments as they need.
 
-1. **Let a list leave as a spreadsheet — or say where it may not.** A kind's list and a lens that lists records (calendar, timeline, coverage, board, status board) offer "Export CSV" beside the heading or on the lens's arranging line, and in the place menu: the rows shown, in their order, filter, words and groups (a "Group" column first), the name, then each field as the page says it, under the seat's sight. Off for everyone with `"export": false` on the lens or under `pages.lists.<kind>`; the owner's menu says "Turn off export" (the edit `{ "op": "set-lens-export" }`). A host that saves files passes `onExport`.
+1. **Let a list leave as a spreadsheet — or say where it may not.** A kind's list and a lens that lists records (calendar, timeline, coverage, board, status board) offer "Export CSV" beside the heading or on the lens's arranging line, and in the place menu: the rows shown, in their order, filter, words and groups (a "Group" column first), the name, then each field as the page says it, under the seat's sight. Off for everyone with `"export": false` on the view (a lens's or the kind's list item); the owner's menu says "Turn off export" (the edit `{ "op": "set-lens-export" }`). A host that saves files passes `onExport`.
 
 ### Then find out whether it worked
 
@@ -40,7 +40,7 @@ In TypeScript, the same under `defineApp({ pages: { lists: … } })`. Each key i
 graview check src/domain/app.ts
 ```
 
-It warns of a filter the kind cannot be filtered by (`pages-filter-unknown`) and names the keys it can, a kind `pages.lists` names that is not there (`pages-kind-unknown`); it refuses a list sorted by what the kind does not have, grouped by a field that is not a choice or a yes or no, or closing a value that is not one of its choices (`pages-list-arrangement`, an error, in a sentence); warns of an `export` that is not true or false (`lens-export-not-a-boolean`, `pages-list-export-not-a-boolean`) or on a lens with no records (`lens-export-lists-no-records`); and of a card or row that puts a `text` field whole in a text block (`view-whole-text`: "feature card shows summary whole; it will be clamped"). Then look at the list at a phone's width as well as a desk's:
+It warns of a filter the kind cannot be filtered by (`pages-filter-unknown`) and names the keys it can, a list item `of` a kind that is not there (`view-shape`); it refuses a list sorted by what the kind does not have, grouped by a field that is not a choice or a yes or no, or closing a value that is not one of its choices (`pages-list-arrangement`, an error, in a sentence); warns of an `export` that is not true or false (`view-export-not-a-boolean`, `pages-list-export-not-a-boolean`) or on a lens with no records (`view-export-lists-no-records`); and of a card or row that puts a `text` field whole in a text block (`view-whole-text`: "feature card shows summary whole; it will be clamped"). Then look at the list at a phone's width as well as a desk's:
 
 ```sh
 graview describe src/domain/app.ts --place requests --seed seed.json --width 390

@@ -49,7 +49,7 @@ describe("an own-end grant and a profile's first act", () => {
   });
 
   it("does not narrow what its account may do on the account's own record", () => {
-    const leads = { format: "graview-document", formatVersion: 1, name: "L", roles: ["m"], kinds: { member: { noun: "member", plural: "members", people: true, fields: { name: { type: "string", required: true } }, edges: { leads: { to: ["idea"], description: "leads", inverse: "led by" } } }, idea: { noun: "idea", plural: "ideas", fields: { title: { type: "string", required: true } } } }, acts: { lead: { title: "Lead it", on: "idea", effects: [{ connect: "leads", from: "$leader", to: "$subject" }] } }, policy: { grants: [{ roles: ["m"], mutations: ["lead"], ownEnd: true }] } };
+    const leads = { format: "graview-document", formatVersion: 2, name: "L", roles: ["m"], kinds: { member: { noun: "member", plural: "members", people: true, fields: { name: { type: "string", required: true } }, edges: { leads: { to: ["idea"], description: "leads", inverse: "led by" } } }, idea: { noun: "idea", plural: "ideas", fields: { title: { type: "string", required: true } } } }, acts: { lead: { title: "Lead it", on: "idea", effects: [{ connect: "leads", from: "$leader", to: "$subject" }] } }, policy: { grants: [{ roles: ["m"], mutations: ["lead"], ownEnd: true }] } };
     const made = compileDocument(leads as never);
     if (!made.ok) throw new Error(JSON.stringify(made.findings));
     const store = new Store<AnySchema>({ schema: made.app.schema, mutations: made.app.mutations as never, policy: made.app.policy!, snapshot: structuredClone(seed) as never });
@@ -94,7 +94,7 @@ describe("the seat a profile is", () => {
 });
 
 describe("a people kind a profile cannot have a record of", () => {
-  const needs = (field: Record<string, unknown>) => ({ format: "graview-document", formatVersion: 1, name: "S", roles: ["m"], kinds: { member: { noun: "member", plural: "members", people: true, fields: { name: { type: "string", required: true }, age: field } }, idea: { noun: "idea", plural: "ideas", fields: { title: { type: "string", required: true } }, edges: { votedBy: { to: ["member"], description: "voted", inverse: "voted for" } } } }, acts: { "vote-for": { title: "Vote for it", on: "idea", effects: [{ connect: "votedBy", from: "$subject", to: "$me" }] } }, policy: { grants: [{ roles: ["m"], mutations: "*" }] } });
+  const needs = (field: Record<string, unknown>) => ({ format: "graview-document", formatVersion: 2, name: "S", roles: ["m"], kinds: { member: { noun: "member", plural: "members", people: true, fields: { name: { type: "string", required: true }, age: field } }, idea: { noun: "idea", plural: "ideas", fields: { title: { type: "string", required: true } }, edges: { votedBy: { to: ["member"], description: "voted", inverse: "voted for" } } } }, acts: { "vote-for": { title: "Vote for it", on: "idea", effects: [{ connect: "votedBy", from: "$subject", to: "$me" }] } }, policy: { grants: [{ roles: ["m"], mutations: "*" }] } });
   const compile = (doc: unknown) => compileDocument(doc as never);
 
   it("is said by the checker where $me is used", () => {

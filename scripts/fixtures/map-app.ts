@@ -11,7 +11,7 @@ import { compileDocument } from "@graview/core/check";
 
 export const mapDocument = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Recon",
   description: "The zones of a codebase and what each depends on, drawn as a map to find a way around.",
   roles: ["engineer"],

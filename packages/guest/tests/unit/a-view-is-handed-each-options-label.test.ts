@@ -14,7 +14,7 @@ import { workerViewProps, type WorkerViewManifest } from "../../src/host/manifes
 const compiled = compileDocument(
   {
     format: "graview-document",
-    formatVersion: 1,
+    formatVersion: 2,
     name: "Threats",
     kinds: {
       actor: {

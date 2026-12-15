@@ -11,7 +11,7 @@ import { Store, type AnySchema, type GraviewApp } from "../../src/index.js";
  */
 const ROADMAP = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Roadmap",
   kinds: {
     feature: {
@@ -47,7 +47,7 @@ describe("a creating act's line in the log", () => {
    */
   const SET = {
     format: "graview-document",
-    formatVersion: 1,
+    formatVersion: 2,
     name: "Funds",
     kinds: {
       fund: {

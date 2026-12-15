@@ -14,7 +14,7 @@ import { nodeRefArgs, Store, type AnySchema, type GraviewApp } from "../../src/i
 const roadmap = (requestTo: readonly string[]): GraviewDocument =>
   ({
     format: "graview-document",
-    formatVersion: 1,
+    formatVersion: 2,
     name: "Roadmap",
     kinds: {
       brief: { fields: { title: { type: "string", required: true } }, edges: { about: { to: ["feature", "area"] } } },

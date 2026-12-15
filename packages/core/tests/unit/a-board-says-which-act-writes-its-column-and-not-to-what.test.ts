@@ -35,14 +35,14 @@ const step = (name: string, title: string, status: "confirmed" | "false-trigger"
       ctx.patchNode(args.id, { status });
     },
   });
-const board = { name: "columns", title: "Review queue", bindings: { detection: { column: "status" } }, options: { move: true } };
+const board = { id: "review-queue", draws: "columns", of: "detection", title: "Review queue", bindings: { detection: { column: "status" } }, options: { move: true } };
 const appWith = (sets: boolean) =>
-  defineApp({ name: "Survey", schema, mutations: [step("confirm-detection", "Confirm", "confirmed", sets), step("mark-false-trigger", "Nothing there", "false-trigger", sets)], lenses: [board] } as never);
+  defineApp({ name: "Survey", schema, mutations: [step("confirm-detection", "Confirm", "confirmed", sets), step("mark-false-trigger", "Nothing there", "false-trigger", sets)], viewItems: [board] } as never);
 
 describe("a status board whose acts say they write its column", () => {
   it("is warned of by graview check, naming each act and the sets that makes it the move", () => {
     const found = checkApp(appWith(false) as never).findings.filter((one) => one.code === "lens-column-written-unsaid");
-    expect(found.map((one) => [one.severity, one.where])).toEqual([["warning", "lenses.0.bindings.detection.column"]]);
+    expect(found.map((one) => [one.severity, one.where])).toEqual([["warning", "views.items.0.bindings.detection.column"]]);
     expect(found[0]!.message).toContain('"Confirm" and "Nothing there" write status');
     expect(found[0]!.fix).toContain('sets: { status: "<the value it writes>" }');
   });

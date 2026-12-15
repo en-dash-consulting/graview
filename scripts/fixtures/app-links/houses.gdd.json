@@ -1,6 +1,6 @@
 {
   "format": "graview-document",
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "House",
   "description": "The houses Nick might buy, an app of its own that the purchase scenarios link into (FR-171).",
   "kinds": {

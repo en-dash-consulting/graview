@@ -126,7 +126,7 @@ describe("a keystroke into a field a document act writes", () => {
   it("rides the act's condition, as before", () => {
     const compiled = compileDocument({
       format: "graview-document",
-      formatVersion: 1,
+      formatVersion: 2,
       name: "Posts",
       roles: ["author"],
       kinds: { post: { label: "{title}", fields: { title: { type: "string", required: true }, status: { type: "enum", options: ["draft", "published"], required: true }, body: { type: "text" } } } },

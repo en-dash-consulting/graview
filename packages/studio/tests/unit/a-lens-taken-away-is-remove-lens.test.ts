@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { viewsOfDocument } from "@graview/core";
 import { compileDocument } from "@graview/core/check";
 import type { GraviewDocument } from "@graview/core/document";
 import { describe, expect, it } from "vitest";
@@ -22,6 +23,6 @@ describe("a lens taken away in the studio", () => {
     expect(studio.edits()).toEqual([{ op: "remove-lens", title: "Email to Todd", on: "deliverable" }]);
     const document = studio.document();
     expect(document?.ok).toBe(true);
-    if (document?.ok) expect(document.document.lenses?.map((one) => one["title"])).toEqual(["What the workshop covers"]);
+    if (document?.ok) expect(viewsOfDocument(document.document).filter((one) => one["draws"] !== "list").map((one) => one["title"])).toEqual(["What the workshop covers"]);
   });
 });

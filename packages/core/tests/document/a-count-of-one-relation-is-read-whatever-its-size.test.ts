@@ -17,7 +17,7 @@ import { Store, type AnySchema, type GraviewApp } from "../../src/index.js";
  */
 const discography = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Discography",
   kinds: {
     genre: {

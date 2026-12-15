@@ -42,9 +42,9 @@ export const discographyApp = defineApp({
    * one answer resizes the picture, the panes and the pages together.
    */
   settings: readerSettings(),
-  lenses: [
+  viewItems: [
     /* What each song is about: songs down the side, themes across — a place the framework draws from this line (FR-79). */
-    { name: "coverage", title: "What the songs are about", bindings: { rows: { kind: "song" }, columns: { kind: "theme" }, link: { edge: "about" } } },
+    { id: "what-the-songs-are-about", title: "What the songs are about", draws: "coverage", bindings: { rows: { kind: "song" }, columns: { kind: "theme" }, link: { edge: "about" } } },
     /*
      * The releases, on the calendar, across the whole career: it opens where
      * the catalog starts (the first release is October 1997) and looks out
@@ -52,11 +52,15 @@ export const discographyApp = defineApp({
      * had barely begun and four empty years to come.
      */
     {
-      name: "calendar",
+      id: "the-releases",
       title: "The releases",
+      draws: "calendar",
       bindings: { album: { start: "released" } },
       options: { today: "1997-01-01", range: "years", horizon: { years: 30, title: "The career" } },
     },
+  ],
+  /* The track list, a lens this app wrote: no place of its own, its bindings the checker holds. */
+  lenses: [
     {
       name: "tracklist",
       binds: "entities",

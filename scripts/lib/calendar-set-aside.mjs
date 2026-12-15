@@ -15,7 +15,7 @@ export async function setAsideClaims({ run, claim, google, calendarId, token, fe
   const tag = `#${run}-aside`;
   const compiled = compileDocument({
     format: "graview-document",
-    formatVersion: 1,
+    formatVersion: 2,
     name: `Set aside ${run}`,
     kinds: {
       person: { fields: { name: { type: "string", required: true }, emails: { type: "list", of: "string" }, inviteMe: { type: "boolean" } } },

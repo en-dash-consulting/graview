@@ -23,7 +23,7 @@ const write = (path: string, text: string) => {
   mkdirSync(join(path, ".."), { recursive: true });
   writeFileSync(path, text);
 };
-const DOCUMENT = (name: string) => JSON.stringify({ format: "graview-document", formatVersion: 1, name, kinds: { note: { noun: "note", plural: "notes", label: "{title}", fields: { title: { type: "string" } } } } });
+const DOCUMENT = (name: string) => JSON.stringify({ format: "graview-document", formatVersion: 2, name, kinds: { note: { noun: "note", plural: "notes", label: "{title}", fields: { title: { type: "string" } } } } });
 const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-c", "user.email=names@example.com", "-c", "user.name=Names", "-c", "init.defaultBranch=main", "-c", "commit.gpgsign=false", ...args], { cwd, stdio: "pipe", env: { ...process.env, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null" } });
 const look = (path: string, registry: Registry = emptyRegistry()) => lookAtFolder(path, { registry }) as FolderLook;
 const addressOf = (path: string, name = "Some App") => {

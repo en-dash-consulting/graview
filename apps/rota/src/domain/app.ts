@@ -30,7 +30,7 @@ export const rotaApp = defineApp({
    * and the two pictures a coordinator opens every day. Where shifts
    * happen, the rules and the quarter are one press further, in "More".
    */
-  pages: { primary: ["shift", "volunteer", "The week", "The fortnight"] },
+  pages: { primary: ["shift", "volunteer", "the-week", "the-fortnight"] },
   /*
    * FIVE PICTURES OF ONE ROSTER, declared and drawn (FR-79) — not one of
    * them written or registered in the UI. Each has a title, so it is a
@@ -38,7 +38,7 @@ export const rotaApp = defineApp({
    * over the shifts, so it is what their district draws when an address
    * names no picture.
    */
-  lenses: [
+  viewItems: [
     {
       /*
        * AND THE QUARTER, which is how a rota is actually planned. Nobody
@@ -46,15 +46,17 @@ export const rotaApp = defineApp({
        * season ahead. The same lens and binding as the fortnight, one grain
        * coarser — a week per cell, thirteen of them.
        */
-      name: "calendar",
+      id: "the-quarter",
       title: "The quarter",
+      draws: "calendar",
       bindings: { shift: { start: "on", label: "label" } },
       options: { range: "quarter", today: "2026-09-14" },
     },
     {
       /* The fortnight, over the dates the shifts actually fall on — opened as a list, by where they happen. */
-      name: "calendar",
+      id: "the-fortnight",
       title: "The fortnight",
+      draws: "calendar",
       bindings: { shift: { start: "on", label: "label" } },
       arrangedBy: { group: "held-at" },
       options: { range: "month", today: "2026-09-14" },
@@ -62,8 +64,9 @@ export const rotaApp = defineApp({
     {
       /* The week, from the household's own timeline: minutes of a day in
          named columns, answered with this app's own fields. */
-      name: "timeline",
+      id: "the-week",
       title: "The week",
+      draws: "timeline",
       bindings: { shift: { start: "from", end: "until", column: "day" } },
     },
     {
@@ -74,9 +77,10 @@ export const rotaApp = defineApp({
        * roster is for. It has never heard of a shift. It stands over the
        * volunteers, whose district it is the picture of.
        */
-      name: "coverage",
+      id: "who-is-covering-what",
       title: "Who is covering what",
-      on: "volunteer",
+      of: "volunteer",
+      draws: "coverage",
       bindings: {
         rows: { kind: "shift" },
         columns: { kind: "volunteer" },
@@ -84,7 +88,7 @@ export const rotaApp = defineApp({
       },
     },
     /* And what each role reaches, for the seat that keeps the installation. */
-    { name: "reach", title: "Who may do what", on: "user" },
+    { id: "who-may-do-what", title: "Who may do what", of: "user", draws: "reach" },
   ],
   /*
    * A ROSTER THAT WAS STORED BEFORE THE RULE EXISTED still opens.

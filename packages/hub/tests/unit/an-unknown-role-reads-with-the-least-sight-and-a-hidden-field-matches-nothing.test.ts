@@ -22,7 +22,7 @@ import { held, host, seatOf } from "../support/universe.js";
 
 const staffApp = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Staff",
   kinds: {
     person: {
@@ -173,7 +173,7 @@ describe("a condition on a field the seat may not see matches nothing", () => {
   it("finds everywhere a condition on the hidden field as one on a field no app has, across apps, in both worlds", async () => {
     const payroll = {
       format: "graview-document",
-      formatVersion: 1,
+      formatVersion: 2,
       name: "Payroll",
       kinds: { worker: { noun: "worker", plural: "workers", label: "{name}", fields: { name: { type: "string", required: true }, rate: { type: "number" } } } },
       acts: { "add-worker": { title: "Add a worker", creates: "worker" } },

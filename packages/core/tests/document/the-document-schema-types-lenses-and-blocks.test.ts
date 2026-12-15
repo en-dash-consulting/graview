@@ -39,7 +39,7 @@ const EXAMPLES = [
 const base = () =>
   ({
     format: "graview-document",
-    formatVersion: 1,
+    formatVersion: 2,
     name: "Tasks",
     kinds: { task: { fields: { title: { type: "string", required: true }, due: { type: "date" }, status: { type: "enum", options: ["open", "done"] } } } },
   }) as Record<string, any>;
@@ -48,31 +48,34 @@ const errorsOf = (document: unknown) => (validate(document) ? [] : (validate.err
 describe("the document schema types lenses and blocks", () => {
   it("validates every example document and fixture in the tree, and the conformance fixtures", () => {
     const conformance = FIXTURES.flatMap((fixture) => ("document" in fixture ? documentsIn(fixture.document).map((document) => ({ where: fixture.id, document })) : []));
-    const all = [...EXAMPLES, ...conformance].filter(({ document }) => document["formatVersion"] === 1);
+    const all = [...EXAMPLES, ...conformance].filter(({ document }) => document["formatVersion"] === 2);
     expect(all.length).toBeGreaterThan(30);
     for (const { where, document } of all) expect(errorsOf(document).slice(0, 3), where).toEqual([]);
   });
 
-  it("names the lenses Graview ships, and refuses a misspelled one", () => {
+  it("names the lenses Graview ships, and refuses a misspelled one, in a view and in bindings the checker holds", () => {
     const lens = (schema["properties"] as any).lenses.items;
     expect(lens.properties.name.enum).toEqual([...SHIPPED_LENS_NAMES]);
-    const good = { ...base(), lenses: [{ name: "calendar", title: "Due", bindings: { task: { start: "due" } } }] };
+    const item = (schema["properties"] as any).views.properties.items.items;
+    expect(item.properties.draws.anyOf[0].enum).toEqual(["list", ...SHIPPED_LENS_NAMES]);
+    const good = { ...base(), views: { items: [{ id: "due", title: "Due", of: "task", draws: "calendar", bindings: { task: { start: "due" } } }] }, lenses: [{ name: "calendar", bindings: { task: { start: "due" } } }] };
     expect(errorsOf(good)).toEqual([]);
-    const misspelled = { ...base(), lenses: [{ name: "calender", title: "Due", bindings: { task: { start: "due" } } }] };
+    const misspelled = { ...base(), views: { items: [{ id: "due", title: "Due", draws: "calender", bindings: { task: { start: "due" } } }] }, lenses: [{ name: "calender", bindings: { task: { start: "due" } } }] };
+    expect(errorsOf(misspelled).some((error) => error.instancePath === "/views/items/0/draws")).toBe(true);
     expect(errorsOf(misspelled).some((error) => error.instancePath === "/lenses/0/name")).toBe(true);
   });
 
   it("holds a lens's options to the ones that lens takes, and its bindings to roles bound to fields", () => {
-    const option = { ...base(), lenses: [{ name: "calendar", title: "Due", bindings: { task: { start: "due" } }, options: { rang: "month" } }] };
-    expect(errorsOf(option).some((error) => error.instancePath === "/lenses/0/options" && error.keyword === "additionalProperties")).toBe(true);
-    const key = { ...base(), lenses: [{ name: "calendar", title: "Due", bindngs: { task: { start: "due" } } }] };
+    const option = { ...base(), views: { items: [{ id: "due", title: "Due", draws: "calendar", bindings: { task: { start: "due" } }, options: { rang: "month" } }] } };
+    expect(errorsOf(option).some((error) => error.instancePath === "/views/items/0/options" && error.keyword === "additionalProperties")).toBe(true);
+    const key = { ...base(), views: { items: [{ id: "due", title: "Due", draws: "calendar", bindngs: { task: { start: "due" } } }] } };
     expect(errorsOf(key).some((error) => error.params && (error.params as { additionalProperty?: string }).additionalProperty === "bindngs")).toBe(true);
-    const binding = { ...base(), lenses: [{ name: "columns", title: "Board", bindings: { task: { column: 3 } } }] };
+    const binding = { ...base(), lenses: [{ name: "columns", bindings: { task: { column: 3 } } }] };
     expect(errorsOf(binding).length).toBeGreaterThan(0);
   });
 
   it("types a blocks lens's options.blocks and every view's blocks, and refuses a misspelled block or block key", () => {
-    const blocksLens = (blocks: unknown[]) => ({ ...base(), lenses: [{ name: "blocks", title: "Summary", on: "task", options: { blocks } }] });
+    const blocksLens = (blocks: unknown[]) => ({ ...base(), views: { items: [{ id: "summary", title: "Summary", of: "task", draws: "blocks", options: { blocks } }] } });
     expect(errorsOf(blocksLens([{ headline: "{count(all('task'))} tasks" }, { list: "all('task')", sort: { by: "due", direction: "asc" }, limit: 10, as: "row" }]))).toEqual([]);
     expect(errorsOf(blocksLens([{ headline: "x", tone: "good" }])).length).toBeGreaterThan(0);
     expect(errorsOf(blocksLens([{ headlin: "x" }])).length).toBeGreaterThan(0);

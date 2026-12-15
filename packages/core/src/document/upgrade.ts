@@ -1,5 +1,6 @@
 import { respellDocument } from "./respell.js";
-import { FORMAT, FORMAT_VERSION } from "./schema.js";
+import { FORMAT, FORMAT_VERSION } from "./format.js";
+import { upgradeToFormat2 } from "./upgrade-to-2.js";
 
 /*
  * DOCUMENT FORMAT UPGRADES (docs/operations.md §4).
@@ -10,7 +11,16 @@ import { FORMAT, FORMAT_VERSION } from "./schema.js";
  * as a new version authored by the system — so an upgrade is
  * history like anything else, and can be compared and rolled back.
  *
- * There is one format so far; the table is where the second one's step goes.
+ * Format 2 (0.3.0) says an app's views as one list, `views.items`: a kind's
+ * list and every titled lens (`upgrade-to-2.ts`).
+ *
+ * READ, NOT WRITTEN. `compileDocument` upgrades what it is handed in memory,
+ * every time: a stored format-1 document opens unmigrated and stays as it
+ * was stored. A host moves an app by an explicit call — `upgradeDocument`
+ * on the stored document, the result kept as one new version the system
+ * authored — app by app, when it chooses, as 0.2.0's staged rollout did.
+ * An edit (`editDocument`) is made in the current format, so the first
+ * change to an unmoved app writes it in format 2 and says so (`upgraded`).
  *
  * Before any step, a key renamed within a format is read as its current
  * name (respell.ts, FR-134): 0.1.16 renamed a setting's `honored` (was `honoured`)
@@ -19,7 +29,7 @@ import { FORMAT, FORMAT_VERSION } from "./schema.js";
 
 export type Upgrade = (document: Record<string, unknown>) => Record<string, unknown>;
 
-export const UPGRADES: Readonly<Record<number, Upgrade>> = {};
+export const UPGRADES: Readonly<Record<number, Upgrade>> = { 1: upgradeToFormat2 };
 
 export interface Upgraded {
   readonly document: unknown;

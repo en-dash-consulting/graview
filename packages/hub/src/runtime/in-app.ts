@@ -313,7 +313,7 @@ function cloud(store: Store<AnySchema>, app: GraviewApp, principal: Principal, m
   const view = viewOf(store, principal);
   const kinds = seenKinds(store, principal);
   // A kind's list said for roles this seat holds none of is not handed (Graview HQ feature:f-kind-list-roles-every-door): where its records open is.
-  const counted = kinds.map((kind) => ({ kind, count: view.graph.count(kind), records: kindPath(view.schema, kind), ...(listSeenBy(app.pages, kind, principal) ? { path: kindPath(view.schema, kind) } : {}) }));
+  const counted = kinds.map((kind) => ({ kind, count: view.graph.count(kind), records: kindPath(view.schema, kind), ...(listSeenBy(app.viewItems, kind, principal) ? { path: kindPath(view.schema, kind) } : {}) }));
   const index = new Map(kinds.map((kind, k) => [kind, k]));
   const all = kinds.flatMap((kind) => view.graph.nodesOfKind(kind as never) as unknown as Node[]);
   const stamp = (node: Node) => touchedOf(node).updatedAt ?? touchedOf(node).createdAt ?? "";

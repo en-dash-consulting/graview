@@ -15,7 +15,7 @@ import { humanizeField, Store, type AnySchema, type GraviewApp, type Principal }
  */
 const threatWatch = (page?: object) => ({
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Threat Watch",
   roles: ["owner", "reader", "visitor"],
   policy: { grants: [{ roles: ["owner"], mutations: "*" }, { roles: ["visitor"], mutations: ["report-threat"] }], sees: [{ roles: ["owner", "reader"], kinds: ["threat"] }] },

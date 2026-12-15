@@ -34,11 +34,12 @@ export const gauntletApp = defineApp({
    * The timetable is declared last, so it is what the talks' district draws
    * when an address names no picture.
    */
-  lenses: [
+  viewItems: [
     /* What the talks are about, at real size: thousands of rows, forty-eight columns (W-122). */
     {
-      name: "coverage",
+      id: "what-the-talks-are-about",
       title: "What the talks are about",
+      draws: "coverage",
       bindings: { rows: { kind: "talk" }, columns: { kind: "topic" }, link: { edge: "about" } },
     },
     /*
@@ -47,8 +48,9 @@ export const gauntletApp = defineApp({
      * talks in three days — and looks out over the ten years.
      */
     {
-      name: "calendar",
+      id: "the-timetable",
       title: "The timetable",
+      draws: "calendar",
       bindings: { talk: { start: "startsAt" }, workshop: { start: "startsAt" } },
       options: { today: "2026-09-28", range: "week", horizon: { years: 10, title: "Ten editions" } },
     },
@@ -59,7 +61,7 @@ export const gauntletApp = defineApp({
      * is the stop a kind's district goes in to, and the talks' is where the
      * journeys narrow by a number.
      */
-    { name: "blocks", title: "A dozen workshops", on: "workshop", options: { blocks: [{ list: "all('workshop')", as: "row", limit: 12 }] } },
+    { id: "a-dozen-workshops", title: "A dozen workshops", of: "workshop", draws: "blocks", options: { blocks: [{ list: "all('workshop')", as: "row", limit: 12 }] } },
   ],
 });
 

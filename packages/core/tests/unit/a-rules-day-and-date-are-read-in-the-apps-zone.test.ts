@@ -88,7 +88,7 @@ describe("an instant compared with today()", () => {
 
 const documentIn = (timeZone?: string) => ({
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Evenings",
   ...(timeZone ? { brand: { timeZone } } : {}),
   kinds: {

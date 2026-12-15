@@ -19,7 +19,7 @@ import type { WorkerViewManifest } from "../../src/host/manifest.js";
  */
 const document = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Newsroom",
   roles: ["editor", "reader"],
   policy: {

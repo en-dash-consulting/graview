@@ -18,7 +18,7 @@ import { compileDocument } from "../../src/check.js";
  */
 const workshop = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Workshop",
   kinds: {
     deliverable: {

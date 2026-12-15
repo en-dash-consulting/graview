@@ -2,7 +2,7 @@ import { supportRowLabel, useSupportHere } from "./support-door.js";
 import { TalkButton } from "./talk-door.js";
 import { AppBar, barPlaceAt, barPlaces, focusInto, keysAreWriting, Profile, SkipLinks, StandingDot, standingWords, toolStyle, useFavicon, useThemeColor } from "@graview/primitives/pages";
 import { PagesInbox } from "./pages-activity.js";
-import { assetSrc, faviconHref, pagesTitle, pluralLabel, roomsOn, sceneTitle, talkOn } from "@graview/core";
+import { assetSrc, faviconHref, PAGES_TITLE, pluralLabel, roomsOn, SCENE_TITLE, talkOn } from "@graview/core";
 import { askerOfReader, readsSharedTalk, talkSeenOf } from "./asker-of-reader.js";
 import type { AnySchema } from "@graview/core";
 import { Link, useHref, useLocation, useNavigate, useSearchParams } from "react-router";
@@ -165,7 +165,6 @@ function OwnBar<S extends AnySchema>({ context }: { readonly context: PageContex
   const me = askerOfReader(context.principal);
   const talksWithTheAi = !rooms && talkOn(store) && (talkSeenOf(store as never, context.principal) as readonly { readonly room?: string; readonly asker?: string; readonly shared?: string; readonly removed?: boolean }[]).some((one) => !one.removed && one.room?.startsWith("~") && (readsSharedTalk(one.shared, context.principal) || (me !== undefined && one.asker === me)));
   if (rooms || talksWithTheAi) talk.unshift({ label: "Conversations", onSelect: () => navigate("/~conversations") });
-  const arrangement = context.views?.arrangement?.();
   const here = `${location.pathname}${location.search}`;
   const broken = store.violations(invariantContext);
   const problems = broken.length;
@@ -192,8 +191,8 @@ function OwnBar<S extends AnySchema>({ context }: { readonly context: PageContex
           onTheOneFace(context)
             ? undefined
             : {
-                scene: { label: sceneTitle(arrangement), current: false, go: () => window.location.assign(sceneHref) },
-                pages: { label: pagesTitle(arrangement), current: true, go: () => undefined },
+                scene: { label: SCENE_TITLE, current: false, go: () => window.location.assign(sceneHref) },
+                pages: { label: PAGES_TITLE, current: true, go: () => undefined },
               }
         }
         places={places}

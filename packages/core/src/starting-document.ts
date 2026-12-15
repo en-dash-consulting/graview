@@ -21,6 +21,8 @@
  */
 import { designFindings } from "./document/design-findings.js";
 import { editDocument, type DocumentEdit } from "./document/edit.js";
+import { lensViewsOfDocument } from "./view-items.js";
+import { upgradeDocument } from "./document/upgrade.js";
 import { FORMAT, FORMAT_VERSION, type GraviewDocument, type KindSpec } from "./document/schema.js";
 import { humanizeField } from "./schema/define-node.js";
 import { an, DUE_FIELD, hasTrait, isPeopleKind, listedWords, mainKindOf, movingChoices, TRAITS, traitNounOf, traitPluralOf, traitsOfDocument, traitWords, type TraitName } from "./traits.js";
@@ -190,7 +192,7 @@ class Composer {
     return `${name}-${n}`;
   }
   freeTitle(title: string): string {
-    const titles = new Set((this.doc.lenses ?? []).map((lens) => String((lens as { title?: unknown }).title ?? "").toLowerCase()));
+    const titles = new Set(lensViewsOfDocument(this.doc).map((lens) => String((lens as { title?: unknown }).title ?? "").toLowerCase()));
     if (!titles.has(title.toLowerCase())) return title;
     let n = 2;
     while (titles.has(`${title} ${n}`.toLowerCase())) n += 1;
@@ -243,7 +245,7 @@ function addKind(c: Composer, from: string, kind: string, spec: Record<string, u
 
 /** The lenses that draw by a kind's field or relation — a board's column, a calendar's start, a coverage's link — which cannot stand without it. */
 function lensesDrawnBy(c: Composer, kind: string, name: string): string[] {
-  return (c.doc.lenses ?? []).flatMap((lens) => {
+  return lensViewsOfDocument(c.doc).flatMap((lens) => {
     const { title, bindings } = lens as { title?: unknown; bindings?: Record<string, Record<string, unknown>> };
     if (typeof title !== "string" || !bindings) return [];
     const byField = Object.values(bindings[kind] ?? {}).includes(name);
@@ -548,7 +550,7 @@ function dropRule(c: Composer, rule: string, from: string) {
 
 /** Drop a lens by its title, or say the base has none called so. */
 function dropLens(c: Composer, title: string, from: string) {
-  if (!(c.doc.lenses ?? []).some((lens) => (lens as { title?: unknown }).title === title)) return c.said.push(`${c.doc.name} has no view called ${title} to leave out.`);
+  if (!lensViewsOfDocument(c.doc).some((lens) => (lens as { title?: unknown }).title === title)) return c.said.push(`${c.doc.name} has no view called ${title} to leave out.`);
   if (c.apply({ op: "remove-lens", title })) c.left.push({ part: title, what: "lens", from });
 }
 
@@ -567,7 +569,8 @@ const dropPartOf = (c: Composer, drop: string | DropPart): DropPart => (typeof d
 export function startingDocument(options: StartingOptions): StartingDocument {
   const adds = [...new Set(options.add ?? [])];
   const base = options.base;
-  const c = new Composer(base ? (JSON.parse(JSON.stringify(base)) as GraviewDocument) : emptyDocument(options.name, adds.includes("roster")));
+  // A base written in an older format is composed in the current one (format 2), as any edit makes it.
+  const c = new Composer(base ? (upgradeDocument(JSON.parse(JSON.stringify(base))).document as GraviewDocument) : emptyDocument(options.name, adds.includes("roster")));
   const from = base?.name ?? "nothing";
   if (base) {
     if (base.name !== options.name) c.apply({ op: "set-name", name: options.name });
@@ -593,7 +596,7 @@ export function startingDocument(options: StartingOptions): StartingDocument {
   if (base) {
     for (const trait of traitsOfDocument(c.doc)) c.took.push({ part: trait.trait, what: "trait", from });
     for (const rule of Object.keys(c.doc.rules ?? {})) c.took.push({ part: rule, what: "rule", from });
-    for (const lens of c.doc.lenses ?? []) if (typeof (lens as { title?: unknown }).title === "string") c.took.push({ part: (lens as { title: string }).title, what: "lens", from });
+    for (const lens of lensViewsOfDocument(c.doc)) if (typeof (lens as { title?: unknown }).title === "string") c.took.push({ part: (lens as { title: string }).title, what: "lens", from });
   }
 
   for (const trait of adds) {

@@ -64,7 +64,7 @@ describe("an account whose own id holds a ~, where a kind is the people", () => 
 });
 
 describe("a ~ in an id", () => {
-  const doc = { format: "graview-document", formatVersion: 1, name: "R", roles: ["m"], kinds: { rock: { noun: "rock", plural: "rocks", fields: { title: { type: "string", required: true } } } }, acts: { "add-rock": { title: "Add", creates: "rock" } }, policy: { grants: [{ roles: ["m"], mutations: "*" }] } };
+  const doc = { format: "graview-document", formatVersion: 2, name: "R", roles: ["m"], kinds: { rock: { noun: "rock", plural: "rocks", fields: { title: { type: "string", required: true } } } }, acts: { "add-rock": { title: "Add", creates: "rock" } }, policy: { grants: [{ roles: ["m"], mutations: "*" }] } };
   const compiled = compileDocument(doc as never);
   if (!compiled.ok) throw new Error("the document compiles");
   const store = () => new Store<AnySchema>({ schema: compiled.app.schema, mutations: compiled.app.mutations as never, policy: compiled.app.policy!, snapshot: { nodes: [], edges: [] } as never });

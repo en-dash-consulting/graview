@@ -21,7 +21,7 @@ import { graviewSources } from "./graview-sources.mjs";
 
 const DOCUMENT = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Rocks",
   roles: ["family"],
   kinds: {

@@ -13,7 +13,7 @@ import { importRows } from "../../src/import/index.js";
  */
 const DOC = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Jobs",
   kinds: {
     job: { fields: { name: { type: "string", required: true } }, edges: { owner: { to: ["crew"], cardinality: "one" }, labels: { to: ["crew"] } } },

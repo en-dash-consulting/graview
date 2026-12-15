@@ -1,6 +1,6 @@
 import { openSupport, supportRowLabel } from "@graview/core";
 import { retryingImport } from "@graview/core/retry";
-import { addressOf, kindPath, OVERVIEW_PATH, pagesTitle, pathWithin, placePath, recordPath, sceneTitle, roleSeatKey, viewsSeenBy, type AnySchema, type Brand, type GraviewApp, type Person, type Place, type Principal, type Store } from "@graview/core";
+import { addressOf, kindPath, OVERVIEW_PATH, PAGES_TITLE, pathWithin, placePath, recordPath, SCENE_TITLE, roleSeatKey, viewsSeenBy, type AnySchema, type Brand, type GraviewApp, type Person, type Place, type Principal, type Store } from "@graview/core";
 import { EMPTY_VIEW, fromUrl, kindsOf, toUrl, withFocus, withOverview, type ViewState } from "@graview/layout/view";
 import { appKeyOf, BarFindContext, descentTarget, fetchFrameworkViews, fetchNotices, frameworkViewDoors, frameworkVoice, NoticeBoardContext, sceneReportWhere, useWidth, type AppMenuRow, type BarFind, type BarScheme, type BarShare, type BarStatus } from "@graview/primitives/frame";
 import type { StudioOffered, StudioOnApply, StudioPlace as StudioPlaceType } from "@graview/studio";
@@ -655,7 +655,6 @@ function Drawing<S extends AnySchema>(props: EmbedProps<S>) {
     const page = pageOfStop(stop, app.schema, (id) => store.graph.getNode(id)?.kind as string | undefined, seen.places());
     if (page) toPage(page);
   }, [stop, oneFace, address, app.schema, store, views, toPage]);
-  const arrangement = (views as ReactViewRegistry<S>).arrangement?.();
   const onPages = shown === "pages";
   /* The address a link to a page carries: the host's, where it says one; the app's own under address routing, `#/…` under hash routing; none under memory routing, where a path of the face is no page of the host's. */
   const hostHref = props.hrefOf;
@@ -733,9 +732,9 @@ function Drawing<S extends AnySchema>(props: EmbedProps<S>) {
               history={barLeaves(bar).history !== false}
               // On the one face there is nothing to switch to: the city is the camera rising (FR-239).
               faces={barLeaves(bar).faces === false || oneFace ? undefined : {
-                scene: { label: sceneTitle(arrangement), current: !onPages, go: () => toOverview(), reach: () => void preload(sceneFace.current) },
+                scene: { label: SCENE_TITLE, current: !onPages, go: () => toOverview(), reach: () => void preload(sceneFace.current) },
                 // The pages, back at the page the reader was on.
-                pages: { label: pagesTitle(arrangement), current: onPages, go: () => toPage(pagesAt.current.path), reach: () => void preload("pages") },
+                pages: { label: PAGES_TITLE, current: onPages, go: () => toPage(pagesAt.current.path), reach: () => void preload("pages") },
               }}
               at={onPages ? pageAt : null}
               without={props.pages?.without()}

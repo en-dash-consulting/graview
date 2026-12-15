@@ -200,7 +200,8 @@ export function displayOptionsSection(target: MenuTarget, here: SectionHere, lis
   // A place somebody wrote as a view is not one the declaration can draw another way.
   if (part.slot !== "place" && listStands?.(part.kind)) return null;
   if (part.slot === "place") {
-    const lens = ((app as { readonly lenses?: readonly { readonly title?: string; readonly name?: unknown; readonly options?: unknown }[] } | undefined)?.lenses ?? []).find((one) => one.title === part.name);
+    const item = (app?.viewItems ?? []).find((one) => one.title === part.name || one.id === part.name);
+    const lens = item ? { title: item.title, name: item.draws, options: item.options } : undefined;
     if (!lens || lensNarrows(lens, part.kind)) return null;
   }
   // The records the page would show: a kind with only retired ones has nothing to show another way.

@@ -11,7 +11,7 @@ import { createStoreHandler, presenceFrom, seatFromHeaders, SEAT_HEADERS, visito
  */
 const DOCUMENT = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Rocks",
   roles: ["family"],
   kinds: {

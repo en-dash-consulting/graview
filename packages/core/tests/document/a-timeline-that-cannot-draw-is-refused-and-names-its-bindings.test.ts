@@ -17,7 +17,7 @@ import { declaredLenses } from "../../src/index.js";
  */
 const every = JSON.parse(readFileSync(new URL("./fixtures/every-lens.gdd.json", import.meta.url), "utf8")) as GraviewDocument & { kinds: Record<string, { fields: Record<string, unknown> }> };
 const { lenses: _lenses, pages: _pages, ...bare } = every as typeof every & { lenses?: unknown; pages?: unknown };
-const document = structuredClone(bare) as typeof every;
+const document = structuredClone({ ...bare, views: { ...every.views, items: [] } }) as typeof every;
 document.kinds["shift"]!.fields["ends"] = { type: "date" };
 
 describe("add-lens with a timeline", () => {
@@ -55,9 +55,9 @@ describe("add-lens with a timeline", () => {
 
 describe("the checker, of a timeline declared by hand over dates", () => {
   it("says it cannot draw at the binding's path, and names the bindings a timeline takes", () => {
-    const result = compileDocument({ ...document, lenses: [{ name: "timeline", title: "Roadmap", bindings: { shift: { start: "on", end: "ends", column: "day" } } }] }, { today: () => "2026-10-28" });
+    const result = compileDocument({ ...document, views: { ...document.views, items: [{ id: "roadmap", title: "Roadmap", draws: "timeline", bindings: { shift: { start: "on", end: "ends", column: "day" } } }] } }, { today: () => "2026-10-28" });
     const finding = result.findings.find((f) => f.code.endsWith("lens-cannot-draw"));
-    expect(finding).toMatchObject({ path: "lenses.0.bindings.shift.start" });
+    expect(finding).toMatchObject({ path: "views.items.0.bindings.shift.start" });
     expect(finding?.message).toContain('its start "on" is not a number');
     expect(finding?.fix).toContain('"start": "<a number field>", "end": "<a number field>", "column": "<a choice field, like a weekday>"');
     expect(finding?.fix).toContain('"lens": "calendar"');

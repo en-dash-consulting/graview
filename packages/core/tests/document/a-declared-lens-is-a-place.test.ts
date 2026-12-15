@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { compileDocument } from "../../src/check.js";
 import { checkApp } from "../../src/cli/check.js";
 import { describeApp } from "../../src/cli/describe.js";
-import { declaredLenses, pagesTitle, sceneTitle, SHIPPED_LENS_NAMES, type GraviewApp } from "../../src/index.js";
+import { declaredLenses, PAGES_TITLE, SCENE_TITLE, SHIPPED_LENS_NAMES, type GraviewApp } from "../../src/index.js";
 import { placesOf } from "../../src/seat.js";
 
 /**
@@ -70,58 +70,59 @@ describe("a document declaring one lens of each shipped type", () => {
 });
 
 describe("a declared lens that cannot draw says why, at its path", () => {
-  const findingsOf = (lenses: unknown[], pages?: unknown) => {
+  const findingsOf = (items: unknown[], lenses?: unknown[]) => {
     const { pages: _arranged, ...unarranged } = document;
-    const result = compileDocument({ ...unarranged, lenses, ...(pages ? { pages } : {}) }, { today: () => "2026-09-01" });
+    const result = compileDocument({ ...unarranged, views: { ...document.views, items }, ...(lenses ? { lenses } : {}) }, { today: () => "2026-09-01" });
     return result.findings.map((f) => ({ ...f, code: f.code.replace(/^check:/, "") })).filter((f) => f.code.startsWith("lens-") || f.code.startsWith("pages-"));
   };
 
   it("names an option the lens does not take", () => {
-    expect(findingsOf([{ name: "calendar", title: "The month", bindings: { shift: { start: "on" } }, options: { color: "red" } }])).toEqual([
-      expect.objectContaining({ code: "lens-option-unknown", path: "lenses.0.options.color", severity: "warning" }),
+    expect(findingsOf([{ id: "the-month", title: "The month", draws: "calendar", bindings: { shift: { start: "on" } }, options: { color: "red" } }])).toEqual([
+      expect.objectContaining({ code: "lens-option-unknown", path: "views.items.0.options.color", severity: "warning" }),
     ]);
   });
 
   it("names a calendar range it cannot open at, and does not draw it", () => {
-    const app = compiled({ ...document, lenses: [{ name: "calendar", title: "The month", bindings: { shift: { start: "on" } }, options: { range: "fortnight" } }] });
+    const app = compiled({ ...document, views: { ...document.views, items: [{ id: "the-month", title: "The month", draws: "calendar", bindings: { shift: { start: "on" } }, options: { range: "fortnight" } }] } });
     expect(declaredLenses(app).drawn).toEqual([]);
     expect(declaredLenses(app).undrawn[0]?.why).toContain('"fortnight"');
     expect(describeApp(app)).toContain('"The month" does not draw:');
   });
 
   it("names a timeline with nowhere to put a span", () => {
-    expect(findingsOf([{ name: "timeline", title: "The day", bindings: { shift: { start: "from", end: "until" } } }])).toEqual([
-      expect.objectContaining({ code: "lens-cannot-draw", path: "lenses.0.options.columns" }),
+    expect(findingsOf([{ id: "the-day", title: "The day", draws: "timeline", bindings: { shift: { start: "from", end: "until" } } }])).toEqual([
+      expect.objectContaining({ code: "lens-cannot-draw", path: "views.items.0.options.columns" }),
     ]);
   });
 
-  it("names two lenses on one kind that share a title", () => {
+  it("names two views on one kind that share a title: two places, at two addresses, under one name", () => {
     expect(findingsOf([
-      { name: "calendar", title: "Shifts", bindings: { shift: { start: "on" } } },
-      { name: "calendar", title: "Shifts", bindings: { shift: { start: "on" } }, options: { range: "week" } },
+      { id: "shifts", title: "Shifts", draws: "calendar", bindings: { shift: { start: "on" } } },
+      { id: "shifts-2", title: "Shifts", draws: "calendar", bindings: { shift: { start: "on" } }, options: { range: "week" } },
     ])).toEqual([
-      expect.objectContaining({ code: "lens-title-taken", path: "lenses.1.title" }),
-      // And a place titled as the shifts' list is: the bar names the place, and the list is "All shifts".
+      expect.objectContaining({ code: "lens-title-repeated", path: "views.items.1.title" }),
+      // And a place titled as the shifts' list is, each of them: the bar names the place, and the list is "All shifts".
+      expect.objectContaining({ code: "pages-place-named-as-a-list" }),
       expect.objectContaining({ code: "pages-place-named-as-a-list" }),
     ]);
   });
 
   it("names a kind it stands on that is not there", () => {
-    expect(findingsOf([{ name: "reach", title: "Who may do what", on: "people" }])).toEqual([
-      expect.objectContaining({ code: "lens-cannot-draw", path: "lenses.0.on" }),
+    expect(findingsOf([{ id: "who-may-do-what", title: "Who may do what", of: "people", draws: "reach" }])).toEqual([
+      expect.objectContaining({ code: "lens-cannot-draw", path: "views.items.0.of" }),
     ]);
   });
 
   it("keeps a lens without a title as bindings the checker holds, with no finding", () => {
-    const app = compiled({ ...document, lenses: [{ name: "calendar", bindings: { shift: { start: "on" } } }] });
+    const app = compiled({ ...document, views: { ...document.views, items: [] }, lenses: [{ name: "calendar", bindings: { shift: { start: "on" } } }] });
     expect(declaredLenses(app).drawn).toEqual([]);
-    expect(findingsOf([{ name: "calendar", bindings: { shift: { start: "on" } } }])).toEqual([]);
+    expect(findingsOf([], [{ name: "calendar", bindings: { shift: { start: "on" } } }])).toEqual([]);
   });
 });
 
 describe("pages is a real arrangement", () => {
   it("is compiled onto the app and given back by toDocument's round trip", () => {
-    expect(compiled().pages).toEqual({ order: ["volunteer", "seat", "shift"], hide: ["room"], first: "The floor" });
+    expect(compiled().pages).toEqual({ order: ["volunteer", "seat", "shift"], hide: ["room"], first: "the-floor" });
   });
 
   it("names kinds and a first place that are not there, as warnings at their paths", () => {
@@ -168,28 +169,23 @@ describe("placesOf lists every place an app has", () => {
     expect(places.find((place) => place.slug === "overview")).toMatchObject({ title: "Scene", stop: "#" });
   });
 
-  it("calls the scene what the declaration calls it, at the address it keeps whatever it is called (FR-132, FR-137)", () => {
-    const app = compiled();
-    const renamed = { ...app, pages: { ...app.pages, scene: "The hall" } };
-    expect(placesOf(renamed as never).find((place) => place.slug === "overview")).toMatchObject({ title: "The hall", address: "/places/overview" });
-    expect([sceneTitle(undefined), pagesTitle(undefined), sceneTitle({ scene: "Map" }), pagesTitle({ pages: "Lists" })]).toEqual(["Scene", "Pages", "Map", "Lists"]);
+  it("calls the scene Scene, at the address it keeps (FR-132): the one face has no switch to name it otherwise", () => {
+    expect(placesOf(compiled()).find((place) => place.slug === "overview")).toMatchObject({ title: "Scene", address: "/places/overview" });
+    expect([SCENE_TITLE, PAGES_TITLE]).toEqual(["Scene", "Pages"]);
   });
 
-  it("reads a document an older build wrote with pages.overview as pages.scene: the switch says its word (FR-137)", () => {
-    const old = compileDocument({ ...document, pages: { ...document.pages, overview: "The hall" } }, { today: () => "2026-09-01" });
+  it("reads a format-1 document an older build wrote with the switch's word, the word let go as it is upgraded (FR-137, format 2)", () => {
+    const old = compileDocument({ ...document, formatVersion: 1, views: (({ items: _items, ...rest }) => rest)(document.views), lenses: [], pages: { ...document.pages, overview: "The hall" } }, { today: () => "2026-09-01" });
     expect(old.ok).toBe(true);
-    if (old.ok) expect(sceneTitle(old.app.pages)).toBe("The hall");
+    if (old.ok) expect(old.app.pages).not.toHaveProperty("scene");
+    if (old.ok) expect(placesOf(old.app).find((place) => place.slug === "overview")?.title).toBe("Scene");
   });
 
   it("warns of a place at the overview's address, with a fix that clears it: retitling the place, since renaming the overview keeps the address (FR-132)", () => {
-    const lens = { name: "calendar", title: "Overview", bindings: { shift: { start: "on" } } };
-    const taken = (pages: Record<string, unknown>) =>
-      compileDocument({ ...document, pages: { ...document.pages, ...pages }, lenses: [...(document.lenses ?? []), lens] }, { today: () => "2026-09-01" }).findings.filter((f) => f.code === "check:pages-overview-taken");
-    const found = taken({});
+    const lens = { id: "overview", title: "Overview", draws: "calendar", bindings: { shift: { start: "on" } } };
+    const found = compileDocument({ ...document, views: { ...document.views, items: [...document.views.items, lens] } }, { today: () => "2026-09-01" }).findings.filter((f) => f.code === "check:pages-overview-taken");
     expect(found.map((f) => [f.path, f.severity])).toEqual([["pages", "warning"]]);
     expect(found[0]!.fix).toMatch(/^Give "Overview" another title/);
     expect(found[0]!.fix).not.toMatch(/call the overview something else/);
-    // Following the old advice — renaming the scene — leaves the place where it was.
-    expect(taken({ scene: "The hall" })).toHaveLength(1);
   });
 });

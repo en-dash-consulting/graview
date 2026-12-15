@@ -16,7 +16,9 @@ import type { HostView } from "../../src/index.js";
  * takes the role off them.
  */
 const tasks = JSON.parse(readFileSync(resolve(import.meta.dirname, "fixtures/tasks.gdd.json"), "utf8")) as GraviewDocument;
-const board = (doc: GraviewDocument) => (doc.lenses as { title: string; roles?: string[] }[]).find((lens) => lens.title === "The board")!;
+type Item = { id: string; title?: string; of?: string; draws: string; roles?: string[] };
+const itemsOf = (doc: GraviewDocument) => (doc.views?.items ?? []) as Item[];
+const board = (doc: GraviewDocument) => itemsOf(doc).find((item) => item.title === "The board")!;
 
 describe("set-lens-roles", () => {
   it("sets, changes and clears a declared lens's roles, by its title", () => {
@@ -42,7 +44,7 @@ describe("set-lens-roles", () => {
     expect(board(on.document).roles).toEqual(["viewer"]);
     const list = editDocument(tasks, [{ op: "set-lens-roles", title: "tasks", roles: ["owner"] }]);
     if (!list.ok) throw new Error(JSON.stringify(list.findings));
-    expect((list.document.pages as { lists: Record<string, { roles?: string[] }> }).lists["task"]!.roles).toEqual(["owner"]);
+    expect(itemsOf(list.document).find((item) => item.draws === "list" && item.of === "task")!.roles).toEqual(["owner"]);
   });
 
   it("refuses a role the app does not declare and roles that are not a list, as add-lens does", () => {
@@ -62,7 +64,7 @@ describe("set-lens-roles", () => {
 
 /* The tasks with their roles read from the policy alone: a viewer is a role because a sight names it. */
 const { roles: _roles, ...undeclared } = tasks as GraviewDocument & { roles?: string[] };
-const viewersBoard = { ...undeclared, lenses: [{ ...tasks.lenses![0], roles: ["viewer"] }] } as GraviewDocument;
+const viewersBoard = { ...undeclared, views: { ...tasks.views, items: itemsOf(tasks).map((item) => (item.title === "The board" ? { ...item, roles: ["viewer"] } : item)) } } as GraviewDocument;
 const takesViewersAway = [
   { op: "remove-sight", roles: ["viewer"], kinds: ["person"] },
   { op: "remove-sight", roles: ["viewer"], kinds: ["task"], own: true },

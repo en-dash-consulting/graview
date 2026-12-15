@@ -13,7 +13,7 @@ import { documentWorkflowFindings } from "../../src/workflows.js";
 const withWhen = (when: unknown) =>
   ({
     format: "graview-document",
-    formatVersion: 1,
+    formatVersion: 2,
     name: "Home",
     kinds: { chore: { label: "{name}", fields: { name: { type: "string", required: true } } } },
     acts: { "add-chore": { title: "Add a chore", creates: "chore" } },

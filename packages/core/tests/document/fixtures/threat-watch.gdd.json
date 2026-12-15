@@ -1,6 +1,6 @@
 {
   "format": "graview-document",
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "Threat Watch",
   "description": "The threats worth knowing about, how bad each is, and what to do.",
   "brand": {
@@ -252,105 +252,88 @@
           "text": "{urgency} · {phase} · for {out('mitigates')|and}"
         }
       ]
-    }
-  },
-  "lenses": [
-    {
-      "name": "blocks",
-      "title": "Active now",
-      "on": "threat",
-      "create": false,
-      "options": {
-        "blocks": [
-          {
-            "headline": "Right now, {count(all('threat') where status == 'active')|words} threats are active."
-          },
-          {
-            "text": "Live campaigns and unpatched zero-days, most severe first."
-          },
-          {
-            "as": "card",
-            "empty": "Nothing active right now.",
-            "list": "all('threat') where status == 'active'",
-            "sort": {
-              "by": "severity",
-              "direction": "choices"
-            }
-          },
-          {
-            "title": "Recently contained"
-          },
-          {
-            "as": "row",
-            "empty": "Nothing recently contained.",
-            "list": "all('threat') where status == 'contained'",
-            "sort": {
-              "by": "disclosed",
-              "direction": "desc"
-            }
-          }
-        ]
-      }
     },
-    {
-      "name": "blocks",
-      "title": "By type",
-      "on": "threat",
-      "create": false,
-      "options": {
-        "blocks": [
-          {
-            "text": "Grouped by how they work, newest first."
-          },
-          {
-            "as": "row",
-            "list": "all('threat')",
-            "sort": {
-              "by": "disclosed",
-              "direction": "desc"
+    "items": [
+      {
+        "id": "active-now",
+        "title": "Active now",
+        "of": "threat",
+        "draws": "blocks",
+        "create": false,
+        "options": {
+          "blocks": [
+            {
+              "headline": "Right now, {count(all('threat') where status == 'active')|words} threats are active."
             },
-            "group": {
-              "by": "type",
-              "headings": {
-                "supply-chain": "Supply-chain compromises",
-                "worm": "Self-spreading worms",
-                "ransomware": "Ransomware",
-                "zero-day": "Zero-days"
+            { "text": "Live campaigns and unpatched zero-days, most severe first." },
+            {
+              "as": "card",
+              "empty": "Nothing active right now.",
+              "list": "all('threat') where status == 'active'",
+              "sort": { "by": "severity", "direction": "choices" }
+            },
+            { "title": "Recently contained" },
+            {
+              "as": "row",
+              "empty": "Nothing recently contained.",
+              "list": "all('threat') where status == 'contained'",
+              "sort": { "by": "disclosed", "direction": "desc" }
+            }
+          ]
+        }
+      },
+      {
+        "id": "by-type",
+        "title": "By type",
+        "of": "threat",
+        "draws": "blocks",
+        "create": false,
+        "options": {
+          "blocks": [
+            { "text": "Grouped by how they work, newest first." },
+            {
+              "as": "row",
+              "list": "all('threat')",
+              "sort": { "by": "disclosed", "direction": "desc" },
+              "group": {
+                "by": "type",
+                "headings": {
+                  "supply-chain": "Supply-chain compromises",
+                  "worm": "Self-spreading worms",
+                  "ransomware": "Ransomware",
+                  "zero-day": "Zero-days"
+                }
               }
             }
-          }
-        ]
-      }
-    },
-    {
-      "name": "blocks",
-      "title": "What to do",
-      "on": "remediation",
-      "create": false,
-      "options": {
-        "blocks": [
-          {
-            "text": "Grouped by who does it. Steps run check → contain → eradicate → harden."
-          },
-          {
-            "as": "row",
-            "list": "all('remediation')",
-            "sort": {
-              "by": "order",
-              "direction": "asc"
-            },
-            "group": {
-              "by": "audience",
-              "headings": {
-                "developers": "Developers",
-                "it-ops": "IT and operations",
-                "security": "Security teams",
-                "everyone": "Everyone"
+          ]
+        }
+      },
+      {
+        "id": "what-to-do",
+        "title": "What to do",
+        "of": "remediation",
+        "draws": "blocks",
+        "create": false,
+        "options": {
+          "blocks": [
+            { "text": "Grouped by who does it. Steps run check → contain → eradicate → harden." },
+            {
+              "as": "row",
+              "list": "all('remediation')",
+              "sort": { "by": "order", "direction": "asc" },
+              "group": {
+                "by": "audience",
+                "headings": {
+                  "developers": "Developers",
+                  "it-ops": "IT and operations",
+                  "security": "Security teams",
+                  "everyone": "Everyone"
+                }
               }
             }
-          }
-        ]
+          ]
+        }
       }
-    }
-  ]
+    ]
+  }
 }

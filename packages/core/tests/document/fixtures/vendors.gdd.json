@@ -1,6 +1,6 @@
 {
   "format": "graview-document",
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "Wedding vendors",
   "description": "Who we're hiring, what they quoted, and who's booked.",
   "kinds": {

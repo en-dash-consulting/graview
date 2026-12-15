@@ -1,6 +1,6 @@
 {
   "format": "graview-document",
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "The household",
   "description": "A household's routines, plans, week of events and grocery lists, and what the app does on its own with them.",
   "brand": {

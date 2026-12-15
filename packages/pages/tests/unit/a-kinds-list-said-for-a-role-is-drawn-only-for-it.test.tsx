@@ -18,7 +18,7 @@ import { theOneFaceHasCome, thePageIn } from "./on-the-one-face.js";
  * A KIND'S LIST SAID FOR A ROLE IS DRAWN ONLY FOR IT (Graview HQ
  * feature:f-kind-list-roles).
  *
- * The tasks app's list of tasks is the owners': `pages.lists.task.roles`
+ * The tasks app's list of tasks is the owners': the list item's `roles` (`views.items`)
  * is `["owner"]`. A viewer is not offered it on the bar or among the
  * places, the static page writes no such page for them, and its address
  * lands as one the app does not have, as a lens said for the owners does.
@@ -26,7 +26,7 @@ import { theOneFaceHasCome, thePageIn } from "./on-the-one-face.js";
  * page still opens: the list's roles hide a page, never a record.
  */
 const tasks = JSON.parse(readFileSync(resolve(import.meta.dirname, "../../../core/tests/document/fixtures/tasks.gdd.json"), "utf8"));
-const compiled = compileDocument({ ...tasks, pages: { lists: { task: { roles: ["owner"] } } } }, { today: () => "2026-10-06" });
+const compiled = compileDocument({ ...tasks, pages: {}, views: { ...tasks.views, items: [{ id: "tasks", of: "task", draws: "list", roles: ["owner"] }, ...tasks.views.items] } }, { today: () => "2026-10-06" });
 if (!compiled.ok) throw new Error(`tasks with a list said for the owners did not compile: ${JSON.stringify(compiled.findings)}`);
 const app = compiled.app as GraviewApp<AnySchema>;
 
@@ -87,7 +87,7 @@ describe("a kind's list said for a role, on the pages face", () => {
   });
 
   it("is no place a seat outside the role opens on, nor is it offered by Find, the map or a record's related records", async () => {
-    const first = compileDocument({ ...tasks, pages: { first: "tasks", lists: { task: { roles: ["owner"] } } } }, { today: () => "2026-10-06" });
+    const first = compileDocument({ ...tasks, pages: { first: "tasks" }, views: { ...tasks.views, items: [{ id: "tasks", of: "task", draws: "list", roles: ["owner"] }, ...tasks.views.items] } }, { today: () => "2026-10-06" });
     if (!first.ok) throw new Error(JSON.stringify(first.findings));
     const opensOn = async (principal: Principal) => {
       const frame = document.createElement("div");

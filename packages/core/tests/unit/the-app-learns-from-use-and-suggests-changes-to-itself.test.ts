@@ -18,7 +18,7 @@ import { Store, type AnySchema, type Author, type GraviewApp, type Operation } f
 
 const wedding: GraviewDocument = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Wedding",
   kinds: {
     vendor: {
@@ -40,10 +40,12 @@ const wedding: GraviewDocument = {
     "flag-for-call": { title: "Flag for a call", on: "vendor", sets: { callBack: true } },
     book: { title: "Book it", on: "vendor", sets: { stage: "booked" }, writes: ["price"] },
   },
-  lenses: [
-    { name: "columns", title: "Pipeline", bindings: { vendor: { column: "stage" } } },
-    { name: "columns", title: "Old board", bindings: { vendor: { column: "stage" } } },
-  ],
+  views: {
+    items: [
+      { id: "pipeline", title: "Pipeline", of: "vendor", draws: "columns", bindings: { vendor: { column: "stage" } } },
+      { id: "old-board", title: "Old board", of: "vendor", draws: "columns", bindings: { vendor: { column: "stage" } } },
+    ],
+  },
 } as unknown as GraviewDocument;
 
 const compiled = compileDocument(wedding);

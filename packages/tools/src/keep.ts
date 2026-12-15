@@ -1,9 +1,9 @@
 import { lowerFirst } from "@graview/core/words";
-import { pluralOf, type AnySchema, type AppPlace, type GraviewApp, type LensDeclaration, type ShippedLensName } from "@graview/core";
+import { isLensItem, ofKinds, placeSlug, pluralOf, type AnySchema, type AppPlace, type GraviewApp, type ShippedLensName, type ViewItem } from "@graview/core";
 import { placesOf } from "@graview/core/seat";
 import { checkApp, compileDocument } from "@graview/core/check";
-import { diffDocuments, editDocument, type DocumentEdit, type GraviewDocument } from "@graview/core/document";
-import { lensEditOf, takeBackEditOf, type AddLensEdit, type RemoveLensEdit } from "./draft.js";
+import { diffDocuments, editDocument, upgradeDocument, type DocumentEdit, type GraviewDocument } from "@graview/core/document";
+import { lensEditOf, takeBackEditOf, viewItemOfLens, type AddLensEdit, type DraftLens, type RemoveLensEdit } from "./draft.js";
 
 /*
  * KEEPING A DRAFTED VIEW AS A LENS, where the declaration is written.
@@ -62,9 +62,10 @@ export async function keepLens<S extends AnySchema>(holder: LensHolder<S>, edit:
 
 /** TAKE A KEPT LENS BACK: the `remove-lens` edit, through the same checks; its undo adds it again. */
 export async function takeBackLens<S extends AnySchema>(holder: LensHolder<S>, edit: RemoveLensEdit, kept?: AddLensEdit): Promise<LensKept<S> | LensRefused> {
-  const lenses = "document" in holder ? (holder.document.lenses ?? []) : (holder.app.lenses ?? []);
-  const was = (lenses as readonly Record<string, unknown>[]).find((lens) => lens["title"] === edit.title && (edit.on === undefined || lens["on"] === edit.on));
-  const again: AddLensEdit = kept ?? (was ? lensEditOf({ name: was["name"] as ShippedLensName, title: edit.title, on: (was["on"] as string | undefined) ?? edit.on ?? "", ...(was["bindings"] ? { bindings: was["bindings"] as Record<string, unknown> } : {}), ...(was["options"] ? { options: was["options"] as Record<string, unknown> } : {}) }) : { op: "add-lens", title: edit.title, lens: "blocks", on: edit.on ?? "" });
+  // The view as it is now, upgraded where the document is older (format 2 says the app's views as `views.items`).
+  const items: readonly ViewItem[] = "document" in holder ? (((upgradeDocument(holder.document).document as GraviewDocument).views?.["items"] as readonly ViewItem[] | undefined) ?? []) : (holder.app.viewItems ?? []);
+  const was = items.find((item) => isLensItem(item) && (item.title === edit.title || item.id === edit.title) && (edit.on === undefined || ofKinds(item).length === 0 || ofKinds(item).includes(edit.on))) as Record<string, unknown> | undefined;
+  const again: AddLensEdit = kept ?? (was ? lensEditOf({ name: was["draws"] as ShippedLensName, title: edit.title, on: ofKinds(was as unknown as ViewItem)[0] ?? edit.on ?? "", ...(was["bindings"] ? { bindings: was["bindings"] as Record<string, unknown> } : {}), ...(was["options"] ? { options: was["options"] as Record<string, unknown> } : {}) }) : { op: "add-lens", title: edit.title, lens: "blocks", on: edit.on ?? "" });
   return changeLenses(holder, edit, again);
 }
 
@@ -79,35 +80,37 @@ async function changeLenses<S extends AnySchema>(holder: LensHolder<S>, edit: Ad
     if (!compiled.ok) return refused(compiled.findings.filter((finding) => finding.severity === "error"));
     const app = compiled.app as unknown as GraviewApp<S>;
     const place = adding ? placesOf(app).find((one) => one.title === edit.title) : undefined;
-    if (adding && !place) return refused([{ path: "lenses", message: `“${edit.title}” does not draw, so it would be no place` }]);
+    if (adding && !place) return refused([{ path: "views.items", message: `“${edit.title}” does not draw, so it would be no place` }]);
     return { ok: true, said, sentences: diffDocuments(holder.document, edited.document).sentences, edit, undo, document: edited.document, app, ...(place ? { place } : {}) };
   }
   const app = holder.app;
-  const lenses = app.lenses ?? [];
-  let next: readonly LensDeclaration[];
+  const items = app.viewItems ?? [];
+  const lenses = items.filter((item) => isLensItem(item));
+  let next: readonly ViewItem[];
   if (adding) {
-    const held = lenses.find((lens) => lens.title === edit.title);
+    const held = lenses.find((lens) => lens.title === edit.title || lens.id === placeSlug(edit.title));
     if (held) {
-      const over = held.on ? ` over ${pluralWords(app.schema as AnySchema, held.on)}` : "";
+      const on = ofKinds(held)[0];
+      const over = on ? ` over ${pluralWords(app.schema as AnySchema, on)}` : "";
       const hidden = held.hidden ? ", kept off the bar and the page list, which still holds its title and its address" : "";
-      return refused([{ path: "lenses", message: `there is already a lens called “${edit.title}” — the ${held.name ?? "blocks"} lens${over}${hidden}; give this one a title of its own` }]);
+      return refused([{ path: "views.items", message: `there is already a lens called “${edit.title}” — the ${held.draws} lens${over}${hidden}; give this one a title of its own` }]);
     }
-    next = [...lenses, { name: edit.lens, title: edit.title, on: edit.on, ...(edit.bindings ? { bindings: edit.bindings } : {}), ...(edit.options ? { options: edit.options } : {}) } as LensDeclaration];
+    next = [...items, viewItemOfLens({ name: edit.lens, title: edit.title, on: edit.on, ...(edit.bindings ? { bindings: edit.bindings } : {}), ...(edit.options ? { options: edit.options } : {}) } as DraftLens)];
   } else {
-    const index = lenses.findIndex((lens) => lens.title === edit.title && (edit.on === undefined || lens.on === undefined || lens.on === edit.on));
-    if (index < 0) return refused([{ path: "lenses", message: `there is no lens “${edit.title}”` }]);
-    next = lenses.filter((_, at) => at !== index);
+    const gone = lenses.find((lens) => (lens.title === edit.title || lens.id === edit.title) && (edit.on === undefined || ofKinds(lens).length === 0 || ofKinds(lens).includes(edit.on)));
+    if (!gone) return refused([{ path: "views.items", message: `there is no lens “${edit.title}”` }]);
+    next = items.filter((item) => item !== gone);
   }
-  const after = { ...app, lenses: next } as GraviewApp<S>;
+  const after = { ...app, viewItems: next } as GraviewApp<S>;
   const before = checkApp(app);
   const judged = checkApp(after);
   const known = new Set(before.findings.map((finding) => `${finding.code}|${finding.where}|${finding.message}`));
   const fresh = judged.findings.filter((finding) => !known.has(`${finding.code}|${finding.where}|${finding.message}`));
-  const lensPath = `lenses.${next.length - 1}`;
+  const lensPath = `views.items.${next.length - 1}`;
   const wrong = fresh.filter((finding) => finding.severity === "error" || (adding && finding.severity === "warning" && (finding.where === lensPath || finding.where.startsWith(`${lensPath}.`) || finding.where.includes(`"${edit.title}"`) || finding.message.includes(`"${edit.title}"`))));
   if (wrong.length > 0) return refused(wrong.map((finding) => ({ path: finding.where, message: finding.message })));
   const place = adding ? placesOf(after).find((one) => one.title === edit.title) : undefined;
-  if (adding && !place) return refused([{ path: "lenses", message: `“${edit.title}” does not draw, so it would be no place` }]);
+  if (adding && !place) return refused([{ path: "views.items", message: `“${edit.title}” does not draw, so it would be no place` }]);
   const where = adding ? (place?.kind ? `, over ${pluralWords(app.schema as AnySchema, place.kind)}` : "") : "";
   return { ok: true, said, sentences: [adding ? `A lens "${edit.title}" is added${where}.` : `The lens "${edit.title}" is removed.`], edit, undo, app: after, ...(place ? { place } : {}) };
 }

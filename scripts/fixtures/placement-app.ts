@@ -20,7 +20,7 @@ import { compileDocument } from "@graview/core/check";
 
 export const placementDocument = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Staffing Placement",
   description: "Who is placed where, and what each placement earns.",
   roles: ["recruiter", "candidate"],

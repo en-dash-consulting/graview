@@ -13,7 +13,7 @@ import { actWords } from "../../src/document/policy-words.js";
  */
 const threatWatch = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Threat Watch",
   kinds: {
     threat: {

@@ -20,7 +20,7 @@ const participant = defineNode("participant", { people: true, label: (n: any) =>
 const schema = createSchema([participant]);
 const doc = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Binding",
   kinds: { member: { noun: "member", plural: "members", people: true, fields: { name: { type: "string", required: true } } } },
 };

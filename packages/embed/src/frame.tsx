@@ -748,7 +748,7 @@ export function useViews<S extends AnySchema>(
     // The lenses this reader kept from the seat, beside the app's own.
     registerReaderLenses(views, app.schema, appKeyOf(props.brand ?? app.brand, app.schema));
     return (draft ? draft.register(views as never) : views) as ReactViewRegistry<S>;
-  }, [props.views, app.schema, app.viewSpecs, app.lenses, app.pages, app.home, draft]);
+  }, [props.views, app.schema, app.viewSpecs, app.lenses, app.viewItems, app.pages, app.home, draft]);
   // The pages the host made views of their own (Roadmap f-make-any-page-better), and the one shown as a draft.
   const forked = useForkedViews(views, props.keptViews, app.schema, props.forkedViews);
   // What the host lists as hidden or deleted (Roadmap f-place-menu-views), tidied out of every face at once.

@@ -46,6 +46,7 @@ import { formatValue, renderTemplate, type Money, type TemplatePart } from "./te
 import { uncovered, type CoverPlan } from "./covers.js";
 import { rememberDocument } from "./remembered.js";
 import { isRecord, respellDocument } from "./respell.js";
+import { upgradeToFormat2 } from "./upgrade-to-2.js";
 import { moneyOf } from "./brand.js";
 import { markAmount } from "../schema/amount-mark.js";
 import { DATE_VALUE, ISO_DAY, isMoment, isoToday, TIME_OF_DAY } from "../days.js";
@@ -365,6 +366,14 @@ export function serializeCompiled(compiled: CompiledDocument): CompiledApp {
   return plainData({ ...plan, findings: [...compiled.findings] });
 }
 
+/**
+ * A compiled app an older build made carries its document as that build read
+ * it, format 1 among them: read in format 2, as `compileDocument` reads one,
+ * so its views are where this build reads them. The step imports nothing, so
+ * the page pays for no schema.
+ */
+const asFormat2 = <D>(document: D): D => (isRecord(document) && document["format"] === "graview-document" && document["formatVersion"] === 1 ? ({ ...upgradeToFormat2(document), formatVersion: 2 } as D) : document);
+
 const sameNames = (a: Readonly<Record<string, unknown>> | undefined, b: unknown) => isRecord(b) && Object.keys(a ?? {}).length === Object.keys(b).length && Object.keys(a ?? {}).every((name) => Object.hasOwn(b, name));
 
 /**
@@ -385,7 +394,7 @@ export function appFrom(compiled: unknown, options: AppFromOptions = {}): Compil
    * read a setting's `honored` under its old name.
    */
   const handed = compiled as unknown as CompiledApp;
-  const respelled = respellDocument(handed.document as GraviewDocument | undefined).document;
+  const respelled = asFormat2(respellDocument(handed.document as GraviewDocument | undefined).document);
   // Its tables of names hold only what it declares, as a compile reads them.
   const document = isRecord(respelled) && isRecord((respelled as { kinds?: unknown }).kinds) ? namedByName(respelled as GraviewDocument) : respelled;
   const plan: CompiledApp = document === handed.document ? handed : { ...handed, document: document as GraviewDocument };
@@ -984,6 +993,8 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
     ...(plan.brand ? { brand: plan.brand } : {}),
     ...(document.modules ? { modules: document.modules as never } : {}),
     ...(document.lenses ? { lenses: document.lenses as never } : {}),
+    // Its views, one ordered list (format 2): a kind's lists and its pictures, which every face reads.
+    ...(Array.isArray((document.views as Record<string, unknown> | undefined)?.["items"]) ? { viewItems: (document.views as Record<string, unknown>)["items"] as never } : {}),
     // The arrangement is the app's (FR-80): every face reads it beside the places.
     ...(document.pages ? { pages: document.pages as never } : {}),
     ...(document.settings ? { settings: document.settings as never } : {}),

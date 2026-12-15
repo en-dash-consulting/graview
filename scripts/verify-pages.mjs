@@ -298,7 +298,7 @@ async function aListArrangesOnOneQuietLine() {
  * "Export CSV" on todo's tasks — grouped by the list each is on, open ones
  * only — downloads a CSV whose rows are the rows on screen, in their order,
  * under their group's heading; and the reasons, whose list the declaration
- * switched off (`pages.lists.reason.export: false`), offer it to nobody.
+ * switched off (`export: false` on the reason list's view item), offer it to nobody.
  */
 async function aListIsExportedAsItIsShown() {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
@@ -324,7 +324,7 @@ async function aListIsExportedAsItIsShown() {
   const focus = await page.evaluate(() => document.activeElement?.getAttribute("data-testid") ?? document.activeElement?.tagName ?? null);
   /*
    * A GROUP DRAWN SHUT IS STILL WRITTEN: grouped by whether they are
-   * finished, the finished tasks stand last and shut (`pages.lists.task.group.closed`),
+   * finished, the finished tasks stand last and shut (the task list's `options.group.closed`),
    * and the file holds every row each heading counts.
    */
   await page.goto(`${at("todo")}/tasks?group=done&today=2026-09-01`, { waitUntil: "networkidle" });

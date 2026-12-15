@@ -165,7 +165,7 @@ describe("the awkward shapes", () => {
   });
 
   it("a calendar bound to two kinds, both in one week", () => {
-    const calendar = gauntletApp.lenses?.find((lens) => lens.name === "calendar");
+    const calendar = gauntletApp.viewItems?.find((item) => item.draws === "calendar");
     expect(Object.keys(calendar?.bindings ?? {}).sort()).toEqual(["talk", "workshop"]);
     const week = (node: Rec) => String(node["startsAt"] ?? "").slice(0, 10) >= "2026-09-27" && String(node["startsAt"] ?? "").slice(0, 10) <= "2026-09-30";
     expect(ofKind("talk").filter(week).length).toBeGreaterThan(100);

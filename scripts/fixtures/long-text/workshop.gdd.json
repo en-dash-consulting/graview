@@ -1,6 +1,6 @@
 {
   "format": "graview-document",
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "Farm Bureau POM Workshop",
   "description": "A workshop's deliverables, one of them an email drafted in full: paragraphs, a numbered list and bulleted lists, stored as a chat wrote them.",
   "roles": [
@@ -58,22 +58,6 @@
       "description": "Write down what is owed."
     }
   },
-  "lenses": [
-    {
-      "name": "blocks",
-      "title": "Email to Todd",
-      "on": "deliverable",
-      "options": {
-        "blocks": [
-          {
-            "list": "all('deliverable')",
-            "as": "card",
-            "empty": "Nothing owed yet."
-          }
-        ]
-      }
-    }
-  ],
   "views": {
     "deliverable": {
       "card": [
@@ -89,6 +73,15 @@
           "title": "{name}"
         }
       ]
-    }
+    },
+    "items": [
+      {
+        "id": "email-to-todd",
+        "title": "Email to Todd",
+        "of": "deliverable",
+        "draws": "blocks",
+        "options": { "blocks": [{ "list": "all('deliverable')", "as": "card", "empty": "Nothing owed yet." }] }
+      }
+    ]
   }
 }

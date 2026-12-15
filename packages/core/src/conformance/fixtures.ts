@@ -120,7 +120,7 @@ export const FIXTURES: readonly ConformanceFixture[] = [
     "kind": "document",
     "document": {
       "format": "graview-document",
-      "formatVersion": 1,
+      "formatVersion": 2,
       "name": "Wedding vendors",
       "description": "Who we're hiring, what they quoted, and who's booked.",
       "kinds": {
@@ -751,7 +751,7 @@ export const FIXTURES: readonly ConformanceFixture[] = [
     "kind": "document",
     "document": {
       "format": "graview-document",
-      "formatVersion": 1,
+      "formatVersion": 2,
       "name": "Chores",
       "kinds": {
         "chore": {
@@ -1334,7 +1334,7 @@ export const FIXTURES: readonly ConformanceFixture[] = [
     "kind": "document",
     "document": {
       "format": "graview-document",
-      "formatVersion": 1,
+      "formatVersion": 2,
       "name": "Vendor shortlist",
       "kinds": {
         "category": {

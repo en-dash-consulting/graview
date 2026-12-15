@@ -11,7 +11,7 @@ import { writeFileSync } from "node:fs";
 
 const doc = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Systems review",
   description: "The modules of a hospital's systems, what the review found in each, and a shelf of records.",
   kinds: {

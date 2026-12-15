@@ -4,6 +4,7 @@ import { viewBraces, viewKeys } from "../../document/views.js";
 import { validateViewSpecs } from "../../document/view-specs.js";
 import type { AnySchema } from "../../schema/schema.js";
 import type { CheckContext } from "./context.js";
+import { itemsOf } from "../../view-items.js";
 
 /**
  * VIEWS AS DATA, HELD TO THE DECLARATION (FR-03).
@@ -17,17 +18,18 @@ import type { CheckContext } from "./context.js";
  */
 export function checkViewSpecs<S extends AnySchema>(ctx: CheckContext<S>): void {
   const { app, add } = ctx;
-  // A home view and the lenses drawn from blocks are held to the same words (FR-81).
-  const blockLenses = (app.lenses ?? []).some((lens) => lens.name === "blocks");
-  if (!app.viewSpecs && app.home === undefined && !blockLenses) return;
+  // A home view and the views drawn from blocks are held to the same words (FR-81).
+  const items = itemsOf(app);
+  const blockViews = items.some((item) => item.draws === "blocks");
+  if (!app.viewSpecs && app.home === undefined && !blockViews) return;
   const findings = validateViewSpecs(app.schema, app.viewSpecs, {
     ...(app.brand?.figures ? { figures: app.brand.figures } : {}),
     ...(app.home !== undefined ? { home: app.home } : {}),
-    ...(blockLenses ? { lenses: app.lenses } : {}),
+    ...(blockViews ? { items } : {}),
   });
   // Braces in a block's plain words (FR-99); a document's are said by compileDocument, at its own paths.
   // And each block's key its own in its view, so a face claims one block by it.
-  if (!documentOf(app)) findings.push(...viewBraces(app.viewSpecs, "viewSpecs", app.home, app.lenses), ...viewKeys(app.viewSpecs, "viewSpecs", app.home, app.lenses));
+  if (!documentOf(app)) findings.push(...viewBraces(app.viewSpecs, "viewSpecs", app.home, items), ...viewKeys(app.viewSpecs, "viewSpecs", app.home, items));
   for (const finding of findings) {
     add({
       severity: finding.severity,

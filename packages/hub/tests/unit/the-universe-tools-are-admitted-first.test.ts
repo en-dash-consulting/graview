@@ -9,7 +9,7 @@ import { held, host, seatOf } from "../support/universe.js";
 
 const notes = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Notes",
   kinds: { note: { noun: "note", plural: "notes", label: "{title}", fields: { title: { type: "string", required: true } } } },
   acts: { "add-note": { title: "Add a note", creates: "note" } },

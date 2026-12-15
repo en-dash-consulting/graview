@@ -23,7 +23,7 @@ const seed = JSON.parse(readFileSync(new URL("beatles.seed.json", fixtures), "ut
 
 function drawn(horizon: Record<string, unknown>) {
   const document = structuredClone(base);
-  document.lenses[0].options = { range: "years", horizon, today: "1970-04-10" };
+  document.views.items[0].options = { range: "years", horizon, today: "1970-04-10" };
   const compiled = compileDocument(document, { today: () => "2026-10-15" });
   if (!compiled.ok) throw new Error(JSON.stringify(compiled.findings.filter((f) => f.severity === "error")));
   const app = compiled.app as GraviewApp<AnySchema>;
@@ -51,14 +51,14 @@ describe("a calendar of years", () => {
   it("is held to a span of years by the checker: a number is the years, and anything else is said by its path", () => {
     const withHorizon = (horizon: unknown) => {
       const document = structuredClone(base);
-      document.lenses[0].options = { range: "years", horizon };
+      document.views.items[0].options = { range: "years", horizon };
       const compiled = compileDocument(document, { today: () => "2026-10-15" });
       if (!compiled.ok) throw new Error("did not compile");
       return declaredLenses(compiled.app as GraviewApp<AnySchema>);
     };
     expect(withHorizon(30).drawn[0]!.options["horizon"]).toEqual({ years: 30, title: "Years" });
     const wrong = withHorizon({ years: 30, title: "The career", from: 2000, to: 1990 });
-    expect(wrong.findings.map((finding) => [finding.code, finding.path])).toContainEqual(["lens-horizon", "lenses.0.options.horizon"]);
+    expect(wrong.findings.map((finding) => [finding.code, finding.path])).toContainEqual(["lens-horizon", "views.items.0.options.horizon"]);
     expect(wrong.drawn[0]!.options["horizon"]).toBeUndefined();
   });
 

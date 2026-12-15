@@ -23,10 +23,12 @@ const SHIPPED = ["FR-01", "FR-02", "FR-03", "FR-04", "FR-05", "FR-06", "FR-07", 
 
 /**
  * The declaration-document formats `@graview/core/document` parses, as
- * `<format>@<version>`. Said here rather than imported, so the main entry
- * does not carry the document module; a test holds the two together.
+ * `<format>@<version>`: every version it reads, the older ones upgraded as
+ * they are read (format 1 to format 2, `upgradeDocument`), the last the one
+ * it writes. Said here rather than imported, so the main entry does not
+ * carry the document module; a test holds the two together.
  */
-export const DOCUMENT_FORMATS = ["graview-document@1"] as const;
+export const DOCUMENT_FORMATS = ["graview-document@1", "graview-document@2"] as const;
 
 export interface Capabilities {
   /** `FRAMEWORK_VERSION`: every @graview/* package shares it. */

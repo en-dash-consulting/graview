@@ -15,7 +15,7 @@ import { importRows, previewImport, type ImportResult } from "../../src/import/i
  */
 const ATLAS = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Atlas",
   kinds: {
     model: {

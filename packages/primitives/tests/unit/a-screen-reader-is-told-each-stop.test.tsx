@@ -68,8 +68,8 @@ async function draw(children: ReactNode, provider: { store: Store<AnySchema>; vi
 const repo = [process.cwd(), resolve(process.cwd(), "../..")].find((dir) => existsSync(resolve(dir, "scripts/fixtures/roadmap")))!;
 const roadmap = JSON.parse(readFileSync(resolve(repo, "scripts/fixtures/roadmap/roadmap.gdd.json"), "utf8"));
 const seed = JSON.parse(readFileSync(resolve(repo, "scripts/fixtures/roadmap/roadmap.seed.json"), "utf8"));
-const blocks = { name: "blocks", title: "Up next", on: "feature", options: { blocks: [{ headline: "Being built" }, { list: "all('feature') where stage == 'building'", as: "card", limit: 4 }] } };
-const compiled = compileDocument({ ...roadmap, lenses: [...roadmap.lenses, blocks] }, { today: () => "2026-10-12" });
+const blocks = { id: "up-next", title: "Up next", of: "feature", draws: "blocks", options: { blocks: [{ headline: "Being built" }, { list: "all('feature') where stage == 'building'", as: "card", limit: 4 }] } };
+const compiled = compileDocument({ ...roadmap, views: { ...roadmap.views, items: [...(roadmap.views?.items ?? []), blocks] } }, { today: () => "2026-10-12" });
 if (!compiled.ok) throw new Error(JSON.stringify(compiled.findings.filter((one) => one.severity === "error")));
 const app = compiled.app as GraviewApp<AnySchema>;
 const roadmapStore = () => new Store<AnySchema>({ schema: app.schema as AnySchema, mutations: app.mutations ?? [], snapshot: { nodes: seed.nodes, edges: seed.edges } as never });

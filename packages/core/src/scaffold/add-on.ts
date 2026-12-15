@@ -17,7 +17,7 @@ export const ADD_ON_FORMAT = "graview-add-on";
 export const ADD_ON_FORMAT_VERSION = 1;
 
 /** What an add-on may bring into a document: nothing else is merged. */
-export const ADD_ON_SECTIONS = ["kinds", "acts", "rules", "pages", "brand"] as const;
+export const ADD_ON_SECTIONS = ["kinds", "acts", "rules", "pages", "views", "brand"] as const;
 
 /** The maps on a kind an add-on may add entries to, when the kind is already there. */
 const KIND_MAPS = ["fields", "edges", "computed"] as const;
@@ -130,8 +130,9 @@ export function addOnTaken(document: Json, addOn: AddOn): boolean {
 /**
  * THE ADD-ON MERGED INTO A DOCUMENT. A kind the document lacks comes whole;
  * a kind it has gains the add-on's fields, relations and computed values;
- * acts and rules come by name; a list setting comes by kind, and the pages'
- * `hide` and `order` gain what they lack. A name already there with
+ * acts and rules come by name; a view (`views.items`) comes by id — a
+ * kind's list by its kind — and the pages' `hide` and `order` gain what
+ * they lack. A name already there with
  * something else under it is refused, never overwritten. An add-on that
  * extends a kind the document lacks (a part of a kind with no `noun`) is
  * refused too: it was made for another starter's document.
@@ -194,17 +195,7 @@ export function mergeAddOn(document: Json, addOn: AddOn): AddOnMerge | AddOnRefu
   if (isObject(pages)) {
     const mine = (next["pages"] ??= {}) as Json;
     for (const [key, value] of Object.entries(pages)) {
-      if (key === "lists" && isObject(value)) {
-        const lists = (mine["lists"] ??= {}) as Json;
-        for (const [kind, setting] of Object.entries(value)) {
-          if (lists[kind] === undefined) {
-            lists[kind] = copy(setting);
-            added.push(`list ${kind}`);
-          } else if (!same(lists[kind], setting)) {
-            problems.push(`pages.lists.${kind}: this app already sets that list another way`);
-          }
-        }
-      } else if ((key === "hide" || key === "order") && Array.isArray(value)) {
+      if ((key === "hide" || key === "order") && Array.isArray(value)) {
         const list = Array.isArray(mine[key]) ? [...(mine[key] as unknown[])] : [];
         for (const one of value) if (!list.includes(one)) list.push(one);
         if (!same(list, mine[key] ?? [])) added.push(`pages.${key}`);
@@ -214,6 +205,28 @@ export function mergeAddOn(document: Json, addOn: AddOn): AddOnMerge | AddOnRefu
         added.push(`pages.${key}`);
       } else if (!same(mine[key], value)) {
         problems.push(`pages.${key}: this app already says something else`);
+      }
+    }
+  }
+
+  /* Its views: a kind's list said once per kind, any other view once per id. */
+  const views = isObject(part["views"]) ? part["views"]["items"] : undefined;
+  if (Array.isArray(views)) {
+    const mine = (next["views"] ??= {}) as Json;
+    const items = (Array.isArray(mine["items"]) ? mine["items"] : (mine["items"] = [])) as Json[];
+    for (const item of views) {
+      if (!isObject(item)) continue;
+      const list = item["draws"] === "list";
+      const there = items.find((one) => isObject(one) && (list ? one["draws"] === "list" && one["of"] === item["of"] : one["id"] === item["id"]));
+      if (there === undefined) {
+        if (items.some((one) => isObject(one) && one["id"] === item["id"])) {
+          problems.push(`views.items: this app already has a view whose id is "${String(item["id"])}"`);
+          continue;
+        }
+        items.push(copy(item) as Json);
+        added.push(list ? `list ${String(item["of"])}` : `view ${String(item["id"])}`);
+      } else if (!same(there, item)) {
+        problems.push(list ? `views.items: this app already sets the list of ${String(item["of"])} another way` : `views.items: this app already has a view "${String(item["id"])}", and it is not the one ${addOn.id} brings`);
       }
     }
   }

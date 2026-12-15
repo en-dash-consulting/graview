@@ -19,7 +19,7 @@ import { createSchema, defineNode, z } from "../../src/index.js";
  */
 const league: GraviewDocument = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "League",
   brand: { currency: "USD", locale: "en-US" },
   kinds: {

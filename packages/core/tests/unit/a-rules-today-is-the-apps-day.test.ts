@@ -22,7 +22,7 @@ const HOUR = 60 * 60 * 1000;
 
 const documentIn = (timeZone?: string) => ({
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Chores",
   ...(timeZone ? { brand: { timeZone } } : {}),
   kinds: {

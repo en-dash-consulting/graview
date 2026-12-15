@@ -96,7 +96,7 @@ graview("hub", "add", apps["@home/kitchen"]);
 const more = join(scratch, "more");
 const NOTES = join(more, "notes");
 mkdirSync(NOTES, { recursive: true });
-writeFileSync(join(NOTES, "app.json"), `${JSON.stringify({ format: "graview-document", formatVersion: 1, name: "Notes", kinds: { note: { noun: "note", plural: "notes", label: "{title}", fields: { title: { type: "string", required: true } } } } }, null, 2)}\n`);
+writeFileSync(join(NOTES, "app.json"), `${JSON.stringify({ format: "graview-document", formatVersion: 2, name: "Notes", kinds: { note: { noun: "note", plural: "notes", label: "{title}", fields: { title: { type: "string", required: true } } } } }, null, 2)}\n`);
 const KITCHEN_2 = join(more, "kitchen-2");
 execFileSync("git", ["clone", "-q", apps["@home/kitchen"], KITCHEN_2], { stdio: "pipe" });
 /*
@@ -108,7 +108,7 @@ const KITCHEN_WALK = join(more, "kitchen-walk3");
 execFileSync("git", ["-C", apps["@home/kitchen"], "worktree", "add", "-q", "-b", "walk3", KITCHEN_WALK], { stdio: "pipe" });
 const FIXTURE = join(more, "docs", "fixture");
 mkdirSync(FIXTURE, { recursive: true });
-writeFileSync(join(FIXTURE, "app.json"), `${JSON.stringify({ format: "graview-document", formatVersion: 1, name: "A fixture", address: "@fixtures/fixture", kinds: { note: { noun: "note", plural: "notes", label: "{title}", fields: { title: { type: "string" } } } } }, null, 2)}\n`);
+writeFileSync(join(FIXTURE, "app.json"), `${JSON.stringify({ format: "graview-document", formatVersion: 2, name: "A fixture", address: "@fixtures/fixture", kinds: { note: { noun: "note", plural: "notes", label: "{title}", fields: { title: { type: "string" } } } } }, null, 2)}\n`);
 const WIDE = join(scratch, "wide");
 for (let i = 0; i < 6000; i++) mkdirSync(join(WIDE, `folder-${i}`, "a", "b"), { recursive: true });
 const registered = () => Object.fromEntries((JSON.parse(graview("hub", "list", "--json").said).apps ?? []).map((app) => [app.address, app.checkouts.map((one) => ({ path: one.path, current: one.current }))]));

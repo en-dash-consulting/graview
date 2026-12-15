@@ -16,7 +16,7 @@ import { Store, type AnySchema, type GraviewApp, type Principal } from "../../sr
 const meetings = (sight: Record<string, unknown>): GraviewDocument =>
   ({
     format: "graview-document",
-    formatVersion: 1,
+    formatVersion: 2,
     name: "Meetings",
     kinds: {
       meeting: {

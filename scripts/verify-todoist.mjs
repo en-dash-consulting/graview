@@ -103,7 +103,7 @@ try {
 
   const compiled = compileDocument({
     format: "graview-document",
-    formatVersion: 1,
+    formatVersion: 2,
     name: `Todoist harness ${run}`,
     kinds: {
       task: {

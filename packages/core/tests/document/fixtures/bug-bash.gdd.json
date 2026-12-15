@@ -1,6 +1,6 @@
 {
   "format": "graview-document",
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "Bug bash",
   "description": "Everything found broken before a launch or a handover, where it is, how bad it is, and who is fixing it.",
   "kinds": {
@@ -258,69 +258,41 @@
   "brand": {
     "accent": "#4a5a70"
   },
-  "lenses": [
-    {
-      "name": "columns",
-      "title": "Issues by status",
-      "bindings": {
-        "issue": {
-          "column": "status"
-        }
+  "views": {
+    "items": [
+      {
+        "id": "issues-by-status",
+        "title": "Issues by status",
+        "of": "issue",
+        "draws": "columns",
+        "bindings": { "issue": { "column": "status" } }
+      },
+      {
+        "id": "bugs-by-area",
+        "title": "Bugs by area",
+        "of": "issue",
+        "draws": "coverage",
+        "binds": "entities",
+        "requiredRoles": ["rows", "columns", "link"],
+        "bindings": { "rows": { "kind": "issue" }, "columns": { "kind": "area" }, "link": { "edge": "area" } }
+      },
+      {
+        "id": "who-has-what",
+        "title": "Who has what",
+        "of": "issue",
+        "draws": "coverage",
+        "binds": "entities",
+        "requiredRoles": ["rows", "columns", "link"],
+        "bindings": { "rows": { "kind": "issue" }, "columns": { "kind": "person" }, "link": { "edge": "owner" } }
+      },
+      {
+        "id": "fixed-by-day",
+        "title": "Fixed, by day",
+        "of": "issue",
+        "draws": "calendar",
+        "requiredRoles": ["start"],
+        "bindings": { "issue": { "start": "fixedOn" } }
       }
-    },
-    {
-      "name": "coverage",
-      "title": "Bugs by area",
-      "binds": "entities",
-      "requiredRoles": [
-        "rows",
-        "columns",
-        "link"
-      ],
-      "bindings": {
-        "rows": {
-          "kind": "issue"
-        },
-        "columns": {
-          "kind": "area"
-        },
-        "link": {
-          "edge": "area"
-        }
-      }
-    },
-    {
-      "name": "coverage",
-      "title": "Who has what",
-      "binds": "entities",
-      "requiredRoles": [
-        "rows",
-        "columns",
-        "link"
-      ],
-      "bindings": {
-        "rows": {
-          "kind": "issue"
-        },
-        "columns": {
-          "kind": "person"
-        },
-        "link": {
-          "edge": "owner"
-        }
-      }
-    },
-    {
-      "name": "calendar",
-      "title": "Fixed, by day",
-      "requiredRoles": [
-        "start"
-      ],
-      "bindings": {
-        "issue": {
-          "start": "fixedOn"
-        }
-      }
-    }
-  ]
+    ]
+  }
 }

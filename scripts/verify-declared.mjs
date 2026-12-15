@@ -79,11 +79,13 @@ import { settled } from "./lib/settled.mjs";
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const ENGINE = engineName();
 const DOCUMENT = resolve(repoRoot, "packages/core/tests/document/fixtures/every-lens.gdd.json");
-const TITLES = JSON.parse(readFileSync(DOCUMENT, "utf8")).lenses.map((lens) => lens.title);
+/** The pictures a format-2 document shows: its views a lens draws (every view but a kind's list), by title. */
+const picturesOf = (document) => (document.views?.items ?? []).filter((item) => item.draws !== "list").map((item) => item.title);
+const TITLES = picturesOf(JSON.parse(readFileSync(DOCUMENT, "utf8")));
 /** LifeLogics' front page and four lenses, rebuilt as data (FR-81, FR-82), and the seed it is drawn over. */
 const LIFELOGICS = resolve(repoRoot, "packages/core/tests/document/fixtures/lifelogics.gdd.json");
 const LIFELOGICS_SEED = resolve(repoRoot, "packages/core/tests/document/fixtures/lifelogics.seed.json");
-const LENSES = JSON.parse(readFileSync(LIFELOGICS, "utf8")).lenses.map((lens) => lens.title);
+const LENSES = picturesOf(JSON.parse(readFileSync(LIFELOGICS, "utf8")));
 /** A status board (FR-97): tasks by status, moved by the act that sets it; an owner who may run it, a viewer who may not and sees only their own. */
 const TASKS = resolve(repoRoot, "packages/core/tests/document/fixtures/tasks.gdd.json");
 const TASKS_SEED = {
@@ -214,11 +216,13 @@ async function buildHost() {
         const tripped = asked.get("doc") === "trips";
         const discography = {
           ...beatles,
-          views: { home: [{ headline: "The songs" }, { list: "all('song')", sort: "name", as: "row", group: "writtenBy" }] },
-          lenses: beatles.lenses.map((lens) =>
-            lens.title === "Releases by year" ? { ...lens, options: { range: "years", horizon: { years: 30, title: "The career" }, today: "1970-04-10" } }
-            : lens.title === "Releases by era" ? { ...lens, options: { sort: { by: "released" } } }
-            : lens),
+          views: {
+            home: [{ headline: "The songs" }, { list: "all('song')", sort: "name", as: "row", group: "writtenBy" }],
+            items: (beatles.views?.items ?? []).map((item) =>
+              item.title === "Releases by year" ? { ...item, options: { range: "years", horizon: { years: 30, title: "The career" }, today: "1970-04-10" } }
+              : item.title === "Releases by era" ? { ...item, options: { sort: { by: "released" } } }
+              : item),
+          },
         };
         /* The tasks again, saying what the team comes to do (f-app-jobs) and drawing no home of its own: the home opens on the jobs (f-design-composer). */
         const working = asked.get("doc") === "jobs";
@@ -242,8 +246,11 @@ async function buildHost() {
         const homed = asked.get("doc") === "jobs-home";
         const jobbedHome = {
           ...jobbed,
-          views: { ...(jobbed.views ?? {}), home: [{ headline: "{count(all('task')) | words | capital} tasks on the board" }] },
-          lenses: [...(jobbed.lenses ?? []), { name: "blocks", on: "task", title: "Late tasks", options: { blocks: [{ list: "all('task') where status != 'done' and due < today()", as: "row" }] } }],
+          views: {
+            ...(jobbed.views ?? {}),
+            home: [{ headline: "{count(all('task')) | words | capital} tasks on the board" }],
+            items: [...(jobbed.views?.items ?? []), { id: "late-tasks", title: "Late tasks", of: "task", draws: "blocks", options: { blocks: [{ list: "all('task') where status != 'done' and due < today()", as: "row" }] } }],
+          },
         };
         const proposal = asked.get("doc") === "lifelogics";
         const board = asked.get("doc") === "tasks";

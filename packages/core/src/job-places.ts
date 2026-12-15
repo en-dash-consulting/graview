@@ -20,6 +20,8 @@ import { jobIsFor, type JobDeclaration } from "./job-shape.js";
 /** What this reads of a lens declaration. */
 interface LensLike {
   readonly name?: unknown;
+  /** What draws it, where it is one of the app's views (format 2). */
+  readonly draws?: unknown;
   readonly title?: unknown;
   readonly hidden?: unknown;
   readonly options?: unknown;
@@ -104,12 +106,12 @@ function listsOf(blocks: readonly unknown[]): string[] {
 }
 
 /**
- * THE PLACE THAT ANSWERS A JOB: the first titled blocks place, not kept off
+ * THE PLACE THAT ANSWERS A JOB: the first titled blocks view, not kept off
  * the lists, whose every list is the job's records. Undefined when none is.
  */
 export function placeAnsweringJob<L extends LensLike>(lenses: readonly L[] | undefined, job: Pick<JobDeclaration, "kind" | "where">): L | undefined {
   return (lenses ?? []).find((lens) => {
-    if (lens.name !== "blocks" || typeof lens.title !== "string" || lens.title.trim().length === 0 || lens.hidden === true) return false;
+    if ((lens.draws ?? lens.name) !== "blocks" || typeof lens.title !== "string" || lens.title.trim().length === 0 || lens.hidden === true) return false;
     const blocks = (lens.options as { blocks?: unknown } | undefined)?.blocks;
     const lists = Array.isArray(blocks) ? listsOf(blocks) : [];
     return lists.length > 0 && lists.every((list) => listAnswersJob(list, job));
@@ -133,14 +135,14 @@ export interface OfferedJob {
  * store.
  */
 export function jobsOffered(
-  app: { readonly purpose?: { readonly jobs?: readonly JobDeclaration[] } | undefined; readonly lenses?: readonly LensLike[] | undefined },
+  app: { readonly purpose?: { readonly jobs?: readonly JobDeclaration[] } | undefined; readonly viewItems?: readonly LensLike[] | undefined },
   roles: readonly string[] | undefined,
   offered: (title: string) => boolean = () => true,
 ): readonly OfferedJob[] {
   const declared = Array.isArray(app.purpose?.jobs) ? app.purpose.jobs : [];
   return declared.flatMap((job): OfferedJob[] => {
     if (typeof job !== "object" || job === null || typeof job.name !== "string" || typeof job.ask !== "string" || typeof job.kind !== "string") return [];
-    const answering = placeAnsweringJob(app.lenses, job);
+    const answering = placeAnsweringJob(app.viewItems, job);
     if (!jobIsFor(job, roles) || (answering && offered(answering.title as string))) return [];
     return [{ name: job.name, ask: job.ask, kind: job.kind }];
   });

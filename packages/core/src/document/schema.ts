@@ -17,8 +17,9 @@ import type { AppWorkflows } from "../workflow-shape.js";
  * browser, and the shape costs it what it calls, not all of zod (FR-57).
  */
 
-export const FORMAT = "graview-document";
-export const FORMAT_VERSION = 1;
+import { FORMAT, FORMAT_VERSION } from "./format.js";
+
+export { FORMAT, FORMAT_VERSION };
 export const MAX_DOCUMENT_BYTES = 256 * 1024;
 /** The most a brand's logo or page icon may be, written inline (FR-124). */
 const MARK_MAX = 64 * 1024;
@@ -600,18 +601,6 @@ function build() {
     page: z.optional(z.array(z.unknown())),
   });
 
-  /** A kind's list's declared order (`pages.lists.<kind>.sort`): a key, or a key with a direction and a tiebreak. */
-  const ListSortSpec = () => {
-    const direction = z.optional(z.enum(["asc", "desc"]));
-    return z.union([
-      str(1, 120),
-      z.strictObject({ by: str(1, 120), direction, then: z.optional(z.union([str(1, 120), z.strictObject({ by: str(1, 120), direction })])) }),
-    ]);
-  };
-  /** A kind's list's declared grouping (`pages.lists.<kind>.group`): a field, or a field with its groups' order and the closed ones. */
-  const ListGroupSpec = () =>
-    z.union([str(1, 120), z.strictObject({ by: str(1, 120), order: z.optional(some(str(1, 80), undefined, 40)), closed: z.optional(some(str(1, 80), undefined, 40)) })]);
-
   /**
    * THE ARRANGEMENT (FR-80): the kinds in order, the kinds the home leaves
    * off, the place the app opens on. Loose enough that a document which
@@ -622,39 +611,10 @@ function build() {
     order: z.optional(z.array(z.string())),
     hide: z.optional(z.array(z.string())),
     first: z.optional(z.string()),
-    /* The places that stand on the bar beside Home (FR-145, ranked): kinds by name or plural, pictures by title. */
+    /* The places that stand on the bar beside Home (FR-145, ranked): kinds by name or plural, views by id. A kind's list and every picture are `views.items` (format 2). */
     primary: z.optional(some(str(1, 80), undefined, 40)),
-    /*
-     * What the bar's switch calls the scene and the pages (FR-137); "Scene" and "Pages" when unsaid.
-     * At most 40 characters, as `pages.overview` was (FR-132), which a stored document says for `scene`
-     * (RESPELLED): a respelling never narrows what the key may hold. The bar cuts a long word, whole on hover.
-     */
-    scene: z.optional(str(1, 40)),
-    pages: z.optional(str(1, 40)),
     /* False where the app offers its History nowhere: the app menu's row, Activity's "As it was", a host's `showHistory()`. On when unsaid. */
     history: z.optional(z.boolean()),
-    /*
-     * What each kind's list offers to filter by, by kind (`pages.lists.request.filters`): fields, relations,
-     * `is`, and `<relation>.<field>` for a choice at a relation's far end. Its choice fields stand as chips.
-     */
-    lists: z.optional(
-      z.record(
-        z.string(),
-        z.strictObject({
-          filters: z.optional(some(str(1, 120), undefined, 40)),
-          /* The order it opens in: a field, a computed field or `label`, lowest first — or { by, direction, then }. */
-          sort: z.optional(ListSortSpec()),
-          /* How it opens grouped: a choice or yes-or-no field — or { by, order, closed }, the closed groups last and shut. */
-          group: z.optional(ListGroupSpec()),
-          /* False where the list offers nobody "Export CSV" (Roadmap f-view-export-csv): on when unsaid. */
-          export: z.optional(z.boolean()),
-          /* The place this list opens as, by its title (Roadmap f-display-options-switch): its lens is drawn at the list's own address. */
-          opens: z.optional(str(1, 80)),
-          /* The roles this list's page is drawn for, as a lens's (Graview HQ feature:f-kind-list-roles); its records are the sights'. */
-          roles: z.optional(z.array(z.string())),
-        }),
-      ),
-    ),
   });
 
   /*

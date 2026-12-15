@@ -105,9 +105,10 @@ describe("a face claims a block by its key", () => {
 
   it("claims a blocks lens's blocks under its own address: two lenses that say one key each draw their own", () => {
     const twoLenses = structuredClone(changes);
-    twoLenses.lenses = [
-      { name: "blocks", title: "Open work", on: "change", options: { blocks: [{ headline: "Open work", key: "top" }, { text: "{count(all('task') where status == 'open')} open" }] } },
-      { name: "blocks", title: "Shipped work", on: "change", options: { blocks: [{ headline: "Shipped work", key: "top" }, { text: "{count(all('task') where status == 'done')} done" }] } },
+    twoLenses.views.items = [
+      ...(twoLenses.views.items ?? []).filter((view: { draws: string }) => view.draws === "list"),
+      { id: "open-work", title: "Open work", of: "change", draws: "blocks", options: { blocks: [{ headline: "Open work", key: "top" }, { text: "{count(all('task') where status == 'open')} open" }] } },
+      { id: "shipped-work", title: "Shipped work", of: "change", draws: "blocks", options: { blocks: [{ headline: "Shipped work", key: "top" }, { text: "{count(all('task') where status == 'done')} done" }] } },
     ];
     const again = compileDocument(twoLenses, { today: () => "2026-10-10" });
     if (!again.ok) throw new Error(JSON.stringify(again.findings.filter((f) => f.severity === "error")));

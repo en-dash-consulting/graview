@@ -12,7 +12,7 @@ import { shapeOf, shapeSeenBy } from "../../src/runtime/shape.js";
  * describe, find and route never name it.
  */
 const tasks = JSON.parse(readFileSync(resolve(import.meta.dirname, "../../../core/tests/document/fixtures/tasks.gdd.json"), "utf8"));
-const compiled = compileDocumentWithoutCheck({ ...tasks, lenses: [{ ...tasks.lenses[0], roles: ["owner"] }] });
+const compiled = compileDocumentWithoutCheck({ ...tasks, views: { ...tasks.views, items: [{ ...tasks.views.items[0], roles: ["owner"] }] } });
 if (!compiled.ok) throw new Error("tasks did not compile");
 
 describe("a kept shape's places, as one seat reads them", () => {

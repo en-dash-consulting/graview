@@ -17,7 +17,7 @@ const photo: FileValue = { href: "/graview/files/77c1.jpg", name: "porch.jpg", t
 const tasks = (summary: string): GraviewDocument =>
   ({
     format: "graview-document",
-    formatVersion: 1,
+    formatVersion: 2,
     name: "Chores",
     summary,
     kinds: { task: { fields: { label: { type: "string", required: true }, photo: { type: "image" } } } },

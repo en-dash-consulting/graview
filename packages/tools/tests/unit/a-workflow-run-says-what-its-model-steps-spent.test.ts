@@ -16,7 +16,7 @@ import { memoryWorkflowLog, runWorkflow } from "../../src/workflows.js";
 
 const DOCUMENT = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Feedback",
   kinds: {
     feedback: { noun: "feedback", plural: "feedback", label: "{title}", fields: { title: { type: "string", required: true }, category: { type: "enum", options: ["spam", "good-to-show"] }, done: { type: "boolean" } } },

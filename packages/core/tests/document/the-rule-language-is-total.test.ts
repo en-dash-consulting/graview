@@ -154,7 +154,7 @@ describe("any expression ends", () => {
 describe("a rule that reads too much is a finding about it, never a hang", () => {
   const doc = {
     format: "graview-document",
-    formatVersion: 1,
+    formatVersion: 2,
     name: "Chores",
     kinds: {
       chore: { fields: { title: { type: "string", required: true }, hours: { type: "number" } } },

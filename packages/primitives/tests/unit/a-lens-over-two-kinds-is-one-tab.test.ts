@@ -11,12 +11,13 @@ import { barPlaces, registerDeclaredLenses, scenePlacesOf } from "../../src/inde
  * A dozen workshops": one calendar over talks and workshops was a tab per
  * kind it binds. It is one tab on the scene's bar and one entry on the
  * Pages bar — and a district of either kind still goes in to it. Two
- * DIFFERENT pictures of one name are two entries, each saying whose.
+ * DIFFERENT pictures of one title are two entries, each saying whose, each
+ * at its own address (its id, format 2).
  */
 const owner = { kind: "human" as const, id: "u:owner", roles: ["owner"] };
 const program = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Program",
   description: "A conference's talks and workshops.",
   kinds: {
@@ -29,8 +30,8 @@ const program = {
   },
 };
 
-function opened(lenses: unknown[]) {
-  const compiled = compileDocument({ ...program, lenses }, { today: () => "2026-09-28" });
+function opened(items: unknown[]) {
+  const compiled = compileDocument({ ...program, views: { items } }, { today: () => "2026-09-28" });
   if (!compiled.ok) throw new Error(`the program did not compile: ${JSON.stringify(compiled.findings)}`);
   const app = compiled.app as GraviewApp<AnySchema>;
   const store = new Store<AnySchema>({ schema: app.schema, mutations: app.mutations ?? [], ...(app.policy ? { policy: app.policy } : {}) });
@@ -38,7 +39,7 @@ function opened(lenses: unknown[]) {
   return { store, views };
 }
 
-const timetable = { name: "calendar", title: "The timetable", bindings: { talk: { start: "startsAt" }, workshop: { start: "startsAt" } } };
+const timetable = { id: "the-timetable", title: "The timetable", of: ["talk", "workshop"], draws: "calendar", bindings: { talk: { start: "startsAt" }, workshop: { start: "startsAt" } } };
 
 describe("one calendar over talks and workshops", () => {
   it("is a place on each kind, so either district goes in to it", () => {
@@ -70,8 +71,8 @@ describe("one calendar over talks and workshops", () => {
 
 describe("two different calendars called the same, one over talks and one over workshops", () => {
   const twins = [
-    { name: "calendar", title: "The timetable", bindings: { talk: { start: "startsAt" } } },
-    { name: "calendar", title: "The timetable", bindings: { workshop: { start: "startsAt" } }, options: { range: "week" } },
+    { id: "talks-timetable", title: "The timetable", of: "talk", draws: "calendar", bindings: { talk: { start: "startsAt" } } },
+    { id: "workshops-timetable", title: "The timetable", of: "workshop", draws: "calendar", bindings: { workshop: { start: "startsAt" } }, options: { range: "week" } },
   ];
 
   it("are two tabs on each bar, each saying whose", () => {
@@ -80,8 +81,8 @@ describe("two different calendars called the same, one over talks and one over w
     expect(scene.places.map((place) => place.label)).toEqual(["Everything", "The timetable · talks", "The timetable · workshops"]);
     const pictures = barPlaces({ store, principal: owner, views }).filter((place) => place.group === "pictures" && place.key !== "connections");
     expect(pictures.map((place) => [place.label, place.path])).toEqual([
-      ["The timetable · talks", "/places/the-timetable?of=talks"],
-      ["The timetable · workshops", "/places/the-timetable?of=workshops"],
+      ["The timetable · talks", "/places/talks-timetable"],
+      ["The timetable · workshops", "/places/workshops-timetable"],
     ]);
   });
 });

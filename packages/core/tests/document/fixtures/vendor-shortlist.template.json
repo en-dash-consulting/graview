@@ -16,7 +16,7 @@
   ],
   "document": {
     "format": "graview-document",
-    "formatVersion": 1,
+    "formatVersion": 2,
     "name": "Vendor shortlist",
     "description": "Who we might hire, what they quoted, and who's booked.",
     "kinds": {

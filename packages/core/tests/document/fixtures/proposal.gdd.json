@@ -1,6 +1,6 @@
 {
   "format": "graview-document",
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "Proposal",
   "description": "A proposal shaped like LifeLogics': what was heard, the offers that answer it, and the packages they make, priced after the client's discount.",
   "roles": ["owner", "partner"],

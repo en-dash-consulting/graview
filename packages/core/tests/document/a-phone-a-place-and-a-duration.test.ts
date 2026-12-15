@@ -24,7 +24,7 @@ import { fieldSays, typedFieldOf, mapsHref, parseDuration, readableFields, sayDu
 const sessions = (): GraviewDocument =>
   ({
     format: "graview-document",
-    formatVersion: 1,
+    formatVersion: 2,
     name: "Sessions",
     kinds: {
       project: {

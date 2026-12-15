@@ -13,7 +13,7 @@ import { DECLARED_KIND } from "../../src/meta.js";
  */
 const base: GraviewDocument = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Vendors",
   kinds: {
     vendor: {

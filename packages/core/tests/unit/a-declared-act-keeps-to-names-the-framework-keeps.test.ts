@@ -17,7 +17,7 @@ const bud: Principal = { kind: "human", id: "acct-bud" };
 
 const doc = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Reserved",
   kinds: { member: { noun: "member", plural: "members", people: true, fields: { name: { type: "string", required: true } } } },
 };

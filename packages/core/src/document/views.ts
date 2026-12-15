@@ -4,6 +4,7 @@ import { SUBJECT_NAME } from "./expr/subject.js";
 import { ExprSyntaxError, parseExpr, type Expr } from "./expr/parse.js";
 import { error, warning, type Finding } from "./findings.js";
 import type { GraviewDocument } from "./schema.js";
+import type { ViewItem } from "../view-items.js";
 import { linkedEdges, localEdges } from "../schema/linked.js";
 import type { TemplatePart } from "./template.js";
 import { parseTemplate, TemplateError } from "./template-parse.js";
@@ -154,6 +155,12 @@ export function viewsOf(document: GraviewDocument): Readonly<Record<string, View
 export function homeOf(document: GraviewDocument): HomeView | undefined {
   const home = (document.views as Record<string, unknown> | undefined)?.["home"];
   return Array.isArray(home) ? (home as HomeView) : undefined;
+}
+
+/** A document's views (`views.items`, format 2), as it says them: none where it says none. */
+export function itemsOfDocument(document: Pick<GraviewDocument, "views">): readonly ViewItem[] {
+  const items = (document.views as Record<string, unknown> | undefined)?.["items"];
+  return Array.isArray(items) ? (items.filter((item) => isObject(item)) as unknown as ViewItem[]) : [];
 }
 
 /**
@@ -578,7 +585,7 @@ function label(value: unknown, path: string, scope: Scope): void {
  * and each blocks lens, handed to `visit` with its path and the view it is
  * in. What the check asks of blocks beyond their vocabulary walks this.
  */
-function eachBlock(views: unknown, at: string, home: unknown, lenses: unknown, visit: (raw: Record<string, unknown>, path: string, view: string) => void): void {
+function eachBlock(views: unknown, at: string, home: unknown, items: unknown, visit: (raw: Record<string, unknown>, path: string, view: string) => void): void {
   const blocks = (list: unknown, path: string, view: string): void => {
     if (!Array.isArray(list)) return;
     list.forEach((raw: unknown, i) => {
@@ -593,12 +600,14 @@ function eachBlock(views: unknown, at: string, home: unknown, lenses: unknown, v
   const view = (list: unknown, path: string) => blocks(list, path, path);
   if (isObject(views)) {
     for (const [kind, specs] of Object.entries(views)) {
+      // The app's views (`items`, format 2) are walked below, each blocks view at its own path.
+      if (kind === "items" && Array.isArray(specs)) continue;
       if (Array.isArray(specs)) view(specs, `${at}.${kind}`);
       else if (isObject(specs)) for (const slot of VIEW_SLOTS) view(specs[slot], `${at}.${kind}.${slot}`);
     }
   }
   view(home, "home");
-  if (Array.isArray(lenses)) lenses.forEach((lens: unknown, i) => isObject(lens) && lens["name"] === "blocks" && isObject(lens["options"]) && view(lens["options"]["blocks"], `lenses.${i}.options.blocks`));
+  if (Array.isArray(items)) items.forEach((item: unknown, i) => isObject(item) && item["draws"] === "blocks" && isObject(item["options"]) && view(item["options"]["blocks"], `views.items.${i}.options.blocks`));
 }
 
 /**
@@ -610,12 +619,12 @@ function eachBlock(views: unknown, at: string, home: unknown, lenses: unknown, v
  * so the page does not carry it. `views` is a document's `views` or a
  * declaration's `viewSpecs` at `at`; `home` a declaration's home view.
  */
-export function viewBraces(views: unknown, at: string, home?: unknown, lenses?: unknown): Finding[] {
+export function viewBraces(views: unknown, at: string, home?: unknown, items?: unknown): Finding[] {
   const found: Finding[] = [];
   const words = (value: unknown, path: string, what: string) => {
     if (typeof value === "string" && /[{}]/.test(value)) found.push(warning("view-braces", path, `${what} is words, not a template, so "${value}" would be drawn with its braces`, 'say it without braces, or say the value in a text block: {"text": "… {name} …"}'));
   };
-  eachBlock(views, at, home, lenses, (raw, at) => {
+  eachBlock(views, at, home, items, (raw, at) => {
     if ("field" in raw || "image" in raw) words(raw["label"], `${at}.label`, "a field's label");
     if ("list" in raw) {
       const headings = isObject(raw["group"]) ? raw["group"]["headings"] : undefined;
@@ -637,10 +646,10 @@ const BLOCK_KEY = /^[a-z][\w-]{0,63}$/i;
  * has. Asked by the check (`compileDocument`, `checkApp`), like
  * `viewBraces`, and not by a page compiling what its host already checked.
  */
-export function viewKeys(views: unknown, at: string, home?: unknown, lenses?: unknown): Finding[] {
+export function viewKeys(views: unknown, at: string, home?: unknown, items?: unknown): Finding[] {
   const found: Finding[] = [];
   const seen = new Map<string, string>();
-  eachBlock(views, at, home, lenses, (raw, where, view) => {
+  eachBlock(views, at, home, items, (raw, where, view) => {
     if (!("key" in raw)) return;
     const key = raw["key"];
     const first = seen.get(`${view} ${String(key)}`);
@@ -668,11 +677,11 @@ function sized(scope: Scope, at: string, what: string, fix: string): void {
   }
 }
 
-/** The lenses drawn from blocks, by their index in `lenses`: their blocks, checked where they are written. */
-export function blockLenses(lenses: unknown, vocabulary: Vocabulary, kinds: ReadonlySet<string>, edges: ReadonlySet<string>, findings: Finding[]): void {
-  if (!Array.isArray(lenses)) return;
-  lenses.forEach((lens, index) => {
-    if (!isObject(lens) || lens["name"] !== "blocks" || !isObject(lens["options"]) || !("blocks" in lens["options"])) return;
+/** The views drawn from blocks, by their index in the app's views (`views.items`): their blocks, checked where they are written. */
+export function blockLenses(items: unknown, vocabulary: Vocabulary, kinds: ReadonlySet<string>, edges: ReadonlySet<string>, findings: Finding[]): void {
+  if (!Array.isArray(items)) return;
+  items.forEach((lens, index) => {
+    if (!isObject(lens) || lens["draws"] !== "blocks" || !isObject(lens["options"]) || !("blocks" in lens["options"])) return;
     /*
      * WARNINGS, NOT ERRORS: before FR-81 a lens called "blocks" was a lens
      * the framework did not ship — a warning — and a document carrying one
@@ -680,7 +689,7 @@ export function blockLenses(lenses: unknown, vocabulary: Vocabulary, kinds: Read
      * the picture, and the check says which at its path.
      */
     const found: Finding[] = [];
-    subjectless(lens["options"]["blocks"], `lenses.${index}.options.blocks`, vocabulary, kinds, edges, found, `the lens "${String(lens["title"] ?? index)}"`);
+    subjectless(lens["options"]["blocks"], `views.items.${index}.options.blocks`, vocabulary, kinds, edges, found, `the view "${String(lens["title"] ?? lens["id"] ?? index)}"`);
     for (const finding of found) findings.push({ ...finding, severity: "warning" });
   });
 }
@@ -702,6 +711,8 @@ export function validateAll(
     return findings;
   }
   for (const [kind, specs] of Object.entries(specsByKind)) {
+    // The app's views (format 2) are a list at `items`, judged as views (`viewItemShapeFindings`); an object there is the slots of a kind called items.
+    if (kind === "items" && Array.isArray(specs)) continue;
     // A list of blocks at `home` is the home view (FR-81); an object there is the slots of a kind called home.
     if (kind === "home" && Array.isArray(specs)) {
       subjectless(specs, `${at}.home`, vocabulary, kinds, edges, findings, "the home");
@@ -753,6 +764,6 @@ export function validateViews(document: GraviewDocument): Finding[] {
   };
   const vocabulary: Vocabulary = { namesOf, sources: (edge) => Object.keys(document.kinds).filter((kind) => own(document.kinds[kind]!.edges, edge)) };
   const findings = validateAll(document.views, "views", namesOf, kinds, edges, "document", vocabulary);
-  blockLenses(document.lenses, vocabulary, kinds, edges, findings);
+  blockLenses(itemsOfDocument(document), vocabulary, kinds, edges, findings);
   return findings;
 }

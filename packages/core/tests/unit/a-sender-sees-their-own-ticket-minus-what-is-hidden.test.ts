@@ -20,7 +20,7 @@ import { search } from "../../src/search.js";
 const desk = (sight: object): GraviewDocument =>
   ({
     format: "graview-document",
-    formatVersion: 1,
+    formatVersion: 2,
     name: "Desk",
     kinds: {
       ticket: {

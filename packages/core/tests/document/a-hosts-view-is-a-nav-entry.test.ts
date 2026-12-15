@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { createViewRegistry, openingOf, type AnySchema, type GraviewApp, type HostView } from "../../src/index.js";
+import { createViewRegistry, openingOf, viewsOfDocument, type AnySchema, type GraviewApp, type HostView } from "../../src/index.js";
 import { checkApp, compileDocument } from "../../src/check.js";
 import { placesOf } from "../../src/seat.js";
 import { editDocument, readDocument } from "../../src/document/index.js";
@@ -104,13 +104,15 @@ describe("the places, with the host's views", () => {
 });
 
 describe("a kind's list kept off the lists", () => {
-  it("is set-lens-hidden on the kind, by its name or plural, written as pages.hide and said in words", () => {
+  it("is set-lens-hidden on the kind, by its name or plural, written on its list item (or let off pages.hide) and said in words", () => {
     const hidden = edited([{ op: "set-lens-hidden", title: "Seats", hidden: true }]);
-    expect(hidden.document.pages?.hide).toEqual(["room", "seat"]);
+    expect(hidden.document.pages?.hide).toEqual(["room"]);
+    expect(viewsOfDocument(hidden.document).find((item) => item["draws"] === "list" && item["of"] === "seat")).toMatchObject({ hidden: true });
     expect(hidden.said).toEqual(["The list of seats is kept off the bar's places and the front page; its address and the links to it still reach it."]);
     const shown = editDocument(hidden.document, [{ op: "set-lens-hidden", title: "room", hidden: false }]);
     if (!shown.ok) throw new Error(JSON.stringify(shown.findings));
-    expect(shown.document.pages?.hide).toEqual(["seat"]);
+    expect(shown.document.pages?.hide).toBeUndefined();
+    expect(viewsOfDocument(shown.document).find((item) => item["draws"] === "list" && item["of"] === "seat")).toMatchObject({ hidden: true });
     expect(shown.said).toEqual(["The list of rooms is listed on the bar's places and the front page again."]);
   });
 

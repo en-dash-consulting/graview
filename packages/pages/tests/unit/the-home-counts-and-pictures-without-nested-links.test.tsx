@@ -28,9 +28,9 @@ const schema = createSchema([hive]);
 const app = defineApp({
   name: "Co-op",
   schema,
-  lenses: [
-    { name: "columns", title: "How the hives are", bindings: { hive: { column: "status" } } },
-    { name: "blocks", title: "A dozen hives", on: "hive", options: { blocks: [{ list: "all('hive')", as: "row", limit: 12 }] } },
+  viewItems: [
+    { id: "how-the-hives-are", title: "How the hives are", of: "hive", draws: "columns", bindings: { hive: { column: "status" } } },
+    { id: "a-dozen-hives", title: "A dozen hives", of: "hive", draws: "blocks", options: { blocks: [{ list: "all('hive')", as: "row", limit: 12 }] } },
   ],
 });
 const store = (many: number) =>

@@ -1,6 +1,6 @@
 {
   "format": "graview-document",
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "Meetings",
   "description": "A few meetings kept in step with a Google calendar: add or move one here and it moves there, and the other way round.",
   "roles": ["owner"],

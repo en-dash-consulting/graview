@@ -15,7 +15,7 @@ import { formatFindings } from "./format-findings.js";
 import { frameworkPath, inDocumentText } from "./framework-path.js";
 import { compileDocumentWithoutCheck, inDocumentWords, readByName, type CompiledDocument, type CompileOptions, type RefusedDocument } from "./compile.js";
 import { hasErrors, type Finding } from "./findings.js";
-import { viewBraces, viewKeys } from "./views.js";
+import { itemsOfDocument, viewBraces, viewKeys } from "./views.js";
 import { withRightNames } from "./right-names.js";
 import { namedByName } from "./named.js";
 import { documentJobFindings } from "../job-findings.js";
@@ -52,12 +52,12 @@ export function compileDocument(raw: unknown, options: CompileOptions = {}): Com
   // What the brand may hold (FR-124): a mark that could act or load, a face from off the list.
   // A block's key is its own in its view: a face claims it by that key.
   // A relation to another app's kinds (FR-171), said in the checker's words, not the page's.
-  const own = [...linkedFindings(document), ...actFindings(document), ...derivesFindings(document), ...formatFindings(document), ...computedFindings(document), ...exprTypeFindings(document), ...factFindings(document), ...roleFindings(document), ...brandFindings(document.brand, options.fonts ? { fonts: options.fonts } : {}), ...viewKeys(document.views, "views", undefined, document.lenses), ...connectionFindings(document, app as never), ...documentJobFindings(document), ...documentDeviceFindings(document, app), ...documentRoomFindings(document, keptTalkIn(options.held)), ...documentWorkflowFindings(document, farCheck), ...documentAliasFindings(document), ...documentAddressFindings(document), ...nameMeansBothFindings(document, app)];
+  const own = [...linkedFindings(document), ...actFindings(document), ...derivesFindings(document), ...formatFindings(document), ...computedFindings(document), ...exprTypeFindings(document), ...factFindings(document), ...roleFindings(document), ...brandFindings(document.brand, options.fonts ? { fonts: options.fonts } : {}), ...viewKeys(document.views, "views", undefined, itemsOfDocument(document)), ...connectionFindings(document, app as never), ...documentJobFindings(document), ...documentDeviceFindings(document, app), ...documentRoomFindings(document, keptTalkIn(options.held)), ...documentWorkflowFindings(document, farCheck), ...documentAliasFindings(document), ...documentAddressFindings(document), ...nameMeansBothFindings(document, app)];
   if (hasErrors(own)) return { ok: false, findings: [...compiled.findings, ...own] };
   // Braces in a block's plain words (FR-99): asked here, with the checker, and not of a page that compiles without it.
   // The checker's sentence for an accent (FR-126) or a ground says what the compile's did, and more: once is enough.
   const said = compiled.findings.filter((f) => !(f.code === "brand" && ((f.path === "brand.accent" && own.some((o) => o.code === "brand-accent")) || (f.path === "brand.ground" && own.some((o) => o.code === "brand-ground")))));
-  const findings: Finding[] = [...said, ...own, ...viewBraces(document.views, "views", undefined, document.lenses)];
+  const findings: Finding[] = [...said, ...own, ...viewBraces(document.views, "views", undefined, itemsOfDocument(document))];
   // The look is judged of the document itself, in its own words and paths, so the framework's check is not asked it again.
   const check = checkApp(app, { ...(options.views ? { views: options.views } : {}), design: false });
   for (const f of check.findings) {

@@ -1,4 +1,4 @@
-import { allLabel, arrangedEntries, hueFor, isInlineSvg, jobPath, jobsOffered, kindPath, listSeenBy, MOST_STANDING, offeredPlaces, onePerPicture, OVERVIEW_SLUG, placeLabel, placePath, pluralLabel, primaryOf, samePicture, sharesItsName, supportingKinds, type AnySchema, type Brand, type GraviewApp, type PagesArrangement, type Place, type Principal, type Store } from "@graview/core";
+import { allLabel, arrangedEntries, hueFor, isInlineSvg, jobPath, jobsOffered, kindPath, listItemTitle, listSeenBy, MOST_STANDING, offeredPlaces, onePerPicture, OVERVIEW_SLUG, placeLabel, placePath, pluralLabel, primaryOf, samePicture, sharesItsName, supportingKinds, type AnySchema, type Brand, type GraviewApp, type PagesArrangement, type Place, type Principal, type Store, type ViewItem } from "@graview/core";
 import { POPOVER_STYLE, useGraviewIfAny, usePopover } from "@graview/react/provider";
 import { useQuickAskDrawn } from "./quick-ask-desk.js";
 import { createContext, Suspense, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from "react";
@@ -129,7 +129,7 @@ export const WHOLE_KEY = "scene:whole";
 export function barPlaces(input: {
   readonly store: Store<AnySchema>;
   readonly principal?: Principal | undefined;
-  readonly views?: { places(): readonly Place[]; arrangement?(): PagesArrangement | undefined; homeView?(): unknown } | undefined;
+  readonly views?: { places(): readonly Place[]; arrangement?(): PagesArrangement | undefined; items?(): readonly ViewItem[]; homeView?(): unknown } | undefined;
   /**
    * The app, where the bar offers its jobs (`purpose.jobs`) as places while
    * its home is a view of its own: the bars pass it; a list of places that
@@ -223,9 +223,10 @@ export function barPlaces(input: {
       continue;
     }
     // A kind's own list said for roles this seat holds none of is not offered, as a lens is not (Graview HQ feature:f-kind-list-roles); its records and their pages still are.
-    const label = pluralLabel(store.schema, kind);
+    // A list its item titles ("This week") is named so, as the routed face heads it (`listItemTitle`).
+    const label = listItemTitle(views?.items?.(), kind) ?? pluralLabel(store.schema, kind);
     const named = titled.has(label.toLowerCase());
-    if (listSeenBy(arrangement, kind, principal)) out.push({ key: `kind:${kind}`, label: named ? allLabel(store.schema, kind) : label, path: kindPath(store.schema, kind), group: "lists", kind, primary: named || hidden.has(kind) ? false : stands(kind), ...(hidden.has(kind) ? { hidden: true } : {}) });
+    if (listSeenBy(views?.items?.(), kind, principal)) out.push({ key: `kind:${kind}`, label: named ? allLabel(store.schema, kind) : label, path: kindPath(store.schema, kind), group: "lists", kind, primary: named || hidden.has(kind) ? false : stands(kind), ...(hidden.has(kind) ? { hidden: true } : {}) });
     for (const form of formsOf(kind)) out.push({ key: `place:${form.kind}:${form.as}`, label: placeLabel(form, all, store.schema), path: pathOf(form), group: "lists", kind, primary: stands(kind, form.as), hidden: form.hidden });
   }
   /*

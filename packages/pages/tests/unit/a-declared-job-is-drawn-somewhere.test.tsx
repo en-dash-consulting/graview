@@ -19,7 +19,7 @@ import { PagesApp } from "../../src/index.js";
  */
 const document = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Chores",
   kinds: {
     task: {
@@ -38,8 +38,10 @@ const document = {
       { roles: ["owner"], kinds: ["payout"] },
     ],
   },
-  lenses: [{ name: "columns", title: "The board", bindings: { task: { column: "status" } } }],
-  views: { home: [{ headline: "{count(all('task')) | words | capital} tasks" }] },
+  views: {
+    home: [{ headline: "{count(all('task')) | words | capital} tasks" }],
+    items: [{ id: "the-board", title: "The board", of: "task", draws: "columns", bindings: { task: { column: "status" } } }],
+  },
   purpose: {
     jobs: [
       { name: "waiting", ask: "What's waiting on me?", kind: "task", where: "status == 'todo'", act: "finish" },
@@ -48,7 +50,7 @@ const document = {
     ],
   },
 };
-const inReview = { name: "blocks", on: "task", title: "In review", options: { blocks: [{ list: "all('task') where status == 'review'", as: "row" }] } };
+const inReview = { id: "in-review", of: "task", draws: "blocks", title: "In review", options: { blocks: [{ list: "all('task') where status == 'review'", as: "row" }] } };
 
 const appOf = (more: Record<string, unknown> = {}): GraviewApp<AnySchema> => {
   const compiled = compileDocument({ ...document, ...more } as never);
@@ -108,14 +110,14 @@ describe("a declared job is drawn somewhere", () => {
   });
 
   it("offers no job where the derived home already answers every one, nor where the bar was not handed the app", () => {
-    const { views: _home, ...derived } = document;
-    const app = appOf({ views: undefined, ...derived });
+    const { views: { home: _home, ...items }, ...derived } = document;
+    const app = appOf({ ...derived, views: items });
     expect(barPlaces({ store: storeOf(app), principal: OWNER, views: declaredViews(app), app }).filter((place) => place.key.startsWith("job:"))).toEqual([]);
     expect(barPlaces({ store: storeOf(appOf()), principal: OWNER, views: declaredViews(appOf()) }).filter((place) => place.key.startsWith("job:"))).toEqual([]);
   });
 
   it("offers a place that answers a job once, as that place, and no second entry for the job", () => {
-    const app = appOf({ lenses: [...document.lenses, inReview] });
+    const app = appOf({ views: { ...document.views, items: [...document.views.items, inReview] } });
     expect(jobsOnTheBar(app, OWNER)).toEqual([
       ["What's waiting on me?", "/~jobs/waiting"],
       ["What's unpaid?", "/~jobs/unpaid"],

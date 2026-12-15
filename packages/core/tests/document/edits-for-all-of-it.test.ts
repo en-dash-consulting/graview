@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { Store, type AnySchema, type Principal } from "../../src/index.js";
+import { Store, viewsOfDocument, type AnySchema, type Principal } from "../../src/index.js";
 import { computedValues } from "../../src/blocks.js";
 import { diffDocuments, documentHash, editDocument, type Finding, type GraviewDocument } from "../../src/document/index.js";
 import { compileDocument } from "../../src/check.js";
@@ -53,8 +53,8 @@ const ROUND_TRIPS: readonly { name: string; on?: GraviewDocument; edit: Record<s
     name: "add-lens replacing one, retitled",
     edit: { op: "add-lens", replace: "Open questions", ...lensAsEdit(3), title: "What we do not know" },
     inverse: { op: "add-lens", replace: "What we do not know", ...lensAsEdit(3) },
-    said: /^The lens "Open questions" is now "What we do not know", over open questions\.$/,
-    says: /A lens "What we do not know" is added\..*The lens "Open questions" is removed\./,
+    said: /^The lens "Open questions" is now "What we do not know", over open questions; it is still at \/places\/open-questions\.$/,
+    says: /^The lens "Open questions" is now "What we do not know"; it is still at \/places\/open-questions\.$/,
   },
   {
     name: "set-home",
@@ -80,7 +80,7 @@ const ROUND_TRIPS: readonly { name: string; on?: GraviewDocument; edit: Record<s
   {
     name: "set-view: a blocks lens's blocks",
     edit: { op: "set-view", lens: "The offers", blocks: [{ headline: "Every offer" }, { list: "all('offer')", sort: { by: "net", direction: "desc" }, as: "row" }] },
-    inverse: { op: "set-view", lens: "The offers", blocks: (lifelogics.lenses![0] as { options: { blocks: unknown[] } }).options.blocks },
+    inverse: { op: "set-view", lens: "The offers", blocks: (viewsOfDocument(lifelogics)[0] as { options: { blocks: unknown[] } }).options.blocks },
     said: /^The lens "The offers" is drawn from a headline and a list of records now\.$/,
     says: /^The lens "The offers" changes\.$/,
   },
@@ -109,8 +109,8 @@ const ROUND_TRIPS: readonly { name: string; on?: GraviewDocument; edit: Record<s
 
 /** A lens of the fixture, as add-lens takes it. */
 function lensAsEdit(index: number): Record<string, unknown> {
-  const { name, ...rest } = lifelogics.lenses![index] as Record<string, unknown>;
-  return { lens: name, ...rest };
+  const { draws, of, ...rest } = viewsOfDocument(lifelogics)[index]!;
+  return { lens: draws, ...(of !== undefined ? { on: of } : {}), ...rest };
 }
 
 describe("FR-84: every new edit previews, applies and rolls back", () => {
@@ -195,8 +195,8 @@ describe("FR-84: a rename reaches every place that names it", () => {
     expect(home).not.toMatch(/all\('offer'\)/);
     expect(home).toContain(`{count(all('item') where stage == 'start') | plural: 'front'}`);
     expect(home).toContain(`"list":"all('item')"`);
-    expect(renamed.lenses!.map((lens) => lens["on"])).toEqual(["item", "package", "signal", "question"]);
-    expect(JSON.stringify(renamed.lenses![0])).toContain("all('item') where stage == 'start') | words}");
+    expect(viewsOfDocument(renamed).map((item) => item["of"])).toEqual(["item", "package", "signal", "question"]);
+    expect(JSON.stringify(viewsOfDocument(renamed)[0])).toContain("all('item') where stage == 'start') | words}");
     const card = JSON.stringify((renamed.views as Record<string, { card?: unknown }>)["item"]!.card);
     expect(card).toContain("{price | money} at list");
     expect(renamed.pages).toEqual({ order: ["item", "package", "signal", "question", "party", "stakeholder"], hide: ["stakeholder"] });
@@ -234,7 +234,8 @@ describe("FR-84: a rename reaches every place that names it", () => {
   it("a retitled lens that the app opens on keeps it opening there", () => {
     const opening = edit(lifelogics, [{ op: "arrange-pages", first: "The packages" }]).document;
     const { document, said } = edit(opening, [{ op: "add-lens", replace: "The packages", ...lensAsEdit(1), title: "The sets" }]);
-    expect(document.pages!.first).toBe("The sets");
+    // Retitled, the lens keeps its id, the address the app opens on.
+    expect(document.pages!.first).toBe("the-packages");
     expect(said.join(" ")).toMatch(/the app still opens on it/);
     expect(findings(document)).toEqual(before);
   });
@@ -247,7 +248,7 @@ describe("FR-84: a removal rewrites what names the thing away, or is refused nam
     const offers = home.find((block) => block["list"] === "all('offer')")!;
     expect(offers["group"]).toBeUndefined();
     expect(home.some((block) => JSON.stringify(block).includes("stage"))).toBe(false);
-    expect((document.lenses![0]!["options"] as { blocks: Record<string, unknown>[] }).blocks.map((block) => Object.keys(block)[0])).toEqual(["list"]);
+    expect((viewsOfDocument(document)[0]!["options"] as { blocks: Record<string, unknown>[] }).blocks.map((block) => Object.keys(block)[0])).toEqual(["list"]);
     expect(said.join(" ")).toMatch(/part of the front page/);
     expect(findings(document)).toEqual(before);
   });
@@ -261,7 +262,7 @@ describe("FR-84: a removal rewrites what names the thing away, or is refused nam
 
   it("removing a kind takes the lens that stands on it, the blocks that sweep it, and its place in the arrangement", () => {
     const { document } = edit(lifelogics, [{ op: "remove-kind", kind: "package" }]);
-    expect(document.lenses!.map((lens) => lens["title"])).toEqual(["The offers", "What we heard", "Open questions"]);
+    expect(viewsOfDocument(document).map((item) => item["title"])).toEqual(["The offers", "What we heard", "Open questions"]);
     expect(JSON.stringify(document.views)).not.toMatch(/'package'/);
     expect(document.pages!.order).not.toContain("package");
     // Fewer findings — package's own are gone with it — and none new.
@@ -270,7 +271,7 @@ describe("FR-84: a removal rewrites what names the thing away, or is refused nam
 
   it("removing a kind the app opens on, through its lens, opens the app at its home", () => {
     const { document, said } = edit(everyLens, [{ op: "remove-kind", kind: "seat" }]);
-    expect(document.lenses!.map((lens) => lens["title"])).not.toContain("The floor");
+    expect(viewsOfDocument(document).map((item) => item["title"])).not.toContain("The floor");
     expect(document.pages!.first).toBeUndefined();
     expect(said.join(" ")).toMatch(/the lens "The floor" \(the app opens at its home again\)/);
     expect(compileDocument(document).ok).toBe(true);
@@ -279,10 +280,10 @@ describe("FR-84: a removal rewrites what names the thing away, or is refused nam
   it("refuses to remove a field or a relation a lens draws by, naming each lens and role", () => {
     const field = editDocument(everyLens, [{ op: "remove-field", kind: "shift", field: "from" }]);
     expect(field.ok).toBe(false);
-    if (!field.ok) expect(field.findings.map((f) => f.message)).toEqual([`the lens "The week" (lenses.0) draws by its start, which is shift's from, and cannot draw without it`]);
+    if (!field.ok) expect(field.findings.map((f) => f.message)).toEqual([`the lens "The week" (views.items.0) draws by its start, which is shift's from, and cannot draw without it`]);
     const relation = editDocument(everyLens, [{ op: "remove-relation", kind: "shift", relation: "covered-by" }]);
     expect(relation.ok).toBe(false);
-    if (!relation.ok) expect(relation.findings.map((f) => f.message)).toEqual([`the lens "Who covers what" (lenses.2) draws by its link, which is the "covered-by" relation, and cannot draw without it`]);
+    if (!relation.ok) expect(relation.findings.map((f) => f.message)).toEqual([`the lens "Who covers what" (views.items.2) draws by its link, which is the "covered-by" relation, and cannot draw without it`]);
     // Once the lens is gone, the field goes too.
     expect(editDocument(everyLens, [{ op: "remove-lens", title: "The week" }, { op: "remove-field", kind: "shift", field: "from" }]).ok).toBe(true);
   });
@@ -293,8 +294,8 @@ describe("FR-84: a removal rewrites what names the thing away, or is refused nam
       { op: "rename-kind", kind: "seat", to: "chair" },
       { op: "rename-relation", kind: "shift", relation: "covered-by", to: "coveredBy" },
     ]);
-    expect(document.lenses![3]!["bindings"]).toEqual({ slots: { kind: "chair" }, x: { field: "across", on: "slots" }, y: { field: "y", on: "slots" }, fill: { edge: "taken-by" } });
-    expect(document.lenses![2]!["bindings"]).toMatchObject({ link: { edge: "coveredBy" } });
+    expect(viewsOfDocument(document)[3]!["bindings"]).toEqual({ slots: { kind: "chair" }, x: { field: "across", on: "slots" }, y: { field: "y", on: "slots" }, fill: { edge: "taken-by" } });
+    expect(viewsOfDocument(document)[2]!["bindings"]).toMatchObject({ link: { edge: "coveredBy" } });
     expect(document.pages!.order).toEqual(["volunteer", "chair", "shift"]);
     expect(compileDocument(document).ok).toBe(true);
   });

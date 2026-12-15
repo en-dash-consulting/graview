@@ -1,20 +1,27 @@
 ---
 name: graview-shipped-lens
-description: Declare one of the lenses Graview ships — a calendar, a status board, a coverage, a timeline, a board, a plan, a map, a blocks place — as a titled place with its bindings and options, let the owner switch a list between them, and read what graview check and add-lens refuse (an option the lens does not take, a lens that cannot draw, a title taken) rather than drawing a lens that quietly ignores a key.
+description: Declare one of the lenses Graview ships — a calendar, a status board, a coverage, a timeline, a board, a plan, a map, a blocks place — as one of the app's views, a place with its bindings and options, let the owner switch a list between them, and read what graview check and add-lens refuse (an option the lens does not take, a lens that cannot draw, a title taken) rather than drawing a lens that quietly ignores a key.
 ---
 
 # Declare a shipped lens
 
-Most pictures an app wants are already written. A `lenses` entry with a
-`title` is a PLACE the framework draws with no registration — a tab, a
-name on its district, a page at `/places/<as>`:
+Most pictures an app wants are already written. A view the app lists
+(`viewItems` in code, `views.items` in a document) that a shipped lens
+`draws` is a PLACE the framework draws with no registration — a tab, a
+name on its district, a page at `/places/<id>`:
 
 ```ts
-lenses: [
-  { name: "calendar", title: "The month", bindings: { task: { start: "due" } }, options: { range: "month" } },
-  { name: "columns", title: "The board", bindings: { task: { column: "status" } }, options: { cap: 50 } },
+viewItems: [
+  { id: "the-month", title: "The month", of: "task", draws: "calendar", bindings: { task: { start: "due" } }, options: { range: "month" } },
+  { id: "the-board", title: "The board", of: "task", draws: "columns", bindings: { task: { column: "status" } }, options: { cap: 50 } },
 ]
 ```
+
+The `id` is its address word and stays when it is retitled; the
+arrangement (`pages.primary`, `order`, `first`, `hide`) names it by id.
+The same list holds each kind's list (`draws: "list"`), so it is the one
+ordered source of what the app shows. A `lenses` entry has no place: it
+is bindings the checker holds, for a lens the app wrote.
 
 Writing a lens of your own, one that binds roles so another domain can
 reuse it, is `graview-lens`. **Declare before you write**: a shipped lens
@@ -41,7 +48,7 @@ rather than guessing a key:
 A **fields** lens binds a kind's own fields onto its roles (`bindings: {
 task: { start: "due" } }`); an **entities** lens binds roles onto whole
 kinds and edges (`{ rows: { kind: "skill" }, columns: { kind: "person" },
-link: { edge: "develops" } }`). `on` names the kind a place stands on
+link: { edge: "develops" } }`). `of` names the kind a place stands on
 when the bindings do not (reach; a coverage over its columns).
 
 - **A status board** (`columns`) draws a kind's records in columns by one
@@ -83,8 +90,9 @@ when the bindings do not (reach; a coverage over its columns).
   `whereGeo: placeGeoField()`.
 - **A blocks place** is drawn from the closed block set (headline,
   figure, list — `graview-view-specs`), each record by its own row or card:
-  `{ name: "blocks", title: "What we heard", on: "signal", options: {
-  blocks: [{ list: "all('signal')", group: "type", as: "row" }] } }`.
+  `{ id: "what-we-heard", title: "What we heard", of: "signal", draws:
+  "blocks", options: { blocks: [{ list: "all('signal')", group: "type",
+  as: "row" }] } }`.
   Nothing in it runs; a chat can write it. Write code only for what
   blocks cannot say: a grid of cells, positions.
   Its page already has a header: the place's title, then a line (how
@@ -94,7 +102,7 @@ when the bindings do not (reach; a coverage over its columns).
   head with label and count, rows sit on the title's edge, and a row's
   `{status} · {type} · on {date}` draws its choices as chips.
 
-Any titled place may say `create: false` when it is read, not written (its
+Any place may say `create: false` when it is read, not written (its
 page drops the forms that add one), `hidden: true` to keep it off the
 lists while it stays a link target, `roles: ["coach", "visitor"]` to draw
 it only for those roles (any other seat is not offered it nor told of it,
@@ -110,8 +118,8 @@ bound kind.
 pnpm build && npx graview check ./dist/domain/app.js
 ```
 
-The checker holds every titled lens and says, at its path, what it will
-not draw and what it ignores:
+The checker holds every view a lens draws and says, at its path
+(`views.items.<i>`), what it will not draw and what it ignores:
 
 - `lens-option-unknown` — a key the lens does not take, in one sentence and
   its fix: "The columns lens takes no option "shade", so "Work" ignores
@@ -128,13 +136,14 @@ not draw and what it ignores:
   number (its fix names the bindings a timeline takes, and the calendar), its calendar's `today` is not a
   date or its `range` not one it opens at, it stands on what is not a
   kind, or its title has nothing to make an address of.
-- `lens-not-shipped` — a title on a lens the framework does not draw;
-  `lens-title-taken` — two pictures on one kind under one title. `add-lens`
+- `view-draws-unknown` — `draws` names no list, shipped lens or host's view;
+  `view-id-taken` — two views at one id, so one address. `add-lens`
   names the lens that holds the title, hidden or not (hiding frees no
   title); `"replace": "<that title>"` draws yours in its place, kept off
   the lists if that one was, until set-lens-hidden shows it;
   `lens-options-not-an-object`, `lens-sort`, `lens-horizon`, `lens-create`
-  and `lens-hidden-untitled` say the rest.
+  and `lens-is-a-view` (a titled `lenses` entry, which belongs in the
+  views) say the rest.
 - The bindings themselves: `lens-role-unbound`, `lens-binding-missing-field`
   and `lens-binding-undeclared-kind`.
 

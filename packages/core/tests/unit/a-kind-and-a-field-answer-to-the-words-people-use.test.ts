@@ -21,7 +21,7 @@ import { createSchema, defineApp, defineNode, Store, type AnySchema, type Gravie
 const doc = (aliases: { kind?: readonly string[]; field?: readonly string[] } = {}): GraviewDocument =>
   ({
     format: "graview-document",
-    formatVersion: 1,
+    formatVersion: 2,
     name: "Wedding",
     kinds: {
       vendor: {

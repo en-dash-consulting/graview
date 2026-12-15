@@ -26,7 +26,7 @@ const READER = "America/New_York";
 const DESCRIPTION = "Who brings what, and when we eat.";
 const base = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Thanksgiving",
   description: DESCRIPTION,
   // The app's zone is the reader's, so a time is said without it.

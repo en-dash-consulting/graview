@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-import { createSchema, defineApp, defineNode, Store, z, type AnySchema, type GraviewApp } from "@graview/core";
+import { createSchema, defineApp, defineNode, placeSlug, Store, z, type AnySchema, type GraviewApp } from "@graview/core";
 import { fromUrl } from "@graview/layout/view";
 import { act } from "react";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
@@ -25,7 +25,7 @@ function appOf(kinds: "both" | "tasks", places: readonly string[] = ["The packag
     name: "Errands",
     schema: createSchema(kinds === "both" ? [task, person] : [task]),
     mutations: [],
-    lenses: places.map((title) => ({ name: "reach", title, on: "task" })),
+    viewItems: places.map((title) => ({ id: placeSlug(title), title, of: "task", draws: "reach" })),
   } as never) as unknown as GraviewApp<AnySchema>;
 }
 const nodes = {

@@ -12,7 +12,7 @@ import { createStoreHandler, openRemote } from "../../src/index.js";
  */
 const DOCUMENT = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Rocks",
   roles: ["family"],
   kinds: {

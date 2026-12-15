@@ -17,7 +17,7 @@ import { DerivedForm } from "../../src/index.js";
  */
 const result = compileDocument({
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Threats",
   roles: ["owner"],
   policy: { grants: [{ roles: ["owner"], mutations: "*" }] },

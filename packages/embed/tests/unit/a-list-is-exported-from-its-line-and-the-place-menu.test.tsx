@@ -27,7 +27,16 @@ const compile = (document: unknown) => {
   return compiled.app as GraviewApp<AnySchema>;
 };
 const app = compile(hall);
-const unexported = compile({ ...hall, pages: { ...hall.pages, lists: { shift: { export: false } } }, lenses: hall.lenses.map((lens: { title?: string }) => (lens.title === "By day" ? { ...lens, export: false } : lens)) });
+const unexported = compile({
+  ...hall,
+  views: {
+    ...hall.views,
+    items: [
+      { id: "shifts", of: "shift", draws: "list", export: false },
+      ...hall.views.items.map((view: { title?: string }) => (view.title === "By day" ? { ...view, export: false } : view)),
+    ],
+  },
+});
 const seed = {
   nodes: [
     { id: "s1", kind: "shift", label: "Monday door", day: "mon", from: 540, until: 720, on: "2026-09-07" },

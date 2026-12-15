@@ -1,6 +1,6 @@
 {
   "format": "graview-document",
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "Gift exchange",
   "description": "Who gives to whom, and what each would like, kept from everybody but the giver: the organizer who runs it included.",
   "kinds": {

@@ -52,7 +52,7 @@ const book = held(
   "@league/record-book",
   {
     format: "graview-document",
-    formatVersion: 1,
+    formatVersion: 2,
     name: "League record book",
     kinds: { constructor: { noun: "constructor", plural: "constructors", label: "{name}", fields: { name: { type: "string", required: true }, points: { type: "number" } } } },
     acts: { "add-constructor": { title: "Add a constructor", creates: "constructor" } },

@@ -15,7 +15,7 @@ import "../../src/lines.js";
  */
 const document = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Proposals",
   roles: ["owner", "guest"],
   kinds: {

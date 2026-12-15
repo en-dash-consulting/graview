@@ -39,7 +39,7 @@ describe("a document tested from where it lives", () => {
   it("refuses a document that does not compile, saying why", () => {
     const dir = mkdtempSync(join(tmpdir(), "graview-files-"));
     try {
-      writeFileSync(join(dir, "broken.json"), JSON.stringify({ format: "graview-document", formatVersion: 1, name: "Broken", kinds: { task: { fields: { done: { type: "nope" } } } } }));
+      writeFileSync(join(dir, "broken.json"), JSON.stringify({ format: "graview-document", formatVersion: 2, name: "Broken", kinds: { task: { fields: { done: { type: "nope" } } } } }));
       expect(() => compileDocumentFiles(join(dir, "broken.json"))).toThrow(/does not compile/);
       writeFileSync(join(dir, "seed.json"), JSON.stringify({ nodes: [] }));
       expect(() => compileDocumentFiles(ORG, { seed: join(dir, "seed.json") })).toThrow(/needs "nodes" and "edges"/);

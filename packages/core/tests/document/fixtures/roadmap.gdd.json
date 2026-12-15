@@ -1,6 +1,6 @@
 {
   "format": "graview-document",
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "Roadmap",
   "description": "A product's roadmap: areas, the features in them, the requests that asked for them, and the releases that shipped them.",
   "kinds": {
@@ -150,15 +150,15 @@
       "says": "{name} shipped in no release"
     }
   },
-  "lenses": [
-    {
-      "name": "columns",
-      "title": "Features by status",
-      "bindings": {
-        "feature": {
-          "column": "status"
-        }
+  "views": {
+    "items": [
+      {
+        "id": "features-by-status",
+        "title": "Features by status",
+        "of": "feature",
+        "draws": "columns",
+        "bindings": { "feature": { "column": "status" } }
       }
-    }
-  ]
+    ]
+  }
 }

@@ -1,6 +1,6 @@
 {
   "format": "graview-document",
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "The hall",
   "description": "A volunteer hall: its shifts, who covers them, its seats and its rooms.",
   "kinds": {
@@ -66,16 +66,77 @@
       { "roles": ["volunteer"], "mutations": ["cover"] }
     ]
   },
-  "lenses": [
-    { "name": "timeline", "title": "The week", "bindings": { "shift": { "start": "from", "end": "until", "column": "day" } } },
-    { "name": "calendar", "title": "The month", "bindings": { "shift": { "start": "on" } }, "options": { "range": "month", "today": "2026-09-01" } },
-    { "name": "coverage", "title": "Who covers what", "bindings": { "rows": { "kind": "shift" }, "columns": { "kind": "volunteer" }, "link": { "edge": "covered-by" } } },
-    { "name": "board", "title": "The floor", "bindings": { "slots": { "kind": "seat" }, "x": { "field": "x", "on": "slots" }, "y": { "field": "y", "on": "slots" }, "fill": { "edge": "taken-by" } } },
-    { "name": "plan", "title": "The building", "bindings": { "regions": { "kind": "room" }, "outline": { "field": "outline", "on": "regions" } } },
-    { "name": "reach", "title": "Who may do what", "on": "member" },
-    { "name": "blocks", "title": "Who keeps the hall", "on": "member", "options": { "blocks": [{ "headline": "{count(all('member')) | words} {count(all('member')) | plural: 'member'}" }, { "list": "all('member')", "sort": "label", "as": "row", "empty": "Nobody yet." }] } },
-    { "name": "columns", "title": "By day", "bindings": { "shift": { "column": "day" } } },
-    { "name": "map", "title": "Where they are", "bindings": { "shift": { "place": "at" } } }
-  ],
-  "pages": { "order": ["volunteer", "seat", "shift"], "hide": ["room"], "first": "The floor" }
+  "pages": { "order": ["volunteer", "seat", "shift"], "hide": ["room"], "first": "the-floor" },
+  "views": {
+    "items": [
+      {
+        "id": "the-week",
+        "title": "The week",
+        "of": "shift",
+        "draws": "timeline",
+        "bindings": { "shift": { "start": "from", "end": "until", "column": "day" } }
+      },
+      {
+        "id": "the-month",
+        "title": "The month",
+        "of": "shift",
+        "draws": "calendar",
+        "bindings": { "shift": { "start": "on" } },
+        "options": { "range": "month", "today": "2026-09-01" }
+      },
+      {
+        "id": "who-covers-what",
+        "title": "Who covers what",
+        "of": "shift",
+        "draws": "coverage",
+        "bindings": { "rows": { "kind": "shift" }, "columns": { "kind": "volunteer" }, "link": { "edge": "covered-by" } }
+      },
+      {
+        "id": "the-floor",
+        "title": "The floor",
+        "of": "seat",
+        "draws": "board",
+        "bindings": {
+          "slots": { "kind": "seat" },
+          "x": { "field": "x", "on": "slots" },
+          "y": { "field": "y", "on": "slots" },
+          "fill": { "edge": "taken-by" }
+        }
+      },
+      {
+        "id": "the-building",
+        "title": "The building",
+        "of": "room",
+        "draws": "plan",
+        "bindings": { "regions": { "kind": "room" }, "outline": { "field": "outline", "on": "regions" } }
+      },
+      { "id": "who-may-do-what", "title": "Who may do what", "of": "member", "draws": "reach" },
+      {
+        "id": "who-keeps-the-hall",
+        "title": "Who keeps the hall",
+        "of": "member",
+        "draws": "blocks",
+        "options": {
+          "blocks": [
+            { "headline": "{count(all('member')) | words} {count(all('member')) | plural: 'member'}" },
+            { "list": "all('member')", "sort": "label", "as": "row", "empty": "Nobody yet." }
+          ]
+        }
+      },
+      {
+        "id": "by-day",
+        "title": "By day",
+        "of": "shift",
+        "draws": "columns",
+        "bindings": { "shift": { "column": "day" } }
+      },
+      {
+        "id": "where-they-are",
+        "title": "Where they are",
+        "of": "shift",
+        "draws": "map",
+        "bindings": { "shift": { "place": "at" } }
+      }
+    ]
+  }
 }

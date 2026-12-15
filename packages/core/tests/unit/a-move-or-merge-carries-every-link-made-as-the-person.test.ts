@@ -116,7 +116,7 @@ describe("a move carries the links made as the person before the log's horizon",
 describe("a profile's own person merges into the person entered for it", () => {
   const board = {
     format: "graview-document",
-    formatVersion: 1,
+    formatVersion: 2,
     name: "Rocks",
     roles: ["family", "keeper"],
     kinds: {

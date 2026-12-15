@@ -30,7 +30,7 @@ vi.mock("@graview/react/provider", async (actual) => {
 
 const org = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "En Dash Org",
   kinds: { person: { fields: { name: { type: "string", required: true } }, label: "{name}" } },
   acts: { "add-person": { title: "Add a person", creates: "person" } },
@@ -38,7 +38,7 @@ const org = {
 
 const hr = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "En Dash HR",
   kinds: { departure: { fields: { lastDay: { type: "date" } }, edges: { person: { to: ["@nick/en-dash-org/person"], cardinality: "one" } }, label: "{lastDay}" } },
   acts: { "add-departure": { title: "Add a departure", creates: "departure" } },

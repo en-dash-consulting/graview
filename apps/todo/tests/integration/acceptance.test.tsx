@@ -44,7 +44,7 @@ describe("a todo list is enough to show the whole shape", () => {
     expect(todoApp.schema.kinds).toEqual(["list", "task", "rule", "reason", "user", "invitation", "message"]);
     expect(todoApp.mutations?.length).toBeGreaterThan(5);
     expect(todoApp.invariants?.length).toBe(3);
-    expect(todoApp.lenses?.map((lens) => lens.name)).toEqual(["reach", "calendar", "timeline"]);
+    expect(todoApp.viewItems?.filter((item) => item.draws !== "list").map((item) => item.draws)).toEqual(["reach", "calendar", "timeline"]);
   });
 
   it("draws its declared lenses as places with no registration of its own (FR-79)", () => {

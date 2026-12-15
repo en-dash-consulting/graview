@@ -14,10 +14,10 @@ import { compileDocumentWithoutCheck, editDocument, type GraviewDocument } from 
  * refusal say the bare code — so one strip makes them the same.
  */
 const every = JSON.parse(readFileSync(new URL("./fixtures/every-lens.gdd.json", import.meta.url), "utf8")) as GraviewDocument & { kinds: Record<string, { fields: Record<string, unknown> }> };
-const { lenses: _lenses, pages: _pages, ...bare } = every as typeof every & { lenses?: unknown; pages?: unknown };
+const { views: _views, pages: _pages, ...bare } = every as typeof every & { views?: unknown; pages?: unknown };
 const document = structuredClone(bare) as typeof every;
 document.kinds["shift"]!.fields["ends"] = { type: "date" };
-const overDates = { ...document, lenses: [{ name: "timeline", title: "Roadmap", bindings: { shift: { start: "on", end: "ends", column: "day" } } }] } as GraviewDocument;
+const overDates = { ...document, views: { items: [{ id: "roadmap", title: "Roadmap", draws: "timeline", bindings: { shift: { start: "on", end: "ends", column: "day" } } }] } } as GraviewDocument;
 const bareCode = (code: string) => code.replace(/^check:/, "");
 
 describe("a finding code", () => {

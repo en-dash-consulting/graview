@@ -180,7 +180,7 @@ describe("each is total: nothing in is nothing out", () => {
 
 const document = (over: { computed?: Record<string, string>; acts?: Record<string, unknown>; rules?: Record<string, unknown> } = {}) => ({
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Plans",
   brand: { timeZone: "America/New_York", locale: "en-US" },
   kinds: {

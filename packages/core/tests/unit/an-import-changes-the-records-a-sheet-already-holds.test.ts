@@ -16,7 +16,7 @@ import { ImportMappingError, importRows, previewImport, proposeMapping, type Imp
  */
 const WEDDING = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Wedding",
   kinds: {
     vendor: {

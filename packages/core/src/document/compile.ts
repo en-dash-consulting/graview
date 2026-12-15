@@ -31,6 +31,7 @@ import type { TemplatePart } from "./template.js";
 import { parseTemplate, TemplateError } from "./template-parse.js";
 import { upgradeDocument } from "./upgrade.js";
 import { homeOf, validateViews, viewsOf } from "./views.js";
+import { viewItemShapeFindings } from "./view-items-shape.js";
 import { farEnd } from "./far-end.js";
 import { lossesOf } from "./loses.js";
 import { resolveCovers } from "./covers.js";
@@ -568,6 +569,8 @@ function validate(document: GraviewDocument): Finding[] {
     });
   }
   findings.push(...validateViews(document));
+  // The app's views, and the format-1 shapes format 2 refuses (`views.items`).
+  findings.push(...viewItemShapeFindings(document));
   // A kind's computed fields are judged with the checker (`computedFindings`): one a page cannot work out is refused where it is read, not built wrong.
   return findings;
 }

@@ -17,7 +17,7 @@ const CALL = "Caller reports smoke from the second floor of a terraced house on 
 const compiled = compileDocument(
   {
     format: "graview-document",
-    formatVersion: 1,
+    formatVersion: 2,
     name: "Dispatch",
     kinds: { incident: { noun: "incident", plural: "incidents", fields: { name: { type: "string", required: true }, call: { type: "text" } } } },
     views: { incident: { page: [{ headline: "{name}" }, { headline: "{call}" }] } },

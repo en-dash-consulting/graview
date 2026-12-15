@@ -20,7 +20,7 @@ import { checkFrameView, checkManifest, checkProposedManifest, workerViewProps, 
  */
 const org = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "En Dash Org",
   roles: ["admin", "manager"],
   policy: {
@@ -39,7 +39,7 @@ const org = {
 
 const hr = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "En Dash HR",
   kinds: {
     departure: {

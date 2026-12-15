@@ -25,10 +25,13 @@ const BASE = "/a/graview-roadmap-69";
 const tasks = JSON.parse(readFileSync(resolve(import.meta.dirname, "../../../core/tests/document/fixtures/tasks.gdd.json"), "utf8"));
 const doc = {
   ...tasks,
-  lenses: [
-    ...tasks.lenses,
-    { name: "blocks", title: "By stage", on: "task", options: { blocks: [{ list: "all('task')", group: { by: "status" }, sort: "label", as: "card" }] } },
-  ],
+  views: {
+    ...tasks.views,
+    items: [
+      ...tasks.views.items,
+      { id: "by-stage", title: "By stage", of: "task", draws: "blocks", options: { blocks: [{ list: "all('task')", group: { by: "status" }, sort: "label", as: "card" }] } },
+    ],
+  },
 };
 const OWNER: Principal = { kind: "human", id: "p1", roles: ["owner"] };
 const NODES = [

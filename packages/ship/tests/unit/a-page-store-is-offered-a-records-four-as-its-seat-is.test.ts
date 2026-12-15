@@ -52,7 +52,7 @@ describe("a page's store", () => {
   it("reports no rule it judged on the four it was not told, as its server reports none", async () => {
     const made = compileDocument({
       format: "graview-document",
-      formatVersion: 1,
+      formatVersion: 2,
       name: "four",
       kinds: { task: { noun: "task", plural: "tasks", label: "{label}", fields: { label: { type: "string", required: true }, note: { type: "string" } } } },
       roles: ["member", "guest"],

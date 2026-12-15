@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { viewsOfDocument } from "@graview/core";
 import { compileDocument } from "@graview/core/check";
 import { editDocument, type GraviewDocument } from "@graview/core/document";
 import { describe, expect, it } from "vitest";
@@ -25,7 +26,7 @@ describe("a lens kept off the lists in the studio", () => {
     expect(studio.edits()).toEqual([{ op: "set-lens-hidden", title: "Email to Todd", on: "deliverable", hidden: true }]);
     const document = studio.document();
     expect(document?.ok).toBe(true);
-    if (document?.ok) expect(document.document.lenses?.find((one) => one["title"] === "Email to Todd")?.["hidden"]).toBe(true);
+    if (document?.ok) expect(viewsOfDocument(document.document).find((one) => one["title"] === "Email to Todd")?.["hidden"]).toBe(true);
   });
 
   it("reads a lens the document hides as hidden, and lists it again as set-lens-hidden false", () => {

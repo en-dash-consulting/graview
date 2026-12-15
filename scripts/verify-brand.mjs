@@ -139,13 +139,16 @@ async function buildHost() {
                 "shifts-end-by-noon": { title: "Every shift ends by noon", over: "shift", require: "until <= 720", says: "{label} runs past noon" },
                 "no-room-is-a-store": { title: "No room is a store", over: "room", require: "label != 'Store'", says: "{label} is only a store" },
               },
-              views: { ...enDash.views, home: [...enDash.views.home, { text: "A workshop still needs a date", tone: "warn" }, { list: "all('workshop')", as: "row" }] },
-              lenses: [
-                { name: "calendar", title: "When", bindings: { workshop: { start: "held" } }, options: { range: "month", today: "2026-10-01" } },
-                { name: "coverage", title: "Who came", bindings: { rows: { kind: "workshop" }, columns: { kind: "person" }, link: { edge: "attendedBy" } } },
-                { name: "timeline", title: "The week", bindings: { shift: { start: "from", end: "until", column: "day" } } },
-                { name: "plan", title: "The building", bindings: { regions: { kind: "room" }, outline: { field: "outline", on: "regions" } } },
-              ],
+              views: {
+                ...enDash.views,
+                home: [...enDash.views.home, { text: "A workshop still needs a date", tone: "warn" }, { list: "all('workshop')", as: "row" }],
+                items: [
+                  { id: "when", title: "When", of: "workshop", draws: "calendar", bindings: { workshop: { start: "held" } }, options: { range: "month", today: "2026-10-01" } },
+                  { id: "who-came", title: "Who came", of: "workshop", draws: "coverage", bindings: { rows: { kind: "workshop" }, columns: { kind: "person" }, link: { edge: "attendedBy" } } },
+                  { id: "the-week", title: "The week", of: "shift", draws: "timeline", bindings: { shift: { start: "from", end: "until", column: "day" } } },
+                  { id: "the-building", title: "The building", of: "room", draws: "plan", bindings: { regions: { kind: "room" }, outline: { field: "outline", on: "regions" } } },
+                ],
+              },
             }
           : {};
         const compiled = compileDocumentWithoutCheck({ ...enDash, ...warnings, brand }, { today: () => "2026-10-07" });

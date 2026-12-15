@@ -1,6 +1,6 @@
 import { lendAiChunks } from "./ai-chunks.js";
 import { EVERY_AI_CHUNK } from "./every-ai-chunk.js";
-import { assetSrc, faviconHref, pagesTitle, sceneTitle, type AnySchema, type AppVideo, type HostFiles, type ViewerState, type KeptViews, type ResolveApp } from "@graview/core";
+import { assetSrc, faviconHref, PAGES_TITLE, SCENE_TITLE, type AnySchema, type AppVideo, type HostFiles, type ViewerState, type KeptViews, type ResolveApp } from "@graview/core";
 import { BesideTheMap, HostAssetsContext, HostMenuItems, HostFilesContext, HostReelContext, HostViewerStateContext, KeptViewsProvider, PanFree, Scene, useGraview, useHostAssets, useHostReel, useNavigation, UrlSync, useTheKeyboardLandsSomewhere, type HostMenuItem, type Scheme, type SceneProps } from "@graview/react";
 import type { ToolCall } from "@graview/tools";
 import { useCallback, useMemo, useState, type ReactNode, useRef } from "react";
@@ -259,7 +259,6 @@ function ShellFace<S extends AnySchema>({
   const scenePlaces = useScenePlaces();
   // The screen's height, measured again when a phone turns (FR-165): `100vh` kept the first one.
   const screen = useViewportHeight();
-  const arrangement = views.arrangement?.();
   /*
    * THE WAY HOME: the app's front page on the pages, as an embed's is; with
    * no pages, the scene's home stop — from above, where it names none.
@@ -289,9 +288,9 @@ function ShellFace<S extends AnySchema>({
         {...(pagesHref
           ? {
               faces: {
-                scene: { label: sceneTitle(arrangement), current: true, go: () => undefined },
+                scene: { label: SCENE_TITLE, current: true, go: () => undefined },
                 // The pages are on their own address.
-                pages: { label: pagesTitle(arrangement), current: false, go: () => window.location.assign(pagesHref) },
+                pages: { label: PAGES_TITLE, current: false, go: () => window.location.assign(pagesHref) },
               },
             }
           : {})}

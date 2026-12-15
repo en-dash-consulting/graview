@@ -145,7 +145,7 @@ const showroom = defineApp({
   schema,
   policy,
   viewSpecs: { car: { card: [{ title: "{label}" }, { badge: "{status}" }] } },
-  lenses: [{ name: "columns", title: "The board", bindings: { car: { column: "status" } } }],
+  viewItems: [{ id: "the-board", title: "The board", of: "car", draws: "columns", bindings: { car: { column: "status" } } }],
 });
 const showroomStore = () =>
   new Store({

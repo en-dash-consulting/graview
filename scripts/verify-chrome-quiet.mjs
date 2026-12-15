@@ -211,7 +211,8 @@ const OWNER = { kind: "human", id: "u:owner", roles: ["owner"] };
 const ORG = resolve(repoRoot, "scripts/fixtures/quiet/org.gdd.json");
 const ORG_SEED = resolve(repoRoot, "scripts/fixtures/quiet/org.seed.json");
 const VENDORS = resolve(repoRoot, "scripts/fixtures/quiet/vendor-shortlist.template.json");
-const ORG_PLACES = JSON.parse(readFileSync(ORG, "utf8")).lenses.map((lens) => lens.title);
+/** The org's pictures: its views a lens draws (format 2), every view but a kind's list, by title. */
+const ORG_PLACES = (JSON.parse(readFileSync(ORG, "utf8")).views?.items ?? []).filter((item) => item.draws !== "list").map((item) => item.title);
 /* Cloud's workshop app (FR-137, FR-138): three kinds and two pictures named in sentences. */
 const WORKSHOP = resolve(repoRoot, "scripts/fixtures/desk-bar/workshop.gdd.json");
 const WORKSHOP_SEED = resolve(repoRoot, "scripts/fixtures/desk-bar/workshop.seed.json");
@@ -293,7 +294,7 @@ async function buildHost() {
          */
         const kinds = ["date", "decision", "deliverable"];
         let shop = workshop;
-        if (asked.get("many") === "1") shop = { ...shop, lenses: [...shop.lenses, ...Array.from({ length: 23 }, (_, i) => ({ name: "blocks", title: "What the room said about the " + ["budget", "county", "pilot", "board", "season"][i % 5] + ", part " + (i + 1), on: kinds[i % 3], options: { blocks: [{ list: "all('" + kinds[i % 3] + "')", as: "row" }] } }))] };
+        if (asked.get("many") === "1") shop = { ...shop, views: { ...shop.views, items: [...(shop.views?.items ?? []), ...Array.from({ length: 23 }, (_, i) => ({ id: "what-the-room-said-about-the-" + ["budget", "county", "pilot", "board", "season"][i % 5] + "-part-" + (i + 1), title: "What the room said about the " + ["budget", "county", "pilot", "board", "season"][i % 5] + ", part " + (i + 1), of: kinds[i % 3], draws: "blocks", options: { blocks: [{ list: "all('" + kinds[i % 3] + "')", as: "row" }] } }))] } };
         if (asked.get("home") === "1") shop = { ...shop, views: { ...shop.views, home: [{ headline: "This week at the workshop" }, { list: "all('deliverable')", as: "row" }] } };
         /*
          * In the wide face, the org's places are named at the edge of a line: nineteen
@@ -301,7 +302,7 @@ async function buildHost() {
          * room sized for the average runs short by a line a name.
          */
         const edgeNames = ${JSON.stringify(EDGE_NAMES)};
-        let document_ = isWorkshop ? shop : isOrg && asked.get("font") === "wide" ? { ...org, lenses: org.lenses.map((lens, i) => ({ ...lens, title: edgeNames[i % edgeNames.length] })) } : isOrg ? org : vendors.document;
+        let document_ = isWorkshop ? shop : isOrg && asked.get("font") === "wide" ? { ...org, views: { ...org.views, items: org.views.items.map((item, i) => (item.draws === "list" ? item : { ...item, title: edgeNames[i % edgeNames.length] })) } } : isOrg ? org : vendors.document;
         /* The app under another name: a one-word name, or one long enough to give (the bar fits its box). */
         if (asked.get("name")) document_ = { ...document_, name: asked.get("name") };
         /* A box on the host's page, as graview.dev's landing page gives the garden: so wide, on a desk however wide. */

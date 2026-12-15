@@ -1,6 +1,6 @@
 {
   "format": "graview-document",
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "The org",
   "description": "Who is strong at what: people, skills, and the strengths between them.",
   "kinds": {
@@ -42,8 +42,20 @@
       { "roles": ["guest"], "kinds": ["person", "skill"] }
     ]
   },
-  "lenses": [
-    { "name": "coverage", "title": "Strengths", "bindings": { "rows": { "kind": "person" }, "columns": { "kind": "skill" }, "link": { "path": ["inSkill", "has"] } } }
-  ],
-  "pages": { "first": "Strengths" }
+  "pages": { "first": "strengths" },
+  "views": {
+    "items": [
+      {
+        "id": "strengths",
+        "title": "Strengths",
+        "of": "person",
+        "draws": "coverage",
+        "bindings": {
+          "rows": { "kind": "person" },
+          "columns": { "kind": "skill" },
+          "link": { "path": ["inSkill", "has"] }
+        }
+      }
+    ]
+  }
 }

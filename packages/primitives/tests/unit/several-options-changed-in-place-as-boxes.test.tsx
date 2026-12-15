@@ -21,7 +21,7 @@ import { EditableValue } from "../../src/index.js";
 const owner: Principal = { kind: "human", id: "u:owner", roles: ["owner"] };
 const document = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Memos",
   kinds: {
     memo: {

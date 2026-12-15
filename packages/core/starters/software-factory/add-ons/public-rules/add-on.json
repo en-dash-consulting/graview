@@ -126,16 +126,10 @@
         "rule": 60
       }
     },
-    "pages": {
-      "lists": {
-        "rule": {
-          "sort": {
-            "by": "order",
-            "direction": "asc",
-            "then": "label"
-          }
-        }
-      }
+    "views": {
+      "items": [
+        { "id": "rules", "of": "rule", "draws": "list", "options": { "sort": { "by": "order", "direction": "asc", "then": "label" } } }
+      ]
     }
   },
   "skill": "factory-public-sync"

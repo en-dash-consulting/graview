@@ -60,7 +60,7 @@ The files: [`app.json`](https://graview.dev/recipes/dependencies/app.json) and [
 ```json
 {
   "format": "graview-document",
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "Dependencies",
   "description": "Larkspur's third-party packages: the version each package.json pins, the latest on npm, which modules use each, and the upgrade each needs.",
   "kinds": {

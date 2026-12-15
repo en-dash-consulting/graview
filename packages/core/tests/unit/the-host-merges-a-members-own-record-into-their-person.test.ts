@@ -190,7 +190,7 @@ describe("graview check knows the act", () => {
   it("refuses it in a document, compiled and as an edit adds it", () => {
     const doc = {
       format: "graview-document",
-      formatVersion: 1,
+      formatVersion: 2,
       name: "Binding",
       kinds: { member: { noun: "member", plural: "members", people: true, fields: { name: { type: "string", required: true } } } },
       roles: ["owner", "editor"],

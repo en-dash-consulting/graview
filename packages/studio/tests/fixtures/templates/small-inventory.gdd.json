@@ -1,6 +1,6 @@
 {
   "format": "graview-document",
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "Small inventory",
   "description": "The things you keep in stock, where each is kept, and every time some came in or went out.",
   "kinds": {

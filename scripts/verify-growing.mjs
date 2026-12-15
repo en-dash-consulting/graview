@@ -26,7 +26,7 @@
  *   relation to many features is left out by default and offered by the
  *   feature's stage instead, which narrows to the right requests; a
  *   relation with more than eight records at its far end is found by
- *   typing (at most eight matches); with `pages.lists.request.filters`
+ *   typing (at most eight matches); with the request list's `filters`
  *   naming the relation, a feature is found and kept in a few keystrokes;
  *
  *   a row's vote badge is whole inside its row and the window, and a
@@ -154,10 +154,11 @@ const CLOSED = ["done", "declined"];
 const ORDERED = `(roadmap) => ({
   ...roadmap,
   kinds: { ...roadmap.kinds, feature: { ...roadmap.kinds.feature, computed: { rank: { expr: "count(in('became')) * 3", label: "Rank" } } } },
-  pages: { lists: {
-    feature: { sort: { by: "rank", direction: "desc", then: "name" } },
-    request: { group: { by: "status", order: ${JSON.stringify(ORDER)}, closed: ${JSON.stringify(CLOSED)} } },
-  } },
+  views: { ...roadmap.views, items: [
+    ...(roadmap.views?.items ?? []),
+    { id: "features", of: "feature", draws: "list", options: { sort: { by: "rank", direction: "desc", then: "name" } } },
+    { id: "requests", of: "request", draws: "list", options: { group: { by: "status", order: ${JSON.stringify(ORDER)}, closed: ${JSON.stringify(CLOSED)} } } },
+  ] },
 })`;
 const byStatus = (status) => requests.filter((request) => request.status === status);
 // An option with no label of its own is said from its id, so a group's heading reads "Done", not "done".
@@ -179,7 +180,7 @@ const HOME_SOURCE = `graview.render(graview.html\`<h2>What we are making</h2>
 graview.on("click", "#section", () => graview.navigate({ place: "up-next", section: "Every feature" }));
 graview.on("click", "#wrong", () => graview.navigate({ place: "features", where: { stag: "building" } }));
 graview.on("click", "#scene-code", () => graview.navigate("overview"));`;
-const HIDDEN = `(roadmap) => ({ ...roadmap, lenses: roadmap.lenses.map((lens) => (lens.title === "Up next" ? { ...lens, hidden: true } : lens)) })`;
+const HIDDEN = `(roadmap) => ({ ...roadmap, views: { ...roadmap.views, items: roadmap.views.items.map((item) => (item.title === "Up next" ? { ...item, hidden: true } : item)) } })`;
 /*
  * `?lists=4&face=scene`: a worker view of the features drawn on the scene
  * (FR-235), linking to the Scene's overview by `data-place="overview"`
@@ -212,7 +213,7 @@ async function buildHost() {
         const asked = new URLSearchParams(location.search);
         const document_ =
           asked.get("lists") === "1"
-            ? { ...roadmap, pages: { lists: { request: { filters: ["status", "became", "became.stage"] } } } }
+            ? { ...roadmap, views: { ...roadmap.views, items: [...(roadmap.views?.items ?? []), { id: "requests", of: "request", draws: "list", options: { filters: ["status", "became", "became.stage"] } }] } }
             : asked.get("lists") === "2"
               ? (${ORDERED})(roadmap)
               : asked.get("lists") === "3"

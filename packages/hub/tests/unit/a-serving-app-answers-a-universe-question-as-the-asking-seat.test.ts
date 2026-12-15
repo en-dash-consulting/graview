@@ -15,7 +15,7 @@ import { held } from "../support/universe.js";
 
 const roster = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Roster",
   kinds: { player: { noun: "player", plural: "players", label: "{name}", fields: { name: { type: "string", required: true }, phone: { type: "string" } } } },
   acts: { "add-player": { title: "Add a player", creates: "player" } },

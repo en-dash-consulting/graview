@@ -44,7 +44,7 @@ const quote: FileValue = { href: "files/a0c2.pdf", name: "quote.pdf", type: "app
 const repairs = (): GraviewDocument =>
   ({
     format: "graview-document",
-    formatVersion: 1,
+    formatVersion: 2,
     name: "Repairs",
     kinds: {
       job: {

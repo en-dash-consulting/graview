@@ -19,7 +19,7 @@ const owner: Principal = { kind: "human", id: "u:owner", roles: ["owner"] };
 
 function appWith(options: Record<string, unknown>, lens = 3) {
   const document = structuredClone(base);
-  document.lenses[lens].options = options;
+  document.views.items[lens].options = options;
   const compiled = compileDocument(document, { today: () => "2026-10-15" });
   if (!compiled.ok) throw new Error(JSON.stringify(compiled.findings.filter((f) => f.severity === "error")));
   return compiled.app as GraviewApp<AnySchema>;
@@ -52,7 +52,7 @@ describe("a coverage's order", () => {
   it("warns, by its path, of an order by a field the kind does not have, and draws as written", () => {
     const app = appWith({ sort: { by: "year" }, columnSort: { by: "released" } });
     const findings = declaredLenses(app).findings.filter((finding) => finding.code === "lens-sort");
-    expect(findings.map((finding) => finding.path)).toEqual(["lenses.3.options.sort", "lenses.3.options.columnSort"]);
+    expect(findings.map((finding) => finding.path)).toEqual(["views.items.3.options.sort", "views.items.3.options.columnSort"]);
     expect(findings[0]!.message).toContain('release has no field "year"');
     expect(findings[1]!.message).toContain('era has no field "released"');
     expect(checkApp(app).findings.some((finding) => finding.code.endsWith("lens-sort"))).toBe(true);
@@ -62,10 +62,10 @@ describe("a coverage's order", () => {
 describe("an order and a horizon, in the document's shape", () => {
   it("is typed: an order that is not a field or { by, direction } is refused by its path", () => {
     const document = structuredClone(base);
-    document.lenses[3].options = { sort: { by: 5 } };
+    document.views.items[3].options = { sort: { by: 5 } };
     const compiled = compileDocument(document);
     expect(compiled.ok).toBe(false);
-    expect(compiled.ok ? [] : compiled.findings.filter((f) => f.severity === "error").map((f) => f.path)).toContain("lenses.3.options.sort");
+    expect(compiled.ok ? [] : compiled.findings.filter((f) => f.severity === "error").map((f) => f.path)).toContain("views.items.3.options.sort");
   });
 });
 
@@ -73,7 +73,7 @@ describe("a status board's order", () => {
   it("lists the cards in each column by the field it names", () => {
     const document = structuredClone(base);
     document.kinds.release.fields.format = { type: "enum", options: ["album", "single"] };
-    document.lenses.push({ name: "columns", title: "Releases by format", bindings: { release: { column: "format" } }, options: { sort: { by: "released", direction: "desc" } } });
+    document.views.items.push({ id: "releases-by-format", title: "Releases by format", draws: "columns", bindings: { release: { column: "format" } }, options: { sort: { by: "released", direction: "desc" } } });
     const compiled = compileDocument(document, { today: () => "2026-10-15" });
     if (!compiled.ok) throw new Error("did not compile");
     const text = said(compiled.app as GraviewApp<AnySchema>, "releases-by-format");

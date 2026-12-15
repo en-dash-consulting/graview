@@ -1,6 +1,6 @@
 {
   "format": "graview-document",
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "The deals",
   "description": "A small studio's deals: what each is worth, the share it keeps, and the hours it takes.",
   "brand": { "currency": "USD" },
@@ -41,5 +41,15 @@
   },
   "roles": ["owner"],
   "policy": { "grants": [{ "roles": ["owner"], "mutations": "*" }] },
-  "lenses": [{ "name": "columns", "title": "The pipeline", "bindings": { "deal": { "column": "stage" } } }]
+  "views": {
+    "items": [
+      {
+        "id": "the-pipeline",
+        "title": "The pipeline",
+        "of": "deal",
+        "draws": "columns",
+        "bindings": { "deal": { "column": "stage" } }
+      }
+    ]
+  }
 }

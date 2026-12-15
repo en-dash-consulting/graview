@@ -1,6 +1,6 @@
 {
   "format": "graview-document",
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "En Dash Org",
   "description": "Who owns which slice of founder load, under which constraints, feeding which revenue bets — recreated from org-graview as a document.",
   "kinds": {

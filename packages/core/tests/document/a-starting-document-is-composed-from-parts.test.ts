@@ -82,7 +82,7 @@ describe("dropping", () => {
     expect(Object.keys(made.document.rules ?? {})).toEqual(["booked-needs-quote"]);
     expect(Object.keys(made.document.acts ?? {})).not.toContain("add-category");
     expect(Object.keys(made.document.acts ?? {})).toContain("book");
-    expect((made.document.lenses ?? []).map((lens) => (lens as { title: string }).title)).toEqual(["Vendors by status", "Deadlines"]);
+    expect(((made.document.views?.["items"] ?? []) as { title?: string; draws: string }[]).filter((item) => item.draws !== "list").map((item) => item.title)).toEqual(["Vendors by status", "Deadlines"]);
     expect(made.left).toContainEqual({ part: "category", what: "kind", from: "Vendor shortlist" });
     expect(parts(made.took, "kind")).toEqual(["vendor"]);
     expect(made.document.name).toBe("Vendors");

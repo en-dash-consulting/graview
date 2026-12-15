@@ -32,7 +32,7 @@ import todoExample from "../apps/todo/src/data/example.json";
  */
 const ideasDocument = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Ideas",
   roles: ["lead", "member"],
   kinds: {
@@ -124,7 +124,7 @@ function roster(): Store<AnySchema> {
 function followed(): Store<AnySchema> {
   const compiled = compileDocument({
     format: "graview-document",
-    formatVersion: 1,
+    formatVersion: 2,
     name: "Plans",
     roles: ["planner", "viewer"],
     kinds: {
@@ -449,7 +449,7 @@ describe("whether a seat may run an act on a record", () => {
     const { compileDocument } = await import("@graview/core/check");
     const compiled = compileDocument({
       format: "graview-document",
-      formatVersion: 1,
+      formatVersion: 2,
       name: "Errands",
       kinds: { errand: { fields: { name: { type: "string", required: true }, status: { type: "enum", options: ["open", "done"], default: "open" }, note: { type: "string" } } } },
       acts: {

@@ -1,6 +1,6 @@
 {
   "format": "graview-document",
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "En Dash Org",
   "description": "Who owns which slice of the work, what each person is strong at, and what is being handed off.",
   "kinds": {
@@ -316,155 +316,103 @@
           "badge": "{hardness}"
         }
       ]
-    }
-  },
-  "lenses": [
-    {
-      "name": "board",
-      "title": "Load map",
-      "bindings": {
-        "slots": {
-          "kind": "component"
+    },
+    "items": [
+      {
+        "id": "load-map",
+        "title": "Load map",
+        "of": "component",
+        "draws": "board",
+        "bindings": {
+          "slots": { "kind": "component" },
+          "x": { "field": "x", "on": "slots" },
+          "y": { "field": "y", "on": "slots" },
+          "fill": { "edge": "ownedBy" }
         },
-        "x": {
-          "field": "x",
-          "on": "slots"
-        },
-        "y": {
-          "field": "y",
-          "on": "slots"
-        },
-        "fill": {
-          "edge": "ownedBy"
+        "options": {
+          "zones": [{ "label": "Founder", "from": 0, "to": 0.5 }, { "label": "Partners", "from": 0.5, "to": 1 }],
+          "emptyLabel": "Nobody yet"
         }
       },
-      "options": {
-        "zones": [
-          {
-            "label": "Founder",
-            "from": 0,
-            "to": 0.5
-          },
-          {
-            "label": "Partners",
-            "from": 0.5,
-            "to": 1
-          }
-        ],
-        "emptyLabel": "Nobody yet"
-      }
-    },
-    {
-      "name": "coverage",
-      "title": "Who owns what",
-      "bindings": {
-        "rows": {
-          "kind": "person"
-        },
-        "columns": {
-          "kind": "component"
-        },
-        "link": {
-          "edge": "ownedBy"
+      {
+        "id": "who-owns-what",
+        "title": "Who owns what",
+        "of": "person",
+        "draws": "coverage",
+        "bindings": { "rows": { "kind": "person" }, "columns": { "kind": "component" }, "link": { "edge": "ownedBy" } }
+      },
+      {
+        "id": "strengths",
+        "title": "Strengths",
+        "of": "person",
+        "draws": "coverage",
+        "bindings": {
+          "rows": { "kind": "person" },
+          "columns": { "kind": "skill" },
+          "link": { "path": ["inSkill", "has"] }
         }
-      }
-    },
-    {
-      "name": "coverage",
-      "title": "Strengths",
-      "bindings": {
-        "rows": {
-          "kind": "person"
-        },
-        "columns": {
-          "kind": "skill"
-        },
-        "link": {
-          "path": [
-            "inSkill",
-            "has"
+      },
+      {
+        "id": "skills-and-levels",
+        "title": "Skills and levels",
+        "of": "skill",
+        "draws": "blocks",
+        "options": {
+          "blocks": [
+            {
+              "headline": "{count(all('skill')) | words} {count(all('skill')) | plural: 'skill'}, and who is strong in each"
+            },
+            { "list": "all('skill')", "sort": "name", "as": "card", "empty": "No skills yet." }
+          ]
+        }
+      },
+      {
+        "id": "nick-s-plate",
+        "title": "Nick's plate",
+        "of": "component",
+        "draws": "blocks",
+        "options": {
+          "blocks": [
+            { "headline": "What Nick still owns alone" },
+            {
+              "list": "all('component') where ownership == 'founder'",
+              "as": "row",
+              "empty": "Nothing on Nick's plate alone."
+            }
+          ]
+        }
+      },
+      {
+        "id": "handoff-runway",
+        "title": "Handoff runway",
+        "of": "component",
+        "draws": "columns",
+        "bindings": { "component": { "column": "ownership" } }
+      },
+      {
+        "id": "hard-lines",
+        "title": "Hard lines",
+        "of": "constraint",
+        "draws": "blocks",
+        "options": {
+          "blocks": [
+            { "headline": "The lines the design keeps" },
+            { "list": "all('constraint')", "group": "hardness", "as": "row", "empty": "No lines drawn yet." }
+          ]
+        }
+      },
+      {
+        "id": "what-slices-call-for",
+        "title": "What slices call for",
+        "of": "component",
+        "draws": "blocks",
+        "options": {
+          "blocks": [
+            { "headline": "Each slice and the lines it keeps" },
+            { "list": "all('component')", "as": "card", "empty": "No slices yet." }
           ]
         }
       }
-    },
-    {
-      "name": "blocks",
-      "title": "Skills and levels",
-      "on": "skill",
-      "options": {
-        "blocks": [
-          {
-            "headline": "{count(all('skill')) | words} {count(all('skill')) | plural: 'skill'}, and who is strong in each"
-          },
-          {
-            "list": "all('skill')",
-            "sort": "name",
-            "as": "card",
-            "empty": "No skills yet."
-          }
-        ]
-      }
-    },
-    {
-      "name": "blocks",
-      "title": "Nick's plate",
-      "on": "component",
-      "options": {
-        "blocks": [
-          {
-            "headline": "What Nick still owns alone"
-          },
-          {
-            "list": "all('component') where ownership == 'founder'",
-            "as": "row",
-            "empty": "Nothing on Nick's plate alone."
-          }
-        ]
-      }
-    },
-    {
-      "name": "columns",
-      "title": "Handoff runway",
-      "bindings": {
-        "component": {
-          "column": "ownership"
-        }
-      }
-    },
-    {
-      "name": "blocks",
-      "title": "Hard lines",
-      "on": "constraint",
-      "options": {
-        "blocks": [
-          {
-            "headline": "The lines the design keeps"
-          },
-          {
-            "list": "all('constraint')",
-            "group": "hardness",
-            "as": "row",
-            "empty": "No lines drawn yet."
-          }
-        ]
-      }
-    },
-    {
-      "name": "blocks",
-      "title": "What slices call for",
-      "on": "component",
-      "options": {
-        "blocks": [
-          {
-            "headline": "Each slice and the lines it keeps"
-          },
-          {
-            "list": "all('component')",
-            "as": "card",
-            "empty": "No slices yet."
-          }
-        ]
-      }
-    }
-  ]
+    ]
+  }
 }

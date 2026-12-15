@@ -12,7 +12,7 @@ import { createSchema, defineNode, markdownField, z } from "../../src/index.js";
  */
 const document = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Dispatch",
   kinds: {
     incident: {

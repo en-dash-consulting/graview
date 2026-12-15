@@ -14,7 +14,7 @@ import { UNSET } from "../../src/index.js";
 const scenarios = (): GraviewDocument =>
   ({
     format: "graview-document",
-    formatVersion: 1,
+    formatVersion: 2,
     name: "Purchase scenarios",
     kinds: {
       scenario: { fields: { name: { type: "string", required: true }, budget: { type: "number", format: "money" } } },

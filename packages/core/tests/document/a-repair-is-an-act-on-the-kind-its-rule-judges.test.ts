@@ -15,7 +15,7 @@ import { checkApp, compileDocument } from "../../src/check.js";
 const planner = (repair: string): GraviewDocument =>
   ({
     format: "graview-document",
-    formatVersion: 1,
+    formatVersion: 2,
     name: "Planner",
     kinds: {
       module: { noun: "module", plural: "modules", label: "{name}", fields: { name: { type: "string", required: true }, closed: { type: "boolean" } } },

@@ -44,9 +44,10 @@ describe("the names a view may send somebody to", () => {
     expect(fromFace).toEqual(fromApp);
   });
 
-  it("call the Scene what the declaration calls it", () => {
-    expect(placeNamesFrom(schema, registry, { pages: { scene: "The map" } }).find((one) => one.is === "overview")?.title).toBe("The map");
-    expect(placeNamesOf({ ...app, pages: { ...(app.pages ?? {}), scene: "The map" } } as never).find((one) => one.is === "overview")?.title).toBe("The map");
+  // Format 2 has no word for the Scene's name (pages.scene went with format 1): it is the Scene, whatever an older arrangement said.
+  it("call the Scene the Scene, whatever an older arrangement called it", () => {
+    expect(placeNamesFrom(schema, registry, { pages: { scene: "The map" } as never }).find((one) => one.is === "overview")?.title).toBe("Scene");
+    expect(placeNamesOf({ ...app, pages: { ...(app.pages ?? {}), scene: "The map" } } as never).find((one) => one.is === "overview")?.title).toBe("Scene");
   });
 
   it("leave out a kind the viewer is kept from, its list and every place over it, and keep the Scene and the home", () => {

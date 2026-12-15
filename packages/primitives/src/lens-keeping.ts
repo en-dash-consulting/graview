@@ -100,7 +100,7 @@ export function useLensKeeping(go: (move: SeatMove) => void): LensKeeping {
     ]);
     // Wherever the reader stood, the place is gone: its kind's own list is the nearest place that is not, where this seat is offered it, else the home (Graview HQ feature:f-kind-list-roles-every-door).
     const title = pluralLabel(store.schema, edit.on);
-    if (listSeenBy(views.arrangement?.(), edit.on, principal)) go({ to: "kind", kind: edit.on, title, address: kindPath(store.schema, edit.on), said: `Went to ${title}.` });
+    if (listSeenBy(views.items?.(), edit.on, principal)) go({ to: "kind", kind: edit.on, title, address: kindPath(store.schema, edit.on), said: `Went to ${title}.` });
     else go({ to: "place", slug: HOME_SLUG, title: "Home", address: "/", said: "Went to Home." });
   };
 

@@ -1,4 +1,4 @@
-import { canonicalize, editDocument, error, parseExpr, printExpr, renameIn, type DeclaredKinds, type DocumentEdit, type EditOutcome, type Finding, type GraviewDocument } from "@graview/core/document";
+import { canonicalize, editDocument, error, upgradeDocument, parseExpr, printExpr, renameIn, type DeclaredKinds, type DocumentEdit, type EditOutcome, type Finding, type GraviewDocument } from "@graview/core/document";
 import { label, Read, type Node } from "./source.js";
 import { keptBy } from "./uneditable.js";
 import { lensNodeId, type LensIdentity } from "./from-declaration.js";
@@ -482,6 +482,16 @@ export function documentEdits(document: GraviewDocument, before: Reading, after:
   });
 
   // ── what the policy, the lenses and the brand became, which no op says yet ──
+  /* The view a lens draws that a studio node is (format 2: `views.items`), by its title and, where it stands on one kind, that kind. */
+  const items = ((upgradeDocument(document).document as GraviewDocument).views?.["items"] ?? []) as readonly Record<string, unknown>[];
+  const viewDrawnAs = (id: string): { readonly title: string; readonly on?: string } | undefined => {
+    for (const item of items) {
+      if (typeof item["title"] !== "string" || typeof item["draws"] !== "string" || item["draws"] === "list" || item["draws"].startsWith("view:")) continue;
+      const on = typeof item["of"] === "string" ? item["of"] : undefined;
+      if (lensNodeId({ name: item["draws"], title: item["title"], ...(on !== undefined ? { on } : {}), bindings: item["bindings"] } as LensIdentity) === id) return { title: item["title"], ...(on !== undefined ? { on } : {}) };
+    }
+    return undefined;
+  };
   const outEdges = (reading: Reading, id: string) =>
     reading.edges
       .filter((edge) => edge.from === id && now.node(edge.to) !== undefined)
@@ -503,19 +513,19 @@ export function documentEdits(document: GraviewDocument, before: Reading, after:
       if (old && node && (hiding || exporting)) {
         const { hidden: _was, export: _wasExported, ...oldRest } = old;
         const { hidden: _now, export: _nowExported, ...nodeRest } = node;
-        const declared = (document.lenses ?? []).find((lens) => typeof lens["title"] === "string" && lensNodeId(lens as unknown as LensIdentity) === id);
+        const declared = viewDrawnAs(id);
         if (declared && same(oldRest, nodeRest) && same(outEdges(before, id), outEdges(after, id))) {
-          const at = typeof declared["on"] === "string" ? { on: declared["on"] } : {};
-          if (hiding) edits.push({ op: "set-lens-hidden", title: declared["title"] as string, ...at, hidden: node["hidden"] === true });
-          if (exporting) edits.push({ op: "set-lens-export", title: declared["title"] as string, ...at, export: node["export"] !== false });
+          const at = declared.on !== undefined ? { on: declared.on } : {};
+          if (hiding) edits.push({ op: "set-lens-hidden", title: declared.title, ...at, hidden: node["hidden"] === true });
+          if (exporting) edits.push({ op: "set-lens-export", title: declared.title, ...at, export: node["export"] !== false });
           continue;
         }
       }
       // A titled lens taken away is a place taken away: `remove-lens`, the edit that takes back a lens the seat kept.
       if (sort === "lens" && old && !node) {
-        const declared = (document.lenses ?? []).find((lens) => typeof lens["title"] === "string" && lensNodeId(lens as unknown as LensIdentity) === id);
+        const declared = viewDrawnAs(id);
         if (declared) {
-          edits.push({ op: "remove-lens", title: declared["title"] as string, ...(typeof declared["on"] === "string" ? { on: declared["on"] } : {}) });
+          edits.push({ op: "remove-lens", title: declared.title, ...(declared.on !== undefined ? { on: declared.on } : {}) });
           continue;
         }
       }

@@ -18,7 +18,7 @@ const MONDAY = "2026-11-02";
 
 const rota = (connections: Record<string, unknown>, more: Record<string, unknown> = {}) => ({
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Rota",
   brand: { timeZone: ZONE },
   kinds: {

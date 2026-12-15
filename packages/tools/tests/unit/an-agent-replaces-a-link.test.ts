@@ -12,7 +12,7 @@ import { createToolRuntime } from "../../src/index.js";
  */
 const compiled = compileDocument({
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Pricing model",
   kinds: {
     feature: { noun: "feature", plural: "Features", fields: { name: { type: "string", required: true } }, edges: { tier: { to: ["plan"], cardinality: "one", inverse: "features" } } },

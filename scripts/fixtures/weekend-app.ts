@@ -23,7 +23,7 @@ import { compileDocument } from "@graview/core/check";
 /** The weekend as a document: a day, and the moments of each, a photograph and a video field on a moment. */
 export const weekendDocument = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Family weekend",
   description: "A family's weekend away, a day at a time, and the moments of each day: the photographs and the phone videos dropped on the day they were taken.",
   roles: ["family", "friend"],

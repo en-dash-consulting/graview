@@ -1,6 +1,6 @@
 {
   "format": "graview-document",
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "En Dash Workshops",
   "description": "Workshops, who came, and what each one left behind.",
   "kinds": {

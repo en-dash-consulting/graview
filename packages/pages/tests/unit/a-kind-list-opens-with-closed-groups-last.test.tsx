@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-import { createSchema, defineNode, Store, z } from "@graview/core";
+import { createSchema, defineNode, Store, z, type ViewItem } from "@graview/core";
 import { createViews } from "@graview/react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -8,8 +8,8 @@ import { describe, expect, it } from "vitest";
 import { PagesApp, type PageContext } from "../../src/index.js";
 
 /**
- * A KIND'S LIST OPENS AS ITS DECLARATION SAYS (`pages.lists.<kind>.sort` and
- * `.group`): requests grouped by status, the open ones first in the declared
+ * A KIND'S LIST OPENS AS ITS DECLARATION SAYS (its list item's
+ * `options.sort` and `options.group` in `views.items`): requests grouped by status, the open ones first in the declared
  * order, each sorted by the rank the kind works out; done and declined last,
  * shut, each a button that says what it holds and how many. A person opens
  * one with a press or the keyboard, and the address keeps it open.
@@ -37,18 +37,21 @@ const store = () =>
     mutations: [],
     snapshot: { nodes: records.map(([id, label, status, votes]) => ({ id, kind: "request", label, status, votes })) as never, edges: [] },
   });
-const declared = {
-  lists: {
-    request: {
-      sort: { by: "rank", direction: "desc" as const, then: "label" },
+const declared: readonly ViewItem[] = [
+  {
+    id: "requests",
+    of: "request",
+    draws: "list",
+    options: {
+      sort: { by: "rank", direction: "desc", then: "label" },
       group: { by: "status", order: ["planned", "new", "considering"], closed: ["done", "declined"] },
     },
   },
-};
+];
 
-async function open(path: string, lists: typeof declared | null = declared) {
+async function open(path: string, items: readonly ViewItem[] | null = declared) {
   const views = createViews(schema);
-  if (lists) views.arrange?.(lists);
+  if (items) views.arrange?.({}, items);
   const context: PageContext<typeof schema> = { store: store(), views };
   const host = document.createElement("div");
   document.body.appendChild(host);

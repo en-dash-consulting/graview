@@ -14,6 +14,10 @@ import { barPlaces, registerDeclaredLenses } from "../../src/index.js";
  * causes". The place the declaration drew is the one by that name — as
  * `pages.first` and `pages.primary` already read the word — and the kind's
  * list folds into More as "All root causes", at its own address still.
+ *
+ * In format 2 the review's "Root causes", a picture of nothing but the
+ * kind's records, is the kind's list itself (`views.items`, id
+ * "root-causes"): one tab, the list, and nothing to fold.
  */
 const fixtures = resolve(import.meta.dirname, "../../../core/tests/document/fixtures");
 const review = JSON.parse(readFileSync(resolve(fixtures, "review.gdd.json"), "utf8"));
@@ -29,18 +33,21 @@ function bar(document: unknown = review) {
 }
 
 describe("a place and a kind's list of one name", () => {
-  it("are one tab by that name, the place's, standing on the bar", () => {
+  it("are one tab by that name, the list's, standing on the bar, where the place was the kind's whole list", () => {
     const named = bar().filter((place) => place.label === "Root causes");
-    expect(named).toEqual([expect.objectContaining({ path: "/places/root-causes", group: "pictures", primary: true })]);
+    expect(named).toEqual([expect.objectContaining({ key: "kind:root-cause", path: "/root-causes", group: "lists", primary: true })]);
   });
 
-  it("keep the kind's list, folded into More as 'All root causes' at its own address", () => {
-    expect(bar().find((place) => place.key === "kind:root-cause")).toMatchObject({ label: "All root causes", path: "/root-causes", primary: false });
+  it("keep the kind's list, folded into More as 'All root causes' at its own address, where the place draws otherwise", () => {
+    const drawn = structuredClone(review);
+    drawn.views.items.push({ id: "why", title: "Root causes", of: "root-cause", draws: "blocks", options: { blocks: [{ headline: "Why it happened" }] } });
+    expect(bar(drawn).filter((place) => place.label === "Root causes")).toEqual([expect.objectContaining({ path: "/places/why", group: "pictures", primary: true })]);
+    expect(bar(drawn).find((place) => place.key === "kind:root-cause")).toMatchObject({ label: "All root causes", path: "/root-causes", primary: false });
   });
 
-  it("leave a list whose name no place shares as it was", () => {
+  it("leave a list whose name no place shares as it was, named by its title", () => {
     const renamed = structuredClone(review);
-    renamed.lenses[0].title = "Why it happened";
-    expect(bar(renamed).find((place) => place.key === "kind:root-cause")).toMatchObject({ label: "Root causes", primary: true });
+    renamed.views.items.find((view: { of: string }) => view.of === "root-cause").title = "Why it happened";
+    expect(bar(renamed).find((place) => place.key === "kind:root-cause")).toMatchObject({ label: "Why it happened", path: "/root-causes", primary: true });
   });
 });

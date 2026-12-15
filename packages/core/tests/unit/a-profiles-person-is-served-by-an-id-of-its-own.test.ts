@@ -11,7 +11,7 @@ import { ticksOf } from "../../src/history.js";
  */
 const board = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Rocks",
   roles: ["family"],
   kinds: {

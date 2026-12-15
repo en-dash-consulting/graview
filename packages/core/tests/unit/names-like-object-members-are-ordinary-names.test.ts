@@ -29,14 +29,14 @@ const SYSTEM: Principal = { kind: "system", id: "test" };
 /* A document can name a kind, a role and a place `constructor`; its fields refuse every member already. */
 const recordBook = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "League record book",
   kinds: {
     constructor: { noun: "constructor", plural: "constructors", label: "{name}", fields: { name: { type: "string", required: true }, base: { type: "string" }, points: { type: "number" }, stage: { type: "enum", options: ["entered", "racing"] } } },
     season: { noun: "season", plural: "seasons", label: "{name}", fields: { name: { type: "string", required: true } } },
   },
   acts: { "add-constructor": { title: "Add a constructor", creates: "constructor" } },
-  lenses: [{ name: "columns", title: "Constructor", bindings: { constructor: { column: "stage" } } }],
+  views: { items: [{ id: "constructor", title: "Constructor", draws: "columns", bindings: { constructor: { column: "stage" } } }] },
   roles: ["steward", "constructor"],
   policy: {
     grants: [{ roles: ["steward"], mutations: "*" }],
@@ -134,7 +134,8 @@ describe("names like Object members are ordinary names", () => {
     expect((edited.document.views as Record<string, unknown>)["constructor"]).toEqual({ card: [{ title: "{name}" }] });
     expect(Object.hasOwn(Object, "card")).toBe(false);
     const back = editDocument(edited.document, [{ op: "set-view", kind: "constructor", slot: "card", blocks: null }]);
-    expect(back.ok && back.document.views).toBeFalsy();
+    // The kind's card goes again, and the app's views stay as they were.
+    expect(back.ok && back.document.views).toEqual(recordBook.views);
   });
 
   it("refuses an edit naming a kind called constructor that the document does not declare, as any unknown kind", () => {

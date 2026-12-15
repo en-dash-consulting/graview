@@ -16,7 +16,7 @@ import { bindSchema, compileMutation, createSchema, defineNode, Graph, Store, z,
 const tips = (sight: Record<string, unknown>): GraviewDocument =>
   ({
     format: "graview-document",
-    formatVersion: 1,
+    formatVersion: 2,
     name: "Tips",
     kinds: {
       person: { noun: "person", plural: "people", people: true, fields: { title: { type: "string", required: true } } },

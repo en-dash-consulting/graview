@@ -1,6 +1,6 @@
 {
   "format": "graview-document",
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "The Beatles",
   "description": "The Beatles' songs and releases: who wrote each, what it is, and when it came out.",
   "kinds": {
@@ -178,65 +178,37 @@
       }
     ]
   },
-  "lenses": [
-    {
-      "name": "calendar",
-      "title": "Releases by year",
-      "bindings": {
-        "release": {
-          "start": "released"
-        }
+  "views": {
+    "items": [
+      {
+        "id": "releases-by-year",
+        "title": "Releases by year",
+        "of": "release",
+        "draws": "calendar",
+        "bindings": { "release": { "start": "released" } },
+        "options": { "range": "years", "horizon": 30, "today": "1970-04-10" }
       },
-      "options": {
-        "range": "years",
-        "horizon": 30,
-        "today": "1970-04-10"
+      {
+        "id": "songs-by-genre",
+        "title": "Songs by genre",
+        "of": "song",
+        "draws": "coverage",
+        "bindings": { "rows": { "kind": "song" }, "columns": { "kind": "genre" }, "link": { "edge": "inGenre" } }
+      },
+      {
+        "id": "songs-by-writer",
+        "title": "Songs by writer",
+        "of": "song",
+        "draws": "coverage",
+        "bindings": { "rows": { "kind": "song" }, "columns": { "kind": "writer" }, "link": { "edge": "writtenBy" } }
+      },
+      {
+        "id": "releases-by-era",
+        "title": "Releases by era",
+        "of": "release",
+        "draws": "coverage",
+        "bindings": { "rows": { "kind": "release" }, "columns": { "kind": "era" }, "link": { "edge": "inEra" } }
       }
-    },
-    {
-      "name": "coverage",
-      "title": "Songs by genre",
-      "bindings": {
-        "rows": {
-          "kind": "song"
-        },
-        "columns": {
-          "kind": "genre"
-        },
-        "link": {
-          "edge": "inGenre"
-        }
-      }
-    },
-    {
-      "name": "coverage",
-      "title": "Songs by writer",
-      "bindings": {
-        "rows": {
-          "kind": "song"
-        },
-        "columns": {
-          "kind": "writer"
-        },
-        "link": {
-          "edge": "writtenBy"
-        }
-      }
-    },
-    {
-      "name": "coverage",
-      "title": "Releases by era",
-      "bindings": {
-        "rows": {
-          "kind": "release"
-        },
-        "columns": {
-          "kind": "era"
-        },
-        "link": {
-          "edge": "inEra"
-        }
-      }
-    }
-  ]
+    ]
+  }
 }

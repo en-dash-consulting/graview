@@ -16,7 +16,7 @@ import { syncSeed } from "../../src/cli.js";
  */
 const DOCUMENT = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Course",
   kinds: {
     chapter: {

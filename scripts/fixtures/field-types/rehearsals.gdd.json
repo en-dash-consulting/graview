@@ -1,6 +1,6 @@
 {
   "format": "graview-document",
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "Rehearsals",
   "description": "A choir's rehearsals: who to call about each, where it is, and how long it runs — a phone, a place and a duration, each a field type of its own.",
   "roles": ["owner"],
@@ -39,14 +39,15 @@
   "views": {
     "rehearsal": {
       "card": [{ "title": "{name}" }, { "field": "contact" }, { "field": "venue" }, { "field": "length" }]
-    }
-  },
-  "lenses": [
-    {
-      "name": "blocks",
-      "title": "The calendar",
-      "on": "rehearsal",
-      "options": { "blocks": [{ "list": "all('rehearsal')", "as": "card" }] }
-    }
-  ]
+    },
+    "items": [
+      {
+        "id": "the-calendar",
+        "title": "The calendar",
+        "of": "rehearsal",
+        "draws": "blocks",
+        "options": { "blocks": [{ "list": "all('rehearsal')", "as": "card" }] }
+      }
+    ]
+  }
 }

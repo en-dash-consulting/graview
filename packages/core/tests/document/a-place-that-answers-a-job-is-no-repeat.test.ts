@@ -65,7 +65,7 @@ describe("which place answers a job, read by the words", () => {
 
   it("offers a job its seat's roles hold, and not one a place it is offered answers", () => {
     const owners = { ...job, name: "mine", ask: "What's mine?", where: "stage != 'shipped'", roles: ["owner"] };
-    const app = { purpose: { jobs: [job, owners] }, lenses: [board, inReview] };
+    const app = { purpose: { jobs: [job, owners] }, viewItems: [board, inReview] };
     expect(jobsOffered(app, ["owner"]).map((one) => one.name)).toEqual(["mine"]);
     expect(jobsOffered(app, ["viewer"])).toEqual([]);
     // The place answering it kept from this seat: the job is offered after all.

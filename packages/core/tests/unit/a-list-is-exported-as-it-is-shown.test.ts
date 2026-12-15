@@ -7,7 +7,7 @@ import { CSV_BOM, csvCell, csvFileName, csvSafe, listCsv, listCsvRows, toCsv } f
 import { parseCsv } from "../../src/import/index.js";
 import { readableFields } from "../../src/words.js";
 import { withComputed } from "../../src/blocks.js";
-import { createSchema, defineNode, Graph, labelOf, Store, z, type AnySchema, type GraviewApp, type Principal } from "../../src/index.js";
+import { createSchema, defineNode, Graph, kindListOf, labelOf, Store, z, type AnySchema, type GraviewApp, type Principal } from "../../src/index.js";
 import type { GraviewDocument } from "../../src/document/index.js";
 
 /**
@@ -23,7 +23,7 @@ import type { GraviewDocument } from "../../src/document/index.js";
  */
 const desk: GraviewDocument = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Help desk",
   brand: { currency: "USD", locale: "en-US" },
   kinds: {
@@ -52,7 +52,7 @@ const desk: GraviewDocument = {
       { roles: ["visitor"], kinds: ["person"] },
     ],
   },
-  pages: { lists: { question: { group: { by: "status", order: ["answered", "new"], closed: ["done"] } } } },
+  views: { items: [{ id: "questions", of: "question", draws: "list", options: { group: { by: "status", order: ["answered", "new"], closed: ["done"] } } }] },
 } as unknown as GraviewDocument;
 
 /** How a record is said, as a page that draws the list hands it in. */
@@ -84,7 +84,7 @@ function opened(): { app: GraviewApp<AnySchema>; store: Store<AnySchema> } {
 
 /** The list as the page shows it: grouped by status as the declaration groups it, the closed group shut. */
 function shownAs(store: Store<AnySchema>, app: GraviewApp<AnySchema>, opened: ReadonlySet<string> = new Set()) {
-  const declaredGroup = listGroup(app.pages?.lists?.["question"]?.group);
+  const declaredGroup = listGroup(kindListOf(app.viewItems, "question")?.group);
   return shownList({
     schema: store.schema,
     graph: store.graph,

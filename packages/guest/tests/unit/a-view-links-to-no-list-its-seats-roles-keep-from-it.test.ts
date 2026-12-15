@@ -9,14 +9,14 @@ import { createLinks, listsOf, placeVocabulary, type Arrival } from "../../src/h
  * A VIEW LINKS TO NO LIST ITS SEAT'S ROLES KEEP FROM IT (Graview HQ
  * feature:f-kind-list-roles-every-door).
  *
- * The tasks app's list of tasks is the owners' (`pages.lists.task.roles`).
+ * The tasks app's list of tasks is the owners' (its list item's `roles` in `views.items`).
  * A worker view's host judges its links by the lists and the names the seat
  * is offered, as `listSeenBy` says: a viewer's `navigate` to "tasks" goes
  * nowhere, as to a list the app does not have, while the board over tasks,
  * the people's list and the viewer's own task still go; an owner's goes.
  */
 const tasks = JSON.parse(readFileSync(resolve(import.meta.dirname, "../../../core/tests/document/fixtures/tasks.gdd.json"), "utf8"));
-const compiled = compileDocumentWithoutCheck({ ...tasks, pages: { lists: { task: { roles: ["owner"] } } } });
+const compiled = compileDocumentWithoutCheck({ ...tasks, views: { ...tasks.views, items: [...tasks.views.items, { id: "tasks", of: "task", draws: "list", roles: ["owner"] }] } });
 if (!compiled.ok) throw new Error("tasks did not compile");
 const app = compiled.app as GraviewApp<AnySchema>;
 const store = new Store<AnySchema>({
@@ -31,7 +31,7 @@ const board = [{ as: "the-board", title: "The board", kind: "task" }];
 
 /** The links a worker view's host makes for `principal`, as `view.ts` wires them. */
 function linksFor(principal: Principal) {
-  const offered = (kind: string) => listSeenBy(app.pages, kind, principal);
+  const offered = (kind: string) => listSeenBy(app.viewItems, kind, principal);
   const went: Arrival[] = [];
   const made = createLinks({
     sees: (id) => store.seenBy(principal).graph.has(id),
@@ -50,7 +50,7 @@ describe("a view's link to a kind's list said for a role", () => {
     expect(made.go({ place: "task", where: { status: "todo" } })).toBe(false);
     expect(made.go({ place: "invoices" })).toBe(false);
     expect(went).toEqual([]);
-    expect(placeVocabulary(app.schema, board, { pages: app.pages!, listOffered: (kind) => listSeenBy(app.pages, kind, VIEWER) }).map((name) => name.as)).not.toContain("tasks");
+    expect(placeVocabulary(app.schema, board, { pages: app.pages!, listOffered: (kind) => listSeenBy(app.viewItems, kind, VIEWER) }).map((name) => name.as)).not.toContain("tasks");
   });
 
   it("still takes that seat to the board over the kind, another list, and its own record", () => {

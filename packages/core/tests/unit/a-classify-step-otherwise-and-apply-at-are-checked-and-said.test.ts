@@ -14,7 +14,7 @@ import { classifyApplies, STEP_KINDS, workflowsOf } from "../../src/workflows.js
 
 const FEEDBACK = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Feedback",
   kinds: {
     feedback: { noun: "feedback", plural: "feedback", label: "{title}", fields: { title: { type: "string", required: true }, category: { type: "enum", options: ["spam", "rude", "needs-look", "good-to-show"] } } },

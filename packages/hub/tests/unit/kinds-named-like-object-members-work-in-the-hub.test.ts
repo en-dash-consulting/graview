@@ -28,7 +28,7 @@ const MEMBERS = ["constructor", "toString", "hasOwnProperty", "valueOf"] as cons
  */
 const recordBook = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "League record book",
   description: "Drivers and constructors, season by season.",
   kinds: {

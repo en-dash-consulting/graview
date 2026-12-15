@@ -3,15 +3,16 @@ import { describe, expect, it } from "vitest";
 import { arrange, listOpening, orderListGroups, withWorkedOut, arrangeable } from "../../src/arrange.js";
 import { compileDocument, describeApp } from "../../src/check.js";
 import { diffDocuments, editDocument } from "../../src/document/index.js";
-import { Graph } from "../../src/index.js";
+import { Graph, kindListOf } from "../../src/index.js";
 
 /**
  * A KIND'S LIST OPENS IN THE ORDER ITS DECLARATION SAYS (the Roadmap's ask,
  * prioritizing in a Graview app): features by a rank they work out, requests
  * grouped by status with done and declined closed at the bottom. Only a
  * blocks lens could sort and group; a kind's list mixed what was finished
- * with what was open. `pages.lists.<kind>.sort` and `.group` sit beside its
- * `filters`, checked by `graview check`, set by `arrange-pages`, and said.
+ * with what was open. A kind's list item (`views.items`, `draws: "list"`)
+ * says `sort` and `group` in its options beside its `filters`, checked by
+ * `graview check`, set by `arrange-pages`, and said.
  */
 const roadmap = JSON.parse(readFileSync(new URL("../../../../scripts/fixtures/growing/roadmap.gdd.json", import.meta.url), "utf8"));
 // The feature works out a rank: three a vote, less its stage's distance from shipping.
@@ -24,17 +25,27 @@ const lists = {
   feature: { sort: { by: "rank", direction: "desc" as const, then: "name" } },
 };
 
+/** The roadmap with a list item for each kind named, its options as said, after the lens it has. */
+function withLists(document: typeof ranked, said: Record<string, Record<string, unknown>>) {
+  const items = Object.entries(said).map(([kind, options]) => ({ id: `${kind}s`, of: kind, draws: "list", options }));
+  return { ...document, views: { ...document.views, items: [...document.views.items, ...items] } };
+}
+/** The list items a document says, by kind, as their options. */
+function listsIn(document: { views?: { items?: readonly Record<string, unknown>[] } }) {
+  return Object.fromEntries((document.views?.items ?? []).filter((item) => item["draws"] === "list").map((item) => [item["of"], item["options"]]));
+}
+
 function compiled(document: unknown) {
   return compileDocument(document, { today: () => "2026-10-14" });
 }
 
 describe("a kind's declared order and grouping, in a document", () => {
-  it("is a document's key beside filters, and compiles into the app's pages", () => {
-    const result = compiled({ ...ranked, pages: { lists } });
+  it("is a list item's options beside filters, and compiles into the app's views", () => {
+    const result = compiled(withLists(ranked, lists));
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.app.pages?.lists?.["request"]).toEqual(lists.request);
-    expect(listOpening(result.app.pages?.lists?.["feature"])).toEqual({ sort: { by: "rank", direction: "desc", then: { by: "name", direction: "asc" } } });
+    expect(kindListOf(result.app.viewItems, "request")).toEqual(lists.request);
+    expect(listOpening(kindListOf(result.app.viewItems, "feature"))).toEqual({ sort: { by: "rank", direction: "desc", then: { by: "name", direction: "asc" } } });
     // describe_app's text says how the list opens, as it says how it may be arranged.
     const said = describeApp(result.app);
     expect(said).toContain('Its list opens sorted by "name", A to Z, grouped by "status", "planned", "considering" and "new" first, "done" and "declined" closed at the end.');
@@ -46,14 +57,14 @@ describe("a kind's declared order and grouping, in a document", () => {
       request: { sort: { by: "ghost", then: "summary" }, group: { by: "summary", closed: ["done"] } },
       feature: { group: { by: "stage", order: ["someday"], closed: ["finished"] } },
     };
-    const result = compiled({ ...ranked, pages: { lists: bad } });
+    const result = compiled(withLists(ranked, bad));
     expect(result.ok).toBe(false);
     const found = result.findings.filter((finding) => finding.code === "check:pages-list-arrangement");
     expect(found.map((finding) => [finding.path, finding.message])).toEqual([
-      ["pages.lists.request.sort.by", 'The request list cannot be sorted by "ghost": request has no field or computed field called that.'],
-      ["pages.lists.request.group.by", 'The request list cannot be grouped by "summary": a list groups by a choice or a yes-or-no field, and summary is neither.'],
-      ["pages.lists.feature.group.order.0", 'The feature list cannot put the "someday" group in order: "someday" is not one of stage\'s choices.'],
-      ["pages.lists.feature.group.closed.0", 'The feature list cannot close the "finished" group: "finished" is not one of stage\'s choices.'],
+      ["views.items.1.options.sort.by", 'The request list cannot be sorted by "ghost": request has no field or computed field called that.'],
+      ["views.items.1.options.group.by", 'The request list cannot be grouped by "summary": a list groups by a choice or a yes-or-no field, and summary is neither.'],
+      ["views.items.2.options.group.order.0", 'The feature list cannot put the "someday" group in order: "someday" is not one of stage\'s choices.'],
+      ["views.items.2.options.group.closed.0", 'The feature list cannot close the "finished" group: "finished" is not one of stage\'s choices.'],
     ]);
     expect(found.every((finding) => finding.severity === "error")).toBe(true);
     expect(found[3]?.fix).toBe('Name "idea", "planned", "building", "shipped".');
@@ -66,7 +77,7 @@ describe("arrange-pages sets a list's order and grouping", () => {
     expect(changed.ok).toBe(true);
     if (!changed.ok) return;
     // Each part of a list is its own: the filters stay beside the order and the grouping.
-    expect(changed.document.pages?.lists).toEqual({ request: { filters: ["status"], group: lists.request.group }, feature: { sort: lists.feature.sort } });
+    expect(listsIn(changed.document)).toEqual({ request: { filters: ["status"], group: lists.request.group }, feature: { sort: lists.feature.sort } });
     const said = changed.said.join(" ");
     expect(said).toContain('the list of features opens sorted by "rank", highest first, then "name", A to Z');
     expect(said).toContain('the list of requests opens grouped by "status", "planned", "considering" and "new" first, "done" and "declined" closed at the end');
@@ -76,7 +87,7 @@ describe("arrange-pages sets a list's order and grouping", () => {
 
     // Null gives a list back its own order; the filters stay.
     const back = editDocument(changed.document, [{ op: "arrange-pages", group: { request: null }, sort: { feature: null } }]);
-    expect(back.ok && back.document.pages?.lists).toEqual({ request: { filters: ["status"] } });
+    expect(back.ok && listsIn(back.document)).toEqual({ request: { filters: ["status"] } });
     expect(back.ok && back.said.join(" ")).toContain("the list of requests opens ungrouped again");
     expect(back.ok && diffDocuments(changed.document, back.document).sentences).toContain("The feature list opens in its own order again.");
   });
@@ -99,12 +110,12 @@ describe("arrange-pages sets a list's order and grouping", () => {
     const set = editDocument(ranked, [{ op: "arrange-pages", sort: { feature: lists.feature.sort }, group: { request: lists.request.group } }]);
     if (!set.ok) throw new Error("not set");
     const renamed = editDocument(set.document, [{ op: "rename-field", kind: "request", field: "status", to: "state" }]);
-    expect(renamed.ok && renamed.document.pages?.lists?.["request"]?.group).toEqual({ ...lists.request.group, by: "state" });
+    expect(renamed.ok && listsIn(renamed.document)["request"]?.group).toEqual({ ...lists.request.group, by: "state" });
     expect(renamed.ok && renamed.said.join(" ")).toContain("the request list's grouping");
     const dropped = editDocument(set.document, [{ op: "set-options", kind: "request", field: "status", remove: ["declined"] }]);
-    expect(dropped.ok && dropped.document.pages?.lists?.["request"]?.group).toEqual({ by: "status", order: ["planned", "considering", "new"], closed: ["done"] });
+    expect(dropped.ok && listsIn(dropped.document)["request"]?.group).toEqual({ by: "status", order: ["planned", "considering", "new"], closed: ["done"] });
     const gone = editDocument(set.document, [{ op: "set-computed", kind: "feature", name: "rank", expr: null }]);
-    expect(gone.ok && gone.document.pages?.lists?.["feature"]).toBeUndefined();
+    expect(gone.ok && listsIn(gone.document)["feature"]).toBeUndefined();
     expect(gone.ok && gone.said.join(" ")).toContain("the feature list's order");
     // What is left still compiles: the list never names what the kind lost.
     for (const outcome of [renamed, dropped, gone]) expect(outcome.ok && compiled(outcome.document).ok).toBe(true);
@@ -112,7 +123,7 @@ describe("arrange-pages sets a list's order and grouping", () => {
 });
 
 describe("arranging a kind's list as it was declared", () => {
-  const result = compiled({ ...ranked, pages: { lists } });
+  const result = compiled(withLists(ranked, lists));
   if (!result.ok) throw new Error("did not compile");
   const { app } = result;
   const graph = Graph.from(app.schema, {

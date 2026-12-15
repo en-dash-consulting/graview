@@ -1,6 +1,6 @@
 {
   "format": "graview-document",
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "Graview Roadmap",
   "description": "What the framework is asked for and what each release answers: every brief a Markdown body, as Graview Cloud's Roadmap keeps them.",
   "roles": [

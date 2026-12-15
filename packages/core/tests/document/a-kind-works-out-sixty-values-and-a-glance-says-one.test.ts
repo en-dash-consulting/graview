@@ -16,7 +16,7 @@ import { createSchema, defineNode, z } from "../../src/index.js";
 const doc = (computed: Record<string, unknown>, glance?: string[]) =>
   ({
     format: "graview-document",
-    formatVersion: 1,
+    formatVersion: 2,
     name: "Estimates",
     brand: { currency: "USD" },
     kinds: { estimate: { label: "{name}", fields: { name: { type: "string", required: true }, hours: { type: "number" }, rate: { type: "number" } }, computed, ...(glance ? { glance } : {}) } },

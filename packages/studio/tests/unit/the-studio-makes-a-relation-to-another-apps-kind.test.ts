@@ -14,7 +14,7 @@ import { createStudio } from "../../src/index.js";
 const scenarios = (edges?: Record<string, unknown>): GraviewDocument =>
   ({
     format: "graview-document",
-    formatVersion: 1,
+    formatVersion: 2,
     name: "Purchase scenarios",
     kinds: { scenario: { fields: { name: { type: "string", required: true } }, ...(edges ? { edges } : {}) } },
     acts: { "add-scenario": { title: "Add a scenario", creates: "scenario" } },

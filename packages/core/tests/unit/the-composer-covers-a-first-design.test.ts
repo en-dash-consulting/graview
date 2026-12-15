@@ -19,7 +19,7 @@ import { Store, type AnySchema, type GraviewApp, type Principal } from "../../sr
  */
 const supper = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Harvest supper",
   kinds: {
     household: { noun: "household", plural: "households", label: "{name}", fields: { name: { type: "string", required: true }, address: { type: "place" } } },
@@ -209,7 +209,7 @@ describe("7. composeDesign leaves the people kind to the framework", () => {
   it("nor a job, nor the critic's glance for the kind most things point at, when that is the members", () => {
     const team = {
       format: "graview-document",
-      formatVersion: 1,
+      formatVersion: 2,
       name: "Team",
       kinds: {
         member: { people: true, fields: { name: { type: "string", required: true }, bio: { type: "text" }, status: { type: "enum", options: ["pending", "active", "done"] }, dueAt: { type: "date" } } },

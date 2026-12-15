@@ -19,9 +19,10 @@ import { askedFormFields } from "../../src/forms.js";
  * kind with no coordinates, in the words the other lens refusals use; and
  * the point is kept on the record, served only to who may see the place.
  */
-const trips = JSON.parse(readFileSync(new URL("./fixtures/field-trips.gdd.json", import.meta.url), "utf8")) as GraviewDocument & { lenses: Record<string, unknown>[] };
+const trips = JSON.parse(readFileSync(new URL("./fixtures/field-trips.gdd.json", import.meta.url), "utf8")) as GraviewDocument & { views: { items: Record<string, unknown>[] } };
 const seed = JSON.parse(readFileSync(new URL("./fixtures/field-trips.seed.json", import.meta.url), "utf8")) as { nodes: Record<string, unknown>[]; edges: [] };
-const { lenses: _lenses, ...bare } = trips;
+const bare = { ...trips, views: { ...trips.views, items: [] } };
+const withItems = (items: unknown[]) => ({ ...bare, views: { ...bare.views, items } }) as unknown as GraviewDocument;
 
 const compiled = (document: GraviewDocument) => {
   const result = compileDocument(document, { today: () => "2026-10-01" });
@@ -39,24 +40,21 @@ describe("a declared map", () => {
   });
 
   it("pins by the kind's place field when its bindings name nothing, and never guesses at numbers", () => {
-    const document = {
-      ...bare,
-      lenses: [
-        { name: "map", title: "Trips", bindings: { trip: {} } },
-        { name: "map", title: "Stops", bindings: { stop: {} } },
-      ],
-    } as unknown as GraviewDocument;
+    const document = withItems([
+      { id: "trips", draws: "map", title: "Trips", bindings: { trip: {} } },
+      { id: "stops", draws: "map", title: "Stops", bindings: { stop: {} } },
+    ]);
     const result = compiled(document);
     expect(declaredLenses(result.app).drawn.map((one) => one.options["bindings"])).toEqual([{ trip: { place: "where" } }]);
-    expect(result.findings.find((one) => one.code.endsWith("lens-no-coordinates"))).toMatchObject({ path: "lenses.1.bindings.stop" });
+    expect(result.findings.find((one) => one.code.endsWith("lens-no-coordinates"))).toMatchObject({ path: "views.items.1.bindings.stop" });
   });
 });
 
 describe("graview check, of a map over a kind with no coordinates", () => {
   it("says it cannot draw, at the kind's binding, in the code add-lens refuses it under", () => {
-    const result = compiled({ ...bare, lenses: [{ name: "map", title: "Who leads", bindings: { teacher: {} } }] } as unknown as GraviewDocument);
+    const result = compiled(withItems([{ id: "who-leads", draws: "map", title: "Who leads", bindings: { teacher: {} } }]));
     const finding = result.findings.find((one) => one.code.endsWith("lens-no-coordinates"));
-    expect(finding).toMatchObject({ path: "lenses.0.bindings.teacher" });
+    expect(finding).toMatchObject({ path: "views.items.0.bindings.teacher" });
     expect(finding?.message).toContain('"Who leads" cannot draw: teacher has no coordinates');
     expect(finding?.fix).toContain('"type": "place"');
     expect(finding?.fix).toContain('"lat": "<a number field>", "lng": "<a number field>"');
@@ -65,8 +63,8 @@ describe("graview check, of a map over a kind with no coordinates", () => {
   });
 
   it("says a latitude that is not a number cannot pin anything", () => {
-    const result = compiled({ ...bare, lenses: [{ name: "map", title: "Trips", bindings: { trip: { lat: "name", lng: "name" } } }] } as unknown as GraviewDocument);
-    expect(result.findings.find((one) => one.code.endsWith("lens-cannot-draw"))).toMatchObject({ path: "lenses.0.bindings.trip.lat" });
+    const result = compiled(withItems([{ id: "trips", draws: "map", title: "Trips", bindings: { trip: { lat: "name", lng: "name" } } }]));
+    expect(result.findings.find((one) => one.code.endsWith("lens-cannot-draw"))).toMatchObject({ path: "views.items.0.bindings.trip.lat" });
   });
 });
 

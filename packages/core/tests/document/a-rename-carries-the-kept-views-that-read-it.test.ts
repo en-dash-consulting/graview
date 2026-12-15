@@ -17,7 +17,7 @@ import type { HostView } from "../../src/index.js";
 const tracker = (): GraviewDocument =>
   ({
     format: "graview-document",
-    formatVersion: 1,
+    formatVersion: 2,
     name: "Checks",
     kinds: {
       check: { fields: { title: { type: "string", required: true }, photo: { type: "image" } }, edges: { updatedBy: { to: ["person"] } } },

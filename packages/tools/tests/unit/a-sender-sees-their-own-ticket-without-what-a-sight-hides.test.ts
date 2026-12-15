@@ -18,7 +18,7 @@ import { createToolRuntime } from "../../src/index.js";
 const desk = (sight: object): GraviewDocument =>
   ({
     format: "graview-document",
-    formatVersion: 1,
+    formatVersion: 2,
     name: "Public",
     kinds: {
       ticket: {

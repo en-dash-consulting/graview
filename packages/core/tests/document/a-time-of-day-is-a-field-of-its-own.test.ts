@@ -28,7 +28,7 @@ import { sortTypeOfDocumentField } from "../../src/kind-list.js";
 const dinner = (): GraviewDocument =>
   ({
     format: "graview-document",
-    formatVersion: 1,
+    formatVersion: 2,
     name: "Dinner",
     kinds: {
       course: {

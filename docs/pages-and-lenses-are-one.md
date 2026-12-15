@@ -69,9 +69,14 @@ The declaration converges on one list:
     { "id": "at-a-glance", "title": "At a glance", "draws": "blocks", "options": { "blocks": [/* … */] } }
   ],
   "home": [/* unchanged */],
-  "kinds": {/* card, row, page specs: unchanged */}
+  "task": {/* card, row, page specs: unchanged, still by kind */}
 }
 ```
+
+(As shipped, `items` sits beside `home` and the kinds' own specs under
+`views`, as `home` already did, rather than moving the specs under a
+`kinds` key: a kind's card, row and page are not places, and leaving them
+where they were keeps every format-1 view spec as it was.)
 
 - `id` is the address word (`/places/<id>` today; `/<id>` once lists and
   views share one namespace). `of` is the kind (or kinds) it stands on in the
@@ -85,6 +90,41 @@ The declaration converges on one list:
 - `pages.scene` / `pages.pages` (the switch's words, FR-137) go: there is no
   switch on the one face. `pages.order`, `primary`, `first` and `hide` name
   views by `id`.
+
+## Format 2 (shipped)
+
+`FORMAT_VERSION` is 2. In code, `defineApp({ viewItems: [...] })` is the
+same list; `lenses` keeps only the untitled ones, and `pages` lost
+`lists`, `scene` and `pages`. `appViews(app)` (`@graview/core`) is the
+ordered list a nav reads: each kind's list (said or derived), then every
+other view in `viewItems` order.
+
+- `compileDocument` reads a format-1 document by upgrading it in memory:
+  it opens unmigrated, and nothing is written back.
+- A host persists the upgrade per app by one explicit call,
+  `upgradeDocument(stored)` (`@graview/core/document`), keeping its
+  `document` as a new version authored by the system. It is pure and
+  idempotent: a format-2 document comes back as it was.
+- `editDocument` upgrades the document it is handed, writes format 2,
+  says so first in `said`, and reports `upgraded: 1`, so an edit to an
+  unmoved app moves it.
+- A format-2 document that still says `pages.lists`, a titled lens,
+  `pages.scene` or `pages.pages` is refused at its path
+  (`pages-lists-moved`, `lens-is-a-view`,
+  `pages-switch-gone`) with the item to write instead.
+- The edits act on `views.items`: `add-lens` writes an item (its `id` may
+  be given; a retitle keeps it, so its address stands), `set-lens-hidden`,
+  `set-lens-export` and `set-lens-roles` set it on a view or a kind's list
+  item, and `arrange-pages` writes a list's filters, sort, group and
+  `opens` onto the list item. `arrange-pages` no longer takes `scene`,
+  `pages` or `overview`.
+- An item's `aliases` are older address words it answers: a picture folded
+  into another, or a blocks place folded into a kind's list, still lands.
+
+Held by
+`packages/core/tests/document/a-format-1-document-upgrades-to-one-list-of-views.test.ts`,
+which upgrades every example app's format-1 declaration and finds every
+place it had at its address.
 
 ## The migration (format 1 → 2)
 
@@ -139,9 +179,11 @@ and held by `pnpm verify one-face` (`aDuplicateViewIsFound`).
    Cloud mounts and has not moved. One it hosts as the page itself
    (`routing: "address"`) stands against the window; one it embeds in a
    box is held to the box.
-2. Run `upgradeDocument` on read (it already does) once format 2 ships. The
-   stored document upgrades itself, and Cloud records the system-authored
-   version it returns. No hand migration of users' documents.
+2. Format 2 reads a stored format-1 document as it is, upgraded in memory.
+   To move an app, call `upgradeDocument(stored)` and record the
+   `document` it returns as one system-authored version; an edit through
+   `editDocument` moves it too and says `upgraded: 1`. No hand migration of
+   users' documents.
 3. Surface `view-duplicates-another` with its `edits` as a one-press fix,
    the way it surfaces other findings with edits.
 4. Its document builder writes `views.items` instead of `lenses` and stops
@@ -162,9 +204,10 @@ and held by `pnpm verify one-face` (`aDuplicateViewIsFound`).
   `AUTO_SCENE_HEIGHT`); under `routing: "address"` it stands against the
   window. `sceneUnderPages: false` keeps the routed face, its switch and
   the scene and the Graview as faces.
-- Format 2 (when it ships): `lenses` with titles move to `views.items`, and
-  `pages.scene` / `pages.pages` are gone. Code declarations (`defineApp`)
-  change by hand, guided by the check.
+- Format 2: `lenses` with titles move to `views.items` (`viewItems` in
+  code), `pages.lists` becomes each kind's list item, and `pages.scene` /
+  `pages.pages` are gone. Code declarations (`defineApp`) change by hand,
+  guided by the check; documents by `upgradeDocument`.
 
 ## Upgrading to 0.2
 

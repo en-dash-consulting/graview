@@ -23,7 +23,7 @@ const KEY = "a-test-key-for-the-hub-universe-0123456789";
 
 const ROSTER = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Roster",
   address: "@club/roster",
   kinds: { player: { noun: "player", plural: "players", label: "{name}", fields: { name: { type: "string", required: true }, phone: { type: "string" }, status: { type: "enum", options: ["open", "closed"] } } } },
@@ -40,7 +40,7 @@ const ROSTER_SEED = {
 };
 const FIXTURES = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Fixtures",
   address: "@club/fixtures",
   kinds: { match: { noun: "match", plural: "matches", label: "{title}", fields: { title: { type: "string", required: true }, ground: { type: "string" } } } },

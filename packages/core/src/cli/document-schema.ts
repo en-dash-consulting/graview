@@ -97,8 +97,9 @@ export function documentJsonSchema(version: string): Json {
   };
   properties["lenses"] = { description: (properties["lenses"] as Json | undefined)?.["description"] ?? LENSES_SAID, type: "array", items: lensSchema() };
   properties["views"] = {
-    description: "Each kind's views by kind — its card, row and page, each a list of blocks — and `home`: the home view, a list of blocks about no one record.",
+    description: "The app's views, one list (`items`): each kind's list and every picture, in order, each at its own address. Beside it, each kind's views by kind — its card, row and page, each a list of blocks — and `home`: the home view, a list of blocks about no one record.",
     type: "object",
+    properties: { items: { description: ITEMS_SAID, type: "array", maxItems: 80, items: viewItemSchema() } },
     additionalProperties: {
       anyOf: [
         { type: "object", properties: Object.fromEntries(VIEW_SLOTS.map((slot) => [slot, blocks(`The blocks a ${slot} draws.`)])), additionalProperties: false },
@@ -202,7 +203,9 @@ const ACT_ARGS_SAID =
   'What the act asks for, by argument, where its effects alone do not say it well. A value for a field is a field\'s shape: { "type": "string", "required": true }, with its range or options. An argument an effect links or acts on ("$to" in { "connect": "broughtBy", "from": "$new", "to": "$to" }) names a record and says no type: { "required": false } asks for it with a picker that may be left empty, and the effects that read it are skipped when it is. Unsaid, an argument is asked for as the field or relation it fills.';
 const RECORD_ARG_SAID = 'An argument naming a record: its kinds are the relation\'s, so it says only whether it may be left out ("required", true unless said) and the question it asks ("description").';
 
-const LENSES_SAID = "The pictures the app draws beside its lists: each names a lens Graview ships, binds it to the kinds it stands on, and, with a title, is a place of its own.";
+const LENSES_SAID = "Lenses with no place of their own: each names a lens and binds it, bindings the checker holds. A picture the app shows is one of its views (`views.items`).";
+const ITEMS_SAID =
+  'The app\'s views, in order (format 2): a kind\'s list ({ "id": "tasks", "of": "task", "draws": "list", "options": { "group": "done" } }), a picture a lens Graview ships draws ({ "id": "the-week", "title": "The week", "of": "task", "draws": "calendar", "options": { "range": "week" } }), a blocks place, or a host\'s view ("draws": "view:<its name>"). The id is its address word: a picture is at /places/<id>, and pages.order, primary, first and hide name it by its id.';
 
 const blocks = (description: string): Json => ({ description, type: "array", items: { $ref: "#/$defs/ViewBlock" } });
 const expression: Json = { type: "string", minLength: 1, maxLength: 2000, description: "A line of the rule language, like \"status == 'booked'\" or \"count(all('offer'))\"." };
@@ -278,7 +281,51 @@ function blockDefs(): Json {
   return { ViewBlock: { description: `A block from the closed set every view is written in: ${Object.keys(BLOCK_KEYS).join(", ")}.`, anyOf: shapes } };
 }
 
-/** A declared lens: a name from `SHIPPED_LENSES`, and per lens the options it takes and the shape its bindings are. */
+/** One of the app's views (`views.items`): what draws it, and per lens the options it takes and the shape its bindings are. */
+function viewItemSchema(): Json {
+  const roles: Json = { type: "array", items: { type: "string" }, description: "The roles it is drawn for, \"visitor\" among them; everybody where unsaid." };
+  return {
+    type: "object",
+    required: ["id", "draws"],
+    properties: {
+      id: { type: "string", pattern: "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength: 60, description: "Its address word: lower-case letters, digits and dashes. A picture is at /places/<id>; it stays when the view is retitled." },
+      title: { type: "string", minLength: 1, maxLength: 80, description: "What a person calls it: on the bar, its page and the home. A picture needs one; a kind's list is called by the kind's plural where unsaid." },
+      of: { description: "The kind it is a view of, or the kinds a picture over several stands on.", anyOf: [{ type: "string" }, { type: "array", items: { type: "string" } }] },
+      draws: { type: "string", description: `What draws it: list (a kind's list), ${SHIPPED_LENS_NAMES.join(", ")}, or view:<a host's view>.`, anyOf: [{ enum: ["list", ...SHIPPED_LENS_NAMES] }, { pattern: "^view:" }] },
+      options: { type: "object", description: "What it is told: a list's filters, sort and group; a lens's own options." },
+      bindings: { type: "object", description: "What a lens binds its roles to." },
+      arrangedBy: { description: "What the picture opens arranged by, in the arrangement grammar." },
+      hidden: { type: "boolean", description: "Kept off the bar's places and the home: reached by its address, a link or navigate." },
+      export: { type: "boolean", description: "False where it offers nobody \"Export CSV\"." },
+      create: { type: "boolean", description: "False where its page leaves off the forms that begin its kind." },
+      roles,
+      opens: { type: "string", description: "A kind's list: the view it opens as, by id." },
+      aliases: { type: "array", items: { type: "string", pattern: "^[a-z0-9]+(?:-[a-z0-9]+)*$" }, description: "Other address words it answers to, so an older address still lands on it." },
+      binds: { enum: ["fields", "entities"], description: "A lens the app wrote: whether it binds kinds' fields or whole kinds." },
+      requiredRoles: { type: "array", items: { type: "string" }, description: "A lens the app wrote: the roles it must be bound." },
+      provenBy: { type: "string", description: "A lens the app wrote: the test that proves it." },
+    },
+    additionalProperties: false,
+    allOf: [
+      {
+        if: { properties: { draws: { const: "list" } }, required: ["draws"] },
+        then: { required: ["of"], properties: { options: { type: "object", properties: { filters: { type: "array", items: { type: "string" } }, sort: {}, group: {} }, additionalProperties: false } } },
+      },
+      ...SHIPPED_LENS_NAMES.map((name) => {
+        const lens = SHIPPED_LENSES[name];
+        const options: Json = {
+          description: lens.options.length > 0 ? `What the ${name} lens takes besides its roles: ${lens.options.join(", ")}.` : `The ${name} lens takes no options.`,
+          type: "object",
+          properties: Object.fromEntries((lens.options as readonly string[]).map((option) => [option, option === "blocks" ? blocks("The blocks the lens draws, about no one record.") : {}])),
+          additionalProperties: false,
+        };
+        return { if: { properties: { draws: { const: name } }, required: ["draws"] }, then: { required: ["title"], properties: { options } } };
+      }),
+    ],
+  };
+}
+
+/** A lens with no place: a name from `SHIPPED_LENSES`, and per lens the options it takes and the shape its bindings are. */
 function lensSchema(): Json {
   const fieldBindings: Json = {
     description: 'Per kind, each role bound to a field — "start": "due" — or to a field and the values that make it true — { "field": "status", "is": ["done"] }.',
@@ -293,16 +340,12 @@ function lensSchema(): Json {
     required: ["name"],
     properties: {
       name: { description: `Which lens: ${SHIPPED_LENS_NAMES.join(", ")}.`, enum: [...SHIPPED_LENS_NAMES] },
-      title: { type: "string", minLength: 1, maxLength: 80, description: "With a title, the lens is a place: a pill on the bar and a page of its own." },
-      on: { type: "string", description: "The kind it is a place over, when its bindings do not say." },
       options: { type: "object" },
       bindings: { type: "object" },
       binds: { enum: ["fields", "entities"] },
       requiredRoles: { type: "array", items: { type: "string" } },
       provenBy: { type: "string" },
       arrangedBy: { description: "What the picture opens arranged by, in the arrangement grammar." },
-      hidden: { type: "boolean", description: "Kept off the lists: reached by its address, a link or navigate." },
-      create: { type: "boolean" },
     },
     additionalProperties: false,
     allOf: SHIPPED_LENS_NAMES.map((name) => {

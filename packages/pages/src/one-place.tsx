@@ -613,7 +613,7 @@ export function OnePlace<S extends AnySchema>({
     [has, schema, openAt],
   );
   /* A kind's list said for roles this seat holds none of is not opened from the scene (Graview HQ feature:f-kind-list-roles-every-door): its records still are. */
-  const opensList = useCallback((kind: string) => listSeenBy(context.views?.arrangement?.(), kind, context.principal), [context.views, context.principal]);
+  const opensList = useCallback((kind: string) => listSeenBy(context.views?.items?.(), kind, context.principal), [context.views, context.principal]);
   const openKind = useCallback(
     (kind: string, level: number) => {
       // A place that shows this kind is already its page.

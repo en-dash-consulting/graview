@@ -13,7 +13,7 @@ import { documentJsonSchema, NAMING } from "../../src/cli/document-schema.js";
  * every record a seed or a log holds, so a document renamed behind its
  * back would disagree with its own data.
  */
-const document = (kinds: Record<string, unknown>, acts: Record<string, unknown> = {}) => ({ format: "graview-document", formatVersion: 1, name: "Review", kinds, acts });
+const document = (kinds: Record<string, unknown>, acts: Record<string, unknown> = {}) => ({ format: "graview-document", formatVersion: 2, name: "Review", kinds, acts });
 
 describe("a misnamed kind or field is told both conventions and its right name", () => {
   it("tells a camelCase kind its kebab-case name, and that fields are camelCase", () => {

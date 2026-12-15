@@ -15,6 +15,7 @@ import type { AnySchema } from "./schema/schema.js";
 import type { ViewRegistry } from "./views/types.js";
 import type { HomeView, ViewSpecsByKind } from "./document/views.js";
 import type { PagesArrangement } from "./views/types.js";
+import type { ViewItem } from "./view-items.js";
 import type { VisitorFormDeclaration } from "./visitor-form-shape.js";
 import type { AppPurpose } from "./job-shape.js";
 import type { AppWorkflows } from "./workflow-shape.js";
@@ -63,6 +64,12 @@ export type EntityBinding =
   | { readonly path: readonly string[] }
   | { readonly field: string; readonly on: string };
 
+/**
+ * A LENS'S BINDINGS THE CHECKER HOLDS: a lens this app wrote, or a shipped
+ * one bound with no place of its own. A lens that is a place — titled, on
+ * the bar, at `/places/<id>` — is one of the app's views (`viewItems`,
+ * `views.items` in a document), not a lens here.
+ */
 export interface LensDeclaration {
   /** Which lens: one the framework ships (`SHIPPED_LENSES`) or one this app wrote. */
   readonly name: string;
@@ -71,32 +78,6 @@ export interface LensDeclaration {
    * of one may leave them out (`requiredRolesOf`).
    */
   readonly requiredRoles?: readonly string[];
-  /**
-   * A DECLARED LENS DRAWS (FR-79). Given a title, a shipped lens is a named
-   * place over the kinds it binds — a pill on the bar, a drive-in from
-   * altitude, a page at `/places/<as>` — drawn by the framework from this
-   * declaration alone, with no registration in the app's UI. Without one
-   * it is bindings the checker holds.
-   */
-  readonly title?: string;
-  /**
-   * A PLACE KEPT OFF THE LISTS: still at its address, reached by a link or
-   * `graview.navigate`, but not offered by the bar's places, the page list
-   * or the home's gallery, and never what its kind draws when an address
-   * names no picture — for a lens that is a link target of a custom home
-   * (`set-lens-hidden` in a document).
-   */
-  readonly hidden?: boolean;
-  /**
-   * WHETHER IT OFFERS "EXPORT CSV" (Roadmap f-view-export-csv): a lens that
-   * lists records — a calendar, a timeline, a coverage, a board, a status
-   * board — offers to write the records it shows as a spreadsheet, in its
-   * order and with its filter, search and groups. `false` offers it to
-   * nobody (`set-lens-export` in a document). On when unsaid.
-   */
-  readonly export?: boolean;
-  /** The kind it is a place over, when its bindings do not say (the reach lens) or say several. */
-  readonly on?: string;
   /**
    * What the lens's factory takes beyond its roles, as data — a calendar's
    * `range`, a timeline's `columns`, a coverage's `rowGroup`.
@@ -127,28 +108,9 @@ export interface LensDeclaration {
   /**
    * What the picture opens arranged by, in the arrangement grammar —
    * `{ group: "held-at", filter: "is:current" }` — so the checker can hold
-   * it to the bound kind's declaration and `describe` can say it. The lens
-   * options carry the same words to the picture (`arrangedBy`).
+   * it to the bound kind's declaration and `describe` can say it.
    */
   readonly arrangedBy?: ArrangementWords;
-  /**
-   * WHETHER ITS PAGE ENDS WITH THE FORMS THAT BEGIN ITS KIND. A place's page
-   * closes with the acts that add a record of the kind it stands on; on a
-   * page that is read, not written — a summary, a report — that is a form
-   * nobody came for. `false` leaves them off this place's page; the kind's
-   * list and the bar still offer them. Unsaid, they are there.
-   */
-  readonly create?: boolean;
-  /**
-   * WHO IS DRAWN THIS PLACE (Graview HQ feature:f-places-and-views-by-role):
-   * the roles that see it, `"visitor"` for somebody who never joined. A
-   * seat holding none of them is not drawn it, not offered it and told
-   * nothing of it, on the pages, the static page and `describe_place`.
-   * `graview check` refuses a role the app does not declare. Everybody
-   * where unsaid. Not the roles the lens binds to fields: those are its
-   * `bindings`.
-   */
-  readonly roles?: readonly string[];
   /**
    * Per kind, each role bound to a field — `"at"` — or to a field and the
    * values that make it true — `{ field: "status", is: ["done"] }`, the
@@ -207,16 +169,29 @@ export interface GraviewApp<S extends AnySchema = AnySchema> {
    */
   readonly home?: HomeView;
   /**
-   * Roles a lens requires an app to bind, and what it binds them to.
+   * THE APP'S VIEWS, ONE ORDERED LIST (format 2; `views.items` in a
+   * document): each kind's list it says something of, and each picture — a
+   * lens the framework ships, a blocks place, a host's view — with its id
+   * (the address word), its title, the kind it stands on and what it draws.
+   * A kind it names no list for still has its derived list. The bar, the
+   * pages, the city, the seat and the checker read every view from here.
+   *
+   *   viewItems: [
+   *     { id: "tasks", of: "task", draws: "list", options: { group: "done" } },
+   *     { id: "the-week", title: "The week", of: "task", draws: "timeline", bindings: { task: { start: "at", end: "until", column: "day" } } },
+   *   ]
+   */
+  readonly viewItems?: readonly ViewItem[];
+  /**
+   * Roles a lens requires an app to bind, and what it binds them to, held
+   * by the checker: a lens this app wrote, or one with no place of its own.
+   * A lens that is a place is one of `viewItems`.
    *
    * Two shapes, because there turned out to be two kinds of lens. A `fields`
    * lens maps a KIND's own field names onto its roles — the timeline asks an
    * app which of its fields are `start` and `end`. An `entities` lens maps
    * roles onto whole kinds and edges — the coverage matrix asks which kind is
    * the rows, which is the columns, and which edge fills a cell.
-   *
-   * The first shape was assumed to be the only one until a second lens
-   * existed, which is the usual way that assumption gets found.
    */
   readonly lenses?: readonly LensDeclaration[];
   /**

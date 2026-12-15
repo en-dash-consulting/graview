@@ -448,10 +448,13 @@ export {
   HOME_SLUG,
   OVERVIEW_PATH,
   OVERVIEW_SLUG,
-  pagesTitle,
-  sceneTitle,
+  PAGES_TITLE,
+  SCENE_TITLE,
   requiredRolesOf,
 } from "./places.js";
+// The app's views, one ordered list (format 2): a kind's list, a picture a lens draws, a blocks place or a host's view, each by its id.
+export { appViews, arrangedPagesOf, DRAWS_LIST, DRAWS_VIEW, hiddenListKinds, isHostViewItem, isLensItem, isListItem, itemNamed, itemsOf, kindListOf, kindListsOf, lensViewsOfDocument, listItemOf, listItemTitle, ofKinds, VIEW_ID, viewsOfDocument } from "./view-items.js";
+export type { AppView, ViewBindings, ViewDraws, ViewItem } from "./view-items.js";
 // A place's address under a host's base path, and back (FR-106).
 export { addressOf, basePathOf, pathWithin } from "./address.js";
 // Every place an app has (`placesOf`, `placesFrom`) is `@graview/core/seat`'s, and judging the arrangement (`arrangementFindings`) `@graview/core/check`'s (FR-179).

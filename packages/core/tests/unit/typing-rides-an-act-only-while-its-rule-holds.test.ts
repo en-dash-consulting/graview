@@ -15,7 +15,7 @@ import { refusalOf, Store, TYPE_TEXT, type AnySchema, type GraviewApp, type Prin
  */
 const DOC = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Posts",
   roles: ["author", "editor", "reader"],
   kinds: {

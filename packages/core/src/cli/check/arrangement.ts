@@ -1,6 +1,6 @@
 import { admitArrangement, arrangeable, parseArrangement } from "../../arrange.js";
 import type { AnySchema } from "../../schema/schema.js";
-import { bindsOf } from "../../places.js";
+import { bindsOf, boundLenses } from "../../places.js";
 import type { CheckContext } from "./context.js";
 
 /**
@@ -27,7 +27,7 @@ export function checkArrangement<S extends AnySchema>(ctx: CheckContext<S>): voi
       fix: `Point order at one of ${Object.keys(shape).join(", ") || "its fields"}, or drop it.`,
     });
   }
-  for (const lens of app.lenses ?? []) {
+  for (const lens of boundLenses(app)) {
     if (!lens.arrangedBy) continue;
     /*
      * The kinds a lens is bound over: the keys of a fields binding, or the

@@ -72,7 +72,7 @@ writeFileSync(
   join(org, "app.json"),
   JSON.stringify({
     format: "graview-document",
-    formatVersion: 1,
+    formatVersion: 2,
     name: "En Dash Org",
     address: "@nick/en-dash-org",
     kinds: {
@@ -103,7 +103,7 @@ writeFileSync(
   join(hr, "app.json"),
   JSON.stringify({
     format: "graview-document",
-    formatVersion: 1,
+    formatVersion: 2,
     name: "En Dash HR",
     address: "@nick/en-dash-hr",
     kinds: {

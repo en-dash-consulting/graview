@@ -1,6 +1,6 @@
 {
   "format": "graview-document",
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "The review",
   "description": "A code review's findings, the modules they affect, the insights drawn from them and their root causes.",
   "kinds": {
@@ -82,21 +82,11 @@
       { "list": "all('finding')", "as": "card", "key": "findings" },
       { "list": "all('risk')", "as": "card", "key": "risks" },
       { "list": "all('insight')", "as": "card", "key": "insights" }
+    ],
+    "items": [
+      { "id": "root-causes", "of": "root-cause", "draws": "list", "title": "Root causes" },
+      { "id": "this-week", "of": "week", "draws": "list", "title": "This week" }
     ]
   },
-  "lenses": [
-    {
-      "name": "blocks",
-      "title": "Root causes",
-      "on": "root-cause",
-      "options": { "blocks": [{ "list": "all('root-cause')", "as": "row" }] }
-    },
-    {
-      "name": "blocks",
-      "title": "This week",
-      "on": "week",
-      "options": { "blocks": [{ "list": "all('week')", "as": "row" }] }
-    }
-  ],
-  "pages": { "first": "This week" }
+  "pages": { "first": "this-week" }
 }

@@ -15,7 +15,7 @@
  * address draws them no plan.
  *
  * A KIND'S LIST SAID BY ROLE (Graview HQ feature:f-kind-list-roles): the
- * list of people is said for the owners (`pages.lists.person.roles`). The
+ * list of people is said for the owners (its list item's `roles`). The
  * owner is offered it on the bar and it opens at /people; a viewer is not
  * offered it on the bar or the home, /people lands as no such list, and
  * Ada's own page, a record the viewer's sight shows them, still opens, its
@@ -167,7 +167,7 @@ async function serveHost() {
         import { compileDocumentWithoutCheck } from "@graview/core/document";
         import tasks from ${JSON.stringify(TASKS)};
         const viewer = new URLSearchParams(location.search).get("seat") === "viewer";
-        const compiled = compileDocumentWithoutCheck({ ...tasks, pages: { lists: { person: { roles: ["owner"] } } } }, { today: () => "2026-09-01" });
+        const compiled = compileDocumentWithoutCheck({ ...tasks, pages: {}, views: { ...tasks.views, items: [...(tasks.views?.items ?? []), { id: "people", of: "person", draws: "list", roles: ["owner"] }] } }, { today: () => "2026-09-01" });
         if (!compiled.ok) throw new Error("the document did not compile");
         window.__handle = mount(document.getElementById("app"), {
           sceneUnderPages: false,

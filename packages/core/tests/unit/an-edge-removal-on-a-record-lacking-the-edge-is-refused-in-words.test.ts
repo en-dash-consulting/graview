@@ -27,7 +27,7 @@ describe("an edge removal on a record that lacks the edge", () => {
   it("by a declared act that severs, is refused by the records' names", () => {
     const made = compileDocument({
       format: "graview-document",
-      formatVersion: 1,
+      formatVersion: 2,
       name: "Rocks",
       kinds: {
         explorer: { noun: "explorer", plural: "explorers", people: true, fields: { name: { type: "string", required: true } } },

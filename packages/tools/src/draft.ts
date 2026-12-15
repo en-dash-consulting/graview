@@ -9,9 +9,12 @@ import {
   type DrawnLens,
   type GraviewApp,
   type HostView,
-  type LensDeclaration,
+  placeSlug,
   type Principal,
-  type ShippedLensName, sightReaches } from "@graview/core";
+  type ShippedLensName,
+  type ViewItem,
+  sightReaches,
+} from "@graview/core";
 import { placesOf } from "@graview/core/seat";
 import { parseExpr, type Expr } from "@graview/core/document";
 import { fieldSpecOf } from "@graview/core/blocks";
@@ -651,7 +654,7 @@ function lensOf(recipe: DraftRecipe, title: string): DraftLens {
 function freeTitle<S extends AnySchema>(title: string, options: DraftOptions<S>): string {
   const { app } = options;
   const slug = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "");
-  const taken = new Set(["home", "overview", ...placesOf(app, options.views ? { views: options.views } : {}).map((place) => place.slug), ...(app.lenses ?? []).flatMap((lens) => (lens.title ? [slug(lens.title)] : []))]);
+  const taken = new Set(["home", "overview", ...placesOf(app, options.views ? { views: options.views } : {}).map((place) => place.slug), ...(app.viewItems ?? []).flatMap((item) => [item.id, ...(item.aliases ?? []), ...(item.title ? [slug(item.title)] : [])])]);
   if (!taken.has(slug(title))) return title;
   for (let n = 2; ; n++) if (!taken.has(slug(`${title} ${n}`))) return `${title} ${n}`;
 }
@@ -816,13 +819,13 @@ export function judgeLens<S extends AnySchema>(app: GraviewApp<S>, lens: DraftLe
       if (typeof binding["kind"] === "string" && !schema.tryDefinition(binding["kind"])) return fail("Nothing by that name here");
     }
   }
-  const extended = { ...app, schema, lenses: [...(app.lenses ?? []), lens as unknown as LensDeclaration] } as GraviewApp<AnySchema>;
-  const index = extended.lenses!.length - 1;
+  const extended = { ...app, schema, viewItems: [...(app.viewItems ?? []), viewItemOfLens(lens)] } as GraviewApp<AnySchema>;
+  const index = extended.viewItems!.length - 1;
   const sorted = declaredLenses(extended);
-  const at = `lenses.${index}`;
+  const at = `views.items.${index}`;
   const finding = sorted.findings.find((one) => one.path === at || one.path.startsWith(`${at}.`));
   if (finding) return fail(finding.message.replace(/^"[^"]*" /, "it "));
-  const undrawn = sorted.undrawn.find((one) => one.index === index);
+  const undrawn = sorted.undrawn.find((one) => one.at === at);
   if (undrawn) return fail(undrawn.why);
   const drawn = sorted.drawn.find((one) => one.index === index);
   if (!drawn) return fail("its bindings name something the app does not have");
@@ -833,6 +836,11 @@ export function judgeLens<S extends AnySchema>(app: GraviewApp<S>, lens: DraftLe
     if (wrong) return fail(wrong);
   }
   return { ok: true, drawn };
+}
+
+/** A draft's lens as one of the app's views (format 2): at its title's address word. */
+export function viewItemOfLens(lens: DraftLens): ViewItem {
+  return { id: placeSlug(lens.title) || "view", title: lens.title, ...(lens.on ? { of: lens.on } : {}), draws: lens.name, ...(lens.bindings ? { bindings: lens.bindings as ViewItem["bindings"] } : {}), ...(lens.options ? { options: lens.options } : {}) };
 }
 
 /** The edit that keeps a lens. */
@@ -1181,14 +1189,14 @@ async function modelDraft<S extends AnySchema>(ask: string, options: DraftOption
  * declaration changing. A kept lens that no longer draws is passed over.
  */
 export function withReaderLenses<S extends AnySchema>(app: GraviewApp<S>, kept: readonly AddLensEdit[], sight?: DraftSight): GraviewApp<S> {
-  let lenses = [...(app.lenses ?? [])];
+  let items = [...(app.viewItems ?? [])];
   for (const edit of kept) {
     const lens: DraftLens = { name: edit.lens, title: edit.title, on: edit.on, ...(edit.bindings ? { bindings: edit.bindings } : {}), ...(edit.options ? { options: edit.options } : {}) };
-    if (lenses.some((one) => one.title === lens.title)) continue;
-    const judged = judgeLens({ ...app, lenses } as GraviewApp<S>, lens, sight);
-    if (judged.ok) lenses = [...lenses, lens as unknown as LensDeclaration];
+    if (items.some((one) => one.title === lens.title || one.id === placeSlug(lens.title))) continue;
+    const judged = judgeLens({ ...app, viewItems: items } as GraviewApp<S>, lens, sight);
+    if (judged.ok) items = [...items, viewItemOfLens(lens)];
   }
-  return lenses.length === (app.lenses ?? []).length ? app : ({ ...app, lenses } as GraviewApp<S>);
+  return items.length === (app.viewItems ?? []).length ? app : ({ ...app, viewItems: items } as GraviewApp<S>);
 }
 
 /**

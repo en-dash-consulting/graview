@@ -29,7 +29,7 @@ import { GUEST_PROTOCOL, type GuestProps, type HostHello } from "../../src/proto
  */
 const org = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "En Dash Org",
   roles: ["admin"],
   policy: { grants: [{ roles: ["admin"], mutations: "*" }], sees: [{ roles: ["admin"], kinds: ["person"] }] },
@@ -39,7 +39,7 @@ const org = {
 
 const hr = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "En Dash HR",
   roles: ["admin", "staff"],
   policy: { grants: [{ roles: ["admin"], mutations: "*" }], sees: [{ roles: ["admin", "staff"], kinds: ["departure"] }] },

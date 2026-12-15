@@ -1,7 +1,7 @@
 import type { IntentGuesser, RequestAction, SupportDeclaration } from "@graview/core";
 import type { HistoryHost } from "@graview/core/history";
 import type { DisplayOptionsHost } from "@graview/core";
-import { freshAddress, sceneTitle, type AnySchema, type Brand, type GraviewApp, type AppVideo, type HostFiles, type ViewerState, type ResolveApp, type LinkedRecords, type Person, type Principal, type Scheme, type Store, type PresenceChannel, type SettingDeclaration, type SignIn, type SubscriptionStore, type DismissalStore, type KeptViews } from "@graview/core";
+import { freshAddress, type AnySchema, type Brand, type GraviewApp, type AppVideo, type HostFiles, type ViewerState, type ResolveApp, type LinkedRecords, type Person, type Principal, type Scheme, type Store, type PresenceChannel, type SettingDeclaration, type SignIn, type SubscriptionStore, type DismissalStore, type KeptViews } from "@graview/core";
 import { useCallback, useRef, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import type { AwaySummary, FieldTyping, KeepLensHost, ProposeChangeHost, ComposeChangeHost, DraftChangeHost, HostMenuItem, MenuSectionSource, OnExport, ReactViewRegistry } from "@graview/react/provider";
 import type { HostAi } from "@graview/tools/frame";
@@ -413,11 +413,10 @@ export function SceneLink<S extends AnySchema>({
   readonly className?: string;
   readonly children?: ReactNode;
 } & Record<`data-${string}`, string>) {
-  const scene = sceneTitle(context.views?.arrangement?.());
   // The arrow is drawn, not said: "In the scene, link", never "In the scene north east arrow".
   const words = children ?? (
     <>
-      <Onward mark="↗">In {scene === "Scene" ? "the scene" : scene.replace(/^The /, "the ")}</Onward>
+      <Onward mark="↗">In the scene</Onward>
     </>
   );
   const named = label ? { "aria-label": label } : {};

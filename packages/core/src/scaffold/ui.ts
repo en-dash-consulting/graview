@@ -132,10 +132,10 @@ ${worker.imports}
  * at every fidelity from the declaration alone, \`registerViewSpecs\` draws
  * the cards, rows and pages the declaration writes as data (\`viewSpecs\` in
  * domain/app.ts — checked by \`graview check\`), and
- * \`registerDeclaredLenses\` draws every lens the declaration gives a title
- * as a PLACE, listed by name in the bar:
+ * \`registerDeclaredLenses\` draws every picture among the app's views as a
+ * PLACE, listed by name in the bar:
  *
- *   lenses: [{ name: "calendar", title: "The month", bindings: { ${ids.kind}: { start: "<date field>" } } }]
+ *   viewItems: [{ id: "the-month", title: "The month", of: "${ids.kind}", draws: "calendar", bindings: { ${ids.kind}: { start: "<date field>" } } }]
  *
  * Write a view for a kind when the generic one is genuinely wrong, not on
  * principle — see the framework's \`apps/todo/src/ui/views.tsx\` for one

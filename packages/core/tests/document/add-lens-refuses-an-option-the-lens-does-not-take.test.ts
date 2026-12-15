@@ -16,7 +16,8 @@ import { compileDocument } from "../../src/check.js";
  * with the warning.
  */
 const tasks = JSON.parse(readFileSync(new URL("./fixtures/tasks.gdd.json", import.meta.url), "utf8")) as GraviewDocument;
-const { lenses: _none, pages: _first, ...bare } = tasks as GraviewDocument & { lenses?: unknown; pages?: unknown };
+const { pages: _first, ...rest } = tasks as GraviewDocument & { pages?: unknown };
+const bare = { ...rest, views: { ...rest.views, items: [] } };
 /* The key Graview Cloud sent, in its own spelling: built here so the repository's spelling check reads none. */
 const FOREIGN_KEY = ["colo", "ur"].join("");
 const BOARD = { op: "add-lens", title: "Work", lens: "columns", bindings: { task: { column: "status" } } };
@@ -51,22 +52,22 @@ describe("add-lens", () => {
 });
 
 describe("a lens a JSON patch declares", () => {
-  const board = { name: "columns", title: "Work", bindings: { task: { column: "status" } } };
+  const board = { id: "work", draws: "columns", title: "Work", bindings: { task: { column: "status" } } };
 
   it("is refused where it brings an option its lens does not take", () => {
-    const patched = applyPatch(bare as GraviewDocument, [{ op: "add", path: "/lenses", value: [{ ...board, options: { [FOREIGN_KEY]: "red", search: ["label"] } }] }]);
+    const patched = applyPatch(bare as GraviewDocument, [{ op: "add", path: "/views/items/-", value: { ...board, options: { [FOREIGN_KEY]: "red", search: ["label"] } } }]);
     expect(lensOptionsRefused(bare as GraviewDocument, patched)).toEqual([
-      expect.objectContaining({ severity: "error", code: "lens-option-unknown", path: `lenses.0.options.${FOREIGN_KEY}`, message: `The columns lens takes no option "${FOREIGN_KEY}", so "Work" ignores it.`, fix: "Use one of: sort, search, filters, move, collapsed, cap, hidden." }),
+      expect.objectContaining({ severity: "error", code: "lens-option-unknown", path: `views.items.0.options.${FOREIGN_KEY}`, message: `The columns lens takes no option "${FOREIGN_KEY}", so "Work" ignores it.`, fix: "Use one of: sort, search, filters, move, collapsed, cap, hidden." }),
     ]);
   });
 
   it("is not refused for a key the lens already carried, and the document still compiles with the warning", () => {
-    const carrying = { ...bare, lenses: [{ ...board, options: { [FOREIGN_KEY]: "red" } }] } as GraviewDocument;
-    const searched = applyPatch(carrying, [{ op: "add", path: "/lenses/0/options/search", value: ["label"] }]);
+    const carrying = { ...bare, views: { ...bare.views, items: [{ ...board, options: { [FOREIGN_KEY]: "red" } }] } } as GraviewDocument;
+    const searched = applyPatch(carrying, [{ op: "add", path: "/views/items/0/options/search", value: ["label"] }]);
     expect(lensOptionsRefused(carrying, searched)).toEqual([]);
     const compiled = compileDocument(carrying, { today: () => "2026-10-19" });
     expect(compiled.ok).toBe(true);
     if (!compiled.ok) return;
-    expect(compiled.findings).toContainEqual(expect.objectContaining({ severity: "warning", path: `lenses.0.options.${FOREIGN_KEY}` }));
+    expect(compiled.findings).toContainEqual(expect.objectContaining({ severity: "warning", path: `views.items.0.options.${FOREIGN_KEY}` }));
   });
 });

@@ -21,7 +21,7 @@ import { declareInstallation } from "../../src/installation.js";
  */
 const plain: GraviewDocument = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Thanksgiving",
   kinds: {
     dish: { noun: "dish", plural: "dishes", fields: { name: { type: "string", required: true }, status: { type: "enum", options: ["proposed", "confirmed"], default: "proposed" }, course: { type: "enum", options: ["main", "side", "dessert"] }, notes: { type: "text" } } },

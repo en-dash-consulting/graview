@@ -107,7 +107,7 @@ export function declaredLensView(lens: DrawnLens): ViewComponent<AnySchema> {
        * f-view-export-csv) — read off the app here, as the lens is drawn,
        * rather than carried on every place a page lists up front.
        */
-      const declared = useGraviewIfAny()?.app?.lenses?.find((one) => one.title === lens.title && one.name === lens.lens);
+      const declared = useGraviewIfAny()?.app?.viewItems?.find((one) => one.id === lens.as && one.draws === lens.lens);
       return (
         <PlaceExportContext.Provider value={declared?.export === false ? off : place}>
           <Lens {...props} label={lens.title} />

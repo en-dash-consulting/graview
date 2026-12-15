@@ -23,7 +23,7 @@ import { readableFields } from "../../src/words.js";
 const scenarios = (): GraviewDocument =>
   ({
     format: "graview-document",
-    formatVersion: 1,
+    formatVersion: 2,
     name: "Purchase scenarios",
     kinds: {
       scenario: {

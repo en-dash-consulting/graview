@@ -10,7 +10,7 @@ import { resolve } from "node:path";
 
 export const STUDIO = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Studio kit",
   description: "The skills, designs and tools the studio keeps.",
   kinds: {

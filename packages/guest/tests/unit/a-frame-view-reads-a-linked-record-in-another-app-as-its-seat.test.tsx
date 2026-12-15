@@ -31,7 +31,7 @@ import { GUEST_PROTOCOL, type GuestProps, type HostHello, type HostMessage } fro
  */
 const org = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "En Dash Org",
   roles: ["admin", "manager"],
   policy: {
@@ -50,7 +50,7 @@ const org = {
 
 const hr = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "En Dash HR",
   roles: ["admin", "manager", "staff"],
   policy: { grants: [{ roles: ["admin"], mutations: "*" }], sees: [{ roles: ["admin", "manager", "staff"], kinds: ["departure"] }] },

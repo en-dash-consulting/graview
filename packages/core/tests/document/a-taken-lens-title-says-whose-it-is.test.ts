@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import type { AnySchema, GraviewApp } from "../../src/index.js";
+import { viewsOfDocument, type AnySchema, type GraviewApp } from "../../src/index.js";
 import { compileDocument, describeApp } from "../../src/check.js";
 import { editDocument, readDocument } from "../../src/document/index.js";
 
@@ -45,7 +45,7 @@ describe("a taken lens title says whose it is", () => {
     expect(replaced.said).toEqual(['The lens "By day" changes, over shifts; it stays off the bar and the page list, as "By day" was, until set-lens-hidden with "hidden": false shows it.']);
     const shown = editDocument(replaced.document, [{ op: "set-lens-hidden", title: "By day", hidden: false }]);
     if (!shown.ok) throw new Error(JSON.stringify(shown.findings));
-    expect((shown.document.lenses as { title?: string; hidden?: boolean }[]).find((lens) => lens.title === "By day")).not.toHaveProperty("hidden");
+    expect(viewsOfDocument(shown.document).find((item) => item["title"] === "By day")).not.toHaveProperty("hidden");
   });
 
   it("describeApp lists a hidden lens among the lenses that draw, and says it is hidden", () => {

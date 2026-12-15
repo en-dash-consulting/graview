@@ -15,7 +15,7 @@ import { connection, connectionMapping, type Fetcher, type SyncReport } from "..
 
 const home = (connections: Record<string, unknown>, more: Record<string, unknown> = {}) => ({
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Home",
   kinds: {
     person: {

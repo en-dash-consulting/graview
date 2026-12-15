@@ -19,22 +19,22 @@ written until Keep, which is one change with one Undo. It needs
 A place that keeps to some records (`where`, a `limit`, hidden columns, a `cap`) or says
 more than them is offered none. Kept on a place, the lens is drawn in the
 place's own title. Kept on a list,
-it is a lens off the bar and `pages.lists.<kind>.opens`, which you may also
-declare yourself:
+it is a view off the bar and the kind's list item's `opens` (the view's
+id), which you may also declare yourself:
 
 ```json
-"pages": { "lists": { "task": { "opens": "Tasks by status" } } }
+"views": { "items": [{ "id": "tasks", "of": "task", "draws": "list", "opens": "tasks-by-status" }] }
 ```
 
-`arrange-pages` sets it (`"opens": { "task": "Tasks by status" }`, `null`
+`arrange-pages` sets it (`"opens": { "task": "Tasks by status" }`, its title or id; `null`
 gives the list back). The list's address then draws that place under the
 list's heading; `?drawn=built-in` is the list itself, as is an address that
 narrows it (`?q=`, `?archived=`, a relation). `list-opens-no-place`
-warns of a title that is no lens over the kind.
+warns of one that is no view over the kind.
 
 A design that replaces a kind's list page (`graview-pages-design`) is offered
 no other ways there, since a kept one would not change its page; a place still
-is. It may read `pages.lists.<kind>.opens` to honor one set elsewhere.
+is. It may read the list item's `opens` to honor one set elsewhere.
 
 A host adds options and hears the choice with `displayOptions`: `offers(asked)`
 hands in lenses (`{ id, label, lens: { lens, title, bindings, options }, weight }`),

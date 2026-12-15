@@ -1,0 +1,504 @@
+{
+  "document": {
+    "format": "graview-document",
+    "formatVersion": 1,
+    "name": "Program",
+    "kinds": {
+      "talk": {
+        "fields": {
+          "title": {
+            "type": "string",
+            "required": true
+          },
+          "format": {
+            "type": "enum",
+            "options": [
+              "talk",
+              "lightning",
+              "keynote",
+              "panel"
+            ],
+            "required": true
+          },
+          "status": {
+            "type": "enum",
+            "options": [
+              "submitted",
+              "accepted",
+              "scheduled",
+              "given",
+              "withdrawn",
+              "rejected"
+            ],
+            "required": true
+          },
+          "startsAt": {
+            "type": "string"
+          },
+          "minutes": {
+            "type": "integer",
+            "min": 5,
+            "max": 180
+          },
+          "abstract": {
+            "type": "string"
+          }
+        },
+        "plural": "Talks",
+        "description": "A talk submitted to the program: given, scheduled, still in review, withdrawn or turned down.",
+        "lifecycle": {
+          "field": "status",
+          "retired": [
+            "withdrawn",
+            "rejected"
+          ]
+        },
+        "edges": {
+          "presented-by": {
+            "to": [
+              "speaker"
+            ],
+            "description": "who presents it",
+            "inverse": "the talks they present"
+          },
+          "proposed-by": {
+            "to": [
+              "speaker"
+            ],
+            "cardinality": "one",
+            "description": "who proposed it",
+            "inverse": "the talks they proposed"
+          },
+          "in-session": {
+            "to": [
+              "session"
+            ],
+            "cardinality": "one",
+            "description": "the session it is in",
+            "inverse": "the talks in it"
+          },
+          "about": {
+            "to": [
+              "topic"
+            ],
+            "description": "what it is about",
+            "inverse": "what is about it"
+          }
+        },
+        "fieldRoles": {
+          "start": "startsAt"
+        }
+      },
+      "speaker": {
+        "fields": {
+          "given": {
+            "type": "string",
+            "required": true
+          },
+          "family": {
+            "type": "string",
+            "required": true
+          },
+          "affiliation": {
+            "type": "string"
+          },
+          "country": {
+            "type": "string"
+          },
+          "checkedIn": {
+            "type": "boolean"
+          }
+        },
+        "plural": "Speakers",
+        "description": "Somebody who proposes, presents, chairs or leads."
+      },
+      "session": {
+        "fields": {
+          "label": {
+            "type": "string",
+            "required": true
+          },
+          "day": {
+            "type": "date",
+            "required": true
+          }
+        },
+        "plural": "Sessions",
+        "description": "A block of the timetable: one room, one chair, several talks.",
+        "edges": {
+          "held-in": {
+            "to": [
+              "room"
+            ],
+            "cardinality": "one",
+            "description": "the room it is held in",
+            "inverse": "what is held there"
+          },
+          "chaired-by": {
+            "to": [
+              "speaker"
+            ],
+            "cardinality": "one",
+            "description": "who chairs it",
+            "inverse": "the sessions they chair"
+          }
+        }
+      },
+      "workshop": {
+        "fields": {
+          "label": {
+            "type": "string",
+            "required": true
+          },
+          "startsAt": {
+            "type": "string",
+            "required": true
+          },
+          "capacity": {
+            "type": "integer",
+            "min": 1,
+            "max": 500,
+            "required": true
+          },
+          "status": {
+            "type": "enum",
+            "options": [
+              "planned",
+              "full",
+              "canceled"
+            ],
+            "required": true
+          }
+        },
+        "plural": "Workshops",
+        "description": "A hands-on session with a capacity: planned, full or canceled.",
+        "lifecycle": {
+          "field": "status",
+          "retired": [
+            "canceled"
+          ]
+        },
+        "edges": {
+          "held-in": {
+            "to": [
+              "room"
+            ],
+            "cardinality": "one",
+            "description": "the room it is held in",
+            "inverse": "what is held there"
+          },
+          "led-by": {
+            "to": [
+              "speaker"
+            ],
+            "description": "who leads it",
+            "inverse": "the workshops they lead"
+          },
+          "about": {
+            "to": [
+              "topic"
+            ],
+            "description": "what it is about",
+            "inverse": "what is about it"
+          }
+        },
+        "fieldRoles": {
+          "start": "startsAt"
+        }
+      },
+      "room": {
+        "fields": {
+          "building": {
+            "type": "string",
+            "required": true
+          },
+          "name": {
+            "type": "string",
+            "required": true
+          },
+          "seats": {
+            "type": "integer",
+            "min": 1,
+            "max": 5000,
+            "required": true
+          },
+          "stepFree": {
+            "type": "boolean"
+          }
+        },
+        "plural": "Rooms",
+        "description": "A room the conference uses, in a building of the venue."
+      },
+      "topic": {
+        "fields": {
+          "label": {
+            "type": "string",
+            "required": true
+          }
+        },
+        "plural": "Topics",
+        "description": "Subject matter, as the committee tags it."
+      },
+      "staff": {
+        "fields": {
+          "name": {
+            "type": "string",
+            "required": true
+          },
+          "duty": {
+            "type": "enum",
+            "options": [
+              "registration",
+              "av",
+              "stewarding",
+              "catering",
+              "accessibility"
+            ],
+            "required": true
+          }
+        },
+        "noun": "staff member",
+        "plural": "Staff",
+        "description": "The people who run the venue on the day.",
+        "edges": {
+          "looks-after": {
+            "to": [
+              "room"
+            ],
+            "description": "the rooms they look after",
+            "inverse": "who looks after it"
+          }
+        }
+      }
+    },
+    "roles": [
+      "chair",
+      "reviewer",
+      "volunteer",
+      "scheduler"
+    ],
+    "policy": {
+      "grants": [
+        {
+          "roles": [
+            "chair"
+          ],
+          "mutations": "*",
+          "describe": "The program chair runs the program."
+        }
+      ],
+      "sees": [
+        {
+          "roles": "*",
+          "kinds": [
+            "talk",
+            "session",
+            "workshop",
+            "room",
+            "topic"
+          ]
+        },
+        {
+          "roles": "*",
+          "kinds": [
+            "speaker"
+          ],
+          "hide": [
+            "country"
+          ]
+        },
+        {
+          "roles": [
+            "chair",
+            "reviewer",
+            "volunteer",
+            "scheduler"
+          ],
+          "kinds": [
+            "speaker"
+          ]
+        },
+        {
+          "roles": [
+            "chair",
+            "reviewer",
+            "volunteer",
+            "scheduler"
+          ],
+          "kinds": [
+            "staff"
+          ]
+        }
+      ]
+    },
+    "lenses": [
+      {
+        "name": "coverage",
+        "title": "What the talks are about",
+        "bindings": {
+          "rows": {
+            "kind": "talk"
+          },
+          "columns": {
+            "kind": "topic"
+          },
+          "link": {
+            "edge": "about"
+          }
+        }
+      },
+      {
+        "name": "calendar",
+        "title": "The timetable",
+        "bindings": {
+          "talk": {
+            "start": "startsAt"
+          },
+          "workshop": {
+            "start": "startsAt"
+          }
+        },
+        "options": {
+          "today": "2026-09-28",
+          "range": "week",
+          "horizon": {
+            "years": 10,
+            "title": "Ten editions"
+          }
+        }
+      },
+      {
+        "name": "blocks",
+        "title": "A dozen workshops",
+        "on": "workshop",
+        "options": {
+          "blocks": [
+            {
+              "list": "all('workshop')",
+              "as": "row",
+              "limit": 12
+            }
+          ]
+        }
+      }
+    ],
+    "settings": [
+      {
+        "name": "text-size",
+        "title": "Text size",
+        "description": "Applies everywhere: the picture, the panes and the pages.",
+        "honored": "root-font-size",
+        "initial": "browser",
+        "options": [
+          {
+            "value": "14px",
+            "label": "Smaller"
+          },
+          {
+            "value": "browser",
+            "label": "As your browser has it"
+          },
+          {
+            "value": "20px",
+            "label": "Larger"
+          },
+          {
+            "value": "32px",
+            "label": "Largest"
+          }
+        ]
+      },
+      {
+        "name": "motion",
+        "title": "Motion",
+        "honored": "root-attribute",
+        "initial": "system",
+        "options": [
+          {
+            "value": "system",
+            "label": "As your system has it"
+          },
+          {
+            "value": "reduce",
+            "label": "Reduced"
+          },
+          {
+            "value": "full",
+            "label": "Full"
+          }
+        ]
+      }
+    ],
+    "rooms": {
+      "program-team": {
+        "title": "Program team",
+        "read": [
+          "chair",
+          "reviewer",
+          "volunteer",
+          "scheduler"
+        ],
+        "moderate": [
+          "chair"
+        ]
+      },
+      "staff-notes": {
+        "title": "Notes on this person",
+        "about": "staff",
+        "moderate": [
+          "chair"
+        ]
+      }
+    }
+  },
+  "places": [
+    {
+      "address": "/",
+      "title": "Home"
+    },
+    {
+      "address": "/places/overview",
+      "title": "Scene"
+    },
+    {
+      "address": "/places/what-the-talks-are-about",
+      "title": "What the talks are about"
+    },
+    {
+      "address": "/places/the-timetable",
+      "title": "The timetable"
+    },
+    {
+      "address": "/places/a-dozen-workshops",
+      "title": "A dozen workshops"
+    },
+    {
+      "address": "/talks",
+      "title": "Talks"
+    },
+    {
+      "address": "/speakers",
+      "title": "Speakers"
+    },
+    {
+      "address": "/sessions",
+      "title": "Sessions"
+    },
+    {
+      "address": "/workshops",
+      "title": "Workshops"
+    },
+    {
+      "address": "/rooms",
+      "title": "Rooms"
+    },
+    {
+      "address": "/topics",
+      "title": "Topics"
+    },
+    {
+      "address": "/staff",
+      "title": "Staff"
+    }
+  ]
+}

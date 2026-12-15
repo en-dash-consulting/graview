@@ -10,14 +10,14 @@ import { NOTHING_BY_THAT_NAME, movesFromNames, placesFromViews, resolveAsk } fro
  * THE SEAT GOES TO NO LIST ITS ROLES KEEP FROM IT (Graview HQ
  * feature:f-kind-list-roles-every-door).
  *
- * The tasks app's list of tasks is the owners' (`pages.lists.task.roles`).
+ * The tasks app's list of tasks is the owners' (its list item's `roles` in `views.items`).
  * Asked "go to the tasks", a viewer's seat answers as it does for a list
  * the app does not have, and a model's move there is not kept; an owner's
  * goes. The viewer's own task is still a record to go to by name: the
  * list's roles hide a page, never a record.
  */
 const tasks = JSON.parse(readFileSync(resolve(import.meta.dirname, "../../../core/tests/document/fixtures/tasks.gdd.json"), "utf8"));
-const compiled = compileDocument({ ...tasks, pages: { lists: { task: { roles: ["owner"] } } } }, { today: () => "2026-10-06" });
+const compiled = compileDocument({ ...tasks, views: { ...tasks.views, items: [...tasks.views.items, { id: "tasks", of: "task", draws: "list", roles: ["owner"] }] } }, { today: () => "2026-10-06" });
 if (!compiled.ok) throw new Error(`tasks with a list said for the owners did not compile: ${JSON.stringify(compiled.findings)}`);
 const app = compiled.app as GraviewApp<AnySchema>;
 
@@ -33,7 +33,7 @@ const seed = {
 };
 const store = new Store<AnySchema>({ schema: app.schema, mutations: app.mutations ?? [], ...(app.policy ? { policy: app.policy } : {}), snapshot: seed as never });
 // As the seat in the Shell is handed them: from the places its views name, arranged as the bar arranges them.
-const places = placesFromViews(app.schema, placesOf(app).flatMap((place) => (place.kind !== null && place.address.startsWith("/places/") ? [{ kind: place.kind, as: place.slug, title: place.title }] : [])), { pages: app.pages! });
+const places = placesFromViews(app.schema, placesOf(app).flatMap((place) => (place.kind !== null && place.address.startsWith("/places/") ? [{ kind: place.kind, as: place.slug, title: place.title }] : [])), { pages: app.pages!, items: app.viewItems! });
 
 describe("go to a kind's list said for a role", () => {
   it("answers a seat outside the roles as for a list there is not", () => {
@@ -58,13 +58,13 @@ describe("go to a kind's list said for a role", () => {
     expect(resolveAsk(store, "go to the board", { principal: VIEWER, places })).toMatchObject({ moves: [{ address: "/places/the-board" }] });
   });
 
-  it("judges by the arrangement where it is handed, whatever places come with it, even places already kept to the seat or none", () => {
+  it("judges by the views where they are handed, whatever places come with it, even places already kept to the seat or none", () => {
     for (const handed of [placesOf(app, { principal: VIEWER }), undefined]) {
-      const context = { principal: VIEWER, pages: app.pages!, ...(handed ? { places: handed } : {}) };
+      const context = { principal: VIEWER, pages: app.pages!, items: app.viewItems!, ...(handed ? { places: handed } : {}) };
       expect(resolveAsk(store, "go to the tasks", context)).toEqual({ unresolved: true, say: NOTHING_BY_THAT_NAME });
       expect(resolveAsk(store, "doing tasks", context)).not.toMatchObject({ moves: [{ to: "kind" }] });
     }
-    expect(resolveAsk(store, "go to the tasks", { principal: OWNER, pages: app.pages!, places: placesOf(app, { principal: OWNER }) })).toMatchObject({ moves: [{ address: "/tasks" }] });
+    expect(resolveAsk(store, "go to the tasks", { principal: OWNER, pages: app.pages!, items: app.viewItems!, places: placesOf(app, { principal: OWNER }) })).toMatchObject({ moves: [{ address: "/tasks" }] });
     // As a turn carries it: the app's arrangement, from the app the seat is mounted with.
     expect(movesFromNames(store, ["Tasks"], { principal: VIEWER, app, places: placesOf(app, { principal: VIEWER }) } as never)).toEqual([]);
   });
