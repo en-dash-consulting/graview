@@ -155,7 +155,7 @@ dead links is worse than one that offers none.
 
 ```sh
 pnpm dev            # THE EXAMPLE → http://localhost:5193
-pnpm dev:seedbed    # the garden, planted; "Start empty" in the person's menu → http://localhost:5194
+pnpm dev:seedbed    # the garden, planted; "Start empty" in the one menu → http://localhost:5194
 ```
 
 The seat answers what the graph holds without any model — where things are,

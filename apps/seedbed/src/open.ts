@@ -20,7 +20,7 @@ import type { SeedbedSchema } from "./domain/schema.js";
  * IT OPENS PLANTED. The garden used to start empty on purpose, so the first
  * thing anybody saw was a city of "none yet" and nothing to ask about. Now
  * it opens on the example garden (the one the chapters grow into), and an
- * empty garden is the person's choice: "Start empty" in the person menu, or
+ * empty garden is the person's choice: "Start empty" in the one menu, or
  * `?empty=1` — remembered in this browser until "Load the example garden"
  * (or `?fresh=1`) brings the example back.
  *

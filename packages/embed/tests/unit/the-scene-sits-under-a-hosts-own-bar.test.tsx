@@ -30,16 +30,17 @@ async function drawn(element: (host: HTMLElement) => React.ReactElement) {
   await act(async () => root.render(element(host)));
   await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
   const has = (id: string) => host.querySelector(`[data-testid="${id}"]`) !== null;
-  // The scene and the pages are the app menu's rows, drawn once it is open.
+  // The scene and the pages are the one menu's rows, drawn once it is open.
   if (has("app-menu-open")) await openAppMenu(host);
   const said = {
     bar: has("app-bar"),
     faces: has("app-faces"),
     name: has("app-name") || has("app-home"),
     find: has("app-find-open"),
-    person: has("profile-button"),
+    person: has("app-menu-open"),
     places: host.querySelector('[data-testid^="app-place"]') !== null,
-    named: host.querySelector('[data-testid="app-bar"]')?.textContent?.includes("Seedbed") ?? false,
+    // On the row: the one menu's This app names the app inside the menu, whoever's bar it is.
+    named: [...(host.querySelector('[data-testid="app-bar"] .graview-bar-row')?.childNodes ?? [])].some((one) => !(one instanceof Element && one.matches(".graview-bar-tools")) && (one.textContent ?? "").includes("Seedbed")),
   };
   await act(async () => root.unmount());
   host.remove();

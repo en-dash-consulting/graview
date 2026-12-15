@@ -516,7 +516,7 @@ export interface PagesArrangement {
   readonly first?: string;
   /**
    * WHETHER THE APP OFFERS ITS HISTORY (Roadmap f-host-opens-history): on
-   * when unsaid. `false` offers it nowhere — no History in the app menu,
+   * when unsaid. `false` offers it nowhere — no History in the one menu,
    * no "As it was" on a row of Activity, and a host's `showHistory()`
    * answers `false` — for an app whose graph is its seed alone, with
    * nothing to look back on.

@@ -68,7 +68,7 @@ export function DiscographyApp({
     >
       <Shell<S>
         standing="Everything is in order"
-        // Graview's own example, so it signs itself — quietly, in the person's menu.
+        // Graview's own example, so it signs itself — quietly, in the one menu.
         signature
         // The fixture at `/scene/`: its way back to the pages is the app's root.
         pagesHref="/"

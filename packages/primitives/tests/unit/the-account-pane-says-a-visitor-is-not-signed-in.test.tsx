@@ -7,8 +7,8 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { Profile, registerDefaultViews } from "../../src/index.js";
-import { ProfilePane } from "../../src/bar-panes.js";
+import { OneMenu, registerDefaultViews } from "../../src/index.js";
+import { MenuPart } from "../../src/menu-pane.js";
 
 /**
  * THE ACCOUNT PANE SAYS A VISITOR IS NOT SIGNED IN (Graview HQ
@@ -16,7 +16,8 @@ import { ProfilePane } from "../../src/bar-panes.js";
  * reader is a visitor (FR-183), and the pane told them "Signed in as A
  * visitor", "No role in particular", with no way in. With it, the pane says
  * they are not signed in and its first control is the host's sign-in, drawn
- * as the menu's is; without it, the pane is what it was.
+ * as the menu's is; without it, the pane is what it was. Who you are is
+ * the one menu's now, under Global (Graview HQ feature:f-one-menu-top-right).
  */
 const note = defineNode("note", { fields: z.object({ label: z.string() }), plural: "Notes" });
 const schema = createSchema([note]);
@@ -32,7 +33,7 @@ afterEach(async () => {
   document.body.innerHTML = "";
 });
 
-async function pane(signIn?: SignIn, hostActions: { label: string; onSelect?: () => void }[] = [], presence?: PresenceChannel) {
+async function pane(signIn?: SignIn, presence?: PresenceChannel) {
   const host = document.createElement("div");
   document.body.appendChild(host);
   const root = createRoot(host);
@@ -41,7 +42,7 @@ async function pane(signIn?: SignIn, hostActions: { label: string; onSelect?: ()
   await act(async () => {
     root.render(
       <GraviewProvider store={store} principal={visitor} {...(signIn ? { signIn } : {})} {...(presence ? { presence } : {})} views={registerDefaultViews(schema, createViews(schema))} initialView={{ ...EMPTY_VIEW, overview: true }}>
-        <ProfilePane part="top" name="A visitor" me={undefined} hostActions={hostActions} close={close} />
+        <MenuPart which="person" appName="Notes" history={false} appRows={[]} who="A visitor" me={undefined} close={close} />
       </GraviewProvider>,
     );
   });
@@ -62,7 +63,7 @@ describe("the account pane, for a visitor the host offers a way in", () => {
 
   it("makes the host's sign-in its first control, and pressing it runs the host's sign-in and closes the pane", async () => {
     const run = vi.fn();
-    const { host, close } = await pane({ label: "Sign in to make changes", run }, [{ label: "Your apps", onSelect: () => {} }]);
+    const { host, close } = await pane({ label: "Sign in to make changes", run });
     const first = host.querySelector("button, a, input, select, textarea") as HTMLElement;
     expect(first.textContent).toBe("Sign in to make changes");
     expect(first.getAttribute("data-testid")).toBe("profile-sign-in");
@@ -74,7 +75,7 @@ describe("the account pane, for a visitor the host offers a way in", () => {
 
 describe("the account pane, for a visitor others here can see", () => {
   it("says others see them as a visitor, never the seat's id or A visitor as a name", async () => {
-    const { host } = await pane({ label: "Sign in to make changes", run: () => {} }, [], alone);
+    const { host } = await pane({ label: "Sign in to make changes", run: () => {} }, alone);
     const seen = host.querySelector('[data-testid="profile-seen-as"]');
     expect(seen?.textContent).toBe("Others here see you as a visitor");
     expect(host.textContent).not.toContain("anonymous");
@@ -82,7 +83,7 @@ describe("the account pane, for a visitor others here can see", () => {
   });
 });
 
-describe("the person's button, for a visitor the host offers a way in", () => {
+describe("the one menu's control, for a visitor the host offers a way in", () => {
   async function button(signIn?: SignIn) {
     const host = document.createElement("div");
     document.body.appendChild(host);
@@ -91,17 +92,17 @@ describe("the person's button, for a visitor the host offers a way in", () => {
     await act(async () => {
       root.render(
         <GraviewProvider store={store} principal={visitor} {...(signIn ? { signIn } : {})} views={registerDefaultViews(schema, createViews(schema))} initialView={{ ...EMPTY_VIEW, overview: true }}>
-          <Profile />
+          <OneMenu name="Notes" brand={undefined} />
         </GraviewProvider>,
       );
     });
     unmount = async () => act(async () => root.unmount());
-    return host.querySelector('[data-testid="profile-button"]')!;
+    return host.querySelector('[data-testid="app-menu-open"]')!;
   }
 
   it("is named Not signed in, and wears a person's outline rather than a letter", async () => {
     const found = await button({ label: "Sign in to make changes", run: () => {} });
-    expect(found.getAttribute("aria-label")).toBe("Not signed in — sign in and your settings");
+    expect(found.getAttribute("aria-label")).toBe("Not signed in — menu: sign in");
     expect(found.getAttribute("aria-label")).not.toMatch(/A visitor|anonymous/);
     const mark = found.querySelector('[data-testid="profile-mark"]')!;
     expect(mark.querySelector("svg")).not.toBeNull();
@@ -110,7 +111,7 @@ describe("the person's button, for a visitor the host offers a way in", () => {
 
   it("without a way in, is named for the person and wears their letter", async () => {
     const found = await button();
-    expect(found.getAttribute("aria-label")).toMatch(/ — you, your seat and your settings$/);
+    expect(found.getAttribute("aria-label")).toBe("A visitor — menu: you");
     expect(found.querySelector('[data-testid="profile-mark"] svg')).toBeNull();
   });
 });

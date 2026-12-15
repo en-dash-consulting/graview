@@ -1061,7 +1061,8 @@ async function openKindPage(person, plural) {
   // "Tasks 10" is often "Tasks" and "10" with nothing between: the name ends where its letters do.
   const link = page.locator("a[href]").filter({ hasText: new RegExp(`^\\s*${plural}(?!\\p{L})`, "u") });
   if (!(await link.first().isVisible().catch(() => false))) {
-    const menu = page.getByRole("button", { name: /every place|more (place|picture)|(?<!app )menu|sections|kinds|navigation/i }).first();
+    // Not the one menu at the bar's end ("Things — menu: search, …"), which holds no places.
+    const menu = page.getByRole("button", { name: /every place|more (place|picture)|(?<!app |— )menu|sections|kinds|navigation/i }).first();
     if (await menu.isVisible().catch(() => false)) await person.press(menu, "the menu");
   }
   const visible = link.locator("visible=true");
@@ -1831,7 +1832,7 @@ export const JOBS = {
         const link = page.locator('a[href$="/problems"]').locator("visible=true").first();
         if (!(await person.pressSkip("problems", "the skip to the problems"))) {
           if (!(await link.isVisible().catch(() => false))) {
-            const menu = page.getByRole("button", { name: /every place|more (place|picture)|menu|sections|kinds|navigation/i }).first();
+            const menu = page.getByRole("button", { name: /every place|more (place|picture)|(?<!app |— )menu|sections|kinds|navigation/i }).first();
             if (await menu.isVisible().catch(() => false)) await person.press(menu, "the menu");
           }
           await person.press(page.locator('a[href$="/problems"]').locator("visible=true").first(), "the Problems link");

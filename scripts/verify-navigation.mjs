@@ -738,7 +738,7 @@ async function tabNeverLandsUnderThePanel() {
       });
     const before = await standing();
     // From the bar's last control, forward through the scene until the keyboard reaches the panel.
-    await covering.evaluate(() => document.querySelector('[data-testid="profile-button"]')?.focus());
+    await covering.evaluate(() => document.querySelector('[data-testid="app-menu-open"]')?.focus());
     const landed = [];
     for (let i = 0; i < 80; i++) {
       /*
@@ -893,11 +893,11 @@ async function theTwoDoorsAreStops(page) {
     }));
   const openProfile = async () => {
     const shown = await page.evaluate(() => {
-      const pane = document.querySelector('[data-testid="profile"]');
+      const pane = document.querySelector('[data-testid="app-menu"]');
       return pane !== null && !pane.hasAttribute("hidden");
     });
     if (shown) return;
-    await page.click('[data-testid="profile-button"]');
+    await page.click('[data-testid="app-menu-open"]');
     await page.waitForTimeout(350);
   };
 

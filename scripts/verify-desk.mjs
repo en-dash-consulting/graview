@@ -383,13 +383,13 @@ try {
   const signed = {};
   for (const [face, path] of [["scene", "/scene/?theme=light"], ["pages", "/?theme=light"]]) {
     await page.goto(`${at("rota")}${path}`, { waitUntil: "load" });
-    await page.waitForSelector('[data-testid="profile-button"]', { timeout: 40_000 });
+    await page.waitForSelector('[data-testid="app-menu-open"]', { timeout: 40_000 });
     const before = await page.evaluate(() => ({
       barName: document.querySelector('[data-testid="app-bar"] [data-testid="app-name"]')?.textContent?.trim() ?? null,
       barSaysGraview: /Graview/.test(document.querySelector('[data-testid="app-bar"] [data-testid="app-name"]')?.textContent ?? ""),
       shown: [...document.querySelectorAll('[data-testid="graview-signature"]')].some((one) => one.getClientRects().length > 0),
     }));
-    await page.click('[data-testid="profile-button"]');
+    await page.click('[data-testid="app-menu-open"]');
     const line = page.locator('[data-testid="graview-signature"]');
     await line.waitFor({ state: "visible", timeout: 10_000 }).catch(() => undefined);
     const link = line.getByRole("link", { name: "Graview", exact: true });

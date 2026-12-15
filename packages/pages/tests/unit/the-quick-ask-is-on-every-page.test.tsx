@@ -73,7 +73,7 @@ describe("the quick ask on every page", () => {
 
   it("asks the reader nowhere which machine answers: the host decided, so no page and no menu offers a choice", () => {
     const html = draw("/");
-    expect(html).toContain('data-testid="profile-button"');
+    expect(html).toContain('data-testid="app-menu-open"');
     expect(html).not.toContain('data-testid="setting-intelligence"');
     expect(html).not.toContain('data-testid="seat-settings"');
     expect(html).not.toMatch(/graph-native|Answers come from|What answers/);

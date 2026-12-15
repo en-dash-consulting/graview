@@ -349,7 +349,7 @@ try {
   reach("conversationsFromThePersonsMenu");
   await nora.goto(`${at("todo")}/lists?${DAY}&server=${printed}&as=user-nora`, { waitUntil: "load" });
   await ready(nora);
-  await nora.click('[data-testid="profile-button"]');
+  await nora.click('[data-testid="app-menu-open"]');
   const menuRow = nora.getByRole("menuitem", { name: "Conversations" }).or(nora.getByRole("button", { name: "Conversations" })).or(nora.getByRole("link", { name: "Conversations" }));
   const inMenu = await menuRow.first().waitFor({ state: "visible", timeout: 10_000 }).then(() => true, () => false);
   if (inMenu) await menuRow.first().click();
@@ -742,7 +742,7 @@ try {
     await page.goto(`${at("todo")}/tasks/t-book?${DAY}&fresh=1&as=user-sam`, { waitUntil: "load", timeout: 90_000 });
     await ready(page);
     // From the keyboard: the person's button, then the row, then Enter.
-    await page.focus('[data-testid="profile-button"]');
+    await page.focus('[data-testid="app-menu-open"]');
     await page.keyboard.press("Enter");
     const row = page.getByRole("button", { name: "Chat with Things support" }).or(page.getByRole("link", { name: "Chat with Things support" }));
     await row.first().waitFor({ state: "visible", timeout: 10_000 });
@@ -813,9 +813,9 @@ try {
     const record = await page.evaluate(() => ({ thread: document.querySelector('[data-testid="record-thread"]') !== null, said: document.body.textContent?.includes("Saturday works for the van.") ?? false, named: document.body.textContent?.includes("Book") ?? false }));
     await shot(page, "chat-off-record");
     // The person's menu: no Conversations, no room; the host's own support chat, which it gave, still there.
-    await page.click('[data-testid="profile-button"]');
+    await page.click('[data-testid="app-menu-open"]');
     const support = await page.getByRole("button", { name: "Chat with Things support" }).or(page.getByRole("link", { name: "Chat with Things support" })).first().waitFor({ state: "visible", timeout: 10_000 }).then(() => true, () => false);
-    const menu = await page.evaluate(() => [...document.querySelectorAll('[data-testid="host-action"]')].map((one) => one.textContent?.replace(/\s+/g, " ").trim() ?? ""));
+    const menu = await page.evaluate(() => [...document.querySelectorAll('[data-testid="app-menu-row"]')].map((one) => one.textContent?.replace(/\s+/g, " ").trim() ?? ""));
     const menuTalk = menu.filter((one) => /^Conversations$|^Talk in /.test(one));
     // The menu was read: the support row is among its rows.
     const menuRead = menu.some((one) => /Chat with Things support/.test(one));
@@ -1244,7 +1244,7 @@ try {
     const page0 = await page.evaluate(() => ({ door: document.querySelectorAll('[data-testid="talk-open"]').length, badges: document.querySelectorAll('[data-testid="talk-badge"]').length, panel: document.querySelectorAll('[data-testid="talk-panel"]').length, light: document.querySelectorAll("[data-graview-talk-light]").length }));
     await toLevel(page, 2);
     const map = await page.evaluate(() => ({ door: document.querySelectorAll('[data-testid="talk-open"]').length, badges: document.querySelectorAll("[data-graview-talk]").length }));
-    await page.click('[data-testid="profile-button"]');
+    await page.click('[data-testid="app-menu-open"]');
     const support = await page.getByRole("button", { name: "Chat with Things support" }).or(page.getByRole("link", { name: "Chat with Things support" })).first().waitFor({ state: "visible", timeout: 10_000 }).then(() => true, () => false);
     await page.keyboard.press("Escape");
     report.checks.withTalkOffNoTalkIsOffered = { page: page0, map, support, ok: page0.door === 0 && page0.badges === 0 && page0.panel === 0 && page0.light === 0 && map.door === 0 && map.badges === 0 && support };

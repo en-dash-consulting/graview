@@ -59,7 +59,7 @@ export function GauntletApp({
     >
       <Shell<S>
         standing="The program is in order"
-        // Graview's own example, so it signs itself — quietly, in the person's menu.
+        // Graview's own example, so it signs itself — quietly, in the one menu.
         signature
         studio={<StudioPlace app={gauntletApp} />}
         remembers={remembers}

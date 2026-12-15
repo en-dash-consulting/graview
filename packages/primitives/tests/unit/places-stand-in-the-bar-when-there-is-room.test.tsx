@@ -159,7 +159,7 @@ const faces = (pages: boolean): BarFaces => ({
 });
 
 describe("the scene's place control (FR-144)", () => {
-  it("names what is in view after the app menu, and opens the whole thing and every picture, grouped as on Pages", () => {
+  it("names what is in view, the faces in the one menu, and opens the whole thing and every picture, grouped as on Pages", () => {
     const went: string[] = [];
     const scene = scenePlacesOf({ places: [{ kind: "deliverable", title: "Email to Todd", as: "email-to-todd" }], hidden: new Set(), view: EMPTY_VIEW, schema: NO_SCHEMA });
     const { root, at } = drawn(
@@ -168,8 +168,9 @@ describe("the scene's place control (FR-144)", () => {
     const open = at.querySelector<HTMLButtonElement>('[data-testid="app-places-open"]')!;
     expect(open.textContent).toBe("Everything");
     expect(open.getAttribute("aria-label")).toBe("Everything — what the scene shows");
-    // After the app menu, which holds the scene and the pages (Roadmap f-app-bar-calm).
-    expect(at.querySelector('[data-testid="app-menu-open"]')!.compareDocumentPosition(open) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The scene and the pages are the one menu's, at the bar's right end, not a control beside the app's name (Graview HQ feature:f-one-menu-top-right).
+    expect(at.querySelector('.graview-bar-tools [data-testid="app-menu-open"]')).not.toBeNull();
+    expect(at.querySelector('.graview-bar-app [data-testid="app-menu-open"]')).toBeNull();
     act(() => open.click());
     const list = at.querySelector('[data-testid="app-places"]')!;
     expect(list.closest("nav")?.getAttribute("aria-label")).toBe("What the scene shows");

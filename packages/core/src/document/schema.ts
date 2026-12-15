@@ -613,7 +613,7 @@ function build() {
     first: z.optional(z.string()),
     /* The places that stand on the bar beside Home (FR-145, ranked): kinds by name or plural, views by id. A kind's list and every picture are `views.items` (format 2). */
     primary: z.optional(some(str(1, 80), undefined, 40)),
-    /* False where the app offers its History nowhere: the app menu's row, Activity's "As it was", a host's `showHistory()`. On when unsaid. */
+    /* False where the app offers its History nowhere: the one menu's row, Activity's "As it was", a host's `showHistory()`. On when unsaid. */
     history: z.optional(z.boolean()),
   });
 

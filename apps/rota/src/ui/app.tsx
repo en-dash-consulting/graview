@@ -102,7 +102,7 @@ export function RotaApp({
       <Shell<S>
         home={HOME}
         standing="Every shift is covered"
-        // Graview's own example, so it signs itself — quietly, in the person's menu.
+        // Graview's own example, so it signs itself — quietly, in the one menu.
         signature
         seat={rotaSeat}
         profileHref={(userId) => `/people/${userId}`}

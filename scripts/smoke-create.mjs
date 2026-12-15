@@ -279,7 +279,7 @@ try {
     await page.goto(`${base}/?fresh=1&graview_door=${encodeURIComponent(DOOR_KEY)}`, { waitUntil: "networkidle" });
     await ready(page);
     await oneFace(page);
-    await page.click('[data-graview-app-bar] [data-testid="profile-button"]');
+    await page.click('[data-graview-app-bar] [data-testid="app-menu-open"]');
     await page.waitForTimeout(400);
     b.studioInTheMenu = (await page.locator('[data-testid="profile-keeping"] [data-testid="studio-place"]').count()) > 0;
     const schemaPath = resolve(app, "src/domain/schema.ts");
@@ -420,10 +420,10 @@ try {
      * the browser's top layer now, kept to the viewport rather than to the
      * embed's box: wholly on screen, and nothing drawn over its middle.
      */
-    await narrow.click('#here [data-testid="profile-button"]');
+    await narrow.click('#here [data-testid="app-menu-open"]');
     await narrow.waitForTimeout(400);
     b.profileInEmbed = await narrow.evaluate(() => {
-      const pane = document.querySelector('#here [data-testid="profile"]');
+      const pane = document.querySelector('#here [data-testid="app-menu"]');
       if (!pane) return { pane: false };
       const r = pane.getBoundingClientRect();
       const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);

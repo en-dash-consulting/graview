@@ -155,7 +155,7 @@ const CONTROLS = {
   find: '[data-testid="app-find-open"], [data-testid="app-find"]',
   notices: '[data-testid="inbox-button"]',
   share: '[data-testid="app-share-open"]',
-  person: '[data-testid="profile-button"]',
+  person: '[data-testid="app-menu-open"]',
 };
 const LEVELS = ["Page", "Nearby", "City"];
 
@@ -215,7 +215,7 @@ const barAsSeen = (page) =>
 async function personMenuOpens(page) {
   const button = page.locator(CONTROLS.person).locator("visible=true").first();
   await button.click({ timeout: 5_000 });
-  const opened = await page.locator('[data-testid="profile"]').locator("visible=true").first().waitFor({ state: "visible", timeout: 5_000 }).then(() => true, () => false);
+  const opened = await page.locator('[data-testid="app-menu"]').locator("visible=true").first().waitFor({ state: "visible", timeout: 5_000 }).then(() => true, () => false);
   await page.keyboard.press("Escape");
   await page.waitForTimeout(250);
   // Escape put the menu away; were it to have moved a level, the level is put back by the caller's next rest.

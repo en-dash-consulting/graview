@@ -40,7 +40,7 @@ removes it. `mentions: false` reads `@Name` as plain words. Every key is in
   record: a seat that may not see a task sees none of what was said about
   it. Hand a page `store.seenBy(principal)` and it is already so.
 - **The face.** Each app-wide room is a page at `/~rooms/<word>` ("Talk
-  in …" in the person's menu); a record with a thread shows it under its page, in the
+  in …" in the one menu); a record with a thread shows it under its page, in the
   page's column, whoever designed the page. A log a screen reader hears
   grow, a composer ("Message Household", "Write a comment…") — Enter
   sends, Shift+Enter is a new line — and Edit and Remove on what is yours.
@@ -49,7 +49,7 @@ removes it. `mentions: false` reads `@Name` as plain words. Every key is in
   the same first message. What is new is counted by thread too
   (`unreadFor(...).byThread`), and the bell still counts all of it. An
   agent's seat replies with `post-message` and `replyTo`.
-- **Conversations.** "Conversations" in the person's menu
+- **Conversations.** "Conversations" in the one menu
   (`/~conversations`) lists every room and record thread the reader may
   see, newest first, what is new marked (`conversationsOf`). A record
   something is said about has a count on its building at Nearby and on the

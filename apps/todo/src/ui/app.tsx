@@ -232,7 +232,7 @@ function TodoShell({
       // The host's files, handed to the Shell: what a task's attachments are sent to (FR-163).
       {...(files ? { files } : {})}
       standing="Nothing is out of order"
-      // Graview's own example, so it signs itself — quietly, in the person's menu.
+      // Graview's own example, so it signs itself — quietly, in the one menu.
       signature
       /*
        * NO SWITCHER OF ITS OWN. The framework's named places are the same
@@ -275,7 +275,7 @@ export function todoSeat(onCall: (call: ToolCall) => void) {
 }
 
 /**
- * THE APP'S OWN DECLARATION, one press away, in the person's menu under
+ * THE APP'S OWN DECLARATION, one press away, in the one menu under
  * "Keeping this app" on either face. The keeper who keeps who is here also
  * keeps what the app IS — its kinds, fields, acts and rules — and changes
  * it with the same gestures, checked before anything is written.

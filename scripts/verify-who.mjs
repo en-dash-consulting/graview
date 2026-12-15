@@ -165,7 +165,7 @@ try {
   await a.waitForTimeout(3300);
 
   /* ---------------------------------- A shares what she points at: B sees the outline */
-  await a.click('[data-testid="profile-button"]');
+  await a.click('[data-testid="app-menu-open"]');
   await a.waitForTimeout(300);
   const seenAs = await a.evaluate(() => document.querySelector('[data-testid="profile-seen-as"]')?.textContent ?? null);
   const shareControl = await a.$('[data-testid="setting-share-over-shared"]');

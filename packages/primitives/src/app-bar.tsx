@@ -3,14 +3,13 @@ import { POPOVER_STYLE, useGraviewIfAny, usePopover } from "@graview/react/provi
 import { useQuickAskDrawn } from "./quick-ask-desk.js";
 import { createContext, Suspense, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { AppMark } from "./app-title.js";
+import { OneMenu } from "./one-menu.js";
 import { useMarkup } from "./markup.js";
 import { barPanes } from "./bar-panes-door.js";
 import { useHistoryOffered } from "./history-offered.js";
 /* The places' foot, Hidden and Recently deleted (Roadmap f-place-menu-views): fetched with the panes, and the tidying with it, once there is something to list and the list is open. */
 const TidyFoot = barPanes.part((panes, props: { readonly id: string; readonly scene: boolean; readonly reach: BarGo; readonly done: () => void }) => <panes.TidyFoot {...props} />, { quiet: true });
 
-/* The app menu's rows (Roadmap f-app-bar-calm): fetched with the panes when it is first reached for. */
-const AppMenuRows = barPanes.part((panes, props: { readonly faces?: BarFaces | undefined; readonly rows: readonly AppMenuRow[]; readonly scheme?: BarScheme | undefined; readonly history: boolean; readonly close: () => void }) => <panes.AppMenuPane {...props} />, { what: "The app menu" });
 
 /* Who else is here (FR-155): drawn once somebody is, so a reader alone never fetches it. */
 const Here = barPanes.part((panes, props: { readonly scene: boolean; readonly compact: boolean }) => <panes.Here {...props} />, { quiet: true });
@@ -27,13 +26,22 @@ const Here = barPanes.part((panes, props: { readonly scene: boolean; readonly co
 function TheirChanges() {
   const graview = useGraviewIfAny();
   const [said, setSaid] = useState("");
-  useEffect(
-    () =>
-      graview?.store.subscribe((_diff, ops) => {
-        if (ops.some((op) => op.author.id !== graview.principal.id)) void barPanes.load().then((panes) => panes.sayTheirChange(ops, graview, setSaid), String);
-      }),
-    [graview],
-  );
+  // Said a beat after it lands, so the bar may be gone by then: say nothing into a bar that went.
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
+  useEffect(() => {
+    const say = (words: string) => {
+      if (here.current) setSaid(words);
+    };
+    return graview?.store.subscribe((_diff, ops) => {
+      if (ops.some((op) => op.author.id !== graview.principal.id)) void barPanes.load().then((panes) => panes.sayTheirChange(ops, graview, say), String);
+    });
+  }, [graview]);
   return (
     <span role="status" className="graview-bar-said">
       {said}
@@ -73,10 +81,11 @@ function TheirChanges() {
  * AND THE BAR CALMER (Roadmap f-app-bar-calm): ten things in seven shapes
  * on Homeflow's bar — the name, a Scene | Pages pill, the pages, Find, "25
  * Suggested", "4 Activity", a host's words, the people and the person. Now
- * the app and its pages on the left — the name opens the app menu, which
- * holds the scene and the pages, a host's rows and the scheme — and on the
- * right Find, one inbox (a bell, one count), the host's tools, the people
- * and a host's Share, and you: every tool the bar's one size, every count a
+ * the app and its pages on the left, the name naming the app alone — and on
+ * the right Find, one inbox (a bell, one count), the host's tools, the people
+ * and a host's Share, and the one menu at the end (f-one-menu-top-right),
+ * which holds search, the scene and the pages, the scheme, a host's rows and
+ * you: every tool the bar's one size, every count a
  * badge, nothing drawn as a primary button. Find stays a box where the bar
  * has room and is the magnifier sooner, below `BAR_FIND_FOLDS`.
  */
@@ -323,17 +332,102 @@ export interface BarAction {
 }
 
 /**
- * ONE OF A HOST'S ROWS IN THE APP MENU (Roadmap f-app-bar-calm): Graview
- * Cloud's "App settings", "Connections". A link (`href`, and `target` if it
- * opens elsewhere) or a press (`onSelect`), with a mark beside its words
- * where the host gives one — an emoji, a glyph or an inline `<svg>`.
+ * ONE ROW OF THE ONE MENU (Graview HQ feature:f-one-menu-top-right): a host's
+ * "Sharing", "Switch workspace", "Sign out". A link (`href`, and `target`
+ * if it opens elsewhere) or a press (`onSelect`), with a mark beside its
+ * words where the host gives one — an emoji, a glyph or an inline `<svg>`.
+ * Given both, the link is followed and `onSelect` is told.
  */
-export interface AppMenuRow {
+export interface MenuRow {
   readonly label: string;
   readonly icon?: string;
   readonly href?: string;
   readonly target?: string;
   readonly onSelect?: () => void;
+}
+
+/**
+ * ONE OF THE MENU'S SECTIONS AS A HOST FILLS IT: its rows, in the order
+ * given, and — where the framework's own head will not do — the words its
+ * head says. A section with no rows (and nothing of the framework's) is not
+ * drawn.
+ */
+export interface MenuSection {
+  /** The head: the app's name for This app, "This workspace", the host's mark's label (else "You") for Global. */
+  readonly label?: string;
+  readonly rows: readonly MenuRow[];
+}
+
+/**
+ * THE MENU'S SEARCH BEYOND THIS APP (Graview HQ feature:f-one-menu-top-right):
+ * everything the host reaches — the hub's find everywhere, a workspace's
+ * search — offered under this app's own Find, at the menu's top. Pressed,
+ * it is handed what was typed.
+ */
+export interface MenuSearch {
+  /** Its words: "Search everywhere", "Search this workspace". */
+  readonly label: string;
+  readonly onSearch: (words: string) => void;
+}
+
+/**
+ * THE HOST'S MARK AT THE BAR'S RIGHT END (Graview HQ feature:f-one-menu-top-right):
+ * an emoji, a glyph or an inline `<svg>`, and the host's name. Given, it is
+ * the control that opens the menu and the head of its Global section; the
+ * person is then said inside. Unsaid, the person opens it.
+ */
+export interface BarMark {
+  readonly icon: string;
+  readonly label: string;
+}
+
+/**
+ * THE ONE MENU, AS A HOST FILLS IT (Graview HQ feature:f-one-menu-top-right):
+ * opened from the bar's top right, it is search first, then This app, This
+ * workspace and Global, in that order. The framework draws the sections,
+ * their heads and the search, and its own rows — the scene and the pages,
+ * History, the scheme, the keeper's ways in, the reader's settings, who you
+ * are and the seats; a host adds rows to each section, and its mark.
+ */
+export interface BarMenu {
+  readonly mark?: BarMark;
+  readonly search?: MenuSearch;
+  /** Rows about the app — sharing, settings, rename, move, chat, notifications — after the framework's. */
+  readonly app?: MenuSection;
+  /** Rows about the workspace the app is in: switch workspace, other apps, its settings. */
+  readonly workspace?: MenuSection;
+  /** Rows about the person everywhere — account settings, all notifications, the Graverse, sign out — before who you are here. */
+  readonly global?: MenuSection;
+}
+
+/** The menu's sections in the order they are drawn. */
+export type MenuSectionKey = "search" | "app" | "workspace" | "global";
+
+/**
+ * WHICH OF THE MENU'S SECTIONS ARE DRAWN, IN ORDER: search first, then This
+ * app, This workspace and Global. Search where the bar has this app's Find
+ * or the host gives a search beyond it; This app where the framework has a
+ * row of its own there or the host gives one; This workspace where the host
+ * gives a row; Global where the host gives a row or the person is said.
+ * A section with no rows is not drawn.
+ */
+export function menuSections(input: {
+  readonly menu?: BarMenu | undefined;
+  /** Whether the bar holds this app's Find, which the menu's search hands its words to. */
+  readonly finds: boolean;
+  /** Whether the framework has a row of its own for This app: the faces, History, the scheme, the keeper's ways in, the face's rows. */
+  readonly app: boolean;
+  /** Whether the person is said: who you are, the seats. */
+  readonly person: boolean;
+}): readonly MenuSectionKey[] {
+  const { menu, finds, app, person } = input;
+  const holds = (section: MenuSection | undefined) => (section?.rows.length ?? 0) > 0;
+  const out: MenuSectionKey[] = [];
+  if (finds || menu?.search) out.push("search");
+  if (app || holds(menu?.app)) out.push("app");
+  if (holds(menu?.workspace)) out.push("workspace");
+  if (person || holds(menu?.global)) out.push("global");
+  return out;
 }
 
 /** One of the schemes a person may choose: the system's, or light or dark whatever it says. */
@@ -468,7 +562,7 @@ export function placesThatStand(input: {
  * short, Find gives first (a small box that says its shortcut, drawn wide
  * while it is used), then the place down to 9em of its name (whole in its
  * title), then the app's name, which wraps between its words onto a second
- * line and never inside one; the app menu's chevron keeps its size. Whether
+ * line and never inside one; the one menu's control keeps its size. Whether
  * the places stand is weighed with the name as it would stand on one line
  * (`nameGiven`), never as it is drawn now: the name drawn on two lines because
  * the places stood would fold them, and the name back on one would stand
@@ -497,8 +591,6 @@ const BAR_CSS = `
 .graview-bar-home{gap:8px;min-width:auto;min-height:30px;padding:0;letter-spacing:-.005em}
 .graview-bar-app-name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal;word-break:normal}
 .graview-bar-said{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-.graview-bar-menu-open{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;box-sizing:border-box;width:24px;height:30px;margin:0;padding:0;border:1px solid transparent;border-radius:6px;background:none;box-shadow:none;color:var(--graview-ink-muted);cursor:pointer}
-.graview-bar-menu-open:is(:hover,[aria-expanded=true]){border-color:var(--graview-edge);color:var(--graview-ink)}
 .graview-bar-share{gap:6px;padding:0 10px}
 .graview-bar-share-pane{display:grid;gap:10px;width:min(300px,calc(100vw - 24px));padding:14px;border-radius:10px;border:1px solid var(--graview-edge);background:var(--graview-float);box-shadow:var(--graview-lift-high);color:var(--graview-ink);font-size:.875rem;line-height:1.45}
 .graview-bar-share-pane[hidden]{display:none}
@@ -596,11 +688,11 @@ export const toolStyle: CSSProperties = {
 
 /**
  * THE BAR. The app at the left — its mark, its name as the page's heading,
- * the way home — and the app menu beside it, which holds the scene and the
- * pages (FR-137, Roadmap f-app-bar-calm), then, on Pages, the place you are
- * on (FR-138), and the tools at the right: the Find a face puts in it, the
- * inbox, a host's buttons, the people and a host's Share, then `tools` (the
- * standing and the person). One row of one height on a desk and a phone; on a phone the
+ * the way home — then, on Pages, the place you are on (FR-138), and the
+ * tools at the right: the Find a face puts in it, the inbox, a host's
+ * buttons, the people and a host's Share, then `tools` (the standing), and
+ * last the one menu (f-one-menu-top-right): search, This app (the scene and
+ * the pages, FR-137), This workspace and Global. One row of one height on a desk and a phone; on a phone the
  * place is the page's first line, under the bar.
  */
 export function AppBar({
@@ -622,7 +714,12 @@ export function AppBar({
   named = true,
   history = true,
   actions,
-  appMenu = NO_ROWS,
+  menu,
+  appRows = NO_ROWS,
+  keeping,
+  profileHref,
+  signature = false,
+  person = true,
   scheme,
   share,
   status,
@@ -632,7 +729,7 @@ export function AppBar({
   /** Whether the app's mark and name are drawn, the way home: not under a host's own bar that says them. */
   readonly named?: boolean;
   /**
-   * Whether the app menu offers History, the app's timeline (Roadmap
+   * Whether the one menu offers History, the app's timeline (Roadmap
    * f-host-opens-history), where the face keeps a playback. Never under a
    * host's own bar that says the app's name: the host offers it there, from
    * its own menu, by `showHistory()`.
@@ -672,8 +769,22 @@ export function AppBar({
    * control that lists them where it does not. None, and nothing is drawn.
    */
   readonly actions?: readonly BarAction[] | undefined;
-  /** THE HOST'S ROWS IN THE APP MENU (Roadmap f-app-bar-calm), after the scene and the pages. */
-  readonly appMenu?: readonly AppMenuRow[] | undefined;
+  /**
+   * THE ONE MENU AS THE HOST FILLS IT (Graview HQ feature:f-one-menu-top-right):
+   * its mark, its search beyond this app, and its rows for This app, This
+   * workspace and Global. None, and the menu holds the framework's own.
+   */
+  readonly menu?: BarMenu | undefined;
+  /** The face's own rows for This app, after the scene and the pages: the app's rooms, its conversations, the host's support. */
+  readonly appRows?: readonly MenuRow[] | undefined;
+  /** The ways into the app for the seat that keeps it — the installation, the studio — in This app; each draws nothing for any other seat. */
+  readonly keeping?: ReactNode;
+  /** Where a person's own record is on the routed face, said under who you are. */
+  readonly profileHref?: ((userId: string) => string) | undefined;
+  /** A quiet "Built with Graview" at the menu's foot, where the host asks for one. */
+  readonly signature?: boolean | undefined;
+  /** Whether the menu says who you are and offers the seats (Global): where a provider is. */
+  readonly person?: boolean | undefined;
   /** THE SCHEME, CHOSEN IN THE APP MENU (Roadmap f-scheme-choice-mount); none, and the menu offers none. */
   readonly scheme?: BarScheme | undefined;
   /** A HOST'S SHARE, after the people (Roadmap f-app-bar-calm); none, and nothing is drawn. */
@@ -829,10 +940,29 @@ export function AppBar({
   const said = list ? list.places.map((place) => place.label).join("\n") : "";
   // What the row holds changed — the name, the places, the face, the brand — so the places and the words may fit now, or no longer.
   useLayoutEffect(weigh, [weigh, name, brand, said, list?.current, onPages, compact, folded, find]);
-  // The app menu: the scene and the pages, the host's rows, the scheme — drawn where it holds anything.
-  // History is the menu's wherever the face keeps a playback (Roadmap f-host-opens-history), unless the declaration switches it off.
+  // History is This app's wherever the face keeps a playback (Roadmap f-host-opens-history), unless the declaration switches it off.
   const offersHistory = useHistoryOffered() && history && named;
-  const menuHolds = Boolean(faces) || appMenu.length > 0 || Boolean(scheme) || offersHistory;
+  /*
+   * THE MENU'S SEARCH IS THIS APP'S FIND (Graview HQ feature:f-one-menu-top-right):
+   * what is typed at the menu's top is handed to the bar's own Find box —
+   * opened over the row where it is the magnifier — with the keyboard, so
+   * there is one search and its answers are the ones Find gives.
+   */
+  const findWith = useCallback(
+    (words: string) => {
+      const box = slot?.querySelector<HTMLInputElement>("input");
+      if (!box) return;
+      if (folded) setFinding(true);
+      requestAnimationFrame(() => {
+        const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+        set?.call(box, words);
+        box.dispatchEvent(new Event("input", { bubbles: true }));
+        box.focus();
+        box.setSelectionRange?.(words.length, words.length);
+      });
+    },
+    [slot, folded],
+  );
   return (
     <>
       <header
@@ -861,8 +991,7 @@ export function AppBar({
                 </span>
               </Home>
             </Heading>
-            {menuHolds ? <AppMenu name={name} faces={faces} rows={appMenu} scheme={scheme} history={offersHistory} /> : null}
-          </div> : menuHolds ? <AppMenu name={name} faces={faces} rows={appMenu} scheme={scheme} history={offersHistory} /> : null}
+          </div> : null}
           <div className="graview-bar-mid" {...(stands ? { "data-places": "standing" } : !compact && placeControl ? { "data-place": "" } : {})}>
             {compact ? null : placeControl}
           </div>
@@ -937,6 +1066,22 @@ export function AppBar({
             {share ? <ShareSlot share={share} /> : null}
             <TheirChanges />
             {tools}
+            {/* THE ONE MENU, at the bar's right end (Graview HQ feature:f-one-menu-top-right): search, This app, This workspace, Global. */}
+            <OneMenu
+              name={name}
+              brand={brand}
+              compact={compact}
+              faces={faces}
+              scheme={scheme}
+              history={offersHistory}
+              menu={menu}
+              appRows={appRows}
+              keeping={keeping}
+              profileHref={profileHref}
+              signature={signature}
+              person={person}
+              findWith={find ? findWith : undefined}
+            />
           </div>
         </div>
       </header>
@@ -950,76 +1095,20 @@ export function AppBar({
   );
 }
 
-const NO_ROWS: readonly AppMenuRow[] = [];
+const NO_ROWS: readonly MenuRow[] = [];
 
-/**
- * THE APP MENU'S CONTROL (Roadmap f-app-bar-calm): a chevron beside the
- * app's name — the name stays the way home, the page's heading — that opens
- * the menu: the scene and the pages, a host's rows, the scheme. Its rows
- * are fetched with the bar's panes when a hand first reaches for it.
- */
 /**
  * GOING TO THE OTHER FACE WITHOUT A BUTTON ON THE ROW (Roadmap
  * f-app-bar-calm, f-make-any-page-better). The scene and the pages are rows
- * of the app menu, drawn only while it is open, so a part that must switch
+ * of the one menu, drawn only while it is open, so a part that must switch
  * faces — Better UI asked in the scene, opened on its page — cannot press
- * them. It dispatches this on the app menu's control
+ * them. It dispatches this on the one menu's control
  * (`[data-testid="app-menu-open"]`, which says `data-pages` where the bar
  * holds both faces), with the face as its detail, and the bar goes there as
  * the menu's row would.
  */
 export const FACE_EVENT = "graview:go-to-face";
 
-function AppMenu({ name, faces, rows, scheme, history }: { readonly name: string; readonly faces?: BarFaces | undefined; readonly rows: readonly AppMenuRow[]; readonly scheme?: BarScheme | undefined; readonly history: boolean }) {
-  const popover = usePopover("app-menu", { align: "start" });
-  const reach = () => barPanes.prefetch();
-  /* A part asked to go to the other face (`FACE_EVENT`): gone to as the menu's row would, without opening the menu. */
-  const opener = useRef<HTMLElement | null>(null);
-  const held = useRef(faces);
-  held.current = faces;
-  useEffect(() => {
-    const element = opener.current;
-    if (!element) return;
-    const go = (event: Event) => {
-      const one = held.current?.[(event as CustomEvent<"scene" | "pages">).detail];
-      if (!one || one.current) return;
-      one.reach?.();
-      one.go();
-    };
-    element.addEventListener(FACE_EVENT, go);
-    return () => element.removeEventListener(FACE_EVENT, go);
-  }, []);
-  return (
-    <>
-      <button
-        type="button"
-        className="graview-bar-menu-open"
-        data-testid="app-menu-open"
-        {...popover.trigger}
-        ref={(element: HTMLElement | null) => {
-          popover.trigger.ref(element);
-          opener.current = element;
-        }}
-        onClick={popover.toggle}
-        onPointerEnter={reach}
-        onFocus={reach}
-        aria-label={`${name} — app menu`}
-        title="App menu"
-        // What the scene and the pages are called here, for a first look's hint before the menu has been opened.
-        {...(faces ? { "data-scene": faces.scene.label, "data-pages": faces.pages.label } : {})}
-      >
-        <Chevron />
-      </button>
-      <div {...popover.pane} data-testid="app-menu" hidden={!popover.open} className="graview-bar-list graview-app-menu" style={POPOVER_STYLE} aria-label={`${name} — app menu`} role="group">
-        {popover.open ? (
-          <Suspense fallback={null}>
-            <AppMenuRows faces={faces} rows={rows} scheme={scheme} history={history} close={() => popover.setOpen(false)} />
-          </Suspense>
-        ) : null}
-      </div>
-    </>
-  );
-}
 
 /** Share's marks: a lock, a globe, two people. */
 function ShareMark({ mark = "lock" }: { readonly mark?: BarShare["mark"] }) {

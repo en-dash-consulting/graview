@@ -1,6 +1,6 @@
 import { supportRowLabel, useSupportHere } from "./support-door.js";
 import { TalkButton } from "./talk-door.js";
-import { AppBar, barPlaceAt, barPlaces, focusInto, keysAreWriting, Profile, SkipLinks, StandingDot, standingWords, toolStyle, useFavicon, useThemeColor } from "@graview/primitives/pages";
+import { AppBar, barPlaceAt, barPlaces, focusInto, keysAreWriting, SkipLinks, StandingDot, standingWords, toolStyle, useFavicon, useThemeColor } from "@graview/primitives/pages";
 import { PagesInbox } from "./pages-activity.js";
 import { assetSrc, faviconHref, PAGES_TITLE, pluralLabel, roomsOn, SCENE_TITLE, talkOn } from "@graview/core";
 import { askerOfReader, readsSharedTalk, talkSeenOf } from "./asker-of-reader.js";
@@ -148,7 +148,7 @@ function OwnBar<S extends AnySchema>({ context }: { readonly context: PageContex
   const derived = toldFind?.places === false ? [] : barPlaces({ store: store as never, principal: context.principal, views: context.views, app: context.app as never });
   const places = derived;
   /*
-   * THE APP'S ROOMS, IN THE PERSON'S MENU (Graview HQ feature:f-chat-rooms):
+   * THE APP'S ROOMS, UNDER THIS APP IN THE ONE MENU (Graview HQ feature:f-chat-rooms):
    * each app-wide room this seat may read, a press away. Not on the bar: a
    * room is no picture standing in the city. A thread is on its record's
    * page, and what is new in any of them waits on the bell. None of it
@@ -169,7 +169,7 @@ function OwnBar<S extends AnySchema>({ context }: { readonly context: PageContex
   const broken = store.violations(invariantContext);
   const problems = broken.length;
   const said = standingWords(broken, "All rules hold");
-  // Chat with the host's staff, in the person's menu, where the host gives it (Graview HQ feature:f-support-chat).
+  // Chat with the host's staff, under This app in the one menu, where the host gives it (Graview HQ feature:f-support-chat).
   const support = useSupportHere();
   // A record's own page: `/<its kind's plural>/<its id>`.
   const segments = location.pathname.split("/").filter(Boolean);
@@ -225,6 +225,17 @@ function OwnBar<S extends AnySchema>({ context }: { readonly context: PageContex
             ]}
           />
         }
+        /*
+         * THE ONE MENU (Graview HQ feature:f-one-menu-top-right): who you are
+         * where `views` is given, the app's rooms and the host's support chat
+         * under This app, and, for whoever keeps the app, the way into its
+         * own declaration (`studio`), as on the Scene's own face.
+         */
+        person={Boolean(context.views)}
+        {...(context.menu ? { menu: context.menu } : {})}
+        {...(context.signature ? { signature: true } : {})}
+        {...(context.studio !== undefined ? { keeping: context.studio } : {})}
+        {...(support || talk.length > 0 ? { appRows: [...talk, ...(support ? [{ label: supportRowLabel(support.support.title), onSelect: support.open }] : [])] } : {})}
         tools={
           <>
             {/* The standing, as the problems' own page: a dot and its name, with no count of its own; the bell counts what needs you (Roadmap f-inbox-needs-you-first). */}
@@ -240,8 +251,6 @@ function OwnBar<S extends AnySchema>({ context }: { readonly context: PageContex
             {/* Talk: every conversation here, docked beside the face (Graview HQ feature:f-talk-to-the-app). */}
             {toldFind ? null : <TalkButton />}
             {toldFind ? null : <PagesInbox context={context} />}
-            {/* Who you are — the host's own actions (`hostActions`) and, for whoever keeps the app, the way into its own declaration (`studio`), as on the Scene's own face. */}
-            {context.views ? <Profile {...(context.signature ? { signature: true } : {})} {...(context.studio !== undefined ? { keeping: context.studio } : {})} {...(support || talk.length > 0 || (context.hostActions?.length ?? 0) > 0 ? { hostActions: [...(context.hostActions ?? []), ...talk, ...(support ? [{ label: supportRowLabel(support.support.title), onSelect: support.open }] : [])] } : {})} /> : null}
           </>
         }
       />

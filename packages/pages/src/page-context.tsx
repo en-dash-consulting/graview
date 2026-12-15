@@ -5,7 +5,7 @@ import { freshAddress, type AnySchema, type Brand, type GraviewApp, type AppVide
 import { useCallback, useRef, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import type { AwaySummary, FieldTyping, KeepLensHost, ProposeChangeHost, ComposeChangeHost, DraftChangeHost, HostMenuItem, MenuSectionSource, OnExport, ReactViewRegistry } from "@graview/react/provider";
 import type { HostAi } from "@graview/tools/frame";
-import type { HostAction } from "@graview/primitives/pages";
+import type { BarMenu } from "@graview/primitives/pages";
 import type { ToolCall } from "@graview/tools";
 import { Onward } from "./onward.js";
 
@@ -212,7 +212,7 @@ export interface PageContext<S extends AnySchema> {
   readonly onExport?: OnExport;
   /**
    * A GRAVIEW SIGNATURE: a quiet "Built with Graview" at the foot of the
-   * person's menu (drawn when `views` is given), linking to graview.dev.
+   * one menu (drawn when `views` is given), linking to graview.dev.
    * Off by default — an app leads with its own name and mark; Graview's own
    * examples turn it on.
    */
@@ -234,7 +234,7 @@ export interface PageContext<S extends AnySchema> {
   readonly subscriptions?: SubscriptionStore;
   /**
    * CHAT WITH THE HOST'S STAFF (Graview HQ feature:f-support-chat): the
-   * person's menu offers "Chat with <title>" beside the host's own rows,
+   * one menu offers "Chat with <title>" under This app, beside the host's rows,
    * and opens a panel that holds the person's thread with them, carried
    * by the host's `transport` and never kept in the app's graph. Each
    * message carries where the person was and what they last could not do.
@@ -242,14 +242,15 @@ export interface PageContext<S extends AnySchema> {
    */
   readonly support?: SupportDeclaration;
   /**
-   * THE HOST'S OWN ACTIONS, in the person's menu (Graview HQ
-   * feature:f-pages-app-host-actions): each a link (`href`, and `target`
-   * if it opens elsewhere) or a press (`onSelect`), drawn before the menu's
-   * own rows, as the Scene's own face draws a `Shell`'s `hostActions`.
-   * Seedbed's "Start empty" and "Load the example garden" are two. Read
-   * where the face was handed `views`; unsaid, nothing shows.
+   * THE ONE MENU AS THE HOST FILLS IT (Graview HQ feature:f-one-menu-top-right),
+   * as a `Shell`'s and an embed's `menu`: the host's mark at the bar's right
+   * end, its search beyond this app, and its rows for This app, This
+   * workspace and Global — each a link (`href`, and `target` if it opens
+   * elsewhere) or a press (`onSelect`). Seedbed's "Start empty" and "Load
+   * the example garden" are two of This app's. Read where the face was
+   * handed `views`; unsaid, the menu holds the framework's own.
    */
-  readonly hostActions?: readonly HostAction[];
+  readonly menu?: BarMenu;
   /**
    * THE HOST'S GUESS AT WHAT WORDS IN TALK ARE (Graview HQ
    * feature:f-talk-host-intent-guesser): asked by Talk's composer once the
@@ -366,7 +367,7 @@ export interface PageContext<S extends AnySchema> {
   /**
    * THE WAY INTO THE APP'S OWN DECLARATION (Graview HQ
    * feature:f-studio-and-seat-on-the-one-face): `<StudioPlace app={…} />`
-   * from `@graview/studio`, drawn in the person's menu under "Keeping this
+   * from `@graview/studio`, drawn in the one menu under "Keeping this
    * app", as on the Scene's own face. Taken as a node because the studio
    * lives in a package this one must not depend on. Read where the face was
    * handed `views`.

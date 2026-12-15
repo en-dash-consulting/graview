@@ -66,7 +66,7 @@ export interface SeedbedAppProps {
   readonly ai?: HostAi;
   /**
    * Whether this is the finished garden, opened the way `open.ts` opens it:
-   * the person menu then offers "Start empty" and "Load the example garden".
+   * the one menu then offers "Start empty" and "Load the example garden".
    * A chapter's garden, and an embedded one, offer neither.
    */
   readonly garden?: boolean;
@@ -84,11 +84,11 @@ function gardenHref(how: "empty" | "example", href: string = window.location.hre
 /**
  * THE WAY TO AN EMPTY GARDEN, AND BACK. The garden opens planted, so the
  * blank graph this example was built to hold the framework to is one press
- * away in the person menu rather than gone: "Start empty" opens it with
+ * away under This app in the one menu rather than gone: "Start empty" opens it with
  * nothing in it (and this browser remembers that), and "Load the example
  * garden" plants the example again. Each is a navigation, like "Start
  * fresh": the address says what to open and is tidied once it has. The
- * one face at `/` offers the same two (`hostActions`), as this face does.
+ * one face at `/` offers the same two (`menu.app`), as this face does.
  */
 export const GARDEN_ACTIONS = [
   { label: "Start empty", onSelect: () => window.location.assign(gardenHref("empty")) },
@@ -154,8 +154,8 @@ export function SeedbedApp({
     >
       <Shell<S>
         standing="Every rule holds"
-        {...(garden ? { hostActions: GARDEN_ACTIONS } : {})}
-        // Graview's own example, so it signs itself — quietly, in the person's menu.
+        {...(garden ? { menu: { app: { rows: GARDEN_ACTIONS } } } : {})}
+        // Graview's own example, so it signs itself — quietly, in the one menu.
         signature
         // The fixture at `/scene/`: its way back to the pages is the app's root.
         pagesHref="/"

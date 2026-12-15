@@ -26,5 +26,5 @@ line with a "Try again" button (`lazy-part-missing`, `lazy-part-retry`)
 rather than throwing; it is asked for again when the browser is back online,
 when it is drawn again, on `prefetch()`, and when the button is pressed
 (`retryLazyParts`). Every part the framework fetches as it is drawn — the
-person's menu, the problems' rows, the faces, the views and lenses, the
+one menu, the problems' rows, the faces, the views and lenses, the
 studio, the assistant — is one.

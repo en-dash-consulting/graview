@@ -65,7 +65,7 @@ export interface SupportTransport {
   history?(): Promise<readonly SupportMessage[]>;
 }
 
-/** What a host hands `PagesApp` and `mount` to offer "Chat with …" in the person's menu. */
+/** What a host hands `PagesApp` and `mount` to offer "Chat with …" in the one menu. */
 export interface SupportDeclaration {
   /** Who the person talks to, as the menu says it: "Chat with Graview". The row is "Chat with <title>" unless the title already says so. */
   readonly title: string;
