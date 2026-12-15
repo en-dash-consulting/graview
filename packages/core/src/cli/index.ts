@@ -30,6 +30,7 @@ import { generateAgentsMd, generateLlmsTxt } from "./docs.js";
 import { figureBrief, figureFaults, FIGURE_NAMES, FIGURES } from "../schema/figures.js";
 import { scaffoldLens, validateLensOptions, type LensScaffoldOptions } from "../scaffold/lens.js";
 import { documentTypes } from "./types.js";
+import { personalLinks, type AppPlaces } from "../personal-links.js";
 
 export const USAGE = `graview — start a product, check its declaration, write its agent docs
 
@@ -228,7 +229,18 @@ function seedUncited(schema: AnySchema, seed: SeedRead): { readonly one: Uncited
   return uncitedValues(schema, nodes as never, seedLinks(nodes, edges)).map((one) => ({ one, at: `${seed.file}: nodes.${index.get(one.record)}.${one.field}` }));
 }
 
-export async function main(argv: string[]): Promise<number> {
+/** What the tool hands core's command line beside its words (`graview`, which reads what no core module may). */
+export interface CoreWith {
+  /**
+   * Where apps live, for the declaration at `entry`, as the local hub's
+   * registry says (Graview HQ feature:f-any-record-reference): `graview
+   * check` then refuses a shared app's relation to a personal one
+   * (`linked-personal`). Unsaid, or undefined, nothing is judged of it.
+   */
+  readonly places?: (entry: string) => AppPlaces | undefined;
+}
+
+export async function main(argv: string[], given: CoreWith = {}): Promise<number> {
   const command = argv[0];
   const entry = entryArg(argv, 1);
   if (!command || command === "--help" || command === "-h") {
@@ -339,8 +351,11 @@ export async function main(argv: string[]): Promise<number> {
         const own = template === undefined ? [] : templateFindings(template, compiled.ok ? compiled : undefined);
         // The records a seed holds, where one is named: which hold a cited value with nothing cited (Roadmap f-field-cites-marker).
         const seeded = compiled.ok ? seedUncited(compiled.app.schema, seed).map(({ one, at }) => uncitedFinding(one, at)) : [];
-        const findings = [...compiled.findings, ...own, ...seeded];
-        const ok = compiled.ok && !own.some((f) => f.severity === "error");
+        // A shared app pointed at a personal one, where the local hub says where apps live (Graview HQ feature:f-any-record-reference).
+        const placed = compiled.ok ? given.places?.(resolve(process.cwd(), entry)) : undefined;
+        const personal = placed && compiled.ok ? personalLinks(compiled.app.schema as AnySchema, placed).map((one) => ({ severity: "error" as const, code: "linked-personal", path: `kinds.${one.kind}.edges.${one.relation}.to`, message: one.message, fix: one.fix })) : [];
+        const findings = [...compiled.findings, ...own, ...seeded, ...personal];
+        const ok = compiled.ok && !own.some((f) => f.severity === "error") && personal.length === 0;
         if (argv.includes("--json")) process.stdout.write(`${JSON.stringify({ ok, findings }, null, 2)}\n`);
         else process.stdout.write(`${findings.length > 0 ? sayFindings(findings) : template !== undefined ? "✓ the template and its document compile and check clean" : "✓ the document compiles and checks clean"}\n`);
         return ok ? 0 : 1;
@@ -354,7 +369,8 @@ export async function main(argv: string[]): Promise<number> {
         const said = uncitedFinding(one, at);
         return { severity: "warning" as const, code: said.code, where: at, message: said.message, fix: said.fix ?? "" };
       });
-      const result = withFaceFindings(checkApp(app), [...faceFindings, ...seeded]);
+      const placed = given.places?.(resolve(process.cwd(), entry));
+      const result = withFaceFindings(checkApp(app, placed ? { places: placed } : {}), [...faceFindings, ...seeded]);
       if (argv.includes("--json")) {
         process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
       } else {

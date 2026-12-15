@@ -37,6 +37,7 @@ import type { AnySchema } from "./schema/schema.js";
 import type { AnyNodeDefinition } from "./schema/types.js";
 import type { Principal } from "./permissions/types.js";
 import type { Operation } from "./ops/types.js";
+import { isAnyRecordRelation, linkedKeyOf, linksInto } from "./schema/linked.js";
 import type { Store } from "./store.js";
 
 export type { LinkedRead, LinkedReader, LinkedRecord, LinkedRecordAnswer, LinkedRecordRef, LinkedRecords, LinkedRelation, LinkedSearch, LinkedViewer, LinkedWalk, LinkedWalkAnswer, LinkedWalked };
@@ -213,13 +214,14 @@ export interface LinkedChange {
 
 /** The records of a store that link a far record, and the relation each links it by. */
 export function recordsLinking(store: Store<AnySchema>, ref: LinkedRecordRef): readonly { readonly id: string; readonly relation: string }[] {
-  const kept = linkedValue(ref);
+  // A relation to any app's records keeps it named whole, so it links it only where its value names this app too.
+  const kept = (link: LinkedRelation) => (isAnyRecordRelation(link) ? linkedKeyOf(ref) : linkedValue(ref));
   const found: { id: string; relation: string }[] = [];
   for (const kind of store.schema.kinds as readonly string[]) {
     for (const [relation, link] of linkedRelations(store.schema.tryDefinition(kind))) {
-      if (link.address !== ref.address || !link.kinds.includes(ref.kind)) continue;
+      if (!linksInto(link, ref)) continue;
       for (const node of store.graph.nodesOfKind(kind as never, { archived: "all" }) as unknown as Record<string, unknown>[]) {
-        if (linkedRefsOf(node[relation], link).some((one) => linkedValue(one) === kept)) found.push({ id: node["id"] as string, relation });
+        if (linkedRefsOf(node[relation], link).some((one) => (isAnyRecordRelation(link) ? linkedKeyOf(one) : linkedValue(one)) === kept(link))) found.push({ id: node["id"] as string, relation });
       }
     }
   }
@@ -269,6 +271,10 @@ export function recordLinkedChange(store: Store<AnySchema>, change: LinkedChange
  * one by setting forHouse to "house:<id>", an id the host's search finds)".
  */
 export function linkedRelationWords(name: string, relation: LinkedRelation, editAct?: string): string {
+  if (isAnyRecordRelation(relation)) {
+    const many = relation.cardinality === "many";
+    return `${name} → ${many ? "records" : "one record"} in any app (each read as the viewer; link ${many ? "them" : "one"} by setting ${name} to ${many ? "a list of " : ""}"@<app address>/<kind>:<id>"${editAct ? ` with ${editAct}` : ""}, the record named whole: its app's address, its kind and an id found there with find_linked)`;
+  }
   const kinds = relation.kinds.join(" or ");
   const many = relation.cardinality === "many";
   const how = `link ${many ? "them" : "one"} by setting ${name} to ${many ? "a list of " : ""}"${relation.kinds[0]}:<id>"${editAct ? ` with ${editAct}` : ""}, an id found in that app (find_linked)`;

@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { entryArg, loadApp } from "@graview/core/cli";
 import { readSnapshot } from "@graview/core/snapshot";
-import { unseatedSnapshot, type GraviewApp, type PersistenceAdapter } from "@graview/core";
+import { unseatedSnapshot, type AnySchema, type GraviewApp, type PersistenceAdapter, type StoreOptions } from "@graview/core";
 import { createFileAdapter, scopeDirectory } from "./file-adapter.js";
 import { fileSubscriptions } from "./file-subscriptions.js";
 import { fileFriction } from "./file-friction.js";
@@ -333,7 +333,18 @@ export function serveKey(): string {
 /** What the tool hands `serve` beside its words: the universe's in-app end, so a local hub reads the store it holds through it. */
 export interface ServeWith {
   readonly universe?: UniverseAnswerer;
+  /** Which records of other apps the app at an entry may link, as the local hub's registry says (Graview HQ feature:f-any-record-reference); undefined for every one. */
+  readonly linkRefusalFor?: LinkRefusalFor;
 }
+
+/** Which records of other apps the app at `entry` may link (`HandlerOptions.refusesLinkTo`), or undefined where every one may. */
+export type LinkRefusalFor = (entry: string) => StoreOptions<AnySchema>["refusesLinkTo"] | undefined;
+
+/** The host's refusal for the app at the command's entry (the folder it runs in, with none), where it gives one. */
+const linkRefusalOf = (argv: readonly string[], given: LinkRefusalFor | undefined) => {
+  const refuses = given?.(resolve(process.cwd(), entryArg(argv, 0) ?? "."));
+  return refuses ? { refusesLinkTo: refuses } : {};
+};
 
 export async function serve(argv: readonly string[], given: ServeWith = {}): Promise<number> {
   const app = await entryOf(argv, "serve", SERVE_USAGE);
@@ -354,6 +365,7 @@ export async function serve(argv: readonly string[], given: ServeWith = {}): Pro
     app: app as never,
     adapter: backend.adapter,
     ...(given.universe ? { universe: given.universe } : {}),
+    ...linkRefusalOf(argv, given.linkRefusalFor),
     ...(backend.seed ? { seed: backend.seed } : {}),
     port,
     host,
@@ -573,6 +585,8 @@ export interface PreviewPage {
   readonly page: string;
   /** The universe's in-app end, which `graview` hands in: a local hub reads the store this preview holds through it. */
   readonly universe?: UniverseAnswerer;
+  /** Which records of other apps the app at an entry may link, as the local hub's registry says (`ServeWith.linkRefusalFor`). */
+  readonly linkRefusalFor?: LinkRefusalFor;
   /** The opening screen's renderer (`@graview/pages/splash`), which the tool carries beside the page (Roadmap f-splash-in-document). */
   readonly splash?: SplashRenderer;
   /** The same screen alone, held, as a page of its own (`splashPage`): what `graview shots --opening-screen` photographs. */
@@ -647,7 +661,7 @@ async function said<T>(command: string, step: () => Promise<T>): Promise<T | und
  * `graview preview` — the store and Graview's own faces over a document,
  * for somebody with no product (`./serve-preview.ts`).
  */
-export async function preview(argv: readonly string[], { page, splash, splashPage, universe }: PreviewPage): Promise<number> {
+export async function preview(argv: readonly string[], { page, splash, splashPage, universe, linkRefusalFor }: PreviewPage): Promise<number> {
   const input = await previewInput(argv, "preview");
   if (typeof input === "number") return input;
   const draft = draftOf(argv, "preview");
@@ -674,6 +688,7 @@ export async function preview(argv: readonly string[], { page, splash, splashPag
       ...(splash ? { splash } : {}),
       ...(splashPage ? { splashPage } : {}),
       ...(universe ? { universe } : {}),
+      ...linkRefusalOf(argv, linkRefusalFor),
       ...draft,
       ...(backend.seed ? { seed: backend.seed } : {}),
       ...(keeps ? { adapter: backend.adapter, where: backend.where } : {}),

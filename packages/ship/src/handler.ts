@@ -392,6 +392,14 @@ export interface AdapterStoreHandlerOptions<S extends AnySchema> extends Handler
    */
   readonly mayAttach?: StoreOptions<AnySchema>["mayAttach"];
   /**
+   * WHICH RECORDS OF OTHER APPS AN ACT MAY LINK (Graview HQ
+   * feature:f-any-record-reference), handed to the store it opens
+   * (`StoreOptions.refusesLinkTo`): `graview` says, from the local hub's
+   * registry, when this app is shared with a repository and an app it would
+   * link is personal to this machine. Unsaid, every well-formed record.
+   */
+  readonly refusesLinkTo?: StoreOptions<AnySchema>["refusesLinkTo"];
+  /**
    * WHAT THIS HOST SAYS OF VOTES (Roadmap f-votes-shared-seat), handed to
    * the store it opens: a vote on a suggestion from a seat `seatOf` marks
    * `shared` (every signed-out visitor as one) or a `visitor` is refused,
@@ -608,12 +616,12 @@ export async function createStoreHandler<S extends AnySchema>(options: StoreHand
       ...(options.seed ? { seed: options.seed } : {}),
       ...(options.enabledModules ? { enabledModules: options.enabledModules } : {}),
       // What the handler's store lands itself is in a batch no client could have named first.
-      storeOptions: { batchIds: serverBatchIds(), ...(options.votes ? { votes: options.votes } : {}), ...(options.chat === false ? { chat: false } : {}), ...(options.talk ? { talk: options.talk } : {}), ...(options.mayAttach ? { mayAttach: options.mayAttach } : {}) },
+      storeOptions: { batchIds: serverBatchIds(), ...(options.votes ? { votes: options.votes } : {}), ...(options.chat === false ? { chat: false } : {}), ...(options.talk ? { talk: options.talk } : {}), ...(options.mayAttach ? { mayAttach: options.mayAttach } : {}), ...(options.refusesLinkTo ? { refusesLinkTo: options.refusesLinkTo } : {}) },
     });
   let opened = (await opening(options.app)) as OpenedStore<AnySchema>;
   // The declaration the open store is on: what it is opened on again when a new one will not open.
   let openedOn: GraviewApp<AnySchema> = options.app as GraviewApp<AnySchema>;
-  const { adapter, seed: _seed, scope: _scope, enabledModules: _modules, votes: _votes, chat: _chat, talk: _talk, mayAttach: _mayAttach, ...rest } = options;
+  const { adapter, seed: _seed, scope: _scope, enabledModules: _modules, votes: _votes, chat: _chat, talk: _talk, mayAttach: _mayAttach, refusesLinkTo: _refusesLinkTo, ...rest } = options;
   const { handler, swap } = storeHandler({
     ...rest,
     store: opened.store as unknown as Store<S>,

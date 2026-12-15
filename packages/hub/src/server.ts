@@ -42,6 +42,15 @@ import { universeTools } from "./runtime/tools.js";
 import { universeLinkedRecords } from "./runtime/linked.js";
 import { isRefused, type UniverseLimits, type UniverseSeat } from "./runtime/types.js";
 import { hubPerson, LocalUniverseHost, seatInApp, type AnswersAt } from "./universe.js";
+import { appPlacesFor } from "./places.js";
+import { personalLinkRefusal } from "@graview/core/check";
+
+/** The store's refusal of a link from the app at `path` to one personal to this machine, as the registry says, where it is shared. */
+function linkRefusalAt(path: string, registry: string): { readonly refusesLinkTo?: NonNullable<ReturnType<typeof personalLinkRefusal>> } {
+  const places = appPlacesFor(path, registry);
+  const refuses = places ? personalLinkRefusal(places) : undefined;
+  return refuses ? { refusesLinkTo: refuses } : {};
+}
 
 /*
  * THE LOCAL HUB'S SERVER (FR-242). One process, on 127.0.0.1 only, that
@@ -294,6 +303,8 @@ export async function startHub(options: HubOptions = {}): Promise<RunningHub | {
         principal: personIn(registry, address, app),
         connections: { paused: true },
         universe: (store, served, seat, question) => answerInApp(store, served as GraviewApp, seat, question as never),
+        // A shared app links no record of an app personal to this machine (Graview HQ feature:f-any-record-reference).
+        ...linkRefusalAt(checkout.path, files.registry),
       });
       hold?.serving(preview.url);
       own.set(address, { preview, ...(hold ? { hold } : {}), path: current.path });
