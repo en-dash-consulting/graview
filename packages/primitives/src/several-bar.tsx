@@ -198,16 +198,22 @@ export function SeveralBar({ store, chosen, principal, context, via, anchor, of,
     };
     place();
     room.keep();
-    addEventListener("resize", place);
-    addEventListener("scroll", place, true);
+    // A scroll places it once a frame, however many boxes scroll in it (Graview HQ feature:f-status-board-quick-on-a-phone).
+    let placing = 0;
+    const placeSoon = () => {
+      if (!placing) placing = requestAnimationFrame(() => ((placing = 0), place()));
+    };
+    addEventListener("resize", placeSoon);
+    addEventListener("scroll", placeSoon, { capture: true, passive: true });
     const grows = typeof ResizeObserver === "function" ? new ResizeObserver(place) : null;
     grows?.observe(element);
     return () => {
       grows?.disconnect();
       if (frame) cancelAnimationFrame(frame);
+      cancelAnimationFrame(placing);
       room.away();
-      removeEventListener("resize", place);
-      removeEventListener("scroll", place, true);
+      removeEventListener("resize", placeSoon);
+      removeEventListener("scroll", placeSoon, { capture: true });
       if (element.isConnected && inTopLayer(element)) {
         try {
           element.hidePopover();

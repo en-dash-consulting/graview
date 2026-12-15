@@ -1,0 +1,6 @@
+{
+  "budget": "the offline embed handed a compiled app, as one file",
+  "minified": 18000,
+  "gzipped": 6400,
+  "note": "Raised with the 0.2.45 batch together (2026-12-15): a long list drawing only the rows near the screen and a long status board quick on a phone (#933, #942), the universe host carrying work across apps (#936), a field that references any record in any app (#941), the Graverse app and plans that change several apps (#943), a seat bounded by another seat's sight (#937), views told who made a record (#938), and small fixes: room acts that agree, a kind's list doors keeping to its roles (#940). Measured against main: 17,870 / 6,322 B more, held to 18,000 / 6,400. Measured at 2,376,024 / 807,298 B against 2,358,154 / 800,976 B."
+}

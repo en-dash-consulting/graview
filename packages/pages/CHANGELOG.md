@@ -1,5 +1,34 @@
 # @graview/pages
 
+## 0.2.45
+
+### Patch Changes
+
+- 0685a8a: A long list draws only the rows near the screen, and a worker view's long list can do the same. A kind's list of more than 150 records no longer draws every row a frame at a time and keeps them all: it draws, in blocks of sixteen, the rows within a screen of the window, and each other block as one empty item as tall as its rows were, so the scroll is the whole list's and the rows in the page stay about a hundred however long the list grows. Each row says its place in the whole list (`aria-posinset` of `aria-setsize`). What reaches a row still reaches every one: the row the keyboard is on and a block either side stay drawn, so Tab and the arrows go row to row, and End or an arrow past what is drawn draws its row first; choosing all, a range and the selection bar read the list, not the page; an index's jump lands on its heading, which is always drawn; Cmd/Ctrl-F draws every row for the browser's Find, and a press after it draws near the screen again; printing draws every row. The list no longer says `aria-busy` while it grows, since it no longer grows. A worker view marks the element that holds its rows `data-window` (`<ol data-window>`): the host keeps every row in the page and fills only those near the screen, each other one empty at the height it last drew, with the same keyboard, Find and printing; the view is asked nothing and told nothing. `graview-view-drawing` says how, and `graview-lists` says to read records from the store rather than from the page.
+  
+  Compatibility: a host, a test or a script that counted or found a list's rows in the page (`[data-graview-record]` under a kind's list of more than 150 records) finds only those near the screen; read the records from the store, or scroll to the row first. An empty item (`data-graview-far`) now stands among a long list's rows, and the list's element no longer takes `aria-busy`. A worker view that does not mark `data-window` draws as before; one that does sees its far rows empty in the page, so a rule that hides a row by `:empty` hides far rows too.
+- fd0897b: A long status board shows and scrolls quickly on a phone. A copy of Graview HQ's stage board, two thousand features, took a phone more than a second to show, and its scroll held: every card was drawn and kept however far it was scrolled past, every card's moves were asked of the policy and an act compiled for each of its other columns on every draw, and the room the page keeps at its foot for the level control read every element of the page, its box and its style, on every change. A board of more than 150 cards now draws each column's cards in blocks of eight, only the blocks within a screen of the window, and each other block as one empty item as tall as its cards, as a long list does — the same rows near the screen, which move from `@graview/pages` to `@graview/primitives` (`NearRows`, also on `@graview/primitives/pages`) so the lens and the list share them. Every column's heading and count stand; each card says its place in its column (`aria-posinset` of `aria-setsize`); the card the keyboard is on and a block either side stay drawn, so Tab goes card to card, an arrow on a card's box past what is drawn draws its card first, the column a carried card is taken to draws where it would land, and a card moved or put back by the keyboard is drawn for the keyboard to go back to; Cmd/Ctrl-F and printing draw every card. A card's moves are asked once while the graph, the seat and the board stand. The room at the page's foot reads only what ends in the scroll's last screen, and the selection bar, the way back and the notices place themselves once a frame as the page scrolls, not at every scroll event.
+  
+  Compatibility: a host, a test or a script that counted or found a status board's cards in the page (`[data-graview-listed]` under `[data-testid="columns-lens"]`, on a board of more than 150 cards) finds only those near the screen; read the records from the store, or scroll to the card first. An empty item (`data-graview-far`) now stands among a long column's cards, and a card says `aria-posinset` and `aria-setsize`. `NearRows`, `DRAWN_AT_ONCE`, `FIRST_SCREEN`, `FAR_STYLE` and `keyMovesTo` are exported from `@graview/primitives` and `@graview/primitives/pages`; `@graview/pages` still exports `DRAWN_AT_ONCE` and `FIRST_SCREEN`.
+- 4b5255c: A kind's list said for roles (`pages.lists.<kind>.roles`) is offered only to those roles in the last places that offered it: Find's row into the kind and its row to all of a kind's matches, the page the embed opens at for a stop (`pageOfStop` takes a `listOpens` judge), and a frame view's `navigate`, which now goes nowhere and says so as a worker view's does. Find still finds every record the seat sees. `mountGuestView` and the guest session take the app's `arrangement`, and a view drawn on a page is handed it. And a press at the city on a district whose list is not the seat's says, at the foot of the page and to a screen reader, "The list of tasks is not open to you." where it said nothing.
+  
+  Compatibility: `mountGuestView` and `createGuestHost` take an optional `arrangement`; a host that hands none judges a frame view's navigate as before. Ops, stored formats, the wire, the declaration and tool schemas are unchanged.
+- Updated dependencies [a40a8c0]
+- Updated dependencies [fd0897b]
+- Updated dependencies [a746c6f]
+- Updated dependencies [75f4276]
+- Updated dependencies [ab97581]
+- Updated dependencies [248d59c]
+- Updated dependencies [366b5b1]
+- Updated dependencies [4b5255c]
+- Updated dependencies [1ed174f]
+- Updated dependencies [7e33c23]
+  - @graview/core@0.2.45
+  - @graview/tools@0.2.45
+  - @graview/primitives@0.2.45
+  - @graview/react@0.2.45
+  - @graview/layout@0.2.45
+
 ## 0.2.44
 
 ### Patch Changes

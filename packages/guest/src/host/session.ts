@@ -1,5 +1,5 @@
 import type { ViewProblem } from "./problems.js";
-import { choiceWords, citedFieldsOf, dayZoneFor, holdsValue, InvalidArguments, isRepeat, isRoomAct, isSystem, occurrences, repeatedBy, sightMayKeep, isoToday, localeFor, offersTouches, PermissionDeniedError, roomsOpenToPrincipal, timeZoneFor, unseated, zoneFor, type AnySchema, type LinkedReader, type Policy, type Principal, type Store } from "@graview/core";
+import { choiceWords, madeByFor, citedFieldsOf, dayZoneFor, holdsValue, InvalidArguments, isRepeat, isRoomAct, isSystem, listSeenBy, occurrences, repeatedBy, sightMayKeep, isoToday, localeFor, offersTouches, PermissionDeniedError, roomsOpenToPrincipal, timeZoneFor, unseated, zoneFor, type AnySchema, type LinkedReader, type PagesArrangement, type Policy, type Principal, type Store } from "@graview/core";
 import type { GuestPictureLimits } from "./pictures.js";
 import type { Arrival, Destination } from "./links.js";
 import type { Mine } from "./mine.js";
@@ -206,6 +206,8 @@ export interface GuestHostOptions<S extends AnySchema> {
   readonly places?: () => readonly string[];
   /** The app's named places as a guest is told of them (`props.places`), when the host builds the props. */
   readonly placesShown?: () => readonly GuestPlace[];
+  /** The app's arrangement (`views.arrangement()`): whom each kind's own list is drawn for, so a navigate lands on no list the seat is not drawn (`listSeenBy`). */
+  readonly arrangement?: () => PagesArrangement | undefined;
   /**
    * A worker guest's drawing (FR-68): its Remote DOM mutation records, for
    * the kit's renderer to draw what the kit allows of. Without it, a
@@ -661,7 +663,12 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
     const far = options.handLinked?.(options.store.schema, [...(node ? [node] : []), ...(listed ?? [])], new Set(options.reads?.edges ?? []), reader) ?? { edges: [], linked: {} };
     edges.push(...far.edges);
     const computed = options.computed?.();
-    const plain = (one: unknown): GuestNode => (computed ? { ...plainNode(options.store, one), ...computed(graph, one, reader ?? NOT_READ) } : plainNode(options.store, one));
+    /* Which records the viewer made, and who made each where the seat is told its maker as Activity tells it (HQ feature:f-views-know-who-made-a-record). */
+    const made = madeByFor(options.store, options.principal);
+    const plain = (one: unknown): GuestNode => {
+      const node = plainNode(options.store, one);
+      return { ...node, ...(computed ? computed(graph, one, reader ?? NOT_READ) : {}), ...made(node) };
+    };
     const visible = (ids: readonly string[] | undefined) => ids?.filter((id) => graph.has(id));
     // A room act only where a room admits the seat (`roomsOpenToPrincipal`): never a button the store refuses.
     const roomed = roomsOpenToPrincipal(store.schema, options.principal).length > 0;
@@ -838,7 +845,10 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
           if (disposed || resting) return;
           const kept = new Set([...options.store.kindsKeptFrom(options.principal), ...options.store.modules.disabledKinds]);
           /* The one vocabulary (FR-235): the Scene, the home, each kind's list and each titled place, as a worker view's host and the headless check read them. */
-          const judged = judgeDestination(to, { sees: (id) => seen().graph.has(id), places: placeVocabulary(options.store.schema, options.placesShown?.() ?? [], { kept }), lists: listsOf(options.store.schema, kept), schema: options.store.schema, touched: offersTouches(seen()) });
+          /* A kind's list said for roles this seat holds none of is no navigate's end (Graview HQ feature:f-kind-list-roles-last-doors): its records still are. */
+          const arranged = options.arrangement?.();
+          const listOffered = (kind: string) => listSeenBy(arranged, kind, options.principal);
+          const judged = judgeDestination(to, { sees: (id) => seen().graph.has(id), places: placeVocabulary(options.store.schema, options.placesShown?.() ?? [], { kept, listOffered }), lists: listsOf(options.store.schema, kept, listOffered), schema: options.store.schema, touched: offersTouches(seen()) });
           if (judged.ok) arrive(judged.arrival);
           else {
             stats.dropped += 1;

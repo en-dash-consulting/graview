@@ -58,6 +58,10 @@ export type { FrictionAnswer, FrictionDoorOptions } from "./friction.js";
 export { FRICTION_PATH, remoteFriction } from "./remote-friction.js";
 export type { RemoteFriction, RemoteFrictionOptions } from "./remote-friction.js";
 export { fileFriction } from "./file-friction.js";
+// The host API (Graview HQ feature:f-n8n-node): acts, records and webhooks for an automation client, and the file `graview serve` keeps hooks in.
+export { actsFor, DELIVERY_RETRIES_MS, DELIVERY_TIMEOUT_MS, eventsOf, findRecords, HOOK_EVENTS, HOOKS_PER_APP, HOOKS_PER_SEAT, hostApi, memoryHooks, payloadOf, signatureOf } from "./host-api.js";
+export type { ApiRecord, CommitEvent, HookEvent, HookStore, HostApi, HostApiContext, HostApiOptions, StoredHook } from "./host-api.js";
+export { fileHooks } from "./file-hooks.js";
 // What people tell Graview (Roadmap f-menu-learns): the wire's door and `told.json` beside the store.
 export { TOLD_MAX_BYTES, TOLD_PATH, TOLD_PER_MINUTE, toldDoor } from "./told.js";
 export type { ToldAnswer, ToldDoorOptions } from "./told.js";

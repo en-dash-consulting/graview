@@ -9,12 +9,12 @@ import type { FieldWriter, Timeline } from "./ops/served.js";
 import { writersOf, type Writers } from "./ops/writers.js";
 import { isWithheld, namesUnseen, redact, type SeatLens } from "./ops/withheld.js";
 import { labelOf } from "./schema/define-node.js";
-import { actingAs, grantsTo, isLinkVisitor, isSystem, meOf, profileOf, seatedIn, seatPersonOf, visitorAskerOf } from "./permissions/policy.js";
+import { actingAs, grantsTo, isBounded, isLinkVisitor, isSystem, meOf, profileOf, seatedIn, seatPersonOf, seatsOf, visitorAskerOf } from "./permissions/policy.js";
 import { PERSON_SEAT } from "./graph/archived.js";
 import { isUnset } from "./graph/primitives.js";
 import { seatsKept, takesBindingBack, unseated } from "./binding-served.js";
 import { presentOf } from "./seat-of.js";
-import { FIELD_SIGHT, fieldsJudged, ownLinksJudgedThere, partialSight, recordsOf, scopedSight, sees, sightReaches, type Judged, type Records } from "./permissions/sight.js";
+import { FIELD_SIGHT, fieldsJudged, linksJudgedEach, partialSight, recordsOf, scopedSight, sees, sightReaches, type Judged, type Records } from "./permissions/sight.js";
 import type { Principal } from "./permissions/types.js";
 import { diffSnapshots } from "./graph/diff.js";
 import { CREATED_BY, isTouchedField, judgedOnTouches, TOUCHED_FIELDS, UPDATED_BY } from "./graph/touched.js";
@@ -40,6 +40,8 @@ function turnedOff(store: Judged, principal: Principal): ReadonlySet<string> {
  * read is the store's own and nothing needs redacting.
  */
 export function hidesFrom(store: Judged, principal: Principal): boolean {
+  // A seat bounded by another's sight is always judged: what it is served is what both see, and never its own words (Graview HQ feature:f-seat-bounded-by-another-seat).
+  if (isBounded(principal)) return true;
   if (isSystem(principal)) return false;
   return sightsKeep(store) || turnedOff(store, principal).size > 0 || anyBound(store);
 }
@@ -89,6 +91,11 @@ function talkHeld(store: Judged): boolean {
  */
 export function seesEveryRecord(store: Judged & { readonly schema: { readonly kinds: readonly string[] } }, author: Principal): (kind?: string) => boolean {
   if (!hidesFrom(store, author)) return () => true;
+  // Bounded by another seat's sight: a kind is seen whole only where both see it whole.
+  if (isBounded(author)) {
+    const each = seatsOf(author).map((seat) => seesEveryRecord(store, seat));
+    return (kind) => each.every((one) => one(kind));
+  }
   const off = store.modules?.disabledKinds ?? NOTHING;
   const sights = store.policy?.sees ?? [];
   const acting = actingAs(author);
@@ -125,6 +132,8 @@ export function seesEveryRecord(store: Judged & { readonly schema: { readonly ki
  */
 export function toldTouches(store: Judged & { readonly schema: { readonly kinds: readonly string[] } }, principal: Principal): boolean {
   if (!hidesFrom(store, principal)) return true;
+  // Bounded by another seat's sight: told only what both are told.
+  if (isBounded(principal)) return seatsOf(principal).every((seat) => toldTouches(store, seat));
   if (!seesEveryRecord(store, principal)()) return false;
   const acting = actingAs(principal);
   const sights = store.policy?.sees ?? [];
@@ -204,7 +213,7 @@ export function seesId(store: Judged, asked: Principal): (id: string) => boolean
     const principal = seatedIn(store.graph, asked);
     const records = recordsOf(store.log);
     const node = store.graph.getNode(id);
-    if (node) return !off.has(node.kind) && sees(store.policy, principal, node, store.graph, records, fieldsJudged(store), ownLinksJudgedThere(store, principal));
+    if (node) return !off.has(node.kind) && sees(store.policy, principal, node, store.graph, records, fieldsJudged(store), linksJudgedEach(store, principal));
     const kind = records.kindOf(id) ?? unplaced(store, records, id);
     if (kind === undefined) return true;
     return !off.has(kind) && sees(store.policy, principal, { id, kind }, { out: () => [], in: () => [] }, records, fieldsJudged(store));
@@ -255,7 +264,7 @@ function pinnedSight(store: Judged, asked: Principal, judged: Map<string, boolea
   const off = turnedOff(store, principal);
   if (!store.policy?.sees?.length && off.size === 0) return () => true;
   const records = recordsOf(store.log);
-  const linksJudged = ownLinksJudgedThere(store, principal);
+  const linksJudged = linksJudgedEach(store, principal);
   return (id) => {
     const held = judged.get(id);
     if (held !== undefined) return held;
@@ -334,7 +343,8 @@ function lensFor(store: Judged, principal: Principal): { readonly lens: SeatLens
    * tells it nothing, and judging it like anybody else's would tell a seat
    * that guessed an id whether the guess was real.
    */
-  const actor = isSystem(principal) ? undefined : actingAs(principal).id;
+  // Not a seat bounded by another's sight (`Principal.boundBy`): what the member wrote may name what the bound may not see.
+  const actor = isSystem(principal) || isBounded(principal) ? undefined : actingAs(principal).id;
   // Whether it is told the four (`toldTouches`), asked as the store stands.
   // Asked once a moment, not once a record: nothing it reads moves but by an op.
   let toldAt: { readonly at: unknown; readonly told: boolean } | undefined;
@@ -637,6 +647,8 @@ function seatKey(principal: Principal): string {
   // A visitor's own talk is theirs (`Sight.mine`): two visitors of one shared seat are two seats.
   // A person on a link who is not a member reads Talk as a visitor (`Principal.linkVisitor`): a seat apart from the same account as a member.
   const visitor = visitorAskerOf(principal);
+  // A seat bounded by another's sight is never the seat alone: its view is kept under both (Graview HQ feature:f-seat-bounded-by-another-seat).
+  if (isBounded(principal)) return seatsOf(principal).map(seatKey).join("|within:");
   return `${principal.kind}|${judged.id ?? ""}|${(judged.roles ?? []).join(",")}|${principal.onBehalfOf ? `for:${principal.id ?? ""}` : ""}${profileOf(principal) || meOf(principal) !== actingAs(principal).id ? `|as:${seatPersonOf(principal) ?? ""}>${meOf(principal) ?? ""}` : ""}${visitor !== undefined ? `${VISITOR_PART}${visitor}` : ""}${isLinkVisitor(principal) ? "|link" : ""}`;
 }
 

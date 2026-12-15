@@ -18,6 +18,9 @@ export { facesNotLentToFrames, frameFaceFix, frameFaceNotLentSentence } from "./
 export { CREATED_AT, CREATED_BY, TOUCHED_FIELD_TAKEN, TOUCHED_FIELDS, UPDATED_AT, UPDATED_BY } from "./graph/touched.js";
 export { arrangementFindings, placeRolesFindings } from "./app-places.js";
 export type { CheckOptions, CheckResult, Finding, Severity } from "./cli/check.js";
+// A shared app cannot point at a personal one (Graview HQ feature:f-any-record-reference): judged where a host says where apps live.
+export { personalLinkRefusal, personalLinks, personalLinkSentence } from "./personal-links.js";
+export type { AppPlace, AppPlaces, PersonalLink } from "./personal-links.js";
 export { compileDocument } from "./document/compile-checked.js";
 // The look judged alone (Roadmap f-design-critic): what `graview check` says of clutter, focus and repetition, with the edits.
 export { designFindings } from "./document/design-findings.js";

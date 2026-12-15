@@ -13,6 +13,8 @@
  *   open. The tests read two compiled documents through it; a host serving
  *   many apps answers the same shape from its own store.
  * - `readLinkedRecord` — one record of a store, as a viewer is told it;
+ *   `findLinkedRecords` — the records a link may pick, by core's search as
+ *   the viewer, archived ones never;
  *   `walkLinkedRecord` — one step on from it, in its own app, as the viewer.
  * - `linkedChange`, `recordLinkedChange` — a far value's change, kept in the
  *   READING app's history: an op authored by the far app (`system`,
@@ -29,11 +31,13 @@ import { isTouchedField } from "./graph/touched.js";
 import { humanizeField } from "./schema/define-node.js";
 import { readableFields, whoIn } from "./schema/reading.js";
 import { computedValues } from "./document/computed-values.js";
+import { search as searchStore } from "./search.js";
 import { linkedRelations, linkedRefsOf, linkedValue, MOST_WALKED, type LinkedWalk, type LinkedWalkAnswer, type LinkedWalked, type LinkedRead, type LinkedReader, type LinkedRecord, type LinkedRecordAnswer, type LinkedRecordRef, type LinkedRecords, type LinkedRelation, type LinkedSearch, type LinkedViewer } from "./schema/linked.js";
 import type { AnySchema } from "./schema/schema.js";
 import type { AnyNodeDefinition } from "./schema/types.js";
 import type { Principal } from "./permissions/types.js";
 import type { Operation } from "./ops/types.js";
+import { isAnyRecordRelation, linkedKeyOf, linksInto } from "./schema/linked.js";
 import type { Store } from "./store.js";
 
 export type { LinkedRead, LinkedReader, LinkedRecord, LinkedRecordAnswer, LinkedRecordRef, LinkedRecords, LinkedRelation, LinkedSearch, LinkedViewer, LinkedWalk, LinkedWalkAnswer, LinkedWalked };
@@ -57,6 +61,8 @@ const asPrincipal = (viewer: LinkedViewer): Principal =>
     ...(viewer.id === undefined ? {} : { id: viewer.id }),
     ...(viewer.roles ? { roles: viewer.roles } : {}),
     ...(viewer.onBehalfOf ? { onBehalfOf: asPrincipal(viewer.onBehalfOf) } : {}),
+    // Bounded by another seat's sight there too (Graview HQ feature:f-seat-bounded-by-another-seat).
+    ...(viewer.boundBy ? { boundBy: asPrincipal(viewer.boundBy) } : {}),
   }) as Principal;
 
 const NOT_A_FIELD = new Set(["id", "kind"]);
@@ -117,19 +123,7 @@ export function linkedRecordsOver(homes: Readonly<Record<string, LinkedHome>>, o
       const home = homeOf(search.address);
       if (!home) return [];
       if (home.opens && !home.opens(viewer)) return { denied: true };
-      const seen = home.store.seenBy(asPrincipal(viewer));
-      const words = search.query.trim().toLowerCase();
-      const found: LinkedRecord[] = [];
-      for (const kind of search.kinds) {
-        for (const node of seen.graph.nodesOfKind(kind as never) as unknown as ({ id: string; kind: string } & Record<string, unknown>)[]) {
-          if (found.length >= search.limit) break;
-          const label = labelOf(seen.schema.tryDefinition(kind) as AnyNodeDefinition | undefined, node);
-          if (words && !label.toLowerCase().includes(words)) continue;
-          const ref = { address: search.address, kind, id: node.id };
-          found.push(recordOf(seen, node, search.address, { ...(home.href ? { href: home.href(ref) } : {}), ...(home.name ? { app: home.name } : {}) }));
-        }
-      }
-      return found;
+      return findLinkedRecords(home.store, search, viewer, { ...(home.href ? { href: home.href } : {}), ...(home.name ? { app: home.name } : {}) });
     },
     async walk(walk, viewer) {
       const home = homeOf(walk.from.address);
@@ -139,6 +133,47 @@ export function linkedRecordsOver(homes: Readonly<Record<string, LinkedHome>>, o
     },
     ...(options.open ? { open: options.open } : {}),
   };
+}
+
+/**
+ * THE RECORDS A LINK MAY PICK IN A STORE, AS A VIEWER FINDS THEM (HQ
+ * feature:f-universe-host-carries-cross-app): with words, core's search over
+ * the store as the viewer is served it — every field they may read, ranked
+ * as that app's own Find box ranks — and with none, the first few of the
+ * kinds asked. An archived record is never one, asked for or not (a link
+ * set to it would point at something set aside). At most `limit`.
+ */
+export function findLinkedRecords(store: Store<AnySchema>, search: LinkedSearch, viewer: LinkedViewer, options: { readonly href?: (ref: LinkedRecordRef) => string | undefined; readonly app?: string } = {}): LinkedRecord[] {
+  const principal = asPrincipal(viewer);
+  const seen = store.seenBy(principal);
+  const limit = Math.max(0, Math.floor(search.limit));
+  const kinds = search.kinds.filter((kind) => (seen.schema.kinds as readonly string[]).includes(kind));
+  const said = (node: { id: string; kind: string } & Record<string, unknown>): LinkedRecord => {
+    const href = options.href?.({ address: search.address, kind: node.kind, id: node.id });
+    return recordOf(seen, node, search.address, { ...(href ? { href } : {}), ...(options.app ? { app: options.app } : {}) });
+  };
+  if (limit === 0 || kinds.length === 0) return [];
+  const words = search.query.trim();
+  if (!words) {
+    const found: LinkedRecord[] = [];
+    for (const kind of kinds) {
+      for (const node of seen.graph.nodesOfKind(kind as never) as unknown as ({ id: string; kind: string } & Record<string, unknown>)[]) {
+        if (found.length >= limit) return found;
+        found.push(said(node));
+      }
+    }
+    return found;
+  }
+  // `is:archived` asks the search for the archived alone; a link never offers one, so those hits are dropped with the rest.
+  const result = searchStore(seen, words, { principal, kinds, limit: limit * 2, archived: false, everyCondition: true });
+  const found: LinkedRecord[] = [];
+  for (const hit of result.hits) {
+    if (found.length >= limit) break;
+    if (hit.about !== "node" || hit.archived || !kinds.includes(hit.kind)) continue;
+    const node = seen.graph.getNode(hit.id) as ({ id: string; kind: string } & Record<string, unknown>) | undefined;
+    if (node && !seen.graph.isArchived(node.id)) found.push(said(node));
+  }
+  return found;
 }
 
 /**
@@ -181,13 +216,14 @@ export interface LinkedChange {
 
 /** The records of a store that link a far record, and the relation each links it by. */
 export function recordsLinking(store: Store<AnySchema>, ref: LinkedRecordRef): readonly { readonly id: string; readonly relation: string }[] {
-  const kept = linkedValue(ref);
+  // A relation to any app's records keeps it named whole, so it links it only where its value names this app too.
+  const kept = (link: LinkedRelation) => (isAnyRecordRelation(link) ? linkedKeyOf(ref) : linkedValue(ref));
   const found: { id: string; relation: string }[] = [];
   for (const kind of store.schema.kinds as readonly string[]) {
     for (const [relation, link] of linkedRelations(store.schema.tryDefinition(kind))) {
-      if (link.address !== ref.address || !link.kinds.includes(ref.kind)) continue;
+      if (!linksInto(link, ref)) continue;
       for (const node of store.graph.nodesOfKind(kind as never, { archived: "all" }) as unknown as Record<string, unknown>[]) {
-        if (linkedRefsOf(node[relation], link).some((one) => linkedValue(one) === kept)) found.push({ id: node["id"] as string, relation });
+        if (linkedRefsOf(node[relation], link).some((one) => (isAnyRecordRelation(link) ? linkedKeyOf(one) : linkedValue(one)) === kept(link))) found.push({ id: node["id"] as string, relation });
       }
     }
   }
@@ -237,6 +273,10 @@ export function recordLinkedChange(store: Store<AnySchema>, change: LinkedChange
  * one by setting forHouse to "house:<id>", an id the host's search finds)".
  */
 export function linkedRelationWords(name: string, relation: LinkedRelation, editAct?: string): string {
+  if (isAnyRecordRelation(relation)) {
+    const many = relation.cardinality === "many";
+    return `${name} → ${many ? "records" : "one record"} in any app (each read as the viewer; link ${many ? "them" : "one"} by setting ${name} to ${many ? "a list of " : ""}"@<app address>/<kind>:<id>"${editAct ? ` with ${editAct}` : ""}, the record named whole: its app's address, its kind and an id found there with find_linked)`;
+  }
   const kinds = relation.kinds.join(" or ");
   const many = relation.cardinality === "many";
   const how = `link ${many ? "them" : "one"} by setting ${name} to ${many ? "a list of " : ""}"${relation.kinds[0]}:<id>"${editAct ? ` with ${editAct}` : ""}, an id found in that app (find_linked)`;

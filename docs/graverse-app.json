@@ -1,0 +1,542 @@
+{
+  "at": "2026-12-15T12:37:57.952Z",
+  "engines": [
+    "chromium",
+    "webkit",
+    "firefox"
+  ],
+  "checks": {
+    "aFoundRecordIsBookmarkedWithAPressAndListedUnderKeptAcrossApps": {
+      "ok": true,
+      "runs": {
+        "chromium": {
+          "before": null,
+          "said": "Bookmarked Pumpkin soup from Kitchen.",
+          "listed": [
+            {
+              "text": "Pumpkin soupKitchen",
+              "href": "/@home/kitchen/recipes/recipe%3Asoup"
+            }
+          ],
+          "made": "<scratch>/chromium/home/graverse",
+          "opened": {
+            "path": "/recipes/recipe:soup",
+            "title": "Kitchen",
+            "failed": null
+          },
+          "ok": true
+        },
+        "webkit": {
+          "before": null,
+          "said": "Bookmarked Pumpkin soup from Kitchen.",
+          "listed": [
+            {
+              "text": "Pumpkin soupKitchen",
+              "href": "/@home/kitchen/recipes/recipe%3Asoup"
+            }
+          ],
+          "made": "<scratch>/webkit/home/graverse",
+          "opened": {
+            "path": "/recipes/recipe:soup",
+            "title": "Kitchen",
+            "failed": null
+          },
+          "ok": true
+        },
+        "firefox": {
+          "before": null,
+          "said": "Bookmarked Pumpkin soup from Kitchen.",
+          "listed": [
+            {
+              "text": "Pumpkin soupKitchen",
+              "href": "/@home/kitchen/recipes/recipe%3Asoup"
+            }
+          ],
+          "made": "<scratch>/firefox/home/graverse",
+          "opened": {
+            "path": "/recipes/recipe:soup",
+            "title": "Kitchen",
+            "failed": null
+          },
+          "ok": true
+        }
+      }
+    },
+    "aSavedSearchRunsAgainAcrossEveryAppWithAPress": {
+      "ok": true,
+      "runs": {
+        "chromium": {
+          "saved": "Saved “pumpkin” as pumpkin.",
+          "ran": "pumpkin: 3 matches now.",
+          "query": "pumpkin",
+          "groups": [
+            "Kitchen",
+            "Pantry"
+          ],
+          "kept": [
+            {
+              "id": "saved-search:002d2n6s5d",
+              "name": "pumpkin",
+              "query": "pumpkin",
+              "ran": "2026-12-15T12:38:01.588Z",
+              "found": 3
+            }
+          ],
+          "ok": true
+        },
+        "webkit": {
+          "saved": "Saved “pumpkin” as pumpkin.",
+          "ran": "pumpkin: 3 matches now.",
+          "query": "pumpkin",
+          "groups": [
+            "Kitchen",
+            "Pantry"
+          ],
+          "kept": [
+            {
+              "id": "saved-search:3c2y3g1n5c",
+              "name": "pumpkin",
+              "query": "pumpkin",
+              "ran": "2026-12-15T12:38:13.908Z",
+              "found": 3
+            }
+          ],
+          "ok": true
+        },
+        "firefox": {
+          "saved": "Saved “pumpkin” as pumpkin.",
+          "ran": "pumpkin: 3 matches now.",
+          "query": "pumpkin",
+          "groups": [
+            "Kitchen",
+            "Pantry"
+          ],
+          "kept": [
+            {
+              "id": "saved-search:0z4v3r1g27",
+              "name": "pumpkin",
+              "query": "pumpkin",
+              "ran": "2026-12-15T12:38:20.073Z",
+              "found": 3
+            }
+          ],
+          "ok": true
+        }
+      }
+    },
+    "twoResultsOfTwoAppsAreChosenAndLinked": {
+      "ok": true,
+      "runs": {
+        "chromium": {
+          "chosenLabels": [
+            "Pumpkin pie",
+            "Pumpkin"
+          ],
+          "said": "Linked Pumpkin pie (Kitchen) and Pumpkin (Pantry): Pumpkin pie and Pumpkin.",
+          "line": "Pumpkin pie ↔ PumpkinPumpkin pie and PumpkinForget",
+          "ok": true
+        },
+        "webkit": {
+          "chosenLabels": [
+            "Pumpkin pie",
+            "Pumpkin"
+          ],
+          "said": "Linked Pumpkin pie (Kitchen) and Pumpkin (Pantry): Pumpkin pie and Pumpkin.",
+          "line": "Pumpkin pie ↔ PumpkinPumpkin pie and PumpkinForget",
+          "ok": true
+        },
+        "firefox": {
+          "chosenLabels": [
+            "Pumpkin pie",
+            "Pumpkin"
+          ],
+          "said": "Linked Pumpkin pie (Kitchen) and Pumpkin (Pantry): Pumpkin pie and Pumpkin.",
+          "line": "Pumpkin pie ↔ PumpkinPumpkin pie and PumpkinForget",
+          "ok": true
+        }
+      }
+    },
+    "aPlanIsAppliedAcrossTwoAppsFromThePage": {
+      "ok": true,
+      "runs": {
+        "chromium": {
+          "planned": "Planned “Move 1 recipe from Kitchen to Cookbook”: 2 parts, one per app, applied in order. Make 1 recipe in Cookbook would make 1 record; Set 1 recipe aside in Kitchen would change 1 record. Nothing has changed yet: apply_plan applies it.",
+          "before": [
+            [
+              "@home/cookbook",
+              "pending"
+            ],
+            [
+              "@home/kitchen",
+              "pending"
+            ]
+          ],
+          "after": [
+            [
+              "@home/cookbook",
+              "done"
+            ],
+            [
+              "@home/kitchen",
+              "done"
+            ]
+          ],
+          "found": {
+            "@home/cookbook": [
+              "Apple crumble"
+            ],
+            "@home/kitchen": [
+              "Apple crumble (archived)"
+            ]
+          },
+          "ok": true
+        },
+        "webkit": {
+          "planned": "Planned “Move 1 recipe from Kitchen to Cookbook”: 2 parts, one per app, applied in order. Make 1 recipe in Cookbook would make 1 record; Set 1 recipe aside in Kitchen would change 1 record. Nothing has changed yet: apply_plan applies it.",
+          "before": [
+            [
+              "@home/cookbook",
+              "pending"
+            ],
+            [
+              "@home/kitchen",
+              "pending"
+            ]
+          ],
+          "after": [
+            [
+              "@home/cookbook",
+              "done"
+            ],
+            [
+              "@home/kitchen",
+              "done"
+            ]
+          ],
+          "found": {
+            "@home/cookbook": [
+              "Apple crumble"
+            ],
+            "@home/kitchen": [
+              "Apple crumble (archived)"
+            ]
+          },
+          "ok": true
+        },
+        "firefox": {
+          "planned": "Planned “Move 1 recipe from Kitchen to Cookbook”: 2 parts, one per app, applied in order. Make 1 recipe in Cookbook would make 1 record; Set 1 recipe aside in Kitchen would change 1 record. Nothing has changed yet: apply_plan applies it.",
+          "before": [
+            [
+              "@home/cookbook",
+              "pending"
+            ],
+            [
+              "@home/kitchen",
+              "pending"
+            ]
+          ],
+          "after": [
+            [
+              "@home/cookbook",
+              "done"
+            ],
+            [
+              "@home/kitchen",
+              "done"
+            ]
+          ],
+          "found": {
+            "@home/cookbook": [
+              "Apple crumble"
+            ],
+            "@home/kitchen": [
+              "Apple crumble (archived)"
+            ]
+          },
+          "ok": true
+        }
+      }
+    },
+    "aPlanStoppedByAnAppsRefusalResumesFromThatPartWithAPress": {
+      "ok": true,
+      "runs": {
+        "chromium": {
+          "stopped": [
+            [
+              "@home/kitchen",
+              "done"
+            ],
+            [
+              "@home/pantry",
+              "failed"
+            ]
+          ],
+          "refusal": "“Change the item” names a record that is not there.",
+          "resume": "Resume",
+          "resumed": [
+            [
+              "@home/kitchen",
+              "done"
+            ],
+            [
+              "@home/pantry",
+              "done"
+            ]
+          ],
+          "pie": {
+            "@home/kitchen": [
+              "Pumpkin pie"
+            ]
+          },
+          "flour": {
+            "@home/pantry": [
+              "Flour"
+            ]
+          },
+          "ok": true
+        },
+        "webkit": {
+          "stopped": [
+            [
+              "@home/kitchen",
+              "done"
+            ],
+            [
+              "@home/pantry",
+              "failed"
+            ]
+          ],
+          "refusal": "“Change the item” names a record that is not there.",
+          "resume": "Resume",
+          "resumed": [
+            [
+              "@home/kitchen",
+              "done"
+            ],
+            [
+              "@home/pantry",
+              "done"
+            ]
+          ],
+          "pie": {
+            "@home/kitchen": [
+              "Pumpkin pie"
+            ]
+          },
+          "flour": {
+            "@home/pantry": [
+              "Flour"
+            ]
+          },
+          "ok": true
+        },
+        "firefox": {
+          "stopped": [
+            [
+              "@home/kitchen",
+              "done"
+            ],
+            [
+              "@home/pantry",
+              "failed"
+            ]
+          ],
+          "refusal": "“Change the item” names a record that is not there.",
+          "resume": "Resume",
+          "resumed": [
+            [
+              "@home/kitchen",
+              "done"
+            ],
+            [
+              "@home/pantry",
+              "done"
+            ]
+          ],
+          "pie": {
+            "@home/kitchen": [
+              "Pumpkin pie"
+            ]
+          },
+          "flour": {
+            "@home/pantry": [
+              "Flour"
+            ]
+          },
+          "ok": true
+        }
+      }
+    },
+    "oneAppsPartOfAPlanIsTakenBackAloneTheOtherAppsStanding": {
+      "ok": true,
+      "runs": {
+        "chromium": {
+          "undone": [
+            [
+              "@home/kitchen",
+              "done"
+            ],
+            [
+              "@home/pantry",
+              "undone"
+            ]
+          ],
+          "said": "“Bake for the fair” is partly applied: 1 part done (1 act in Kitchen); 1 part taken back.",
+          "flour": {},
+          "pie": {
+            "@home/kitchen": [
+              "Pumpkin pie"
+            ]
+          },
+          "ok": true
+        },
+        "webkit": {
+          "undone": [
+            [
+              "@home/kitchen",
+              "done"
+            ],
+            [
+              "@home/pantry",
+              "undone"
+            ]
+          ],
+          "said": "“Bake for the fair” is partly applied: 1 part done (1 act in Kitchen); 1 part taken back.",
+          "flour": {},
+          "pie": {
+            "@home/kitchen": [
+              "Pumpkin pie"
+            ]
+          },
+          "ok": true
+        },
+        "firefox": {
+          "undone": [
+            [
+              "@home/kitchen",
+              "done"
+            ],
+            [
+              "@home/pantry",
+              "undone"
+            ]
+          ],
+          "said": "“Bake for the fair” is partly applied: 1 part done (1 act in Kitchen); 1 part taken back.",
+          "flour": {},
+          "pie": {
+            "@home/kitchen": [
+              "Pumpkin pie"
+            ]
+          },
+          "ok": true
+        }
+      }
+    },
+    "anAgentReachesTheGraverseThroughTheHubsTools": {
+      "ok": true,
+      "runs": {
+        "chromium": {
+          "names": [
+            "describe_universe",
+            "find_everywhere",
+            "route",
+            "graverse_kept",
+            "bookmark_record",
+            "make_collection",
+            "save_search",
+            "run_saved_search",
+            "link_records",
+            "forget_kept",
+            "plan_change",
+            "plan_merge",
+            "plan_bulk_edit",
+            "plan_move",
+            "apply_plan",
+            "undo_plan_part",
+            "open_app"
+          ],
+          "text": "Kept in @me/graverse: 1 bookmark, 0 collections, 1 saved search, 1 link, 3 plans.",
+          "bookmarked": "Bookmarked Soda bread from Cookbook in Breads.",
+          "ok": true
+        },
+        "webkit": {
+          "names": [
+            "describe_universe",
+            "find_everywhere",
+            "route",
+            "graverse_kept",
+            "bookmark_record",
+            "make_collection",
+            "save_search",
+            "run_saved_search",
+            "link_records",
+            "forget_kept",
+            "plan_change",
+            "plan_merge",
+            "plan_bulk_edit",
+            "plan_move",
+            "apply_plan",
+            "undo_plan_part",
+            "open_app"
+          ],
+          "text": "Kept in @me/graverse: 1 bookmark, 0 collections, 1 saved search, 1 link, 3 plans.",
+          "bookmarked": "Bookmarked Soda bread from Cookbook in Breads.",
+          "ok": true
+        },
+        "firefox": {
+          "names": [
+            "describe_universe",
+            "find_everywhere",
+            "route",
+            "graverse_kept",
+            "bookmark_record",
+            "make_collection",
+            "save_search",
+            "run_saved_search",
+            "link_records",
+            "forget_kept",
+            "plan_change",
+            "plan_merge",
+            "plan_bulk_edit",
+            "plan_move",
+            "apply_plan",
+            "undo_plan_part",
+            "open_app"
+          ],
+          "text": "Kept in @me/graverse: 1 bookmark, 0 collections, 1 saved search, 1 link, 3 plans.",
+          "bookmarked": "Bookmarked Soda bread from Cookbook in Breads.",
+          "ok": true
+        }
+      }
+    },
+    "noPageThrew": {
+      "errors": [],
+      "ok": true
+    }
+  },
+  "hubLog": [
+    "listening on http://127.0.0.1:5232",
+    "opened @me/graverse from <scratch>/firefox/home/graverse on http://127.0.0.1:45909",
+    "opened @home/kitchen from <scratch>/firefox/kitchen on http://127.0.0.1:39043",
+    "opened @home/cookbook from <scratch>/firefox/cookbook on http://127.0.0.1:44495",
+    "opened @home/pantry from <scratch>/firefox/pantry on http://127.0.0.1:41029",
+    "stopped"
+  ],
+  "passed": true,
+  "timing": {
+    "wall": 25,
+    "cpu": 16.5,
+    "serverStartup": 0,
+    "servers": [],
+    "beforeFirstBrowser": 2662,
+    "browsers": 3,
+    "browserLaunch": 1125,
+    "fixedWaits": 0,
+    "fixedWaitCount": 0,
+    "fixedWaitSites": [],
+    "settledWaits": 0,
+    "settledWaitCount": 0,
+    "settledWaitSites": [],
+    "worker": 0
+  }
+}

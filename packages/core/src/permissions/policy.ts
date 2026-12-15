@@ -24,6 +24,44 @@ export function actingAs(principal: Principal): Principal {
   return { ...principal, ...(person.id !== undefined ? { id: person.id } : {}), roles };
 }
 
+/**
+ * WHETHER A SEAT IS BOUNDED BY ANOTHER'S SIGHT (`Principal.boundBy`, Graview
+ * HQ feature:f-seat-bounded-by-another-seat), or an agent acts for one: it
+ * only looks, and runs no act.
+ */
+export const isBounded = (principal: Principal | undefined): boolean => principal?.boundBy !== undefined || principal?.onBehalfOf?.boundBy !== undefined;
+
+/**
+ * THE SEATS A BOUNDED SEAT IS JUDGED AS: itself without its bound, then the
+ * bound (and any bound that bounds it). A seat bounded by none is the one
+ * seat. An agent acting for a bounded seat is the agent for the seat, and
+ * the bound.
+ */
+export function seatsOf(principal: Principal): readonly Principal[] {
+  // A seat bounded by none is itself, as it was handed: never a copy, which would lose a role read off a getter.
+  if (!isBounded(principal)) return [principal];
+  const seats: Principal[] = [];
+  // Each bound in turn: the seat's own, and the one bounding the person an agent acts for, so neither is lost.
+  const waiting: Principal[] = [principal];
+  while (waiting.length > 0 && seats.length < 8) {
+    const at = waiting.shift()!;
+    seats.push(unbounded(at));
+    for (const within of [at.boundBy, at.onBehalfOf?.boundBy]) if (within !== undefined) waiting.push(within);
+  }
+  return seats;
+}
+
+/** A seat without its bound: what it alone would be served. */
+export function unbounded(principal: Principal): Principal {
+  const { boundBy: _bound, ...seat } = principal;
+  if (seat.onBehalfOf?.boundBy === undefined) return seat;
+  const { boundBy: _theirs, ...person } = seat.onBehalfOf;
+  return { ...seat, onBehalfOf: person };
+}
+
+/** What every act of a bounded seat is answered with: nothing is changed by it, and a face draws nothing of the act (`Refusal.readOnly`). */
+export const boundedRefusal = (mutation: string): Refusal => ({ mutation, wouldNeed: [], message: "Nothing can be changed while you view the app as somebody else.", readOnly: true });
+
 /** The seat a principal is a visitor as: itself where it is shared or a `visitor`, or the one an agent acts for; undefined for anybody who joined. */
 function visitorSeatOf(principal: Principal | undefined): Principal | undefined {
   if (!principal) return undefined;
@@ -175,14 +213,18 @@ export function bindable(principal: Author): boolean {
  * a binding taken back is taken back from every answer that follows. The
  * principal itself where nothing changes.
  */
-export function seatedIn<P extends Author>(graph: PersonBindings | undefined, principal: P): P {
+export function seatedIn<P extends Author>(graph: PersonBindings | undefined, principal: P, depth = 0): P {
   if (typeof principal !== "object" || principal === null) return principal;
   const seat = bindable(principal) ? seatPersonOf(principal) : undefined;
   const bound = seat === undefined ? undefined : graph?.personBoundTo?.(seat);
   const had = (principal as { readonly [BOUND_PERSON]?: unknown })[BOUND_PERSON];
-  if (bound === had) return principal;
+  // A seat bounded by another's sight: the bound seated as well, as it is now (`Principal.boundBy`).
+  const within = (principal as Principal).boundBy;
+  const seatedWithin = within === undefined || depth >= 8 ? within : seatedIn(graph, within, depth + 1);
+  if (bound === had && seatedWithin === within) return principal;
   const { [BOUND_PERSON]: _given, ...rest } = principal as P & { readonly [BOUND_PERSON]?: unknown };
-  return (bound === undefined ? rest : { ...rest, [BOUND_PERSON]: bound }) as P;
+  const out = (bound === undefined ? rest : { ...rest, [BOUND_PERSON]: bound }) as P;
+  return (seatedWithin === within ? out : { ...out, boundBy: seatedWithin }) as P;
 }
 
 /**
@@ -301,6 +343,8 @@ export function permits(
    */
   unmakes?: boolean,
 ): { readonly ok: true } | { readonly ok: false; readonly refusal: Refusal } {
+  // A seat bounded by another's sight only looks (`Principal.boundBy`), policy or none.
+  if (isBounded(principal)) return { ok: false, refusal: boundedRefusal(mutation) };
   // No policy means permission is not a concern in this installation.
   if (!policy) return { ok: true };
   if (isSystem(principal)) return { ok: true };
@@ -476,6 +520,7 @@ export function permittedMutations<S extends AnySchema>(
   principal: Principal,
   mutations: readonly AnyMutationDefinition<S>[],
 ): readonly AnyMutationDefinition<S>[] {
+  if (isBounded(principal)) return [];
   if (!policy) return mutations;
   return mutations.filter((mutation) => {
     // Permitted for ANY of its subject kinds is enough to offer the tool; the
@@ -499,7 +544,7 @@ export const subjectKinds = (mutation: Pick<AnyMutationDefinition<AnySchema>, "s
  * run: no policy, or the system, runs it instead and proposes nothing.
  */
 export function proposes(policy: Policy | undefined, principal: Principal, mutation: string, kind?: string): boolean {
-  if (!policy || isSystem(principal)) return false;
+  if (!policy || isSystem(principal) || isBounded(principal)) return false;
   const acting = actingAs(principal);
   return policy.grants.some((grant) => grant.propose !== undefined && grantsTo(grant, acting) && matches(grant.propose, mutation) && (grant.kinds === undefined || grant.kinds === "*" || (kind !== undefined && grant.kinds.includes(kind))));
 }

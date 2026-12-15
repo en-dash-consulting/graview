@@ -1,0 +1,122 @@
+{
+  "format": "graview-document",
+  "formatVersion": 1,
+  "name": "Graview HQ",
+  "description": "What the framework is building, a feature at a time, on a board by its stage, as Graview HQ keeps them.",
+  "roles": [
+    "owner",
+    "editor",
+    "viewer"
+  ],
+  "policy": {
+    "grants": [
+      {
+        "roles": [
+          "owner",
+          "editor"
+        ],
+        "mutations": "*",
+        "describe": "Owners and editors, people and agents alike, may do everything; viewers can look."
+      }
+    ]
+  },
+  "kinds": {
+    "feature": {
+      "noun": "feature",
+      "plural": "features",
+      "label": "{name}",
+      "description": "A piece of the product: considered, planned, being built, or shipped.",
+      "fields": {
+        "name": {
+          "type": "string",
+          "required": true
+        },
+        "summary": {
+          "type": "text",
+          "format": "markdown"
+        },
+        "stage": {
+          "type": "enum",
+          "options": [
+            "considering",
+            "planned",
+            "building",
+            "shipped"
+          ],
+          "default": "considering",
+          "required": true
+        },
+        "priority": {
+          "type": "enum",
+          "options": [
+            "now",
+            "next",
+            "later"
+          ],
+          "description": "What to build first. Empty means not yet weighed."
+        }
+      },
+      "describe": "{stage}",
+      "glance": [
+        "priority",
+        "stage"
+      ]
+    }
+  },
+  "acts": {
+    "add-feature": {
+      "title": "Add a feature",
+      "creates": "feature",
+      "description": "Put a feature on the list at the stage it is at."
+    },
+    "plan": {
+      "title": "Plan it",
+      "on": "feature",
+      "sets": {
+        "stage": "planned"
+      },
+      "allowedWhen": "stage == 'considering'",
+      "refusal": "{name} is past considering",
+      "description": "Commit to building a feature."
+    },
+    "start-building": {
+      "title": "Start building",
+      "on": "feature",
+      "sets": {
+        "stage": "building"
+      },
+      "allowedWhen": "stage != 'building' and stage != 'shipped'",
+      "refusal": "{name} is already being built or has shipped",
+      "description": "Say work on a feature has begun."
+    },
+    "mark-shipped": {
+      "title": "Mark shipped",
+      "on": "feature",
+      "sets": {
+        "stage": "shipped"
+      },
+      "allowedWhen": "stage != 'shipped'",
+      "refusal": "{name} has already shipped",
+      "description": "Say a feature has shipped; list it in a release too."
+    },
+    "set-priority": {
+      "title": "Set the feature's priority",
+      "on": "feature",
+      "writes": [
+        "priority"
+      ],
+      "description": "Say whether a feature is for now, next or later."
+    }
+  },
+  "lenses": [
+    {
+      "name": "columns",
+      "title": "Stages",
+      "bindings": {
+        "feature": {
+          "column": "stage"
+        }
+      }
+    }
+  ]
+}

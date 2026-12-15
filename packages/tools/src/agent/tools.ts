@@ -31,14 +31,17 @@ import {
   refusalOf,
   resolveModules,
   archivedFrom,
+  isAnyRecordRelation,
   linkedRefsOf,
   linkedRelations,
-  linkedValue,
+  linkedValueIn,
+  parseLinkedTarget,
   nameOfAuthor,
   sayingIn,
   sha256Hex,
   type LinkedRecord,
   type LinkedRecords,
+  type LinkedRelation,
   type AnyMutationDefinition,
   visitorAskerOf,
   type AnySchema,
@@ -285,9 +288,9 @@ const keptFromEveryPerson = (schema: AnySchema, policy: GraviewApp<AnySchema>["p
 /** Whether an app has a relation to another app's kind. */
 const linksAnotherApp = (schema: AnySchema): boolean => schema.definitions.some((definition) => linkedRelations(definition).size > 0);
 
-/** A far record as a tool answers it: the value to link it by, then what it is there. */
-const linkedAnswer = (record: LinkedRecord) => ({
-  value: linkedValue(record),
+/** A far record as a tool answers it: the value to link it by (the record named whole, by a relation to any app), then what it is there. */
+const linkedAnswer = (record: LinkedRecord, relation: LinkedRelation) => ({
+  value: linkedValueIn(relation, record),
   label: record.label,
   ...(record.describe ? { describe: record.describe } : {}),
   ...(record.card ? { card: record.card } : {}),
@@ -306,9 +309,10 @@ async function findLinked(seen: Store<AnySchema>, principal: Principal, args: Re
     return { ok: false, error: `${found.length === 0 ? `No relation to another app is called "${asked}"` : `"${asked}" names a relation of several kinds`}. The relations to other apps are: ${known}.` };
   }
   const { kind, name, relation } = found[0]!;
-  if (!host) return { ok: false, error: `This seat cannot read ${relation.address}: its host reads no other app's records. Nothing was changed.` };
+  const any = isAnyRecordRelation(relation);
+  if (!host) return { ok: false, error: `This seat cannot read ${any ? "other apps" : relation.address}: its host reads no other app's records. Nothing was changed.` };
   // Who the seat acts for goes with it: the far app judges an agent as the person it sits with, as this one does.
-  const viewer = { kind: principal.kind, ...(principal.id === undefined ? {} : { id: principal.id }), ...(principal.roles ? { roles: principal.roles } : {}), ...(principal.onBehalfOf ? { onBehalfOf: principal.onBehalfOf } : {}) };
+  const viewer = { kind: principal.kind, ...(principal.id === undefined ? {} : { id: principal.id }), ...(principal.roles ? { roles: principal.roles } : {}), ...(principal.onBehalfOf ? { onBehalfOf: principal.onBehalfOf } : {}), ...(principal.boundBy ? { boundBy: principal.boundBy } : {}) };
   const of = typeof args["of"] === "string" ? args["of"] : undefined;
   if (of !== undefined) {
     const node = seen.graph.getNode(of) as (Record<string, unknown> & { kind: string }) | undefined;
@@ -317,16 +321,20 @@ async function findLinked(seen: Store<AnySchema>, principal: Principal, args: Re
     const answers = await Promise.all(refs.map((ref) => Promise.resolve().then(() => host.resolve(ref, viewer)).catch(() => null)));
     return {
       ok: true,
-      data: { relation: `${kind}.${name}`, app: relation.address, records: answers.map((answer, at) => (answer === null ? { value: linkedValue(refs[at]!), missing: true } : "denied" in answer ? { denied: true, said: "linked record (no access)" } : linkedAnswer(answer))) },
+      data: { relation: `${kind}.${name}`, app: any ? "any app" : relation.address, records: answers.map((answer, at) => (answer === null ? { value: linkedValueIn(relation, refs[at]!), missing: true } : "denied" in answer ? { denied: true, said: "linked record (no access)" } : linkedAnswer(answer, relation))) },
       reads: [of],
     };
   }
   const limit = typeof args["limit"] === "number" && args["limit"] > 0 ? Math.min(args["limit"], READ_HITS) : READ_HITS;
+  // A relation to any record in any app finds in the app's kind the call names (`in`, "@nick/house/house"), a well-formed address only.
+  const target = any ? parseLinkedTarget(String(args["in"] ?? "")) : { address: relation.address, kind: undefined };
+  if (!target) return { ok: false, error: `${kind}.${name} links any record in any app: say which app's kind to find in with in, like "@nick/house/house" ("@", the app's address, "/" and the kind). Nothing was changed.` };
+  const address = target.address;
   const answer = await Promise.resolve()
-    .then(() => host.find({ address: relation.address, kinds: relation.kinds, query: String(args["query"] ?? ""), limit }, viewer))
+    .then(() => host.find({ address, kinds: target.kind === undefined ? relation.kinds : [target.kind], query: String(args["query"] ?? ""), limit }, viewer))
     .catch(() => [] as const);
-  if (!Array.isArray(answer)) return { ok: true, data: { relation: `${kind}.${name}`, app: relation.address, denied: true, said: "linked record (no access)" } };
-  return { ok: true, data: { relation: `${kind}.${name}`, app: relation.address, records: answer.map(linkedAnswer), link: `edit-${kind} with ${name} set to a record's value` } };
+  if (!Array.isArray(answer)) return { ok: true, data: { relation: `${kind}.${name}`, app: address, denied: true, said: "linked record (no access)" } };
+  return { ok: true, data: { relation: `${kind}.${name}`, app: address, records: answer.map((record) => linkedAnswer(record, relation)), link: `edit-${kind} with ${name} set to a record's value` } };
 }
 
 /** The `add-lens` edit `keep_lens` hands the host. */
@@ -656,13 +664,14 @@ const FIND_LINKED: ToolDefinition = {
   name: "find_linked",
   title: "Find a record in another app",
   description:
-    'A relation may go to a kind in another app (describe_app lists them under "Linked from other apps"). With relation and words, list the records there this seat may link — each with the value to link it by ("house:h1"), its name and its describe line. With of (a record id here), read the records that record links, as this seat may see them there. Linking one is the record\'s edit (edit-<kind>) with the relation set to the value. Another app this seat may not open answers denied, and nothing of it. Writes nothing; never changes the other app.',
+    'A relation may go to a kind in another app, or to any record in any app (describe_app lists them under "Linked from other apps"). With relation and words, list the records there this seat may link — each with the value to link it by ("house:h1", or "@nick/house/house:h1" for a relation to any app, which also takes in: the app\'s kind to find in), its name and its describe line. With of (a record id here), read the records that record links, as this seat may see them there. Linking one is the record\'s edit (edit-<kind>) with the relation set to the value. Another app this seat may not open answers denied, and nothing of it. Writes nothing; never changes the other app.',
   inputSchema: {
     type: "object",
     properties: {
       relation: { type: "string", description: "The relation, by name (forHouse) or as <kind>.<relation> (scenario.forHouse)." },
       query: { type: "string", description: "Words to find by, in the other app's names; empty for the first few." },
       of: { type: "string", description: "A record here whose linked records to read, instead of finding." },
+      in: { type: "string", description: 'For a relation to any record in any app: the app\'s kind to find in, "@" + the app\'s address + "/" + the kind, like "@nick/house/house".' },
       limit: { type: "number", description: "Most records to return; at most 20." },
     },
     required: ["relation"],

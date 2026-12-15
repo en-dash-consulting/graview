@@ -58,6 +58,12 @@ export interface OpenRendererOptions extends JudgeContext {
    * f-view-pictures-lazy).
    */
   readonly onPicture?: (element: Element, name: string, value: string | null) => void;
+  /**
+   * Where a child the view puts in an element goes, when not in the element
+   * itself: a far row of a long list keeps what the view drew in it aside
+   * while it is far (near-window.ts).
+   */
+  readonly holderOf?: (parent: Node) => Node;
 }
 
 export interface OpenRenderer {
@@ -356,7 +362,7 @@ export function createOpenRenderer(into: Node, options: OpenRendererOptions): Op
           moved.parent = target;
           built = moved;
         } else built = build(raw, target);
-        target.dom.insertBefore(built.dom, target.children[at]?.dom ?? null);
+        (options.holderOf?.(target.dom) ?? target.dom).insertBefore(built.dom, target.children[at]?.dom ?? null);
         target.children.splice(at, 0, built);
         if (target.namespace === "html" && target.name === "textarea") options.onFieldSet?.(target.dom as Element);
         return;

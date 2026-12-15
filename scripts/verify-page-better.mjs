@@ -583,17 +583,31 @@ try {
 
   reach("suggestedSaysWhatTheRowsDoNot");
   {
-    // Every row the menu has, folded or not, and anything drawn between Suggested and the acts.
+    /*
+     * Every row the menu has, folded or not — the acts' and a section's of
+     * rows, such as a record's "Status ›" that opens its choices — and
+     * anything drawn between Suggested and the acts that is not a row: what
+     * is true about the record waits behind More….
+     */
     const seen = await page.evaluate(() => {
       const menu = document.querySelector('[data-testid="context-menu"]');
-      const fold = (text) => text.replace(/[✦💬✨]|\((Chat|Better UI)\)/gu, "").replace(/\s*…\s*$/u, "").replace(/\s+/g, " ").trim().toLowerCase();
-      const rows = [...(menu?.querySelectorAll("[data-affordance]") ?? [])].map((one) => fold(one.textContent ?? ""));
+      const fold = (text) => text.replace(/[✦💬✨›]|\((Chat|Better UI)\)/gu, "").replace(/\s*…\s*$/u, "").replace(/\s+/g, " ").trim().toLowerCase();
+      const shown = (one) => one.getClientRects().length > 0;
+      const sectionRows = [...(menu?.querySelectorAll('[data-menu-section]:not([data-menu-section="suggested"]) [data-menu-item]') ?? [])].filter(shown);
+      const rows = [...[...(menu?.querySelectorAll("[data-affordance]") ?? [])].map((one) => fold(one.textContent ?? "")), ...sectionRows.map((one) => fold(one.innerText ?? ""))];
       const suggested = [...(menu?.querySelectorAll('[data-menu-section="suggested"] [data-menu-item]') ?? [])].map((one) => fold(one.textContent ?? ""));
       const section = menu?.querySelector('[data-menu-section="suggested"]');
       const acts = menu?.querySelector('[data-testid="affordances"]');
+      // What a section says that none of its rows says: its words with each shown row's taken out.
+      const unsaid = (one) => sectionRows.filter((row) => one.contains(row)).reduce((left, row) => left.replace((row.innerText ?? "").trim(), ""), (one.innerText ?? "").trim()).trim();
       const between = [];
-      for (let one = section?.nextElementSibling; one && one !== acts; one = one.nextElementSibling) if (one.getClientRects().length > 0 && (one.textContent ?? "").trim()) between.push((one.textContent ?? "").trim());
-      return { rows, suggested, between, observationsShown: [...(menu?.querySelectorAll('[data-testid="observations"]') ?? [])].some((one) => one.getClientRects().length > 0) };
+      const rowsBetween = [];
+      for (let one = section?.nextElementSibling; one && one !== acts; one = one.nextElementSibling) {
+        if (!shown(one) || !(one.textContent ?? "").trim()) continue;
+        if (unsaid(one)) between.push((one.innerText ?? "").trim());
+        else rowsBetween.push((one.innerText ?? "").trim());
+      }
+      return { rows, suggested, between, rowsBetween, observationsShown: [...(menu?.querySelectorAll('[data-testid="observations"]') ?? [])].some(shown) };
     });
     report.checks.suggestedSaysWhatTheRowsDoNot = {
       ...seen,

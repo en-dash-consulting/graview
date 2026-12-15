@@ -3,6 +3,7 @@ import { facesRenamed, sanitizeStylesheet, sanitizeStylesheets, type CssRefusal,
 import type { OpenNamespace, OpenRefusal } from "./open-judge.js";
 import { createOpenRenderer, type OpenRenderer } from "./open-render.js";
 import { inLayer, VIEW_LAYERS } from "./cascade.js";
+import { createNearWindow, NEAR_WINDOW_CSS } from "./near-window.js";
 
 /* A view's link out, judged and said: fetched with the drawing, so a page that draws no open-kit view loads none of it. */
 export { handedLinks, judgeLink, linkRefusedWords } from "./external-links.js";
@@ -76,6 +77,7 @@ ${VIEW_LAYERS}
 [data-graview-view-root][data-graview-motion="fade"] { transition: opacity ${FADE_MS}ms ease !important; }
 [data-graview-view-root][data-graview-fade] { opacity: 0 !important; }
 @media (pointer: coarse) { [data-graview-view-root] :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"], [type="reset"], [type="image"], [type="hidden"]), select, textarea) { font-size: max(16px, 1em) !important; } }
+${NEAR_WINDOW_CSS}
 }
 @layer graview-motion { @media (prefers-reduced-motion: reduce) { [data-graview-view-root], [data-graview-view-root] *, [data-graview-view-root] ::before, [data-graview-view-root] ::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; animation-timeline: auto !important; transition-duration: 1ms !important; scroll-behavior: auto !important; } } }
 `;
@@ -195,6 +197,8 @@ export function createOpenDrawing(shadow: ShadowRoot, options: OpenDrawingOption
     into.removeAttribute("data-graview-fade");
   };
 
+  /* A long list the view marks `data-window`, drawn near the screen (near-window.ts). */
+  const nearWindow = createNearWindow(shadow);
   const renderer = createOpenRenderer(into, {
     origin: options.origin,
     faceNames: () => faceNames,
@@ -215,7 +219,11 @@ export function createOpenDrawing(shadow: ShadowRoot, options: OpenDrawingOption
     },
     ...(options.onFieldSet ? { onFieldSet: options.onFieldSet } : {}),
     ...(options.keepsTyped ? { keepsTyped: options.keepsTyped } : {}),
-    ...(options.onAttribute ? { onAttribute: options.onAttribute } : {}),
+    onAttribute: (element, name) => {
+      nearWindow.attribute(element, name);
+      options.onAttribute?.(element, name);
+    },
+    holderOf: nearWindow.holderOf,
   });
   const cssRefused: ViewRefusal[] = [];
   let css = "";
@@ -367,6 +375,7 @@ export function createOpenDrawing(shadow: ShadowRoot, options: OpenDrawingOption
       for (const type of EVENTS) shadow.removeEventListener(type, hear);
       shadow.removeEventListener("toggle", hear, true);
       unfade();
+      nearWindow.dispose();
       renderer.dispose();
       shadow.replaceChildren();
     },

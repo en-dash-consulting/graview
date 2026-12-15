@@ -1,9 +1,10 @@
 import "@graview/core/field-sight";
 import { Store, type AnySchema, type GraviewApp, type Principal } from "@graview/core";
 import { compileDocumentWithoutCheck } from "@graview/core/document";
+import { actInApp } from "../../src/runtime/far.js";
 import { answerInApp } from "../../src/runtime/in-app.js";
 import { shapeOf, type AppShape } from "../../src/runtime/shape.js";
-import { LOCAL_LIMITS, type AppAddress, type CloudFacts, type LocalFacts, type AppQuestion, type ReachedApp, type Refused, type TieBroken, type UniverseHost, type UniverseLimits, type UniverseSeat } from "../../src/runtime/types.js";
+import { LOCAL_LIMITS, type AppAddress, type CloudFacts, type FarWrite, type LinkedNotice, type Linker, type LocalFacts, type AppQuestion, type ReachedApp, type Refused, type TieBroken, type UniverseHost, type UniverseLimits, type UniverseSeat } from "../../src/runtime/types.js";
 
 /*
  * A UNIVERSE HELD IN ONE PROCESS, for the tests: each app compiled from its
@@ -27,6 +28,10 @@ export interface HeldApp {
   readonly noShape?: boolean;
   /** What only the host knows of it; a local checkout when unsaid. */
   readonly facts?: LocalFacts | CloudFacts;
+  /** Left out of `reach` (a public app opened by its link, an app of another workspace): found only by `appAt`. */
+  readonly unlisted?: boolean;
+  /** Whether the seat may change it, for a workflow's step there; `suggest` when unsaid. */
+  readonly mayChange?: (person: Principal) => "apply" | "suggest" | Refused;
 }
 
 export function compiled(document: Record<string, unknown>): GraviewApp {
@@ -54,6 +59,12 @@ export interface Recorded {
   readonly admitted: string[];
   maxAtOnce: number;
   readonly tieBreaks: { said: string; close: number; addresses: string[] }[];
+  /** Every far write carried, by the host's address. */
+  readonly writes: { address: AppAddress; write: FarWrite }[];
+  /** Every notice handed a linking app. */
+  readonly told: { linking: AppAddress; notice: LinkedNotice }[];
+  /** How many times the Graverse app was made. */
+  made: number;
 }
 
 export function host(
@@ -64,9 +75,16 @@ export function host(
     readonly readOnly?: boolean;
     readonly tieBreak?: (said: string, close: readonly { app: { address: string; name: string } }[]) => TieBroken | Refused;
     readonly today?: string;
+    /** Look apps up by address (`appAt`), unlisted ones too; reach alone when false. */
+    readonly lookup?: boolean;
+    /** Who links whom, by the far app's address; with `linkerSeat`, notices are carried. */
+    readonly linkers?: Readonly<Record<string, readonly Linker[]>>;
+    readonly linkerSeat?: (linking: AppAddress) => UniverseSeat | null;
+    /** The seat's Graverse app (one of `apps`): none until something is kept, then made (Graview HQ feature:f-graverse-app-and-plans). */
+    readonly graverse?: AppAddress;
   } = {},
 ): UniverseHost & { readonly recorded: Recorded } {
-  const recorded: Recorded = { asked: [], questions: [], admitted: [], maxAtOnce: 0, tieBreaks: [] };
+  const recorded: Recorded = { asked: [], questions: [], admitted: [], maxAtOnce: 0, tieBreaks: [], writes: [], told: [], made: 0 };
   let atOnce = 0;
   const limits: UniverseLimits = { ...LOCAL_LIMITS, ...options.limits };
   const byAddress = new Map(apps.map((one) => [one.address, one]));
@@ -90,8 +108,48 @@ export function host(
       return refused ?? { limits, ...(options.readOnly ? { readOnly: true } : {}) };
     },
     async reach() {
-      return { apps: apps.map(reached) };
+      return { apps: apps.filter((one) => !one.unlisted).map(reached) };
     },
+    ...(options.lookup
+      ? {
+          async appAt(seat: UniverseSeat, address: string) {
+            const one = byAddress.get(address as AppAddress);
+            if (!one) return null;
+            const person = one.seat ? one.seat(seat.person) : seat.person;
+            return "refused" in person ? person : reached(one);
+          },
+        }
+      : {}),
+    async mayChange(seat: UniverseSeat, address: AppAddress) {
+      return byAddress.get(address)?.mayChange?.(seat.person) ?? "suggest";
+    },
+    async act(_seat: UniverseSeat, address: AppAddress, principal: Principal, write: FarWrite) {
+      recorded.writes.push({ address, write });
+      return actInApp(byAddress.get(address)!.store, principal, write);
+    },
+    ...(options.graverse
+      ? {
+          async graverse(_seat: UniverseSeat, asked: { readonly make: boolean }) {
+            if (!asked.make && recorded.made === 0) return null;
+            if (asked.make && recorded.made === 0) recorded.made = 1;
+            return options.graverse!;
+          },
+        }
+      : {}),
+    ...(options.linkers && options.linkerSeat
+      ? {
+          async linkers(far: AppAddress, kinds: readonly string[], most: number) {
+            const all = options.linkers![far] ?? [];
+            return { linkers: all.filter((one) => one.kinds.some((kind) => kinds.includes(kind))).slice(0, most), anybody: all.length > 0 };
+          },
+          async linkerSeat(linking: AppAddress) {
+            return options.linkerSeat!(linking);
+          },
+          async tell(linking: AppAddress, notice: LinkedNotice) {
+            recorded.told.push({ linking, notice });
+          },
+        }
+      : {}),
     async shapes(list) {
       return new Map(list.flatMap((app) => (shapes.has(app.address) ? [[app.address, shapes.get(app.address)!] as const] : [])));
     },

@@ -48,7 +48,7 @@ import { TYPE_TEXT, TYPING } from "./text/typing-hook.js";
 import type { FieldRevision } from "./ops/revisions.js";
 import { DECLINES, isAutomated, isTidyingActor, tidyingRefusal, type ActMeanings, type ServedStops } from "./ops/tidying.js";
 import { nameOfAuthor } from "./who.js";
-import { actingAs, actingSeat, asBoundTo, bindable, boundPersonOf, grantsTo, isSystem, meIn, meOf, ownsId, permits, profileOf, rolesSaid, seatedIn, seatPersonOf, withValidProfile, permittedMutations, proposes, subjectKinds, type PolicyWords } from "./permissions/policy.js";
+import { actingAs, actingSeat, asBoundTo, bindable, boundedRefusal, boundPersonOf, grantsTo, isBounded, isSystem, meIn, meOf, ownsId, permits, profileOf, rolesSaid, seatedIn, seatPersonOf, seatsOf, withValidProfile, permittedMutations, proposes, subjectKinds, type PolicyWords } from "./permissions/policy.js";
 import { MOST_PROPOSED, PROPOSE_CHANGES, proposeChangesMutation } from "./mutations/propose-changes.js";
 import { namesUnseen, redact } from "./ops/withheld.js";
 import { writersBehind } from "./ops/writers.js";
@@ -62,7 +62,7 @@ import { tellTheWatchOfAStore, tellTheWatchOfAnAuthor, tellTheWatchOfARefusal, t
 import { capitalize } from "./capital.js";
 import { dayOf, type Tick } from "./clock.js";
 import { pluralOf } from "./schema/define-node.js";
-import { linkedReaderOf } from "./schema/linked.js";
+import { linkedReaderOf, linkedRefsOf, linkedRelations, type LinkedRecordRef } from "./schema/linked.js";
 import { onPublish, PUBLISH, PUBLISHING, type Publishing } from "./publish.js";
 import { FORMATS } from "./format-error.js";
 import { formatStamp } from "./formats.js";
@@ -222,6 +222,17 @@ export interface StoreOptions<S extends AnySchema> {
    * uploads nothing, attaches none until its host says.
    */
   readonly mayAttach?: (href: string, seat: ActingSeat | undefined) => boolean;
+  /**
+   * WHICH FAR RECORDS AN ACT MAY LINK, AS THE HOST SAYS (Graview HQ
+   * feature:f-any-record-reference): asked of each record in another app a
+   * call writes into a relation to another app — a relation to any record
+   * in any app above all — with the sentence it is refused in, or undefined
+   * where it may. A host that knows where apps live answers it (an app kept
+   * in a shared repository may not link one personal to this machine). Not
+   * asked of what another store sends (`receive`), a host's own `append`,
+   * or `applyPrimitives`. Unsaid, every well-formed record may be linked.
+   */
+  readonly refusesLinkTo?: (ref: LinkedRecordRef) => string | undefined;
   /**
    * The app's declared intelligence providers, so an AGENT is held to the
    * allowlist it was declared with.
@@ -659,7 +670,10 @@ function keptKindsSeat(principal: Principal, depth = 0): string | undefined {
   const roles = given === undefined ? null : [...new Set(given as readonly string[])].sort();
   const profile = profileOf(principal);
   // And the record the store bound it to (`seatedIn`, read before this is asked): a binding and its undo are two seats.
-  return JSON.stringify([kind ?? null, id ?? null, roles, profile ? [profile.id, profile.name] : null, boundPersonOf(principal) ?? null, behind]);
+  // And the seat bounding it (`Principal.boundBy`): a bounded seat is never the seat alone.
+  const within = principal.boundBy === undefined ? null : depth < 8 ? keptKindsSeat(principal.boundBy, depth + 1) : undefined;
+  if (within === undefined) return undefined;
+  return JSON.stringify([kind ?? null, id ?? null, roles, profile ? [profile.id, profile.name] : null, boundPersonOf(principal) ?? null, behind, ...(within === null ? [] : [within])]);
 }
 
 function storeTag(): string {
@@ -738,6 +752,8 @@ export class Store<S extends AnySchema> {
   private readonly now: () => string;
   /** Which stored pictures a seat may attach, as the host said (`StoreOptions.mayAttach`). */
   private readonly mayAttach: StoreOptions<S>["mayAttach"];
+  /** Which far records an act may link, as the host said (`StoreOptions.refusesLinkTo`). */
+  private readonly refusesLinkTo: StoreOptions<S>["refusesLinkTo"];
   private readonly validate: boolean;
   private readonly mintBatch: (kind: "batch" | "undo") => string;
   /**
@@ -820,6 +836,7 @@ export class Store<S extends AnySchema> {
     this.nextId = options.ids ?? (() => `op${++this.opCount}`);
     this.now = options.now ?? (() => new Date().toISOString());
     this.mayAttach = options.mayAttach;
+    this.refusesLinkTo = options.refusesLinkTo;
     this.validate = options.validate ?? true;
     const tag = storeTag();
     this.batchTag = options.batchIds ? undefined : tag;
@@ -1321,6 +1338,8 @@ export class Store<S extends AnySchema> {
     if (this.past) return { ok: false, refusal: { mutation: call.name, wouldNeed: [], message: "Nothing changes while you look back." } } as ReturnType<typeof permits>;
     // Nothing is taken here at all (Graview HQ feature:f-embed-read-only-mount): refused quietly, said by no face.
     if (this.readOnly) return { ok: false, refusal: readOnlyRefusal(call.name) } as ReturnType<typeof permits>;
+    // Nor by a seat bounded by another's sight: it only looks (Graview HQ feature:f-seat-bounded-by-another-seat).
+    if (isBounded(principal)) return { ok: false, refusal: boundedRefusal(call.name) } as ReturnType<typeof permits>;
     const narrowed = this.refusesAgent(call, principal) ?? this.namesTurnedOff(call, principal);
     if (narrowed) return { ok: false, refusal: narrowed } as ReturnType<typeof permits>;
     const mutation = this.mutations.get(call.name) ?? (call.name === PUBLISH ? this.publisher : undefined);
@@ -1830,7 +1849,8 @@ export class Store<S extends AnySchema> {
       const judged = fieldsJudged(this);
       // Every kind: once a policy says who sees what, a kind no sight names is seen by nobody.
       for (const kind of this.schema.kinds as readonly string[]) {
-        const seeing = sights.some((sight) => sight.kinds.includes(kind) && sightReaches(this.policy, sight, principal, kind) && ((!sight.own && !sight.via) || principal.id !== undefined) && (judged || !partialSight(sight)));
+        // Bounded by another seat's sight: a kind both seats may see some record of (Graview HQ feature:f-seat-bounded-by-another-seat).
+        const seeing = seatsOf(principal).every((seat) => isSystem(seat) || sights.some((sight) => sight.kinds.includes(kind) && sightReaches(this.policy, sight, seat, kind) && ((!sight.own && !sight.via) || seat.id !== undefined) && (judged || !partialSight(sight))));
         if (!seeing && !creatable.has(kind)) kept.add(kind);
       }
     }
@@ -1851,6 +1871,8 @@ export class Store<S extends AnySchema> {
 
   /** The mutations the policy offers a principal, read-only or not: what a sight's "who may make it sees it" reads. */
   private offeredTo(principal: Principal): readonly AnyMutationDefinition<S>[] {
+    // A seat bounded by another's sight is offered nothing (Graview HQ feature:f-seat-bounded-by-another-seat).
+    if (isBounded(principal)) return [];
     principal = this.seated(principal);
     const all = this.allMutations();
     const declared = permittedMutations(
@@ -2195,11 +2217,31 @@ export class Store<S extends AnySchema> {
     if (!this.isBinder(definition) && compiled.primitives.some((one) => (one.op === "add-node" && Object.hasOwn(one.node, PERSON_SEAT)) || (one.op === "patch-node" && Object.hasOwn(one.after, PERSON_SEAT)))) {
       throw new ActRefusal(`"${definition.title ?? definition.name}" cannot say whose record a person is: only binding an account to it does.`);
     }
+    // A record of another app the host says this app may not link (Graview HQ feature:f-any-record-reference): refused in the host's words.
+    const linkRefused = this.refusesLinkTo && this.linkRefusal(compiled.primitives);
+    if (linkRefused) throw new ActRefusal(`"${definition.title ?? definition.name}" can't link that record: ${linkRefused}`, "forbidden");
     if (isAutomated(as)) {
       const refused = tidyingRefusal(this.schema, this.graph, compiled.primitives, this.authorName(as), { declaration: !this.suggesting && !decided });
       if (refused) this.refuse({ mutation: call.name, message: refused, wouldNeed: [] }, as.id);
     }
     return compiled;
+  }
+
+  /** The host's refusal of the first record of another app these writes link, or undefined. */
+  private linkRefusal(primitives: readonly Primitive[]): string | undefined {
+    for (const one of primitives) {
+      const written = one.op === "add-node" ? one.node : one.op === "patch-node" ? one.after : undefined;
+      const kind = one.op === "add-node" ? one.node.kind : one.op === "patch-node" ? this.graph.getNode(one.id)?.kind : undefined;
+      if (!written || kind === undefined) continue;
+      for (const [field, relation] of linkedRelations(this.schema.tryDefinition(kind as string) as never)) {
+        if (!Object.hasOwn(written, field)) continue;
+        for (const ref of linkedRefsOf((written as Record<string, unknown>)[field], relation)) {
+          const refused = this.refusesLinkTo!(ref);
+          if (refused) return refused;
+        }
+      }
+    }
+    return undefined;
   }
 
   /**
@@ -2437,6 +2479,8 @@ export class Store<S extends AnySchema> {
     this.writable(calls[0]?.name ?? "apply");
     const batch = this.ownBatch(options.batch) ?? this.mintBatch("batch");
     const author = withValidProfile(options.author ?? this.by);
+    // A seat bounded by another's sight changes nothing, whatever the policy (Graview HQ feature:f-seat-bounded-by-another-seat).
+    if (isBounded(author as Principal)) throw new PermissionDeniedError(boundedRefusal(calls[0]?.name ?? "apply"));
     const lineage = this.heldLineage(lineageOf(options.lineage), author, calls);
     const ops: Operation[] = [];
     const allPrimitives: Primitive[] = [];
@@ -2924,6 +2968,7 @@ export class Store<S extends AnySchema> {
     this.writable("undo");
     const ids = typeof batchIds === "string" ? [batchIds] : batchIds;
     const author = withValidProfile(options.author ?? this.by);
+    if (isBounded(author as Principal)) throw new PermissionDeniedError(boundedRefusal("undo"));
     const lifted = DECLINES.lift?.(this, ids, options, author);
     if (lifted) return lifted as ApplyResult<S>;
     /*
