@@ -839,8 +839,11 @@ try {
           new Promise((done) => {
             window.__long = [];
             const link = [...document.querySelectorAll("a[href]")].find((one) => new URL(one.href, location.href).pathname === path);
+            // A board the home already drew (its picture of the place) is not the board's page: only one drawn after the press counts.
+            const before = new Set(document.querySelectorAll('[data-testid="columns-lens"]'));
+            const drawnNow = () => location.pathname === path && [...document.querySelectorAll('[data-testid="columns-lens"]')].some((board) => !before.has(board) && board.querySelector("[data-graview-listed]"));
             const asked = performance.now();
-            const look = () => (document.querySelector('[data-testid="columns-lens"] [data-graview-listed]') ? done({ ms: Math.round(performance.now() - asked), link: Boolean(link) }) : performance.now() - asked > 60_000 ? done({ ms: null, link: Boolean(link) }) : requestAnimationFrame(look));
+            const look = () => (drawnNow() ? done({ ms: Math.round(performance.now() - asked), link: Boolean(link) }) : performance.now() - asked > 60_000 ? done({ ms: null, link: Boolean(link) }) : requestAnimationFrame(look));
             if (link) link.click();
             else {
               history.pushState(null, "", `${path}${location.search}`);
