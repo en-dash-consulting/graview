@@ -635,7 +635,9 @@ export function DefaultPlacePage<S extends AnySchema>({ context, asList }: { con
    * folded into another, or a place that was only a kind's list — and a
    * kind's list named by its view's id go where that view is now.
    */
-  const named = place ? undefined : itemNamed(context.views?.items?.(), asked);
+  // Two pictures one title named on two kinds were one address word with `?of=`: each has an id of its own now.
+  const twin = place || !of ? undefined : (context.views?.items?.() ?? []).find((item) => typeof item.title === "string" && placeSlug(item.title) === asked && ofKinds(item).some((kind) => store.schema.tryDefinition(kind) && pluralSlug(store.schema, kind) === of));
+  const named = place ? undefined : (twin ?? itemNamed(context.views?.items?.(), asked));
   const movedTo = named === undefined ? undefined : isListItem(named) ? (ofKinds(named)[0] !== undefined && store.schema.tryDefinition(ofKinds(named)[0]!) ? kindPath(store.schema, ofKinds(named)[0]!) : undefined) : named.id !== asked ? `/places/${encodeURIComponent(named.id)}` : undefined;
   if (!place && movedTo !== undefined) {
     const query = search.toString();

@@ -37,6 +37,10 @@ export function viewItemShapeFindings(document: GraviewDocument): Finding[] {
         : warning("lens-key-unread", `lenses.${index}`, `${stray.map((key) => `"${key}"`).join(", ")} ${stray.length === 1 ? "is" : "are"} not read on a lens with no place, so ${stray.length === 1 ? "it does" : "they do"} nothing`, "a place's hidden, export, create, roles and the kind it stands on are a view's: say it in views.items, or take them away"),
     );
   });
+  // `views.items` is the app's views, so a kind may not be called "items": its views by kind would be where the list is.
+  if (isObject(raw["kinds"]) && Object.hasOwn(raw["kinds"], "items")) {
+    findings.push(error("kind-name-reserved", "kinds.items", 'a kind may not be called "items" in format 2: views.items is the app\'s list of views, where its cards, rows and pages would be said', 'rename the kind, "item" or "entry"'));
+  }
   const views = isObject(raw["views"]) ? raw["views"] : {};
   const items = views["items"];
   if (items === undefined || isObject(items)) return findings;

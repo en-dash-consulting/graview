@@ -217,8 +217,6 @@ export async function servePreview(options: PreviewOptions): Promise<Preview> {
    * a deleted lens kept as it was, so Restore puts it back where it stood.
    */
   const removedLenses = new Map<string, { readonly lens: Record<string, unknown>; readonly at: number }>();
-  // The views a lens draws (format 2), the document read in the current format as an edit writes it.
-  const lensesOf = (doc: unknown) => lensViewsOfDocument(upgradeDocument(doc).document);
   const write = (edits: readonly unknown[]) => {
     const edited = editDocument(document as never, edits);
     if (!edited.ok) throw new Error(edited.findings.map((finding) => finding.message).join(" "));
@@ -230,9 +228,12 @@ export async function servePreview(options: PreviewOptions): Promise<Preview> {
   const declaration = {
     change(edit: LensTidyEdit) {
       if (edit.op === "remove-lens") {
-        const lenses = lensesOf(document);
-        const lens = lenses.find((one) => one["id"] === edit.title || (typeof one["title"] === "string" && placeSlug(one["title"]) === placeSlug(edit.title)));
-        if (lens) removedLenses.set(edit.title, { lens, at: viewsOfDocument(upgradeDocument(document).document).indexOf(lens) });
+        // The lens and where it stands, read from one upgrade: a format-1 document is upgraded afresh each time it is read.
+        const upgraded = upgradeDocument(document).document;
+        const views = viewsOfDocument(upgraded);
+        const lensViewsOf = new Set(lensViewsOfDocument(upgraded));
+        const lens = views.filter((one) => lensViewsOf.has(one)).find((one) => one["id"] === edit.title || (typeof one["title"] === "string" && placeSlug(one["title"]) === placeSlug(edit.title)));
+        if (lens) removedLenses.set(edit.title, { lens, at: views.indexOf(lens) });
       }
       write([edit]);
     },

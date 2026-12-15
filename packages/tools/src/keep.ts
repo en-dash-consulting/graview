@@ -95,7 +95,12 @@ async function changeLenses<S extends AnySchema>(holder: LensHolder<S>, edit: Ad
       const hidden = held.hidden ? ", kept off the bar and the page list, which still holds its title and its address" : "";
       return refused([{ path: "views.items", message: `there is already a lens called “${edit.title}” — the ${held.draws} lens${over}${hidden}; give this one a title of its own` }]);
     }
-    next = [...items, viewItemOfLens({ name: edit.lens, title: edit.title, on: edit.on, ...(edit.bindings ? { bindings: edit.bindings } : {}), ...(edit.options ? { options: edit.options } : {}) } as DraftLens)];
+    const made = viewItemOfLens({ name: edit.lens, title: edit.title, on: edit.on, ...(edit.bindings ? { bindings: edit.bindings } : {}), ...(edit.options ? { options: edit.options } : {}) } as DraftLens);
+    // An id no view has, a kind's list among them, as an edit to a document picks one.
+    const taken = new Set(items.flatMap((item) => [item.id, ...(item.aliases ?? [])]));
+    let id = made.id;
+    for (let n = 2; taken.has(id); n += 1) id = `${made.id}-${n}`;
+    next = [...items, { ...made, id }];
   } else {
     const gone = lenses.find((lens) => (lens.title === edit.title || lens.id === edit.title) && (edit.on === undefined || ofKinds(lens).length === 0 || ofKinds(lens).includes(edit.on)));
     if (!gone) return refused([{ path: "views.items", message: `there is no lens “${edit.title}”` }]);

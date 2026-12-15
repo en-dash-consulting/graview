@@ -150,3 +150,31 @@ describe("a format-2 document", () => {
     expect(refused({ ...base, views: { ...base["views"], items } })).toEqual(expect.arrayContaining([expect.stringMatching(/^unknown-key views\.items\.\d+/)]));
   });
 });
+
+describe("the upgrade loses nothing a lens said", () => {
+  const kinds = { task: { fields: { name: { type: "string" }, due: { type: "date" } } }, bug: { fields: { name: { type: "string" }, due: { type: "date" } } } };
+  const format1 = (more: Json): Json => ({ format: "graview-document", formatVersion: 1, name: "Folds", kinds, ...more });
+  const itemsOf = (document: Json): Json[] => upgraded(document)["views"]?.["items"] ?? [];
+
+  it("folds a lens that only lists a kind into that kind's list, and keeps one that says more as a picture of its own", () => {
+    const plain = { name: "blocks", title: "All", on: "task", options: { blocks: [{ list: "all('task')" }] } };
+    expect(itemsOf(format1({ lenses: [plain] }))).toEqual([{ id: "all", of: "task", draws: "list", title: "All" }]);
+    const arranged = { ...plain, arrangedBy: { group: "due" } };
+    expect(itemsOf(format1({ lenses: [arranged] }))).toEqual([expect.objectContaining({ id: "all", draws: "blocks", arrangedBy: { group: "due" } })]);
+    const cards = { ...plain, options: { blocks: [{ list: "all('task')", as: "card" }] } };
+    expect(itemsOf(format1({ lenses: [cards] }))).toEqual([expect.objectContaining({ id: "all", draws: "blocks" })]);
+  });
+
+  it("folds two lenses of one picture only where nothing but the title tells them apart, and says the one left once in the arrangement", () => {
+    const week = (title: string, more: Json = {}) => ({ name: "calendar", title, on: "task", bindings: { task: { start: "due" } }, ...more });
+    const folded = upgraded(format1({ lenses: [week("Week A"), week("Week B")], pages: { primary: ["Week A", "Week B"] } }));
+    expect(folded["views"]["items"]).toEqual([expect.objectContaining({ id: "week-a", aliases: ["week-b"] })]);
+    expect(folded["pages"]["primary"]).toEqual(["week-a"]);
+    expect(itemsOf(format1({ lenses: [week("Week A"), week("Week B", { requiredRoles: ["start"] })] })).map((item) => item["id"])).toEqual(["week-a", "week-b"]);
+  });
+
+  it("refuses a kind called items in format 2, where the views are", () => {
+    const compiled = compileDocument({ ...upgraded(format1({})), kinds: { ...kinds, items: { fields: { name: { type: "string" } } } } } as never);
+    expect(compiled.findings.filter((finding) => finding.severity === "error").map((finding) => `${finding.code} ${finding.path}`)).toContain("kind-name-reserved kinds.items");
+  });
+});

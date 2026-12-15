@@ -885,7 +885,8 @@ try {
     report.checks.theDrawnHomeIsHomeWhenPagesFirstNamesAnotherPlace = {
       landed,
       home,
-      ok: (landed.path.includes("this-week") || landed.stop.includes("this-week")) && home.where.face === "pages" && home.where.path === "/" && home.headline === "Two findings, worst first",
+      // "This week" was a blocks place listing every week: format 2 folds it into the weeks' list, which keeps its title and its old address.
+      ok: (landed.path.includes("this-week") || landed.path === "/weeks" || landed.stop.includes("this-week") || landed.stop.includes("aggregate%3Aweek")) && home.where.face === "pages" && home.where.path === "/" && home.headline === "Two findings, worst first",
     };
 
     /* A card says its kind's glance exactly, and a choice another chip shares says whose it is. */
@@ -900,7 +901,7 @@ try {
       ok: riskText.includes("Likelihood: low") && riskText.includes("Impact: high") && riskText.includes("Billing") && !riskText.includes("Area:"),
     };
 
-    /* One "Root causes" on the bar: the place stands, and the kind's list is still reached, as "All root causes" and at its address. */
+    /* One "Root causes" on the bar. The place listed every root cause and nothing more, so format 2 folds it into the kind's list, at the list's address. */
     const bar = await page.evaluate(() =>
       [...document.querySelectorAll("[data-graview-embed] [data-place-path]")].map((entry) => ({ path: entry.getAttribute("data-place-path"), text: entry.textContent?.trim() ?? "" })),
     );
@@ -912,7 +913,7 @@ try {
     report.checks.aPlaceNamedAsAListIsOnTheBarOnce = {
       bar,
       byLink,
-      ok: named.length === 1 && named[0].path === "/places/root-causes" && bar.some((entry) => entry.path === "/root-causes" && entry.text === "All root causes") && byLink,
+      ok: named.length === 1 && named[0].path === "/root-causes" && byLink,
     };
   }
 

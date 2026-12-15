@@ -59,6 +59,9 @@ function kindsOf(lens: Json, kinds: readonly string[]): readonly string[] {
 }
 
 /** The kind whose whole list a blocks lens is and nothing more, or undefined. */
+/** What a lens that is only a kind's list may say and still fold into that list with nothing lost. */
+const FOLDS = new Set(["name", "title", "on", "options", "export", "hidden", "create", "bindings"]);
+
 function onlyAList(lens: Json, kinds: readonly string[]): string | undefined {
   if (lens["name"] !== "blocks" || lens["hidden"] === true || lens["create"] === false || lens["roles"] !== undefined) return undefined;
   const blocks = isObject(lens["options"]) ? lens["options"]["blocks"] : undefined;
@@ -66,6 +69,9 @@ function onlyAList(lens: Json, kinds: readonly string[]): string | undefined {
   const block = blocks[0];
   // Drawn as rows, as a kind's list draws them: a list of cards is a picture of its own, and folding it would lose the cards.
   if (Object.keys(block).some((key) => key !== "list" && key !== "as") || typeof block["list"] !== "string" || (block["as"] !== undefined && block["as"] !== "row")) return undefined;
+  // Anything else it says — an arrangement, bindings, another option — a kind's list would not keep, so it stays a picture.
+  if (Object.keys(lens).some((key) => !FOLDS.has(key)) || Object.keys(lens["options"] as Json).some((key) => key !== "blocks")) return undefined;
+  if (lens["bindings"] !== undefined && !(isObject(lens["bindings"]) && Object.keys(lens["bindings"]).length === 0)) return undefined;
   const said = /^\s*all\(\s*['"]([^'"]+)['"]\s*\)\s*$/.exec(block["list"]);
   return said && kinds.includes(said[1]!) ? said[1]! : undefined;
 }
@@ -174,7 +180,8 @@ export function upgradeToFormat2(document: Json): Json {
     renamed.set(title.toLowerCase(), id);
     if (!renamed.has(slug(title))) renamed.set(slug(title), id);
     /* 3. Two lenses of one picture: one view, the other's id its alias. */
-    const picture = one["hidden"] === true ? undefined : canonical({ name, of: [...of].sort(), bindings: one["bindings"] ?? {}, options: one["options"] ?? {}, arrangedBy: one["arrangedBy"] ?? null, create: one["create"] ?? true, export: one["export"] ?? true, roles: one["roles"] ?? null });
+    // Everything it says but its title: two lenses fold only where nothing else tells them apart, so neither loses a key.
+    const picture = one["hidden"] === true ? undefined : canonical({ ...rest, name, of: [...of].sort(), bindings: one["bindings"] ?? {}, options: one["options"] ?? {}, arrangedBy: one["arrangedBy"] ?? null, create: one["create"] ?? true, export: one["export"] ?? true, roles: one["roles"] ?? null });
     const earlier = picture === undefined ? undefined : pictureOf.get(picture);
     if (earlier) {
       const keepLater = namedByArrangement(title, id) && !namedByArrangement(String(earlier["title"]), String(earlier["id"]));
@@ -205,7 +212,8 @@ export function upgradeToFormat2(document: Json): Json {
   delete nextPages["lists"];
   delete nextPages["scene"];
   delete nextPages["pages"];
-  for (const key of ["order", "primary", "hide"]) if (Array.isArray(nextPages[key])) nextPages[key] = (nextPages[key] as unknown[]).map(idFor);
+  // Two words that name one view now (a picture folded into another) are said once.
+  for (const key of ["order", "primary", "hide"]) if (Array.isArray(nextPages[key])) nextPages[key] = [...new Set((nextPages[key] as unknown[]).map(idFor))];
   if (nextPages["first"] !== undefined) nextPages["first"] = idFor(nextPages["first"]);
   if (Object.keys(nextPages).length > 0) doc["pages"] = nextPages;
   else delete doc["pages"];
