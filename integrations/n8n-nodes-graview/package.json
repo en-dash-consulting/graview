@@ -1,0 +1,55 @@
+{
+  "name": "n8n-nodes-graview",
+  "version": "0.1.0",
+  "description": "Graview for n8n: a trigger on new messages and record changes, and actions that find records, run an app's acts and post messages, against Graview Cloud or a host you run with graview serve.",
+  "license": "Elastic-2.0",
+  "homepage": "https://graview.dev",
+  "author": {
+    "name": "En Dash Consulting"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/en-dash-consulting/graview.git",
+    "directory": "integrations/n8n-nodes-graview"
+  },
+  "bugs": {
+    "url": "https://github.com/en-dash-consulting/graview/issues"
+  },
+  "keywords": [
+    "n8n-community-node-package",
+    "n8n",
+    "graview",
+    "webhook",
+    "automation"
+  ],
+  "engines": {
+    "node": ">=22.22.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node copy-assets.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "n8n": {
+    "n8nNodesApiVersion": 1,
+    "strict": true,
+    "credentials": [
+      "dist/credentials/GraviewApi.credentials.js",
+      "dist/credentials/GraviewOAuth2Api.credentials.js"
+    ],
+    "nodes": [
+      "dist/nodes/Graview/Graview.node.js",
+      "dist/nodes/GraviewTrigger/GraviewTrigger.node.js"
+    ]
+  },
+  "devDependencies": {
+    "n8n-workflow": "2.11.0",
+    "typescript": "^5.7.2"
+  },
+  "peerDependencies": {
+    "n8n-workflow": "*"
+  }
+}

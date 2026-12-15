@@ -37,6 +37,8 @@ packages/
   skills/          @graview/skills      the authoring skills an assistant installs into a product
   hub/             @graview/hub         the local hub: one process that knows the apps registered on this machine, opens each at its address, and finds and routes across them (./runtime, no node: builtin) (experimental)
   graverse/        @graview/graverse    the Graverse page: every app a hub reaches as one space, a plain page that works from the keyboard and without WebGL, and a lazy ./space drawing that carries three (experimental)
+integrations/
+  n8n-nodes-graview/  n8n-nodes-graview  the n8n community node: a trigger and actions against any Graview host's host API (versioned and published on its own)
 apps/
   todo/            THE EXAMPLE — the one the docs teach from
   seedbed/         the garden: opens planted (Start empty or ?empty=1 for a blank graph), and the chapters on docs/site
@@ -329,6 +331,13 @@ Each package's trusted publisher on npmjs.com names repository
 allows publish; `pnpm release:trust --apply` (npm 12, logged in as an owner)
 sets that. A brand-new package can't have a trusted publisher until it
 exists, so its first version is published by hand.
+
+**An integration is not one of the sixteen.** `integrations/n8n-nodes-graview` is in the
+workspace, so a changeset may name it and `changeset version` bumps it, but it is outside
+the `fixed` group, has its own version, and no script that walks `packages/` (the release,
+`inspect-pack`, `smoke`, the dependency check's published set) reaches it. Its first version
+is published by hand, as every new package's is; until release.yml publishes it, each version after is too
+(`pnpm --filter n8n-nodes-graview build`, then `npm publish` in its folder).
 
 Nothing publishes while a changeset is pending, so a version merged and
 followed by more changesets is released with the next one: 0.1.13 was
