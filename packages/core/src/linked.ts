@@ -108,26 +108,29 @@ function recordOf(store: Store<AnySchema>, seen: Store<AnySchema>, held: { id: s
 
 /**
  * THE HOST, OVER APPS IT HOLDS IN MEMORY (FR-171): every answer as the
- * viewer. An address it does not hold, an app the viewer may not open, or
- * a record not there for this viewer, is null (a search, nothing found):
- * an app the viewer may not open is answered as no app at all.
+ * viewer. An address it does not hold, or a record not there for this
+ * viewer, is null; an app the viewer may not open is `{ denied: true }`,
+ * for a record and for a search alike — nothing of it is said.
  */
 export function linkedRecordsOver(homes: Readonly<Record<string, LinkedHome>>, options: { readonly open?: LinkedRecords["open"] } = {}): LinkedRecords {
   const homeOf = (address: string): LinkedHome | undefined => (Object.hasOwn(homes, address) ? homes[address] : undefined);
   return {
     async resolve(ref, viewer) {
       const home = homeOf(ref.address);
-      if (!home || (home.opens && !home.opens(viewer))) return null;
+      if (!home) return null;
+      if (home.opens && !home.opens(viewer)) return { denied: true };
       return readLinkedRecord(home.store, ref, viewer, { ...(home.href ? { href: home.href(ref) } : {}), ...(home.name ? { app: home.name } : {}) });
     },
     async find(search, viewer) {
       const home = homeOf(search.address);
-      if (!home || (home.opens && !home.opens(viewer))) return [];
+      if (!home) return [];
+      if (home.opens && !home.opens(viewer)) return { denied: true };
       return findLinkedRecords(home.store, search, viewer, { ...(home.href ? { href: home.href } : {}), ...(home.name ? { app: home.name } : {}) });
     },
     async walk(walk, viewer) {
       const home = homeOf(walk.from.address);
-      if (!home || (home.opens && !home.opens(viewer))) return null;
+      if (!home) return null;
+      if (home.opens && !home.opens(viewer)) return { denied: true };
       return walkLinkedRecord(home.store, walk, viewer, { ...(home.href ? { href: home.href } : {}), ...(home.name ? { app: home.name } : {}) });
     },
     ...(options.open ? { open: options.open } : {}),

@@ -160,7 +160,7 @@ describe("a computed value walks a linked record as the viewer", () => {
     const { values, host } = await readingAs(OUTSIDER);
     expect(values()["who"]).toBeUndefined();
     expect(values()["owns"] ?? []).toEqual([]);
-    expect(await host.walk!({ from: { address: "@nick/en-dash-org", kind: "person", id: "person-nick" }, direction: "in", relation: "owner" }, OUTSIDER)).toBeNull();
+    expect(await host.walk!({ from: { address: "@nick/en-dash-org", kind: "person", id: "person-nick" }, direction: "in", relation: "owner" }, OUTSIDER)).toEqual({ denied: true });
   });
 
   it("judges a rule through the walk, as the viewer", async () => {
