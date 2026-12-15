@@ -585,6 +585,8 @@ export function placesThatStand(input: {
  */
 /** How far the pill stands in from the bar's left edge, and from the one menu's control at its right (Graview HQ feature:f-nav-styles-declared). */
 export const PILL_INSET = 8;
+/** The pill's inset on a phone, where every pixel of the row is Find's when it opens. */
+export const PILL_INSET_PHONE = 4;
 /** How wide a side nav's rail is on a desk. */
 export const SIDE_NAV_WIDTH = 232;
 
@@ -659,9 +661,9 @@ a.graview-bar-status{cursor:pointer}
 .graview-nav-side li{display:grid}
 .graview-nav-side p{margin:12px 8px 4px;font-size:.6875rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--graview-ink-muted)}
 .graview-nav-side .graview-bar-item[aria-current]{box-shadow:inset 3px 0 0 var(--graview-accent)}
-.graview-bar-list[data-sheet]{width:var(--graview-bar-width,100vw);max-width:100vw;border-radius:0 0 12px 12px}
+.graview-bar-list[data-sheet]{width:var(--graview-bar-width,100vw);max-width:100vw;border-radius:0 0 12px 12px;background:linear-gradient(var(--graview-float),var(--graview-float)),var(--graview-ground)}
 .graview-bar-views{display:flex;flex:0 1 auto;min-width:0}
-[data-graview-nav-side] [data-graview-one-place]:not([data-graview-away]){display:block!important;box-sizing:border-box;padding-inline-start:var(--graview-nav-side,0px)!important}
+[data-graview-nav-side] [data-graview-one-place]:not([data-graview-away]){display:block!important;box-sizing:border-box;padding-inline-start:calc(var(--graview-nav-side,0px) + 16px)!important}
 @container graview-bar (max-width: ${BAR_FIND_FOLDS - 1}px){
 .graview-bar-find{display:none}
 .graview-bar-find-open{display:inline-flex}
@@ -679,6 +681,10 @@ a.graview-bar-status{cursor:pointer}
 .graview-bar-share>.graview-bar-share-words{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .graview-bar-status[data-icon]{padding:0}
 .graview-bar-status[data-icon]>.graview-bar-status-words{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+}
+@container graview-bar (max-width: ${BAR_PHONE - 1}px){
+.graview-bar[data-nav-drawn=pill]>.graview-bar-row{margin-left:${PILL_INSET_PHONE}px;padding:0 2px 0 10px}
+.graview-bar[data-nav-drawn=pill] .graview-bar-menu-at{right:${PILL_INSET_PHONE}px}
 }
 @container graview-bar (max-width: 300px){
 .graview-bar-row{gap:4px;padding:0 10px}
@@ -845,7 +851,8 @@ export function AppBar({
    * the one open, it leaves the row and the drop-down at once, and the one
    * control names it only as where you are.
    */
-  const side = nav.style === "side";
+  // A side nav is the routed face's: the scene's own places keep their one control.
+  const side = nav.style === "side" && onPages;
   // Left out where the app says so (`pages.nav.omit`); a side nav is its places, and never leaves them out (`navOf`).
   const from = nav.omit.has("places") ? undefined : onPages ? { places, current, reach } : scenePlaces;
   /* A SIDE NAV LISTS THE APP'S VIEWS IN THE ORDER THE APP SAYS THEM (`appViews`), on the rail and in a phone's sheet alike. */
@@ -1294,7 +1301,7 @@ function ShareLink({ link, testId, close }: { readonly link: BarShareLink; reado
 function overrun(header: HTMLElement): number {
   const row = header.querySelector<HTMLElement>(".graview-bar-row");
   // The row's own box: the bar's, or the pill's, which ends before the menu's control.
-  const box = row?.getBoundingClientRect() ?? header.getBoundingClientRect();
+  const box = header.dataset["navDrawn"] === "pill" && row ? row.getBoundingClientRect() : header.getBoundingClientRect();
   if (!row || !(box.width > 0)) return 0;
   const end = box.right - (parseFloat(getComputedStyle(row).paddingRight) || 0);
   let last = end;
@@ -1324,7 +1331,10 @@ function nameGiven(header: HTMLElement): number | null {
   if (!app || !probe) return 0;
   const width = (one: Element | null) => one?.getBoundingClientRect().width ?? 0;
   const one = width(app.firstElementChild) - width(header.querySelector(".graview-bar-app-name")) + width(probe) + 2;
-  const room = (parseFloat(getComputedStyle(app).maxWidth) / 100) * (app.parentElement!.clientWidth - 2 * app.offsetLeft) || Infinity;
+  // Half the row inside its own padding: the bar's even 16 px, or the pill's uneven inset.
+  const row = app.parentElement!;
+  const padded = getComputedStyle(row);
+  const room = (parseFloat(getComputedStyle(app).maxWidth) / 100) * (row.clientWidth - (parseFloat(padded.paddingLeft) || 0) - (parseFloat(padded.paddingRight) || 0)) || Infinity;
   return one > room + 0.5 ? null : Math.max(0, one - width(app));
 }
 
@@ -1685,7 +1695,8 @@ function pillEnds(header: HTMLElement): void {
   if (header.getAttribute("data-nav-drawn") !== "pill") return;
   const menu = header.querySelector<HTMLElement>(".graview-bar-menu-at");
   const wide = menu?.getBoundingClientRect().width ?? 0;
-  header.style.setProperty("--graview-nav-pill-end", `${Math.round(wide > 0 ? wide + 2 * PILL_INSET : PILL_INSET)}px`);
+  const inset = header.getBoundingClientRect().width < BAR_PHONE ? PILL_INSET_PHONE : PILL_INSET;
+  header.style.setProperty("--graview-nav-pill-end", `${Math.round(wide > 0 ? wide + 2 * inset : inset)}px`);
 }
 
 /**
@@ -1699,9 +1710,10 @@ function useSideNavRoom(bar: { readonly current: HTMLElement | null }, drawn: bo
     const header = bar.current;
     const rail = header?.querySelector<HTMLElement>("[data-graview-nav-side]");
     if (!drawn || !header || !rail) return;
-    const root = header.closest<HTMLElement>("[data-graview-one-face-box]") ?? header.ownerDocument.documentElement;
+    // The face's own root: the box it is held to, the embed it is drawn in, or — a face that owns the page — the document. Never a host's page around an embed.
+    const root = header.closest<HTMLElement>("[data-graview-one-face-box]") ?? header.closest<HTMLElement>("[data-graview-embed]") ?? header.ownerDocument.documentElement;
     const tall = () => {
-      const foot = root === header.ownerDocument.documentElement ? window.innerHeight : root.getBoundingClientRect().bottom;
+      const foot = root.hasAttribute("data-graview-one-face-box") ? root.getBoundingClientRect().bottom : window.innerHeight;
       header.style.setProperty("--graview-nav-side-height", `${Math.max(0, Math.round(foot - header.getBoundingClientRect().bottom))}px`);
     };
     tall();

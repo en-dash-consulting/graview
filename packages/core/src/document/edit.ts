@@ -2726,12 +2726,6 @@ class Editor {
     this.said.push(tidyingSentence(this.doc.kinds, e.kind, undefined, tidying, already));
   }
 
-  /**
-   * WHAT THE APP SAYS OF SUGGESTIONS AS A WHOLE (Roadmap f-suggestion-votes):
-   * `tidying.autoAcceptAt`, the votes for a suggestion at which the app's
-   * own actor makes it; null takes it away, and a suggestion waits for
-   * somebody who may decide. A `tidying` left saying nothing goes.
-   */
   /** How the app's nav is drawn, and what it leaves out (Graview HQ feature:f-nav-styles-declared): refused as the checker refuses it. */
   private setNav(i: number, e: Doc) {
     if (e.style === undefined && e.omit === undefined) return this.fail(i, "", 'set-nav says "style", "omit", or both');
@@ -2752,6 +2746,12 @@ class Editor {
     this.said.push(...(said.length > 0 ? said : ["The nav is drawn as it was."]));
   }
 
+  /**
+   * WHAT THE APP SAYS OF SUGGESTIONS AS A WHOLE (Roadmap f-suggestion-votes):
+   * `tidying.autoAcceptAt`, the votes for a suggestion at which the app's
+   * own actor makes it; null takes it away, and a suggestion waits for
+   * somebody who may decide. A `tidying` left saying nothing goes.
+   */
   private setAppTidying(e: Doc) {
     const autoAcceptAt = e.autoAcceptAt as number | null;
     const was = (this.doc.tidying as { autoAcceptAt?: number } | undefined)?.autoAcceptAt;

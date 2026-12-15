@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-15T10:21:12.763Z",
+  "at": "2026-12-15T10:43:29.362Z",
   "engine": "chromium",
   "document": "scripts/fixtures/quiet/org.gdd.json",
   "checks": {
@@ -227,10 +227,10 @@
           "height": 752
         },
         "main": {
-          "left": 231,
+          "left": 247,
           "right": 1260,
           "top": 88,
-          "bottom": 2423,
+          "bottom": 2398,
           "width": 0,
           "height": 0
         },
@@ -262,17 +262,17 @@
           "height": 48
         },
         "row": {
-          "left": 8,
-          "right": 344,
+          "left": 4,
+          "right": 352,
           "top": 6,
           "bottom": 42,
-          "width": 336,
+          "width": 348,
           "height": 36
         },
         "rowRadius": 999,
         "menu": {
-          "left": 352,
-          "right": 382,
+          "left": 356,
+          "right": 386,
           "top": 8,
           "bottom": 38,
           "width": 30,
@@ -339,17 +339,17 @@
           "height": 48
         },
         "row": {
-          "left": 8,
-          "right": 344,
+          "left": 4,
+          "right": 352,
           "top": 6,
           "bottom": 42,
-          "width": 336,
+          "width": 348,
           "height": 36
         },
         "rowRadius": 999,
         "menu": {
-          "left": 352,
-          "right": 382,
+          "left": 356,
+          "right": 386,
           "top": 8,
           "bottom": 38,
           "width": 30,
@@ -417,17 +417,17 @@
             "height": 48
           },
           "row": {
-            "left": 8,
-            "right": 344,
+            "left": 4,
+            "right": 352,
             "top": 6,
             "bottom": 42,
-            "width": 336,
+            "width": 348,
             "height": 36
           },
           "rowRadius": 999,
           "menu": {
-            "left": 352,
-            "right": 382,
+            "left": 356,
+            "right": 386,
             "top": 8,
             "bottom": 38,
             "width": 30,
@@ -728,10 +728,10 @@
           "height": 752
         },
         "main": {
-          "left": 231,
+          "left": 247,
           "right": 1260,
           "top": 88,
-          "bottom": 2423,
+          "bottom": 2398,
           "width": 0,
           "height": 0
         },
@@ -763,17 +763,17 @@
           "height": 48
         },
         "row": {
-          "left": 8,
-          "right": 344,
+          "left": 4,
+          "right": 352,
           "top": 6,
           "bottom": 42,
-          "width": 336,
+          "width": 348,
           "height": 36
         },
         "rowRadius": 999,
         "menu": {
-          "left": 352,
-          "right": 382,
+          "left": 356,
+          "right": 386,
           "top": 8,
           "bottom": 38,
           "width": 30,
@@ -840,17 +840,17 @@
           "height": 48
         },
         "row": {
-          "left": 8,
-          "right": 344,
+          "left": 4,
+          "right": 352,
           "top": 6,
           "bottom": 42,
-          "width": 336,
+          "width": 348,
           "height": 36
         },
         "rowRadius": 999,
         "menu": {
-          "left": 352,
-          "right": 382,
+          "left": 356,
+          "right": 386,
           "top": 8,
           "bottom": 38,
           "width": 30,
@@ -918,17 +918,17 @@
             "height": 48
           },
           "row": {
-            "left": 8,
-            "right": 344,
+            "left": 4,
+            "right": 352,
             "top": 6,
             "bottom": 42,
-            "width": 336,
+            "width": 348,
             "height": 36
           },
           "rowRadius": 999,
           "menu": {
-            "left": 352,
-            "right": 382,
+            "left": 356,
+            "right": 386,
             "top": 8,
             "bottom": 38,
             "width": 30,
@@ -1020,12 +1020,16 @@
         "left": {
           "inbox": false,
           "talk": false,
-          "menu": true
+          "people": false,
+          "menu": true,
+          "places": false
         },
-        "placesOnTheRow": false,
         "unsaid": {
-          "inbox": false,
-          "talk": false
+          "inbox": true,
+          "talk": true,
+          "people": true,
+          "menu": true,
+          "places": true
         }
       }
     },

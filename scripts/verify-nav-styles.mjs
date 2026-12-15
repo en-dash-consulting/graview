@@ -84,7 +84,9 @@ async function buildHost() {
         const params = new URLSearchParams(location.search);
         const asked = params.get("nav");
         const omit = (params.get("omit") ?? "").split(",").filter(Boolean);
-        let declared = org;
+        // With ?company=1, the parts an app may leave out all have something to draw: a room (Talk), a notice (the inbox) and somebody else here (the people).
+        const company = params.has("company");
+        let declared = company ? { ...org, rooms: { team: { title: "Team" } } } : org;
         const edit = (one) => {
           const edited = editDocument(declared, [one]);
           if (!edited.ok) throw new Error(edited.findings.map((finding) => finding.message).join("; "));
@@ -117,6 +119,20 @@ async function buildHost() {
           heading: 1,
           height: "100dvh",
           fonts: false,
+          ...(company
+            ? {
+                notifications: [{ id: "welcome", title: "Welcome to the org", at: "2026-12-14T09:00:00Z" }],
+                presence: {
+                  here() {},
+                  leave() {},
+                  onWho(listener) {
+                    const ada = { participant: "human:ada:s1", kind: "human", name: "Ada Lovelace", hue: 30, stop: "#", at: new Date().toISOString(), held: "socket" };
+                    setTimeout(() => listener([ada]), 50);
+                    return () => undefined;
+                  },
+                },
+              }
+            : {}),
         });`,
       resolveDir: resolve(repoRoot, "packages/embed"),
       loader: "js",
@@ -268,7 +284,7 @@ try {
         const inOrder = inTheAppsOrder(rail?.names ?? [], at.views);
         check(name, at.drawnAs === "side" && rail && rail.label?.endsWith("The app’s views") && rail.box.left === 0 && Math.abs(rail.box.top - at.header.bottom) <= 1 && Math.abs(rail.box.bottom - at.window.height) <= 1 && inOrder && rail.current === "home" && !at.placesOnTheRow, { rail, views: at.views, header: at.header });
         // The page and the level control keep clear of it.
-        check(`theSideNavKeepsThePageClearOfIt.${scheme}`, rail && at.main && at.main.left >= rail.box.right - 1 && (!at.foot || at.foot.left >= rail.box.right), { rail: rail?.box, main: at.main, foot: at.foot });
+        check(`theSideNavKeepsThePageClearOfIt.${scheme}`, rail && at.main && at.main.left >= rail.box.right + 8 && (!at.foot || at.foot.left >= rail.box.right), { rail: rail?.box, main: at.main, foot: at.foot });
       }
       check(`axeFindsNothingInThe${style[0].toUpperCase()}${style.slice(1)}.${scheme}`, axe.length === 0, axe);
       await context.close();
@@ -345,16 +361,19 @@ try {
   {
     const context = await browser.newContext({ viewport: DESK });
     const page = await context.newPage();
-    await open(page, "?nav=pill&omit=places,inbox,talk");
-    await page.waitForTimeout(800);
+    const parts = async (on) => {
+      await on.waitForTimeout(1200);
+      return on.evaluate((bar) => ({ inbox: Boolean(document.querySelector(`${bar} [data-testid="inbox-button"]`)), talk: Boolean(document.querySelector(`${bar} [data-testid="talk-open"]`)), people: Boolean(document.querySelector(`${bar} [data-testid="here"]`)), menu: Boolean(document.querySelector(`${bar} [data-testid="app-menu-open"]`)) }), BAR);
+    };
+    await open(page, "?nav=pill&omit=places,inbox,talk,people&company=1");
     const at = await drawn(page);
-    const parts = await page.evaluate((bar) => ({ inbox: Boolean(document.querySelector(`${bar} [data-testid="inbox-button"]`)), talk: Boolean(document.querySelector(`${bar} [data-testid="talk-open"]`)), menu: Boolean(document.querySelector(`${bar} [data-testid="app-menu-open"]`)) }), BAR);
+    const left = await parts(page);
+    // The same page with nothing left out draws every one of them: the omission is what took them away.
     const plain = await browser.newContext({ viewport: DESK });
     const before = await plain.newPage();
-    await open(before, "?nav=pill");
-    await before.waitForTimeout(800);
-    const whole = await before.evaluate((bar) => ({ inbox: Boolean(document.querySelector(`${bar} [data-testid="inbox-button"]`)), talk: Boolean(document.querySelector(`${bar} [data-testid="talk-open"]`)) }), BAR);
-    check("whatTheAppLeavesOutIsNotDrawn", !at.placesOnTheRow && !parts.inbox && !parts.talk && parts.menu && at.drawnAs === "pill", { left: parts, placesOnTheRow: at.placesOnTheRow, unsaid: whole });
+    await open(before, "?nav=pill&company=1");
+    const whole = { ...(await parts(before)), places: (await drawn(before)).placesOnTheRow };
+    check("whatTheAppLeavesOutIsNotDrawn", whole.inbox && whole.talk && whole.people && whole.places && !at.placesOnTheRow && !left.inbox && !left.talk && !left.people && left.menu && at.drawnAs === "pill", { left: { ...left, places: at.placesOnTheRow }, unsaid: whole });
     await plain.close();
     await context.close();
   }
