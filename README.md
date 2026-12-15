@@ -1,5 +1,24 @@
 # Graview
 
+AI can build beautiful UIs. Graview gives your agent a structure to build apps
+on: declare the app once (its kinds of record, the acts that change them, the
+rules they keep, who may do what) and the interface, the permissions and a
+typed tool for every act come from that declaration.
+
+Tell your agent:
+
+> Read https://graview.dev/start.md, then map this repo as a Graview app and show me what's in it.
+
+Or run `npm create graview@latest my-app` yourself (Node 22.22 or later): it
+writes a running app, a test, a CI workflow and the authoring skills for Claude
+Code and Codex, and `npm run verify` checks it.
+
+You (or your agent) declare what the app keeps and does; Graview draws it,
+enforces it and hands every act to an agent as a tool.
+[graview.dev](https://graview.dev) has the docs and a live demo.
+
+## How it is built
+
 A framework for building applications where a typed context graph **is** the
 interface rather than the backing store.
 
