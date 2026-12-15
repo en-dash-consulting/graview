@@ -688,7 +688,10 @@ try {
               await page.keyboard.press("Home");
               await page.keyboard.press("End");
               reached.end = await boxOn();
-              await page.locator(".graview-list .graview-row-title").first().focus();
+              // Back to the first row, as Home takes the keyboard there, and Tab from its name.
+              await page.keyboard.press("Home");
+              await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+              await page.locator(`[data-graview-record="${reached.arrows[0]}"] .graview-row-title`).focus();
               const linkOn = () => page.evaluate(() => document.activeElement?.closest("[data-graview-record]")?.getAttribute("data-graview-record") ?? null);
               reached.tabs.push(await linkOn());
               for (let at = 1; at < many; at++) {
