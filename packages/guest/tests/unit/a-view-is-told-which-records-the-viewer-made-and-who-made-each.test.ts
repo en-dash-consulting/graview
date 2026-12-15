@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bindSchema, createSchema, defineNode, nodeRef, Store, z, type AnySchema, type Policy, type Principal } from "@graview/core";
+import { bindSchema, createSchema, defineNode, nodeRef, seatMark, Store, z, type AnySchema, type Policy, type Principal } from "@graview/core";
 import { createGuestHost } from "../../src/host/frame.js";
 import { workerViewProps, type WorkerViewManifest } from "../../src/host/manifest.js";
 import type { GuestNode, GuestProps } from "../../src/protocol.js";
@@ -64,7 +64,7 @@ const cara: Principal = { kind: "human", id: "user:cara", name: "Cara Voss", rol
 
 /** Ana sends one ticket, two other members send two, and Sam sends one of his own; `others` says who sent the two. */
 function desk(others: readonly [Principal, Principal] = [ben, cara]) {
-  const store = new Store<AnySchema>({ schema, mutations: [send, logCall], policy, snapshot: { nodes: [{ id: "contact:dora", kind: "contact", label: "Dora Pike" }, { id: "user:ana", kind: "contact", label: "Ana Lind" }] as never, edges: [] } });
+  const store = new Store<AnySchema>({ schema, mutations: [send, logCall], policy, seatMarks: (me) => seatMark(me, "the app's own"), snapshot: { nodes: [{ id: "contact:dora", kind: "contact", label: "Dora Pike" }, { id: "user:ana", kind: "contact", label: "Ana Lind" }] as never, edges: [] } });
   store.apply({ name: "send-ticket", args: { title: "The form will not load" } }, { author: ana });
   store.apply({ name: "send-ticket", args: { title: "Refund for March" } }, { author: others[0] });
   store.apply({ name: "send-ticket", args: { title: "Wrong address" } }, { author: others[1] });

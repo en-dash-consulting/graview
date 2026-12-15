@@ -1,5 +1,5 @@
 import type { ViewProblem } from "./problems.js";
-import { choiceWords, madeByFor, citedFieldsOf, dayZoneFor, holdsValue, InvalidArguments, isRepeat, isRoomAct, isSystem, occurrences, repeatedBy, sightMayKeep, isoToday, localeFor, offersTouches, PermissionDeniedError, roomsOpenToPrincipal, timeZoneFor, unseated, zoneFor, type AnySchema, type LinkedReader, type Policy, type Principal, type Store } from "@graview/core";
+import { choiceWords, madeByFor, touchesSaid, citedFieldsOf, dayZoneFor, holdsValue, InvalidArguments, isRepeat, isRoomAct, isSystem, occurrences, repeatedBy, sightMayKeep, isoToday, localeFor, offersTouches, PermissionDeniedError, roomsOpenToPrincipal, timeZoneFor, unseated, zoneFor, type AnySchema, type LinkedReader, type Policy, type Principal, type Store } from "@graview/core";
 import type { GuestPictureLimits } from "./pictures.js";
 import type { Arrival, Destination } from "./links.js";
 import type { Mine } from "./mine.js";
@@ -650,8 +650,10 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
     const computed = options.computed?.();
     /* Which records the viewer made, and who made each where the seat is told its maker as Activity tells it (HQ feature:f-views-know-who-made-a-record). */
     const made = madeByFor(options.store, options.principal);
+    // Who made or touched each, as a view is told it: a person's record, or a word, never an account (`touchesSaid`).
+    const touches = touchesSaid(options.store);
     const plain = (one: unknown): GuestNode => {
-      const node = plainNode(options.store, one);
+      const node = touches(plainNode(options.store, one));
       return { ...node, ...(computed ? computed(graph, one, reader ?? NOT_READ) : {}), ...made(node) };
     };
     const visible = (ids: readonly string[] | undefined) => ids?.filter((id) => graph.has(id));
