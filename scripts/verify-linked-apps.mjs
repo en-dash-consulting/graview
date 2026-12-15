@@ -325,7 +325,8 @@ try {
       asThePage: asThePage.answer?.label ?? asThePage,
       asSomeoneElse: asSomeoneElse.answer,
       unlinked: unlinked.answer,
-      ok: asThePage.answer?.label === "Nick Daniel" && asSomeoneElse.answer?.denied === true && !JSON.stringify(asSomeoneElse).includes("Nick") && unlinked.answer === null,
+      // Another seat is answered as at an address no relation goes to.
+      ok: asThePage.answer?.label === "Nick Daniel" && asSomeoneElse.answer === null && JSON.stringify(asSomeoneElse) === JSON.stringify(unlinked) && unlinked.answer === null,
     };
   }
 
