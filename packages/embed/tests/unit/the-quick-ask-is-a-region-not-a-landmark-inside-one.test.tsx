@@ -103,7 +103,7 @@ describe("the quick ask is a region, not a landmark inside one", () => {
         <Shell<typeof schema> scheme="light" onScheme={() => {}} remembers />
       </GraviewProvider>,
       async (host) => {
-        expect(await click(host, "profile-button")).toBe(true);
+        expect(await click(host, "app-menu-open")).toBe(true);
         expect(await click(host, "inbox-button")).toBe(true);
         expect(await click(host, "lines-key")).toBe(true);
         expect(await openQuickAsk(host)).toBe(true);
@@ -126,7 +126,7 @@ describe("the quick ask is a region, not a landmark inside one", () => {
       });
       try {
         expect(await openQuickAsk(host)).toBe(true);
-        await click(host, "profile-button");
+        await click(host, "app-menu-open");
         expect(host.querySelector('[data-testid="quick-ask"]')?.getAttribute("role")).toBe("region");
         expect(nested(host)).toEqual([]);
         expect(await axeSays(host)).toEqual([]);

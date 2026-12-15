@@ -865,7 +865,7 @@ export function PagesAppWithoutAi<S extends AnySchema>({
    * THE SEAT THE READER TOOK, where the app offers seats and no provider
    * above holds them. The face names the person by their seat (the tenth
    * walk found "user-lena" on the person's button: the seats never reached
-   * the provider), and once they reach it the person's menu offers "Sit as
+   * the provider), and once they reach it the one menu offers "Sit as
    * somebody else" — so the face sits there too, until the app hands it
    * another principal.
    */

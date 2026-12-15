@@ -182,7 +182,7 @@ export function lookFindings(look: Look): readonly { readonly code: string; read
  * The rota is the other product in the tree — a shift roster with a
  * policy, three seats and the same calendar lens — so it mounts here the
  * way a chapter does: its declaration, its example week, its own pictures,
- * its seats in the person's menu. The seats are the rota's own, restated rather
+ * its seats in the one menu. The seats are the rota's own, restated rather
  * than imported, because importing its `ui` entry would bring the whole
  * app's interface into a bundle that only needs its declaration.
  */

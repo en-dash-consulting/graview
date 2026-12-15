@@ -143,11 +143,11 @@ describe("the pictures on pages", () => {
     expect(draw("/places/the-year")).toContain("No picture is called that");
   });
 
-  it("has the app menu and the place you are on on the one bar, and every place in the list it opens: the home, the Lists, the Pictures (FR-137, FR-138)", () => {
+  it("has the one menu and the place you are on on the one bar, and every place in the list it opens: the home, the Lists, the Pictures (FR-137, FR-138)", () => {
     const html = draw("/");
     const bar = html.slice(html.indexOf('data-testid="app-bar"'), html.indexOf("</header>"));
-    // The scene and the pages are the app menu's rows, fetched when it opens; the bar holds its control.
-    expect(bar).toMatch(/data-testid="app-menu-open"[^>]*aria-label="[^"]* — app menu"/);
+    // The scene and the pages are the one menu's rows, fetched when it opens; the bar holds its control at its right end.
+    expect(bar).toMatch(/data-testid="app-menu-open"[^>]*aria-label="[^"]* — menu: search, [^"]*"/);
     expect(bar).not.toContain("graview-bar-faces");
     expect(bar.toLowerCase()).not.toContain("overview");
     expect(bar).toMatch(/data-testid="app-place-current"[^>]*>Home</);

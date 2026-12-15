@@ -3,7 +3,7 @@
  * (FR-139).
  *
  * Every part the framework fetches only when it is first drawn — the
- * person's menu, the problems' rows, the faces, the studio, the compiler —
+ * one menu, the problems' rows, the faces, the studio, the compiler —
  * is an `import()`. Asked for while the network is away, it fails, and
  * Chromium and Firefox keep that failure for the document's life: an
  * `import()` of the same URL fails again at once, without a request, after

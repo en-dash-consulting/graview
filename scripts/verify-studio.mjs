@@ -355,11 +355,11 @@ try {
      * question. Whether it is hidden is.
      */
     const shown = await page.evaluate(() => {
-      const pane = document.querySelector('[data-testid="profile"]');
+      const pane = document.querySelector('[data-testid="app-menu"]');
       return pane !== null && !pane.hasAttribute("hidden");
     });
     if (shown) return;
-    const button = await page.$('[data-testid="profile-button"]');
+    const button = await page.$('[data-testid="app-menu-open"]');
     if (!button) return;
     await button.click();
     await page.waitForTimeout(400);
@@ -800,7 +800,7 @@ try {
   const back = await page.evaluate(() => ({
     studioGone: document.querySelector('[data-testid="studio"]') === null,
     // Things' one face, on the page it opened on, its bar and its page standing.
-    stillTheApp: document.querySelector("[data-graview-one-place]") !== null && document.querySelector('[data-graview-app-bar] [data-testid="profile-button"]') !== null && location.pathname === "/",
+    stillTheApp: document.querySelector("[data-graview-one-place]") !== null && document.querySelector('[data-graview-app-bar] [data-testid="app-menu-open"]') !== null && location.pathname === "/",
   }));
   report.checks.closingPutsYouBackWhereYouWere = { ...back, ok: back.studioGone && back.stillTheApp };
 

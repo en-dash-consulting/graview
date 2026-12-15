@@ -152,7 +152,7 @@ async function theReadersOwnTextSize(phone) {
   await phone.goto(`${at("todo")}/scene/?today=2026-09-01&fresh=1`, { waitUntil: "load" });
   await phone.waitForFunction(() => "__todoReady" in window, null, { timeout: 60_000 });
   await phone.waitForTimeout(600);
-  await phone.click('[data-testid="profile-button"]');
+  await phone.click('[data-testid="app-menu-open"]');
   await phone.waitForSelector('[data-testid="setting-text-size-32px"]', { timeout: 10_000 });
   await phone.click('[data-testid="setting-text-size-32px"]');
   await phone.waitForTimeout(400);
@@ -614,8 +614,8 @@ async function theProfilePaneIsReachable(axeSource) {
    * pane OPEN — closed, it is one button and proves nothing.
    */
   const axeOnThePane = async (page) => {
-    await page.click('[data-testid="profile-button"]');
-    await page.waitForSelector('[data-testid="profile"]', { timeout: 10_000 });
+    await page.click('[data-testid="app-menu-open"]');
+    await page.waitForSelector('[data-testid="app-menu"]', { timeout: 10_000 });
     await page.addScriptTag({ content: axeSource });
     return page.evaluate(async () => {
       const result = await window.axe.run(document, { resultTypes: ["violations"] });
@@ -644,7 +644,7 @@ async function backToTheReadersOwnSize(phone) {
   await phone.goto(`${at("todo")}/scene/?today=2026-09-01`, { waitUntil: "load" });
   await phone.waitForFunction(() => "__todoReady" in window, null, { timeout: 60_000 });
   await phone.waitForTimeout(500);
-  await phone.click('[data-testid="profile-button"]');
+  await phone.click('[data-testid="app-menu-open"]');
   await phone.waitForSelector('[data-testid="setting-text-size-browser"]', { timeout: 10_000 });
   await phone.click('[data-testid="setting-text-size-browser"]');
   await phone.waitForTimeout(300);

@@ -155,8 +155,8 @@ if (!sceneOwnFace) {
         // The seat in Activity from the chapter that earns it, and the studio over the declaration the reader is standing in.
         ...(!chapter || chapter.seat ? { seat: seedbedSeat } : {}),
         studio: seedbedStudio(chapter?.studioOf),
-        // The finished garden's own way to an empty one, and back, in the person menu; a chapter's garden is the chapter's.
-        ...(!chapter ? { hostActions: GARDEN_ACTIONS } : {}),
+        // The finished garden's own way to an empty one, and back, in the one menu; a chapter's garden is the chapter's.
+        ...(!chapter ? { menu: { app: { rows: GARDEN_ACTIONS } } } : {}),
       }}
       // The garden's own plot page, over the derived defaults for the rest.
       {...(!chapter || chapter.pages

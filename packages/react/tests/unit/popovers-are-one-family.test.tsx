@@ -104,18 +104,18 @@ describe.each(NAMES)("the %s popover", (name) => {
 
 /**
  * A DIALOG A POPOVER OPENS TAKES OVER. The studio opens from a button in the
- * profile; in the top layer the profile stood over it. The keyboard going
+ * one menu; in the top layer the menu stood over it. The keyboard going
  * into the dialog closes the popover, and when the dialog is gone the
  * keyboard goes back to the popover's trigger.
  */
 describe("a dialog a popover opens", () => {
   function Opener() {
-    const popover = usePopover("profile");
+    const popover = usePopover("app-menu");
     const [dialog, setDialog] = useState(false);
     return (
       <div>
         <button type="button" data-testid="opener" {...popover.trigger} onClick={popover.toggle}>
-          profile
+          menu
         </button>
         <div data-testid="opener-pane" {...popover.pane} hidden={!popover.open}>
           <button type="button" data-testid="open-dialog" onClick={() => setDialog(true)}>

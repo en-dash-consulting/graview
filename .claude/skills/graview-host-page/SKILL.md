@@ -47,19 +47,23 @@ decides the frame; the app still decides what is in it.**
    for its chunk. Where only the pages are shown, import `mount` from
    `@graview/embed/pages` and bundle nothing else.
 4. **Put the host's own furniture inside the embed, never over it.**
-   `hostActions: [{ label, href }]` (or `onSelect` for a press) draws the
-   host's links in the person's menu, under who is signed in, reached by
-   the keyboard; `barActions` (`iconOnly` for a mark) puts a press ("Send
+   `menu: { mark?, search?, app?, workspace?, global? }` fills the one
+   menu at the bar's top right — search first, then This app, This
+   workspace, Global — each section `{ label?, rows: [{ label, href }] }`
+   (or `onSelect` for a press: Sign out under `global`); `mark: { icon,
+   label }` is its control, `search: { label, onSearch }` searches beyond
+   the app; a section with no rows is not drawn; `setMenu` changes it.
+   `barActions` (`iconOnly` for a mark) puts a press ("Send
    feedback") on the bar itself, folded under More where the bar is
-   narrow; `appMenu`, `schemeChoice`, `share` and `notifications` fill the
-   bar, its app menu, Share and the inbox, each with a `set…` on the
+   narrow; `schemeChoice`, `share` and `notifications` fill the
+   menu's Appearance, Share and the inbox, each with a `set…` on the
    handle; a notification with `needs: true` stands under Needs you, and
    is what the bell counts. Popovers are in the top layer: no `z-index`
    override. `quickAsk: false` draws no quick ask (⌘K). Say the host's own
    news through `handle.notify({ kind: "toast" | "banner", sentence,
    tone, action })`, not a toast of your own fixed over the app: it
    floats at the app's foot, moving nothing. A History in your menu is
-   `handle.showHistory()`, the app menu's own timeline. `onReport({ message,
+   `handle.showHistory()`, the one menu's own timeline. `onReport({ message,
    code?, place?, record?, version })` puts a native "Report this" on the
    framework's own warning and error toasts (not on yours), handing you
    those four and the version.

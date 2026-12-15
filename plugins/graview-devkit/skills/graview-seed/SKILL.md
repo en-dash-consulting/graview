@@ -91,7 +91,7 @@ pnpm build:domain && npx graview describe ./dist/domain/app.js
 7. **If the app is its seed alone, switch its History off.** A seed is
    never an operation, so the timeline has nothing to show but "No changes
    yet". `pages: { history: false }` in the declaration offers History
-   nowhere: no row in the app menu, no "As it was" in Activity, and a
+   nowhere: no row in the one menu, no "As it was" in Activity, and a
    host's `showHistory()` answers `false`. Unsaid, it is on; `graview check`
    says `pages-history-not-a-boolean` of anything but true or false.
 

@@ -517,7 +517,7 @@ const devHostFiles = (import.meta as { env?: { DEV?: boolean } }).env?.DEV ? fil
  * \`views\`, the registry the city draws with, the pages land on a gallery
  * of them — every kind as a card until you title a lens, then the lens by
  * its name. The bar's bell holds the agent's seat in its Activity, and the
- * person's menu the studio (see ui/seat.tsx). \`sceneUnderPages: false\`
+ * one menu the studio (see ui/seat.tsx). \`sceneUnderPages: false\`
  * would keep the pages alone, without the city.
  */
 createRoot(root).render(

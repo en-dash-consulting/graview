@@ -94,13 +94,13 @@ const FACES = [
 
 const options = (app: GraviewApp<typeof schema>, face: object, more: object = {}) => ({ app, fonts: false, store: written(), principal: me, ...face, ...more }) as unknown as EmbedOptions;
 
-/** Whether the app menu offers History: opened where the bar draws its chevron, and every row of it drawn. */
+/** Whether the one menu offers History: opened where the bar draws its control, and every row of it drawn. */
 async function historyInTheMenu(host: Element): Promise<boolean> {
   await awhile();
-  const chevron = host.querySelector('[data-testid="app-menu-open"]');
-  if (!chevron) return false;
-  await click(chevron);
-  await settled(() => expect(host.querySelector('[data-testid="app-menu"] .graview-app-menu-group')).not.toBeNull());
+  const control = host.querySelector('[data-testid="app-menu-open"]');
+  if (!control) return false;
+  await click(control);
+  await settled(() => expect(host.querySelector('[data-testid="app-menu"] :is(.graview-bar-item, input, [data-testid="profile-who"])')).not.toBeNull());
   await awhile();
   return host.querySelector('[data-testid="app-menu"] [data-testid="app-menu-history"]') !== null;
 }
@@ -151,24 +151,24 @@ async function inAShell(app: GraviewApp<typeof schema>, views: ReturnType<typeof
 }
 
 describe("an app whose declaration switches History off", () => {
-  it("offers no History in the app menu, on the routed face, the scene and the one face", { timeout: 60_000 }, async () => {
+  it("offers no History in the one menu, on the routed face, the scene and the one face", { timeout: 60_000 }, async () => {
     for (const face of FACES) {
       for (const one of both) {
         await mounted(
           (host) => mount(host, options(one.app, face.options)),
-          async (host) => expect(await historyInTheMenu(host), `History in the app menu on ${face.name}, ${one.said}`).toBe(one.history),
+          async (host) => expect(await historyInTheMenu(host), `History in the one menu on ${face.name}, ${one.said}`).toBe(one.history),
         );
       }
     }
   });
 
-  it("draws no chevron beside the app's name where History would be the menu's only row", { timeout: 30_000 }, async () => {
+  it("draws no This app section where History would be its only row", { timeout: 30_000 }, async () => {
     for (const one of both) {
       await mounted(
         (host) => mount(host, options(one.app, FACES[0].options, { bar: { faces: false } })),
         async (host) => {
-          await awhile();
-          expect(host.querySelector('[data-testid="app-menu-open"]') !== null, `a chevron, ${one.said}`).toBe(one.history);
+          expect(await historyInTheMenu(host), `History, ${one.said}`).toBe(one.history);
+          expect(host.querySelector('[data-testid="app-menu"] [data-menu-section="app"]') !== null, `This app, ${one.said}`).toBe(one.history);
         },
       );
     }

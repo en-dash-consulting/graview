@@ -12,7 +12,7 @@ import type { FirstLookAnchor, FirstLookEnd, FirstLookHintsProps, FirstLookStep 
 
 /** Where each named control is drawn: the framework's own test ids, on every face's bar. */
 const FOUND: Record<FirstLookAnchor, string> = {
-  // The scene and the pages are in the app menu (Roadmap f-app-bar-calm): its hint stands by the control that opens it.
+  // The scene and the pages are in the one menu (Graview HQ feature:f-one-menu-top-right): its hint stands by the control that opens it.
   faces: '[data-testid="app-menu-open"][data-scene]',
   problems: '[data-testid="standing"], [data-testid="standing-link"], [data-testid="inbox-button"]',
   // What has happened is in the one inbox (Roadmap f-app-bar-calm).
@@ -20,7 +20,8 @@ const FOUND: Record<FirstLookAnchor, string> = {
   // The quick ask has no control of its own until ⌘K opens it: its hint stands by Find, where a quick ask is drawn.
   ask: '[data-testid="app-find"], [data-testid="app-find-open"]',
   find: '[data-testid="app-find"], [data-testid="app-find-open"]',
-  profile: '[data-testid="profile-button"]',
+  // Who you are is in the one menu too: a host's hint about it stands by the same control.
+  profile: '[data-testid="app-menu-open"]',
   home: '[data-testid="app-home"]',
   // The menu has no control of its own: its hint stands by the first record drawn, a row on the pages or a card in the scene.
   menu: "[data-graview-record], [data-graview-pick], [data-graview-view][tabindex]",
@@ -54,7 +55,7 @@ function frameworkSteps(root: Element, ai: HostAi | undefined): FirstLookStep[] 
   const scene = said('[data-testid="app-menu-open"]', "data-scene", "Scene");
   const pages = said('[data-testid="app-menu-open"]', "data-pages", "Pages");
   return [
-    { anchor: "faces", title: `${scene} or ${pages}`, words: `One app, two ways to see it, in the app menu: ${scene} draws every record as one picture, ${pages} as lists and pages to read and change.` },
+    { anchor: "faces", title: `${scene} or ${pages}`, words: `One app, two ways to see it, in the menu at the top right: ${scene} draws every record as one picture, ${pages} as lists and pages to read and change.` },
     { anchor: "problems", title: "Whether all is in order", words: "The dot is green while every rule holds. When one is broken the bell counts it, and says what is wrong and how to fix it." },
     { anchor: "activity", title: "Inbox", words: "What waits for you, what has happened here and who did it — each change with its way back — and what you asked." },
     ...(inlineAiOn(ai) ? [menuStep(ai)] : []),

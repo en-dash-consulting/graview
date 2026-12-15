@@ -79,7 +79,7 @@ describe("a hosted reader", () => {
     const { handle, host } = await mounting({ seed: { nodes: [], edges: [] }, face: "graview", principal: me, people, seats: [{ label: "Me", principal: me }] });
     // The seats are in the person's menu on the bar (FR-131), and there is none to choose.
     expect(host.querySelector("[data-testid=seats]")).toBeNull();
-    const profile = host.querySelector<HTMLButtonElement>("[data-testid=profile-button]");
+    const profile = host.querySelector<HTMLButtonElement>("[data-testid=app-menu-open]");
     expect(profile).not.toBeNull();
     await act(async () => profile!.click());
     // What is behind the person is fetched when it is first reached for.

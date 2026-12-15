@@ -176,7 +176,7 @@ export function StudioPlace<S extends AnySchema>({
   const open = view.within?.["studio"] === "open";
   const setOpen = (next: boolean) => go(withWithin(view, "studio", next ? "open" : null));
   /*
-   * THE BOX IS THE EMBED'S (FR-131). The way in lives in the person's menu
+   * THE BOX IS THE EMBED'S (FR-131). The way in lives in the one menu
    * on the app bar, a popover that is out of sight when it is closed; a
    * studio drawn beside it took the menu for its box, and was out of sight
    * with it. Boxed, it is drawn into the embed's own element, which it fills.
@@ -329,8 +329,8 @@ function StudioOverlay<S extends AnySchema>({
       const onNothing = active === null || active === document.body || dialog.current?.contains(active);
       if (onNothing && opener?.isConnected) opener.focus({ preventScroll: true });
       else if (onNothing) setTimeout(() => {
-        // The opener went with the menu it was in: the profile button that opened that.
-        document.querySelector<HTMLElement>('[data-testid="profile-button"]')?.focus({ preventScroll: true });
+        // The opener went with the menu it was in: the control that opened that.
+        document.querySelector<HTMLElement>('[data-testid="app-menu-open"]')?.focus({ preventScroll: true });
       }, 0);
     };
   }, []);

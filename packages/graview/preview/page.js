@@ -131,14 +131,14 @@ async function whole() {
     window.__graviewReady = true;
   });
   /*
-   * "REGISTER WITH LOCAL HUB" (FR-242), in the profile menu: the preview's
+   * "REGISTER WITH LOCAL HUB" (FR-242), under This app in the one menu: the preview's
    * server asks the hub `graview hub start` runs, with this machine's key,
    * which the page never holds. Offered only where the server has the door.
    */
   const hubAction = await localHubAction({
     door: "/graview/hub",
     say: (sentence, tone) => handle.notify({ kind: "toast", sentence, tone }),
-    changed: (action) => handle.setHostActions([action]),
+    changed: (action) => handle.setMenu({ app: { rows: [action] } }),
   });
-  if (hubAction) handle.setHostActions([hubAction]);
+  if (hubAction) handle.setMenu({ app: { rows: [hubAction] } });
 }

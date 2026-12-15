@@ -184,7 +184,7 @@ describe("a new app under the reader", () => {
     const store = await swap(handle, appOf("both"), ["t1"], { remote: true });
     expect(handle.store).toBe(store);
     // The person on the bar is who sits now (FR-131).
-    expect(host.querySelector('[data-testid="profile-button"]')?.getAttribute("aria-label")).toMatch(/^Bea /);
+    expect(host.querySelector('[data-testid="app-menu-open"]')?.getAttribute("aria-label")).toMatch(/^Bea /);
   });
 
   it("under memory routing touches neither the address nor the history", async () => {

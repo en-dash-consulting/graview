@@ -3,8 +3,8 @@ import {
   Inbox,
   BackOut,
   Inspector,
+  OneMenu,
   OverviewButton,
-  Profile,
   RelationKey,
   Standing,
   themeCss,
@@ -403,19 +403,18 @@ function CommandBar({
             {entry.label}
           </button>
         ))}
-        <button
-          type="button"
-          data-testid="scheme"
-          aria-label={`Switch to ${scheme === "dark" ? "light" : "dark"} mode`}
-          onClick={() => onScheme(scheme === "dark" ? "light" : "dark")}
-          style={{ padding: "6px 9px", lineHeight: 1 }}
-        >
-          {scheme === "dark" ? "☀" : "☾"}
-        </button>
-        {/* The desk has no sign-in, and says so rather than pretending —
-            what it does have is the reader's own text size and motion,
-            which belong on every app in the repository including this one. */}
-        <Profile<S> />
+        {/*
+          * THE ONE MENU, at the bar's right end (Graview HQ feature:f-one-menu-top-right):
+          * the desk's scheme under This app, every app on the desk under This
+          * workspace, and who you are — the desk has no sign-in, and says so
+          * rather than pretending — with the reader's own text size and motion.
+          */}
+        <OneMenu
+          name="The desk"
+          brand={undefined}
+          scheme={{ value: scheme, onChoose: (chosen) => (chosen === "system" ? undefined : onScheme(chosen)), offers: ["light", "dark"] }}
+          menu={{ workspace: { label: "The apps on this desk", rows: APPS.map((entry) => ({ label: `Open ${entry.label}`, onSelect: () => desk.show(entry.id) })) } }}
+        />
       </div>
     </header>
   );

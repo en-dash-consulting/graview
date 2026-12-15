@@ -32,8 +32,8 @@ describe("the person on the pages", () => {
         initialPath="/"
       />,
     );
-    expect(html).toContain('data-testid="profile-button"');
-    expect(html).toContain("Lena, the label — you, your seat and your settings");
+    expect(html).toContain('data-testid="app-menu-open"');
+    expect(html).toMatch(/aria-label="Lena, the label — menu: [^"]*you"/);
     expect(html).not.toContain("user-lena");
   });
 });

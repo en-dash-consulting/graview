@@ -32,7 +32,7 @@ test and harness names one, so a person's own is never touched):
 ## Registering
 
 Explicit, always: `graview hub add`, or **Register with local hub** in the
-profile menu of an app's own page (`graview preview`, or a dev server with
+one menu of an app's own page (`graview preview`, or a dev server with
 `devHub()` from `@graview/ship/dev`). `graview serve --hub` registers as it
 starts. A second checkout of an address already registered is added beside
 the first when the two share git history, and the first stays current until

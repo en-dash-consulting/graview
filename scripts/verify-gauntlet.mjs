@@ -531,10 +531,10 @@ async function sceneWalk(browser, { width, scheme, seat, who }) {
   });
 
   await reach(page, where, "the profile opened and the seats listed", async () => {
-    await page.click('[data-testid="profile-button"]');
+    await page.click('[data-testid="app-menu-open"]');
     await settled(page, { most: 500 });
     // The seats the person's menu lists, not the ask field at the picture's foot.
-    const seats = await count(page, '[data-testid="profile"] [data-testid^="seat-"]');
+    const seats = await count(page, '[data-testid="app-menu"] [data-testid^="seat-"]');
     await page.keyboard.press("Escape");
     await settled(page, { most: 300 });
     return { reached: seats === ALL_SEATS.length, detail: { seats } };
@@ -542,7 +542,7 @@ async function sceneWalk(browser, { width, scheme, seat, who }) {
 
   if (who === "chair") {
     await reach(page, where, "the studio opened over the declaration", async () => {
-      await page.click('[data-testid="profile-button"]');
+      await page.click('[data-testid="app-menu-open"]');
       await settled(page, { most: 400 });
       await page.click('[data-testid="studio-place"]');
       await page.waitForSelector('[data-testid="studio"]', { timeout: 30_000 });

@@ -151,7 +151,7 @@ export function sectionFor(target: MenuTarget, here: SectionHere): MenuSection |
   const section = target.section;
   const returnTo = target.element ?? null;
   if (!section && target.face === "scene") {
-    // The pages are a row of the app menu (Roadmap f-app-bar-calm), drawn only while it is open: its control says the bar holds them, and is asked to go there.
+    // The pages are a row of the one menu (Roadmap f-app-bar-calm), drawn only while it is open: its control says the bar holds them, and is asked to go there.
     const door = typeof document === "undefined" ? null : document.querySelector<HTMLElement>('[data-testid="app-menu-open"][data-pages]');
     const pages = door ? { click: () => door.dispatchEvent(new CustomEvent(FACE_EVENT, { detail: "pages" })) } : null;
     const scene = scenePartOf(target, here);

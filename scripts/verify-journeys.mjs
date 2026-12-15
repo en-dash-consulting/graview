@@ -274,7 +274,7 @@ async function setUp(browser, entry, declaration) {
 
   /* The seats the bar offers, and the first — from the last — that is refused something it can see. */
   if (plan.jobs.some((job) => job.job === "refused")) {
-    const profile = page.locator('[data-testid="profile-button"]');
+    const profile = page.locator('[data-testid="app-menu-open"]');
     const seats = (await profile.isVisible().catch(() => false))
       ? await (async () => {
           await profile.click();

@@ -81,7 +81,7 @@ describe("the whole-page app and an embed wear one bar on the scene", () => {
     try {
       const said = barIds(whole.host);
       expect(said).toEqual(barIds(inEmbed.host));
-      for (const id of ["app-home", "app-name", "app-menu-open", "app-find", "standing", "profile-button"]) expect(said, id).toContain(id);
+      for (const id of ["app-home", "app-name", "app-menu-open", "app-find", "standing", "app-menu-open"]) expect(said, id).toContain(id);
       // The scene and the pages are the app menu's rows, on both bars, the scene the one drawn.
       for (const { host } of [whole, inEmbed]) {
         const menu = await openAppMenu(host);
