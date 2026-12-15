@@ -1,5 +1,7 @@
 # @graview/skills
 
+## 0.2.44
+
 ## 0.2.43
 
 ### Patch Changes

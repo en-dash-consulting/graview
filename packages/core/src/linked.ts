@@ -27,7 +27,7 @@ import "./publishing.js";
 import { labelOf } from "./schema/define-node.js";
 import { isTouchedField } from "./graph/touched.js";
 import { humanizeField } from "./schema/define-node.js";
-import { readableFields } from "./schema/reading.js";
+import { readableFields, whoIn } from "./schema/reading.js";
 import { computedValues } from "./document/computed-values.js";
 import { linkedRelations, linkedRefsOf, linkedValue, MOST_WALKED, type LinkedWalk, type LinkedWalkAnswer, type LinkedWalked, type LinkedRead, type LinkedReader, type LinkedRecord, type LinkedRecordAnswer, type LinkedRecordRef, type LinkedRecords, type LinkedRelation, type LinkedSearch, type LinkedViewer } from "./schema/linked.js";
 import type { AnySchema } from "./schema/schema.js";
@@ -82,7 +82,7 @@ function recordOf(seen: Store<AnySchema>, node: { id: string; kind: string } & R
   for (const [key, value] of Object.entries(values)) fields[key] = typeof value === "object" && value !== null && !Array.isArray(value) ? (value as { label: string }).label : value;
   const label = labelOf(definition, node);
   const describe = (definition as { describe?: (n: unknown) => string } | undefined)?.describe?.(node)?.trim();
-  const card = readableFields(node, definition, { glance: true, limit: 4, said: [label] })
+  const card = readableFields(node, definition, { glance: true, limit: 4, said: [label], who: whoIn(seen.graph as never, seen.schema) })
     .filter((field) => !field.files && !field.app)
     .map((field) => ({ label: field.label, text: field.value }));
   return {
