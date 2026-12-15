@@ -1,3 +1,4 @@
+import { isTouchedField } from "../graph/touched.js";
 import { unfoldedApp } from "../rooms/kind.js";
 import type { GraviewApp } from "../app.js";
 import type { InvariantDefinition } from "../invariants/types.js";
@@ -116,7 +117,7 @@ export function toDocument<S extends AnySchema>(folded: GraviewApp<S>): ToDocume
     Object.assign(edges, linked);
     // What a glance says, of the fields the document could carry (FR-39); one it could not is named above.
     // How its page orders its facts (FR-148), and what a glance says (a computed field among them), of the fields the document could carry.
-    const carried = (names: readonly string[]) => names.filter((name) => Object.hasOwn(fields, name) || (definition?.computed !== undefined && Object.hasOwn(definition.computed, name)));
+    const carried = (names: readonly string[]) => names.filter((name) => Object.hasOwn(fields, name) || (definition?.computed !== undefined && Object.hasOwn(definition.computed, name)) || isTouchedField(name));
     const glance = carried(definition?.display?.glance ?? []);
     const pageFields = carried(definition?.display?.page?.fields ?? []);
     const pageGroups = (definition?.display?.page?.groups ?? []).map((group) => ({ title: group.title, fields: carried(group.fields) })).filter((group) => group.fields.length > 0);

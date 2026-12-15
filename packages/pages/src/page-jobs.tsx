@@ -1,5 +1,6 @@
 import { counted, labelOf, type AnySchema, type Principal } from "@graview/core";
 import { answerJob, jobsFor, jobsOf, type ResolvedJob } from "@graview/core/jobs";
+import { whoIn } from "@graview/core/words";
 import { useRef, useState } from "react";
 import { Link, useParams } from "react-router";
 import { recordFacts } from "./facts.js";
@@ -165,7 +166,7 @@ function JobRow<S extends AnySchema>({ context, job, id }: { context: PageContex
   if (!node) return null;
   const definition = store.schema.tryDefinition(node.kind);
   const label = labelOf(definition, node);
-  const runs = glanceRuns(node, definition, label);
+  const runs = glanceRuns(node, definition, label, undefined, whoIn(store.graph as never, store.schema));
   const affordance = job.act
     ? recordFacts(store, id, { ...(principal ? { principal } : {}), ...(invariantContext ? { context: invariantContext } : {}) })?.actions.affordances.find((one) => one.mutation === job.act && one.provider !== "invariant")
     : undefined;

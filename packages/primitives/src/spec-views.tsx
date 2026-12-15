@@ -1,7 +1,7 @@
 import { labelOf, resolveKit, type AnyGraphNode, type AnySchema, type GraphReader } from "@graview/core";
 import { blockContextFor, blocksName, compileBlocks, isTallBlock, resolveBlocks, whatBlocksSay, withComputed, homeSaysTheLine, type BlockContext, type BlocksSaid, type ResolvedBlock, type ResolvedList, type SpecBlock } from "@graview/core/blocks";
 import type { ViewSlot, ViewSpecsByKind } from "@graview/core/document";
-import { excerptOf, readableFields } from "@graview/core/words";
+import { excerptOf, readableFields, whoIn } from "@graview/core/words";
 import { isDefaultView, useGraph, useGraview, ViewModeProvider, type ReactViewRegistry, type ViewComponent, type ViewProps } from "@graview/react/provider";
 import { createContext, Fragment, Suspense, useContext, useMemo, useRef, useState, type ComponentType, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { useEndsAboveItsList } from "./stretched-link.js";
@@ -446,7 +446,7 @@ function Listed({ node, as, depth, said = null }: { readonly node: AnyGraphNode;
     const read = (definition as { computed?: object } | undefined)?.computed ? withComputed(store.schema, store.graph as never, node as never) : node;
     // A row under its group's heading does not say the heading again: the field it is grouped by, and the heading's words, are left out.
     const unsaid = said ? Object.fromEntries(Object.entries(read as Record<string, unknown>).filter(([key, value]) => key !== said.field && !(typeof value === "string" && said.values.includes(value)))) : read;
-    const facts = readableFields(unsaid as Record<string, unknown>, definition, { limit: 3, said: [label, ...(said?.values ?? [])], glance: true }).map((field) => (field.long ? excerptOf(field.stored, { markdown: field.markdown, most: 100 }) : field.alone));
+    const facts = readableFields(unsaid as Record<string, unknown>, definition, { limit: 3, said: [label, ...(said?.values ?? [])], glance: true, who: whoIn(store.graph as never, store.schema) }).map((field) => (field.long ? excerptOf(field.stored, { markdown: field.markdown, most: 100 }) : field.alone));
     return (
       <li className="graview-spec-item" data-graview-listed={node.id} data-as={as} {...marked}>
         <ListedLink node={node} label={broken ? `${label} — implicated in a problem` : label} />

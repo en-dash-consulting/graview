@@ -1,5 +1,5 @@
 import type { FarAppResolver } from "../workflows/far.js";
-import { isTouchedField } from "../graph/touched.js";
+import { isTouchedField, TOUCHED_FIELDS } from "../graph/touched.js";
 import { isBindingAct } from "../binding-served.js";
 import { bindingActTaken, bindingUngranted } from "../binding-ungranted.js";
 import { DERIVED_ACTS, derivedActOf, derivedActsOf, givenWhenNeverArchived, givenWhenNeverTidied, RELATION_ACTS, relationActName, relationActsOf } from "../mutations/derived-names.js";
@@ -1238,7 +1238,8 @@ class Editor {
         for (const [n, field] of fields.entries()) {
           // A computed field may be glanced at (FR-83): worked out for each card, as its page works it out — unless it is kept off what a record says of itself.
           const worked = spec.computed?.[field];
-          if (!spec.fields[field] && worked === undefined) return this.fail(i, `fields.${n}`, `a glance at ${e.kind} is to say "${field}", and ${e.kind} has no field or computed field called that`, `use one of: ${[...Object.keys(spec.fields), ...Object.keys(spec.computed ?? {})].join(", ")}`);
+          // And one of the four every record keeps (`touched.ts`), which a card says only where its glance asks.
+          if (!spec.fields[field] && worked === undefined && !isTouchedField(field)) return this.fail(i, `fields.${n}`, `a glance at ${e.kind} is to say "${field}", and ${e.kind} has no field or computed field called that`, `use one of: ${[...Object.keys(spec.fields), ...Object.keys(spec.computed ?? {}), ...TOUCHED_FIELDS].join(", ")}`);
           if (!spec.fields[field] && isObject(worked) && worked["hidden"] === true) return this.fail(i, `fields.${n}`, `${e.kind}'s "${field}" is worked out and kept off its card, page and CSV, so a glance cannot say it`, `show it first: set-computed with "hidden": false`);
           if (seen.has(field)) return this.fail(i, `fields.${n}`, `"${field}" is in the glance twice; name each field once`);
           seen.add(field);
