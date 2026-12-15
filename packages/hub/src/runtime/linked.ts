@@ -1,55 +1,92 @@
-import { MOST_WALKED, type LinkedRecord, type LinkedRecords } from "@graview/core";
+import { MOST_WALKED, type LinkedRecord, type LinkedRecordAnswer, type LinkedRecordRef, type LinkedRecords, type LinkedWalkAnswer } from "@graview/core";
 import { admit, askWithin, reachAll, urlIn } from "./fan.js";
-import { isRefused, type ReachedApp, type Refused, type UniverseHost, type UniverseSeat } from "./types.js";
+import { MOST_READ } from "./budget.js";
+import { isRefused, type AppQuestion, type ReachedApp, type Refused, type UniverseHost, type UniverseSeat } from "./types.js";
 
 /*
  * A RELATION TO ANOTHER APP, READ THROUGH THE UNIVERSE (FR-171 over a host):
- * the far app found in the seat's reach by its address (or an alias), opened
- * as the seat the host says it holds there, and asked the `linked` question.
- * An app outside reach is no record; one the seat may not open is denied.
+ * the far app found by its address — `appAt` where the host looks one up (any
+ * app the reader's door opens, listed in reach or not), else in the seat's
+ * reach (or an alias) — opened as the seat the host says it holds there, and
+ * asked the `linked` question. An app not there is no record; one the seat
+ * may not open is denied.
  */
 
-const findApp = async <H>(host: UniverseHost<H>, seat: UniverseSeat<H>, address: string): Promise<ReachedApp | undefined> =>
-  (await reachAll(host, seat)).find((app) => app.address === address || (app.aliases ?? []).includes(address as never));
+/** The app at an address for this seat: found, denied (there, and not theirs to open), or none. */
+export async function appFor<H>(host: UniverseHost<H>, seat: UniverseSeat<H>, address: string): Promise<ReachedApp | "denied" | null> {
+  if (host.appAt) {
+    const found = await host.appAt(seat, address).catch((): Refused => ({ refused: "could not be opened" }));
+    return found === null ? null : isRefused(found) ? "denied" : found;
+  }
+  return (await reachAll(host, seat)).find((app) => app.address === address || (app.aliases ?? []).includes(address as never)) ?? null;
+}
 
-export function universeLinkedRecords<H>(host: UniverseHost<H>, seat: UniverseSeat<H>): LinkedRecords {
+type LinkedAsk = Omit<Extract<AppQuestion, { q: "linked" }>, "q" | "address">;
+type Opened = { readonly app: ReachedApp; readonly answer: { readonly record?: LinkedRecord | null; readonly records?: readonly (LinkedRecord | null)[]; readonly found?: readonly LinkedRecord[] } | null };
+
+/** The far app opened as the seat for one `linked` question: its answer (null when it did not answer), denied, or no app. */
+async function askLinked<H>(host: UniverseHost<H>, seat: UniverseSeat<H>, address: string, question: LinkedAsk): Promise<Opened | "denied" | null> {
+  // Admitted first, like every universe call: a seat that gets no universe reads no far record.
+  const admitted = await admit(host, seat, "linked");
+  if (isRefused(admitted)) return "denied";
+  const app = await appFor(host, seat, address);
+  if (app === null || app === "denied") return app;
+  const principal = await host.seatIn(seat, app.address).catch((): Refused => ({ refused: "could not be opened" }));
+  if (isRefused(principal)) return "denied";
+  const got = await askWithin(host, seat, app, principal, { q: "linked", address, ...question }, admitted.limits.perAppMs);
+  return { app, answer: "answer" in got ? got.answer : null };
+}
+
+/** `LinkedRecords` over a host, its walk always there, and many far records read at once (`resolveMany`). */
+export interface UniverseLinkedRecords extends LinkedRecords {
+  walk(walk: Parameters<NonNullable<LinkedRecords["walk"]>>[0], viewer: Parameters<NonNullable<LinkedRecords["walk"]>>[1]): Promise<LinkedWalkAnswer>;
+  /**
+   * MANY FAR RECORDS, ONE QUESTION PER APP (a link just set, a far change
+   * said to the apps that link it): each answer in the order asked — the
+   * record as the seat sees it, null where it is not there for them, denied
+   * where they may not open its app. At most `MOST_READ` of one app are
+   * read; the rest are answered null.
+   */
+  resolveMany(refs: readonly LinkedRecordRef[]): Promise<readonly LinkedRecordAnswer[]>;
+}
+
+export function universeLinkedRecords<H>(host: UniverseHost<H>, seat: UniverseSeat<H>): UniverseLinkedRecords {
   return {
     async resolve(ref) {
-      // Admitted first, like every universe call: a seat that gets no universe reads no far record.
-      const admitted = await admit(host, seat, "linked");
-      if (isRefused(admitted)) return { denied: true };
-      const ms = admitted.limits.perAppMs;
-      const app = await findApp(host, seat, ref.address);
-      if (!app) return null;
-      const principal = await host.seatIn(seat, app.address).catch((): Refused => ({ refused: "could not be opened" }));
-      if (isRefused(principal)) return { denied: true };
-      const got = await askWithin(host, seat, app, principal, { q: "linked", address: ref.address, ref: { kind: ref.kind, id: ref.id }, budget: { records: 1 } }, ms);
-      if (!("answer" in got)) return null;
-      const record = got.answer.record;
-      return record ? withHref(app, record) : null;
+      const got = await askLinked(host, seat, ref.address, { ref: { kind: ref.kind, id: ref.id }, budget: { records: 1 } });
+      if (got === "denied") return { denied: true };
+      const record = got?.answer?.record;
+      return got && record ? withHref(got.app, record) : null;
     },
     async find(search) {
-      const admitted = await admit(host, seat, "linked");
-      if (isRefused(admitted)) return { denied: true };
-      const ms = admitted.limits.perAppMs;
-      const app = await findApp(host, seat, search.address);
-      if (!app) return [];
-      const principal = await host.seatIn(seat, app.address).catch((): Refused => ({ refused: "could not be opened" }));
-      if (isRefused(principal)) return { denied: true };
-      const got = await askWithin(host, seat, app, principal, { q: "linked", address: search.address, search: { kinds: search.kinds, query: search.query, limit: search.limit }, budget: { records: search.limit } }, ms);
-      return "answer" in got ? (got.answer.found ?? []).map((record) => withHref(app, record)) : [];
+      const got = await askLinked(host, seat, search.address, { search: { kinds: search.kinds, query: search.query, limit: search.limit }, budget: { records: search.limit } });
+      if (got === "denied") return { denied: true };
+      return got ? (got.answer?.found ?? []).map((record) => withHref(got.app, record)) : [];
     },
     async walk(walk) {
       // One step on in the far app, opened as the seat the host says it holds there (HQ feature:f-linked-records-in-views).
-      const admitted = await admit(host, seat, "linked");
-      if (isRefused(admitted)) return { denied: true };
-      const ms = admitted.limits.perAppMs;
-      const app = await findApp(host, seat, walk.from.address);
-      if (!app) return null;
-      const principal = await host.seatIn(seat, app.address).catch((): Refused => ({ refused: "could not be opened" }));
-      if (isRefused(principal)) return { denied: true };
-      const got = await askWithin(host, seat, app, principal, { q: "linked", address: walk.from.address, walk: { kind: walk.from.kind, id: walk.from.id, direction: walk.direction, relation: walk.relation }, budget: { records: MOST_WALKED } }, ms);
-      return "answer" in got ? (got.answer.found ?? []).map((record) => withHref(app, record)) : null;
+      const got = await askLinked(host, seat, walk.from.address, { walk: { kind: walk.from.kind, id: walk.from.id, direction: walk.direction, relation: walk.relation }, budget: { records: MOST_WALKED } });
+      if (got === "denied") return { denied: true };
+      return got?.answer ? (got.answer.found ?? []).map((record) => withHref(got.app, record)) : null;
+    },
+    async resolveMany(refs) {
+      const out: LinkedRecordAnswer[] = refs.map(() => null);
+      const byAddress = new Map<string, number[]>();
+      refs.forEach((ref, at) => byAddress.set(ref.address, [...(byAddress.get(ref.address) ?? []), at]));
+      for (const [address, ats] of byAddress) {
+        const asked = ats.slice(0, MOST_READ);
+        const got = await askLinked(host, seat, address, { refs: asked.map((at) => ({ kind: refs[at]!.kind, id: refs[at]!.id })), budget: { records: asked.length } });
+        if (got === "denied") {
+          for (const at of ats) out[at] = { denied: true };
+          continue;
+        }
+        const records = got?.answer?.records ?? [];
+        asked.forEach((at, i) => {
+          const record = records[i];
+          out[at] = got && record ? withHref(got.app, record) : null;
+        });
+      }
+      return out;
     },
   };
 }
