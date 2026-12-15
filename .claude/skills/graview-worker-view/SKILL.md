@@ -57,7 +57,14 @@ plain data: `id`, `kind`, `label`, and each field and computed value by
 name (`props.node.draft`), as the viewer sees it; no `fields` key. A
 view of one finds its record in `node`, never in `nodes`. A choice holds
 its option's id; draw the label `props.choices` gives by kind, field and
-option: `props.choices.actor.motive[node.motive]`. Then `edges`
+option: `props.choices.actor.motive[node.motive]`. Who made a record:
+`node.$mine` is `true` on what the viewer made (the `own` sight's
+judgment), on every seat, and absent otherwise — split Mine from
+Everyone's with `nodes.filter((n) => n.$mine)`. `node.$by` is `{ name }`
+only to a seat that sees every record of the kind, where its Activity
+names the maker ("Sent by ${node.$by.name}"); a seat shown only its own
+is told no one else,
+so draw nothing where it is absent. Never an id or an email. Then `edges`
 (`{ kind, from, to }` among them), `label` (its title), `acts` (`{ name,
 title }`, those the viewer may run), `places` (`{ as, title }`), `theme`
 (`scheme`, `accent`, `ink`, `radius` …, the app's `name` and `logo`), and

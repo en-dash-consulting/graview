@@ -117,6 +117,13 @@ is kept, the host draws its `signIn` line (or "Nothing here is shown to you.")
 instead of starting it. `graview view check --seats` runs a view as each seat
 the policy names and says what each could not see: for the owner's eyes only.
 
+Who made a record reaches a view, worker or frame, as the seat may know it:
+`node.$mine` (`true` on what the viewer made, by the judgment `own` reads)
+to every seat, and `node.$by` (`{ name }`) only to a seat that sees every
+record of the kind, where its Activity names the change that made it. A
+seat shown records as its own (`own`, `via`) is told no other maker: no
+name, no id (`graview-worker-view`).
+
 ## Then find out whether it worked
 
 ```sh
