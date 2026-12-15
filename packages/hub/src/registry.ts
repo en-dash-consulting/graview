@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameS
 import { basename, dirname, join, resolve } from "node:path";
 import { formatAddress, parseAddress, slugOf, suggestedAddress, type AppAddress } from "./address.js";
 import { remoteOwner, type Checkout } from "./checkout.js";
+import { repositoryTopOf } from "./repository.js";
 
 /*
  * THE REGISTRY, `~/.graview/hub.json`: the apps a person registered with
@@ -92,13 +93,6 @@ export const COLLECTION_FOLDERS: ReadonlySet<string> = new Set(["apps", "package
 /** An app's part of an address made from a name: slugged, its scope and a `-graview` suffix taken off. */
 const appPartOf = (name: string): string => slugOf(name.replace(/^@[^/]+\//, "")).replace(/-graview$/, "");
 
-/** The folder of the repository `path` is in, by git's own `.git` (a folder or a worktree's file), walking up. */
-function repositoryTopOf(path: string): string | undefined {
-  for (let at = path; ; at = dirname(at)) {
-    if (existsSync(join(at, ".git"))) return at;
-    if (dirname(at) === at) return undefined;
-  }
-}
 
 /** The name a package.json says, read without trusting it. */
 function packageNameIn(folder: string): string | undefined {

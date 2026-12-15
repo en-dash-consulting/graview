@@ -3,7 +3,7 @@ import * as z from "./zod.js";
 import { argumentsTaken, takesAnId } from "../mutations/define-mutation.js";
 import { nodeRefArgs } from "../mutations/node-ref.js";
 import { isAppLinkField } from "./app-link.js";
-import { linkedRelationOf } from "./linked.js";
+import { isAnyRecordRelation, linkedRelationOf } from "./linked.js";
 import { EVERY, isRepeatField, WEEKDAYS } from "../repeat.js";
 import { GEO_MARK } from "../geo.js";
 import { isMarkdownField } from "./markdown.js";
@@ -13,6 +13,9 @@ import { amountMark, amountSentence } from "./amount-words.js";
 import type { AnySchema } from "./schema.js";
 import { writeJsonSchema, type JsonSchema } from "./to-json-schema.js";
 import type { AnyNodeDefinition } from "./types.js";
+
+/** A record named whole, as a relation to any app keeps one: "@", an app's address, "/", a kind, ":" and an id. The value's own check reads the address as `@graview/core/app-address` does. */
+const ANY_RECORD_PATTERN = "^@\\S+/[a-z][a-z0-9]*(?:-[a-z0-9]+)*:\\S";
 
 export type { JsonSchema };
 
@@ -73,7 +76,12 @@ export function formatsByName(ctx: { readonly zodSchema: unknown; readonly jsonS
   if (linked && (ctx.jsonSchema["type"] === "string" || ctx.jsonSchema["type"] === "array")) {
     ctx.jsonSchema["x-graview-linked"] = { address: linked.address, kinds: [...linked.kinds], cardinality: linked.cardinality };
     const kinds = linked.kinds.join(" or ");
-    const how = `${linked.cardinality === "many" ? "Records" : "A record"}: a ${kinds} in the app ${linked.address}, as "${linked.kinds[0]}:<id>" — an id found there with find_linked. Linking never changes that app.`;
+    // Any record in any app (Graview HQ feature:f-any-record-reference): the value names the app, the kind and the id; a well-formed one only.
+    const any = isAnyRecordRelation(linked);
+    if (any) for (const one of ctx.jsonSchema["type"] === "array" ? [ctx.jsonSchema["items"]] : [ctx.jsonSchema]) if (one && typeof one === "object") (one as Record<string, unknown>)["pattern"] = ANY_RECORD_PATTERN;
+    const how = any
+      ? `${linked.cardinality === "many" ? "Records" : "A record"} in any app, each named whole as "@<app address>/<kind>:<id>" (like "@nick/house/house:h1") — the app's address, its kind and the id there, found with find_linked. Linking never changes that app.`
+      : `${linked.cardinality === "many" ? "Records" : "A record"}: a ${kinds} in the app ${linked.address}, as "${linked.kinds[0]}:<id>" — an id found there with find_linked. Linking never changes that app.`;
     const said = ctx.jsonSchema["description"];
     if (!(typeof said === "string" && said.includes(how))) ctx.jsonSchema["description"] = `${typeof said === "string" && said ? `${said.replace(/\.?$/, ".")} ` : ""}${how}`;
   }

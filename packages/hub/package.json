@@ -23,6 +23,10 @@
       "types": "./dist/cli.d.ts",
       "default": "./dist/cli.js"
     },
+    "./places": {
+      "types": "./dist/places.d.ts",
+      "default": "./dist/places.js"
+    },
     "./runtime": {
       "types": "./dist/runtime/index.d.ts",
       "default": "./dist/runtime/index.js"

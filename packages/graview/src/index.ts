@@ -1,4 +1,6 @@
 import type { UniverseAnswerer } from "@graview/ship/runtime";
+import type { LinkRefusalFor } from "@graview/ship/cli";
+import type { AppPlaces } from "@graview/core/check";
 import { fileURLToPath } from "node:url";
 import { main as core, USAGE as CORE_USAGE } from "@graview/core/cli";
 
@@ -39,6 +41,32 @@ async function universeAnswerer(): Promise<UniverseAnswerer | undefined> {
   }
 }
 
+/**
+ * WHERE THE APPS ON THIS MACHINE LIVE, as the local hub's registry says
+ * (Graview HQ feature:f-any-record-reference): handed to `check`, which
+ * refuses a shared app's relation to a personal one, and to `serve` and
+ * `preview`, whose store refuses a value that links one. Core and ship
+ * read no registry; the tool joins them, as with the universe.
+ */
+async function placesOf(): Promise<((entry: string) => AppPlaces | undefined) | undefined> {
+  try {
+    const { appPlacesFor } = await import("@graview/hub/places");
+    return (entry) => appPlacesFor(entry);
+  } catch {
+    return undefined;
+  }
+}
+
+async function linkRefusalFor(): Promise<LinkRefusalFor | undefined> {
+  const places = await placesOf();
+  if (!places) return undefined;
+  const { personalLinkRefusal } = await import("@graview/core/check");
+  return (entry) => {
+    const placed = places(entry);
+    return placed ? personalLinkRefusal(placed) : undefined;
+  };
+}
+
 export async function main(given: readonly string[]): Promise<number> {
   // `pnpm graview -- create …` hands the separator on; it is the package manager's, not a command.
   const argv = given[0] === "--" ? given.slice(1) : given;
@@ -46,7 +74,8 @@ export async function main(given: readonly string[]): Promise<number> {
   if (command === "serve") {
     const { serve } = await import("@graview/ship/cli");
     const universe = await universeAnswerer();
-    return serve(rest, universe ? { universe } : {});
+    const refusal = await linkRefusalFor();
+    return serve(rest, { ...(universe ? { universe } : {}), ...(refusal ? { linkRefusalFor: refusal } : {}) });
   }
   if (command === "preview" || command === "shots") {
     // The page they serve is built into this package (`dist/preview/`, by scripts/build-preview-page.mjs): it is the tool's to carry, not a product's dependency's.
@@ -56,7 +85,8 @@ export async function main(given: readonly string[]): Promise<number> {
     const { splashHtml, splashPage } = (await import(new URL("./preview/splash.js", import.meta.url).href)) as { splashHtml: NonNullable<Parameters<typeof preview>[1]["splash"]>; splashPage: NonNullable<Parameters<typeof preview>[1]["splashPage"]> };
     if (command === "shots") return shots(rest, { page, splash: splashHtml, splashPage });
     const universe = await universeAnswerer();
-    return preview(rest, { page, splash: splashHtml, splashPage, ...(universe ? { universe } : {}) });
+    const refusal = await linkRefusalFor();
+    return preview(rest, { page, splash: splashHtml, splashPage, ...(universe ? { universe } : {}), ...(refusal ? { linkRefusalFor: refusal } : {}) });
   }
   if (command === "sync-seed") {
     const { syncSeed } = await import("@graview/ship/cli");
@@ -83,7 +113,9 @@ export async function main(given: readonly string[]): Promise<number> {
     process.stdout.write(await usage());
     return 0;
   }
-  return core([...argv]);
+  // `check` is told where apps live, so a shared app's relation to a personal one is said (`linked-personal`).
+  const places = command === "check" ? await placesOf() : undefined;
+  return core([...argv], places ? { places } : {});
 }
 
 /** Core's usage, then the subcommands the other packages contribute. */

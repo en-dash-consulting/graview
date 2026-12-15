@@ -1,4 +1,4 @@
-import { createSchema, defineNode, isLinkedTarget, nodeRef, type AnyMutationDefinition, type GraviewApp } from "@graview/core";
+import { ANY_RECORD_TARGET, createSchema, defineNode, isLinkedTarget, nodeRef, type AnyMutationDefinition, type GraviewApp } from "@graview/core";
 import { FIELD_TYPES as DOCUMENT_FIELD_TYPES, renameIn, type DeclaredKinds, type NameChange } from "@graview/core/document";
 import * as z from "zod";
 
@@ -813,7 +813,7 @@ export const addEdgeToAnotherApp = act("add-edge-to-another-app", {
   describe: (args, graph) => `Add the edge ${args.label} from ${(graph.getNode(args.kind) as { label?: string } | undefined)?.label ?? args.kind} to ${args.to}`,
   apply(ctx, args) {
     const to = args.to.trim();
-    if (!isLinkedTarget(to)) throw new Error(`"${to}" does not name a kind in another app: write "@", the app's address, "/" and the kind, like "@nick/house/house"`);
+    if (!isLinkedTarget(to) && to !== ANY_RECORD_TARGET) throw new Error(`"${to}" does not name a kind in another app: write "@", the app's address, "/" and the kind, like "@nick/house/house", or "@*" for any record in any app`);
     const kind = nameOf(ctx, args.kind);
     const name = named(args.label, RELATION_NAME);
     const id = `edge:${kind}.${name}`;

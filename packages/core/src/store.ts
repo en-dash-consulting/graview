@@ -62,7 +62,7 @@ import { tellTheWatchOfAStore, tellTheWatchOfAnAuthor, tellTheWatchOfARefusal, t
 import { capitalize } from "./capital.js";
 import { dayOf, type Tick } from "./clock.js";
 import { pluralOf } from "./schema/define-node.js";
-import { linkedReaderOf } from "./schema/linked.js";
+import { linkedReaderOf, linkedRefsOf, linkedRelations, type LinkedRecordRef } from "./schema/linked.js";
 import { onPublish, PUBLISH, PUBLISHING, type Publishing } from "./publish.js";
 import { FORMATS } from "./format-error.js";
 import { formatStamp } from "./formats.js";
@@ -222,6 +222,17 @@ export interface StoreOptions<S extends AnySchema> {
    * uploads nothing, attaches none until its host says.
    */
   readonly mayAttach?: (href: string, seat: ActingSeat | undefined) => boolean;
+  /**
+   * WHICH FAR RECORDS AN ACT MAY LINK, AS THE HOST SAYS (Graview HQ
+   * feature:f-any-record-reference): asked of each record in another app a
+   * call writes into a relation to another app — a relation to any record
+   * in any app above all — with the sentence it is refused in, or undefined
+   * where it may. A host that knows where apps live answers it (an app kept
+   * in a shared repository may not link one personal to this machine). Not
+   * asked of what another store sends (`receive`), a host's own `append`,
+   * or `applyPrimitives`. Unsaid, every well-formed record may be linked.
+   */
+  readonly refusesLinkTo?: (ref: LinkedRecordRef) => string | undefined;
   /**
    * The app's declared intelligence providers, so an AGENT is held to the
    * allowlist it was declared with.
@@ -738,6 +749,8 @@ export class Store<S extends AnySchema> {
   private readonly now: () => string;
   /** Which stored pictures a seat may attach, as the host said (`StoreOptions.mayAttach`). */
   private readonly mayAttach: StoreOptions<S>["mayAttach"];
+  /** Which far records an act may link, as the host said (`StoreOptions.refusesLinkTo`). */
+  private readonly refusesLinkTo: StoreOptions<S>["refusesLinkTo"];
   private readonly validate: boolean;
   private readonly mintBatch: (kind: "batch" | "undo") => string;
   /**
@@ -820,6 +833,7 @@ export class Store<S extends AnySchema> {
     this.nextId = options.ids ?? (() => `op${++this.opCount}`);
     this.now = options.now ?? (() => new Date().toISOString());
     this.mayAttach = options.mayAttach;
+    this.refusesLinkTo = options.refusesLinkTo;
     this.validate = options.validate ?? true;
     const tag = storeTag();
     this.batchTag = options.batchIds ? undefined : tag;
@@ -2195,11 +2209,31 @@ export class Store<S extends AnySchema> {
     if (!this.isBinder(definition) && compiled.primitives.some((one) => (one.op === "add-node" && Object.hasOwn(one.node, PERSON_SEAT)) || (one.op === "patch-node" && Object.hasOwn(one.after, PERSON_SEAT)))) {
       throw new ActRefusal(`"${definition.title ?? definition.name}" cannot say whose record a person is: only binding an account to it does.`);
     }
+    // A record of another app the host says this app may not link (Graview HQ feature:f-any-record-reference): refused in the host's words.
+    const linkRefused = this.refusesLinkTo && this.linkRefusal(compiled.primitives);
+    if (linkRefused) throw new ActRefusal(`"${definition.title ?? definition.name}" can't link that record: ${linkRefused}`, "forbidden");
     if (isAutomated(as)) {
       const refused = tidyingRefusal(this.schema, this.graph, compiled.primitives, this.authorName(as), { declaration: !this.suggesting && !decided });
       if (refused) this.refuse({ mutation: call.name, message: refused, wouldNeed: [] }, as.id);
     }
     return compiled;
+  }
+
+  /** The host's refusal of the first record of another app these writes link, or undefined. */
+  private linkRefusal(primitives: readonly Primitive[]): string | undefined {
+    for (const one of primitives) {
+      const written = one.op === "add-node" ? one.node : one.op === "patch-node" ? one.after : undefined;
+      const kind = one.op === "add-node" ? one.node.kind : one.op === "patch-node" ? this.graph.getNode(one.id)?.kind : undefined;
+      if (!written || kind === undefined) continue;
+      for (const [field, relation] of linkedRelations(this.schema.tryDefinition(kind as string) as never)) {
+        if (!Object.hasOwn(written, field)) continue;
+        for (const ref of linkedRefsOf((written as Record<string, unknown>)[field], relation)) {
+          const refused = this.refusesLinkTo!(ref);
+          if (refused) return refused;
+        }
+      }
+    }
+    return undefined;
   }
 
   /**

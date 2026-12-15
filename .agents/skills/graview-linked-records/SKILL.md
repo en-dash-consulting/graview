@@ -1,6 +1,6 @@
 ---
 name: graview-linked-records
-description: Link a record in one Graview app to a record in another app — a relation whose target is another app's kind, read there as whoever is looking, walked by computed fields and rules, its far changes kept in this app's history — and verify it with graview check and by opening it as a viewer who may not see the other app.
+description: Link a record in one Graview app to a record in another app — a relation whose target is another app's kind or any record in any app, read there as whoever is looking, walked by computed fields and rules, its far changes kept in this app's history — and verify it with graview check and by opening it as a viewer who may not see the other app.
 ---
 
 # Link a record in another app
@@ -123,6 +123,22 @@ host's to say, every time, as the viewer.
    (register it: `graview serve --hub`, or `graview hub add`); with `--as`
    or `--roles` the page is someone else, and the far app is not open to it.
 
+7. **Reference any record in any app** — a bookmark, a pin, a "see also" —
+   with `"to": ["@*"]` (`linkedRecordField("@*")`; alone, or
+   `linked-any-alone`). Its value names the record whole, the app's address,
+   the kind and the id: `"@nick/house/house:h1"`, a well-formed address
+   only. It is read, drawn, walked by name and kept in history like any
+   link above; the picker first asks which app's kind, and `find_linked`
+   takes it as `in`.
+
+   **A shared app does not point at a personal one.** An app in a
+   repository travels with it; one outside any (the Graverse app in
+   `~/.graview/graverse/`) is this machine's alone. `graview check` reads
+   the local hub's registry and refuses a relation to a personal app's kind
+   (`linked-personal`); `graview serve`, `preview` and the hub refuse a
+   value that links a record of one. A host of its own hands the store
+   `refusesLinkTo` (`personalLinkRefusal` from `@graview/core/check`).
+
 ## Then find out whether it worked
 
 ```sh
@@ -132,7 +148,8 @@ npx graview describe ./app.gdd.json   # "Linked from other apps" says each relat
 
 Report **the actual output**. What it catches here: `linked-target`,
 `linked-mixed`, `linked-apps`, `linked-inverse`, `linked-append-only`,
-`act-linked`, `rule-linked`. Then open a record that links one as a viewer
+`act-linked`, `rule-linked`, `linked-any-alone`, and, run where the hub's
+registry is, `linked-personal`. Then open a record that links one as a viewer
 the host refuses that app, and confirm the page — and a view reading the
 relation — says "linked record (no access)" and shows nothing of it: not
 its name, not a value worked out from it, not what a walk reached.
