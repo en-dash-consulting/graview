@@ -2,7 +2,7 @@
   "name": "n8n-nodes-graview",
   "version": "0.1.0",
   "description": "Graview for n8n: a trigger on new messages and record changes, and actions that find records, run an app's acts and post messages, against Graview Cloud or a host you run with graview serve.",
-  "license": "Elastic-2.0",
+  "license": "MIT",
   "homepage": "https://graview.dev",
   "author": {
     "name": "En Dash Consulting"

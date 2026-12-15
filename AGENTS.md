@@ -349,7 +349,9 @@ host, and `capabilities().shipped` names the FR ids the changesets announce.
 
 `main` is protected by a ruleset: changes arrive by pull request, `verify`
 and `changeset` must pass, and nothing force-pushes or deletes it.
-License: Elastic License 2.0, at the root and in every tarball.
+License: Elastic License 2.0, at the root and in every tarball of the sixteen. The one exception is
+`integrations/n8n-nodes-graview`, which is MIT, as n8n asks of a community node; it talks to a
+Graview host over its host API and carries no Graview code.
 
 ## Key files
 

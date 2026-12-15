@@ -149,4 +149,4 @@ cd ~/.n8n/nodes && npm link n8n-nodes-graview
 
 ## License
 
-Elastic License 2.0 (source-available). See `LICENSE`.
+MIT. See `LICENSE`. This node alone is MIT, as n8n asks of a community node; Graview itself is source-available under the Elastic License 2.0.
