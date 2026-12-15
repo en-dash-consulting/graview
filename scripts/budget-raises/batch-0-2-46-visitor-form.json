@@ -1,0 +1,6 @@
+{
+  "budget": "a visitor's form alone",
+  "minified": 1800,
+  "gzipped": 900,
+  "note": "Raised with the 0.2.46 batch (2026-12-15): security and reliability fixes (#945). Measured against main: 1,672 / 844 B more, held to 1,800 / 900. Measured at 317,391 / 113,470 B against 315,719 / 112,626 B."
+}
