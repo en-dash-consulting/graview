@@ -1,6 +1,6 @@
 import { openSupport, supportRowLabel } from "@graview/core";
 import { retryingImport } from "@graview/core/retry";
-import { addressOf, kindPath, OVERVIEW_PATH, pagesTitle, pathWithin, placePath, recordPath, sceneTitle, roleSeatKey, viewsSeenBy, type AnySchema, type Brand, type GraviewApp, type Person, type Place, type Principal, type Store } from "@graview/core";
+import { addressOf, kindPath, listSeenBy, OVERVIEW_PATH, pagesTitle, pathWithin, placePath, recordPath, sceneTitle, roleSeatKey, viewsSeenBy, type AnySchema, type Brand, type GraviewApp, type Person, type Place, type Principal, type Store } from "@graview/core";
 import { EMPTY_VIEW, fromUrl, kindsOf, toUrl, withFocus, withOverview, type ViewState } from "@graview/layout/view";
 import { appKeyOf, BarFindContext, descentTarget, fetchFrameworkViews, fetchNotices, frameworkViewDoors, frameworkVoice, NoticeBoardContext, sceneReportWhere, useWidth, type AppMenuRow, type BarFind, type BarScheme, type BarShare, type BarStatus } from "@graview/primitives/frame";
 import type { StudioOffered, StudioOnApply, StudioPlace as StudioPlaceType } from "@graview/studio";
@@ -514,8 +514,10 @@ function Drawing<S extends AnySchema>(props: EmbedProps<S>) {
   const pagesAt = useRef<{ path: string; asked: string | undefined }>(undefined as never);
   // On the one face the overview's address is the routed face's own: the Map over the home (FR-239).
   const pageOf = (path: string | undefined): string => (path === undefined || (isOverview(path) && !oneFace) ? "/" : path);
+  // A kind's own list is a page a stop names only for a seat it is drawn for (`listSeenBy`, Graview HQ feature:f-kind-list-roles-last-doors).
+  const listOpens = (kind: string): boolean => listSeenBy(seen.arrangement?.(), kind, seatDrawn.current ?? { kind: "human" });
   // On the one face a stop with no path names the page it opens at: there is no scene to stop in.
-  const firstPage = (): string | undefined => props.path ?? (oneFace && !address && !at ? pageOfStop(stop, app.schema, (id) => store.graph.getNode(id)?.kind as string | undefined, seen.places()) : undefined);
+  const firstPage = (): string | undefined => props.path ?? (oneFace && !address && !at ? pageOfStop(stop, app.schema, (id) => store.graph.getNode(id)?.kind as string | undefined, seen.places(), listOpens) : undefined);
   // Under hash routing the fragment says where it opens (a link, a reload, Back), else the page it would have opened on is written there.
   pagesAt.current ??= { path: pageOf(hashed ? openedInHash(at?.path ?? firstPage()) : (at?.path ?? (address ? (face === "pages" ? (pathWithin(window.location.pathname, props.basePath) ?? "/") + window.location.search : "/") : firstPage()))), asked: props.path };
   if (props.path !== pagesAt.current.asked) pagesAt.current = { path: pageOf(props.path), asked: props.path };
@@ -652,7 +654,7 @@ function Drawing<S extends AnySchema>(props: EmbedProps<S>) {
     if (stopWas.current === stop) return;
     stopWas.current = stop;
     if (!oneFace || address) return;
-    const page = pageOfStop(stop, app.schema, (id) => store.graph.getNode(id)?.kind as string | undefined, seen.places());
+    const page = pageOfStop(stop, app.schema, (id) => store.graph.getNode(id)?.kind as string | undefined, seen.places(), listOpens);
     if (page) toPage(page);
   }, [stop, oneFace, address, app.schema, store, views, toPage]);
   const arrangement = (views as ReactViewRegistry<S>).arrangement?.();
@@ -801,9 +803,10 @@ const isOverview = (path: string): boolean => path.split(/[?#]/)[0] === OVERVIEW
  * a stop handed with no path is where the page opens — the overview the
  * Map over the home, a record focused its page, a kind's group or card its
  * list, a place's view (`#view=the-season`) that place. A stop that names
- * none of these names no page.
+ * none of these names no page, and nor does a kind's group or card whose
+ * list `listOpens` says the seat is not drawn.
  */
-export function pageOfStop(stop: string | undefined, schema: AnySchema, kindOf: (id: string) => string | undefined, places: readonly Place[]): string | undefined {
+export function pageOfStop(stop: string | undefined, schema: AnySchema, kindOf: (id: string) => string | undefined, places: readonly Place[], listOpens: (kind: string) => boolean = () => true): string | undefined {
   if (!stop) return undefined;
   const view = fromUrl(stop);
   if (view.overview) return OVERVIEW_PATH;
@@ -814,7 +817,7 @@ export function pageOfStop(stop: string | undefined, schema: AnySchema, kindOf: 
   const kind = kindOf(focus);
   if (kind) return recordPath(schema, kind, focus);
   const [only, ...more] = kindsOf(focus);
-  return only !== undefined && more.length === 0 && (schema.kinds as readonly string[]).includes(only) ? kindPath(schema, only) : undefined;
+  return only !== undefined && more.length === 0 && (schema.kinds as readonly string[]).includes(only) && listOpens(only) ? kindPath(schema, only) : undefined;
 }
 
 /** What `mount` reads `where()` from: the scene's view, the page on the routed face, and the face drawn. */

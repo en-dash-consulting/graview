@@ -312,6 +312,7 @@ export function guestView(options: GuestViewOptions): ViewComponent<AnySchema> {
               }
             : {}),
           places: () => views.places(),
+          arrangement: () => views.arrangement?.(),
           brand: () => box.branded.current,
           reel: () => box.reeled.current,
           /* A record, a place or a kind's list — narrowed and to a section — where the face goes; what goes nowhere is said in the console and to `onProblem`, as `link-goes-nowhere`. */
