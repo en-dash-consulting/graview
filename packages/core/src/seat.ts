@@ -24,5 +24,7 @@ export { archivedSeenBy, archiveFrom, type ArchivedSeen } from "./archived-seen.
 export { beginning } from "./beginning.js";
 export { placesFrom, placesOf, viewPlaceOf } from "./app-places.js";
 export { forgetSeatView } from "./seen.js";
+// Whether a seat bounded by another's sight was served less than the seat alone (Graview HQ feature:f-seat-bounded-by-another-seat): yes or no.
+export { leftOut } from "./left-out.js";
 // Whether a seat may run an act on a record, in the store's own judgment and without running it — a host's route tool, a server's menu.
 export { mayRun, mayRunEach, type MayRunAnswer, type MayRunAsk, type MayRunRule } from "./may-run.js";

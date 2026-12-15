@@ -21,6 +21,8 @@ export function useLinkedReads<S extends AnySchema>(store: Store<S>, host: Linke
   const [reads, setReads] = useState<LinkedReads | undefined>(undefined);
   const roles = (viewer.roles ?? []).join("\u0000");
   const behalf = viewer.onBehalfOf ? JSON.stringify(viewer.onBehalfOf) : "";
+  // The seat bounding the viewer's sight (`Principal.boundBy`) goes with it: the far app is read as both see it.
+  const within = viewer.boundBy ? JSON.stringify(viewer.boundBy) : "";
   useEffect(() => {
     if (!host || !linksAnotherApp(store.schema)) {
       setReads(undefined);
@@ -39,7 +41,7 @@ export function useLinkedReads<S extends AnySchema>(store: Store<S>, host: Linke
       });
     };
     // Who the viewer acts for goes with it, so the far app judges a delegated seat as the person it sits with.
-    const made = linkedReads(host, { kind: viewer.kind, ...(viewer.id === undefined ? {} : { id: viewer.id }), ...(viewer.roles ? { roles: viewer.roles } : {}), ...(viewer.onBehalfOf ? { onBehalfOf: viewer.onBehalfOf } : {}) }, answered);
+    const made = linkedReads(host, { kind: viewer.kind, ...(viewer.id === undefined ? {} : { id: viewer.id }), ...(viewer.roles ? { roles: viewer.roles } : {}), ...(viewer.onBehalfOf ? { onBehalfOf: viewer.onBehalfOf } : {}), ...(viewer.boundBy ? { boundBy: viewer.boundBy } : {}) }, answered);
     readLinkedThrough(graph, made.read);
     setReads(made);
     store.reread();
@@ -47,6 +49,6 @@ export function useLinkedReads<S extends AnySchema>(store: Store<S>, host: Linke
       live = false;
       readLinkedThrough(graph, undefined);
     };
-  }, [store, host, viewer.kind, viewer.id, roles, behalf]);
+  }, [store, host, viewer.kind, viewer.id, roles, behalf, within]);
   return reads;
 }

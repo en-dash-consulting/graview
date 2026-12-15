@@ -30,6 +30,7 @@ import {
   withValidProfile,
   type TalkSwitch,
   type StoreOptions,
+  isBounded,
 } from "@graview/core";
 import { judgeWithLines } from "@graview/core/lines";
 import { holdTypingRuns, matchSubscriptions } from "@graview/core/subscriptions";
@@ -862,8 +863,11 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
       }
       const asking = await seat();
       const mine = presenceFrom(body.presence, asking, new Date(), undefined, mayLeadDeck(serving.store as unknown as Store<AnySchema>, asking));
-      arrive(mine);
-      tellWhoIsHere();
+      // A seat bounded by another's sight only looks: it is said to nobody as somebody here (Graview HQ feature:f-seat-bounded-by-another-seat).
+      if (!isBounded(asking)) {
+        arrive(mine);
+        tellWhoIsHere();
+      }
       const from = seqAt(body.seq);
       const since = from === undefined ? undefined : wire.since(asking, from);
       // Folded into the poll: the heartbeat carries back everybody else AND
