@@ -1,0 +1,7 @@
+---
+"@graview/primitives": patch
+---
+
+The bar that says how many records are chosen no longer covers a list's last row (#733). It floats at the foot of the list it is about, and the list had no room under its rows: in a 1000×620 window, with two rooms chosen on a kind's stop, the last room's box was under "2 rooms chosen" and could no longer be pressed or chosen, and on the pages face's task list the bar stood over the lower half of the last task's box. While the bar stands, whatever scrolls the list (a kind's stop, the pages face, a board, or the page itself) keeps room under its rows for as much of the bar as stands over them, measured from the bar rather than written as a number, and the keyboard's scrolling stops above the bar too. `pnpm verify kind-stop` chooses two rows on a kind's stop and on the pages face's short and long lists, scrolls each to its end, and finds the last row's box under its own middle and lower corners in Chromium, WebKit and Firefox.
+
+Compatibility: the look a host's page reaches; ops, stored formats, the wire, the declaration, check's finding codes and tool schemas are unchanged. While the bar stands, the element that scrolls the chosen list carries `data-graview-several-room`, with `--graview-several-room` (the room kept) and `--graview-several-under` (its own bottom padding) and a bottom padding and `scroll-padding-bottom` set from them. What Graview Cloud changes: nothing.
