@@ -10,6 +10,9 @@
  * and the quick ask's bar when it is first opened. Nothing in this
  * module's files may import a barrel.
  */
+// A long list, and a status board's columns, draw only the rows near the screen (Graview HQ feature:f-long-list-draws-near-the-screen, f-status-board-quick-on-a-phone).
+export { DRAWN_AT_ONCE, FAR_STYLE, FIRST_SCREEN, keyMovesTo, NearRows } from "./near-rows.js";
+export type { Near, NearHands, RowBlockSaid } from "./near-rows.js";
 export { ArrangeBar, arrangementCaption, arrangementOf, withArrangement } from "./arrange-bar.js";
 export type { ArrangeBarProps } from "./arrange-bar.js";
 export { DefaultViewElsewhere } from "./default-view.js";

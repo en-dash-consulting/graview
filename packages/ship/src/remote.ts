@@ -36,7 +36,7 @@ import { cursorAt } from "./cursor.js";
 import { FRICTION_PATH } from "./remote-friction.js";
 import { LIVE_PATH, LIVE_SUBPROTOCOL, LIVE_WIRE, type LiveClientMessage, type LiveServerMessage } from "./live.js";
 import type { RemoteTyping, TypingInsides } from "./remote-typing.js";
-import { SEAT_HEADERS, SERVE_KEY, servedAddress } from "./seat-headers.js";
+import { boundSaid, SEAT_HEADERS, SERVE_KEY, servedAddress } from "./seat-headers.js";
 import type { GraphSnapshot } from "./snapshot.js";
 
 /**
@@ -108,6 +108,8 @@ export interface RemoteState {
    * server before it. A record that is not the seat's is never named.
    */
   readonly own?: readonly string[];
+  /** Something this seat alone would see was left out of what it is served, its sight bounded by another's (`Principal.boundBy`); absent where nothing was. Read on the page as `servedLeftOut`. */
+  readonly leftOut?: true;
 }
 
 export interface RemoteOptions<S extends AnySchema> {
@@ -733,7 +735,7 @@ async function opening<S extends AnySchema>(
     ...(options.storeOptions ?? {}),
   });
   // Made from what its seat is served: never read as the host's own store, whoever it was given; told the four as its server says (`offersTouches`), and which records are its own where it says (`servedOwn`).
-  markServed(store, state.toldTouches, state.own);
+  markServed(store, state.toldTouches, state.own, state.leftOut === true);
   /*
    * What the host served this seat is what it may see: a sight that hides a
    * field was judged there (Roadmap f-field-sight). THIS store shows what it
@@ -880,8 +882,8 @@ async function opening<S extends AnySchema>(
    * again.
    */
   /** What the host says of the stops this page's log does not hold: for its tray, its bell and its way back. */
-  const hearStops = (said: Pick<RemoteState, "stops" | "stoppedKinds" | "toldTouches" | "own">): void => {
-    if (typeof said.toldTouches === "boolean") markServed(store, said.toldTouches, said.own);
+  const hearStops = (said: Pick<RemoteState, "stops" | "stoppedKinds" | "toldTouches" | "own" | "leftOut">): void => {
+    if (typeof said.toldTouches === "boolean") markServed(store, said.toldTouches, said.own, said.leftOut === true);
     const stops = said.stops ?? [];
     const kinds = said.stoppedKinds ?? [];
     if (stops.length === 0 && kinds.length === 0 && !store.stopsServed) return;
@@ -951,11 +953,11 @@ async function opening<S extends AnySchema>(
 
   const since = async (seq: number): Promise<Operation[]> => {
     const response = await reach(`${options.url}/graview/since?seq=${cursorAt(seq)}&opFormat=${FORMATS.op}`, { headers });
-    const answer = (await response.json()) as { ops?: Operation[]; version?: number; build?: string; reset?: boolean; stops?: RemoteState["stops"]; stoppedKinds?: RemoteState["stoppedKinds"]; toldTouches?: boolean; own?: readonly string[] };
+    const answer = (await response.json()) as { ops?: Operation[]; version?: number; build?: string; reset?: boolean; stops?: RemoteState["stops"]; stoppedKinds?: RemoteState["stoppedKinds"]; toldTouches?: boolean; own?: readonly string[]; leftOut?: true };
     if (moved(answer)) return [];
     // Said on an answer that brings ops: one with none says nothing of stops, and what was said stands.
     if ((answer.ops?.length ?? 0) > 0) hearStops(answer);
-    else if (typeof answer.toldTouches === "boolean") markServed(store, answer.toldTouches);
+    else if (typeof answer.toldTouches === "boolean") markServed(store, answer.toldTouches, undefined, answer.leftOut === true);
     // The ops cannot catch this client up (behind the horizon, or past where its seat is now served): it takes the state.
     if (answer.reset === true) {
       resync();
@@ -1251,7 +1253,7 @@ async function opening<S extends AnySchema>(
         return;
       }
       case "ops":
-        if (typeof message.toldTouches === "boolean") markServed(store, message.toldTouches, message.own);
+        if (typeof message.toldTouches === "boolean") markServed(store, message.toldTouches, message.own, message.leftOut === true);
         land(message.ops ?? []);
         return;
       case "ack": {
@@ -2033,5 +2035,8 @@ export function seatHeaders(principal: Principal | undefined): Record<string, st
   for (const [seat, name] of [[principal, SEAT_HEADERS.visitor], [person, SEAT_HEADERS.forVisitor]] as const) {
     if (seat && (seat.shared || seat.kind === "visitor" || seat.linkVisitor)) headers[name] = `${seat.shared ? "s" : ""}${seat.kind === "visitor" ? "v" : ""}${seat.linkVisitor ? "l" : ""}:${encodeURIComponent(seat.visitorKey ?? "")}`;
   }
+  // The seat whose sight bounds this one, and the one bounding the person it acts for: every part of each its sight reads.
+  if (principal.boundBy) headers[SEAT_HEADERS.within] = boundSaid(principal.boundBy);
+  if (person?.boundBy) headers[SEAT_HEADERS.forWithin] = boundSaid(person.boundBy);
   return headers;
 }

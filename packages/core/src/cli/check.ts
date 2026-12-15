@@ -66,6 +66,7 @@ import {
 import type { CheckContext, Finding } from "./check/context.js";
 import { checkContextOf } from "./check/context-of.js";
 import { checkProtoNames } from "./check/proto-names.js";
+import { personalLinks, type AppPlaces } from "../personal-links.js";
 
 export type { Finding, Severity } from "./check/context.js";
 
@@ -104,6 +105,14 @@ export interface CheckOptions {
    * is then an error (`ai-room-kind-taken`), not a warning.
    */
   readonly held?: { nodesOfKind(kind: string): readonly unknown[] };
+  /**
+   * WHERE APPS LIVE, as the host that registered them says (Graview HQ
+   * feature:f-any-record-reference): an app in a shared repository whose
+   * relation goes to an app personal to this machine is an error
+   * (`linked-personal`). `graview check` hands it from the local hub's
+   * registry; unsaid, nothing is judged of it.
+   */
+  readonly places?: AppPlaces;
 }
 
 /**
@@ -178,6 +187,11 @@ export function checkApp<S extends AnySchema>(given: GraviewApp<S>, options: Che
     for (const f of designFindings(toDocument(app).document)) add({ severity: f.severity, code: f.code, where: f.path, message: f.message, fix: f.fix ?? "", ...(f.edits ? { edits: f.edits } : {}) });
   }
   dropAnsweredGlances(findings, "glance-unchosen", (f) => /^defineNode\("([^"]+)"\)/.exec(f.where)?.[1]);
+  // A shared app pointed at a personal one, where the host says where apps live.
+  if (options.places) {
+    const where = (kind: string, relation: string) => (document ? `kinds.${kind}.edges.${relation}.to` : `defineNode("${kind}").fields.${relation}`);
+    for (const f of personalLinks(app.schema as AnySchema, options.places)) add({ severity: "error", code: "linked-personal", where: where(f.kind, f.relation), message: f.message, fix: f.fix });
+  }
 
   const errors = findings.filter((f) => f.severity === "error").length;
   const notes = findings.filter((f) => f.severity === "note").length;

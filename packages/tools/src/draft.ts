@@ -2,7 +2,9 @@ import {
   actingAs,
   declaredLenses,
   isShippedLens,
+  isBounded,
   isSystem,
+  seatsOf,
   SHIPPED_LENSES,
   SHIPPED_LENS_NAMES,
   type AnySchema,
@@ -175,6 +177,11 @@ export function draftSight<S extends AnySchema>(app: Pick<GraviewApp<S>, "schema
   const all = app.schema.kinds as readonly string[];
   const sees = app.policy?.sees;
   if (!sees?.length || isSystem(principal)) return { kinds: all };
+  // Bounded by another seat's sight: the kinds both may see (Graview HQ feature:f-seat-bounded-by-another-seat).
+  if (isBounded(principal)) {
+    const each = seatsOf(principal).map((seat) => new Set(draftSight(app, seat).kinds));
+    return { kinds: all.filter((kind) => each.every((kinds) => kinds.has(kind))) };
+  }
   const roles = actingAs(principal).roles ?? [];
   const reached = (sight: (typeof sees)[number], kind: string) => (sight.roles === "*" || roles.some((role) => (sight.roles as readonly string[]).includes(role))) && sightReaches(app.policy, sight, actingAs(principal), kind);
   const granted = new Set(sees.flatMap((sight) => sight.kinds.filter((kind) => reached(sight, kind))));

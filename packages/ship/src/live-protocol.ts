@@ -46,7 +46,10 @@ import {
   type SeatLens,
   profileOf,
   toldTouches,
+  isBounded,
 } from "@graview/core";
+// Whether a seat bounded by another's sight was served less than the seat alone (Graview HQ feature:f-seat-bounded-by-another-seat), said beside what it is served.
+import { leftOut } from "@graview/core/seat";
 // What a seat is served keeps the fields its sight keeps (Roadmap f-field-sight): the protocol judges them.
 import { ownServedTo } from "@graview/core/field-sight";
 import "@graview/core/publishing";
@@ -780,6 +783,8 @@ export function serverBatchIds(): (kind: "batch" | "undo") => string {
  * for Ada is not Claude for Bo.
  */
 export function authoredBy(author: Author, seat: Principal): boolean {
+  // A seat bounded by another's sight authors nothing, and is told no change as its own (Graview HQ feature:f-seat-bounded-by-another-seat).
+  if (isBounded(seat)) return false;
   if (author.kind !== seat.kind || (author.id ?? "") !== (seat.id ?? "")) return false;
   return seat.kind !== "agent" || (author.onBehalfOf?.id ?? "") === (seat.onBehalfOf?.id ?? "");
 }
@@ -1135,6 +1140,8 @@ export function wireOf<S extends AnySchema>(store: Store<S>, withheldKey?: strin
         ...(stopped?.kinds.length ? { stoppedKinds: stopped.kinds } : {}),
         // Whether this seat is told when each record was made and touched (`toldTouches`): its page answers by this, not by its own reading of the policy.
         toldTouches: toldTouches(store as never, principal),
+        // Whether something the seat alone would see was left out (`Principal.boundBy`): yes, or nothing said.
+        ...leftOutOf(store, principal),
         // Which records served are the seat's own, where its page cannot read its links to them (`ownServedTo`): worked out with what is new, as the stops are.
         ...ownOf(principal, stops),
       };
@@ -1266,8 +1273,13 @@ const aSight = (): Sight => ({ seats: new Map(), texts: new Map() });
  * handler asks a host for (`seatKey`), and the one a sight is kept under.
  */
 export function seatOfTab(seat: Principal): Principal {
-  const { session: _session, onBehalfOf, ...rest } = seat;
-  return { ...rest, ...(onBehalfOf ? { onBehalfOf: seatOfTab(onBehalfOf) } : {}) };
+  const { session: _session, onBehalfOf, boundBy, ...rest } = seat;
+  return { ...rest, ...(onBehalfOf ? { onBehalfOf: seatOfTab(onBehalfOf) } : {}), ...(boundBy ? { boundBy: seatOfTab(boundBy) } : {}) };
+}
+
+/** Whether something a seat bounded by another's sight would see alone was left out of what it is served (`leftOut`): `{ leftOut: true }`, or nothing. */
+function leftOutOf(store: object, principal: Principal): { leftOut?: true } {
+  return isBounded(principal) && leftOut(store as never, principal) ? { leftOut: true } : {};
 }
 
 /** What a socket's seat is, as a key a sight is kept under: a host's key, or the seat written out — one per seat, however many tabs hold it. */
@@ -1388,7 +1400,7 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
     // The ops handed in, when they are the whole of what this peer is missing; the log otherwise.
     const after = (ops && ops.length > 0 && ops[0]!.seq <= from && ops.at(-1)!.seq >= last ? ops.filter((op) => op.seq >= from) : store.log.opsFrom(from)).filter((op) => op.seq <= last);
     // Whether the seat is told a record's four, with every push: a binding or a role that lands mid-session can change it.
-    const text = after.length > 0 ? JSON.stringify({ t: "ops", seq: cursorAt(last), ops: opsFor(peer.opFormat, wire.shown(seat, after), served), toldTouches: toldTouches(store as never, seat), ...wire.ownOf(seat) } satisfies LiveServerMessage) : "";
+    const text = after.length > 0 ? JSON.stringify({ t: "ops", seq: cursorAt(last), ops: opsFor(peer.opFormat, wire.shown(seat, after), served), toldTouches: toldTouches(store as never, seat), ...wire.ownOf(seat), ...leftOutOf(store, seat) } satisfies LiveServerMessage) : "";
     if (key !== undefined) sight!.texts.set(key, text);
     if (text.length > 0) sayText(peer, text);
   };
@@ -1770,6 +1782,8 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
             say(peer, { t: "error", sentence: "A presence is a participant and a stop." });
             return unchanged();
           }
+          // A seat bounded by another's sight only looks: it is said to nobody as somebody here (Graview HQ feature:f-seat-bounded-by-another-seat).
+          if (isBounded(seat)) return unchanged();
           // Held by this socket: it stands while the socket does, with no heartbeat to keep it.
           const presence: Presence = { ...presenceFrom(told, seat, new Date(), peer.participant, mayLeadDeck(store, seat)), held: "socket" };
           peer.participant = presence.participant;

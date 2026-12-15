@@ -7,7 +7,7 @@ import type { AnySchema } from "../schema/schema.js";
 import { error, warning, type Finding } from "./findings.js";
 import { documentOf } from "./remembered.js";
 import { fieldOf } from "./field-spec.js";
-import { linkedRelationOf } from "../schema/linked.js";
+import { ANY_RECORD_TARGET, isAnyRecordRelation, linkedRelationOf } from "../schema/linked.js";
 import { isRepeatField, repeatedBy, repeatKey } from "../repeat.js";
 import { isPlacePoint } from "../geo.js";
 import { plainData } from "../own.js";
@@ -84,7 +84,7 @@ export function toDocument<S extends AnySchema>(folded: GraviewApp<S>): ToDocume
       if (name === "id" || name === "kind") continue;
       const relation = linkedRelationOf(field);
       if (relation) {
-        linked[name] = { to: relation.kinds.map((kind) => `@${relation.address.startsWith("@") ? relation.address.slice(1) : relation.address}/${kind}`), cardinality: relation.cardinality, ...(relation.description ? { description: relation.description } : {}) };
+        linked[name] = { to: isAnyRecordRelation(relation) ? [ANY_RECORD_TARGET] : relation.kinds.map((kind) => `@${relation.address.startsWith("@") ? relation.address.slice(1) : relation.address}/${kind}`), cardinality: relation.cardinality, ...(relation.description ? { description: relation.description } : {}) };
         continue;
       }
       // How a date repeats is the date's `repeats` in a document, not a field of its own.

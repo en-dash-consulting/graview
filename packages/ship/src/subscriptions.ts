@@ -1,4 +1,4 @@
-import { subscriberOf, type AnySchema, type Principal, type Store, type SubscriptionStore, type SubscriptionWhen } from "@graview/core";
+import { isBounded, subscriberOf, type AnySchema, type Principal, type Store, type SubscriptionStore, type SubscriptionWhen } from "@graview/core";
 import { subscriptionProblem } from "@graview/core/subscriptions";
 import { SUBSCRIPTIONS_PATH } from "./remote-subscriptions.js";
 
@@ -35,6 +35,8 @@ export async function answerSubscriptions(
   seat: Principal,
   where: { readonly store: Store<AnySchema>; readonly app: string; readonly subscriptions: SubscriptionStore },
 ): Promise<SubscriptionsAnswer> {
+  // A seat bounded by another's sight only looks: it holds no subscription, and reads and changes none of the member's (Graview HQ feature:f-seat-bounded-by-another-seat).
+  if (isBounded(seat)) return method === "GET" ? { status: 200, body: { subscriptions: [] } } : { status: 403, body: { error: "Nothing can be changed while you view the app as somebody else.", reason: "forbidden" } };
   const who = subscriberOf(seat);
   if (method === "GET") {
     if (who.id === undefined) return { status: 200, body: { subscriptions: [] } };

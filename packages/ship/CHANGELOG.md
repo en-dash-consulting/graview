@@ -1,5 +1,29 @@
 # @graview/ship
 
+## 0.2.45
+
+### Patch Changes
+
+- a40a8c0: A field can reference any record in any app, and a shared app cannot point at a personal one (FR-246). A relation whose one target is `@*` — `"bookmarks": { "to": ["@*"], "cardinality": "many" }`, or `linkedRecordField("@*")` in TypeScript — keeps each record named whole, the app's address, the kind and the id: `"@nick/house/house:h1"` (`linkedKeyOf`, read back by `parseLinkedKey`, a well-formed address only). It is read through the host's `LinkedRecords` as the viewer like any linked record, so a record the viewer may not see reads as no record and an app they may not open as "linked record (no access)"; it is drawn on a record's page and card, walked by name, set by the record's own edit, kept in history when the far record changes, and said in `describe_app` and the edit's tool schema, which carries the value's pattern. The picker first asks which app's kind to look in, and `find_linked` takes it as `in`. `@*` stands alone in a relation (`linked-any-alone`).
+  
+  An app in a repository travels with it; one outside any, like the Graverse app in `~/.graview/graverse/`, is this machine's alone, and a link from the first to the second breaks for everyone else. The declaration cannot know where apps live, so the local hub's registry says (`@graview/hub/places`, `appPlacesFor`): `graview check` refuses a shared app's relation to a personal app's kind (`linked-personal`), and `graview serve`, `graview preview` and the hub hand their store `refusesLinkTo`, so an act that links a record of a personal app from a shared one is refused in words. A host of its own judges the same with `personalLinks` and `personalLinkRefusal` from `@graview/core/check`. The graview-linked-records skill says how. `capabilities().shipped` gains FR-246.
+  
+  Compatibility: the declaration gains `"to": ["@*"]` and the store's options `refusesLinkTo`; a relation to one app's kinds keeps its `kind:id` values, its schema and its words. `LinkedRelation.address` is `"*"` and its `kinds` empty for a relation to any app, so a host that reads a relation's address should read `isAnyRecordRelation` first. `@graview/hub` gains the `./places` entry. Ops, stored formats and the wire are unchanged.
+- a746c6f: A seat can be served bounded by another seat's sight, so an owner can view the app as a member without being shown what is kept from the owner. A host hands the member's principal with `boundBy` set to the owner's, and that seat is served only what both see: a record when both seats see it, a field kept when either seat keeps it, and a field naming a record either may not see cleared, or the record withheld where it cannot be without it. Every surface a seat is served by holds to it as the app moves: the graph and the snapshot, the log, an act's answer, the problems and the findings, Find and a name, who made and touched a record, the seat bindings, what a view is told is kept from it, another app's linked records, the live socket, a poll, the state and the export, and what the hub says of the app's shape. The bounded view is kept apart from the member's own, runs no act, proposes none, keeps or reads none of the member's subscriptions, tellings or views, and is shown to nobody as somebody here. Whether anything the member alone would see was left out is said yes or no and nothing more: `leftOut(store, principal)` on the host, `leftOut: true` on the wire, and `servedLeftOut(store)` on the page.
+  
+  Compatibility: adds `Principal.boundBy`, which a host sets on the principal its `seatOf` returns; a principal without it is served as before. A host's `seatKey` is not asked for a bounded seat's socket, which keeps the principal itself. Adds `leftOut` on `@graview/core/seat`, `servedLeftOut`, `isBounded`, `seatsOf` and `unbounded` on `@graview/core`, `LinkedViewer.boundBy`, the `x-graview-within` and `x-graview-for-within` seat headers a host that trusts seat headers reads, and an optional `leftOut` on the live protocol's welcome, state and `ops` messages and on a poll's answer, which a client before it ignores. Ops, stored formats and the declaration are unchanged.
+- 0bf13ff: `graview serve` answers the host API an automation tool speaks, in the shape Graview Cloud does, so the n8n node works against a host on this machine. `GET /api/apps/{app}/acts` lists the acts the seat may run with their arguments as JSON Schema, `GET /api/apps/{app}/records` finds records by kind, words and exact values, `POST /api/apps/{app}/acts/{act}` runs an act as the seat through the wire, and `/api/hooks` makes, lists and removes the seat's own webhooks. A hook is sent each new message in a room the app declared, each record made and each record changed (with what changed and what it held before), as its owner sees them now, signed with the secret it was shown once and tried again under the same delivery id when it is not answered. `hostApi()`, `fileHooks()` and the handler's `hostApi` option turn it on for any host; `graview serve` keeps hooks in `hooks.json` beside the data, and also takes its run's key as `Authorization: Bearer <key>`.
+  
+  Compatibility: additive. The wire's routes, ops, stored formats and the declaration are unchanged; `/api/` routes answer only where a host passes `hostApi`, and `graview serve` now does. A store whose host passes none answers them 404, as before.
+- Updated dependencies [a40a8c0]
+- Updated dependencies [a746c6f]
+- Updated dependencies [75f4276]
+- Updated dependencies [ab97581]
+- Updated dependencies [366b5b1]
+- Updated dependencies [1ed174f]
+- Updated dependencies [7e33c23]
+  - @graview/core@0.2.45
+
 ## 0.2.44
 
 ### Patch Changes

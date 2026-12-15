@@ -181,7 +181,11 @@ export async function* findEverywhereStream<H>(host: UniverseHost<H>, seat: Univ
   }
 
   // 1–2. Reach, narrowed by app: and space:; dark apps named; seats; shapes, trimmed to each seat; pruning.
-  const reached = (await reachAll(host, seat)).filter((app) => (read.apps.length === 0 || read.apps.some((value) => appNamed(app, value))) && (read.spaces.length === 0 || read.spaces.some((space) => squeeze(space.replace(/^@/, "")) === squeeze(app.space))));
+  // The seat's Graverse app keeps what is found elsewhere — a bookmark beside its record would be found twice — so it is asked only when `app:` names it (Graview HQ feature:f-graverse-app-and-plans).
+  const graverse = read.apps.length === 0 && host.graverse ? await host.graverse(seat, { make: false }).catch(() => null) : null;
+  const reached = (await reachAll(host, seat)).filter(
+    (app) => app.address !== graverse && (read.apps.length === 0 || read.apps.some((value) => appNamed(app, value))) && (read.spaces.length === 0 || read.spaces.some((space) => squeeze(space.replace(/^@/, "")) === squeeze(app.space))),
+  );
   const done = new Set(cursor?.done ?? []);
   const fresh = reached.filter((app) => !done.has(keyOf(app)));
   for (const app of fresh.filter((one) => !readable(one))) {

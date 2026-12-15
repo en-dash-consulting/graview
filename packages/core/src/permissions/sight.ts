@@ -2,7 +2,7 @@ import type { GraphEdge } from "../graph/types.js";
 import type { ArchivedOption } from "../graph/archived.js";
 import type { Epoch, LogReading } from "../ops/log.js";
 import type { Operation } from "../ops/types.js";
-import { actingAs, boundPersonOf, grantsTo, isLinkVisitor, isSystem, isVisitorSeat, ownsId, visitorAskerOf } from "./policy.js";
+import { actingAs, boundPersonOf, grantsTo, isBounded, isLinkVisitor, isSystem, isVisitorSeat, ownsId, seatsOf, visitorAskerOf } from "./policy.js";
 import type { SeatLens } from "../ops/withheld.js";
 import type { Policy, Principal, Sight } from "./types.js";
 import type { AnySchema } from "../schema/schema.js";
@@ -368,10 +368,13 @@ export function sees(
   records?: Pick<Records, "creatorOf">,
   /** Whether a sight that shows only some fields may show the record (`fieldsJudged`); without it, only when field sight is loaded. */
   judged: boolean = FIELD_SIGHT.on === true,
-  /** Whether the record's links to the seat's own were judged by the host that served it and cannot be read here (`ownLinksJudgedThere`). */
-  linksJudged: boolean = false,
+  /** Whether the record's links to the seat's own were judged by the host that served it and cannot be read here (`ownLinksJudgedThere`); for a bounded seat, one answer a seat (`linksJudgedEach`). */
+  linksJudgedAsked: boolean | readonly boolean[] = false,
 ): boolean {
   if (!policy?.sees?.length) return true;
+  // A seat bounded by another's sight sees what both see (Graview HQ feature:f-seat-bounded-by-another-seat).
+  if (isBounded(principal)) return seatsOf(principal).every((seat, at) => sees(policy, seat, node, graph, records, judged, typeof linksJudgedAsked === "boolean" ? linksJudgedAsked : (linksJudgedAsked[at] ?? false)));
+  const linksJudged = typeof linksJudgedAsked === "boolean" ? linksJudgedAsked : (linksJudgedAsked[0] ?? false);
   // The system sees what it keeps; an agent sees what it AND its person may (FR-06, FR-17).
   if (isSystem(principal)) return true;
   // A sight that shows only some fields shows nothing until they can be judged: it fails closed (Roadmap f-field-sight).
@@ -421,10 +424,33 @@ export function sees(
  * Asked of the seat as it is bound there (`seatedIn`).
  */
 export function ownLinksJudgedThere(store: Pick<Judged, "graph" | "log">, principal: Principal): boolean {
+  // A seat bounded by another's sight is asked seat by seat (`linksJudgedEach`).
+  if (isBounded(principal)) return false;
+  return linksJudgedFor(store, principal, (store as { readonly by?: Principal }).by);
+}
+
+/**
+ * WHETHER A STORE CANNOT READ EACH SEAT'S LINKS TO ITS OWN RECORD, for a
+ * seat bounded by another's sight (`Principal.boundBy`): one answer for
+ * each of `seatsOf(principal)`, judged as `ownLinksJudgedThere` judges one
+ * seat — the store served to that same bounded seat, and the seat's own
+ * record not held there. The host judged both, and a store that holds
+ * only what it served shows what it holds by them. A seat bounded by none:
+ * `ownLinksJudgedThere`.
+ */
+export function linksJudgedEach(store: Pick<Judged, "graph" | "log">, principal: Principal): boolean | readonly boolean[] {
+  if (!isBounded(principal)) return ownLinksJudgedThere(store, principal);
+  const seats = seatsOf(principal);
+  const by = (store as { readonly by?: Principal }).by;
+  const served = by !== undefined && isBounded(by) ? seatsOf(by) : [];
+  return seats.map((seat, at) => served.length === seats.length && linksJudgedFor(store, seat, served[at]));
+}
+
+/** `ownLinksJudgedThere` for one seat, against the seat the store was opened for. */
+function linksJudgedFor(store: Pick<Judged, "graph" | "log">, principal: Principal, seat: Principal | undefined): boolean {
   if (!FIELD_SIGHT.served.has(store) || isSystem(principal)) return false;
   const me = actingAs(principal).id;
   // The seat the store was opened for (`Store`'s own, as `offersTouches` reads it).
-  const seat = (store as { readonly by?: Principal }).by;
   if (me === undefined || seat === undefined || isSystem(seat) || actingAs(seat).id !== me || !sameRoles(actingAs(seat).roles, actingAs(principal).roles)) return false;
   const bound = boundPersonOf(principal);
   // A person a rehearsal made itself (a profile's, made first as `apply` would) is none the host served: it has no link the host read.
@@ -513,7 +539,10 @@ export function meetsHeld(
  */
 export function keptOnEveryRecord(policy: Policy | undefined, principal: Principal, kind: string, field: string): boolean {
   const sees = policy?.sees ?? [];
-  if (sees.length === 0 || isSystem(principal)) return false;
+  if (sees.length === 0) return false;
+  // Bounded by another seat's sight: kept where either seat has it kept (Graview HQ feature:f-seat-bounded-by-another-seat).
+  if (isBounded(principal)) return seatsOf(principal).some((seat) => keptOnEveryRecord(policy, seat, kind, field));
+  if (isSystem(principal)) return false;
   const acting = actingAs(principal);
   const showing = sees.filter((sight) => sight.kinds.includes(kind) && sightReaches(policy, sight, acting, kind));
   if (showing.length === 0) return false;

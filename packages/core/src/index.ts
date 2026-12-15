@@ -36,7 +36,8 @@ export { isAppAddress, isAppLinkField } from "./schema/app-link.js";
 export type { AppResolution, LinkedApp, ResolveApp } from "./schema/app-link.js";
 export { appLinkField } from "./schema/app-link-field.js";
 // A relation to a kind in another app (FR-171): the link kept on the record, and the host that reads the far record as the viewer.
-export { isLinkedTarget, linkedKeyOf, linkedRefOf, linkedRefsOf, linkedRelationOf, linkedRelations, linkedTargetOf, linkedValue, MOST_WALKED, parseLinkedTarget, readLinkedThrough } from "./schema/linked.js";
+// Any record in any app (Graview HQ feature:f-any-record-reference): `"to": ["@*"]`, `linkedRecordField("@*")`, each value the record named whole.
+export { ANY_APP, ANY_RECORD_TARGET, isAnyRecordRelation, isLinkedTarget, linkedKeyOf, linkedRefOf, linkedRefsOf, linkedRelationOf, linkedRelations, linkedTargetOf, linkedValue, linkedValueIn, linksInto, MOST_WALKED, parseLinkedKey, parseLinkedTarget, readLinkedThrough } from "./schema/linked.js";
 export type { LinkedRead, LinkedReader, LinkedRecord, LinkedRecordAnswer, LinkedRecordRef, LinkedRecords, LinkedRelation, LinkedSearch, LinkedViewer, LinkedWalk, LinkedWalkAnswer, LinkedWalked } from "./schema/linked.js";
 export { linkedRecordField } from "./schema/linked-field.js";
 export { linkedReads } from "./schema/linked-reads.js";
@@ -254,6 +255,9 @@ export {
   asBoundTo,
   withValidProfile,
   isSystem,
+  isBounded,
+  seatsOf,
+  unbounded,
   permits,
   permittedMutations,
   proposes,
@@ -363,9 +367,11 @@ export { FIELD_SIGHT, ownerBoundKinds, recordsOf, sees, sightedKinds, sightReach
 export { actsFromCode, everyKindSeenWhole } from "./permissions/total-sight.js";
 export { writersOf, type Writers } from "./ops/writers.js";
 export type { FieldsKept, RecordedLog, Records } from "./permissions/sight.js";
+// Which records the viewer made, and who made each where the seat may be told (HQ feature:f-views-know-who-made-a-record).
+export { madeByFor, type MadeBy, type MadeByStore } from "./made-by.js";
 export { boundPeopleFor, hidesFrom, toldTouches, touchesSaid, logSeenBy, namedAuthors, seatLens, seenBy, seesId, servesReaders, type SeenOptions } from "./seen.js";
 // Asked by a page and a guest without the seat's judging (`served-touches.ts`).
-export { markServed, offersTouches } from "./served-touches.js";
+export { markServed, offersTouches, servedLeftOut } from "./served-touches.js";
 export { onPublish, PUBLISH, readsPublished, type Publishing } from "./publish.js";
 // Notify me (Roadmap f-notify-subscriptions): what a subscription is, and the store a page keeps them in; the matcher and their words are `@graview/core/subscriptions`.
 export { keptSubscription, memorySubscriptions, subscriberOf, subscriptionId } from "./subscription-shape.js";

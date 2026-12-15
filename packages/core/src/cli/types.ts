@@ -1,4 +1,4 @@
-import { linkedEdges, localEdges } from "../schema/linked.js";
+import { isAnyRecordRelation, linkedEdges, localEdges } from "../schema/linked.js";
 import type { FieldSpec, GraviewDocument } from "../document/schema.js";
 
 /*
@@ -106,7 +106,8 @@ export function documentTypes(document: GraviewDocument, from = "the document"):
     }
     // A link to another app's record (FR-171) is kept on this record: "<kind>:<id>", or a list of them.
     for (const [edge, relation] of linkedEdges(spec.edges)) {
-      body += `  /** ${relation.cardinality === "one" ? "A record" : "Records"} of ${relation.kinds.join(" or ")} in the app ${relation.address}, as "<kind>:<id>". */\n  readonly ${key(edge)}?: ${relation.cardinality === "one" ? "string" : "readonly string[]"};\n`;
+      const what = isAnyRecordRelation(relation) ? `in any app, each named whole as "@<app address>/<kind>:<id>"` : `of ${relation.kinds.join(" or ")} in the app ${relation.address}, as "<kind>:<id>"`;
+      body += `  /** ${relation.cardinality === "one" ? "A record" : "Records"} ${what}. */\n  readonly ${key(edge)}?: ${relation.cardinality === "one" ? "string" : "readonly string[]"};\n`;
     }
     out.push(`${body}}\n`);
   }

@@ -104,6 +104,12 @@ background:radial-gradient(120% 90% at 55% 40%,#0d111d 0%,#070910 55%,#030408 10
 .gv-hint b{font-weight:400;color:var(--gv-dim)}
 .gv-tip{position:absolute;pointer-events:none;padding:5px 9px;background:rgba(8,10,18,.94);border:1px solid var(--gv-hair);border-radius:3px;font-size:0.75rem;max-width:320px}
 .gv-tip span{color:var(--gv-dim)}
+/* A found record's own presses: bookmark it, choose it for a change across apps. */
+.gv-hit-acts{display:flex;gap:14px;align-items:center;margin:-2px 0 4px}
+.gv-choose{display:inline-flex;gap:4px;align-items:center;color:var(--gv-dim);font-size:0.75rem;cursor:pointer}
+.gv-kept-said{margin:6px 0 0;color:#ecd6a8;font-size:0.8125rem;line-height:1.45;overflow-wrap:anywhere}
+.gv-kept-said:empty{display:none}
+.gv-kept.gv-away{display:none}
 /* Apps on this machine: the quiet end of the index. */
 .gv-manage{margin-top:26px}
 .gv-manage[hidden],.gv-manage [hidden]{display:none}

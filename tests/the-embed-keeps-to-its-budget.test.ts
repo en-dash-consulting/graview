@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { BASES, BUDGETS, budgetFailures, measureBudgets, readRaises, withRaises } from "../scripts/lib/bundle-budget.mjs";
 // @ts-expect-error — a plain .mjs module, without types.
 import { WORKER_BUDGET, workerRaises } from "../scripts/lib/import-cost.mjs";
+import { budgetMode } from "../scripts/lib/budget-mode.mjs";
 
 /**
  * THE EMBED KEEPS TO ITS BUDGET (FR-19). A chat's widget that shows only
@@ -80,7 +81,9 @@ describe("the embed's bundle budget", () => {
     expect(budgetFailures(form)).toEqual([]);
     // 401_000 with the 0.2.41 batch together (2026-12-11): a chat thread resolved, a kind's own list taking roles and a declared job offered from the bar, measured against main at 400_176, 1_178 more than main and 176 over the 400_000 line before it.
     // 401_500 with the 0.2.41 batch again (2026-12-11): a large app quicker to type in and redraw (a store keeping what it judged for each state of its graph) and quicker to open and scroll (a record's computed values worked out once for what they read), measured at 401_200, 1_024 more than the batch before them and 200 over the 401_000 line before it.
-    expect(form.minified).toBeLessThan(401_500);
+    // 405_500 with the 0.2.45 batch together (2026-12-15): a field that references any record in any app, a seat bounded by another seat's sight, and room acts that agree with the rooms a seat may use, measured at 405_350, 3_871 more than main and 3_850 over the 401_500 line before it.
+    // A byte ceiling like the budget's own: a pull request that is not a batch warns of it (`GRAVIEW_BUDGET=warn`), and the batch, main and Nightly fail on it.
+    if (budgetMode() === "fail") expect(form.minified).toBeLessThan(405_500);
     expect(form.minified).toBeLessThan(pages.minified * 0.6);
   }, 60_000);
 

@@ -155,6 +155,8 @@ if (foldedVersion) {
     const [, front = "", body = ""] = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(text) ?? [];
     const opening = body.trim().split("\n")[0].slice(0, 80);
     for (const [, pkg] of front.matchAll(/^"?([^":\s]+)"?\s*:/gm)) {
+      // An integration (integrations/, outside the fixed group) keeps a version of its own, never the framework's.
+      if (!dirOf.has(pkg) && existsSync(resolve(repoRoot, "integrations", pkg, "package.json"))) continue;
       const dir = dirOf.get(pkg);
       const section = dir ? sectionOf(dir) : null;
       if (!section) wrong.push(`${pkg} has no ${foldedVersion} section in its changelog for .changeset/${name}`);

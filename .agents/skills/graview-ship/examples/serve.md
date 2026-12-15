@@ -52,6 +52,18 @@ an app on a page is `graview-host-page`; on somebody else's page,
    `compileDocumentFiles(path, { seed })` from `@graview/core/testing`
    reads the document where it lives — no fixture copy to drift.
 
+4. **Let an automation tool in.** `graview serve` answers the host API
+   Graview Cloud answers too: the acts a seat may run with their arguments'
+   JSON Schema (`/api/apps/{app}/acts`), its records (`/records`), an act
+   run (`POST …/acts/{act}` with `{ args }`), and webhooks a client makes
+   for itself (`POST /api/hooks` with `{ app, url, events }`), each judged
+   as the seat that made it sees the app, signed with the secret it was
+   shown once. The n8n node `n8n-nodes-graview` is that client: its Graview
+   API credential takes the address `serve` printed and its key as the
+   token (set `GRAVIEW_SERVE_KEY` so a restart keeps it), and its trigger
+   fires on a new message, a record added or changed, or a field reaching
+   a value. Off Node, hand `createStoreHandler` `hostApi: hostApi()`.
+
 ## Then find out whether it worked
 
 ```sh

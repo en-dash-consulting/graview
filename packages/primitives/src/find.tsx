@@ -1,4 +1,4 @@
-import { counted, nounOf, numberAsRead, pluralLabel, pluralOf, type AnySchema, type Hit } from "@graview/core";
+import { counted, listSeenBy, nounOf, numberAsRead, pluralLabel, pluralOf, type AnySchema, type Hit } from "@graview/core";
 import { actsOn, fold, search, touchWeights } from "@graview/core/search";
 import { kindCardId, withFocus, withJackIn, withOverview, withPicture, withSelection } from "@graview/layout/view";
 import { withoutSearch, withQuery } from "@graview/layout/view-moves";
@@ -104,7 +104,7 @@ function useWide(compact: boolean): boolean {
 }
 
 export function FindBox<S extends AnySchema>({ compact = false }: { readonly compact?: boolean }) {
-  const { store, view, setView, principal, setMenuAt, brand, aiDesk, selection } = useGraview<S>();
+  const { store, view, setView, principal, setMenuAt, brand, aiDesk, selection, views } = useGraview<S>();
   const asks = useQuickAskDrawn(aiDesk);
   const found = useFound();
   const violations = useViolations<S>();
@@ -166,10 +166,12 @@ export function FindBox<S extends AnySchema>({ compact = false }: { readonly com
    * few and a row to all of them, so one kind of a hundred hits does not push
    * every other kind out of sight; one kind alone shows its rows whole.
    */
+  /* A kind's own list said for roles this seat holds none of is no row to go into (Graview HQ feature:f-kind-list-roles-last-doors): its records still are found. */
+  const opensList = useCallback((kind: string) => listSeenBy(views.arrangement?.(), kind, principal), [views, principal]);
   const groups = useMemo<readonly Group[]>(() => {
     const held = new Map<string, Row[]>();
     for (const [index, hit] of (found?.hits ?? []).entries()) {
-      if (hit.about === "act") continue;
+      if (hit.about === "act" || (hit.about === "kind" && !opensList(hit.kind))) continue;
       const key = groupOf(hit);
       const rows = held.get(key) ?? [];
       rows.push({ id: `${strip}-${index}`, hit });
@@ -181,10 +183,10 @@ export function FindBox<S extends AnySchema>({ compact = false }: { readonly com
       const rows = entries.filter((row) => row.hit.about !== "node" || !several || ++records <= GROUP_CAP);
       const listed = rows.filter((row) => row.hit.about === "node").length;
       const count = key.endsWith(":") ? entries.length : (found?.byKind[key] ?? listed);
-      const more = !key.endsWith(":") && listed > 0 && count > listed ? { id: `${strip}-all-${key}`, all: key, count } : null;
+      const more = !key.endsWith(":") && listed > 0 && count > listed && opensList(key) ? { id: `${strip}-all-${key}`, all: key, count } : null;
       return { key, rows, count, more };
     });
-  }, [found, strip]);
+  }, [found, strip, opensList]);
   const asking: AskRow | null = asks && q.trim() ? { id: `${strip}-ask`, ask: q.trim() } : null;
   const rows = useMemo<readonly ListRow[]>(
     () => [...groups.flatMap((group): readonly ListRow[] => (group.more ? [...group.rows, group.more] : group.rows)), ...(asking ? [asking] : [])],
@@ -410,7 +412,8 @@ export function FindBox<S extends AnySchema>({ compact = false }: { readonly com
     input.current?.blur();
   };
 
-  const announce = found ? spoken(found.byKind, found.hits, store.schema) : "";
+  // Said as drawn: a kind row this seat is not offered is not counted either.
+  const announce = found ? spoken(found.byKind, found.hits.filter((hit) => hit.about !== "kind" || opensList(hit.kind)), store.schema) : "";
   const expanded = open && q.trim().length > 0;
   /*
    * The list is one of the family (FR-77): in the top layer, hung from the
