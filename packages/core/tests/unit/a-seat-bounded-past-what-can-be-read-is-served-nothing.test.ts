@@ -69,4 +69,13 @@ describe("a seat bounded past what can be read is served nothing", () => {
     expect(seatKeyOf({ ...member, boundBy: owner })).not.toBe(seatKeyOf({ ...member, boundBy: { ...owner, roles: ["member"] } }));
     expect(seatKeyOf({ ...member, linkVisitor: true })).not.toBe(seatKeyOf(member));
   });
+
+  it("keeps the seat served nothing apart from a seat with no id and no role, in either order", () => {
+    const nobody: Principal = { kind: "human", roles: [] };
+    expect(seatKeyOf(NO_SEAT)).not.toBe(seatKeyOf(nobody));
+    const first = store();
+    expect([notes(first, nobody), notes(first, bounded(MOST_BOUNDS + 1))]).toEqual([1, 0]);
+    const second = store();
+    expect([notes(second, bounded(MOST_BOUNDS + 1)), notes(second, nobody)]).toEqual([0, 1]);
+  });
 });
