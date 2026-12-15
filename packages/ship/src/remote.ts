@@ -2035,5 +2035,8 @@ export function seatHeaders(principal: Principal | undefined): Record<string, st
   for (const [seat, name] of [[principal, SEAT_HEADERS.visitor], [person, SEAT_HEADERS.forVisitor]] as const) {
     if (seat && (seat.shared || seat.kind === "visitor" || seat.linkVisitor)) headers[name] = `${seat.shared ? "s" : ""}${seat.kind === "visitor" ? "v" : ""}${seat.linkVisitor ? "l" : ""}:${encodeURIComponent(seat.visitorKey ?? "")}`;
   }
+  // The seat whose sight bounds this one: its kind, id and roles.
+  const within = principal.boundBy;
+  if (within) headers[SEAT_HEADERS.within] = encodeURIComponent(JSON.stringify({ kind: within.kind, ...(within.id !== undefined ? { id: within.id } : {}), ...(within.roles ? { roles: within.roles } : {}) }));
   return headers;
 }

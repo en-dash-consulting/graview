@@ -168,7 +168,8 @@ export function keptFrom(store: Judged, principal: Principal): FieldsKept | unde
  */
 export function ownServedTo(store: Judged & { readonly graph: { nodesOfKind?(kind: string): readonly Node[] } }, principal: Principal): string[] | undefined {
   const policy = store.policy;
-  if (!policy?.sees?.length || isSystem(principal)) return undefined;
+  // Not for a seat bounded by another's sight: which records are the member's own is no part of what both see, and its page judges without it (Graview HQ feature:f-seat-bounded-by-another-seat).
+  if (!policy?.sees?.length || isSystem(principal) || isBounded(principal)) return undefined;
   const seated = seatedIn(store.graph, principal);
   const acting = actingAs(seated);
   const kinds = partialKinds(policy);

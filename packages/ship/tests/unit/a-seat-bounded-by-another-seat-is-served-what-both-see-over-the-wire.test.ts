@@ -1,7 +1,7 @@
 import { createSchema, defineApp, defineNode, servedLeftOut, Store, type AnySchema, type Policy, type Principal } from "@graview/core";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { createStoreHandler, LIVE_PATH, liveProtocol, openRemote, type LivePeer, type LiveServerMessage } from "../../src/index.js";
+import { createStoreHandler, LIVE_PATH, liveProtocol, openRemote, seatHeaders, type LivePeer, type LiveServerMessage } from "../../src/index.js";
 
 /**
  * A SEAT BOUNDED BY ANOTHER SEAT'S SIGHT, OVER THE WIRE (Graview HQ
@@ -143,5 +143,42 @@ describe("a seat bounded by another seat's sight, over the wire", () => {
     expect(JSON.stringify(await (await handler.handle(new Request("https://club.example/graview/here", { method: "POST", headers: { authorization: "bounded", "content-type": "application/json" }, body: JSON.stringify({ presence: { participant: "human:bounded:tab2", hue: 1, stop: "/", at: "" } }) }))).json())).not.toContain("Mia");
     const after = (await (await handler.handle(new Request("https://club.example/graview/who", { headers: { authorization: "olive" } }))).json()) as { who: { name?: string }[] };
     expect(after.who.some((one) => one.name === "Mia")).toBe(false);
+  });
+
+  it("changes and reads nothing of the member's through the host's other doors: subscriptions, tellings, what could not be done, views and leaving", async () => {
+    const seats: Record<string, Principal> = { bounded: miaAsOlive, mia };
+    const handler = await createStoreHandler({ app, store: club(), seatOf: (request) => seats[request.headers.get("authorization") ?? ""] ?? mia });
+    const ask = async (who: string, path: string, method = "GET", body?: unknown) => {
+      const response = await handler.handle(new Request(`https://club.example${path}`, { method, headers: { authorization: who, "content-type": "application/json" }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) }));
+      return { status: response.status, body: response.status === 204 ? null : ((await response.json()) as Record<string, unknown>) };
+    };
+    // Mia's own, kept before Olive looks as her.
+    expect((await ask("mia", "/graview/subscriptions", "POST", { add: { when: { on: "created", kind: "secret" } } })).status).toBe(201);
+    expect((await ask("mia", "/graview/told", "POST", { telling: { words: "show my secret", target: { on: "record", kind: "secret", id: "secret:mine" }, decided: { type: "answer" }, outcome: "answered", id: "tl-1" } })).status).toBe(201);
+    expect(await ask("bounded", "/graview/subscriptions")).toEqual({ status: 200, body: { subscriptions: [] } });
+    expect((await ask("bounded", "/graview/subscriptions", "POST", { add: { when: { on: "created", kind: "secret" } } })).status).toBe(403);
+    const told = await ask("bounded", "/graview/told");
+    expect(told.status).toBe(403);
+    expect(JSON.stringify(told.body)).not.toContain("show my secret");
+    expect((await ask("bounded", "/graview/told", "POST", { telling: { words: "as Mia", target: { on: "app" }, decided: { type: "answer" }, outcome: "answered", id: "tl-2" } })).body).toEqual({ kept: false });
+    expect((await ask("bounded", "/graview/told/tl-1", "DELETE")).status).toBe(403);
+    expect((await ask("bounded", "/graview/friction", "POST", { event: { type: "search-miss", words: "as Mia" } })).body).toEqual({ kept: false });
+    expect((await ask("bounded", "/graview/views", "POST", { hide: "secrets" })).status).not.toBe(200);
+    // Mia's own are as she left them.
+    expect(((await ask("mia", "/graview/subscriptions")).body?.subscriptions as unknown[]).length).toBe(1);
+    expect(JSON.stringify((await ask("mia", "/graview/told")).body)).toContain("show my secret");
+  });
+
+  it("carries the bound in the seat's headers to a host that trusts them, so a page is served what both see there too", async () => {
+    expect(seatHeaders(miaAsOlive)["x-graview-within"]).toBeDefined();
+    const store = club();
+    const handler = await createStoreHandler({ app, store, trustSeatHeaders: true });
+    const fetcher = (async (url: string, init?: RequestInit) => handler.handle(new Request(url, init))) as typeof fetch;
+    const remote = await openRemote({ app, url: "https://club.example", principal: miaAsOlive, fetch: fetcher, pollMs: 0 });
+    expect(remote.store.graph.getNode("secret:mine")).toBeUndefined();
+    expect(servedLeftOut(remote.store)).toBe(true);
+    const state = JSON.stringify(await (await handler.handle(new Request("https://club.example/graview/state", { headers: seatHeaders(miaAsOlive) }))).json());
+    for (const hidden of HIDDEN) expect(state).not.toContain(hidden);
+    remote.close();
   });
 });

@@ -245,6 +245,8 @@ interface HandlerOptions<S extends AnySchema> {
    * every tab of one seat holds one key and `publish` makes one view of
    * it; keep what `seatOfKey` reads where a wake does not empty it. A key
    * it no longer resolves is told to open again, and is opened again.
+   * A seat bounded by another's sight (`Principal.boundBy`) is never asked
+   * for a key: its socket keeps the principal itself.
    */
   readonly seatKey?: (seat: Principal) => string | undefined;
   readonly seatOfKey?: (key: string) => Principal | undefined;
@@ -537,6 +539,7 @@ export function seatFromHeaders(request: Request, { system = false }: { readonly
     return said ? { profile: { id: said, name: decoded(header(name)) ?? "" } } : {};
   };
   return withValidProfile<Principal>({
+    ...withinOf(header(SEAT_HEADERS.within)),
     kind: (kind && (system ? KINDS : KINDS_BUT_SYSTEM).has(kind) ? kind : "human") as Principal["kind"],
     ...(id ? { id } : {}),
     ...(roles ? { roles } : {}),
@@ -545,6 +548,23 @@ export function seatFromHeaders(request: Request, { system = false }: { readonly
     ...visitorOf(SEAT_HEADERS.visitor),
     ...(forId ? { onBehalfOf: { kind: forKind, ...visitorOf(SEAT_HEADERS.forVisitor), id: forId, ...(forRoles ? { roles: forRoles } : {}), ...(forName ? { name: forName } : {}), ...profile(SEAT_HEADERS.forProfile, SEAT_HEADERS.forProfileName) } } : {}),
   });
+}
+
+/**
+ * The seat whose sight bounds the one a request claims (`SEAT_HEADERS.within`):
+ * a person or an agent by id and roles, never the system — it only narrows
+ * what the seat is served. Nothing where the header is absent or unreadable.
+ */
+function withinOf(said: string | null): { boundBy?: Principal } {
+  if (!said) return {};
+  try {
+    const { kind, id, roles } = JSON.parse(decodeURIComponent(said)) as { kind?: unknown; id?: unknown; roles?: unknown };
+    if (typeof kind !== "string" || !KINDS_BUT_SYSTEM.has(kind) || (id !== undefined && typeof id !== "string")) return {};
+    const listed = Array.isArray(roles) && roles.every((role) => typeof role === "string") ? (roles as string[]) : undefined;
+    return { boundBy: { kind: kind as Principal["kind"], ...(id !== undefined ? { id } : {}), ...(listed ? { roles: listed } : {}) } };
+  } catch {
+    return {};
+  }
 }
 
 /** A browser on another origin is the ordinary case for an embed. */
@@ -888,7 +908,8 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
       const body = (await read(request)) as { participant?: string };
       const asking = await seat();
       // Only your own: a seat says it has gone, never that somebody else has.
-      if (typeof body.participant === "string" && ownsParticipant(asking, body.participant)) {
+      // A seat bounded by another's sight is nobody here, and says nobody has gone (Graview HQ feature:f-seat-bounded-by-another-seat).
+      if (typeof body.participant === "string" && !isBounded(asking) && ownsParticipant(asking, body.participant)) {
         forget(body.participant);
         tellWhoIsHere();
       }
@@ -945,7 +966,8 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
     if (url.pathname === VIEWS_PATH) {
       const asking = await seat();
       const keeps = keepsTheApp(store as never, asking);
-      const may = options.mayTidyViews?.(asking) ?? { views: keeps, lenses: keeps };
+      // A seat bounded by another's sight tidies nothing, whatever its host says of the member.
+      const may = isBounded(asking) ? { views: false, lenses: false } : (options.mayTidyViews?.(asking) ?? { views: keeps, lenses: keeps });
       const answer = await answerViews(request.method, request.method === "POST" ? await read(request) : undefined, may, keptViews);
       return send(answer.status, answer.body);
     }
@@ -1139,7 +1161,8 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
       // The host's key for the seat, when it keeps one, and the build this socket is served by.
       const build = typeof options.build === "function" ? options.build({ seat, via }) : undefined;
       // The seat's key, never its tab's: a key made from the session would be one view per tab.
-      return serving.protocol.open(options.seatKey?.(seatOfTab(seat)) ?? seat, via, build ? { build } : {});
+      // A seat bounded by another's sight keeps itself, never the host's key for it: a key the host makes of an account names the member alone.
+      return serving.protocol.open((isBounded(seat) ? undefined : options.seatKey?.(seatOfTab(seat))) ?? seat, via, build ? { build } : {});
     } catch (error) {
       return unknownSeat(error instanceof Error ? error.message : String(error));
     }

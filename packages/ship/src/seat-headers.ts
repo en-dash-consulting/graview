@@ -43,6 +43,13 @@ export const SEAT_HEADERS = {
    */
   visitor: "x-graview-visitor",
   forVisitor: "x-graview-for-visitor",
+  /**
+   * The seat whose sight bounds this one (`Principal.boundBy`, Graview HQ
+   * feature:f-seat-bounded-by-another-seat): its kind, id and roles as
+   * URI-encoded JSON. Believed exactly when the seat is; it only ever
+   * narrows what the seat is served.
+   */
+  within: "x-graview-within",
 } as const;
 
 /**

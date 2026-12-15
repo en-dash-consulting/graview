@@ -38,15 +38,15 @@ export const isBounded = (principal: Principal | undefined): boolean => principa
  * the bound.
  */
 export function seatsOf(principal: Principal): readonly Principal[] {
+  // A seat bounded by none is itself, as it was handed: never a copy, which would lose a role read off a getter.
+  if (!isBounded(principal)) return [principal];
   const seats: Principal[] = [];
-  for (let at: Principal | undefined = principal; at !== undefined && seats.length < 8; ) {
-    const within: Principal | undefined = at.boundBy ?? at.onBehalfOf?.boundBy;
-    if (within === undefined) {
-      seats.push(at);
-      break;
-    }
+  // Each bound in turn: the seat's own, and the one bounding the person an agent acts for, so neither is lost.
+  const waiting: Principal[] = [principal];
+  while (waiting.length > 0 && seats.length < 8) {
+    const at = waiting.shift()!;
     seats.push(unbounded(at));
-    at = within;
+    for (const within of [at.boundBy, at.onBehalfOf?.boundBy]) if (within !== undefined) waiting.push(within);
   }
   return seats;
 }
@@ -213,14 +213,14 @@ export function bindable(principal: Author): boolean {
  * a binding taken back is taken back from every answer that follows. The
  * principal itself where nothing changes.
  */
-export function seatedIn<P extends Author>(graph: PersonBindings | undefined, principal: P): P {
+export function seatedIn<P extends Author>(graph: PersonBindings | undefined, principal: P, depth = 0): P {
   if (typeof principal !== "object" || principal === null) return principal;
   const seat = bindable(principal) ? seatPersonOf(principal) : undefined;
   const bound = seat === undefined ? undefined : graph?.personBoundTo?.(seat);
   const had = (principal as { readonly [BOUND_PERSON]?: unknown })[BOUND_PERSON];
   // A seat bounded by another's sight: the bound seated as well, as it is now (`Principal.boundBy`).
   const within = (principal as Principal).boundBy;
-  const seatedWithin = within === undefined ? undefined : seatedIn(graph, within);
+  const seatedWithin = within === undefined || depth >= 8 ? within : seatedIn(graph, within, depth + 1);
   if (bound === had && seatedWithin === within) return principal;
   const { [BOUND_PERSON]: _given, ...rest } = principal as P & { readonly [BOUND_PERSON]?: unknown };
   const out = (bound === undefined ? rest : { ...rest, [BOUND_PERSON]: bound }) as P;
