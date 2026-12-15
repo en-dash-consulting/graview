@@ -1,0 +1,7 @@
+{
+  "budget": "the guest host, before a worker is drawn",
+  "minified": 2100,
+  "gzipped": 900,
+  "changeset": "frame-views-read-linked-records.md",
+  "note": "Raised with the 0.2.43 batch together (2026-12-14): security and reliability fixes for the hub's search, with a search kept to a budget saying where it stopped (#920), a frame view reading a linked record in another app as its seat does, its records carrying their computed values (#921), and a view's pictures drawn from the host's smaller copies where it keeps them (#922). Fetched only when a worker view first draws; a page's first load is unchanged. Measured against main: 2,053 / 861 B more, held to 2,100 / 900. Measured at 64,773 / 28,438 B against 62,720 / 27,577 B."
+}

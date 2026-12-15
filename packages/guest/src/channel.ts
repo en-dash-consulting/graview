@@ -4,6 +4,8 @@ import {
   navigateRequest,
   type GuestAnswer,
   type GuestEvent,
+  type GuestLinked,
+  type GuestNode,
   type GuestNavigateTo,
   type GuestProps,
   type GuestRequest,
@@ -47,6 +49,15 @@ export interface Guest {
    * it. `props.deck` says where it stands. Nothing for a view in no deck.
    */
   present(slide?: number | false): void;
+  /**
+   * THE RECORDS OF ANOTHER APP A RECORD LINKS (HQ
+   * feature:f-frame-views-get-linked-reader), by a relation to another
+   * app's kind the view reads, in the link's order: each as its own app
+   * told whoever is looking (`label`, `describe`, `fields`, `href`, `app`),
+   * or `{ denied: true }` where they may not open that app, or
+   * `{ unread: true }` until it is read. A worker view's `graview.linked`.
+   */
+  linked(node: GuestNode | undefined, relation: string): readonly GuestLinked[];
   /** Ask for a height, in CSS pixels. */
   size(height: number): void;
   /** Ask for the height of an element whenever it changes. Returns the stop. In a worker, where nothing is laid out, it does nothing. */
@@ -176,6 +187,11 @@ export function openGuest(
     present(slide) {
       if (slide === false) send({ type: "deck", presenting: false });
       else send({ type: "deck", presenting: true, ...(slide !== undefined ? { slide } : {}) });
+    },
+    linked(node, relation) {
+      const far = props?.linked;
+      if (!node || !far) return [];
+      return (props?.edges ?? []).flatMap((edge) => (edge.from === node.id && edge.kind === relation && Object.hasOwn(far, edge.to) ? [far[edge.to]!] : []));
     },
     size(height) {
       send({ type: "size", height });

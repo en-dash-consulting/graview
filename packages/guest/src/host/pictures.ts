@@ -1,7 +1,10 @@
 import type { ViewProblemSaid } from "./problems.js";
-import { isFocus, previewOf, type FileValue } from "@graview/core";
+import { isFocus, previewOf, type FileValue, type ServedPicture } from "@graview/core";
 import type { GuestFile, GuestNode, GuestProps } from "../protocol.js";
 import { cropAround, isThumbShape, thumbIsSound, thumbRefusal, thumbShapeOf, type ThumbShape } from "./picture-thumb.js";
+import { pictureNeedOf, pictureWidthOf } from "./picture-thumb.js";
+
+export { PICTURE_WIDTH, pictureNeedOf, pictureWidthOf } from "./picture-thumb.js";
 
 /*
  * THE PICTURES ON THE RECORDS A GUEST IS HANDED (FR-175).
@@ -134,11 +137,6 @@ export function thumbProblemOf(pictures: GuestPictures): string | undefined {
   return thumb === undefined ? undefined : thumbRefusal(thumb, (pictures as { width?: unknown }).width);
 }
 
-/** The widest a guest draws a picture, in CSS pixels. */
-export function pictureWidthOf(pictures: GuestPictures): number {
-  return pictures === true || isKindList(pictures) || typeof pictures.width !== "number" ? PICTURE_WIDTH : pictures.width;
-}
-
 /**
  * THE PICTURES A GUEST CHOSE (FR-220): whether a picture in `field` of a
  * record of `kind` is one it draws — every one, where it chose none. A view
@@ -168,8 +166,6 @@ export interface GuestPictureLimits {
   readonly picturesBytes?: number;
 }
 
-/** The widest a picture is drawn, by default, in CSS pixels. */
-export const PICTURE_WIDTH = 1_200;
 /** The `src` a headless run hands a picture in place of the address the page's host makes: a blank GIF, one pixel. */
 export const PICTURE_STAND_IN = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 /** The least time between two pushes for pictures that settled, in ms: those that settle within it go together (FR-207). */
@@ -321,6 +317,13 @@ export interface GuestPicturesOptions {
    * file out. The href, resolved against the page, by default.
    */
   readonly file?: (href: string) => string | undefined;
+  /**
+   * Where the host serves a picture smaller, for drawing it (`HostFiles.picture`):
+   * asked for each picture the view draws at the width it is fetched at, in
+   * device pixels; the copy it answers is fetched in place of `file`'s, and
+   * the budget counts its bytes. Unsaid, or undefined for a file, `file`'s.
+   */
+  readonly picture?: PictureServedAt;
   /** How the bytes are made smaller: to at most `width` pixels across, and `bytes` bytes, cropped first to `crop` where a thumb of a shape asks it. The canvas, by default. */
   readonly shrink?: (blob: Blob, width: number, bytes: number, crop?: ThumbCrop) => Promise<Blob | undefined>;
   /** How a picture's pixels are read for its shape (HQ f-view-picture-shape): its size and whether it is a cutout. The canvas, by default (`lookOnCanvas`). */
@@ -408,13 +411,30 @@ export const namedPicture = (file: FileValue, on: GuestNode) => `${file.type ===
  * page and a headless run reckon alike, so a run says what the page will
  * leave out.
  */
-export function pictureBudget(pictures: GuestPictures, limits: GuestPictureLimits | undefined, devicePixelRatio: number) {
+export function pictureBudget(pictures: GuestPictures, limits: GuestPictureLimits | undefined, devicePixelRatio: number, picture?: PictureServedAt) {
   const width = pictureWidthOf(pictures);
   const perFile = limits?.pictureBytes ?? 1_500_000;
   const perView = limits?.picturesBytes ?? 12_000_000;
   /* As many device pixels as the screen draws a CSS pixel with, up to two. */
-  const need = Math.round(width * Math.min(2, Math.max(1, devicePixelRatio || 1)));
-  const at = (file: FileValue, across: number) => Math.min(perFile, Math.ceil(file.bytes * (file.width && file.width > across ? (across / file.width) ** 2 : 1)));
+  const need = pictureNeedOf(pictures, devicePixelRatio);
+  /*
+   * WHAT THE HOST SERVES AT THAT WIDTH (Graview HQ
+   * f-view-pictures-budget-counts-served-copy): where it answers a copy and
+   * says what the copy weighs, the picture is reckoned at that — a phone's
+   * 4 MB photograph served as a 250 KB copy counts 250 KB — and its thumb,
+   * made from that copy, at the copy's bytes made as much narrower. Else as
+   * the record says it.
+   */
+  const servedBytes = (file: FileValue): number | undefined => {
+    const bytes = servedPictureOf(picture, file.href, need)?.bytes;
+    return typeof bytes === "number" && Number.isFinite(bytes) && bytes >= 0 ? bytes : undefined;
+  };
+  const fromRecord = (file: FileValue, across: number) => Math.min(perFile, Math.ceil(file.bytes * (file.width && file.width > across ? (across / file.width) ** 2 : 1)));
+  const at = (file: FileValue, across: number) => {
+    const served = servedBytes(file);
+    if (served === undefined) return fromRecord(file, across);
+    return Math.min(perFile, Math.ceil(served * (across < need ? (across / need) ** 2 : 1)));
+  };
   const shape = pictureThumbShapeOf(pictures);
   const thumbNeed = shape === undefined ? undefined : Math.round(shape.width * Math.min(2, Math.max(1, devicePixelRatio || 1)));
   const aspect = shape?.aspect;
@@ -432,7 +452,32 @@ export function pictureBudget(pictures: GuestPictures, limits: GuestPictureLimit
    * record that says no width is counted at its bytes twice.
    */
   const reckon = (file: FileValue) => at(file, need) + (thumbNeed === undefined || thumbIsSrc(file) ? 0 : at(file, thumbNeed));
-  return { width, perFile, perView, need, thumbNeed, aspect, thumbIsSrc, reckon, chosen: picturesChosen(pictures), most: mostOf(pictures) };
+  /* Too heavy to fetch at all: as the record says it, or as the copy the host serves says it, where it serves one. */
+  const tooHeavy = (file: FileValue) => {
+    const served = servedPictureOf(picture, file.href, need);
+    return served ? (servedBytes(file) ?? 0) > PICTURE_FETCH_BYTES : file.bytes > PICTURE_FETCH_BYTES;
+  };
+  return { width, perFile, perView, need, thumbNeed, aspect, thumbIsSrc, reckon, tooHeavy, chosen: picturesChosen(pictures), most: mostOf(pictures) };
+}
+
+/**
+ * WHERE A HOST SERVES A RECORD'S PICTURE SMALLER, for drawing it at most
+ * `width` device pixels across (`HostFiles.picture`): the copy's address
+ * and, where it knows, its bytes; undefined for the file itself. Asked only
+ * for the pictures a view draws, never for the full-screen viewer or a
+ * file link, which go to the original.
+ */
+export type PictureServedAt = (href: string, width: number) => ServedPicture | undefined;
+
+/** A host's copy of a picture, asked safely: a host whose answer throws, or is no copy, serves the file itself. */
+export function servedPictureOf(picture: PictureServedAt | undefined, href: string, width: number): ServedPicture | undefined {
+  if (!picture) return undefined;
+  try {
+    const served = picture(href, width);
+    return served && typeof served.src === "string" && served.src.length > 0 ? served : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** A picture heavier, as the record says it, than the host fetches for a view: left out unfetched. */
@@ -502,9 +547,9 @@ function areaOf(file: FileValue, width: number, thumb: ThumbShape | undefined): 
  */
 export function standInPictures(
   props: GuestProps,
-  options: { readonly view: string; readonly pictures: GuestPictures; readonly limits?: GuestPictureLimits; readonly standIn: string; readonly inSight?: true },
+  options: { readonly view: string; readonly pictures: GuestPictures; readonly limits?: GuestPictureLimits; readonly standIn: string; readonly inSight?: true; readonly picture?: PictureServedAt },
 ): { readonly props: GuestProps; readonly left: readonly string[]; readonly besides: readonly string[]; readonly past?: PicturesPastBudget } {
-  const { width, perView, reckon, chosen, most, thumbNeed, thumbIsSrc } = pictureBudget(options.pictures, options.limits, 2);
+  const { width, perView, reckon, tooHeavy, chosen, most, thumbNeed, thumbIsSrc } = pictureBudget(options.pictures, options.limits, 2, options.picture);
   /*
    * AS A WORKER VIEW'S PAGE FETCHES THEM (Graview HQ f-view-pictures-lazy):
    * only the pictures in sight count, and a headless run has no scroll. It
@@ -531,7 +576,7 @@ export function standInPictures(
       if (!byBudget && !besides.includes(said)) besides.push(said);
       return guestFileOf(file, { pictured: true, left: said });
     };
-    if (picture.bytes > PICTURE_FETCH_BYTES) return leave(tooHeavyToFetch(picture, on));
+    if (tooHeavy(picture)) return leave(tooHeavyToFetch(picture, on));
     if (count >= most) return leave(pastTheMost(options.view, most));
     const standIn = () => guestFileOf(file, { pictured: true, src: options.standIn, ...(thumbNeed !== undefined && !thumbIsSrc(picture) ? { thumb: options.standIn } : {}) });
     count += 1;
@@ -560,8 +605,8 @@ export function standInPictures(
  * no more, and let go when no record handed holds them.
  */
 export function createGuestPictures(window: Window & typeof globalThis, options: GuestPicturesOptions): GuestPictureHand {
-  const budget = pictureBudget(options.pictures, options.limits, window.devicePixelRatio);
-  const { width, perFile, perView, need, thumbNeed, aspect, thumbIsSrc, reckon, chosen, most } = budget;
+  const budget = pictureBudget(options.pictures, options.limits, window.devicePixelRatio, options.picture);
+  const { width, perFile, perView, need, thumbNeed, aspect, thumbIsSrc, reckon, tooHeavy, chosen, most } = budget;
   const shrink = options.shrink ?? ((blob: Blob, across: number, bytes: number, crop?: ThumbCrop) => shrinkOnCanvas(window, blob, across, bytes, crop));
   const look = options.look ?? ((blob: Blob) => lookOnCanvas(window, blob));
   const entries = new Map<string, Entry>();
@@ -659,15 +704,27 @@ export function createGuestPictures(window: Window & typeof globalThis, options:
   const make = async (file: FileValue, on: GuestNode): Promise<Entry> => {
     const failed = unanswered(file, on);
     /* A path on the host, as a record keeps one (FR-162), where the host says it is, on this page's own origin: never another's. */
-    const at = options.file ? options.file(file.href) : file.href;
-    if (at === undefined) return failed;
-    const url = new window.URL(at, window.document.baseURI);
-    if (url.origin !== window.location.origin || !/^https?:$/.test(url.protocol)) return failed;
-    const response = await window.fetch(url.href, { credentials: "same-origin" });
-    const type = (response.headers.get("content-type") ?? "").split(";")[0]!.trim();
-    if (!response.ok) return unanswered(file, on, String(response.status));
-    if (!isGuestPicture({ type })) return unanswered(file, on, `${type || "no type"}, not a picture`);
-    let blob: Blob = new window.Blob([await response.arrayBuffer()], { type });
+    const fetched = async (at: string | undefined): Promise<Blob | Entry> => {
+      if (at === undefined) return failed;
+      const url = new window.URL(at, window.document.baseURI);
+      if (url.origin !== window.location.origin || !/^https?:$/.test(url.protocol)) return failed;
+      const response = await window.fetch(url.href, { credentials: "same-origin" });
+      const type = (response.headers.get("content-type") ?? "").split(";")[0]!.trim();
+      if (!response.ok) return unanswered(file, on, String(response.status));
+      if (!isGuestPicture({ type })) return unanswered(file, on, `${type || "no type"}, not a picture`);
+      return new window.Blob([await response.arrayBuffer()], { type });
+    };
+    /*
+     * A copy the host serves at the width the view draws, where it answers
+     * one (`picture`); else, or where the copy does not load (one not made
+     * yet), the file itself, where `file` says. What is fetched is held to
+     * one picture's bytes below either way.
+     */
+    const served = servedPictureOf(options.picture, file.href, need);
+    const copy = served ? await fetched(served.src).catch((): Entry => failed) : undefined;
+    const got = copy instanceof window.Blob ? copy : await fetched(options.file ? options.file(file.href) : file.href);
+    if (!(got instanceof window.Blob)) return got;
+    let blob: Blob = got;
     if (blob.size > PICTURE_FETCH_BYTES) return failed;
     /* Made smaller where it is wider than the view draws a picture, or heavier than one may be; a picture that fits is handed as it is, animation and all. */
     const narrow = file.width !== undefined && file.width <= need;
@@ -764,7 +821,7 @@ export function createGuestPictures(window: Window & typeof globalThis, options:
          * with an address is the same on every push, and on the page as in a
          * run. A picture whose fetch failed keeps the place it was given.
          */
-        if (file.bytes > PICTURE_FETCH_BYTES) {
+        if (tooHeavy(file)) {
           const left = tooHeavyToFetch(file, on);
           tell(left);
           return guestFileOf(record, { pictured: true, left });

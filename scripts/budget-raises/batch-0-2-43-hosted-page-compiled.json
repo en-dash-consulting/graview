@@ -1,0 +1,7 @@
+{
+  "budget": "a hosted page handed a compiled app",
+  "minified": 500,
+  "gzipped": 200,
+  "changeset": "batch-0-2-43-up-front.md",
+  "note": "Raised with the 0.2.43 batch together (2026-12-14): security and reliability fixes for the hub's search, with a search kept to a budget saying where it stopped (#920), a frame view reading a linked record in another app as its seat does, its records carrying their computed values (#921), and a view's pictures drawn from the host's smaller copies where it keeps them (#922). Measured against main: 430 / 124 B more, held to 500 / 200, the gzipped share with room for the release's version to move it. Measured at 730,553 / 254,929 B against 730,123 / 254,805 B."
+}

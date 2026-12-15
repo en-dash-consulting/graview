@@ -28,6 +28,11 @@ a path of your own) and connect:
 - `props.nodes` holds the records it is drawn over and those of the kinds
   it `reads`, each with `id`, `kind`, `label` and its fields; `props.edges`
   the links among them (`{ kind, from, to }`). Only what the viewer may see.
+- A relation to another app's kind in `reads.edges` hands each record it
+  links as the viewer reads it there: `guest.linked(node, "person")` is
+  the list, each its `label` and `fields`, or `{ denied: true }` (say
+  "no access") or `{ unread: true }`, pushed again once read
+  (`graview-linked-records`).
 - `props.theme` is the app's look: `scheme`, colors, `fontDisplay`,
   `radius`, `name`, and `logo` (a `data:` image; serve with `img-src
   data:`). Paint from it; it is pushed again when the app's toggle or brand
@@ -69,8 +74,7 @@ pnpm build && npx graview check ./dist/domain/app.js   # the declaration is stil
 `graview check` judges the declaration the frame reads; it does not open
 the frame. Judge its manifest with `checkFrameView(manifest, store)`
 (`@graview/guest/host/views`): it returns each sentence the host would
-refuse it with — a kind or an edge the app lacks, a relation to another
-app (only a script view is handed those), a role the policy does not
+refuse it with — a kind or an edge the app lacks, a role the policy does not
 know, a `bleed`, `heading`, `flows`, `create` or `present` said on a view
 that is not a place — and nothing when it is whole. Then
 open the place: the frame draws under the app's theme in both schemes,

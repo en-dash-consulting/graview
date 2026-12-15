@@ -4,7 +4,6 @@ import {
   guestFileOf,
   handFiles,
   pastTheMost,
-  PICTURE_FETCH_BYTES,
   PICTURE_STAND_IN,
   pictureOf,
   pictureRecordsOf,
@@ -41,7 +40,7 @@ const said = (n: number) => n.toLocaleString("en-US");
  */
 export function inSight(at: PicturesAtHand): GuestPictureHand {
   const { window, options, lazy, make, release, tell, moved, named } = at;
-  const { perView, need, thumbNeed, aspect, thumbIsSrc, reckon, chosen, most } = at.budget;
+  const { perView, need, thumbNeed, aspect, thumbIsSrc, reckon, tooHeavy, chosen, most } = at.budget;
   let disposed = false;
   const prefix = `blob:${window.location.origin}/graview-picture-`;
   type Ready = Extract<PictureEntry, { state: "ready" }>;
@@ -333,7 +332,7 @@ export function inSight(at: PicturesAtHand): GuestPictureHand {
       const handed = handFiles(props, (record, on, field) => {
         const file = pictureOf(record);
         if (!file || !chosen(on.kind, field) || !records(on.id)) return guestFileOf(record);
-        if (file.bytes > PICTURE_FETCH_BYTES) {
+        if (tooHeavy(file)) {
           const left = tooHeavyToFetch(file, on);
           tell(left);
           return guestFileOf(record, { pictured: true, left });

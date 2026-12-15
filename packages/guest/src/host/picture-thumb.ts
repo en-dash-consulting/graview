@@ -1,11 +1,35 @@
+import type { GuestPictures } from "./pictures.js";
+
 /*
- * A VIEW'S SECOND PICTURE SIZE (Roadmap f-view-pictures-load-lazily-and-small):
- * the rule a `thumb` keeps, apart from the pictures' host so the manifest's
- * check and a frame's host read it without fetching that chunk.
+ * A VIEW'S PICTURE SIZES (Roadmap f-view-pictures-load-lazily-and-small):
+ * the widest it draws a picture, what that is in device pixels (Graview HQ
+ * f-view-pictures-budget-counts-served-copy: what a host that serves
+ * copies, `HostFiles.picture`, is asked for), and the rule a `thumb` keeps,
+ * apart from the pictures' host so the manifest's check, a frame's host and
+ * a host's own code (`@graview/guest/host/views`) read them without
+ * fetching that chunk.
  */
 
-/** The widest a picture is drawn, by default, in CSS pixels (`PICTURE_WIDTH`). */
-const WIDTH = 1_200;
+/** The widest a picture is drawn, by default, in CSS pixels. */
+export const PICTURE_WIDTH = 1_200;
+
+/** The widest a guest draws a picture, in CSS pixels: its `pictures.width`, else 1 200. */
+export function pictureWidthOf(pictures: GuestPictures): number {
+  const width = pictures === true || Array.isArray(pictures) ? undefined : (pictures as { readonly width?: unknown }).width;
+  return typeof width === "number" ? width : PICTURE_WIDTH;
+}
+
+/**
+ * The width a view's pictures are fetched at, in device pixels: the widest
+ * it draws one (`pictureWidthOf`) times the pixels a screen draws a CSS
+ * pixel with, from one to two. The pictures budget reckons each picture
+ * at it; a headless run reckons for two.
+ */
+export function pictureNeedOf(pictures: GuestPictures, devicePixelRatio: number): number {
+  return Math.round(pictureWidthOf(pictures) * Math.min(2, Math.max(1, devicePixelRatio || 1)));
+}
+
+const WIDTH = PICTURE_WIDTH;
 
 /**
  * A THUMB OF A SHAPE (Graview HQ f-picture-thumb-around-focus): its width,

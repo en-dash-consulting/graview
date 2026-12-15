@@ -19,14 +19,15 @@ import { workerView, type WorkerViewDefinition } from "../../src/host/worker-rea
  * unless its definition says otherwise — so a host under a base passes
  * nothing per view.
  */
-const mounted = vi.hoisted(() => ({ worker: [] as { file?: (href: string) => string | undefined }[], frame: [] as { file?: (href: string) => string | undefined }[] }));
+type Mounted = { file?: (href: string) => string | undefined; picture?: (href: string, width: number) => { src: string; bytes?: number } | undefined };
+const mounted = vi.hoisted(() => ({ worker: [] as Mounted[], frame: [] as Mounted[] }));
 vi.mock("../../src/host/worker.js", () => ({
-  mountWorkerView: (_element: HTMLElement, options: { file?: (href: string) => string | undefined }) => (mounted.worker.push(options), { update() {}, dispose() {} }),
+  mountWorkerView: (_element: HTMLElement, options: Mounted) => (mounted.worker.push(options), { update() {}, dispose() {} }),
   // What the view's place lends a revision (Roadmap f-make-this-section-better): made with the worker's host, nothing to these claims.
   viewPlaceHandle: () => ({}),
 }));
 vi.mock("../../src/host/frame.js", () => ({
-  mountGuestView: (_element: HTMLElement, options: { file?: (href: string) => string | undefined }) => (mounted.frame.push(options), { iframe: document.createElement("iframe"), update() {}, dispose() {} }),
+  mountGuestView: (_element: HTMLElement, options: Mounted) => (mounted.frame.push(options), { iframe: document.createElement("iframe"), update() {}, dispose() {} }),
 }));
 afterEach(() => {
   mounted.worker.length = 0;
@@ -73,6 +74,35 @@ describe("a view the framework mounts", () => {
     const done = await draw(workerView(definition()));
     expect(mounted.worker[0]).toBeDefined();
     expect(mounted.worker[0]?.file).toBeUndefined();
+    await done();
+  });
+
+  /* HQ f-view-pictures-budget-counts-served-copy: the copies a host serves reach drawing alone; `file`, which the viewer and links read, stays the original's. */
+  const copies: HostFiles = { ...cloud, picture: (href, width) => ({ src: `/a/jobs${href}?w=${width}`, bytes: 250_000 }) };
+
+  it("as a worker view, draws the copies the page's host serves while its file stays the original", async () => {
+    const done = await draw(workerView(definition()), copies);
+    expect(mounted.worker[0]?.picture?.("/graview/files/porch.png", 1_200)).toEqual({ src: "/a/jobs/graview/files/porch.png?w=1200", bytes: 250_000 });
+    expect(mounted.worker[0]?.file?.("/graview/files/porch.png")).toBe("/a/jobs/graview/files/porch.png");
+    await done();
+  });
+
+  it("as a worker view, is asked for no copy where the page's host serves none", async () => {
+    const done = await draw(workerView(definition()), cloud);
+    expect(mounted.worker[0]?.picture).toBeUndefined();
+    await done();
+  });
+
+  it("as a worker view whose definition says its own file, is not handed the page's host's copies", async () => {
+    const done = await draw(workerView(definition({ file: (href) => `/elsewhere${href}` })), copies);
+    expect(mounted.worker[0]?.picture).toBeUndefined();
+    await done();
+  });
+
+  it("as a frame view, draws the copies the page's host serves while its file stays the original", async () => {
+    const done = await draw(guestView({ url: "https://guest.example/view.html", name: "photos", pictures: true }), copies);
+    expect(mounted.frame[0]?.picture?.("/graview/files/porch.png", 640)?.src).toBe("/a/jobs/graview/files/porch.png?w=640");
+    expect(mounted.frame[0]?.file?.("/graview/files/porch.png")).toBe("/a/jobs/graview/files/porch.png");
     await done();
   });
 

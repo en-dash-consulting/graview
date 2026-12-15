@@ -1,5 +1,22 @@
 # @graview/core
 
+## 0.2.43
+
+### Patch Changes
+
+- da32055: Security and reliability fixes for the hub's search. The budget of an in-app find (`answerInApp`) is now kept record by record inside the search, so a kind of any size stops where the question's records or time run out, and the answer's `more` names the kinds not reached (`kinds`) and the kind read only in part (`partly`); before, the first kind asked was always read whole. `kind:` in a find everywhere now narrows an app whose shape the host does not keep yet, judged in the app by the kind's name, plural or noun, and `kind:vendor` alone finds every vendor rather than nothing. Core's `search` takes `more`, asked before each record is read, and says where it stopped in `stopped`; `everyRecord` lets a question that names only kinds find their records.
+  
+  Compatibility: a find question now carries each `kind:` as a condition with the key `kind`, which an in-app end of an earlier version also reads. A kind read only in part is named in `more.partly` and is not asked again by the cursor, since the same budget would stop in the same place.
+- 5b9f2f9: A hosted page carries 0.5 KB more up front, and 0.5 KB more when it is handed a compiled app, for what this release adds together: security and reliability fixes for the hub's search, with a search kept to a budget saying where it stopped, a frame view reading a linked record in another app as its seat does, and a view's pictures drawn from the host's smaller copies where it keeps them. Part of each is in what a hosted page loads first.
+  
+  Compatibility: no surface changes; a host's first load is larger by the bytes above.
+- 3482a92: The Software Factory's workers add-on keeps a heartbeat on each lease: `take-lease` and `renew-lease` set `heardAt`, and take a holder's `runsOn` (where it runs) and `doing` (the step it is on), so a watcher can tell a worker that is still working from one that stopped while its hold runs on. `release-lease` keeps what the hold was for and says when it finished.
+  
+  Compatibility: an app that took the add-on before keeps its own lease acts until it takes the add-on again; the new arguments are optional, so a caller that passes none sees no change.
+- 2d892d0: A host that keeps smaller copies of its pictures can serve them to the views that draw them. `HostFiles.picture(href, width)` answers a copy's address and, where the host knows it, what it weighs (`ServedPicture`, `{ src, bytes? }`); a worker or frame view asks it for each picture it draws, at the width it fetches that picture at in device pixels, and fetches the copy, or the original where the copy does not load yet. Only drawing asks: the full-screen viewer, a file link and a download still go where `files.src` says, to the original. The pictures budget counts the copy's bytes, so a view of ten 4 MB phone photographs drawn at 600 pixels and served as 250 KB copies is under it rather than over, and a picture too heavy to fetch is judged by its copy; a headless run (`picture` on its options) reckons alike. A view's definition may say its own `picture`, as it may its `file`; one that says its own `file` is not handed the page's host's copies. `pictureWidthOf` and `pictureNeedOf` (the width a view's pictures are fetched at) are on `@graview/guest/host/views`, so no page carries them up front, and the graview-host-page and graview-view-drawing skills say how a copy is served and counted.
+  
+  Compatibility: unchanged for a host that answers no `picture`: its views fetch and count each file as before. `HostFiles.picture`, `ServedPicture`, `PictureServedAt` and the two width helpers are new; nothing is renamed or taken away.
+
 ## 0.2.42
 
 ### Patch Changes

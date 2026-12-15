@@ -88,6 +88,7 @@ The page needs no build. Inline `@graview/guest/client.js` (or serve it at a pat
 
 - `GraviewGuest.connect()` returns the guest. `guest.subscribe(fn)` is called with every push of `props`.
 - `props.nodes` holds the records it is drawn over and those of the kinds it `reads`, each with `id`, `kind`, `label` and its fields; `props.edges` the links among them (`{ kind, from, to }`). Only what the viewer may see.
+- A relation to another app's kind in `reads.edges` hands each record it links as the viewer reads it there: `guest.linked(node, "person")` is the list, each its `label` and `fields`, or `{ denied: true }` (say "no access") or `{ unread: true }`, pushed again once read (`graview-linked-records`).
 - `props.theme` is the app's look: `scheme`, colors, `fontDisplay`, `radius`, `name`, and `logo` (a `data:` image; serve with `img-src data:`). Paint from it; it is pushed again when the app's toggle or brand changes, whatever the system prefers.
 - `guest.act(name, args)` asks for an act; it is applied as the viewer, `via: "view:<name>"`, and resolves `{ ok, intent }` or `{ ok: false, message }`, the policy's own sentence. `props.acts` lists what they may run.
 - `guest.navigate(id)` goes to a record; `guest.navigate({ place: slug })` to one of `props.places`.
@@ -109,7 +110,7 @@ A view written as one plain script in a worker instead, drawn by the host from w
 pnpm build && npx graview check ./dist/domain/app.js   # the declaration is still whole
 ```
 
-`graview check` judges the declaration the frame reads; it does not open the frame. Judge its manifest with `checkFrameView(manifest, store)` (`@graview/guest/host/views`): it returns each sentence the host would refuse it with — a kind or an edge the app lacks, a relation to another app (only a script view is handed those), a role the policy does not know, a `bleed`, `heading`, `flows`, `create` or `present` said on a view that is not a place — and nothing when it is whole. Then open the place: the frame draws under the app's theme in both schemes, a press applies as the viewer and is undone by undo, a seat without the act sees it refused with the policy's sentence, and a link lands on the record.
+`graview check` judges the declaration the frame reads; it does not open the frame. Judge its manifest with `checkFrameView(manifest, store)` (`@graview/guest/host/views`): it returns each sentence the host would refuse it with — a kind or an edge the app lacks, a role the policy does not know, a `bleed`, `heading`, `flows`, `create` or `present` said on a view that is not a place — and nothing when it is whole. Then open the place: the frame draws under the app's theme in both schemes, a press applies as the viewer and is undone by undo, a seat without the act sees it refused with the policy's sentence, and a link lands on the record.
 
 #### What the check cannot see
 

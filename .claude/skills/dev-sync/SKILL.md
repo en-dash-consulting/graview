@@ -54,16 +54,22 @@ exactly one worker wins.
 
 - **Your name.** Pick it once per pass: `ds-` plus six random hex
   (`openssl rand -hex 3`). Pass it as `by` everywhere.
-- **Take.** `act take-lease {id, by, until, why}`. If the record doesn't
+- **Take.** `act take-lease {id, by, until, why, runsOn, doing}`: `runsOn`
+  says where you run (e.g. "Nick's Mac · worktree agent-a1b2 · ports 5700",
+  or "main checkout"), `doing` the step you start on. If the record doesn't
   exist, `act add-lease {id, resource, expiresAt: "1970-01-01T00:00:00Z"}`
   (refused if someone just made it; ignore that) and take again. Refused
   with "held by …" means someone else has it: **skip it, don't wait.**
-- **Renew** (`renew-lease {id, by, until}`) at every step boundary. A hold
+- **Renew** (`renew-lease {id, by, until, doing}`) at every step boundary,
+  saying the step you are on now. Renewing is the heartbeat: HQ's crew reads
+  `heardAt` and shows a holder not heard from in 45 minutes as quiet, so
+  renew at least that often while you work, even mid-step. A hold
   lapses at `until` and anyone may then take it, so never let one lapse
   mid-work. Whoever does the work renews: the pass its `phase:` leases, a
   build its own feature and slot leases (it is handed their ids and the
   `by` name). The pass makes no renewals on a build's behalf. **Release** (`release-lease {id, by}`) the moment you finish
-  or give up. The last holder's name stays on the record.
+  or give up. The last holder's name and purpose stay on the record, and the
+  crew shows it as done for three hours.
 - **What to hold.**
   | Resource | Held for | Until |
   |---|---|---|
@@ -156,7 +162,8 @@ has an open PR: take its lease (skip it if held), `start-building` on HQ,
 and mark its PRD change `in_progress`. Take a free `slot:build-N`, then
 build in a worktree as a subagent. The brief says the goal, the files,
 what's ruled out, `GRAVIEW_PORT_BASE` for its slot, the two lease ids and
-the `by` name, that full harnesses run as
+the `by` name, a scratch folder of its own inside its worktree (never
+the session's scratchpad, which sibling builds share), that full harnesses run as
 `GRAVIEW_GH_USER=dnaniel node scripts/verify-on-github.mjs <names>` (a
 command of its own: the worktree guard has refused `pnpm verify:github`),
 and "follow `.ndx/rex/workflow.md`" (it holds the review,

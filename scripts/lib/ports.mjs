@@ -146,6 +146,8 @@ export const OWN = {
   "linked-org": 5209,
   /** `graview preview` of the app that links them, with a worker view, for `verify-linked-apps`. */
   "linked-hr": 5210,
+  /** The page `verify-linked-apps` mounts the HR app in with a frame view of a departure, the Org app's records read in the page (HQ feature:f-frame-views-get-linked-reader). */
+  "linked-frame-host": 5211,
   /** The local hub `verify-graverse` starts under a GRAVIEW_HOME of its own, serving the Graverse page over three apps (FR-245). */
   graverse: 5231,
   /** The OpenAI-shaped stand-in `verify-studio` points the studio's remote model at. */

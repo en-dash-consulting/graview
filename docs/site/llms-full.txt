@@ -6,7 +6,7 @@
 - Start a product: `npm create graview@latest my-app` (Node 22.22 or later; Node 24 from March 2027)
 - License: Elastic License 2.0 — source-available, free to build with and to ship products on
 - Source: https://github.com/en-dash-consulting/graview
-- npm: https://www.npmjs.com/package/graview — 16 packages, one version (0.2.42)
+- npm: https://www.npmjs.com/package/graview — 16 packages, one version (0.2.43)
 - Hosted: Graview Cloud, https://graview.cloud (private alpha, invite-only)
 
 ## Questions, answered plainly
@@ -1079,6 +1079,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.2.43`](https://graview.dev/docs/releases.html#v0-2-43)
 - [`0.2.42`](https://graview.dev/docs/releases.html#v0-2-42)
 - [`0.2.41`](https://graview.dev/docs/releases.html#v0-2-41)
 - [`0.2.40`](https://graview.dev/docs/releases.html#v0-2-40)
@@ -1194,9 +1195,25 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
+## 0.2.43
+
+Published December 14, 2026 · the current version
+
+A frame view reads records from other apps as its seat does, views draw a host's smaller copies of its pictures, and the hub's search is safer and keeps to its budget.
+
+- **Frame views read linked records**: a frame view now reads a record in another app the way that app shows it to the person looking, says so where they may not open that app, and shows it once it has been read, as a script view already did. Its records also carry their computed values beside their fields.
+- **Views draw smaller copies of pictures**: a host that keeps smaller copies of its pictures can hand them to the views that draw them. A view fetches the copy at the width it draws, and counts the copy's size against its limit, so a view of large phone photographs stays light. The full-screen viewer, a file link and a download still open the original.
+- **A search across apps keeps to its budget**: a find everywhere stops where its time or records run out inside a kind of any size, and says which kinds it did not reach and which it read only in part. `kind:vendor` alone now finds every vendor.
+- **Leases keep a heartbeat**: in the Software Factory's workers add-on, taking or renewing a lease records when its holder was last heard from, where it runs and what it is doing, so a watcher can tell a worker still working from one that stopped.
+- Security and reliability fixes for the hub's search.
+
+**Before you upgrade:** Breaks for a host: a host that names `GUEST_CLIENT_SHA256` in a frame's policy takes the new hash from this version, since the frame client's text changed; a find question now carries each `kind:` as a condition with the key `kind` (an in-app end of an earlier version also reads it), and a kind read only in part is named in `more.partly` and not asked again by the cursor. A frame's records gain their computed values as keys beside their fields; nothing they were handed before is taken away. New and optional: `HostFiles.picture` with `ServedPicture` and `PictureServedAt`, `pictureWidthOf` and `pictureNeedOf` on `@graview/guest/host/views`, `MountGuestViewOptions.linked` and `Guest.linked`; a host that answers no `picture` and passes no reader sees no change. The Software Factory's lease acts take optional `runsOn` and `doing`; an app that took the add-on before keeps its own acts until it takes it again. A hosted page's first load is 0.5 KB larger. The declaration, ops and stored formats are unchanged.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.2.43) · [The full changelog for 0.2.43](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0243)
+
 ## 0.2.42
 
-Published December 12, 2026 · the current version
+Published December 12, 2026
 
 Every way to a kind's list now keeps to the roles the list is for, a large app exports in a fraction of the time, and an app that gains a room of its own keeps what was said in its host's.
 
@@ -3703,6 +3720,8 @@ views.home(guestView({ url: frontUrl, name: "front", reads: { kinds: ["package"]
 
 A guest is handed what it is drawn over and the edges among those records. With `reads` it is also handed every record of the kinds it reads and every edge of the edges it reads between the records it holds, as the viewer sees them (`readAcross`, the rule a worker view's manifest uses too). A guest over packages that reads `offer` and `includes` gets each package's offers, and an offer the viewer may not see is in none of it. Drawn as the home (`views.home`), a guest is drawn over nothing and sees what it reads: it is the routed home's body, the page the app opens on (FR-136).
 
+A relation to another app's kind among the edges it reads (`"to": ["@nick/org/person"]`) hands each record it links as the page's reader says it for the viewer (`linkedReads`, passed by `guestView` and `registerFrameView` from the provider, or `MountGuestViewOptions.linked`): an edge `{ kind: "person", from, to: "@nick/org/person:p1" }` and `props.linked[to]`, the record as its own app tells the viewer, `{ denied: true }` where they may not open that app, or `{ unread: true }` until it is read. `guest.linked(node, "person")` reads them from a record. A record's computed values are handed beside its fields, a link to another app walked through the same reader. A computed value is worked out over everything the viewer may see, so it may count or name records of kinds the frame does not read, as a script view's do.
+
 Its props carry `theme`, a `GuestTheme`: the scheme, the accent, ground, panel, ink, muted ink and edge colors, the body, display and mono fonts and the radius, read off the element the frame is drawn in; and the brand's `name` and `logo` (FR-127). The logo is a `data:` image the host made from the brand's inline SVG, or from an address on the page's own origin it fetched (another origin's logo is not handed), so the guest loads nothing; its policy needs `img-src data:` to show it. The scheme is the app's own (the embed's `data-graview-scheme`), not the system's, and the host pushes again when the app's toggle or brand changes. `mountGuestView` takes `reads`, `theme`, `brand` and `places` too.
 
 The app's reel reaches a frame as it reaches a worker view: `reel` on `mountGuestView` (and, for `guestView`, the reel the provider, the Shell or the routed face was handed) puts its facts in `props.theme.reel` — `{ name, caption, type, duration, poster, playable, width, height, aspect }` — and never its address, its poster's or its captions'. They are pushed again when the host hands another, and are gone when it hands none. A frame is another origin, so it places no player of the host's: it reads what the reel is, and says so in its own words.
@@ -5736,6 +5755,7 @@ The page needs no build. Inline `@graview/guest/client.js` (or serve it at a pat
 
 - `GraviewGuest.connect()` returns the guest. `guest.subscribe(fn)` is called with every push of `props`.
 - `props.nodes` holds the records it is drawn over and those of the kinds it `reads`, each with `id`, `kind`, `label` and its fields; `props.edges` the links among them (`{ kind, from, to }`). Only what the viewer may see.
+- A relation to another app's kind in `reads.edges` hands each record it links as the viewer reads it there: `guest.linked(node, "person")` is the list, each its `label` and `fields`, or `{ denied: true }` (say "no access") or `{ unread: true }`, pushed again once read (`graview-linked-records`).
 - `props.theme` is the app's look: `scheme`, colors, `fontDisplay`, `radius`, `name`, and `logo` (a `data:` image; serve with `img-src data:`). Paint from it; it is pushed again when the app's toggle or brand changes, whatever the system prefers.
 - `guest.act(name, args)` asks for an act; it is applied as the viewer, `via: "view:<name>"`, and resolves `{ ok, intent }` or `{ ok: false, message }`, the policy's own sentence. `props.acts` lists what they may run.
 - `guest.navigate(id)` goes to a record; `guest.navigate({ place: slug })` to one of `props.places`.
@@ -5757,7 +5777,7 @@ A view written as one plain script in a worker instead, drawn by the host from w
 pnpm build && npx graview check ./dist/domain/app.js   # the declaration is still whole
 ```
 
-`graview check` judges the declaration the frame reads; it does not open the frame. Judge its manifest with `checkFrameView(manifest, store)` (`@graview/guest/host/views`): it returns each sentence the host would refuse it with — a kind or an edge the app lacks, a relation to another app (only a script view is handed those), a role the policy does not know, a `bleed`, `heading`, `flows`, `create` or `present` said on a view that is not a place — and nothing when it is whole. Then open the place: the frame draws under the app's theme in both schemes, a press applies as the viewer and is undone by undo, a seat without the act sees it refused with the policy's sentence, and a link lands on the record.
+`graview check` judges the declaration the frame reads; it does not open the frame. Judge its manifest with `checkFrameView(manifest, store)` (`@graview/guest/host/views`): it returns each sentence the host would refuse it with — a kind or an edge the app lacks, a role the policy does not know, a `bleed`, `heading`, `flows`, `create` or `present` said on a view that is not a place — and nothing when it is whole. Then open the place: the frame draws under the app's theme in both schemes, a press applies as the viewer and is undone by undo, a seat without the act sees it refused with the policy's sentence, and a link lands on the record.
 
 #### What the check cannot see
 
@@ -5797,7 +5817,7 @@ Installed into a project by `graview skills install .`, and read by whichever as
 4. **Put the host's own furniture inside the embed, never over it.** `hostActions: [{ label, href }]` (or `onSelect` for a press) draws the host's links in the person's menu, under who is signed in, reached by the keyboard; `barActions` (`iconOnly` for a mark) puts a press ("Send feedback") on the bar itself, folded under More where the bar is narrow; `appMenu`, `schemeChoice`, `share` and `notifications` fill the bar, its app menu, Share and the inbox, each with a `set…` on the handle; a notification with `needs: true` stands under Needs you, and is what the bell counts. Popovers are in the top layer: no `z-index` override. `quickAsk: false` draws no quick ask (⌘K). Say the host's own news through `handle.notify({ kind: "toast" | "banner", sentence, tone, action })`, not a toast of your own fixed over the app: it floats at the app's foot, moving nothing. A History in your menu is `handle.showHistory()`, the app menu's own timeline. `onReport({ message, code?, place?, record?, version })` puts a native "Report this" on the framework's own warning and error toasts (not on yours), handing you those four and the version. `firstLook: { seen, onDone, steps }` points at the app's controls once, your `steps` naming a `FIRST_LOOK_ANCHORS` control.
 5. **A changed app keeps the reader's place.** `handle.setApp(app, store)`, not a remount, keeps the face, the page and the stop, and a `label` that was the app's name takes the new name. To remount, pass `handle.where()` back as `mount(…, { at })`.
 6. **Start what it loads before it asks.** Each face is a chunk of its own, fetched as it is first drawn: `preload(face)` starts it beside the host's own requests, and `handle.drawn()` waits for the face to be on the page. What the face opens as it first draws, your build names in the head: `firstDrawChunks(metafile, face)` from `@graview/embed/first-draw`, as `modulepreload` links. `onError` and `onReady` tell the host failures (class and module only) and the time to the first face drawn.
-7. **Serve the files you keep.** `files: { upload, maxBytes, kinds }` on `mount`; serve each as its bytes' type, `nosniff`. A page with a CSP allows the files route in `object-src`, or a record's PDF is its one line — name, type, size, Open / Download — and no box. Under a base: `assetsAt`.
+7. **Serve the files you keep.** `files: { upload, maxBytes, kinds }` on `mount`; serve each as its bytes' type, `nosniff`. A page with a CSP allows the files route in `object-src`, or a record's PDF is its one line — name, type, size, Open / Download — and no box. Under a base: `assetsAt`. Keep smaller copies of pictures? Answer `files.picture(href, width)` with `{ src, bytes }`: a view fetches that copy to draw at `width` device pixels and its pictures budget counts `bytes`, while the full-screen viewer and downloads get the original.
 
 ### Knowing when a place has drawn, and picturing it
 
@@ -6170,7 +6190,7 @@ It is read AS THE VIEWER: a field they may not see there reads as nothing. A lin
 
 1. **Show it.** A record's page and the scene's record panel draw the far record with its own card — label, describe line, a glance at its fields, its app's name — and `{ "field": "forHouse" }` in a card names it. Pressing it opens it in its own app through the host. A viewer who may not open that app sees "linked record (no access)" and nothing of it.
 
-1. **Read it in a worker view.** Name the relation in the manifest's `reads.edges` as you would one of this app's — `"reads": { "edges": ["person"] }` — and the host hands each linked record beside the view's records: an edge `{ kind: "person", from: <record id>, to: "@nick/org/person:p1" }` and `props.linked[to]`, the record as its app told this viewer (`label`, `describe`, `fields`, `href`, `app`) or `{ denied: true }` / `{ unread: true }` in its place. Read it from a record with `graview.linked(node, "person")` (a list, in the link's order), and say the marker rather than drawing nothing. Computed values the view is handed walk the link too (`who = person.name`). A frame view is handed none and is told so.
+1. **Read it in a worker view.** Name the relation in the manifest's `reads.edges` as you would one of this app's — `"reads": { "edges": ["person"] }` — and the host hands each linked record beside the view's records: an edge `{ kind: "person", from: <record id>, to: "@nick/org/person:p1" }` and `props.linked[to]`, the record as its app told this viewer (`label`, `describe`, `fields`, `href`, `app`) or `{ denied: true }` / `{ unread: true }` in its place. Read it from a record with `graview.linked(node, "person")` (a list, in the link's order), and say the marker rather than drawing nothing. Computed values the view is handed walk the link too (`who = person.name`). A frame view (`registerFrameView`) reads it the same way: its manifest names the relation in `reads.edges`, and its client reads it with `guest.linked(props.node, "person")`.
 
 ```js graview.onProps((p) => { const [person] = graview.linked(p.node, "person"); const who = !person ? "no one" : person.denied ? "linked record (no access)" : person.unread ? "…" : person.label; graview.render(graview.html`<p>Leaving: ${who}</p>`); }); ```
 
@@ -8391,7 +8411,7 @@ A frame view is at another origin: it is handed every picture at once, and the b
 #### What counts
 
 - Only the pictures the view **chose**: every picture on the records it is handed under `pictures: true`, else only the kinds and fields it names, the records it names (`records`), and no more than `most`. A picture it did not choose is never fetched and costs nothing.
-- Each is reckoned **before it is fetched, as its record says it**: its `bytes`, made smaller by the square of how much narrower it is drawn than it is wide, at `width` (1,200 by default) times the screen's pixel ratio, up to two. Each size of a picture counts at most 1,500,000. A record that says no width is counted at its full bytes. A document's preview counts 250,000.
+- Each is reckoned **before it is fetched, as its record says it**: its `bytes`, made smaller by the square of how much narrower it is drawn than it is wide, at `width` (1,200 by default) times the screen's pixel ratio, up to two. Each size of a picture counts at most 1,500,000. A record that says no width is counted at its full bytes. A document's preview counts 250,000. Where the host serves a smaller copy at that width and says what it weighs (`HostFiles.picture`), the copy is what is fetched and counted: ten 4 MB phone photographs drawn at 600 pixels, served as 250 KB copies, count 2,500,000.
 - A `thumb` is counted beside its `src`, the same way at the thumb's width, unless the picture is no wider than the thumb and the thumb is no crop (`{ width, aspect }` crops all but a cutout).
 - They are counted in the order the view is handed its records: its own record first, then the rest. In a worker view, one in sight that does not fit in what is left of the budget waits, blank, until others leave sight. In a frame, it comes with `left` and no `src`, and is never fetched; a smaller one after it may still fit. A picture over 40,000,000 bytes is never fetched at all, and counts nothing.
 
@@ -11019,7 +11039,7 @@ Source: https://graview.dev/docs/site.html
 
 # This site is a Graview app
 
-graview.dev is a Graview app: one declaration, [`apps/site/app.json`](https://github.com/en-dash-consulting/graview/blob/main/apps/site/app.json), and 586 records written out of the repository by `node scripts/site-docs.mjs`. Every page the site serves is one of those records, rendered as static HTML by `renderPlace` from `@graview/pages/static` in the site's own design, so a search engine and a model read plain pages, and none of them can say what the records do not.
+graview.dev is a Graview app: one declaration, [`apps/site/app.json`](https://github.com/en-dash-consulting/graview/blob/main/apps/site/app.json), and 587 records written out of the repository by `node scripts/site-docs.mjs`. Every page the site serves is one of those records, rendered as static HTML by `renderPlace` from `@graview/pages/static` in the site's own design, so a search engine and a model read plain pages, and none of them can say what the records do not.
 
 ## The site, running
 
@@ -11044,7 +11064,7 @@ This is that declaration, compiled in your browser by the same compiler `graview
 | `chapter` | A step of the garden, grown: a declaration that passes its own check, opened in a browser on every push. | 16 |
 | `example` | An example app in the repository, described by its own package.json. | 5 |
 | `question` | A question the front page answers plainly, read off its FAQ. | 8 |
-| `release` | A version every package shares, as the releases page says it: when npm published it, what came in it in a few plain lines, and what a host must know before upgrading. Written by hand with the Version packages pull request (apps/site/releases.json). | 119 |
+| `release` | A version every package shares, as the releases page says it: when npm published it, what came in it in a few plain lines, and what a host must know before upgrading. Written by hand with the Version packages pull request (apps/site/releases.json). | 120 |
 | `scaffold` | What graview create writes, read from the generator itself. | 1 |
 | `starter` | A starter the CLI carries by name for graview create --template, and the add-ons graview add-on takes into a project made from it, read from packages/core/starters/. | 1 |
 

@@ -6,7 +6,13 @@
  */
 export type { GuestFrame, MountGuestViewOptions } from "./frame.js";
 export type { GuestHost, GuestHostOptions, GuestLimiter, GuestLimits, GuestReads, GuestStats, GuestViewInput } from "./session.js";
-export type { GuestPictureLimits, GuestPictures, PictureLeftOut } from "./pictures.js";
+export type { GuestPictureLimits, GuestPictures, PictureLeftOut, PictureServedAt } from "./pictures.js";
+/*
+ * The width a view draws its pictures at and what that is in device pixels
+ * (`pictureWidthOf`, `pictureNeedOf`: what a host that serves copies,
+ * `HostFiles.picture`, is asked for) are on `@graview/guest/host/views`, so
+ * a page carries neither up front.
+ */
 export type { PicturesOverBudget } from "./pictures-over-budget.js";
 export type { GuestBrand } from "./theme.js";
 /*

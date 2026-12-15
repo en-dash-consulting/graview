@@ -49,6 +49,8 @@ export function held(address: AppAddress, document: Record<string, unknown>, see
 
 export interface Recorded {
   readonly asked: { address: AppAddress; q: AppQuestion["q"]; at: number }[];
+  /** Every question asked, whole, in the order asked. */
+  readonly questions: AppQuestion[];
   readonly admitted: string[];
   maxAtOnce: number;
   readonly tieBreaks: { said: string; close: number; addresses: string[] }[];
@@ -64,7 +66,7 @@ export function host(
     readonly today?: string;
   } = {},
 ): UniverseHost & { readonly recorded: Recorded } {
-  const recorded: Recorded = { asked: [], admitted: [], maxAtOnce: 0, tieBreaks: [] };
+  const recorded: Recorded = { asked: [], questions: [], admitted: [], maxAtOnce: 0, tieBreaks: [] };
   let atOnce = 0;
   const limits: UniverseLimits = { ...LOCAL_LIMITS, ...options.limits };
   const byAddress = new Map(apps.map((one) => [one.address, one]));
@@ -102,6 +104,7 @@ export function host(
     async ask(_seat, address, principal, question, signal) {
       const one = byAddress.get(address)!;
       recorded.asked.push({ address, q: question.q, at: Date.now() });
+      recorded.questions.push(question);
       atOnce++;
       recorded.maxAtOnce = Math.max(recorded.maxAtOnce, atOnce);
       try {
