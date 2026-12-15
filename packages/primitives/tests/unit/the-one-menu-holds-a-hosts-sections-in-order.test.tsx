@@ -251,6 +251,17 @@ describe("the one menu on the bar", () => {
     expect($$('[data-testid="app-menu-open"]')).toHaveLength(1);
   });
 
+  it("asks for no image of the app's logo while it is closed: the bar's own mark is the page's one image of it", async () => {
+    barAs(1440);
+    const logo = "/graview/assets/logo.png";
+    draw(<AppBar brand={{ name: "Homeflow", logo } as never} name="Homeflow" home={{ href: "/", current: true }} places={[]} current={null} reach={{}} find findBox={<input aria-label="Find anything" data-testid="find-box" />} tools={null} menu={cloudMenu()} />);
+    const images = () => $$("img").filter((image) => image.getAttribute("src") === logo).map((image) => image.dataset["testid"]);
+    expect(images()).toEqual(["app-mark"]);
+    // Opened, This app's head says the app with its mark beside its name.
+    await opened();
+    expect(images()).toEqual(["app-mark", "app-menu-mark"]);
+  });
+
   it("is closed by Escape, the keyboard back on its control", async () => {
     barAs(1440);
     bar({ menu: cloudMenu() });
