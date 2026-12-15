@@ -248,14 +248,20 @@ function useFloatingDock(dock: RefObject<HTMLDivElement | null>, shown: boolean)
       dispatchEvent(new Event(FOOT_MOVED));
     };
     place();
-    addEventListener("resize", place);
-    addEventListener("scroll", place, true);
+    // A scroll places it once a frame, however many boxes scroll in it (Graview HQ feature:f-status-board-quick-on-a-phone).
+    let placing = 0;
+    const placeSoon = () => {
+      if (!placing) placing = requestAnimationFrame(() => ((placing = 0), place()));
+    };
+    addEventListener("resize", placeSoon);
+    addEventListener("scroll", placeSoon, { capture: true, passive: true });
     const grows = typeof ResizeObserver === "function" ? new ResizeObserver(place) : null;
     grows?.observe(element);
     return () => {
       grows?.disconnect();
-      removeEventListener("resize", place);
-      removeEventListener("scroll", place, true);
+      cancelAnimationFrame(placing);
+      removeEventListener("resize", placeSoon);
+      removeEventListener("scroll", placeSoon, { capture: true });
       if (element.isConnected && inTopLayer(element)) {
         try {
           element.hidePopover();

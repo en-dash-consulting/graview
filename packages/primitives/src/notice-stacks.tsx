@@ -80,15 +80,21 @@ function Stack({ notices, at, anchor, board, report }: { readonly notices: reado
     // Held while pointed at or in the keyboard's hands: no toast goes from under either (FR-152), nor from under a Report this that has focus (FR-237).
     if (at === "foot") board.hold?.(() => element.matches(":hover") || element.contains(document.activeElement));
     const unraise = raiseOverPopovers(element);
-    addEventListener("resize", place);
-    addEventListener("scroll", place, true);
+    // A scroll places it once a frame, however many boxes scroll in it (Graview HQ feature:f-status-board-quick-on-a-phone).
+    let placing = 0;
+    const placeSoon = () => {
+      if (!placing) placing = requestAnimationFrame(() => ((placing = 0), place()));
+    };
+    addEventListener("resize", placeSoon);
+    addEventListener("scroll", placeSoon, { capture: true, passive: true });
     // Placed again when what stands at the foot comes, moves or goes, and when a notice joins the stack.
     if (at === "foot") addEventListener(FOOT_MOVED, place);
     return () => {
       unraise();
       grows?.disconnect();
-      removeEventListener("resize", place);
-      removeEventListener("scroll", place, true);
+      cancelAnimationFrame(placing);
+      removeEventListener("resize", placeSoon);
+      removeEventListener("scroll", placeSoon, { capture: true });
       removeEventListener(FOOT_MOVED, place);
       if (element.isConnected && inTopLayer(element)) {
         try {

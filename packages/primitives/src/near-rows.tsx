@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 
 /*
@@ -36,6 +36,17 @@ import { flushSync } from "react-dom";
 
 /** Up to how many rows a list draws whole: a short list is drawn as it is. */
 export const DRAWN_AT_ONCE = 150;
+/*
+ * A STATUS BOARD'S COLUMNS TOO (Graview HQ
+ * feature:f-status-board-quick-on-a-phone): HQ's stage board, two thousand
+ * features, took a phone a second to show and held its scroll, every card
+ * drawn. The board draws its columns' cards by the same rows near the
+ * screen, each column's cards in blocks, all the columns' blocks one list
+ * — so it lives here, below the pages and the lenses both, and says which
+ * attribute names a row's record (`rowAttribute`: a list's
+ * `data-graview-record`, a board's `data-graview-listed`).
+ */
+
 /** How many rows a long list draws with its head, before it knows where the window is: more than a tall screen shows. */
 export const FIRST_SCREEN = 60;
 /** How many blocks a step may draw that were not drawn: a step's rows are its cost, and this many hold the page well under a long task's 50 ms on a slow phone. */
@@ -97,7 +108,10 @@ export function NearRows({
   growing,
   draw,
   children,
+  rowAttribute = "data-graview-record",
 }: {
+  /** The attribute a drawn row names its record by. */
+  readonly rowAttribute?: string;
   readonly blocks: readonly RowBlockSaid[];
   readonly windowed: boolean;
   readonly growing: string;
@@ -145,11 +159,11 @@ export function NearRows({
   const rows = useMemo(() => draw(nearNow), [draw, nearNow]);
 
   const list = useRef<HTMLElement | null>(null);
-  const live = useRef({ blocks, drawnKeys, growing });
-  live.current = { blocks, drawnKeys, growing };
+  const live = useRef({ blocks, drawnKeys, growing, rowAttribute });
+  live.current = { blocks, drawnKeys, growing, rowAttribute };
   /** The blocks near the window as the page stands, at most `cap` of them not drawn yet; `more` when more were near. */
   const measure = useCallback((cap: number): { readonly near: ReadonlySet<string>; readonly more: boolean } | undefined => {
-    const { blocks, drawnKeys } = live.current;
+    const { blocks, drawnKeys, rowAttribute } = live.current;
     const element = list.current;
     if (!element || !element.isConnected) return undefined;
     const box = element.getBoundingClientRect();
@@ -171,8 +185,8 @@ export function NearRows({
         if (within(at.top, at.bottom)) coming.push({ key: block.key, distance: at.bottom < seen.top ? seen.top - at.bottom : at.top > seen.bottom ? at.top - seen.bottom : 0 });
         continue;
       }
-      const head = element.querySelector<HTMLElement>(`[data-graview-record="${CSS.escape(block.ids[0]!)}"]`);
-      const foot = element.querySelector<HTMLElement>(`[data-graview-record="${CSS.escape(block.ids[block.ids.length - 1]!)}"]`);
+      const head = element.querySelector<HTMLElement>(`[${rowAttribute}="${CSS.escape(block.ids[0]!)}"]`);
+      const foot = element.querySelector<HTMLElement>(`[${rowAttribute}="${CSS.escape(block.ids[block.ids.length - 1]!)}"]`);
       if (!head || !foot) continue;
       const a = head.getBoundingClientRect();
       const b = foot.getBoundingClientRect();
@@ -281,7 +295,8 @@ export function NearRows({
         list.current = element;
       },
       onFocus: (event) => {
-        const id = event.target instanceof Element ? event.target.closest("[data-graview-record]")?.getAttribute("data-graview-record") : null;
+        const { rowAttribute } = live.current;
+        const id = event.target instanceof Element ? event.target.closest(`[${rowAttribute}]`)?.getAttribute(rowAttribute) : null;
         if (id) pinTo(id);
       },
       reveal: (id) => flushSync(() => pinTo(id)),
@@ -289,4 +304,17 @@ export function NearRows({
     [pinTo],
   );
   return <>{children(rows, hands)}</>;
+}
+
+/** The arrows' moves along a list, by key, as `useChoosing` takes them. */
+const STEPS: Readonly<Record<string, number>> = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1, Home: -Infinity, End: Infinity };
+
+/** The record a key on a row's box sends the keyboard to, as `useChoosing` will: drawn first (`reveal`), should it be far. */
+export function keyMovesTo(event: ReactKeyboardEvent<HTMLElement>, order: readonly string[]): string | undefined {
+  const step = STEPS[event.key];
+  const on = event.target instanceof HTMLInputElement ? event.target.getAttribute("data-graview-choose-box") : null;
+  if (step === undefined || on === null || event.metaKey || event.ctrlKey || event.altKey) return undefined;
+  const from = order.indexOf(on);
+  if (from < 0) return undefined;
+  return order[Math.max(0, Math.min(order.length - 1, Number.isFinite(step) ? from + step : step > 0 ? order.length - 1 : 0))];
 }

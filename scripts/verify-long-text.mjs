@@ -88,7 +88,30 @@
  *   `beforeprint` draw the whole list, and a press after Find, or
  *   `afterprint`, draws near the screen again.
  *
- *   node scripts/verify-long-text.mjs [--engine=chromium|webkit|firefox] [--quick] [--shots=<dir>] [--probe] [--long-lists[=desk|phone]]
+ * A LONG STATUS BOARD SHOWS AND SCROLLS QUICKLY ON A PHONE (Graview HQ
+ * feature:f-status-board-quick-on-a-phone). On a copy of HQ, 2,119
+ * records, a phone took about a second to show the stage board and held
+ * its scroll. `doc=board&many=2000` is HQ's board
+ * (`scripts/fixtures/long-text/board.gdd.json`): two thousand features
+ * in four stages, most shipped, each a summary of a paragraph or two, the
+ * acts that move them HQ's own named steps. Come to from the home by the
+ * press on its link, at a desk and on the phone four times slower, on
+ * React's production build, it asks:
+ *
+ *   the board shows in under half a second on the phone, from the press
+ *   to the first frame its cards are in;
+ *
+ *   scrolling it from top to foot takes no long task over 50 ms;
+ *
+ *   only the cards near the screen are in the page, and each says its
+ *   place in its whole column (`aria-posinset` of `aria-setsize`, the
+ *   column's count);
+ *
+ *   and at a desk, Tab reaches every card, column by column in order, and
+ *   Cmd/Ctrl-F and `beforeprint` draw every card, near the screen again
+ *   after.
+ *
+ *   node scripts/verify-long-text.mjs [--engine=chromium|webkit|firefox] [--quick] [--shots=<dir>] [--probe] [--long-lists[=desk|phone]] [--board[=desk|phone]]
  */
 import { createServer } from "node:http";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -114,10 +137,14 @@ const PROBE = process.argv.includes("--probe");
 const LONG_ONLY = process.argv.some((arg) => arg === "--long-lists" || arg.startsWith("--long-lists="));
 /** `--long-lists=phone`: only that screen's. */
 const LONG_SCREEN = process.argv.find((arg) => arg.startsWith("--long-lists="))?.slice("--long-lists=".length);
+/** `--board`: only the long status board (`--board=phone`: only that screen's), for measuring it (the other claims then fail, unasked). */
+const BOARD_ONLY = process.argv.some((arg) => arg === "--board" || arg.startsWith("--board="));
+const BOARD_SCREEN = process.argv.find((arg) => arg.startsWith("--board="))?.slice("--board=".length);
 const WORKSHOP = resolve(repoRoot, "scripts/fixtures/long-text/workshop.gdd.json");
 const WORKSHOP_SEED = resolve(repoRoot, "scripts/fixtures/long-text/workshop.seed.json");
 const ROADMAP = resolve(repoRoot, "scripts/fixtures/long-text/roadmap.gdd.json");
 const ROADMAP_SEED = resolve(repoRoot, "scripts/fixtures/long-text/roadmap.seed.json");
+const BOARD = resolve(repoRoot, "scripts/fixtures/long-text/board.gdd.json");
 /** The screens Markdown is read on (FR-180): a desk and a phone. */
 const MARKDOWN_SCREENS = [
   { width: 1440, height: 900 },
@@ -167,6 +194,16 @@ const CHANGELOG_SOURCE = `graview.style("ol{list-style:none;margin:0;padding:0}l
 graview.onProps((props) => graview.render(graview.html\`<ol data-window aria-label="Every release">\${props.nodes.filter((node) => node.kind === "release").map((release) => graview.html\`<li data-key="\${release.id}"><h3><a data-record="\${release.id}">\${release.title}</a></h3>\${String(release.notes ?? "").split("\\n\\n").map((said) => graview.html\`<p>\${said}</p>\`)}</li>\`)}</ol>\`));`;
 /** The most rows of a long list in the page at once: a tall phone's screen and its margins, never the list. */
 const NEAR_ROWS_MOST = 160;
+/** How many features HQ's stage board holds, about: a copy of HQ held 2,119 records. */
+const BOARD_MANY = 2000;
+/** Where the board is: the place its lens is, on the app's bar. */
+const BOARD_PATH = "/places/stages";
+/** A board's stages, as the fixture writes them: one feature in ten each considering, planned and building, the rest shipped. */
+const BOARD_STAGE_OF = (id) => ["shipped", "shipped", "shipped", "shipped", "shipped", "shipped", "considering", "planned", "building", "shipped"][Number(id.slice("feature-".length)) % 10];
+/** The most cards of a long board in the page at once: a screen and its margins in each column side by side, never the board. */
+const BOARD_CARDS_MOST = 240;
+/** How long a phone may take to show the board, from the press on its link: under half a second. */
+const BOARD_SHOWN_MOST = 500;
 /** The long lists asked at: HQ's three hundred, and four times as many. */
 const MANY = [300, 1200];
 /** Where a long list is scrolled: a desk, and a phone four times slower (Chromium's throttle). */
@@ -194,6 +231,7 @@ async function buildHost() {
         import workshopSeed from ${JSON.stringify(WORKSHOP_SEED)};
         import roadmap from ${JSON.stringify(ROADMAP)};
         import roadmapSeed from ${JSON.stringify(ROADMAP_SEED)};
+        import board from ${JSON.stringify(BOARD)};
         const asked = new URLSearchParams(location.search);
         /* "doc=roadmap": the briefs, Markdown in a text field (FR-180). */
         const briefs = asked.get("doc") === "roadmap";
@@ -212,6 +250,22 @@ async function buildHost() {
             edges: [],
           };
           document_ = { ...roadmap, kinds: { ...roadmap.kinds, release: { noun: "release", plural: "releases", fields: { title: { type: "string", required: true }, notes: { type: "text" } } } } };
+        }
+        /*
+         * "doc=board&many=N": Graview HQ's stage board, N features in four
+         * columns, as many shipped as HQ's are, each a summary of a
+         * paragraph or two (Graview HQ feature:f-status-board-quick-on-a-phone).
+         */
+        if (asked.get("doc") === "board") {
+          const count = Number(asked.get("many") ?? 2000);
+          const bodies = roadmapSeed.nodes.filter((node) => node.id !== "brief-hostile").map((node) => node.body.split(/\\n{2,}/).filter((block) => /^[A-Za-z]/.test(block)).slice(0, 2).join("\\n\\n"));
+          const stages = ["shipped", "shipped", "shipped", "shipped", "shipped", "shipped", "considering", "planned", "building", "shipped"];
+          const priorities = ["now", "next", "later", undefined];
+          seed = {
+            nodes: Array.from({ length: count }, (_, at) => ({ id: \`feature-\${String(at).padStart(4, "0")}\`, kind: "feature", name: \`\${String(at + 1).padStart(4, "0")} A feature the framework was asked for\`, summary: bodies[at % bodies.length], stage: stages[at % stages.length], ...(priorities[at % 4] ? { priority: priorities[at % 4] } : {}) })),
+            edges: [],
+          };
+          document_ = board;
         }
         /* "page": the kind's page says its own order and a group (FR-148). */
         if (asked.get("page") === "1") document_ = { ...document_, kinds: { ...document_.kinds, deliverable: { ...document_.kinds.deliverable, page: ${JSON.stringify(PAGE)} } } };
@@ -435,14 +489,31 @@ function measureLong() {
   };
 }
 
+/**
+ * The status board's cards as the page holds them: how many are drawn, and
+ * each column's — the count its heading says, and the place each card
+ * says it has in it. Runs in the page.
+ */
+function measureBoard() {
+  const board = document.querySelector('[data-testid="columns-lens"]');
+  const cards = board ? [...board.querySelectorAll("[data-graview-listed]")] : [];
+  const columns = board
+    ? [...board.querySelectorAll("[data-graview-column]")].map((column) => {
+        const held = [...column.querySelectorAll("[data-graview-listed]")];
+        return { value: column.getAttribute("data-graview-column"), count: Number(column.querySelector('[data-testid="columns-count"]')?.textContent ?? 0), set: held[0]?.getAttribute("aria-setsize") ?? null };
+      })
+    : [];
+  return { cards: cards.length, columns, placed: cards.every((card) => card.getAttribute("aria-posinset") !== null && card.getAttribute("aria-setsize") !== null) };
+}
+
 const host = await buildHost();
 const errors = [];
-const seen = { record: [], paged: [], edited: [], cards: [], markdown: [], rows: [], hostile: [], near: [], scrolled: [], keyboard: [], found: [] };
+const seen = { record: [], paged: [], edited: [], cards: [], markdown: [], rows: [], hostile: [], near: [], scrolled: [], keyboard: [], found: [], board: [], boardKeyboard: [], boardFound: [] };
 let browser;
 try {
   for (const engine of engines) {
     browser = await launchEngine(engine, { headless: !process.argv.includes("--headed") });
-    for (const scheme of LONG_ONLY ? [] : SCHEMES) {
+    for (const scheme of LONG_ONLY || BOARD_ONLY ? [] : SCHEMES) {
       const open = async (path, query, viewport) => {
         const context = await browser.newContext({ viewport, colorScheme: scheme });
         const page = await context.newPage();
@@ -556,7 +627,7 @@ try {
       }
     }
     /* A LONG LIST, NEAR THE SCREEN (Graview HQ feature:f-long-list-draws-near-the-screen). */
-    for (const screen of LONG_SCREENS) {
+    for (const screen of BOARD_ONLY ? [] : LONG_SCREENS) {
       if ((screen.slow > 1 && engine !== "chromium") || (LONG_SCREEN && screen.name !== LONG_SCREEN)) continue;
       for (const many of MANY) {
         if (many > 300 && screen.slow > 1) continue;
@@ -739,6 +810,130 @@ try {
         }
       }
     }
+    /* A LONG STATUS BOARD, SHOWN AND SCROLLED ON A PHONE (Graview HQ feature:f-status-board-quick-on-a-phone). */
+    for (const screen of LONG_ONLY ? [] : LONG_SCREENS) {
+      if ((screen.slow > 1 && engine !== "chromium") || (BOARD_SCREEN && screen.name !== BOARD_SCREEN)) continue;
+      const context = await browser.newContext({ viewport: { width: screen.width, height: screen.height } });
+      const page = await context.newPage();
+      const where = `${engine} ${screen.name} board ${BOARD_MANY}`;
+      page.on("pageerror", (error) => errors.push(`${where}: ${error.message}`));
+      if (engine === "chromium") {
+        await page.addInitScript(() => {
+          window.__long = [];
+          new PerformanceObserver((list) => {
+            for (const entry of list.getEntries()) window.__long.push(Math.round(entry.duration));
+          }).observe({ type: "longtask", buffered: true });
+        });
+      }
+      await page.goto(`${at("long-text-host")}/?doc=board&face=pages&many=${BOARD_MANY}`, { waitUntil: "load" });
+      await page.waitForFunction(() => window.__ready === true, null, { timeout: 120_000 });
+      await settled(page, { most: 4000 });
+      const cdp = engine === "chromium" ? await page.context().newCDPSession(page) : undefined;
+      if (screen.slow > 1) await cdp.send("Emulation.setCPUThrottlingRate", { rate: screen.slow });
+      /*
+       * SHOWN: from the press on the board's link in the app's bar until the
+       * first frame its cards are in, as a person comes to it from the home.
+       */
+      const shown = await page.evaluate(
+        (path) =>
+          new Promise((done) => {
+            window.__long = [];
+            const link = [...document.querySelectorAll("a[href]")].find((one) => new URL(one.href, location.href).pathname === path);
+            // A board the home already drew (its picture of the place) is not the board's page: only one drawn after the press counts.
+            const before = new Set(document.querySelectorAll('[data-testid="columns-lens"]'));
+            const drawnNow = () => location.pathname === path && [...document.querySelectorAll('[data-testid="columns-lens"]')].some((board) => !before.has(board) && board.querySelector("[data-graview-listed]"));
+            const asked = performance.now();
+            const look = () => (drawnNow() ? done({ ms: Math.round(performance.now() - asked), link: Boolean(link) }) : performance.now() - asked > 60_000 ? done({ ms: null, link: Boolean(link) }) : requestAnimationFrame(look));
+            if (link) link.click();
+            else {
+              history.pushState(null, "", `${path}${location.search}`);
+              dispatchEvent(new PopStateEvent("popstate"));
+            }
+            requestAnimationFrame(look);
+          }),
+        BOARD_PATH,
+      );
+      await settled(page, { most: 4000 });
+      const showing = engine === "chromium" ? await page.evaluate(() => window.__long) : [];
+      const elements = await page.evaluate(() => document.querySelectorAll("*").length);
+      await page.evaluate(() => {
+        window.__long = [];
+        window.__frames = [];
+        let last = performance.now();
+        const tick = (now) => {
+          window.__frames.push(Math.round(now - last));
+          last = now;
+          if (!window.__framesStop) requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      });
+      /* Scrolled from top to foot by the wheel, as a person does, the cards counted at every step. */
+      await page.mouse.move(Math.round(screen.width / 2), Math.round(screen.height / 2));
+      const counts = [await page.evaluate(measureBoard)];
+      let still = 0;
+      let last = -1;
+      for (let step = 0; step < 4000 && still < 3; step++) {
+        await page.mouse.wheel(0, screen.height * 0.8);
+        await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+        counts.push(await page.evaluate(measureBoard));
+        const top = await page.evaluate(() => {
+          window.__scrollers ??= [document.scrollingElement, ...document.querySelectorAll("*")].filter((one) => one === document.scrollingElement || (one.scrollHeight > one.clientHeight + 4 && /(auto|scroll)/.test(getComputedStyle(one).overflowY)));
+          return Math.round(Math.max(...window.__scrollers.map((one) => one.scrollTop)));
+        });
+        still = top === last ? still + 1 : 0;
+        last = top;
+      }
+      const long = engine === "chromium" ? await page.evaluate(() => window.__long) : [];
+      const frames = await page.evaluate(() => ((window.__framesStop = true), window.__frames.slice(1)));
+      const sorted = [...frames].sort((a, b) => a - b);
+      const frame = { p95: sorted[Math.floor(sorted.length * 0.95)] ?? 0, most: sorted[sorted.length - 1] ?? 0, over50: frames.filter((ms) => ms > 50).length, count: frames.length };
+      if (screen.slow > 1) await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+      // Each column as the scroll found it: its count, and the whole the cards drawn in it said they were of.
+      const columns = counts[counts.length - 1].columns.map((column) => ({ ...column, set: counts.map((one) => one.columns.find((other) => other.value === column.value)?.set ?? null).find((set) => set !== null) ?? null }));
+      seen.board.push({ engine, screen: screen.name, many: BOARD_MANY, shown: shown.ms, link: shown.link, showing, long, over: long.filter((ms) => ms > 50), frame, elements, steps: counts.length, most: Math.max(...counts.map((one) => one.cards)), columns, placed: counts.every((one) => one.placed) });
+      if (PROBE) process.stdout.write(`${where}: shown in ${shown.ms} ms (link ${shown.link}), long tasks showing ${JSON.stringify(showing)}, ${elements} elements, most ${Math.max(...counts.map((one) => one.cards))} cards, ${counts.length} steps, scroll long tasks ${JSON.stringify(long)}, frames ${JSON.stringify(frame)}, columns ${JSON.stringify(columns)}\n`);
+      /* The keyboard, the finding and the printing, at a desk. */
+      if (screen.slow === 1) {
+        await page.evaluate(() => {
+          for (const one of [document.scrollingElement, ...document.querySelectorAll("*")]) if (one && one.scrollTop > 0) one.scrollTop = 0;
+        });
+        await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done)))));
+        const cardOn = () => page.evaluate(() => (document.activeElement?.closest('[data-testid="columns-lens"]') ? document.activeElement.closest("[data-graview-listed]")?.getAttribute("data-graview-listed") ?? "" : null));
+        await page.locator('[data-testid="columns-lens"] [data-graview-listed] .graview-spec-item-link').first().focus();
+        const reached = [];
+        for (let press = 0; press < BOARD_MANY * 3; press++) {
+          const id = await cardOn();
+          if (id === null) break;
+          if (id && reached[reached.length - 1] !== id) reached.push(id);
+          await page.keyboard.press("Tab");
+        }
+        const inOrder = (list) => list.every((id, at) => at === 0 || id > list[at - 1]);
+        // The board reads column by column: each column's cards in the graph's order, the columns in the field's.
+        const byColumn = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-testid="columns-lens"] [data-graview-column]')].map((column) => [column.getAttribute("data-graview-column"), Number(column.querySelector('[data-testid="columns-count"]')?.textContent ?? 0)])));
+        const runs = [];
+        for (const id of reached) {
+          const stage = BOARD_STAGE_OF(id);
+          if (runs[runs.length - 1]?.stage !== stage) runs.push({ stage, ids: [] });
+          runs[runs.length - 1].ids.push(id);
+        }
+        seen.boardKeyboard.push({ engine, many: BOARD_MANY, tabs: new Set(reached).size, columns: runs.map((run) => ({ stage: run.stage, cards: run.ids.length, inOrder: inOrder(run.ids) })), counted: byColumn, stray: reached.filter((id) => !/^feature-\d{4}$/.test(id)).slice(0, 4) });
+        const count = async () => (await page.evaluate(measureBoard)).cards;
+        await page.mouse.click(4, Math.round(screen.height / 2));
+        await page.keyboard.press(engine === "webkit" ? "Meta+f" : "Control+f");
+        await settled(page, { most: 1500 });
+        const finding = await count();
+        await page.mouse.click(4, Math.round(screen.height / 2));
+        await settled(page, { most: 1500 });
+        const after = await count();
+        await page.evaluate(() => dispatchEvent(new Event("beforeprint")));
+        const printing = await count();
+        await page.evaluate(() => dispatchEvent(new Event("afterprint")));
+        await settled(page, { most: 1500 });
+        const printed = await count();
+        seen.boardFound.push({ engine, many: BOARD_MANY, finding, after, printing, printed });
+      }
+      await context.close();
+    }
     await browser.close();
     browser = undefined;
   }
@@ -822,6 +1017,35 @@ report.checks.theKeyboardReachesEveryRowOfALongList = {
 report.checks.findingAndPrintingReachEveryRowOfALongList = {
   seen: seen.found,
   ok: all(seen.found, engines.length * 2, (one) => one.finding === one.many && one.printing === one.many && one.after <= NEAR_ROWS_MOST && one.printed <= NEAR_ROWS_MOST),
+};
+/* The board: at a desk in every engine, and on the slow phone in Chromium. */
+const boardScreens = engines.length + (engines.includes("chromium") ? 1 : 0);
+const boardDesks = engines.length;
+report.checks.aLongBoardShowsUnderHalfASecondOnAPhone = {
+  most: BOARD_SHOWN_MOST,
+  seen: seen.board.map(({ engine, screen, many, shown, link, showing }) => ({ engine, screen, many, shown, link, showing })),
+  ok: !engines.includes("chromium") || all(seen.board.filter((one) => one.screen === "phone"), 1, (one) => one.link && one.shown !== null && one.shown < BOARD_SHOWN_MOST),
+};
+report.checks.scrollingALongBoardTakesNoLongTaskOver50ms = {
+  seen: seen.board.filter((one) => one.engine === "chromium").map(({ engine, screen, many, over, long, frame, elements }) => ({ engine, screen, many, over, longest: Math.max(0, ...long), frame, elements })),
+  ok: !engines.includes("chromium") || all(seen.board.filter((one) => one.engine === "chromium"), 2, (one) => one.over.length === 0),
+};
+report.checks.aLongBoardDrawsOnlyTheCardsNearTheScreen = {
+  most: BOARD_CARDS_MOST,
+  seen: seen.board.map(({ engine, screen, many, most, steps, elements }) => ({ engine, screen, many, most, steps, elements })),
+  ok: all(seen.board, boardScreens, (one) => one.steps > 3 && one.most > 0 && one.most <= BOARD_CARDS_MOST),
+};
+report.checks.aLongBoardsCardsSayTheirPlaceInTheWholeColumn = {
+  seen: seen.board.map(({ engine, screen, many, columns, placed }) => ({ engine, screen, many, columns, placed })),
+  ok: all(seen.board, boardScreens, (one) => one.placed && one.columns.reduce((sum, column) => sum + column.count, 0) === one.many && one.columns.every((column) => column.set === String(column.count))),
+};
+report.checks.theKeyboardReachesEveryCardOfALongBoard = {
+  seen: seen.boardKeyboard,
+  ok: all(seen.boardKeyboard, boardDesks, (one) => one.tabs === one.many && one.stray.length === 0 && one.columns.length === Object.keys(one.counted).length && one.columns.every((column) => column.inOrder && column.cards === one.counted[column.stage])),
+};
+report.checks.findingAndPrintingReachEveryCardOfALongBoard = {
+  seen: seen.boardFound,
+  ok: all(seen.boardFound, boardDesks, (one) => one.finding === one.many && one.printing === one.many && one.after <= BOARD_CARDS_MOST && one.printed <= BOARD_CARDS_MOST),
 };
 report.checks.noPageErrors = { errors, ok: errors.length === 0 };
 
