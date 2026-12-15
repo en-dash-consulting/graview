@@ -123,7 +123,7 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 
 ## 0.2.44
 
-Published December 15, 2026 · the current version
+Published December 15, 2026
 
 The bar that says how many records are chosen no longer covers a list's last row, and a glance or a page may say when a record was added or last changed, and by whom.
 

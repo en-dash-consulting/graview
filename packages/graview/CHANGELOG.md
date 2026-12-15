@@ -1,5 +1,16 @@
 # graview
 
+## 0.2.45
+
+### Patch Changes
+
+- @graview/core@0.2.45
+  - @graview/guest@0.2.45
+  - @graview/hub@0.2.45
+  - @graview/ship@0.2.45
+  - @graview/skills@0.2.45
+  - @graview/tools@0.2.45
+
 ## 0.2.44
 
 ### Patch Changes

@@ -1,5 +1,12 @@
 # @graview/render
 
+## 0.2.45
+
+### Patch Changes
+
+- @graview/core@0.2.45
+  - @graview/layout@0.2.45
+
 ## 0.2.44
 
 ### Patch Changes
