@@ -66,7 +66,7 @@ export function listHead(page) {
  */
 /**
  * The list drawn: nothing in it busy (`aria-busy`). A long list draws only
- * the rows near the screen (packages/pages/src/near-rows.tsx), so this is
+ * the rows near the screen (packages/primitives/src/near-rows.tsx), so this is
  * the rows near the window, never every row: read the records from the
  * store, or scroll to a row before looking for it.
  */

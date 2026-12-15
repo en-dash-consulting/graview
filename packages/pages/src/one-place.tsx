@@ -12,6 +12,7 @@ import { kindOfSlug, recordPath, pluralSlug } from "./registry.js";
 import { OneFaceContext, type OneFace } from "./one-place-control.js";
 import { HeldHere } from "./held-element.js";
 import { useFocusClear } from "./focus-clear.js";
+import { lowestSaidPart } from "./foot-room.js";
 import { talkDockWidth, talkSheetHeight } from "./talk-door.js";
 import { BOARD_ASPECT, boardFaceWidth, belowTheStrip, boardsInTheirPlaces, faceView, sameFit, titleThatFits, frameOrigin, frameSpacing, ONE_FACE_BOX, smallWindow, CITY, LEVEL_NAMES, nearestThatWay, PAGE, PANEL, panelBox, panelRange, panelStoreKey, PHONE, type Box, type PageWhere, type TitleFit, type View } from "./one-place-geometry.js";
 
@@ -1569,9 +1570,6 @@ function LevelSlider({ level, goTo, motion, begin, describedBy, tip }: { readonl
   );
 }
 
-/** What on a page a person reads or presses: a part that would be covered if the control stood over it. */
-const CONTENT = "a[href], button, input, select, textarea, img, svg, video, canvas, [role=button], [role=link]";
-
 /**
  * THE ROOM THE PAGE KEEPS AT ITS FOOT FOR THE CONTROL — only as much as
  * keeps the control off the page's content when it is scrolled to its end.
@@ -1603,31 +1601,8 @@ function FootRoom({ fab, sheet, inBox }: { readonly fab: RefObject<HTMLDivElemen
       const tall = inBox ? plane.clientHeight : window.innerHeight;
       const whole = (inBox ? plane.scrollHeight : document.documentElement.scrollHeight) - spacer.offsetHeight;
       const end = Math.max(0, whole - tall);
-      let lowest = -Infinity;
-      for (const el of plane.querySelectorAll<HTMLElement>("*")) {
-        if (el === spacer || spacer.contains(el)) continue;
-        // A leaf with words, or a control or a picture: what a person reads or presses.
-        const said = el.matches(CONTENT) || (el.childElementCount === 0 && (el.textContent ?? "").trim().length > 0);
-        if (!said) continue;
-        const r = el.getBoundingClientRect();
-        if (r.width === 0 || r.height === 0) continue;
-        if (r.bottom - top0 + scrollY < end + tall - 400) continue;
-        if (!parts.some((part) => r.right > part.left - 8 && r.left < part.right + 8)) continue;
-        // Fixed to the window (a notice, a dialog): it does not scroll to the page's end.
-        if (el.offsetParent === null && getComputedStyle(el).position === "fixed") continue;
-        // Inside a box that scrolls or clips: where that box shows it, not where its content runs on below.
-        let seen = r.bottom;
-        for (let at = el.parentElement; at && at !== plane; at = at.parentElement) {
-          const style = getComputedStyle(at);
-          if (style.position === "fixed") {
-            seen = -Infinity;
-            break;
-          }
-          if (style.overflowY !== "visible") seen = Math.min(seen, at.getBoundingClientRect().bottom);
-        }
-        if (seen === -Infinity) continue;
-        lowest = Math.max(lowest, seen - top0 + scrollY);
-      }
+      // Only what ends in the last screen and 400 pixels of the scroll can be under the control there: the walk passes over every box that ends above it.
+      const lowest = lowestSaidPart(plane, spacer, { from: end + tall - 400 + top0 - scrollY, columns: parts, top0, scrollY });
       if (lowest === -Infinity) return setHeight(0);
       // The control's top where it rests, and air above it: the lowest such part ends there at the scroll's end.
       const top = Math.min(...parts.map((part) => part.top)) - top0 - 8;

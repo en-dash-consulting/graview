@@ -50,7 +50,7 @@ import {
 } from "./page-typography.js";
 import { Bleed, PageMain, PageTitle } from "./page-shell.js";
 import { HeadTrail } from "./place-here.js";
-import { DRAWN_AT_ONCE, FAR_STYLE, NearRows, type Near, type RowBlockSaid } from "./near-rows.js";
+import { DRAWN_AT_ONCE, FAR_STYLE, keyMovesTo, NearRows, type Near, type RowBlockSaid } from "@graview/primitives/pages";
 import { capitalize, listDrawn } from "./page-typography.js";
 
 /**
@@ -69,8 +69,8 @@ export const ARRANGE_FROM = 8;
  */
 export const LARGE_LIST = 40;
 
-/* A long list draws only the rows near the screen (`near-rows.tsx`). */
-export { DRAWN_AT_ONCE, FIRST_SCREEN } from "./near-rows.js";
+/* A long list draws only the rows near the screen (`@graview/primitives`' `near-rows.tsx`). */
+export { DRAWN_AT_ONCE, FIRST_SCREEN } from "@graview/primitives/pages";
 
 /** A record's first link to another app (FR-171), in its kind's declared order: what its row names beside its facts. */
 function firstAppLink(node: Readonly<Record<string, unknown>>, definition: AnyNodeDefinition | undefined): string | undefined {
@@ -1040,7 +1040,7 @@ export function ListPage<S extends AnySchema>({ context, kind, opening, row: own
                 ...choosing.listProps,
                 onKeyDown: (event: React.KeyboardEvent<HTMLElement>) => {
                   // A key that sends the keyboard to a row not drawn (End, an arrow off the last drawn) draws it first.
-                  const to = windowed ? movedTo(event, order) : undefined;
+                  const to = windowed ? keyMovesTo(event, order) : undefined;
                   if (to !== undefined) near.reveal(to);
                   choosing.listProps.onKeyDown(event);
                 },
@@ -1148,18 +1148,6 @@ const RowBlock = memo(function RowBlock({ children }: { readonly children: React
   return <>{children}</>;
 });
 
-/** The arrows' moves along a list, by key, as `useChoosing` takes them. */
-const STEPS: Readonly<Record<string, number>> = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1, Home: -Infinity, End: Infinity };
-
-/** The record a key on a row's box sends the keyboard to, as `useChoosing` will: drawn first, should it be far. */
-function movedTo(event: React.KeyboardEvent<HTMLElement>, order: readonly string[]): string | undefined {
-  const step = STEPS[event.key];
-  const on = event.target instanceof HTMLInputElement ? event.target.getAttribute("data-graview-choose-box") : null;
-  if (step === undefined || on === null || event.metaKey || event.ctrlKey || event.altKey) return undefined;
-  const from = order.indexOf(on);
-  if (from < 0) return undefined;
-  return order[Math.max(0, Math.min(order.length - 1, Number.isFinite(step) ? from + step : step > 0 ? order.length - 1 : 0))];
-}
 
 /** The bar stands at the foot of the embed the list is drawn in, or of the window. */
 const anchorOf = (): HTMLElement | null => document.querySelector<HTMLElement>("[data-graview-choosable]")?.closest<HTMLElement>("[data-embed-content]") ?? null;
