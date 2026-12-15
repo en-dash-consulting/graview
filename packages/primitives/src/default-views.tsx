@@ -11,7 +11,7 @@ import {
   type NodeOfSchema,
   violationsTouching,
 } from "@graview/core";
-import { describeNode, readableFields } from "@graview/core/words";
+import { describeNode, readableFields, whoIn } from "@graview/core/words";
 import { firstPicture, withComputed } from "@graview/core/blocks";
 import { aggregateId, kindCardId, withFocus, withJackIn, withOverview, withPicture, withWithin } from "@graview/layout/view";
 import { withPast } from "@graview/layout/view-moves";
@@ -488,6 +488,7 @@ export function registerDefaultViews<S extends AnySchema>(
         limit: 3,
         said: [labelOf(definition, node)],
         glance: true,
+        who: whoIn(store.graph as never, store.schema as AnySchema),
       });
       const hue = useHue(kind as string);
       /*

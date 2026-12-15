@@ -2,7 +2,7 @@ import { dateOn, labelOf, type AnySchema, type Arrangement, type Violation } fro
 import { edgeWords } from "@graview/core/words";
 import { fieldSpecOf } from "@graview/core/blocks";
 import { districtState } from "@graview/core/city";
-import { readableFields } from "@graview/core/words";
+import { readableFields, whoIn } from "@graview/core/words";
 import type { DraftRecipe } from "@graview/tools/draft";
 
 /*
@@ -225,7 +225,7 @@ export function cellOf(schema: AnySchema, node: Node, column: TableColumn, graph
   if (column.about === "field") {
     const definition = schema.tryDefinition(node.kind);
     // A glance's reading: prose said by its start, Markdown's syntax taken out (FR-180).
-    const field = readableFields(node, definition, { excerpt: true }).find((one) => one.key === column.key);
+    const field = readableFields(node, definition, { excerpt: true, who: whoIn(graph as never, schema) }).find((one) => one.key === column.key);
     return { text: field?.value ?? "" };
   }
   const edges = column.direction === "out" ? graph.outEdges(node.id) : graph.inEdges(node.id);
