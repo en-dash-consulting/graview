@@ -1892,6 +1892,8 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
         log: opsFor(asked.opFormat, opened.log, served),
         cursor: cursorAt(opened.log.at(-1)?.seq ?? (opened.horizon ?? 0) - 1),
         ...wire.servedOf(asked.seat),
+        // The seat's own mark on the ids it mints, so the ids its page mints are the ones made here.
+        ...markOf(store, asked.seat),
         migrated: [...(options.migrated ?? [])],
         enabledModules: wire.enabledModules(),
         // Chat off, where the host turned it off (Graview HQ feature:f-host-turns-chat-off): the page opens its store the same way.
@@ -1933,4 +1935,10 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
 function keptField(lens: SeatLens, id: string, field: string): boolean {
   const kind = lens.kindOf(id);
   return kind !== undefined && lens.kept?.({ id, kind })?.(field) === true;
+}
+
+/** `{ mark }`, the seat's own mark on the ids it mints (`Store.seatMarkOf`); nothing for a seat that is nobody. */
+function markOf(store: { seatMarkOf(seat: Principal): string | undefined }, seat: Principal): { mark?: string } {
+  const mark = store.seatMarkOf(seat);
+  return mark === undefined ? {} : { mark };
 }

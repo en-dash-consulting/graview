@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { bindSchema, createSchema, defineNode, Graph, nodeRef, Store, type AnyGraphNode, type AnySchema, type GraphEdge, type GraphSnapshot, type Operation, type Policy, type Primitive, type Principal, type Sight, writesOf } from "../../src/index.js";
+import { testMarks } from "./marks.js";
 
 /*
  * RANDOM WORLDS FOR THE SEAT VIEW (FR-55), ported from Graview Cloud's
@@ -212,7 +213,7 @@ export function schemaOf(w: Pick<World, "required">): AnySchema {
 
 /** The store this world was after its first `count` ops: the log alone, folded. */
 export function storeAt(w: World, count: number): Store<AnySchema> {
-  return new Store<AnySchema>({ schema: schemaOf(w), mutations: MUTATIONS as never, policy: policyOf(w), log: w.ops.slice(0, count) });
+  return new Store<AnySchema>({ schema: schemaOf(w), mutations: MUTATIONS as never, policy: policyOf(w), seatMarks: testMarks, log: w.ops.slice(0, count) });
 }
 
 /**
@@ -243,7 +244,7 @@ export function policyOf(w: Pick<World, "sights">): Policy {
 
 /** The store this world is: its graph, the history that made it, and its policy. */
 export function storeOf(w: World): Store<AnySchema> {
-  return new Store<AnySchema>({ schema: schemaOf(w), mutations: MUTATIONS as never, policy: policyOf(w), snapshot: { nodes: w.nodes, edges: w.edges }, log: w.ops });
+  return new Store<AnySchema>({ schema: schemaOf(w), mutations: MUTATIONS as never, policy: policyOf(w), seatMarks: testMarks, snapshot: { nodes: w.nodes, edges: w.edges }, log: w.ops });
 }
 
 /**

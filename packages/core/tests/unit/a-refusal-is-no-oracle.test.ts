@@ -3,6 +3,7 @@ import { bindSchema, createSchema, defineNode, MissingRecordError, nodeRef, refu
 import { compileDocument } from "../../src/check.js";
 import { FIXTURES } from "../../src/conformance/index.js";
 import { MUTATIONS, policyOf, SCHEMA } from "../support/unseen-worlds.js";
+import { testMarks } from "../support/marks.js";
 
 /**
  * A REFUSAL IS NO ORACLE (FR-55).
@@ -18,6 +19,7 @@ const viewer: Principal = { kind: "human", id: "u2", roles: ["r1"] };
 
 function store() {
   return new Store<AnySchema>({
+    seatMarks: testMarks,
     schema: SCHEMA as unknown as AnySchema,
     mutations: MUTATIONS as never,
     policy: policyOf({ sights: [{ roles: ["r1"], kinds: ["a"] }] }),
@@ -108,6 +110,7 @@ describe("a refusal is no oracle", () => {
     const member: Principal = { kind: "human", id: "m1", roles: ["member"] };
     const make = () =>
       new Store<AnySchema>({
+        seatMarks: testMarks,
         schema: schema as unknown as AnySchema,
         mutations: [rename, file] as never,
         policy: { grants: [{ roles: ["member"], mutations: "*", kinds: ["task"] }, { roles: ["member"], mutations: ["file"] }], sees: [{ roles: ["member"], kinds: ["task"] }] },

@@ -63,9 +63,12 @@ const policy: Policy = {
 const guest: Principal = { kind: "human", id: "person:gus", roles: ["guest"] };
 const keeper: Principal = { kind: "human", id: "person:kim", roles: ["keeper"] };
 
+const SECRET = "the app's own";
+
 /** The world, with or without a room and a person the guest may not see — the person at the desk the guest wants. */
 function world(hidden: boolean): Store<AnySchema> {
   return new Store<AnySchema>({
+    seatMarks: (me) => seatMark(me, SECRET),
     schema: schema as unknown as AnySchema,
     mutations: [openRoom, addDesk, sitAt] as never,
     policy,
@@ -105,7 +108,7 @@ function told(store: Store<AnySchema>, call: MutationCall, author: Principal): s
 }
 
 /** The id the guest's "Green" is minted as: its own, marked as no other seat's is. */
-const GUS_GREEN = `room:green.${seatMark("person:gus")}`;
+const GUS_GREEN = `room:green.${seatMark("person:gus", SECRET)}`;
 
 describe("the store's own bookkeeping tells a seat nothing of a record it may not see", () => {
   it("mints the same id from a label whether or not a record the seat may not see holds it: the seat's own", () => {
@@ -119,7 +122,7 @@ describe("the store's own bookkeeping tells a seat nothing of a record it may no
   it("mints one no guess collides with where even the seat's own would land on a hidden record, and for a seat that is nobody", () => {
     const store = world(true);
     store.apply({ name: "open-room", args: { name: "Green", id: GUS_GREEN } }, { author: keeper });
-    expect(store.apply({ name: "open-room", args: { name: "Green" } }, { author: guest }).writes[0]).toMatch(new RegExp(`^room:green\\.${seatMark("person:gus")}-[a-z0-9]{6}$`));
+    expect(store.apply({ name: "open-room", args: { name: "Green" } }, { author: guest }).writes[0]).toMatch(new RegExp(`^room:green\\.${seatMark("person:gus", SECRET)}-[a-z0-9]{6}$`));
     const nobody: Principal = { kind: "human", roles: ["guest"] };
     expect(world(true).apply({ name: "open-room", args: { name: "Green" } }, { author: nobody }).writes[0]).toMatch(/^room:green-[a-z0-9]{6}$/);
   });

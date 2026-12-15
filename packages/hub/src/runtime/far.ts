@@ -61,7 +61,7 @@ export function universeFarApps<H>(host: UniverseHost<H>, seat: UniverseSeat<H>,
     if (isRefused(admitted)) return { refused: admitted.refused };
     const app = await appFor(host, seat, address);
     // Not there, not open, or its own app: not reached (the runner says so, by the address).
-    if (app === null || app === "denied" || app.address === options.from.address || (app.id !== undefined && app.id === options.from.id)) return undefined;
+    if (app === null || app.address === options.from.address || (app.id !== undefined && app.id === options.from.id)) return undefined;
     const principal = await host.seatIn(seat, app.address).catch((): Refused => ({ refused: "could not be opened" }));
     if (isRefused(principal)) return undefined;
     const got = await askWithin(host, seat, app, principal, { q: "acts", budget: admitted.limits.questionBudget }, admitted.limits.perAppMs);

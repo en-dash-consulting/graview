@@ -27,7 +27,7 @@ import type {
   InvariantDefinition,
   Violation,
 } from "./invariants/types.js";
-import { compileMutation, emptyRecordsLeftOut, mintPersonId } from "./mutations/define-mutation.js";
+import { compileMutation, emptyRecordsLeftOut, mintPersonId, seatMark } from "./mutations/define-mutation.js";
 import { wouldRun } from "./mutations/would-run.js";
 import { actSpelledAs, nearestAct } from "./mutations/act-spelling.js";
 import { InvalidArguments } from "./mutations/invalid-arguments.js";
@@ -222,6 +222,15 @@ export interface StoreOptions<S extends AnySchema> {
    * uploads nothing, attaches none until its host says.
    */
   readonly mayAttach?: (href: string, seat: ActingSeat | undefined) => boolean;
+  /**
+   * THE MARK ON THE IDS A SEAT MINTS where it may not see every record of a
+   * kind (FR-55), by the seat's id: a host's, `seatMark(me, secret)` under a
+   * secret of the app's it keeps and never serves (`@graview/ship`'s
+   * `openStore` keeps one with the store); a page's, the mark its host
+   * handed its own seat. Unsaid, or saying nothing for a seat, the store
+   * marks with a secret of its own, drawn when it opens.
+   */
+  readonly seatMarks?: (me: string) => string | undefined;
   /**
    * WHICH FAR RECORDS AN ACT MAY LINK, AS THE HOST SAYS (Graview HQ
    * feature:f-any-record-reference): asked of each record in another app a
@@ -673,7 +682,9 @@ function keptKindsSeat(principal: Principal, depth = 0): string | undefined {
   // And the seat bounding it (`Principal.boundBy`): a bounded seat is never the seat alone.
   const within = principal.boundBy === undefined ? null : depth < 8 ? keptKindsSeat(principal.boundBy, depth + 1) : undefined;
   if (within === undefined) return undefined;
-  return JSON.stringify([kind ?? null, id ?? null, roles, profile ? [profile.id, profile.name] : null, boundPersonOf(principal) ?? null, behind, ...(within === null ? [] : [within])]);
+  // And whether it is a visitor, a shared seat or one on a link (`admitsSeat`): never the member's answer. Which visitor of a shared seat is no part of it.
+  const visiting = [principal.shared === true, principal.linkVisitor === true];
+  return JSON.stringify([kind ?? null, id ?? null, roles, profile ? [profile.id, profile.name] : null, boundPersonOf(principal) ?? null, behind, ...visiting, ...(within === null ? [] : [within])]);
 }
 
 function storeTag(): string {
@@ -752,6 +763,10 @@ export class Store<S extends AnySchema> {
   private readonly now: () => string;
   /** Which stored pictures a seat may attach, as the host said (`StoreOptions.mayAttach`). */
   private readonly mayAttach: StoreOptions<S>["mayAttach"];
+  private readonly seatMarks: StoreOptions<S>["seatMarks"];
+  private readonly markSecret = storeTag() + storeTag() + storeTag();
+  /** Whether this store has said, once, that it marks with a secret of its own (in development only). */
+  private toldOfOwnSecret = false;
   /** Which far records an act may link, as the host said (`StoreOptions.refusesLinkTo`). */
   private readonly refusesLinkTo: StoreOptions<S>["refusesLinkTo"];
   private readonly validate: boolean;
@@ -836,6 +851,7 @@ export class Store<S extends AnySchema> {
     this.nextId = options.ids ?? (() => `op${++this.opCount}`);
     this.now = options.now ?? (() => new Date().toISOString());
     this.mayAttach = options.mayAttach;
+    this.seatMarks = options.seatMarks;
     this.refusesLinkTo = options.refusesLinkTo;
     this.validate = options.validate ?? true;
     const tag = storeTag();
@@ -1637,6 +1653,21 @@ export class Store<S extends AnySchema> {
   }
 
   /**
+   * The mark on the ids a seat mints where it may not see every record of a
+   * kind (`StoreOptions.seatMarks`), by the seat's id (`ctx.me`), or by the
+   * seat itself; nothing for nobody. A host hands a page its own seat's.
+   */
+  seatMarkOf(me: string | Principal | undefined): string | undefined {
+    if (typeof me === "object") me = meIn(this.schema, this.seated(me));
+    if (me === undefined) return undefined;
+    if (this.seatMarks === undefined && !this.toldOfOwnSecret && (this.policy?.sees?.length ?? 0) > 0 && inDevelopment()) {
+      this.toldOfOwnSecret = true;
+      console.warn("[graview] This store marks the ids its seats mint with a secret it drew when it opened, so the marks change each time it opens again. Keep the app's own secret and pass StoreOptions.seatMarks: (me) => seatMark(me, secret); @graview/ship's openStore does.");
+    }
+    return this.seatMarks?.(me) ?? seatMark(me, this.markSecret);
+  }
+
+  /**
    * AN ACT RUNS UNDER ITS AUTHOR'S SIGHT (FR-55). Its body, its guard, its
    * refusal and its sentence read the store as the author is served it,
    * so a record the author may not see is to the act what one that does
@@ -1652,6 +1683,8 @@ export class Store<S extends AnySchema> {
     // Who `$me` is: the person, for an agent acting for one (Roadmap f-act-as-me).
     const me = {
       me: author && meIn(this.schema, author),
+      // The seat's own mark on the ids it mints, where it may not see every record of a kind.
+      mark: this.seatMarkOf(author),
       // Who acts as themselves, and when (Graview HQ feature:f-chat-rooms): a message's author and its time.
       by: author && actingSeat(author),
       now: this.now(),
@@ -3822,3 +3855,12 @@ export interface CompactOptions {
   readonly format?: number;
 }
 
+/**
+ * A process in development: one whose `NODE_ENV` says neither production
+ * nor test. A page has no `process`, and a production host sets it, so
+ * neither is told what only a developer can act on.
+ */
+function inDevelopment(): boolean {
+  const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
+  return env !== undefined && env["NODE_ENV"] !== "production" && env["NODE_ENV"] !== "test";
+}
