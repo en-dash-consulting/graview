@@ -57,7 +57,7 @@ function barAs(width: number) {
   };
 }
 
-function draw(nav: NavDeclaration | undefined, options: { readonly current?: string; readonly onFind?: (find: BarFind | null) => void } = {}) {
+function draw(nav: NavDeclaration | undefined, options: { readonly current?: string; readonly onFind?: (find: BarFind | null) => void; readonly brand?: unknown } = {}) {
   const store = new Store({ schema, mutations: [], invariants: [], snapshot: { nodes: [], edges: [] } as never });
   const pages = { order: ["projects"], ...(nav ? { nav } : {}) };
   const views = createViews(schema).arrange!(pages, items);
@@ -68,7 +68,7 @@ function draw(nav: NavDeclaration | undefined, options: { readonly current?: str
   act(() =>
     root!.render(
       <GraviewProvider store={store as never} views={views as never} app={app as never}>
-        <AppBar brand={undefined} name="Hive" home={{ href: "/", current: options.current === "home" }} places={places} current={options.current ?? "kind:project"} reach={{ href: (path) => path }} find={Boolean(options.onFind)} {...(options.onFind ? { onFind: options.onFind } : {})} tools={null} />
+        <AppBar brand={options.brand as never} name="Hive" home={{ href: "/", current: options.current === "home" }} places={places} current={options.current ?? "kind:project"} reach={{ href: (path) => path }} find={Boolean(options.onFind)} {...(options.onFind ? { onFind: options.onFind } : {})} tools={null} />
       </GraviewProvider>,
     ),
   );
@@ -178,6 +178,20 @@ describe("a declared nav under a face that draws again when told where Find is",
 });
 
 describe("a side nav's order (Graview HQ feature:f-nav-styles-declared)", () => {
+  it("asks for one image of the app's logo whatever the style, on a desk and on a phone: the bar's own mark", () => {
+    const logo = "/hive/logo.png";
+    for (const width of [1440, 390])
+      for (const style of ["bar", "pill", "side"] as const) {
+        barAs(width);
+        draw({ style }, { brand: { name: "Hive", logo } });
+        const images = [...document.querySelectorAll("img")].filter((image) => image.getAttribute("src") === logo).map((image) => image.getAttribute("data-testid"));
+        expect([style, width, images]).toEqual([style, width, ["app-mark"]]);
+        act(() => root!.unmount());
+        host!.remove();
+        root = null;
+      }
+  });
+
   it("is the home and its jobs, then the app's views as appViews lists them, then whatever else the bar offers", () => {
     const job: BarPlace = { key: "job:waiting", label: "What's waiting?", path: "/~jobs/waiting", group: "lists", kind: "task" };
     const map: BarPlace = { key: "connections", label: "Connections", path: "/map", group: "pictures" };
