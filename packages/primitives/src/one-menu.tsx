@@ -218,7 +218,8 @@ export function OneMenu({
         {sections.includes("app") ? (
           <div role="group" aria-labelledby={`${ids}-app`} data-testid="app-menu-section-app" data-menu-section="app" className="graview-one-menu-section">
             <div className="graview-one-menu-head" data-named="">
-              <AppMark brand={brand} size={18} testId="app-menu-mark" />
+              {/* Drawn once the menu has been opened, as its rows are: a mark that is a path is an image, and a closed menu asks for nothing. */}
+              {everOpened ? <AppMark brand={brand} size={18} testId="app-menu-mark" /> : null}
               <span id={`${ids}-app`} data-testid="app-menu-app-name">{menu?.app?.label ?? name}</span>
             </div>
             {part("app")}
