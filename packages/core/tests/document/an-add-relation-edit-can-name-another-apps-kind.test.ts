@@ -68,7 +68,7 @@ describe("an add-relation edit can name another app's kind", () => {
 
   it("refuses what does not name a kind in another app, a name from the far end, and an append-only far relation, as the checker does", () => {
     // The document's own shape already refuses what is no kind's name anywhere, as it does in a whole document.
-    expect(refused([{ ...FOR_HOUSE, to: ["@nick"] }])).toEqual(['edit at edits.0.to.0: a relation goes to a kind of this document, like "house", or of another app, like "@nick/house/house"']);
+    expect(refused([{ ...FOR_HOUSE, to: ["@nick"] }])).toEqual(['edit at edits.0.to.0: a relation goes to a kind of this document, like "house", of another app, like "@nick/house/house", or to any record in any app, "@*"']);
     expect(refused([{ ...FOR_HOUSE, inverse: "scenarios" }])).toEqual([expect.stringMatching(/^linked-inverse at edits\.0\.inverse: /)]);
     expect(refused([{ ...FOR_HOUSE, cardinality: "many", appendOnly: true }])).toEqual([expect.stringMatching(/^linked-append-only at edits\.0\.appendOnly: /)]);
   });
