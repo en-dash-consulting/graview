@@ -188,7 +188,7 @@ describe("a side nav's order (Graview HQ feature:f-nav-styles-declared)", () => 
         expect([style, width, images]).toEqual([style, width, ["app-mark"]]);
         act(() => root!.unmount());
         host!.remove();
-        root = null;
+        root = undefined;
       }
   });
 
