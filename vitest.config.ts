@@ -170,5 +170,10 @@ export default defineConfig({
     ],
     environment: "node",
     globals: false,
+    // A test's console goes straight to the terminal, not through the
+    // worker's channel: a warning React logs after a test ended (a lazy part
+    // resolving late) found that channel closing and failed a shard whose
+    // every test had passed ("Closing rpc while onUserConsoleLog was pending").
+    disableConsoleIntercept: true,
   },
 });
