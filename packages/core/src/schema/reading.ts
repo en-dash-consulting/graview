@@ -1,5 +1,5 @@
 import { PERSON_SEAT } from "../graph/archived.js";
-import { isTouchedField } from "../graph/touched.js";
+import { isTouchedField, isToucherField } from "../graph/touched.js";
 import { dayAsRead, DATE_VALUE, isMoment, ISO_MOMENT, momentAsRead, momentAtAGlance } from "../days.js";
 import { kindDateField, type DatedField } from "../kind-date.js";
 import { fieldWords, labelOf, nounOf, type ReadableField } from "./define-node.js";
@@ -99,6 +99,21 @@ export function describeNode(
 const NOT_A_FIELD = new Set(["id", "kind", "label", PERSON_SEAT]);
 
 
+/**
+ * HOW A SURFACE SAYS WHO MADE OR TOUCHED A RECORD (`readableFields`'s
+ * `who`), as a template says it: the record it names by its label, else
+ * "someone" — never the seat's id.
+ */
+export function whoIn(
+  graph: { getNode(id: string): ({ id: string; kind: string } & Record<string, unknown>) | undefined },
+  schema: { tryDefinition(kind: string): unknown },
+): (toucher: string) => string {
+  return (toucher) => {
+    const person = graph.getNode(toucher);
+    return person ? labelOf(schema.tryDefinition(person.kind) as never, person) : "someone";
+  };
+}
+
 /** Whether `line` carries `value` as whole words: "2027 Subaru Forester" says "Subaru" and "2027", not "Sub". */
 function saysAsWords(line: string, value: string): boolean {
   if (value.length === 0) return false;
@@ -163,6 +178,13 @@ export function readableFields(
      * value, where the declaration orders it. Never on a glance.
      */
     readonly blanks?: readonly string[];
+    /**
+     * WHO MADE OR LAST TOUCHED A RECORD, AS A PERSON (`createdBy`,
+     * `updatedBy`, where a glance or a page names one): the record of the
+     * people kind it names, by its label, else "someone" — never the seat's
+     * id. A surface with a graph in hand passes it; with none, it is someone.
+     */
+    readonly who?: (toucher: string) => string;
   } = {},
 ): readonly ReadableField[] {
   const display = definition?.display;
@@ -271,13 +293,15 @@ export function readableFields(
     if (nested && format === undefined) continue;
     // A date that repeats says how, and the next one: "Every Tuesday, next Oct 27".
     const repeated = typeof value === "string" && !format ? repeatingDateAsRead(value, node[`${key}Repeat`], { locale: options.locale }) : undefined;
-    const stored = files[0] ? files.map((file) => `${file.caption ? `${file.name} — ${file.caption}` : file.name}${isVideo(file) ? ` (${videoWords(file)})` : ""}`).join(", ") : Array.isArray(value) ? value.join(", ") : typeof value === "boolean" ? (value ? "Yes" : "No") : String(value);
+    // Who made or touched it is said as the person everywhere it is read, its stored form too: a seat's id is no one's to read.
+    const toucher = isToucherField(key) && !format ? (typeof value === "string" && options.who?.(value)) || "someone" : undefined;
+    const stored = toucher ?? (files[0] ? files.map((file) => `${file.caption ? `${file.name} — ${file.caption}` : file.name}${isVideo(file) ? ` (${videoWords(file)})` : ""}`).join(", ") : Array.isArray(value) ? value.join(", ") : typeof value === "boolean" ? (value ? "Yes" : "No") : String(value));
     // A phone, a place or a duration, said as one: "(555) 123-4567", "1 h 30 min".
     const typed = format ? undefined : fieldSays(definition, key);
     const href = typedHref(typed, value);
     // A number said as its field declares it: money in the app's currency, a fraction as a percent ("$10,000", never 10000).
     const amount = !format && !typed && typeof value === "number" ? (amountOf((definition?.fields as { shape?: Record<string, unknown> } | undefined)?.shape?.[key]) ?? workedOutAmount(definition, key)) : undefined;
-    const whole = linked
+    const whole = toucher ?? (linked
       ? linked.refs.length > 1 ? `${linked.refs.length} linked records` : "linked record"
       : format
       ? format(value)
@@ -303,7 +327,7 @@ export function readableFields(
             (options.glance && !options.noReader ? momentAtAGlance : momentAsRead)(value, options.locale, options.timeZone)
           : typeof value === "string" && isChoice(definition, key)
             ? valueWords(definition, key, value)
-            : stored);
+            : stored));
     const long = typeof value === "string" && isLongText(definition, key, whole);
     /*
      * A GLANCE SAYS PROSE BY ITS START (FR-180): its first paragraph, line

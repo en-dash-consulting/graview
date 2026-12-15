@@ -1,6 +1,7 @@
 import { error, type Finding } from "./findings.js";
 import type { KindSpec } from "./schema.js";
 import { askedRule } from "../mutations/asked-order.js";
+import { TOUCHED_FIELDS } from "../graph/touched.js";
 
 /*
  * A KIND'S PAGE (FR-148): how a record's page orders and groups its facts,
@@ -15,7 +16,8 @@ export function pageFieldFindings(kind: string, spec: Pick<KindSpec, "fields" | 
   const page = spec.page;
   if (!page) return [];
   const findings: Finding[] = [];
-  const known = [...Object.keys(spec.fields), ...Object.keys(spec.computed ?? {})];
+  // The four every record keeps (`touched.ts`) are a page's to name too: unnamed, a page leaves them out.
+  const known = [...Object.keys(spec.fields), ...Object.keys(spec.computed ?? {}), ...TOUCHED_FIELDS];
   const seen = new Set<string>();
   const judge = (field: string, path: string) => {
     if (!known.includes(field)) findings.push(error("page-field", path, `${kind}'s page is to show "${field}", and ${kind} has no field or computed field called that`, `use one of: ${known.join(", ")}`));

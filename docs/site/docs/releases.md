@@ -4,6 +4,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.2.44`](https://graview.dev/docs/releases.html#v0-2-44)
 - [`0.2.43`](https://graview.dev/docs/releases.html#v0-2-43)
 - [`0.2.42`](https://graview.dev/docs/releases.html#v0-2-42)
 - [`0.2.41`](https://graview.dev/docs/releases.html#v0-2-41)
@@ -120,9 +121,22 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
+## 0.2.44
+
+Published December 15, 2026 · the current version
+
+The bar that says how many records are chosen no longer covers a list's last row, and a glance or a page may say when a record was added or last changed, and by whom.
+
+- **The chosen bar leaves the last row free**: when records are chosen, the bar that says how many floats at the foot of the list, and it used to stand over the last row, so that row could not be pressed or chosen. While the bar stands, the list now keeps room under its rows, on a kind's list, the pages face, a board or the page itself, and scrolling with the keyboard stops above the bar too.
+- **A glance or a page may name a record's stamps**: a kind's glance and page may name when a record was added or last changed and who did it, which `graview check` refused before. Each is said in words ("Added", "Added by", "Last changed", "Last changed by"), the time as a moment and the person by their name, or "someone" where the reader cannot see them, never an id.
+
+**Before you upgrade:** Breaks for a host: nothing. A declaration or document whose glance or page names `createdAt`, `createdBy`, `updatedAt` or `updatedBy` now passes `graview check` where it was refused; every other finding is unchanged. New and optional: `whoIn(graph, schema)` on `@graview/core/words` and the `who` option of `readableFields`, how a surface says who made or touched a record; without one, who is said as "someone". While the chosen bar stands, the element that scrolls the chosen list carries `data-graview-several-room` and a bottom padding set from it. A hosted page's first load is at most 0.3 KB larger. The declaration's shape, ops, stored formats and the wire are unchanged.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.2.44) · [The full changelog for 0.2.44](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0244)
+
 ## 0.2.43
 
-Published December 14, 2026 · the current version
+Published December 14, 2026
 
 A frame view reads records from other apps as its seat does, views draw a host's smaller copies of its pictures, and the hub's search is safer and keeps to its budget.
 

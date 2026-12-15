@@ -20,7 +20,7 @@ import {
   type Principal,
   type Store,
 } from "@graview/core";
-import { readableFields } from "@graview/core/words";
+import { readableFields, whoIn } from "@graview/core/words";
 import { withComputed } from "@graview/core/blocks";
 import { describePlace, type DescribedItem, type DescribePlaceResult } from "@graview/core/describe";
 
@@ -98,7 +98,7 @@ export function glanced(seen: Store<AnySchema>, item: DescribedItem, locale: str
   if (!node) return item;
   const definition = seen.schema.tryDefinition(node.kind);
   const read = (definition as { computed?: object } | undefined)?.computed ? withComputed(seen.schema, seen.graph as never, node as never) : node;
-  const fields = readableFields(read as Record<string, unknown>, definition, { limit: 3, said: [item.title], glance: true, noReader: true, locale });
+  const fields = readableFields(read as Record<string, unknown>, definition, { limit: 3, said: [item.title], glance: true, noReader: true, locale, who: whoIn(seen.graph as never, seen.schema) });
   return { ...item, parts: fields.map((field) => ({ t: "text", text: field.alone })) };
 }
 
