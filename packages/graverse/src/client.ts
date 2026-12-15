@@ -31,6 +31,12 @@ export interface GraverseClient {
   use(path: string): Promise<HubSaid>;
   /** Finds the Graview apps in the folders named, one line at a time; the signal stops it. */
   scan(roots: readonly string[], signal?: AbortSignal): AsyncIterable<ScanEvent>;
+  /**
+   * One of the Graverse's tools, by name, as the person at the page (Graview
+   * HQ feature:f-graverse-app-and-plans): what is kept across apps, and
+   * plans. The same tools an agent is given; the answer carries `said`.
+   */
+  graverse<T>(tool: string, args: Readonly<Record<string, unknown>>): Promise<(T & { readonly said: string }) | Refused>;
 }
 
 const refusedOf = (status: number, body: unknown): Refused =>
@@ -157,6 +163,7 @@ export function hubClient(base = "", fetcher: typeof fetch = (...args) => fetch(
     add: (path, options = {}) => change(fetcher, at("/hub/apps"), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ path, ...(options.space ? { space: options.space } : {}), ...(options.sameApp ? { sameApp: true } : {}) }) }),
     remove: (target) => change(fetcher, at(`/hub/apps?${"address" in target ? `address=${encodeURIComponent(target.address)}` : `path=${encodeURIComponent(target.path)}`}`), { method: "DELETE" }),
     use: (path) => change(fetcher, at("/hub/use"), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ path }) }),
+    graverse: (tool, args) => post(fetcher, at("/universe/graverse"), { tool, args }),
     async *scan(roots, signal) {
       let answered: Response;
       try {

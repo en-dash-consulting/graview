@@ -166,6 +166,7 @@ export default defineConfig({
       "packages/*/tests/**/*.test.tsx",
       "apps/*/tests/**/*.test.ts",
       "apps/*/tests/**/*.test.tsx",
+      "integrations/*/tests/**/*.test.ts",
       "tests/**/*.test.ts",
     ],
     environment: "node",

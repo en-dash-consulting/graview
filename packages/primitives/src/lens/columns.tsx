@@ -1,7 +1,7 @@
 import { pluralLabel, counted, isCurrent, labelOf, LOCAL_LAYERS, numberAsRead, SEARCH_UNASKED, sortForGrid, type AnyGraphNode, type AnySchema, type GridSort, type NodeOfSchema, type Principal } from "@graview/core";
 import { columnChoices, columnMoves, columnOf, statusColumns, type ColumnMove, type StatusColumn } from "@graview/core/describe";
 import { useGraph, useGraview, ViewModeProvider, type ViewComponent, type ViewProps } from "@graview/react/provider";
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactElement } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactElement, type ReactNode } from "react";
 import { holdBoard } from "../board-move-section.js";
 import { ChooseSeveral, MoveTo, type MoveChoice } from "./move-to.js";
 import { CHOOSING_CSS, useChoosing, type Choosing } from "../choosing.js";
@@ -12,6 +12,7 @@ import { VISUALLY_HIDDEN } from "../primitives/measure.js";
 import { ListedLink, SaidAround } from "../spec-views.js";
 import { useArranging } from "./arranging.js";
 import { withMore } from "./more.js";
+import { DRAWN_AT_ONCE, FAR_STYLE, keyMovesTo, NearRows, type Near, type NearHands, type RowBlockSaid } from "../near-rows.js";
 
 /**
  * THE STATUS BOARD (FR-97): a kind's records in columns by one choice field.
@@ -298,13 +299,31 @@ function ColumnsBoard({ boards, title, options }: { readonly boards: readonly Bo
       (first ?? root.current)?.focus({ preventScroll: true });
     });
   };
-  const movesOf = (card: Card, board: Board): readonly ColumnMove[] => columnMoves(store, principal, card, board.field, board.columns.map((entry) => entry.column));
+  /*
+   * EACH CARD'S MOVES, ASKED ONCE FOR THE BOARD AS IT IS (Graview HQ
+   * feature:f-status-board-quick-on-a-phone): asking compiles an act per
+   * column, and a board redrawn as it scrolls asked again for every card it
+   * drew. Kept by card while the graph, the seat and the board are what
+   * they were — a change to any draws the board afresh, and asks afresh.
+   */
+  const askedMoves = useMemo(() => new Map<string, { readonly card: Card; readonly moves: readonly ColumnMove[] }>(), [store, principal, boards]);
+  const movesOf = (card: Card, board: Board): readonly ColumnMove[] => {
+    const had = askedMoves.get(card.id);
+    if (had && had.card === card) return had.moves;
+    const moves = columnMoves(store, principal, card, board.field, board.columns.map((entry) => entry.column));
+    askedMoves.set(card.id, { card, moves });
+    return moves;
+  };
+  /** The rows near the screen's hands: drawing a card before the keyboard is sent to it. */
+  const nearHands = useRef<NearHands | null>(null);
   /** Where the keyboard goes back to on a card: its Move button where it has one, else the card itself. */
   const stopOf = (id: string) => (options.move ? `[data-columns-move="${CSS_ESCAPE(id)}"] > button` : `[data-graview-listed="${CSS_ESCAPE(id)}"] .graview-spec-item-link`);
 
   const move = (id: string, move: ColumnMove, label: string, from: "keyboard" | "drag" | "carry" | "menu") => {
     try {
       const result = store.apply(move.call, { author: principal });
+      // Wherever it lands, its card is drawn, for the keyboard to go back to.
+      if (from !== "drag") nearHands.current?.reveal(id);
       setSaid({ text: `Moved “${titleOf(id)}” to ${label}.`, tone: "moved", batch: result.batch, id });
       if (from === "keyboard") setFocusing(stopOf(id));
       if (from === "carry") setFocusing(`[data-graview-listed="${CSS_ESCAPE(id)}"] .graview-spec-item-link`);
@@ -318,6 +337,7 @@ function ColumnsBoard({ boards, title, options }: { readonly boards: readonly Bo
     if (!said?.batch) return;
     try {
       store.undo(said.batch, { author: principal });
+      if (said.id) nearHands.current?.reveal(said.id);
       setSaid({ text: `“${titleOf(said.id ?? "")}” is back where it was.`, tone: "moved" });
       if (said.id) setFocusing(stopOf(said.id));
     } catch (error) {
@@ -438,173 +458,259 @@ function ColumnsBoard({ boards, title, options }: { readonly boards: readonly Bo
     if (board) announce(`${titleOf(id)}, put back in ${columnWords(board, carry.from)}.`);
   };
 
-  return (
-    <div
-      data-testid="columns-lens"
-      {...(choosable ? { ...choosing.listProps, tabIndex: -1, role: "group", "aria-label": choosing.chosen.length > 0 ? `${title}, ${choosing.chosen.length} chosen` : title, "data-graview-choosable": "" } : {})}
-      ref={(element: HTMLDivElement | null) => {
-        root.current = element;
-        choosing.list.current = element;
-      }}
-    >
-      <style>{BOARD_CSS}</style>
-      {choosable ? <style>{CHOOSING_CSS}</style> : null}
-      <p className="graview-columns-said" role="status" data-tone={said?.tone} data-testid="columns-said" style={said ? undefined : { position: "absolute", width: 1, height: 1, overflow: "hidden", clipPath: "inset(50%)" }}>
-        {said ? <span>{said.text}</span> : null}
-        {said?.batch ? (
-          <button type="button" data-testid="columns-undo" onClick={undo}>
-            Undo
-          </button>
-        ) : null}
-      </p>
-      {/* What the keyboard's carrying says, step by step: heard, never seen. */}
-      <p aria-live="assertive" data-testid="columns-announce" style={VISUALLY_HIDDEN}>
-        {announced}
-      </p>
-      <span id={how} hidden>
-        Space picks it up; the arrow keys carry it between and along the columns; Space drops it and Escape puts it back. Its menu moves it too.
-      </span>
-      {boards.map((board) => (
-        <section key={board.kind} data-columns-kind={board.kind} data-columns-field={board.field} aria-label={`${pluralLabel(store.schema, board.kind)} by ${board.field}`}>
-          <div className="graview-columns">
-            {board.columns.map(({ column, cards: current, count: currentCount, past }) => {
-              const value = column.value ?? "";
-              const pastKey = `${board.kind}\u0000${value}`;
-              const withPast = past.length > 0 && pastShown.has(pastKey);
-              const cards = withPast ? [...current, ...past] : current;
-              const count = withPast ? currentCount + past.length : currentCount;
-              const pastUnsaid = past.length > 0 && !withPast ? past.length : 0;
-              const droppable = (dragging !== null && column.value !== null && dragging.to.includes(column.value)) || (carry !== null && carry.to !== carry.from && carry.to === column.value && board.columns.some((entry) => entry.cards.some((card) => card.id === carry.id)));
-              const collapsible = column.value !== null && (options.collapsed ?? []).includes(column.value);
-              const closed = collapsible && shut.has(value);
-              // Kept to its newest, where the board says how many and the column has not been opened past it.
-              const capped = options.cap !== undefined && !uncapped.has(value) && cards.length > options.cap;
-              const newest = capped ? new Set([...cards].sort((a, b) => (board.born.get(b.id) ?? 0) - (board.born.get(a.id) ?? 0)).slice(0, options.cap).map((card) => card.id)) : null;
-              const shown = newest ? cards.filter((card) => newest.has(card.id) || card.id === carry?.id) : cards;
-              const carriedHere = carry !== null && carry.to === column.value && carry.to !== carry.from && board.columns.some((entry) => entry.cards.some((card) => card.id === carry.id));
-              const heading = (
-                <>
-                  <span>{column.label}</span>
-                  <span className="graview-columns-count" data-testid="columns-count">
-                    {count}
-                  </span>
-                </>
-              );
+  /*
+   * ONLY THE CARDS NEAR THE SCREEN ARE DRAWN (Graview HQ
+   * feature:f-status-board-quick-on-a-phone). HQ's stage board, two
+   * thousand features, took a phone more than a second to show and held
+   * its scroll: every card was drawn, its moves asked, and kept however far
+   * it was scrolled past. A board of more than `DRAWN_AT_ONCE` cards draws
+   * each column's cards in blocks of `CARD_BLOCK`, and only the blocks near
+   * the window, as a long list does (`NearRows`): a block away from it is
+   * one empty item as tall as it was. Every column's heading and count
+   * stand; each card says its place in its column (`aria-posinset` of
+   * `aria-setsize`); the card the keyboard is on, the one it carries and
+   * where it would land stay drawn, and Find and printing draw them all.
+   */
+  const shownOf = (board: Board) =>
+    board.columns.map((entry) => {
+      const value = entry.column.value ?? "";
+      const pastKey = `${board.kind}\u0000${value}`;
+      const withPast = entry.past.length > 0 && pastShown.has(pastKey);
+      const cards = withPast ? [...entry.cards, ...entry.past] : entry.cards;
+      const count = withPast ? entry.count + entry.past.length : entry.count;
+      const pastUnsaid = entry.past.length > 0 && !withPast ? entry.past.length : 0;
+      const collapsible = entry.column.value !== null && (options.collapsed ?? []).includes(entry.column.value);
+      const closed = collapsible && shut.has(value);
+      // Kept to its newest, where the board says how many and the column has not been opened past it.
+      const capped = options.cap !== undefined && !uncapped.has(value) && cards.length > options.cap;
+      const newest = capped ? new Set([...cards].sort((a, b) => (board.born.get(b.id) ?? 0) - (board.born.get(a.id) ?? 0)).slice(0, options.cap).map((card) => card.id)) : null;
+      const shown = closed ? [] : newest ? cards.filter((card) => newest.has(card.id) || card.id === carry?.id) : cards;
+      return { entry, value, pastKey, cards, count, pastUnsaid, collapsible, closed, capped, shown };
+    });
+  const laid = boards.map((board) => ({ board, columns: shownOf(board) }));
+  const blocks: RowBlockSaid[] = [];
+  for (const { board, columns } of laid) {
+    for (const { value, shown } of columns) {
+      for (let at = 0; at < shown.length; at += CARD_BLOCK) blocks.push({ key: blockKey(board.kind, value, at), ids: shown.slice(at, at + CARD_BLOCK).map((card) => card.id) });
+    }
+  }
+  const windowed = blocks.reduce((sum, block) => sum + block.ids.length, 0) > DRAWN_AT_ONCE;
+  // Another board starts over at its first screen: other kinds, other columns.
+  const growing = laid.map(({ board, columns }) => `${board.kind}:${columns.map((one) => one.value).join(",")}`).join("|");
+  /* The blocks drawn this time the board is drawn, kept as a scroll draws more, so a step draws its own cards alone. */
+  const keptBlocks = new Map<string, ReactNode>();
+
+  const drawCards = (near: Near): ReactNode =>
+    laid.map(({ board, columns }) => (
+      <section key={board.kind} data-columns-kind={board.kind} data-columns-field={board.field} aria-label={`${pluralLabel(store.schema, board.kind)} by ${board.field}`}>
+        <div className="graview-columns">
+          {columns.map(({ entry: { column }, value, pastKey, cards, count, pastUnsaid, collapsible, closed, capped, shown }) => {
+            const droppable = (dragging !== null && column.value !== null && dragging.to.includes(column.value)) || (carry !== null && carry.to !== carry.from && carry.to === column.value && board.columns.some((one) => one.cards.some((card) => card.id === carry.id)));
+            const carriedHere = carry !== null && carry.to === column.value && carry.to !== carry.from && board.columns.some((one) => one.cards.some((card) => card.id === carry.id));
+            const heading = (
+              <>
+                <span>{column.label}</span>
+                <span className="graview-columns-count" data-testid="columns-count">
+                  {count}
+                </span>
+              </>
+            );
+            const cardOf = (card: Card, at: number) => {
+              const moves = movesOf(card, board);
               return (
-                <section
-                  key={value}
-                  className="graview-columns-column"
-                  data-graview-column={value}
-                  // What the context menu reads under the cursor (`data-column`, as a worker view marks one): "Add a task in Doing", "Show only Doing".
-                  {...(column.value !== null ? { "data-column": `${board.field}:${column.value}`, "data-column-kind": board.kind, "data-column-label": column.label } : {})}
-                  data-droppable={droppable || undefined}
-                  data-over={(droppable && (over === value || carriedHere)) || undefined}
-                  // The lens first (FR-109): a phone's screen reader says a region by its name alone, and "Researching, 0" does not say which board — nor does the app's name, so an embed leaves this one as it is.
-                  aria-label={`${title} · ${column.label}, ${count}${pastUnsaid > 0 ? `, ${numberAsRead(pastUnsaid)} past` : ""}`}
-                  data-graview-named-by-lens=""
-                  onDragOver={(event) => {
-                    if (!droppable) return;
-                    event.preventDefault();
-                    event.dataTransfer.dropEffect = "move";
-                    setOver(value);
-                  }}
-                  onDragLeave={() => setOver((was) => (was === value ? null : was))}
-                  onDrop={(event) => {
-                    const id = event.dataTransfer.getData("text/graview-node");
-                    const card = store.graph.getNode(id) as Card | undefined;
-                    setOver(null);
-                    setDragging(null);
-                    if (!card || column.value === null) return;
-                    const found = movesOf(card, board).find((one) => one.to === column.value);
-                    if (!found) return;
-                    event.preventDefault();
-                    event.stopPropagation();
-                    move(id, found, column.label, "drag");
-                  }}
-                >
-                  <h3 className="graview-columns-heading">
-                    {collapsible ? (
-                      <button type="button" className="graview-columns-toggle" aria-expanded={!closed} data-testid="columns-toggle" onClick={() => setShut((was) => (was.has(value) ? new Set([...was].filter((one) => one !== value)) : new Set([...was, value])))}>
-                        {heading}
-                      </button>
-                    ) : (
-                      heading
-                    )}
-                  </h3>
-                  {closed ? null : shown.length === 0 && !carriedHere ? (
-                    pastUnsaid > 0 ? null : <p className="graview-columns-empty">Nothing here.</p>
-                  ) : (
-                    <ul className="graview-columns-cards">
-                      {/* The column says the card's state; the card does not say it again (FR-117). */}
-                      <SaidAround.Provider value={column.value === null ? null : { field: board.field, values: [column.value, column.label] }}>
-                        {(() => {
-                          const drawn = shown.map((card) => {
-                            const moves = movesOf(card, board);
-                            return (
-                              <ColumnCard
-                                key={card.id}
-                                card={card}
-                                moves={moves}
-                                button={options.move === true}
-                                carried={carry?.id === card.id}
-                                {...(moves.length > 0 ? { describedBy: how } : {})}
-                                {...(choosable ? { choosing } : {})}
-                                labelOf={(to) => columnWords(board, to)}
-                                onMove={(found, label) => move(card.id, found, label, "keyboard")}
-                                onDrag={(on) => setDragging(on ? { id: card.id, to: moves.map((one) => one.to) } : null)}
-                                onCarryKey={(event) => carryKey(event, card, board, moves)}
-                                onLeave={() => putBack(card.id)}
-                              />
-                            );
-                          });
-                          if (!carriedHere) return drawn;
-                          // Where the carried card would land, held open in the column it is carried to.
-                          const slot = (
-                            <li key="graview-carried-slot" className="graview-columns-slot" data-testid="columns-slot" aria-hidden="true">
-                              {titleOf(carry.id)}
-                            </li>
-                          );
-                          return [...drawn.slice(0, carry.at), slot, ...drawn.slice(carry.at)];
-                        })()}
-                      </SaidAround.Provider>
-                    </ul>
-                  )}
-                  {!closed && pastUnsaid > 0 ? (
-                    <button
-                      type="button"
-                      className="graview-columns-rest"
-                      data-testid="columns-past"
-                      title={`${numberAsRead(pastUnsaid)} more behind the horizon — press to show them here`}
-                      onClick={() => setPastShown((was) => new Set([...was, pastKey]))}
-                    >
-                      +{numberAsRead(pastUnsaid)} past
-                    </button>
-                  ) : null}
-                  {!closed && capped ? (
-                    <button type="button" className="graview-columns-rest" data-testid="columns-rest" onClick={() => setUncapped((was) => new Set([...was, value]))}>
-                      Show {cards.length - shown.length} more
-                    </button>
-                  ) : null}
-                </section>
+                <ColumnCard
+                  key={card.id}
+                  card={card}
+                  moves={moves}
+                  place={{ at: at + 1, of: shown.length }}
+                  button={options.move === true}
+                  carried={carry?.id === card.id}
+                  {...(moves.length > 0 ? { describedBy: how } : {})}
+                  {...(choosable ? { choosing } : {})}
+                  labelOf={(to) => columnWords(board, to)}
+                  onMove={(found, label) => move(card.id, found, label, "keyboard")}
+                  onDrag={(on) => setDragging(on ? { id: card.id, to: moves.map((one) => one.to) } : null)}
+                  onCarryKey={(event) => carryKey(event, card, board, moves)}
+                  onLeave={() => putBack(card.id)}
+                />
               );
-            })}
+            };
+            // Where the carried card would land, held open in the column it is carried to.
+            const slotAt = carriedHere ? Math.max(0, Math.min(carry.at, shown.length)) : -1;
+            const slot = carriedHere ? (
+              <li key="graview-carried-slot" className="graview-columns-slot" data-testid="columns-slot" aria-hidden="true">
+                {titleOf(carry.id)}
+              </li>
+            ) : null;
+            const drawn: ReactNode[] = [];
+            for (let at = 0; at < shown.length; at += CARD_BLOCK) {
+              const n = Math.min(CARD_BLOCK, shown.length - at);
+              const key = blockKey(board.kind, value, at);
+              const slotHere = slot !== null && slotAt >= at && (slotAt < at + n || (slotAt === shown.length && at + n === shown.length));
+              if (!slotHere && !near.drawn(key)) {
+                drawn.push(<li key={`far ${at}`} aria-hidden="true" data-graview-far={key} style={{ ...FAR_STYLE, height: near.height(key, n) }} />);
+                continue;
+              }
+              if (slotHere) {
+                const cardsHere = shown.slice(at, at + n).map((card, index) => cardOf(card, at + index));
+                drawn.push(...cardsHere.slice(0, slotAt - at), slot, ...cardsHere.slice(slotAt - at));
+                continue;
+              }
+              let block = keptBlocks.get(key);
+              if (block === undefined) keptBlocks.set(key, (block = <CardBlock key={`block ${at}`}>{shown.slice(at, at + n).map((card, index) => cardOf(card, at + index))}</CardBlock>));
+              drawn.push(block);
+            }
+            if (slot !== null && shown.length === 0) drawn.push(slot);
+            return (
+              <section
+                key={value}
+                className="graview-columns-column"
+                data-graview-column={value}
+                // What the context menu reads under the cursor (`data-column`, as a worker view marks one): "Add a task in Doing", "Show only Doing".
+                {...(column.value !== null ? { "data-column": `${board.field}:${column.value}`, "data-column-kind": board.kind, "data-column-label": column.label } : {})}
+                data-droppable={droppable || undefined}
+                data-over={(droppable && (over === value || carriedHere)) || undefined}
+                // The lens first (FR-109): a phone's screen reader says a region by its name alone, and "Researching, 0" does not say which board — nor does the app's name, so an embed leaves this one as it is.
+                aria-label={`${title} · ${column.label}, ${count}${pastUnsaid > 0 ? `, ${numberAsRead(pastUnsaid)} past` : ""}`}
+                data-graview-named-by-lens=""
+                onDragOver={(event) => {
+                  if (!droppable) return;
+                  event.preventDefault();
+                  event.dataTransfer.dropEffect = "move";
+                  setOver(value);
+                }}
+                onDragLeave={() => setOver((was) => (was === value ? null : was))}
+                onDrop={(event) => {
+                  const id = event.dataTransfer.getData("text/graview-node");
+                  const card = store.graph.getNode(id) as Card | undefined;
+                  setOver(null);
+                  setDragging(null);
+                  if (!card || column.value === null) return;
+                  const found = movesOf(card, board).find((one) => one.to === column.value);
+                  if (!found) return;
+                  event.preventDefault();
+                  event.stopPropagation();
+                  move(id, found, column.label, "drag");
+                }}
+              >
+                <h3 className="graview-columns-heading">
+                  {collapsible ? (
+                    <button type="button" className="graview-columns-toggle" aria-expanded={!closed} data-testid="columns-toggle" onClick={() => setShut((was) => (was.has(value) ? new Set([...was].filter((one) => one !== value)) : new Set([...was, value])))}>
+                      {heading}
+                    </button>
+                  ) : (
+                    heading
+                  )}
+                </h3>
+                {closed ? null : shown.length === 0 && !carriedHere ? (
+                  pastUnsaid > 0 ? null : <p className="graview-columns-empty">Nothing here.</p>
+                ) : (
+                  <ul className="graview-columns-cards">
+                    {/* The column says the card's state; the card does not say it again (FR-117). */}
+                    <SaidAround.Provider value={column.value === null ? null : { field: board.field, values: [column.value, column.label] }}>{drawn}</SaidAround.Provider>
+                  </ul>
+                )}
+                {!closed && pastUnsaid > 0 ? (
+                  <button
+                    type="button"
+                    className="graview-columns-rest"
+                    data-testid="columns-past"
+                    title={`${numberAsRead(pastUnsaid)} more behind the horizon — press to show them here`}
+                    onClick={() => setPastShown((was) => new Set([...was, pastKey]))}
+                  >
+                    +{numberAsRead(pastUnsaid)} past
+                  </button>
+                ) : null}
+                {!closed && capped ? (
+                  <button type="button" className="graview-columns-rest" data-testid="columns-rest" onClick={() => setUncapped((was) => new Set([...was, value]))}>
+                    Show {cards.length - shown.length} more
+                  </button>
+                ) : null}
+              </section>
+            );
+          })}
+        </div>
+      </section>
+    ));
+
+  return (
+    <NearRows blocks={blocks} windowed={windowed} growing={growing} draw={drawCards} rowAttribute="data-graview-listed">
+      {(cards, hands) => {
+        nearHands.current = hands;
+        return (
+          <div
+            data-testid="columns-lens"
+            {...(choosable
+              ? {
+                  ...choosing.listProps,
+                  onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
+                    // A key that sends the keyboard to a card's box not drawn (End, an arrow off the last drawn) draws it first.
+                    const to = windowed ? keyMovesTo(event, order) : undefined;
+                    if (to !== undefined) hands.reveal(to);
+                    choosing.listProps.onKeyDown(event);
+                  },
+                  onFocus: (event: FocusEvent<HTMLElement>) => {
+                    hands.onFocus(event);
+                    choosing.listProps.onFocus(event);
+                  },
+                  tabIndex: -1,
+                  role: "group",
+                  "aria-label": choosing.chosen.length > 0 ? `${title}, ${choosing.chosen.length} chosen` : title,
+                  "data-graview-choosable": "",
+                }
+              : { onFocus: hands.onFocus })}
+            ref={(element: HTMLDivElement | null) => {
+              root.current = element;
+              choosing.list.current = element;
+              hands.ref(element);
+            }}
+          >
+            <style>{BOARD_CSS}</style>
+            {choosable ? <style>{CHOOSING_CSS}</style> : null}
+            <p className="graview-columns-said" role="status" data-tone={said?.tone} data-testid="columns-said" style={said ? undefined : { position: "absolute", width: 1, height: 1, overflow: "hidden", clipPath: "inset(50%)" }}>
+              {said ? <span>{said.text}</span> : null}
+              {said?.batch ? (
+                <button type="button" data-testid="columns-undo" onClick={undo}>
+                  Undo
+                </button>
+              ) : null}
+            </p>
+            {/* What the keyboard's carrying says, step by step: heard, never seen. */}
+            <p aria-live="assertive" data-testid="columns-announce" style={VISUALLY_HIDDEN}>
+              {announced}
+            </p>
+            <span id={how} hidden>
+              Space picks it up; the arrow keys carry it between and along the columns; Space drops it and Escape puts it back. Its menu moves it too.
+            </span>
+            {cards}
+            {choosable ? (
+              <SeveralBarDoor
+                store={store}
+                chosen={choosing.chosen}
+                principal={principal}
+                anchor={() => root.current?.closest<HTMLElement>('[data-testid="kind-stop"], [data-embed-content]') ?? null}
+                of={order.length}
+                onChooseAll={() => choosing.choose(order)}
+                onClear={choosing.clear}
+                onActed={acted}
+              />
+            ) : null}
           </div>
-        </section>
-      ))}
-      {choosable ? (
-        <SeveralBarDoor
-          store={store}
-          chosen={choosing.chosen}
-          principal={principal}
-          anchor={() => root.current?.closest<HTMLElement>('[data-testid="kind-stop"], [data-embed-content]') ?? null}
-          of={order.length}
-          onChooseAll={() => choosing.choose(order)}
-          onClear={choosing.clear}
-          onActed={acted}
-        />
-      ) : null}
-    </div>
+        );
+      }}
+    </NearRows>
   );
+}
+
+/** How many cards a block of a column holds: what a step of the scroll draws at most, and well under a long task's 50 ms on a slow phone. */
+const CARD_BLOCK = 8;
+
+/** A block's key: its kind, its column and where in the column it starts. */
+const blockKey = (kind: string, value: string, at: number) => `${kind}\u0000${value}\u0000${at}`;
+
+/** A block of a column's cards, nothing of its own in the page: its cards stand in the column as they would without it. */
+function CardBlock({ children }: { readonly children: ReactNode }) {
+  return <>{children}</>;
 }
 
 /** A card the keyboard carries: where it came from, the column it is carried to, and its place there. */
@@ -632,6 +738,7 @@ function settleOn(find: () => HTMLElement | null) {
 function ColumnCard({
   card,
   moves,
+  place,
   button: withButton,
   carried,
   describedBy,
@@ -645,6 +752,8 @@ function ColumnCard({
   readonly choosing?: Choosing;
   readonly card: Card;
   readonly moves: readonly ColumnMove[];
+  /** Its place in its column, said of the whole column however few of its cards are drawn. */
+  readonly place: { readonly at: number; readonly of: number };
   /** Whether a Move button stands under it (`options.move`). */
   readonly button: boolean;
   readonly carried: boolean;
@@ -690,6 +799,8 @@ function ColumnCard({
       className="graview-spec-item graview-columns-card"
       data-graview-listed={card.id}
       data-as="card"
+      aria-posinset={place.at}
+      aria-setsize={place.of}
       data-carried={carried || undefined}
       /*
        * A FINGER RESTING ON A CARD OPENS ITS MENU (FR-189): Move to ›, its

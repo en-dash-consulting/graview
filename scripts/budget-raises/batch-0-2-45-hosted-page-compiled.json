@@ -1,0 +1,7 @@
+{
+  "budget": "a hosted page handed a compiled app",
+  "minified": 5500,
+  "gzipped": 2100,
+  "changeset": "batch-0-2-45-up-front.md",
+  "note": "Raised with the 0.2.45 batch together (2026-12-15): a long list drawing only the rows near the screen and a long status board quick on a phone (#933, #942), the universe host carrying work across apps (#936), a field that references any record in any app (#941), the Graverse app and plans that change several apps (#943), a seat bounded by another seat's sight (#937), views told who made a record (#938), and small fixes: room acts that agree, a kind's list doors keeping to its roles (#940). Measured against main: 5,409 / 2,048 B more, held to 5,500 / 2,100. Measured at 736,212 / 257,063 B against 730,803 / 255,015 B."
+}

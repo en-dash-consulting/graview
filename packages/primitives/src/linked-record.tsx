@@ -1,4 +1,4 @@
-import { LOCAL_LAYERS, linkedValue, safeFileHref, seatKeyOf, type LinkedRecord, type Principal, type LinkedRecordAnswer, type LinkedRecordRef, type LinkedRelation, type LinkedViewer } from "@graview/core";
+import { isAnyRecordRelation, LOCAL_LAYERS, linkedKeyOf, linkedValueIn, parseLinkedTarget, safeFileHref, type LinkedRecord, type LinkedRecordAnswer, type LinkedRecordRef, type LinkedRelation, type LinkedViewer, seatKeyOf, type Principal } from "@graview/core";
 import { useEditableFields } from "@graview/react/drawing";
 import { useGraviewIfAny } from "@graview/react/provider"; // A door a form fetches, tied by this import to what every page that draws a form drew first, which a visitor's form is too: never to `./frame.js`, which a visitor's form never draws (TIED DOORS, packages/primitives/src/frame.ts).
 import { useEffect, useId, useState, type CSSProperties, type ReactNode } from "react";
@@ -161,7 +161,7 @@ export function LinkedRecordView({ relation, refs, as = "record", nodeId, field,
   const drawn = (
     <span data-graview-linked-list="" style={{ display: "grid", gap: 6, minWidth: 0, ...style }}>
       {refs.map((ref) => (
-        <OneLinked key={linkedValue(ref)} reference={ref} as={as} />
+        <OneLinked key={linkedKeyOf(ref)} reference={ref} as={as} />
       ))}
     </span>
   );
@@ -174,7 +174,7 @@ function InPlace({ nodeId, field, relation, refs, drawn }: { readonly nodeId: st
   const writable = fields.find((one) => one.field === field);
   const [picking, setPicking] = useState(false);
   if (!writable) return drawn;
-  const kept = relation.cardinality === "one" ? (refs[0] ? linkedValue(refs[0]) : undefined) : refs.map(linkedValue);
+  const kept = relation.cardinality === "one" ? (refs[0] ? linkedValueIn(relation, refs[0]) : undefined) : refs.map((ref) => linkedValueIn(relation, ref));
   return (
     <span style={{ display: "grid", gap: 6, minWidth: 0 }}>
       {drawn}
@@ -211,22 +211,30 @@ export interface LinkedPickerProps {
 /**
  * PICKING A RECORD IN ANOTHER APP (FR-171): what the host's `find` lists for
  * this viewer, narrowed as they type, each by its label and describe line.
- * A viewer who may not open the app is told so, and offered nothing.
+ * A viewer who may not open the app is told so, and offered nothing. Where
+ * the relation goes to any record in any app (Graview HQ
+ * feature:f-any-record-reference), the person first says which app's kind
+ * to look in (`@nick/house/house`), and nothing is asked until it is one.
  */
 export function LinkedPicker({ relation, value, onChange, onCancel, label }: LinkedPickerProps): ReactNode {
   const context = useGraviewIfAny();
   const host = context?.linkedRecords;
   const viewer = context?.principal ?? NOBODY;
   const id = useId();
+  const any = isAnyRecordRelation(relation);
+  const [where, setWhere] = useState("");
+  const target = any ? parseLinkedTarget(where.trim()) : undefined;
+  const address = any ? target?.address : relation.address;
+  const kinds = any ? (target ? [target.kind] : []) : relation.kinds;
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<readonly LinkedRecord[] | "denied" | "asking">("asking");
   useEffect(() => {
-    if (!host) return;
+    if (!host || address === undefined) return;
     let live = true;
     setFound("asking");
     const soon = setTimeout(() => {
       void Promise.resolve()
-        .then(() => host.find({ address: relation.address, kinds: relation.kinds, query, limit: 20 }, viewer))
+        .then(() => host.find({ address, kinds, query, limit: 20 }, viewer))
         .then(
           (answer) => live && setFound(Array.isArray(answer) ? answer : "denied"),
           () => live && setFound([]),
@@ -236,22 +244,41 @@ export function LinkedPicker({ relation, value, onChange, onCancel, label }: Lin
       live = false;
       clearTimeout(soon);
     };
-  }, [host, relation.address, relation.kinds.join(","), query, seatKeyOf(viewer as Principal)]);
+  }, [host, address, kinds.join(","), query, seatKeyOf(viewer as Principal)]);
   const kept = new Set([value].flat().filter((one): one is string => typeof one === "string"));
+  const valueOf = (record: LinkedRecord) => linkedValueIn(relation, record);
   const pick = (record: LinkedRecord) => {
-    const chosen = linkedValue(record);
+    const chosen = valueOf(record);
     if (relation.cardinality === "one") return onChange(chosen);
     onChange(kept.has(chosen) ? [...kept].filter((one) => one !== chosen) : [...kept, chosen]);
   };
   if (!host) {
     return (
       <span data-graview-linked-picker="" data-graview-linked-state="no-host" style={MUTED}>
-        This page cannot read {relation.address}, so nothing there can be linked here.
+        This page cannot read {any ? "other apps" : relation.address}, so nothing there can be linked here.
       </span>
     );
   }
   return (
     <span data-graview-linked-picker="" style={{ display: "grid", gap: 6, minWidth: 0 }}>
+      {any ? (
+        <>
+          <label htmlFor={`${id}-in`} style={{ ...MUTED, fontSize: "0.8125rem" }}>
+            Which app, and which kind of record in it
+          </label>
+          <input
+            id={`${id}-in`}
+            data-graview-linked-in=""
+            type="text"
+            value={where}
+            placeholder="@owner/app/kind"
+            spellCheck={false}
+            autoCapitalize="off"
+            onChange={(event) => setWhere(event.target.value)}
+            style={{ font: "inherit", minHeight: 32, padding: "4px 8px", border: "1px solid var(--graview-line)", borderRadius: 6, background: "var(--graview-surface)", color: "inherit", minWidth: 0 }}
+          />
+        </>
+      ) : null}
       <label htmlFor={id} style={{ ...MUTED, fontSize: "0.8125rem" }}>
         {label}
       </label>
@@ -259,11 +286,14 @@ export function LinkedPicker({ relation, value, onChange, onCancel, label }: Lin
         id={id}
         type="search"
         value={query}
-        placeholder={`Find one in ${relation.address}`}
+        disabled={address === undefined}
+        placeholder={address === undefined ? "Say which app first" : `Find one in ${address}`}
         onChange={(event) => setQuery(event.target.value)}
         style={{ font: "inherit", minHeight: 32, padding: "4px 8px", border: "1px solid var(--graview-line)", borderRadius: 6, background: "var(--graview-surface)", color: "inherit", minWidth: 0 }}
       />
-      {found === "asking" ? (
+      {address === undefined ? (
+        <span style={MUTED}>{where.trim() ? "That is not an app's kind: write @, the app's address, / and the kind." : "Nothing to find yet."}</span>
+      ) : found === "asking" ? (
         <span aria-busy="true" style={MUTED}>
           Looking…
         </span>
@@ -276,12 +306,12 @@ export function LinkedPicker({ relation, value, onChange, onCancel, label }: Lin
       ) : (
         <ul role="list" style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 4 }}>
           {found.map((record) => {
-            const chosen = kept.has(linkedValue(record));
+            const chosen = kept.has(valueOf(record));
             return (
-              <li key={linkedValue(record)}>
+              <li key={valueOf(record)}>
                 <button
                   type="button"
-                  data-graview-linked-candidate={linkedValue(record)}
+                  data-graview-linked-candidate={valueOf(record)}
                   aria-pressed={chosen}
                   onClick={() => pick(record)}
                   style={{ display: "grid", gap: 2, width: "100%", textAlign: "start", font: "inherit", padding: "6px 8px", minHeight: 32, border: "1px solid var(--graview-line)", borderRadius: 6, background: chosen ? "var(--graview-accent-soft, var(--graview-surface))" : "var(--graview-surface)", color: "inherit", cursor: "pointer" }}

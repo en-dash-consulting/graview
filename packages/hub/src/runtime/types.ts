@@ -63,9 +63,12 @@ export const isRefused = (value: unknown): value is Refused => typeof value === 
 /**
  * The calls a seat is admitted to, one at a time: `linked` reads records of
  * another app for a link (a page, a seat, a notice to a linking app), and
- * `far` is a workflow's step in another app, which may write there.
+ * `far` is a workflow's step in another app, which may write there, and
+ * `graverse` is what a person keeps across apps in their Graverse app
+ * (bookmarks, collections, saved searches, links, plans) and a plan's
+ * part applied, or undone, in the app it changes.
  */
-export type UniverseCall = "describe" | "find" | "route" | "cloud" | "linked" | "far";
+export type UniverseCall = "describe" | "find" | "route" | "cloud" | "linked" | "far" | "graverse";
 
 /**
  * WHAT ADMITTING A SEAT TO A CALL ANSWERS: the limits this seat is held to
@@ -404,13 +407,33 @@ export interface FarWrite {
   /** Who it is said as there: `workflow:<name>@<the source app's id or address>`, "Workflow “<title>” in <source app>". */
   readonly author: { readonly id: string; readonly name: string };
   readonly lineage: Lineage;
-  /** The workflow's channel: `workflow:<name>`. */
+  /** The workflow's channel: `workflow:<name>`; a plan's, `plan:<id>`; the Graverse's own, `graverse`. */
   readonly via: string;
+  /**
+   * MORE ACTS IN THE SAME CHANGE, after `act`: one batch, all or none, so a
+   * plan's part in one app (several records edited, merged, made) lands
+   * whole or not at all, and is taken back with one undo.
+   */
+  readonly also?: readonly { readonly act: string; readonly args: Readonly<Record<string, unknown>> }[];
+  /**
+   * TAKE BACK, INSTEAD OF ACT: the batches a far write made there (each
+   * `FarWritten.batch`), undone as one change as `author` (a plan's part
+   * undone). `act`, `args` and `also` are not run; `as` "preview" says
+   * whether it could be taken back, and keeps nothing.
+   */
+  readonly undo?: readonly string[];
 }
 
 /** What became of a far write there: made or previewed, suggested, nothing to change, or refused in that app's words. */
 export type FarWritten =
-  | { readonly as: "applied" | "previewed"; readonly made?: readonly string[]; readonly changed?: readonly string[]; readonly op?: string }
+  | {
+      readonly as: "applied" | "previewed";
+      readonly made?: readonly string[];
+      readonly changed?: readonly string[];
+      readonly op?: string;
+      /** The batch it was applied in there: what a later `FarWrite.undo` names to take it back. */
+      readonly batch?: string;
+    }
   | { readonly as: "suggested"; readonly op?: string }
   | { readonly as: "unchanged" }
   | { readonly as: "refused"; readonly error: string };
@@ -517,6 +540,18 @@ export interface UniverseHost<Host = unknown> {
 
   /** HAND A LINKING APP ITS NOTICE, host to host: its store keeps it (`recordLinkedChange`, and the reading for its rules). */
   tell?(linking: AppAddress, notice: LinkedNotice): Promise<void>;
+
+  /* ── the Graverse app (HQ feature:f-graverse-app-and-plans); optional ── */
+
+  /**
+   * THE SEAT'S OWN GRAVERSE APP: the ordinary app that keeps what a person
+   * keeps across apps (`GRAVERSE_DOCUMENT`, `./graverse.js`) — its address,
+   * or null while they have none. With `make`, one is made first (locally,
+   * in `~/.graview/graverse/`, outside any repository: this machine's
+   * alone). A Refused says why there can be none for this seat. Without
+   * it, nothing is kept across apps on this host.
+   */
+  graverse?(seat: UniverseSeat<Host>, options: { readonly make: boolean }): Promise<AppAddress | Refused | null>;
 }
 
 /** A tie-break's answer: a probability for each close candidate, in the order handed, and what it cost. */

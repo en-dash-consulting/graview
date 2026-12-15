@@ -146,10 +146,12 @@ function touched(primitives: readonly Primitive[]): { made?: string[]; changed?:
  */
 export function actInApp(store: Store<AnySchema>, seat: Principal, write: FarWrite): FarWritten {
   if (seat.kind === "system" && !seat.onBehalfOf) return { as: "refused", error: "A workflow acts in another app on behalf of a person." };
-  const via = (/^workflow:[A-Za-z0-9_-]{1,80}$/.test(write.via) ? write.via : "system") as never;
+  // A workflow's channel, a plan's (`plan:<id>`, Graview HQ feature:f-graverse-app-and-plans), or the Graverse's own; anything else is said as the system's.
+  const via = (/^(?:workflow|plan):[A-Za-z0-9_:-]{1,80}$/.test(write.via) || write.via === "graverse" ? write.via : "system") as never;
   const author = { kind: "system", id: write.author.id.slice(0, 160), name: write.author.name.slice(0, 200), ...(seat.roles ? { roles: seat.roles } : {}), via, onBehalfOf: seat, automated: true } as unknown as Principal;
-  const calls: MutationCall[] = [{ name: write.act, args: { ...write.args } }];
   const options = { author, via, lineage: write.lineage };
+  if (write.undo !== undefined) return undoInApp(store, write.undo, write.as, options);
+  const calls: MutationCall[] = [{ name: write.act, args: { ...write.args } }, ...(write.also ?? []).map((one) => ({ name: one.act, args: { ...one.args } }))];
   try {
     const preview = store.previewAll(calls, options);
     if (preview.ops.length === 0) return { as: "unchanged" };
@@ -159,7 +161,26 @@ export function actInApp(store: Store<AnySchema>, seat: Principal, write: FarWri
       return { as: "suggested", ...(op ? { op: op.id } : {}) };
     }
     const result = store.applyAll(calls, options);
-    return { as: "applied", ...touched(result.primitives), ...(result.ops[0] ? { op: result.ops[0].id } : {}) };
+    return { as: "applied", ...touched(result.primitives), ...(result.ops[0] ? { op: result.ops[0].id } : {}), ...(result.batch ? { batch: result.batch } : {}) };
+  } catch (error) {
+    return { as: "refused", error: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+/** Batches taken back as one change at the app's door, or refused in the store's words (a later change rests on them). A preview keeps nothing. */
+function undoInApp(store: Store<AnySchema>, batches: readonly string[], as: FarWrite["as"], options: { readonly author: Principal; readonly via: never; readonly lineage: FarWrite["lineage"] }): FarWritten {
+  if (batches.length === 0) return { as: "unchanged" };
+  try {
+    if (as === "suggest") return { as: "refused", error: "A change is taken back here, never suggested." };
+    const may = store.mayUndo(batches, options.author);
+    if (!may.ok) return { as: "refused", error: (may.check && !may.check.ok ? may.check.message : undefined) ?? String((may.refusal as { message?: unknown } | undefined)?.message ?? "This change cannot be taken back here.") };
+    if (as === "preview") {
+      const preview = store.previewUndo(batches);
+      if (!preview.ok) return { as: "refused", error: preview.check.ok ? "This change cannot be taken back on its own." : preview.check.message };
+      return { as: "previewed", ...touched(preview.primitives) };
+    }
+    const result = store.undo(batches, options);
+    return { as: "applied", ...touched(result.primitives), ...(result.ops[0] ? { op: result.ops[0].id } : {}), ...(result.batch ? { batch: result.batch } : {}) };
   } catch (error) {
     return { as: "refused", error: error instanceof Error ? error.message : String(error) };
   }

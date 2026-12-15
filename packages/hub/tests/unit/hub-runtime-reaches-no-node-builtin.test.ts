@@ -39,7 +39,7 @@ describe.runIf(existsSync(resolve(dist, "index.js")))("hub/runtime", () => {
 
   it("reaches none of the fan-out, the merge or the cursor from the in-app end", () => {
     const files = [...reached("in-app.js").keys()].map((file) => file.slice(dist.length + 1)).sort();
-    expect(files).toEqual(["budget.js", "facts.js", "hash.js", "in-app.js", "shape.js", "words.js"]);
+    expect(files).toEqual(["budget.js", "facts.js", "hash.js", "in-app.js", "offered.js", "shape.js", "words.js"]);
   });
 
   it("reaches only the facts question from the facts entry", () => {

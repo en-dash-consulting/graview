@@ -1,0 +1,10 @@
+{
+	"node": "n8n-nodes-graview.graview",
+	"nodeVersion": "1.0",
+	"codexVersion": "1.0",
+	"categories": ["Productivity", "Communication"],
+	"resources": {
+		"credentialDocumentation": [{ "url": "https://github.com/en-dash-consulting/graview/tree/main/integrations/n8n-nodes-graview#credentials" }],
+		"primaryDocumentation": [{ "url": "https://github.com/en-dash-consulting/graview/tree/main/integrations/n8n-nodes-graview#readme" }]
+	}
+}

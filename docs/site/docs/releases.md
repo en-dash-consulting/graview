@@ -4,6 +4,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.2.45`](https://graview.dev/docs/releases.html#v0-2-45)
 - [`0.2.44`](https://graview.dev/docs/releases.html#v0-2-44)
 - [`0.2.43`](https://graview.dev/docs/releases.html#v0-2-43)
 - [`0.2.42`](https://graview.dev/docs/releases.html#v0-2-42)
@@ -121,9 +122,28 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
-## 0.2.44
+## 0.2.45
 
 Published December 15, 2026 · the current version
+
+A long list or status board draws only what is near the screen, a field can reference any record in any app, an owner can view the app as a member, and an n8n node reaches Graview Cloud or a host you run.
+
+- **Long lists stay quick**: a kind's list, a worker view's long list and a status board of more than 150 records draw only the rows and cards near the screen, and keep the rest as empty places that fill as you scroll, so a long board shows and scrolls quickly on a phone.
+- **A field can reference any record in any app**: a relation may point at a record of any app a person reaches, each read as the person looking, and a shared app is kept from pointing at a personal one.
+- **Work across apps**: the universe's host carries links, far changes and workflows that reach another app, and what a person keeps across apps is an app of its own, the Graverse app, where a change to several apps is a plan applied app by app.
+- **View the app as a member**: a host can serve an owner bounded by a member's sight, so the owner sees what the member sees and nothing the owner alone is shown, and is told only whether anything was left out.
+- **Views know who made a record**: a view is told which records the viewer made, and who made each where the seat may be told.
+- **An n8n node**: `n8n-nodes-graview` is a trigger on new messages and record changes and actions that find records, run an app's acts and post messages, against Graview Cloud or `graview serve`, which now answers the same host API.
+- **Security and reliability fixes.**
+- A hosted page's first load is 5.4 KB larger for what this release adds together.
+
+**Before you upgrade:** Breaks for a host: a script or test that counted or found a long list's rows (`[data-graview-record]` under a kind's list) or a status board's cards (`[data-graview-listed]`) in the page finds only those near the screen once there are more than 150; read the records from the store, or scroll to the row first. Empty items marked `data-graview-far` now stand among the far rows and cards, and the list no longer takes `aria-busy`. A host that reads a relation's address should check `isAnyRecordRelation` first: for a relation to any app, `LinkedRelation.address` is `"*"` and its `kinds` empty. A hub shape kept at `SHAPE` 3 reads as stale and is rebuilt, and a link's search now ranks as the far app's own search does. New and optional: a relation `"to": ["@*"]` and the store's `refusesLinkTo`; `Principal.boundBy` with `leftOut`, `servedLeftOut`, `isBounded`, `seatsOf`, `unbounded` and the `x-graview-within` seat headers; `$mine` and `$by` on a record handed to a view, with `madeByFor`; every new `UniverseHost` member, the Graverse's tools and `@graview/hub`'s `./places` entry; `NearRows` and its constants on `@graview/primitives`; and the `/api/` host routes, answered only where a host passes `hostApi`, as `graview serve` now does. `n8n-nodes-graview` is a new package with its own version that nothing in `@graview/*` depends on. Ops, stored formats and the declaration's existing shape are unchanged.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.2.45) · [The full changelog for 0.2.45](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0245)
+
+## 0.2.44
+
+Published December 15, 2026
 
 The bar that says how many records are chosen no longer covers a list's last row, and a glance or a page may say when a record was added or last changed, and by whom.
 

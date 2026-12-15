@@ -1,4 +1,4 @@
-import { LOCAL_LAYERS, OVERVIEW_PATH, ONE_FACE_LAYERS, counted, hueFor, labelOf, listSeenBy, type AnySchema } from "@graview/core";
+import { LOCAL_LAYERS, OVERVIEW_PATH, ONE_FACE_LAYERS, counted, hueFor, labelOf, layer, listSeenBy, pluralLabel, type AnySchema } from "@graview/core";
 import { RECORD_BOXES_ATTRIBUTE, RECORD_BOXES_MOVED, recordBoxesOf } from "@graview/core/record-boxes";
 import { retryingImport } from "@graview/core/retry";
 import { barPlaces, HOME_KEY, PastBar } from "@graview/primitives/pages";
@@ -12,6 +12,7 @@ import { kindOfSlug, recordPath, pluralSlug } from "./registry.js";
 import { OneFaceContext, type OneFace } from "./one-place-control.js";
 import { HeldHere } from "./held-element.js";
 import { useFocusClear } from "./focus-clear.js";
+import { lowestSaidPart } from "./foot-room.js";
 import { talkDockWidth, talkSheetHeight } from "./talk-door.js";
 import { BOARD_ASPECT, boardFaceWidth, belowTheStrip, boardsInTheirPlaces, faceView, sameFit, titleThatFits, frameOrigin, frameSpacing, ONE_FACE_BOX, smallWindow, CITY, LEVEL_NAMES, nearestThatWay, PAGE, PANEL, panelBox, panelRange, panelStoreKey, PHONE, type Box, type PageWhere, type TitleFit, type View } from "./one-place-geometry.js";
 
@@ -614,11 +615,19 @@ export function OnePlace<S extends AnySchema>({
   );
   /* A kind's list said for roles this seat holds none of is not opened from the scene (Graview HQ feature:f-kind-list-roles-every-door): its records still are. */
   const opensList = useCallback((kind: string) => listSeenBy(context.views?.arrangement?.(), kind, context.principal), [context.views, context.principal]);
+  /* A press that would open such a list says why it opens nothing (Graview HQ feature:f-kind-list-roles-last-doors): heard politely and seen at the foot of the page, then gone. */
+  const [listKept, setListKept] = useState<{ readonly sentence: string; readonly at: number } | null>(null);
+  useEffect(() => {
+    if (!listKept) return;
+    const gone = setTimeout(() => setListKept(null), 3200);
+    return () => clearTimeout(gone);
+  }, [listKept]);
   const openKind = useCallback(
     (kind: string, level: number) => {
       // A place that shows this kind is already its page.
       if (where.type === "place" && where.kinds.includes(kind)) return goLevel(level);
       if (opensList(kind)) openAt(`/${pluralSlug(schema, kind)}`, level);
+      else setListKept({ sentence: `The list of ${pluralLabel(schema, kind).toLowerCase()} is not open to you.`, at: Date.now() });
     },
     [schema, where, goLevel, openAt, opensList],
   );
@@ -989,6 +998,9 @@ export function OnePlace<S extends AnySchema>({
       <Suspense fallback={null}>
         <OnePlaceCity where={where} out={now.away} frame={frame} sheet={sheet} connected={connected} boards={standing} current={current} boardEls={boardEls} boardLayer={boardLayer} fab={fab} view={view} lessMotion={lessMotion()} resolve={resolve} openRecord={openRecord} openKind={openKind} opensList={opensList} onGround={onGround} motion={motion} onAltitude={onAltitude} {...(context.sceneRules ? { sceneRules: context.sceneRules } : {})} />
       </Suspense>
+      <p role="status" aria-live="polite" data-graview-list-kept="" style={listKept ? LIST_KEPT : LIST_KEPT_UNSEEN}>
+        {listKept ? <span key={listKept.at}>{listKept.sentence}</span> : null}
+      </p>
       <div ref={sheet} data-graview-one-place={now.level} {...(away ? { "data-graview-away": "" } : {})} {...(inPanel ? { "data-graview-in-panel": "" } : {})} data-graview-standing-on={where.type === "record" ? where.id : where.type === "list" ? `kind:${where.kind}` : where.type} style={sheetStyle}>
         <div {...(now.level >= CITY ? { inert: true, "aria-hidden": true } : {})} style={away ? { minHeight: "100%", display: "flex", flexDirection: "column" } : { display: "contents" }}>
           {/* Under a host's bar (an embed's, in the slot) the shell keeps no room for it: the page keeps it here. */}
@@ -1569,9 +1581,6 @@ function LevelSlider({ level, goTo, motion, begin, describedBy, tip }: { readonl
   );
 }
 
-/** What on a page a person reads or presses: a part that would be covered if the control stood over it. */
-const CONTENT = "a[href], button, input, select, textarea, img, svg, video, canvas, [role=button], [role=link]";
-
 /**
  * THE ROOM THE PAGE KEEPS AT ITS FOOT FOR THE CONTROL — only as much as
  * keeps the control off the page's content when it is scrolled to its end.
@@ -1603,31 +1612,8 @@ function FootRoom({ fab, sheet, inBox }: { readonly fab: RefObject<HTMLDivElemen
       const tall = inBox ? plane.clientHeight : window.innerHeight;
       const whole = (inBox ? plane.scrollHeight : document.documentElement.scrollHeight) - spacer.offsetHeight;
       const end = Math.max(0, whole - tall);
-      let lowest = -Infinity;
-      for (const el of plane.querySelectorAll<HTMLElement>("*")) {
-        if (el === spacer || spacer.contains(el)) continue;
-        // A leaf with words, or a control or a picture: what a person reads or presses.
-        const said = el.matches(CONTENT) || (el.childElementCount === 0 && (el.textContent ?? "").trim().length > 0);
-        if (!said) continue;
-        const r = el.getBoundingClientRect();
-        if (r.width === 0 || r.height === 0) continue;
-        if (r.bottom - top0 + scrollY < end + tall - 400) continue;
-        if (!parts.some((part) => r.right > part.left - 8 && r.left < part.right + 8)) continue;
-        // Fixed to the window (a notice, a dialog): it does not scroll to the page's end.
-        if (el.offsetParent === null && getComputedStyle(el).position === "fixed") continue;
-        // Inside a box that scrolls or clips: where that box shows it, not where its content runs on below.
-        let seen = r.bottom;
-        for (let at = el.parentElement; at && at !== plane; at = at.parentElement) {
-          const style = getComputedStyle(at);
-          if (style.position === "fixed") {
-            seen = -Infinity;
-            break;
-          }
-          if (style.overflowY !== "visible") seen = Math.min(seen, at.getBoundingClientRect().bottom);
-        }
-        if (seen === -Infinity) continue;
-        lowest = Math.max(lowest, seen - top0 + scrollY);
-      }
+      // Only what ends in the last screen and 400 pixels of the scroll can be under the control there: the walk passes over every box that ends above it.
+      const lowest = lowestSaidPart(plane, spacer, { from: end + tall - 400 + top0 - scrollY, columns: parts, top0, scrollY });
       if (lowest === -Infinity) return setHeight(0);
       // The control's top where it rests, and air above it: the lowest such part ends there at the scroll's end.
       const top = Math.min(...parts.map((part) => part.top)) - top0 - 8;
@@ -1938,3 +1924,7 @@ function PanelEdge({ view, size, keep, motion, frame }: { readonly view: View; r
     />
   );
 }
+
+/** Where a press that opens nothing says why: at the foot of the page, over the city, as "Link copied" is said. */
+const LIST_KEPT: CSSProperties = { position: "fixed", left: "50%", bottom: 24, transform: "translateX(-50%)", margin: 0, padding: "6px 12px", borderRadius: 8, fontSize: "0.875rem", maxWidth: "min(90vw, 36rem)", background: "var(--graview-panel)", color: "var(--graview-ink)", border: "1px solid var(--graview-edge)", boxShadow: "var(--graview-lift-low)", zIndex: layer("toast"), pointerEvents: "none" };
+const LIST_KEPT_UNSEEN: CSSProperties = { position: "absolute", width: 1, height: 1, margin: -1, padding: 0, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap", border: 0 };

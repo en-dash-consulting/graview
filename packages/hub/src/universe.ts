@@ -11,7 +11,8 @@ import { folderNameOf, readRegistry, type RegisteredApp, type Registry } from ".
 import { askOverHttp } from "./runtime/http.js";
 import { answerInApp } from "./runtime/in-app.js";
 import { shapeOf, shapeRead, type AppShape } from "./runtime/shape.js";
-import { LOCAL_LIMITS, type AppAnswerTo, type AppQuestion, type ReachedApp, type Refused, type UniverseHost, type UniverseLimits, type UniverseSeat } from "./runtime/types.js";
+import { LOCAL_LIMITS, type AppAnswerTo, type AppQuestion, type FarWrite, type FarWritten, type ReachedApp, type Refused, type UniverseHost, type UniverseLimits, type UniverseSeat } from "./runtime/types.js";
+import { graverseAt } from "./graverse-app.js";
 
 /*
  * THE UNIVERSE ON THIS MACHINE (FR-244 over FR-242): `UniverseHost` over the
@@ -47,6 +48,13 @@ export interface LocalUniverseOptions {
   readonly fetch?: typeof fetch;
   /** The app's today, for a test; each app's own clock when unsaid. */
   readonly today?: string;
+  /**
+   * WHERE AN ACT IN AN APP IS RUN (a plan's part, what the Graverse keeps):
+   * the hub's server opens the app and runs it at its door (`actInApp`), as
+   * the seat the registry names there. Without it, nothing is written
+   * across apps here.
+   */
+  readonly act?: (address: AppAddress, principal: Principal, write: FarWrite) => Promise<FarWritten | Refused>;
 }
 
 /** The person the hub's registry sits everyone as. */
@@ -214,6 +222,21 @@ export class LocalUniverseHost implements UniverseHost {
       }
     }
     return shapes;
+  }
+
+  /** The Graverse app in Graview's folder, made and registered the first time something is kept (Graview HQ feature:f-graverse-app-and-plans). */
+  async graverse(_seat: UniverseSeat, asked: { readonly make: boolean }): Promise<AppAddress | Refused | null> {
+    return graverseAt(this.options.home, this.files.registry, asked.make);
+  }
+
+  /** One person on their own machine consents to their own change: the seat the registry names in each app judges it there. */
+  async mayChange(): Promise<"apply"> {
+    return "apply";
+  }
+
+  async act(_seat: UniverseSeat, address: AppAddress, principal: Principal, write: FarWrite): Promise<FarWritten | Refused> {
+    if (!this.registry().apps[address]) return { refused: `${address} is not registered with this hub.` };
+    return this.options.act ? this.options.act(address, principal, write) : { refused: "This hub runs no act in an app." };
   }
 
   async seatIn(seat: UniverseSeat, address: AppAddress): Promise<Principal | Refused> {

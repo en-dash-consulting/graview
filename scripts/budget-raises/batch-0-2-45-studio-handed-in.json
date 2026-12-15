@@ -1,0 +1,6 @@
+{
+  "budget": "embed with the studio handed in",
+  "minified": 12100,
+  "gzipped": 4700,
+  "note": "Raised with the 0.2.45 batch together (2026-12-15): a long list drawing only the rows near the screen and a long status board quick on a phone (#933, #942), the universe host carrying work across apps (#936), a field that references any record in any app (#941), the Graverse app and plans that change several apps (#943), a seat bounded by another seat's sight (#937), views told who made a record (#938), and small fixes: room acts that agree, a kind's list doors keeping to its roles (#940). Measured against main: 12,006 / 4,598 B more, held to 12,100 / 4,700. Measured at 2,234,839 / 789,226 B against 2,222,833 / 784,628 B."
+}

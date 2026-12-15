@@ -150,6 +150,8 @@ export const OWN = {
   "linked-frame-host": 5211,
   /** The local hub `verify-graverse` starts under a GRAVIEW_HOME of its own, serving the Graverse page over three apps (FR-245). */
   graverse: 5231,
+  /** The local hub `verify-graverse-app` starts under a GRAVIEW_HOME of its own, over three apps with stores of their own, for what the Graverse app keeps and the plans it applies (Graview HQ feature:f-graverse-app-and-plans). */
+  "graverse-app": 5232,
   /** The OpenAI-shaped stand-in `verify-studio` points the studio's remote model at. */
   "studio-model": 5289,
 };

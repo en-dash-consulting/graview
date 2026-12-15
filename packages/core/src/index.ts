@@ -36,7 +36,8 @@ export { isAppAddress, isAppLinkField } from "./schema/app-link.js";
 export type { AppResolution, LinkedApp, ResolveApp } from "./schema/app-link.js";
 export { appLinkField } from "./schema/app-link-field.js";
 // A relation to a kind in another app (FR-171): the link kept on the record, and the host that reads the far record as the viewer.
-export { isLinkedTarget, linkedKeyOf, linkedRefOf, linkedRefsOf, linkedRelationOf, linkedRelations, linkedTargetOf, linkedValue, MOST_WALKED, parseLinkedTarget, readLinkedThrough } from "./schema/linked.js";
+// Any record in any app (Graview HQ feature:f-any-record-reference): `"to": ["@*"]`, `linkedRecordField("@*")`, each value the record named whole.
+export { ANY_APP, ANY_RECORD_TARGET, isAnyRecordRelation, isLinkedTarget, linkedKeyOf, linkedRefOf, linkedRefsOf, linkedRelationOf, linkedRelations, linkedTargetOf, linkedValue, linkedValueIn, linksInto, MOST_WALKED, parseLinkedKey, parseLinkedTarget, readLinkedThrough } from "./schema/linked.js";
 export type { LinkedRead, LinkedReader, LinkedRecord, LinkedRecordAnswer, LinkedRecordRef, LinkedRecords, LinkedRelation, LinkedSearch, LinkedViewer, LinkedWalk, LinkedWalkAnswer, LinkedWalked } from "./schema/linked.js";
 export { linkedRecordField } from "./schema/linked-field.js";
 export { linkedReads } from "./schema/linked-reads.js";

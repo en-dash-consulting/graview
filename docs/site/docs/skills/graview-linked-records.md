@@ -1,6 +1,6 @@
 # graview-linked-records
 
-`graview-linked-records` is one of Graview's 34 authoring skills: instructions an AI coding assistant such as Claude Code or Codex reads before it changes a Graview app. What it teaches: Link a record in one Graview app to a record in another app — a relation whose target is another app's kind, read there as whoever is looking, walked by computed fields and rules, its far changes kept in this app's history — and verify it with graview check and by opening it as a viewer who may not see the other app.
+`graview-linked-records` is one of Graview's 34 authoring skills: instructions an AI coding assistant such as Claude Code or Codex reads before it changes a Graview app. What it teaches: Link a record in one Graview app to a record in another app — a relation whose target is another app's kind or any record in any app, read there as whoever is looking, walked by computed fields and rules, its far changes kept in this app's history — and verify it with graview check and by opening it as a viewer who may not see the other app.
 
 Installed into a project by `graview skills install .`, and read by whichever assistant is working beside you.
 
@@ -36,6 +36,12 @@ It is read AS THE VIEWER: a field they may not see there reads as nothing. A lin
 
 1. **Hand the host's reader in.** The host implements `LinkedRecords` and passes it where it passes `resolveApp` (`mount`, `<Embed>`, `GraviewProvider`, `PagesApp`) as `linkedRecords`: `resolve(ref, viewer)` answers `{ address, kind, id, label, describe?, card?, fields, href?, app? }`, `{ denied: true }` or `null`; `find({ address, kinds, query, limit }, viewer)` the records it may link; `open(ref, viewer)`, optional, opens one in place; `walk({ from, direction, relation }, viewer)` the far records one step on, there (left out, a walk reads as nothing). `linkedRecordsOver({ "@nick/house": { store, name, opens, href } })` from `@graview/core/linked` is that host over stores in memory — tests and a host holding both apps use it as is. When the far record changes there, the host calls `recordLinkedChange(store, { ref, fields, app })`: one op per linking record, authored by the far app, naming what changed and none of its values, so Activity and the record's history say it. The page's reader (`linkedReads`) is asked again with `forget(ref)`: that record, and every walk that started at it or reached it; then `store.reread()`. A record that newly joins a walk is not one it reached: forget the record it joined too, or `forget()`. Locally, `graview preview` reads the far app through the local hub as its person (register it: `graview serve --hub`, or `graview hub add`); with `--as` or `--roles` the page is someone else, and the far app is not open to it.
 
+1. **Reference any record in any app** — a bookmark, a pin, a "see also" — with `"to": ["@*"]` (`linkedRecordField("@*")`; alone, or `linked-any-alone`). Its value names the record whole, the app's address, the kind and the id: `"@nick/house/house:h1"`, a well-formed address only. It is read, drawn, walked by name and kept in history like any link above; the picker first asks which app's kind, and `find_linked` takes it as `in`.
+
+**A shared app does not point at a personal one.** An app in a repository travels with it; one outside any (the Graverse app in `~/.graview/graverse/`) is this machine's alone. `graview check` reads the local hub's registry and refuses a relation to a personal app's kind (`linked-personal`); `graview serve`, `preview` and the hub refuse a value that links a record of one. A host of its own hands the store `refusesLinkTo` (`personalLinkRefusal` from `@graview/core/check`).
+
+1. **Keep and change across apps through the Graverse app.** The hub makes it on the first keep: bookmarks (in collections), saved searches and links, each an `@*` reference. The Graverse page bookmarks a found record, saves a find and runs it again, and links, merges, edits or moves chosen results; an agent has the same tools beside `find_everywhere` (`graverse_kept`, `bookmark_record`, `plan_move`, `apply_plan`, `undo_plan_part`…). A change to several apps is a plan: applied app by app as each app's own acts, each part marked done, failed or pending, resumed from the part that failed, and one app's part taken back alone. A move keeps each record's id, sets the old one aside and repoints what the Graverse kept; the target must already declare the kind. The local hub changes only apps it opened itself with a store of their own.
+
 ### Then find out whether it worked
 
 ```sh
@@ -43,7 +49,7 @@ pnpm build && npx graview check ./app.gdd.json
 npx graview describe ./app.gdd.json   # "Linked from other apps" says each relation and how to link one
 ```
 
-Report **the actual output**. What it catches here: `linked-target`, `linked-mixed`, `linked-apps`, `linked-inverse`, `linked-append-only`, `act-linked`, `rule-linked`. Then open a record that links one as a viewer the host refuses that app, and confirm the page — and a view reading the relation — says "linked record (no access)" and shows nothing of it: not its name, not a value worked out from it, not what a walk reached.
+Report **the actual output**. What it catches here: `linked-target`, `linked-mixed`, `linked-apps`, `linked-inverse`, `linked-append-only`, `act-linked`, `rule-linked`, `linked-any-alone`, and, run where the hub's registry is, `linked-personal`. Then open a record that links one as a viewer the host refuses that app, and confirm the page — and a view reading the relation — says "linked record (no access)" and shows nothing of it: not its name, not a value worked out from it, not what a walk reached.
 
 ### What the check cannot see
 
@@ -53,6 +59,6 @@ Report **the actual output**. What it catches here: `linked-target`, `linked-mix
 
 ---
 
-Link a record in one Graview app to a record in another app — a relation whose target is another app's kind, read there as whoever is looking, walked by computed fields and rules, its far changes kept in this app's history — and verify it with graview check and by opening it as a viewer who may not see the other app.
+Link a record in one Graview app to a record in another app — a relation whose target is another app's kind or any record in any app, read there as whoever is looking, walked by computed fields and rules, its far changes kept in this app's history — and verify it with graview check and by opening it as a viewer who may not see the other app.
 
 The page: https://graview.dev/docs/skills/graview-linked-records.html · Every Graview docs page, for a model: https://graview.dev/llms.txt
