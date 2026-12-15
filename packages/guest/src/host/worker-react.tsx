@@ -1,6 +1,6 @@
 import type { ViewProblemSaid } from "./problems.js";
 import type { AnySchema, KindOfSchema, LinkedReader, LinkedViewer, PagesArrangement, Principal, SignIn, Store } from "@graview/core";
-import { DefaultDrawnElsewhere, HomeFallsBack, isDefaultView, markAhead, markPreviews, markViewPlace, markReplacesPage, PageOfItsOwn, useGoTo, useGraviewIfAny, useKeptDrawings, useHostAssets, useHostFiles, useHostReel, useHostViewerState, usePlayback, ViewContentHeight, type GoTo, type KeptDrawing, type ReactViewRegistry, type ViewComponent, type ViewProps } from "@graview/react/provider";
+import { DefaultDrawnElsewhere, HomeFallsBack, isDefaultView, markAhead, markPreviews, markViewPlace, markReplacesPage, PageOfItsOwn, useGoTo, useGraviewIfAny, useKeptDrawings, useHostAssets, useHostFiles, useHostReel, useHostViewerState, usePlayback, ViewContentHeight, ViewHereContext, type GoTo, type KeptDrawing, type ReactViewRegistry, type ViewComponent, type ViewHere, type ViewProps } from "@graview/react/provider";
 import { setViewPlace } from "@graview/react/drawing";
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type ContextType, type ReactNode } from "react";
 import type { EmbedHost } from "./embeds.js";
@@ -149,6 +149,7 @@ interface Reads {
   signIn: SignIn | undefined;
   linked: LinkedReader | undefined;
   deck: DeckLink | null;
+  here: ViewHere | null;
 }
 
 /** Whether two seats are one: who, with which roles, for whom. */
@@ -222,8 +223,17 @@ function WorkerViewMount({ definition: given, store, principal, input, goTo, pla
   const linked = graviewHere?.linkedReads && sameSeat(graviewHere.linkedReads.viewer, principal) ? graviewHere.linkedReads.read : undefined;
   /* The deck it is drawn in, where it presents (Graview HQ feature:f-present-mode-view-control): told where it stands, and asked for by the view. */
   const deck = useContext(DeckContext);
-  const latest = useRef<Reads>({ input, goTo, places, arrangement, onFailure, brand: served, reel, hostFiles, hostAssets, viewerState, told, signIn, linked, deck });
-  latest.current = { input, goTo, places, arrangement, onFailure, brand: served, reel, hostFiles, hostAssets, viewerState, told, signIn, linked, deck };
+  /*
+   * ITS OWN PLACE IN THE ADDRESS (`graview.here`), where the face lends one
+   * and the view is drawn as its page's own (`keptAs`): a card, a preview
+   * and a panel are on somebody else's page, and write nothing to its
+   * address. A view proposed and not kept writes none either. Each of those
+   * keeps its place for as long as it is drawn.
+   */
+  const lent = useContext(ViewHereContext);
+  const here = keptAs !== undefined && !given.draft && !given.keepsNothing ? lent : null;
+  const latest = useRef<Reads>({ input, goTo, places, arrangement, onFailure, brand: served, reel, hostFiles, hostAssets, viewerState, told, signIn, linked, deck, here });
+  latest.current = { input, goTo, places, arrangement, onFailure, brand: served, reel, hostFiles, hostAssets, viewerState, told, signIn, linked, deck, here };
   /*
    * THE PAGE IS LEFT, AND GONE BACK TO (Graview HQ
    * f-custom-pages-do-not-flash). The view is put by as it stands when the
@@ -336,6 +346,7 @@ function WorkerViewMount({ definition: given, store, principal, input, goTo, pla
         onContentHeight: (height) => box.reads.current.told?.(height),
         signIn: () => box.reads.current.signIn,
         deck: () => box.reads.current.deck ?? undefined,
+        here: () => box.reads.current.here ?? undefined,
       });
     const stop = untilItArrives(workerChunk, (module) => {
       const view = module.mountWorkerView(element, optionsFor(definition.worker));
@@ -359,7 +370,9 @@ function WorkerViewMount({ definition: given, store, principal, input, goTo, pla
   const reelSaid = reel ? JSON.stringify(reel) : "";
   /* Where its deck stands, by what it says: pushed again as the deck opens, leaves or shows another slide. */
   const deckSaid = deck ? `${deck.state.presenting} ${deck.state.slide} ${deck.state.slides}` : "";
-  useEffect(() => mounted.current?.update(), [scheme, served, reelSaid, tick, deckSaid]);
+  /* Where the address says it is, by what it says: pushed again after Back, Forward and its own write. */
+  const hereSaid = here ? `in the address: ${here.value ?? ""}` : "";
+  useEffect(() => mounted.current?.update(), [scheme, served, reelSaid, tick, deckSaid, hereSaid]);
   /* Never wider than what holds it (Roadmap f-view-place-min-width): a grid item at its content's min-content width took a phone's page past its edge. */
   const place = <div ref={holder} data-worker-view-place={definition.manifest.name} style={{ minWidth: 0 }} />;
   if (!definition.draft) return place;
@@ -482,13 +495,16 @@ export function workerView(definition: WorkerViewDefinition, options: { readonly
       <div data-worker-view-beside={definition.manifest.name} style={{ display: "grid", gap: 12, minWidth: 0 }}>
         {mount}
         {/* The view bleeds; what is under it is the record's, and the page's face gives it the column back (`BLEED_FULL_CSS`). */}
-        {definition.manifest.bleed === "full" ? (
-          <div data-worker-view-beside-under="" style={{ minWidth: 0 }}>
+        {/* The page's address keeps one view's place, the page's own: what is drawn beside it keeps its own for as long as it is drawn. */}
+        <ViewHereContext.Provider value={null}>
+          {definition.manifest.bleed === "full" ? (
+            <div data-worker-view-beside-under="" style={{ minWidth: 0 }}>
+              <Beside {...props} />
+            </div>
+          ) : (
             <Beside {...props} />
-          </div>
-        ) : (
-          <Beside {...props} />
-        )}
+          )}
+        </ViewHereContext.Provider>
       </div>
     );
   }

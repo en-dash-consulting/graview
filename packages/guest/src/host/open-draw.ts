@@ -123,6 +123,8 @@ export interface OpenDrawingOptions {
   readonly send: (message: GuestDomEvent) => void;
   readonly decorate?: (element: Element, name: string, namespace: OpenNamespace) => void;
   readonly onFieldSet?: (field: Element) => void;
+  /** Whether this drawing was made before the person's last keystroke in the field (`OpenRendererOptions.keepsTyped`). */
+  readonly keepsTyped?: (field: Element) => boolean;
   readonly onAttribute?: (element: Element, name: string) => void;
   /**
    * The viewer did something on what the view drew, before the view is
@@ -212,6 +214,7 @@ export function createOpenDrawing(shadow: ShadowRoot, options: OpenDrawingOption
       options.decorate?.(element, name, namespace);
     },
     ...(options.onFieldSet ? { onFieldSet: options.onFieldSet } : {}),
+    ...(options.keepsTyped ? { keepsTyped: options.keepsTyped } : {}),
     ...(options.onAttribute ? { onAttribute: options.onAttribute } : {}),
   });
   const cssRefused: ViewRefusal[] = [];

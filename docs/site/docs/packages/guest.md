@@ -248,6 +248,37 @@ With `data-save="input"` the viewer's typing (a trusted `input`) saves it once t
 
 A worker view links to a record or a named place of this app, or out to an address it was handed, and nowhere else. `<a data-record="offer:coaching">` and `<a data-place="the-packages">` are made links by the host — focusable, a link to assistive technology — and followed by it on a press or Enter, to a record the viewer may see or a place the app has. `graview.navigate("offer:coaching")` and `graview.navigate({ place: "the-packages" })` are held to the same. A bare string is a record the viewer may see first, then a place by that slug, so `graview.navigate("the-packages")` goes to the place. The Scene and the home are places by name too (FR-235): `data-place="overview"` goes to the Map (the Scene's overview) and `data-place="home"` to the front page, on every face; a kind's list by its slug. What a view may name is one vocabulary, `placeNamesOf` on `@graview/core/navigate`, read alike by the headless check and the page. A destination that is neither goes nowhere and says why — in the view's console, and to the host's problems (the onProblem option on `mountWorkerView` and on a registered view's definition) — naming the places there are. The props list the app's places (`places`, each with its slug and title). On the Scene's own face a record is focused and chosen and a place is drawn; on the routed face each goes to its own address — through `useGoTo` in `@graview/react`, which the routed face provides — and an `<a data-record>` or `<a data-place>` carries that address as its `href` (`GoTo.href`, or the address option on `mountWorkerView`): a plain click, a tap and Enter are followed in the app, and a click with Cmd, Ctrl or Shift, or a middle click, opens it as the browser opens any link. Where there is no address (the scene), the host gives the link the keyboard and a link's role instead. The kit's `gv-link` keeps `links.origins`: it is the kit's one deliberate way out, to the origins a host lists, and an open-kit view has none.
 
+#### A view's own place, kept in the address
+
+A view that has tabs, opens a record's detail in itself or searches keeps where it is in one short string of its own, and the host keeps that string in the page's address:
+
+```js
+// Which tab shows is the view's place. It draws from props.here alone.
+graview.onProps((props) => {
+  const tab = props.here === "members" ? "members" : "overview";
+  graview.render(graview.html`
+    <div role="tablist" aria-label="What to show">
+      <button role="tab" id="overview" aria-selected="${tab === "overview" ? "true" : "false"}">Overview</button>
+      <button role="tab" id="members" aria-selected="${tab === "members" ? "true" : "false"}">Members</button>
+    </div>
+    <p>${tab === "members" ? "The members" : "The overview"}</p>`);
+});
+// A new entry in the browser's history: Back returns to the tab before.
+graview.on("click", "[role=tab]", (event) => graview.here(event.element.id === "overview" ? null : event.element.id));
+```
+
+`graview.here(value)` writes the string as a new entry in the browser's history, and `graview.here(value, { replace: true })` writes it in place, for what changes as a person types; `null` keeps none. The host hands it back as `props.here` on every push: after the call, on first load, after Back and Forward, after a reload and from a link somebody copied. So a view draws from `props.here` and keeps no copy beside it, and Back needs no code of its own.
+
+A new entry follows something a person did in the view: a click, a key, something typed or dropped allows one, so one press is one entry. `graview.here(value)` called with nothing done since the last new entry (a second time in one handler, on a timer, on the first push to choose a default tab) is written in place, so a view cannot fill a person's history and Back is never held on its page by entries nobody made.
+
+On the routed face the string is the address word `view.here` (`VIEW_HERE`, `@graview/pages`): `/?view.here=members`, and `index.html#/?view.here=members` where the route is in the fragment (`PagesApp`'s `hash`, a page shipped as one file). An embed whose host keeps the address (memory routing) is told it in `onNavigate`, as any other step. The rest of the address stays as it was. The view is the same view through all of it: one worker, pushed again, never drawn anew. A jump within the view (`<a href="#eras">`) still scrolls and adds no entry.
+
+The host stores and returns the string and reads nothing in it. It is at most 512 bytes (`HERE_MOST_BYTES`, `@graview/guest/host/views`): an id, a word, a few typed characters, never a record's text, since an address is copied, logged and sent. A value that is no string, is longer, or holds half a character (a surrogate without its pair, which no address carries) is not kept, the view's console says why, and the host's problems say `place-not-kept`. A string in the address is whatever somebody typed there, so read it as a guess: an unknown tab is the first tab, an id the viewer may not see opens nothing. A browser allows a page only so many writes to its history, so writes made faster than a few a second are handed back to the view at once and written to the address shortly after, the last one winning. What waits is written before the face steps to another page or back through its history, and as the page is left for another site or closed, so the entry left behind says what was last typed. The browser's own Back or reload pressed within that half second finds the address a few letters behind.
+
+A search box drawn from `props.here` (`<input value="${q}">`, written in place on `input`) loses no letter to fast typing. A view is never handed a place older than the one it last asked for: until the host has heard its latest ask, its runtime hands it its own. And in a view that keeps its place, a drawing made before the view heard the person's last keystroke in a field leaves what that field holds: the field's value is the person's until a drawing comes that the view made after hearing what they typed, and the view's from then on. A view that never calls `graview.here` has its fields drawn as they always were.
+
+Only the view drawn as its page's own keeps its place in the address: a home (`workerHome`), a kind's list, a record's page, a place. A card, a row, a preview, a draft, a view on the Scene and one mounted by hand with no `here` option are handed their place back the same way and keep it only for as long as they are drawn, and so is a view drawn beside the page's own (the address holds one view's place). A host that mounts views by hand and has an address lends it with `mountWorkerView`'s `here` option, and calls the view's `update()` whenever that address moves, its own write included; a face of its own provides `ViewHereContext` (`@graview/react`), whose `value` says what was set from the moment `set` returns. A view that never calls `graview.here` is handed no `here`, and its page's address and history are as they were. A headless run hands a place back as the page does, and `graview view check --here members` runs a view at one.
+
 #### A record's video, and the full-screen viewer
 
 A worker view may not draw `<video>` (it fetches) or cover the app (`position: fixed`, the top layer), and is never handed the host's path to a file. So it names what it wants and the host draws it, from the records the view was last shown, for a view whose manifest says `pictures`:
@@ -432,6 +463,7 @@ Every problem a view's host reports is a sentence for a person and, beside it, w
 | `gestures-not-declared` | The view listens for a gesture its manifest does not say it hears. |
 | `press-refused` | A press was refused, and the note beside it could not be drawn. |
 | `viewer-state-refused` | What the view keeps for its viewer (`graview.mine`) could not be read or kept. |
+| `place-not-kept` | The place the view asked to keep in the address (`graview.here`) was refused: no string, or longer than a place may be. |
 | `host-part-not-loaded` | A part of the host the view needs (its player, its drop, its jumps) could not be loaded. |
 | `view-too-large` | The view drew more than `maxNodes` at once: what fits stays drawn, the rest is left out, and a notice above it says so until it fits again. |
 

@@ -41,6 +41,14 @@ export interface OpenRendererOptions extends JudgeContext {
   readonly onAttribute?: (element: Element, name: string) => void;
   /** The view set what a field holds (its `value`, `checked`, `selected`, or a textarea's text): it is no longer what the person typed. */
   readonly onFieldSet?: (field: Element) => void;
+  /**
+   * WHAT THE PERSON TYPED SINCE THE VIEW LAST HEARD IS THEIRS. True where
+   * this drawing was made before the person's last keystroke in the field:
+   * its `value` is drawn as what the field says, and what the field holds
+   * is left as typed. A view that draws a field from what was typed is a
+   * beat behind fast typing, and would otherwise put letters back.
+   */
+  readonly keepsTyped?: (field: Element) => boolean;
   /** Something the view drew was refused, as it was: the host's chance to say it. */
   readonly onRefused?: (refusal: OpenRefusal) => void;
   /**
@@ -224,6 +232,7 @@ export function createOpenRenderer(into: Node, options: OpenRendererOptions): Op
     if (!isField) return;
     /* What a field holds live, as well as what it says. */
     if (judged.name === "value" && "value" in field) {
+      if (field.value !== (judged.value ?? "") && options.keepsTyped?.(element)) return;
       field.value = judged.value ?? "";
       if (before !== field.value) options.onFieldSet?.(element);
     } else if (judged.name === "checked" && "checked" in field) {

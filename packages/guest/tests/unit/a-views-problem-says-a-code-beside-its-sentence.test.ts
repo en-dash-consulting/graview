@@ -49,6 +49,7 @@ describe("the codes a view's problems are said with", () => {
       "gestures-not-declared",
       "press-refused",
       "viewer-state-refused",
+      "place-not-kept",
       "host-part-not-loaded",
       "view-too-large",
     ]);

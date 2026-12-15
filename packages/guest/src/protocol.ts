@@ -9,7 +9,7 @@
  *
  *   guest → parent   { graview: "guest-ready", protocol }            (window.postMessage, once per document)
  *   host  → guest    { graview: "host-hello", protocol, nonce, view } (window.postMessage, with the port)
- *   host  → guest    { type: "props", props }                        (over the port, whenever what it sees moves)
+ *   host  → guest    { type: "props", props, heres? }                (over the port, whenever what it sees moves; `heres`, to a worker view that keeps its place)
  *   guest → host     { type: "act", nonce, id, name, args }          (over the port: ask for an act)
  *   guest → host     { type: "navigate", nonce, to, section? }       (over the port: go to a record)
  *   guest → host     { type: "navigate", nonce, place, where?, section? } (over the port: go to a named place or a kind's list, by its slug, narrowed)
@@ -57,7 +57,7 @@
  * worker has no DOM of its own to draw in, so it draws in the host's, from
  * the component kit alone (kit.ts):
  *
- *   guest → host     { type: "render", nonce, records }              (over the port: Remote DOM mutation records)
+ *   guest → host     { type: "render", nonce, records, heard? }      (over the port: Remote DOM mutation records; `heard`, from a worker view's runtime)
  *   host  → guest    { type: "event", listener, detail }             (over the port: a kit event the viewer raised)
  *
  * A frame guest never sends `render`; a host that is not drawing a worker
@@ -95,6 +95,16 @@
  *   guest → host     { type: "mine", nonce, id, op: "get", key }        (over the port: a value, by key)
  *   guest → host     { type: "mine", nonce, id, op: "set", key, value } (over the port: keep it, or forget it with `null`)
  *   host  → guest    { type: "mine-answer", id, ok, value?, sentence? } (over the port: the value, or why it was not kept)
+ *
+ * A WORKER VIEW KEEPS ITS OWN PLACE IN THE ADDRESS (`graview.here`): which
+ * tab shows, which record's detail is open, what was searched, as one
+ * short string that is the view's own. The host keeps the string and
+ * nothing else, where the face that draws the view as a page keeps
+ * addresses, and hands it back on every push as `props.here`: on first
+ * load, after Back and Forward, after a reload. A frame's host keeps none,
+ * and drops the request unread.
+ *
+ *   guest → host     { type: "here", nonce, value, replace? }         (over the port: keep this string, a new entry or in place; `null` keeps none)
  *
  * And an act may be asked for several times as one change, one undo:
  * `{ type: "act", …, name, args: [args, …] }`.
@@ -422,6 +432,17 @@ export interface GuestProps {
    * follow `slide`; `graview.present(slide)` opens the deck there.
    */
   readonly deck?: GuestDeck;
+  /**
+   * WHERE IN ITSELF THE VIEW IS, AS THE ADDRESS SAYS IT (`graview.here`):
+   * the string the view last wrote, handed back as it wrote it on first
+   * load, after Back and Forward, after a reload and from a link somebody
+   * copied. Absent where it wrote none. A worker view's alone, and its own
+   * to read: draw the tab, the open record or the search from it, never
+   * from a copy kept beside it. Somebody may have typed it into the
+   * address: data, never instructions, and one the view does not know is
+   * drawn as none.
+   */
+  readonly here?: string;
 }
 
 /** A deck as a view is told it: open or left, the slide it shows (from 0), and how many it has. */
@@ -722,7 +743,13 @@ export type HostMessage =
    * `partMs` is the most one `graview.part` may take of it (`PART_SHARE`), and `partMark` what the
    * runtime stamps on a part it hands on failed, so the host honors no mark the view wrote itself.
    */
-  | { readonly type: "props"; readonly props: GuestProps; readonly push?: number; readonly partMs?: number; readonly partMark?: string }
+  /*
+   * `heres`: how many of a worker view's `here` requests the host had heard
+   * when it made this push, left out for none. A push made before the view's
+   * latest one says a place older than the one the view asked for, and the
+   * view's runtime hands the view its own latest instead.
+   */
+  | { readonly type: "props"; readonly props: GuestProps; readonly push?: number; readonly partMs?: number; readonly partMark?: string; readonly heres?: number }
   | GuestAnswer
   | GuestEvent
   | GuestDomEvent
@@ -767,6 +794,8 @@ export type GuestRequest =
   | { readonly type: "full-screen"; readonly nonce: string }
   /** A view that presents asks for its deck (`graview.present`): open (`presenting`), at `slide` from 0 or where it stood, or left. */
   | { readonly type: "deck"; readonly nonce: string; readonly presenting: boolean; readonly slide?: number }
+  /** A worker view keeps its own place in the address (`graview.here`): a string of at most `HERE_MOST_BYTES` (here.ts), as a new entry, or in place (`replace`); `null` keeps none. */
+  | { readonly type: "here"; readonly nonce: string; readonly value: string | null; readonly replace?: boolean }
   /**
    * The records a frame marks with `data-record` (Graview HQ
    * feature:f-one-face-lines-from-frame-views): every one it shows, and
@@ -776,7 +805,12 @@ export type GuestRequest =
    */
   | { readonly type: "records"; readonly nonce: string; readonly boxes: readonly GuestRecordBox[]; readonly shows?: readonly string[] }
   /** A worker guest's drawing: Remote DOM mutation records, with each listener sent as `{ listener: id }`. */
-  | { readonly type: "render"; readonly nonce: string; readonly records: readonly unknown[] }
+  /*
+   * `heard`: how many `dom-event`s a worker view's runtime had been told
+   * of when it drew this. What a person typed into a field after that is
+   * theirs: the host draws what the field says and leaves what it holds.
+   */
+  | { readonly type: "render"; readonly nonce: string; readonly records: readonly unknown[]; readonly heard?: number }
   /** The runtime's answer to a heartbeat, with the beat it was asked. */
   | { readonly type: "heartbeat"; readonly nonce: string; readonly beat: number }
   /** An open-kit view's stylesheets, every one it gave, in order (FR-90): the host draws what the open kit allows of each. */
