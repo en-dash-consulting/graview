@@ -38,7 +38,7 @@ export function listHead(page) {
     const bar = document.querySelector("[data-graview-app-bar]");
     const line = bar?.parentElement?.querySelector(".graview-bar-line");
     const under = Math.max(bar ? bar.getBoundingClientRect().bottom : 0, line && shown(line) ? line.getBoundingClientRect().bottom : 0);
-    const first = [...document.querySelectorAll('[data-testid="records"] li, [data-testid="records"] [data-testid="record-row"]')].find(shown);
+    const first = [...document.querySelectorAll('[data-testid="records"] li:not([data-graview-far]), [data-testid="records"] [data-testid="record-row"]')].find(shown);
     const lines = [...document.querySelectorAll('[role="group"][aria-label="Arrange"]')].filter(shown);
     const selects = lines.flatMap((one) => [...one.querySelectorAll("select")].filter(shown)).length;
     const count = lines[0]?.querySelector('[data-testid$="-count"]')?.textContent?.trim() ?? null;

@@ -340,7 +340,7 @@ async function measure(browser, app, profile, errors) {
       const { context, page } = await contextFor(browser, profile);
       const list = await openCold(page, `${base}${app.list}`, errors);
       for (const one of list.late) late.add(`${app.list} ${one}`);
-      const pressed = await pressUntil(page, '[data-testid="records"] li a', { selector: '[data-testid="record-fields"]' });
+      const pressed = await pressUntil(page, '[data-testid="records"] li:not([data-graview-far]) a', { selector: '[data-testid="record-fields"]' });
       const settled = await settledAfter(page, pressed.painted);
       record.push({ painted: pressed.painted - pressed.start, settled: Math.max(settled, pressed.painted) - pressed.start });
       await context.close();

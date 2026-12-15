@@ -337,7 +337,7 @@ const openProfile = async (page) => {
     const addressed = await old.evaluate(() => ({
       group: document.querySelector('button[data-testid="arrange-group"]')?.value ?? null,
       kept: [...document.querySelectorAll('[data-testid="arrange-condition"]')].map((token) => token.textContent?.trim()),
-      rows: [...document.querySelectorAll('[data-testid="records"] li')].map((li) => li.textContent ?? ""),
+      rows: [...document.querySelectorAll('[data-testid="records"] li:not([data-graview-far])')].map((li) => li.textContent ?? ""),
     }));
     await old.close();
     report.checks.theShiftsArrangeOnOneQuietLine = {
