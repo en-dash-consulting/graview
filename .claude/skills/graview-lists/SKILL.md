@@ -102,6 +102,9 @@ an e-ink screen, is `examples/static-pages.md`.
    and stays chosen; the rest apply. A seat does the same with
    `act_on_several` (`{ act, records, args }`). So declare acts on a
    `subject` with as few other arguments as they need.
+   A list of more than 150 rows draws only the rows near the screen, each
+   saying its place in the whole (`aria-setsize`): read the records from
+   the store, never by counting rows in the page.
 
 5. **Let a list leave as a spreadsheet — or say where it may not.** A
    kind's list and a lens that lists records (calendar, timeline, coverage,

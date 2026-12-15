@@ -58,7 +58,7 @@ Go somewhere with `<a data-record="offer:7">`, `<a data-place="the-packages">` o
 
 ### Limits
 
-256 kB of source, 120 messages a second, 1 000 ms a push, 100 ms a second of drawing (fitted to a slow device). Past any, the view stops and its records' plain face is drawn, with why; past 25 000 nodes, what fits. Draw summaries, and divide a big view into parts that fail alone (`graview.part`): `examples/limits.md`.
+256 kB of source, 120 messages a second, 1 000 ms a push, 100 ms a second of drawing (fitted to a slow device). Past any, the view stops and its records' plain face is drawn, with why; past 25 000 nodes, what fits. Draw summaries, and divide a big view into parts that fail alone (`graview.part`): `examples/limits.md`. A long list of rows is `<ol data-window>`, which the host fills only near the screen (`graview-view-drawing`).
 
 ### Shared code
 

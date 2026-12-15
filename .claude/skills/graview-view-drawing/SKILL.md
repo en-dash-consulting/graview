@@ -1,6 +1,6 @@
 ---
 name: graview-view-drawing
-description: Draw in a Graview worker view — the HTML, SVG and CSS the host keeps of it, the app's tokens and brand, a lent web face, how tall and wide it draws, the images a view may show (the app's logo, the app's own images, the pictures on records), a record's video, the app's reel or a YouTube or Vimeo video the host plays and its full-screen viewer, files a person drops on it — and find out what the host refused rather than assuming it drew.
+description: Draw in a Graview worker view — the HTML, SVG and CSS the host keeps of it, the app's tokens and brand, a lent web face, how tall and wide it draws, a long list drawn near the screen, the images a view may show (the app's logo, the app's own images, the pictures on records), a record's video, the app's reel or a YouTube or Vimeo video the host plays and its full-screen viewer, files a person drops on it — and find out what the host refused rather than assuming it drew.
 ---
 
 # Drawing in a worker view
@@ -97,6 +97,19 @@ width; at a desk it is the column's. `bleed: "full"`: the window's width
 at every width. A home (or a place with `heading: "own"`) starts flush
 under the bar, below any trail; `create: false` leaves off a place's add
 forms.
+
+## A long list
+
+A list of many rows — every release, every brief — marks the element
+that holds them `data-window`: `<ol data-window>`, one child a row, each
+with a `data-key`. The host keeps every row in the page, so its count and
+order are the list's, but fills only those within a screen of the window;
+every other row stands empty at the height it last drew, and fills again
+as it comes near. Draw every row, with no paging of your own: nothing is
+asked of the view, and it is told nothing. The row the keyboard is in and
+two either side stay filled, so Tab goes row by row; Cmd/Ctrl-F and
+printing fill every row. Under 60 rows it draws them as they are. A far
+row is empty: hide nothing by `:empty`.
 
 ## Then find out whether it worked
 

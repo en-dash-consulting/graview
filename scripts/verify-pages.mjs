@@ -908,7 +908,9 @@ async function aLargeListHasAWayThrough() {
       (one) =>
         /^Sorted by released, latest first$/.test(one.sort ?? "") &&
         one.years.length === 4 &&
-        one.rows > 400 &&
+        // A long list draws the rows near the screen, a screenful at least, never all 479 (near-rows.tsx).
+        one.rows >= 20 &&
+        one.rows <= 200 &&
         one.saysWhoseAndWhen &&
         one.selects === 0 &&
         one.indexCut === false &&

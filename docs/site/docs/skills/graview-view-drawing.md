@@ -1,6 +1,6 @@
 # graview-view-drawing
 
-`graview-view-drawing` is one of Graview's 34 authoring skills: instructions an AI coding assistant such as Claude Code or Codex reads before it changes a Graview app. What it teaches: Draw in a Graview worker view — the HTML, SVG and CSS the host keeps of it, the app's tokens and brand, a lent web face, how tall and wide it draws, the images a view may show (the app's logo, the app's own images, the pictures on records), a record's video, the app's reel or a YouTube or Vimeo video the host plays and its full-screen viewer, files a person drops on it — and find out what the host refused rather than assuming it drew.
+`graview-view-drawing` is one of Graview's 34 authoring skills: instructions an AI coding assistant such as Claude Code or Codex reads before it changes a Graview app. What it teaches: Draw in a Graview worker view — the HTML, SVG and CSS the host keeps of it, the app's tokens and brand, a lent web face, how tall and wide it draws, a long list drawn near the screen, the images a view may show (the app's logo, the app's own images, the pictures on records), a record's video, the app's reel or a YouTube or Vimeo video the host plays and its full-screen viewer, files a person drops on it — and find out what the host refused rather than assuming it drew.
 
 Installed into a project by `graview skills install .`, and read by whichever assistant is working beside you.
 
@@ -31,6 +31,10 @@ Shared rules go in `brand.views.css` (`graview-brand`), drawn before each view's
 A view is as tall as it draws, measured by the host: set no height. On Pages it flows with the page; `flows: false` in the manifest keeps it a frame. On the Scene it is a card held to its box, with a fade and More where it is cut and Open to its page; `scene: { maxHeight }` holds the card lower (80–4000px).
 
 On Pages a view draws in the page's column, within its box (a negative margin is clipped, not widened). Beside the city your root has `data-graview-in-panel` and `var(--graview-gutter, 20px)` is 16px: space by `@container`, never `vw`. `bleed: true`: on a phone (680px or less) it takes the gutter back, keeping the safe areas, so a hero is the phone's width; at a desk it is the column's. `bleed: "full"`: the window's width at every width. A home (or a place with `heading: "own"`) starts flush under the bar, below any trail; `create: false` leaves off a place's add forms.
+
+### A long list
+
+A list of many rows — every release, every brief — marks the element that holds them `data-window`: `<ol data-window>`, one child a row, each with a `data-key`. The host keeps every row in the page, so its count and order are the list's, but fills only those within a screen of the window; every other row stands empty at the height it last drew, and fills again as it comes near. Draw every row, with no paging of your own: nothing is asked of the view, and it is told nothing. The row the keyboard is in and two either side stay filled, so Tab goes row by row; Cmd/Ctrl-F and printing fill every row. Under 60 rows it draws them as they are. A far row is empty: hide nothing by `:empty`.
 
 ### Then find out whether it worked
 
@@ -240,6 +244,6 @@ Whether the video is worth its weight on a phone, whether a caption says what is
 
 ---
 
-Draw in a Graview worker view — the HTML, SVG and CSS the host keeps of it, the app's tokens and brand, a lent web face, how tall and wide it draws, the images a view may show (the app's logo, the app's own images, the pictures on records), a record's video, the app's reel or a YouTube or Vimeo video the host plays and its full-screen viewer, files a person drops on it — and find out what the host refused rather than assuming it drew.
+Draw in a Graview worker view — the HTML, SVG and CSS the host keeps of it, the app's tokens and brand, a lent web face, how tall and wide it draws, a long list drawn near the screen, the images a view may show (the app's logo, the app's own images, the pictures on records), a record's video, the app's reel or a YouTube or Vimeo video the host plays and its full-screen viewer, files a person drops on it — and find out what the host refused rather than assuming it drew.
 
 The page: https://graview.dev/docs/skills/graview-view-drawing.html · Every Graview docs page, for a model: https://graview.dev/llms.txt
