@@ -1766,8 +1766,11 @@ try {
               }
               await page.waitForTimeout(100);
               searched = await page.evaluate(() => ({ handed: window.__searched ?? [] }));
-              await page.locator('[data-testid="app-menu-search-box"]').fill("").catch(() => {});
-              await page.locator('[data-testid="app-menu-search-box"]').focus().catch(() => {});
+              // A row pressed puts the menu away, as the host's search does: open it again by the keyboard, onto its search.
+              await closeAll(page);
+              await page.locator('[data-testid="app-menu-open"]').focus();
+              await page.keyboard.press("Enter");
+              await page.waitForSelector('[data-testid="app-menu"] [data-testid="app-menu-scheme-dark"]', { timeout: 10_000 }).catch(() => {});
             }
             /*
              * The scheme, picked by the keyboard alone (f-scheme-choice-mount): Tab from where the menu put the keyboard to Dark, then
