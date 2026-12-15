@@ -236,8 +236,9 @@ export function glance(
   node: Record<string, unknown>,
   definition: AnyNodeDefinition | undefined,
   said: string,
+  who?: (toucher: string) => string,
 ): string {
-  return glanceRuns(node, definition, said).map((run) => run.text).join(" · ");
+  return glanceRuns(node, definition, said, undefined, who).map((run) => run.text).join(" · ");
 }
 
 /** One fact of a glance: its words, and its field's key where the field is a choice (drawn as a chip, `Glance`). */
@@ -252,10 +253,12 @@ export function glanceRuns(
   definition: AnyNodeDefinition | undefined,
   said: string,
   isChoice: (key: string) => boolean = () => false,
+  /** Who made or touched it, where its glance names one: said as the person (`whoIn`), never an id. */
+  who?: (toucher: string) => string,
 ): readonly GlanceRun[] {
   // A bare number says nothing on its own — "12 · 8" is not a sentence —
   // so each fact is read the way it stands alone, the same words a card uses.
-  return readableFields(node, definition, { limit: 3, said: [said], glance: true })
+  return readableFields(node, definition, { limit: 3, said: [said], glance: true, ...(who ? { who } : {}) })
     // A record's prose is said by its start on a glance — its first paragraph or a line's worth, Markdown's syntax taken out (FR-180) — and whole on its page.
     .map((field) => (field.long ? { text: excerptOf(field.stored, { markdown: field.markdown, most: 100 }) } : isChoice(field.key) ? { text: field.alone, choice: field.key } : { text: field.alone }));
 }

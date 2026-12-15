@@ -1,3 +1,4 @@
+import { isTouchedField } from "../graph/touched.js";
 import { withArticle } from "../schema/define-node.js";
 import { canonicalize } from "./canonical.js";
 import { darkLogoSentence, logoParts } from "./logo.js";
@@ -193,10 +194,10 @@ export function diffDocuments(stored: GraviewDocument, proposed: GraviewDocument
     if (!same(was.label, now.label) || !same(was.describe, now.describe)) sentences.push(`How ${withArticle(kind)} is labeled changes.`);
     // A glance follows its fields: a rename or a removal is already said, so only a different choice is.
     const movedTo = new Map(Object.entries(now.fields).flatMap(([field, f]) => ((f as { renamedFrom?: string }).renamedFrom ? [[(f as { renamedFrom: string }).renamedFrom, field] as const] : [])));
-    const wasGlance = (was.glance ?? []).map((field) => movedTo.get(field) ?? field).filter((field) => now.fields[field] || now.computed?.[field] !== undefined);
+    const wasGlance = (was.glance ?? []).map((field) => movedTo.get(field) ?? field).filter((field) => now.fields[field] || now.computed?.[field] !== undefined || isTouchedField(field));
     if (!same(wasGlance, now.glance ?? [])) sentences.push(`What a glance at ${withArticle(kind)} says changes.`);
     // Its page follows its fields the same way (FR-148): only a different order or grouping is said.
-    const moved = (fields: readonly string[] | undefined) => (fields ?? []).map((field) => movedTo.get(field) ?? field).filter((field) => Object.hasOwn(now.fields, field) || (now.computed !== undefined && Object.hasOwn(now.computed, field)));
+    const moved = (fields: readonly string[] | undefined) => (fields ?? []).map((field) => movedTo.get(field) ?? field).filter((field) => Object.hasOwn(now.fields, field) || (now.computed !== undefined && Object.hasOwn(now.computed, field)) || isTouchedField(field));
     const wasPage = { fields: moved(was.page?.fields), groups: (was.page?.groups ?? []).map((group) => ({ title: group.title, fields: moved(group.fields) })).filter((group) => group.fields.length > 0) };
     const nowPage = { fields: [...(now.page?.fields ?? [])], groups: (now.page?.groups ?? []).map((group) => ({ title: group.title, fields: [...group.fields] })) };
     if (!same(wasPage, nowPage)) sentences.push(`How ${withArticle(kind)}'s page orders its facts changes.`);
