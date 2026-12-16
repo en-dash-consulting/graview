@@ -211,6 +211,42 @@
             "appendOnly": true
           }
         }
+      },
+      "persona": {
+        "fields": {
+          "name": {
+            "type": "string",
+            "required": true
+          },
+          "rules": {
+            "type": "string"
+          },
+          "heldBy": {
+            "type": "string"
+          },
+          "heldByName": {
+            "type": "string"
+          },
+          "heldFor": {
+            "type": "string"
+          },
+          "heldUntil": {
+            "type": "string"
+          }
+        },
+        "plural": "Personas",
+        "description": "An agent's persona: a name people can mention, whose it is, what it is for, and who acts as it now.",
+        "edges": {
+          "owner": {
+            "to": [
+              "user"
+            ],
+            "cardinality": "one",
+            "description": "whose persona it is",
+            "inverse": "the personas they own"
+          }
+        },
+        "persona": true
       }
     },
     "roles": [
@@ -254,7 +290,8 @@
         "description": "Who may use this installation, who has been asked to, and what each may do.",
         "kinds": [
           "user",
-          "invitation"
+          "invitation",
+          "persona"
         ],
         "mutations": [],
         "visibility": "admin"
@@ -316,7 +353,6 @@
       {
         "name": "text-size",
         "title": "Text size",
-        "description": "Applies everywhere: the picture, the panes and the pages.",
         "honored": "root-font-size",
         "initial": "browser",
         "options": [
@@ -326,7 +362,7 @@
           },
           {
             "value": "browser",
-            "label": "As your browser has it"
+            "label": "Default"
           },
           {
             "value": "20px",
@@ -346,7 +382,7 @@
         "options": [
           {
             "value": "system",
-            "label": "As your system has it"
+            "label": "Default"
           },
           {
             "value": "reduce",

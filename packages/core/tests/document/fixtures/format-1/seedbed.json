@@ -189,7 +189,6 @@
       {
         "name": "text-size",
         "title": "Text size",
-        "description": "Applies everywhere: the picture, the panes and the pages.",
         "honored": "root-font-size",
         "initial": "browser",
         "options": [
@@ -199,7 +198,7 @@
           },
           {
             "value": "browser",
-            "label": "As your browser has it"
+            "label": "Default"
           },
           {
             "value": "20px",
@@ -219,7 +218,7 @@
         "options": [
           {
             "value": "system",
-            "label": "As your system has it"
+            "label": "Default"
           },
           {
             "value": "reduce",
