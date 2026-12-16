@@ -49,7 +49,7 @@ describe("a declaration its host marked", () => {
     expect(new Set(refused.findings.map((f) => f.code))).toEqual(new Set(["host-kind-not-system"]));
   });
 
-  it("is said back by toDocument as it was declared, so it compiles again under the same mark", () => {
+  it("is said back by toDocument with its host and its host's acts as declared", () => {
     const compiled = compileDocument(yours, { system });
     if (!compiled.ok) throw new Error(JSON.stringify(compiled.findings));
     const said = toDocument(compiled.app).document;
