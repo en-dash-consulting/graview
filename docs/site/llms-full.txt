@@ -526,7 +526,7 @@ Writes llms.txt and agents.md next to the entry, or into <dir>.
 graview doctor [<dir>] [--document <file>] [--json]
 ```
 
-Says whether the product in <dir> (default .) is on one Graview release: every graview and @graview/* pin in its package.json the same version, its lockfile and its node_modules holding that version, each declaration document's formatVersion one the installed core reads, and react beside react-dom at one version (React refuses a mismatched pair at startup, and the page is blank), and no router of the product's own beside @graview/pages. Run from a framework checkout with no graview on PATH, it says how to put it there. Each problem is said with its fix; exits 1 on any.
+Says whether the product in <dir> (default .) is on one Graview release: every graview and @graview/* pin in its package.json the same version, its lockfile and its node_modules holding that version, each declaration document's formatVersion one the installed core reads, and react beside react-dom at one version (React refuses a mismatched pair at startup, and the page is blank), and no router of the product's own beside @graview/pages, and whether graview migrate is due: a declaration or a source file still in a shape an earlier release wrote. Run from a framework checkout with no graview on PATH, it says how to put it there. Each problem is said with its fix; exits 1 on any.
 
 ## graview figure
 
@@ -556,6 +556,14 @@ graview lens <name> --roles a,b,c [--binds fields|entities] [--dir <dir>]
 ```
 
 Writes a lens that compiles: the role check that fails loudly, the createXLens factory, three fidelities, pick targets — and beside it a REUSE TEST in a domain the app is not about, red until you make the claim true. If you cannot make it pass, you wrote a view, and a view is a legitimate thing to have written.
+
+## graview migrate
+
+```text
+graview migrate [<dir>] [--document <file>] [--check] [--dry-run] [--list] [--json]
+```
+
+Brings the product in <dir> (default .) up to this release's shapes: runs every migration it is due, in the order the releases made them. Each declaration document and template (.json) is rewritten in place, keeping its key order and indent; a second run changes nothing. What it cannot rewrite safely — a defineApp in TypeScript, a module that mounts the app — it names file by file, each change at its line with the text to write. Run it after every upgrade of Graview. --check writes nothing and exits 1 while anything is due (for CI); --dry-run prints each rewrite as a diff and writes nothing; --document rewrites that one file; --list says every migration this graview knows. Exits 1 while a change by hand is left.
 
 ## graview preview
 
@@ -3097,7 +3105,7 @@ Source: https://graview.dev/docs/packages/core.html
 pnpm add @graview/core
 ```
 
-Entry points: `@graview/core`, `@graview/core/document`, `@graview/core/compiled`, `@graview/core/retry`, `@graview/core/describe`, `@graview/core/figures`, `@graview/core/scene`, `@graview/core/city`, `@graview/core/check`, `@graview/core/blocks`, `@graview/core/arrange`, `@graview/core/shown`, `@graview/core/record-boxes`, `@graview/core/app-address`, `@graview/core/head`, `@graview/core/revisions`, `@graview/core/csv`, `@graview/core/navigate`, `@graview/core/provenance`, `@graview/core/history`, `@graview/core/past`, `@graview/core/linked`, `@graview/core/tidying`, `@graview/core/catalog`, `@graview/core/jobs`, `@graview/core/devices`, `@graview/core/rooms`, `@graview/core/workflows`, `@graview/core/friction`, `@graview/core/css`, `@graview/core/learn`, `@graview/core/told`, `@graview/core/compose`, `@graview/core/composer`, `@graview/core/traits`, `@graview/core/subscriptions`, `@graview/core/markdown`, `@graview/core/words`, `@graview/core/seat`, `@graview/core/binding`, `@graview/core/publishing`, `@graview/core/field-sight`, `@graview/core/typing`, `@graview/core/search`, `@graview/core/forms`, `@graview/core/lines`, `@graview/core/json-schema`, `@graview/core/sync`, `@graview/core/import`, `@graview/core/snapshot`, `@graview/core/conformance`, `@graview/core/sqlite`, `@graview/core/scaffold`, `@graview/core/cli`, `@graview/core/testing`, `@graview/core/typed`, `@graview/core/document.schema.json`, `@graview/core/starters/*`
+Entry points: `@graview/core`, `@graview/core/document`, `@graview/core/compiled`, `@graview/core/retry`, `@graview/core/describe`, `@graview/core/figures`, `@graview/core/scene`, `@graview/core/city`, `@graview/core/check`, `@graview/core/migrate`, `@graview/core/blocks`, `@graview/core/arrange`, `@graview/core/shown`, `@graview/core/record-boxes`, `@graview/core/app-address`, `@graview/core/head`, `@graview/core/revisions`, `@graview/core/csv`, `@graview/core/navigate`, `@graview/core/provenance`, `@graview/core/history`, `@graview/core/past`, `@graview/core/linked`, `@graview/core/tidying`, `@graview/core/catalog`, `@graview/core/jobs`, `@graview/core/devices`, `@graview/core/rooms`, `@graview/core/workflows`, `@graview/core/friction`, `@graview/core/css`, `@graview/core/learn`, `@graview/core/told`, `@graview/core/compose`, `@graview/core/composer`, `@graview/core/traits`, `@graview/core/subscriptions`, `@graview/core/markdown`, `@graview/core/words`, `@graview/core/seat`, `@graview/core/binding`, `@graview/core/publishing`, `@graview/core/field-sight`, `@graview/core/typing`, `@graview/core/search`, `@graview/core/forms`, `@graview/core/lines`, `@graview/core/json-schema`, `@graview/core/sync`, `@graview/core/import`, `@graview/core/snapshot`, `@graview/core/conformance`, `@graview/core/sqlite`, `@graview/core/scaffold`, `@graview/core/cli`, `@graview/core/testing`, `@graview/core/typed`, `@graview/core/document.schema.json`, `@graview/core/starters/*`
 
 ## What it is
 
@@ -6608,6 +6616,8 @@ graview doctor     # one Graview release everywhere; React's pair; PATH from a c
 ```
 
 Run the project's own `graview`, not `npx -y graview@<pin>`: inside a pnpm workspace holding the release, npx finds no bin.
+
+**After upgrading Graview, run `graview migrate`.** It runs every migration the release brought, in order: each declaration document and template is rewritten in place (a second run changes nothing), and what it cannot rewrite — a `defineApp` in TypeScript, a module that mounts the app — it names file by file, each change at its line with the text to write. Make those, then `graview migrate --check` (exits 1 while anything is due; put it in CI). `--dry-run` prints the diff first; `graview doctor` and `graview check` say when one is due.
 
 Report the real output. On a new app the useful early findings are `mutation-untitled`, `mutation-undescribed`, `edge-without-inverse` and `required-invariant-unregistered` — things that look fine until somebody reads the interface or an agent reads a tool schema.
 
@@ -11175,7 +11185,7 @@ Source: https://graview.dev/docs/site.html
 
 # This site is a Graview app
 
-graview.dev is a Graview app: one declaration, [`apps/site/app.json`](https://github.com/en-dash-consulting/graview/blob/main/apps/site/app.json), and 590 records written out of the repository by `node scripts/site-docs.mjs`. Every page the site serves is one of those records, rendered as static HTML by `renderPlace` from `@graview/pages/static` in the site's own design, so a search engine and a model read plain pages, and none of them can say what the records do not.
+graview.dev is a Graview app: one declaration, [`apps/site/app.json`](https://github.com/en-dash-consulting/graview/blob/main/apps/site/app.json), and 592 records written out of the repository by `node scripts/site-docs.mjs`. Every page the site serves is one of those records, rendered as static HTML by `renderPlace` from `@graview/pages/static` in the site's own design, so a search engine and a model read plain pages, and none of them can say what the records do not.
 
 ## The site, running
 
@@ -11191,10 +11201,10 @@ This is that declaration, compiled in your browser by the same compiler `graview
 | --- | --- | --- |
 | `page` | An address graview.dev serves: a web page, the Markdown twin beside it, or a file for crawlers and models. | 77 |
 | `package` | An npm package Graview ships, read off its package.json, its README.md and its barrel. | 16 |
-| `entry` | One subpath a package exports, as a product imports it. | 140 |
+| `entry` | One subpath a package exports, as a product imports it. | 141 |
 | `skill` | An authoring skill an assistant reads before it changes a Graview app, read off its SKILL.md. | 34 |
 | `check` | A thing graview check can say, read out of the checker's source. | 142 |
-| `command` | A graview subcommand, read off the help the CLI prints. | 15 |
+| `command` | A graview subcommand, read off the help the CLI prints. | 16 |
 | `concept` | One of the ideas a Graview declaration is made of: not in the repository, the reason it is shaped the way it is. | 9 |
 | `recipe` | The prompt on the front page with a different task, and the declaration and seed an agent made of it, under docs/site/recipes/. | 4 |
 | `chapter` | A step of the garden, grown: a declaration that passes its own check, opened in a browser on every push. | 16 |

@@ -41,6 +41,10 @@
       "types": "./dist/check.d.ts",
       "default": "./dist/check.js"
     },
+    "./migrate": {
+      "types": "./dist/migrate.d.ts",
+      "default": "./dist/migrate.js"
+    },
     "./blocks": {
       "types": "./dist/blocks.d.ts",
       "default": "./dist/blocks.js"
