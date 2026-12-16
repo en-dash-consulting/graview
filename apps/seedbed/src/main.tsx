@@ -14,7 +14,9 @@ import { createMemoryAdapter, type SettingDeclaration } from "@graview/core";
 import { seedbedApp } from "./domain/app.js";
 import type { SeedbedSchema } from "./domain/schema.js";
 import { chapterFromSearch } from "./domain/chapters.js";
-import { GARDEN_ACTIONS, SeedbedApp, seedbedSeat, seedbedStudio } from "./ui/app.js";
+import { SeedbedApp } from "./ui/app.js";
+import { SeedbedFace } from "./ui/face.js";
+import { seedbedSeat, seedbedStudio } from "./ui/seat.js";
 import { browserEmptyChoice, forgetEmptyParam, openGarden } from "./open.js";
 import { seedbedDesign } from "./ui/design.js";
 import { seedbedViews } from "./ui/views.js";
@@ -126,7 +128,19 @@ applySettings(((chapter?.app ?? seedbedApp) as { settings?: readonly SettingDecl
  */
 const ai = (window as unknown as { __seedbedAi?: HostAi }).__seedbedAi ?? ((import.meta as { env?: { DEV?: boolean } }).env?.DEV ? await aiThroughDevServer() : undefined);
 
-if (!sceneOwnFace) {
+if (!sceneOwnFace && !chapter) {
+  // The finished garden, as the desk opens it too.
+  createRoot(root).render(
+    <SeedbedFace
+      store={opened.store}
+      remembers={remembers}
+      {...(ai ? { ai } : {})}
+      // `?scene=off`: the routed face alone, with its switch to the Scene's own face (the fixture at `/scene/`).
+      {...(sceneOff ? { context: { sceneUnderPages: false, sceneHref: "/scene/?scene=off" } } : {})}
+    />,
+  );
+} else if (!sceneOwnFace && chapter) {
+  // A chapter of the progression, on the same face, as the chapter stands it up.
   createRoot(root).render(
     <PagesApp
       context={{
@@ -134,34 +148,30 @@ if (!sceneOwnFace) {
         ...(brand ? { brand } : {}),
         signature: true,
         // The seat the chapter puts at the keyboard: the pages withhold by it.
-        ...(chapter?.principal ? { principal: chapter.principal } : {}),
+        ...(chapter.principal ? { principal: chapter.principal } : {}),
         // `?scene=off`: the routed face alone, with its switch to the Scene's own face (the fixture at `/scene/`).
         ...(sceneOff ? { sceneUnderPages: false, sceneHref: "/scene/?scene=off" } : {}),
         remembers,
         // The garden's pictures, as the chapter stands them up: every named lens a page and a view on its district.
         views: seedbedViews(opened.store.schema as never, {
-          lens: chapter ? chapter.lens : true,
-          board: chapter ? chapter.board : true,
-          map: chapter ? (chapter.map ?? false) : false,
-          reach: chapter ? (chapter.reach ?? false) : true,
-          ...(chapter?.studioOf ? { studio: chapter.studioOf } : {}),
-          ...(chapter?.season ? { season: true } : {}),
-          ...(chapter?.rotation ? { rotation: true } : {}),
+          lens: chapter.lens,
+          board: chapter.board,
+          map: chapter.map ?? false,
+          reach: chapter.reach ?? false,
+          ...(chapter.studioOf ? { studio: chapter.studioOf } : {}),
+          ...(chapter.season ? { season: true } : {}),
+          ...(chapter.rotation ? { rotation: true } : {}),
         }),
-        settings: ((chapter?.app ?? seedbedApp) as { settings?: readonly SettingDeclaration[] }).settings ?? [],
+        settings: (chapter.app as { settings?: readonly SettingDeclaration[] }).settings ?? [],
         ...(ai ? { ai } : {}),
-        app: (chapter?.app ?? seedbedApp) as never,
-        ...(chapter?.seats ? { seats: chapter.seats } : {}),
+        app: chapter.app as never,
+        ...(chapter.seats ? { seats: chapter.seats } : {}),
         // The seat in Activity from the chapter that earns it, and the studio over the declaration the reader is standing in.
-        ...(!chapter || chapter.seat ? { seat: seedbedSeat } : {}),
-        studio: seedbedStudio(chapter?.studioOf),
-        // The finished garden's own way to an empty one, and back, in the one menu; a chapter's garden is the chapter's.
-        ...(!chapter ? { menu: { app: { rows: GARDEN_ACTIONS } } } : {}),
+        ...(chapter.seat ? { seat: seedbedSeat } : {}),
+        studio: seedbedStudio(chapter.studioOf),
       }}
       // The garden's own plot page, over the derived defaults for the rest.
-      {...(!chapter || chapter.pages
-        ? { registry: chapter?.design ? seedbedDesign(opened.store.schema) : seedbedPages(opened.store.schema) }
-        : {})}
+      {...(chapter.pages ? { registry: chapter.design ? seedbedDesign(opened.store.schema) : seedbedPages(opened.store.schema) } : {})}
     />,
   );
 } else {

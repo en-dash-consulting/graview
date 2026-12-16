@@ -316,7 +316,13 @@ first try found, and where it went:
   seat), and the record page in your words has no "See it in the scene".
   Things serves the one face at `/`; the Scene's own face stays at
   `/scene/` only for the Scene's own harnesses
-  (scene-harnesses-onto-the-one-face, below).
+  (scene-harnesses-onto-the-one-face, below). Every example does the same:
+  Things, the roster, the garden, the discography and the gauntlet serve
+  the one face at `/`, the three the desk opens from a `src/ui/face.tsx`
+  of their own, and the desk (`apps/launcher`) is one face too: its home
+  lists the examples, "What each app exercises" is a view in its city, and
+  it mounts each example's one face in place at `/<id>/`, never the
+  Scene's own.
 - The seat and the studio stand on the one face's bar where the Scene's own
   face had them (f-studio-and-seat-on-the-one-face): the agent's seat in the
   bell's Activity, with its calls, and the studio in the person's menu under

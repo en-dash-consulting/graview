@@ -98,9 +98,8 @@ try {
 
   /* ----------------------- the list is the platform's, in onboarding order */
   await page.goto(`${at("launcher")}/?theme=light`, { waitUntil: "load" });
-  await page.waitForFunction(() => document.querySelector("[data-graview-view]") !== null, null, {
-    timeout: 40_000,
-  });
+  // The desk is its own one face: its home, every example with the way into it.
+  await page.waitForSelector('[data-testid="desk-home"] [data-testid^="launch-"]', { timeout: 40_000 });
   await page.waitForTimeout(1200);
   const listed = CAPABILITIES.map((one) => one.id);
   const wanted = [
@@ -233,9 +232,9 @@ try {
   };
 
   /*
-   * The desk has no `AppBar`, so its bell brings its own look (Roadmap
-   * f-inbox-needs-you-first): once anything has happened, a bell a fingertip
-   * wide and a mark in its box, not a bare count beside it.
+   * The desk's bell, on its one face's bar (Roadmap f-inbox-needs-you-first):
+   * once anything has happened, a bell a fingertip wide and a mark in its
+   * box, not a bare count beside it.
    */
   {
     const bellPage = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
@@ -257,7 +256,7 @@ try {
 
   /*
    * PRESSED BY KEYBOARD, THE KEYBOARD GOES WITH IT (f-launcher-keeps-the-keyboard).
-   * The launch button is in the desk's bar, and the bar goes when the app
+   * The launch button is on the desk's home, and the home goes when the app
    * comes, so the keyboard was left on <body>. It lands on the opened app's
    * own region now, and on the desk's again on the way back — and is still
    * there once the app has settled, not only for a frame — for every demo.

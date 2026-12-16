@@ -1,40 +1,20 @@
-import { aggregateId, EMPTY_VIEW, type ViewState } from "@graview/layout";
-import {
-  Inbox,
-  BackOut,
-  Inspector,
-  OneMenu,
-  OverviewButton,
-  RelationKey,
-  Standing,
-  themeCss,
-  Trail,
-  type Brand,
-  type Scheme,
-} from "@graview/primitives";
-import {
-  applySettings,
-  GraviewProvider,
-  Scene,
-  useAttention,
-  useGraph,
-  useGraview,
-  useUrlSync,
-} from "@graview/react";
+import { PagesApp } from "@graview/pages";
+import { themeCss, type Brand, type Scheme } from "@graview/primitives";
+import { applySettings, GraviewProvider, useAttention, useGraph, useGraview } from "@graview/react";
 import { aiThroughDevServer, createInAppAdapter, createToolRuntime, type HostAi, type ToolCall } from "@graview/tools";
-import { seedbedBrand } from "@graview/seedbed";
-import { SeedbedApp } from "@graview/seedbed/ui";
-import { TodoApp } from "@graview/todo/ui";
+import { SeedbedFace } from "@graview/seedbed/face";
+import { ThingsFace } from "@graview/todo/face";
 import { open as openTodo } from "@graview/todo/open";
 import { open as openSeedbed } from "@graview/seedbed/open";
-import { RotaApp } from "@graview/rota/ui";
+import { RotaFace } from "@graview/rota/face";
 import { open as openRota } from "@graview/rota/open";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { createRoot } from "react-dom/client";
 import { createLauncherStore, launcherApp, type LauncherStore } from "./domain/app.js";
 import { APPS } from "./domain/survey.js";
-import type { LauncherSchema } from "./domain/schema.js";
-import { LivenessProvider, useLiveness } from "./ui/liveness.js";
+import { launcherSchema, type LauncherSchema } from "./domain/schema.js";
+import { LivenessProvider } from "./ui/liveness.js";
+import { deskPages } from "./ui/pages.js";
 import { launcherViews } from "./ui/views.js";
 
 type S = LauncherSchema;
@@ -51,8 +31,6 @@ type S = LauncherSchema;
  * uses.
  */
 
-const MATRIX = aggregateId("app", "capability");
-const HOME: ViewState = { ...EMPTY_VIEW, focusId: MATRIX };
 
 /*
  * A MODEL IN DEVELOPMENT, for every app the desk opens in place: the dev
@@ -61,13 +39,34 @@ const HOME: ViewState = { ...EMPTY_VIEW, focusId: MATRIX };
  */
 const lentAi: Promise<HostAi | undefined> = (import.meta as { env?: { DEV?: boolean } }).env?.DEV ? aiThroughDevServer() : Promise.resolve(undefined);
 
-const MOUNTS: Record<string, (props: Record<string, unknown>) => ReactElement> = {
-  todo: TodoApp,
-  // Seedbed's brand is its main.tsx's to pass (a chapter before the brand exists passes none); in place, it is the whole garden's.
-  // And its way to an empty garden and back, since the desk opens it the way its own port does.
-  seedbed: (props) => <SeedbedApp {...props} brand={seedbedBrand} garden />,
-  rota: RotaApp,
+/**
+ * WHAT THE DESK MOUNTS: each demo's ONE FACE, the same component its own
+ * `main.tsx` draws at its root (`ui/face.tsx` in each), at `/<id>/` under
+ * the desk's address, so its pages are ordinary addresses here too and a
+ * reload stays where it was. Never the Scene's own face, which each demo
+ * keeps at `/scene/` for its own harnesses alone.
+ */
+interface MountProps {
+  readonly store: never;
+  readonly principal?: never;
+  readonly remembers: boolean;
+  readonly presence?: never;
+  readonly ai?: HostAi;
+  readonly basename: string;
+}
+const MOUNTS: Record<string, (props: MountProps) => ReactElement> = {
+  todo: (props) => <ThingsFace {...props} />,
+  // The finished garden, with its way to an empty garden and back, since the desk opens it the way its own port does.
+  seedbed: (props) => <SeedbedFace {...props} />,
+  rota: (props) => <RotaFace {...props} />,
 };
+
+/** The demo an address names: `/<id>/…`, the address the desk mounts it at, or `?app=<id>`. */
+function demoAt(location: { readonly pathname: string; readonly search: string }): string | undefined {
+  const first = location.pathname.split("/")[1] ?? "";
+  if (first && Object.hasOwn(MOUNTS, first)) return first;
+  return new URLSearchParams(location.search).get("app") ?? undefined;
+}
 
 /**
  * HOW EACH DEMO OPENS ITSELF — the same function its own `main.tsx` runs.
@@ -191,7 +190,11 @@ function useKeyboardFollowsTheFace(showing: string | null, drawn: boolean): void
       }
       const target = document.querySelector<HTMLElement>("#root main") ?? document.querySelector<HTMLElement>("#root h1");
       if (target) {
-        if (!target.matches("a[href],button,input,select,textarea,[tabindex]")) target.tabIndex = -1;
+        // A region made focusable only to hold the keyboard draws no ring round the whole of itself, as the desk's own main never did.
+        if (!target.matches("a[href],button,input,select,textarea,[tabindex]")) {
+          target.tabIndex = -1;
+          target.style.outline = "none";
+        }
         target.focus({ preventScroll: true });
         owed.current = false;
         return;
@@ -221,13 +224,8 @@ function useDesk() {
   );
 }
 
-function Desk({
-  scheme,
-  onScheme,
-}: {
-  scheme: Scheme;
-  onScheme: (scheme: Scheme) => void;
-}) {
+function Desk({ scheme, views }: { scheme: Scheme; views: ReturnType<typeof launcherViews> }) {
+  const { store } = useGraview<S>();
   const [ai, setAi] = useState<HostAi>();
   useEffect(() => {
     void lentAi.then((lent) => setAi(lent));
@@ -239,17 +237,15 @@ function Desk({
   /* The page's colors are whoever is on screen: a mounted app in its own brand, the desk in the framework's. */
   const brand = showing ? demo?.brand : undefined;
   useEffect(() => applyScheme(scheme, brand), [scheme, brand]);
-  const [calls, setCalls] = useState<readonly ToolCall[]>([]);
-  const onCall = useCallback((call: ToolCall) => {
-    setCalls((current) => {
-      const settling =
-        call.phase !== "running" && current[0]?.name === call.name && current[0]?.at === call.at;
-      return [call, ...(settling ? current.slice(1) : current)].slice(0, 12);
-    });
-  }, []);
 
   /*
    * The graph decides; the URL follows, so a link still lands where it says.
+   * An app on screen is at `/<id>/`, where its face is mounted, and keeps
+   * whatever page of it the address already names; the desk is at its own
+   * addresses, `/` once an app is put away.
+   * Said while the switch renders, not after: whichever face is drawn next
+   * reads the address as it mounts (its router's first location), so the
+   * address must already be its own.
    *
    * The hash is cleared on the way in and out because it belongs to whoever
    * is on screen: the desk's own `#focus=aggregate:app+capability` names a
@@ -257,12 +253,16 @@ function Desk({
    * fragment on load — so leaving it there pointed a freshly opened app at
    * nothing.
    */
-  useEffect(() => {
+  useMemo(() => {
     const url = new URL(window.location.href);
-    if (showing) url.searchParams.set("app", showing);
-    else url.searchParams.delete("app");
-    url.hash = "";
-    window.history.replaceState(null, "", url);
+    const arrived = showing !== null && demoAt(url) === showing;
+    url.searchParams.delete("app");
+    // Leaving a demo for the desk: off its `/<id>/`. A page of the desk's own (a view, an app's record) keeps its address.
+    if (!showing) {
+      if (demoAt({ pathname: url.pathname, search: "" })) url.pathname = "/";
+    } else if (!(url.pathname === `/${showing}` || url.pathname.startsWith(`/${showing}/`))) url.pathname = `/${showing}/`;
+    if (!arrived && (showing !== null || demoAt({ pathname: window.location.pathname, search: window.location.search }))) url.hash = "";
+    if (url.href !== window.location.href) window.history.replaceState(null, "", url);
   }, [showing]);
 
   if (showing) {
@@ -276,16 +276,13 @@ function Desk({
               key={entry.id}
               /* The demo's own store, its own seat, and the fact that it
                  remembers — the same three the app gets at its own port. */
-              store={demo.store ?? demo.opened?.store}
+              store={(demo.store ?? demo.opened?.store) as never}
               {...(ai ? { ai } : {})}
-              {...(demo.principal ? { principal: demo.principal } : {})}
+              {...(demo.principal ? { principal: demo.principal as never } : {})}
               /* And who else is here, for the demos whose open() carries a channel. */
-              {...("presence" in demo && demo.presence ? { presence: demo.presence } : {})}
+              {...("presence" in demo && demo.presence ? { presence: demo.presence as never } : {})}
               remembers={demo.remembers}
-              syncUrl
-              renderer="dom"
-              initialScheme={scheme}
-              onSchemeChange={onScheme}
+              basename={`/${entry.id}`}
             />
           ) : (
             <p
@@ -301,122 +298,27 @@ function Desk({
     }
   }
 
+  /*
+   * THE DESK ITSELF, ON ONE FACE: the desk's own declaration drawn as a
+   * `PagesApp`, as `graview create` writes one. Its home lists every example
+   * with the way into each (`ui/pages.tsx`); "What each app exercises" is a
+   * view of its own, standing in the desk's city between the apps and the
+   * capabilities; the seat that opens the thinnest app is in the bell's
+   * Activity, and every app is in the one menu under This workspace.
+   */
   return (
-    <div style={{ display: "flex", flexDirection: "column", height: "100vh", overflow: "hidden" }}>
-      <CommandBar scheme={scheme} onScheme={onScheme} onCall={onCall} calls={calls} />
-      <BackOut home={MATRIX} />
-      {/* Focusable only programmatically, as the scene's is: where the keyboard lands on the way back from an app. */}
-      <main aria-label="What each app exercises" tabIndex={-1} style={{ position: "relative", flex: 1, minHeight: 0, outline: "none" }}>
-        {/* Both, always: the overview lays the scene down rather than
-            replacing it, so you can see where you were. */}
-        <Scene renderer="dom" />
-        {/* The altitude control is the picture's, in its corner — not the bar's, where it sat on the seat. */}
-        <OverviewButton />
-        {/* What the lines mean, up where the lines are the content. */}
-        <RelationKey<S> />
-        <Inspector />
-      </main>
-    </div>
-  );
-}
-
-function CommandBar({
-  scheme,
-  onScheme,
-  onCall,
-  calls,
-}: {
-  scheme: Scheme;
-  onScheme: (scheme: Scheme) => void;
-  onCall: (call: ToolCall) => void;
-  calls: readonly ToolCall[];
-}) {
-  const desk = useDesk();
-  const live = useLiveness();
-  useUrlSync();
-  return (
-    <header
-      style={{
-        display: "flex",
-        alignItems: "center",
-        gap: 18,
-        padding: "0 22px",
-        height: 56,
-        flex: "0 0 auto",
-        borderBottom: "1px solid var(--graview-edge)",
-        background: "var(--graview-bar)",
-        backdropFilter: "blur(14px)",
-        position: "relative",
-        zIndex: 20,
+    <PagesApp<S>
+      context={{
+        store,
+        views,
+        app: launcherApp,
+        settings: launcherApp.settings ?? [],
+        remembers: false,
+        seat: (onCall) => <AuditButton onCall={onCall} />,
+        menu: { workspace: { label: "The apps on this desk", rows: APPS.map((entry) => ({ label: `Open ${entry.label}`, onSelect: () => desk.show(entry.id) })) } },
       }}
-    >
-      {/* The desk's name, said as the page's one level-one heading. */}
-      <h1
-        style={{
-          margin: 0,
-          fontSize: "0.6875rem",
-          fontWeight: 400,
-          letterSpacing: "0.3em",
-          textTransform: "uppercase",
-          color: "var(--graview-ink-muted)",
-          whiteSpace: "nowrap",
-        }}
-      >
-        graview
-      </h1>
-      <Trail home={MATRIX} homeLabel="What each app exercises" />
-
-      <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 10 }}>
-        <Standing clean="Every capability is earned" />
-        {/* What is broken and what has happened, one bell: `Standing` says only that all is well. */}
-        <Inbox calls={calls} />
-        <AuditButton onCall={onCall} />
-        {APPS.map((entry) => (
-          <button
-            key={entry.id}
-            type="button"
-            data-testid={`launch-${entry.id}`}
-            onClick={() => desk.show(entry.id)}
-            title={
-              live[entry.id]
-                ? `Open here — also serving on :${entry.port}`
-                : `Open here. ${entry.command} runs it on :${entry.port}.`
-            }
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 6,
-              fontSize: "0.78125rem",
-              whiteSpace: "nowrap",
-            }}
-          >
-            <span
-              aria-hidden="true"
-              title={live[entry.id] ? "serving" : "not serving"}
-              style={{
-                width: 5,
-                height: 5,
-                borderRadius: 999,
-                background: live[entry.id] ? "var(--graview-accent)" : "var(--graview-edge)",
-              }}
-            />
-            {entry.label}
-          </button>
-        ))}
-        {/*
-          * THE ONE MENU, at the bar's right end (Graview HQ feature:f-one-menu-top-right):
-          * the desk's scheme under This app, every app on the desk under This
-          * workspace, and who you are — the desk has no sign-in, and says so
-          * rather than pretending — with the reader's own text size and motion.
-          */}
-        <OneMenu
-          name="The desk"
-          brand={undefined}
-          scheme={{ value: scheme, onChoose: (chosen) => (chosen === "system" ? undefined : onScheme(chosen)), offers: ["light", "dark"] }}
-          menu={{ workspace: { label: "The apps on this desk", rows: APPS.map((entry) => ({ label: `Open ${entry.label}`, onSelect: () => desk.show(entry.id) })) } }}
-        />
-      </div>
-    </header>
+      registry={deskPages(launcherSchema)}
+    />
   );
 }
 
@@ -577,28 +479,24 @@ function Switcher({
 }
 
 function Launcher() {
-  const [scheme, setScheme] = useState<Scheme>(initialScheme);
+  // The reader's scheme, as the page opened; the face it mounts is painted in it.
+  const scheme = useMemo(initialScheme, []);
   const store: LauncherStore = useMemo(
-    () => createLauncherStore(new URLSearchParams(window.location.search).get("app") ?? undefined),
+    () => createLauncherStore(demoAt(window.location)),
     [],
   );
   const views = useMemo(() => launcherViews(), []);
-  const changeScheme = (next: Scheme) => {
-    setScheme(next);
-    applyScheme(next);
-  };
 
   return (
     <GraviewProvider
       store={store}
       views={views}
-      initialView={HOME}
       scheme={scheme}
       settings={launcherApp.settings ?? []}
       app={launcherApp}
     >
       <LivenessProvider>
-        <Desk scheme={scheme} onScheme={changeScheme} />
+        <Desk scheme={scheme} views={views} />
       </LivenessProvider>
     </GraviewProvider>
   );
