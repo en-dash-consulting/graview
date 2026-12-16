@@ -1,6 +1,8 @@
 schema: "rex/v2"
 items:
   "dc3cc2bc-f68f-4fe5-b7b8-628c3d1793cc":
-    status: "in_progress"
+    status: "completed"
+    completedAt: "2026-12-16T14:00:00Z"
+    resolutionDetail: "Shipped in 0.3.0 by #950, through batch #961."
     startedAt: "2026-12-16T04:10:00.000Z"
-    lastModified: "2026-12-16T04:23:39.000Z"
+    lastModified: "2026-12-16T14:00:00Z"
