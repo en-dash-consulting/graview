@@ -12,7 +12,7 @@ import { labelOf } from "./schema/define-node.js";
 import { actingAs, grantsTo, isBounded, NO_SEAT, isLinkVisitor, isSystem, meOf, profileOf, seatedIn, seatPersonOf, seatsOf, visitorAskerOf } from "./permissions/policy.js";
 import { PERSON_SEAT } from "./graph/archived.js";
 import { seatsKept, unseated } from "./binding-served.js";
-import { clockOptions, FIELD_SIGHT, fieldsJudged, linksJudgedEach, movedElsewhere, partialSight, recordsOf, scopedSight, sees, sightReaches, type Judged, type Records } from "./permissions/sight.js";
+import { clockOptions, FIELD_SIGHT, fieldsJudged, linksJudgedEach, movedElsewhere, partialSight, readsSightClock, recordsOf, scopedSight, sees, sightReaches, type Judged, type Records } from "./permissions/sight.js";
 import type { Principal } from "./permissions/types.js";
 import { diffSnapshots } from "./graph/diff.js";
 import { isTouchedField, judgedOnTouches, TOUCHED_FIELDS } from "./graph/touched.js";
@@ -483,8 +483,14 @@ function lensFor(store: Judged, principal: Principal): { readonly lens: SeatLens
 interface ServedLog {
   readonly horizon: number;
   readonly off: string;
-  /** The sight clock's epoch it was served at (`SightClock.epoch`): a clock that moved an answer since serves it again whole. */
-  readonly clock: number;
+  /**
+   * The sight clock's epoch it was served at (`SightClock.epoch`): a clock
+   * that moved an answer since serves it again whole. Where a sight that
+   * keeps fields reads the clock, the instant too: such a field is judged of
+   * each record as an op left it, which no flip of the graph as it stands
+   * foresees, so a clock moved at all serves it again whole.
+   */
+  readonly clock: string;
   readonly length: number;
   readonly last: Operation | undefined;
   readonly ops: readonly Operation[];
@@ -548,7 +554,8 @@ export function logSeenBy(store: Judged, principal: Principal): readonly Operati
   const horizon = length - all.length;
   const off = [...turnedOff(store, principal)].sort().join("\u0000");
   // Asked first: a store past the next instant a sight flips moves its clock before anything here is judged.
-  const clock = store.sightClock?.().epoch ?? 0;
+  const sightClock = store.sightClock?.();
+  const clock = sightClock === undefined ? "" : store.policy?.sees?.some(partialSight) && readsSightClock(store.policy) ? `${sightClock.epoch}@${sightClock.now}` : String(sightClock.epoch);
   // A seat bound to a person, or no longer, is another seat's log: what it read before judged other records its own.
   const key = seatKey(seatedIn(store.graph, principal));
   let seats = SERVED_LOGS.get(store.log);
