@@ -59,9 +59,9 @@ const { POPOVERS } = await import(resolve(repoRoot, "packages/react/dist/popover
 const report = { at: new Date().toISOString(), engine: ENGINE, checks: {} };
 const SIZES = QUICK ? [{ width: 1440, height: 900 }] : [{ width: 1440, height: 900 }, { width: 390, height: 844 }];
 
-/** The host's page: its own header and footer around the element the embed owns. */
+/** The host's page: its own header and footer around the element the embed owns, its one link a full-size target as a host's own page would make it. */
 const HOST_PAGE = (title) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title>
-<style>body{margin:0;font:16px/1.4 Georgia,serif;background:#faf8f2;color:#222}header,footer{padding:8px 16px}#app{position:relative;height:calc(100vh - 80px)}</style></head>
+<style>body{margin:0;font:16px/1.4 Georgia,serif;background:#faf8f2;color:#222}header,footer{padding:8px 16px}header a{display:inline-block;min-height:24px;line-height:24px}#app{position:relative;height:calc(100vh - 80px)}</style></head>
 <body><header><a href="/apps">Your apps</a></header><main><h1 style="position:absolute;left:-9999px">${title}</h1><div id="app"></div></main><footer>Hosted elsewhere</footer>
 <script type="module" src="/entry.js"></script></body></html>`;
 

@@ -184,11 +184,13 @@ export function personIndicator(options: IndicatorOptions = {}): string {
   const escape = (text: string) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
   const id = escape(options.id ?? "graview-indicator");
   const named = options.title ? `role="img" aria-label="${escape(options.title)}"` : 'aria-hidden="true"';
-  const initials = (options.initials ?? "").trim().slice(0, 2).toUpperCase();
+  // Two letters where the drawing is large enough to read them; one, drawn larger, where it is a bar's size.
+  const letters = [...(options.initials ?? "").trim().toUpperCase()];
+  const initials = letters.slice(0, size < 36 ? 1 : 2).join("");
   const inside = options.picture
     ? `<image href="${escape(options.picture)}" x="15" y="12" width="166" height="51" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id})"/>`
     : initials
-      ? `<text x="98" y="38" text-anchor="middle" dominant-baseline="central" font-size="40" font-weight="650" font-family="inherit" fill="currentColor" stroke="none">${escape(initials)}</text>`
+      ? `<text x="98" y="39" text-anchor="middle" dominant-baseline="central" font-size="${[...initials].length > 1 ? 44 : 58}" font-weight="700" font-family="inherit" fill="currentColor" stroke="none">${escape(initials)}</text>`
       : "";
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${INDICATOR_VIEWBOX}" width="${width}" height="${size}" ${named} focusable="false" data-graview-indicator="">` +

@@ -26,10 +26,13 @@ describe("personIndicator", () => {
     expect(svg.getAttribute("viewBox")).toBe(INDICATOR_VIEWBOX);
   });
 
-  it("draws the initials where there is no picture, at most two, in capitals", () => {
-    const svg = drawn(personIndicator({ initials: "ada" }));
-    expect(svg.querySelector("image")).toBeNull();
-    expect(svg.querySelector("text")!.textContent).toBe("AD");
+  it("draws the initials where there is no picture, at most two, in capitals, and one, larger, at a bar's size", () => {
+    const large = drawn(personIndicator({ initials: "ada", size: 48 }));
+    expect(large.querySelector("image")).toBeNull();
+    expect(large.querySelector("text")!.textContent).toBe("AD");
+    const small = drawn(personIndicator({ initials: "ada", size: 28 }));
+    expect(small.querySelector("text")!.textContent).toBe("A");
+    expect(Number(small.querySelector("text")!.getAttribute("font-size"))).toBeGreaterThan(Number(large.querySelector("text")!.getAttribute("font-size")));
   });
 
   it("leaves the tile empty for nobody in particular", () => {

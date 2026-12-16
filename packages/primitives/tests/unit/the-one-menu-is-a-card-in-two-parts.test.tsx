@@ -178,7 +178,7 @@ describe("the bar", () => {
     const control = at.querySelector('[data-testid="app-menu-open"]')!;
     expect(control.getAttribute("aria-label")).toBe("Ada Okafor — menu: Homeflow and Graview");
     // The indicator: the Graview symbol shortened, its tile holding the person's initials; the host's mark heads the host's part, not the control.
-    expect(control.querySelector('[data-testid="profile-mark"] svg[data-graview-indicator] text')!.textContent).toBe("AO");
+    expect(control.querySelector('[data-testid="profile-mark"] svg[data-graview-indicator] text')!.textContent).toBe("A"); // One initial at a bar's size, drawn larger to be read.
     expect(control.querySelector('[data-testid="app-menu-host-mark"]')).toBeNull();
     // At the right end: the last of the bar's tools.
     expect(at.querySelector(".graview-bar-tools")!.lastElementChild!.contains(control)).toBe(true);

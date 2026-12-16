@@ -358,7 +358,7 @@ describe("the Graverse page stands the person's indicator at its top right", () 
     const root = await mount({ client, person: { name: "Nora Quinn", onOpen: (at) => opened.push(at) } });
     const indicator = root.querySelector<HTMLButtonElement>("button[data-testid=person-indicator]")!;
     expect(indicator.getAttribute("aria-label")).toBe("Nora Quinn — menu");
-    expect(indicator.querySelector("svg text")?.textContent).toBe("NQ");
+    expect(indicator.querySelector("svg text")?.textContent).toBe("N"); // One initial at a bar's size, drawn to be read.
     indicator.click();
     expect(opened).toEqual([indicator]);
     mounted?.destroy();
