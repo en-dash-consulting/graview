@@ -282,7 +282,7 @@ const keptFromEveryPerson = (schema: AnySchema, policy: GraviewApp<AnySchema>["p
   // A profile with no person yet is judged as the one its first act makes: its own.
   const me = meOf(principal) ?? (profileOf(principal) ? "\u0000person" : "");
   const judged = meOf(principal) === undefined && profileOf(principal) ? asBoundTo(principal, me) : principal;
-  return !sees(policy, judged, { id: me, kind: people }, { out: () => [], in: () => [] }, undefined, FIELD_SIGHT.on === true);
+  return !sees(policy, judged, { id: me, kind: people }, { out: () => [], in: () => [] }, { judged: FIELD_SIGHT.on === true });
 };
 
 /** Whether an app has a relation to another app's kind. */

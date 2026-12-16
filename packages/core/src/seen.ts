@@ -12,7 +12,7 @@ import { labelOf } from "./schema/define-node.js";
 import { actingAs, grantsTo, isBounded, NO_SEAT, isLinkVisitor, isSystem, meOf, profileOf, seatedIn, seatPersonOf, seatsOf, visitorAskerOf } from "./permissions/policy.js";
 import { PERSON_SEAT } from "./graph/archived.js";
 import { seatsKept, unseated } from "./binding-served.js";
-import { FIELD_SIGHT, fieldsJudged, linksJudgedEach, partialSight, recordsOf, scopedSight, sees, sightReaches, type Judged, type Records } from "./permissions/sight.js";
+import { clockOptions, FIELD_SIGHT, fieldsJudged, linksJudgedEach, movedElsewhere, partialSight, recordsOf, scopedSight, sees, sightReaches, type Judged, type Records } from "./permissions/sight.js";
 import type { Principal } from "./permissions/types.js";
 import { diffSnapshots } from "./graph/diff.js";
 import { isTouchedField, judgedOnTouches, TOUCHED_FIELDS } from "./graph/touched.js";
@@ -163,11 +163,12 @@ export function seesId(store: Judged, asked: Principal): (id: string) => boolean
     // The seat as it is bound now, read as each id is asked: a view held across a binding, or its undo, judges as the seat is (`seatedIn`).
     const principal = seatedIn(store.graph, asked);
     const records = recordsOf(store.log);
+    const clock = clockOptions(store);
     const node = store.graph.getNode(id);
-    if (node) return !off.has(node.kind) && sees(store.policy, principal, node, store.graph, records, fieldsJudged(store), linksJudgedEach(store, principal));
+    if (node) return !off.has(node.kind) && sees(store.policy, principal, node, store.graph, { records, judged: fieldsJudged(store), linksJudged: linksJudgedEach(store, principal), ...clock });
     const kind = records.kindOf(id) ?? unplaced(store, records, id);
     if (kind === undefined) return true;
-    return !off.has(kind) && sees(store.policy, principal, { id, kind }, { out: () => [], in: () => [] }, records, fieldsJudged(store));
+    return !off.has(kind) && sees(store.policy, principal, { id, kind }, { out: () => [], in: () => [] }, { records, judged: fieldsJudged(store), ...clock });
   };
 }
 
@@ -216,12 +217,14 @@ function pinnedSight(store: Judged, asked: Principal, judged: Map<string, boolea
   if (!store.policy?.sees?.length && off.size === 0) return () => true;
   const records = recordsOf(store.log);
   const linksJudged = linksJudgedEach(store, principal);
+  // The sight clock as it stands now, taken once with the rest: a pinned reading is of one moment.
+  const clock = clockOptions(store);
   return (id) => {
     const held = judged.get(id);
     if (held !== undefined) return held;
     let seen: boolean;
     const node = store.graph.getNode(id);
-    if (node) seen = !off.has(node.kind) && sees(store.policy, principal, node, store.graph, records, fieldsJudged(store), linksJudged);
+    if (node) seen = !off.has(node.kind) && sees(store.policy, principal, node, store.graph, { records, judged: fieldsJudged(store), linksJudged, ...clock });
     else {
       const kind = records.kindOf(id) ?? unplaced(store, records, id);
       // A string that names no record is nothing to keep, and not judged: most strings in a log are not ids. A caller that keeps a reading is told it was asked.
@@ -229,7 +232,7 @@ function pinnedSight(store: Judged, asked: Principal, judged: Map<string, boolea
         unnamed?.add(id);
         return true;
       }
-      seen = !off.has(kind) && sees(store.policy, principal, { id, kind }, NO_LINKS, records, fieldsJudged(store));
+      seen = !off.has(kind) && sees(store.policy, principal, { id, kind }, NO_LINKS, { records, judged: fieldsJudged(store), ...clock });
     }
     judged.set(id, seen);
     return seen;
@@ -480,6 +483,8 @@ function lensFor(store: Judged, principal: Principal): { readonly lens: SeatLens
 interface ServedLog {
   readonly horizon: number;
   readonly off: string;
+  /** The sight clock's epoch it was served at (`SightClock.epoch`): a clock that moved an answer since serves it again whole. */
+  readonly clock: number;
   readonly length: number;
   readonly last: Operation | undefined;
   readonly ops: readonly Operation[];
@@ -515,6 +520,26 @@ const touchedIds = (ops: readonly Operation[]): Set<string> => {
   return ids;
 };
 
+/**
+ * THE KINDS WHOSE RECORDS' SIGHT THESE TOUCHED RECORDS CAN MOVE WITHOUT
+ * TOUCHING THEM: the kinds of each sight that carries such a condition
+ * (`movedElsewhere`), where a touched record is of a kind that moves it.
+ * A record removed is judged by the kind the log says it was.
+ */
+function elsewhereKinds(store: Judged, touched: ReadonlySet<string>): ReadonlySet<string> {
+  const moving = movedElsewhere(store.policy);
+  if (moving.length === 0) return NOTHING;
+  const records = recordsOf(store.log);
+  const touchedKinds = new Set<string>();
+  for (const id of touched) {
+    const kind = store.graph.getNode(id)?.kind ?? records.kindOf(id);
+    if (kind !== undefined) touchedKinds.add(kind);
+  }
+  const kinds = new Set<string>();
+  for (const { kinds: shown, by } of moving) if (by === "any" ? touched.size > 0 : by.some((kind) => touchedKinds.has(kind))) for (const kind of shown) kinds.add(kind);
+  return kinds;
+}
+
 /** The store's log as one seat may read it: every op in its place, the ones it may not see withheld (FR-16), and no id it may not see in any of them (FR-55). */
 export function logSeenBy(store: Judged, principal: Principal): readonly Operation[] {
   if (!hidesFrom(store, principal)) return store.log.all();
@@ -522,6 +547,8 @@ export function logSeenBy(store: Judged, principal: Principal): readonly Operati
   const length = (store.log as { readonly length?: number }).length ?? all.length;
   const horizon = length - all.length;
   const off = [...turnedOff(store, principal)].sort().join("\u0000");
+  // Asked first: a store past the next instant a sight flips moves its clock before anything here is judged.
+  const clock = store.sightClock?.().epoch ?? 0;
   // A seat bound to a person, or no longer, is another seat's log: what it read before judged other records its own.
   const key = seatKey(seatedIn(store.graph, principal));
   let seats = SERVED_LOGS.get(store.log);
@@ -530,7 +557,7 @@ export function logSeenBy(store: Judged, principal: Principal): readonly Operati
   const { pinWith } = lensFor(store, principal);
   let unnamed = UNNAMED.get(store.log);
   if (!unnamed) UNNAMED.set(store.log, (unnamed = new Set()));
-  const grown = held !== undefined && held.horizon === horizon && held.off === off && held.length <= length && (held.length === horizon || all[held.length - 1 - horizon] === held.last);
+  const grown = held !== undefined && held.horizon === horizon && held.off === off && held.clock === clock && held.length <= length && (held.length === horizon || all[held.length - 1 - horizon] === held.last);
   if (held && grown) {
     if (held.length === length) return held.ops;
     const added = all.slice(held.length - horizon);
@@ -547,6 +574,28 @@ export function logSeenBy(store: Judged, principal: Principal): readonly Operati
       }
     }
     if (still) {
+      /*
+       * A RECORD WHOSE SIGHT AN OP MOVES WITHOUT TOUCHING IT (Graview HQ
+       * feature:f-sights-say-a-control-plane): one that follows another
+       * (`SightCondition.moves`). Each such record the old ops were judged
+       * by is judged again whenever a new op touches a record of a kind
+       * that can move it, however far along what it follows the change was,
+       * and whether or not the old ops ever named what changed.
+       */
+      const moved = elsewhereKinds(store, touched);
+      if (moved.size > 0) {
+        for (const [id, sight] of held.judgments.judged) {
+          const kind = store.graph.getNode(id)?.kind ?? recordsOf(store.log).kindOf(id);
+          if (kind === undefined || !moved.has(kind)) continue;
+          const served = held.judgments.shown.get(id);
+          if (now.sees(id) !== sight || (served !== undefined && now.shows(id) !== served)) {
+            still = false;
+            break;
+          }
+        }
+      }
+    }
+    if (still) {
       // A record new to the log that an op already served named, when it named nothing: that name may be one to keep now.
       for (const id of touched) {
         if (unnamed.has(id)) {
@@ -558,14 +607,14 @@ export function logSeenBy(store: Judged, principal: Principal): readonly Operati
     if (still) {
       // What the old ops read stands: the new ones are judged over it, and what they read is kept with it.
       const ops = [...held.ops, ...redact(added, pinWith(held.judgments))];
-      const served: ServedLog = { horizon, off, length, last: all.at(-1), ops, judgments: held.judgments };
+      const served: ServedLog = { horizon, off, clock, length, last: all.at(-1), ops, judgments: held.judgments };
       keepSeat(seats, key, served);
       return ops;
     }
   }
   const judgments: Judgments = { ...fresh(), unnamed };
   const ops = redact(all, pinWith(judgments));
-  keepSeat(seats, key, { horizon, off, length, last: all.at(-1), ops, judgments });
+  keepSeat(seats, key, { horizon, off, clock, length, last: all.at(-1), ops, judgments });
   return ops;
 }
 

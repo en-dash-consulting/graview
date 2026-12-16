@@ -2,6 +2,7 @@
 import "@graview/core/typing";
 import {
   AUTHOR_KINDS,
+  tickEachSightFlip,
   foldPresence,
   mayLeadDeck,
   memorySubscriptions,
@@ -1020,7 +1021,16 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
   }
   const sockets = new Set<Live>();
   const agentsFor = options.announceAgents === false ? 0 : typeof options.announceAgents === "number" ? options.announceAgents : VISITOR_PRESENCE_TTL_MS;
-  const watch = (store: Store<AnySchema>) =>
+  const watch = (store: Store<AnySchema>): (() => void) => {
+    // A sight that reads the clock moves at each instant it flips, and the sockets it took a record from are reset (Graview HQ feature:f-sights-say-a-control-plane): one timer a store, however many host it.
+    const stopSights = tickEachSightFlip(store);
+    const stopWatching = watchOps(store);
+    return () => {
+      stopSights();
+      stopWatching();
+    };
+  };
+  const watchOps = (store: Store<AnySchema>) =>
     store.subscribe((_diff, ops) => {
       serving.protocol.publish(
         ops,

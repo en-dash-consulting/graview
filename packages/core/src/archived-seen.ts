@@ -153,6 +153,8 @@ function wholeOf<S extends AnySchema>(store: Store<S>, archive: ArchivedOps, val
     snapshot: store.graph.snapshot(),
     validate,
     now: inside.now,
+    // The present's sight clock: what a seat may see is judged as of now, at every moment (Graview HQ feature:f-sights-say-a-control-plane).
+    sightClock: () => store.wallClock(),
   });
   kept.set(store, { length: log.length, horizon, last: tail.at(-1), validate, store: whole as unknown as Store<AnySchema> });
   return whole;
@@ -176,6 +178,8 @@ function servedAlone<S extends AnySchema>(store: Store<S>, epoch: Epoch, princip
     snapshot: epoch.base as never,
     validate: false,
     now: inside.now,
+    // The present's sight clock: what a seat may see is judged as of now, at every moment (Graview HQ feature:f-sights-say-a-control-plane).
+    sightClock: () => store.wallClock(),
   });
   // What only the store judges by is never the seat's, whether or not its view is kept from anything (FR-199).
   const { removed: _removed, writers: _writers, declines: _declines, bound: _bound, far: _far, ...served } = unmarked(alone.seenBy(principal).log.epochs()[0]!) as Epoch;

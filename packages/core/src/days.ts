@@ -201,7 +201,7 @@ export const TIME_ZONE_FIX = 'Use an IANA time zone, like "America/New_York", "E
 const zones = new Map<string, boolean>();
 
 /* A zone `Intl` refuses, or an offset, is said on the runtime's clock: never a thrown page. */
-function usableZone(zone: string | undefined): string | undefined {
+export function usableZone(zone: string | undefined): string | undefined {
   if (zone && !zones.has(zone)) {
     let ok = false;
     try {

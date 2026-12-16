@@ -1146,6 +1146,9 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
 <li><strong>Edit it as a document.</strong> <code>add-sight</code> and <code>remove-sight</code> take each key, <code>where</code>, <code>unless</code>, <code>follows</code>, <code>mine</code> too (a record's state: <code>examples/exit-interview.md</code>); what its kinds lack is refused.</li>
 </ol>
 <ol>
+<li><strong>Until a time, and say what it is.</strong> A test may read the clock: <code>where: [{ field: "revokedAt", empty: true }, { field: "expiresAt", after: "now" }]</code> shows a grant until it runs out or is revoked, and it leaves every surface, an open page too, at that instant with nothing written. Name the sight, describe it, and keep <code>notes</code> for maintainers (never told to a model): <code>examples/time-and-names.md</code>.</li>
+</ol>
+<ol>
 <li><strong>A notification is a read too.</strong> "Notify me" (<code>@graview/core/subscriptions</code>) judges each commit as the subscriber's seat: a change to a record they cannot see never matches, a field kept from them is neither said in the match nor read by its condition, and a change withheld from them says "Someone". Prove it: <code>matchSubscriptions(store, ops, [sub])</code> for a world with the hidden record answers <code>[]</code> (<code>packages/core/tests/unit/a-subscription-is-told-what-its-subscriber-may-see.test.ts</code>).</li>
 </ol>
 <ol>
@@ -1273,6 +1276,28 @@ expect(told(world("555 0101"))).toBe(told(world(undefined)));</code></pre></div>
 <li>Whether the fields kept are the ones the people involved expect kept. Ask them, then open the app as each role and look.</li>
 </ul>
 <p>*From <code>examples/field-sight.md</code>.*</p>
+<h3>A sight until a time, named</h3>
+<p>A grant to open the hall is shown to staff until it runs out or somebody revokes it. Said in a document:</p>
+<div class="code" data-scroller><pre><code class="language-json">{
+  "name": "live-grants",
+  "description": "Staff see a grant until it runs out or is revoked.",
+  "notes": "Ask the security lead before widening this.",
+  "roles": ["staff"],
+  "kinds": ["grant"],
+  "where": [
+    { "field": "revokedAt", "empty": true },
+    { "field": "expiresAt", "after": "now", "ifEmpty": true }
+  ]
+}</code></pre></div>
+<ul>
+<li><strong>A list.</strong> <code>where</code> shows a record that meets EVERY test; <code>unless</code> keeps back one that meets ANY. One test alone is a list of one.</li>
+<li><strong>The tests.</strong> <code>{ field, is: [values] }</code>; <code>{ field, empty: true | false }</code> (absent, null and "" are empty); <code>{ field, after | before: … }</code> with <code>"now"</code>, <code>"now+2h"</code>, <code>"now-30d"</code>, <code>"now+15m"</code> against a date and time field, or <code>"today"</code>, <code>"today+7d"</code> against a date (or the day a date and time falls on, in the app's zone). An empty time holds as <code>ifEmpty</code> says: false unless it says true.</li>
+<li><strong>Fail closed.</strong> A test that cannot be judged — a time that is no time, an offset no sight reads, a store with no clock — shows nothing, in <code>where</code> and in <code>unless</code> alike. <code>graview check</code> refuses a time test of a field that holds no time (<code>sight-time-on-a-non-time-field</code>) and an offset it cannot read; it warns of <code>empty</code> on a required field.</li>
+<li><strong>The clock.</strong> A store judges at its sight clock and moves it before it answers once <code>store.nextSightFlip()</code> has passed, so a read never serves a grant that ran out. <code>openStore</code>, the served handler and <code>openRemote</code> set a timer to the next flip; a host that sleeps through timers sets its alarm to <code>nextSightFlip()</code> and calls <code>store.tickSight()</code>, then publishes to its sockets as after a commit. The check's <code>sights-read-the-clock</code> note says so.</li>
+<li><strong>Names.</strong> <code>name</code> is the sight's handle (<code>remove-sight</code> takes it alone, <code>set-notes</code> takes <code>sight: &lt;name&gt;</code>); <code>description</code> is said with the sight wherever it is said in words. <code>notes</code> — on a sight, a kind, a field, a relation or a rule — are for the people who keep the app: kept in the declaration, never in what a running app holds, told or draws.</li>
+</ul>
+<p>Prove it: open a store with <code>sightClock: () =&gt; wall</code>, read the grant as staff, move <code>wall</code> past <code>expiresAt</code>, and read again — the seat's graph, its log (<code>logSeenBy</code>) and <code>store.sees</code> say it is gone, with nothing written (<code>packages/core/tests/unit/a-sight-shows-a-grant-only-until-it-ends.test.ts</code>).</p>
+<p>*From <code>examples/time-and-names.md</code>.*</p>
     </section>
 
   </main>

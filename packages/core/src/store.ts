@@ -53,7 +53,8 @@ import { MOST_PROPOSED, PROPOSE_CHANGES, proposeChangesMutation } from "./mutati
 import { namesUnseen, redact } from "./ops/withheld.js";
 import { writersBehind } from "./ops/writers.js";
 import { nounOf, withArticle } from "./schema/define-node.js";
-import { behind, FIELD_SIGHT, fieldsJudged, holdsOwner, mayKeepField, partialSight, recordsOf, sees, sightReaches } from "./permissions/sight.js";
+import { behind, clockOptions, FIELD_SIGHT, fieldsJudged, holdsOwner, mayKeepField, partialSight, readsSightClock, recordsOf, sees, sightReaches, type SightClock } from "./permissions/sight.js";
+import { nextFlipOf } from "./permissions/conditions/time.js";
 import { PermissionDeniedError, type Policy, type Principal, type Refusal } from "./permissions/types.js";
 import { checkUndo, UndoBlockedError, undoneInverses, undoPrimitives, type UndoCheck } from "./ops/undo.js";
 import type { AnySchema, NodeOfSchema } from "./schema/schema.js";
@@ -123,6 +124,14 @@ export interface StoreOptions<S extends AnySchema> {
    * current time (FR-18); a test or a replay that needs a fixed one says so.
    */
   readonly now?: () => string;
+  /**
+   * THE WALL CLOCK THE SIGHT CLOCK FOLLOWS, in milliseconds since the epoch
+   * (Graview HQ feature:f-sights-say-a-control-plane): what a sight that
+   * reads the clock (`after`, `before`) is judged against once it passes
+   * the next instant an answer flips (`Store.sightClock`). `Date.now` when
+   * unsaid; a test or a replay that needs a fixed one says so.
+   */
+  readonly sightClock?: () => number;
   readonly validate?: boolean;
   readonly invariantOptions?: EvaluateOptions<S>;
   /**
@@ -884,6 +893,22 @@ export class Store<S extends AnySchema> {
   readonly pastEvery: number;
   /** What `version` reads: each time this store told its subscribers something, or would have. */
   private told = 0;
+  /**
+   * THE SIGHT CLOCK (Graview HQ feature:f-sights-say-a-control-plane): the
+   * instant every sight that reads the clock is judged at, and how many
+   * times it has moved past an instant an answer flipped at. It moves only
+   * there — between two flips no answer differs — so every reading keyed
+   * by `version` stays whole until one does (`sightClock`).
+   */
+  private sightAt: number;
+  private sightEpoch = 0;
+  private readonly wall: () => number;
+  /** The next instant an answer flips at, as of the graph revision and the clock it was worked out for. */
+  private flipAt: { readonly revision: number; readonly at: number; readonly next: number | undefined } | undefined;
+  /** Whether the policy holds a sight that reads the clock, kept for the policy it was asked of. */
+  private clocked: { readonly policy: Policy | undefined; readonly reads: boolean } | undefined;
+  /** Whether a move of the sight clock found on a read is still to be told to the subscribers. */
+  private sightToTell = false;
   private readonly listeners = new Set<(diff: GraphDiff<NodeOfSchema<S>>, ops: readonly Operation[]) => void>();
 
   constructor(handed: StoreOptions<S>) {
@@ -916,6 +941,8 @@ export class Store<S extends AnySchema> {
     this.chat = options.chat !== false;
     this.nextId = options.ids ?? (() => `op${++this.opCount}`);
     this.now = options.now ?? (() => new Date().toISOString());
+    this.wall = options.sightClock ?? Date.now;
+    this.sightAt = this.wall();
     this.mayAttach = options.mayAttach;
     this.seatMarks = options.seatMarks;
     this.refusesLinkTo = options.refusesLinkTo;
@@ -2489,7 +2516,117 @@ export class Store<S extends AnySchema> {
    * reading it can tell.
    */
   get version(): number {
+    // Past the next instant a sight's answer flips: moved first, so no reading keyed by this number outlives the clock.
+    this.sightClockDue();
     return this.told;
+  }
+
+  /**
+   * The wall clock the sight clock follows (`StoreOptions.sightClock`): what
+   * a store made from this one — the app as it stood, its archive — judges
+   * its own sight by, since this store's sight clock moves only when one of
+   * its own records flips.
+   */
+  wallClock(): number {
+    const at = this.wall();
+    return Number.isFinite(at) ? at : Date.now();
+  }
+
+  /** Whether this store's policy holds a sight that reads the clock. */
+  private readsClock(): boolean {
+    let clocked = this.clocked;
+    if (!clocked || clocked.policy !== this.policy) this.clocked = clocked = { policy: this.policy, reads: readsSightClock(this.policy) };
+    return clocked.reads;
+  }
+
+  /**
+   * THE NEXT INSTANT AFTER THE SIGHT CLOCK AT WHICH A SIGHT THAT READS THE
+   * CLOCK FLIPS ITS ANSWER FOR A RECORD THIS STORE HOLDS (Graview HQ
+   * feature:f-sights-say-a-control-plane), or undefined when none ever
+   * will: a grant running out, a shift coming into the week. What a host
+   * sets its timer by (`@graview/ship`'s `openStore` does), so an open page
+   * loses a record the moment its sight ends, with nothing written. Worked
+   * out again as the graph changes.
+   */
+  nextSightFlip(): number | undefined {
+    if (!this.readsClock()) return undefined;
+    const revision = this.graph.revision;
+    if (this.flipAt?.revision !== revision || this.flipAt.at !== this.sightAt) {
+      const graph = this.graph as unknown as { nodesOfKind(kind: string, options?: { archived: "all" }): readonly { readonly id: string; readonly kind: string }[] };
+      const next = nextFlipOf(this.policy?.sees ?? [], (kind) => graph.nodesOfKind(kind, { archived: "all" }), this.sightAt, this.dayTimeZone);
+      this.flipAt = { revision, at: this.sightAt, next };
+    }
+    return this.flipAt.next;
+  }
+
+  /**
+   * THE SIGHT CLOCK AS A JUDGMENT READS IT: the instant, how often it has
+   * moved an answer, and the app's zone. FAILS CLOSED: asked once the wall
+   * clock has passed the next flip, it moves there first — whether or not
+   * a timer fired — so no seat is judged on a clock a grant has run out on.
+   */
+  sightClock(): SightClock {
+    this.sightClockDue();
+    return { now: this.sightAt, epoch: this.sightEpoch, ...(this.dayTimeZone !== undefined ? { timeZone: this.dayTimeZone } : {}) };
+  }
+
+  /** Moves the sight clock to the wall clock when it has passed the next flip; told to subscribers once the read that found it is done. */
+  private sightClockDue(): void {
+    // Asked before the graph is made (a getter read while the store is built): nothing judged yet.
+    if (this.graph === undefined || !this.readsClock()) return;
+    const next = this.nextSightFlip();
+    if (next === undefined) return;
+    const wall = this.wallClock();
+    if (wall < next) return;
+    this.moveSight(wall);
+    if (this.sightToTell) return;
+    this.sightToTell = true;
+    queueMicrotask(() => {
+      if (!this.sightToTell) return;
+      this.sightToTell = false;
+      this.tellSightMoved();
+    });
+  }
+
+  /** The clock moved to `at`: every reading moves with it (`version`), and the epoch a kept served log is checked against. */
+  private moveSight(at: number): void {
+    this.sightAt = at;
+    this.sightEpoch += 1;
+    this.told += 1;
+    this.flipAt = undefined;
+  }
+
+  private tellSightMoved(): void {
+    if (this.rehearsing || this.quiet > 0) return;
+    for (const listener of this.listeners) listener(EMPTY_DIFF as GraphDiff<NodeOfSchema<S>>, []);
+  }
+
+  /**
+   * MOVES THE SIGHT CLOCK (Graview HQ feature:f-sights-say-a-control-plane):
+   * to `now`, the wall clock when unsaid. Where an answer flips between
+   * where it stood and `now`, every reading moves and every subscriber
+   * hears it, with an empty diff and no ops — a host's live wire resets a
+   * page that lost a record by it. Where none does, nothing moves: the
+   * answers are the same. Nothing is written or logged. Answers whether
+   * anything moved. A host that sleeps through timers (a Durable Object)
+   * calls it from its own alarm, set to `nextSightFlip()`; a store read
+   * after the instant moves itself first (`sightClock`), whatever the timer.
+   */
+  tickSight(now: Date | string | number = this.wallClock()): boolean {
+    const at = typeof now === "number" ? now : new Date(now).getTime();
+    if (Number.isNaN(at) || !this.readsClock()) return false;
+    const next = this.nextSightFlip();
+    // Forward past the next flip, or back past any: back is judged as a clock never seen, every reading moved.
+    const moved = at < this.sightAt ? true : next !== undefined && at >= next;
+    if (!moved) {
+      this.sightAt = at;
+      this.flipAt = undefined;
+      return false;
+    }
+    this.moveSight(at);
+    this.sightToTell = false;
+    this.tellSightMoved();
+    return true;
   }
 
   preview(call: MutationCall, context?: InvariantContext, options: { readonly author?: Principal } = {}): Preview<S> {
@@ -2560,6 +2697,9 @@ export class Store<S extends AnySchema> {
       rehearsing: true,
       personMade: undefined,
       keptKinds: undefined,
+      // Its own graph: the next instant a sight flips is worked out over it, never read off this one's.
+      flipAt: undefined,
+      sightToTell: false,
     });
     // Its own acts, so "Type text" reads the text back off the rehearsal's log, as the apply would off this one's.
     const typer = this.typer && TYPING.typeText!(twin);
@@ -3488,7 +3628,7 @@ export class Store<S extends AnySchema> {
     if (!hidesFrom(this, author)) return true;
     if (this.modules.disabledKinds.has(person.kind) && !isSystem(author)) return false;
     // A person not made yet is judged as the seat's own: the seat bound to it, as it will be.
-    return this.graph.has(person.id) ? seesId(this, author)(person.id) : sees(this.policy, asBoundTo(author, person.id), person, { out: () => [], in: () => [] }, recordsOf(this.log), fieldsJudged(this));
+    return this.graph.has(person.id) ? seesId(this, author)(person.id) : sees(this.policy, asBoundTo(author, person.id), person, { out: () => [], in: () => [] }, { records: recordsOf(this.log), judged: fieldsJudged(this), ...clockOptions(this) });
   }
 
   /**
