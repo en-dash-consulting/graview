@@ -286,6 +286,10 @@ describe("a hosted page", () => {
     expect(Object.keys(measured.upFront.modules).filter((module) => module.startsWith("core/src/cli/"))).toEqual([]);
   });
 
+  it("carries none of the words that judge the shape of the app's views up front: compileDocument refuses a malformed views.items before a host keeps it, and the page reads the views it is handed", () => {
+    expect(Object.keys(measured.upFront.modules)).not.toContain("core/src/document/view-items-shape.ts");
+  });
+
   it("names the package each input of the metafile belongs to", () => {
     expect(packageOf("packages/core/src/store.ts")).toBe("@graview/core");
     expect(packageOf("../../node_modules/.pnpm/zod@4.6.5/node_modules/zod/v4/core/schemas.js")).toBe("zod");

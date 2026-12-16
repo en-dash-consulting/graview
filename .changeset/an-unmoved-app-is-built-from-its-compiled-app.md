@@ -1,0 +1,7 @@
+---
+"@graview/core": patch
+---
+
+An app its host has not moved to format 2 is built from the app its server compiled, without the compiler. `appFromOrCompile` reads a format-1 document handed beside a compiled app in format 2 before it compares the two, as the compile that made the app read it; before, every unmoved app fetched the compiler on every load and compiled itself in the page. And the page that compiles a document itself carries 4.5 KB less up front: the shape of the app's views (`views.items`, and the format-1 shapes format 2 refuses) is judged by `compileDocument`, `readDocument` and the composer's check, not by `compileDocumentWithoutCheck`.
+
+Compatibility: ops, stored records, the declaration and derived tools are unchanged. `compileDocument`, `readDocument` and `compileForAChange` refuse what they refused. `compileDocumentWithoutCheck` no longer refuses a malformed `views.items` or a format-1 key in a format-2 document (`view-shape`, `view-size`, `pages-lists-moved`, `pages-switch-gone`, `lens-is-a-view`, `kind-name-reserved`, `unknown-key` on a view): a host judges a document with `compileDocument` before it keeps it, and a page reads the views it is handed. `appFromOrCompile` builds a format-1 document's compiled app where it fetched the compiler before. What Graview Cloud does: nothing; an unmoved app's page stops fetching the compiler once it takes this build.

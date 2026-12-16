@@ -369,10 +369,12 @@ export function serializeCompiled(compiled: CompiledDocument): CompiledApp {
 /**
  * A compiled app an older build made carries its document as that build read
  * it, format 1 among them: read in format 2, as `compileDocument` reads one,
- * so its views are where this build reads them. The step imports nothing, so
- * the page pays for no schema.
+ * so its views are where this build reads them; and a format-1 document a
+ * host hands beside the app it compiled of it is read so too, as one
+ * document (`appFromOrCompile`). The step imports nothing, so the page pays
+ * for no schema.
  */
-const asFormat2 = <D>(document: D): D => (isRecord(document) && document["format"] === "graview-document" && document["formatVersion"] === 1 ? ({ ...upgradeToFormat2(document), formatVersion: 2 } as D) : document);
+export const asFormat2 = <D>(document: D): D => (isRecord(document) && document["format"] === "graview-document" && document["formatVersion"] === 1 ? ({ ...upgradeToFormat2(document), formatVersion: 2 } as D) : document);
 
 const sameNames = (a: Readonly<Record<string, unknown>> | undefined, b: unknown) => isRecord(b) && Object.keys(a ?? {}).length === Object.keys(b).length && Object.keys(a ?? {}).every((name) => Object.hasOwn(b, name));
 
