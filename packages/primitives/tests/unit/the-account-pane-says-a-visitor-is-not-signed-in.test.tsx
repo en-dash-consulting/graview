@@ -110,10 +110,10 @@ describe("the one menu's control, for a visitor the host offers a way in", () =>
     expect(mark.textContent).toBe("");
   });
 
-  it("without a way in, is named for the person and holds their initials in its tile", async () => {
+  it("without a way in, is named for the person and holds their first initial in its tile, one being what reads at the opener's size", async () => {
     const found = await button();
     expect(found.getAttribute("aria-label")).toBe("A visitor — menu: Notes");
-    expect(found.querySelector('[data-testid="profile-mark"] svg text')!.textContent).toBe("AV");
+    expect(found.querySelector('[data-testid="profile-mark"] svg text')!.textContent).toBe("A");
   });
 });
 
