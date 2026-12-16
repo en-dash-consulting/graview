@@ -463,8 +463,8 @@ report.checks.linkingPicksARecordTheHostListsInTheOtherApp = {
 };
 report.checks.aFarValuesChangeIsSaidInTheRecordsHistoryAsTheOtherAppsChange = {
   seen: seen.farChange,
-  // One op on each scenario that links the house: both of them.
-  ok: all(seen.farChange, (one) => one.kept === 2 && one.said),
+  // One op on each scenario whose link to the house the owner wrote, who read the change: the one the owner linked, not the one seeded with no writer.
+  ok: all(seen.farChange, (one) => one.kept === 1 && one.said),
 };
 report.checks.noPageErrors = { errors, ok: errors.length === 0 };
 
