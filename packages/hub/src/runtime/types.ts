@@ -543,11 +543,23 @@ export interface UniverseHost<Host = unknown> {
    * REACH BY ADDRESS: the app at `address` (an address a relation or a step
    * names, or an alias) as this seat's door opens it, whether or not `reach`
    * lists it — a public app opened by its link, an app another workspace
-   * holds. Null when no app is there; a host should answer null to a reader
-   * who may not open the app, as at an address with no app. A Refused is
-   * read as null. Without it, the app is found in `reach` alone.
+   * holds. Null when no app is there; to a reader who may not open the app,
+   * null as at an address with no app, or a Refused where the host
+   * `tellsDenied` (a Refused is read as null otherwise). Without it, the app
+   * is found in `reach` alone.
    */
   appAt?(seat: UniverseSeat<Host>, address: string): Promise<ReachedApp | Refused | null>;
+
+  /**
+   * SAY A LINKED APP IS CLOSED TO THE READER: when true, a linked record,
+   * search or walk at an app that is there but that the reader may not open
+   * (`appAt` answers a Refused, or `seatIn` does; either one throwing is
+   * taken as a Refused) reads `{ denied: true }`,
+   * for a host that shows "no access" there. Off (the default), it reads as
+   * at an address with no app: null, nothing found. An address with no app
+   * reads as none either way.
+   */
+  readonly tellsDenied?: boolean;
 
   /**
    * WHETHER THIS SEAT MAY CHANGE THE APP, for a workflow's step there:
