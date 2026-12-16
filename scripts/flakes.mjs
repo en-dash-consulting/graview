@@ -21,7 +21,7 @@ const args = process.argv.slice(2);
 const value = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
 const days = Number(value("--days", "7"));
 const branch = args.includes("--all-branches") ? undefined : value("--branch", "main");
-const token = process.env.GH_TOKEN ?? process.env.GITHUB_TOKEN ?? tokenFor(process.env, (args) => execFileSync("gh", args, { encoding: "utf8" }));
+const token = process.env.GH_TOKEN || process.env.GITHUB_TOKEN || tokenFor(process.env, (args) => execFileSync("gh", args, { encoding: "utf8" }));
 if (!token) {
   console.error("Set GRAVIEW_GH_USER (or GH_TOKEN) to read CI's flake lists.");
   process.exit(2);
