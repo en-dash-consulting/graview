@@ -36,7 +36,7 @@ import { repeatingFields, repeatMakes } from "./mutations/derive-repeats.js";
 import type { ActingSeat, AnyMutationDefinition, MutationCall } from "./mutations/types.js";
 import { uploadedHere } from "./schema/files.js";
 import { namesMade, resolveMade } from "./mutations/made.js";
-import { OperationLog, type Epoch, type LogArchive } from "./ops/log.js";
+import { OperationLog, type Epoch, type KeptFar, type LogArchive } from "./ops/log.js";
 import type { Author, Batch, Operation, SentOut, Via } from "./ops/types.js";
 import { lineageOf, type Lineage } from "./ops/lineage.js";
 import { KEEP_LINK, keepLinkMutation, keepLinkVia } from "./mutations/keep-link.js";
@@ -358,6 +358,21 @@ export const linkWriteKey = (link: LinkWrite): string => JSON.stringify([link.wr
 /** The sentence a link is refused in when its host's answer is not in yet: `apply` cannot wait for one, and a host hands its answers in (`ApplyOptions.links`, `askLinks`). */
 const LINK_UNCHECKED = "it was not checked before the change";
 
+/**
+ * WHERE A CHANGE FROM ANOTHER APP IS KEPT (`far:<key>`, Graview HQ
+ * feature:f-far-act-made-once-everywhere): the batch a far act's door names
+ * (`ApplyOptions[FAR_BATCH]`, `SuggestOptions[FAR_BATCH]`), so one key is
+ * made once. A batch in that space is named only through this; a caller's
+ * own `batch` is never one (`isFarBatch`).
+ */
+export const FAR_BATCH: unique symbol = Symbol("graview.store.far-batch") as never;
+
+/** What a checkpoint keeps of the changes from other apps behind it (`Epoch.far`), where the module that keeps them is loaded (`@graview/core/linked`, wherever a far act's door is). */
+export const FAR_KEPT: { behind?: (ops: readonly Operation[], carried: Readonly<Record<string, KeptFar>> | undefined) => Record<string, KeptFar> } = ((globalThis as Record<symbol, object | undefined>)[Symbol.for("@graview/core:far-kept")] ??= {}) as never;
+
+/** Whether a batch is a change from another app's (`far:<key>`): kept apart from every batch a caller names. */
+export const isFarBatch = (batch: unknown): batch is string => typeof batch === "string" && batch.startsWith("far:");
+
 export interface ApplyOptions {
   /**
    * Who is acting. A principal is an author with roles, so the thing the log
@@ -366,6 +381,8 @@ export interface ApplyOptions {
   readonly author?: Author | Principal;
   /** Groups several mutations under one gesture or one agent turn. */
   readonly batch?: string;
+  /** The batch a change from another app is kept in (`far:<key>`), named by its door alone (`FAR_BATCH`). */
+  readonly [FAR_BATCH]?: string;
   /**
    * What the gesture was for. Recorded beside each op's own sentence, as
    * `batchIntent`, and read as the batch's intent; it no longer replaces
@@ -1130,7 +1147,7 @@ export class Store<S extends AnySchema> {
     const op: Operation = {
       id: this.nextId(),
       seq: this.log.length,
-      batch: options.batch ?? this.mintBatch("batch"),
+      batch: this.ownBatch(options.batch) ?? this.mintBatch("batch"),
       author: MODULES_AUTHOR,
       intent: capitalize(said),
       mutation: null,
@@ -1228,7 +1245,14 @@ export class Store<S extends AnySchema> {
    * answered as itself, so no change joins its batch to be taken back with
    * it — or to stand in the way of taking it back.
    */
-  private ownBatch(batch: string | undefined): string | undefined {
+  private ownBatch(batch: string | undefined, far?: string): string | undefined {
+    if (far !== undefined) {
+      if (!isFarBatch(far) || far.length > 124) throw new GraphError("A change from another app is kept under far:<key>.");
+      // One key, one change: a far batch already made here is never joined.
+      if (this.log.opsInBatch(far).length > 0 || (this.log.horizonEpoch()?.far && Object.hasOwn(this.log.horizonEpoch()!.far!, far))) throw new GraphError("That key's change is already made here.");
+      return far;
+    }
+    if (isFarBatch(batch)) throw new GraphError("A far: batch is a change from another app's: a change names a batch of its own.");
     if (batch !== undefined && this.log.opsInBatch(batch).some((op) => op.suggests !== undefined)) throw new GraphError("That batch is a suggestion's: a change is a batch of its own.");
     return batch;
   }
@@ -2586,7 +2610,7 @@ export class Store<S extends AnySchema> {
     // Each act by the name the store gives it, however the call spelled it.
     const calls = asked.map((call) => this.spelledCall(call));
     this.writable(calls[0]?.name ?? "apply");
-    const batch = this.ownBatch(options.batch) ?? this.mintBatch("batch");
+    const batch = this.ownBatch(options.batch, options[FAR_BATCH]) ?? this.mintBatch("batch");
     const author = withValidProfile(options.author ?? this.by);
     // A seat bounded by another's sight changes nothing, whatever the policy (Graview HQ feature:f-seat-bounded-by-another-seat).
     if (isBounded(author as Principal)) throw new PermissionDeniedError(boundedRefusal(calls[0]?.name ?? "apply"));
@@ -2897,6 +2921,7 @@ export class Store<S extends AnySchema> {
    */
   append(ops: readonly AppendOp[], options: { readonly batch?: string } = {}): readonly Operation[] {
     this.writable("append");
+    if (isFarBatch(options.batch) || ops.some((made) => isFarBatch((made as { readonly batch?: unknown }).batch))) throw new GraphError("A far: batch is a change from another app's: a host's ops name a batch of their own.");
     if (ops.length === 0) return [];
     const taken = new Set(this.log.all().map((op) => op.id));
     let batch: string | undefined;
@@ -3078,6 +3103,8 @@ export class Store<S extends AnySchema> {
     const ids = typeof batchIds === "string" ? [batchIds] : batchIds;
     const author = withValidProfile(options.author ?? this.by);
     if (isBounded(author as Principal)) throw new PermissionDeniedError(boundedRefusal("undo"));
+    // The batch it is kept in is judged first, whatever takes it back.
+    this.ownBatch(options.batch);
     const lifted = DECLINES.lift?.(this, ids, options, author);
     if (lifted) return lifted as ApplyResult<S>;
     /*
@@ -3850,7 +3877,7 @@ export class Store<S extends AnySchema> {
   private epochAt(seq: number): Epoch {
     const ops = this.log.all();
     // What the store keeps of who made what and what was removed is written here, from the log, never carried over from an epoch.
-    const { creators: _creators, removed: _removed, writers: _writers, published: _published, declines: _declines, bound: _bound, ...checkpoint } = this.log.checkpointAt(this.schema, seq, { validate: this.validate });
+    const { creators: _creators, removed: _removed, writers: _writers, published: _published, declines: _declines, bound: _bound, far: _far, ...checkpoint } = this.log.checkpointAt(this.schema, seq, { validate: this.validate });
     /*
      * Who made each record behind it, so a store opened on it still knows (an `own` sight reads the log for it);
      * what each record removed behind it was, so a field naming one is still judged as naming it; and who wrote
@@ -3867,6 +3894,8 @@ export class Store<S extends AnySchema> {
     // What people declined, so the undo or unlink that said it can go to the archive and the actor still not make it again.
     const carried = this.log.horizonEpoch()?.declines;
     const declines = DECLINES.kept ? DECLINES.kept(ops, this.actMeanings(), carried) : carried;
+    // Each change from another app behind it, so its key is still made once (`far:<key>`).
+    const far = FAR_KEPT.behind ? FAR_KEPT.behind(ops.slice(0, seq - this.log.horizon), this.log.horizonEpoch()?.far) : this.log.horizonEpoch()?.far;
     /*
      * The modules on at its seq and how far readers were served there, which the ops before it said and which go to the
      * archive with them: so a module off stays off (FR-12) and a store whose publish ops were archived still knows what
@@ -3880,6 +3909,7 @@ export class Store<S extends AnySchema> {
       ...(removed && { removed }),
       ...(kept(writers) && { writers }),
       ...(kept(declines) && { declines }),
+      ...(kept(far) && { far }),
       ...given("enabledModules", ops.slice(0, seq - this.log.horizon).reverse().find((op) => op.enabledModules)?.enabledModules ?? this.log.horizonEpoch()?.enabledModules),
       ...given("publishedThrough", PUBLISHING.seq?.(this, seq)),
     };

@@ -421,12 +421,17 @@ export interface Linker {
 /** One act a workflow runs in another app, as the host carries it there: what a far room's door takes. */
 export interface FarWrite {
   /**
-   * THE ACT'S OWN KEY, ONE PER ACT OF A RUN (1–120 of letters, digits and
-   * `_.:-`): the same key again — a late arrival after the run stopped
-   * waiting, a host's retry — is the same act, made at most once there.
-   * `actInApp` keeps it as the change's batch (`far:<key>`) and answers a
-   * key it already made with what it made then; a host with its own door
-   * keeps it the same way.
+   * THE ACT'S OWN KEY (1–120 of letters, digits and `_.:-`): the same key
+   * again — a late arrival after the run stopped waiting, a host's retry, a
+   * later run of the same change — is the same act, made at most once
+   * there. A workflow step that says a key for its change keys the act by
+   * it, the same in every run (`wf.<digest>`); one that says none, one key
+   * per act of a run. A plan's part is keyed by its plan and its part
+   * (`<plan id>.<part id>`), the same on every try. `actInApp` keeps it as
+   * the change's batch (`far:<key>`), a suggestion too, past a compaction
+   * as well, and answers a key it already made with what it came to then
+   * (refused where another author made it); a host with its own door keeps
+   * it the same way.
    */
   readonly key: string;
   readonly act: string;
@@ -447,8 +452,11 @@ export interface FarWrite {
   /**
    * TAKE BACK, INSTEAD OF ACT: the batches a far write made there (each
    * `FarWritten.batch`), undone as one change as `author` (a plan's part
-   * undone). `act`, `args` and `also` are not run; `as` "preview" says
-   * whether it could be taken back, and keeps nothing.
+   * undone), a suggestion among them withdrawn from the tray. Only a batch
+   * a keyed write (`far:<key>`) made there, by this same author for this
+   * same seat, is taken back; any other is refused. `act`, `args` and
+   * `also` are not run; `as` "preview" says whether it could be taken
+   * back, and keeps nothing.
    */
   readonly undo?: readonly string[];
 }
@@ -463,7 +471,12 @@ export type FarWritten =
       /** The batch it was applied in there: what a later `FarWrite.undo` names to take it back. */
       readonly batch?: string;
     }
-  | { readonly as: "suggested"; readonly op?: string }
+  | {
+      readonly as: "suggested";
+      readonly op?: string;
+      /** The batch it waits in there (`far:<key>` for a keyed write): what a later `FarWrite.undo` names to withdraw it from the tray. */
+      readonly batch?: string;
+    }
   | { readonly as: "unchanged" }
   | { readonly as: "refused"; readonly error: string };
 

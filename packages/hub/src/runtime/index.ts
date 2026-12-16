@@ -37,6 +37,7 @@ export {
   mintId,
   MOST_KEPT,
   MOST_PLANNED,
+  partKey,
   planBulkEdit,
   planChange,
   planMerge,
@@ -45,6 +46,8 @@ export {
   runSavedSearch,
   saveSearch,
   undoPlanPart,
+  type Carried,
+  type GraverseOptions,
   type Kept,
   type KeptBookmark,
   type KeptChange,
@@ -60,6 +63,7 @@ export {
   type Planned,
   type PlannedAct,
   type PlanStatus,
+  type Unknown,
 } from "./graverse.js";
 export { graverseTools, type GraverseToolsOptions } from "./graverse-tools.js";
 export { closeCount, dayNamed, dayOfValue, labelLine, namingWords, plainConfidences, scoreAct, scoreApp, scoreRecord, stem, wordsOf, workOf } from "./words.js";

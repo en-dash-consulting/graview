@@ -1,6 +1,6 @@
 import type { AnySchema, MutationCall, Primitive, Principal, Store } from "@graview/core";
-import { askLinks } from "@graview/core/linked";
-import { suggest } from "@graview/core/tidying";
+import { askLinks, FAR_BATCH, farMade, type FarMade } from "@graview/core/linked";
+import { suggest, suggestions, withdrawSuggestion } from "@graview/core/tidying";
 import type { FarActAnswer, FarApp, FarApps, FarOrigin, FarReached } from "@graview/tools/workflows";
 import { admit, askWithin } from "./fan.js";
 import { appFor, universeLinkedRecords } from "./linked.js";
@@ -90,8 +90,8 @@ export function universeFarApps<H>(host: UniverseHost<H>, seat: UniverseSeat<H>,
         if (!host.act) return { as: "refused", error: "this host runs no act in another app" };
         const as = call.as === "preview" || call.origin.dry ? "preview" : call.as === "apply" && may === "apply" ? "apply" : "suggest";
         const write: FarWrite = {
-          // One key per act of this run: the far door makes it at most once, however late or often it arrives.
-          key: `${nonce}:${call.origin.step}:${acts}`,
+          // The step's own change key makes the same change one act in every run; without one, one key per act of this run. Either way the far door makes it at most once, however late or often it arrives.
+          key: (await changeKey(options.from, seat.person.id, call)) ?? `${nonce}:${call.origin.step}:${acts}`,
           act: call.act,
           args: call.args,
           as,
@@ -143,6 +143,25 @@ function drawnNonce(): string {
   return [...bytes].map((byte) => byte.toString(36).padStart(2, "0")).join("").slice(0, 20);
 }
 
+/**
+ * THE KEY OF A STEP'S CHANGE IN ANOTHER APP, ONE PER CHANGE IT ANSWERS
+ * (Graview HQ feature:f-far-act-made-once-everywhere): where the step says a
+ * key for its change (`lineage.key`, an act step's `key`), the far act's key
+ * is drawn from the source app, the person it runs for, the workflow, the
+ * step, that key, and the change here it answers (`FarActCall.source`: the
+ * record's last write, or the run's window). A retry of the same run answers
+ * the same change, and is made there once; a later change is a new act,
+ * even one that sets a value back to what an earlier run wrote. Undefined
+ * where the step says no key, or the runner says no change.
+ */
+async function changeKey(from: FarRunOptions["from"], person: string | undefined, call: { readonly lineage: unknown; readonly origin: FarOrigin; readonly source?: string }): Promise<string | undefined> {
+  const said = (call.lineage as { readonly key?: unknown } | undefined)?.key;
+  if (typeof said !== "string" || said === "" || typeof call.source !== "string" || call.source === "") return undefined;
+  const text = JSON.stringify([from.id ?? from.address, person ?? null, call.origin.workflow, call.origin.step, said, call.source]);
+  const digest = new Uint8Array(await globalThis.crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
+  return `wf.${[...digest.slice(0, 20)].map((byte) => byte.toString(16).padStart(2, "0")).join("")}`;
+}
+
 /** The batch a far act with this key is kept in there, or undefined for a key that is none. */
 const keptBatch = (key: unknown): string | undefined => (typeof key === "string" && /^[A-Za-z0-9_.:-]{1,120}$/.test(key) ? `far:${key}` : undefined);
 
@@ -177,44 +196,86 @@ export async function actInApp(store: Store<AnySchema>, seat: Principal, write: 
   if (write.undo !== undefined) return undoInApp(store, write.undo, write.as, options);
   const batch = keptBatch(write.key);
   if (write.as === "apply" && batch === undefined) return { as: "refused", error: "A change from another app carries its own key, so it is made once." };
-  // Already made under this key (a late arrival, a retry): what it made then, and nothing again.
-  const made = batch !== undefined && write.as === "apply" ? store.log.opsInBatch(batch) : [];
-  if (made.length > 0) return { as: "applied", ...touched(made.flatMap((op) => op.primitives)), op: made[0]!.id, batch: batch! };
+  // Already made or suggested under this key (a late arrival, a retry, a later run of the same change): what it came to then, and nothing again.
+  const made = batch !== undefined && write.as !== "preview" ? farMade(store, batch) : undefined;
+  if (made) return madeAgain(store, made, batch!, options.author);
   const calls: MutationCall[] = [{ name: write.act, args: { ...write.args } }, ...(write.also ?? []).map((one) => ({ name: one.act, args: { ...one.args } }))];
   try {
     const preview = store.previewAll(calls, options);
     if (preview.ops.length === 0) return { as: "unchanged" };
     if (write.as === "preview") return { as: "previewed", ...touched(preview.primitives) };
     if (write.as === "suggest") {
-      const op = suggest(store, calls, options);
-      return { as: "suggested", ...(op ? { op: op.id } : {}) };
+      const op = suggest(store, calls, { ...options, ...(batch !== undefined ? { [FAR_BATCH]: batch } : {}) });
+      // The batch only when it is this key's: the same change already waiting from another is theirs to withdraw, not this write's.
+      return { as: "suggested", ...(op ? { op: op.id, ...(op.batch === batch ? { batch: op.batch } : {}) } : {}) };
     }
     const links = await askLinks(store, calls, options);
     // Made meanwhile under this key (the same write arrived twice at once): once.
-    const meanwhile = store.log.opsInBatch(batch!);
-    if (meanwhile.length > 0) return { as: "applied", ...touched(meanwhile.flatMap((op) => op.primitives)), op: meanwhile[0]!.id, batch: batch! };
-    const result = store.applyAll(calls, { ...options, batch: batch!, links });
+    const meanwhile = farMade(store, batch!);
+    if (meanwhile) return madeAgain(store, meanwhile, batch!, options.author);
+    const result = store.applyAll(calls, { ...options, [FAR_BATCH]: batch!, links });
     return { as: "applied", ...touched(result.primitives), ...(result.ops[0] ? { op: result.ops[0].id } : {}), ...(result.batch ? { batch: result.batch } : {}) };
   } catch (error) {
     return { as: "refused", error: error instanceof Error ? error.message : String(error) };
   }
 }
 
-/** Batches taken back as one change at the app's door, or refused in the store's words (a later change rests on them). A preview keeps nothing. */
+/** A key already made here, answered as it came to then — or refused, where it was made by another than this write's author for this seat. */
+function madeAgain(store: Store<AnySchema>, made: FarMade, batch: string, author: Principal): FarWritten {
+  if (made.author !== author.id || made.for !== author.onBehalfOf?.id) return { as: "refused", error: "That key is another change's: each change from another app carries a key of its own." };
+  if (made.suggested) {
+    if (made.ops.length === 0 || stillWaiting(store, made.op)) return { as: "suggested", op: made.op, batch };
+    // Answered there since: accepted is applied (by the person who accepted it, so it is theirs to take back), else declined.
+    const accepted = store.log.all().find((op) => (op.lineage as { readonly suggestion?: unknown } | undefined)?.suggestion === made.op);
+    return accepted ? { as: "applied", op: accepted.id } : { as: "refused", error: "A person there declined it, or it was withdrawn." };
+  }
+  return { as: "applied", ...touched(made.ops.flatMap((op) => op.primitives)), op: made.op, batch };
+}
+
+/**
+ * TAKES BACK WHAT THIS AUTHOR MADE HERE, as one change at the app's door:
+ * only changes kept under a far key (`far:<key>`) that this same author
+ * made for this same seat — a plan's own parts — each applied one undone,
+ * each suggested one withdrawn from the Suggested tray. Anything else is
+ * refused, as is one a later change rests on (in the store's words). A
+ * preview keeps nothing.
+ */
 function undoInApp(store: Store<AnySchema>, batches: readonly string[], as: FarWrite["as"], options: { readonly author: Principal; readonly via: never; readonly lineage: FarWrite["lineage"] }): FarWritten {
   if (batches.length === 0) return { as: "unchanged" };
   try {
     if (as === "suggest") return { as: "refused", error: "A change is taken back here, never suggested." };
-    const may = store.mayUndo(batches, options.author);
-    if (!may.ok) return { as: "refused", error: (may.check && !may.check.ok ? may.check.message : undefined) ?? String((may.refusal as { message?: unknown } | undefined)?.message ?? "This change cannot be taken back here.") };
+    const applied: string[] = [];
+    const suggested: string[] = [];
+    for (const batch of new Set(batches)) {
+      const made = typeof batch === "string" && batch.startsWith("far:") ? farMade(store, batch) : undefined;
+      if (!made || made.author !== options.author.id || made.for !== options.author.onBehalfOf?.id) return { as: "refused", error: "Only what this change itself made here is taken back by it." };
+      if (made.ops.length === 0) return { as: "refused", error: "That change is too old to take back here: it is behind this app's history." };
+      (made.suggested ? suggested : applied).push(batch);
+    }
+    // Each suggestion withdrawn from the tray, as who made it: every one must still wait, or nothing is taken back.
+    const withdrawn = suggested.map((batch) => farMade(store, batch)!.op);
+    for (const op of withdrawn) if (!stillWaiting(store, op)) return { as: "refused", error: "That suggestion is no longer waiting: a person there already accepted or declined it." };
+    let undo = applied;
+    if (applied.length > 0) {
+      const may = store.mayUndo(applied, options.author);
+      // Taken back already (a late arrival, a retry whose answer did not come): done, and nothing again.
+      const already = !may.ok && may.check && !may.check.ok && may.check.reason === "missing";
+      if (already) undo = [];
+      else if (!may.ok) return { as: "refused", error: (may.check && !may.check.ok ? may.check.message : undefined) ?? String((may.refusal as { message?: unknown } | undefined)?.message ?? "This change cannot be taken back here.") };
+    }
     if (as === "preview") {
-      const preview = store.previewUndo(batches);
+      if (undo.length === 0) return { as: "previewed" };
+      const preview = store.previewUndo(undo);
       if (!preview.ok) return { as: "refused", error: preview.check.ok ? "This change cannot be taken back on its own." : preview.check.message };
       return { as: "previewed", ...touched(preview.primitives) };
     }
-    const result = store.undo(batches, options);
-    return { as: "applied", ...touched(result.primitives), ...(result.ops[0] ? { op: result.ops[0].id } : {}), ...(result.batch ? { batch: result.batch } : {}) };
+    const undone = undo.length > 0 ? store.undo(undo, options) : undefined;
+    const last = withdrawn.map((op) => withdrawSuggestion(store, op, options)).at(-1) ?? undone;
+    return { as: "applied", ...touched(undone?.primitives ?? []), ...(last?.ops[0] ? { op: last.ops[0].id } : {}), ...(last?.batch ? { batch: last.batch } : {}) };
   } catch (error) {
     return { as: "refused", error: error instanceof Error ? error.message : String(error) };
   }
 }
+
+/** Whether a suggestion still waits in the tray: neither accepted, declined nor withdrawn. */
+const stillWaiting = (store: Store<AnySchema>, op: string): boolean => suggestions(store).some((one) => one.id === op);

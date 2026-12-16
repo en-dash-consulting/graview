@@ -277,7 +277,8 @@ export async function runWorkflow<S extends AnySchema>(options: RunWorkflowOptio
           const origin: FarOrigin = { workflow: workflow.name, title: workflow.title, run: id, step: index, author: principal, dry };
           let answer: FarActAnswer;
           try {
-            answer = await change.app.act({ act: change.act, args: change.args, as: route, author: principal, lineage, origin });
+            // The change here it answers: the record's last write, or this run's window, which a retry of it reads again.
+            answer = await change.app.act({ act: change.act, args: change.args, as: route, author: principal, lineage, origin, source: change.source ?? `since:${cursor}` });
           } catch (error) {
             answer = { as: "refused", error: said(error) };
           }

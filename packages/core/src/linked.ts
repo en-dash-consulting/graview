@@ -43,7 +43,7 @@ import type { AnyNodeDefinition } from "./schema/types.js";
 import type { Principal } from "./permissions/types.js";
 import type { Operation } from "./ops/types.js";
 import { isAnyRecordRelation, linkedKeyOf, linksInto, parseLinkedKey } from "./schema/linked.js";
-import { LINK_STATE, LINK_WRITERS, linkWriteKey, type ApplyOptions, type ApplyResult, type LinkAnswers, type LinkWrite, type Store } from "./store.js";
+import { FAR_KEPT, LINK_STATE, LINK_WRITERS, linkWriteKey, type ApplyOptions, type ApplyResult, type LinkAnswers, type LinkWrite, type Store } from "./store.js";
 import type { MutationCall } from "./mutations/types.js";
 import { writersOf } from "./ops/writers.js";
 
@@ -502,3 +502,46 @@ LINK_WRITERS.behind = (store, nodes) => {
   }
   return behind;
 };
+
+export { FAR_BATCH, isFarBatch } from "./store.js";
+export type { KeptFar } from "./ops/log.js";
+import type { KeptFar } from "./ops/log.js";
+
+/** What a checkpoint keeps of the changes from other apps behind it: what the one before kept, and each `far:` batch of `ops` it had not. */
+function keptFar(ops: readonly Operation[], carried?: Readonly<Record<string, KeptFar>>): Record<string, KeptFar> {
+  const kept: Record<string, KeptFar> = {};
+  for (const [batch, one] of Object.entries(carried ?? {})) kept[batch] = one;
+  for (const op of ops) {
+    if (!op.batch.startsWith("far:") || Object.hasOwn(kept, op.batch)) continue;
+    kept[op.batch] = { op: op.id, ...(op.author.id !== undefined ? { author: op.author.id } : {}), ...(op.author.onBehalfOf?.id !== undefined ? { for: op.author.onBehalfOf.id } : {}), ...(op.suggests !== undefined ? { suggested: true as const } : {}) };
+  }
+  return kept;
+}
+
+FAR_KEPT.behind = keptFar;
+
+
+/** What a change from another app made here under its batch (`far:<key>`, `FAR_BATCH`): its first op, who made it and for whom, whether it waits as a suggestion, and its ops while the log still holds them. */
+export interface FarMade {
+  readonly op: string;
+  readonly author?: string;
+  readonly for?: string;
+  readonly suggested: boolean;
+  /** Empty once the change went behind the horizon: the checkpoint keeps only that it was made. */
+  readonly ops: readonly Operation[];
+}
+
+/**
+ * WHAT A FAR ACT'S KEY MADE HERE (Graview HQ
+ * feature:f-far-act-made-once-everywhere): read from the log, or, past a
+ * compaction, from what the checkpoint kept (`Epoch.far`); undefined for a
+ * batch never made here. A door that makes a key once asks this first.
+ */
+export function farMade(store: Pick<Store<AnySchema>, "log">, batch: string): FarMade | undefined {
+  const ops = store.log.opsInBatch(batch);
+  const first = ops[0];
+  if (first) return { op: first.id, ...(first.author.id !== undefined ? { author: first.author.id } : {}), ...(first.author.onBehalfOf?.id !== undefined ? { for: first.author.onBehalfOf.id } : {}), suggested: first.suggests !== undefined, ops };
+  const far = store.log.horizonEpoch()?.far;
+  const kept = far && Object.hasOwn(far, batch) ? far[batch] : undefined;
+  return kept ? { op: kept.op, ...(kept.author !== undefined ? { author: kept.author } : {}), ...(kept.for !== undefined ? { for: kept.for } : {}), suggested: kept.suggested === true, ops: [] } : undefined;
+}

@@ -172,6 +172,14 @@ export interface FarActCall {
   /** `basis`, `run`, `actor` (`workflow:<name>`), and `confidence`, `model` and `key` where the step says them. */
   readonly lineage: Lineage;
   readonly origin: FarOrigin;
+  /**
+   * THE CHANGE HERE THIS ACT ANSWERS: the id of the last op that wrote the
+   * record the step runs over, or the window of ops the run reads
+   * (`since:<seq>`). A retry of the same run answers the same change; a
+   * later change, even one setting a value back, is another. A host keys
+   * the far act by it with the step's key, so each change is made there once.
+   */
+  readonly source?: string;
 }
 
 /**
@@ -232,6 +240,8 @@ export interface FarStepChange {
   readonly severity?: Severity;
   readonly model?: string;
   readonly key?: string;
+  /** The change here this act answers (`FarActCall.source`): the last op that wrote the record it runs over. Unsaid, the run's window. */
+  readonly source?: string;
 }
 
 /** The host's log of runs: the last of a workflow's, all of them newest first, and keeping one. */
