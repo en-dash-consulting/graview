@@ -2,6 +2,14 @@
   "about": "The release records of graview.dev: one per version in packages/core/CHANGELOG.md, newest first, written with the Version packages pull request. A version npm never got says which version carried it (shippedIn) and is said inside that version's section. The date is the day npm published it (UTC). tests/the-releases-page-says-what-each-version-brought.test.ts fails while a version in the changelog has no record here.",
   "releases": [
     {
+      "version": "0.3.1",
+      "date": "2026-12-16",
+      "headline": "A long list keeps its end in Safari, and a host can say a linked app is closed to its reader.",
+      "summary": "- **A long list keeps its end in Safari.** Scrolled to the bottom, the list stays there, and its last row comes clear of what is fixed at the foot of the window instead of jumping back up.\n- **A host can say a linked app is closed to its reader.** A link, a search or a walk into another app the reader may not open can answer \"no access\" where the host turns that on, so the pages, pictures and tools say so; left off, such an app still reads as an address with no app.",
+      "compatibility": "Breaks: nothing. New and optional: `UniverseHost.tellsDenied` on `@graview/hub/runtime`; a host that leaves it off sees no change, and the local hub and `graview preview` leave it off. Ops, stored formats and the declaration are unchanged.",
+      "published": true
+    },
+    {
       "version": "0.3.0",
       "date": "2026-12-16",
       "headline": "One list of views, one menu, and a nav each app chooses.",

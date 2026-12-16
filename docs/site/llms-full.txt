@@ -6,7 +6,7 @@
 - Start a product: `npm create graview@latest my-app` (Node 22.22 or later; Node 24 from March 2027)
 - License: Elastic License 2.0 — source-available, free to build with and to ship products on
 - Source: https://github.com/en-dash-consulting/graview
-- npm: https://www.npmjs.com/package/graview — 16 packages, one version (0.3.0)
+- npm: https://www.npmjs.com/package/graview — 16 packages, one version (0.3.1)
 - Hosted: Graview Cloud, https://graview.cloud (private alpha, invite-only)
 
 ## Questions, answered plainly
@@ -1089,6 +1089,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.3.1`](https://graview.dev/docs/releases.html#v0-3-1)
 - [`0.3.0`](https://graview.dev/docs/releases.html#v0-3-0)
 - [`0.2.46`](https://graview.dev/docs/releases.html#v0-2-46)
 - [`0.2.45`](https://graview.dev/docs/releases.html#v0-2-45)
@@ -1209,9 +1210,22 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
-## 0.3.0
+## 0.3.1
 
 Published December 16, 2026 · the current version
+
+A long list keeps its end in Safari, and a host can say a linked app is closed to its reader.
+
+- **A long list keeps its end in Safari.** Scrolled to the bottom, the list stays there, and its last row comes clear of what is fixed at the foot of the window instead of jumping back up.
+- **A host can say a linked app is closed to its reader.** A link, a search or a walk into another app the reader may not open can answer "no access" where the host turns that on, so the pages, pictures and tools say so; left off, such an app still reads as an address with no app.
+
+**Before you upgrade:** Breaks: nothing. New and optional: `UniverseHost.tellsDenied` on `@graview/hub/runtime`; a host that leaves it off sees no change, and the local hub and `graview preview` leave it off. Ops, stored formats and the declaration are unchanged.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.3.1) · [The full changelog for 0.3.1](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#031)
+
+## 0.3.0
+
+Published December 16, 2026
 
 One list of views, one menu, and a nav each app chooses.
 
@@ -11226,7 +11240,7 @@ Source: https://graview.dev/docs/site.html
 
 # This site is a Graview app
 
-graview.dev is a Graview app: one declaration, [`apps/site/app.json`](https://github.com/en-dash-consulting/graview/blob/main/apps/site/app.json), and 594 records written out of the repository by `node scripts/site-docs.mjs`. Every page the site serves is one of those records, rendered as static HTML by `renderPlace` from `@graview/pages/static` in the site's own design, so a search engine and a model read plain pages, and none of them can say what the records do not.
+graview.dev is a Graview app: one declaration, [`apps/site/app.json`](https://github.com/en-dash-consulting/graview/blob/main/apps/site/app.json), and 595 records written out of the repository by `node scripts/site-docs.mjs`. Every page the site serves is one of those records, rendered as static HTML by `renderPlace` from `@graview/pages/static` in the site's own design, so a search engine and a model read plain pages, and none of them can say what the records do not.
 
 ## The site, running
 
@@ -11251,7 +11265,7 @@ This is that declaration, compiled in your browser by the same compiler `graview
 | `chapter` | A step of the garden, grown: a declaration that passes its own check, opened in a browser on every push. | 16 |
 | `example` | An example app in the repository, described by its own package.json. | 5 |
 | `question` | A question the front page answers plainly, read off its FAQ. | 8 |
-| `release` | A version every package shares, as the releases page says it: when npm published it, what came in it in a few plain lines, and what a host must know before upgrading. Written by hand with the Version packages pull request (apps/site/releases.json). | 124 |
+| `release` | A version every package shares, as the releases page says it: when npm published it, what came in it in a few plain lines, and what a host must know before upgrading. Written by hand with the Version packages pull request (apps/site/releases.json). | 125 |
 | `scaffold` | What graview create writes, read from the generator itself. | 1 |
 | `starter` | A starter the CLI carries by name for graview create --template, and the add-ons graview add-on takes into a project made from it, read from packages/core/starters/. | 1 |
 
