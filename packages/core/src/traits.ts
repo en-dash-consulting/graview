@@ -221,6 +221,8 @@ export function movingChoices(document: GraviewDocument, kind: string): { field:
 const READINGS: Readonly<Record<TraitName, (document: GraviewDocument, found: Found) => void>> = {
   owners(document, found) {
     for (const [kind, spec] of walked(document)) {
+      // A persona's owner is whose agent it is, not who has the work: it says nothing of ownership.
+      if (spec.persona === true) continue;
       for (const [edge, relation] of Object.entries(spec.edges ?? {})) {
         const target = targetOf(document, relation.to);
         if (relation.cardinality !== "one" || !target || !isPeopleKind(document, target) || !OWNER_EDGE.test(edge)) continue;

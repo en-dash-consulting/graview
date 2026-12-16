@@ -1488,11 +1488,13 @@ async function strip(browser, options, name) {
     await restAt(page, level);
     await take(level === 1 ? "beside the city" : "the city");
   }
-  await page.locator('[data-graview-board][title="The week"]').click();
+  // Into a view that stands clear: a phone's City puts one under the bar away until it is panned to, and which one that is depends on how many places the app has.
+  const into = await page.evaluate(() => ["The week", "The month", "What is left", "The lists"].find((title) => { const board = document.querySelector(`[data-graview-board][title="${title}"]`); return board !== null && board.closest("[inert]") === null && !board.hasAttribute("data-graview-under"); }) ?? "The week");
+  await page.locator(`[data-graview-board][title="${into}"]`).click();
   await page.waitForTimeout(200);
-  await take("into The week");
+  await take(`into ${into}`);
   await restAt(page, 1);
-  await take("The week, beside the city");
+  await take(`${into}, beside the city`);
   const html = `<html><body style="margin:0;background:#888;display:flex;gap:6px;padding:6px;font:13px sans-serif">${shots.map((s) => `<figure style="margin:0;display:flex;flex-direction:column;gap:4px;align-items:center"><img src="data:image/png;base64,${s.png}" style="height:${options.isMobile ? 520 : 300}px"><figcaption>${s.label}</figcaption></figure>`).join("")}</body></html>`;
   await context.close();
   // Laid side by side in a browser of its own: a sheet of pictures is no page of the app's for the watch to judge.

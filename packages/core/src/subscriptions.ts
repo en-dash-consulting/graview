@@ -603,7 +603,8 @@ function matchOne(store: Store<AnySchema>, seen: Store<AnySchema>, subscription:
       // A message the subscriber may read that reaches them now and did not before (Graview HQ feature:f-chat-rooms): naming them, a persona they act as or own, a role they hold.
       const me = subscription.who.kind === "agent" ? subscription.who.id : personOf(store, subscription.who);
       if (me === undefined) return undefined;
-      const people = mentionablesOf(seen.graph as never, store.schema);
+      // A persona's claim judged when the message was written, never by the clock that reads the log.
+      const people = mentionablesOf(seen.graph as never, store.schema, { now: ops.at(-1)!.at });
       const named = touched.filter((id) => {
         if (kindOf(id) !== MESSAGE_KIND) return false;
         const now = seen.graph.getNode(id) as unknown as { readonly body?: string; readonly room?: string; readonly removed?: boolean; readonly hidden?: boolean } | undefined;
@@ -704,7 +705,8 @@ export function mentionSubscriptions(store: Store<AnySchema>, ops: readonly Oper
     primitive.op === "add-node" && primitive.node.kind === MESSAGE_KIND ? [String((primitive.node as Record<string, unknown>)["body"] ?? "")] : primitive.op === "patch-node" && typeof primitive.after["body"] === "string" ? [primitive.after["body"] as string] : [],
   );
   if (bodies.length === 0) return [];
-  const people = mentionablesOf(store.graph as never, store.schema);
+  // Whoever acts as a persona when the commit was made, never by the clock that reads it.
+  const people = mentionablesOf(store.graph as never, store.schema, { now: ops.at(-1)?.at });
   const reached = reachedBy([...new Set(bodies.flatMap((body) => mentionsIn(body, people)))], people);
   const already = new Set(listed.filter((one) => one.when.on === "mentioned").map((one) => (one.who.kind === "agent" ? one.who.id : personOf(store, one.who))));
   return reached.filter((one) => !already.has(one.id)).map((one) => {
