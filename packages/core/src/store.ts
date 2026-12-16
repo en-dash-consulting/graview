@@ -12,7 +12,7 @@ import type { IntelligenceProviderDeclaration } from "./app.js";
 import { Graph, GraphError, MissingRecordError } from "./graph/graph.js";
 import { resolveModules, type ModuleMap, type ModuleProjection } from "./modules.js";
 import { diffSnapshots, diffTouched, EMPTY_DIFF, isEmptyDiff, type GraphDiff } from "./graph/diff.js";
-import { normalize, writesOf, type Primitive } from "./graph/primitives.js";
+import { isUnset, normalize, writesOf, type Primitive } from "./graph/primitives.js";
 import { keptMaking, untouched } from "./graph/touched.js";
 import { keepLinked, keepsLinked } from "./keep-linked.js";
 import { bareOp, inverseOf } from "./ops/inverse.js";
@@ -1771,10 +1771,45 @@ export class Store<S extends AnySchema> {
       // The host's own may ask for an id a seat may not: it could write the same through `applyPrimitives`.
       ...(author && isSystem(author) ? { hostsOwn: true } : {}),
     };
-    if (author === undefined || !hidesFrom(this, author)) return me;
+    if (author === undefined || !hidesFrom(this, author)) return this.servedLacking().mayLack ? { ...me, check: this.keptOnServed() } : me;
     // And a seat that writes a value naming what it may not see has written its own words, though the store held them already.
     const hidden = seesId(this, author);
-    return { ...me, seen: seenBy(this, author).graph as never, keepUnchanged: (value: unknown) => namesUnseen(value, hidden), seesInFull: seesEveryRecord(this as never, author) };
+    return { ...me, seen: seenBy(this, author).graph as never, keepUnchanged: (value: unknown) => namesUnseen(value, hidden), seesInFull: seesEveryRecord(this as never, author), ...(this.servedLacking().mayLack ? { check: this.keptOnServed() } : {}) };
+  }
+
+  /**
+   * A PAGE REFUSES A WRITE OF WHAT ITS HOST KEPT FROM IT (Graview HQ
+   * feature:f-sights-say-a-control-plane), as the host would: in a store
+   * that holds what its host served one seat, with field sight not loaded
+   * here, a write of a field the kind requires, that some sight may keep,
+   * and that the record it writes came without. Asked of the record as the
+   * page holds it, so a field the host served is the seat's to write.
+   * Where field sight is loaded it judges every field itself.
+   */
+  private keptOnServed(): (primitives: readonly Primitive[], definition: { readonly name: string }) => readonly string[] {
+    return (primitives, definition) => {
+      if (FIELD_SIGHT.on === true) return [];
+      const lacks = this.servedLacking().mayLack!;
+      for (let at = primitives.length - 1; at >= 0; at--) {
+        const primitive = primitives[at]!;
+        if (primitive.op !== "patch-node" && primitive.op !== "splice-text") continue;
+        const held = this.graph.getNode(primitive.id) as Record<string, unknown> | undefined;
+        if (!held) continue;
+        const kind = String(held["kind"]);
+        const shape = (this.schema.tryDefinition(kind)?.fields as { shape?: Record<string, { safeParse?(value: unknown): { success: boolean } }> } | undefined)?.shape ?? {};
+        const written: Record<string, unknown> = primitive.op === "splice-text" ? { [primitive.field]: primitive.inserted } : primitive.after;
+        const stray = Object.keys(written).filter((field) => !Object.hasOwn(held, field) && Object.hasOwn(shape, field) && shape[field]!.safeParse?.(undefined).success === false && lacks(kind, field));
+        if (stray.length === 0) continue;
+        // A splice is always a write; a field left unset is none, as the host takes it: the record keeps what it holds.
+        if (primitive.op === "splice-text" || stray.some((field) => !isUnset(written[field]))) throw new InvalidArguments(definition.name, [{ path: [], message: `does not take ${stray.map((field) => `"${field}"`).join(", ")}` }]);
+        const before = { ...primitive.before };
+        const after = { ...primitive.after };
+        for (const field of stray) delete before[field], delete after[field];
+        if (Object.keys(after).length === 0) (primitives as Primitive[]).splice(at, 1);
+        else (primitives as Primitive[])[at] = { op: "patch-node", id: primitive.id, before, after };
+      }
+      return [];
+    };
   }
 
   /**
@@ -2856,6 +2891,19 @@ export class Store<S extends AnySchema> {
    * store has applied anything of its own. Whoever is tracking the sender's
    * sequence must keep it themselves; `openRemote` does.
    */
+  /**
+   * WHAT A RECORD ITS HOST SERVED MAY COME WITHOUT (Graview HQ
+   * feature:f-sights-say-a-control-plane): in a store that holds what its
+   * host served one seat (`FIELD_SIGHT.served`), a field some sight may
+   * keep — the host served the record without it, though the kind requires
+   * it. Nothing anywhere else: a store's own writes are judged whole.
+   */
+  private servedLacking(): { readonly mayLack?: (kind: string, field: string) => boolean } {
+    if (!FIELD_SIGHT.served.has(this)) return {};
+    const sees = this.policy?.sees;
+    return { mayLack: (kind, field) => mayKeepField(sees, kind, field) };
+  }
+
   receive(ops: readonly Operation[], options: { readonly applied?: boolean } = {}): readonly Operation[] {
     this.stillNow();
     const known = new Set(this.log.all().map((op) => op.id));
@@ -2880,8 +2928,8 @@ export class Store<S extends AnySchema> {
     if (!options.applied) {
       for (const op of fresh) {
         try {
-          // Somebody's undo puts back what was there, here as there (FR-28).
-          this.graph.applyPrimitives(op.primitives, { restoring: op.undoes !== undefined });
+          // Somebody's undo puts back what was there, here as there (FR-28); a record its host served without a field its sight kept lands as it came.
+          this.graph.applyPrimitives(op.primitives, { restoring: op.undoes !== undefined, ...this.servedLacking() });
         } catch (error) {
           this.graph.load(before);
           throw new ReceiveError(op, error);
@@ -3043,6 +3091,8 @@ export class Store<S extends AnySchema> {
   findings(): GraphFinding[] {
     return validateGraph({ schema: this.schema, invariants: this.allInvariants() }, this.graph.snapshot(), {
       invariantOptions: this.invariantOptions,
+      // A record its host served without a field the seat's sight kept fits as it came.
+      ...this.servedLacking(),
     });
   }
 
@@ -3634,7 +3684,7 @@ export class Store<S extends AnySchema> {
         if (known.has(handed.id)) continue;
         const op = keptMaking(handed);
         try {
-          this.graph.applyPrimitives(op.primitives, { restoring: op.undoes !== undefined });
+          this.graph.applyPrimitives(op.primitives, { restoring: op.undoes !== undefined, ...this.servedLacking() });
         } catch (error) {
           throw new ReceiveError(op, error);
         }

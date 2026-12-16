@@ -141,6 +141,8 @@ A sight says which records a role sees (`graview-sight`). Often the record is fi
 
 1. **Know what "kept" covers.** A kept field is not in anything the seat is served — the record, the log (an op that wrote it, or whose sentence read it, is withheld), a search, a name, a form, an import — and the seat may not write it: the act is refused as one given an argument it does not take, whatever the field held. A computed field and a rule are worked out over what the seat is served, so to a parent a phone it may not see reads as none. An agent's tool for an act lists no argument writing a field the seat never sees.
 
+A field every record needs may be kept too: a public directory that shows visitors a workspace's name and slug and never its billing contact (`fields: ["name", "slug"]`). The record is served without it, and a page holds it so. An act that cannot run without that field is offered to that seat nowhere — no form, no action, no agent's tool.
+
 1. **Load the judge where the store is.** Field sight is `@graview/core/field-sight`: `@graview/ship`'s server entry loads it. A page that holds the whole store (`openStore` from `@graview/ship/browser`, or a `Store` of its own) imports it once — `import "@graview/core/field-sight";`, as `apps/gauntlet/src/main.tsx` does — and so does a host that serves seats without `@graview/ship`. Without it a sight with `hide` or `fields` shows nothing: the store keeps the record rather than serve a field it cannot judge — a maker's own record too, so `{ roles: "*", kinds: ["ticket"], own: true, hide: ["triage"] }` that shows a sender nothing means the import is missing; loaded, it shows them their ticket without `triage`. A page `openRemote` opened needs nothing: its host judged what it was sent, and that store alone is trusted — a whole store on the same page still needs the import.
 
 1. **Edit it as a document.** `add-sight` and `remove-sight` take `hide` and `fields` like any other key; a field none of the sight's kinds has is refused (`sight-field`).
@@ -158,7 +160,7 @@ pnpm build && npx graview check ./dist/domain/app.js
 ```
 
 - `sight-names-an-unknown-field` (an error): a `hide` or `fields` naming a field none of the sight's kinds has — it keeps or shows nothing.
-- `sight-hides-a-required-field` (an error): a role may not see a field every record needs, so it is shown no such record at all.
+- `sight-hides-a-required-field-an-act-needs` (an error): a role may run an act that must set a field every record needs and no sight shows that role — it makes such a record, or cannot run without writing the field — so the act is refused every time. Show the field, take the act from the role, or make the field optional. A kept required field by itself is fine: the record is served without it.
 - `sight-hides-a-labeled-field` (a warning): a kind's label or description reads a field some role may not see; that role is told the name worked out without it.
 
 **And try it.** The test that matters is a world with the hidden value and the same world with another, or none — everything the seat reads must be the same:

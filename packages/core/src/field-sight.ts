@@ -31,6 +31,7 @@ import type { NodeRefArg } from "./mutations/node-ref.js";
 import { serveAlong } from "./ops/served.js";
 export { withoutKeptFields } from "./ops/kept-fields.js";
 import type { Operation } from "./ops/types.js";
+import type { GraphFinding } from "./validate-graph.js";
 import { keptOf, withoutKeptFields } from "./ops/kept-fields.js";
 import { namesUnseen, whole, withhold, type SeatLens } from "./ops/withheld.js";
 import { actingAs, boundPersonOf, grantsTo, isBounded, isSystem, ownsId, seatedIn, seatsOf } from "./permissions/policy.js";
@@ -212,9 +213,9 @@ function judgedAsOwn(policy: Policy, seated: Principal, node: Node, graph: Joine
 
 /**
  * A SEAT'S LENS, KEEPING WHAT ITS SIGHT KEEPS OF A RECORD: the record it is
- * served without those fields, as though it had none — and, when the
- * record cannot be without one, not served at all, as a record whose
- * required field names what the seat may not see is not (FR-55).
+ * served without those fields, as though it had none — a field its kind
+ * requires too, served withheld (Graview HQ
+ * feature:f-sights-say-a-control-plane).
  */
 function fieldLens(base: SeatLens, store: Judged, principal: Principal): SeatLens {
   const kept = keptFrom(store, principal);
@@ -227,7 +228,6 @@ function fieldLens(base: SeatLens, store: Judged, principal: Principal): SeatLen
     const without: string[] = [];
     for (const field in node) {
       if (!Object.hasOwn(node, field) || field === "id" || field === "kind" || !keeps(field)) continue;
-      if (!base.optional(node.kind, field)) return undefined;
       without.push(field);
     }
     if (without.length === 0) return node;
@@ -427,10 +427,60 @@ FIELD_SIGHT.points = withPlacePoints;
 const store = Store.prototype as unknown as {
   sighted(author: Principal | undefined): Compiling;
   resolveRef(arg: Pick<NodeRefArg, "name" | "kinds">, given: string, principal?: Principal): RefResolution;
+  seenBy(principal: Principal, options?: unknown): Store<AnySchema>;
 };
 const sighted = store.sighted;
 store.sighted = function (this: Store<AnySchema>, author) {
   return compiling(this, author, sighted.call(this, author));
+};
+/*
+ * WHAT NO LONGER FITS, AS THE SEAT MAY BE TOLD IT (Graview HQ
+ * feature:f-sights-say-a-control-plane): a finding about a field the
+ * seat's sight keeps on that record is not the seat's, and a repair on
+ * such a record is served without what it would write or put back of a
+ * kept field, as the record is. Judged here, where fields are judged, over
+ * the seat view's own findings.
+ */
+const VIEWS = new WeakMap<object, object>();
+function findingsKeptFrom(host: Store<AnySchema>, principal: Principal, findings: readonly GraphFinding[]): GraphFinding[] {
+  const kept = keptFrom(host as never, principal);
+  if (!kept) return [...findings];
+  const strip = <N extends object>(node: N, keeps: (field: string) => boolean): N => Object.fromEntries(Object.entries(node).filter(([field]) => field === "id" || field === "kind" || !keeps(field))) as N;
+  return findings.flatMap((finding) => {
+    const node = host.graph.getNode(finding.id) as Node | undefined;
+    const keeps = node && kept(node);
+    if (!keeps) return [finding];
+    if (finding.detail !== undefined && keeps(finding.detail)) return [];
+    if (!finding.repair) return [finding];
+    const primitives = finding.repair.primitives.flatMap((primitive): Primitive[] => {
+      if (primitive.op === "add-node" || primitive.op === "remove-node") return [{ ...primitive, node: strip(primitive.node, keeps) }];
+      if (primitive.op === "patch-node") {
+        const after = strip(primitive.after, keeps);
+        return Object.keys(after).length === 0 ? [] : [{ ...primitive, before: strip(primitive.before, keeps), after }];
+      }
+      if (primitive.op === "splice-text") return keeps(primitive.field) ? [] : [primitive];
+      return [primitive];
+    });
+    return primitives.length === 0 ? [] : [{ ...finding, repair: { ...finding.repair, primitives } }];
+  });
+}
+const seenByOf = store.seenBy;
+store.seenBy = function (this: Store<AnySchema>, principal, options) {
+  const view = seenByOf.call(this, principal, options);
+  if (partialKinds(this.policy).size === 0 || isSystem(principal)) return view;
+  let held = VIEWS.get(view);
+  if (!held) {
+    const host = this;
+    held = new Proxy(view, {
+      get(target, prop) {
+        const value = Reflect.get(target, prop, target) as unknown;
+        if (prop === "findings" && typeof value === "function") return () => findingsKeptFrom(host, principal, (value as () => GraphFinding[]).call(target));
+        return typeof value === "function" ? (value as (...args: unknown[]) => unknown).bind(target) : value;
+      },
+    });
+    VIEWS.set(view, held);
+  }
+  return held as Store<AnySchema>;
 };
 const resolveRef = store.resolveRef;
 store.resolveRef = function (this: Store<AnySchema>, arg, given, principal = { kind: "human" }) {

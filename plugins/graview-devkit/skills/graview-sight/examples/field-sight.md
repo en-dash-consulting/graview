@@ -35,6 +35,12 @@ store keeps the field out of everything the seat is served.
    not see reads as none. An agent's tool for an act lists no argument
    writing a field the seat never sees.
 
+   A field every record needs may be kept too: a public directory that
+   shows visitors a workspace's name and slug and never its billing
+   contact (`fields: ["name", "slug"]`). The record is served without it,
+   and a page holds it so. An act that cannot run without that field is
+   offered to that seat nowhere — no form, no action, no agent's tool.
+
 4. **Load the judge where the store is.** Field sight is
    `@graview/core/field-sight`: `@graview/ship`'s server entry loads it. A
    page that holds the whole store (`openStore` from
@@ -72,8 +78,12 @@ pnpm build && npx graview check ./dist/domain/app.js
 
 - `sight-names-an-unknown-field` (an error): a `hide` or `fields` naming a
   field none of the sight's kinds has — it keeps or shows nothing.
-- `sight-hides-a-required-field` (an error): a role may not see a field
-  every record needs, so it is shown no such record at all.
+- `sight-hides-a-required-field-an-act-needs` (an error): a role may run
+  an act that must set a field every record needs and no sight shows that
+  role — it makes such a record, or cannot run without writing the field —
+  so the act is refused every time. Show the field, take the act from the
+  role, or make the field optional. A kept required field by itself is
+  fine: the record is served without it.
 - `sight-hides-a-labeled-field` (a warning): a kind's label or description
   reads a field some role may not see; that role is told the name worked
   out without it.

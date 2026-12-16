@@ -3,7 +3,7 @@ import "../../src/field-sight.js";
 import { checkApp, compileDocument } from "../../src/check.js";
 import { computedValues } from "../../src/blocks.js";
 import { editDocument, type GraviewDocument } from "../../src/document/index.js";
-import { keptArguments } from "../../src/forms.js";
+import { keptArguments } from "../../src/index.js";
 import { importRows, ImportMappingError } from "../../src/import/index.js";
 import { checkApp as checkTs } from "../../src/check.js";
 import { Store, type AnySchema, type GraviewApp, type Principal } from "../../src/index.js";
@@ -102,7 +102,7 @@ describe("a document's sight that hides a field", () => {
     expect(findings(roster)).toEqual([]);
     const sees = (sight: object) => ({ ...roster, policy: { ...roster.policy, sees: [...roster.policy!.sees!.slice(0, 1), sight, ...roster.policy!.sees!.slice(2)] } });
     expect(findings(sees({ roles: ["parent"], kinds: ["player"], hide: ["phnoe"] })).map((one) => one.code)).toEqual(["sight-names-an-unknown-field"]);
-    expect(findings(sees({ roles: ["parent"], kinds: ["player"], hide: ["name"] }))).toContainEqual(expect.objectContaining({ code: "sight-hides-a-required-field", severity: "error" }));
+    expect(findings(sees({ roles: ["parent"], kinds: ["player"], hide: ["name"] }))).toContainEqual(expect.objectContaining({ code: "sight-hides-a-required-field-an-act-needs", severity: "error" }));
     const labeled = { ...roster, kinds: { ...roster.kinds, player: { ...roster.kinds["player"]!, label: "{name} ({phone})" } } };
     expect(findings(labeled)).toEqual([expect.objectContaining({ code: "sight-hides-a-labeled-field", severity: "warning" })]);
   });

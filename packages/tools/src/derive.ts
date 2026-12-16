@@ -9,7 +9,7 @@
  * tool surface and zod's JSON Schema into that face's first load — some
  * 30 KB the pages face alone never drew with before a reader asked.
  */
-import { askedArguments, inAskedOrder, nodeRefArgs, tellTheWatchOfAPressRefusedByItsInput, type AnySchema, type NodeOfSchema, type Principal, type Store } from "@graview/core";
+import { askedArguments, inAskedOrder, keptArguments, nodeRefArgs, tellTheWatchOfAPressRefusedByItsInput, type AnySchema, type NodeOfSchema, type Principal, type Store } from "@graview/core";
 import { insightProvider } from "./providers/insight.js";
 import { usageBoost, usageWeights } from "./usage.js";
 import { invariantProvider } from "./providers/invariant.js";
@@ -309,7 +309,10 @@ export function deriveAffordances<S extends AnySchema>(
       { name: affordance.mutation, args: { ...affordance.args, ...(affordance.batch?.[0] ?? {}) } },
       asking,
     );
-    if (verdict.ok) allowed.push(affordance);
+    if (verdict.ok) {
+      const asked = askedOf(store, affordance, asking);
+      if (asked) allowed.push(asked);
+    }
     // A read-only store refuses everything, and says nothing of it (Graview HQ feature:f-embed-read-only-mount): no act anybody here could gain.
     else if (verdict.refusal.readOnly) continue;
     else {
@@ -337,6 +340,26 @@ export function deriveAffordances<S extends AnySchema>(
     observations: dedupeObservations(observations),
     ms: now() - started,
   };
+}
+
+/**
+ * AN ACT AS THIS SEAT IS ASKED IT, OR NOT OFFERED AT ALL (Graview HQ
+ * feature:f-sights-say-a-control-plane): an argument it would ask that
+ * writes a field the seat's sight keeps is not asked, and an act that
+ * cannot run without one is not offered — `apply` refuses it whatever it
+ * is handed, so a press would only be refused.
+ */
+function askedOf<S extends AnySchema>(store: Store<S>, affordance: Affordance, asking: Principal): Affordance | undefined {
+  if (affordance.open.length === 0 || !store.policy?.sees?.length) return affordance;
+  const mutation = store.allMutations().find((one) => one.name === affordance.mutation);
+  if (!mutation) return affordance;
+  const arg = mutation.subject?.arg;
+  const subject = arg === undefined ? undefined : (affordance.args[arg] ?? affordance.batch?.[0]?.[arg]);
+  const kept = keptArguments(store, asking, mutation, typeof subject === "string" ? subject : undefined);
+  if (kept.size === 0) return affordance;
+  if (affordance.open.some((parameter) => parameter.optional !== true && kept.has(parameter.name))) return undefined;
+  const open = affordance.open.filter((parameter) => !kept.has(parameter.name));
+  return open.length === affordance.open.length ? affordance : { ...affordance, open };
 }
 
 /**

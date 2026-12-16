@@ -88,6 +88,13 @@ export interface ValidatedApp<S extends AnySchema = AnySchema> {
 export interface ValidateGraphOptions<S extends AnySchema = AnySchema> {
   /** Passed to the rules, as a store passes its own (`today` pins the horizon). */
   readonly invariantOptions?: EvaluateOptions<S>;
+  /**
+   * A field a record may be held without (Graview HQ
+   * feature:f-sights-say-a-control-plane): in a store that holds what its
+   * host served one seat, a field the seat's sight kept. Not holding it is
+   * no misfit; a value it does hold is judged as ever.
+   */
+  readonly mayLack?: (kind: string, field: string) => boolean;
 }
 
 /** A stored node's fields that do not fit: undefined when it fits, [] when the failure names no field. */
@@ -152,7 +159,14 @@ export function validateGraph<S extends AnySchema>(
       });
       continue;
     }
-    const failing = failingFields(schema, node);
+    const failingOf = (one: AnyGraphNode): string[] | undefined => {
+      const all = failingFields(schema, one);
+      const lacking = options.mayLack;
+      if (all === undefined || !lacking || all.length === 0) return all;
+      const rest = all.filter((field) => Object.hasOwn(one, field) || !lacking(one.kind, field));
+      return rest.length === 0 ? undefined : rest;
+    };
+    const failing = failingOf(node);
     if (failing === undefined) continue;
     const name = named(schema, node);
     /*
@@ -185,7 +199,7 @@ export function validateGraph<S extends AnySchema>(
         if (fix.value === UNSET) delete patched[field];
         else patched[field] = fix.value;
       }
-      if (failingFields(schema, patched) !== undefined) fixable = false;
+      if (failingOf(patched as AnyGraphNode) !== undefined) fixable = false;
     }
     if (failing.length === 0) {
       findings.push({ code: "node-shape", id: node.id, message: `${name} does not fit what ${node.kind} declares`, repair: drop(node) });

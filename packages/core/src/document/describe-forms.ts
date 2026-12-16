@@ -1,5 +1,5 @@
 import { askedFormFields, type FormField } from "../mutations/form.js";
-import { keptArguments } from "../mutations/kept-arguments.js";
+import { keptArguments, keptArgumentsNeeded } from "../mutations/kept-arguments.js";
 import { argumentWords } from "../mutations/words.js";
 import type { AnyMutationDefinition } from "../mutations/types.js";
 import type { Principal } from "../permissions/types.js";
@@ -81,7 +81,8 @@ export function describeVisitorForm(schema: AnySchema, form: VisitorForm): Descr
 
 /** The acts that make a kind's records, offered where its records are listed: this seat's, about no record already there. */
 export function creatingActs<S extends AnySchema>(store: Store<S>, principal: Principal, kind: string): readonly AnyMutationDefinition<S>[] {
-  return store.permittedMutations(principal).filter((act) => !act.derived && !act.subject && (act.creates ?? []).includes(kind as never));
+  // Not one that cannot run without a field the seat is not shown (`keptArgumentsNeeded`): it is refused whatever the form sends.
+  return store.permittedMutations(principal).filter((act) => !act.derived && !act.subject && (act.creates ?? []).includes(kind as never) && keptArgumentsNeeded(store, principal, act).length === 0);
 }
 
 /** A form as lines: its title, then each field — its label, a star when it must be answered, what it takes. */
