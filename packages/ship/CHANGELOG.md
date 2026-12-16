@@ -1,5 +1,17 @@
 # @graview/ship
 
+## 0.3.2
+
+### Patch Changes
+
+- 60001d9: A sight can show a record until a time, and say what it is. `where` and `unless` take a list of tests as well as one — `where` shows a record that meets every test, `unless` keeps back one that meets any — and a test may ask whether a field is empty (`{ field: "revokedAt", empty: true }`) or compare its time with the clock (`{ field: "expiresAt", after: "now" }`, `"now+2h"`, `"now-30d"`, `"today+7d"`, with `ifEmpty` for a record that holds no time). A grant that runs out leaves every surface at that instant with nothing written: the seat's graph, its log, Find, an agent's reads, and a page already open, which is sent what the seat is served now without loading again. A store judges at its sight clock, moves it before it answers once the next instant a sight flips has passed (`nextSightFlip`), and is moved by `tickSight(now)`; `openStore`, the served handler and `openRemote` set a timer to the next flip (`tickEachSightFlip`), and a host that sleeps through timers sets its alarm there. A test that cannot be judged shows nothing. Where a sight that ends at a time keeps a field, the field comes and goes with the clock on an open page and in the served log as a record does. A sight may carry a `name`, a `description` said with it, and `notes`; a kind, a field, a relation and a rule may carry `notes` too, kept for the app's maintainers and never told to a model or drawn on a page. `graview check` says when a sight reads the clock and what a host owes it, and refuses a time test of a field that holds no time and an offset no sight reads. What a sight may ask of a record is now one registry, each condition saying whether it shows only some records of a kind and what can change its answer, so every surface that judges sight reads the same list. Security and reliability fixes.
+  
+  Compatibility: `sees(policy, principal, node, graph, options?)` on `@graview/core` takes its options as one object (`{ records?, judged?, linksJudged?, now?, timeZone? }`) where it took three positional arguments; a host that passed them moves them into the object. Adds `SightTest`, `SightClock`, `SeesOptions`, `readsSightClock`, `movedElsewhere` and `tickEachSightFlip` to `@graview/core`, `StoreOptions.sightClock`, `Store.nextSightFlip`, `Store.tickSight` and `Store.sightClock`, the optional `name`, `description` and `notes` on a sight and `notes` on a kind, field, relation and rule in `graview-document@1`, list and new tests in `where` and `unless`, the edit `set-notes`, `remove-sight` by `name`, the checker codes `sight-time-on-a-non-time-field`, `sight-time-bad-offset`, `sight-test-unreadable`, `sight-empty-on-a-required-field` and `sights-read-the-clock`, and `ClockReaders.sights`. A build before this one refuses a document that says any of them. Ops, stored formats and the wire are unchanged: an open socket is sent a `welcome` with `state` when its seat loses a record, as after a gap.
+- Updated dependencies [ef42a41]
+- Updated dependencies [60001d9]
+- Updated dependencies [de0ae8c]
+  - @graview/core@0.3.2
+
 ## 0.3.1
 
 ### Patch Changes
