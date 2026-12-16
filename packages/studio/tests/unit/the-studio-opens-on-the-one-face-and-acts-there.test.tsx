@@ -128,4 +128,22 @@ describe("the studio, opened from Edit this app", () => {
     });
     await settled(() => expect(document.querySelector('[data-testid="studio"]')).toBeNull());
   });
+
+  it("stays open on an Escape the face took on the document, as it does coming down a level", async () => {
+    const face = await opened();
+    // The one face hears its level keys on the document, after the studio's own listener.
+    const takes = (event: KeyboardEvent) => event.key === "Escape" && event.preventDefault();
+    document.addEventListener("keydown", takes);
+    try {
+      const link = face.querySelector<HTMLElement>('a[href="/kinds"]')!;
+      link.focus();
+      await act(async () => {
+        link.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+      });
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
+      expect(document.querySelector('[data-testid="studio"]')).not.toBeNull();
+    } finally {
+      document.removeEventListener("keydown", takes);
+    }
+  });
 });

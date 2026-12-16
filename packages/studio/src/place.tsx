@@ -395,9 +395,16 @@ function StudioOverlay<S extends AnySchema>({
       onKeyDown={(event) => {
         if (event.key !== "Escape") return;
         if (event.currentTarget.querySelector("[data-graview-overlay]")) return;
-        // An Escape the face inside took for itself (a form, a menu) is its; any other closes the studio, as a modal dialog's does.
-        if (event.defaultPrevented) return;
-        onClose();
+        /*
+         * An Escape the face inside took for itself (a form, a menu, coming
+         * down a level) is its; any other closes the studio, as a modal
+         * dialog's does. Decided once every listener has heard it: the face
+         * takes its level keys on the document, after this one.
+         */
+        const native = event.nativeEvent;
+        setTimeout(() => {
+          if (!native.defaultPrevented) onClose();
+        }, 0);
       }}
       style={{
         position: within === "page" ? "fixed" : "absolute",
