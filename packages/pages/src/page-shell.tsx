@@ -477,11 +477,14 @@ export function PageFind<S extends AnySchema>({
       if (!input || !(nowhere || !root || (target instanceof Node && root.contains(target)))) return;
       event.preventDefault();
       // The bar keeps the box put away until it is asked for (Graview HQ feature:f-one-menu-as-drawn).
-      input.closest<HTMLElement>("[data-graview-app-bar]")?.dispatchEvent(new CustomEvent(OPEN_FIND_EVENT));
-      requestAnimationFrame(() => {
-        input.focus();
-        input.select();
-      });
+      if (input.getClientRects().length === 0) {
+        const bar = input.closest<HTMLElement>("[data-graview-app-bar]");
+        // Shown at once, as the scene's Find is, so the keyboard is in the box before the next key; the bar's own state follows the event.
+        bar?.setAttribute("data-finding", "");
+        bar?.dispatchEvent(new CustomEvent(OPEN_FIND_EVENT));
+      }
+      input.focus();
+      input.select();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
