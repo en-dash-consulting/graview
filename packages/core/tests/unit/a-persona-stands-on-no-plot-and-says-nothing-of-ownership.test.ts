@@ -15,7 +15,7 @@ import type { GraviewDocument } from "../../src/document/index.js";
 
 const task = defineNode("task", { fields: z.object({ title: z.string() }), plural: "Tasks", label: (node) => node.title });
 const list = defineNode("list", { fields: z.object({ name: z.string() }), edges: { holds: { to: ["task"] } }, plural: "Lists", label: (node) => node.name });
-const user = defineNode("user", { fields: z.object({ name: z.string() }), people: true, plural: "People", label: (node) => node.name } as never);
+const user = defineNode("user", { fields: z.object({ name: z.string() }), people: true, plural: "People", label: (node: { readonly name: string }) => node.name } as never);
 
 describe("an app given a persona", () => {
   it("keeps the city it had: the persona kind stands on no plot", () => {
