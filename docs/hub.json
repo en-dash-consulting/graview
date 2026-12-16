@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-01T06:19:41.973Z",
+  "at": "2026-12-15T12:37:50.382Z",
   "engine": "chromium",
   "checks": {
     "withNoHubRunningTheItemSaysHowToStartOne": {
@@ -11,9 +11,9 @@
     },
     "aSecondHubStartSaysWhereTheRunningHubIsAndStartsNothing": {
       "first": [
-        "graview hub: running at http://127.0.0.1:5229 (pid 4823)"
+        "graview hub: running at http://127.0.0.1:5229 (pid 5529)"
       ],
-      "second": "graview hub: the local hub already runs at http://127.0.0.1:5229 (pid 4823); nothing was started. graview hub status lists its apps.",
+      "second": "graview hub: the local hub already runs at http://127.0.0.1:5229 (pid 5529); nothing was started. graview hub status lists its apps.",
       "health": 200,
       "ok": true
     },
@@ -78,19 +78,19 @@
   "passed": true,
   "hubLog": [
     "listening on http://127.0.0.1:5229",
-    "@school/trips answers at http://127.0.0.1:5230 (a preview, pid 4746)",
+    "@school/trips answers at http://127.0.0.1:5230 (a preview, pid 5451)",
     "Registered <scratch>/school/trips as @school/trips. It declares no address; add \"address\": \"@school/trips\" to its declaration so it is the same on every machine.",
     "Removed @school/trips (<scratch>/school/trips) from the local hub. Its data is untouched.",
     "stopped"
   ],
   "timing": {
-    "wall": 5,
-    "cpu": 3.3,
+    "wall": 7,
+    "cpu": 5.2,
     "serverStartup": 0,
     "servers": [],
-    "beforeFirstBrowser": 700,
+    "beforeFirstBrowser": 1087,
     "browsers": 1,
-    "browserLaunch": 79,
+    "browserLaunch": 86,
     "fixedWaits": 0,
     "fixedWaitCount": 0,
     "fixedWaitSites": [],

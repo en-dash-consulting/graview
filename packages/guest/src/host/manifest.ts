@@ -1,4 +1,4 @@
-import { declaredRolesOf, farKindsRefused, isRoomAct, isSystem, linkedRelations, rolesListFindings, isoToday, localeFor, profileOf, roomsOpenToPrincipal, timeZoneFor, unhandedEdgeProblems, unhandedEdges, type AnySchema, type FileKind, type LinkedReader, type Principal, type Store } from "@graview/core";
+import { declaredRolesOf, madeByFor, farKindsRefused, isRoomAct, isSystem, linkedRelations, rolesListFindings, isoToday, localeFor, profileOf, roomsOpenToPrincipal, timeZoneFor, unhandedEdgeProblems, unhandedEdges, type AnySchema, type FileKind, type LinkedReader, type Principal, type Store } from "@graview/core";
 // What names one standing fault of a view, core's, which a template's views are judged by too.
 export { farKindKey } from "@graview/core";
 import { fileFieldKind } from "./marks.js";
@@ -675,7 +675,12 @@ export function workerViewProps<S extends AnySchema>(store: Store<S>, principal:
   const computed = given.computed;
   // Never another seat's: with no reader for this one, every link reads as not read — not as the graph's registered reader, which may be the page's seat.
   const reader = given.linked ?? NOT_READ;
-  const plain = (one: unknown) => (computed ? { ...plainNode(store, one), ...computed(graph, one, reader) } : plainNode(store, one));
+  /* Which records the viewer made, and who made each where the seat is told its maker as Activity tells it (HQ feature:f-views-know-who-made-a-record). */
+  const made = madeByFor(store, principal);
+  const plain = (one: unknown) => {
+    const node = plainNode(store, one);
+    return { ...node, ...(computed ? computed(graph, one, reader) : {}), ...made(node) };
+  };
   /* The records of other apps they link, by a relation to another app it reads, as the viewer's reader says them (HQ feature:f-linked-records-in-views). */
   const far = linkedHanded(store.schema, [...own, ...listed.values()], new Set(manifest.reads?.edges ?? []), given.linked);
   edges.push(...far.edges);

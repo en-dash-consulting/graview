@@ -1,5 +1,32 @@
 # @graview/embed
 
+## 0.2.45
+
+### Patch Changes
+
+- 4b5255c: A kind's list said for roles (`pages.lists.<kind>.roles`) is offered only to those roles in the last places that offered it: Find's row into the kind and its row to all of a kind's matches, the page the embed opens at for a stop (`pageOfStop` takes a `listOpens` judge), and a frame view's `navigate`, which now goes nowhere and says so as a worker view's does. Find still finds every record the seat sees. `mountGuestView` and the guest session take the app's `arrangement`, and a view drawn on a page is handed it. And a press at the city on a district whose list is not the seat's says, at the foot of the page and to a screen reader, "The list of tasks is not open to you." where it said nothing.
+  
+  Compatibility: `mountGuestView` and `createGuestHost` take an optional `arrangement`; a host that hands none judges a frame view's navigate as before. Ops, stored formats, the wire, the declaration and tool schemas are unchanged.
+- Updated dependencies [a40a8c0]
+- Updated dependencies [0685a8a]
+- Updated dependencies [fd0897b]
+- Updated dependencies [a746c6f]
+- Updated dependencies [75f4276]
+- Updated dependencies [ab97581]
+- Updated dependencies [248d59c]
+- Updated dependencies [366b5b1]
+- Updated dependencies [4b5255c]
+- Updated dependencies [1ed174f]
+- Updated dependencies [7e33c23]
+  - @graview/core@0.2.45
+  - @graview/tools@0.2.45
+  - @graview/primitives@0.2.45
+  - @graview/studio@0.2.45
+  - @graview/pages@0.2.45
+  - @graview/guest@0.2.45
+  - @graview/react@0.2.45
+  - @graview/layout@0.2.45
+
 ## 0.2.44
 
 ### Patch Changes

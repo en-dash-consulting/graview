@@ -1,5 +1,5 @@
 import { unfoldedApp } from "@graview/core/rooms";
-import { bindsOf, isLensItem, isPlacePoint, isRepeatField, linkedRelationOf, nodeRefArgs, ofKinds, placeSlug, repeatedBy, repeatKey, requiredRolesOf, type LensDeclaration, type ViewItem } from "@graview/core";
+import { ANY_RECORD_TARGET, bindsOf, isAnyRecordRelation, isLensItem, isPlacePoint, isRepeatField, linkedRelationOf, nodeRefArgs, ofKinds, placeSlug, repeatedBy, repeatKey, requiredRolesOf, type LensDeclaration, type ViewItem } from "@graview/core";
 import { computedOf, documentOf } from "@graview/core/document";
 import { fieldSpecOf } from "@graview/core/blocks";
 import { isMarkdownField } from "@graview/core/words";
@@ -129,7 +129,7 @@ export function declarationToGraph<S extends AnySchema>(folded: GraviewApp<S>): 
           cardinality: far.cardinality,
           appendOnly: false,
           toAny: false,
-          toAnotherApp: far.kinds.map((kind) => `@${far.address.replace(/^@/, "")}/${kind}`),
+          toAnotherApp: isAnyRecordRelation(far) ? [ANY_RECORD_TARGET] : far.kinds.map((kind) => `@${far.address.replace(/^@/, "")}/${kind}`),
           ...(far.description ? { description: far.description } : {}),
         });
         edges.push({ kind: "from-kind", from: id, to: kindId(def.kind) });

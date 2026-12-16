@@ -33,11 +33,11 @@ export { withoutKeptFields } from "./ops/kept-fields.js";
 import type { Operation } from "./ops/types.js";
 import { keptOf, withoutKeptFields } from "./ops/kept-fields.js";
 import { namesUnseen, whole, withhold, type SeatLens } from "./ops/withheld.js";
-import { actingAs, boundPersonOf, grantsTo, isSystem, ownsId, seatedIn } from "./permissions/policy.js";
+import { actingAs, boundPersonOf, grantsTo, isBounded, isSystem, ownsId, seatedIn, seatsOf } from "./permissions/policy.js";
 import { servedOwn } from "./served-touches.js";
 import { readsPublished, type Publishing } from "./publish.js";
 import { seenBy } from "./seen.js";
-import { admitsSeat, FIELD_SIGHT, heldAsOwner, meetsHeld, ownLinksJudgedThere, partialSight, recordsOf, type FieldsKept, type Records } from "./permissions/sight.js";
+import { admitsSeat, FIELD_SIGHT, heldAsOwner, linksJudgedEach, meetsHeld, ownLinksJudgedThere, partialSight, recordsOf, type FieldsKept, type Records } from "./permissions/sight.js";
 import type { Policy, Principal, Sight } from "./permissions/types.js";
 import { labelOf } from "./schema/define-node.js";
 import type { AnySchema } from "./schema/schema.js";
@@ -141,8 +141,14 @@ export function keptFrom(store: Judged, principal: Principal): FieldsKept | unde
     const maker = { creatorOf: (id: string) => records.creatorOf(id) ?? (id === node.id && !store.graph.getNode(id) ? actingAs(principal).id : undefined) };
     // The seat as it is bound now (`seatedIn`), asked of each record: a binding taken back keeps what it kept before.
     const seated = seatedIn(store.graph, principal);
-    const linksJudged = ownLinksJudgedThere(store, seated);
-    return fieldsKept(store.policy, seated, node, store.graph, maker, linksJudged, linksJudged && servedOwn(store)?.has(node.id) === true);
+    if (!isBounded(seated)) {
+      const linksJudged = ownLinksJudgedThere(store, seated);
+      return fieldsKept(store.policy, seated, node, store.graph, maker, linksJudged, linksJudged && servedOwn(store)?.has(node.id) === true);
+    }
+    // Bounded by another seat's sight: a field kept from either is kept (Graview HQ feature:f-seat-bounded-by-another-seat). What the host said is the seat's own is the seat's, not the bound's.
+    const judged = linksJudgedEach(store, seated) as readonly boolean[];
+    const each = seatsOf(seated).flatMap((seat, at) => fieldsKept(store.policy, seat, node, store.graph, maker, judged[at] === true, at === 0 && judged[0] === true && servedOwn(store)?.has(node.id) === true) ?? []);
+    return each.length === 0 ? undefined : (field: string) => each.some((keeps) => keeps(field));
   };
 }
 
@@ -162,7 +168,8 @@ export function keptFrom(store: Judged, principal: Principal): FieldsKept | unde
  */
 export function ownServedTo(store: Judged & { readonly graph: { nodesOfKind?(kind: string): readonly Node[] } }, principal: Principal): string[] | undefined {
   const policy = store.policy;
-  if (!policy?.sees?.length || isSystem(principal)) return undefined;
+  // Not for a seat bounded by another's sight: which records are the member's own is no part of what both see, and its page judges without it (Graview HQ feature:f-seat-bounded-by-another-seat).
+  if (!policy?.sees?.length || isSystem(principal) || isBounded(principal)) return undefined;
   const seated = seatedIn(store.graph, principal);
   const acting = actingAs(seated);
   const kinds = partialKinds(policy);

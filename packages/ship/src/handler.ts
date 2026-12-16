@@ -30,6 +30,7 @@ import {
   withValidProfile,
   type TalkSwitch,
   type StoreOptions,
+  isBounded,
 } from "@graview/core";
 import { judgeWithLines } from "@graview/core/lines";
 import { holdTypingRuns, matchSubscriptions } from "@graview/core/subscriptions";
@@ -57,7 +58,8 @@ import {
   type WireAnswer,
 } from "./live-protocol.js";
 import { openStore, type Compaction, type OpenedStore } from "./open-store.js";
-import { SEAT_HEADERS, SERVE_KEY } from "./seat-headers.js";
+import type { HostApi, HostApiContext } from "./host-api.js";
+import { boundRead, SEAT_HEADERS, SERVE_KEY } from "./seat-headers.js";
 import { answerSubscriptions } from "./subscriptions.js";
 import { frictionDoor } from "./friction.js";
 import { FRICTION_PATH } from "./remote-friction.js";
@@ -244,6 +246,8 @@ interface HandlerOptions<S extends AnySchema> {
    * every tab of one seat holds one key and `publish` makes one view of
    * it; keep what `seatOfKey` reads where a wake does not empty it. A key
    * it no longer resolves is told to open again, and is opened again.
+   * A seat bounded by another's sight (`Principal.boundBy`) is never asked
+   * for a key: its socket keeps the principal itself.
    */
   readonly seatKey?: (seat: Principal) => string | undefined;
   readonly seatOfKey?: (key: string) => Principal | undefined;
@@ -334,6 +338,14 @@ interface HandlerOptions<S extends AnySchema> {
   readonly frictionPerMinute?: number;
   /** How long a run of typing is held before the hook is told of it; `TYPING_QUIET_MS` (5 s) unsaid, 0 tells every run at once. */
   readonly typingQuietMs?: number;
+  /**
+   * THE HOST API (Graview HQ feature:f-n8n-node): `hostApi()` from this
+   * package, answering under `/api/` — the app's acts and records, an act
+   * run, and webhooks a client makes for itself — as the asking seat, and
+   * told each commit so its hooks are sent what their owners see of it.
+   * Off unless said; `graview serve` turns it on.
+   */
+  readonly hostApi?: HostApi;
 }
 
 /**
@@ -391,6 +403,14 @@ export interface AdapterStoreHandlerOptions<S extends AnySchema> extends Handler
    * Unsaid, the store it opens attaches none.
    */
   readonly mayAttach?: StoreOptions<AnySchema>["mayAttach"];
+  /**
+   * WHICH RECORDS OF OTHER APPS AN ACT MAY LINK (Graview HQ
+   * feature:f-any-record-reference), handed to the store it opens
+   * (`StoreOptions.refusesLinkTo`): `graview` says, from the local hub's
+   * registry, when this app is shared with a repository and an app it would
+   * link is personal to this machine. Unsaid, every well-formed record.
+   */
+  readonly refusesLinkTo?: StoreOptions<AnySchema>["refusesLinkTo"];
   /**
    * WHAT THIS HOST SAYS OF VOTES (Roadmap f-votes-shared-seat), handed to
    * the store it opens: a vote on a suggestion from a seat `seatOf` marks
@@ -536,14 +556,28 @@ export function seatFromHeaders(request: Request, { system = false }: { readonly
     return said ? { profile: { id: said, name: decoded(header(name)) ?? "" } } : {};
   };
   return withValidProfile<Principal>({
+    ...withinOf(header(SEAT_HEADERS.within)),
     kind: (kind && (system ? KINDS : KINDS_BUT_SYSTEM).has(kind) ? kind : "human") as Principal["kind"],
     ...(id ? { id } : {}),
     ...(roles ? { roles } : {}),
     ...(name ? { name } : {}),
     ...profile(SEAT_HEADERS.profile, SEAT_HEADERS.profileName),
     ...visitorOf(SEAT_HEADERS.visitor),
-    ...(forId ? { onBehalfOf: { kind: forKind, ...visitorOf(SEAT_HEADERS.forVisitor), id: forId, ...(forRoles ? { roles: forRoles } : {}), ...(forName ? { name: forName } : {}), ...profile(SEAT_HEADERS.forProfile, SEAT_HEADERS.forProfileName) } } : {}),
+    ...(forId ? { onBehalfOf: { kind: forKind, ...visitorOf(SEAT_HEADERS.forVisitor), ...withinOf(header(SEAT_HEADERS.forWithin)), id: forId, ...(forRoles ? { roles: forRoles } : {}), ...(forName ? { name: forName } : {}), ...profile(SEAT_HEADERS.forProfile, SEAT_HEADERS.forProfileName) } } : {}),
   });
+}
+
+/**
+ * The seat whose sight bounds the one a request claims (`SEAT_HEADERS.within`,
+ * `forWithin`): every part of it its sight reads, never the system — it only
+ * narrows what the seat is served. Nothing where the header is absent; a
+ * header there that cannot be read bounds the seat by one that holds no role
+ * and is nobody, rather than serve it unbounded.
+ */
+function withinOf(said: string | null): { boundBy?: Principal } {
+  const read = boundRead(said, KINDS_BUT_SYSTEM);
+  if (read === undefined) return {};
+  return { boundBy: read === false ? { kind: "human" } : withValidProfile(read as Principal) };
 }
 
 /** A browser on another origin is the ordinary case for an embed. */
@@ -608,12 +642,12 @@ export async function createStoreHandler<S extends AnySchema>(options: StoreHand
       ...(options.seed ? { seed: options.seed } : {}),
       ...(options.enabledModules ? { enabledModules: options.enabledModules } : {}),
       // What the handler's store lands itself is in a batch no client could have named first.
-      storeOptions: { batchIds: serverBatchIds(), ...(options.votes ? { votes: options.votes } : {}), ...(options.chat === false ? { chat: false } : {}), ...(options.talk ? { talk: options.talk } : {}), ...(options.mayAttach ? { mayAttach: options.mayAttach } : {}) },
+      storeOptions: { batchIds: serverBatchIds(), ...(options.votes ? { votes: options.votes } : {}), ...(options.chat === false ? { chat: false } : {}), ...(options.talk ? { talk: options.talk } : {}), ...(options.mayAttach ? { mayAttach: options.mayAttach } : {}), ...(options.refusesLinkTo ? { refusesLinkTo: options.refusesLinkTo } : {}) },
     });
   let opened = (await opening(options.app)) as OpenedStore<AnySchema>;
   // The declaration the open store is on: what it is opened on again when a new one will not open.
   let openedOn: GraviewApp<AnySchema> = options.app as GraviewApp<AnySchema>;
-  const { adapter, seed: _seed, scope: _scope, enabledModules: _modules, votes: _votes, chat: _chat, talk: _talk, mayAttach: _mayAttach, ...rest } = options;
+  const { adapter, seed: _seed, scope: _scope, enabledModules: _modules, votes: _votes, chat: _chat, talk: _talk, mayAttach: _mayAttach, refusesLinkTo: _refusesLinkTo, ...rest } = options;
   const { handler, swap } = storeHandler({
     ...rest,
     store: opened.store as unknown as Store<S>,
@@ -862,8 +896,11 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
       }
       const asking = await seat();
       const mine = presenceFrom(body.presence, asking, new Date(), undefined, mayLeadDeck(serving.store as unknown as Store<AnySchema>, asking));
-      arrive(mine);
-      tellWhoIsHere();
+      // A seat bounded by another's sight only looks: it is said to nobody as somebody here (Graview HQ feature:f-seat-bounded-by-another-seat).
+      if (!isBounded(asking)) {
+        arrive(mine);
+        tellWhoIsHere();
+      }
       const from = seqAt(body.seq);
       const since = from === undefined ? undefined : wire.since(asking, from);
       // Folded into the poll: the heartbeat carries back everybody else AND
@@ -884,7 +921,8 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
       const body = (await read(request)) as { participant?: string };
       const asking = await seat();
       // Only your own: a seat says it has gone, never that somebody else has.
-      if (typeof body.participant === "string" && ownsParticipant(asking, body.participant)) {
+      // A seat bounded by another's sight is nobody here, and says nobody has gone (Graview HQ feature:f-seat-bounded-by-another-seat).
+      if (typeof body.participant === "string" && !isBounded(asking) && ownsParticipant(asking, body.participant)) {
         forget(body.participant);
         tellWhoIsHere();
       }
@@ -941,9 +979,15 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
     if (url.pathname === VIEWS_PATH) {
       const asking = await seat();
       const keeps = keepsTheApp(store as never, asking);
-      const may = options.mayTidyViews?.(asking) ?? { views: keeps, lenses: keeps };
+      // A seat bounded by another's sight tidies nothing, whatever its host says of the member.
+      const may = isBounded(asking) ? { views: false, lenses: false } : (options.mayTidyViews?.(asking) ?? { views: keeps, lenses: keeps });
       const answer = await answerViews(request.method, request.method === "POST" ? await read(request) : undefined, may, keptViews);
       return send(answer.status, answer.body);
+    }
+
+    if (options.hostApi && url.pathname.startsWith("/api/")) {
+      const answer = await options.hostApi.answer(request, seat, hostContext());
+      if (answer) return answer;
     }
 
     if (url.pathname === "/graview/ops" && request.method === "POST") {
@@ -981,7 +1025,23 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
       );
       if (agentsFor > 0) agentsWereHere(ops);
       if (options.onSubscriptionMatch && ops.length > 0) notify(store, ops);
+      if (options.hostApi && ops.length > 0) options.hostApi.committed(ops, hostContext());
     });
+  /** What the host API reads and runs through: the store served now, as each seat sees it, and the wire a page's calls land through. */
+  const hostContext = (): HostApiContext => {
+    const { app, store, wire, protocol } = serving;
+    return {
+      app,
+      store,
+      seenFor: (seat) => wire.seenFor(seat),
+      shown: (seat, ops) => wire.shown(seat, ops),
+      post: async (seat, body) => {
+        const answer = await protocol.post(body, { seat, via: "api" });
+        if (answer.landed) heldBackDurable();
+        return { status: answer.status, body: answer.body };
+      },
+    };
+  };
   /*
    * NOTIFY ME (Roadmap f-notify-subscriptions): every commit judged against
    * the subscriptions to this app, each as its subscriber may see it, and
@@ -1135,7 +1195,8 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
       // The host's key for the seat, when it keeps one, and the build this socket is served by.
       const build = typeof options.build === "function" ? options.build({ seat, via }) : undefined;
       // The seat's key, never its tab's: a key made from the session would be one view per tab.
-      return serving.protocol.open(options.seatKey?.(seatOfTab(seat)) ?? seat, via, build ? { build } : {});
+      // A seat bounded by another's sight keeps itself, never the host's key for it: a key the host makes of an account names the member alone.
+      return serving.protocol.open((isBounded(seat) ? undefined : options.seatKey?.(seatOfTab(seat))) ?? seat, via, build ? { build } : {});
     } catch (error) {
       return unknownSeat(error instanceof Error ? error.message : String(error));
     }
@@ -1276,6 +1337,7 @@ function storeHandler<S extends AnySchema>(options: HeldStoreHandlerOptions<S>, 
       }
       sockets.clear();
       unsubscribe();
+      options.hostApi?.close();
       told.flush();
       await flush();
     },

@@ -287,7 +287,7 @@ function listState() {
     count: document.querySelector('[data-testid="arrange-count"]')?.textContent?.trim() ?? null,
     chips: chips.map((chip) => ({ value: chip.getAttribute("data-value"), words: chip.textContent?.trim(), pressed: chip.getAttribute("aria-pressed") === "true" })),
     on: [...document.querySelectorAll('[data-testid="arrange-condition"]')].filter(shown).map((one) => one.textContent?.replace("×", "").trim()),
-    rows: document.querySelectorAll('[data-testid="records"] [data-testid="record-row"], [data-testid="records"] > li').length,
+    rows: document.querySelectorAll('[data-testid="records"] [data-testid="record-row"], [data-testid="records"] > li:not([data-graview-far])').length,
     pageScrollsSideways: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
   };
 }
@@ -416,7 +416,7 @@ function groupState() {
 
 /** A list's records, in the order drawn. Runs in the page. */
 function drawnOrder(kindPath) {
-  return [...document.querySelectorAll('[data-testid="records"] li a')].map((a) => new RegExp(`/${kindPath}/([^/?#]+)`).exec(a.getAttribute("href") ?? "")?.[1]).filter(Boolean);
+  return [...document.querySelectorAll('[data-testid="records"] li:not([data-graview-far]) a')].map((a) => new RegExp(`/${kindPath}/([^/?#]+)`).exec(a.getAttribute("href") ?? "")?.[1]).filter(Boolean);
 }
 
 /* ── the run ──────────────────────────────────────────────────────────── */

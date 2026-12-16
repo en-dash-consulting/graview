@@ -1,4 +1,4 @@
-import { actingAs, isSystem, isVisitorSeat, rolesOf } from "../permissions/policy.js";
+import { actingAs, isBounded, isSystem, isVisitorSeat, rolesOf, seatsOf } from "../permissions/policy.js";
 import type { Policy, Principal } from "../permissions/types.js";
 import type { AnySchema } from "../schema/schema.js";
 import { listItemOf, type ViewItem } from "../view-items.js";
@@ -28,6 +28,8 @@ export const VISITOR_SEAT = "visitor";
 export function seesByRole(roles: readonly string[] | undefined, principal: Principal | undefined): boolean {
   if (roles === undefined) return true;
   if (!principal) return false;
+  // A seat bounded by another's sight is drawn only what each of its seats is (Graview HQ feature:f-seat-bounded-by-another-seat).
+  if (isBounded(principal)) return seatsOf(principal).every((seat) => seesByRole(roles, seat));
   if (isSystem(principal)) return true;
   const held = actingAs(principal).roles ?? [];
   if (roles.some((role) => held.includes(role))) return true;
@@ -56,6 +58,7 @@ export function listSeenBy(items: readonly ViewItem[] | undefined, kind: string,
  */
 export function roleSeatKey(principal: Principal | undefined): string {
   if (!principal) return "";
+  if (isBounded(principal)) return seatsOf(principal).map(roleSeatKey).join("|within:");
   const acting = actingAs(principal);
   return JSON.stringify([isSystem(principal), isVisitorSeat(principal), [...(acting.roles ?? [])].sort()]);
 }

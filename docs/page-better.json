@@ -1,5 +1,5 @@
 {
-  "at": "2026-11-30T05:44:47.536Z",
+  "at": "2026-12-15T10:38:20.156Z",
   "engine": "chromium",
   "checks": {
     "theFieldIsFirstAndFocused": {
@@ -53,6 +53,7 @@
         "suggested-0",
         "suggested-1",
         "suggested-2",
+        "choose-status",
         "more"
       ],
       "heading": null,
@@ -146,7 +147,8 @@
         "archive the task",
         "leave this one alone",
         "merge into another task",
-        "remove the task"
+        "remove the task",
+        "status todo"
       ],
       "suggested": [
         "mark “write the brief” done",
@@ -154,6 +156,9 @@
         "make “tasks” easier to read at a glance"
       ],
       "between": [],
+      "rowsBetween": [
+        "Status\nTodo\n›"
+      ],
       "observationsShown": false,
       "ok": true
     },
@@ -178,6 +183,7 @@
         "suggested-0",
         "suggested-1",
         "suggested-2",
+        "choose-status",
         "more"
       ],
       "rest": [
@@ -185,6 +191,7 @@
         "suggested-0",
         "suggested-1",
         "suggested-2",
+        "choose-status",
         "open",
         "open-in-a-new-tab",
         "copy-link",
@@ -267,7 +274,7 @@
       "ok": true
     },
     "aSettingsDraftLandsInSecondsWithoutTheAgentKeptAndUndone": {
-      "took": 126,
+      "took": 91,
       "said": "A task row gets a look of its own: a title, a badge and its due.",
       "clear": {
         "panel": {
@@ -339,7 +346,7 @@
           "streaming": "Tasks are cards now, side by side, each with its status and date — writing it, 6 lines so far"
         },
         {
-          "streaming": "Tasks are cards now, side by side, each with its status and date — writing it, 9 lines so far"
+          "streaming": "Tasks are cards now, side by side, each with its status and date — writing it, 6 lines so far"
         },
         {
           "streaming": "Tasks are cards now, side by side, each with its status and date — writing it, 9 lines so far"
@@ -450,7 +457,7 @@
       "ok": true
     },
     "stopPutsThePageBackAtOnce": {
-      "back": 41,
+      "back": 29,
       "left": {
         "region": false,
         "cover": false,
@@ -785,11 +792,11 @@
         "Drafting: Tasks are cards now, side by side, each with its status and date",
         "Check: 3 tasks missing — fixing",
         "Drafting: Tasks are cards now, side by side, each with its status and date",
-        "Check: nothing lost — it's on the page"
+        "Check: 3 tasks missing, again"
       ],
       "said": [
         "I pressed every control. Pressing each control checked it: Mark it done works on 3 tasks and 3 open their pages.",
-        "Tasks are cards now, side by side, each with its status and date. Pressing each control checked it: Mark it done works on 3 tasks and 3 open their pages."
+        "I tried twice, and the new design still leaves out 3 tasks. Keep it anyway, or stop?"
       ],
       "told": [
         "“Write the brief”: “Write the brief” opens the record \"t1\".",
@@ -803,7 +810,7 @@
         "listTop": 183,
         "top": 183,
         "bottom": 217,
-        "listBottom": 749,
+        "listBottom": 798,
         "headBottom": 173
       },
       "ok": true
@@ -895,17 +902,17 @@
       "times": [
         {
           "key": "As it is now",
-          "ms": 17,
+          "ms": 16.1,
           "inPlaceBeforeThePaint": true
         },
         {
           "key": "The board",
-          "ms": 17.1,
+          "ms": 16.9,
           "inPlaceBeforeThePaint": true
         },
         {
           "key": "In order of due",
-          "ms": 16.8,
+          "ms": 17.2,
           "inPlaceBeforeThePaint": true
         },
         {
@@ -915,17 +922,17 @@
         },
         {
           "key": "Rows by status",
-          "ms": 17.5,
+          "ms": 17,
           "inPlaceBeforeThePaint": true
         },
         {
           "key": "As it is now",
-          "ms": 16.2,
+          "ms": 16.8,
           "inPlaceBeforeThePaint": true
         },
         {
           "key": "The board",
-          "ms": 17,
+          "ms": 16.2,
           "inPlaceBeforeThePaint": true
         },
         {
@@ -935,16 +942,16 @@
         },
         {
           "key": "Cards",
-          "ms": 16.3,
+          "ms": 16.8,
           "inPlaceBeforeThePaint": true
         },
         {
           "key": "Rows by status",
-          "ms": 16.8,
+          "ms": 16.4,
           "inPlaceBeforeThePaint": true
         }
       ],
-      "slowest": 17.5,
+      "slowest": 17.2,
       "ok": true
     },
     "nothingIsWrittenWhileFlipping": {
@@ -1032,7 +1039,7 @@
             "shape": "cards",
             "from": "host",
             "hostId": "others-kept",
-            "at": "2026-11-30T05:46:10.813Z"
+            "at": "2026-12-15T10:39:40.377Z"
           },
           "offered": [
             "place:The board",
@@ -1248,35 +1255,35 @@
   "pageErrors": [],
   "passed": true,
   "timing": {
-    "wall": 125,
-    "cpu": 51.6,
+    "wall": 121,
+    "cpu": 50.6,
     "serverStartup": 0,
     "servers": [
       {
         "name": "todo",
-        "port": 6003,
-        "ms": 173,
+        "port": 5803,
+        "ms": 237,
         "borrowed": true
       }
     ],
-    "beforeFirstBrowser": 933,
+    "beforeFirstBrowser": 575,
     "browsers": 1,
-    "browserLaunch": 150,
+    "browserLaunch": 102,
     "fixedWaits": 22580,
     "fixedWaitCount": 82,
     "fixedWaitSites": [
       {
-        "at": "verify-page-better.mjs:1458",
+        "at": "verify-page-better.mjs:1472",
         "ms": 3500,
         "count": 14
       },
       {
-        "at": "verify-page-better.mjs:731",
+        "at": "verify-page-better.mjs:745",
         "ms": 3300,
         "count": 22
       },
       {
-        "at": "verify-page-better.mjs:937",
+        "at": "verify-page-better.mjs:951",
         "ms": 2400,
         "count": 8
       },
@@ -1286,7 +1293,7 @@
         "count": 2
       },
       {
-        "at": "verify-page-better.mjs:1439",
+        "at": "verify-page-better.mjs:1453",
         "ms": 1200,
         "count": 4
       },
@@ -1296,32 +1303,32 @@
         "count": 1
       },
       {
-        "at": "verify-page-better.mjs:1725",
+        "at": "verify-page-better.mjs:1739",
         "ms": 900,
         "count": 3
       },
       {
-        "at": "verify-page-better.mjs:799",
+        "at": "verify-page-better.mjs:813",
         "ms": 800,
         "count": 1
       },
       {
-        "at": "verify-page-better.mjs:1505",
+        "at": "verify-page-better.mjs:1519",
         "ms": 800,
         "count": 1
       },
       {
-        "at": "verify-page-better.mjs:1537",
+        "at": "verify-page-better.mjs:1551",
         "ms": 800,
         "count": 1
       },
       {
-        "at": "verify-page-better.mjs:1554",
+        "at": "verify-page-better.mjs:1568",
         "ms": 800,
         "count": 1
       },
       {
-        "at": "verify-page-better.mjs:1661",
+        "at": "verify-page-better.mjs:1675",
         "ms": 800,
         "count": 1
       }
@@ -1329,6 +1336,6 @@
     "settledWaits": 0,
     "settledWaitCount": 0,
     "settledWaitSites": [],
-    "worker": 1
+    "worker": 0
   }
 }

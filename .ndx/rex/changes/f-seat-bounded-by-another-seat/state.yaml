@@ -1,0 +1,8 @@
+schema: "rex/v2"
+items:
+  "222f2f10-9764-4fe9-b3e1-3a3ff56ac94e":
+    status: "completed"
+    completedAt: "2026-12-15T20:25:00Z"
+    resolutionDetail: "Shipped in 0.2.45 by #937, through batch #946."
+    startedAt: "2026-12-15T09:18:43Z"
+    lastModified: "2026-12-15T20:25:00Z"

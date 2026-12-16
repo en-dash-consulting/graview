@@ -6,7 +6,7 @@
 pnpm add @graview/hub
 ```
 
-Entry points: `@graview/hub`, `@graview/hub/cli`, `@graview/hub/runtime`, `@graview/hub/runtime/in-app`, `@graview/hub/runtime/facts`, `@graview/hub/runtime/describe`
+Entry points: `@graview/hub`, `@graview/hub/cli`, `@graview/hub/places`, `@graview/hub/runtime`, `@graview/hub/runtime/in-app`, `@graview/hub/runtime/facts`, `@graview/hub/runtime/describe`
 
 ## What it is
 

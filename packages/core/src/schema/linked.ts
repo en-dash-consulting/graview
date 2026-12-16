@@ -56,11 +56,32 @@ export function parseLinkedTarget(target: string): { readonly address: string; r
 /** Whether a relation's target is a kind in another app. */
 export const isLinkedTarget = (target: unknown): target is string => typeof target === "string" && parseLinkedTarget(target) !== undefined;
 
+/*
+ * A RELATION TO ANY RECORD IN ANY APP (Graview HQ feature:f-any-record-reference).
+ *
+ * Where a relation's one target is `@*` —
+ *
+ *   "edges": { "bookmarks": { "to": ["@*"], "cardinality": "many" } }
+ *
+ * — it names no app and no kind: what it keeps names both, a record named
+ * whole (`@nick/house/house:h1`, `linkedKeyOf`), so each value may be a
+ * record of another app. It is read, drawn, judged and found like any
+ * relation to another app; only where it goes is the value's to say. Its
+ * relation's `address` is `ANY_APP` and its `kinds` are empty.
+ */
+export const ANY_RECORD_TARGET = "@*";
+
+/** The address a relation to any record in any app is kept under: no app of its own. */
+export const ANY_APP = "*";
+
+/** Whether a relation goes to any record in any app, its values naming each record whole. */
+export const isAnyRecordRelation = (relation: Pick<LinkedRelation, "address">): boolean => relation.address === ANY_APP;
+
 /** A relation to another app's kinds, as its declaration says it. */
 export interface LinkedRelation {
-  /** The other app's address: `@nick/house`, an app id, or an http(s) address. */
+  /** The other app's address: `@nick/house`, an app id, or an http(s) address; `ANY_APP` (`*`) where it goes to any record in any app. */
   readonly address: string;
-  /** Its kinds the relation may link. */
+  /** Its kinds the relation may link; none where it goes to any record in any app. */
   readonly kinds: readonly string[];
   readonly cardinality: "one" | "many";
   /** The relation's own sentence, where the declaration gave one. */
@@ -89,8 +110,37 @@ export const linkedKeyOf = (ref: LinkedRecordRef): string => `${linkedTargetOf(r
 /** What a link keeps for a far record: `house:h1`. */
 export const linkedValue = (ref: Pick<LinkedRecordRef, "kind" | "id">): string => `${ref.kind}:${ref.id}`;
 
+/** What a link by this relation keeps for a far record: `house:h1`, or the record named whole where the relation goes to any app (`@nick/house/house:h1`). */
+export const linkedValueIn = (relation: Pick<LinkedRelation, "address">, ref: LinkedRecordRef): string => (isAnyRecordRelation(relation) ? linkedKeyOf(ref) : linkedValue(ref));
+
+/** The longest value naming a record whole: an address, a kind and an id. */
+const MOST_KEY = 600;
+
+/**
+ * THE RECORD A VALUE NAMES WHOLE (`@nick/house/house:h1`,
+ * `@https://x.dev/a/house:h1`): a well-formed app address (as
+ * `@graview/core/app-address` reads one), a kind and an id — or undefined.
+ * The target is everything before the first colon after which what came
+ * before names an app's kind, so an id may hold a colon and an http(s)
+ * address its scheme and port.
+ */
+export function parseLinkedKey(value: unknown): LinkedRecordRef | undefined {
+  if (typeof value !== "string" || !value.startsWith("@") || value.length > MOST_KEY) return undefined;
+  for (let at = value.indexOf(":"); at > 0; at = value.indexOf(":", at + 1)) {
+    const target = parseLinkedTarget(value.slice(0, at));
+    if (!target) continue;
+    const id = value.slice(at + 1);
+    return /^\S[^\n]{0,199}$/.test(id) ? { address: target.address, kind: target.kind, id } : undefined;
+  }
+  return undefined;
+}
+
 /** The far record a kept value names, read against its relation; undefined when it names none. */
 export function linkedRefOf(value: unknown, relation: Pick<LinkedRelation, "address" | "kinds">): LinkedRecordRef | undefined {
+  if (isAnyRecordRelation(relation)) {
+    const ref = parseLinkedKey(value);
+    return ref && (relation.kinds.length === 0 || relation.kinds.includes(ref.kind)) ? ref : undefined;
+  }
   if (typeof value !== "string" || !KEPT.test(value)) return undefined;
   const at = value.indexOf(":");
   const kind = value.slice(0, at);
@@ -149,12 +199,32 @@ interface DeclaredRelation {
  */
 export function linkedRelationOfSpec(edge: DeclaredRelation): LinkedRelation | undefined {
   if (edge.to === "*" || edge.to.length === 0) return undefined;
+  // Any record in any app: `@*` alone (`graview check` says `linked-any-alone` of it beside another target).
+  if (edge.to.includes(ANY_RECORD_TARGET)) return edge.to.length === 1 ? anyRecordRelation(edge) : undefined;
   const targets = edge.to.map(parseLinkedTarget);
   if (targets.some((target) => !target)) return undefined;
   const address = targets[0]!.address;
   if (targets.some((target) => target!.address !== address)) return undefined;
   return { address, kinds: [...new Set(targets.map((target) => target!.kind))], cardinality: edge.cardinality ?? "many", ...(edge.description ? { description: edge.description } : {}) };
 }
+
+/** What a value of a relation to another app is, said where one is refused. */
+export const linkedValueWords = (relation: Pick<LinkedRelation, "address" | "kinds">): string =>
+  isAnyRecordRelation(relation)
+    ? `a record in another app, named whole as "@<app address>/<kind>:<id>", like "@nick/house/house:h1"`
+    : `a record of ${relation.kinds.join(" or ")} in ${relation.address}, as "<kind>:<id>"`;
+
+/** A relation to any record in any app, as a declaration says it: how many, and its sentence. */
+export const anyRecordRelation = (said: { readonly cardinality?: "one" | "many" | undefined; readonly description?: string | undefined } = {}): LinkedRelation => ({
+  address: ANY_APP,
+  kinds: [],
+  cardinality: said.cardinality ?? "many",
+  ...(said.description ? { description: said.description } : {}),
+});
+
+/** Whether a relation goes to a record of the app at `address`: any relation to any app does; one to an app's kinds where it is that app and the kind is one of them. */
+export const linksInto = (relation: Pick<LinkedRelation, "address" | "kinds">, ref: Pick<LinkedRecordRef, "address" | "kind">): boolean =>
+  isAnyRecordRelation(relation) ? relation.kinds.length === 0 || relation.kinds.includes(ref.kind) : relation.address === ref.address && relation.kinds.includes(ref.kind);
 
 /** Whether a document's relation reaches out of the document at all: any of its targets names another app. */
 export const reachesAnotherApp = (edge: DeclaredRelation): boolean => edge.to !== "*" && edge.to.some((target) => typeof target === "string" && target.startsWith("@"));
@@ -202,7 +272,14 @@ export type LinkedRecordAnswer = LinkedRecord | { readonly denied: true } | null
  * near one does: an agent sees what both may, and a system seat acting for
  * somebody is never the system.
  */
-export type LinkedViewer = { readonly kind: string; readonly id?: string | undefined; readonly roles?: readonly string[] | undefined; readonly onBehalfOf?: LinkedViewer | undefined };
+export type LinkedViewer = {
+  readonly kind: string;
+  readonly id?: string | undefined;
+  readonly roles?: readonly string[] | undefined;
+  readonly onBehalfOf?: LinkedViewer | undefined;
+  /** The seat whose sight bounds this viewer's (`Principal.boundBy`): the far app is read as both see it. */
+  readonly boundBy?: LinkedViewer | undefined;
+};
 
 /** What linking asks the host for: records of these kinds in that app, matching words. */
 export interface LinkedSearch {

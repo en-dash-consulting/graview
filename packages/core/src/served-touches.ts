@@ -58,6 +58,8 @@ const OFFERED = new WeakMap<object, { readonly length: number; readonly last: st
 interface ServedMark {
   readonly told?: boolean;
   readonly own?: ReadonlySet<string>;
+  /** Whether its server said something the seat alone would see was left out of what it served (`leftOut`). */
+  readonly leftOut?: boolean;
 }
 
 const markOf = (store: object): ServedMark | undefined => (store as { readonly [SERVED_STORE]?: ServedMark })[SERVED_STORE];
@@ -76,6 +78,16 @@ export const servedTold = (store: object): boolean | undefined => markOf(store)?
 export const servedOwn = (store: object): ReadonlySet<string> | undefined => markOf(store)?.own;
 
 /**
+ * WHETHER A STORE'S SERVER SAID SOMETHING WAS LEFT OUT (Graview HQ
+ * feature:f-seat-bounded-by-another-seat): the store holds what a seat
+ * bounded by another's sight is served (`Principal.boundBy`), and the seat
+ * alone would see more. Yes or no, and nothing of what: false where it said
+ * nothing, or it is no served store. Said again with every change it
+ * serves (`markServed`), so it follows the app as it moves.
+ */
+export const servedLeftOut = (store: object): boolean => markOf(store)?.leftOut === true;
+
+/**
  * Mark a store made from what a seat is served, so it is never read as the
  * host's own store (`offersTouches`); `told`, where its server said whether
  * that seat is told a record's four (`toldTouches`), is what it answers;
@@ -83,9 +95,9 @@ export const servedOwn = (store: object): ReadonlySet<string> | undefined => mar
  * seat's own, is what a field sight that reads the seat's links reads
  * (`servedOwn`). Said once, `own` stands until it is said again.
  */
-export function markServed<T extends object>(store: T, told?: boolean, own?: Iterable<string>): T {
+export function markServed<T extends object>(store: T, told?: boolean, own?: Iterable<string>, leftOut?: boolean): T {
   const held = own !== undefined ? new Set(own) : markOf(store)?.own;
-  const mark: ServedMark = { ...(typeof told === "boolean" ? { told } : {}), ...(held !== undefined ? { own: held } : {}) };
+  const mark: ServedMark = { ...(typeof told === "boolean" ? { told } : {}), ...(held !== undefined ? { own: held } : {}), ...(leftOut === true ? { leftOut } : {}) };
   Object.defineProperty(store, SERVED_STORE, { value: mark, enumerable: false, configurable: true, writable: false });
   return store;
 }

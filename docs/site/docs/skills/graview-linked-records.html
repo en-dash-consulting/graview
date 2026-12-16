@@ -36,13 +36,13 @@ img { max-width: 100%; }
 [hidden] { display: none !important; }
 </style>
 <title>graview-linked-records — Graview docs</title>
-<meta name="description" content="Link a record in one Graview app to a record in another app — a relation whose target is another app's kind, read there as whoever is looking, walked by computed fields and rules, its far changes kept in this app's history — and verify it with graview check and by opening it as a viewer who may not see the other app.">
+<meta name="description" content="Link a record in one Graview app to a record in another app — a relation whose target is another app's kind or any record in any app, read there as whoever is looking, walked by computed fields and rules, its far changes kept in this app's history — and verify it with graview check and by opening it as a viewer who may not see the other app.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#F7F7F2" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0A0F1F" media="(prefers-color-scheme: dark)">
 <meta property="og:site_name" content="Graview">
 <meta property="og:title" content="graview-linked-records — Graview docs">
-<meta property="og:description" content="Link a record in one Graview app to a record in another app — a relation whose target is another app's kind, read there as whoever is looking, walked by computed fields and rules, its far changes kept in this app's history — and verify it with graview check and by opening it as a viewer who may not see the other app.">
+<meta property="og:description" content="Link a record in one Graview app to a record in another app — a relation whose target is another app's kind or any record in any app, read there as whoever is looking, walked by computed fields and rules, its far changes kept in this app's history — and verify it with graview check and by opening it as a viewer who may not see the other app.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://graview.dev/docs/skills/graview-linked-records.html">
 <meta property="og:image" content="https://graview.dev/og.png">
@@ -61,7 +61,7 @@ img { max-width: 100%; }
    "@type": "TechArticle",
    "@id": "https://graview.dev/docs/skills/graview-linked-records.html#article",
    "headline": "graview-linked-records — Graview docs",
-   "description": "Link a record in one Graview app to a record in another app — a relation whose target is another app's kind, read there as whoever is looking, walked by computed fields and rules, its far changes kept in this app's history — and verify it with graview check and by opening it as a viewer who may not see the other app.",
+   "description": "Link a record in one Graview app to a record in another app — a relation whose target is another app's kind or any record in any app, read there as whoever is looking, walked by computed fields and rules, its far changes kept in this app's history — and verify it with graview check and by opening it as a viewer who may not see the other app.",
    "url": "https://graview.dev/docs/skills/graview-linked-records.html",
    "inLanguage": "en",
    "image": "https://graview.dev/og.png",
@@ -1125,7 +1125,7 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
   <main class="col" id="main" tabindex="-1">
     <section id="what" aria-labelledby="h-what" style="padding-top: 6px;">
       <h1 id="h-what">graview-linked-records</h1>
-      <p class="lede" style="margin-top: 18px;"><code>graview-linked-records</code> is one of Graview's 34 authoring skills: instructions an AI coding assistant such as Claude Code or Codex reads before it changes a Graview app. What it teaches: Link a record in one Graview app to a record in another app — a relation whose target is another app's kind, read there as whoever is looking, walked by computed fields and rules, its far changes kept in this app's history — and verify it with graview check and by opening it as a viewer who may not see the other app.</p>
+      <p class="lede" style="margin-top: 18px;"><code>graview-linked-records</code> is one of Graview's 34 authoring skills: instructions an AI coding assistant such as Claude Code or Codex reads before it changes a Graview app. What it teaches: Link a record in one Graview app to a record in another app — a relation whose target is another app's kind or any record in any app, read there as whoever is looking, walked by computed fields and rules, its far changes kept in this app's history — and verify it with graview check and by opening it as a viewer who may not see the other app.</p>
       <p class="sm dim">Installed into a project by <code>graview skills install .</code>, and read by whichever assistant is working beside you.</p>
     </section>
     <section id="skill" aria-labelledby="h-skill">
@@ -1157,10 +1157,17 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
 <ol>
 <li><strong>Hand the host's reader in.</strong> The host implements <code>LinkedRecords</code> and passes it where it passes <code>resolveApp</code> (<code>mount</code>, <code>&lt;Embed&gt;</code>, <code>GraviewProvider</code>, <code>PagesApp</code>) as <code>linkedRecords</code>: `resolve(ref, viewer)<code> answers </code>{ address, kind, id, label, describe?, card?, fields, href?, app? }<code>, </code>{ denied: true }<code> or </code>null<code>; </code>find({ address, kinds, query, limit }, viewer)<code> the records it may link; </code>open(ref, viewer)`, optional, opens one in place; `walk({ from, direction, relation }, viewer)` the far records one step on, there (left out, a walk reads as nothing). `linkedRecordsOver({ "@nick/house": { store, name, opens, href } })<code> from </code>@graview/core/linked` is that host over stores in memory — tests and a host holding both apps use it as is. When the far record changes there, the host calls <code>recordLinkedChange(store, { ref, fields, app })</code>: one op per linking record, authored by the far app, naming what changed and none of its values, so Activity and the record's history say it. The page's reader (<code>linkedReads</code>) is asked again with <code>forget(ref)</code>: that record, and every walk that started at it or reached it; then <code>store.reread()</code>. A record that newly joins a walk is not one it reached: forget the record it joined too, or <code>forget()</code>. Locally, <code>graview preview</code> reads the far app through the local hub as its person (register it: <code>graview serve --hub</code>, or <code>graview hub add</code>); with <code>--as</code> or <code>--roles</code> the page is someone else, and the far app is not open to it.</li>
 </ol>
+<ol>
+<li><strong>Reference any record in any app</strong> — a bookmark, a pin, a "see also" — with <code>"to": ["@*"]</code> (<code>linkedRecordField("@*")</code>; alone, or <code>linked-any-alone</code>). Its value names the record whole, the app's address, the kind and the id: <code>"@nick/house/house:h1"</code>, a well-formed address only. It is read, drawn, walked by name and kept in history like any link above; the picker first asks which app's kind, and <code>find_linked</code> takes it as <code>in</code>.</li>
+</ol>
+<p><strong>A shared app does not point at a personal one.</strong> An app in a    repository travels with it; one outside any (the Graverse app in    <code>~/.graview/graverse/</code>) is this machine's alone. <code>graview check</code> reads    the local hub's registry and refuses a relation to a personal app's kind    (<code>linked-personal</code>); <code>graview serve</code>, <code>preview</code> and the hub refuse a    value that links a record of one. A host of its own hands the store    <code>refusesLinkTo</code> (<code>personalLinkRefusal</code> from <code>@graview/core/check</code>).</p>
+<ol>
+<li><strong>Keep and change across apps through the Graverse app.</strong> The hub makes it on the first keep: bookmarks (in collections), saved searches and links, each an <code>@*</code> reference. The Graverse page bookmarks a found record, saves a find and runs it again, and links, merges, edits or moves chosen results; an agent has the same tools beside <code>find_everywhere</code> (<code>graverse_kept</code>, <code>bookmark_record</code>, <code>plan_move</code>, <code>apply_plan</code>, <code>undo_plan_part</code>…). A change to several apps is a plan: applied app by app as each app's own acts, each part marked done, failed or pending, resumed from the part that failed, and one app's part taken back alone. A move keeps each record's id, sets the old one aside and repoints what the Graverse kept; the target must already declare the kind. The local hub changes only apps it opened itself with a store of their own.</li>
+</ol>
 <h3>Then find out whether it worked</h3>
 <div class="code" data-scroller><pre><code class="language-sh">pnpm build &amp;&amp; npx graview check ./app.gdd.json
 npx graview describe ./app.gdd.json   # "Linked from other apps" says each relation and how to link one</code></pre></div>
-<p>Report <strong>the actual output</strong>. What it catches here: <code>linked-target</code>, <code>linked-mixed</code>, <code>linked-apps</code>, <code>linked-inverse</code>, <code>linked-append-only</code>, <code>act-linked</code>, <code>rule-linked</code>. Then open a record that links one as a viewer the host refuses that app, and confirm the page — and a view reading the relation — says "linked record (no access)" and shows nothing of it: not its name, not a value worked out from it, not what a walk reached.</p>
+<p>Report <strong>the actual output</strong>. What it catches here: <code>linked-target</code>, <code>linked-mixed</code>, <code>linked-apps</code>, <code>linked-inverse</code>, <code>linked-append-only</code>, <code>act-linked</code>, <code>rule-linked</code>, <code>linked-any-alone</code>, and, run where the hub's registry is, <code>linked-personal</code>. Then open a record that links one as a viewer the host refuses that app, and confirm the page — and a view reading the relation — says "linked record (no access)" and shows nothing of it: not its name, not a value worked out from it, not what a walk reached.</p>
 <h3>What the check cannot see</h3>
 <ul>
 <li>Whether the other app exists, has that kind, or lets this viewer in: the host answers that, every time, and nothing in the document can.</li>

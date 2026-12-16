@@ -183,7 +183,8 @@ function build() {
    * + its kind: `"@nick/house/house"`, `"@app_kf5eydr9z58jzf/house"`. A link
    * to another app's record picks one there and leaves that app untouched.
    */
-  const edgeTarget = z.string().check(z.regex(new RegExp(`${NAME.source}|${LINKED_TARGET.source}`), 'a relation goes to a kind of this document, like "house", or of another app, like "@nick/house/house"'));
+  // `@*`: any record in any app (Graview HQ feature:f-any-record-reference).
+  const edgeTarget = z.string().check(z.regex(new RegExp(`${NAME.source}|${LINKED_TARGET.source}|^@\\*$`), 'a relation goes to a kind of this document, like "house", of another app, like "@nick/house/house", or to any record in any app, "@*"'));
 
   const EdgeSpec = z.strictObject({
     to: z.union([some(edgeTarget, 1), z.literal("*")]),

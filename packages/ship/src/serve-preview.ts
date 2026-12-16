@@ -1,7 +1,7 @@
 import { seatFromHeaders, type UniverseAnswerer } from "./handler.js";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { extname, join, normalize, resolve, sep } from "node:path";
-import { createMemoryAdapter, lensViewsOfDocument, linkedRelations, viewsOfDocument, memoryViews, placeSlug, type AnySchema, type GraviewApp, type LensTidyEdit, type PersistenceAdapter, type Principal, type RemovedView, type Store } from "@graview/core";
+import { ANY_APP, createMemoryAdapter, isBounded, lensViewsOfDocument, linkedRelations, viewsOfDocument, memoryViews, placeSlug, type AnySchema, type GraviewApp, type LensTidyEdit, type PersistenceAdapter, type Principal, type RemovedView, type Store, type StoreOptions } from "@graview/core";
 import { editDocument, upgradeDocument } from "@graview/core/document";
 import { formVisitor } from "@graview/core/forms";
 import { randomUUID } from "node:crypto";
@@ -69,6 +69,8 @@ export interface PreviewOptions {
   readonly trustSeatHeaders?: boolean;
   /** The universe's in-app end, answering `POST /graview/universe` as the asking seat (`HandlerOptions.universe`). */
   readonly universe?: UniverseAnswerer;
+  /** Which records of other apps an act may link, as `graview` says from the local hub's registry (`HandlerOptions.refusesLinkTo`). */
+  readonly refusesLinkTo?: StoreOptions<AnySchema>["refusesLinkTo"];
   /**
    * The document's connections (`connections.<name>`), run beside the store
    * with these options — where their state is kept, a host's token — or not
@@ -323,8 +325,9 @@ export async function servePreview(options: PreviewOptions): Promise<Preview> {
     return new Response(JSON.stringify({ ...rest, principal: visitor, form: name, ...(state === undefined ? {} : { state }) }), { headers: { "content-type": "application/json", "cache-control": "no-store" } });
   };
 
-  /** The apps this app's relations to another app's kinds go to. */
+  /** The apps this app's relations to another app's kinds go to; every app, where one goes to any record in any app (`*`, Graview HQ feature:f-any-record-reference). */
   const linkedAddresses = new Set(app.schema.definitions.flatMap((definition) => [...linkedRelations(definition).values()].map((relation) => relation.address)));
+  const linksAnyApp = linkedAddresses.has(ANY_APP);
   /** A record of another app, for the page: read for the seat the page sits in, and only when that is the seat `linked` reads as. */
   const linkedAnswered = async (request: Request): Promise<Response> => {
     const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
@@ -337,11 +340,11 @@ export async function servePreview(options: PreviewOptions): Promise<Preview> {
     }
     const question = linkedQuestionOf(body);
     if ("refused" in question) return json(400, question);
-    // Only the apps this app's relations go to: the door is no way into every app the hub holds.
+    // Only the apps this app's relations go to: the door is no way into every app the hub holds, unless a relation goes to any record in any app, each still read as the seat.
     const address = question.ref?.address ?? question.walk?.from.address ?? question.search?.address;
-    if (address === undefined || !linkedAddresses.has(address)) return json(200, { answer: question.search ? [] : null });
+    if (address === undefined || (!linksAnyApp && !linkedAddresses.has(address))) return json(200, { answer: question.search ? [] : null });
     const asking = seatFromHeaders(request);
-    const same = asking.kind === principal.kind && asking.id === principal.id && (asking.roles ?? []).join(",") === (principal.roles ?? []).join(",") && !asking.onBehalfOf;
+    const same = asking.kind === principal.kind && asking.id === principal.id && (asking.roles ?? []).join(",") === (principal.roles ?? []).join(",") && !asking.onBehalfOf && !isBounded(asking);
     if (!options.linked || !same) return json(200, { answer: { denied: true } });
     return json(200, { answer: (await options.linked(question).catch(() => null)) ?? null });
   };
@@ -388,6 +391,7 @@ export async function servePreview(options: PreviewOptions): Promise<Preview> {
     app: app as never,
     adapter: (options.adapter ?? createMemoryAdapter()) as never,
     ...(options.universe ? { universe: options.universe } : {}),
+    ...(options.refusesLinkTo ? { refusesLinkTo: options.refusesLinkTo } : {}),
     ...(options.seed ? { seed: options.seed } : {}),
     ...(options.openTail !== undefined ? { openTail: options.openTail } : {}),
     port: options.port ?? 0,

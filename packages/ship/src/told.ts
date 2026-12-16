@@ -1,4 +1,4 @@
-import { isVisitorAuthor, seesId, type AnySchema, type Principal, type Store } from "@graview/core";
+import { isBounded, isVisitorAuthor, seesId, type AnySchema, type Principal, type Store } from "@graview/core";
 import { changedTelling, curatesOnly, tellingChange, tellingOf, tellsOnly, toldFor, toldSeenBy, type Telling, type TellingDraft, type ToldStore } from "@graview/core/told";
 
 /**
@@ -53,6 +53,8 @@ export function toldDoor(options: ToldDoorOptions): (method: string, rest: strin
   let window = { started: Date.now(), counts: new Map<string, number>() };
   const find = async (id: string): Promise<Telling | undefined> => (await options.store.list()).find((one) => one.id === id);
   return async (method, rest, text, seat) => {
+    // A seat bounded by another's sight only looks, and reads nothing of what the member told (Graview HQ feature:f-seat-bounded-by-another-seat).
+    if (isBounded(seat)) return method === "POST" ? { status: 202, body: { kept: false } } : { status: 403, body: { error: "Nothing of what people told Graview is read or changed while you view the app as somebody else.", reason: "forbidden" } };
     if (isVisitorAuthor(seat)) return method === "POST" ? { status: 202, body: { kept: false } } : { status: 403, body: { error: "A visitor reads and changes nothing of what people told Graview here.", reason: "forbidden" } };
     const curator = options.curates?.(seat) === true;
     const id = decodeURIComponent(rest.replace(/^\//, ""));

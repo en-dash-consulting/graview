@@ -1,5 +1,5 @@
 /* Only what the store and the policy say: the seat's lens (`seatLens`, `seesId`) would bring the whole seat view into every page that draws a guest. */
-import { actingAs, FIELD_SIGHT, isSystem, sightReaches, type AnySchema, type Principal, type Sight, type Store } from "@graview/core";
+import { actingAs, FIELD_SIGHT, isBounded, isSystem, seatsOf, sightReaches, type AnySchema, type Principal, type Sight, type Store } from "@graview/core";
 import type { GuestUnseen } from "../protocol.js";
 
 /*
@@ -53,6 +53,20 @@ export function unseenOf<S extends AnySchema>(store: Store<S>, principal: Princi
   const system = isSystem(principal);
   // Nothing kept from it: no sight, no module off (`hidesFrom`), or the system.
   if (asked.length === 0 || system || (sights.length === 0 && store.modules.disabledKinds.size === 0)) return undefined;
+  /*
+   * BOUNDED BY ANOTHER SEAT'S SIGHT (Graview HQ
+   * feature:f-seat-bounded-by-another-seat): a kind or a field kept from
+   * either seat is kept.
+   */
+  if (isBounded(principal)) {
+    const kept = keptAlready ?? store.kindsKeptFrom(principal);
+    const each = seatsOf(principal).map((seat) => unseenOf(store, seat, asked, undefined, frame));
+    const kinds = [...new Set([...each.flatMap((one) => one?.kinds ?? []), ...asked.filter((kind) => kept.has(kind))])].filter((kind) => asked.includes(kind));
+    const fields: Record<string, readonly string[]> = {};
+    for (const one of each) for (const [kind, names] of Object.entries(one?.fields ?? {})) if (!kinds.includes(kind)) fields[kind] = [...new Set([...(fields[kind] ?? []), ...names])];
+    if (frame) return kinds.length > 0 ? { kinds } : undefined;
+    return kinds.length > 0 || Object.keys(fields).length > 0 ? { kinds, fields } : undefined;
+  }
   const kinds = asked.filter((kind) => store.schema.tryDefinition(kind));
   const judged = FIELD_SIGHT.on === true || FIELD_SIGHT.served.has(store);
   const acting = actingAs(principal);

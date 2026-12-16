@@ -113,5 +113,5 @@
       "@graview/rota": ["./apps/rota/src/index.ts"]
     }
   },
-  "include": ["packages/*/tests/**/*.ts", "packages/*/tests/**/*.tsx"]
+  "include": ["packages/*/tests/**/*.ts", "packages/*/tests/**/*.tsx", "integrations/*/tests/**/*.ts"]
 }

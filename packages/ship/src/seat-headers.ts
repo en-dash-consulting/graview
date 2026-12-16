@@ -43,7 +43,109 @@ export const SEAT_HEADERS = {
    */
   visitor: "x-graview-visitor",
   forVisitor: "x-graview-for-visitor",
+  /**
+   * The seat whose sight bounds this one (`Principal.boundBy`, Graview HQ
+   * feature:f-seat-bounded-by-another-seat), and the one bounding the person
+   * an agent acts for: each as URI-encoded JSON of every part of a seat its
+   * sight reads (`boundSaid`). Believed exactly when the seat is; it only
+   * ever narrows what the seat is served.
+   */
+  within: "x-graview-within",
+  forWithin: "x-graview-for-within",
 } as const;
+
+/** A seat's parts as a bound is said in `SEAT_HEADERS.within`: what its sight reads, nothing else. */
+interface SaidSeat {
+  readonly kind: string;
+  readonly id?: string;
+  readonly roles?: readonly string[];
+  readonly profile?: { readonly id: string; readonly name: string };
+  readonly shared?: true;
+  readonly linkVisitor?: true;
+  readonly visitorKey?: string;
+  readonly onBehalfOf?: SaidSeat;
+  readonly boundBy?: SaidSeat;
+}
+
+interface SeatParts {
+  readonly kind: string;
+  readonly id?: string | undefined;
+  readonly roles?: readonly string[] | undefined;
+  readonly profile?: { readonly id: string; readonly name: string } | undefined;
+  readonly shared?: boolean | undefined;
+  readonly linkVisitor?: boolean | undefined;
+  readonly visitorKey?: string | undefined;
+  readonly onBehalfOf?: SeatParts | undefined;
+  readonly boundBy?: SeatParts | undefined;
+}
+
+/** How deep a bound is said and read: past it, a header is refused whole. */
+const BOUND_DEPTH = 8;
+
+function partsOf(seat: SeatParts, depth: number): SaidSeat {
+  if (depth >= BOUND_DEPTH) throw new Error("A seat bounded past eight seats deep is not said in headers.");
+  return {
+    kind: seat.kind,
+    ...(seat.id !== undefined ? { id: seat.id } : {}),
+    ...(seat.roles ? { roles: [...seat.roles] } : {}),
+    ...(seat.profile ? { profile: { id: seat.profile.id, name: seat.profile.name } } : {}),
+    ...(seat.shared ? { shared: true as const } : {}),
+    ...(seat.linkVisitor ? { linkVisitor: true as const } : {}),
+    ...(seat.visitorKey !== undefined ? { visitorKey: seat.visitorKey } : {}),
+    ...(seat.onBehalfOf ? { onBehalfOf: partsOf(seat.onBehalfOf, depth + 1) } : {}),
+    ...(seat.boundBy ? { boundBy: partsOf(seat.boundBy, depth + 1) } : {}),
+  };
+}
+
+/** A bound as `SEAT_HEADERS.within` carries it: every part of the seat its sight reads, the seats it acts for and is bounded by too. */
+export function boundSaid(bound: SeatParts): string {
+  return encodeURIComponent(JSON.stringify(partsOf(bound, 0)));
+}
+
+function seatRead(said: unknown, kinds: ReadonlySet<string>, depth: number): SaidSeat | undefined {
+  if (depth >= BOUND_DEPTH || !said || typeof said !== "object") return undefined;
+  const one = said as Record<string, unknown>;
+  const text = (value: unknown) => value === undefined || typeof value === "string";
+  if (typeof one["kind"] !== "string" || !kinds.has(one["kind"]) || !text(one["id"]) || !text(one["visitorKey"])) return undefined;
+  const roles = one["roles"];
+  if (roles !== undefined && !(Array.isArray(roles) && roles.every((role) => typeof role === "string"))) return undefined;
+  const profile = one["profile"] as { id?: unknown; name?: unknown } | undefined;
+  if (profile !== undefined && (typeof profile !== "object" || profile === null || typeof profile.id !== "string" || typeof profile.name !== "string")) return undefined;
+  const nested = (key: "onBehalfOf" | "boundBy") => {
+    if (one[key] === undefined) return {};
+    const read = seatRead(one[key], kinds, depth + 1);
+    return read === undefined ? undefined : { [key]: read };
+  };
+  const acting = nested("onBehalfOf");
+  const within = nested("boundBy");
+  if (acting === undefined || within === undefined) return undefined;
+  return {
+    kind: one["kind"],
+    ...(one["id"] !== undefined ? { id: one["id"] as string } : {}),
+    ...(roles !== undefined ? { roles: roles as string[] } : {}),
+    ...(profile !== undefined ? { profile: { id: profile.id as string, name: profile.name as string } } : {}),
+    ...(one["shared"] === true ? { shared: true as const } : {}),
+    ...(one["linkVisitor"] === true ? { linkVisitor: true as const } : {}),
+    ...(one["visitorKey"] !== undefined ? { visitorKey: one["visitorKey"] as string } : {}),
+    ...acting,
+    ...within,
+  };
+}
+
+/**
+ * A bound read back from `SEAT_HEADERS.within`, its kinds among `kinds`
+ * (never the system's: it only narrows). Undefined where the header is
+ * absent; `false` where it is there and cannot be read, which a server
+ * refuses rather than serve the seat unbounded.
+ */
+export function boundRead(said: string | null, kinds: ReadonlySet<string>): SaidSeat | undefined | false {
+  if (!said) return undefined;
+  try {
+    return seatRead(JSON.parse(decodeURIComponent(said)), kinds, 0) ?? false;
+  } catch {
+    return false;
+  }
+}
 
 /**
  * THE RUN'S KEY (`graview serve` on loopback). Loopback is this machine, but

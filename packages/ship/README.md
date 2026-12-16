@@ -123,6 +123,32 @@ any of these, a socket's calls are `web` and an HTTP call's `api`. `openRemote(.
 so far has been answered — a browser never waits for it; a host that must report the
 server's verdict before it exits does.
 
+## The host API
+
+An automation tool — n8n now, through `n8n-nodes-graview` — speaks plain HTTP to a Graview
+host, and `graview serve` answers it in the shape Graview Cloud does, so one client works
+against both. `createStoreHandler({ hostApi: hostApi() })` (or `serveStore`) turns it on;
+`graview serve` does, keeping hooks in `hooks.json` beside the data (`fileHooks`). Every
+answer is as the asking seat may see and do, and every refusal is `{ error, said }`:
+
+| Method | Path | Says |
+|---|---|---|
+| GET | `/api/apps` | the app this host serves: its id (the declared name), name and address |
+| GET | `/api/apps/{app}/acts` | the acts the seat may run, each with its arguments as JSON Schema, without one its sight never shows it |
+| GET | `/api/apps/{app}/records` | records by `kind`, words (`text`, as the Find box reads them) and exact values (`where`, JSON), `limit` (up to 200) and `offset`; `total`, and `next` while there are more |
+| POST | `/api/apps/{app}/acts/{act}` | `{ args }`: the act run as the seat, through the wire as a page's call is; the records it touched, or the refusal's sentence |
+| POST | `/api/hooks` | `{ app, url, events }`: a webhook of the seat's own, 201 with its `secret` shown this once; `events` of `HOOK_EVENTS` (`message.created`, `record.created`, `record.changed`); 409 `too_many_here` past `HOOKS_PER_APP` (10) on one app |
+| GET | `/api/hooks`, `/api/hooks/{id}` | the seat's own hooks, never their secrets |
+| DELETE | `/api/hooks/{id}` | 204, or 404 for one that is not the seat's |
+
+Each commit is judged as each hook's owner sees it now: a new message in a room the app
+declared (never a conversation with its AI), a record made, a record changed with the
+fields it changed and what they held `before`. A delivery is a POST carrying
+`Graview-Delivery` (the same on each retry), `Graview-Webhook` and `Graview-Signature`
+(`signatureOf`, keyed with the hook's secret); one not answered 2xx is tried again after 1,
+5 and 30 seconds. On `graview serve` the key it printed is also taken as
+`Authorization: Bearer <key>`, which is how a client that sends one token carries it.
+
 ## Notify me
 
 A person subscribes once — from the context menu, a record's page, after an act's form, or

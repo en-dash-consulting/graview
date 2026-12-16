@@ -218,7 +218,7 @@ async function aListYouArrangedIsALinkYouCanSend(desk2) {
   await desk2.waitForTimeout(400);
   const arranged = await desk2.evaluate(() => ({
     url: location.search,
-    rows: document.querySelectorAll('[data-testid="records"] li').length,
+    rows: document.querySelectorAll('[data-testid="records"] li:not([data-graview-far])').length,
   }));
   // A link somebody could send: opened cold, the same arrangement.
   await desk2.goto(`${at("todo")}/tasks${arranged.url}&today=2026-09-01`, { waitUntil: "networkidle" });
@@ -227,7 +227,7 @@ async function aListYouArrangedIsALinkYouCanSend(desk2) {
   const reopened = await desk2.evaluate(() => ({
     group: document.querySelector('button[data-testid="arrange-group"]')?.value,
     query: document.querySelector('[data-testid="nav-find"]')?.value,
-    rows: document.querySelectorAll('[data-testid="records"] li').length,
+    rows: document.querySelectorAll('[data-testid="records"] li:not([data-graview-far])').length,
   }));
   report.checks.aListYouArrangedIsALinkYouCanSend = {
     arranged,
@@ -429,7 +429,7 @@ async function theWordsFindItOnAPage() {
   const intoTheList = await finder.evaluate(() => ({
     url: location.pathname + location.search,
     query: document.querySelector('[data-testid="nav-find"]')?.value ?? null,
-    rows: document.querySelectorAll('[data-testid="records"] li').length,
+    rows: document.querySelectorAll('[data-testid="records"] li:not([data-graview-far])').length,
   }));
   await finder.goto(`${at("todo")}/?today=2026-09-01`, { waitUntil: "networkidle" });
   await finder.waitForSelector('[data-testid="nav-find"]', { timeout: 20_000 });
@@ -815,7 +815,7 @@ async function relationshipsAsStructure(bed) {
   await bed.waitForTimeout(500);
   const narrowed = await bed.evaluate(() => ({
     path: location.pathname + location.search,
-    rows: document.querySelectorAll('[data-testid="records"] li').length,
+    rows: document.querySelectorAll('[data-testid="records"] li:not([data-graview-far])').length,
     note: [...document.querySelectorAll('[data-testid="arrange-condition"]')].map((token) => token.textContent?.trim()).join(" ") || null,
   }));
   report.checks.aRecordLinksTheOtherWayRound = {
@@ -908,7 +908,9 @@ async function aLargeListHasAWayThrough() {
       (one) =>
         /^Sorted by released, latest first$/.test(one.sort ?? "") &&
         one.years.length === 4 &&
-        one.rows > 400 &&
+        // A long list draws the rows near the screen, a screenful at least, never all 479 (near-rows.tsx).
+        one.rows >= 20 &&
+        one.rows <= 200 &&
         one.saysWhoseAndWhen &&
         one.selects === 0 &&
         one.indexCut === false &&
@@ -934,7 +936,7 @@ async function aListReadsOnOneScale() {
     const page = await browser.newPage({ viewport: { width, height } });
     for (const path of ["/pages/sessions?group=day&sort=label", "/pages/talks"]) {
       await page.goto(`${at("gauntlet")}${path}`, { waitUntil: "load", timeout: 120_000 });
-      await page.waitForSelector('[data-testid="records"] li', { timeout: 120_000 });
+      await page.waitForSelector('[data-testid="records"] li:not([data-graview-far])', { timeout: 120_000 });
       await wholeList(page, 120_000);
       await page.evaluate((size) => { document.documentElement.style.fontSize = `${size}px`; }, root);
       await page.waitForTimeout(500);
@@ -942,7 +944,7 @@ async function aListReadsOnOneScale() {
         const px = (element) => (element ? Number.parseFloat(getComputedStyle(element).fontSize) : null);
         // The steps of the theme's scale, at this root: a minor third apart, the title one step down (1.44) on a phone.
         const steps = [0.833, 1, 1.2, 1.44, 1.728].map((step) => step * root);
-        const rows = [...document.querySelectorAll('[data-testid="records"] li')].slice(0, 60);
+        const rows = [...document.querySelectorAll('[data-testid="records"] li:not([data-graview-far])')].slice(0, 60);
         const names = rows.map((row) => row.querySelector("a"));
         const glances = rows.map((row) => row.querySelector(".graview-row-glance")).filter(Boolean);
         const heads = [...document.querySelectorAll('[data-testid="list-group"] > h2, [data-testid="list-section"] > h2')];
@@ -1018,7 +1020,7 @@ async function aLargeStoreReloadsWithItsEdit() {
     if (message.type() === "error" && message.text().includes("persistence failed")) failed.push(message.text().slice(0, 200));
   });
   await page.goto(`${at("gauntlet")}/pages/sessions?remember=1&fresh=1`, { waitUntil: "load", timeout: 120_000 });
-  await page.waitForSelector('[data-testid="records"] li', { timeout: 120_000 });
+  await page.waitForSelector('[data-testid="records"] li:not([data-graview-far])', { timeout: 120_000 });
   if (!(await page.locator('[data-testid="form-add-session"]').isVisible().catch(() => false))) await page.click('[data-testid="act-open-add-session"]');
   await page.fill('[data-testid="form-add-session"] input[name="label"]', LABEL);
   await page.fill('[data-testid="form-add-session"] input[name="day"]', "2017-09-25");

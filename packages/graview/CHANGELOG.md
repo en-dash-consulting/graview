@@ -1,5 +1,38 @@
 # graview
 
+## 0.2.45
+
+### Patch Changes
+
+- a40a8c0: A field can reference any record in any app, and a shared app cannot point at a personal one (FR-246). A relation whose one target is `@*` — `"bookmarks": { "to": ["@*"], "cardinality": "many" }`, or `linkedRecordField("@*")` in TypeScript — keeps each record named whole, the app's address, the kind and the id: `"@nick/house/house:h1"` (`linkedKeyOf`, read back by `parseLinkedKey`, a well-formed address only). It is read through the host's `LinkedRecords` as the viewer like any linked record, so a record the viewer may not see reads as no record and an app they may not open as "linked record (no access)"; it is drawn on a record's page and card, walked by name, set by the record's own edit, kept in history when the far record changes, and said in `describe_app` and the edit's tool schema, which carries the value's pattern. The picker first asks which app's kind to look in, and `find_linked` takes it as `in`. `@*` stands alone in a relation (`linked-any-alone`).
+  
+  An app in a repository travels with it; one outside any, like the Graverse app in `~/.graview/graverse/`, is this machine's alone, and a link from the first to the second breaks for everyone else. The declaration cannot know where apps live, so the local hub's registry says (`@graview/hub/places`, `appPlacesFor`): `graview check` refuses a shared app's relation to a personal app's kind (`linked-personal`), and `graview serve`, `graview preview` and the hub hand their store `refusesLinkTo`, so an act that links a record of a personal app from a shared one is refused in words. A host of its own judges the same with `personalLinks` and `personalLinkRefusal` from `@graview/core/check`. The graview-linked-records skill says how. `capabilities().shipped` gains FR-246.
+  
+  Compatibility: the declaration gains `"to": ["@*"]` and the store's options `refusesLinkTo`; a relation to one app's kinds keeps its `kind:id` values, its schema and its words. `LinkedRelation.address` is `"*"` and its `kinds` empty for a relation to any app, so a host that reads a relation's address should read `isAnyRecordRelation` first. `@graview/hub` gains the `./places` entry. Ops, stored formats and the wire are unchanged.
+- 366b5b1: What a person keeps across apps is an app of its own, and a change to several apps is a plan applied app by app (FR-247). The Graverse app is an ordinary Graview app at `@me/graverse`, kept in `~/.graview/graverse/`, outside any repository, and made and registered by the hub the first time something is kept (`GRAVERSE_DOCUMENT`, `GRAVERSE_KINDS`). Its kinds are a bookmark (any record in any app, through an `@*` reference, gathered in collections), a collection, a saved search, a link (two records of any apps and what joins them), a plan and a plan's part. `@graview/hub/runtime` keeps and reads it over any `UniverseHost`: `keptIn` says what is kept, each record read as the seat, there, gone or not theirs to see, and `bookmarkRecord`, `makeCollection`, `saveSearch`, `runSavedSearch` (which runs `findEverywhere` again and counts what it found), `linkRecords` and `forgetKept` change it. A find across every app leaves the Graverse app out unless `app:` names it, so a bookmark is not found beside its record.
+  
+  A plan (`planChange`) is a list of parts, one app's acts each, previewed in each app and kept before anything changes. `applyPlan` applies the parts in order, each as one batch of that app's own acts through the host's `act` door as that app's seat, applied where the seat may change it and suggested where it may not, and marks each part done, suggested, failed or pending as it goes, keeping each applied batch on the part. It stops at the first part that fails, in that app's words, and applying it again resumes from there. `undoPlanPart` takes back one app's part, or every part in turn, through the store's own undo. Cleanup is planned the same way: `planMerge` merges duplicates into the record that stays, `planBulkEdit` sets fields on chosen records, and `planMove` makes a kind's records, or the ones chosen, in another app with the same ids, sets the originals aside and repoints what the Graverse kept to them; the target must already declare the kind. `graverseTools` gives an agent all of it as thirteen tools, and `universeTools(…, { graverse: true })` adds them after the universe's three; the local hub's MCP endpoint serves them, and the Graverse page asks them at `POST /universe/graverse`.
+  
+  The Graverse page bookmarks a found record with a press, saves a find and runs a saved one again, lists what is kept under "Kept across apps", and lets a person choose results to link, merge, edit together or move to another app as a plan they apply, resume after a failure and take back one app's part of; the part that draws it is fetched once the page is up. The local hub changes only an app it opened itself with a store of its own, and says why it will not change one another process holds or one that is only a seed. The graview-linked-records skill says how. `capabilities().shipped` gains FR-247.
+  
+  Compatibility: every new `UniverseHost` member is optional. A host carries the Graverse app by implementing `graverse(seat, { make })` (the seat's Graverse app's address, made where `make` is true, a `Refused`, or null where there is none yet), its `act` door honoring a `FarWrite`'s `also` (more acts in the same batch, all or none) and `undo` (batches to take back instead of acting) and answering `FarWritten.batch` for what it applied, and by serving `graverseTools`. `UniverseCall` gains `graverse`. `actInApp` accepts a write `via` `plan:<id>` and `graverse`. `UniverseToolDefinition.name` names the Graverse's tools and `readOnly` is a `boolean`. A local hub's MCP `tools/list` now lists the Graverse's tools after `route`.
+- Updated dependencies [a40a8c0]
+- Updated dependencies [0685a8a]
+- Updated dependencies [a746c6f]
+- Updated dependencies [75f4276]
+- Updated dependencies [ab97581]
+- Updated dependencies [0bf13ff]
+- Updated dependencies [366b5b1]
+- Updated dependencies [4b5255c]
+- Updated dependencies [1ed174f]
+- Updated dependencies [7e33c23]
+  - @graview/core@0.2.45
+  - @graview/tools@0.2.45
+  - @graview/ship@0.2.45
+  - @graview/hub@0.2.45
+  - @graview/skills@0.2.45
+  - @graview/guest@0.2.45
+
 ## 0.2.44
 
 ### Patch Changes

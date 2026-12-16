@@ -1,4 +1,4 @@
-import { isVisitorAuthor, type Principal } from "@graview/core";
+import { isBounded, isVisitorAuthor, type Principal } from "@graview/core";
 import { FRICTION_RETENTION_DAYS, frictionEvent, frictionOf, keptFriction, ownFriction, type FrictionDraft, type FrictionStore } from "@graview/core/friction";
 import { FRICTION_PATH } from "./remote-friction.js";
 
@@ -52,6 +52,8 @@ export function frictionDoor(options: FrictionDoorOptions): (method: string, tex
   const retentionDays = options.retentionDays ?? FRICTION_RETENTION_DAYS;
   let window = { started: Date.now(), counts: new Map<string, number>() };
   return async (method, text, seat) => {
+    // A seat bounded by another's sight only looks: it records nothing as the member, and reads nothing of theirs (Graview HQ feature:f-seat-bounded-by-another-seat).
+    if (isBounded(seat)) return method === "POST" ? { status: 202, body: { kept: false } } : { status: 403, body: { error: "Nothing of what people could not do is read while you view the app as somebody else.", reason: "forbidden" } };
     if (method === "GET") {
       if (isVisitorAuthor(seat)) return { status: 403, body: { error: "A visitor reads nothing of what people could not do here.", reason: "forbidden" } };
       const all = keptFriction(await options.store.list(), { retentionDays });

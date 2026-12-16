@@ -17,12 +17,29 @@ export interface UniverseToolResult {
 
 /** What a tool is, said to an agent before it is run: its name, its words and what it takes. */
 export interface UniverseToolDefinition {
-  readonly name: "describe_universe" | "find_everywhere" | "route";
+  readonly name: "describe_universe" | "find_everywhere" | "route" | GraverseToolName;
   readonly title: string;
   readonly description: string;
   readonly inputSchema: Readonly<Record<string, unknown>>;
-  readonly readOnly: true;
+  /** True for a tool that changes nothing; the Graverse's tools that keep, plan, apply and undo are not. */
+  readonly readOnly: boolean;
 }
+
+/** The Graverse app's tools (`./graverse-tools.js`): what a person keeps across apps, and plans that change several. */
+export type GraverseToolName =
+  | "graverse_kept"
+  | "bookmark_record"
+  | "make_collection"
+  | "save_search"
+  | "run_saved_search"
+  | "link_records"
+  | "forget_kept"
+  | "plan_change"
+  | "plan_merge"
+  | "plan_bulk_edit"
+  | "plan_move"
+  | "apply_plan"
+  | "undo_plan_part";
 
 export interface UniverseTool<Call = unknown> extends UniverseToolDefinition {
   run(args: Readonly<Record<string, unknown>>, call: Call): Promise<UniverseToolResult>;

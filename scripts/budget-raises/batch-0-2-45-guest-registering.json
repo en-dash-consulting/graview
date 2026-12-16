@@ -1,0 +1,6 @@
+{
+  "budget": "the guest host, registering a worker view",
+  "minified": 5000,
+  "gzipped": 1900,
+  "note": "Raised with the 0.2.45 batch together (2026-12-15): a long list drawing only the rows near the screen and a long status board quick on a phone (#933, #942), the universe host carrying work across apps (#936), a field that references any record in any app (#941), the Graverse app and plans that change several apps (#943), a seat bounded by another seat's sight (#937), views told who made a record (#938), and small fixes: room acts that agree, a kind's list doors keeping to its roles (#940). Measured against main: 4,904 / 1,850 B more, held to 5,000 / 1,900. Measured at 105,965 / 43,255 B against 101,061 / 41,405 B."
+}

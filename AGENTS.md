@@ -37,6 +37,8 @@ packages/
   skills/          @graview/skills      the authoring skills an assistant installs into a product
   hub/             @graview/hub         the local hub: one process that knows the apps registered on this machine, opens each at its address, and finds and routes across them (./runtime, no node: builtin) (experimental)
   graverse/        @graview/graverse    the Graverse page: every app a hub reaches as one space, a plain page that works from the keyboard and without WebGL, and a lazy ./space drawing that carries three (experimental)
+integrations/
+  n8n-nodes-graview/  n8n-nodes-graview  the n8n community node: a trigger and actions against any Graview host's host API (versioned and published on its own)
 apps/
   todo/            THE EXAMPLE — the one the docs teach from
   seedbed/         the garden: opens planted (Start empty or ?empty=1 for a blank graph), and the chapters on docs/site
@@ -239,7 +241,7 @@ pinned at 1.49.1 on purpose.
   `./figures`, `./blocks`, `./describe`, `./arrange`, `./shown`, `./csv`, `./navigate`, `./forms`, `./json-schema`, `./search`, `./words`, `./markdown`, `./field-sight`, `./publishing`, `./binding`, `./typing`, `./seat`, `./typed`, `./sync`, `./import`, `./snapshot`, `./conformance`, `./scaffold`,
   `./lines`, `./testing`, the `./document.schema.json` the build writes and `./starters/*` (a starter's template, views and add-ons, as `graview create --template` reads them); layout's `./view`, `./sizes` and `./view-moves`; guest's `./host/frame`; react's `./provider` and `./drawing`;
   tools' `./frame`, `./edit`, `./suggest`, `./derive`, `./go`, `./draft`, `./keep`, `./turn`, `./several`, `./inline-ai`, `./reshape` (a seat's words read as a change to the app) and `./tidy` (the app's own actor's judges and `dream`, on no page); embed's `./pages`, `./form` (a visitor's form alone), `./offline` (an app handed compiled and no model: every face a reader sees, and no studio, compiler or AI, built as one file) and `./first-draw` (what a face's first draw opens, for a host's build); pages' `./static` (a place, or the whole app as one file, as static HTML, no React), `./device` (a place on a fixed e-ink screen with what each region does, no React) and `./visitor-form`;
-  hub's `./runtime` (the universe: `UniverseHost`, `describeUniverse`, `findEverywhere`, `route`, `universeTools`, `shapeOf`, `shapeSeenBy`) and `./runtime/in-app` (`answerInApp` alone);
+  hub's `./runtime` (the universe: `UniverseHost`, `describeUniverse`, `findEverywhere`, `route`, `universeTools`, `shapeOf`, `shapeSeenBy`; across apps `universeLinkedRecords`, `tellLinkers`, `readForLinks`, `universeFarApps`, `actInApp`) and `./runtime/in-app` (`answerInApp` alone);
   `./cli`, `./browser`, `./dev`, `./gpu`, `./sqlite` and the rest). `files` is an allowlist and
   `scripts/inspect-pack.mjs` asserts against the real tarball.
 - **Node 22.22+, with Node 24 required from March 2027.** Top-level await
@@ -330,6 +332,13 @@ allows publish; `pnpm release:trust --apply` (npm 12, logged in as an owner)
 sets that. A brand-new package can't have a trusted publisher until it
 exists, so its first version is published by hand.
 
+**An integration is not one of the sixteen.** `integrations/n8n-nodes-graview` is in the
+workspace, so a changeset may name it and `changeset version` bumps it, but it is outside
+the `fixed` group, has its own version, and no script that walks `packages/` (the release,
+`inspect-pack`, `smoke`, the dependency check's published set) reaches it. Its first version
+is published by hand, as every new package's is; until release.yml publishes it, each version after is too
+(`pnpm --filter n8n-nodes-graview build`, then `npm publish` in its folder).
+
 Nothing publishes while a changeset is pending, so a version merged and
 followed by more changesets is released with the next one: 0.1.13 was
 versioned and never published, and ships inside 0.1.14. Each GitHub
@@ -340,7 +349,9 @@ host, and `capabilities().shipped` names the FR ids the changesets announce.
 
 `main` is protected by a ruleset: changes arrive by pull request, `verify`
 and `changeset` must pass, and nothing force-pushes or deletes it.
-License: Elastic License 2.0, at the root and in every tarball.
+License: Elastic License 2.0, at the root and in every tarball of the sixteen. The one exception is
+`integrations/n8n-nodes-graview`, which is MIT, as n8n asks of a community node; it talks to a
+Graview host over its host API and carries no Graview code.
 
 ## Key files
 

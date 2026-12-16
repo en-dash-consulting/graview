@@ -135,11 +135,29 @@ describe("the hub finds across its apps", () => {
     }
   });
 
-  it("serves describe_universe, find_everywhere and route on /mcp beside open_app", async () => {
+  it("serves describe_universe, find_everywhere and route on /mcp, the Graverse's tools after them, and open_app", async () => {
     const running = (await startHub({ port: 0 })) as RunningHub;
     try {
       const tools = await mcp(`${running.url}/mcp`, "tools/list");
-      expect(tools.result?.tools?.map((tool) => tool.name)).toEqual(["describe_universe", "find_everywhere", "route", "open_app"]);
+      expect(tools.result?.tools?.map((tool) => tool.name)).toEqual([
+        "describe_universe",
+        "find_everywhere",
+        "route",
+        "graverse_kept",
+        "bookmark_record",
+        "make_collection",
+        "save_search",
+        "run_saved_search",
+        "link_records",
+        "forget_kept",
+        "plan_change",
+        "plan_merge",
+        "plan_bulk_edit",
+        "plan_move",
+        "apply_plan",
+        "undo_plan_part",
+        "open_app",
+      ]);
       const described = await mcp(`${running.url}/mcp`, "tools/call", { name: "describe_universe", arguments: {} });
       const description = JSON.parse(described.result!.content![1]!.text) as { apps: { app: { address: string } }[] };
       expect(description.apps.map((app) => app.app.address).sort()).toEqual(["@club/fixtures", "@club/roster"]);

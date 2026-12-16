@@ -46,6 +46,8 @@ export { ARRANGE_NARROW, ArrangeBar, arrangementCaption, arrangementOf, CHIP_FIE
 export { useArranging } from "./lens/arranging.js";
 export type { Arranging, ArrangingOptions } from "./lens/arranging.js";
 export type { ArrangeBarProps } from "./arrange-bar.js";
+export { DRAWN_AT_ONCE, FAR_STYLE, FIRST_SCREEN, keyMovesTo, NearRows } from "./near-rows.js";
+export type { Near, NearHands, RowBlockSaid } from "./near-rows.js";
 export { ExportPress, exportShownList, listExportKey, placeExportKey, shownListSaid, useShownListExport } from "./list-export.js";
 export { PlaceExportContext } from "./lens/place-export.js";
 export type { PlaceExport } from "./lens/place-export.js";

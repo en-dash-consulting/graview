@@ -1,5 +1,5 @@
 import type { ViewProblemSaid } from "./problems.js";
-import type { AnySchema, AppVideo, LinkedReader, Principal, Store } from "@graview/core";
+import type { AnySchema, AppVideo, LinkedReader, Principal, Store, ViewItem } from "@graview/core";
 import { holdRecordBoxes, judgeRecordBoxes, judgeRecordIds, MOST_RECORD_BOXES, recordBoxesMoved } from "@graview/core/record-boxes";
 import { GUEST_PROTOCOL, GUEST_SANDBOX, OPAQUE_ORIGIN, isGuestReady, type GuestDeck, type GuestFont, type GuestPlace, type GuestStep, type GuestTheme, type HostHello, type HostMessage } from "../protocol.js";
 import { mintNonce } from "./nonce.js";
@@ -123,6 +123,8 @@ export interface MountGuestViewOptions<S extends AnySchema> {
   readonly onProblem?: ViewProblemSaid;
   /** The app's named places: what the guest is told of (`props.places`), and may ask to go to by slug. None by default. */
   readonly places?: () => readonly GuestPlace[];
+  /** The app's views (`views.items()`): a kind's own list said for roles the seat holds none of is no place the guest may go. */
+  readonly items?: () => readonly ViewItem[] | undefined;
   readonly onNavigate?: (id: string) => void;
   /** The guest asked to go to one of `places`, by its slug. */
   readonly onNavigatePlace?: (as: string) => void;
@@ -533,6 +535,7 @@ export function mountGuestView<S extends AnySchema>(element: HTMLElement, option
       ...(pictures ? { hand: pictures.hand } : {}),
       theme,
       ...(options.places ? { places: () => [...new Set(options.places!().map((place) => place.as))], placesShown: options.places } : {}),
+      ...(options.items ? { items: options.items } : {}),
       ...(options.onNavigatePlace ? { onNavigatePlace: options.onNavigatePlace } : {}),
       ...(options.onNavigate ? { onNavigate: options.onNavigate } : {}),
       ...(options.onArrive ? { onArrive: options.onArrive } : options.goTo ? { onArrive: (to: Arrival) => arriveAt(options.goTo!(), to) } : {}),
