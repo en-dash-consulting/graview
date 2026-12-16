@@ -11,7 +11,7 @@ import type { AnySchema } from "@graview/core";
  * goes to the host (`onKeepLens`) as well, for whoever does write it.
  */
 
-/** A lens as an `add-view` edit says it: what a reader keeps, and what the seat hands its host. */
+/** A lens a reader kept, as this browser stores it (`lens` and `on`, the words it was first kept in): `add-view` says them as `draws` and `of`. */
 export interface KeptLens {
   readonly title: string;
   readonly lens: string;

@@ -70,6 +70,10 @@ export interface FoldedView {
   readonly title: string;
   readonly into: string;
   readonly kind: string;
+  /** Whether the list took its title (false where the list already had one). */
+  readonly titled: boolean;
+  /** Whether its old address still lands, on the list (false where another view already answered it). */
+  readonly lands: boolean;
 }
 
 /** What a step says it did beside the document it returns. */
@@ -164,14 +168,16 @@ export function upgradeToFormat2(document: Json, notes?: UpgradeNotes): Json {
       listFolded.add(list);
       const item = listItem(list);
       const alias = slug(title);
+      const titled = item["title"] === undefined || item["title"] === title;
       if (item["title"] === undefined) item["title"] = title;
+      const lands = alias === item["id"] || (alias !== "" && !ids.has(alias));
       if (alias && alias !== item["id"] && !ids.has(alias)) {
         ids.add(alias);
         item["aliases"] = [...((item["aliases"] as string[] | undefined) ?? []), alias];
       }
       if (one["export"] === false && item["export"] === undefined) item["export"] = false;
       renamed.set(title.toLowerCase(), item["id"] as string);
-      notes?.folded.push({ title, into: item["id"] as string, kind: list });
+      notes?.folded.push({ title, into: item["id"] as string, kind: list, titled, lands });
       continue;
     }
     const { name, title: _title, on: _on, ...rest } = one;
@@ -205,3 +211,12 @@ export function upgradeToFormat2(document: Json, notes?: UpgradeNotes): Json {
   if (items.length > 0) doc["views"] = { ...(isObject(doc["views"]) ? doc["views"] : {}), items };
   return doc;
 }
+
+/**
+ * A document read in format 2 without the upgrade's dispatcher
+ * (`upgrade.ts`): a format-1 document upgraded in memory, anything else as
+ * handed. What a page reads a document's views with (`viewsOfDocument`)
+ * and builds a compiled app an older build made from (`appFrom`), so
+ * neither carries `upgradeDocument` up front.
+ */
+export const asFormat2 = <D>(document: D): D => (isObject(document) && document["format"] === "graview-document" && document["formatVersion"] === 1 ? ({ ...upgradeToFormat2(document), formatVersion: 2 } as D) : document);

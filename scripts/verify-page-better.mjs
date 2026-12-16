@@ -1387,7 +1387,7 @@ try {
     await page.click('[data-testid="section-undo"]');
     await page.waitForSelector('[data-section-phase="options-undone"]', { timeout: 15_000 });
     const back = await page.evaluate(() => JSON.stringify(window.__changes.document()));
-    report.checks.aPlaceChangesWhatDrawsItAndKeepsItsAddress = { options: seen.options, kept: { name: kept.lens?.draws, count: kept.count, path: kept.path, title: kept.title }, ok: !seen.options.some((one) => /^Board by/.test(one)) && kept.declared && kept.lens.draws !== "columns" && kept.count === 1 && kept.path.endsWith("/places/the-board") && kept.title === "The board" && back === was };
+    report.checks.aPlaceChangesWhatDrawsItAndKeepsItsAddress = { options: seen.options, kept: { name: kept.lens?.draws, count: kept.count, path: kept.path, title: kept.title }, ok: !seen.options.some((one) => /^Board by/.test(one)) && kept.lens && kept.lens.draws !== "columns" && kept.count === 1 && kept.path.endsWith("/places/the-board") && kept.title === "The board" && back === was };
     await page.keyboard.press("Escape");
     await nowBare(page);
   }

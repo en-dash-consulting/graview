@@ -180,13 +180,13 @@ describe("the upgrade loses nothing a lens said", () => {
     const all = (title: string) => ({ name: "blocks", title, on: "task", options: { blocks: [{ list: "all('task')" }] } });
     const handed = format1({ lenses: [all("Everything"), all("All of it")] });
     const moved = upgradeDocument(handed);
-    expect(moved.folded).toEqual([{ title: "Everything", into: "everything", kind: "task" }]);
+    expect(moved.folded).toEqual([{ title: "Everything", into: "everything", kind: "task", titled: true, lands: true }]);
     const items = (moved.document as Json)["views"]["items"] as Json[];
     expect(items.map((item) => [item["id"], item["title"], item["draws"]])).toEqual([["everything", "Everything", "list"], ["all-of-it", "All of it", "blocks"]]);
     const edited = editDocument(handed as never, [{ op: "set-name", name: "Folded" }]);
     expect(edited.ok).toBe(true);
     if (!edited.ok) return;
-    expect(edited.said[1]).toBe('"Everything" only listed every task, so it is the task list now (everything), under its title; its old address still lands there.');
+    expect(edited.said[1]).toBe('"Everything" only listed every task, so it is the list of tasks now (everything), under its title; its old address still lands there.');
   });
 
   it("refuses a kind called items in format 2, where the views are", () => {

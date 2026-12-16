@@ -110,12 +110,14 @@ other view in `viewItems` order.
   kind's list, where it went and that its address still lands), and
   reports `upgraded: 1`, so an edit to an unmoved app moves it.
   `upgradeDocument` answers the same folds as `folded`.
-- `upgradeDocument` is on `@graview/core` beside `appViews`, and on
-  `@graview/core/document`: it reaches no checker and no compiler (the
-  respelling, the format's number and the step), which a hosted page
-  already carries for `@graview/core/compiled`. `viewsOfDocument` and
-  `lensViewsOfDocument` read a document of an older format as it upgrades,
-  so a host needs no reader of its own.
+- `viewsOfDocument` and `lensViewsOfDocument` (`@graview/core`) read a
+  document of an older format as it upgrades, in memory, so a host needs
+  no reader of its own. `upgradeDocument` stays on
+  `@graview/core/document`: it reaches no checker or compiler, but
+  re-exported from `@graview/core`, which a hosted page imports up front,
+  it rode into the page's first chunk, since every lazy part that upgrades
+  shares its module; the page reads views through the step alone
+  (`asFormat2`).
 - A format-2 document that still says `pages.lists`, a titled lens,
   `pages.scene` or `pages.pages` is refused at its path
   (`pages-lists-moved`, `lens-is-a-view`,

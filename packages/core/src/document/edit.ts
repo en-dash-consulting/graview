@@ -4451,7 +4451,7 @@ export function editDocument(document: GraviewDocument, edits: readonly unknown[
   const up = upgradeDocument(document);
   const current = up.document as GraviewDocument;
   const upgraded = up.from !== undefined ? { upgraded: up.from } : {};
-  const movedSaid = up.from !== undefined ? [`The app is written in format ${FORMAT_VERSION} now (it was in format ${up.from}): its lists and its lenses are one list of views, views.items, each at the address it had.`, ...(up.folded ?? []).map((fold) => `"${fold.title}" only listed every ${fold.kind}, so it is the ${fold.kind} list now (${fold.into}), under its title; its old address still lands there.`)] : [];
+  const movedSaid = up.from !== undefined ? [`The app is written in format ${FORMAT_VERSION} now (it was in format ${up.from}): its lists and its lenses are one list of views, views.items, each at the address it had.`, ...(up.folded ?? []).map((fold) => `"${fold.title}" only listed every ${fold.kind}, so it is the list of ${pluralWords(current, fold.kind)} now (${fold.into})${fold.titled ? ", under its title" : `, which keeps its own title`}${fold.lands ? "; its old address still lands there" : "; its old address was another view's already, so it no longer lands there"}.`)] : [];
   // No edits is no change: the document as it was, in the current spelling and format, and nothing else said.
   if (edits.length === 0) return { ok: true, document: plainData(clone(current)), said: movedSaid, fills: [], ...upgraded };
   // Its tables of names hold only what it declares, as a compile reads them: an edit naming `constructor` finds that kind or none.

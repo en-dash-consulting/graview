@@ -461,9 +461,6 @@ export {
 // The app's views, one ordered list (format 2): a kind's list, a picture a lens draws, a blocks place or a host's view, each by its id.
 export { appViews, arrangedPagesOf, DRAWS_LIST, DRAWS_VIEW, hiddenListKinds, isHostViewItem, isLensItem, isListItem, itemNamed, itemsOf, kindListOf, kindListsOf, lensViewsOfDocument, listItemOf, listItemTitle, ofKinds, VIEW_ID, viewsOfDocument } from "./view-items.js";
 export type { AppView, ViewBindings, ViewDraws, ViewItem } from "./view-items.js";
-// A document of an older format read as this build writes it (in memory; the host keeps the result as one new version): beside the views, so a host reads a format-1 document's views without the compiler (`@graview/core/document` says it too).
-export { upgradeDocument } from "./document/upgrade.js";
-export type { FoldedView, Upgraded } from "./document/upgrade.js";
 export { DEFAULT_NAV, NAV_PART_WORDS, NAV_PARTS, NAV_STYLES, navDrawnAs, navOf } from "./nav.js";
 export type { Nav, NavDeclaration, NavPart, NavStyle } from "./nav.js";
 // A place's address under a host's base path, and back (FR-106).

@@ -1,7 +1,7 @@
 import type { ArrangementWords } from "./arrangement.js";
 import type { EntityBinding } from "./app.js";
 import type { KindList } from "./views/types.js";
-import { upgradeDocument } from "./document/upgrade.js";
+import { asFormat2 } from "./document/upgrade-to-2.js";
 
 /*
  * AN APP'S VIEWS, ONE LIST (format 2, docs/pages-and-lenses-are-one.md).
@@ -205,7 +205,7 @@ export function listItemTitle(items: readonly ViewItem[] | undefined, kind: stri
  * reader of its own.
  */
 export function viewsOfDocument(document: unknown): readonly Record<string, unknown>[] {
-  const read = upgradeDocument(document).document;
+  const read = asFormat2(document);
   const views = typeof read === "object" && read !== null ? (read as { views?: unknown }).views : undefined;
   const items = typeof views === "object" && views !== null && !Array.isArray(views) ? (views as { items?: unknown }).items : undefined;
   return Array.isArray(items) ? items.filter((item): item is Record<string, unknown> => typeof item === "object" && item !== null && !Array.isArray(item)) : [];

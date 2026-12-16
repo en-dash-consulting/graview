@@ -16,7 +16,7 @@ import { frameworkPath, inDocumentText } from "./document/framework-path.js";
 import { nameMeansBothFindings } from "./document/guard-names.js";
 import { linkedFindings } from "./document/linked-findings.js";
 import type { GraviewDocument } from "./document/schema.js";
-import { viewKeys } from "./document/views.js";
+import { itemsOfDocument, viewKeys } from "./document/views.js";
 import { documentAliasFindings } from "./alias-findings.js";
 import { documentJobFindings } from "./job-findings.js";
 import type { AnySchema } from "./schema/schema.js";
@@ -37,7 +37,7 @@ import type { AnySchema } from "./schema/schema.js";
 export function compileForAChange(document: GraviewDocument): CompiledDocument | RefusedDocument {
   const compiled = compileDocumentWithoutCheck(document);
   if (!compiled.ok) return compiled;
-  const own: Finding[] = [...viewItemShapeFindings(document), ...actFindings(document), ...derivesFindings(document), ...formatFindings(document), ...computedFindings(document), ...exprTypeFindings(document), ...factFindings(document), ...roleFindings(document), ...linkedFindings(document), ...viewKeys(document.views, "views", undefined, document.lenses), ...documentJobFindings(document), ...documentAliasFindings(document), ...nameMeansBothFindings(document, compiled.app)];
+  const own: Finding[] = [...viewItemShapeFindings(document), ...actFindings(document), ...derivesFindings(document), ...formatFindings(document), ...computedFindings(document), ...exprTypeFindings(document), ...factFindings(document), ...roleFindings(document), ...linkedFindings(document), ...viewKeys(document.views, "views", undefined, itemsOfDocument(document)), ...documentJobFindings(document), ...documentAliasFindings(document), ...nameMeansBothFindings(document, compiled.app)];
   if (hasErrors(own)) return { ok: false, findings: [...compiled.findings, ...own] };
   const checked: CheckFinding[] = [];
   const ctx = checkContextOf(compiled.app as GraviewApp<AnySchema>, (finding) => void (finding.severity === "error" && checked.push(finding)));

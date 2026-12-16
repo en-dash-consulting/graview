@@ -28,7 +28,7 @@ describe("add-view with a timeline", () => {
     expect(refused.findings).toHaveLength(1);
     expect(refused.findings[0]).toMatchObject({ severity: "error", code: "lens-cannot-draw", path: "edits.0.bindings.shift.start" });
     expect(refused.findings[0]!.message).toContain("shift's on is a date field, and a timeline's axis is a number");
-    expect(refused.findings[0]!.fix).toContain('"lens": "calendar", "bindings": { "shift": { "start": "on", "end": "ends" } }');
+    expect(refused.findings[0]!.fix).toContain('"draws": "calendar", "bindings": { "shift": { "start": "on", "end": "ends" } }');
   });
 
   it("refuses one over numbers with nowhere to put a span", () => {
@@ -60,6 +60,6 @@ describe("the checker, of a timeline declared by hand over dates", () => {
     expect(finding).toMatchObject({ path: "views.items.0.bindings.shift.start" });
     expect(finding?.message).toContain('its start "on" is not a number');
     expect(finding?.fix).toContain('"start": "<a number field>", "end": "<a number field>", "column": "<a choice field, like a weekday>"');
-    expect(finding?.fix).toContain('"lens": "calendar"');
+    expect(finding?.fix).toContain('"draws": "calendar"');
   });
 });

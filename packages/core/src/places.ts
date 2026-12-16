@@ -182,7 +182,7 @@ function isNumberField(schema: AnySchema, kind: string, field: string): boolean 
  * which lens draws that.
  */
 export const timelineBindingsWords = (kind: string, start = "start", end = "end"): string =>
-  `A timeline lays out spans by number — minutes of a day, 0 to 1440 — across columns: "bindings": { "${kind}": { "start": "<a number field>", "end": "<a number field>", "column": "<a choice field, like a weekday>" } }, or "options": { "columns": ["mon", "tue", …] }. For spans of dates, draw a calendar: "lens": "calendar", "bindings": { "${kind}": { "start": "${start}", "end": "${end}" } }, "options": { "range": "month" }.`;
+  `A timeline lays out spans by number — minutes of a day, 0 to 1440 — across columns: "bindings": { "${kind}": { "start": "<a number field>", "end": "<a number field>", "column": "<a choice field, like a weekday>" } }, or "options": { "columns": ["mon", "tue", …] }. For spans of dates, draw a calendar: "draws": "calendar", "bindings": { "${kind}": { "start": "${start}", "end": "${end}" } }, "options": { "range": "month" }.`;
 
 /** What a map pins a kind's records by: a place field whose point the host keeps beside it, or two number fields. */
 export type MapCoordinates = { readonly place: string } | { readonly lat: string; readonly lng: string };

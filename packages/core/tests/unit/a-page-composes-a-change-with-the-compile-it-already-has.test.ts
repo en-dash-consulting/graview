@@ -71,6 +71,14 @@ describe("the composer a page fetches", () => {
     }
   });
 
+  it("refuses two blocks of a view under one key where format 2 keeps the view, in views.items, as the host's check does", () => {
+    const stray: GraviewDocument = { ...lean, views: { ...(lean.views ?? {}), items: [{ id: "glance", title: "At a glance", of: "task", draws: "blocks", options: { blocks: [{ headline: "Tasks", key: "top" }, { headline: "Again", key: "top" }] } }] } } as GraviewDocument;
+    const checked = composeChecked({ document: stray, edits: [{ op: "set-name", name: "Things" }] });
+    const light = composeAppChange({ document: stray, edits: [{ op: "set-name", name: "Things" }] });
+    expect({ ok: light.ok }).toEqual({ ok: checked.ok });
+    expect(light.ok).toBe(false);
+  });
+
   it("leaves a reshape's traits to the host, said in words", () => {
     const refused = composeAppChange({ document: lean, add: ["people"] });
     expect(refused).toEqual({ ok: false, refused: "Only a change written as edits can be composed here; a reshape is composed by the host." });
