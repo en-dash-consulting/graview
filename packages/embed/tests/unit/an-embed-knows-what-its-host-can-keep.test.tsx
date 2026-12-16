@@ -71,26 +71,28 @@ describe("@graview/embed/pages", () => {
   });
 });
 
-/** Remove task's notes in the studio: open the fields, pick it, and press "Remove the field" on its strip. */
+/** Remove task's notes as a person would: on the studio's one face, the fields' page, task's notes, and its "Remove the field", said twice. */
 async function removeTheNotes(host: HTMLElement) {
-  const studio = host.querySelector("[data-testid=studio]")!;
-  const open = [...studio.querySelectorAll<HTMLButtonElement>('[data-graview-view="kind:field"] button')].find((button) => button.textContent?.includes("open"));
-  for (let tries = 0; tries < 20 && !studio.querySelector('[data-graview-pick="field:task.notes"]'); tries += 1) {
-    if (open!.getAttribute("aria-expanded") !== "true") await act(async () => open!.click());
-    await act(async () => new Promise((wait) => setTimeout(wait, 50)));
-  }
-  const pick = studio.querySelector<HTMLElement>('[data-graview-pick="field:task.notes"]');
-  expect(pick, "task's notes in the scene").not.toBeNull();
-  await act(async () => {
-    pick!.focus();
-    pick!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
-  });
-  // The inspector's pane is fetched when an act is first wanted: its acts arrive a moment after the pick.
-  const removing = () => [...studio.querySelectorAll<HTMLButtonElement>('[data-testid="inspector-strip"] [data-affordance]')].find((button) => button.textContent?.startsWith("Remove the field"));
-  for (let tries = 0; tries < 100 && !removing(); tries += 1) await act(async () => new Promise((wait) => setTimeout(wait, 20)));
-  const remove = removing();
-  expect(remove, "the pick's strip offers to remove the field").toBeDefined();
-  await act(async () => remove!.click());
+  const face = () => host.querySelector('[data-testid="studio"] [data-testid="studio-face"]');
+  const link = (href: string) => face()?.querySelector<HTMLAnchorElement>(`a[href="${href}"]`) ?? null;
+  const until = async (ready: () => boolean) => {
+    for (let waited = 0; waited < 10_000 && !ready(); waited += 25) await act(async () => new Promise((wait) => setTimeout(wait, 25)));
+  };
+  await until(() => link("/fields") !== null);
+  expect(link("/fields"), "the fields' page on the studio's face").not.toBeNull();
+  await act(async () => link("/fields")!.click());
+  await until(() => link("/fields/field%3Atask.notes") !== null);
+  expect(link("/fields/field%3Atask.notes"), "task's notes among the fields").not.toBeNull();
+  await act(async () => link("/fields/field%3Atask.notes")!.click());
+  const removing = () => [...(face()?.querySelectorAll<HTMLButtonElement>("[data-affordance]") ?? [])].find((button) => button.textContent?.startsWith("Remove the field"));
+  await until(() => removing() !== undefined);
+  expect(removing(), "the act that removes the field").toBeDefined();
+  await act(async () => removing()!.click());
+  // A destructive act asks once more, in its own words.
+  const confirming = () => [...(face()?.querySelectorAll<HTMLButtonElement>("button") ?? [])].filter((button) => button.textContent?.trim() === "Remove the field" && !button.hasAttribute("data-affordance")).at(-1);
+  await until(() => confirming() !== undefined);
+  expect(confirming(), "the act asked once more").toBeDefined();
+  await act(async () => confirming()!.click());
 }
 
 describe("an embed's studio", { timeout: 30_000 }, () => {
