@@ -5,7 +5,7 @@ import { actingAs, boundPersonOf, grantsTo, isBounded, isLinkVisitor, isSystem, 
 import type { SeatLens } from "../ops/withheld.js";
 import type { Policy, Principal, Sight } from "./types.js";
 import type { AnySchema } from "../schema/schema.js";
-import { SIGHT_CONDITIONS, type Joined, type SeesOptions } from "./conditions/index.js";
+import { SIGHT_CONDITIONS, SIGHT_CONDITIONS_SAID, type Joined, type SeesOptions } from "./conditions/index.js";
 
 export { mineBy } from "./conditions/mine.js";
 export type { SeesOptions } from "./conditions/index.js";
@@ -127,12 +127,12 @@ export const admitsSeat = (sight: object, principal: Principal): boolean => !MEM
 
 /**
  * WHETHER A SIGHT SHOWS ONLY SOME OF A KIND'S RECORDS, by any condition it
- * carries (`SIGHT_CONDITIONS`): what a record holds, the clock, what it
+ * carries (`SIGHT_CONDITIONS_SAID`): what a record holds, the clock, what it
  * names, whose it is, or whose own it is. A sight that does never makes a
  * kind whole for a seat (`seesEveryRecord`). Read from the registry, so a
  * condition added there is scoped here without a second word.
  */
-export const scopedSight = (sight: Sight): boolean => SIGHT_CONDITIONS.some((condition) => condition.scoped && condition.carried(sight));
+export const scopedSight = (sight: Sight): boolean => SIGHT_CONDITIONS_SAID.some((condition) => condition.scoped && condition.carried(sight));
 
 /**
  * WHETHER A POLICY HOLDS A SIGHT THAT READS THE CLOCK (`after`, `before`): a
@@ -140,7 +140,7 @@ export const scopedSight = (sight: Sight): boolean => SIGHT_CONDITIONS.some((con
  * the clock passes the next instant an answer flips.
  */
 export const readsSightClock = (policy: Pick<Policy, "sees"> | undefined): boolean =>
-  (policy?.sees ?? []).some((sight) => SIGHT_CONDITIONS.some((condition) => condition.readsClock && condition.carried(sight)));
+  (policy?.sees ?? []).some((sight) => SIGHT_CONDITIONS_SAID.some((condition) => condition.readsClock && condition.carried(sight)));
 
 /**
  * THE KINDS WHOSE RECORDS' SIGHT AN OP CAN MOVE WITHOUT TOUCHING THEM, and
@@ -153,7 +153,7 @@ export function movedElsewhere(policy: Pick<Policy, "sees"> | undefined): readon
   const out: { kinds: readonly string[]; by: readonly string[] | "any" }[] = [];
   for (const sight of policy?.sees ?? []) {
     let by: string[] | "any" = [];
-    for (const condition of SIGHT_CONDITIONS) {
+    for (const condition of SIGHT_CONDITIONS_SAID) {
       if (!condition.carried(sight)) continue;
       const moves = condition.moves(sight);
       if (moves === "any") by = "any";

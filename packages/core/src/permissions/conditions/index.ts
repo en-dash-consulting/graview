@@ -1,9 +1,9 @@
-import { FIELD_CONDITION } from "./field.js";
-import { FOLLOWS_CONDITION } from "./follows.js";
-import { MINE_CONDITION } from "./mine.js";
-import { TIME_CONDITION } from "./time.js";
-import type { SightCondition } from "./types.js";
-import { VIA_OWN_CONDITION } from "./via-own.js";
+import { FIELD_CONDITION, FIELD_SAID } from "./field.js";
+import { FOLLOWS_CONDITION, FOLLOWS_SAID } from "./follows.js";
+import { MINE_CONDITION, MINE_SAID } from "./mine.js";
+import { TIME_CONDITION, TIME_SAID } from "./time.js";
+import type { SightCondition, SightConditionSaid } from "./types.js";
+import { VIA_OWN_CONDITION, VIA_OWN_SAID } from "./via-own.js";
 
 /**
  * EVERY CONDITION A SIGHT MAY CARRY (Graview HQ
@@ -15,4 +15,7 @@ import { VIA_OWN_CONDITION } from "./via-own.js";
  */
 export const SIGHT_CONDITIONS: readonly SightCondition[] = [FIELD_CONDITION, TIME_CONDITION, FOLLOWS_CONDITION, MINE_CONDITION, VIA_OWN_CONDITION];
 
-export type { Judging, Joined, SeesOptions, SightCondition } from "./types.js";
+/** The same conditions, in the same order, as each says what it is without judging a record (`SightConditionSaid`): what telling one sight from another reads. */
+export const SIGHT_CONDITIONS_SAID: readonly SightConditionSaid[] = [FIELD_SAID, TIME_SAID, FOLLOWS_SAID, MINE_SAID, VIA_OWN_SAID];
+
+export type { Judging, Joined, SeesOptions, SightCondition, SightConditionSaid } from "./types.js";

@@ -1,6 +1,6 @@
 import { instantIn, usableZone, wallIn } from "../../days.js";
 import type { Sight, SightTest } from "../types.js";
-import { fieldOf, isEmptyValue, isTimeTest, testsOf, type Judging, type SightCondition } from "./types.js";
+import { fieldOf, isEmptyValue, isTimeTest, judgedBy, testsOf, type Judging, type SightCondition, type SightConditionSaid } from "./types.js";
 
 /*
  * THE CLOCK (Graview HQ feature:f-sights-say-a-control-plane): a test that
@@ -126,18 +126,19 @@ export function flipOf(test: Extract<SightTest, { after: string }> | Extract<Sig
 
 const timeTests = (sight: Sight, key: "where" | "unless") => testsOf(sight[key]).filter(isTimeTest);
 
-export const TIME_CONDITION: SightCondition = {
+export const TIME_SAID: SightConditionSaid = {
   name: "time",
   carried: (sight) => timeTests(sight, "where").length > 0 || timeTests(sight, "unless").length > 0,
   scoped: true,
   moves: () => [],
   readsClock: true,
-  judge({ sight, node, options }: Judging): boolean {
-    for (const test of timeTests(sight, "where")) if (timeHolds(test, fieldOf(node, test.field), options.now, options.timeZone) !== true) return false;
-    for (const test of timeTests(sight, "unless")) if (timeHolds(test, fieldOf(node, test.field), options.now, options.timeZone) !== false) return false;
-    return true;
-  },
 };
+
+export const TIME_CONDITION: SightCondition = /* @__PURE__ */ judgedBy(TIME_SAID, ({ sight, node, options }: Judging): boolean => {
+  for (const test of timeTests(sight, "where")) if (timeHolds(test, fieldOf(node, test.field), options.now, options.timeZone) !== true) return false;
+  for (const test of timeTests(sight, "unless")) if (timeHolds(test, fieldOf(node, test.field), options.now, options.timeZone) !== false) return false;
+  return true;
+});
 
 /**
  * THE NEXT INSTANT AFTER `now` AT WHICH ANY TIME TEST OF THESE SIGHTS

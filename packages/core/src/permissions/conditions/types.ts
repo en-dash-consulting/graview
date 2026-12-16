@@ -86,6 +86,18 @@ export interface SightCondition {
   judge(judging: Judging): boolean;
 }
 
+/**
+ * WHAT A CONDITION SAYS OF A SIGHT, WITHOUT JUDGING A RECORD: whether a
+ * sight carries it, and what moves it. What a page reads to tell a scoped
+ * sight, or one that reads the clock, from the rest (`SIGHT_CONDITIONS_SAID`)
+ * — a guest host or a composer that never judges a record carries no
+ * judgment, and none of the clock's day math.
+ */
+export type SightConditionSaid = Omit<SightCondition, "judge">;
+
+/** A condition with its judgment. Called as pure, so a bundle that reads only what the conditions say leaves every judgment out. */
+export const judgedBy = (said: SightConditionSaid, judge: SightCondition["judge"]): SightCondition => ({ ...said, judge });
+
 /** A sight's `where` or `unless` as a list of tests: one test said alone is a list of one. */
 export const testsOf = (tests: SightTest | readonly SightTest[] | undefined): readonly SightTest[] =>
   tests === undefined ? [] : Array.isArray(tests) ? (tests as readonly SightTest[]) : [tests as SightTest];

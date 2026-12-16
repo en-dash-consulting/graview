@@ -1,5 +1,5 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
-import { SIGHT_CONDITIONS, type SightCondition } from "../../src/permissions/conditions/index.js";
+import { SIGHT_CONDITIONS, SIGHT_CONDITIONS_SAID, type SightCondition } from "../../src/permissions/conditions/index.js";
 import type { SightConditionName } from "../../src/permissions/conditions/types.js";
 import { readsSightClock, scopedSight } from "../../src/permissions/sight.js";
 import type { Sight } from "../../src/permissions/types.js";
@@ -101,5 +101,16 @@ describe("every sight condition", () => {
 
   it("is scoped wherever it shows only some records: no condition the registry holds shows a kind whole", () => {
     for (const condition of SIGHT_CONDITIONS) expect(condition.scoped, condition.name).toBe(true);
+  });
+
+  it("says the same apart from its judgment as with it, in the same order, so what tells sights apart reads every condition", () => {
+    expect(SIGHT_CONDITIONS_SAID.map((said) => said.name)).toEqual(SIGHT_CONDITIONS.map((condition) => condition.name));
+    SIGHT_CONDITIONS_SAID.forEach((said, at) => {
+      const condition = SIGHT_CONDITIONS[at]!;
+      expect(condition.carried, said.name).toBe(said.carried);
+      expect(condition.moves, said.name).toBe(said.moves);
+      expect([condition.scoped, condition.readsClock], said.name).toEqual([said.scoped, said.readsClock]);
+      expect("judge" in said, said.name).toBe(false);
+    });
   });
 });
