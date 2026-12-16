@@ -10,9 +10,9 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
-    "./ui": {
-      "types": "./dist/ui/app.d.ts",
-      "default": "./dist/ui/app.js"
+    "./face": {
+      "types": "./dist/ui/face.d.ts",
+      "default": "./dist/ui/face.js"
     },
     "./open": {
       "types": "./dist/open.d.ts",

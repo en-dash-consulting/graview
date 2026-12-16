@@ -27,8 +27,9 @@ export interface GauntletAppProps {
 }
 
 /**
- * The whole application, and deliberately nothing of its own: the Shell,
- * the derived pictures and the two lenses. What this example adds is the
+ * THE SCENE'S OWN FACE, kept at `/scene/` for the harnesses of its own hand
+ * (the app itself is the one face at `/`, `face.tsx`), and deliberately
+ * nothing of its own: the Shell, the derived pictures and the two lenses. What this example adds is the
  * data — so whatever goes wrong here is the framework's, not this file's.
  */
 export function GauntletApp({
@@ -62,6 +63,8 @@ export function GauntletApp({
         // Graview's own example, so it signs itself — quietly, in the one menu.
         signature
         studio={<StudioPlace app={gauntletApp} />}
+        // The fixture at `/scene/`: its way back to the pages is the app's root.
+        pagesHref="/"
         remembers={remembers}
         syncUrl={syncUrl}
         scheme={scheme}

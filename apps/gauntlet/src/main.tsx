@@ -1,7 +1,6 @@
 // The whole program is held in this page, so it judges a sight that hides a field itself (Roadmap f-field-sight).
 import "@graview/core/field-sight";
 import { aiThroughDevServer } from "@graview/tools";
-import { PagesApp } from "@graview/pages";
 import { themeCss, type Scheme } from "@graview/primitives";
 import { browserStartsFresh, createBrowserAdapter, forgetFreshParam, openStore } from "@graview/ship/browser";
 import { createRoot } from "react-dom/client";
@@ -9,8 +8,7 @@ import { gauntletApp } from "./domain/app.js";
 import seed from "./data/seed.json";
 import { gauntletBrand } from "./domain/brand.js";
 import { GauntletApp } from "./ui/app.js";
-import { views } from "./ui/views.js";
-import { openingSeat, SEATS } from "./ui/seats.js";
+import { GauntletFace } from "./ui/face.js";
 
 const sheet = new CSSStyleSheet();
 document.adoptedStyleSheets = [sheet];
@@ -66,28 +64,27 @@ const opened = await openStore({
 });
 forgetFreshParam();
 
-if (window.location.pathname.startsWith("/pages")) {
+/*
+ * ONE FACE. The program is one `PagesApp` at `/`, as Things is: every page
+ * stands over the program's own city, and one control at the window's foot
+ * moves the page itself from Page to Nearby to Map. `?scene=off` reads the
+ * pages as the routed face alone (`sceneUnderPages: false`).
+ *
+ * `/scene/` is not part of the example. It draws the Scene's own face
+ * (`GauntletApp`, in `ui/app.tsx`) only so the harnesses of the Scene's own
+ * hand keep driving it until they are moved onto the one face. Nothing
+ * links a person there.
+ */
+const sceneOwnFace = window.location.pathname === "/scene" || window.location.pathname.startsWith("/scene/");
+const sceneOff = new URLSearchParams(window.location.search).get("scene") === "off";
+
+if (!sceneOwnFace) {
   createRoot(root).render(
-    <PagesApp
-      basename="/pages"
-      context={{
-        ...(ai ? { ai } : {}),
-        store: opened.store,
-        brand: gauntletBrand,
-        signature: true,
-        /*
-         * The routed face alone, its Scene at "/": the gauntlet is a fixture
-         * the Scene's own harnesses and the routed face's measure side by
-         * side. The one face is held on Things (`pnpm verify one-face`).
-         */
-        sceneUnderPages: false,
-        sceneHref: "/",
-        remembers: true,
-        principal: openingSeat(),
-        seats: SEATS,
-        views: views(),
-        settings: gauntletApp.settings ?? [],
-      }}
+    <GauntletFace
+      store={opened.store}
+      {...(ai ? { ai } : {})}
+      // `?scene=off`: the routed face alone, with its switch to the Scene's own face (the fixture at `/scene/`).
+      {...(sceneOff ? { context: { sceneUnderPages: false, sceneHref: "/scene/?scene=off" } } : {})}
     />,
   );
 } else {

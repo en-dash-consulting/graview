@@ -1267,7 +1267,7 @@ try {
   const chair = await shared.newPage();
   chair.on("pageerror", (error) => errors.push(`chair: ${error.message}`));
   await chair.addInitScript(KEEP);
-  await chair.goto(`${at("gauntlet")}/pages/~rooms/program-team?as=u-4f1c9a&fresh=1`, { waitUntil: "load", timeout: 120_000 });
+  await chair.goto(`${at("gauntlet")}/~rooms/program-team?as=u-4f1c9a&fresh=1`, { waitUntil: "load", timeout: 120_000 });
   await chair.waitForSelector('[data-testid="room-page"] [data-testid="composer-field"]', { timeout: 120_000 });
   await write(chair, '[data-testid="room-page"]', "Program locks on Friday.");
   const chairSaid = await said(chair, "Program locks on Friday.");
@@ -1282,7 +1282,7 @@ try {
   const visitor = await shared.newPage();
   visitor.on("pageerror", (error) => errors.push(`visitor: ${error.message}`));
   await visitor.addInitScript(KEEP);
-  await visitor.goto(`${at("gauntlet")}/pages/~rooms/program-team?as=u-anon-0&remember=1`, { waitUntil: "load", timeout: 120_000 });
+  await visitor.goto(`${at("gauntlet")}/~rooms/program-team?as=u-anon-0&remember=1`, { waitUntil: "load", timeout: 120_000 });
   await visitor.waitForSelector('[data-testid="room-missing"], [data-testid="room-page"]', { timeout: 120_000 });
   const visitorRoom = await visitor.evaluate(() => ({ missing: document.querySelector('[data-testid="room-missing"]') !== null, said: document.body.textContent?.includes("Program locks on Friday") ?? false }));
   const visitorSees = await visitor.evaluate(() => {

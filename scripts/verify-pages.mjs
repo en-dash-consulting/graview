@@ -934,7 +934,7 @@ async function aListReadsOnOneScale() {
   const seen = [];
   for (const { width, height, root } of [{ width: 1440, height: 900, root: 16 }, { width: 390, height: 844, root: 16 }, { width: 390, height: 844, root: 32 }]) {
     const page = await browser.newPage({ viewport: { width, height } });
-    for (const path of ["/pages/sessions?group=day&sort=label", "/pages/talks"]) {
+    for (const path of ["/sessions?group=day&sort=label", "/talks"]) {
       await page.goto(`${at("gauntlet")}${path}`, { waitUntil: "load", timeout: 120_000 });
       await page.waitForSelector('[data-testid="records"] li:not([data-graview-far])', { timeout: 120_000 });
       await wholeList(page, 120_000);
@@ -978,7 +978,7 @@ async function aListReadsOnOneScale() {
     }
     await page.close();
   }
-  const sessions = seen.filter((one) => one.path.startsWith("/pages/sessions"));
+  const sessions = seen.filter((one) => one.path.startsWith("/sessions"));
   report.checks.noListRowRepeatsTheFieldItsGroupHeadingSays = {
     seen: sessions.map(({ width, root, groups, repeats }) => ({ width, root, groups, repeats })),
     ok: sessions.length === 3 && sessions.every((one) => one.groups > 0 && one.repeats.length === 0),
@@ -988,7 +988,7 @@ async function aListReadsOnOneScale() {
     // At 32px a glance may wrap under its name on a phone; the name never runs past two lines.
     ok: seen.every((one) => one.longerThanTwoLines === 0 && (one.root !== 16 || one.heights.length <= 2)),
   };
-  const desk = seen.find((one) => one.width === 1440 && one.path === "/pages/talks");
+  const desk = seen.find((one) => one.width === 1440 && one.path === "/talks");
   report.checks.theDatesDownAListShareAnXOnADesk = {
     seen: desk ? { glances: desk.glances, xs: desk.glanceXs } : null,
     ok: Boolean(desk && desk.glances >= 20 && desk.glanceXs.length === 1),
@@ -1019,7 +1019,7 @@ async function aLargeStoreReloadsWithItsEdit() {
   page.on("console", (message) => {
     if (message.type() === "error" && message.text().includes("persistence failed")) failed.push(message.text().slice(0, 200));
   });
-  await page.goto(`${at("gauntlet")}/pages/sessions?remember=1&fresh=1`, { waitUntil: "load", timeout: 120_000 });
+  await page.goto(`${at("gauntlet")}/sessions?remember=1&fresh=1`, { waitUntil: "load", timeout: 120_000 });
   await page.waitForSelector('[data-testid="records"] li:not([data-graview-far])', { timeout: 120_000 });
   if (!(await page.locator('[data-testid="form-add-session"]').isVisible().catch(() => false))) await page.click('[data-testid="act-open-add-session"]');
   await page.fill('[data-testid="form-add-session"] input[name="label"]', LABEL);
@@ -1032,7 +1032,7 @@ async function aLargeStoreReloadsWithItsEdit() {
     kept = await stored(page, "graview:Program:snapshot");
   }
   const log = (await stored(page, "graview:Program:log")) ?? [];
-  await page.goto(`${at("gauntlet")}/pages/search?q=${encodeURIComponent(LABEL)}&remember=1`, { waitUntil: "load", timeout: 120_000 });
+  await page.goto(`${at("gauntlet")}/search?q=${encodeURIComponent(LABEL)}&remember=1`, { waitUntil: "load", timeout: 120_000 });
   await page.waitForFunction((label) => document.querySelector("main")?.textContent?.includes(label), LABEL, { timeout: 30_000 }).catch(() => undefined);
   const found = await page.evaluate((label) => document.querySelector("main")?.textContent?.includes(label) ?? false, LABEL);
   report.checks.aLargeStoreReloadsWithItsEdit = {

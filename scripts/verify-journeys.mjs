@@ -124,7 +124,7 @@ const APPS = [
     },
   },
   // The awkward example, built in parallel: driven when it is here, skipped when it is not.
-  { dir: "gauntlet", query: {} },
+  { dir: "gauntlet", query: {}, sceneAt: "/scene/", pagesAt: "" },
 ];
 
 const address = (base, path, query, extra = {}, hash = "") => {
@@ -251,7 +251,7 @@ async function setUp(browser, entry, declaration) {
     kinds: plan.kinds.map((one) => one.kind),
     arrange: entry.arrange ? entry.arrange.toString() : null,
     remember: Boolean(entry.arrange),
-    /* Where the Scene's own face and the pages are: "/" and "/pages" for the gauntlet, which has not moved; every example sets its own. */
+    /* Where the Scene's own face and the pages are: every example sets its own ("/scene/" and the one face at the root). */
     sceneAt: entry.sceneAt ?? "/",
     pagesAt: entry.pagesAt ?? "/pages",
   };

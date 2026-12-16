@@ -267,63 +267,47 @@ try {
     const page = await context.newPage({ viewport: { width: 1400, height: 900 } });
     const deskErrors = [];
     page.on("pageerror", (error) => deskErrors.push(String(error).slice(0, 90)));
-    const onTheDesk = async (app) => {
+    /*
+     * The desk mounts each demo's ONE FACE at `/<id>/`, so a page of it is an
+     * address on the desk: here, the deposit's own page in Things.
+     */
+    const onTheDesk = async (app, path = "/") => {
       // `remember=1` because a driven browser starts fresh unless it asks to,
       // which is what keeps every other harness from inheriting the last one's.
-      await page.goto(`${at("launcher")}/?theme=light&remember=1&app=${app}`, { waitUntil: "load" });
-      /*
-       * For the MOUNT, not for a card: a garden can be empty on purpose,
-       * and waiting for something pickable there waits for ever. A district
-       * exists whether or not anything is in it — which is the seedbed's
-       * whole first screen.
-       */
-      await page.waitForFunction(
-        () => document.querySelector("[data-graview-view]") !== null,
-        null,
-        { timeout: 40_000 },
-      );
+      await page.goto(`${at("launcher")}/${app}${path}?theme=light&today=2026-09-01&remember=1`, { waitUntil: "load" });
+      // For the MOUNT: the desk's "Opening…" gone and the face's own page on screen.
+      await page.waitForFunction(() => !document.querySelector('[data-testid="opening"]') && document.querySelector("#root main") !== null, null, { timeout: 60_000 });
       await page.waitForTimeout(1000);
     };
-    /* A thing's acts: the menu a right-click opens on it (the scene draws no strip beside a selection). */
-    const offeredOn = async (target, id, label) => {
-      if (await target.$('[data-testid="context-menu"]')) {
-        await target.keyboard.press("Escape");
-        await target.waitForTimeout(200);
-      }
-      await target.click(`[data-graview-pick="${id}"]`, { button: "right" });
-      await target.waitForSelector('[data-testid="context-menu"] [data-affordance]', { timeout: 20_000 });
-      return target.evaluate(
-        (wanted) =>
-          [...document.querySelectorAll('[data-testid="context-menu"] [data-affordance]')].some((button) =>
-            (button.textContent ?? "").includes(wanted),
-          ),
-        label,
-      );
+    /* Whether "Finish" is offered on the deposit's own page: once it is pressed, the page offers to put it back instead. */
+    const ACTS = "main [data-affordance]";
+    const offersFinish = async (target) => {
+      await target.waitForSelector(ACTS, { timeout: 20_000 });
+      return target.evaluate((selector) => [...document.querySelectorAll(selector)].some((one) => /^Finish\b/.test(one.textContent?.trim() ?? "")), ACTS);
     };
 
-    await onTheDesk("todo");
-    const FINISH = 'Finish "Pay the deposit"';
-    const beforeEdit = await offeredOn(page, "t-deposit", FINISH);
-    await page.locator('[data-testid="context-menu"] [data-affordance]', { hasText: FINISH }).first().click();
+    await onTheDesk("todo", "/tasks/t-deposit");
+    const beforeEdit = await offersFinish(page);
+    await page.locator(ACTS, { hasText: /^Finish/ }).first().click();
     await page.waitForTimeout(1000);
-    const afterEdit = await offeredOn(page, "t-deposit", FINISH);
+    const afterEdit = await offersFinish(page);
 
-    await onTheDesk("todo");
-    const afterReload = await offeredOn(page, "t-deposit", FINISH);
+    await onTheDesk("todo", "/tasks/t-deposit");
+    const afterReload = await offersFinish(page);
 
     // The same browser, at the app's own port: one store, two doors.
     const own = await serving("todo", portFor("todo"), repoRoot);
     const alone = await context.newPage({ viewport: { width: 1400, height: 900 } });
-    await alone.goto(`${at("todo")}/scene/?today=2026-09-01&remember=1`, { waitUntil: "load" });
+    await alone.goto(`${at("todo")}/tasks/t-deposit?today=2026-09-01&remember=1`, { waitUntil: "load" });
     await alone.waitForFunction(() => "__todoReady" in window, null, { timeout: 60_000 });
     await alone.waitForTimeout(1000);
-    const atItsOwnPort = await offeredOn(alone, "t-deposit", FINISH);
+    const atItsOwnPort = await offersFinish(alone);
     await alone.close();
     own.stop();
 
     // And the garden, which has nothing of Things' in it.
     await onTheDesk("seedbed");
-    const separate = await page.evaluate(() => document.querySelector('[data-graview-pick="t-deposit"]') === null);
+    const separate = await page.evaluate(() => document.querySelector('[data-graview-pick="t-deposit"]') === null && !document.body.innerText.includes("Pay the deposit"));
 
     report.steps.onTheDesk = { beforeEdit, afterEdit, afterReload, atItsOwnPort, separate };
     report.steps.deskErrors = deskErrors;
