@@ -51,7 +51,14 @@ to remember.
    key, `where`, `unless`, `follows`, `mine` too (a record's state:
    `examples/exit-interview.md`); what its kinds lack is refused.
 
-4. **A notification is a read too.** "Notify me" (`@graview/core/subscriptions`)
+4. **Until a time, and say what it is.** A test may read the clock:
+   `where: [{ field: "revokedAt", empty: true }, { field: "expiresAt", after: "now" }]`
+   shows a grant until it runs out or is revoked, and it leaves every
+   surface, an open page too, at that instant with nothing written. Name
+   the sight, describe it, and keep `notes` for maintainers (never told to
+   a model): `examples/time-and-names.md`.
+
+5. **A notification is a read too.** "Notify me" (`@graview/core/subscriptions`)
    judges each commit as the subscriber's seat: a change to a record they
    cannot see never matches, a field kept from them is neither said in the
    match nor read by its condition, and a change withheld from them says
@@ -59,7 +66,7 @@ to remember.
    for a world with the hidden record answers `[]`
    (`packages/core/tests/unit/a-subscription-is-told-what-its-subscriber-may-see.test.ts`).
 
-5. **What a seat reads beside a record keeps to its sight too.**
+6. **What a seat reads beside a record keeps to its sight too.**
    - An id is served wherever its record is, so it is never minted from a
      field some sight keeps from a role: a tip whose title the public may
      not see is `tip:tip-2`, not `tip:secret-merger-plan` — an act, an

@@ -87,6 +87,7 @@ const isMoney = (f: Record<string, unknown>): boolean => f["format"] === "money"
 import { capitalize, listed as listOf } from "../capital.js";
 import { quoted } from "./quote.js";
 import { sightConditionProblems } from "./sight-conditions.js";
+import { testsOf } from "../permissions/conditions/types.js";
 import { FIRST_GRANT, FIRST_SIGHT, grantBody, grantGone, grantSentence, NO_GRANT_LEFT, NO_SIGHT_LEFT, peopleKinds, peopleSentence, appTidyingSentence, archivesSentence, tidyingSentence, nounWords, pluralWords as pluralOf, sightGone, sightSentence, sightWords, whoWords, type GrantWords, type SightWords } from "./policy-words.js";
 import { own, plainData } from "../own.js";
 import { navFindings, navSentences } from "../nav-findings.js";
@@ -262,6 +263,7 @@ export const EDIT_OPS = [
   "set-brand",
   "set-name",
   "set-description",
+  "set-notes",
   "set-label",
   "set-describe",
   "set-view",
@@ -394,6 +396,8 @@ function buildShapes(): Record<EditOp, z.ZodMiniType> {
       }),
     "set-name": z.strictObject({ op: z.literal("set-name"), name: z.string().check(z.minLength(1), z.maxLength(80)) }),
     "set-description": z.strictObject({ op: z.literal("set-description"), description: z.union([z.string().check(z.minLength(1), z.maxLength(500)), z.null()]) }),
+    // Notes for the app's maintainers on a kind, a field, a relation, a rule or a named sight (Graview HQ feature:f-sights-say-a-control-plane): never told to a model nor drawn; null takes them away.
+    "set-notes": z.strictObject({ op: z.literal("set-notes"), kind: z.optional(kindName), field: z.optional(fieldName), relation: z.optional(z.string()), rule: z.optional(z.string()), sight: z.optional(z.string()), notes: z.union([z.string().check(z.minLength(1), z.maxLength(4000)), z.null()]) }),
     "set-label": z.strictObject({ op: z.literal("set-label"), kind: kindName, field: z.optional(fieldName), label: z.union([z.string().check(z.minLength(1), z.maxLength(300)), z.null()]) }),
     "set-describe": z.strictObject({ op: z.literal("set-describe"), kind: kindName, describe: z.union([z.string().check(z.minLength(1), z.maxLength(300)), z.null()]) }),
     // A kind's slot; the front page (`slot: "home"`, no kind); or a blocks view's blocks, by its title (FR-84).
@@ -1216,6 +1220,8 @@ class Editor {
         );
         return;
       }
+      case "set-notes":
+        return this.setNotes(i, e);
       case "set-label": {
         const spec = this.kind(i, e.kind);
         if (!spec) return;
@@ -2770,6 +2776,48 @@ class Editor {
     this.said.push(appTidyingSentence(autoAcceptAt ?? undefined, was === (autoAcceptAt ?? undefined)));
   }
 
+  /**
+   * NOTES FOR THE APP'S MAINTAINERS (Graview HQ
+   * feature:f-sights-say-a-control-plane): set on one kind, field,
+   * relation, rule or named sight, or taken away with null. Kept in the
+   * declaration, never told to a model nor drawn on a page.
+   */
+  private setNotes(i: number, e: Doc) {
+    const targets = [e.kind !== undefined, e.rule !== undefined, e.sight !== undefined].filter(Boolean).length;
+    if (targets !== 1 || ((e.field !== undefined || e.relation !== undefined) && e.kind === undefined) || (e.field !== undefined && e.relation !== undefined))
+      return this.fail(i, "", "notes are set on one thing: a kind (with a field or a relation of it), a rule, or a sight by its name", 'say {"op": "set-notes", "kind": "…", "notes": "…"}, adding "field" or "relation" for one of its, or {"rule": "…"} or {"sight": "…"} instead of "kind"');
+    let holder: Doc | undefined;
+    let what: string;
+    if (e.rule !== undefined) {
+      holder = this.doc.rules?.[e.rule];
+      if (!holder) return this.fail(i, "rule", `"${e.rule}" is not a rule this app has`, `one of ${Object.keys(this.doc.rules ?? {}).join(", ") || "no rule yet"}`);
+      what = `the rule "${e.rule}"`;
+    } else if (e.sight !== undefined) {
+      holder = this.doc.policy?.sees?.find((one: Doc) => one.name === e.sight);
+      if (!holder) return this.fail(i, "sight", `no sight is called "${e.sight}"`, `name a sight first ({"op": "add-sight", "name": "${e.sight}", …}), or one of ${(this.doc.policy?.sees ?? []).flatMap((one: Doc) => (one.name ? [`"${one.name}"`] : [])).join(", ") || "no named sight yet"}`);
+      what = `the sight "${e.sight}"`;
+    } else {
+      const spec = this.kind(i, e.kind);
+      if (!spec) return;
+      if (e.field !== undefined) {
+        holder = this.field(i, e.kind, e.field);
+        if (!holder) return;
+        what = `${pluralOf(this.doc.kinds, e.kind)}' "${e.field}"`;
+      } else if (e.relation !== undefined) {
+        holder = spec.edges?.[e.relation];
+        if (!holder) return this.fail(i, "relation", `${pluralOf(this.doc.kinds, e.kind)} have no relation "${e.relation}"`, `one of ${Object.keys(spec.edges ?? {}).join(", ") || "no relation yet"}`);
+        what = `${pluralOf(this.doc.kinds, e.kind)}' "${e.relation}"`;
+      } else {
+        holder = spec;
+        what = pluralOf(this.doc.kinds, e.kind);
+      }
+    }
+    const already = (holder!.notes ?? null) === e.notes;
+    if (e.notes === null) delete holder!.notes;
+    else holder!.notes = e.notes;
+    this.said.push(e.notes === null ? (already ? `${capitalize(what)} already had no notes.` : `The notes on ${what} are taken away.`) : already ? `The notes on ${what} already read as given.` : `The notes on ${what} are kept for the app's maintainers; nothing a person or a model reads changes.`);
+  }
+
   /** A grant or a sight as the document holds one, or undefined having said why not. */
   private policyPart(i: number, e: Doc, sight: boolean): Doc | undefined {
     const { op: _op, ...rest } = e;
@@ -2780,6 +2828,11 @@ class Editor {
 
   private policyEdit(i: number, e: Doc) {
     const sight = e.op === "add-sight" || e.op === "remove-sight";
+    // A sight taken away by its name alone (Graview HQ feature:f-sights-say-a-control-plane).
+    if (e.op === "remove-sight" && typeof e.name === "string" && e.roles === undefined && e.kinds === undefined) {
+      this.lastPolicyEdit = i;
+      return this.removePolicyPart(i, { name: e.name }, true);
+    }
     const part = this.policyPart(i, e, sight);
     if (!part) return;
     this.lastPolicyEdit = i;
@@ -2797,8 +2850,10 @@ class Editor {
         return this.failAs("sight-field", i, `${key}.${n}`, `"${field}" is not a field of ${kinds.join(" or ")}`, `one of ${[...new Set(kinds.flatMap((kind) => Object.keys(this.doc.kinds[kind]?.fields ?? {})))].join(", ")}`);
       }
     }
+    // A sight's name is its own in the policy (Graview HQ feature:f-sights-say-a-control-plane).
+    if (sight && e.op === "add-sight" && typeof part.name === "string" && this.doc.policy?.sees?.some((one: Doc) => one.name === part.name)) return this.failAs("sight-name", i, "name", `a sight is already called "${part.name}"`, "give this one a name of its own, or leave it unnamed");
     // What it asks of what a record holds (Graview HQ feature:f-sight-follows-record-state).
-    for (const problem of sight && e.op === "add-sight" ? sightConditionProblems(this.doc.kinds, part as SightWords) : []) return this.failAs(problem.code, i, problem.key, problem.message, problem.fix);
+    for (const problem of sight && e.op === "add-sight" ? sightConditionProblems(this.doc.kinds, part as SightWords) : []) if (problem.severity !== "warning") return this.failAs(problem.code, i, problem.key, problem.message, problem.fix);
     for (const key of sight ? [] : (["mutations", "propose"] as const)) {
       if (part[key] === undefined || part[key] === "*") continue;
       for (const [n, act] of (part[key] as string[]).entries()) {
@@ -2847,16 +2902,22 @@ class Editor {
     const list: Doc[] = (sight ? this.doc.policy?.sees : this.doc.policy?.grants) ?? [];
     const sameSet = (a: unknown, b: unknown) => a === b || (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x) => b.includes(x)));
     const keys = sight ? ["own", "via", "owner", "where", "unless", "follows", "mine"] : ["kinds", "self", "ownEnd", "propose", "describe"];
-    const matching = list.filter(
-      (one) =>
+    // Tests said alike, in any order and with their values in any order.
+    const tests = (value: unknown) => JSON.stringify(testsOf(value as never).map((test) => JSON.stringify(Object.entries(test).map(([key, inner]) => [key, Array.isArray(inner) ? [...inner].map(String).sort() : inner]).sort(([a], [b]) => (String(a) < String(b) ? -1 : 1)))).sort());
+    const matching = list.filter((one) =>
+      // By its name alone, where only a name is said: the one sight called so.
+      sight && part.name !== undefined && part.roles === undefined
+        ? one.name === part.name
+        : (!sight || part.name === undefined || one.name === part.name) &&
         sameSet(one.roles, part.roles) &&
         (sight ? sameSet(one.kinds, part.kinds) : sameSet(one.mutations, part.mutations)) &&
-        keys.every((key) => part[key] === undefined || (typeof part[key] === "boolean" ? (one[key] ?? false) === part[key] : key === "kinds" ? sameSet(one[key] ?? "*", part[key]) : key === "propose" ? sameSet(one[key], part[key]) : key === "where" || key === "unless" ? one[key]?.field === part[key].field && sameSet(one[key]?.is, part[key].is) : one[key] === part[key])),
+        keys.every((key) => part[key] === undefined || (typeof part[key] === "boolean" ? (one[key] ?? false) === part[key] : key === "kinds" ? sameSet(one[key] ?? "*", part[key]) : key === "propose" ? sameSet(one[key], part[key]) : key === "where" || key === "unless" ? one[key] !== undefined && tests(one[key]) === tests(part[key]) : one[key] === part[key])),
     );
     // Twins that differ only in binding the owner: one that does not say owner means the one that does not bind them.
     const matches = sight && matching.length > 1 && part.owner === undefined ? matching.filter((one) => one.owner === undefined) : matching;
     const what = sight ? "sight" : "grant";
     const say = (one: Doc) => (sight ? `${whoWords(one.roles)} ${sightWords(this.doc, one as SightWords)}` : grantBody(this.doc, one as GrantWords));
+    if (matches.length === 0 && sight && part.kinds === undefined) return this.fail(i, "name", `no sight is called "${part.name}"`, `one of ${list.flatMap((one) => (one.name ? [`"${one.name}"`] : [])).join(", ") || "no named sight yet"}`);
     if (matches.length === 0) {
       const there = list.map(say);
       return this.fail(i, "", `no ${what} ${sight ? "shows" : "says"} ${say(part)}${there.length ? `; the ${what}s ${sight ? "show" : "say"} ${there.length > 1 ? `${there.slice(0, -1).join("; ")}; and ${there.at(-1)}` : there[0]}` : `; the app has no ${what}s`}`);
@@ -3143,7 +3204,12 @@ class Editor {
     for (const [k, v] of Object.entries(spec.fields)) fields[k === field ? to : k] = v;
     spec.fields = fields;
     // A sight that shows a record by this field reads it under its new name.
-    for (const sight of this.doc.policy?.sees ?? []) for (const key of ["where", "unless"] as const) if (sight.kinds.includes(kind) && sight[key]?.field === field) sight[key] = { ...sight[key], field: to };
+    for (const sight of this.doc.policy?.sees ?? [])
+      for (const key of ["where", "unless"] as const) {
+        if (!sight.kinds.includes(kind) || sight[key] === undefined) continue;
+        const renamed = (test: Doc) => (test.field === field ? { ...test, field: to } : test);
+        sight[key] = Array.isArray(sight[key]) ? sight[key].map(renamed) : renamed(sight[key]);
+      }
     // A field cited by this one is cited by it under its new name (Roadmap f-field-cites-marker).
     for (const [name, other] of Object.entries(fields) as [string, Doc][]) {
       if (other.cites !== field) continue;
@@ -3348,7 +3414,7 @@ class Editor {
     if (!spec.fields[field]) return void this.field(i, kind, field);
     if (Object.keys(spec.fields).length === 1) return this.fail(i, "field", `${kind} keeps at least one field; remove the kind instead`);
     // A sight that shows a record by this field is the policy's to change first: dropped, it could show what it kept back.
-    if (this.doc.policy?.sees?.some((sight: Doc) => sight.kinds.includes(kind) && (sight.where?.field === field || sight.unless?.field === field))) return this.fail(i, "field", `a sight reads "${field}" to say who sees which ${pluralOf(this.doc.kinds, kind)}`, "change the policy's sight first");
+    if (this.doc.policy?.sees?.some((sight: Doc) => sight.kinds.includes(kind) && [...testsOf(sight.where), ...testsOf(sight.unless)].some((test) => test.field === field))) return this.fail(i, "field", `a sight reads "${field}" to say who sees which ${pluralOf(this.doc.kinds, kind)}`, "change the policy's sight first");
     const r: Rename = { t: "field", kind, from: field, to: "\u0000" };
     if (this.lensesDrawnBy(i, r)) return;
     const gone = this.dropMentions(r);

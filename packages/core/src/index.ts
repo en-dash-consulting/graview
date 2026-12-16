@@ -364,11 +364,11 @@ export type { ConnectorKit, ConnectorRoute, Kit, KitEndCap, KitOverrides, KitStr
 export { layer, layerProperty, layerVariables, LAYERS, LOCAL_LAYERS, ONE_FACE_LAYERS, SCENE_LAYERS } from "./theme/layers.js";
 export type { Layer } from "./theme/layers.js";
 export type { Brand, BrandLogo, BrandViewFont, BrandViews, FaviconSpec, Scheme, TextPair, ThemeTokens } from "./theme/types.js";
-export type { Grant, Policy, Principal, Refusal, Sight } from "./permissions/types.js";
-export { FIELD_SIGHT, ownerBoundKinds, recordsOf, sees, sightedKinds, sightReaches } from "./permissions/sight.js";
+export type { Grant, Policy, Principal, Refusal, Sight, SightTest } from "./permissions/types.js";
+export { FIELD_SIGHT, movedElsewhere, ownerBoundKinds, readsSightClock, recordsOf, sees, sightedKinds, sightReaches } from "./permissions/sight.js";
 export { actsFromCode, everyKindSeenWhole } from "./permissions/total-sight.js";
 export { writersOf, type Writers } from "./ops/writers.js";
-export type { FieldsKept, RecordedLog, Records } from "./permissions/sight.js";
+export type { FieldsKept, RecordedLog, Records, SeesOptions, SightClock } from "./permissions/sight.js";
 // Which records the viewer made, and who made each where the seat may be told (HQ feature:f-views-know-who-made-a-record).
 export { madeByFor, type MadeBy, type MadeByStore } from "./made-by.js";
 export { boundPeopleFor, hidesFrom, seatKeyOf, toldTouches, logSeenBy, namedAuthors, seatLens, seenBy, seesId, servesReaders, type SeenOptions } from "./seen.js";
@@ -426,7 +426,7 @@ export type {
   UndoPreview,
 } from "./store.js";
 // The day turning (FR-176): a store ticked at each midnight. What reads the clock is `@graview/core/check`'s (`clockReaders`).
-export { dayOf, tickEachDay, untilTheDayTurns } from "./clock.js";
+export { dayOf, tickEachDay, tickEachSightFlip, untilTheDayTurns } from "./clock.js";
 export type { Tick } from "./clock.js";
 
 // Views — the cardinality x fidelity matrix.

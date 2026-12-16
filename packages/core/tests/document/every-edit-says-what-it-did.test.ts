@@ -31,6 +31,7 @@ const ONE_OF_EACH: Record<(typeof EDIT_OPS)[number], Record<string, unknown>> = 
   "set-brand": { op: "set-brand", accent: "#2f6f4e" },
   "set-name": { op: "set-name", name: "Our wedding" },
   "set-description": { op: "set-description", description: "Who we hire." },
+  "set-notes": { op: "set-notes", kind: "vendor", field: "quote", notes: "Ask finance before changing how this is kept." },
   "set-label": { op: "set-label", kind: "vendor", label: "{name} ({status})" },
   "set-describe": { op: "set-describe", kind: "vendor", describe: "{status}" },
   "set-view": { op: "set-view", kind: "vendor", slot: "card", blocks: [{ title: "{name}" }] },

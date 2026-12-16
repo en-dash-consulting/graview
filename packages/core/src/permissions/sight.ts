@@ -1,11 +1,14 @@
 import type { GraphEdge } from "../graph/types.js";
-import type { ArchivedOption } from "../graph/archived.js";
 import type { Epoch, LogReading } from "../ops/log.js";
 import type { Operation } from "../ops/types.js";
-import { actingAs, boundPersonOf, grantsTo, isBounded, isLinkVisitor, isSystem, isVisitorSeat, ownsId, seatsOf, visitorAskerOf } from "./policy.js";
+import { actingAs, boundPersonOf, grantsTo, isBounded, isLinkVisitor, isSystem, isVisitorSeat, seatsOf } from "./policy.js";
 import type { SeatLens } from "../ops/withheld.js";
 import type { Policy, Principal, Sight } from "./types.js";
 import type { AnySchema } from "../schema/schema.js";
+import { SIGHT_CONDITIONS, type Joined, type SeesOptions } from "./conditions/index.js";
+
+export { mineBy } from "./conditions/mine.js";
+export type { SeesOptions } from "./conditions/index.js";
 
 /** What a store reads to judge a seat's sight: its policy, its graph and its log. */
 export interface Judged {
@@ -27,6 +30,30 @@ export interface Judged {
   readonly modules?: { readonly disabledKinds: ReadonlySet<string> };
   /** The declaration, to say which of a kind's fields a record may be served without (FR-55). */
   readonly schema?: { tryDefinition(kind: string): { readonly fields: unknown } | undefined };
+  /**
+   * THE SIGHT CLOCK (Graview HQ feature:f-sights-say-a-control-plane): the
+   * instant a time test is judged at, and the count of times it has moved
+   * an answer. Asking it is where a store past its next flip moves first,
+   * so a reading never judges on a clock it has passed (`Store.sightClock`).
+   * A reader without one judges no time test as met.
+   */
+  sightClock?(): SightClock;
+}
+
+/** The sight clock as a judgment reads it. */
+export interface SightClock {
+  /** The instant time tests are judged at, in milliseconds since the epoch. */
+  readonly now: number;
+  /** How many times the clock has moved past an instant some answer flipped at: what a kept reading is keyed by. */
+  readonly epoch: number;
+  /** The zone a day is read in: the app's. */
+  readonly timeZone?: string | undefined;
+}
+
+/** What a judgment over a store reads of its sight clock: the instant and the zone, or nothing where the store keeps none. */
+export function clockOptions(store: Pick<Judged, "sightClock">): Pick<SeesOptions, "now" | "timeZone"> {
+  const clock = store.sightClock?.();
+  return clock ? { now: clock.now, ...(clock.timeZone !== undefined ? { timeZone: clock.timeZone } : {}) } : {};
 }
 
 /** Which fields of a record a seat may not see: a test of a field, or undefined when it sees them all. */
@@ -86,27 +113,6 @@ export const quotesKeptField = (name: string, kind: string, fields: Readonly<Rec
  */
 export const fieldsJudged = (store: object): boolean => FIELD_SIGHT.on === true || FIELD_SIGHT.served.has(store);
 
-/** The edges a graph can be asked about, to say what is joined to whom. */
-interface Joined {
-  out(id: string, kind?: string, options?: ArchivedOption): readonly { readonly id: string }[];
-  in(id: string, kind?: string): readonly { readonly id: string }[];
-  /** The record an id names, where the reader can say: what a sight that `follows` a field reads. */
-  getNode?(id: string): ({ readonly id: string; readonly kind: string } & Record<string, unknown>) | undefined;
-  /** What the graph holds, where it says: whether a kind declares a relation of a name a sight reads. */
-  readonly schema?: { tryDefinition(kind: string): { readonly edges?: Readonly<Record<string, unknown>> } | undefined };
-}
-
-/** Whether a sight shows only some of a kind's records by what they hold (`where`, `follows`), as `own` and `via` show only some by whose they are. */
-/**
- * Whether a record's field names the seat (`Sight.mine`): its account, or
- * the person it is bound to — for a visitor, the one visitor behind the seat
- * (`visitorAskerOf`), never the seat every signed-out visitor shares. A
- * record that names nobody is nobody's.
- */
-export const mineBy = (principal: Principal, value: unknown): boolean =>
-  // A visitor no other shares (a form's, by its own id) is still its own account too.
-  typeof value === "string" && (value === visitorAskerOf(principal) || (!principal.shared && !principal.onBehalfOf?.shared && ownsId(principal, value)));
-
 /** The sights only somebody who joined the app is shown by: never a visitor nor a person on a link who is not a member, whatever roles it holds (the app's owners' sight of a room to them). */
 const MEMBERS_ONLY = new WeakSet<object>();
 
@@ -119,7 +125,44 @@ export function membersOnly<T extends object>(sight: T): T {
 /** Whether a sight shows this principal anything for its seat alone: a members-only sight shows a visitor, or a person on a link who is not a member (`Principal.linkVisitor`), nothing. */
 export const admitsSeat = (sight: object, principal: Principal): boolean => !MEMBERS_ONLY.has(sight) || (!isVisitorSeat(principal) && !isLinkVisitor(principal));
 
-export const scopedSight = (sight: Sight): boolean => sight.where !== undefined || sight.unless !== undefined || sight.follows !== undefined || sight.mine !== undefined;
+/**
+ * WHETHER A SIGHT SHOWS ONLY SOME OF A KIND'S RECORDS, by any condition it
+ * carries (`SIGHT_CONDITIONS`): what a record holds, the clock, what it
+ * names, whose it is, or whose own it is. A sight that does never makes a
+ * kind whole for a seat (`seesEveryRecord`). Read from the registry, so a
+ * condition added there is scoped here without a second word.
+ */
+export const scopedSight = (sight: Sight): boolean => SIGHT_CONDITIONS.some((condition) => condition.scoped && condition.carried(sight));
+
+/**
+ * WHETHER A POLICY HOLDS A SIGHT THAT READS THE CLOCK (`after`, `before`): a
+ * store that holds one keeps a sight clock, and moves every reading when
+ * the clock passes the next instant an answer flips.
+ */
+export const readsSightClock = (policy: Pick<Policy, "sees"> | undefined): boolean =>
+  (policy?.sees ?? []).some((sight) => SIGHT_CONDITIONS.some((condition) => condition.readsClock && condition.carried(sight)));
+
+/**
+ * THE KINDS WHOSE RECORDS' SIGHT AN OP CAN MOVE WITHOUT TOUCHING THEM, and
+ * by an op on what (`SightCondition.moves`): for each sight that carries
+ * such a condition, its kinds, and the kinds whose records move it
+ * (`"any"` for any). The served log re-judges what it served of these
+ * kinds whenever an op touches one of those (`logSeenBy`).
+ */
+export function movedElsewhere(policy: Pick<Policy, "sees"> | undefined): readonly { readonly kinds: readonly string[]; readonly by: readonly string[] | "any" }[] {
+  const out: { kinds: readonly string[]; by: readonly string[] | "any" }[] = [];
+  for (const sight of policy?.sees ?? []) {
+    let by: string[] | "any" = [];
+    for (const condition of SIGHT_CONDITIONS) {
+      if (!condition.carried(sight)) continue;
+      const moves = condition.moves(sight);
+      if (moves === "any") by = "any";
+      else if (by !== "any") by.push(...moves);
+    }
+    if (by === "any" || by.length > 0) out.push({ kinds: sight.kinds, by });
+  }
+  return out;
+}
 
 /** The role a host gives an app's owners: `owner`. */
 export const OWNER_ROLE = "owner";
@@ -359,24 +402,15 @@ export function behind(log: RecordedLog, seq: number, held: (id: string) => bool
  * test drives" without a field naming the owner), and what they made. With
  * `via`, only what that one relation joins to their record.
  */
-export function sees(
-  policy: Policy | undefined,
-  principal: Principal,
-  node: { readonly id: string; readonly kind: string },
-  graph: Joined,
-  /** Who made a record, from the log; without it, `own` reads the graph alone. */
-  records?: Pick<Records, "creatorOf">,
-  /** Whether a sight that shows only some fields may show the record (`fieldsJudged`); without it, only when field sight is loaded. */
-  judged: boolean = FIELD_SIGHT.on === true,
-  /** Whether the record's links to the seat's own were judged by the host that served it and cannot be read here (`ownLinksJudgedThere`); for a bounded seat, one answer a seat (`linksJudgedEach`). */
-  linksJudgedAsked: boolean | readonly boolean[] = false,
-): boolean {
+export function sees(policy: Policy | undefined, principal: Principal, node: { readonly id: string; readonly kind: string }, graph: Joined, options: SeesOptions = {}): boolean {
   if (!policy?.sees?.length) return true;
+  const linksJudgedAsked = options.linksJudged ?? false;
   // A seat bounded by another's sight sees what both see (Graview HQ feature:f-seat-bounded-by-another-seat).
-  if (isBounded(principal)) return seatsOf(principal).every((seat, at) => sees(policy, seat, node, graph, records, judged, typeof linksJudgedAsked === "boolean" ? linksJudgedAsked : (linksJudgedAsked[at] ?? false)));
+  if (isBounded(principal)) return seatsOf(principal).every((seat, at) => sees(policy, seat, node, graph, { ...options, linksJudged: typeof linksJudgedAsked === "boolean" ? linksJudgedAsked : (linksJudgedAsked[at] ?? false) }));
   const linksJudged = typeof linksJudgedAsked === "boolean" ? linksJudgedAsked : (linksJudgedAsked[0] ?? false);
   // The system sees what it keeps; an agent sees what it AND its person may (FR-06, FR-17).
   if (isSystem(principal)) return true;
+  const judged = options.judged ?? FIELD_SIGHT.on === true;
   // A sight that shows only some fields shows nothing until they can be judged: it fails closed (Roadmap f-field-sight).
   const sights = policy.sees.filter((sight) => sight.kinds.includes(node.kind) && (judged || !partialSight(sight)));
   if (sights.length === 0) return false;
@@ -384,20 +418,17 @@ export function sees(
   principal = actingAs(principal);
   // The owner held on this kind is shown it only by a sight that binds them, and never for having made it (Graview HQ feature:f-sight-binds-the-owner).
   const bound = heldAsOwner(policy, asked, node.kind);
-  return sights.some((sight) => {
-    if (!grantsTo(sight, principal) || !admitsSeat(sight, asked) || (bound && sight.owner !== "bound")) return false;
-    if (!meetsHeld(policy, principal, sight, node, graph, records, judged, linksJudged)) return false;
-    if (!sight.own && !sight.via) return true;
-    const me = principal.id;
-    if (me === undefined) return false;
-    // Held where the host served this seat, and its link to the seat's own record left there: the host read it, and served the record.
-    if (linksJudged) return true;
-    // `via` reads the one relation, at either end, and nothing else (Roadmap: visibility scoped by relation).
-    const mine = (other: { readonly id: string }) => ownsId(principal, other.id);
-    return sight.via
-      ? graph.out(node.id, sight.via).some(mine) || graph.in(node.id, sight.via).some(mine)
-      : mine(node) || graph.out(node.id).some(mine) || graph.in(node.id).some(mine) || (!bound && records?.creatorOf(node.id) === me);
-  });
+  const settled: SeesOptions = { ...options, judged, linksJudged };
+  return sights.some((sight) => grantsTo(sight, principal) && admitsSeat(sight, asked) && !(bound && sight.owner !== "bound") && meets(policy, principal, sight, node, graph, settled, linksJudged, bound));
+}
+
+/** Whether a record meets every condition a sight carries (`SIGHT_CONDITIONS`): a sight that carries none shows every record of its kinds. */
+function meets(policy: Policy, principal: Principal, sight: Sight, node: { readonly id: string; readonly kind: string }, graph: Joined, options: SeesOptions, linksJudged: boolean, bound: boolean): boolean {
+  const again = (other: { readonly id: string; readonly kind: string }) => sees(policy, principal, other, graph, options);
+  for (const condition of SIGHT_CONDITIONS) {
+    if (condition.carried(sight) && !condition.judge({ policy, principal, sight, node, graph, options, linksJudged, bound, again })) return false;
+  }
+  return true;
 }
 
 /**
@@ -471,63 +502,21 @@ const sameRoles = (one: readonly string[] | undefined, other: readonly string[] 
 };
 
 /**
- * THE RECORDS A RECORD NAMES BY ONE NAME: the records its relation of that
- * name joins it to, where its kind declares one — a document's records
- * link by relations — or else the id its field holds (Graview HQ
- * feature:f-sight-follows-record-state). A field that holds no id names
- * none; a relation that joins none is said apart (`relation`), since a
- * record shown only by what it links to is shown by nothing then.
- */
-function namedBy(node: { readonly id: string; readonly kind: string }, name: string, graph: Joined): { readonly ids: readonly string[]; readonly relation: boolean } {
-  const edges = graph.schema?.tryDefinition(node.kind)?.edges;
-  const value = (node as Record<string, unknown>)[name];
-  // Archived or not: a record set aside is still the one it names, and still judged. A graph that cannot say reads the relation where the record has no field.
-  if (edges !== undefined ? Object.hasOwn(edges, name) : value === undefined) return { ids: graph.out(node.id, name, { archived: "all" }).map((other) => other.id), relation: true };
-  return { ids: typeof value === "string" && value !== "" ? [value] : [], relation: false };
-}
-
-/** The records being judged by what they follow, so two kinds that follow each other end rather than ask forever. */
-const FOLLOWING = new Set<string>();
-
-/**
  * WHETHER A RECORD MEETS WHAT A SIGHT ASKS OF WHAT IT HOLDS (Graview HQ
- * feature:f-chat-rooms, f-sight-follows-record-state): a value of one
- * field (`where`, `unless`), a record it names that the seat sees
- * (`follows`), and the seat itself named (`mine`). A record gone, or one
- * read without its fields, is not shown by it.
+ * feature:f-chat-rooms, f-sight-follows-record-state,
+ * f-sights-say-a-control-plane): its fields' values and the clock
+ * (`where`, `unless`), a record it names that the seat sees (`follows`),
+ * and the seat itself named (`mine`) — every condition but whose own the
+ * record is (`own`, `via`), which a field sight reads apart. A record
+ * gone, or one read without its fields, is not shown by it.
  */
-export function meetsHeld(
-  policy: Policy,
-  principal: Principal,
-  sight: Sight,
-  node: { readonly id: string; readonly kind: string },
-  graph: Joined,
-  records?: Pick<Records, "creatorOf">,
-  judged: boolean = FIELD_SIGHT.on === true,
-  linksJudged: boolean = false,
-): boolean {
-  if (sight.where && !sight.where.is.includes((node as Record<string, unknown>)[sight.where.field])) return false;
-  if (sight.unless && sight.unless.is.includes((node as Record<string, unknown>)[sight.unless.field])) return false;
-  if (sight.follows !== undefined) {
-    // A record read without its links (one since removed) cannot say what it follows.
-    if (!graph.getNode || FOLLOWING.has(node.id)) return false;
-    const named = namedBy(node, sight.follows, graph);
-    if (named.relation && named.ids.length === 0) return false;
-    FOLLOWING.add(node.id);
-    try {
-      for (const id of named.ids) {
-        const other = graph.getNode(id);
-        if (!other || other.kind === node.kind || !sees(policy, principal, other, graph, records, judged, linksJudged)) return false;
-      }
-    } finally {
-      FOLLOWING.delete(node.id);
-    }
-  }
-  // Whose the record says it is (Graview HQ feature:f-conversations-in-the-graph): the seat's own account, or the person it is bound to.
-  if (sight.mine !== undefined) {
-    const named = namedBy(node, sight.mine, graph);
-    // A relation to the seat's own record left out where the host served this seat (`ownLinksJudgedThere`): the host read it, as it reads `own` and `via`. Any relation, since such a store holds no record of the seat's to read one to. A field that names the seat is still read here.
-    if (!(linksJudged && named.relation) && !named.ids.some((id) => mineBy(principal, id))) return false;
+export function meetsHeld(policy: Policy, principal: Principal, sight: Sight, node: { readonly id: string; readonly kind: string }, graph: Joined, options: SeesOptions = {}): boolean {
+  const linksJudged = typeof options.linksJudged === "boolean" ? options.linksJudged : false;
+  const settled: SeesOptions = { ...options, judged: options.judged ?? FIELD_SIGHT.on === true, linksJudged };
+  const again = (other: { readonly id: string; readonly kind: string }) => sees(policy, principal, other, graph, settled);
+  for (const condition of SIGHT_CONDITIONS) {
+    if (condition.name === "via-own" || !condition.carried(sight)) continue;
+    if (!condition.judge({ policy, principal, sight, node, graph, options: settled, linksJudged, bound: false, again })) return false;
   }
   return true;
 }

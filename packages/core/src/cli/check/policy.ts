@@ -14,6 +14,8 @@ import { TYPE_TEXT } from "../../text/typing-hook.js";
 import { bindingActTaken, bindingUngranted } from "../../binding-ungranted.js";
 import type { Grant, Sight } from "../../permissions/types.js";
 import { OWNER_ROLE, ownerBoundKinds, partialSight, scopedSight } from "../../permissions/sight.js";
+import { testsOf } from "../../permissions/conditions/types.js";
+import { offsetOf } from "../../permissions/conditions/time.js";
 import { isRoomsOwn } from "../../rooms/kind.js";
 
 /**
@@ -60,6 +62,7 @@ export function checkPolicy<S extends AnySchema>(ctx: CheckContext<S>): void {
     }
   }
   if (app.policy) {
+    sightTestFindings(app.policy.sees ?? [], add);
     const roles = rolesOf(app.policy);
     for (const mutation of app.mutations ?? []) {
       const subjectKinds =
@@ -337,4 +340,45 @@ function bindingActsIn(grant: Pick<Grant, "mutations" | "propose">): readonly st
 /** Whether a grant names binding a person, or moving one, to run or to propose. */
 export function givesBinding(grant: Pick<Grant, "mutations" | "propose">): boolean {
   return bindingActsIn(grant).length > 0;
+}
+
+/**
+ * A SIGHT'S TESTS AS A POLICY DECLARED IN CODE SAYS THEM (Graview HQ
+ * feature:f-sights-say-a-control-plane): a document's are refused by its
+ * shape before it compiles; one in code is not, and a test a sight cannot
+ * judge shows nothing (`where`) or keeps everything back (`unless`). Said
+ * as an error, with the forms a sight reads.
+ */
+function sightTestFindings(sights: readonly Sight[], add: CheckContext<AnySchema>["add"]): void {
+  sights.forEach((sight, at) => {
+    for (const key of ["where", "unless"] as const) {
+      if (Array.isArray(sight[key]) && (sight[key] as readonly unknown[]).length === 0)
+        add({
+          severity: "error",
+          code: "sight-test-unreadable",
+          where: `policy.sees.${at}.${key}`,
+          message: `The sight's ${key} is a list with no test in it, so it shows nothing.`,
+          fix: `Give ${key} at least one test, or leave it out.`,
+        });
+      for (const test of testsOf(sight[key])) {
+        const said = "after" in test ? test.after : "before" in test ? test.before : undefined;
+        if (said !== undefined && offsetOf(said) === undefined)
+          add({
+            severity: "error",
+            code: "sight-time-bad-offset",
+            where: `policy.sees.${at}.${key}`,
+            message: `${JSON.stringify(said)} is not a time a sight can read, so the sight ${key === "where" ? "shows nothing by it" : "keeps back every record it would show"}.`,
+            fix: 'Say "now" or "today", moved by a count of minutes, hours or days: "now+2h", "now-30d", "today+7d" (a day moves only by days).',
+          });
+        else if (said === undefined && !("is" in test && Array.isArray(test.is)) && !("empty" in test && typeof test.empty === "boolean"))
+          add({
+            severity: "error",
+            code: "sight-test-unreadable",
+            where: `policy.sees.${at}.${key}`,
+            message: `A test of "${String((test as { field?: unknown }).field)}" says neither is, empty, after nor before, so the sight ${key === "where" ? "shows nothing by it" : "keeps back every record it would show"}.`,
+            fix: 'Say { field, is: [values] }, { field, empty: true | false }, or { field, after | before: "now" | "today" … }.',
+          });
+      }
+    }
+  });
 }

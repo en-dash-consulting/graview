@@ -24,6 +24,8 @@ A served store sends a seat only what it sees, withholds the rest of the log in 
 
 1. **Edit it as a document.** `add-sight` and `remove-sight` take each key, `where`, `unless`, `follows`, `mine` too (a record's state: `examples/exit-interview.md`); what its kinds lack is refused.
 
+1. **Until a time, and say what it is.** A test may read the clock: `where: [{ field: "revokedAt", empty: true }, { field: "expiresAt", after: "now" }]` shows a grant until it runs out or is revoked, and it leaves every surface, an open page too, at that instant with nothing written. Name the sight, describe it, and keep `notes` for maintainers (never told to a model): `examples/time-and-names.md`.
+
 1. **A notification is a read too.** "Notify me" (`@graview/core/subscriptions`) judges each commit as the subscriber's seat: a change to a record they cannot see never matches, a field kept from them is neither said in the match nor read by its condition, and a change withheld from them says "Someone". Prove it: `matchSubscriptions(store, ops, [sub])` for a world with the hidden record answers `[]` (`packages/core/tests/unit/a-subscription-is-told-what-its-subscriber-may-see.test.ts`).
 
 1. **What a seat reads beside a record keeps to its sight too.** - An id is served wherever its record is, so it is never minted from a field some sight keeps from a role: a tip whose title the public may not see is `tip:tip-2`, not `tip:secret-merger-plan` — an act, an import, and a day of a series changed apart alike. An act of your own gets the same from `freshId(name, kind, record?)` when the name quotes an argument for such a field, or a field of the record handed third; a name it builds from anything else is yours to keep clean. - A record withheld whole — its required reference names a kind the seat may not see — is refused as one that is not there, whatever the grant says, exactly as an id that names nothing. - The app's own actor's suggestions say why in words that quote fields; a seat whose sight keeps one the basis read is served the suggestion, and the change it made, withheld. - A sight with `hide` or `fields` shows a kind in part, so even a `roles: "*"` one is not total sight for a worker view: the view's own acts need a press the host saw.
@@ -181,6 +183,34 @@ If the two differ, the field leaked somewhere the seat reads; the key that diffe
 - Whether the fields kept are the ones the people involved expect kept. Ask them, then open the app as each role and look.
 
 *From `examples/field-sight.md`.*
+
+### A sight until a time, named
+
+A grant to open the hall is shown to staff until it runs out or somebody revokes it. Said in a document:
+
+```json
+{
+  "name": "live-grants",
+  "description": "Staff see a grant until it runs out or is revoked.",
+  "notes": "Ask the security lead before widening this.",
+  "roles": ["staff"],
+  "kinds": ["grant"],
+  "where": [
+    { "field": "revokedAt", "empty": true },
+    { "field": "expiresAt", "after": "now", "ifEmpty": true }
+  ]
+}
+```
+
+- **A list.** `where` shows a record that meets EVERY test; `unless` keeps back one that meets ANY. One test alone is a list of one.
+- **The tests.** `{ field, is: [values] }`; `{ field, empty: true | false }` (absent, null and "" are empty); `{ field, after | before: … }` with `"now"`, `"now+2h"`, `"now-30d"`, `"now+15m"` against a date and time field, or `"today"`, `"today+7d"` against a date (or the day a date and time falls on, in the app's zone). An empty time holds as `ifEmpty` says: false unless it says true.
+- **Fail closed.** A test that cannot be judged — a time that is no time, an offset no sight reads, a store with no clock — shows nothing, in `where` and in `unless` alike. `graview check` refuses a time test of a field that holds no time (`sight-time-on-a-non-time-field`) and an offset it cannot read; it warns of `empty` on a required field.
+- **The clock.** A store judges at its sight clock and moves it before it answers once `store.nextSightFlip()` has passed, so a read never serves a grant that ran out. `openStore`, the served handler and `openRemote` set a timer to the next flip; a host that sleeps through timers sets its alarm to `nextSightFlip()` and calls `store.tickSight()`, then publishes to its sockets as after a commit. The check's `sights-read-the-clock` note says so.
+- **Names.** `name` is the sight's handle (`remove-sight` takes it alone, `set-notes` takes `sight: <name>`); `description` is said with the sight wherever it is said in words. `notes` — on a sight, a kind, a field, a relation or a rule — are for the people who keep the app: kept in the declaration, never in what a running app holds, told or draws.
+
+Prove it: open a store with `sightClock: () => wall`, read the grant as staff, move `wall` past `expiresAt`, and read again — the seat's graph, its log (`logSeenBy`) and `store.sees` say it is gone, with nothing written (`packages/core/tests/unit/a-sight-shows-a-grant-only-until-it-ends.test.ts`).
+
+*From `examples/time-and-names.md`.*
 
 ---
 

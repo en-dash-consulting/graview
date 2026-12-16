@@ -10,6 +10,7 @@ import {
   samePresence,
   Store,
   tickEachDay,
+  tickEachSightFlip,
   FORMATS,
   TYPE_TEXT,
   WIRE_PROTOCOL,
@@ -755,7 +756,13 @@ async function opening<S extends AnySchema>(
       if (frictionKept) void call(`${options.url}${FRICTION_PATH}`, { method: "POST", headers, body: JSON.stringify({ event }) }).then((answer) => void (frictionKept = answer.status !== 404 && answer.status !== 410), () => {});
     });
   // The day turning judges the rules that read the clock again, as the browser reads it (FR-176).
-  const stopTicking = tickEachDay(store);
+  const stopDays = tickEachDay(store);
+  // A sight that reads the clock takes a record off this page as it flips, before the host's reset arrives (Graview HQ feature:f-sights-say-a-control-plane).
+  const stopSights = tickEachSightFlip(store);
+  const stopTicking = () => {
+    stopDays();
+    stopSights();
+  };
 
   let seen = state.log.at(-1)?.seq ?? (state.horizon ?? 0) - 1;
   /** Every field's revision as the server's ops this client has say it (FR-05). */
