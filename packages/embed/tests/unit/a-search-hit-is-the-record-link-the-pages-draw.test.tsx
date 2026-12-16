@@ -5,6 +5,7 @@ import { search } from "@graview/core/search";
 import { act } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { mount, type PagesEmbedHandle, type PagesEmbedOptions } from "../../src/pages.js";
+import { sweep } from "../../../../tests/support/sweep.js";
 
 /**
  * A SEARCH HIT IS THE RECORD LINK THE PAGES DRAW (FR-129).
@@ -72,7 +73,7 @@ const recordLinks = (host: HTMLElement, list: string) =>
 const nodeHits = (hits: readonly Hit[]) => hits.filter((hit): hit is Extract<Hit, { about: "node" }> => hit.about === "node");
 
 describe("a search hit's address is the routed face's own record link", () => {
-  it("for every record of every kind, under the base: a renamed plural, a kind with none, ids that need encoding", async () => {
+  sweep("for every record of every kind, under the base: a renamed plural, a kind with none, ids that need encoding", async () => {
     const store = new Store({ schema, mutations: [], snapshot: seed as never });
     let compared = 0;
     for (const kind of ["person", "task", "shelfItem"]) {

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { compileDocument, designFindings } from "../../src/check.js";
 import { breakingOf, composeDesign, composeReshape, startingDocument, TRAITS, traitsOf, type Part, type TraitName } from "../../src/compose.js";
 import { editDocument, readDocument, type GraviewDocument } from "../../src/document/index.js";
+import { sweep } from "../../../../tests/support/sweep.js";
 
 /**
  * A STARTING DOCUMENT IS COMPOSED FROM PARTS (Roadmap f-compose-from-parts).
@@ -41,7 +42,7 @@ describe("every trait module", () => {
     }
   });
 
-  it("composes onto every template in the catalog, and each compiles with no warning", () => {
+  sweep("composes onto every template in the catalog, and each compiles with no warning", () => {
     for (const trait of TRAITS) {
       for (const { id, document } of catalog) {
         const made = startingDocument({ base: document, name: document.name, add: [trait] });
@@ -50,7 +51,7 @@ describe("every trait module", () => {
         expect(traitNames(made.document), `${id} + ${trait} carries it`).toContain(trait);
       }
     }
-  }, 60_000);
+  });
 
   it("composes all together onto nothing, each joining the one kind, and composeDesign has nothing left to warn of", () => {
     const made = startingDocument({ name: "Everything", add: [...TRAITS] });

@@ -4,7 +4,7 @@ import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 // @ts-expect-error — a plain .mjs module, without types.
-import { bundleEntry, IMPORT_BUDGET, machineFactor, measure, WORKER_BUDGET, WORKER_SHAPED } from "../scripts/lib/import-cost.mjs";
+import { bundleEntry, IMPORT_BUDGET, measureAgainst, REFERENCE, RUNNER_SPREAD, WORKER_BUDGET, WORKER_SHAPED } from "../scripts/lib/import-cost.mjs";
 // @ts-expect-error — a plain .mjs module, without types.
 import { holdBytes } from "../scripts/lib/budget-mode.mjs";
 
@@ -17,19 +17,29 @@ import { holdBytes } from "../scripts/lib/budget-mode.mjs";
  * fresh Node process, and its CPU (not wall time; the median of three) is
  * held to a budget (`scripts/lib/import-cost.mjs`). `node
  * scripts/import-cost.mjs --bundled --profile <entry>` says where the time goes.
+ *
+ * WHAT IT HOLDS ON A SHARED RUNNER. A budget is milliseconds on the machine
+ * it was set on. Each import is measured beside an import of a fixed
+ * reference (the whole of zod), in the same moment, and said in the budgets'
+ * machine's milliseconds by how much slower that reference loaded: a busy
+ * neighbor slows both, so it does not count against the entry. An entry may
+ * then come to `RUNNER_SPREAD` (1.25) of its budget, because a runner does
+ * not run every module's top level at the reference's ratio (CI read two
+ * entries 15% heavier than a Mac did). A module that builds its schemas at
+ * import again costs 2.5 to 3 times its budget, and fails here on any machine.
  */
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const budget = IMPORT_BUDGET as Record<string, number>;
 type Bundle = { file: string; bytes: number; zod: number };
+type Measured = { scaled: number; cpu: number; factor: number };
 
 let dir: string;
 let worker: Bundle;
-// CPU budgets stretch by how much slower this machine loads a fixed reference than the one they were set on.
-let factor = 1;
+let reference: Bundle;
 const bundles = new Map<string, Bundle>();
 beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), "graview-import-cost-"));
-  factor = (await machineFactor(dir)) as number;
+  reference = (await bundleEntry(REFERENCE, dir)) as Bundle;
   worker = (await bundleEntry(WORKER_SHAPED, dir)) as Bundle;
   for (const entry of Object.keys(budget)) bundles.set(entry, (await bundleEntry(entry, dir)) as Bundle);
 }, 120_000);
@@ -37,8 +47,8 @@ afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 describe("importing the framework", () => {
   it(`the names Cloud's worker imports load together in under ${WORKER_BUDGET.cpu} ms of CPU`, () => {
-    const { cpu } = measure(worker.file, 5) as { cpu: number };
-    expect(cpu, `${cpu.toFixed(1)} ms, this machine ${factor.toFixed(2)}x the budgets'`).toBeLessThanOrEqual(WORKER_BUDGET.cpu * factor);
+    const { scaled, cpu, factor } = measureAgainst(worker.file, reference.file, 5) as Measured;
+    expect(scaled, `${cpu.toFixed(1)} ms here, this machine ${factor.toFixed(2)}x the budgets'`).toBeLessThanOrEqual(WORKER_BUDGET.cpu * RUNNER_SPREAD);
   }, 60_000);
 
   it(`the names Cloud's worker imports come to at most ${WORKER_BUDGET.bytes / 1_000_000} MB, at most ${WORKER_BUDGET.zod / 1000} KB of it zod's`, () => {
@@ -47,14 +57,18 @@ describe("importing the framework", () => {
     expect(worker.zod, `${Math.round(worker.zod / 1024)} KB of zod`).toBeLessThanOrEqual(WORKER_BUDGET.zod);
   });
 
-  it("each entry Cloud's worker imports loads within its budget of CPU, an overrun confirmed by a second, longer measure", () => {
+  it("each entry Cloud's worker imports loads within its budget of CPU, measured beside the reference, an overrun confirmed by a second, longer measure", () => {
     const over: string[] = [];
     for (const [entry, most] of Object.entries(budget)) {
       const file = bundles.get(entry)!.file;
       // A shared runner's noise can put a 10 ms entry a few percent over once; an overrun is confirmed by a longer measure, and a real one holds in both.
-      let { cpu } = measure(file, 3) as { cpu: number };
-      if (cpu > most * factor) cpu = Math.min(cpu, (measure(file, 7) as { cpu: number }).cpu);
-      if (cpu > most * factor) over.push(`${entry}: ${cpu.toFixed(1)} ms, budget ${(most * factor).toFixed(1)} ms (${factor.toFixed(2)}x)`);
+      let measured = measureAgainst(file, reference.file, 3) as Measured;
+      if (measured.scaled > most * RUNNER_SPREAD) {
+        const longer = measureAgainst(file, reference.file, 7) as Measured;
+        if (longer.scaled < measured.scaled) measured = longer;
+      }
+      const { scaled, cpu, factor } = measured;
+      if (scaled > most * RUNNER_SPREAD) over.push(`${entry}: ${cpu.toFixed(1)} ms here, ${scaled.toFixed(1)} ms on the budgets' machine (this one ${factor.toFixed(2)}x), budget ${most} ms within ${RUNNER_SPREAD}x`);
     }
     expect(over).toEqual([]);
   }, 120_000);

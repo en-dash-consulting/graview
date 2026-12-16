@@ -1,0 +1,4 @@
+{
+  "$comment": "Flaky unit tests excused from failing outright (scripts/lib/flakes.mjs). A file that flakes in two CI runs within seven days fails until it is fixed or excused here: { \"file\": \"<path from the repo root>\", \"test\": \"<full name, or leave out for the whole file>\", \"reason\": \"<why, and what will fix it>\" }. An excused flake is still said in the run and filed on HQ.",
+  "excused": []
+}
