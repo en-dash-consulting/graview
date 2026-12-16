@@ -51,25 +51,23 @@ export async function press(element: Element, testid: string): Promise<void> {
   await act(async () => new Promise((wait) => setTimeout(wait, 0)));
 }
 
-/** Make a change in the studio as a person would: open the fields, pick vendor's notes, and remove it from the actions strip. */
+/** Make a change in the studio as a person would: on its one face, the fields' page, vendor's notes, and its "Remove the field", said twice. */
 export async function edit(element: Element): Promise<void> {
-  const studio = element.querySelector('[data-testid="studio"]')!;
-  const open = () => [...studio.querySelectorAll<HTMLButtonElement>('[data-graview-view="kind:field"] button')].find((button) => button.textContent?.includes("open"));
-  const picked = () => studio.querySelector<HTMLElement>('[data-graview-pick="field:vendor.notes"]');
-  // The scene may still be settling under a studio that arrived from cache: pressed until the fields are open.
-  for (const deadline = Date.now() + 15_000; !picked() && Date.now() < deadline; ) {
-    const button = open();
-    if (button && button.getAttribute("aria-expanded") !== "true") await act(async () => button.click());
-    await act(async () => new Promise((wait) => setTimeout(wait, 25)));
-  }
-  const pick = picked();
-  expect(pick, "vendor's notes in the scene").not.toBeNull();
-  await act(async () => {
-    pick!.focus();
-    pick!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
-  });
-  const removing = () => [...studio.querySelectorAll<HTMLButtonElement>('[data-testid="inspector-strip"] [data-affordance]')].find((button) => button.textContent?.startsWith("Remove the field"));
+  const face = () => element.querySelector('[data-testid="studio"] [data-testid="studio-face"]');
+  const link = (href: string) => face()?.querySelector<HTMLAnchorElement>(`a[href="${href}"]`) ?? null;
+  await until(() => link("/fields") !== null);
+  expect(link("/fields"), "the fields' page on the studio's face").not.toBeNull();
+  await act(async () => link("/fields")!.click());
+  await until(() => link("/fields/field%3Avendor.notes") !== null);
+  expect(link("/fields/field%3Avendor.notes"), "vendor's notes among the fields").not.toBeNull();
+  await act(async () => link("/fields/field%3Avendor.notes")!.click());
+  const removing = () => [...(face()?.querySelectorAll<HTMLButtonElement>("[data-affordance]") ?? [])].find((button) => button.textContent?.startsWith("Remove the field"));
   await until(() => removing() !== undefined);
   expect(removing(), "the act that removes the field").toBeDefined();
   await act(async () => removing()!.click());
+  // A destructive act asks once more, in its own words.
+  const confirming = () => [...(face()?.querySelectorAll<HTMLButtonElement>("button") ?? [])].filter((button) => button.textContent?.trim() === "Remove the field" && !button.hasAttribute("data-affordance")).at(-1);
+  await until(() => confirming() !== undefined);
+  expect(confirming(), "the act asked once more").toBeDefined();
+  await act(async () => confirming()!.click());
 }

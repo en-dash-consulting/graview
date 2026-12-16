@@ -115,7 +115,7 @@ any other.
 
 6. **Put it on a page.** On the app's own bar: `studio: <StudioPlace
    app={app} />` on `PagesApp`'s context (or `Shell`'s `studio`) is a way
-   in under "Keeping this app" in the one menu, and in development
+   in, "Edit this app", in the one menu, and in development
    Apply writes the files into `src/domain` through `studioDoor()` in
    vite.config.ts. Or as an app of its own: mount `studioApp()` with
    `declarationToGraph(app)` as the seed, and register

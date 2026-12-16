@@ -234,16 +234,15 @@ async function inAHostsPage(browser, report) {
     await page.waitForTimeout(200);
 
     /* ---- FR-60: a change made, refused by the host, and still there */
-    await page.locator('#graview-builder [data-graview-view="kind:field"] button', { hasText: "open" }).first().click();
-    await page.waitForSelector('[data-graview-pick="field:vendor.notes"]', { timeout: 10_000 });
-    await page.waitForTimeout(500);
-    await page.focus('[data-graview-pick="field:vendor.notes"]');
-    await page.keyboard.press("Enter");
-    await page.waitForSelector('[data-testid="studio"] [data-testid="inspector-strip"] [data-affordance]', { timeout: 10_000 });
-    const strip = await page.evaluate(() =>
-      [...document.querySelectorAll('[data-testid="studio"] [data-testid="inspector-strip"] [data-affordance]')].map((button) => button.textContent?.trim()),
-    );
-    await page.locator('[data-testid="studio"] [data-testid="inspector-strip"] [data-affordance]', { hasText: "Remove the field" }).first().click();
+    // The declaration on the one face (as every app opens): the fields' page, then vendor.notes's own, and its acts there.
+    const face = page.locator('#graview-builder [data-testid="studio-face"]');
+    await face.locator('a[href="/fields"]').first().click();
+    await face.locator('a[href="/fields/field%3Avendor.notes"]').first().click();
+    await face.locator("[data-affordance]", { hasText: "Remove the field" }).first().waitFor({ state: "visible", timeout: 10_000 });
+    const strip = await face.locator("[data-affordance]").evaluateAll((buttons) => buttons.map((button) => button.textContent?.trim()));
+    await face.locator("[data-affordance]", { hasText: "Remove the field" }).first().click();
+    // A destructive act asks once more, in its own words.
+    await face.getByRole("button", { name: "Remove the field" }).last().click();
     await page.waitForTimeout(500);
     const pressApply = async () => {
       await page.click('[data-testid="studio-apply"]');
@@ -258,12 +257,12 @@ async function inAHostsPage(browser, report) {
     const twice = await pressApply();
     const handed = await page.evaluate(() => window.__handed);
     report.checks.aHostThatRefusesIsShownRefusingAndTheEditsStay = {
-      /* FR-61: a field's acts on the strip, by what they change. */
+      /* FR-61: a field's acts on its page, by what they change; whether it must be given and what it is for are its facts, edited in place. */
       strip,
       once: { said: once.said, open: once.open, claimedKept: once.text.includes("Handed to the host") },
       handed,
       ok:
-        ["Change the field's type", "Say whether it must be given", "Say what the field is for"].every((title) => strip.some((offered) => offered?.startsWith(title))) &&
+        ["Change the field's type", "Remove the field"].every((title) => strip.some((offered) => offered?.startsWith(title))) &&
         once.said === "refused-by-host" &&
         !once.text.includes("Handed to the host") &&
         once.text.includes("This host previews only what an edit says") &&
@@ -380,66 +379,42 @@ try {
   await page.click('[data-testid="studio-place"]');
   await page.waitForSelector('[data-testid="studio"]', { timeout: 20_000 });
   await page.waitForTimeout(1200);
+  // On the one face, as every app opens: a page for each part of the declaration, and the checker's own place.
+  await page.waitForSelector('[data-testid="studio-face"] a[href="/kinds"]', { timeout: 20_000 });
   const opened = await page.evaluate(() => ({
-    districts: [...document.querySelectorAll('[data-testid="studio"] [data-graview-view]')].map((el) =>
-      el.getAttribute("data-graview-view"),
-    ),
-    places: [...document.querySelectorAll('[data-testid="studio"] nav[aria-label="Places"] button')].map(
-      (button) => button.textContent?.trim(),
-    ),
+    pages: [...new Set([...document.querySelectorAll('[data-testid="studio-face"] a[href]')].map((a) => a.getAttribute("href")))],
+    oneFace: document.querySelector('[data-testid="studio-face"] [data-graview-one-place]') !== null,
   }));
   const before = await verdict(page);
   report.checks.itOpensTheRunningAppsOwnDeclaration = {
     ...opened,
     verdict: before,
     ok:
-      ["kind:kind", "kind:field", "kind:act", "kind:rule", "kind:role", "kind:grant"].every((one) =>
-        opened.districts.includes(one),
-      ) &&
-      opened.places.includes("What the checker says") &&
+      opened.oneFace &&
+      ["/kinds", "/fields", "/acts", "/rules", "/roles", "/grants"].every((one) => opened.pages.includes(one)) &&
+      opened.pages.includes("/places/what-the-checker-says") &&
       before.errors === 0,
   };
 
   /* ------------------------------- a field added with the ordinary acts */
   /*
-   * The kinds district, opened into its members, then the task kind itself.
-   * An act on a kind is offered where the kind is, like any other act on
-   * any other node — which is the whole claim: there is no second editor.
+   * The kinds' page, then the task kind's own: an act on a kind is offered
+   * where the kind is, like any other act on any other record — which is
+   * the whole claim: there is no second editor.
    */
-  await page.locator('[data-graview-view="kind:kind"] button', { hasText: "open" }).first().click();
-  await page.waitForSelector('[data-graview-pick="declared:task"]', { timeout: 10_000 });
-  await page.waitForTimeout(600);
-  /*
-   * Selected FROM THE KEYBOARD. A chip in an opened district can sit under
-   * the district's own card, so a pointer click is refused as intercepted —
-   * and the keyboard path is the one that matters anyway: the scene makes
-   * every pick target focusable precisely so that the primary way through
-   * the graph is not mouse-only.
-   */
-  await page.focus('[data-graview-pick="declared:task"]');
-  await page.keyboard.press("Enter");
-  await page.waitForSelector('[data-testid="inspector-strip"] [data-affordance]', { timeout: 10_000 });
-  const offered = await page.evaluate(() =>
-    [...document.querySelectorAll('[data-testid="inspector-strip"] [data-affordance]')].map((b) =>
-      b.textContent?.trim(),
-    ),
-  );
-  await page.locator('[data-testid="inspector-strip"] [data-affordance]', { hasText: "Add a field" }).first().click();
-  await page.waitForSelector("[data-graview-asking]", { timeout: 10_000 });
-  // Answer what the act still wants: a name, a type, and whether it is required.
-  await page.keyboard.type("urgency");
-  await page.keyboard.press("Enter");
-  await page.waitForTimeout(400);
-  for (let step = 0; step < 4 && (await page.$("[data-graview-asking]")) !== null; step++) {
-    const choice = await page.$("[data-graview-asking] button:not([disabled])");
-    if (choice) {
-      await choice.click();
-    } else {
-      await page.keyboard.type("x");
-      await page.keyboard.press("Enter");
-    }
-    await page.waitForTimeout(400);
-  }
+  const face = page.locator('[data-testid="studio-face"]');
+  await face.locator('a[href="/kinds"]').first().click();
+  await face.locator('a[href="/kinds/declared%3Atask"]').first().click();
+  await face.locator("[data-affordance]", { hasText: "Add a field" }).first().waitFor({ state: "visible", timeout: 10_000 });
+  const offered = await face.locator("[data-affordance]").evaluateAll((buttons) => buttons.map((b) => b.textContent?.trim()));
+  await face.locator("[data-affordance]", { hasText: "Add a field" }).first().click();
+  // Answer what the act asks: a name, a type, and whether it is required.
+  const form = face.locator("form", { has: page.locator('input[name="label"]') }).first();
+  await form.locator('input[name="label"]').fill("urgency");
+  const type = form.locator("select").first();
+  const firstType = await type.evaluate((select) => [...select.options].find((option) => option.value !== "")?.value ?? "");
+  await type.selectOption(firstType);
+  await form.getByRole("button", { name: "Add a field" }).click();
   await page.waitForTimeout(600);
   const after = await verdict(page);
   await page.click('[data-testid="studio-apply"]');

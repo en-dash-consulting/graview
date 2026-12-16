@@ -1,8 +1,8 @@
 import { humanizeField, isInlineSvg, type AnyGraphNode, type AnySchema } from "@graview/core";
 import { retryingImport } from "@graview/core/retry";
-import { lazyModule, useGraview, usePlayback } from "@graview/react/provider";
+import { lazyModule, useGraview, useGraviewIfAny, usePlayback } from "@graview/react/provider";
 import { hoverChipsOn } from "@graview/tools/frame";
-import { Suspense, useState, type CSSProperties, type ReactNode } from "react";
+import { Suspense, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { aiChunk } from "./ai-chunks.js";
 import type { BarFaces, BarMenu, BarScheme, MenuRow, SchemeChoice } from "./app-bar.js";
 import { choiceStyle } from "./choice.js";
@@ -21,9 +21,10 @@ import "./frame.js"; // A door: tied to what the page drew first (TIED DOORS, pa
  *   search     — the box that hands its words to this app's Find, and the
  *                host's search beyond it;
  *   app        — the scene and the pages, History, the face's own rows
- *                (the app's rooms, its conversations, the host's support),
- *                the host's rows about the app, the scheme;
- *   app-after  — the reader's own settings the app declares, and the hover
+ *                (its conversations, or the host's support), the host's
+ *                rows about the app;
+ *   app-after  — Display: one row that opens, in place, the scheme, the
+ *                reader's own settings the app declares and the hover
  *                chips' switch where the host offers them;
  *   workspace  — the host's rows;
  *   person     — who you are, or the host's way in for a visitor, and the
@@ -35,13 +36,15 @@ import "./frame.js"; // A door: tied to what the page drew first (TIED DOORS, pa
 /* The menu's own rules, fetched with its rows. */
 const MENU_CSS = `
 .graview-app-menu-group{display:grid;margin:0;padding:0;list-style:none}
-.graview-app-menu-choice{display:flex;gap:2px;margin:4px 8px 6px;padding:2px;border:1px solid var(--graview-edge);border-radius:8px}
-.graview-app-menu-choice button{flex:1 1 0;min-height:28px;margin:0;padding:0 8px;border:0;border-radius:6px;background:none;box-shadow:none;font:inherit;font-size:.8125rem;color:var(--graview-ink-muted);cursor:pointer}
-.graview-app-menu-choice button[aria-pressed=true]{background:color-mix(in srgb,var(--graview-accent) 16%,transparent);color:var(--graview-ink);font-weight:600}
 .graview-one-menu-search{display:grid;gap:2px;padding:0 4px}
 .graview-one-menu-search input{box-sizing:border-box;width:100%;height:32px;margin:0;padding:0 10px;border:1px solid var(--graview-edge);border-radius:8px;background:var(--graview-ground);color:var(--graview-ink);font:inherit;font-size:.875rem}
 .graview-one-menu-person{display:grid;gap:3px;margin:0 8px 4px}
-.graview-one-menu-settings{display:grid;gap:10px;margin:4px 8px}`;
+.graview-one-menu-settings{display:grid;gap:10px;margin:4px 8px 6px 32px}
+.graview-one-menu-settings[hidden]{display:none}
+.graview-one-menu-display[aria-expanded=true] .graview-one-menu-chevron{transform:rotate(90deg)}
+.graview-one-menu-chevron{margin-left:auto;transition:transform .12s}
+@media (prefers-reduced-motion:reduce){.graview-one-menu-chevron{transition:none}}
+:root[data-motion=reduce] .graview-one-menu-chevron{transition:none}`;
 
 const SCHEME_WORDS: Record<SchemeChoice, string> = { system: "System", light: "Light", dark: "Dark" };
 
@@ -77,7 +80,7 @@ export function MenuPart(props: MenuPartProps) {
       ) : which === "app" ? (
         <AppPart {...props} />
       ) : which === "app-after" ? (
-        <Settings />
+        <Display scheme={props.scheme} />
       ) : which === "person" ? (
         <Person {...props} />
       ) : which === "foot" ? (
@@ -147,9 +150,8 @@ function SearchPart({ appName, menu, findWith, close }: MenuPartProps) {
   );
 }
 
-/** This app's own rows: the scene and the pages, History, the face's rows, the host's rows, the scheme. */
-function AppPart({ faces, scheme, history, appRows, menu, close }: MenuPartProps) {
-  const offers = scheme?.offers ?? (["system", "light", "dark"] as const);
+/** This app's own rows: the scene and the pages, History, the face's rows, the host's rows. */
+function AppPart({ faces, history, appRows, menu, close }: MenuPartProps) {
   const rows = [...appRows, ...(menu?.app?.rows ?? [])];
   return (
     <>
@@ -184,20 +186,6 @@ function AppPart({ faces, scheme, history, appRows, menu, close }: MenuPartProps
       ) : null}
       {history ? <HistoryRow close={close} /> : null}
       <Rows rows={rows} close={close} testId="app-menu-rows" />
-      {scheme ? (
-        <div role="group" aria-labelledby="graview-app-menu-scheme" data-testid="app-menu-scheme" className="graview-app-menu-group">
-          <span id="graview-app-menu-scheme" className="graview-one-menu-head" style={{ margin: "6px 8px 0" }}>
-            Appearance
-          </span>
-          <div className="graview-app-menu-choice">
-            {offers.map((value) => (
-              <button key={value} type="button" data-testid={`app-menu-scheme-${value}`} aria-pressed={scheme.value === value} onClick={() => scheme.onChoose(value)}>
-                {SCHEME_WORDS[value]}
-              </button>
-            ))}
-          </div>
-        </div>
-      ) : null}
     </>
   );
 }
@@ -337,13 +325,70 @@ function Person({ me, who, profileHref, close }: MenuPartProps) {
   );
 }
 
-/** The reader's own settings the app declares — text size, say — and the hover chips' switch where the host offers them. */
+/**
+ * DISPLAY, ONE ROW THAT OPENS IN PLACE (Graview HQ feature:f-one-menu-top-right):
+ * the scheme, the reader's own settings the app declares — text size and
+ * motion, say — and the hover chips' switch where the host offers them,
+ * behind one row, so the menu reads at a glance. Enter opens it where it
+ * stands and Tab goes on into it; Escape inside it folds it and the
+ * keyboard goes back to the row, the menu still open. What it holds is
+ * drawn hidden while it is folded, so nothing is fetched again on opening.
+ */
+function Display({ scheme }: { readonly scheme: BarScheme | undefined }) {
+  const graview = useGraviewIfAny();
+  const settings = graview?.settings ?? [];
+  const chips = graview ? hoverChipsOn(graview.ai) : false;
+  const [open, setOpen] = useState(false);
+  const row = useRef<HTMLButtonElement>(null);
+  const id = `graview-one-menu-display-${useId().replace(/:/g, "")}`;
+  if (!scheme && settings.length === 0 && !chips) return null;
+  const offers = scheme?.offers ?? (["system", "light", "dark"] as const);
+  const back = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.key !== "Escape" || !open) return;
+    // Back to the row, the menu still open: the menu's own Escape is not reached.
+    event.preventDefault();
+    event.stopPropagation();
+    setOpen(false);
+    row.current?.focus({ preventScroll: true });
+  };
+  return (
+    <div onKeyDown={back} data-testid="app-menu-display-group">
+      <button ref={row} type="button" className="graview-bar-item graview-one-menu-display" data-testid="app-menu-display" aria-expanded={open} aria-controls={id} onClick={() => setOpen((was) => !was)}>
+        <span className="graview-bar-mark">
+          <DisplayMark />
+        </span>
+        <span>Display</span>
+        <span className="graview-bar-mark graview-one-menu-chevron" aria-hidden="true">
+          <Chevron />
+        </span>
+      </button>
+      <div id={id} role="group" aria-label="Display" className="graview-one-menu-settings" data-testid="app-menu-display-pane" hidden={!open}>
+        {scheme ? (
+          <fieldset data-testid="app-menu-scheme" style={{ border: 0, margin: 0, padding: 0, display: "grid", gap: 5 }}>
+            <legend className="graview-one-menu-head" style={{ margin: 0, padding: 0 }}>
+              Appearance
+            </legend>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
+              {offers.map((value) => (
+                <button key={value} type="button" data-testid={`app-menu-scheme-${value}`} aria-pressed={scheme.value === value} onClick={() => scheme.onChoose(value)} style={choiceStyle(scheme.value === value)}>
+                  {SCHEME_WORDS[value]}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+        ) : null}
+        {graview ? <Settings /> : null}
+      </div>
+    </div>
+  );
+}
+
+/** The reader's own settings the app declares, and the hover chips' switch where the host offers them. */
 function Settings() {
   const { settings, settingValues, chooseSetting, ai } = useGraview<AnySchema>();
   const chips = hoverChipsOn(ai);
-  if (settings.length === 0 && !chips) return null;
   return (
-    <div className="graview-one-menu-settings">
+    <>
       {settings.map((setting) => (
         <fieldset key={setting.name} data-testid={`setting-${setting.name}`} style={{ border: 0, margin: 0, padding: 0, display: "grid", gap: 5 }}>
           <legend className="graview-one-menu-head" style={{ margin: 0, padding: 0 }}>
@@ -367,7 +412,7 @@ function Settings() {
           <ChipsSwitch legend={eyebrow} style={{}} choice={choiceStyle} />
         </Suspense>
       ) : null}
-    </div>
+    </>
   );
 }
 
@@ -451,6 +496,25 @@ function FindMark() {
     <Mark>
       <circle cx="6" cy="6" r="4" fill="none" stroke="currentColor" strokeWidth="1.3" />
       <path d="M9 9 L12.5 12.5" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+    </Mark>
+  );
+}
+
+/** Display's mark: a screen on its stand. */
+function DisplayMark() {
+  return (
+    <Mark>
+      <rect x="1.75" y="2.25" width="10.5" height="7.5" rx="1.25" fill="none" stroke="currentColor" strokeWidth="1.3" />
+      <path d="M5 12.25 H9 M7 9.75 V12.25" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+    </Mark>
+  );
+}
+
+/** A disclosure's chevron, pointing at what it opens. */
+function Chevron() {
+  return (
+    <Mark>
+      <path d="M5.25 3.5 L8.75 7 L5.25 10.5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
     </Mark>
   );
 }

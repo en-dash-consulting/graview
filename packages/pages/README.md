@@ -18,7 +18,7 @@ this package serves lists, records, forms, problems and history as ordinary link
 - **The seat and the studio, on the bar.** `seat` on the context (handed the call
   recorder, as the Scene's `Shell` takes it) is held in the bell's Activity under "The
   agent's seat", with the calls it makes; `studio` (`<StudioPlace app={…} />` from
-  `@graview/studio`) is held in the one menu under "Keeping this app". `graview
+  `@graview/studio`) is the one menu's "Edit this app" row. `graview
   create` writes both in `src/ui/seat.tsx`.
 
 - **One store, no second path.** Pages read through the same `Store` and write through the

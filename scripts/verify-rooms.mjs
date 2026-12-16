@@ -346,24 +346,30 @@ try {
   };
 
   /* -------------------------- every conversation, one list, from the person's menu */
+  // One row, "Conversations", opens the docked Talk panel beside the page: the rooms and the threads are in it, not rows of the menu (Graview HQ feature:f-one-menu-top-right).
   reach("conversationsFromThePersonsMenu");
   await nora.goto(`${at("todo")}/lists?${DAY}&server=${printed}&as=user-nora`, { waitUntil: "load" });
   await ready(nora);
   await nora.click('[data-testid="app-menu-open"]');
   const menuRow = nora.getByRole("menuitem", { name: "Conversations" }).or(nora.getByRole("button", { name: "Conversations" })).or(nora.getByRole("link", { name: "Conversations" }));
   const inMenu = await menuRow.first().waitFor({ state: "visible", timeout: 10_000 }).then(() => true, () => false);
+  const menuRows = await nora.evaluate(() => [...document.querySelectorAll('[data-testid="app-menu"] [data-testid="app-menu-row"]')].map((one) => one.textContent?.replace(/\s+/g, " ").trim() ?? ""));
+  const oneTalkRow = menuRows.filter((one) => /^Conversations$|^Talk in |^Chat with /.test(one)).length === 1;
   if (inMenu) await menuRow.first().click();
-  else await nora.goto(`${at("todo")}/~conversations?${DAY}&server=${printed}&as=user-nora`, { waitUntil: "load" });
-  await nora.waitForSelector('[data-testid="conversations-page"] [data-testid="conversation"]', { timeout: 20_000 });
-  const listed = await nora.$$eval('[data-testid="conversation"]', (rows) => rows.map((row) => ({ key: row.getAttribute("data-key"), unread: row.getAttribute("data-unread"), at: row.querySelector("time")?.getAttribute("datetime") ?? null, text: row.textContent?.replace(/\s+/g, " ").trim() ?? "" })));
+  const panelOpened = await nora.waitForSelector('[data-testid="talk-panel"] [data-testid="talk-conversation"]', { timeout: 20_000 }).then(() => true, () => false);
+  const listed = await nora.$$eval('[data-testid="talk-panel"] [data-testid="talk-conversation"]', (rows) => rows.map((row) => ({ key: row.getAttribute("data-key"), unread: row.getAttribute("data-unread"), at: row.querySelector("time")?.getAttribute("datetime") ?? null, text: row.textContent?.replace(/\s+/g, " ").trim() ?? "" })));
   const newestFirst = listed.every((one, i) => i === 0 || (listed[i - 1].at ?? "") >= (one.at ?? ""));
   await shot(nora, "conversations-desk");
+  await nora.keyboard.press("Escape");
   report.checks.conversationsFromThePersonsMenu = {
     inMenu,
+    menuRows,
+    oneTalkRow,
+    panelOpened,
     url: new URL(nora.url()).pathname,
     listed,
     newestFirst,
-    ok: inMenu && new URL(nora.url()).pathname === "/~conversations" && listed.some((one) => one.key === "household") && listed.some((one) => one.key === "task-talk@t-book") && newestFirst,
+    ok: inMenu && oneTalkRow && panelOpened && new URL(nora.url()).pathname === "/lists" && listed.some((one) => one.key === "household") && listed.some((one) => one.key === "task-talk@t-book") && newestFirst,
   };
 
   /* ----------------------- what is said about a record, on its building at Nearby and the Map */
@@ -741,10 +747,14 @@ try {
     await page.addInitScript(SUPPORT);
     await page.goto(`${at("todo")}/tasks/t-book?${DAY}&fresh=1&as=user-sam`, { waitUntil: "load", timeout: 90_000 });
     await ready(page);
-    // From the keyboard: the person's button, then the row, then Enter.
+    // From the keyboard: the person's button, then Conversations, then the support chat first in the Talk panel, then Enter.
     await page.focus('[data-testid="app-menu-open"]');
     await page.keyboard.press("Enter");
-    const row = page.getByRole("button", { name: "Chat with Things support" }).or(page.getByRole("link", { name: "Chat with Things support" }));
+    const conversations = page.getByRole("button", { name: "Conversations" }).or(page.getByRole("link", { name: "Conversations" }));
+    await conversations.first().waitFor({ state: "visible", timeout: 10_000 });
+    await conversations.first().focus();
+    await page.keyboard.press("Enter");
+    const row = page.locator('[data-testid="talk-panel"]').getByRole("button", { name: /Chat with Things support/ });
     await row.first().waitFor({ state: "visible", timeout: 10_000 });
     await row.first().focus();
     await page.keyboard.press("Enter");

@@ -291,29 +291,17 @@ try {
       await page.waitForSelector('[data-testid="studio"]', { timeout: 20_000 });
       await page.waitForTimeout(1200);
       b.studioOpened = true;
-      // The kinds' district, opened into its members, then the note kind, chosen from the keyboard as any record is.
-      await page.locator('[data-testid="studio"] [data-graview-view="kind:kind"] button', { hasText: "open" }).first().click();
-      await page.waitForSelector('[data-graview-pick="declared:note"]', { timeout: 10_000 });
-      await page.waitForTimeout(600);
-      await page.focus('[data-graview-pick="declared:note"]');
-      await page.keyboard.press("Enter");
-      await page.waitForSelector('[data-testid="studio"] [data-testid="inspector-strip"] [data-affordance]', { timeout: 10_000 });
-      await page.locator('[data-testid="studio"] [data-testid="inspector-strip"] [data-affordance]', { hasText: "Add a field" }).first().click();
-      await page.waitForSelector("[data-graview-asking]", { timeout: 10_000 });
-      await page.keyboard.type("weather");
-      await page.keyboard.press("Enter");
-      await page.waitForTimeout(400);
-      for (let step = 0; step < 4 && (await page.$("[data-graview-asking]")) !== null; step++) {
-        // Whether it must be given: no, so the act the project wrote to make a note still compiles as written.
-        const no = page.locator("[data-graview-asking] button:not([disabled])", { hasText: /^\s*(no|false|optional)\s*$/i });
-        const choice = (await no.count()) > 0 ? await no.first().elementHandle() : await page.$("[data-graview-asking] button:not([disabled])");
-        if (choice) await choice.click();
-        else {
-          await page.keyboard.type("x");
-          await page.keyboard.press("Enter");
-        }
-        await page.waitForTimeout(400);
-      }
+      // On the one face, as every app opens: the kinds' page, then the note kind's own, and its act there.
+      const face = page.locator('[data-testid="studio-face"]');
+      await face.locator('a[href="/kinds"]').first().click({ timeout: 20_000 });
+      await face.locator('a[href="/kinds/declared%3Anote"]').first().click({ timeout: 10_000 });
+      await face.locator("[data-affordance]", { hasText: "Add a field" }).first().click({ timeout: 10_000 });
+      // A name and a type; not required, so the act the project wrote to make a note still compiles as written.
+      const form = face.locator("form", { has: page.locator('input[name="label"]') }).first();
+      await form.locator('input[name="label"]').fill("weather");
+      const type = form.locator("select").first();
+      await type.selectOption(await type.evaluate((select) => [...select.options].find((option) => option.value !== "")?.value ?? ""));
+      await form.getByRole("button", { name: "Add a field" }).click();
       await page.waitForTimeout(600);
       await page.click('[data-testid="studio-apply"]');
       /*
