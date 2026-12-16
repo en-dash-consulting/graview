@@ -38,6 +38,19 @@ fetched the first time it is opened, asks the hub's
 `/hub/apps`, `/hub/look`, `/hub/use` and `/hub/scan`; looking and scanning
 read manifests alone, and only adding runs an app's declaration, on the hub.
 
+A host that is not the local hub mounts the same page with
+`mountGraverse(root, options)`, and every option it leaves out keeps the
+page as the hub serves it. `manage: false` leaves out "Apps on this
+machine" and asks nothing of `/hub/*`; `kept: false` leaves out "Kept
+across apps", Save this search, Bookmark and Choose, and calls no Graverse
+tool. Its describeCalls (`DESCRIBE_CALLS`, 64, unless told) is how many more
+describe calls the page makes following `after`, so every app gets its counts; past it the
+index says how many apps are not counted yet, with Count the rest.
+`words` gives the host's own `loading`, `empty` and `unreachable`, said as
+plain text; `controls` is a node placed in a slot after the find box
+(`.gv-controls`). An app whose host facts carry a `folder`
+(`host.kind === "cloud"`) is listed under that folder in its space.
+
 Where WebGL is there (`canDrawSpace`), the page fetches its drawing,
 `@graview/graverse/space` (`mountSpace`), which is the only module that
 imports `three`. Spaces are faint grounds; an app far away is one point of

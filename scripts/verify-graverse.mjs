@@ -36,6 +36,8 @@
  *   finds, those not registered first, and adds one with a press; a scan is
  *   canceled; and the hub's bare address, opened without the key, says what
  *   to run and nothing else;
+ *   the outline goes h1, h2, h3 and every word sits in a landmark, on the
+ *   hub's page and mounted in a plain element as a host mounts it;
  *   and nothing on any page threw.
  *
  *   node scripts/verify-graverse.mjs [--engine=chromium|webkit|firefox] [--quick]
@@ -122,6 +124,7 @@ if (started.code !== 0) {
 }
 const entry = `${hubBase}/?${HUB_KEY_PARAM}=${encodeURIComponent(HUB_KEY)}`;
 
+const AXE = readFileSync(resolve(repoRoot, "node_modules/axe-core/axe.min.js"), "utf8");
 const DESK = { width: 1440, height: 900 };
 const PHONE = { width: 390, height: 844 };
 const errors = [];
@@ -230,6 +233,40 @@ try {
             claim("atRestOnlyOneLabelPerSpaceShows", where, { labels, ok: labels.every((one) => one.kind === "space") && SPACES.every((name) => perSpace[name] === 1) });
           } else claim("atRestOnlyOneLabelPerSpaceShows", where, { said: "This engine drew no WebGL here: the page is the index alone, with no labels to count.", drawn: false, ok: engine !== "chromium" });
           await shoot(page, `${engine}-${width}-rest`);
+
+          /*
+           * ---- the outline goes h1 → h2 → h3, and every word sits in a
+           * landmark (Graview HQ message:comments-949e597ec6, Cloud's axe
+           * pass): on the hub's page, and mounted the way a host mounts it,
+           * in an element that is no landmark of its own.
+           */
+          {
+            const outline = async () => {
+              await page.addScriptTag({ content: AXE });
+              return page.evaluate(async () => {
+                const result = await window.axe.run(document, { runOnly: { type: "rule", values: ["heading-order", "region"] }, resultTypes: ["violations"] });
+                return result.violations.map((one) => ({ rule: one.id, nodes: one.nodes.map((node) => node.target.join(" ")) }));
+              });
+            };
+            const onTheHub = await outline();
+            const hintShown = await page.evaluate(() => { const hint = document.querySelector(".gv-hint"); return !!hint && !hint.hidden && getComputedStyle(hint).display !== "none"; });
+            // The mount moved into a plain element, as Cloud mounts the page: nothing of the hub's own <main> left to stand in for a landmark.
+            await page.evaluate(() => {
+              const main = document.getElementById("graverse");
+              const plain = document.createElement("div");
+              plain.id = "graverse";
+              plain.append(...main.childNodes);
+              main.replaceWith(plain);
+            });
+            const asAHostMountsIt = await outline();
+            claim("theOutlineGoesH1H2H3AndEveryWordSitsInALandmarkWhereverThePageIsMounted", where, { onTheHub, asAHostMountsIt, hintShown, ok: onTheHub.length === 0 && asAHostMountsIt.length === 0 });
+            await page.reload({ waitUntil: "load" });
+            await page.waitForFunction(() => document.querySelector(".gv")?.dataset.graverse === "ready", null, { timeout: 30_000 });
+            if (space) {
+              await page.waitForFunction(() => document.querySelector(".gv")?.dataset.space === "drawn", null, { timeout: 30_000 });
+              await settle(page);
+            }
+          }
 
           /* ---- find across apps: grouped by app, each hit under its app's address */
           await page.keyboard.press("/");
