@@ -367,8 +367,8 @@ export interface PageContext<S extends AnySchema> {
   /**
    * THE WAY INTO THE APP'S OWN DECLARATION (Graview HQ
    * feature:f-studio-and-seat-on-the-one-face): `<StudioPlace app={…} />`
-   * from `@graview/studio`, drawn in the one menu under "Keeping this
-   * app", as on the Scene's own face. Taken as a node because the studio
+   * from `@graview/studio`, drawn in the one menu as "Edit this app",
+   * as on the Scene's own face. Taken as a node because the studio
    * lives in a package this one must not depend on. Read where the face was
    * handed `views`.
    */

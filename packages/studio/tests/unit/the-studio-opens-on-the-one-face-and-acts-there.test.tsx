@@ -48,18 +48,23 @@ async function settled(holds: () => void): Promise<void> {
   }
 }
 
+const store = new Store({ schema, mutations: [], invariants: [] });
+const views = registerDefaultViews(schema, createViews(schema));
+let redraw: (scheme: "light" | "dark") => Promise<void> = async () => undefined;
+
 async function opened(): Promise<HTMLElement> {
   const host = document.createElement("div");
   document.body.appendChild(host);
   const root = createRoot(host);
-  const store = new Store({ schema, mutations: [], invariants: [] });
-  await act(async () =>
-    root.render(
-      <GraviewProvider store={store} views={registerDefaultViews(schema, createViews(schema))} initialView={EMPTY_VIEW}>
-        <StudioPlace app={notes} within="box" />
-      </GraviewProvider>,
-    ),
-  );
+  redraw = async (scheme) =>
+    act(async () =>
+      root.render(
+        <GraviewProvider store={store} views={views} initialView={EMPTY_VIEW} scheme={scheme}>
+          <StudioPlace app={notes} within="box" />
+        </GraviewProvider>,
+      ),
+    );
+  await redraw("light");
   cleanup = async () => {
     await act(async () => root.unmount());
     await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
@@ -100,5 +105,27 @@ describe("the studio, opened from Edit this app", () => {
     });
     await act(async () => box.closest("form")!.requestSubmit());
     await settled(() => expect(face.querySelector('[data-graview-field="noun"]')?.textContent).toBe("jotting"));
+  });
+
+  it("keeps the page it is on when what it is handed moves (the scheme), drawing again in its one root", async () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const face = await opened();
+    await click(face.querySelector('a[href="/kinds"]'));
+    await settled(() => expect(face.querySelector('[data-testid="records"] a')).not.toBeNull());
+    await redraw("dark");
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
+    const now = document.querySelector('[data-testid="studio-face"]')!;
+    expect(now.querySelector('[data-testid="records"] a')).not.toBeNull();
+    expect(errors.mock.calls.map((call) => String(call[0])).filter((said) => /createRoot/.test(said))).toEqual([]);
+  });
+
+  it("closes on an Escape pressed in the face that nothing in the face took", async () => {
+    const face = await opened();
+    const link = face.querySelector<HTMLElement>('a[href="/kinds"]')!;
+    link.focus();
+    await act(async () => {
+      link.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    });
+    await settled(() => expect(document.querySelector('[data-testid="studio"]')).toBeNull());
   });
 });

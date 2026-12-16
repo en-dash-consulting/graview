@@ -395,8 +395,8 @@ function StudioOverlay<S extends AnySchema>({
       onKeyDown={(event) => {
         if (event.key !== "Escape") return;
         if (event.currentTarget.querySelector("[data-graview-overlay]")) return;
-        // The one face's own Escapes (its menu, a panel, a level) are its: the studio takes one from its own bar.
-        if (event.target instanceof Element && event.target.closest("[data-graview-one-face-box]")) return;
+        // An Escape the face inside took for itself (a form, a menu) is its; any other closes the studio, as a modal dialog's does.
+        if (event.defaultPrevented) return;
         onClose();
       }}
       style={{
@@ -568,11 +568,21 @@ const PICTURE = { position: "relative", flex: "1 1 auto", minHeight: 0, overflow
 function OneFace({ studio, views, name, landmark }: { readonly studio: Studio<AnySchema>; readonly views: ReactViewRegistry<StudioSchema>; readonly name: string; readonly landmark: "main" | "region" }) {
   const box = useRef<HTMLDivElement>(null);
   const { principal, scheme, brand } = useGraview<AnySchema>();
+  // One root for the studio's life: drawn again as what it is handed moves, so the face keeps the page it is on.
+  const root = useRef<ReturnType<typeof createRoot> | null>(null);
   useLayoutEffect(() => {
     const element = box.current;
     if (!element) return;
-    const root = createRoot(element);
-    root.render(
+    const made = createRoot(element);
+    root.current = made;
+    return () => {
+      root.current = null;
+      // Unmounted after this render is done: a root may not be unmounted while React is drawing another.
+      queueMicrotask(() => made.unmount());
+    };
+  }, []);
+  useLayoutEffect(() => {
+    root.current?.render(
       <PagesApp<StudioSchema>
         context={{
           store: studio.store as unknown as Store<StudioSchema>,
@@ -591,8 +601,6 @@ function OneFace({ studio, views, name, landmark }: { readonly studio: Studio<An
         initialPath="/"
       />,
     );
-    // Unmounted after this render is done: a root may not be unmounted while React is drawing another.
-    return () => void queueMicrotask(() => root.unmount());
   }, [studio, views, name, principal, scheme, brand]);
   return landmark === "main" ? (
     <main style={PICTURE}>
