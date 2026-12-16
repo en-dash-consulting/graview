@@ -154,6 +154,12 @@ export function nodeJsonSchema(definition: AnyNodeDefinition): JsonSchema {
   if (properties) properties[LEFT_ALONE] = { type: "boolean", const: true, description: "Set when a person said to leave the record alone: no automated author changes it." };
   // And a person may be bound to the account that joined as them (Roadmap f-invite-binds-existing-person).
   if (properties && definition.people) properties[PERSON_SEAT] = { type: "string", minLength: 1, description: "Set when an account was bound to this person: the seat that is them here." };
+  // Kept by the host (Graview HQ feature:f-host-backed-kinds): every field is read-only here, changed only by the host's own acts.
+  if (definition.host !== undefined) {
+    js["readOnly"] = true;
+    js["x-graview-host"] = definition.host;
+    for (const [name, property] of Object.entries(properties ?? {})) if (name !== "id" && name !== "kind") properties![name] = { ...property, readOnly: true };
+  }
   return js;
 }
 

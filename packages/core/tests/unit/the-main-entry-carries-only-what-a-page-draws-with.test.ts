@@ -19,6 +19,7 @@ import * as fieldSight from "../../src/field-sight.js";
 import * as forms from "../../src/forms.js";
 import * as friction from "../../src/friction.js";
 import * as head from "../../src/head.js";
+import * as host from "../../src/host.js";
 import * as recordBoxes from "../../src/record-boxes.js";
 import * as history from "../../src/history.js";
 import * as jobs from "../../src/jobs.js";
@@ -109,6 +110,8 @@ const OFF_THE_PAGE = {
   "@graview/core/workflows": { from: workflows, names: ["actsMaking", "actStep", "afterMs", "afterWords", "agentStep", "archiveStep", "classifyApplies", "classifyAsks", "classifyStep", "classifyWords", "datesIn", "declaredWorkflows", "DEFAULT_GENERATE_KEY", "documentWorkflowFindings", "DREAMING", "dreamingWorkflow", "farArgsFindings", "farNamesOf", "farReachOf", "farReferenceFindings", "farReferenceOf", "farWords", "floorLabel", "followsFindings", "generateStep", "isFarReference", "generateWants", "keeps", "keyedId", "keyFields", "kindNoun", "linksIn", "MOST_GENERATED", "MOST_STEPS", "MOST_WINDOW_DAYS", "MOST_WORKFLOWS", "nextOf", "nextRunAt", "policiesOf", "policyApplies", "policyInstruction", "publishStep", "recordsOver", "resolveWorkflow", "SCHEDULE_WORDS", "scheduleOf", "scheduleOfCron", "scheduleOfWords", "scheduleWords", "STEP_KINDS", "stepKindOf", "stepShapes", "triggeredBy", "triggerWords", "windowDays", "workflowAuthor", "workflowFindings", "workflowFindingsOf", "workflowKey", "workflowOrigin", "workflowReach", "workflowsOf", "WorkflowSpec", "workflowSpecHash", "WorkflowsSpec", "WorkflowStepSpec", "WorkflowTriggerSpec", "workflowValue", "workflowWords", "workflowWorldOfApp", "workflowWorldOfDocument"] },
   // Roadmap f-friction-log: what people looked for and could not do — kept, counted across people, said to a model; a page records through the main entry's `recordFriction` alone.
   // Roadmap f-invite-binds-existing-person: binding a joining account to the person entered for it — the act, who may, and when it stays — a host's, on no page.
+  // Graview HQ feature:f-host-backed-kinds: kinds the host keeps — its mark on its own declarations, and what the checker says of them — a host's, on no page.
+  "@graview/core/host": { from: host, names: ["compiledAsItsHostsOwn", "declarationHash", "hostKeysOf", "hostKindFindings", "hostKindsOf", "isSystemDeclaration", "manifestProblem", "systemDeclaration"] },
   "@graview/core/binding": { from: binding, names: ["bindPerson", "hostSeat", "mayBind", "mergePerson", "rebindPerson", "unbindPerson"] },
   "@graview/core/friction": {
     from: friction,

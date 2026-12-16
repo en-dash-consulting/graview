@@ -58,6 +58,8 @@ export function deriveRepeatMutations<S extends AnySchema>(schema: S, mutations:
   for (const definition of schema.definitions) {
     // The framework's own kinds bring their own acts (a room's messages, a conversation with the AI).
     if (isPlaceless(definition)) continue;
+    // A kind the host keeps is changed only by the host's own acts (Graview HQ feature:f-host-backed-kinds).
+    if (definition.host !== undefined) continue;
     const dates = repeatingFields(definition);
     if (dates.length === 0) continue;
     const kind = definition.kind;

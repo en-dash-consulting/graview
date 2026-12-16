@@ -77,6 +77,7 @@ export function toDocument<S extends AnySchema>(folded: GraviewApp<S>): ToDocume
       persona?: boolean;
       archives?: false;
       tidying?: "never" | "no-links";
+      host?: string;
     };
     const at = `kinds.${kind}`;
     const fields: Record<string, FieldSpec> = {};
@@ -142,13 +143,23 @@ export function toDocument<S extends AnySchema>(folded: GraviewApp<S>): ToDocume
       ...(definition?.persona ? { persona: true } : {}),
       ...(definition?.archives === false ? { archives: false as const } : {}),
       ...(definition?.tidying ? { tidying: definition.tidying } : {}),
+      // Kept by the host (Graview HQ feature:f-host-backed-kinds): said back as it was, and judged again at compile, where only its host's mark lets it stand.
+      ...(definition?.host !== undefined ? { host: definition.host } : {}),
     } as KindSpec;
   }
 
   // Acts: the framework derives `edit-<kind>` and `remove-<kind>` from the kinds; any other act's body is code.
   const unwritten = new Set<string>();
+  // The host's acts (Graview HQ feature:f-host-backed-kinds) are data, not a body: what to ask the host, on which kind, and who may.
+  const hostActs: Record<string, NonNullable<GraviewDocument["acts"]>[string]> = {};
   for (const mutation of app.mutations ?? []) {
     if ((mutation as { derived?: unknown }).derived) continue;
+    const asked = mutation as { host?: string; hostKind?: string; by?: readonly ("person" | "agent")[]; title?: string; description?: string; subject?: unknown };
+    if (asked.host !== undefined) {
+      const kind = asked.hostKind === undefined ? {} : asked.subject ? { on: asked.hostKind } : { creates: asked.hostKind };
+      hostActs[mutation.name] = { ...(asked.title ? { title: asked.title } : {}), ...(asked.description ? { description: asked.description } : {}), ...kind, host: asked.host, ...(asked.by ? { by: [...asked.by] as ["person"] } : {}) };
+      continue;
+    }
     unwritten.add(mutation.name);
     findings.push(error("act-is-code", `acts.${mutation.name}`, `the act "${mutation.name}" is a function body, which a document cannot carry`, "write it as effects: create, set, connect, sever, remove"));
   }
@@ -194,6 +205,7 @@ export function toDocument<S extends AnySchema>(folded: GraviewApp<S>): ToDocume
     ...(app.version ? { version: app.version } : {}),
     kinds,
     ...(schema.computed ? { computed: structuredClone(schema.computed) } : {}),
+    ...(Object.keys(hostActs).length > 0 ? { acts: hostActs } : {}),
     ...(Object.keys(rules).length > 0 ? { rules } : {}),
     ...(policy?.roles ? { roles: [...policy.roles] } : {}),
     ...(policy ? { policy: { grants, ...(policy.sees ? { sees: policy.sees.map((sight) => ({ ...sight })) } : {}) } } : {}),

@@ -544,6 +544,8 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
       ...said("persona"),
       archives: spec.archives,
       ...(spec.tidying ? { tidying: spec.tidying } : {}),
+      // Kept by the host, not here (Graview HQ feature:f-host-backed-kinds): no derived edit, create or remove.
+      ...(spec.host !== undefined ? { host: spec.host } : {}),
       // As the document says them, each the compile read as a length of time saying `as: "duration"` (`durations.ts`).
       ...(computed.length > 0 ? { computed: Object.fromEntries(computed.map(([n, c]) => [n, workedOutAs(c, durations?.includes(n) ?? false, money) ?? spec.computed![n]])) } : {}),
       ...(named || formatted || spec.glance || spec.page
@@ -705,7 +707,11 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
           const what = subject ? labelFor(subject) : madeLabel(input, graph);
           return what ? `${title}: ${what}` : title;
         },
+        // The host's act (Graview HQ feature:f-host-backed-kinds): who may run it, and what to ask the host. Its records are not kept here.
+        ...(act.host !== undefined ? { host: act.host, hostKind: [act.on ?? act.creates ?? []].flat()[0], by: act.by ?? ["person"] } : {}),
         apply(context: MutationContext<never>, input: Record<string, unknown>) {
+          // Nothing here does the host's act: a store with no host for it refuses it before this, and this refuses it too.
+          if (act.host !== undefined) throw new ActRefusal(`"${title}" changes records the host keeps, and none are kept here`);
           const graph = context.graph as unknown as GraphReader;
           const subjectId = typeof input[SUBJECT_ARG] === "string" ? (input[SUBJECT_ARG] as string) : undefined;
           const subject = subjectId ? graph.getNode(subjectId) : undefined;
