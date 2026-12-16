@@ -1,6 +1,6 @@
 {
   "budget": "the offline embed handed a compiled app, as one file",
-  "minified": 35000,
-  "gzipped": 11300,
-  "note": "Raised with the 0.3.0 batch (2026-12-16): format 2's one list of views and its upgrade (#931), the one menu (#930, #954) and nav styles (#939), the demo apps on the one face (#953), graview migrate (#950), mentions of any marked kind and personas (#952), room reads that follow other pages (#955), the Graverse page's hosted options (#956), the edits on views in view words (#957), and security and reliability fixes (#959, #960). Measured against main: 34,932 / 11,202 B more, held to 35,000 / 11,300. Measured at 2,413,796 / 819,539 B against 2,378,864 / 808,337 B."
+  "minified": 35300,
+  "gzipped": 11400,
+  "note": "Raised with the 0.3.0 batch (2026-12-16): format 2's one list of views and its upgrade (#931), the one menu (#930, #954) and nav styles (#939), the demo apps on the one face (#953), graview migrate (#950), mentions of any marked kind and personas (#952), room reads that follow other pages (#955), the Graverse page's hosted options (#956), the edits on views in view words (#957), and security and reliability fixes (#959, #960). Measured against main: 35,220 / 11,314 B more, held to 35,300 / 11,400. Measured at 2,414,084 / 819,651 B against 2,378,864 / 808,337 B."
 }

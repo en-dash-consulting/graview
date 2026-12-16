@@ -2,5 +2,5 @@
   "budget": "embed without the studio",
   "minified": 0,
   "gzipped": 6600,
-  "note": "Raised with the 0.3.0 batch (2026-12-16): format 2's one list of views and its upgrade (#931), the one menu (#930, #954) and nav styles (#939), the demo apps on the one face (#953), graview migrate (#950), mentions of any marked kind and personas (#952), room reads that follow other pages (#955), the Graverse page's hosted options (#956), the edits on views in view words (#957), and security and reliability fixes (#959, #960). Measured against main: 19,865 / 6,509 B more, its minified bytes still under the budget, the gzipped held to 6,600. Measured at 560,463 / 197,444 B against 540,598 / 190,935 B."
+  "note": "Raised with the 0.3.0 batch (2026-12-16): format 2's one list of views and its upgrade (#931), the one menu (#930, #954) and nav styles (#939), the demo apps on the one face (#953), graview migrate (#950), mentions of any marked kind and personas (#952), room reads that follow other pages (#955), the Graverse page's hosted options (#956), the edits on views in view words (#957), and security and reliability fixes (#959, #960). Measured against main: 19,864 / 6,513 B more, its minified bytes still under the budget, the gzipped held to 6,600. Measured at 560,462 / 197,448 B against 540,598 / 190,935 B."
 }
