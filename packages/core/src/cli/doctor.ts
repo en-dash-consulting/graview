@@ -3,6 +3,7 @@ import { basename, delimiter, dirname, join, relative, resolve, sep } from "node
 import { FORMAT, FORMAT_VERSION } from "../document/schema.js";
 import { FRAMEWORK_VERSION } from "../version.js";
 import { nodeWarning } from "../node-floor.js";
+import { planProject } from "./migrate.js";
 
 /**
  * `graview doctor` — WHETHER A PRODUCT'S GRAVIEW IS ONE RELEASE.
@@ -23,7 +24,8 @@ export const DOCTOR_USAGE = `  graview doctor [<dir>] [--document <file>] [--jso
       declaration document's formatVersion one the installed core reads, and
       react beside react-dom at one version (React refuses a mismatched pair
       at startup, and the page is blank), and no router of the product's own
-      beside @graview/pages. Run from a framework checkout with
+      beside @graview/pages, and whether graview migrate is due: a declaration
+      or a source file still in a shape an earlier release wrote. Run from a framework checkout with
       no graview on PATH, it says how to put it there. Each problem is said with its fix;
       exits 1 on any.
 `;
@@ -341,10 +343,31 @@ export function diagnose(dir: string, options: { readonly documents?: readonly s
         fix: "Move every @graview/* package and graview to the release that wrote it, or write the document for this one.",
       });
     } else if (version < core.version) {
-      findings.push({ level: "note", says: `${name} is format version ${version}; ${core.from} reads ${core.version} and upgrades it as it compiles.`, fix: "Write it at the current version when you next change it." });
+      findings.push({ level: "note", says: `${name} is format version ${version}; ${core.from} reads ${core.version} and upgrades it in memory as it compiles.`, fix: `Run the product's own graview migrate, which rewrites it in format ${core.version} (graview migrate --dry-run shows the diff first).` });
     } else {
       findings.push({ level: "ok", says: `${name} is format version ${version}, which ${core.from} reads.` });
     }
+  }
+
+  /* ---- what the project is due since Graview moved on (Graview HQ feature:f-graview-migrate) */
+  // Only when the product's core is this graview's release: an older core reads none of what a newer migration writes, and `graview migrate` refuses it.
+  const installedCore = installedVersion(root, "@graview/core");
+  const sameRelease = !installedCore || installedCore.version === FRAMEWORK_VERSION;
+  const plan = sameRelease ? planProject(root, options.documents ? { documents: options.documents } : {}) : { root, rewrites: [], byHand: [], refused: [] };
+  // A document whose format version was said above is said once.
+  const saidAbove = (file: string) => documents.includes(resolve(root, file)) && typeof readJson(resolve(root, file))?.["formatVersion"] === "number" && (readJson(resolve(root, file))!["formatVersion"] as number) < core.version;
+  const unsaid = plan.rewrites.filter((one) => !saidAbove(one.file));
+  if (plan.byHand.length > 0) {
+    const changes = plan.byHand.reduce((sum, one) => sum + one.migrations.reduce((n, { changes: found }) => n + found.length, 0), 0);
+    const ids = [...new Set(plan.byHand.flatMap((one) => one.migrations.map(({ migration }) => `${migration.id} (${migration.since})`)))];
+    findings.push({
+      level: "problem",
+      says: `${listed(plan.byHand.map((one) => one.file))} ${plan.byHand.length === 1 ? "says" : "say"} shapes this release changed (${listed(ids)}), in ${changes} ${changes === 1 ? "place" : "places"}.`,
+      fix: "Run graview migrate: it rewrites what it can and names each change to make by hand, with the text to write; graview migrate --check exits 0 once nothing is due.",
+    });
+  }
+  if (unsaid.length > 0) {
+    findings.push({ level: "note", says: `${listed(unsaid.map((one) => one.file))} ${unsaid.length === 1 ? "is" : "are"} due ${listed([...new Set(unsaid.flatMap((one) => one.applied))])}.`, fix: "Run graview migrate, which rewrites each in place (graview migrate --dry-run shows the diff first)." });
   }
 
   const range = (name: string) => SECTIONS.map((section) => (manifest[section] as Record<string, string> | undefined)?.[name]).find((one) => typeof one === "string");

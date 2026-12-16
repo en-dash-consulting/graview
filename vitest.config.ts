@@ -59,6 +59,7 @@ export default defineConfig({
       "@graview/core/lines": fileURLToPath(new URL("./packages/core/src/lines.ts", import.meta.url)),
       "@graview/core/json-schema": fileURLToPath(new URL("./packages/core/src/json-schema.ts", import.meta.url)),
       "@graview/core/check": fileURLToPath(new URL("./packages/core/src/check.ts", import.meta.url)),
+      "@graview/core/migrate": fileURLToPath(new URL("./packages/core/src/migrate.ts", import.meta.url)),
       "@graview/core/scene": fileURLToPath(new URL("./packages/core/src/scene.ts", import.meta.url)),
       "@graview/core/city": fileURLToPath(new URL("./packages/core/src/city.ts", import.meta.url)),
       "@graview/core/figures": fileURLToPath(new URL("./packages/core/src/figures.ts", import.meta.url)),

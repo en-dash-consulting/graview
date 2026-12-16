@@ -330,9 +330,11 @@ function commands() {
     .exec(readFileSync(at("packages/core/src/cli/doctor.ts"), "utf8"))?.[1] ?? "";
   const addOn = /export const ADD_ON_USAGE = `([\s\S]*?)\n`;/
     .exec(readFileSync(at("packages/core/src/cli/add-on.ts"), "utf8"))?.[1] ?? "";
+  const migrate = /export const MIGRATE_USAGE = `([\s\S]*?)\n`;/
+    .exec(readFileSync(at("packages/core/src/cli/migrate.ts"), "utf8"))?.[1] ?? "";
   /* Which package answers each: the core help's commands are core's, serve's is ship's, skills' is skills'. */
   const parts = [
-    [body.replace("${CREATE_USAGE}", create).replace("${DOCTOR_USAGE}", doctor).replace("${ADD_ON_USAGE}", addOn), "core"],
+    [body.replace("${CREATE_USAGE}", create).replace("${DOCTOR_USAGE}", doctor).replace("${MIGRATE_USAGE}", migrate).replace("${ADD_ON_USAGE}", addOn), "core"],
     [serve, "ship"],
   ];
 
