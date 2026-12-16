@@ -57,7 +57,7 @@ export { supportContextOf, memorySupport, SUPPORT_CONTEXT_FRICTION } from "./roo
 export type { MemorySupport, SupportContext, SupportDraft, SupportMessage, SupportReply, SupportTransport, SupportDeclaration } from "./rooms/support.js";
 export { DEFAULT_MENTION_RESOLVERS, LINKED_PEOPLE_RESOLVER, mentionablesOf, mentionResolversOf, PEOPLE_RESOLVER, PERSONA_RESOLVER, reachedBy, reaches, registerMentionResolver, whomMentionReaches } from "./rooms/mentions.js";
 export type { MentionContext, MentionedRecord, MentionGraph, Mentionable, MentionReach, MentionResolver, ReachOptions } from "./rooms/mentions.js";
-export { ACT_AS, CLAIM_MINUTES, holderOf, isPersonaKind, LONGEST_CLAIM_MINUTES, ownersOf, PERSONA_ACTS, PERSONA_HELD_FIELDS, PERSONA_OWNER, PERSONA_RULES, personaActsOf as personaActs, personaKindsOf, STOP_ACTING_AS } from "./rooms/persona.js";
+export { ACT_AS, CLAIM_MINUTES, holderOf, isPersonaKind, LONGEST_CLAIM_MINUTES, ownersOf, PERSONA_ACTS, PERSONA_HELD_FIELDS, PERSONA_OWNER, PERSONA_RULES, loadPersonas, personaActsOf as personaActs, personaKindsOf, STOP_ACTING_AS } from "./rooms/persona.js";
 export type { PersonaHolder, PersonaRecord } from "./rooms/persona.js";
 export { appMentionFindings, documentMentionFindings, mentionFindings } from "./rooms/mention-findings.js";
 export type { MentionFinding, MentionFindingCode, MentionKind } from "./rooms/mention-findings.js";

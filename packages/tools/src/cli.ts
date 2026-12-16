@@ -17,6 +17,9 @@ import { createToolRuntime } from "./agent/tools.js";
 import { serveMcpStdio } from "./mcp-stdio.js";
 import { applyPlan, planFrom, type PlannedCall } from "./plan.js";
 import type { DreamAnswers, DreamCache, DreamModel } from "./tidy.js";
+// Acting as a persona, loaded before any app is (Graview HQ feature:f-mention-any-marked-kind-and-act-as): a persona kind is given its acts here with no import of the app's own.
+import { loadPersonas } from "@graview/core/rooms";
+loadPersonas();
 
 /**
  * THE AGENT HOST. An external agent — an editor's assistant, a worker on a

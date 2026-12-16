@@ -890,6 +890,10 @@ export function withRooms<A extends GraviewApp<AnySchema>>(app: A): A {
   return foldRooms(app, app.rooms ?? {});
 }
 
+/** The apps folded with a persona kind where acting as a persona was not loaded (`persona-acts-not-loaded`). */
+const WITHOUT_PERSONAS = new WeakSet<object>();
+export const foldedWithoutPersonas = (app: object): boolean => WITHOUT_PERSONAS.has(app);
+
 /** The folded app a schema was folded for: what a store opened on it with `talk` folds again (`withTalk`). */
 const FOLDED_OF_SCHEMA = new WeakMap<object, GraviewApp<AnySchema>>();
 
@@ -916,6 +920,11 @@ export function foldRooms<A extends GraviewApp<AnySchema>>(app: A, rooms: AppRoo
   const folded = { ...app, schema, mutations: [...(app.mutations ?? []), ...acts], ...(policy ? { policy } : {}) } as A;
   UNFOLDED.set(folded, app);
   FOLDED_OF_SCHEMA.set(schema, folded);
+  // A persona kind folded where acting as one was not loaded: said by graview check and the compile, never dropped quietly.
+  if (!PERSONAS.acts && personaKindsOf(schema as AnySchema).length > 0) {
+    WITHOUT_PERSONAS.add(folded);
+    WITHOUT_PERSONAS.add(app);
+  }
   return folded;
 }
 

@@ -145,5 +145,14 @@ function personaActs(schema: AnySchema): AnyMutationDefinition<AnySchema>[] {
 PERSONAS.acts = personaActs;
 PERSONAS.saidAs = saidAs;
 
+/**
+ * LOAD ACTING AS A PERSONA, for a host that applies acts: called at the top
+ * of the host's own module, before it loads or compiles an app, so an app
+ * with a persona kind is given `graview:act-as` with no import of its own.
+ * `graview serve`, `preview`, `mcp`, the dev server and the hub's in-app
+ * answer call it. Says whether the acts are there (always, once called).
+ */
+export const loadPersonas = (): boolean => PERSONAS.acts !== undefined;
+
 /** A persona's two acts, for a schema with a persona kind; none for one without, or where `persona.ts` is not loaded. */
 export const personaActsOf = (schema: AnySchema): AnyMutationDefinition<AnySchema>[] => personaActs(schema);

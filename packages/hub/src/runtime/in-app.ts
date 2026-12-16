@@ -10,6 +10,9 @@ import { held, MOST_READ, seenKinds, Spent, stoppedShort, viewOf } from "./budge
 import { factsOf, type FactsOptions } from "./facts.js";
 import type { AppActs, AppAnswerTo, AppCloud, AppFound, AppMayRun, AppQuestion, AppRouteCandidates, FoundSummary, InAppHit, LinkedAnswer, More, QuestionBudget, RouteAct } from "./types.js";
 import { dayNamed, dayOfValue, labelLine, MOST_TRIED, namingWords, RECORD_FLOOR, scoreAct, scoreRecord, wordsOf, workOf } from "./words.js";
+// Acting as a persona, loaded before any app is (Graview HQ feature:f-mention-any-marked-kind-and-act-as): a persona kind is given its acts here with no import of the app's own.
+import { loadPersonas } from "@graview/core/rooms";
+loadPersonas();
 
 /*
  * THE IN-APP END (Graview HQ feature:f-universe-catalog-and-find): one
