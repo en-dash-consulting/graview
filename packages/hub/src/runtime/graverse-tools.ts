@@ -1,6 +1,6 @@
-import { applyPlan, bookmarkRecord, forgetKept, keptIn, linkRecords, makeCollection, planBulkEdit, planChange, planMerge, planMove, runSavedSearch, saveSearch, undoPlanPart, type PartAsked, type PlannedAct } from "./graverse.js";
+import { applyPlan, bookmarkRecord, forgetKept, keptIn, linkRecords, makeCollection, planBulkEdit, planChange, planMerge, planMove, runSavedSearch, saveSearch, undoPlanPart, type GraverseOptions, type PartAsked, type PlannedAct } from "./graverse.js";
 import { refusal, text, type UniverseTool, type UniverseToolResult } from "./tool.js";
-import { isRefused, type Refused, type UniverseHost, type UniverseSeat } from "./types.js";
+import { isRefused, type AppAddress, type Refused, type UniverseHost, type UniverseSeat } from "./types.js";
 
 /*
  * THE GRAVERSE'S TOOLS, transport-free (Graview HQ
@@ -10,13 +10,21 @@ import { isRefused, type Refused, type UniverseHost, type UniverseSeat } from ".
  * previewed in its app), applied app by app, resumed, and taken back one
  * app's part at a time. The local hub mounts them on its /mcp beside the
  * universe's three, and its page asks the same tools; Cloud mounts them
- * where it keeps a Graverse app. Each is admitted (`graverse`) before it
- * reads anything.
+ * where it keeps a Graverse app. Each call is admitted (`graverse`) once,
+ * before it reads anything, and reads and changes only within the apps the
+ * host says it reaches (`within`).
  */
 
-export interface GraverseToolsOptions {
+export interface GraverseToolsOptions<Call = unknown> {
   /** The host's note on text people wrote, said with every answer that carries any. */
   readonly untrusted?: string;
+  /**
+   * THE APPS A CALL REACHES, by the host's address (a conversation limited
+   * to some apps): what is kept of any other is left out of every answer
+   * and counted, and no other app is read or changed
+   * (`GraverseOptions.within`). Undefined, every app the host opens.
+   */
+  readonly within?: (call: Call) => readonly AppAddress[] | undefined;
 }
 
 const object = (properties: Record<string, unknown>, required: readonly string[] = []) => ({ type: "object", properties, required, additionalProperties: false });
@@ -48,8 +56,13 @@ function partsOf(value: unknown): PartAsked[] {
 }
 
 /** The Graverse's tools over a host; `seatOf` says who a call is from. */
-export function graverseTools<H, Call = unknown>(host: UniverseHost<H>, seatOf: (call: Call) => UniverseSeat<H>, options: GraverseToolsOptions = {}): readonly UniverseTool<Call>[] {
+export function graverseTools<H, Call = unknown>(host: UniverseHost<H>, seatOf: (call: Call) => UniverseSeat<H>, options: GraverseToolsOptions<Call> = {}): readonly UniverseTool<Call>[] {
   const note = options.untrusted;
+  // One call's reach, said once per call.
+  const reach = (call: Call): GraverseOptions => {
+    const within = options.within?.(call);
+    return within ? { within } : {};
+  };
   return [
     {
       name: "graverse_kept",
@@ -59,7 +72,7 @@ export function graverseTools<H, Call = unknown>(host: UniverseHost<H>, seatOf: 
       inputSchema: object({}),
       readOnly: true,
       async run(_args, call) {
-        return answered(await keptIn(host, seatOf(call)), note);
+        return answered(await keptIn(host, seatOf(call), reach(call)), note);
       },
     },
     {
@@ -70,7 +83,7 @@ export function graverseTools<H, Call = unknown>(host: UniverseHost<H>, seatOf: 
       readOnly: false,
       async run(args, call) {
         const said = { record: text(args["record"], 600) ?? "", ...(text(args["title"], 200) ? { title: text(args["title"], 200)! } : {}), ...(text(args["note"], 2_000) ? { note: text(args["note"], 2_000)! } : {}), ...(text(args["collection"], 200) ? { collection: text(args["collection"], 200)! } : {}) };
-        return answered(await bookmarkRecord(host, seatOf(call), said));
+        return answered(await bookmarkRecord(host, seatOf(call), said, reach(call)));
       },
     },
     {
@@ -80,7 +93,7 @@ export function graverseTools<H, Call = unknown>(host: UniverseHost<H>, seatOf: 
       inputSchema: object({ name: { type: "string" }, note: { type: "string" } }, ["name"]),
       readOnly: false,
       async run(args, call) {
-        return answered(await makeCollection(host, seatOf(call), { name: text(args["name"], 200) ?? "", ...(text(args["note"], 2_000) ? { note: text(args["note"], 2_000)! } : {}) }));
+        return answered(await makeCollection(host, seatOf(call), { name: text(args["name"], 200) ?? "", ...(text(args["note"], 2_000) ? { note: text(args["note"], 2_000)! } : {}) }, reach(call)));
       },
     },
     {
@@ -90,7 +103,7 @@ export function graverseTools<H, Call = unknown>(host: UniverseHost<H>, seatOf: 
       inputSchema: object({ query: { type: "string" }, name: { type: "string" } }, ["query"]),
       readOnly: false,
       async run(args, call) {
-        return answered(await saveSearch(host, seatOf(call), { query: text(args["query"], 500) ?? "", ...(text(args["name"], 200) ? { name: text(args["name"], 200)! } : {}) }));
+        return answered(await saveSearch(host, seatOf(call), { query: text(args["query"], 500) ?? "", ...(text(args["name"], 200) ? { name: text(args["name"], 200)! } : {}) }, reach(call)));
       },
     },
     {
@@ -100,7 +113,7 @@ export function graverseTools<H, Call = unknown>(host: UniverseHost<H>, seatOf: 
       inputSchema: object({ search: { type: "string" } }, ["search"]),
       readOnly: false,
       async run(args, call) {
-        const ran = await runSavedSearch(host, seatOf(call), { search: text(args["search"], 500) ?? "" }, note ? { untrusted: note } : {});
+        const ran = await runSavedSearch(host, seatOf(call), { search: text(args["search"], 500) ?? "" }, { ...(note ? { untrusted: note } : {}), ...reach(call) });
         return isRefused(ran) ? refusal(ran) : { text: `${ran.search.name}: ${ran.answer.said}`, structured: ran as unknown as Record<string, unknown> };
       },
     },
@@ -111,7 +124,7 @@ export function graverseTools<H, Call = unknown>(host: UniverseHost<H>, seatOf: 
       inputSchema: object({ from: RECORD, to: RECORD, says: { type: "string", description: "Why they are linked." } }, ["from", "to"]),
       readOnly: false,
       async run(args, call) {
-        return answered(await linkRecords(host, seatOf(call), { from: text(args["from"], 600) ?? "", to: text(args["to"], 600) ?? "", ...(text(args["says"], 200) ? { says: text(args["says"], 200)! } : {}) }));
+        return answered(await linkRecords(host, seatOf(call), { from: text(args["from"], 600) ?? "", to: text(args["to"], 600) ?? "", ...(text(args["says"], 200) ? { says: text(args["says"], 200)! } : {}) }, reach(call)));
       },
     },
     {
@@ -121,7 +134,7 @@ export function graverseTools<H, Call = unknown>(host: UniverseHost<H>, seatOf: 
       inputSchema: object({ id: { type: "string" } }, ["id"]),
       readOnly: false,
       async run(args, call) {
-        return answered(await forgetKept(host, seatOf(call), { id: text(args["id"], 200) ?? "" }));
+        return answered(await forgetKept(host, seatOf(call), { id: text(args["id"], 200) ?? "" }, reach(call)));
       },
     },
     {
@@ -132,7 +145,7 @@ export function graverseTools<H, Call = unknown>(host: UniverseHost<H>, seatOf: 
       inputSchema: object({ title: { type: "string", description: "What the plan does, in a sentence." }, parts: { type: "array", items: object({ app: { type: "string", description: "The app's address, @space/app." }, title: { type: "string" }, acts: ACTS }, ["app", "acts"]) } }, ["title", "parts"]),
       readOnly: false,
       async run(args, call) {
-        return answered(await planChange(host, seatOf(call), { title: text(args["title"], 200) ?? "", parts: partsOf(args["parts"]) }));
+        return answered(await planChange(host, seatOf(call), { title: text(args["title"], 200) ?? "", parts: partsOf(args["parts"]) }, reach(call)));
       },
     },
     {
@@ -142,7 +155,7 @@ export function graverseTools<H, Call = unknown>(host: UniverseHost<H>, seatOf: 
       inputSchema: object({ app: { type: "string" }, kind: { type: "string" }, keep: { type: "string", description: "The id of the record kept." }, drop: { type: "array", items: { type: "string" }, description: "The ids merged into it." }, title: { type: "string" } }, ["app", "kind", "keep", "drop"]),
       readOnly: false,
       async run(args, call) {
-        return answered(await planMerge(host, seatOf(call), { app: text(args["app"], 200) ?? "", kind: text(args["kind"], 100) ?? "", keep: text(args["keep"], 200) ?? "", drop: strings(args["drop"]), ...(text(args["title"], 200) ? { title: text(args["title"], 200)! } : {}) }));
+        return answered(await planMerge(host, seatOf(call), { app: text(args["app"], 200) ?? "", kind: text(args["kind"], 100) ?? "", keep: text(args["keep"], 200) ?? "", drop: strings(args["drop"]), ...(text(args["title"], 200) ? { title: text(args["title"], 200)! } : {}) }, reach(call)));
       },
     },
     {
@@ -152,7 +165,7 @@ export function graverseTools<H, Call = unknown>(host: UniverseHost<H>, seatOf: 
       inputSchema: object({ app: { type: "string" }, kind: { type: "string" }, records: { type: "array", items: { type: "string" } }, set: { type: "object", description: "The fields and their values." }, title: { type: "string" } }, ["app", "kind", "records", "set"]),
       readOnly: false,
       async run(args, call) {
-        return answered(await planBulkEdit(host, seatOf(call), { app: text(args["app"], 200) ?? "", kind: text(args["kind"], 100) ?? "", records: strings(args["records"]), set: record(args["set"]), ...(text(args["title"], 200) ? { title: text(args["title"], 200)! } : {}) }));
+        return answered(await planBulkEdit(host, seatOf(call), { app: text(args["app"], 200) ?? "", kind: text(args["kind"], 100) ?? "", records: strings(args["records"]), set: record(args["set"]), ...(text(args["title"], 200) ? { title: text(args["title"], 200)! } : {}) }, reach(call)));
       },
     },
     {
@@ -172,7 +185,7 @@ export function graverseTools<H, Call = unknown>(host: UniverseHost<H>, seatOf: 
             ...(records.length > 0 ? { records } : {}),
             ...(text(args["act"], 100) ? { act: text(args["act"], 100)! } : {}),
             ...(text(args["title"], 200) ? { title: text(args["title"], 200)! } : {}),
-          }),
+          }, reach(call)),
         );
       },
     },
@@ -184,7 +197,7 @@ export function graverseTools<H, Call = unknown>(host: UniverseHost<H>, seatOf: 
       inputSchema: object({ plan: { type: "string" } }, ["plan"]),
       readOnly: false,
       async run(args, call) {
-        return answered(await applyPlan(host, seatOf(call), { plan: text(args["plan"], 200) ?? "" }));
+        return answered(await applyPlan(host, seatOf(call), { plan: text(args["plan"], 200) ?? "" }, reach(call)));
       },
     },
     {
@@ -194,7 +207,7 @@ export function graverseTools<H, Call = unknown>(host: UniverseHost<H>, seatOf: 
       inputSchema: object({ plan: { type: "string" }, part: { type: "string", description: "The part's id, or its app's address." } }, ["plan"]),
       readOnly: false,
       async run(args, call) {
-        return answered(await undoPlanPart(host, seatOf(call), { plan: text(args["plan"], 200) ?? "", ...(text(args["part"], 200) ? { part: text(args["part"], 200)! } : {}) }));
+        return answered(await undoPlanPart(host, seatOf(call), { plan: text(args["plan"], 200) ?? "", ...(text(args["part"], 200) ? { part: text(args["part"], 200)! } : {}) }, reach(call)));
       },
     },
   ];
