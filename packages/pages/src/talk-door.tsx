@@ -1,4 +1,4 @@
-import { roomsOn, type AnySchema, type Principal, type Store } from "@graview/core";
+import { roomsOn, seatKeyOf, type AnySchema, type Principal, type Store } from "@graview/core";
 import { askerOfReader, readsSharedTalk } from "./asker-of-reader.js";
 import { toolStyle } from "@graview/primitives/pages";
 import { createContext, useCallback, useContext, useSyncExternalStore, type CSSProperties } from "react";
@@ -185,7 +185,8 @@ export function talkCountsOf(store: Store<AnySchema>, roles: readonly string[] |
 const TICKS = new WeakMap<object, Map<string, { readonly length: number; readonly counts: ReadonlyMap<string, number> }>>();
 /** The counts, as the store moves: one reading per store and seat, shared by every row that asks. */
 export function useTalkCounts(store: Store<AnySchema>, roles: readonly string[] | undefined, person: string | undefined, principal?: Principal): ReadonlyMap<string, number> {
-  const seat = `${(roles ?? []).join(",")}|${person ?? ""}|${askerOfReader(principal) ?? ""}${readsSharedTalk("editors", principal) ? "" : "|link"}`;
+  // The whole seat too, the seat bounding it included: two seats one key names are counted the same.
+  const seat = `${(roles ?? []).join(",")}|${person ?? ""}|${askerOfReader(principal) ?? ""}${readsSharedTalk("editors", principal) ? "" : "|link"}|${principal ? seatKeyOf(principal) : ""}`;
   const read = () => {
     let bySeat = TICKS.get(store);
     if (!bySeat) TICKS.set(store, (bySeat = new Map()));

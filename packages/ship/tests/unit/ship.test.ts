@@ -320,7 +320,7 @@ describe("stored formats carry their version", () => {
     await opened.flush();
     opened.close();
     // Snapshot format 2 only for a store compacted past what stood published (`an-older-build-refuses-a-store-compacted-past-its-publish.test.ts`).
-    expect(adapter.loadMeta("garden")).toEqual({ version: 2, framework: FRAMEWORK_VERSION, formats: { ...FORMATS, snapshot: 1 } });
+    expect(adapter.loadMeta("garden")).toEqual({ version: 2, framework: FRAMEWORK_VERSION, formats: { ...FORMATS, snapshot: 1 }, idSecret: expect.stringMatching(/^[0-9a-f]{64}$/) });
   });
 
   it("a snapshot written in a newer format is reported, not folded", async () => {

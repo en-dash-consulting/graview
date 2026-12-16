@@ -33,15 +33,57 @@
  */
 import { GraphError } from "./graph/graph.js";
 import type { MutationCall } from "./mutations/types.js";
-import { advisoryVoterOf, signedOutSeat, VOTE_SUGGESTION, VOTING, type Vote } from "./mutations/vote-suggestion.js";
-import { lineageOf, LINEAGE_VOTERS_LIMIT, type Lineage } from "./ops/lineage.js";
-import { PROPOSE_CHANGES, type ProposeChangesArgs } from "./mutations/propose-changes.js";
-import { permittedMutations, proposes, subjectKinds } from "./permissions/policy.js";
+import {
+  advisoryVoterOf,
+  signedOutSeat,
+  VOTE_SUGGESTION,
+  VOTING,
+  type Vote,
+} from "./mutations/vote-suggestion.js";
+import {
+  lineageOf,
+  LINEAGE_VOTERS_LIMIT,
+  type Lineage,
+} from "./ops/lineage.js";
+import {
+  PROPOSE_CHANGES,
+  type ProposeChangesArgs,
+} from "./mutations/propose-changes.js";
+import {
+  permittedMutations,
+  proposes,
+  subjectKinds,
+} from "./permissions/policy.js";
 import type { Policy } from "./permissions/types.js";
 import type { AnyMutationDefinition } from "./mutations/types.js";
-import { expired, suggestionsIn, votesIn, type Dismissal, type Suggestion } from "./ops/suggestions.js";
-import { DECLINES, isAutomated, isStopOp, isTidyingActor, type ActMeanings, type Decline, type KeptDecline, type KeptStop, type ServedStops } from "./ops/tidying.js";
-import { declinedIn, declinesIn, isLiftOp, KIND_MARK, keptDeclines, meaningKey, stoppedIn, suggestionKind } from "./ops/declines.js";
+import {
+  expired,
+  suggestionsIn,
+  votesIn,
+  type Dismissal,
+  type Suggestion,
+} from "./ops/suggestions.js";
+import {
+  DECLINES,
+  isAutomated,
+  isStopOp,
+  isTidyingActor,
+  type ActMeanings,
+  type Decline,
+  type KeptDecline,
+  type KeptStop,
+  type ServedStops,
+} from "./ops/tidying.js";
+import {
+  declinedIn,
+  declinesIn,
+  isLiftOp,
+  KIND_MARK,
+  keptDeclines,
+  meaningKey,
+  stoppedIn,
+  suggestionKind,
+} from "./ops/declines.js";
 import type { Author, Operation, Via } from "./ops/types.js";
 import type { Principal } from "./permissions/types.js";
 import type { AnySchema } from "./schema/schema.js";
@@ -51,7 +93,15 @@ import { EMPTY_DIFF } from "./graph/diff.js";
 import { ARCHIVED } from "./graph/archived.js";
 import { nameInPassing } from "./capital.js";
 import { namesUnseen, type SeatLens } from "./ops/withheld.js";
-import { actingAs, isBounded, permits as permitsOf, profileOf, seatsOf } from "./permissions/policy.js";
+import {
+  actingAs,
+  isBounded,
+  NO_SEAT,
+  permits as permitsOf,
+  profileOf,
+  seatsOf,
+  visitorAskerOf,
+} from "./permissions/policy.js";
 import { seatLens } from "./seen.js";
 import { fieldInPassing, nounOf, pluralOf } from "./schema/define-node.js";
 import { humanizeField } from "./schema/humanize.js";
@@ -59,14 +109,54 @@ import { derivedActOf } from "./mutations/derived-names.js";
 import { spellingOf } from "./mutations/act-spelling.js";
 
 export { isTidyingActor, tidyingOf, tidyingRefusal } from "./ops/tidying.js";
-export { declinedIn, declinesIn, keptDeclines, meaningKey, stoppedIn, suggestionKey, suggestionKind } from "./ops/declines.js";
-export type { Decline, KeptDecline, KeptStop, ServedStops } from "./ops/tidying.js";
+export {
+  declinedIn,
+  declinesIn,
+  keptDeclines,
+  meaningKey,
+  stoppedIn,
+  suggestionKey,
+  suggestionKind,
+} from "./ops/declines.js";
+export type {
+  Decline,
+  KeptDecline,
+  KeptStop,
+  ServedStops,
+} from "./ops/tidying.js";
 export type { ActMeanings } from "./ops/tidying.js";
-export { isDismissed, suggestionsIn, takenIn, tallyOf, votesIn } from "./ops/suggestions.js";
-export type { Dismissal, DismissalStore, Suggestion, SuggestionItem, SuggestionTally, WaitingOptions } from "./ops/suggestions.js";
-export { advisoryVoterOf, SIGN_IN_TO_VOTE, signedOutSeat } from "./mutations/vote-suggestion.js";
-export type { AppTidying, SuggestionVote, Vote, VotesOptions } from "./mutations/vote-suggestion.js";
-export { digestWords, foldDigests, isSuggestionBatch, typedRowWords } from "./ops/digest.js";
+export {
+  isDismissed,
+  suggestionsIn,
+  takenIn,
+  tallyOf,
+  votesIn,
+} from "./ops/suggestions.js";
+export type {
+  Dismissal,
+  DismissalStore,
+  Suggestion,
+  SuggestionItem,
+  SuggestionTally,
+  WaitingOptions,
+} from "./ops/suggestions.js";
+export {
+  advisoryVoterOf,
+  SIGN_IN_TO_VOTE,
+  signedOutSeat,
+} from "./mutations/vote-suggestion.js";
+export type {
+  AppTidying,
+  SuggestionVote,
+  Vote,
+  VotesOptions,
+} from "./mutations/vote-suggestion.js";
+export {
+  digestWords,
+  foldDigests,
+  isSuggestionBatch,
+  typedRowWords,
+} from "./ops/digest.js";
 export type { ActivityRow, TypedRow } from "./ops/digest.js";
 export { LEFT_ALONE } from "./graph/archived.js";
 // Which records hold a value in a cited field with nothing cited (Roadmap f-field-cites-marker): what the app's own actor says of what it keeps.
@@ -106,17 +196,50 @@ export interface SuggestionsOptions {
 interface Kept<S extends AnySchema> {
   readonly by: Author | Principal;
   rehearsal(): Kept<S> & { suggesting: boolean; proposing: boolean };
-  refuse(refusal: { readonly mutation: string; readonly message: string; readonly wouldNeed: readonly never[] }, by: string | undefined, told?: boolean): never;
-  refuseStopped(calls: readonly MutationCall[], author: Author | Principal, asking: boolean): void;
-  viaOf(mutation: unknown, call?: MutationCall, principal?: Principal): readonly string[] | undefined;
-  mutations: ReadonlyMap<string, { readonly name: string; readonly derived?: { readonly act: string }; readonly writesLinked?: unknown; readonly subject?: { readonly arg: string; readonly kinds: string | readonly string[] } }>;
+  refuse(
+    refusal: {
+      readonly mutation: string;
+      readonly message: string;
+      readonly wouldNeed: readonly never[];
+    },
+    by: string | undefined,
+    told?: boolean,
+  ): never;
+  refuseStopped(
+    calls: readonly MutationCall[],
+    author: Author | Principal,
+    asking: boolean,
+  ): void;
+  viaOf(
+    mutation: unknown,
+    call?: MutationCall,
+    principal?: Principal,
+  ): readonly string[] | undefined;
+  mutations: ReadonlyMap<
+    string,
+    {
+      readonly name: string;
+      readonly derived?: { readonly act: string };
+      readonly writesLinked?: unknown;
+      readonly subject?: {
+        readonly arg: string;
+        readonly kinds: string | readonly string[];
+      };
+    }
+  >;
   policy?: Policy;
   moved(before: unknown, after: unknown): object;
-  applying(calls: readonly MutationCall[], options: ApplyOptions): ApplyResult<S>;
+  applying(
+    calls: readonly MutationCall[],
+    options: ApplyOptions,
+  ): ApplyResult<S>;
   nextId(): string;
   mintBatch(kind: "batch" | "undo"): string;
   now(): string;
-  refuseDeclined(calls: readonly MutationCall[], author: Author | Principal): void;
+  refuseDeclined(
+    calls: readonly MutationCall[],
+    author: Author | Principal,
+  ): void;
   actMeanings(): ActMeanings;
 }
 /*
@@ -125,7 +248,8 @@ interface Kept<S extends AnySchema> {
  * checkpoint it begins at, and a checkpoint keeps them (`Epoch.declines`).
  */
 DECLINES.declined = declinedIn;
-DECLINES.kept = (ops, meanings, kept) => keptDeclines(declinesIn(ops, meanings, kept), ops, meanings);
+DECLINES.kept = (ops, meanings, kept) =>
+  keptDeclines(declinesIn(ops, meanings, kept), ops, meanings);
 DECLINES.stopped = stoppedIn;
 /*
  * A STOP LIFTED BEHIND A CHECKPOINT undoes an op the log no longer holds, so the
@@ -134,10 +258,24 @@ DECLINES.stopped = stoppedIn;
  */
 DECLINES.liftTold = (op, seeing) => {
   const lens = seeing as SeatLens;
-  const log = lens.timeline?.log as { get?(id: string): Operation | undefined; horizonEpoch?(): { readonly declines?: Readonly<Record<string, KeptDecline>> } | undefined } | undefined;
-  if (!log?.get || !isLiftOp(op, (id) => log.get!(id) !== undefined)) return false;
-  if (lens.actor !== undefined && actingAs(op.author as Principal).id === lens.actor) return true;
-  const stop = Object.values(log.horizonEpoch?.()?.declines ?? {}).find((one) => one.id === op.undoes)?.stop;
+  const log = lens.timeline?.log as
+    | {
+        get?(id: string): Operation | undefined;
+        horizonEpoch?():
+          | { readonly declines?: Readonly<Record<string, KeptDecline>> }
+          | undefined;
+      }
+    | undefined;
+  if (!log?.get || !isLiftOp(op, (id) => log.get!(id) !== undefined))
+    return false;
+  if (
+    lens.actor !== undefined &&
+    actingAs(op.author as Principal).id === lens.actor
+  )
+    return true;
+  const stop = Object.values(log.horizonEpoch?.()?.declines ?? {}).find(
+    (one) => one.id === op.undoes,
+  )?.stop;
   return stop !== undefined && !callsNameKept(stop.calls, lens);
 };
 
@@ -146,14 +284,19 @@ DECLINES.liftTold = (op, seeing) => {
  * held them: any string at any depth that is a record it may not see, and any
  * field its sight keeps of the record they are about.
  */
-function callsNameKept(calls: readonly MutationCall[], lens: SeatLens): boolean {
+function callsNameKept(
+  calls: readonly MutationCall[],
+  lens: SeatLens,
+): boolean {
   return calls.some((call) => {
     const args = (call.args ?? {}) as Record<string, unknown>;
     if (namesUnseen(args, lens.sees)) return true;
     const id = args["id"];
     const kind = typeof id === "string" ? lens.kindOf(id) : undefined;
     const kept = kind && lens.kept?.({ id: id as string, kind });
-    return kept ? Object.keys(args).some((key) => key !== "id" && kept(key)) : false;
+    return kept
+      ? Object.keys(args).some((key) => key !== "id" && kept(key))
+      : false;
   });
 }
 
@@ -178,35 +321,81 @@ DECLINES.liftRefusal = (store, ids, author) => {
 DECLINES.undoRefusal = (store, ops, author) => {
   const whole = store as Store<AnySchema>;
   for (const target of ops) {
-    if (isLiftOp(target, (id) => whole.log.get(id) !== undefined)) return { mutation: "undo", wouldNeed: [], message: `"${target.intent}" cannot be taken back: it may be suggested again now, and can be stopped again then.` };
+    if (isLiftOp(target, (id) => whole.log.get(id) !== undefined))
+      return {
+        mutation: "undo",
+        wouldNeed: [],
+        message: `"${target.intent}" cannot be taken back: it may be suggested again now, and can be stopped again then.`,
+      };
     let root = target;
     let stops = false;
-    for (let at: Operation | undefined = target; at !== undefined; at = at.undoes === undefined ? undefined : whole.log.get(at.undoes)) {
+    for (
+      let at: Operation | undefined = target;
+      at !== undefined;
+      at = at.undoes === undefined ? undefined : whole.log.get(at.undoes)
+    ) {
       root = at;
-      stops ||= isStopOp(at, at.undoes === undefined ? undefined : whole.log.get(at.undoes));
+      stops ||= isStopOp(
+        at,
+        at.undoes === undefined ? undefined : whole.log.get(at.undoes),
+      );
     }
     if (!stops) continue;
     // Its suggestion gone to the archive, what the checkpoint kept of the stop says what it was; with neither, nothing can vouch for this seat.
-    const calls = root.suggests ?? Object.values(whole.log.horizonEpoch()?.declines ?? {}).find((one) => one.id === target.id || one.id === root.id)?.stop?.calls;
-    const why = calls ? liftRefusal(whole, calls, author as Principal) : author.kind === "system" ? undefined : { mutation: "undo", wouldNeed: [] as never[], message: "Only somebody who may make these changes can let them be suggested again." };
+    const calls =
+      root.suggests ??
+      Object.values(whole.log.horizonEpoch()?.declines ?? {}).find(
+        (one) => one.id === target.id || one.id === root.id,
+      )?.stop?.calls;
+    const why = calls
+      ? liftRefusal(whole, calls, author as Principal)
+      : author.kind === "system"
+        ? undefined
+        : {
+            mutation: "undo",
+            wouldNeed: [] as never[],
+            message:
+              "Only somebody who may make these changes can let them be suggested again.",
+          };
     if (why) return why;
   }
   return undefined;
 };
 
 /** What is worked out once for each graph tick: a tray asks it of every row, again on every draw. */
-const TICKS = new WeakMap<object, { readonly length: number; readonly held: Map<string, unknown> }>();
+const TICKS = new WeakMap<
+  object,
+  { readonly length: number; readonly held: Map<string, unknown> }
+>();
 function onceATick<T>(whole: Store<AnySchema>, key: string, work: () => T): T {
   let tick = TICKS.get(whole);
-  if (tick?.length !== whole.log.length) TICKS.set(whole, (tick = { length: whole.log.length, held: new Map() }));
+  if (tick?.length !== whole.log.length)
+    TICKS.set(whole, (tick = { length: whole.log.length, held: new Map() }));
   if (!tick.held.has(key)) tick.held.set(key, work());
   return tick.held.get(key) as T;
 }
 
-/** A seat, as what it may do and see is keyed by: two profiles of one account are two seats. */
+/** A seat, as what it may do and see is keyed by: two profiles of one account are two seats, and a visitor or one on a link is not the member. */
 const seatKey = (who: Principal): string =>
-  // A seat bounded by another's sight is keyed by both (`Principal.boundBy`): never the member's own answer.
-  isBounded(who) ? seatsOf(who).map(seatKey).join("|within:") : JSON.stringify([who.kind, who.id, who.roles, who.onBehalfOf?.id, who.onBehalfOf?.roles, who.shared, profileOf(who)?.id]);
+  // The seat whose bounds could not be read is no other seat (`NO_SEAT`); one bounded by another's sight is keyed by both (`Principal.boundBy`).
+  who === NO_SEAT
+    ? "\u0000no-seat"
+    : isBounded(who)
+      ? seatsOf(who).map(seatKey).join("|within:")
+      : JSON.stringify([
+          who.kind,
+          who.id,
+          who.roles,
+          who.onBehalfOf?.kind,
+          who.onBehalfOf?.id,
+          who.onBehalfOf?.roles,
+          who.shared,
+          who.onBehalfOf?.shared,
+          who.linkVisitor,
+          who.onBehalfOf?.linkVisitor,
+          visitorAskerOf(who),
+          profileOf(who)?.id,
+        ]);
 
 /** An id no record has, for asking what a grant says of any record of a kind. */
 const NO_RECORD = "\u0000no-such-record";
@@ -221,11 +410,27 @@ const UNMAKES = new Set(["remove", "archive", "unarchive", "merge"]);
  * kind says yes, whichever kinds it is drawn on (the store, asked of an id it does
  * not hold, says no kind, which a grant drawn by kind refuses).
  */
-function grantsReachAny(whole: Store<AnySchema>, call: MutationCall, kind: string | undefined, who: Principal): boolean {
+function grantsReachAny(
+  whole: Store<AnySchema>,
+  call: MutationCall,
+  kind: string | undefined,
+  who: Principal,
+): boolean {
   const store = keptOf(whole);
   const act = store.mutations.get(call.name);
   if (!act?.subject) return true;
-  return permitsOf(store.policy, who, call.name, kind, store.viaOf(act, call, who), NO_RECORD, {}, () => [NO_RECORD], act.derived ? () => undefined : undefined, act.derived !== undefined && UNMAKES.has(act.derived.act)).ok;
+  return permitsOf(
+    store.policy,
+    who,
+    call.name,
+    kind,
+    store.viaOf(act, call, who),
+    NO_RECORD,
+    {},
+    () => [NO_RECORD],
+    act.derived ? () => undefined : undefined,
+    act.derived !== undefined && UNMAKES.has(act.derived.act),
+  ).ok;
 }
 
 /**
@@ -236,48 +441,116 @@ function grantsReachAny(whole: Store<AnySchema>, call: MutationCall, kind: strin
  * tick for each kind and seat: where this seat's sight keeps records from it, and
  * an act that carries a value across a link, judged on each far record.
  */
-function decidesKinds(whole: Store<AnySchema>, calls: readonly MutationCall[], author: Principal): boolean {
+function decidesKinds(
+  whole: Store<AnySchema>,
+  calls: readonly MutationCall[],
+  author: Principal,
+): boolean {
   const store = keptOf(whole);
   const meanings = store.actMeanings();
   const seat = seatKey(author);
   return calls.every((call) => {
     if (!whole.permits(call, author).ok) return false;
-    return onceATick(whole, `decides|${seat}|${suggestionKind(call, meanings)}`, () => {
-      const act = store.mutations.get(call.name) ?? store.mutations.get(spellingOf(call.name));
-      const subject = act?.subject;
-      if (!subject) return true;
-      const kinds = subject.kinds === "*" ? [undefined] : [subject.kinds].flat();
-      if (!kinds.every((kind) => grantsReachAny(whole, call, kind, author))) return false;
-      const walk = act.writesLinked !== undefined || seatLens(whole as never, author).hides?.() !== false;
-      if (!walk) return true;
-      return kinds.every((kind) => (kind === undefined ? [] : whole.graph.nodesOfKind(kind as never, { archived: "all" })).every((node) => whole.permits({ ...call, args: { ...call.args, [subject.arg]: (node as { id: string }).id } }, author).ok));
-    });
+    return onceATick(
+      whole,
+      `decides|${seat}|${suggestionKind(call, meanings)}`,
+      () => {
+        const act =
+          store.mutations.get(call.name) ??
+          store.mutations.get(spellingOf(call.name));
+        const subject = act?.subject;
+        if (!subject) return true;
+        const kinds =
+          subject.kinds === "*" ? [undefined] : [subject.kinds].flat();
+        if (!kinds.every((kind) => grantsReachAny(whole, call, kind, author)))
+          return false;
+        const walk =
+          act.writesLinked !== undefined ||
+          seatLens(whole as never, author).hides?.() !== false;
+        if (!walk) return true;
+        return kinds.every((kind) =>
+          (kind === undefined
+            ? []
+            : whole.graph.nodesOfKind(kind as never, { archived: "all" })
+          ).every(
+            (node) =>
+              whole.permits(
+                {
+                  ...call,
+                  args: {
+                    ...call.args,
+                    [subject.arg]: (node as { id: string }).id,
+                  },
+                },
+                author,
+              ).ok,
+          ),
+        );
+      },
+    );
   });
 }
 
 /** Why this seat may not lift a stop of these calls, or nothing: whoever may make them may. */
-function liftRefusal(whole: Store<AnySchema>, calls: readonly MutationCall[], author: Principal) {
+function liftRefusal(
+  whole: Store<AnySchema>,
+  calls: readonly MutationCall[],
+  author: Principal,
+) {
   if (decidesKinds(whole, calls, author)) return undefined;
-  return { mutation: "undo", wouldNeed: [] as never[], message: "Only somebody who may make these changes can let them be suggested again." };
+  return {
+    mutation: "undo",
+    wouldNeed: [] as never[],
+    message:
+      "Only somebody who may make these changes can let them be suggested again.",
+  };
 }
 
 /** Why this seat may not lift a stop only a checkpoint keeps, or nothing: as any stop, and it may not be one the seat is kept from. */
-function keptLiftRefusal(whole: Store<AnySchema>, kept: KeptDecline & { readonly stop: KeptStop }, author: Principal) {
+function keptLiftRefusal(
+  whole: Store<AnySchema>,
+  kept: KeptDecline & { readonly stop: KeptStop },
+  author: Principal,
+) {
   const lens = seatLens(whole as never, author);
-  if (lens.hides?.() !== false && callsNameKept(kept.stop.calls, lens)) return { mutation: "undo", wouldNeed: [] as never[], message: "Only somebody who may make these changes can let them be suggested again." };
+  if (lens.hides?.() !== false && callsNameKept(kept.stop.calls, lens))
+    return {
+      mutation: "undo",
+      wouldNeed: [] as never[],
+      message:
+        "Only somebody who may make these changes can let them be suggested again.",
+    };
   return liftRefusal(whole, kept.stop.calls, author);
 }
 
 /** The stop a checkpoint alone keeps, when these batches are that one stop's: its op has gone to the archive, so the log cannot be asked. */
-function keptStopOf(whole: Store<AnySchema>, ids: readonly string[]): (KeptDecline & { readonly stop: KeptStop }) | undefined {
+function keptStopOf(
+  whole: Store<AnySchema>,
+  ids: readonly string[],
+): (KeptDecline & { readonly stop: KeptStop }) | undefined {
   if (ids.length !== 1) return undefined;
   const served = whole.stopsServed?.stops.find((one) => one.batch === ids[0]);
   // The host says this seat may lift it; the page's own log does not hold it. The host judges the undo.
-  if (served && !whole.log.all().some((op) => op.batch === served.batch)) return { id: `served:${served.batch}`, at: "", author: { kind: "system" }, stop: { batch: served.batch, words: served.words, calls: [] } };
+  if (served && !whole.log.all().some((op) => op.batch === served.batch))
+    return {
+      id: `served:${served.batch}`,
+      at: "",
+      author: { kind: "system" },
+      stop: { batch: served.batch, words: served.words, calls: [] },
+    };
   const declines = whole.log.horizonEpoch()?.declines;
   if (!declines) return undefined;
-  const lifted = new Set(whole.log.all().flatMap((op) => (op.undoes !== undefined ? [op.undoes] : [])));
-  return Object.values(declines).find((one): one is KeptDecline & { readonly stop: KeptStop } => one.stop?.batch === ids[0] && !lifted.has(one.id) && whole.log.get(one.id) === undefined);
+  const lifted = new Set(
+    whole.log
+      .all()
+      .flatMap((op) => (op.undoes !== undefined ? [op.undoes] : [])),
+  );
+  return Object.values(declines).find(
+    (one): one is KeptDecline & { readonly stop: KeptStop } =>
+      one.stop?.batch === ids[0] &&
+      !lifted.has(one.id) &&
+      whole.log.get(one.id) === undefined,
+  );
 }
 
 /**
@@ -286,7 +559,12 @@ function keptStopOf(whole: Store<AnySchema>, ids: readonly string[]): (KeptDecli
  * no longer standing, so a client's ordinary undo of the batch it was told does
  * it, and the next checkpoint leaves it out.
  */
-function liftKept(whole: Store<AnySchema>, kept: KeptDecline & { readonly stop: KeptStop }, options: ApplyOptions, author: Author | Principal): ApplyResult<AnySchema> {
+function liftKept(
+  whole: Store<AnySchema>,
+  kept: KeptDecline & { readonly stop: KeptStop },
+  options: ApplyOptions,
+  author: Author | Principal,
+): ApplyResult<AnySchema> {
   const store = keptOf(whole);
   const refused = keptLiftRefusal(whole, kept, author as Principal);
   if (refused) store.refuse(refused, author.id, true);
@@ -305,25 +583,53 @@ function liftKept(whole: Store<AnySchema>, kept: KeptDecline & { readonly stop: 
     at: store.now(),
     undoes: kept.id,
     ...given("via", options.via),
-    lineage: { basis: "A person let this kind of thing be suggested again", liftedStop: true },
+    lineage: {
+      basis: "A person let this kind of thing be suggested again",
+      liftedStop: true,
+    },
   };
   whole.log.append(op);
-  if (whole.stopsServed) whole.stopsServed = { ...whole.stopsServed, stops: whole.stopsServed.stops.filter((one) => one.batch !== kept.stop.batch) };
+  if (whole.stopsServed)
+    whole.stopsServed = {
+      ...whole.stopsServed,
+      stops: whole.stopsServed.stops.filter(
+        (one) => one.batch !== kept.stop.batch,
+      ),
+    };
   whole.notify(EMPTY_DIFF as never, [op]);
-  return { batch: op.batch, ops: [op], diff: EMPTY_DIFF as never, primitives: [], reads: [], writes: [], intent: op.intent, ...store.moved(before, before), violationsAfter: before } as unknown as ApplyResult<AnySchema>;
+  return {
+    batch: op.batch,
+    ops: [op],
+    diff: EMPTY_DIFF as never,
+    primitives: [],
+    reads: [],
+    writes: [],
+    intent: op.intent,
+    ...store.moved(before, before),
+    violationsAfter: before,
+  } as unknown as ApplyResult<AnySchema>;
 }
 DECLINES.stopRefusal = (store, targets, author) => {
   const whole = store as Store<AnySchema>;
-  if (targets.length === 0 || targets.some((op) => !op.suggests)) return "Only a suggestion can be answered with not suggesting that kind of thing.";
+  if (targets.length === 0 || targets.some((op) => !op.suggests))
+    return "Only a suggestion can be answered with not suggesting that kind of thing.";
   for (const op of targets) {
-    const why = stopRefusal(whole, op.suggests!, op.author, op.lineage, author as Principal);
+    const why = stopRefusal(
+      whole,
+      op.suggests!,
+      op.author,
+      op.lineage,
+      author as Principal,
+    );
     if (why) return why;
   }
   return undefined;
 };
 
-const keptOf = <S extends AnySchema>(store: Store<S>) => store as unknown as Kept<S>;
-const given = <K extends string, V>(key: K, value: V | undefined) => (value === undefined ? {} : { [key]: value }) as { readonly [P in K]?: V };
+const keptOf = <S extends AnySchema>(store: Store<S>) =>
+  store as unknown as Kept<S>;
+const given = <K extends string, V>(key: K, value: V | undefined) =>
+  (value === undefined ? {} : { [key]: value }) as { readonly [P in K]?: V };
 
 /**
  * A SUGGESTION THAT WAITS. The calls are judged as `applyAll` would judge
@@ -338,31 +644,57 @@ const given = <K extends string, V>(key: K, value: V | undefined) => (value === 
  * log — a server's, for a hosted app — whose ops reach every client as
  * they are.
  */
-export function suggest<S extends AnySchema>(store: Store<S>, calls: readonly MutationCall[], options: SuggestOptions): Operation | undefined {
+export function suggest<S extends AnySchema>(
+  store: Store<S>,
+  calls: readonly MutationCall[],
+  options: SuggestOptions,
+): Operation | undefined {
   const whole = seatOf(store)?.store ?? store;
   const kept = keptOf(whole);
   // A suggestion answers none: which one a change accepted is the store's to say (`acceptSuggestion`).
   const asked = lineageOf(options.lineage);
-  if (asked === undefined) throw new GraphError("A suggestion says what it is based on: { basis, confidence? }");
+  if (asked === undefined)
+    throw new GraphError(
+      "A suggestion says what it is based on: { basis, confidence? }",
+    );
   const { suggestion: _answers, items: _took, ...lineage } = asked;
   const author = options.author ?? kept.by;
-  if (options.expiresAt !== undefined && Number.isNaN(Date.parse(options.expiresAt))) throw new GraphError(`A suggestion expires at a time: "${options.expiresAt}" is not one (an ISO time, like 2026-10-23T06:00:00Z).`);
+  if (
+    options.expiresAt !== undefined &&
+    Number.isNaN(Date.parse(options.expiresAt))
+  )
+    throw new GraphError(
+      `A suggestion expires at a time: "${options.expiresAt}" is not one (an ISO time, like 2026-10-23T06:00:00Z).`,
+    );
   // The same change, however it is spelled, is the one that waits — even one a person said "not now" to.
   const meanings = kept.actMeanings();
   const key = meaningKey(calls, meanings);
-  const waiting = suggestions(whole).find((one) => meaningKey(one.calls, meanings) === key);
+  const waiting = suggestions(whole).find(
+    (one) => meaningKey(one.calls, meanings) === key,
+  );
   if (waiting) return whole.log.get(waiting.id);
   kept.refuseDeclined(calls, author);
   // What a person said not to suggest is said to the app's own tidying actor, not a workflow they set going or a chat agent (`isTidyingActor`).
   if (isTidyingActor(author)) kept.refuseStopped(calls, author, true);
   const rehearsal = kept.rehearsal();
   rehearsal.suggesting = true;
-  const planned = rehearsal.applying(calls, { author, lineage, ...given("via", options.via) });
+  const planned = rehearsal.applying(calls, {
+    author,
+    lineage,
+    ...given("via", options.via),
+  });
   if (planned.ops.length === 0) return undefined;
-  const described = [...new Set(planned.ops.flatMap((op) => op.described ?? []))];
+  const described = [
+    ...new Set(planned.ops.flatMap((op) => op.described ?? [])),
+  ];
   // Each call's own sentence, when the calls are several and each made one op: what the tray lists and a person accepts one by one (Roadmap f-job-approvals).
-  const own = planned.ops.filter((one) => one.mutation !== null && one.author === author);
-  const said = calls.length > 1 && own.length === calls.length ? own.map((one) => one.intent) : undefined;
+  const own = planned.ops.filter(
+    (one) => one.mutation !== null && one.author === author,
+  );
+  const said =
+    calls.length > 1 && own.length === calls.length
+      ? own.map((one) => one.intent)
+      : undefined;
   const op: Operation = {
     id: kept.nextId(),
     seq: whole.log.length,
@@ -395,20 +727,34 @@ export function suggest<S extends AnySchema>(store: Store<S>, calls: readonly Mu
  * waiting; one the reader said "not now" to (`options.dismissed`) is left
  * out for them alone.
  */
-export function suggestions<S extends AnySchema>(store: Store<S>, principal?: Principal, options: SuggestionsOptions = {}): readonly Suggestion[] {
+export function suggestions<S extends AnySchema>(
+  store: Store<S>,
+  principal?: Principal,
+  options: SuggestionsOptions = {},
+): readonly Suggestion[] {
   const seat = seatOf(store);
   const whole = seat?.store ?? store;
   const who = principal ?? seat?.principal;
   // A seat that sees everything is handed the store itself.
   const ops = (who !== undefined ? whole.seenBy(who) : whole).log.all();
-  const waiting = suggestionsIn(ops, (id) => whole.graph.has(id), { now: keptOf(whole).now(), dismissed: options.dismissed, voter: who });
+  const waiting = suggestionsIn(ops, (id) => whole.graph.has(id), {
+    now: keptOf(whole).now(),
+    dismissed: options.dismissed,
+    voter: who,
+  });
   // Of a kind a person said not to suggest: gone from every tray, and back if that is undone. A person's proposal is a person's, and still waits.
   const stops = new Set(stoppedKindsOf(whole).keys());
   for (const kind of whole.stopsServed?.kinds ?? []) stops.add(kind);
-  for (const one of servedStanding(whole as unknown as Store<AnySchema>)) for (const kind of one.kinds) stops.add(kind);
+  for (const one of servedStanding(whole as unknown as Store<AnySchema>))
+    for (const kind of one.kinds) stops.add(kind);
   if (stops.size === 0) return waiting;
   const meanings = keptOf(whole).actMeanings();
-  return waiting.filter((one) => !isTidyingActor(one.author) || isProposal(one) || !one.calls.every((call) => stops.has(suggestionKind(call, meanings))));
+  return waiting.filter(
+    (one) =>
+      !isTidyingActor(one.author) ||
+      isProposal(one) ||
+      !one.calls.every((call) => stops.has(suggestionKind(call, meanings))),
+  );
 }
 
 /**
@@ -416,9 +762,17 @@ export function suggestions<S extends AnySchema>(store: Store<S>, principal?: Pr
  * what the app's own tidying actor asks before it suggests (`dream`, `suggest`).
  * Not `declined`: a workflow or a chat agent asking that is told nothing of a stop.
  */
-export function stoppedKind(store: Pick<Store<AnySchema>, "log">, calls: readonly MutationCall[]): Decline | undefined {
+export function stoppedKind(
+  store: Pick<Store<AnySchema>, "log">,
+  calls: readonly MutationCall[],
+): Decline | undefined {
   const kept = store as unknown as Partial<Kept<AnySchema>>;
-  return stoppedIn(store.log.all(), calls, typeof kept.actMeanings === "function" ? kept.actMeanings() : undefined, store.log.horizonEpoch()?.declines);
+  return stoppedIn(
+    store.log.all(),
+    calls,
+    typeof kept.actMeanings === "function" ? kept.actMeanings() : undefined,
+    store.log.horizonEpoch()?.declines,
+  );
 }
 
 /** What the host said of stops, less any the log now holds as taken back: it said so before that landed. */
@@ -426,15 +780,30 @@ function servedStanding(whole: Store<AnySchema>): ServedStops["stops"] {
   const said = whole.stopsServed?.stops ?? [];
   if (said.length === 0) return said;
   const undone = whole.log.undoneIds();
-  return said.filter((one) => !whole.log.all().some((op) => op.batch === one.batch && undone.has(op.id)));
+  return said.filter(
+    (one) =>
+      !whole.log
+        .all()
+        .some((op) => op.batch === one.batch && undone.has(op.id)),
+  );
 }
 
 /** The kinds of thing people said not to suggest that still stand, each with the decline that said so; looked for only where a log or its checkpoint holds any. */
-function stoppedKindsOf<S extends AnySchema>(whole: Store<S>): ReadonlyMap<string, Decline> {
+function stoppedKindsOf<S extends AnySchema>(
+  whole: Store<S>,
+): ReadonlyMap<string, Decline> {
   const ops = whole.log.all();
   const kept = whole.log.horizonEpoch()?.declines;
-  if (!ops.some((op) => op.lineage?.stopsKind === true) && !Object.keys(kept ?? {}).some((key) => key.startsWith(KIND_MARK))) return new Map();
-  return new Map([...declinesIn(ops, keptOf(whole).actMeanings(), kept)].filter(([key]) => key.startsWith(KIND_MARK)));
+  if (
+    !ops.some((op) => op.lineage?.stopsKind === true) &&
+    !Object.keys(kept ?? {}).some((key) => key.startsWith(KIND_MARK))
+  )
+    return new Map();
+  return new Map(
+    [...declinesIn(ops, keptOf(whole).actMeanings(), kept)].filter(([key]) =>
+      key.startsWith(KIND_MARK),
+    ),
+  );
 }
 
 /** A kind of thing a person said not to suggest, as `stoppedSuggestions` lists it. */
@@ -455,7 +824,10 @@ export interface StoppedSuggestions {
  * a tail of the log and no checkpoint: what the host says of the rest
  * (`Store.stopsServed`, `servedStops`) is listed with it.
  */
-export function stoppedSuggestions<S extends AnySchema>(store: Store<S>, principal?: Principal): readonly StoppedSuggestions[] {
+export function stoppedSuggestions<S extends AnySchema>(
+  store: Store<S>,
+  principal?: Principal,
+): readonly StoppedSuggestions[] {
   const seat = seatOf(store);
   const whole = seat?.store ?? store;
   const who = principal ?? seat?.principal;
@@ -465,13 +837,22 @@ export function stoppedSuggestions<S extends AnySchema>(store: Store<S>, princip
   for (const decline of stoppedKindsOf(whole).values()) {
     const { stop } = decline as KeptDecline;
     if (stop) {
-      if (who === undefined || !callsNameKept(stop.calls, seatLens(whole as never, who))) found.set(stop.batch, { batch: stop.batch, words: stop.words });
+      if (
+        who === undefined ||
+        !callsNameKept(stop.calls, seatLens(whole as never, who))
+      )
+        found.set(stop.batch, { batch: stop.batch, words: stop.words });
       continue;
     }
     const op = shown.get(decline.id);
-    if (op?.batch !== undefined && !op.withheld) found.set(op.batch, { batch: op.batch, words: op.batchIntent ?? op.intent });
+    if (op?.batch !== undefined && !op.withheld)
+      found.set(op.batch, {
+        batch: op.batch,
+        words: op.batchIntent ?? op.intent,
+      });
   }
-  for (const one of servedStanding(whole as unknown as Store<AnySchema>)) found.set(one.batch, { batch: one.batch, words: one.words });
+  for (const one of servedStanding(whole as unknown as Store<AnySchema>))
+    found.set(one.batch, { batch: one.batch, words: one.words });
   return [...found.values()];
 }
 
@@ -481,26 +862,48 @@ export function stoppedSuggestions<S extends AnySchema>(store: Store<S>, princip
  * rest, only the kinds of suggestions it is served, so its tray and its bell
  * agree with the store. Undefined where there is nothing to say.
  */
-export function servedStops<S extends AnySchema>(store: Store<S>, principal: Principal): ServedStops | undefined {
+export function servedStops<S extends AnySchema>(
+  store: Store<S>,
+  principal: Principal,
+): ServedStops | undefined {
   const whole = store as unknown as Store<AnySchema>;
-  return onceATick(whole, `served|${seatKey(principal)}`, () => servedStopsNow(whole, principal));
+  return onceATick(whole, `served|${seatKey(principal)}`, () =>
+    servedStopsNow(whole, principal),
+  );
 }
 
-function servedStopsNow(whole: Store<AnySchema>, principal: Principal): ServedStops | undefined {
+function servedStopsNow(
+  whole: Store<AnySchema>,
+  principal: Principal,
+): ServedStops | undefined {
   const standing = stoppedKindsOf(whole);
   if (standing.size === 0) return undefined;
-  const told = new Map(stoppedSuggestions(whole, principal).filter((one) => whole.mayUndo(one.batch, principal).ok).map((one) => [one.batch, { ...one, kinds: [] as string[] }]));
+  const told = new Map(
+    stoppedSuggestions(whole, principal)
+      .filter((one) => whole.mayUndo(one.batch, principal).ok)
+      .map((one) => [one.batch, { ...one, kinds: [] as string[] }]),
+  );
   const seen = whole.seenBy(principal);
   const meanings = keptOf(whole).actMeanings();
-  const held = new Set(suggestionsIn(seen.log.all(), () => true, { now: keptOf(whole).now() }).flatMap((one) => one.calls.map((call) => suggestionKind(call, meanings))));
+  const held = new Set(
+    suggestionsIn(seen.log.all(), () => true, {
+      now: keptOf(whole).now(),
+    }).flatMap((one) =>
+      one.calls.map((call) => suggestionKind(call, meanings)),
+    ),
+  );
   const kinds = new Set<string>();
   for (const [kind, decline] of standing) {
-    const batch = (decline as KeptDecline).stop?.batch ?? (decline as Partial<Operation>).batch;
+    const batch =
+      (decline as KeptDecline).stop?.batch ??
+      (decline as Partial<Operation>).batch;
     const one = batch === undefined ? undefined : told.get(batch);
     if (one) one.kinds.push(kind);
     else if (held.has(kind)) kinds.add(kind);
   }
-  return told.size > 0 || kinds.size > 0 ? { stops: [...told.values()], kinds: [...kinds] } : undefined;
+  return told.size > 0 || kinds.size > 0
+    ? { stops: [...told.values()], kinds: [...kinds] }
+    : undefined;
 }
 
 /**
@@ -511,7 +914,11 @@ function servedStopsNow(whole: Store<AnySchema>, principal: Principal): ServedSt
  * visitor by link) votes instead, and is shown no tally. A store with no
  * policy lets everyone decide, as it always has.
  */
-export function mayDecide<S extends AnySchema>(store: Store<S>, suggestion: Pick<Suggestion, "calls">, principal?: Principal): boolean {
+export function mayDecide<S extends AnySchema>(
+  store: Store<S>,
+  suggestion: Pick<Suggestion, "calls">,
+  principal?: Principal,
+): boolean {
   const seat = seatOf(store);
   const whole = seat?.store ?? store;
   const who = principal ?? seat?.principal ?? (keptOf(whole).by as Principal);
@@ -530,7 +937,9 @@ export interface AcceptOptions extends ApplyOptions {
 }
 
 /** What accepting or declining a suggestion answers: the change made, or — from a seat that may not make it — the vote kept instead (`voted`). */
-export type SuggestionAnswer<S extends AnySchema> = ApplyResult<S> & { readonly voted?: Exclude<Vote, null> };
+export type SuggestionAnswer<S extends AnySchema> = ApplyResult<S> & {
+  readonly voted?: Exclude<Vote, null>;
+};
 
 /**
  * VOTE ON A SUGGESTION (Roadmap f-suggestion-votes): `for` it, `against`
@@ -542,20 +951,40 @@ export type SuggestionAnswer<S extends AnySchema> = ApplyResult<S> & { readonly 
  * behalf when they may not. A suggestion that is no longer waiting, or
  * that the voter may not see, is refused in a sentence.
  */
-export function voteSuggestion<S extends AnySchema>(store: Store<S>, id: string, vote: Vote, options: ApplyOptions = {}): SuggestionAnswer<S> {
+export function voteSuggestion<S extends AnySchema>(
+  store: Store<S>,
+  id: string,
+  vote: Vote,
+  options: ApplyOptions = {},
+): SuggestionAnswer<S> {
   const whole = seatOf(store)?.store ?? store;
   const author = options.author ?? keptOf(whole).by;
   waitingFor(whole, id, author);
-  const result = whole.applyAll([{ name: VOTE_SUGGESTION, args: { suggestion: id, vote } }], { ...options, author });
+  const result = whole.applyAll(
+    [{ name: VOTE_SUGGESTION, args: { suggestion: id, vote } }],
+    { ...options, author },
+  );
   return vote === null ? result : { ...result, voted: vote };
 }
 
 /** A suggestion still waiting that this author may see, or a sentence saying it is not. */
-function waitingFor<S extends AnySchema>(store: Store<S>, id: string, author: Author | Principal): Suggestion {
-  const found = suggestions(store, author as Principal).find((one) => one.id === id);
+function waitingFor<S extends AnySchema>(
+  store: Store<S>,
+  id: string,
+  author: Author | Principal,
+): Suggestion {
+  const found = suggestions(store, author as Principal).find(
+    (one) => one.id === id,
+  );
   const op = found ? undefined : store.log.get(id);
-  if (op?.suggests && expired(op, keptOf(store).now())) throw new GraphError(`That suggestion expired on ${op.expiresAt!.slice(0, 10)}.`);
-  if (!found) throw new GraphError("That suggestion is no longer waiting: it was accepted or declined, or it is not one you can see.");
+  if (op?.suggests && expired(op, keptOf(store).now()))
+    throw new GraphError(
+      `That suggestion expired on ${op.expiresAt!.slice(0, 10)}.`,
+    );
+  if (!found)
+    throw new GraphError(
+      "That suggestion is no longer waiting: it was accepted or declined, or it is not one you can see.",
+    );
   return found;
 }
 
@@ -565,22 +994,45 @@ function waitingFor<S extends AnySchema>(store: Store<S>, id: string, author: Au
  * theirs is — carrying the suggestion's lineage, which names it
  * (`lineage.suggestion`), so it waits no longer.
  */
-export function acceptSuggestion<S extends AnySchema>(store: Store<S>, id: string, options: AcceptOptions = {}): SuggestionAnswer<S> {
+export function acceptSuggestion<S extends AnySchema>(
+  store: Store<S>,
+  id: string,
+  options: AcceptOptions = {},
+): SuggestionAnswer<S> {
   const whole = seatOf(store)?.store ?? store;
   const { items: asked, ...applying } = options;
   const author = applying.author ?? keptOf(whole).by;
   const waiting = waitingFor(whole, id, author);
   // Some of a suggestion of several (Roadmap f-job-approvals): each named place one still waiting, in the suggestion's order.
-  const items = asked === undefined ? waiting.items : waiting.items.filter((item) => asked.includes(item.at));
-  if (asked !== undefined && (asked.length === 0 || items.length !== new Set(asked).size)) throw new GraphError("Name the changes to accept by their place among those still waiting in the suggestion.");
+  const items =
+    asked === undefined
+      ? waiting.items
+      : waiting.items.filter((item) => asked.includes(item.at));
+  if (
+    asked !== undefined &&
+    (asked.length === 0 || items.length !== new Set(asked).size)
+  )
+    throw new GraphError(
+      "Name the changes to accept by their place among those still waiting in the suggestion.",
+    );
   const suggestion = { ...waiting, calls: items.map((item) => item.call) };
   // From a seat the store would refuse the change, a vote for it (Roadmap f-suggestion-votes).
-  if (!mayDecide(whole, suggestion, author as Principal)) return voteSuggestion(whole, id, "for", { ...applying, author });
+  if (!mayDecide(whole, suggestion, author as Principal))
+    return voteSuggestion(whole, id, "for", { ...applying, author });
   // The places it took, when it took less than the whole of what was suggested: the rest still wait.
   const suggested = whole.log.get(id)?.suggests?.length ?? items.length;
-  const some = items.length < suggested ? { items: items.map((item) => item.at) } : {};
+  const some =
+    items.length < suggested ? { items: items.map((item) => item.at) } : {};
   // The lineage the store keeps, never as the acceptor's seat is told it: who proposed it stays who did.
-  return whole.applyAll(suggestion.calls, { ...applying, author, lineage: { ...(whole.log.get(id)?.lineage ?? waiting.lineage!), suggestion: id, ...some } });
+  return whole.applyAll(suggestion.calls, {
+    ...applying,
+    author,
+    lineage: {
+      ...(whole.log.get(id)?.lineage ?? waiting.lineage!),
+      suggestion: id,
+      ...some,
+    },
+  });
 }
 
 /**
@@ -590,29 +1042,53 @@ export function acceptSuggestion<S extends AnySchema>(store: Store<S>, id: strin
  * add, one set aside is one to archive, one taken out is one to remove,
  * and any other change is one to change. `title`, when said, leads.
  */
-export function proposalWords(schema: AnySchema, graph: { getNode(id: string): unknown }, ops: readonly Pick<Operation, "primitives">[], title?: string): string {
+export function proposalWords(
+  schema: AnySchema,
+  graph: { getNode(id: string): unknown },
+  ops: readonly Pick<Operation, "primitives">[],
+  title?: string,
+): string {
   const counts = new Map<string, number>();
   for (const op of ops) {
     const made = op.primitives.find((one) => one.op === "add-node");
     const gone = op.primitives.find((one) => one.op === "remove-node");
-    const patch = op.primitives.find((one) => one.op === "patch-node" || one.op === "splice-text") as { id: string; after?: Record<string, unknown> } | undefined;
-    const verb = made ? "add" : gone ? "remove" : patch?.after?.[ARCHIVED] === true ? "archive" : "change";
+    const patch = op.primitives.find(
+      (one) => one.op === "patch-node" || one.op === "splice-text",
+    ) as { id: string; after?: Record<string, unknown> } | undefined;
+    const verb = made
+      ? "add"
+      : gone
+        ? "remove"
+        : patch?.after?.[ARCHIVED] === true
+          ? "archive"
+          : "change";
     const id = made ? made.node.id : gone ? gone.node.id : (patch?.id ?? "");
-    const kind = made ? made.node.kind : gone ? gone.node.kind : ((graph.getNode(id) as { kind?: string } | undefined)?.kind ?? "");
+    const kind = made
+      ? made.node.kind
+      : gone
+        ? gone.node.kind
+        : ((graph.getNode(id) as { kind?: string } | undefined)?.kind ?? "");
     const key = `${verb}\u0000${kind}`;
     counts.set(key, (counts.get(key) ?? 0) + 1);
   }
   let last = "";
   const parts = ["add", "change", "archive", "remove"].flatMap((verb) =>
-    [...counts].filter(([key]) => key.startsWith(`${verb}\u0000`)).map(([key, n]) => {
-      const kind = key.slice(verb.length + 1);
-      const noun = kind === "" || kind === last ? "" : ` ${n === 1 ? nounOf(schema.tryDefinition(kind) as never, kind) : pluralOf(schema, kind)}`;
-      last = kind;
-      return `${n === 1 ? "one" : n}${noun} to ${verb}`;
-    }),
+    [...counts]
+      .filter(([key]) => key.startsWith(`${verb}\u0000`))
+      .map(([key, n]) => {
+        const kind = key.slice(verb.length + 1);
+        const noun =
+          kind === "" || kind === last
+            ? ""
+            : ` ${n === 1 ? nounOf(schema.tryDefinition(kind) as never, kind) : pluralOf(schema, kind)}`;
+        last = kind;
+        return `${n === 1 ? "one" : n}${noun} to ${verb}`;
+      }),
   );
   const said = parts.join(", ") || "nothing to change";
-  return title ? `${title}: ${said}` : said.replace(/^./, (first) => first.toUpperCase());
+  return title
+    ? `${title}: ${said}`
+    : said.replace(/^./, (first) => first.toUpperCase());
 }
 
 /**
@@ -621,41 +1097,78 @@ export function proposalWords(schema: AnySchema, graph: { getNode(id: string): u
  * the same suggestion — or the same change, made on its own — is refused
  * to the app's own actor from now on. Undone, it waits again.
  */
-export function declineSuggestion<S extends AnySchema>(store: Store<S>, id: string, options: ApplyOptions = {}): SuggestionAnswer<S> {
+export function declineSuggestion<S extends AnySchema>(
+  store: Store<S>,
+  id: string,
+  options: ApplyOptions = {},
+): SuggestionAnswer<S> {
   const whole = seatOf(store)?.store ?? store;
   const author = options.author ?? keptOf(whole).by;
   const suggestion = waitingFor(whole, id, author);
   // From a seat the store would refuse the change, a vote against it (Roadmap f-suggestion-votes): a decline is whoever may decide's.
-  if (!mayDecide(whole, suggestion, author as Principal)) return voteSuggestion(whole, id, "against", { ...options, author });
+  if (!mayDecide(whole, suggestion, author as Principal))
+    return voteSuggestion(whole, id, "against", { ...options, author });
   // A person's proposal is answered in words (Roadmap f-proposals-for-review): "Declined Ada's proposal: …".
-  const answered = isProposal(suggestion) && options.intent === undefined ? { intent: `Declined ${possessive(proposerName(suggestion))} proposal: ${suggestion.intent}` } : {};
+  const answered =
+    isProposal(suggestion) && options.intent === undefined
+      ? {
+          intent: `Declined ${possessive(proposerName(suggestion))} proposal: ${suggestion.intent}`,
+        }
+      : {};
   return whole.undo(suggestion.batch, { ...options, ...answered, author });
 }
 
 /** What one call is, as a kind of thing, in words: no record's name, since a kind is about none. */
-function kindSaid(store: Store<AnySchema>, call: MutationCall, meanings: ActMeanings): string {
-  const act = meanings.act(call.name) as (ReturnType<ActMeanings["act"]> & { readonly title?: string; readonly name?: string }) | undefined;
-  const relation = act?.derived?.relation ?? (act?.connects?.length === 1 ? act.connects[0] : undefined);
-  if (relation !== undefined) return `\u201c${nameInPassing(humanizeField(relation))}\u201d links`;
+function kindSaid(
+  store: Store<AnySchema>,
+  call: MutationCall,
+  meanings: ActMeanings,
+): string {
+  const act = meanings.act(call.name) as
+    | (ReturnType<ActMeanings["act"]> & {
+        readonly title?: string;
+        readonly name?: string;
+      })
+    | undefined;
+  const relation =
+    act?.derived?.relation ??
+    (act?.connects?.length === 1 ? act.connects[0] : undefined);
+  if (relation !== undefined)
+    return `\u201c${nameInPassing(humanizeField(relation))}\u201d links`;
   const derived = derivedActOf(spellingOf(act?.name ?? call.name));
-  const definition = derived && (store.schema.tryDefinition(derived.kind) as Parameters<typeof fieldInPassing>[0] | undefined);
+  const definition =
+    derived &&
+    (store.schema.tryDefinition(derived.kind) as
+      Parameters<typeof fieldInPassing>[0] | undefined);
   if (derived && definition) {
     const plural = pluralOf(store.schema, derived.kind).toLowerCase();
     if (derived.act === "edit") {
-      const fields = Object.keys(call.args ?? {}).filter((key) => key !== "id").map((field) => fieldInPassing(definition, field));
+      const fields = Object.keys(call.args ?? {})
+        .filter((key) => key !== "id")
+        .map((field) => fieldInPassing(definition, field));
       return `changes to the ${fields.length > 0 ? fields.join(" and ") : "details"} of ${plural}`;
     }
-    const doing: Partial<Record<typeof derived.act, string>> = { archive: `setting ${plural} aside`, unarchive: `bringing ${plural} back`, remove: `removing ${plural}`, merge: `merging ${plural}` };
+    const doing: Partial<Record<typeof derived.act, string>> = {
+      archive: `setting ${plural} aside`,
+      unarchive: `bringing ${plural} back`,
+      remove: `removing ${plural}`,
+      merge: `merging ${plural}`,
+    };
     if (doing[derived.act]) return doing[derived.act]!;
   }
   return `\u201c${act?.title ?? humanizeField(spellingOf(call.name))}\u201d`;
 }
 
 /** What a suggestion's kinds are, in words: "changes to the note of tasks", "“in chapter” links". */
-export function suggestionKindWords<S extends AnySchema>(store: Store<S>, suggestion: Pick<Suggestion, "calls">): string {
+export function suggestionKindWords<S extends AnySchema>(
+  store: Store<S>,
+  suggestion: Pick<Suggestion, "calls">,
+): string {
   const whole = (seatOf(store)?.store ?? store) as unknown as Store<AnySchema>;
   const meanings = keptOf(whole).actMeanings();
-  return [...new Set(suggestion.calls.map((call) => kindSaid(whole, call, meanings)))].join(", ");
+  return [
+    ...new Set(suggestion.calls.map((call) => kindSaid(whole, call, meanings))),
+  ].join(", ");
 }
 
 /**
@@ -664,24 +1177,60 @@ export function suggestionKindWords<S extends AnySchema>(store: Store<S>, sugges
  * whoever may decide every suggestion of those kinds now waiting. A seat that
  * may edit its own record does not get to silence that kind on everyone's.
  */
-function stopRefusal(whole: Store<AnySchema>, calls: readonly MutationCall[], suggestedBy: Author, lineage: Lineage | undefined, author: Principal): string | undefined {
-  if (lineage?.proposedBy !== undefined) return "A person proposed this: decline it, and they may propose again.";
-  if (!isTidyingActor(suggestedBy)) return "Only what the app's own actor suggests can be stopped this way: decline this one.";
+function stopRefusal(
+  whole: Store<AnySchema>,
+  calls: readonly MutationCall[],
+  suggestedBy: Author,
+  lineage: Lineage | undefined,
+  author: Principal,
+): string | undefined {
+  if (lineage?.proposedBy !== undefined)
+    return "A person proposed this: decline it, and they may propose again.";
+  if (!isTidyingActor(suggestedBy))
+    return "Only what the app's own actor suggests can be stopped this way: decline this one.";
   const meanings = keptOf(whole).actMeanings();
-  const kinds = [...new Set(calls.map((call) => suggestionKind(call, meanings)))].sort();
-  const refused = onceATick(whole, `stops|${seatKey(author)}|${kinds.join("|")}`, () => {
-    const these = new Set(kinds);
-    const waiting = onceATick(whole, "waiting", () => suggestions(whole)).filter((one) => isTidyingActor(one.author) && !isProposal(one) && one.calls.some((call) => these.has(suggestionKind(call, meanings))));
-    return !(decidesKinds(whole, calls, author) && waiting.every((one) => mayDecide(whole, one, author)));
-  });
+  const kinds = [
+    ...new Set(calls.map((call) => suggestionKind(call, meanings))),
+  ].sort();
+  const refused = onceATick(
+    whole,
+    `stops|${seatKey(author)}|${kinds.join("|")}`,
+    () => {
+      const these = new Set(kinds);
+      const waiting = onceATick(whole, "waiting", () =>
+        suggestions(whole),
+      ).filter(
+        (one) =>
+          isTidyingActor(one.author) &&
+          !isProposal(one) &&
+          one.calls.some((call) => these.has(suggestionKind(call, meanings))),
+      );
+      return !(
+        decidesKinds(whole, calls, author) &&
+        waiting.every((one) => mayDecide(whole, one, author))
+      );
+    },
+  );
   if (!refused) return undefined;
   return "Only somebody who may decide every suggestion of this kind can say not to suggest it.";
 }
 
 /** Whether this seat may say "Don't suggest this kind of thing" of this suggestion: what the store would answer (`stopRefusal`). */
-export function mayStopSuggesting<S extends AnySchema>(store: Store<S>, suggestion: Pick<Suggestion, "calls" | "author" | "lineage">, principal?: Principal): boolean {
+export function mayStopSuggesting<S extends AnySchema>(
+  store: Store<S>,
+  suggestion: Pick<Suggestion, "calls" | "author" | "lineage">,
+  principal?: Principal,
+): boolean {
   const whole = (seatOf(store)?.store ?? store) as unknown as Store<AnySchema>;
-  return stopRefusal(whole, suggestion.calls, suggestion.author, suggestion.lineage, (principal ?? keptOf(whole).by) as Principal) === undefined;
+  return (
+    stopRefusal(
+      whole,
+      suggestion.calls,
+      suggestion.author,
+      suggestion.lineage,
+      (principal ?? keptOf(whole).by) as Principal,
+    ) === undefined
+  );
 }
 
 /**
@@ -694,12 +1243,26 @@ export function mayStopSuggesting<S extends AnySchema>(store: Store<S>, suggesti
  * again and the actor may suggest it. The store judges who may say so
  * (`mayStopSuggesting`), and says the kind in its words.
  */
-export function stopSuggesting<S extends AnySchema>(store: Store<S>, id: string, options: ApplyOptions = {}): ApplyResult<S> {
+export function stopSuggesting<S extends AnySchema>(
+  store: Store<S>,
+  id: string,
+  options: ApplyOptions = {},
+): ApplyResult<S> {
   const whole = seatOf(store)?.store ?? store;
   const author = options.author ?? keptOf(whole).by;
   const suggestion = waitingFor(whole, id, author);
-  const intent = options.intent ?? `Stopped suggesting ${suggestionKindWords(whole, suggestion)}`;
-  return whole.undo(suggestion.batch, { ...options, author, intent, lineage: { basis: "A person said not to suggest this kind of thing", stopsKind: true } });
+  const intent =
+    options.intent ??
+    `Stopped suggesting ${suggestionKindWords(whole, suggestion)}`;
+  return whole.undo(suggestion.batch, {
+    ...options,
+    author,
+    intent,
+    lineage: {
+      basis: "A person said not to suggest this kind of thing",
+      stopsKind: true,
+    },
+  });
 }
 
 /**
@@ -711,11 +1274,21 @@ export function stopSuggesting<S extends AnySchema>(store: Store<S>, id: string,
  * enough. Only its maker withdraws a suggestion; a person declines one
  * (`declineSuggestion`). Undone, it waits again.
  */
-export function withdrawSuggestion<S extends AnySchema>(store: Store<S>, id: string, options: ApplyOptions = {}): ApplyResult<S> {
+export function withdrawSuggestion<S extends AnySchema>(
+  store: Store<S>,
+  id: string,
+  options: ApplyOptions = {},
+): ApplyResult<S> {
   const whole = seatOf(store)?.store ?? store;
   const author = options.author ?? keptOf(whole).by;
   const suggestion = waitingFor(whole, id, author);
-  if (suggestion.author.kind !== author.kind || suggestion.author.id !== author.id) throw new GraphError("Only who made a suggestion withdraws it: a person declines it (declineSuggestion).");
+  if (
+    suggestion.author.kind !== author.kind ||
+    suggestion.author.id !== author.id
+  )
+    throw new GraphError(
+      "Only who made a suggestion withdraws it: a person declines it (declineSuggestion).",
+    );
   return whole.undo(suggestion.batch, { ...options, author });
 }
 
@@ -724,13 +1297,26 @@ export function withdrawSuggestion<S extends AnySchema>(store: Store<S>, id: str
  * them on its own, as asked or meaning the same (`meaningKey`) — or
  * undefined: what an actor asks before it suggests.
  */
-export function declined(store: Pick<Store<AnySchema>, "log">, calls: readonly MutationCall[]): Decline | undefined {
+export function declined(
+  store: Pick<Store<AnySchema>, "log">,
+  calls: readonly MutationCall[],
+): Decline | undefined {
   const kept = store as unknown as Partial<Kept<AnySchema>>;
-  return declinedIn(store.log.all(), calls, typeof kept.actMeanings === "function" ? kept.actMeanings() : undefined, store.log.horizonEpoch()?.declines);
+  return declinedIn(
+    store.log.all(),
+    calls,
+    typeof kept.actMeanings === "function" ? kept.actMeanings() : undefined,
+    store.log.horizonEpoch()?.declines,
+  );
 }
 
 /** The app's own actor, when a suggestion's maker is not one: who makes a suggestion that reached `autoAcceptAt`. */
-const TIDYING_ACTOR: Author = { kind: "system", id: "tidying", name: "Graview, tidying", automated: true };
+const TIDYING_ACTOR: Author = {
+  kind: "system",
+  id: "tidying",
+  name: "Graview, tidying",
+  automated: true,
+};
 
 /*
  * HOW A VOTE'S OP IS MADE, taught to the store (`VOTING`, Roadmap
@@ -743,11 +1329,19 @@ const TIDYING_ACTOR: Author = { kind: "system", id: "tidying", name: "Graview, t
  */
 VOTING.op = (held, made, call, batch, author, options) => {
   const store = held as Store<AnySchema>;
-  const { suggestion: id, vote } = call.args as { suggestion: string; vote: Vote };
+  const { suggestion: id, vote } = call.args as {
+    suggestion: string;
+    vote: Vote;
+  };
   const suggestion = waitingFor(store, id, author);
   // From a shared or signed-out seat the store let vote (`StoreOptions.votes`), advisory, and its visitor's (Roadmap f-votes-shared-seat).
   const voter = signedOutSeat(author) ? advisoryVoterOf(author) : undefined;
-  const intent = vote === "for" ? `For: ${suggestion.intent}` : vote === "against" ? `Against: ${suggestion.intent}` : `Withdraws a vote on: ${suggestion.intent}`;
+  const intent =
+    vote === "for"
+      ? `For: ${suggestion.intent}`
+      : vote === "against"
+        ? `Against: ${suggestion.intent}`
+        : `Withdraws a vote on: ${suggestion.intent}`;
   return {
     id: made.id,
     seq: store.log.length,
@@ -761,7 +1355,11 @@ VOTING.op = (held, made, call, batch, author, options) => {
     ...(suggestion.about.length > 0 ? { described: suggestion.about } : {}),
     at: made.at,
     ...(options.via !== undefined ? { via: options.via as Via } : {}),
-    vote: { suggestion: id, vote, ...(voter !== undefined ? { advisory: true as const, voter } : {}) },
+    vote: {
+      suggestion: id,
+      vote,
+      ...(voter !== undefined ? { advisory: true as const, voter } : {}),
+    },
   };
 };
 
@@ -784,7 +1382,9 @@ VOTING.waiting = (held, id, author) => {
   const store = held as Store<AnySchema>;
   const found = suggestions(store, author).find((one) => one.id === id);
   const suggested = found && store.log.get(id)?.suggests?.length;
-  return found && suggested !== undefined ? { items: found.items.map(({ at, call }) => ({ at, call })), suggested } : undefined;
+  return found && suggested !== undefined
+    ? { items: found.items.map(({ at, call }) => ({ at, call })), suggested }
+    : undefined;
 };
 
 VOTING.accepting = (held, vote) => {
@@ -795,10 +1395,22 @@ VOTING.accepting = (held, vote) => {
   const suggestion = suggestions(store).find((one) => one.id === id);
   if (!suggestion) return undefined;
   const votes = votesIn(store.log.all()).get(id);
-  const voters = [...(votes ?? [])].filter(([, each]) => each === "for").map(([who]) => who);
+  const voters = [...(votes ?? [])]
+    .filter(([, each]) => each === "for")
+    .map(([who]) => who);
   if (voters.length < at) return undefined;
-  const author = isAutomated(suggestion.author) ? suggestion.author : TIDYING_ACTOR;
-  return { calls: suggestion.calls, author: author as Principal, lineage: { ...suggestion.lineage!, suggestion: id, voters: voters.slice(0, LINEAGE_VOTERS_LIMIT) } };
+  const author = isAutomated(suggestion.author)
+    ? suggestion.author
+    : TIDYING_ACTOR;
+  return {
+    calls: suggestion.calls,
+    author: author as Principal,
+    lineage: {
+      ...suggestion.lineage!,
+      suggestion: id,
+      voters: voters.slice(0, LINEAGE_VOTERS_LIMIT),
+    },
+  };
 };
 
 /**
@@ -806,13 +1418,16 @@ VOTING.accepting = (held, vote) => {
  * f-proposals-for-review): its lineage names who proposed it
  * (`proposedBy`), as `propose` keeps one — not the app's own actor's.
  */
-export const isProposal = (suggestion: Pick<Suggestion, "lineage">): boolean => suggestion.lineage?.proposedBy !== undefined;
+export const isProposal = (suggestion: Pick<Suggestion, "lineage">): boolean =>
+  suggestion.lineage?.proposedBy !== undefined;
 
 /** Who proposed a suggestion, as they are named: "Ada". */
-const proposerName = (suggestion: Pick<Suggestion, "author">): string => suggestion.author.name ?? suggestion.author.id ?? "Somebody";
+const proposerName = (suggestion: Pick<Suggestion, "author">): string =>
+  suggestion.author.name ?? suggestion.author.id ?? "Somebody";
 
 /** "Ada's", "Jess'". */
-const possessive = (name: string): string => (/s$/i.test(name) ? `${name}'` : `${name}'s`);
+const possessive = (name: string): string =>
+  /s$/i.test(name) ? `${name}'` : `${name}'s`;
 
 /**
  * PROPOSE CHANGES FOR REVIEW (Roadmap f-proposals-for-review): the calls
@@ -831,19 +1446,44 @@ const possessive = (name: string): string => (/s$/i.test(name) ? `${name}'` : `$
  * lands in the working state, and reaches readers on the next publish
  * where the app publishes.
  */
-export function propose<S extends AnySchema>(store: Store<S>, principal: Principal, calls: readonly MutationCall[], intent?: string): Operation | undefined {
+export function propose<S extends AnySchema>(
+  store: Store<S>,
+  principal: Principal,
+  calls: readonly MutationCall[],
+  intent?: string,
+): Operation | undefined {
   const whole = seatOf(store)?.store ?? store;
   const meanings = keptOf(whole).actMeanings();
   const key = meaningKey(calls, meanings);
-  const waiting = suggestions(whole, principal).find((one) => isProposal(one) && meaningKey(one.calls, meanings) === key);
+  const waiting = suggestions(whole, principal).find(
+    (one) => isProposal(one) && meaningKey(one.calls, meanings) === key,
+  );
   if (waiting) return whole.log.get(waiting.id);
-  const args: ProposeChangesArgs = { calls: calls.map(({ name, args }) => ({ name, args })), ...given("intent", intent) };
-  return whole.applyAll([{ name: PROPOSE_CHANGES, args: args as never }], { author: principal }).ops.find((op) => op.suggests !== undefined);
+  const args: ProposeChangesArgs = {
+    calls: calls.map(({ name, args }) => ({ name, args })),
+    ...given("intent", intent),
+  };
+  return whole
+    .applyAll([{ name: PROPOSE_CHANGES, args: args as never }], {
+      author: principal,
+    })
+    .ops.find((op) => op.suggests !== undefined);
 }
 
 /** The acts a principal may propose and may not run: what lists `propose_changes` for an agent seat acting for them. */
-export function proposedMutations<S extends AnySchema>(policy: Policy | undefined, principal: Principal, mutations: readonly AnyMutationDefinition<S>[]): readonly AnyMutationDefinition<S>[] {
-  if (!policy || !policy.grants.some((grant) => grant.propose !== undefined)) return [];
+export function proposedMutations<S extends AnySchema>(
+  policy: Policy | undefined,
+  principal: Principal,
+  mutations: readonly AnyMutationDefinition<S>[],
+): readonly AnyMutationDefinition<S>[] {
+  if (!policy || !policy.grants.some((grant) => grant.propose !== undefined))
+    return [];
   const runs = new Set(permittedMutations(policy, principal, mutations));
-  return mutations.filter((mutation) => !runs.has(mutation) && subjectKinds(mutation).some((kind) => proposes(policy, principal, mutation.name, kind)));
+  return mutations.filter(
+    (mutation) =>
+      !runs.has(mutation) &&
+      subjectKinds(mutation).some((kind) =>
+        proposes(policy, principal, mutation.name, kind),
+      ),
+  );
 }
