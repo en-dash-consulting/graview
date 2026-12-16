@@ -54,11 +54,11 @@ describe("a reader outside a universe", () => {
     expect(await universeLinkedRecords(universe, system).resolve({ address: "@ola/garden", kind: "bed", id: "bed:south" }, system.person)).toEqual({ denied: true });
   });
 
-  it("is denied an app at that address its door does not open, and reads none at an address that names no app", async () => {
+  it("reads none at an app its door does not open, as at an address that names no app", async () => {
     const shut = host([held("@ola/garden", garden, beds, { unlisted: true, seat: () => ({ refused: "This garden is private." }) })], { lookup: true, admit: onlyLinked });
     const reader = universeLinkedRecords(shut, visitor);
-    expect(await reader.resolve({ address: "@ola/garden", kind: "bed", id: "bed:north" }, visitor.person)).toEqual({ denied: true });
-    expect(await reader.find({ address: "@ola/garden", kinds: ["bed"], query: "", limit: 5 }, visitor.person)).toEqual({ denied: true });
+    expect(await reader.resolve({ address: "@ola/garden", kind: "bed", id: "bed:north" }, visitor.person)).toBeNull();
+    expect(await reader.find({ address: "@ola/garden", kinds: ["bed"], query: "", limit: 5 }, visitor.person)).toEqual([]);
     expect(await reader.resolve({ address: "@ola/nowhere", kind: "bed", id: "bed:north" }, visitor.person)).toBeNull();
     expect(shut.recorded.asked).toEqual([]);
   });

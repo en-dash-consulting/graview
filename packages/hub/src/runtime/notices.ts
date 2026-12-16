@@ -128,7 +128,7 @@ export async function readForLinks<H>(host: UniverseHost<H>, linking: AppAddress
   for (const [address, wanted] of [...byAddress].slice(0, MOST_LINKED_APPS)) {
     await quietly(async () => {
       const far = await appFor(host, seat, address);
-      if (far === null || far === "denied" || far.address === linking) return;
+      if (far === null || far.address === linking) return;
       const principal = await host.seatIn(seat, far.address).catch((): Refused => ({ refused: "could not be opened" }));
       if (isRefused(principal)) return;
       const asked = wanted.slice(0, MOST_READ);

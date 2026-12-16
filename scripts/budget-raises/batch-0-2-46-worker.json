@@ -1,0 +1,5 @@
+{
+  "budget": "Cloud's worker",
+  "bytes": 5800,
+  "note": "Raised with the 0.2.46 batch (2026-12-15): security and reliability fixes (#945). Measured against main: 5,711 B more, held to 5,800. Measured at 3,196,406 B against 3,190,695 B."
+}

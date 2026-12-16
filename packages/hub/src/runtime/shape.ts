@@ -1,5 +1,5 @@
 import "@graview/core/field-sight";
-import { FRAMEWORK_VERSION, humanizeField, isBounded, isFrameworkKind, seatsOf, isRoomAct, linkedRelations, roomsOfSchema, roomsOpenToPrincipal, seesByRole, sightReaches, Store, withTalk, type AnySchema, type GraviewApp, type Principal, type TalkSwitch } from "@graview/core";
+import { FRAMEWORK_VERSION, humanizeField, isBounded, isFrameworkKind, seatsOf, isRoomAct, linkedRelations, roomsOfSchema, roomsOpenToPrincipal, seesByRole, sightReaches, Store, withTalk, type AnySchema, type GraviewApp, type Principal, type TalkSwitch, NO_SEAT } from "@graview/core";
 import { searchableFields } from "@graview/core/search";
 import { placesOf } from "@graview/core/seat";
 import { describeArg } from "@graview/core/words";
@@ -292,7 +292,8 @@ export function shapeRead(text: string): AppShape | null {
 function sightFor(sights: ShapeSights, principal: Principal): RoleSight {
   // A seat bounded by another's sight (Graview HQ feature:f-seat-bounded-by-another-seat): the kinds both see, the fields either keeps, and no act.
   if (isBounded(principal)) {
-    const each = seatsOf(principal).map((seat) => (seat.kind === "system" && !seat.onBehalfOf ? undefined : sightFor(sights, seat))).filter((one): one is RoleSight => one !== undefined);
+    // A bound that cannot be read whole (`NO_SEAT`) is shown nothing.
+    const each = seatsOf(principal).map((seat) => (seat === NO_SEAT ? { kinds: [], hidden: {}, acts: [] } : seat.kind === "system" && !seat.onBehalfOf ? undefined : sightFor(sights, seat))).filter((one): one is RoleSight => one !== undefined);
     const kinds = each.reduce<string[]>((all, one) => all.filter((kind) => one.kinds.includes(kind)), [...(each[0]?.kinds ?? [])]);
     return { kinds, hidden: Object.fromEntries(kinds.map((kind) => [kind, [...new Set(each.flatMap((one) => own(one.hidden, kind) ?? []))]])), acts: [] };
   }

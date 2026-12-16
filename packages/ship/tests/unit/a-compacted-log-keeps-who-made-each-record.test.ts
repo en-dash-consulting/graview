@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { bindSchema, createMemoryAdapter, createSchema, defineApp, defineNode, recordsOf, seesId, type PersistenceAdapter, type Policy, type Principal, seatMark } from "@graview/core";
+import { bindSchema, createMemoryAdapter, createSchema, defineApp, defineNode, recordsOf, seesId, type PersistenceAdapter, type Policy, type Principal } from "@graview/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { createFileAdapter, openStore } from "../../src/index.js";
@@ -42,7 +42,15 @@ afterEach(() => {
 });
 
 const adapters: [string, () => { adapter: PersistenceAdapter<string>; root?: string }][] = [
-  ["memory", () => ({ adapter: createMemoryAdapter() })],
+  [
+    "memory",
+    () => {
+      // Kept with its meta, as a host's adapter is: the app's own marks are the same once it is opened again.
+      const metas = new Map<string, unknown>();
+      const adapter = Object.assign(createMemoryAdapter(), { loadMeta: async (scope: string) => metas.get(scope) ?? null, saveMeta: async (scope: string, meta: unknown) => void metas.set(scope, meta) });
+      return { adapter };
+    },
+  ],
   [
     "file",
     () => {
@@ -56,6 +64,8 @@ describe.each(adapters)("a log compacted behind its horizon, reopened on the %s 
   it("still knows who made a record made behind the horizon, so an own sight sees the same records", async () => {
     const { adapter } = make();
     const first = await openStore({ app, adapter });
+    // The marks are the app's own, kept with the store: the same once it is opened again.
+    const seatMark = (me: string) => first.store.seatMarkOf(me)!;
     first.store.apply({ name: "jot", args: { label: "Cake" } }, { author: ada });
     first.store.apply({ name: "jot", args: { label: "Band" } }, { author: bo });
     first.store.apply({ name: "jot", args: { label: "Flowers" } }, { author: ada });
@@ -96,6 +106,7 @@ describe("a checkpoint written before it kept its makers", () => {
     const root = scratch();
     const adapter = createFileAdapter(root);
     const first = await openStore({ app, adapter });
+    const seatMark = (me: string) => first.store.seatMarkOf(me)!;
     first.store.apply({ name: "jot", args: { label: "Cake" } }, { author: ada });
     first.store.apply({ name: "jot", args: { label: "Flowers" } }, { author: ada });
     await first.flush();

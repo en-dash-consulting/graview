@@ -28,6 +28,7 @@ import "./field-sight.js";
 import "./publishing.js";
 import { labelOf } from "./schema/define-node.js";
 import { isTouchedField } from "./graph/touched.js";
+import { touchesSaid, valuesSaid } from "./touches-said.js";
 import { humanizeField } from "./schema/define-node.js";
 import { readableFields, whoIn } from "./schema/reading.js";
 import { computedValues } from "./document/computed-values.js";
@@ -77,12 +78,14 @@ export function readLinkedRecord(store: Store<AnySchema>, ref: LinkedRecordRef, 
   const seen = store.seenBy(asPrincipal(viewer));
   const node = seen.graph.getNode(ref.id) as ({ id: string; kind: string } & Record<string, unknown>) | undefined;
   if (!node || node.kind !== ref.kind) return null;
-  return recordOf(seen, node, ref.address, options);
+  return recordOf(store, seen, node, ref.address, options);
 }
 
-function recordOf(seen: Store<AnySchema>, node: { id: string; kind: string } & Record<string, unknown>, address: string, options: { readonly href?: string; readonly app?: string }): LinkedRecord {
+function recordOf(store: Store<AnySchema>, seen: Store<AnySchema>, held: { id: string; kind: string } & Record<string, unknown>, address: string, options: { readonly href?: string; readonly app?: string }): LinkedRecord {
+  // Who made or touched it, as another app is told it: a person's record, or a word, never an account (`touchesSaid`).
+  const node = touchesSaid(store)(held);
   const definition = seen.schema.tryDefinition(node.kind) as AnyNodeDefinition | undefined;
-  const { values } = computedValues(seen.schema, seen.graph as never, node as never, { timeZone: seen.appTimeZone });
+  const values = valuesSaid(store)(computedValues(seen.schema, seen.graph as never, node as never, { timeZone: seen.appTimeZone }).values);
   const fields: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(node)) if (!NOT_A_FIELD.has(key) && value !== undefined) fields[key] = value;
   for (const [key, value] of Object.entries(values)) fields[key] = typeof value === "object" && value !== null && !Array.isArray(value) ? (value as { label: string }).label : value;
@@ -150,7 +153,7 @@ export function findLinkedRecords(store: Store<AnySchema>, search: LinkedSearch,
   const kinds = search.kinds.filter((kind) => (seen.schema.kinds as readonly string[]).includes(kind));
   const said = (node: { id: string; kind: string } & Record<string, unknown>): LinkedRecord => {
     const href = options.href?.({ address: search.address, kind: node.kind, id: node.id });
-    return recordOf(seen, node, search.address, { ...(href ? { href } : {}), ...(options.app ? { app: options.app } : {}) });
+    return recordOf(store, seen, node, search.address, { ...(href ? { href } : {}), ...(options.app ? { app: options.app } : {}) });
   };
   if (limit === 0 || kinds.length === 0) return [];
   const words = search.query.trim();
@@ -192,7 +195,7 @@ export function walkLinkedRecord(store: Store<AnySchema>, walk: LinkedWalk, view
   const reached = (walk.direction === "out" ? seen.graph.out(walk.from.id, walk.relation as never) : seen.graph.in(walk.from.id, walk.relation as never)) as unknown as ({ id: string; kind: string } & Record<string, unknown>)[];
   return reached.slice(0, MOST_WALKED).map((node) => {
     const href = options.href?.({ address: walk.from.address, kind: node.kind, id: node.id });
-    return recordOf(seen, node, walk.from.address, { ...(href ? { href } : {}), ...(options.app ? { app: options.app } : {}) });
+    return recordOf(store, seen, node, walk.from.address, { ...(href ? { href } : {}), ...(options.app ? { app: options.app } : {}) });
   });
 }
 

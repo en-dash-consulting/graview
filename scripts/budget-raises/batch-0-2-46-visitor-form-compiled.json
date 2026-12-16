@@ -1,0 +1,6 @@
+{
+  "budget": "a visitor's form handed a compiled app",
+  "minified": 1800,
+  "gzipped": 1000,
+  "note": "Raised with the 0.2.46 batch (2026-12-15): security and reliability fixes (#945). Measured against main: 1,723 / 935 B more, held to 1,800 / 1,000. Measured at 407,073 / 146,912 B against 405,350 / 145,977 B."
+}

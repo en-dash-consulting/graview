@@ -1,0 +1,6 @@
+{
+  "budget": "the guest host, before a worker is drawn",
+  "minified": 3800,
+  "gzipped": 1400,
+  "note": "Raised with the 0.2.46 batch (2026-12-15): security and reliability fixes (#945). Measured against main: 3,739 / 1,366 B more, held to 3,800 / 1,400. Measured at 73,529 / 31,709 B against 69,790 / 30,343 B."
+}

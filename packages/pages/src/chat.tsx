@@ -1,4 +1,4 @@
-import { excerpt, labelOf, recordPath, roomsOfSchema, talkOfSchema, threadRoomsFor, type AnySchema, type MessageRecord, type Principal, type Store } from "@graview/core";
+import { excerpt, labelOf, recordPath, roomsOfSchema, seatKeyOf, talkOfSchema, threadRoomsFor, type AnySchema, type MessageRecord, type Principal, type Store } from "@graview/core";
 import { allMessages, askerSeenAs, talkSeatOf, conversationsOf, editorRolesOf, threadsTouching, type TouchKind, frameworkRoomTitle, talksAsVisitor, mayPostIn, mayReadToOwners, mayReadShared, talkSeenBy, mayReadAiTurn, mayReadRoom, mentionablesOf, messageGist, messagesIn, roomKey, roomsOf, roomWords, threadKey, threadsIn, isResolved, LONGEST_MESSAGE, REOPEN_THREAD, RESOLVE_THREAD, type ResolvedRoom } from "@graview/core/rooms";
 import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { CHAT_CSS, NARROW } from "./chat-look.js";
@@ -62,7 +62,7 @@ function useRoom(context: PageContext<AnySchema>, room: string, about: string | 
     const editors = editorRolesOf(store.policy);
     const reader = { id: me, roles: roleWords === "" ? [] : roleWords.split("\u0000"), ...(seat.visitor ? { visitor: seat.visitor } : {}), ...(seat.linkVisitor ? { linkVisitor: true as const } : {}) };
     return messagesIn(store.graph as never, room, about).filter((one) => mayReadAiTurn(one, asker) && mayReadShared(one, reader, editors) && mayReadToOwners(declared, one, reader, declared?.to === "owners" ? editors : "*"));
-  }, [store, tick, room, about, me, asker, roleWords, seat.linkVisitor]);
+  }, [store, tick, room, about, me, asker, roleWords, seat.linkVisitor, context.principal ? seatKeyOf(context.principal) : ""]);
   const people = useMemo(() => mentionablesOf(store.graph as never, store.schema), [store, tick]);
   return { messages, people };
 }
@@ -848,7 +848,8 @@ export function ConversationsPage({ context }: { readonly context: PageContext<A
   const store = context.store;
   const rooms = roomsHere(store);
   const people = useMemo(() => mentionablesOf(store.graph as never, store.schema), [store, tick]);
-  const list = conversationsOf(talkSeenBy(store.graph, roomsOfSchema(store.schema), principal, editorRolesOf(store.policy)) as never, { rooms, ...(principal.id !== undefined ? { person: principal.id } : {}), ...(talkSeatOf(principal).visitor ? { asker: askerSeenAs(talkSeatOf(principal)) } : {}), ...(principal.roles ? { roles: principal.roles } : {}), readUpTo: reads, people, titleOf: frameworkRoomTitle });
+  // What the seat is served, the seat bounding it included: a conversation on a record it may not see is never listed.
+  const list = conversationsOf(talkSeenBy(typeof store.seenBy === "function" ? store.seenBy(principal).graph : store.graph, roomsOfSchema(store.schema), principal, editorRolesOf(store.policy)) as never, { rooms, ...(principal.id !== undefined ? { person: principal.id } : {}), ...(talkSeatOf(principal).visitor ? { asker: askerSeenAs(talkSeatOf(principal)) } : {}), ...(principal.roles ? { roles: principal.roles } : {}), readUpTo: reads, people, titleOf: frameworkRoomTitle });
   useEffect(() => {
     if (typeof document !== "undefined") document.title = `Conversations · ${context.brand?.name ?? "Graview"}`;
   }, []);

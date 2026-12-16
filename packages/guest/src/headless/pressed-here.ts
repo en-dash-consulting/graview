@@ -64,6 +64,8 @@ function copyOf<S extends AnySchema>(store: Store<S>): Store<S> {
     invariants: store.allInvariants() as never,
     ...(store.policy ? { policy: store.policy } : {}),
     snapshot: store.graph.snapshot() as never,
+    // The ids it mints are the ones the store it copies would.
+    seatMarks: (me: string) => store.seatMarkOf(me),
   } as never), told);
 }
 
