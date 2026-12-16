@@ -356,6 +356,12 @@ export interface AppCloud {
 }
 
 export interface LinkedAnswer {
+  /**
+   * CAN'T WALK THERE: a walk from a record this seat may not see, that is
+   * not there, or by a relation the app does not have — told apart from a
+   * walk that reached nothing (`found: []`). Only on a walk's answer.
+   */
+  readonly walkable?: false;
   readonly record?: LinkedRecord | null;
   /** For `refs`: each record as the seat sees it, in the order asked; null for one it may not see, or not there. */
   readonly records?: readonly (LinkedRecord | null)[];
@@ -373,33 +379,56 @@ export interface FarChange {
 }
 
 /**
- * WHAT ONE LINKING APP IS TOLD OF ANOTHER APP'S RECORDS (FR-171): each as the
- * linking app's reader may see it there, and which of its fields changed —
- * only fields in that reading, so a field kept from the reader is never
- * named. Empty `fields` when the records are only read (a link just set); a
- * null `record` when the reader may not see it, or it is gone, which the
- * linking app forgets. The linking end keeps it with `recordLinkedChange`.
+ * WHAT ONE LINKING APP IS TOLD OF ANOTHER APP'S RECORDS (FR-171), FOR ONE
+ * WRITER OF ITS LINKS: each record as the seat that wrote the links may see
+ * it there, and which of its fields changed — only fields in that reading,
+ * so a field kept from the writer is never named. Empty `fields` when the
+ * records are only read (a link just set); a null `record` when the writer
+ * may not see it, or it is gone, which the linking app forgets for that
+ * writer's links. The linking end keeps it with `recordLinkedChange`,
+ * handing it `writer`, so only the records whose link that seat wrote are
+ * told of it. A host that keeps the reading for the linking app's rules
+ * keeps it by far record AND writer, and judges a record's rules with the
+ * reading of its own link's writer (`linkWriterOf`): one writer's reading
+ * never stands for another's, and one writer's forgetting never wipes
+ * another's reading. A notice may carry records its writer linked on no
+ * record here; nothing is kept of those.
  */
 export interface LinkedNotice {
   /** The far app's address as the linking document names it (`@nick/house`). */
   readonly address: string;
-  /** Whose reading `records` are: the reader's principal id. */
-  readonly reader: string;
+  /** Whose reading `records` are: the writer of the links, as the linking store names them (`linkWriterOf`, `LinkedApp.writers`). */
+  readonly writer: string;
   readonly records: readonly { readonly kind: string; readonly id: string; readonly fields: readonly string[]; readonly record: LinkedRecord | null }[];
 }
 
-/** An app that links another, as the host's index of who links whom keeps it. */
+/**
+ * An app that links another, as the host's index of who links whom keeps
+ * it: what the linking store's `linkedAppsOf` / `watchLinkedApps`
+ * (`@graview/core/linked`) reports, for one far app, `@*` values included.
+ */
 export interface Linker {
   /** The linking app, by the host's address. */
   readonly app: AppAddress;
   /** The far app's address as the linking document names it: what its notices carry. */
   readonly address: string;
-  /** The far kinds its relations reach. */
+  /** The far kinds its links reach. */
   readonly kinds: readonly string[];
+  /** Who wrote its links into the far app (`LinkedApp.writers`): each is told as they may read there, and nobody else is read as. */
+  readonly writers: readonly string[];
 }
 
 /** One act a workflow runs in another app, as the host carries it there: what a far room's door takes. */
 export interface FarWrite {
+  /**
+   * THE ACT'S OWN KEY, ONE PER ACT OF A RUN (1–120 of letters, digits and
+   * `_.:-`): the same key again — a late arrival after the run stopped
+   * waiting, a host's retry — is the same act, made at most once there.
+   * `actInApp` keeps it as the change's batch (`far:<key>`) and answers a
+   * key it already made with what it made then; a host with its own door
+   * keeps it the same way.
+   */
+  readonly key: string;
   readonly act: string;
   readonly args: Readonly<Record<string, unknown>>;
   /** "preview": say what it would do and keep nothing; "apply": make it; "suggest": put it in that app's Suggested tray for a person there. */
@@ -532,11 +561,16 @@ export interface UniverseHost<Host = unknown> {
   linkers?(far: AppAddress, kinds: readonly string[], most: number): Promise<{ readonly linkers: readonly Linker[]; readonly anybody: boolean }>;
 
   /**
-   * THE READER A LINKING APP READS OTHER APPS AS (Cloud: its owner, as the
-   * host's own process, `via: "system"`), or null when it has none: then it
-   * is told nothing.
+   * THE SEAT A LINK'S WRITER READS OTHER APPS AS: `writer` as the linking
+   * store names who wrote a link (`linkWriterOf`: the person, for an agent
+   * acting for one), seated as that person in the linking app — never its
+   * owner, unless the owner wrote the link. A far change is read as each
+   * writer of the links to it, so the linking app is told nothing its
+   * writer could not read there. Null when the host knows no such seat
+   * (they left the app): then nothing is read as them, and their links
+   * are told nothing.
    */
-  linkerSeat?(linking: AppAddress): Promise<UniverseSeat<Host> | null>;
+  writerSeat?(linking: AppAddress, writer: string): Promise<UniverseSeat<Host> | null>;
 
   /** HAND A LINKING APP ITS NOTICE, host to host: its store keeps it (`recordLinkedChange`, and the reading for its rules). */
   tell?(linking: AppAddress, notice: LinkedNotice): Promise<void>;

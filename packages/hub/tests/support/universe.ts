@@ -77,9 +77,10 @@ export function host(
     readonly today?: string;
     /** Look apps up by address (`appAt`), unlisted ones too; reach alone when false. */
     readonly lookup?: boolean;
-    /** Who links whom, by the far app's address; with `linkerSeat`, notices are carried. */
+    /** Who links whom, by the far app's address; with `writerSeat`, notices are carried. */
     readonly linkers?: Readonly<Record<string, readonly Linker[]>>;
-    readonly linkerSeat?: (linking: AppAddress) => UniverseSeat | null;
+    /** The seat a link's writer reads as, in the linking app. */
+    readonly writerSeat?: (linking: AppAddress, writer: string) => UniverseSeat | null;
     /** The seat's Graverse app (one of `apps`): none until something is kept, then made (Graview HQ feature:f-graverse-app-and-plans). */
     readonly graverse?: AppAddress;
   } = {},
@@ -136,14 +137,14 @@ export function host(
           },
         }
       : {}),
-    ...(options.linkers && options.linkerSeat
+    ...(options.linkers && options.writerSeat
       ? {
           async linkers(far: AppAddress, kinds: readonly string[], most: number) {
             const all = options.linkers![far] ?? [];
             return { linkers: all.filter((one) => one.kinds.some((kind) => kinds.includes(kind))).slice(0, most), anybody: all.length > 0 };
           },
-          async linkerSeat(linking: AppAddress) {
-            return options.linkerSeat!(linking);
+          async writerSeat(linking: AppAddress, writer: string) {
+            return options.writerSeat!(linking, writer);
           },
           async tell(linking: AppAddress, notice: LinkedNotice) {
             recorded.told.push({ linking, notice });

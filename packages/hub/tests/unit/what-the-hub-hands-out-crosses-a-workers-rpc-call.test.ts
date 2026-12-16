@@ -135,8 +135,8 @@ describe("what the hub hands out crosses a Workers RPC call", () => {
         plain(`linked search for ${who}`, answerInApp(one.store, one.app, principal, { q: "linked", address: one.address, search: { kinds: [...(one.store.schema.kinds as readonly string[])], query: "Named", limit: 5 }, budget }));
       }
     }
-    plain("actInApp", actInApp(book.store, seat("steward"), { act: "add-constructor", args: { name: "Williams" }, as: "preview", author: { id: "workflow:w@app", name: "Workflow" }, lineage: { basis: "test" } as never, via: "workflow:w" }));
-    const universe = host([book], { linkers: { "@league/record-book": [{ app: "@league/fans", address: "@league/record-book", kinds: ["constructor"] }] }, linkerSeat: () => seatOf(seat("constructor")) });
+    plain("actInApp", await actInApp(book.store, seat("steward"), { key: "run:1:0:1", act: "add-constructor", args: { name: "Williams" }, as: "preview", author: { id: "workflow:w@app", name: "Workflow" }, lineage: { basis: "test" } as never, via: "workflow:w" }));
+    const universe = host([book], { linkers: { "@league/record-book": [{ app: "@league/fans", address: "@league/record-book", kinds: ["constructor"], writers: ["user:fan"] }] }, writerSeat: () => seatOf(seat("constructor")) });
     await tellLinkers(universe, "@league/record-book", [{ kind: "constructor", id: "constructor:ferrari", fields: ["name", "points"] }]);
     plain("a linked notice", universe.recorded.told[0]!.notice);
   });

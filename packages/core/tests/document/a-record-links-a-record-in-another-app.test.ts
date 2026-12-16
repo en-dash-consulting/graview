@@ -93,6 +93,9 @@ const OWNER: LinkedViewer = { kind: "human", id: "u:nick", roles: ["owner"] };
 const BUYER: LinkedViewer = { kind: "human", id: "u:ana", roles: ["buyer"] };
 const GUEST: LinkedViewer = { kind: "human", id: "u:guest", roles: ["guest"] };
 
+/** Who wrote the scenario's link: the seat its far changes are read as. */
+const WRITER = { kind: "human" as const, id: "user:nick" };
+
 /** The house app, held by the host, and the scenarios app that links it. */
 function twoApps() {
   const houseApp = compiled(houses());
@@ -131,7 +134,7 @@ async function readingAs(viewer: LinkedViewer) {
   const apps = twoApps();
   const reads = linkedReads(apps.host, viewer);
   readLinkedThrough(apps.scenarioStore.graph, reads.read);
-  apps.scenarioStore.apply({ name: "edit-scenario", args: { id: "s1", forHouse: "house:h1" } });
+  apps.scenarioStore.apply({ name: "edit-scenario", args: { id: "s1", forHouse: "house:h1" } }, { author: WRITER });
   await reads.ask({ address: "@nick/house", kind: "house", id: "h1" });
   return { ...apps, reads };
 }
@@ -286,7 +289,7 @@ describe("a far value's change is kept in the reading app's history", () => {
     houseStore.applyPrimitives([{ op: "patch-node", id: "h1", before: { listPrice: 450_000 }, after: { listPrice: 430_000 } }]);
     const after = (await host.resolve(ref, OWNER)) as LinkedRecord;
     expect(linkedChange(before, after)).toEqual(["listPrice"]);
-    const ops = recordLinkedChange(scenarioStore, { ref, fields: linkedChange(before, after), app: "House" });
+    const ops = recordLinkedChange(scenarioStore, { ref, fields: linkedChange(before, after), writer: "user:nick", app: "House" });
     expect(ops).toHaveLength(1);
     const [op] = ops;
     expect(op).toMatchObject({ author: { kind: "system", id: "app:@nick/house", name: "House" }, via: "app:@nick/house", reads: ["s1"], writes: [], primitives: [], intent: "Buy it outright: the linked record changed in House — list price" });
@@ -294,8 +297,10 @@ describe("a far value's change is kept in the reading app's history", () => {
     expect(JSON.stringify(op)).not.toMatch(/4[35]0[,._ ]?000/);
     expect(scenarioStore.log.all().at(-1)).toBe(op);
     // A far record no record links, or nothing changed, keeps nothing.
-    expect(recordLinkedChange(scenarioStore, { ref: { ...ref, id: "h2" }, fields: ["listPrice"] })).toEqual([]);
-    expect(recordLinkedChange(scenarioStore, { ref, fields: [] })).toEqual([]);
+    expect(recordLinkedChange(scenarioStore, { ref: { ...ref, id: "h2" }, fields: ["listPrice"], writer: "user:nick" })).toEqual([]);
+    expect(recordLinkedChange(scenarioStore, { ref, fields: [], writer: "user:nick" })).toEqual([]);
+    // Read as somebody who wrote no link here, it is kept on no record.
+    expect(recordLinkedChange(scenarioStore, { ref, fields: ["listPrice"], writer: "user:bea" })).toEqual([]);
   });
 });
 

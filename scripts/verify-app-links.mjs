@@ -87,7 +87,7 @@ async function buildHost() {
         import { mount } from "@graview/embed";
         import { compileDocumentWithoutCheck } from "@graview/core/document";
         import { Store } from "@graview/core";
-        import { linkedRecordsOver, recordLinkedChange } from "@graview/core/linked";
+        import { linkedRecordsOver, linkWriterOf, recordLinkedChange } from "@graview/core/linked";
         import scenarios from ${JSON.stringify(SCENARIOS)};
         import seed from ${JSON.stringify(SCENARIOS_SEED)};
         import houses from ${JSON.stringify(HOUSES)};
@@ -144,8 +144,15 @@ async function buildHost() {
             /* "resolver=0": a host that names no other app. */
             ...(query.get("resolver") === "0" ? {} : { resolveApp, linkedRecords }),
           });
-          /* The host tells the scenarios app that the house's list price changed there. */
-          window.__farChange = () => recordLinkedChange(window.__handle.store, { ref: { address: "@nick/house", kind: "house", id: "elm" }, fields: ["listPrice"], app: "House" }).length;
+          /* The host tells the scenarios app that the house's list price changed there, as the seat that wrote the link read it: the owner links it here first. */
+          window.__farChange = () => {
+            const store = window.__handle.store;
+            const owner = { author: { kind: "human", id: "u:owner", roles: ["owner"] } };
+            store.apply({ name: "edit-scenario", args: { id: "outright", forHouse: "house:oak" } }, owner);
+            store.apply({ name: "edit-scenario", args: { id: "outright", forHouse: "house:elm" } }, owner);
+            const writer = linkWriterOf(store, "outright", "forHouse");
+            return recordLinkedChange(store, { ref: { address: "@nick/house", kind: "house", id: "elm" }, fields: ["listPrice"], writer, app: "House" }).length;
+          };
           window.__handle.drawn().then(() => { window.__ready = true; });
         }`,
       resolveDir: resolve(repoRoot, "packages/embed"),

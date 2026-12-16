@@ -1,3 +1,4 @@
+import { askLinks, checksLinks } from "@graview/core/linked";
 import { lowerFirst } from "@graview/core/words";
 import {
   FieldRevisions,
@@ -43,6 +44,7 @@ import {
   type Store,
   type WireRefusal,
   type Lineage,
+  type LinkAnswers,
   type SeatLens,
   profileOf,
   toldTouches,
@@ -1456,7 +1458,36 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
    * named or one minted here; then flushed. `applied` runs between the
    * store taking it and the flush, for the socket to move its cursor.
    */
-  const land = async (seat: Principal, via: string, change: Change, bytes: number, applied?: (ops: readonly Operation[]) => void): Promise<Landing> => {
+  /** How long a change waits for the host's answers on the links it writes before it lands without them. */
+  const LINK_ANSWER_MS = 10_000;
+  /*
+   * Where the host checks the links a change writes (`StoreOptions.refusesLinkTo`), each change waits for its answers, and
+   * the changes land one at a time in the order they came, so none lands over another while it waits. A store whose host
+   * checks no link lands each in the same turn, as before: nothing is awaited.
+   */
+  let linkTurn: Promise<unknown> = Promise.resolve();
+  const land = (seat: Principal, via: string, change: Change, bytes: number, applied?: (ops: readonly Operation[]) => void): Promise<Landing> => {
+    if (!checksLinks(store as unknown as Store<AnySchema>)) return landNow(seat, via, change, bytes, undefined, applied);
+    // The next change's turn comes once this one is applied (or refused), not once it is saved.
+    let release!: () => void;
+    const done = new Promise<void>((settle) => (release = settle));
+    const turn = linkTurn.then(async () => {
+      // An answer not in by the deadline is no answer: the change is refused the link, and the store is not held.
+      const asked = change.t === "call" ? askLinks(store as unknown as Store<AnySchema>, change.calls, { author: seat, ...(change.lineage !== undefined ? { lineage: change.lineage as Lineage } : {}) }).catch(() => undefined) : Promise.resolve(undefined);
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const links = await Promise.race([asked, new Promise<undefined>((settle) => (timer = setTimeout(() => settle(undefined), LINK_ANSWER_MS)))]);
+      clearTimeout(timer);
+      return landNow(seat, via, change, bytes, links ?? new Map(), (ops) => {
+        release();
+        applied?.(ops);
+      });
+    });
+    linkTurn = Promise.race([done, turn.then(() => undefined, () => undefined)]);
+    return turn.finally(release);
+  };
+
+  const landNow = async (seat: Principal, via: string, change: Change, bytes: number, links: LinkAnswers | undefined, applied?: (ops: readonly Operation[]) => void): Promise<Landing> => {
+    // Judged against what has landed, after any wait for the host's answers, in the same turn as the change itself.
     if (change.t === "call") {
       const conflicts = wire.conflictsOf(seat, change.calls, change.base, via);
       if (conflicts.length > 0) return { conflicts };
@@ -1486,6 +1517,7 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
         ...(admitting ? { admit: admitting } : {}),
         ...(change.lineage !== undefined ? { lineage: change.lineage as Lineage } : {}),
         ...(base.length > 0 ? { base } : {}),
+        ...(links ? { links } : {}),
       };
       result = change.t === "undo" ? store.undo(change.batches, applying) : store.applyAll(change.calls, applying);
     } catch (error) {

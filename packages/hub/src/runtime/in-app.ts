@@ -345,17 +345,19 @@ function cloud(store: Store<AnySchema>, app: GraviewApp, principal: Principal, m
 }
 
 function linked(store: Store<AnySchema>, app: GraviewApp, principal: Principal, question: Extract<AppQuestion, { q: "linked" }>, spent: Spent): LinkedAnswer {
-  // Whoever the host hands: the person looking, an agent for them, or (on Cloud, for a room's rules) the linking app's owner.
+  // Whoever the host hands: the person looking, an agent for them, or a link's writer (a far change said to the app that links it).
   const viewer = principal as LinkedViewer;
   if (question.ref) return { record: readLinkedRecord(store, { address: question.address, kind: question.ref.kind, id: question.ref.id }, viewer, { app: app.name, href: recordPath(store.schema, question.ref.kind, question.ref.id) }) };
   if (question.walk) {
     // One step on, as the seat: nothing it may not see is reached, and a start it may not see reaches nothing.
     const walk = question.walk;
-    if ((walk.direction !== "out" && walk.direction !== "in") || [walk.kind, walk.id, walk.relation].some((one) => typeof one !== "string")) return { found: [] };
+    if ((walk.direction !== "out" && walk.direction !== "in") || [walk.kind, walk.id, walk.relation].some((one) => typeof one !== "string")) return { walkable: false, found: [] };
     const reached = walkLinkedRecord(store, { from: { address: question.address, kind: walk.kind, id: walk.id }, direction: walk.direction, relation: walk.relation }, viewer, { app: app.name, href: (ref) => recordPath(store.schema, ref.kind, ref.id) });
     const most = Math.max(0, question.budget.records ?? MOST_WALKED);
-    spent.looked += Math.min(most, reached?.length ?? 0);
-    return { found: (reached ?? []).slice(0, most) };
+    // No such relation, or a start not there for this seat: can't walk there, told apart from a walk that reached nothing.
+    if (reached === null) return { walkable: false, found: [] };
+    spent.looked += Math.min(most, reached.length);
+    return { found: reached.slice(0, most) };
   }
   if (question.refs) {
     // Many at once, each as the seat sees it, in the order asked: a link just set, a far change said to the apps that link it.
