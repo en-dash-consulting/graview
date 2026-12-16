@@ -1,6 +1,8 @@
 import * as z from "zod";
 import { defineNode } from "../schema/define-node.js";
-import { PERSONA_OWNER } from "./persona.js";
+import { PERSONA_OWNER } from "./persona-acts.js";
+// Lends a persona's acts before the app is folded: an app that turns personas on carries them.
+import "./persona.js";
 
 /**
  * THE DEFAULT PERSONA KIND, for an app to turn on:

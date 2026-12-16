@@ -1,7 +1,7 @@
 import type { GraviewApp } from "../app.js";
 import type { AnySchema } from "../schema/schema.js";
 import { unfoldedApp } from "./kind.js";
-import { PERSONA_HELD_FIELDS, PERSONA_OWNER } from "./persona.js";
+import { PERSONA_HELD_FIELDS, PERSONA_OWNER } from "./persona-acts.js";
 
 /*
  * THE KINDS CHAT MAY NAME, JUDGED (Graview HQ

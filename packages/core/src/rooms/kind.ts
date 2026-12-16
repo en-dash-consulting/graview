@@ -18,7 +18,10 @@ import { AI_ROOM_ACTS, ANY_RECORD, ASKS_ROOM, chatOn, DESIGN_ROOM, EDIT_MESSAGE,
 import { guessIntent, type IntentContext } from "./intent.js";
 import { touchesIn } from "./touches.js";
 import { seatIdOf } from "./seat.js";
-import { PERSONA_ACTS, personaActs, personaKindsOf, personaSaidAs } from "./persona.js";
+import { PERSONA_ACTS, PERSONAS, personaKindsOf, personaSaidAs } from "./persona-acts.js";
+
+/** Whom an agent's message was said for, and as which persona: kept as it was said. */
+const SAID_AS = "Said for whom, and as whom, it was said.";
 
 /** Who a message is by: the acting seat as itself (`seatIdOf`). */
 const authorOf = (ctx: MutationContext<AnySchema>): string => seatIdOf(ctx.by, ctx.me);
@@ -197,7 +200,7 @@ export function messageKind(rooms: AppRooms, talk?: TalkSettings): AnyNodeDefini
     // A message is talk: kept, changed by its author, taken out by its tombstone — never archived, merged or tidied.
     archives: false,
     tidying: "never",
-    fixed: { room: "A message stays in the room it was said in.", about: "A message stays on the record it was said about.", author: "A message is its author's.", authorName: "Said as they were named when they posted.", authorKind: "Said as who they were when they posted.", forName: "Said for whom it was said.", onBehalfOf: "Said for whom it was said.", persona: "Said as the persona it was said as.", personaName: "Said as the persona was named.", at: "When it was said.", replyTo: "What it answers stays what it answered.", asker: "A conversation with the AI stays its asker's.", door: "Where the conversation was had.", interaction: "What the AI was asked, once." },
+    fixed: { room: "A message stays in the room it was said in.", about: "A message stays on the record it was said about.", author: "A message is its author's.", authorName: "Said as they were named when they posted.", authorKind: "Said as who they were when they posted.", forName: SAID_AS, onBehalfOf: SAID_AS, persona: SAID_AS, personaName: SAID_AS, at: "When it was said.", replyTo: "What it answers stays what it answered.", asker: "A conversation with the AI stays its asker's.", door: "Where the conversation was had.", interaction: "What the AI was asked, once." },
   });
   PLACELESS.add(definition);
   // The rooms the app declared, never the framework's: a page draws a room, a thread or a bell only for those.
@@ -464,26 +467,30 @@ export function roomActs(rooms: AppRooms, schema?: AnySchema, options: RoomActsO
    * A thread in a room to the owners is a request or a report, whose status
    * is its state.
    */
-  const settling = (name: string, resolves: boolean, field: "resolved" | "archived" = "resolved") =>
-    defineMutation(name, {
-      title: field === "archived" ? (resolves ? "Archive the thread" : "Bring the thread back") : `${resolves ? "Resolve" : "Reopen"} the thread`,
-      description: field === "archived" ? (resolves ? "Set a whole thread aside, kept whole: it leaves the room's open threads and unread counts, and undo or Bring back returns it." : "Bring an archived thread back into its room.") : resolves ? "Fold a settled thread into one line at the foot of its room." : "Bring a resolved thread back.",
+  // Resolve folds a settled thread into one line; archive sets the whole thread aside, out of open threads and unread counts, undoably.
+  const settling = (name: string, resolves: boolean, field: "resolved" | "archived" = "resolved") => {
+    const [on, off] = field === "archived" ? ["Archive", "Bring back"] : ["Resolve", "Reopen"];
+    const verb = resolves ? on : off;
+    return defineMutation(name, {
+      title: `${verb} the thread`,
+      description: field === "archived" ? `${verb} a whole thread, out of open threads and unread counts until brought back.` : resolves ? "Fold a settled thread into one line at the foot of its room." : "Bring a resolved thread back.",
       subject: { kinds: [MESSAGE_KIND], arg: "id" },
       writes: field === "archived" ? ["archivedAt", "archivedBy"] : ["resolvedAt", "resolvedBy"],
       idempotent: true,
       input: z.object({ id: refTo([MESSAGE_KIND]) }) as unknown as ClassicType<{ id: string }>,
-      describe: () => (field === "archived" ? `${resolves ? "Archive" : "Bring back"} a thread` : `${resolves ? "Resolve" : "Reopen"} a thread`),
+      describe: () => `${verb} a thread`,
       apply(ctx, args) {
         const opener = threadOpener(ctx as never, messageNamed(ctx as never, args.id));
         const room = rooms[opener.room];
         if (!room || room.to === "owners") throw new ActRefusal("A request says where it stands instead.", "invalid");
         // Its author, the person whose agent began it, a role the room lets moderate, or the host.
-        if (!tends(ctx as never, opener) && ctx.by?.system !== true && !moderates(room, ctx.by)) throw new ActRefusal(`Only whoever began the thread${room.moderate ? `, or ${rolesSaid(room.moderate)},` : ""} may ${field === "archived" ? "archive it or bring it back" : "resolve or reopen it"}.`, "forbidden");
+        if (!tends(ctx as never, opener) && ctx.by?.system !== true && !moderates(room, ctx.by)) throw new ActRefusal(`Only whoever began the thread${room.moderate ? `, or ${rolesSaid(room.moderate)},` : ""} may ${on.toLowerCase()} or ${off.toLowerCase()} it.`, "forbidden");
         const at = field === "archived" ? "archivedAt" : "resolvedAt";
         const who = field === "archived" ? "archivedBy" : "resolvedBy";
         if ((opener[at] !== undefined) !== resolves) ctx.patchNode(opener.id, resolves ? { [at]: ctx.now ?? new Date().toISOString(), [who]: authorOf(ctx as never) } : { [at]: undefined, [who]: undefined });
       },
     });
+  };
   const resolve = settling(RESOLVE_THREAD, true);
   const reopen = settling(REOPEN_THREAD, false);
   const archive = settling(ARCHIVE_THREAD, true, "archived");
@@ -901,7 +908,7 @@ export function foldRooms<A extends GraviewApp<AnySchema>>(app: A, rooms: AppRoo
   const taken = new Set((app.mutations ?? []).map((mutation) => mutation.name));
   const own = (app.mutations ?? []).map((mutation) => ({ name: mutation.name, title: (mutation as { readonly title?: string }).title }));
   const editors = editorRolesOf(app.policy);
-  const personas = personaActs(schema as AnySchema);
+  const personas = PERSONAS.acts?.(schema as AnySchema) ?? [];
   for (const act of personas) FRAMEWORK.add(act);
   const acts = [...(Object.keys(rooms).length > 0 ? roomActs(rooms, schema as AnySchema, { acts: () => own, editors, ...(talk ? { talk } : {}) }) : []), ...aiRoomActs(schema as AnySchema, rooms, () => own, editors, ownerRolesOf(app.policy)), ...personas].filter((act) => !taken.has(act.name));
   // An act of the app's own by one of these names (`room-act-taken`) is not widened by the rooms' grant.
