@@ -42,10 +42,24 @@ jobs:
   # The tests, a third of the files each (vitest's own sharding).
   # On Node 22 at the packages' floor (22.22.0) as well as on 24: Node 24 is
   # required only from the first version after March 1, 2027.
+  #
+  # A FAILED FILE RUNS ONCE MORE, AND A PASS THEN IS SAID, NOT GREEN. Main's
+  # CI failed 5 of 8 runs in December 2026, most on one test that asserted an
+  # order nothing promised, so red stopped meaning anything there. Each file
+  # a shard failed runs again once (scripts/test-rerun-once.mjs): a test that
+  # then passes is a flake, said as an annotation and in the job's summary,
+  # and uploaded as a `flakes-*` artifact, which the dev-sync pass files on
+  # Graview HQ. A file that flaked in two runs this week fails outright, read
+  # from those artifacts (hence `actions: read`), unless tests/flakes.json
+  # excuses it with a reason. Unit tests only: the browser harnesses are
+  # never rerun on their own.
   test:
     name: test (node ${{ matrix.node }}, ${{ matrix.shard }}/3)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
     strategy:
       fail-fast: false
       matrix:
@@ -70,9 +84,21 @@ jobs:
         run: pnpm typecheck
 
       - name: Test
-        run: pnpm vitest run --shard=${{ matrix.shard }}/3
+        run: node scripts/test-rerun-once.mjs --shard=${{ matrix.shard }}/3
         env:
           GRAVIEW_BUDGET_REPORT: ${{ runner.temp }}/budget-over.jsonl
+          FLAKES_OUT: ${{ runner.temp }}/flakes.json
+          FLAKE_WHERE: node ${{ matrix.node }}, ${{ matrix.shard }}/3
+          GITHUB_TOKEN: ${{ github.token }}
+
+      - name: The flaky tests, for HQ
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: flakes-node${{ matrix.node }}-${{ matrix.shard }}
+          path: ${{ runner.temp }}/flakes.json
+          if-no-files-found: ignore
+          retention-days: 30
 
       - name: The byte budgets over, as warnings
         if: always()
