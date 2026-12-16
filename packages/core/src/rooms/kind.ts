@@ -14,7 +14,7 @@ import { defineNode, labelOf, withArticle } from "../schema/define-node.js";
 import type { AnyNodeDefinition } from "../schema/types.js";
 import { excerpt } from "../excerpt.js";
 import { fileSchema, isFileValue, isImage, type FileValue } from "../schema/files.js";
-import { AI_ROOM_ACTS, ANY_RECORD, ASKS_ROOM, chatOn, DESIGN_ROOM, EDIT_MESSAGE, FRAMEWORK_ROOMS, INTENTS, isFrameworkRoom, HIDE_MESSAGE, KEEP_AI_TURN, LONGEST_MESSAGE, MESSAGE_KIND, MOST_PICTURES, POST_MESSAGE, REMOVE_MESSAGE, REOPEN_THREAD, REQUEST_STATUSES, RESOLVE_THREAD, ROOM_ACTS, SET_MESSAGE_INTENT, SET_REQUEST_STATUS, SETTLE_AI_TURN, SHARE_CONVERSATION, roomsOpenTo, threadRoomsFor, type AppRooms, type ChatSwitched, type Intent, type MessageRecord, type RequestStatus, type RoomDeclaration } from "./shape.js";
+import { AI_ROOM_ACTS, ANY_RECORD, ASKS_ROOM, chatOn, DESIGN_ROOM, EDIT_MESSAGE, FRAMEWORK_ROOMS, INTENTS, isFrameworkRoom, HIDE_MESSAGE, KEEP_AI_TURN, LONGEST_MESSAGE, MESSAGE_KIND, MOST_PICTURES, POST_MESSAGE, REMOVE_MESSAGE, REOPEN_THREAD, REQUEST_STATUSES, RESOLVE_THREAD, ARCHIVE_THREAD, UNARCHIVE_THREAD, ROOM_ACTS, SET_MESSAGE_INTENT, SET_REQUEST_STATUS, SETTLE_AI_TURN, SHARE_CONVERSATION, roomsOpenTo, threadRoomsFor, type AppRooms, type ChatSwitched, type Intent, type MessageRecord, type RequestStatus, type RoomDeclaration } from "./shape.js";
 import { guessIntent, type IntentContext } from "./intent.js";
 import { touchesIn } from "./touches.js";
 import { seatIdOf } from "./seat.js";
@@ -166,6 +166,7 @@ export function messageKind(rooms: AppRooms, talk?: TalkSettings): AnyNodeDefini
       authorKind: z.optional(z.string()),
       // Whose agent said it, and the persona it was said as (Graview HQ feature:f-mention-any-marked-kind-and-act-as).
       forName: z.optional(z.string()),
+      onBehalfOf: z.optional(z.string()),
       persona: z.optional(z.string()),
       personaName: z.optional(z.string()),
       at: z.string().check(z.minLength(1)),
@@ -186,6 +187,9 @@ export function messageKind(rooms: AppRooms, talk?: TalkSettings): AnyNodeDefini
       // On the message a thread began with: resolved, when and by whom (Graview HQ feature:f-resolve-a-chat-thread).
       resolvedAt: z.optional(z.string()),
       resolvedBy: z.optional(z.string()),
+      // The whole thread set aside, when and by whom (Graview HQ feature:f-person-tends-their-agents-threads).
+      archivedAt: z.optional(z.string()),
+      archivedBy: z.optional(z.string()),
     }) as never,
     plural: "Messages",
     display: { glance: ["body", "authorName", "at"] },
@@ -193,7 +197,7 @@ export function messageKind(rooms: AppRooms, talk?: TalkSettings): AnyNodeDefini
     // A message is talk: kept, changed by its author, taken out by its tombstone — never archived, merged or tidied.
     archives: false,
     tidying: "never",
-    fixed: { room: "A message stays in the room it was said in.", about: "A message stays on the record it was said about.", author: "A message is its author's.", authorName: "Said as they were named when they posted.", authorKind: "Said as who they were when they posted.", forName: "Said for whom it was said.", persona: "Said as the persona it was said as.", personaName: "Said as the persona was named.", at: "When it was said.", replyTo: "What it answers stays what it answered.", asker: "A conversation with the AI stays its asker's.", door: "Where the conversation was had.", interaction: "What the AI was asked, once." },
+    fixed: { room: "A message stays in the room it was said in.", about: "A message stays on the record it was said about.", author: "A message is its author's.", authorName: "Said as they were named when they posted.", authorKind: "Said as who they were when they posted.", forName: "Said for whom it was said.", onBehalfOf: "Said for whom it was said.", persona: "Said as the persona it was said as.", personaName: "Said as the persona was named.", at: "When it was said.", replyTo: "What it answers stays what it answered.", asker: "A conversation with the AI stays its asker's.", door: "Where the conversation was had.", interaction: "What the AI was asked, once." },
   });
   PLACELESS.add(definition);
   // The rooms the app declared, never the framework's: a page draws a room, a thread or a bell only for those.
@@ -240,6 +244,20 @@ function ownMessage(ctx: MutationContext<AnySchema>, message: MessageRecord): bo
   // Said by this seat, and kept under this one visitor: an owner's answer in their conversation is kept under them too, and is not theirs.
   if (isVisitorSeat(ctx.by)) return ctx.by?.visitorAsker !== undefined && message.asker === ctx.by.visitorAsker && message.author === authorOf(ctx);
   return (ctx.by?.id !== undefined && message.author === ctx.by.id) || (ctx.by?.kind !== "agent" && ctx.me !== undefined && message.author === ctx.me) || (ctx.by?.kind === "agent" && message.author === authorOf(ctx));
+}
+
+/**
+ * WHETHER THE ACTING SEAT TENDS A MESSAGE (Graview HQ
+ * feature:f-person-tends-their-agents-threads): its own, or — for a person
+ * who joined the app — one their own agent said for them (`onBehalfOf`).
+ * What lets them resolve, archive and remove it; never edit it. A visitor,
+ * a person on a link, and anybody else's agent tend nothing more.
+ */
+function tends(ctx: MutationContext<AnySchema>, message: MessageRecord): boolean {
+  if (ownMessage(ctx, message)) return true;
+  const by = ctx.by;
+  if (!by || by.kind === "agent" || talksAsVisitorSeat(by)) return false;
+  return message.authorKind === "agent" && message.onBehalfOf !== undefined && message.onBehalfOf === by.id;
 }
 
 /** A body as it is kept: trimmed at its ends, never longer than a message is, and never empty unless the message carries a picture. */
@@ -373,6 +391,7 @@ export function roomActs(rooms: AppRooms, schema?: AnySchema, options: RoomActsO
         author,
         ...(by?.name ? { authorName: by.name } : {}),
         ...(by?.kind ? { authorKind: by.kind } : {}),
+        ...(by?.kind === "agent" && by.person?.id !== undefined ? { onBehalfOf: by.person.id } : {}),
         ...(by?.kind === "agent" && by.person?.name ? { forName: by.person.name } : {}),
         ...(said ? { persona: said.id, personaName: said.name } : {}),
         at: ctx.now ?? new Date().toISOString(),
@@ -383,7 +402,7 @@ export function roomActs(rooms: AppRooms, schema?: AnySchema, options: RoomActsO
       } as never);
       // A reply to a resolved thread reopens it, in the same change, so nothing said is folded away unseen.
       const opener = answered ? threadOpener(ctx as never, answered) : undefined;
-      if (opener?.resolvedAt !== undefined) ctx.patchNode(opener.id, { resolvedAt: undefined, resolvedBy: undefined });
+      if (opener?.resolvedAt !== undefined || opener?.archivedAt !== undefined) ctx.patchNode(opener.id, { resolvedAt: undefined, resolvedBy: undefined, archivedAt: undefined, archivedBy: undefined });
     },
   });
   const edit = defineMutation(EDIT_MESSAGE, {
@@ -423,7 +442,7 @@ export function roomActs(rooms: AppRooms, schema?: AnySchema, options: RoomActsO
       const message = messageNamed(ctx as never, args.id);
       if (message.removed) return;
       const room = rooms[message.room];
-      if (!ownMessage(ctx as never, message) && !moderates(room, ctx.by)) {
+      if (!tends(ctx as never, message) && !moderates(room, ctx.by)) {
         throw new ActRefusal(room?.moderate ? `Only whoever said it, or ${rolesSaid(room.moderate)}, may remove a message.` : "Only whoever said it may remove a message.", "forbidden");
       }
       // Its pictures go with it, off what anybody is served. Undo puts them back, so the bytes are the host's to keep while anything can still hold them: another record, or a change that can be undone.
@@ -445,28 +464,33 @@ export function roomActs(rooms: AppRooms, schema?: AnySchema, options: RoomActsO
    * A thread in a room to the owners is a request or a report, whose status
    * is its state.
    */
-  const settling = (name: string, resolves: boolean) =>
+  const settling = (name: string, resolves: boolean, field: "resolved" | "archived" = "resolved") =>
     defineMutation(name, {
-      title: `${resolves ? "Resolve" : "Reopen"} the thread`,
-      description: resolves ? "Fold a settled thread into one line at the foot of its room." : "Bring a resolved thread back.",
+      title: field === "archived" ? (resolves ? "Archive the thread" : "Bring the thread back") : `${resolves ? "Resolve" : "Reopen"} the thread`,
+      description: field === "archived" ? (resolves ? "Set a whole thread aside, kept whole: it leaves the room's open threads and unread counts, and undo or Bring back returns it." : "Bring an archived thread back into its room.") : resolves ? "Fold a settled thread into one line at the foot of its room." : "Bring a resolved thread back.",
       subject: { kinds: [MESSAGE_KIND], arg: "id" },
-      writes: ["resolvedAt", "resolvedBy"],
+      writes: field === "archived" ? ["archivedAt", "archivedBy"] : ["resolvedAt", "resolvedBy"],
       idempotent: true,
       input: z.object({ id: refTo([MESSAGE_KIND]) }) as unknown as ClassicType<{ id: string }>,
-      describe: () => `${resolves ? "Resolve" : "Reopen"} a thread`,
+      describe: () => (field === "archived" ? `${resolves ? "Archive" : "Bring back"} a thread` : `${resolves ? "Resolve" : "Reopen"} a thread`),
       apply(ctx, args) {
         const opener = threadOpener(ctx as never, messageNamed(ctx as never, args.id));
         const room = rooms[opener.room];
         if (!room || room.to === "owners") throw new ActRefusal("A request says where it stands instead.", "invalid");
-        if (!ownMessage(ctx as never, opener) && ctx.by?.system !== true && !moderates(room, ctx.by)) throw new ActRefusal(`Only whoever began the thread${room.moderate ? `, or ${rolesSaid(room.moderate)},` : ""} may resolve or reopen it.`, "forbidden");
-        if ((opener.resolvedAt !== undefined) !== resolves) ctx.patchNode(opener.id, resolves ? { resolvedAt: ctx.now ?? new Date().toISOString(), resolvedBy: authorOf(ctx as never) } : { resolvedAt: undefined, resolvedBy: undefined });
+        // Its author, the person whose agent began it, a role the room lets moderate, or the host.
+        if (!tends(ctx as never, opener) && ctx.by?.system !== true && !moderates(room, ctx.by)) throw new ActRefusal(`Only whoever began the thread${room.moderate ? `, or ${rolesSaid(room.moderate)},` : ""} may ${field === "archived" ? "archive it or bring it back" : "resolve or reopen it"}.`, "forbidden");
+        const at = field === "archived" ? "archivedAt" : "resolvedAt";
+        const who = field === "archived" ? "archivedBy" : "resolvedBy";
+        if ((opener[at] !== undefined) !== resolves) ctx.patchNode(opener.id, resolves ? { [at]: ctx.now ?? new Date().toISOString(), [who]: authorOf(ctx as never) } : { [at]: undefined, [who]: undefined });
       },
     });
   const resolve = settling(RESOLVE_THREAD, true);
   const reopen = settling(REOPEN_THREAD, false);
-  const all = [post, edit, remove, resolve, reopen];
+  const archive = settling(ARCHIVE_THREAD, true, "archived");
+  const unarchive = settling(UNARCHIVE_THREAD, false, "archived");
+  const all = [post, edit, remove, resolve, reopen, archive, unarchive];
   for (const act of all) FRAMEWORK.add(act);
-  for (const act of [resolve, reopen]) THREAD_ACT_ROOMS.set(act, rooms);
+  for (const act of [resolve, reopen, archive, unarchive]) THREAD_ACT_ROOMS.set(act, rooms);
   return all as unknown as AnyMutationDefinition<AnySchema>[];
 }
 

@@ -112,7 +112,17 @@ export const REMOVE_MESSAGE = "remove-message";
  */
 export const RESOLVE_THREAD = "graview:resolve-thread";
 export const REOPEN_THREAD = "graview:reopen-thread";
-export const THREAD_ACTS = [RESOLVE_THREAD, REOPEN_THREAD] as const;
+/**
+ * ARCHIVE A THREAD, AND BRING IT BACK (Graview HQ
+ * feature:f-person-tends-their-agents-threads): the whole thread set aside,
+ * kept whole and undoable, as `archive-<kind>` sets a record aside — out of
+ * the room's open threads and its unread counts, folded under "N archived".
+ * Kept on the message the thread began with (`archivedAt`, `archivedBy`),
+ * run by whoever may resolve it; a new reply brings it back.
+ */
+export const ARCHIVE_THREAD = "graview:archive-thread";
+export const UNARCHIVE_THREAD = "graview:unarchive-thread";
+export const THREAD_ACTS = [RESOLVE_THREAD, REOPEN_THREAD, ARCHIVE_THREAD, UNARCHIVE_THREAD] as const;
 /** The acts an app with rooms is given: post, edit and remove a message, and resolve and reopen a thread. */
 export const ROOM_ACTS = [POST_MESSAGE, EDIT_MESSAGE, REMOVE_MESSAGE, ...THREAD_ACTS] as const;
 /** Switch what a message is (its `intent`): its author's, a moderator's or the host's (Graview HQ feature:f-talk-to-the-app). */
@@ -316,6 +326,14 @@ export interface MessageRecord {
    * named when it posted. Every agent's post says whose it is.
    */
   readonly forName?: string;
+  /**
+   * WHOM AN AGENT SAID IT FOR (Graview HQ
+   * feature:f-person-tends-their-agents-threads): the person's seat, as the
+   * host said the agent acts for them (`Principal.onBehalfOf`) — the one
+   * link a persona's owner and claim read too. That person may resolve,
+   * archive and remove what their agent said, never edit it.
+   */
+  readonly onBehalfOf?: string;
   /** The persona it was said as (`post-message`'s `as`): the record's id, and its name when it was said. Its author is still the seat that said it. */
   readonly persona?: string;
   readonly personaName?: string;
@@ -353,6 +371,9 @@ export interface MessageRecord {
   readonly resolvedAt?: string;
   /** Who resolved it: the acting seat as a message's author is said. */
   readonly resolvedBy?: string;
+  /** On the message a thread began with: when the whole thread was set aside (`graview:archive-thread`), and by whom; unsaid while it is in the room. */
+  readonly archivedAt?: string;
+  readonly archivedBy?: string;
 }
 
 /** Where a room's messages are, said as one key: the room alone, or the room and the record a thread is on. */

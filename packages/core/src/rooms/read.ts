@@ -170,7 +170,7 @@ export function talkSeenBy<G extends { nodesOfKind(kind: string): readonly unkno
 /** Whether a seat may remove a message: its own, or anybody's for a role the room lets moderate — in a room to the owners, only somebody who joined the app. */
 export function mayRemove(room: RoomDeclaration | undefined, message: MessageRecord, seat: TalkSeat): boolean {
   if (message.removed) return false;
-  if (saidBy(message, seat)) return true;
+  if (tendedBy(message, seat)) return true;
   if (room?.to === "owners" && (seat.visitor || seat.linkVisitor)) return false;
   return room?.moderate !== undefined && (seat.roles ?? []).some((role) => room.moderate!.includes(role));
 }
@@ -186,12 +186,33 @@ export function mayRemove(room: RoomDeclaration | undefined, message: MessageRec
  */
 export function mayResolve(room: RoomDeclaration | undefined, opener: MessageRecord, seat: TalkSeat): boolean {
   if (room === undefined || room.to === "owners" || isFrameworkRoom(opener.room)) return false;
-  if (saidBy(opener, seat)) return true;
+  if (tendedBy(opener, seat)) return true;
   return room.moderate !== undefined && (seat.roles ?? []).some((role) => room.moderate!.includes(role));
 }
 
 /** Whether a thread is resolved: the message it began with says when (`resolvedAt`). */
 export const isResolved = (opener: Pick<MessageRecord, "resolvedAt">): boolean => opener.resolvedAt !== undefined;
+
+/** Whether a thread is archived, set aside whole (`graview:archive-thread`): the message it began with says when (`archivedAt`). Whoever may resolve it may archive it (`mayResolve`). */
+export const isThreadArchived = (opener: Pick<MessageRecord, "archivedAt">): boolean => opener.archivedAt !== undefined;
+
+/**
+ * WHO SAID A MESSAGE, IN WORDS (Graview HQ
+ * feature:f-mention-any-marked-kind-and-act-as,
+ * feature:f-person-tends-their-agents-threads): an agent's post as its
+ * persona's name, or its own, and whose it is — "Desk, for Nick",
+ * "Claude Code, for Nick" — said the same wherever a message is drawn; a
+ * person's as their name. `name` is the author's name where the page knows
+ * it better (their record's), for a person's post.
+ */
+export function speakerOf(message: Pick<MessageRecord, "author" | "authorName" | "authorKind" | "forName" | "personaName">, name?: string): string {
+  const said = message.personaName ?? (message.authorKind === "agent" ? message.authorName : name ?? message.authorName) ?? name ?? "Someone";
+  if (message.authorKind !== "agent" || !message.forName || said.includes(message.forName)) return said;
+  return `${said}, for ${message.forName}`;
+}
+
+/** Whether a thread is out of the room's open threads and its unread counts: resolved, or archived. */
+export const isSetAside = (opener: Pick<MessageRecord, "resolvedAt" | "archivedAt">): boolean => isResolved(opener) || isThreadArchived(opener);
 
 /** Whether a seat may edit a message: its own, and not removed. */
 export const mayEdit = (message: MessageRecord, seat: TalkSeat): boolean => !message.removed && saidBy(message, seat);
@@ -204,11 +225,24 @@ export interface TalkSeat {
   readonly visitor?: { readonly asker: string | undefined };
   /** On a link and not a member (`Principal.linkVisitor`): a visitor to Talk whatever its roles, its own talk kept under its own account. */
   readonly linkVisitor?: true;
+  /** An agent's seat: it tends only what it said itself, never what another agent said for the same person. */
+  readonly agent?: true;
 }
 
 /** Whether a message is the seat's own: said by it — and, for a visitor, kept under that one visitor. */
 const saidBy = (message: MessageRecord, seat: TalkSeat): boolean =>
   seat.id !== undefined && message.author === seat.id && (seat.visitor === undefined || (seat.visitor.asker !== undefined && message.asker === seat.visitor.asker));
+
+/**
+ * WHETHER A SEAT TENDS A MESSAGE (Graview HQ
+ * feature:f-person-tends-their-agents-threads): its own, or — for a person
+ * who joined the app — one their own agent said for them (`onBehalfOf`, as
+ * the host said whom the agent acts for). What resolving, archiving and
+ * removing read; editing reads only `saidBy`: a person never rewrites their
+ * agent's words.
+ */
+const tendedBy = (message: MessageRecord, seat: TalkSeat): boolean =>
+  saidBy(message, seat) || (seat.id !== undefined && !seat.agent && seat.visitor === undefined && seat.linkVisitor !== true && message.authorKind === "agent" && message.onBehalfOf === seat.id);
 
 /**
  * WHO A SEAT IS IN TALK (Graview HQ feature:f-talk-visitor-asker-per-visitor):
@@ -222,6 +256,7 @@ export function talkSeatOf(principal: Principal | undefined): TalkSeat {
     ...(principal.roles ? { roles: principal.roles } : {}),
     ...(isVisitorPrincipal(principal) ? { visitor: { asker: visitorAskerOf(principal) } } : {}),
     ...(isLinkVisitor(principal) ? { linkVisitor: true as const } : {}),
+    ...(principal.kind === "agent" ? { agent: true as const } : {}),
   };
 }
 
@@ -253,7 +288,8 @@ export function mentionsIn(body: string, people: readonly Mentionable[]): readon
   const found: string[] = [];
   const lower = body.toLowerCase();
   const firsts = new Map<string, string[]>();
-  for (const person of people) {
+  // A first name alone names a person, never an agent or a marked record: "@Nora" stays Nora's when "Nora's Bakery" is added.
+  for (const person of people.filter((one) => one.group === undefined || one.group === "people")) {
     const first = person.name.split(/\s+/)[0]!.toLowerCase();
     firsts.set(first, [...(firsts.get(first) ?? []), person.id]);
   }
@@ -364,7 +400,7 @@ export function unreadFor(person: string | undefined, graph: { nodesOfKind(kind:
     const key = roomKey(message.room, message.about);
     const root = threadRootOf(message, byId);
     // A resolved thread is folded away, and counts as nothing new (Graview HQ feature:f-resolve-a-chat-thread); a reply reopens it.
-    if (isResolved(byId.get(root) ?? message)) continue;
+    if (isSetAside(byId.get(root) ?? message)) continue;
     const thread = root === message.id ? undefined : threadKey(message.room, message.about, root);
     const read = own(readUpTo, thread ?? key);
     if (read !== undefined && message.at <= read) continue;

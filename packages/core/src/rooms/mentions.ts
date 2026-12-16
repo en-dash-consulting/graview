@@ -96,6 +96,7 @@ export const PERSONA_RESOLVER: MentionResolver = {
   reach(record, { graph, schema, now }) {
     if (!isPersonaKind(schema.tryDefinition(record.kind))) return undefined;
     const held = holderOf(record as unknown as PersonaRecord, now);
+    // Only an agent holds a persona (`graview:act-as`): whoever holds it is told as an agent, for its person.
     if (held) return [{ id: held.seat, ...(held.name ? { name: held.name } : {}), agent: held.for !== undefined ? { for: held.for } : {} }];
     return ownersOf(graph, record.id)
       .filter((one) => isPeople(schema.tryDefinition(one.kind)))

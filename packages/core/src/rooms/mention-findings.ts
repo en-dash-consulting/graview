@@ -43,7 +43,7 @@ export function mentionFindings(kinds: readonly MentionKind[]): MentionFinding[]
   for (const kind of kinds) {
     if (!kind.mentionable && !kind.persona) continue;
     const said = `The kind "${kind.kind}"`;
-    if (!kind.labeled) out.push({ code: "mention-kind-unlabeled", severity: "error", kind: kind.kind, key: "label", message: `${said} may be named in chat, and has no label, so "@" would offer its records by their ids.`, fix: `Give it a label ("label": "{name}"), or a "label" field.` });
+    if (!kind.labeled) out.push({ code: "mention-kind-unlabeled", severity: "error", kind: kind.kind, key: "label", message: `${said} may be named in chat, and has no label, so "@" would offer its records by their ids.`, fix: `Give it a label ("label": "{name}"), or a "name" field.` });
     if (!kind.persona) continue;
     const owner = kind.edges[PERSONA_OWNER];
     if (!owner || (owner.to !== "*" && !owner.to.some((to) => people.includes(to)))) {
@@ -76,11 +76,14 @@ export function appMentionFindings(app: GraviewApp<AnySchema>): MentionFinding[]
 }
 
 /** Every finding about a document's mentionable and persona kinds, with the document's paths. */
+/** The fields a document names a record by when it says no label (`compiled.ts`'s default): its `name`, `title` or `label`. */
+const NAMING_FIELDS = ["name", "title", "label"] as const;
+
 export function documentMentionFindings(document: { readonly kinds?: Readonly<Record<string, { readonly mentionable?: boolean; readonly persona?: boolean; readonly people?: boolean; readonly label?: unknown; readonly fields?: Readonly<Record<string, unknown>>; readonly edges?: Readonly<Record<string, { readonly to?: unknown }>> }>> }): { readonly severity: "error"; readonly code: string; readonly path: string; readonly message: string; readonly fix: string }[] {
   const kinds = Object.entries(document.kinds ?? {}).map(([kind, spec]): MentionKind => {
     const fields = Object.keys(spec?.fields ?? {});
     const edges = Object.fromEntries(Object.entries(spec?.edges ?? {}).map(([name, edge]) => [name, { to: edge?.to === "*" ? "*" : Array.isArray(edge?.to) ? (edge.to as string[]) : typeof edge?.to === "string" ? [edge.to] : [] }])) as MentionKind["edges"];
-    return { kind, ...(spec?.mentionable ? { mentionable: true } : {}), ...(spec?.persona ? { persona: true } : {}), ...(spec?.people ? { people: true } : {}), labeled: spec?.label !== undefined || fields.includes("label"), fields, edges };
+    return { kind, ...(spec?.mentionable ? { mentionable: true } : {}), ...(spec?.persona ? { persona: true } : {}), ...(spec?.people ? { people: true } : {}), labeled: spec?.label !== undefined || NAMING_FIELDS.some((one) => fields.includes(one)), fields, edges };
   });
   return mentionFindings(kinds).map((finding) => ({ severity: finding.severity, code: finding.code, path: `kinds.${finding.kind}${finding.key === "label" ? "" : `.${finding.key}`}`, message: finding.message, fix: finding.fix }));
 }

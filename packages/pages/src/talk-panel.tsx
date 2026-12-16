@@ -1,5 +1,5 @@
 import { excerpt, labelOf, layer, roomsOfSchema, talkOfSchema, threadRoomsFor, type AnySchema, type MessageRecord, type Principal } from "@graview/core";
-import { allMessages, askerSeenAs, talkSeatOf, conversationsOf, editorRolesOf, isVisitorPrincipal, talksAsVisitor, talkSeenBy, frameworkRoomTitle, INTENT_LABELS, isFrameworkRoom, LONGEST_MESSAGE, mayPostIn, mentionablesOf, messageGist, REQUEST_STATUS_LABELS, roomKey, threadRootOf, threadTouchpoints, threadsTouching, type Conversation, type Intent, type RequestStatus, type ResolvedRoom } from "@graview/core/rooms";
+import { allMessages, askerSeenAs, speakerOf, talkSeatOf, conversationsOf, editorRolesOf, isVisitorPrincipal, talksAsVisitor, talkSeenBy, frameworkRoomTitle, INTENT_LABELS, isFrameworkRoom, LONGEST_MESSAGE, mayPostIn, mentionablesOf, messageGist, REQUEST_STATUS_LABELS, roomKey, threadRootOf, threadTouchpoints, threadsTouching, type Conversation, type Intent, type RequestStatus, type ResolvedRoom } from "@graview/core/rooms";
 import { HOST_GUESS_PAUSE_MS, useIntentGuess } from "./intent-guess.js";
 import { openQuickAsk, useQuickAskDrawn } from "@graview/primitives/pages";
 import { useGraviewIfAny } from "@graview/react/provider";
@@ -406,7 +406,7 @@ function ConversationRow({ context, conversation: one, people, onChoose }: { rea
   const record = one.about !== undefined ? store.graph.getNode(one.about) : undefined;
   const recordName = record ? labelOf(store.schema.tryDefinition(record.kind as string) as never, record as never) : undefined;
   const mine = one.last.author === me;
-  const who = mine ? "You" : (people.find((person) => person.id === one.last.author)?.name ?? one.last.authorName ?? "Someone");
+  const who = mine ? "You" : speakerOf(one.last, people.find((person) => person.id === one.last.author)?.name);
   const intent = one.last.intent;
   const status = requestStatusOf(store, one);
   return (

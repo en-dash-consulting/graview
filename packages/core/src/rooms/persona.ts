@@ -85,7 +85,7 @@ export function ownersOf(graph: GraphLike, id: string): readonly { readonly id: 
 }
 
 /** The person a seat is, as a persona's owner is read: an agent's person, else the seat's own record. */
-const personOf = (by: ActingSeat | undefined, me: string | undefined): string | undefined => (by?.kind === "agent" ? (by.person?.id ?? me) : (me ?? by?.id));
+const personOf = (by: ActingSeat | undefined, me: string | undefined): string | undefined => me ?? (by?.kind === "agent" ? by.person?.id : by?.id);
 
 /** The persona an act names, as the seat sees it. */
 function personaNamed(ctx: MutationContext<AnySchema>, id: string, kinds: readonly string[]): PersonaRecord {
@@ -118,7 +118,7 @@ export function personaActs(schema: AnySchema): AnyMutationDefinition<AnySchema>
   if (kinds.length === 0) return [];
   const actAs = defineMutation(ACT_AS, {
     title: "Act as this persona",
-    description: "Hold a persona of your own (or your person's, as their agent) for a while: your posts may then be said as it, and a mention of it reaches you. One seat holds it at a time; claim it again to keep it. It grants nothing.",
+    description: "As an agent, hold your person's persona for a while: your posts may then be said as it, and a mention of it reaches you. One seat holds it at a time; claim it again to keep it. It grants nothing.",
     subject: { kinds, arg: "id" },
     writes: [...PERSONA_HELD_FIELDS],
     idempotent: true,
@@ -130,7 +130,8 @@ export function personaActs(schema: AnySchema): AnyMutationDefinition<AnySchema>
       const me = personOf(ctx.by, ctx.me);
       const seat = seatIdOf(ctx.by, ctx.me);
       const owners = ownersOf(ctx.graph as never, persona.id).map((one) => one.id);
-      if (ctx.by?.system !== true && (me === undefined || !owners.includes(me))) throw new ActRefusal(`Only ${nameOf(ctx as never, persona)}'s owner, or an agent acting for them, may act as it.`, "forbidden");
+      // A persona is an agent's: a person names theirs and is reached by it, and their agent acts as it.
+      if (ctx.by?.system !== true && (ctx.by?.kind !== "agent" || me === undefined || !owners.includes(me))) throw new ActRefusal(`Only an agent acting for ${nameOf(ctx as never, persona)}'s owner may act as it.`, "forbidden");
       const held = holderOf(persona, now);
       if (held && held.seat !== seat) throw new ActRefusal(`${held.name ?? "Another seat"} is acting as ${nameOf(ctx as never, persona)} until ${clockOf(held.until)}.`, "refused");
       ctx.patchNode(persona.id, { heldBy: seat, heldByName: ctx.by?.name ?? seat, heldFor: me, heldUntil: untilOf(now, args.minutes) } as never);
@@ -164,6 +165,7 @@ export function personaSaidAs(ctx: MutationContext<AnySchema>, id: string): { re
   const kinds = personaKindsOf(ctx.schema);
   const persona = personaNamed(ctx, id, kinds);
   const held = holderOf(persona, ctx.now ?? new Date().toISOString());
-  if (!held || held.seat !== seatIdOf(ctx.by, ctx.me)) throw new ActRefusal(`Act as ${nameOf(ctx, persona)} first (${ACT_AS}): only the seat acting as a persona posts as it.`, "forbidden");
+  // The seat that claimed it, for the same person: two people's agents sharing one id are two seats.
+  if (!held || held.seat !== seatIdOf(ctx.by, ctx.me) || (held.for !== undefined && held.for !== personOf(ctx.by, ctx.me))) throw new ActRefusal(`Act as ${nameOf(ctx, persona)} first (${ACT_AS}): only the seat acting as a persona posts as it.`, "forbidden");
   return { id: persona.id, name: nameOf(ctx, persona) };
 }

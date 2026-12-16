@@ -1,4 +1,4 @@
-import { declareInstallation } from "@graview/core";
+import { declareInstallation, personaKind, type ModuleMap } from "@graview/core";
 
 /**
  * WHO IS HERE, AND WHAT EACH OF THEM MAY DO.
@@ -27,3 +27,17 @@ export const todoInstallation = declareInstallation({
   admin: "keeper",
 });
 
+
+/*
+ * AN AGENT'S PERSONA (Graview HQ feature:f-mention-any-marked-kind-and-act-as):
+ * the Planner, Nora's, which anybody may @-name in the household's room; it
+ * reaches whichever of her agents acts as it now, else Nora. Kept with the
+ * installation, drawn only for whoever keeps it.
+ */
+export const todoPersona = personaKind();
+
+/** The installation's module, with the personas its people own. */
+export const todoModules: ModuleMap = {
+  ...todoInstallation.modules,
+  installation: { ...todoInstallation.modules["installation"]!, kinds: [...(todoInstallation.modules["installation"]!.kinds ?? []), "persona"] },
+};

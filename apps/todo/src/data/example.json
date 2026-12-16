@@ -184,6 +184,12 @@
         "member"
       ],
       "status": "pending"
+    },
+    {
+      "id": "p-planner",
+      "kind": "persona",
+      "name": "Planner",
+      "rules": "Plans the week from the lists, and says what is due."
     }
   ],
   "edges": [
@@ -266,6 +272,11 @@
       "kind": "explains",
       "from": "reason-deposit",
       "to": "t-deposit"
+    },
+    {
+      "kind": "owner",
+      "from": "p-planner",
+      "to": "user-nora"
     }
   ]
 }

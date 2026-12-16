@@ -9,8 +9,9 @@ import { PERSONA_OWNER } from "./persona.js";
  * unless said); `kind` and `plural` rename it. Its claim's fields are never
  * shown as they are kept: who acts as it is said by name.
  */
-export function personaKind<const K extends string = "persona">(options: { readonly kind?: K; readonly people?: string; readonly plural?: string } = {}) {
+export function personaKind<const K extends string = "persona", const P extends string = "user">(options: { readonly kind?: K; readonly people?: P; readonly plural?: string } = {}) {
   const kind = (options.kind ?? "persona") as K;
+  const people = (options.people ?? "user") as P;
   return defineNode(kind, {
     description: "An agent's persona: a name people can mention, whose it is, what it is for, and who acts as it now.",
     fields: z.object({
@@ -22,8 +23,8 @@ export function personaKind<const K extends string = "persona">(options: { reado
       heldUntil: z.string().optional(),
     }),
     edges: {
-      [PERSONA_OWNER]: { to: [options.people ?? "user"], cardinality: "one", description: "whose persona it is", inverse: "the personas they own" },
-    } as { readonly owner: { readonly to: readonly string[]; readonly cardinality: "one"; readonly description: string; readonly inverse: string } },
+      [PERSONA_OWNER]: { to: [people], cardinality: "one", description: "whose persona it is", inverse: "the personas they own" },
+    } as { readonly owner: { readonly to: readonly [P]; readonly cardinality: "one"; readonly description: string; readonly inverse: string } },
     plural: options.plural ?? "Personas",
     persona: true,
     label: (node) => node.name,

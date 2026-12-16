@@ -25,15 +25,15 @@ const acts = (definitions: readonly { readonly act?: string }[]) => definitions.
 describe("resolve and reopen as an agent's tools", () => {
   it("are offered to a seat that may use a room", () => {
     const app = make({ household: { title: "Household", moderate: ["keeper"] } });
-    expect(acts(toolDefinitions(app as never, member).definitions)).toEqual(["graview:resolve-thread", "graview:reopen-thread"]);
+    expect(acts(toolDefinitions(app as never, member).definitions)).toEqual(["graview:resolve-thread", "graview:reopen-thread", "graview:archive-thread", "graview:unarchive-thread"]);
     const store = new Store<AnySchema>({ schema: app.schema, mutations: app.mutations as never, policy: app.policy });
-    expect(acts(createToolRuntime(store, { author: keeper }).definitions)).toEqual(["graview:resolve-thread", "graview:reopen-thread"]);
+    expect(acts(createToolRuntime(store, { author: keeper }).definitions)).toEqual(["graview:resolve-thread", "graview:reopen-thread", "graview:archive-thread", "graview:unarchive-thread"]);
   });
 
   it("are not offered to a seat that may use no room, nor only a room to the owners", () => {
     const keepers = make({ keepers: { title: "Keepers", read: ["keeper"] } });
     expect(acts(toolDefinitions(keepers as never, member).definitions)).toEqual([]);
-    expect(acts(toolDefinitions(keepers as never, keeper).definitions)).toEqual(["graview:resolve-thread", "graview:reopen-thread"]);
+    expect(acts(toolDefinitions(keepers as never, keeper).definitions)).toEqual(["graview:resolve-thread", "graview:reopen-thread", "graview:archive-thread", "graview:unarchive-thread"]);
     const owners = make({ owners: { title: "To the owners", to: "owners" } });
     expect(acts(toolDefinitions(owners as never, member).definitions)).toEqual([]);
   });

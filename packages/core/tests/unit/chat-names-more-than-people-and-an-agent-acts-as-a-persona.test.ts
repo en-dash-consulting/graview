@@ -3,6 +3,7 @@ import { createSchema, declareInstallation, defineApp, defineNode, memorySubscri
 import { checkApp, compileDocument } from "../../src/check.js";
 import { toDocument } from "../../src/document/index.js";
 import { watchSubscriptions } from "../../src/subscriptions.js";
+import { bindPerson, hostSeat } from "../../src/binding.js";
 import { ACT_AS, mentionablesOf, mentionsIn, messagesIn, reachedBy, registerMentionResolver, STOP_ACTING_AS, whomMentionReaches } from "../../src/rooms.js";
 
 /*
@@ -133,18 +134,35 @@ describe("whom a mention reaches", () => {
 describe("acting as a persona", () => {
   it("is its owner's or their agent's to claim, one holder at a time, and grants nothing", () => {
     const store = open();
-    expect(() => store.apply({ name: ACT_AS, args: { id: "persona:desk" } }, { author: samsAgent })).toThrow(/Only Desk's owner, or an agent acting for them, may act as it/);
+    expect(() => store.apply({ name: ACT_AS, args: { id: "persona:desk" } }, { author: samsAgent })).toThrow(/Only an agent acting for Desk's owner may act as it/);
+    // A persona is an agent's: its owner names it, and their agent acts as it.
+    expect(() => store.apply({ name: ACT_AS, args: { id: "persona:desk" } }, { author: nora })).toThrow(/Only an agent acting for Desk's owner/);
     store.apply({ name: ACT_AS, args: { id: "persona:desk" } }, { author: norasAgent });
     const desk = store.graph.getNode("persona:desk") as Record<string, unknown>;
     expect([desk["heldBy"], desk["heldByName"], desk["heldFor"]]).toEqual(["agent:claude-nora", "Claude Code", "user:nora"]);
-    // Nora herself is refused while her agent holds it: one holder.
-    expect(() => store.apply({ name: ACT_AS, args: { id: "persona:desk" } }, { author: nora })).toThrow(/Claude Code is acting as Desk until/);
+    // Another of Nora's agents is refused while the first holds it: one holder.
+    expect(() => store.apply({ name: ACT_AS, args: { id: "persona:desk" } }, { author: { ...norasAgent, id: "agent:codex-nora", name: "Codex" } })).toThrow(/Claude Code is acting as Desk until/);
     expect(() => store.apply({ name: ACT_AS, args: { id: "persona:desk", minutes: 60 * 25 } }, { author: norasAgent })).toThrow(/claim it again to keep it/);
     // Its holder renews it, and lets it go.
     store.apply({ name: ACT_AS, args: { id: "persona:desk", minutes: 120 } }, { author: norasAgent });
     expect((store.graph.getNode("persona:desk") as Record<string, unknown>)["heldUntil"]).toMatch(/^2026-12-16T12:/);
     store.apply({ name: STOP_ACTING_AS, args: { id: "persona:desk" } }, { author: norasAgent });
     expect((store.graph.getNode("persona:desk") as Record<string, unknown>)["heldBy"]).toBeUndefined();
+  });
+
+  it("lets an agent claim the persona of the person it is bound to, by their record", () => {
+    // The account's seat is bound to Nora's record: the owner is the record, never the account.
+    const store = open();
+    const account: Principal = { kind: "human", id: "acct-nora", name: "Nora Quinn", roles: ["keeper"] };
+    bindPerson(store, account, "user:nora", { author: hostSeat() });
+    store.apply({ name: ACT_AS, args: { id: "persona:desk" } }, { author: { kind: "agent", id: "agent:claude-acct-nora", name: "Claude Code", roles: ["keeper"], onBehalfOf: account } });
+    expect((store.graph.getNode("persona:desk") as Record<string, unknown>)["heldFor"]).toBe("user:nora");
+  });
+
+  it("reads a first name alone as a person's, so a marked record sharing it shadows no one", () => {
+    const offered = [{ id: "user:nora", name: "Nora Quinn", group: "people" }, { id: "vendor:nora", name: "Nora Bakes", group: "vendors" }];
+    expect(mentionsIn("thanks @Nora", offered)).toEqual(["user:nora"]);
+    expect(mentionsIn("ask @Nora Bakes", offered)).toEqual(["vendor:nora"]);
   });
 
   it("says a post as the persona, and whose agent said it; a seat not acting as it is refused", () => {
@@ -185,7 +203,7 @@ describe("graview check", () => {
 
   it("refuses a mentionable kind with no label, and a persona with no owner or claim", () => {
     const compiled = compileDocument(document({
-      vendor: { mentionable: true, fields: { name: { type: "string", required: true } } },
+      vendor: { mentionable: true, fields: { code: { type: "string", required: true } } },
       persona: { persona: true, label: "{name}", fields: { name: { type: "string", required: true } } },
     }) as never);
     expect(compiled.findings.filter((one) => /^(mention|persona)-/.test(one.code)).map((one) => `${one.severity} ${one.code}`)).toEqual(["error mention-kind-unlabeled", "error persona-without-owner", "error persona-claim-fields"]);
