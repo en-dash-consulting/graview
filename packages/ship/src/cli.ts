@@ -31,6 +31,9 @@ import type { StoredMeta } from "./meta.js";
 import { homeScreenAnswer } from "./home-screen.js";
 import { askLocalHub, checkoutOf, HUB_APPS_PATH, type LocalHubCheckout } from "./local-hub.js";
 import { HUB_LINKED_PATH, type LinkedQuestion } from "./linked-door.js";
+// Acting as a persona, loaded before any app is (Graview HQ feature:f-mention-any-marked-kind-and-act-as): a persona kind is given its acts here with no import of the app's own.
+import { loadPersonas } from "@graview/core/rooms";
+loadPersonas();
 
 /**
  * `graview serve` — the store behind HTTP, and the data in a folder you can

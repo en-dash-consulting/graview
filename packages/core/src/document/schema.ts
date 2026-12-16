@@ -262,6 +262,10 @@ function build() {
     renamedFrom: z.optional(z.string().check(z.regex(NAME))),
     /** This kind stands for the people: a record of it whose id is a member's principal id is that member (`$me`, `self`, `own`, `via`, `ownEnd`). */
     people: z.optional(z.boolean()),
+    /** A record of this kind may be named in chat with `@`, beside the people, badged by its kind (Graview HQ feature:f-mention-any-marked-kind-and-act-as). */
+    mentionable: z.optional(z.boolean()),
+    /** This kind is an agent's persona: a name, an `owner` relation to the people, `rules`, and who acts as it now (`heldBy`, `heldByName`, `heldFor`, `heldUntil`). */
+    persona: z.optional(z.boolean()),
     /** `false`: its records are kept or removed, never archived — the kind is given no `archive-`, `unarchive-` or `merge-<kind>` (FR-173). */
     archives: z.optional(z.literal(false)),
     /** What the app's own actor may do to its records on its own: `"never"` nothing, `"no-links"` all but link and unlink them (`@graview/core/tidying`). */

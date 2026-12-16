@@ -70,6 +70,9 @@ import { VIEWS_PATH } from "./remote-views.js";
 import { answerViews, keepsTheApp } from "./views.js";
 import type { GraphSnapshot } from "./snapshot.js";
 import { cursorAt, seqAt } from "./cursor.js";
+// Acting as a persona, loaded before any app is (Graview HQ feature:f-mention-any-marked-kind-and-act-as): a persona kind is given its acts here with no import of the app's own.
+import { loadPersonas } from "@graview/core/rooms";
+loadPersonas();
 
 /**
  * THE STORE, BEHIND ANY RUNTIME'S FETCH — and the op log is the wire (FR-09).

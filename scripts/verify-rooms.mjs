@@ -47,6 +47,10 @@
  * its menu folds into "1 resolved" at the foot of its room, the keyboard on
  * that line; Enter opens it in place, and Reopen brings the thread back.
  *
+ * And (Graview HQ feature:f-mention-any-marked-kind-and-act-as): typing
+ * "@" offers the people and the app's agents (its personas), grouped, each
+ * with a badge of its own, and the keyboard names one.
+ *
  *   node scripts/verify-rooms.mjs [--engine=chromium|webkit|firefox] [--quick]
  *
  * Writes docs/rooms.json; with ROOMS_SHOTS=<dir>, photographs into it.
@@ -344,6 +348,37 @@ try {
     shownAsMention,
     ok: mentioned.some((one) => /Sam mentioned you in Household/.test(one)) && /need/.test(mentionBell ?? "") && shownAsMention.includes("@Nora:user-nora"),
   };
+
+  /* --------------- the @ picker offers the people and the agents, each badged (Graview HQ feature:f-mention-any-marked-kind-and-act-as) */
+  reach("theAtPickerOffersPeopleAndAgents");
+  {
+    const field = sam.locator('[data-testid="room-page"] [data-testid="composer-field"]');
+    await field.click();
+    await field.fill("");
+    await sam.keyboard.type("Ask @");
+    await sam.waitForSelector('[data-testid="room-page"] [data-testid="mention-picker"]', { timeout: 10_000 });
+    const offered = await sam.$$eval('[data-testid="room-page"] [data-testid="mention-option"]', (all) => all.map((one) => ({ group: one.closest('[data-testid="mention-group"]')?.getAttribute("aria-label"), name: one.firstElementChild?.textContent, badge: one.querySelector('[data-testid="mention-badge"]')?.textContent, badgeIs: one.querySelector('[data-testid="mention-badge"]')?.getAttribute("data-badge") })));
+    const pointsAt = await field.getAttribute("aria-activedescendant");
+    await sam.keyboard.type("Pl");
+    await sam.waitForFunction(() => document.querySelectorAll('[data-testid="room-page"] [data-testid="mention-option"]').length === 1, undefined, { timeout: 5_000 }).catch(() => undefined);
+    await sam.keyboard.press("Enter");
+    await sam.waitForTimeout(300);
+    const written = await field.inputValue();
+    const closed = (await sam.locator('[data-testid="room-page"] [data-testid="mention-picker"]').count()) === 0;
+    const kept = await keyboard(sam);
+    await shot(sam, "mention-picker");
+    await field.fill("");
+    const person = offered.filter((one) => one.badgeIs === "person").map((one) => `${one.name} (${one.badge})`);
+    const agents = offered.filter((one) => one.badgeIs === "agent").map((one) => `${one.name} (${one.badge})`);
+    report.checks.theAtPickerOffersPeopleAndAgents = {
+      offered,
+      pointsAt,
+      written,
+      closed,
+      kept,
+      ok: person.includes("Nora (Person)") && person.includes("Sam (Person)") && agents.includes("Planner (Agent)") && offered.findIndex((one) => one.badgeIs === "agent") > offered.findLastIndex((one) => one.badgeIs === "person") && offered.find((one) => one.name === "Planner")?.group === "Agents" && !!pointsAt && written === "Ask @Planner " && closed && kept.on === "composer-field",
+    };
+  }
 
   /* -------------------------- every conversation, one list, from the person's menu */
   // One row, "Conversations", opens the docked Talk panel beside the page: the rooms and the threads are in it, not rows of the menu (Graview HQ feature:f-one-menu-top-right).

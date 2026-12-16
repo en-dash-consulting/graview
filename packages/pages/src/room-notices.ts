@@ -1,5 +1,5 @@
 import { excerpt, labelOf, recordPath, roomsOn, type AnySchema, type Principal, type Store } from "@graview/core";
-import { editorRolesOf, isResolved, threadRootOf, mentionablesOf, mentionsIn, messageGist, messagesIn, roomsOf, talkSeenBy, unreadFor, mayReadRoom } from "@graview/core/rooms";
+import { editorRolesOf, isSetAside, threadRootOf, mentionablesOf, mentionsIn, reaches, messageGist, messagesIn, roomsOf, speakerOf, talkSeenBy, unreadFor, mayReadRoom } from "@graview/core/rooms";
 
 /*
  * WHAT IS NEW IN THE ROOMS, AS THE BELL SAYS IT (Graview HQ
@@ -39,17 +39,23 @@ export function roomNotices(store: Store<AnySchema>, principal: Principal, readU
     const every = messagesIn(graph, roomId, about);
     const byId = new Map(every.map((one) => [one.id, one] as const));
     // What a resolved thread holds is folded away, as the count it is not in (Graview HQ feature:f-resolve-a-chat-thread).
-    const messages = every.filter((one) => !one.removed && !isResolved(byId.get(threadRootOf(one, byId)) ?? one));
+    const messages = every.filter((one) => !one.removed && !isSetAside(byId.get(threadRootOf(one, byId)) ?? one));
     const last = messages.at(-1);
     const fresh = messages.filter((one) => one.author !== principal.id && (readUpTo[key] === undefined || one.at > readUpTo[key]!));
-    const named = principal.id !== undefined && fresh.some((one) => mentionsIn(one.body, people).includes(principal.id!));
+    // Named, or reached by what was named: a persona they own while nobody acts as it, a role they hold (Graview HQ feature:f-mention-any-marked-kind-and-act-as).
+    const namesThem = (body: string) => reaches(mentionsIn(body, people), people, principal.id);
+    const named = principal.id !== undefined && fresh.some((one) => namesThem(one.body));
     const record = about ? store.graph.getNode(about) : undefined;
     if (about && !record) continue;
     const where = record ? `“${labelOf(store.schema.tryDefinition(record.kind as string) as never, record as never)}”` : room.title;
-    const who = (author: string) => people.find((one) => one.id === author)?.name ?? messages.find((one) => one.author === author)?.authorName ?? "Someone";
+    // An agent as its persona or itself, and whose it is: "Desk, for Nick" (`speakerOf`).
+    const who = (author: string) => {
+      const said = [...messages].reverse().find((one) => one.author === author);
+      return said ? speakerOf(said, people.find((one) => one.id === author)?.name) : (people.find((one) => one.id === author)?.name ?? "Someone");
+    };
     out.push({
       id: `room:${key}`,
-      title: named ? `${who(fresh.find((one) => mentionsIn(one.body, people).includes(principal.id!))!.author)} mentioned you in ${where}` : `${count} new in ${where}`,
+      title: named ? `${who(fresh.find((one) => namesThem(one.body))!.author)} mentioned you in ${where}` : `${count} new in ${where}`,
       ...(last ? { body: `${who(last.author)}: ${excerpt(messageGist(last), 90)}`, at: last.at } : {}),
       path: record ? recordPath(store.schema, record.kind as string, record.id) : `/~rooms/${roomId}`,
       read: false,

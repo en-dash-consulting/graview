@@ -272,6 +272,8 @@
     "./dist/field-sight.js",
     "./src/field-sight.ts",
     "./dist/publishing.js",
+    "./dist/rooms/persona.js",
+    "./src/rooms/persona.ts",
     "./src/publishing.ts",
     "./dist/tidying.js",
     "./src/tidying.ts",

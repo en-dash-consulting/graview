@@ -1,6 +1,6 @@
 import { defineApp, readerSettings, Store, type StoreOptions } from "@graview/core";
 import { thingsBrand } from "./brand.js";
-import { todoInstallation } from "./installation.js";
+import { todoInstallation, todoModules } from "./installation.js";
 import { todoInvariants } from "./invariants.js";
 import { todoMutations } from "./mutations.js";
 import { todoPolicy } from "./policy.js";
@@ -35,7 +35,7 @@ export const todoApp = defineApp({
    * A member never meets a district of people, a record page for one, or an
    * act on one — not refused, absent.
    */
-  modules: todoInstallation.modules,
+  modules: todoModules,
   /*
    * What belongs to the READER rather than to the installation: how big the
    * words are, and whether things move. The profile pane draws exactly
@@ -148,7 +148,7 @@ export function createTodoStore(options: Partial<StoreOptions<TodoSchema>> = {})
     mutations: todoApp.mutations as typeof todoActs,
     invariants: todoInvariants,
     policy: todoApp.policy ?? todoPolicy,
-    modules: todoInstallation.modules,
+    modules: todoModules,
     ...options,
   });
 }

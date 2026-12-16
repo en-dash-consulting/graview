@@ -68,6 +68,15 @@ removes it. `mentions: false` reads `@Name` as plain words. Every key is in
   ("2 new in Household"; "Sam mentioned you" needs them), from a read-up-to
   marker kept like any per-viewer value (`viewerState`, view
   `graview:rooms`).
+- **More than people.** `@` offers the people, an agent's personas
+  (`personaKind()`: a name, an `owner`, `rules`) and any kind marked
+  `mentionable: true` (it needs a label), grouped and badged. A persona
+  reaches whoever holds it (`graview:act-as`, one holder, it expires),
+  else its owner; another record the people linked to it (a role, its
+  holders). Say otherwise with `registerMentionResolver` from
+  `@graview/core/rooms`. An agent's post says "Desk, for Nick"; that
+  person may resolve, archive (`graview:archive-thread`) and remove it,
+  never edit it.
 - **Kept out of** lists, counts, the Map's districts, the home, Activity
   and a static export; an export of the app's data carries them. For a
   template or a remix, pass the snapshot through `withoutTalk` from

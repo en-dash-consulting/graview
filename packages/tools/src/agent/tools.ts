@@ -74,6 +74,9 @@ import {
   applyAffordance,
   type DeriveOptions,
 } from "../derive.js";
+// Acting as a persona, loaded before any app is (Graview HQ feature:f-mention-any-marked-kind-and-act-as): a persona kind is given its acts here with no import of the app's own.
+import { loadPersonas } from "@graview/core/rooms";
+loadPersonas();
 
 /** A part fetched once when first asked for, and asked for again on the next ask when it did not arrive (FR-139). */
 const lazily =
