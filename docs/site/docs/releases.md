@@ -4,6 +4,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.3.1`](https://graview.dev/docs/releases.html#v0-3-1)
 - [`0.3.0`](https://graview.dev/docs/releases.html#v0-3-0)
 - [`0.2.46`](https://graview.dev/docs/releases.html#v0-2-46)
 - [`0.2.45`](https://graview.dev/docs/releases.html#v0-2-45)
@@ -124,9 +125,22 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
-## 0.3.0
+## 0.3.1
 
 Published December 16, 2026 · the current version
+
+A long list keeps its end in Safari, and a host can say a linked app is closed to its reader.
+
+- **A long list keeps its end in Safari.** Scrolled to the bottom, the list stays there, and its last row comes clear of what is fixed at the foot of the window instead of jumping back up.
+- **A host can say a linked app is closed to its reader.** A link, a search or a walk into another app the reader may not open can answer "no access" where the host turns that on, so the pages, pictures and tools say so; left off, such an app still reads as an address with no app.
+
+**Before you upgrade:** Breaks: nothing. New and optional: `UniverseHost.tellsDenied` on `@graview/hub/runtime`; a host that leaves it off sees no change, and the local hub and `graview preview` leave it off. Ops, stored formats and the declaration are unchanged.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.3.1) · [The full changelog for 0.3.1](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#031)
+
+## 0.3.0
+
+Published December 16, 2026
 
 One list of views, one menu, and a nav each app chooses.
 

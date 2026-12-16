@@ -5,6 +5,7 @@ import { editDocument, type GraviewDocument } from "../../src/document/index.js"
 import { compileDocument } from "../../src/check.js";
 import { GROUND_PAIRS } from "../../src/theme/ground.js";
 import { TEXT_PAIRS } from "../../src/theme/types.js";
+import { sweep } from "../../../../tests/support/sweep.js";
 
 /**
  * WHAT A BRAND REFUSAL SUGGESTS IS KEPT WHEN IT IS SENT BACK.
@@ -65,7 +66,7 @@ describe("a ground a refusal names is kept when it is sent back", () => {
   const accents = [undefined, "#a8456a", "#1d4ed8", "#0f6e5c"];
   const grounds = [...lights, ...darks.map((dark) => ({ light: "#f4efe6", dark })), ...lights.slice(0, 3).map((light, n) => ({ light, dark: darks[n]! }))];
 
-  it("over a spread of light and dark grounds, with and without an accent, every shade named is kept and its palette passes", () => {
+  sweep("over a spread of light and dark grounds, with and without an accent, every shade named is kept and its palette passes", () => {
     const misses: string[] = [];
     let roundTrips = 0;
     for (const accent of accents) {

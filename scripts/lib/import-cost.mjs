@@ -213,9 +213,43 @@ export const REFERENCE = join(ROOT, "packages/core/tests/fixtures/zod-whole.mjs"
 /** What the reference took on the machine the budgets were set on (2026-10-21, median of 7). */
 export const REFERENCE_CPU = 12;
 
-/** How many times slower than the budgets' machine this one loads the reference; at least 1. */
-export async function machineFactor(dir) {
-  const reference = await bundleEntry(REFERENCE, dir);
-  const { cpu } = measure(reference.file, 5);
-  return Math.max(1, cpu / REFERENCE_CPU);
+/**
+ * HOW DIFFERENTLY TWO MACHINES RUN MODULE SCOPE. The reference stretches the
+ * budgets by how fast a machine is, but a runner does not run every module's
+ * top level at the reference's ratio: on CI's shared node 24 runner,
+ * `@graview/core/import` and `@graview/ship/runtime` came to about 1.02 of
+ * their stretched budgets where this checkout's Mac had them at 0.88 and 0.86
+ * (2026-12-16; HQ lesson:worker-cpu-budget-too-tight), and a test that held
+ * them to 1.0 failed on one shard in three. So every entry may come to 1.25
+ * of its stretched budget, on every machine, the reference's own included: a
+ * standing allowance, so an entry 20% over its budget passes. It is there
+ * for the measure; growing into it is still growth, and a budget is not raised
+ * by it. What the budgets guard against, a module building its schemas at
+ * import again, costs 2.5 to 3 times (`@graview/core/check` 37.9 ms against
+ * 13.9, `@graview/core/document` 34.3 against 10.8, above), and still fails.
+ */
+export const RUNNER_SPREAD = 1.25;
+
+/** How many times slower than the budgets' machine a reference load of `cpu` ms says this one is; at least 1. */
+export const factorOf = (cpu) => Math.max(1, cpu / REFERENCE_CPU);
+
+/**
+ * The CPU an import of `file` takes, said on the budgets' machine: each of
+ * `runs` fresh imports is measured beside a fresh import of the reference
+ * (`reference`, bundled), and divided by the factor that pair says, so the
+ * speed of the machine is read at the moment the entry is, not minutes before
+ * while a neighbor on a shared runner was quieter or busier. The median of
+ * those; `cpu` and `factor` are the medians of each half, for the message.
+ */
+export function measureAgainst(file, reference, runs = 5) {
+  const samples = Array.from({ length: runs }, () => {
+    const cpu = measureOnce(file).cpu;
+    const factor = factorOf(measureOnce(reference).cpu);
+    return { cpu, factor };
+  });
+  return {
+    scaled: median(samples.map((s) => s.cpu / s.factor)),
+    cpu: median(samples.map((s) => s.cpu)),
+    factor: median(samples.map((s) => s.factor)),
+  };
 }

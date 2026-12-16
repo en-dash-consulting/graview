@@ -10,6 +10,7 @@ import { SEATS as gauntletSeats } from "../apps/gauntlet/src/ui/seats.js";
 import { createRotaStore } from "../apps/rota/src/domain/app.js";
 import rotaExample from "../apps/rota/src/data/example.json";
 import { SEATS as rotaSeats } from "../apps/rota/src/ui/app.js";
+import { sweep } from "./support/sweep.js";
 
 /**
  * A REFUSAL NEVER NAMES A ROLE THE SEAT HOLDS.
@@ -29,7 +30,7 @@ const apps: { name: string; store: Store<never>; seats: readonly { principal: Pr
 
 describe("what is withheld from a seat", () => {
   for (const { name, store, seats } of apps) {
-    it(`in ${name}, never says the seat's own role could`, () => {
+    sweep(`in ${name}, never says the seat's own role could`, () => {
       const sample = (store.schema.kinds as readonly string[]).flatMap((kind) => store.graph.nodesOfKind(kind as never).slice(0, 3));
       expect(sample.length).toBeGreaterThan(0);
       const contradictions: string[] = [];
@@ -42,6 +43,6 @@ describe("what is withheld from a seat", () => {
         }
       }
       expect(contradictions).toEqual([]);
-    }, 60_000);
+    });
   }
 });

@@ -77,6 +77,8 @@ export function host(
     readonly today?: string;
     /** Look apps up by address (`appAt`), unlisted ones too; reach alone when false. */
     readonly lookup?: boolean;
+    /** Say a linked app is closed to the reader (`tellsDenied`). */
+    readonly tellsDenied?: boolean;
     /** Who links whom, by the far app's address; with `writerSeat`, notices are carried. */
     readonly linkers?: Readonly<Record<string, readonly Linker[]>>;
     /** The seat a link's writer reads as, in the linking app. */
@@ -111,6 +113,7 @@ export function host(
     async reach() {
       return { apps: apps.filter((one) => !one.unlisted).map(reached) };
     },
+    ...(options.tellsDenied ? { tellsDenied: true } : {}),
     ...(options.lookup
       ? {
           async appAt(seat: UniverseSeat, address: string) {

@@ -171,9 +171,15 @@ describe("the host API on a served store", () => {
     expect((await call(url, ana, "/api/hooks", { method: "POST", body: JSON.stringify({ app: "elsewhere", url: "http://127.0.0.1:9/x" }) })).status).toBe(404);
   });
 
-  it("sends a hook each new message, record made and record changed, signed with its secret, as its owner sees them", async () => {
+  /**
+   * Three writes, three hooks. Each event is sent on its own (signed, then
+   * posted, then retried on its own schedule), so the sender promises no
+   * order between them: the receiver is held to the set of events and to
+   * each one's body, never to the order they arrived in.
+   */
+  async function sendsThreeHooks(options: Parameters<typeof hostApi>[0] = {}): Promise<Delivery[]> {
     const { url: at, got } = await receive();
-    const url = await serve();
+    const url = await serve(options);
     const hook = (await (await call(url, ana, "/api/hooks", { method: "POST", body: JSON.stringify({ app: "chores", url: at, events: ["message.created", "record.created", "record.changed"] }) })).json()) as { id: string; secret: string };
 
     await call(url, ben, "/api/apps/chores/acts/post-message", { method: "POST", body: JSON.stringify({ args: { room: "household", body: "Dinner at 7" } }) });
@@ -184,11 +190,11 @@ describe("the host API on a served store", () => {
     await until(() => got.length >= 3);
     await new Promise((settle) => setTimeout(settle, 100));
 
-    expect(got.map((one) => one.body["type"])).toEqual(["message.created", "record.created", "record.changed"]);
-    const [message, created, changed] = got;
-    expect(message!.body["message"]).toMatchObject({ room: "household", body: "Dinner at 7", author: "ben" });
-    expect(created!.body["record"]).toMatchObject({ kind: "task", label: "Book the van" });
-    expect(changed!.body).toMatchObject({ record: { id: "task:milk", fields: { status: "done" } }, changed: ["status"], before: { status: "open" }, by: { id: "ben" } });
+    expect(got.map((one) => one.body["type"]).sort()).toEqual(["message.created", "record.changed", "record.created"]);
+    const of = (type: string) => got.find((one) => one.body["type"] === type)!;
+    expect(of("message.created").body["message"]).toMatchObject({ room: "household", body: "Dinner at 7", author: "ben" });
+    expect(of("record.created").body["record"]).toMatchObject({ kind: "task", label: "Book the van" });
+    expect(of("record.changed").body).toMatchObject({ record: { id: "task:milk", fields: { status: "done" } }, changed: ["status"], before: { status: "open" }, by: { id: "ben" } });
     for (const one of got) {
       expect(one.headers["graview-webhook"]).toBe(hook.id);
       expect(String(one.headers["graview-delivery"])).toMatch(/^whd_/);
@@ -196,6 +202,27 @@ describe("the host API on a served store", () => {
       const [t, v1] = String(one.headers["graview-signature"]).split(",").map((part) => part.split("=")[1]);
       expect(v1).toBe(createHmac("sha256", hook.secret).update(`${t}.${one.raw}`).digest("hex"));
     }
+    return got;
+  }
+
+  it("sends a hook each new message, record made and record changed, signed with its secret, as its owner sees them", async () => {
+    await sendsThreeHooks();
+  });
+
+  it("holds a receiver to the hooks it was sent, not the order they arrived in", async () => {
+    // The first delivery is held back until the other two have landed: the
+    // arrival a loaded machine can give, which an order-bound check failed on.
+    let first: (() => void) | undefined;
+    let sent = 0;
+    const got = await sendsThreeHooks({
+      fetch: async (url, init) => {
+        if (++sent === 1) await new Promise<void>((go) => (first = go));
+        const answer = await fetch(url, init);
+        if (sent === 3) first?.();
+        return answer;
+      },
+    });
+    expect(got.map((one) => one.body["type"])).not.toEqual(["message.created", "record.created", "record.changed"]);
   });
 
   it("sends a hook made by a seat bounded by another's sight only what the bound reads", async () => {
