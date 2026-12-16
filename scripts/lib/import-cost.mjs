@@ -220,10 +220,12 @@ export const REFERENCE_CPU = 12;
  * `@graview/core/import` and `@graview/ship/runtime` came to about 1.02 of
  * their stretched budgets where this checkout's Mac had them at 0.88 and 0.86
  * (2026-12-16; HQ lesson:worker-cpu-budget-too-tight), and a test that held
- * them to 1.0 failed on one shard in three. So an entry may come within this
- * much of its stretched budget. It is a tolerance for the measure, not room
- * to grow in: what the budgets guard against, a module building its schemas
- * at import again, cost 2.5 to 3 times (`@graview/core/check` 37.9 ms against
+ * them to 1.0 failed on one shard in three. So every entry may come to 1.25
+ * of its stretched budget, on every machine, the reference's own included: a
+ * standing allowance, so an entry 20% over its budget passes. It is there
+ * for the measure; growing into it is still growth, and a budget is not raised
+ * by it. What the budgets guard against, a module building its schemas at
+ * import again, costs 2.5 to 3 times (`@graview/core/check` 37.9 ms against
  * 13.9, `@graview/core/document` 34.3 against 10.8, above), and still fails.
  */
 export const RUNNER_SPREAD = 1.25;

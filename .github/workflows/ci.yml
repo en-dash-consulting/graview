@@ -48,7 +48,7 @@ jobs:
   # order nothing promised, so red stopped meaning anything there. Each file
   # a shard failed runs again once (scripts/test-rerun-once.mjs): a test that
   # then passes is a flake, said as an annotation and in the job's summary,
-  # and uploaded as a `flakes-*` artifact, which the dev-sync pass files on
+  # and uploaded as a `flakes-node<version>-<shard>-<attempt>` artifact, which the dev-sync pass files on
   # Graview HQ. A file that flaked in two runs this week fails outright, read
   # from those artifacts (hence `actions: read`), unless tests/flakes.json
   # excuses it with a reason. Unit tests only: the browser harnesses are
@@ -95,7 +95,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: flakes-node${{ matrix.node }}-${{ matrix.shard }}
+          name: flakes-node${{ matrix.node }}-${{ matrix.shard }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/flakes.json
           if-no-files-found: ignore
           retention-days: 30

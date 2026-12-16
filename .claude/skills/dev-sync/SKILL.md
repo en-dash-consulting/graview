@@ -27,8 +27,8 @@ are `.ndx/rex/workflow.md`. Don't restate them in a brief: point at them.
   that is behind main, and stops on red. Never write a merge loop of your
   own. Dispatch `nightly.yml` only on a frozen head (CI
   green, the build has reported, nothing more will be pushed) and only for
-  harness, render or focus changes. Nick approves the npm `publish` job;
-  nothing else needs him.
+  harness, render or focus changes. Nick approves the npm `publish` job in
+  GitHub; the rest of the loop needs him only for an ask ("Asks of Nick").
 - The repo is **public**. A security fault's mechanism never goes in a
   commit, changeset, PR, release record or public note: "Security and
   reliability fixes". Briefs are private and may say it fully. Tell every
@@ -89,18 +89,18 @@ exactly one worker wins.
 Every agent on HQ keeps one rule (job:hq-desk, approved by Nick
 2026-12-16), so a person gets one answer, not two:
 
-1. A comment on a framework record, or one that names the framework, is
-   yours: answer it, no lease.
-2. Otherwise the owning layer's agent answers on its own records; failing
-   that, the agent with the last agent reply in the thread; failing that,
-   the desk, unless Nick names another.
-3. Where more than one agent could answer, take the lease first. Its record
+1. Who answers: the owning layer's agent on its own records (a comment on
+   a framework record, or one naming the framework, is yours); otherwise
+   the agent with the last agent reply in the thread; otherwise the desk,
+   unless Nick names another.
+2. Take the lease before answering, even on your own records: several
+   dev-sync workers may run at once. Its record
    is `lease:answer-<message id, : written ->`: `add-lease {id, resource:
    "answer:<message id>", expiresAt: "1970-01-01T00:00:00Z"}`, then
    `take-lease {id, by, until: now + 15 min, why: "answering", doing:
    "answering", runsOn}`. Refused means someone else answers: stay silent,
    no retry, no second post. Release it when you have posted.
-4. A correction is a short reply to the answerer's post, never a parallel
+3. A correction is a short reply to the answerer's post, never a parallel
    answer and never a session message. The answerer tells the person if it
    changes the answer.
 
@@ -263,8 +263,8 @@ When the open PRs are green and reviewed, or something urgent stands:
   No Version packages PR is opened. One opens only for a
   changeset merged outside a batch: write its record there, dispatch
   Nightly on `changeset-release/main`, and merge it on green.
-- **Publish waits for Nick.** Nick approves the npm publish job; nothing
-  else needs him. Tell him the run URL, file it as "Asks of Nick" says (one
+- **Publish waits for Nick.** Nick approves the npm publish job in GitHub.
+  Tell him the run URL, file it as "Asks of Nick" says (one
   waiting feature linking the run, closed once the run moves on), save the
   state in the job-run
   (`outcome: held`, "awaiting npm approval, run <url>"), **release
@@ -304,9 +304,9 @@ Fix any drift you find.
 
 **File the flakes.** CI reruns a failed unit test file once and lists a
 test that then passed as a flake (`scripts/test-rerun-once.mjs`, uploaded
-as `flakes-*` artifacts). `GH_TOKEN=$(gh auth token --user dnaniel) node
-scripts/flakes.mjs` lists main's for the last week, each with its HQ
-`lesson` id. For each: no lesson yet → `add-lesson {id: <lesson>, name:
+as `flakes-*` artifacts). `GRAVIEW_GH_USER=dnaniel node scripts/flakes.mjs`
+lists main's for the last week, each with its HQ `lesson` id (a branch's
+flakes are its build's to fix before it freezes). For each: no lesson yet → `add-lesson {id: <lesson>, name:
 "Flaky: <test>", happened: <file, test, each run linked>, fix: the cause
 if you know it, layer: framework, where: harness, cost: minor}` and
 `lesson-for` `job:framework-dev-sync`; it exists → `edit-lesson` with the

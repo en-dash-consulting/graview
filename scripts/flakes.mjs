@@ -6,21 +6,24 @@
 //   node scripts/flakes.mjs --days 14 --branch batch/0-3-1
 //   node scripts/flakes.mjs --all-branches
 //
-// The token is GH_TOKEN or GITHUB_TOKEN; the repository GITHUB_REPOSITORY,
+// The token is GH_TOKEN or GITHUB_TOKEN, or with neither, that of the
+// account GRAVIEW_GH_USER names (`gh auth token --user`); the repository GITHUB_REPOSITORY,
 // or en-dash-consulting/graview. Prints JSON: [{ lesson, file, test, runs: [{ run, at, where, sha, branch }] }],
 // the most runs first; `lesson` is the HQ lesson id the pass files it under,
 // the same for the same test every time.
 import { createHash } from "node:crypto";
 import { basename } from "node:path";
+import { execFileSync } from "node:child_process";
 import { recordedFlakes } from "./lib/flakes.mjs";
+import { tokenFor } from "./lib/on-github.mjs";
 
 const args = process.argv.slice(2);
 const value = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
 const days = Number(value("--days", "7"));
 const branch = args.includes("--all-branches") ? undefined : value("--branch", "main");
-const token = process.env.GH_TOKEN ?? process.env.GITHUB_TOKEN;
+const token = process.env.GH_TOKEN ?? process.env.GITHUB_TOKEN ?? tokenFor(process.env, (args) => execFileSync("gh", args, { encoding: "utf8" }));
 if (!token) {
-  console.error("Set GH_TOKEN (gh auth token) to read CI's flake lists.");
+  console.error("Set GRAVIEW_GH_USER (or GH_TOKEN) to read CI's flake lists.");
   process.exit(2);
 }
 const repo = process.env.GITHUB_REPOSITORY ?? "en-dash-consulting/graview";

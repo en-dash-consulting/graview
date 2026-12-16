@@ -25,8 +25,22 @@ import { join, relative } from "node:path";
 export const FLAKE_WINDOW_DAYS = 7;
 /** How many flakes of one file in the window fail it outright, this one included. */
 export const FLAKES_TO_FAIL = 2;
-/** The artifacts a flake list is uploaded as: `flakes-<anything>`. */
-export const FLAKE_ARTIFACT_PREFIX = "flakes-";
+/**
+ * The artifacts a flake list is uploaded as, one a test job and attempt:
+ * `flakes-node<version>-<shard>-<attempt>` (ci.yml's test matrix, which a
+ * test holds this to). The record is read by these names, since the
+ * repository's other artifacts (every harness's verdicts) fill the newest
+ * pages of the whole list within two days.
+ */
+export const FLAKE_NODES = ["22.22.0", "24"];
+export const FLAKE_SHARDS = 3;
+/** A run re-run up to this many times is read whole; a fourth attempt's flakes are not. */
+export const FLAKE_ATTEMPTS = 3;
+export function flakeArtifactNames() {
+  const names = [];
+  for (const node of FLAKE_NODES) for (let shard = 1; shard <= FLAKE_SHARDS; shard += 1) for (let attempt = 1; attempt <= FLAKE_ATTEMPTS; attempt += 1) names.push(`flakes-node${node}-${shard}-${attempt}`);
+  return names;
+}
 
 /**
  * What a vitest JSON report says failed: each failed file, relative to
@@ -43,13 +57,32 @@ export function failedIn(report, root) {
   return files;
 }
 
+/** The files a vitest JSON report says passed, relative to `root`. */
+export function passedIn(report, root) {
+  return new Set((report?.testResults ?? []).filter((result) => result.status === "passed").map((result) => relative(root, result.name)));
+}
+
 /**
  * The flakes: every test that failed in the first run, in a file the rerun
- * passed. A file that failed again is not a flake, it is a failure.
+ * ran and passed. A file the rerun failed, or did not run at all, is no
+ * flake: it is still a failure.
  */
-export function flakesOf(first, rerun, at, run) {
-  const stillFailing = new Set(rerun.map((one) => one.file));
-  return first.filter((one) => !stillFailing.has(one.file)).flatMap((one) => one.tests.map((test) => ({ file: one.file, test, at, run })));
+export function flakesOf(first, rerunPassed, at, run) {
+  return first.filter((one) => rerunPassed.has(one.file)).flatMap((one) => one.tests.map((test) => ({ file: one.file, test, at, run })));
+}
+
+/**
+ * Whether a rerun cleared every failure of the first run: it exited 0, had
+ * no error outside a test, and ran and passed every file that failed first.
+ * Anything else is a failure, said as `why`.
+ */
+export function rerunCleared({ firstUnhandled, rerunStatus, rerunUnhandled, first, rerunPassed }) {
+  if (firstUnhandled > 0) return { cleared: false, why: `the first run had ${firstUnhandled} error${firstUnhandled === 1 ? "" : "s"} outside any test, which no rerun of a file clears` };
+  const unrun = first.filter((one) => !rerunPassed.has(one.file)).map((one) => one.file);
+  if (unrun.length) return { cleared: false, why: `failed again on the rerun, or did not run in it: ${unrun.join(", ")}` };
+  if (rerunUnhandled > 0) return { cleared: false, why: `the rerun had ${rerunUnhandled} error${rerunUnhandled === 1 ? "" : "s"} outside any test` };
+  if (rerunStatus !== 0) return { cleared: false, why: `the rerun exited ${rerunStatus}` };
+  return { cleared: true };
 }
 
 /** Whether a flake is excused by `tests/flakes.json`: its file named, and its test too when the excuse names one. */
@@ -82,6 +115,9 @@ export function annotation(level, { file, title }, message) {
   return `::${level} file=${escapeProperty(file)},title=${escapeProperty(title)}::${escapeData(message)}`;
 }
 
+/** Text as one cell of a Markdown table: no line breaks, no bare pipes. */
+const cell = (text) => String(text).replace(/\s*[\r\n]+\s*/g, " ").replace(/\|/g, "\\|");
+
 /** The job summary's lines for this run's flakes, and the files that now fail outright. */
 export function summaryOf(flakes, failing, excuses) {
   if (!flakes.length) return "";
@@ -89,7 +125,7 @@ export function summaryOf(flakes, failing, excuses) {
   for (const flake of flakes) {
     const excuse = excuseFor(flake, excuses);
     const fails = failing.some((one) => one.file === flake.file);
-    lines.push(`| \`${flake.file}\` | ${flake.test.replace(/\|/g, "\\|")} | ${fails ? `**fails: flaked in ${FLAKES_TO_FAIL} runs this week**` : excuse ? `excused: ${excuse.reason}` : "flaked"} |`);
+    lines.push(`| \`${flake.file}\` | ${cell(flake.test)} | ${fails ? `**fails: flaked in ${FLAKES_TO_FAIL} runs this week**` : excuse ? `excused: ${cell(excuse.reason)}` : "flaked"} |`);
   }
   return `${lines.join("\n")}\n`;
 }
@@ -111,27 +147,29 @@ async function github(path, token) {
 }
 
 /**
- * Every flake CI recorded in `repo` since `since` (a Date): the `flakes-*`
- * artifacts of its runs, each downloaded and read. With `branch`, only runs
- * on that branch. Each flake carries its artifact's branch.
+ * Every flake CI recorded in `repo` since `since` (a Date): the flake-list
+ * artifacts of its runs (`flakeArtifactNames`), each downloaded and read.
+ * With `branch`, only runs on that branch. Each flake carries its
+ * artifact's branch.
  */
 export async function recordedFlakes({ repo, token, since, branch }) {
   const found = [];
   const scratch = mkdtempSync(join(tmpdir(), "graview-flakes-"));
   try {
-    for (let page = 1; page <= 10; page += 1) {
-      const { artifacts } = await (await github(`/repos/${repo}/actions/artifacts?per_page=100&page=${page}`, token)).json();
-      for (const artifact of artifacts) {
-        if (!artifact.name.startsWith(FLAKE_ARTIFACT_PREFIX) || artifact.expired) continue;
-        if (Date.parse(artifact.created_at) < since.getTime()) continue;
-        if (branch && artifact.workflow_run?.head_branch !== branch) continue;
-        const zip = join(scratch, `${artifact.id}.zip`);
-        writeFileSync(zip, Buffer.from(await (await github(`/repos/${repo}/actions/artifacts/${artifact.id}/zip`, token)).arrayBuffer()));
-        const listed = JSON.parse(execFileSync("unzip", ["-p", zip], { encoding: "utf8" }));
-        for (const flake of listed.flakes ?? []) found.push({ ...flake, branch: artifact.workflow_run?.head_branch });
+    for (const name of flakeArtifactNames()) {
+      for (let page = 1; page <= 20; page += 1) {
+        const { artifacts } = await (await github(`/repos/${repo}/actions/artifacts?name=${encodeURIComponent(name)}&per_page=100&page=${page}`, token)).json();
+        for (const artifact of artifacts) {
+          if (artifact.expired || Date.parse(artifact.created_at) < since.getTime()) continue;
+          if (branch && artifact.workflow_run?.head_branch !== branch) continue;
+          const zip = join(scratch, `${artifact.id}.zip`);
+          writeFileSync(zip, Buffer.from(await (await github(`/repos/${repo}/actions/artifacts/${artifact.id}/zip`, token)).arrayBuffer()));
+          const listed = JSON.parse(execFileSync("unzip", ["-p", zip], { encoding: "utf8" }));
+          for (const flake of listed.flakes ?? []) found.push({ ...flake, branch: artifact.workflow_run?.head_branch });
+        }
+        // Newest first: once a page ends before the window, the rest are older.
+        if (artifacts.length < 100 || Date.parse(artifacts.at(-1).created_at) < since.getTime()) break;
       }
-      // Newest first: once a page ends before the window, the rest are older.
-      if (artifacts.length < 100 || Date.parse(artifacts.at(-1).created_at) < since.getTime()) break;
     }
   } finally {
     rmSync(scratch, { recursive: true, force: true });

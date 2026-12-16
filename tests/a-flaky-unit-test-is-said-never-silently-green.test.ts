@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 // @ts-expect-error — a plain .mjs module, without types.
-import { annotation, excuseFor, failedIn, flakesOf, readExcuses, repeated, summaryOf } from "../scripts/lib/flakes.mjs";
+import { annotation, excuseFor, failedIn, FLAKE_NODES, FLAKE_SHARDS, flakeArtifactNames, flakesOf, passedIn, readExcuses, repeated, rerunCleared, summaryOf } from "../scripts/lib/flakes.mjs";
+import { readFileSync } from "node:fs";
 
 /**
  * A FLAKY UNIT TEST IS SAID, NEVER SILENTLY GREEN (Graview HQ
@@ -33,11 +34,34 @@ describe("a flaky unit test", () => {
       { file: "b.test.ts", tests: ["sweeps rota"] },
       { file: "d.test.ts", tests: ["(the file)"] },
     ]);
-    const rerun = failedIn(report([{ name: "a.test.ts", status: "passed" }, { name: "b.test.ts", status: "failed", tests: [["sweeps rota", "failed"]] }, { name: "d.test.ts", status: "passed" }]), root);
-    expect(flakesOf(first, rerun, now.toISOString(), "9.1").map((one: Flake) => [one.file, one.test])).toEqual([
+    const rerun = report([{ name: "a.test.ts", status: "passed" }, { name: "b.test.ts", status: "failed", tests: [["sweeps rota", "failed"]] }, { name: "d.test.ts", status: "passed" }]);
+    expect(flakesOf(first, passedIn(rerun, root), now.toISOString(), "9.1").map((one: Flake) => [one.file, one.test])).toEqual([
       ["a.test.ts", "sends a hook"],
       ["d.test.ts", "(the file)"],
     ]);
+    // A rerun that ran nothing passed nothing: no flake, and still failing.
+    expect(flakesOf(first, passedIn(report([]), root), now.toISOString(), "9.1")).toEqual([]);
+    expect(flakesOf(first, passedIn(undefined, root), now.toISOString(), "9.1")).toEqual([]);
+  });
+
+  it("is let pass only by a rerun that exited 0, erred nowhere outside a test, and ran and passed every file that failed", () => {
+    const first = [{ file: "a.test.ts", tests: ["x"] }];
+    const passed = new Set(["a.test.ts"]);
+    expect(rerunCleared({ firstUnhandled: 0, rerunStatus: 0, rerunUnhandled: 0, first, rerunPassed: passed })).toEqual({ cleared: true });
+    expect(rerunCleared({ firstUnhandled: 1, rerunStatus: 0, rerunUnhandled: 0, first, rerunPassed: passed }).cleared).toBe(false);
+    expect(rerunCleared({ firstUnhandled: 0, rerunStatus: 1, rerunUnhandled: 0, first, rerunPassed: passed }).cleared).toBe(false);
+    expect(rerunCleared({ firstUnhandled: 0, rerunStatus: 0, rerunUnhandled: 2, first, rerunPassed: passed }).cleared).toBe(false);
+    expect(rerunCleared({ firstUnhandled: 0, rerunStatus: 0, rerunUnhandled: 0, first, rerunPassed: new Set() })).toEqual({ cleared: false, why: "failed again on the rerun, or did not run in it: a.test.ts" });
+  });
+
+  it("is read back by the artifact names ci.yml's test job uploads, for every node, shard and attempt", () => {
+    const ci = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
+    expect(ci).toContain("name: flakes-node${{ matrix.node }}-${{ matrix.shard }}-${{ github.run_attempt }}");
+    const test = ci.slice(ci.indexOf("\n  test:"), ci.indexOf("\n  packages:"));
+    expect(test).toContain(`node: [${FLAKE_NODES.join(", ")}]`);
+    expect(test).toContain(`shard: [${Array.from({ length: FLAKE_SHARDS }, (_, n) => n + 1).join(", ")}]`);
+    expect(test).toContain(`--shard=\${{ matrix.shard }}/${FLAKE_SHARDS}`);
+    expect(flakeArtifactNames()).toContain("flakes-node24-3-1");
   });
 
   it("is said as a warning on its file, with the characters GitHub's commands reserve escaped", () => {
@@ -78,6 +102,7 @@ describe("a flaky unit test", () => {
     expect(summary).toContain("| `a.test.ts` | sends a hook | **fails: flaked in 2 runs this week** |");
     expect(summary).toContain("| `b.test.ts` | x \\| y | excused: known |");
     expect(summary).toContain("| `c.test.ts` | z | flaked |");
+    expect(summaryOf([{ ...flakes[2]!, test: "two\nlines" }], [], [])).toContain("| two lines |");
     expect(summaryOf([], [], [])).toBe("");
   });
 
