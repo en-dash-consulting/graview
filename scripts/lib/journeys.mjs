@@ -1100,13 +1100,18 @@ async function openFind(person, face) {
   const keys = person.input === "keyboard" ? await anyBox.first().getAttribute("aria-keyshortcuts", { timeout: 2_000 }).catch(() => null) : null;
   if (keys && keys.split(/\s+/).includes("/")) {
     await person.key("/");
+    // Until the box holds the keyboard, as a person waits for it: put away until asked for, it is drawn first.
+    await page
+      .waitForFunction(() => document.activeElement?.matches('[data-testid="find-box"], [data-testid="nav-find"], input[type="search"][aria-label="Find anything"]') ?? false, undefined, { timeout: 3_000 })
+      .catch(() => undefined);
     await person.settle(200);
     const now = anyBox.locator("visible=true").first();
     if (await now.evaluate((el) => el === document.activeElement).catch(() => false)) return now;
   }
   let shown = box.locator("visible=true").first();
   if (!(await shown.isVisible().catch(() => false))) {
-    const opener = page.locator('[data-testid="nav-find"]').or(page.getByRole("button", { name: /^(find|search)/i })).first();
+    // A control that is the way to Find by its whole name, not a record that begins with the word (todo's "Find someone who moves pianos").
+    const opener = page.locator('[data-testid="nav-find"]').or(page.getByRole("button", { name: /^(find|search)( anything)?(…|\.\.\.)?$/i })).first();
     if (await opener.isVisible().catch(() => false)) await person.press(opener, "the way to Find");
     else {
       // Put away until asked for: Search in the one menu, from the mark (Graview HQ feature:f-one-menu-as-drawn).

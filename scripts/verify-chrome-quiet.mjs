@@ -1791,7 +1791,17 @@ async function findInEveryForm(page, engine) {
   await takeKeyboardOff(page);
   await page.waitForTimeout(150);
   await page.keyboard.press("ControlOrMeta+k");
-  await page.waitForTimeout(200);
+  // Until Find holds the keyboard, as a person waits for it, not a set while: on the pages face the key asks the bar to draw the box first.
+  await page
+    .waitForFunction(
+      () => {
+        const at = document.activeElement;
+        return !!at?.matches('input[type="search"]') && /^(Find anything|Narrow this list)$/.test(at.getAttribute("aria-label") ?? "") && at.getBoundingClientRect().width >= 80;
+      },
+      undefined,
+      { timeout: 3_000 },
+    )
+    .catch(() => undefined);
   const byShortcut = (await isFind()) === "box";
   let typed = false;
   if (byShortcut) {
