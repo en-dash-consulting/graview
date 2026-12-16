@@ -318,7 +318,7 @@ export function OneMenu({
     Boolean(graview && hoverChipsOn(graview.ai));
   const parts = [...menuParts({ menu, finds, app: appHas })];
   if (hostPart && !parts.includes("host")) parts.push("host");
-  const searches = finds || Boolean(menu?.search?.onSearch);
+  const searches = at !== "none" && (finds || Boolean(menu?.search?.onSearch));
   // Search falls to the app's part where the host's part it was placed in is not drawn.
   const searchIn = !searches
     ? null

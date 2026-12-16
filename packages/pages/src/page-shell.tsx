@@ -1,4 +1,4 @@
-import { supportRowLabel, useSupportHere } from "./support-door.js";
+import { supportItemLabel, useSupportHere } from "./support-door.js";
 import { TalkButton, useTalkDock } from "./talk-door.js";
 import { AppBar, barPlaceAt, barPlaces, focusInto, keysAreWriting, OPEN_FIND_EVENT, SkipLinks, StandingDot, standingWords, toolStyle, useFavicon, useThemeColor } from "@graview/primitives/pages";
 import { PagesInbox } from "./pages-activity.js";
@@ -173,7 +173,7 @@ function OwnBar<S extends AnySchema>({ context }: { readonly context: PageContex
   const conversations = dock ? () => dock.open() : rooms || talksWithTheAi ? () => navigate("/~conversations") : undefined;
   // Chat with the host's staff (Graview HQ feature:f-support-chat): inside Conversations where there is that row, else a row of its own.
   const support = useSupportHere();
-  const talk = conversations ? [{ label: "Conversations", icon: TALK_ICON, onSelect: conversations }] : support ? [{ label: supportRowLabel(support.support.title), icon: TALK_ICON, onSelect: support.open }] : [];
+  const talk = conversations ? [{ label: "Conversations", icon: TALK_ICON, onSelect: conversations }] : support ? [{ label: supportItemLabel(support.support), icon: TALK_ICON, onSelect: support.open }] : [];
   const here = `${location.pathname}${location.search}`;
   const broken = store.violations(invariantContext);
   const problems = broken.length;

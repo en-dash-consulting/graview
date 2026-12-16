@@ -382,9 +382,10 @@ export interface BarMenuHost {
  * the host's part, as the sketch has it (the default where there is a
  * host's part); `"app"` — an item of the app's part (the default where
  * there is none); `"first"` — a box at the card's top, whose words go on in
- * this app's Find.
+ * this app's Find. `"none"`: no Search in the menu at all — the host's
+ * own search stands elsewhere — and Find is still ⌘K's.
  */
-export type BarMenuSearchAt = "host" | "app" | "first";
+export type BarMenuSearchAt = "host" | "app" | "first" | "none";
 
 /**
  * SEARCH IN THE MENU (Graview HQ feature:f-one-menu-as-drawn). "Search"
@@ -450,8 +451,8 @@ export function menuParts(input: {
   readonly app: boolean;
 }): readonly BarMenuPart[] {
   const { menu, finds, app } = input;
-  const searches = finds || Boolean(menu?.search?.onSearch);
   const at = searchAt(menu);
+  const searches = at !== "none" && (finds || Boolean(menu?.search?.onSearch));
   const out: BarMenuPart[] = [];
   if (searches && at === "first") out.push("search");
   if (app || (menu?.app?.length ?? 0) > 0 || (searches && at === "app")) out.push("app");

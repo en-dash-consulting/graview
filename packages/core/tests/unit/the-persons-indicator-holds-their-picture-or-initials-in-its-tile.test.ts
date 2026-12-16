@@ -61,3 +61,12 @@ describe("personIndicator", () => {
     expect(Number(svg.getAttribute("width"))).toBeCloseTo((63 * w) / h, 1);
   });
 });
+
+describe("a host's support chat is named in the one menu as the host says it", () => {
+  it("is the host's label where given, else Chat with its title", async () => {
+    const { supportItemLabel } = await import("../../src/index.js");
+    expect(supportItemLabel({ title: "Graview", label: "Chat" })).toBe("Chat");
+    expect(supportItemLabel({ title: "Graview" })).toBe("Chat with Graview");
+    expect(supportItemLabel({ title: "Graview", label: "  " })).toBe("Chat with Graview");
+  });
+});

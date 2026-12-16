@@ -130,6 +130,11 @@ describe("which of the one menu's parts are drawn, and where search stands (menu
     expect(menuParts({ menu: cloudMenu([], { at: "first" }), finds: true, app: true })).toEqual(["search", "app", "host"]);
   });
 
+  it("leaves search out of the menu where the host says none, its part with it when search was all it held", () => {
+    expect(menuParts({ menu: { search: { at: "none" } }, finds: true, app: false })).toEqual([]);
+    expect(menuParts({ menu: cloudMenu([], { at: "none" }), finds: true, app: true })).toEqual(["app", "host"]);
+  });
+
   it("stands search in the host's part where there is one, else in the app's", () => {
     expect(searchAt(cloudMenu())).toBe("host");
     expect(searchAt({ app: [{ label: "Sharing" }] })).toBe("app");

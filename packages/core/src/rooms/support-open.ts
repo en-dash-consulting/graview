@@ -24,4 +24,6 @@ export function openSupport(support: object): boolean {
 }
 
 /** The row's words: "Chat with Graview", or the host's title where it already says chat. */
+/** The one menu's item for a support thread: the host's `label`, else "Chat with <title>". */
+export const supportItemLabel = (support: { readonly title: string; readonly label?: string }): string => support.label?.trim() || supportRowLabel(support.title);
 export const supportRowLabel = (title: string): string => (/^chat\b/i.test(title.trim()) ? title.trim() : `Chat with ${title.trim()}`);
