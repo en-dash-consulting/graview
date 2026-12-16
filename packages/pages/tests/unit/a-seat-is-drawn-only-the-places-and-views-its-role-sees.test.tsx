@@ -28,10 +28,13 @@ const compiled = compileDocument(
   {
     ...tasks,
     pages: {},
-    lenses: [
-      { ...tasks.lenses[0], roles: ["owner"] },
-      { name: "blocks", title: "The welcome", on: "task", options: { blocks: [{ headline: "Welcome, client" }] }, roles: ["viewer", "visitor"] },
-    ],
+    views: {
+      ...tasks.views,
+      items: [
+        { ...tasks.views.items[0], roles: ["owner"] },
+        { id: "the-welcome", title: "The welcome", of: "task", draws: "blocks", options: { blocks: [{ headline: "Welcome, client" }] }, roles: ["viewer", "visitor"] },
+      ],
+    },
   },
   { today: () => "2026-10-06" },
 );

@@ -18,7 +18,7 @@ import { fieldSpecOf } from "../../src/blocks.js";
 const club = (): GraviewDocument =>
   ({
     format: "graview-document",
-    formatVersion: 1,
+    formatVersion: 2,
     name: "The running club",
     kinds: {
       practice: {

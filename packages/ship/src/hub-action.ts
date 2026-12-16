@@ -1,13 +1,13 @@
 /*
- * "REGISTER WITH LOCAL HUB", AS A PAGE OFFERS IT (FR-242): one item for
- * the profile menu's host actions, which asks the page's own server's door
+ * "REGISTER WITH LOCAL HUB", AS A PAGE OFFERS IT (FR-242): one row for
+ * This app in the one menu, which asks the page's own server's door
  * (`/graview/hub` on `graview preview`, `/__graview/hub` on the dev
  * server) and says what became of it. The server asks the hub with the
  * key this machine's user keeps; the page never holds it. Once the app is
  * registered the item says "Remove from local hub".
  */
 
-/** The item, in the shape of the embed's host actions. */
+/** The item, in the shape of a row of the one menu (`MenuRow`). */
 export interface LocalHubAction {
   readonly label: string;
   onSelect(): void;

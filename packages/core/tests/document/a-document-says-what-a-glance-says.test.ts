@@ -15,7 +15,7 @@ import { createSchema, defineApp, defineNode } from "../../src/index.js";
 const car = (glance?: readonly string[]): GraviewDocument =>
   ({
     format: "graview-document",
-    formatVersion: 1,
+    formatVersion: 2,
     name: "Lot",
     kinds: {
       car: {

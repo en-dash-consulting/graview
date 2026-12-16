@@ -25,7 +25,8 @@ const AT_0_2_30 = 483_721;
 // 4% with the 0.2.35 batch together (2026-12-09): an act's check saying it would change nothing and what loses nothing, and a computed value walking a linked record, measured at 499,553 B, 1,321 over the 3% ceiling.
 // 6% with the 0.2.37 batch together (2026-12-09): a declared sight taking where, unless, follows and mine, each refusal with its sentence and fix, and a change that adds sights saying what it keeps, measured at 508,444 B, 5,375 over the 4% ceiling.
 // 7% with the 0.2.41 batch together (2026-12-11): a kind's own list taking roles and a declared job offered from the bar, measured at 513,163 B, 419 over the 6% ceiling.
-const BUDGET = { minified: Math.floor(AT_0_2_30 * 1.07) };
+// 11% with the 0.3.0 batch (2026-12-16): one list of views, one menu, a nav each app chooses, personas, the Graverse page's host options and security and reliability fixes, measured against main, measured at 534,963 B, 17,382 over the 7% ceiling.
+const BUDGET = { minified: Math.floor(AT_0_2_30 * 1.11) };
 const NO_STORE = ["packages/core/src/store.ts", "packages/core/src/seen.ts", "packages/core/src/ops/log.ts"];
 
 let bundle: { readonly minified: number; readonly gzipped: number; readonly modules: readonly string[] };

@@ -104,8 +104,9 @@ export interface GuestViewOptions {
 }
 
 /* Whether two seats are one: who, with which roles, for whom (worker-react.tsx says it too: a module both shared would be a chunk of its own up front). */
+// The seat the reader was made for, the seat bounding it included.
 const sameSeat = (a: LinkedViewer | undefined, b: Principal): boolean =>
-  a !== undefined && a.kind === b.kind && a.id === b.id && (a.roles ?? []).join("\u0000") === (b.roles ?? []).join("\u0000") && JSON.stringify(a.onBehalfOf ?? null) === JSON.stringify(b.onBehalfOf ?? null);
+  a !== undefined && a.kind === b.kind && a.id === b.id && (a.roles ?? []).join("\u0000") === (b.roles ?? []).join("\u0000") && JSON.stringify(a.onBehalfOf ?? null) === JSON.stringify(b.onBehalfOf ?? null) && JSON.stringify(a.boundBy ?? null) === JSON.stringify(b.boundBy ?? null);
 
 const inputOf = (props: ViewProps<AnySchema>): GuestViewInput => ({
   ...(props.node ? { node: { id: props.node.id } } : {}),
@@ -312,7 +313,7 @@ export function guestView(options: GuestViewOptions): ViewComponent<AnySchema> {
               }
             : {}),
           places: () => views.places(),
-          arrangement: () => views.arrangement?.(),
+          items: () => views.items?.(),
           brand: () => box.branded.current,
           reel: () => box.reeled.current,
           /* A record, a place or a kind's list — narrowed and to a section — where the face goes; what goes nowhere is said in the console and to `onProblem`, as `link-goes-nowhere`. */

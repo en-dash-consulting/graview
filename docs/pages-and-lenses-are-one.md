@@ -69,9 +69,14 @@ The declaration converges on one list:
     { "id": "at-a-glance", "title": "At a glance", "draws": "blocks", "options": { "blocks": [/* … */] } }
   ],
   "home": [/* unchanged */],
-  "kinds": {/* card, row, page specs: unchanged */}
+  "task": {/* card, row, page specs: unchanged, still by kind */}
 }
 ```
+
+(As shipped, `items` sits beside `home` and the kinds' own specs under
+`views`, as `home` already did, rather than moving the specs under a
+`kinds` key: a kind's card, row and page are not places, and leaving them
+where they were keeps every format-1 view spec as it was.)
 
 - `id` is the address word (`/places/<id>` today; `/<id>` once lists and
   views share one namespace). `of` is the kind (or kinds) it stands on in the
@@ -86,6 +91,60 @@ The declaration converges on one list:
   switch on the one face. `pages.order`, `primary`, `first` and `hide` name
   views by `id`.
 
+## Format 2 (shipped)
+
+`FORMAT_VERSION` is 2. In code, `defineApp({ viewItems: [...] })` is the
+same list; `lenses` keeps only the untitled ones, and `pages` lost
+`lists`, `scene` and `pages`. `appViews(app)` (`@graview/core`) is the
+ordered list a nav reads: each kind's list (said or derived), then every
+other view in `viewItems` order.
+
+- `compileDocument` reads a format-1 document by upgrading it in memory:
+  it opens unmigrated, and nothing is written back.
+- A host persists the upgrade per app by one explicit call,
+  `upgradeDocument(stored)` (`@graview/core/document`), keeping its
+  `document` as a new version authored by the system. It is pure and
+  idempotent: a format-2 document comes back as it was.
+- `editDocument` upgrades the document it is handed, writes format 2,
+  says so first in `said` (and names each titled place folded into a
+  kind's list, where it went and that its address still lands), and
+  reports `upgraded: 1`, so an edit to an unmoved app moves it.
+  `upgradeDocument` answers the same folds as `folded`.
+- `viewsOfDocument` and `lensViewsOfDocument` (`@graview/core`) read a
+  document of an older format as it upgrades, in memory, so a host needs
+  no reader of its own. `upgradeDocument` stays on
+  `@graview/core/document`: it reaches no checker or compiler, but
+  re-exported from `@graview/core`, which a hosted page imports up front,
+  it rode into the page's first chunk, since every lazy part that upgrades
+  shares its module; the page reads views through the step alone
+  (`asFormat2`).
+- A format-2 document that still says `pages.lists`, a titled lens,
+  `pages.scene` or `pages.pages` is refused at its path
+  (`pages-lists-moved`, `lens-is-a-view`,
+  `pages-switch-gone`) with the item to write instead.
+- The edits act on `views.items` and say its words: `add-view` writes an
+  item (`draws` and `of` as the item says them; its `id` may be given; a
+  retitle keeps it, so its address stands), `remove-view`,
+  `set-view-hidden`, `set-view-export` and `set-view-roles` take a view by
+  its `title` (and `of` where two share one) or a kind's list, `set-view`
+  takes a blocks view by its `title`, and `arrange-pages` writes a list's
+  filters, sort, group and `opens` onto the list item. `arrange-pages` no
+  longer takes `scene`, `pages` or `overview`. These were `add-lens`,
+  `remove-lens`, `set-lens-hidden`, `set-lens-export` and
+  `set-lens-roles` (`lens` and `on`) before 0.3.0, renamed outright: no
+  stored thing keeps an edit (a document is stored as a document, and an
+  op log replays its primitives), so there is nothing to migrate.
+- `of`, where a view does not say it, is the kinds its bindings name, by
+  one rule (`lens-stands-on.ts`) that the upgrade and `add-view` both
+  write it by.
+- An item's `aliases` are older address words it answers: a blocks place
+  folded into a kind's list still lands.
+
+Held by
+`packages/core/tests/document/a-format-1-document-upgrades-to-one-list-of-views.test.ts`,
+which upgrades every example app's format-1 declaration and finds every
+place it had at its address.
+
 ## The migration (format 1 → 2)
 
 `@graview/core/document`'s `upgradeDocument` gets its first step,
@@ -98,10 +157,13 @@ history like any other change and can be compared and rolled back:
    arrangedBy, hidden, export, create }`.
 2. A lens that duplicates a kind's list (a `blocks` lens of exactly one
    `{ list: "all('<kind>')" }`) becomes that kind's `list` item, keeping its
-   title, and is not kept twice. Two lenses that draw the same picture under
-   two titles become one item, keeping the one the arrangement names (else
-   the first), and the other's `id` is recorded in `aliases` so old links
-   resolve.
+   title, its `id` recorded in `aliases` so old links resolve — the first
+   such lens of a kind; a second is a view of its own, so no title is
+   lost. Two lenses that draw the same picture under two titles stay two
+   views: each is a titled place somebody made, and which to keep is theirs
+   to say. The checker's `view-duplicates-another` names the pair, says
+   which to keep and offers the `remove-view` edit; an upgrade that folded
+   them took that choice and a place on the bar from them without a word.
 3. `pages.scene` and `pages.pages` are dropped. `pages.order/primary/first/
    hide` entries that named a lens by title are rewritten to its `id`.
 4. Untitled lenses (bindings the checker holds, no place) stay in `lenses`.
@@ -121,7 +183,7 @@ gains one system-authored version.
   options and arrangement under two titles. The message says to keep the
   one the arrangement names, else the one said first.
 
-Each finding carries `edits: [{ "op": "remove-lens", "title": "…" }]`, the
+Each finding carries `edits: [{ "op": "remove-view", "title": "…" }]`, the
 mechanical fix a host applies (Cloud's `apply_change`, the studio, `graview
 check` prints it as `edit:`). When the arrangement (`pages.first` or
 `pages.primary`) names the duplicate, it is a note instead, with no edit: point
@@ -139,9 +201,11 @@ and held by `pnpm verify one-face` (`aDuplicateViewIsFound`).
    Cloud mounts and has not moved. One it hosts as the page itself
    (`routing: "address"`) stands against the window; one it embeds in a
    box is held to the box.
-2. Run `upgradeDocument` on read (it already does) once format 2 ships. The
-   stored document upgrades itself, and Cloud records the system-authored
-   version it returns. No hand migration of users' documents.
+2. Format 2 reads a stored format-1 document as it is, upgraded in memory.
+   To move an app, call `upgradeDocument(stored)` and record the
+   `document` it returns as one system-authored version; an edit through
+   `editDocument` moves it too and says `upgraded: 1`. No hand migration of
+   users' documents.
 3. Surface `view-duplicates-another` with its `edits` as a one-press fix,
    the way it surfaces other findings with edits.
 4. Its document builder writes `views.items` instead of `lenses` and stops
@@ -162,9 +226,10 @@ and held by `pnpm verify one-face` (`aDuplicateViewIsFound`).
   `AUTO_SCENE_HEIGHT`); under `routing: "address"` it stands against the
   window. `sceneUnderPages: false` keeps the routed face, its switch and
   the scene and the Graview as faces.
-- Format 2 (when it ships): `lenses` with titles move to `views.items`, and
-  `pages.scene` / `pages.pages` are gone. Code declarations (`defineApp`)
-  change by hand, guided by the check.
+- Format 2: `lenses` with titles move to `views.items` (`viewItems` in
+  code), `pages.lists` becomes each kind's list item, and `pages.scene` /
+  `pages.pages` are gone. Code declarations (`defineApp`) change by hand,
+  guided by the check; documents by `upgradeDocument`.
 
 ## Upgrading to 0.2
 
@@ -201,7 +266,7 @@ when staff choose:
    it did in 0.1.
 2. **See what moving an app would do.** `compileDocument(document).findings`
    includes `check:view-duplicates-another`, a warning. Each finding carries
-   `edits` (for example `[{ "op": "remove-lens", "title": "Root causes" }]`)
+   `edits` (for example `[{ "op": "remove-view", "title": "Root causes" }]`)
    and says which view stays. A note without `edits` means the arrangement
    names the duplicate: point `pages.first` or `pages.primary` at the list
    first.
@@ -273,7 +338,13 @@ first try found, and where it went:
   seat), and the record page in your words has no "See it in the scene".
   Things serves the one face at `/`; the Scene's own face stays at
   `/scene/` only for the Scene's own harnesses
-  (scene-harnesses-onto-the-one-face, below).
+  (scene-harnesses-onto-the-one-face, below). Every example does the same:
+  Things, the roster, the garden, the discography and the gauntlet serve
+  the one face at `/`, the three the desk opens from a `src/ui/face.tsx`
+  of their own, and the desk (`apps/launcher`) is one face too: its home
+  lists the examples, "What each app exercises" is a view in its city, and
+  it mounts each example's one face in place at `/<id>/`, never the
+  Scene's own.
 - The seat and the studio stand on the one face's bar where the Scene's own
   face had them (f-studio-and-seat-on-the-one-face): the agent's seat in the
   bell's Activity, with its calls, and the studio in the person's menu under

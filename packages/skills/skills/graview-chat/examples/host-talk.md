@@ -58,7 +58,7 @@ import { memorySupport } from "@graview/core/rooms";
 support: { title: "Graview", transport: myStaffTransport ?? memorySupport() }
 ```
 
-The person's menu then says "Chat with Graview" and opens a panel that
+The one menu then says "Chat with Graview" and opens a panel that
 says replies come later. The transport is `{ send(message, context),
 subscribe(onReply), history?() }`; the thread is the person's and the
 staff's, never in the app's graph. Each message carries `context`: the
@@ -92,7 +92,7 @@ with the standard rooms; sit as a visitor with `visitors: "limited"` and
 find only a request or a report to the owners; mark a request `planned`
 as the host's seat and see it so to whoever asked. Open the app with
 `chat: false` and find no room, thread or Conversations, then turn it back
-on and find what was said. With `support`, the person's menu says "Chat
+on and find what was said. With `support`, the one menu says "Chat
 with …" and a message sent carries its `context`.
 
 ## What the check cannot see

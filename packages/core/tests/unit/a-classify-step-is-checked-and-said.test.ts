@@ -16,7 +16,7 @@ const OPTIONS = ["spam", "nsfw", "rude", "sensitive", "needs-look", "good-to-sho
 
 const FEEDBACK = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Feedback",
   kinds: {
     feedback: { noun: "feedback", plural: "feedback", label: "{title}", fields: { title: { type: "string", required: true }, body: { type: "string" }, category: { type: "enum", options: OPTIONS } } },

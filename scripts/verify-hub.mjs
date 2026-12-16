@@ -104,14 +104,14 @@ try {
 
   /** The host actions the profile menu offers, and the one named pressed when it is given; then what the page said. */
   const menu = async (press) => {
-    await page.locator('[data-testid="profile-button"]:visible').first().click();
-    await page.waitForSelector('[data-testid="profile"]:not([hidden]) [data-testid="host-action"]', { timeout: 15_000 });
-    const offered = await page.$$eval('[data-testid="profile"] [data-testid="host-action"]', (actions) => actions.map((one) => one.textContent?.trim() ?? ""));
+    await page.locator('[data-testid="app-menu-open"]:visible').first().click();
+    await page.waitForSelector('[data-testid="app-menu"]:not([hidden]) [data-testid="app-menu-row"]', { timeout: 15_000 });
+    const offered = await page.$$eval('[data-testid="app-menu"] [data-testid="app-menu-row"]', (actions) => actions.map((one) => one.textContent?.trim() ?? ""));
     if (!press) {
       await page.keyboard.press("Escape");
       return { offered };
     }
-    await page.locator('[data-testid="profile"] [data-testid="host-action"]', { hasText: press }).first().click();
+    await page.locator('[data-testid="app-menu"] [data-testid="app-menu-row"]', { hasText: press }).first().click();
     const heard = await page
       .waitForFunction(() => {
         const said = [...document.querySelectorAll('[data-testid="notices-said"], [data-testid="notices-alarm"]')].map((one) => one.textContent ?? "").join(" ").trim();

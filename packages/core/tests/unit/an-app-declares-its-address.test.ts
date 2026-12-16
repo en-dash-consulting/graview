@@ -16,7 +16,7 @@ import type { AnySchema, GraviewApp } from "../../src/index.js";
 /** A price list whose quotes link a product: here, and in another app. */
 const pricing = (address?: unknown, to = "@neumo/catalog/product") => ({
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Pricing",
   ...(address !== undefined ? { address } : {}),
   kinds: {

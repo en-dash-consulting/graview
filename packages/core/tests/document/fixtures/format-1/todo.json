@@ -1,0 +1,477 @@
+{
+  "document": {
+    "format": "graview-document",
+    "formatVersion": 1,
+    "name": "todo",
+    "kinds": {
+      "list": {
+        "fields": {
+          "label": {
+            "type": "string",
+            "required": true
+          },
+          "order": {
+            "type": "integer",
+            "min": 0,
+            "required": true
+          }
+        },
+        "plural": "Lists",
+        "description": "A place tasks live: a project, a context, a someday pile.",
+        "edges": {
+          "holds": {
+            "to": [
+              "task"
+            ],
+            "description": "the tasks on this list",
+            "inverse": "the list it is on"
+          }
+        }
+      },
+      "task": {
+        "fields": {
+          "label": {
+            "type": "string",
+            "required": true
+          },
+          "done": {
+            "type": "boolean",
+            "required": true
+          },
+          "due": {
+            "type": "date"
+          },
+          "day": {
+            "type": "enum",
+            "options": [
+              "mon",
+              "tue",
+              "wed",
+              "thu",
+              "fri",
+              "sat",
+              "sun"
+            ]
+          },
+          "plannedAt": {
+            "type": "integer",
+            "min": 0,
+            "max": 1439
+          },
+          "plannedUntil": {
+            "type": "integer",
+            "min": 0,
+            "max": 1440
+          },
+          "notes": {
+            "type": "string"
+          },
+          "attachments": {
+            "type": "list",
+            "of": "file"
+          }
+        },
+        "plural": "Tasks",
+        "description": "One thing to do.",
+        "edges": {
+          "waits-for": {
+            "to": [
+              "task"
+            ],
+            "description": "what has to happen first",
+            "inverse": "what is waiting on this"
+          }
+        },
+        "fieldRoles": {
+          "start": "plannedAt",
+          "end": "plannedUntil",
+          "day": "day"
+        }
+      },
+      "rule": {
+        "fields": {
+          "label": {
+            "type": "string",
+            "required": true
+          },
+          "effectiveFrom": {
+            "type": "date"
+          },
+          "effectiveUntil": {
+            "type": "date"
+          }
+        },
+        "plural": "Rules",
+        "description": "Something every list and task is held to."
+      },
+      "reason": {
+        "fields": {
+          "text": {
+            "type": "string",
+            "required": true
+          }
+        },
+        "plural": "Reasons",
+        "description": "Why something is here, in whoever's words.",
+        "edges": {
+          "explains": {
+            "to": [
+              "task",
+              "list"
+            ],
+            "description": "what this is about",
+            "inverse": "why this is here",
+            "appendOnly": true
+          }
+        }
+      },
+      "user": {
+        "fields": {
+          "label": {
+            "type": "string",
+            "required": true
+          },
+          "email": {
+            "type": "string",
+            "required": true
+          },
+          "roles": {
+            "type": "enum",
+            "multiple": true,
+            "options": [
+              "keeper",
+              "member"
+            ],
+            "required": true
+          },
+          "status": {
+            "type": "enum",
+            "options": [
+              "active",
+              "removed"
+            ],
+            "required": true
+          }
+        },
+        "plural": "People",
+        "description": "Somebody who may use this installation, and the roles they hold.",
+        "lifecycle": {
+          "field": "status",
+          "retired": [
+            "removed"
+          ]
+        },
+        "people": true
+      },
+      "invitation": {
+        "fields": {
+          "label": {
+            "type": "string",
+            "required": true
+          },
+          "email": {
+            "type": "string",
+            "required": true
+          },
+          "roles": {
+            "type": "enum",
+            "multiple": true,
+            "options": [
+              "keeper",
+              "member"
+            ],
+            "required": true
+          },
+          "status": {
+            "type": "enum",
+            "options": [
+              "pending",
+              "accepted",
+              "revoked"
+            ],
+            "required": true
+          }
+        },
+        "plural": "Invitations",
+        "description": "Somebody asked to join, and the roles they will hold when they do.",
+        "lifecycle": {
+          "field": "status",
+          "retired": [
+            "accepted",
+            "revoked"
+          ]
+        },
+        "edges": {
+          "became": {
+            "to": [
+              "user"
+            ],
+            "description": "who it became",
+            "inverse": "the invitation they came by",
+            "appendOnly": true
+          }
+        }
+      },
+      "persona": {
+        "fields": {
+          "name": {
+            "type": "string",
+            "required": true
+          },
+          "rules": {
+            "type": "string"
+          },
+          "heldBy": {
+            "type": "string"
+          },
+          "heldByName": {
+            "type": "string"
+          },
+          "heldFor": {
+            "type": "string"
+          },
+          "heldUntil": {
+            "type": "string"
+          }
+        },
+        "plural": "Personas",
+        "description": "An agent's persona: a name people can mention, whose it is, what it is for, and who acts as it now.",
+        "edges": {
+          "owner": {
+            "to": [
+              "user"
+            ],
+            "cardinality": "one",
+            "description": "whose persona it is",
+            "inverse": "the personas they own"
+          }
+        },
+        "persona": true
+      }
+    },
+    "roles": [
+      "keeper",
+      "member"
+    ],
+    "policy": {
+      "grants": [
+        {
+          "roles": [
+            "keeper",
+            "member"
+          ],
+          "mutations": [
+            "remove-task",
+            "archive-task",
+            "unarchive-task",
+            "merge-task",
+            "remove-list",
+            "archive-list",
+            "unarchive-list",
+            "merge-list"
+          ],
+          "describe": "The keeper and the members keep every task and list, whoever wrote it down."
+        },
+        {
+          "roles": "*",
+          "mutations": [
+            "edit-user"
+          ],
+          "kinds": [
+            "user"
+          ],
+          "self": true,
+          "describe": "Anyone may change their own name and address."
+        }
+      ]
+    },
+    "modules": {
+      "installation": {
+        "description": "Who may use this installation, who has been asked to, and what each may do.",
+        "kinds": [
+          "user",
+          "invitation",
+          "persona"
+        ],
+        "mutations": [],
+        "visibility": "admin"
+      }
+    },
+    "lenses": [
+      {
+        "name": "reach",
+        "title": "Who may do what",
+        "on": "user"
+      },
+      {
+        "name": "calendar",
+        "title": "The month",
+        "bindings": {
+          "task": {
+            "start": "due",
+            "done": "done"
+          }
+        },
+        "options": {
+          "range": "month"
+        }
+      },
+      {
+        "name": "timeline",
+        "title": "The week",
+        "bindings": {
+          "task": {
+            "start": "plannedAt",
+            "end": "plannedUntil",
+            "column": "day"
+          }
+        }
+      }
+    ],
+    "pages": {
+      "primary": [
+        "task",
+        "list",
+        "The week",
+        "The month"
+      ],
+      "lists": {
+        "reason": {
+          "export": false
+        },
+        "task": {
+          "group": {
+            "by": "done",
+            "closed": [
+              "true"
+            ]
+          }
+        }
+      }
+    },
+    "settings": [
+      {
+        "name": "text-size",
+        "title": "Text size",
+        "honored": "root-font-size",
+        "initial": "browser",
+        "options": [
+          {
+            "value": "14px",
+            "label": "Smaller"
+          },
+          {
+            "value": "browser",
+            "label": "Default"
+          },
+          {
+            "value": "20px",
+            "label": "Larger"
+          },
+          {
+            "value": "32px",
+            "label": "Largest"
+          }
+        ]
+      },
+      {
+        "name": "motion",
+        "title": "Motion",
+        "honored": "root-attribute",
+        "initial": "system",
+        "options": [
+          {
+            "value": "system",
+            "label": "Default"
+          },
+          {
+            "value": "reduce",
+            "label": "Reduced"
+          },
+          {
+            "value": "full",
+            "label": "Full"
+          }
+        ]
+      }
+    ],
+    "purpose": {
+      "for": "A household keeping one list of chores and errands together, mostly on phones",
+      "jobs": [
+        {
+          "name": "late",
+          "ask": "What's late?",
+          "kind": "task",
+          "where": "not done and due < today()",
+          "sort": "due"
+        },
+        {
+          "name": "unplanned",
+          "ask": "What still needs a slot this week?",
+          "kind": "task",
+          "where": "not done and day == null",
+          "sort": "due"
+        }
+      ]
+    },
+    "rooms": {
+      "household": {
+        "title": "Household",
+        "description": "Anything about the house that is not one task."
+      },
+      "task-talk": {
+        "title": "Comments",
+        "about": "task",
+        "moderate": [
+          "keeper"
+        ]
+      }
+    }
+  },
+  "places": [
+    {
+      "address": "/",
+      "title": "Home"
+    },
+    {
+      "address": "/places/overview",
+      "title": "Scene"
+    },
+    {
+      "address": "/places/the-month",
+      "title": "The month"
+    },
+    {
+      "address": "/places/the-week",
+      "title": "The week"
+    },
+    {
+      "address": "/places/who-may-do-what",
+      "title": "Who may do what"
+    },
+    {
+      "address": "/lists",
+      "title": "Lists"
+    },
+    {
+      "address": "/tasks",
+      "title": "Tasks"
+    },
+    {
+      "address": "/rules",
+      "title": "Rules"
+    },
+    {
+      "address": "/reasons",
+      "title": "Reasons"
+    },
+    {
+      "address": "/people",
+      "title": "People"
+    },
+    {
+      "address": "/invitations",
+      "title": "Invitations"
+    }
+  ]
+}

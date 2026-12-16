@@ -199,7 +199,7 @@ describe("a chapter, embedded", () => {
       seats: seven.seats,
     });
     // Who sits is the person on the bar (FR-131); the seats are in their menu.
-    const sitting = () => element.querySelector('[data-testid="profile-button"]')?.getAttribute("aria-label") ?? "";
+    const sitting = () => element.querySelector('[data-testid="app-menu-open"]')?.getAttribute("aria-label") ?? "";
     // Ravi, a gardener, is at the keyboard: welcoming a gardener is the coordinator's.
     expect(sitting()).toMatch(/^Ravi/);
     expect(element.querySelector('[data-testid="withheld"]')?.textContent).toContain("coordinator can");

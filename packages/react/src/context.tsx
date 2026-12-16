@@ -607,8 +607,8 @@ export interface GraviewProviderProps<S extends AnySchema> {
   readonly timeZone?: string | undefined;
   /**
    * WHERE A LENS THE SEAT DREW IS KEPT (`KeepLensHost`): handed the
-   * check-clean `add-lens` edit when a reader presses "Keep as a lens", and
-   * the `remove-lens` edit when they take it back. A host that writes the
+   * check-clean `add-view` edit when a reader presses "Keep as a lens", and
+   * the `remove-view` edit when they take it back. A host that writes the
    * declaration (a document app's server, a dev server) answers
    * `{ kept: true }`; otherwise the lens is kept as the reader's own.
    */

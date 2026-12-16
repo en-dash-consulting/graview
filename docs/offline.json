@@ -1,5 +1,5 @@
 {
-  "at": "2026-10-15T00:55:13.355Z",
+  "at": "2026-12-16T12:01:26.363Z",
   "engines": [
     "chromium",
     "webkit",
@@ -149,7 +149,7 @@
           "reloaded": false,
           "asked": [
             "(as built)",
-            "?retry=4"
+            "?retry=5"
           ]
         }
       },
@@ -195,7 +195,7 @@
             "retry": true,
             "hostActions": [],
             "controls": 1,
-            "keyboard": "lazy-part-retry"
+            "keyboard": "profile"
           },
           "stillAway": {
             "line": "The rest of your menu didn't load. Try again",
@@ -256,5 +256,52 @@
       "ok": true
     }
   },
-  "passed": true
+  "passed": true,
+  "timing": {
+    "wall": 27,
+    "cpu": 14.6,
+    "serverStartup": 0,
+    "servers": [],
+    "beforeFirstBrowser": 752,
+    "browsers": 3,
+    "browserLaunch": 895,
+    "fixedWaits": 16200,
+    "fixedWaitCount": 30,
+    "fixedWaitSites": [
+      {
+        "at": "verify-offline.mjs:137",
+        "ms": 4800,
+        "count": 12
+      },
+      {
+        "at": "verify-offline.mjs:200",
+        "ms": 3600,
+        "count": 3
+      },
+      {
+        "at": "verify-offline.mjs:220",
+        "ms": 3600,
+        "count": 3
+      },
+      {
+        "at": "verify-offline.mjs:167",
+        "ms": 1800,
+        "count": 6
+      },
+      {
+        "at": "verify-offline.mjs:216",
+        "ms": 1800,
+        "count": 3
+      },
+      {
+        "at": "verify-offline.mjs:143",
+        "ms": 600,
+        "count": 3
+      }
+    ],
+    "settledWaits": 0,
+    "settledWaitCount": 0,
+    "settledWaitSites": [],
+    "worker": 0
+  }
 }

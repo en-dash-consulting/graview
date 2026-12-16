@@ -1,6 +1,6 @@
 {
   "format": "graview-document",
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "Field trips",
   "description": "A school's field trips: where each goes, when, and which class.",
   "kinds": {
@@ -37,9 +37,24 @@
     "add-stop": { "title": "Add a stop", "creates": "stop", "description": "Somewhere the coach stops." },
     "add-teacher": { "title": "Add a teacher", "creates": "teacher", "description": "Someone who leads trips." }
   },
-  "lenses": [
-    { "name": "map", "title": "Where we go", "bindings": { "trip": { "place": "where" } }, "options": { "filters": ["year"] } },
-    { "name": "map", "title": "Coach stops", "bindings": { "stop": { "lat": "latitude", "lng": "longitude" } } }
-  ],
-  "pages": { "order": ["trip", "stop", "teacher"] }
+  "pages": { "order": ["trip", "stop", "teacher"] },
+  "views": {
+    "items": [
+      {
+        "id": "where-we-go",
+        "title": "Where we go",
+        "of": "trip",
+        "draws": "map",
+        "bindings": { "trip": { "place": "where" } },
+        "options": { "filters": ["year"] }
+      },
+      {
+        "id": "coach-stops",
+        "title": "Coach stops",
+        "of": "stop",
+        "draws": "map",
+        "bindings": { "stop": { "lat": "latitude", "lng": "longitude" } }
+      }
+    ]
+  }
 }

@@ -2,13 +2,14 @@ import { INSTALLATION_MODULE, layer, type AnySchema, type GraviewApp, type Migra
 import type { CheckResult } from "@graview/core/check";
 import type { DocumentEdit, Finding, GraviewDocument } from "@graview/core/document";
 import { EMPTY_VIEW, withWithin } from "@graview/layout";
-import { BesideTheMap, GraviewProvider, Scene, createViews, useGraview, useGraviewIfAny, useNavigation, useTheKeyboardLandsSomewhere } from "@graview/react";
-import { ActivityRail, AgentSeat, Inspector, Places, registerDefaultViews, ToldPanelDoor } from "@graview/primitives";
+import { BesideTheMap, GraviewProvider, createViews, useGraview, useGraviewIfAny, useNavigation, useTheKeyboardLandsSomewhere, type ReactViewRegistry } from "@graview/react";
+import { ActivityRail, AgentSeat, registerDefaultViews, ToldPanelDoor } from "@graview/primitives";
 import { mayChangeDeclaration } from "@graview/tools";
 import type { ToolCall } from "@graview/tools";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { useStoreTick } from "@graview/pages";
+import { createRoot } from "react-dom/client";
+import { PagesApp, useStoreTick } from "@graview/pages";
 import { StudioAgentPanel } from "./agent-panel.js";
 import { createStudioLens } from "./lens.js";
 import { studioApp, type StudioSchema } from "./meta.js";
@@ -115,7 +116,7 @@ export type StudioOffered = boolean | ((store: Store<AnySchema>, principal: Para
 
 export function StudioPlace<S extends AnySchema>({
   app,
-  label = "Studio",
+  label = "Edit this app",
   within = "page",
   landmark,
   offered,
@@ -176,7 +177,7 @@ export function StudioPlace<S extends AnySchema>({
   const open = view.within?.["studio"] === "open";
   const setOpen = (next: boolean) => go(withWithin(view, "studio", next ? "open" : null));
   /*
-   * THE BOX IS THE EMBED'S (FR-131). The way in lives in the person's menu
+   * THE BOX IS THE EMBED'S (FR-131). The way in lives in the one menu
    * on the app bar, a popover that is out of sight when it is closed; a
    * studio drawn beside it took the menu for its box, and was out of sight
    * with it. Boxed, it is drawn into the embed's own element, which it fills.
@@ -195,19 +196,15 @@ export function StudioPlace<S extends AnySchema>({
         aria-expanded={open}
         onClick={() => setOpen(!open)}
         title="Open this app's own declaration — its kinds, fields, acts and rules — and change it"
-        style={{
-          padding: "3px 11px",
-          borderRadius: 999,
-          fontSize: "0.875rem",
-          whiteSpace: "nowrap",
-          borderWidth: 1,
-          borderStyle: "solid",
-          borderColor: open ? "var(--graview-accent)" : "var(--graview-edge)",
-          color: open ? "var(--graview-accent)" : "var(--graview-ink-muted)",
-          background: open ? "var(--graview-panel)" : "transparent",
-        }}
+        // A plain row of the one menu, where the way in lives (FR-131), named for what it does.
+        className="graview-bar-item"
       >
-        {label}
+        <span className="graview-bar-mark" aria-hidden="true">
+          <svg width={14} height={14} viewBox="0 0 14 14" aria-hidden="true" focusable="false" style={{ flex: "0 0 auto" }}>
+            <path d="M9.25 2.25 L11.75 4.75 L5 11.5 L2.25 11.75 L2.5 9 Z" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
+          </svg>
+        </span>
+        <span>{label}</span>
       </button>
       {open ? (
         /*
@@ -329,8 +326,8 @@ function StudioOverlay<S extends AnySchema>({
       const onNothing = active === null || active === document.body || dialog.current?.contains(active);
       if (onNothing && opener?.isConnected) opener.focus({ preventScroll: true });
       else if (onNothing) setTimeout(() => {
-        // The opener went with the menu it was in: the profile button that opened that.
-        document.querySelector<HTMLElement>('[data-testid="profile-button"]')?.focus({ preventScroll: true });
+        // The opener went with the menu it was in: the control that opened that.
+        document.querySelector<HTMLElement>('[data-testid="app-menu-open"]')?.focus({ preventScroll: true });
       }, 0);
     };
   }, []);
@@ -398,7 +395,16 @@ function StudioOverlay<S extends AnySchema>({
       onKeyDown={(event) => {
         if (event.key !== "Escape") return;
         if (event.currentTarget.querySelector("[data-graview-overlay]")) return;
-        onClose();
+        /*
+         * An Escape the face inside took for itself (a form, a menu, coming
+         * down a level) is its; any other closes the studio, as a modal
+         * dialog's does. Decided once every listener has heard it: the face
+         * takes its level keys on the document, after this one.
+         */
+        const native = event.nativeEvent;
+        setTimeout(() => {
+          if (!native.defaultPrevented) onClose();
+        }, 0);
       }}
       style={{
         position: within === "page" ? "fixed" : "absolute",
@@ -434,7 +440,6 @@ function StudioOverlay<S extends AnySchema>({
       >
         <strong style={{ fontSize: "0.9375rem", fontWeight: 550 }}>Studio</strong>
         <span style={{ fontSize: "0.875rem", color: "var(--graview-ink-muted)" }}>{app.name}</span>
-        <Places<StudioSchema> />
         <span
           data-testid="studio-verdict"
           data-errors={verdict.errors}
@@ -539,29 +544,81 @@ function StudioOverlay<S extends AnySchema>({
       {applied ? <Written applied={applied} studio={studio as unknown as Studio<AnySchema>} onDismiss={() => setApplied(null)} /> : null}
 
       {/*
+        * THE DECLARATION ON THE ONE FACE (Graview HQ feature:f-one-face-by-default),
+        * as every app opens: its kinds, acts and rules as pages, each a
+        * press away, and the city under them. It drew the retired scene
+        * face at altitude, whose district card stood off the dialog's
+        * edge under the district's own popup, so nothing in it could be
+        * opened or acted on. Drawn in a React root of its own, held to
+        * this box: the routed face keeps an address of its own (in
+        * memory), and the app around the studio already has a router.
+        *
         * THE PICTURE IS THE PAGE'S MAIN ONLY WHEN THE STUDIO IS THE PAGE
         * (FR-58). Inside somebody else's page (an embed, itself a labeled
         * region of it) a main can never be top-level, and the host's own
         * makes it a second one: there the picture is a region, named.
         */}
-      {landmark === "main" ? (
-        <main style={PICTURE}>
-          <Scene renderer="dom" />
-          <Inspector />
-        </main>
-      ) : (
-        <section aria-label="The declaration" style={PICTURE}>
-          <Scene renderer="dom" />
-          <Inspector />
-        </section>
-      )}
+      <OneFace studio={studio as unknown as Studio<AnySchema>} views={views} name={app.name} landmark={landmark} />
     </div>
     </GraviewProvider>
     </BesideTheMap.Provider>
   );
 }
 
-const PICTURE = { position: "relative", flex: "1 1 auto", minHeight: 0, containerType: "size" } as const;
+const PICTURE = { position: "relative", flex: "1 1 auto", minHeight: 0, overflow: "hidden", contain: "layout paint" } as const;
+
+/**
+ * The declaration's one face, in a React root of its own inside the studio's
+ * box: the face routes in memory, and the studio is drawn inside an app
+ * that already has a router of its own, which a second may not nest in.
+ */
+function OneFace({ studio, views, name, landmark }: { readonly studio: Studio<AnySchema>; readonly views: ReactViewRegistry<StudioSchema>; readonly name: string; readonly landmark: "main" | "region" }) {
+  const box = useRef<HTMLDivElement>(null);
+  const { principal, scheme, brand } = useGraview<AnySchema>();
+  // One root for the studio's life: drawn again as what it is handed moves, so the face keeps the page it is on.
+  const root = useRef<ReturnType<typeof createRoot> | null>(null);
+  useLayoutEffect(() => {
+    const element = box.current;
+    if (!element) return;
+    const made = createRoot(element);
+    root.current = made;
+    return () => {
+      root.current = null;
+      // Unmounted after this render is done: a root may not be unmounted while React is drawing another.
+      queueMicrotask(() => made.unmount());
+    };
+  }, []);
+  useLayoutEffect(() => {
+    root.current?.render(
+      <PagesApp<StudioSchema>
+        context={{
+          store: studio.store as unknown as Store<StudioSchema>,
+          views,
+          app: studioApp(`${name} studio`),
+          // The app's own look, named for what is open: the declaration of the app.
+          ...(brand ? { brand: { ...brand, name: `${name} studio` } } : {}),
+          principal,
+          embedded: true,
+          inBox: true,
+          sceneUnderPages: true,
+          sceneRules: { scheme },
+          settings: [],
+          quickAsk: false,
+        }}
+        initialPath="/"
+      />,
+    );
+  }, [studio, views, name, principal, scheme, brand]);
+  return landmark === "main" ? (
+    <main style={PICTURE}>
+      <div ref={box} data-testid="studio-face" data-graview-one-face-box="" style={{ position: "absolute", inset: 0, overflow: "auto" }} />
+    </main>
+  ) : (
+    <section aria-label="The declaration" style={PICTURE}>
+      <div ref={box} data-testid="studio-face" data-graview-one-face-box="" style={{ position: "absolute", inset: 0, overflow: "auto" }} />
+    </section>
+  );
+}
 
 /**
  * The studio OPENS FROM ALTITUDE: a declaration's first honest picture is

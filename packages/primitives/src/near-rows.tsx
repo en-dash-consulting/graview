@@ -208,6 +208,29 @@ export function NearRows({
     const at = live.current.growing;
     setState((was) => (was.at !== at || same(was.near, next) ? was : { ...was, near: next }));
   }, []);
+  /*
+   * A STEP KEEPS THE LIST'S HEIGHT WHILE IT IS DRAWN. A step takes the
+   * rows of the blocks it lets go of out and puts each block's empty item,
+   * as tall, in their place; the page ends as tall as it was, but WebKit,
+   * laying that step out, holds the scroll to a shorter page on the way:
+   * scrolled to the end of a long list, Safari jumped back up by the blocks
+   * let go of (1,825 pixels on the gauntlet's Sessions), and its last row
+   * never came clear of the foot. So the list is held at the height it
+   * stood, the step drawn and laid out at once under the hold, and then let
+   * go: nothing is laid out shorter than the page is.
+   */
+  const stepHoldingTheHeight = useCallback((step: () => void) => {
+    const element = list.current;
+    const was = element?.style.minHeight ?? "";
+    if (element) element.style.minHeight = `${element.offsetHeight}px`;
+    try {
+      flushSync(step);
+      // Laid out once while held, so nothing is ever laid out shorter.
+      void element?.offsetHeight;
+    } finally {
+      if (element) element.style.minHeight = was;
+    }
+  }, []);
   // Once a frame, after a scroll or a step: what is near now.
   const frame = useRef(0);
   const ask = useCallback(() => {
@@ -216,10 +239,10 @@ export function NearRows({
       frame.current = 0;
       const now = measure(BLOCKS_A_STEP);
       if (!now) return;
-      settle(now.near);
+      stepHoldingTheHeight(() => settle(now.near));
       if (now.more) ask();
     });
-  }, [measure, settle]);
+  }, [measure, settle, stepHoldingTheHeight]);
   useEffect(() => {
     if (all) return;
     // Any scroll at all, the window's or a box's the list is in.

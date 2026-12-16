@@ -2,7 +2,7 @@
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { memoryViews, removedLensName, type AnySchema, type GraviewApp, type KeptViews, type KeptViewsMay, type LensTidyEdit } from "@graview/core";
+import { memoryViews, removedLensName, type AnySchema, type GraviewApp, type KeptViews, type KeptViewsMay, type DeclaredViewEdit } from "@graview/core";
 import { compileDocument } from "@graview/core/check";
 import { fetchDeclaredLenses, fetchInspector } from "@graview/primitives";
 import type { ReactViewRegistry, ViewProps } from "@graview/react/provider";
@@ -17,8 +17,8 @@ import { mount, preload, type EmbedHandle, type EmbedOptions } from "../../src/i
  * Pages menu with Hide and Delete for a view the host keeps (`keptViews`);
  * Hide takes it off the places for everyone, the drop-down's foot lists it
  * under Hidden with Show; Delete lists it under Recently deleted with
- * Restore. A declared lens is hidden by `set-lens-hidden` and deleted by
- * `remove-lens`, handed to the host as a change to the declaration, and
+ * Restore. A declared lens is hidden by `set-view-hidden` and deleted by
+ * `remove-view`, handed to the host as a change to the declaration, and
  * only for whoever may change it.
  */
 const hall = JSON.parse(readFileSync(resolve(import.meta.dirname, "../../../core/tests/document/fixtures/every-lens.gdd.json"), "utf8"));
@@ -84,7 +84,7 @@ async function openPlaces(host: HTMLElement) {
   return host.querySelector<HTMLElement>('[data-testid="app-places"]')!;
 }
 const pictures = (list: HTMLElement) => [...list.querySelectorAll('[data-place-group="pictures"] [data-testid^="app-place-place:"]')].map((entry) => entry.textContent?.trim());
-const keeper = (may: KeptViewsMay = { views: true, lenses: true }, changes: LensTidyEdit[] = []) =>
+const keeper = (may: KeptViewsMay = { views: true, declared: true }, changes: DeclaredViewEdit[] = []) =>
   memoryViews({ may, declaration: { change: (edit) => void changes.push(edit), restore: () => undefined } });
 
 describe("a view tidied from the place menu", () => {
@@ -163,16 +163,16 @@ describe("a view tidied from the place menu", () => {
   });
 
   it("hides and deletes a declared lens as a change to the declaration, restored by the host's rollback", async () => {
-    const changes: LensTidyEdit[] = [];
-    const kept = keeper({ views: true, lenses: true }, changes);
+    const changes: DeclaredViewEdit[] = [];
+    const kept = keeper({ views: true, declared: true }, changes);
     const host = await open(kept, "/");
     await rightClick((await openPlaces(host)).querySelector('[data-testid="app-place-place:shift:by-day"]'));
     await press(menu()!.querySelector('[data-menu-item="hide-view"]'));
     await rightClick((await openPlaces(host)).querySelector('[data-testid="app-place-place:shift:by-day"]'));
     await press(menu()!.querySelector('[data-menu-item="delete-view"]'));
     expect(changes).toEqual([
-      { op: "set-lens-hidden", title: "By day", on: "shift", hidden: true },
-      { op: "remove-lens", title: "By day", on: "shift" },
+      { op: "set-view-hidden", title: "By day", of: "shift", hidden: true },
+      { op: "remove-view", title: "By day", of: "shift" },
     ]);
     const removed = (await openPlaces(host)).querySelector('[data-place-group="removed"]')!;
     expect(removed.textContent).toContain("By day");
@@ -180,9 +180,9 @@ describe("a view tidied from the place menu", () => {
     expect(kept.current().removed.map((one) => one.name)).not.toContain(removedLensName("By day"));
   });
 
-  it("hides a kind's list from its drop-down entry as set-lens-hidden on the kind, and the foot's Hidden shows one kept off", async () => {
-    const changes: LensTidyEdit[] = [];
-    const host = await open(keeper({ views: true, lenses: true }, changes), "/");
+  it("hides a kind's list from its drop-down entry as set-view-hidden on the kind, and the foot's Hidden shows one kept off", async () => {
+    const changes: DeclaredViewEdit[] = [];
+    const host = await open(keeper({ views: true, declared: true }, changes), "/");
     const list = await openPlaces(host);
     // The hall keeps its rooms off the places (`pages.hide`): not an entry, but under Hidden, with Show.
     expect(list.querySelector('[data-testid="app-place-kind:room"]')).toBeNull();
@@ -195,13 +195,13 @@ describe("a view tidied from the place menu", () => {
     expect(rows()).not.toContain("delete-view");
     await press(menu()!.querySelector('[data-menu-item="hide-list"]'));
     expect(changes).toEqual([
-      { op: "set-lens-hidden", title: "room", hidden: false },
-      { op: "set-lens-hidden", title: "seat", hidden: true },
+      { op: "set-view-hidden", title: "room", hidden: false },
+      { op: "set-view-hidden", title: "seat", hidden: true },
     ]);
   });
 
   it("offers an editor the views a chat drew but not the declaration's lenses, and a reader neither", async () => {
-    const editor = await open(keeper({ views: true, lenses: false }), "/");
+    const editor = await open(keeper({ views: true, declared: false }), "/");
     await rightClick((await openPlaces(editor)).querySelector('[data-testid="app-place-place:shift:by-day"]'));
     expect(rows()).not.toContain("hide-view");
     await rightClick((await openPlaces(editor)).querySelector('[data-testid="app-place-kind:seat"]'));
@@ -210,7 +210,7 @@ describe("a view tidied from the place menu", () => {
     await rightClick((await openPlaces(editor)).querySelector('[data-testid="app-place-place:seat:seat-chart"]'));
     expect(rows()).toContain("hide-view");
     for (const done of opened.splice(0)) await done();
-    const reader = await open(keeper({ views: false, lenses: false }), "/");
+    const reader = await open(keeper({ views: false, declared: false }), "/");
     await rightClick((await openPlaces(reader)).querySelector('[data-testid="app-place-place:seat:seat-chart"]'));
     expect(rows()).not.toContain("hide-view");
     expect(rows()).not.toContain("delete-view");

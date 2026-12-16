@@ -18,7 +18,7 @@ import { compiled, held, host, seatOf } from "../support/universe.js";
 
 const chores = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Chores",
   roles: ["editor", "reader"],
   publishing: { mode: "on-publish", working: ["editor"] },
@@ -78,7 +78,7 @@ describe("an in-app find answers what the seat is served", () => {
 
 const roster = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Roster",
   kinds: {
     player: { noun: "player", plural: "players", label: "{name}", fields: { name: { type: "string", required: true } } },
@@ -122,7 +122,7 @@ describe("an in-app find keeps to its budget inside a kind", () => {
 
 const crm = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "CRM",
   kinds: {
     person: { noun: "person", plural: "people", label: "{name}", fields: { name: { type: "string", required: true } } },
@@ -139,7 +139,7 @@ const crmSeed = {
 };
 const wedding = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Wedding",
   kinds: {
     vendor: { noun: "vendor", plural: "vendors", label: "{name}", fields: { name: { type: "string", required: true } } },
@@ -182,7 +182,7 @@ describe("kind: narrows every app, whether its shape is kept or not", () => {
   it("reads a kind by its noun and its plural where they are not its name, kept shape or not", async () => {
     const suppliers = {
       format: "graview-document",
-      formatVersion: 1,
+      formatVersion: 2,
       name: "Suppliers",
       kinds: { supplier: { noun: "vendor", label: "{name}", fields: { name: { type: "string", required: true } } }, note: { noun: "note", plural: "notes", label: "{name}", fields: { name: { type: "string", required: true } } } },
       acts: { "add-supplier": { title: "Add a vendor", creates: "supplier" } },

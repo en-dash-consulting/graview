@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { type GraviewApp } from "@graview/core";
+import { viewsOfDocument, type GraviewApp } from "@graview/core";
 import { placesOf } from "@graview/core/seat";
 import { compileDocument } from "@graview/core/check";
 import type { GraviewDocument } from "@graview/core/document";
@@ -24,8 +24,8 @@ import { keepLens, takeBackLens } from "../../src/keep.js";
  * THE SEAT DRAWS A VIEW ON THE FLY, AND KEEPS IT AS A LENS. Asked for a way
  * of seeing, it drafts a shipped lens bound to the app's own fields — no
  * model, no key — or, given a model, judges what the model wrote exactly as
- * a declared lens is judged. Kept, the draft is the add-lens edit, checked;
- * taken back, the remove-lens edit.
+ * a declared lens is judged. Kept, the draft is the add-view edit, checked;
+ * taken back, the remove-view edit.
  */
 
 const workshop = JSON.parse(readFileSync(new URL("../../../../scripts/fixtures/desk-bar/workshop.gdd.json", import.meta.url), "utf8")) as GraviewDocument;
@@ -50,7 +50,7 @@ describe("a template draws from the declaration, with no model", () => {
     expect(decisions.said).toBe("A board of decisions by status.");
     expect(decisions.by).toBe("template");
     expect(decisions.drawn.lens).toBe("columns");
-    expect(decisions.edit).toEqual({ op: "add-lens", title: "Decisions by status", lens: "columns", on: "decision", bindings: { decision: { column: "status" } } });
+    expect(decisions.edit).toEqual({ op: "add-view", title: "Decisions by status", draws: "columns", of: "decision", bindings: { decision: { column: "status" } } });
 
     const plantings = drafted(templateDraft("plantings by status", { app: seedbed }));
     expect(plantings.lens).toMatchObject({ name: "columns", bindings: { planting: { column: "status" } } });
@@ -91,7 +91,7 @@ describe("a template draws from the declaration, with no model", () => {
   });
 
   it("gives a draft a title no place already has", () => {
-    const again = { ...todo, lenses: [...(todo.lenses ?? []), { name: "calendar", title: "Tasks by month", bindings: { task: { start: "due" } } }] } as GraviewApp;
+    const again = { ...todo, viewItems: [...(todo.viewItems ?? []), { id: "tasks-by-month", title: "Tasks by month", of: "task", draws: "calendar", bindings: { task: { start: "due" } } }] } as GraviewApp;
     expect(drafted(templateDraft("a calendar of tasks", { app: again })).title).toBe("Tasks by month 2");
   });
 
@@ -102,8 +102,8 @@ describe("a template draws from the declaration, with no model", () => {
   });
 
   it("names the lens that holds a title when keeping one would take it", async () => {
-    const holding = { ...todo, lenses: [...(todo.lenses ?? []), { name: "calendar", title: "Tasks by month", on: "task", hidden: true, bindings: { task: { start: "due" } } }] } as GraviewApp;
-    const refused = await keepLens({ app: holding }, { op: "add-lens", title: "Tasks by month", lens: "columns", on: "task", bindings: { task: { column: "done" } } });
+    const holding = { ...todo, viewItems: [...(todo.viewItems ?? []), { id: "tasks-by-month", title: "Tasks by month", of: "task", draws: "calendar", hidden: true, bindings: { task: { start: "due" } } }] } as GraviewApp;
+    const refused = await keepLens({ app: holding }, { op: "add-view", title: "Tasks by month", draws: "columns", of: "task", bindings: { task: { column: "done" } } });
     expect(refused.ok).toBe(false);
     expect(JSON.stringify(refused)).toContain("there is already a lens called “Tasks by month” — the calendar lens over tasks, kept off the bar and the page list");
   });
@@ -144,7 +144,7 @@ describe("a model writes the same JSON, and it is judged before it is drawn", ()
     const result = drafted(await draftView("what still needs deciding", { app: workshopApp, complete }));
     expect(result.by).toBe("model");
     expect(result.lens.name).toBe("blocks");
-    expect(result.edit.op).toBe("add-lens");
+    expect(result.edit.op).toBe("add-view");
     expect(prompts[0]).toContain("decision (\"decisions\")");
   });
 
@@ -234,17 +234,17 @@ describe("keeping a draft as a lens", () => {
     if (!kept.ok) throw new Error(kept.failed);
     expect(kept.said).toBe("Adds “Decisions by status” to the places.");
     expect(kept.sentences).toContain('A lens "Decisions by status" is added.');
-    expect(kept.document!.lenses).toHaveLength((workshop.lenses?.length ?? 0) + 1);
+    expect(viewsOfDocument(kept.document!)).toHaveLength(viewsOfDocument(workshop).length + 1);
     expect(compileDocument(kept.document!).ok).toBe(true);
     expect(placesOf(kept.app).map((place) => place.title)).toContain("Decisions by status");
     expect(kept.place).toMatchObject({ slug: "decisions-by-status", lens: "columns", kind: "decision" });
-    expect(kept.undo).toEqual({ op: "remove-lens", title: "Decisions by status", on: "decision" });
+    expect(kept.undo).toEqual({ op: "remove-view", title: "Decisions by status", of: "decision" });
 
     const back = await takeBackLens({ document: kept.document! }, kept.undo as never);
     if (!back.ok) throw new Error(back.failed);
-    expect(back.document!.lenses).toEqual(workshop.lenses);
+    expect(back.document!.views?.items ?? []).toEqual(workshop.views?.items ?? []);
     expect(placesOf(back.app).map((place) => place.title)).not.toContain("Decisions by status");
-    expect(back.undo).toMatchObject({ op: "add-lens", title: "Decisions by status", lens: "columns" });
+    expect(back.undo).toMatchObject({ op: "add-view", title: "Decisions by status", draws: "columns" });
   });
 
   it("adds it to a code-declared app, judged by graview check, so it is in the place list — and takes it back", async () => {
@@ -259,14 +259,14 @@ describe("keeping a draft as a lens", () => {
   });
 
   it("refuses a lens graview check would refuse, in one line", async () => {
-    const refused = await keepLens({ document: workshop }, { op: "add-lens", title: "Broken", lens: "columns", on: "decision", bindings: { decision: { column: "name" } } });
+    const refused = await keepLens({ document: workshop }, { op: "add-view", title: "Broken", draws: "columns", of: "decision", bindings: { decision: { column: "name" } } });
     expect(refused.ok).toBe(false);
     if (!refused.ok) expect(refused.failed).toMatch(/^Couldn't keep it: .+\.$/);
   });
 
   it("keeps a reader's own lenses beside a declaration's, passing over one that no longer draws", () => {
     const draft = drafted(templateDraft("plantings by status", { app: seedbed }));
-    const mine = withReaderLenses(seedbed, [draft.edit, { op: "add-lens", title: "Gone", lens: "columns", on: "planting", bindings: { planting: { column: "shade" } } }]);
+    const mine = withReaderLenses(seedbed, [draft.edit, { op: "add-view", title: "Gone", draws: "columns", of: "planting", bindings: { planting: { column: "shade" } } }]);
     const titles = placesOf(mine).map((place) => place.title);
     expect(titles).toContain("Plantings by status");
     expect(titles).not.toContain("Gone");
@@ -302,7 +302,7 @@ describe("a connector's chat draws a view and keeps it, through the tool surface
     expect((changed as { data: { lens: Record<string, unknown> } }).data.lens).toMatchObject({ lens: "blocks", on: "planting" });
 
     const kept = await runtime.call("keep_lens", lens);
-    expect(kept).toMatchObject({ ok: true, data: { said: "Kept.", undo: { op: "remove-lens", title: "Plantings by status", on: "planting" } } });
-    expect(written).toEqual([{ op: "add-lens", title: "Plantings by status", lens: "columns", on: "planting", bindings: { planting: { column: "status" } } }]);
+    expect(kept).toMatchObject({ ok: true, data: { said: "Kept.", undo: { op: "remove-view", title: "Plantings by status", of: "planting" } } });
+    expect(written).toEqual([{ op: "add-view", title: "Plantings by status", draws: "columns", of: "planting", bindings: { planting: { column: "status" } } }]);
   });
 });

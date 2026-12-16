@@ -1,5 +1,5 @@
 import { normalizeAppAddress } from "./app-address.js";
-import { isAnyRecordRelation, linkedRelations, type LinkedRecordRef } from "./schema/linked.js";
+import { isAnyRecordRelation, linkedRelations } from "./schema/linked.js";
 import type { AnySchema } from "./schema/schema.js";
 
 /*
@@ -81,7 +81,7 @@ export function personalLinks(schema: AnySchema, places: AppPlaces): readonly Pe
  * (`StoreOptions.refusesLinkTo`): undefined where the app is not shared,
  * which leaves every link to the host's reading.
  */
-export function personalLinkRefusal(places: AppPlaces): ((ref: LinkedRecordRef) => string | undefined) | undefined {
+export function personalLinkRefusal(places: AppPlaces): ((link: { readonly ref: { readonly address: string } }) => string | undefined) | undefined {
   if (places.here !== "shared") return undefined;
-  return (ref) => (personal(places, ref.address) ? personalLinkSentence(ref.address) : undefined);
+  return ({ ref }) => (personal(places, ref.address) ? personalLinkSentence(ref.address) : undefined);
 }

@@ -330,7 +330,7 @@ function KindSwitch<S extends AnySchema>({
   const kind = kindOfSlug(context.store.schema, params["slug"] ?? "");
   const Fallback = page === "list" ? DefaultListPage : DefaultRecordPage;
   // A product's own list page is not drawn for a seat its kind's list is not said for (Graview HQ feature:f-kind-list-roles): the default says there is no such list.
-  const Registered = kind && (page === "record" || listSeenBy(context.views?.arrangement?.(), kind, context.principal)) ? registry?.lookup(kind, page) : undefined;
+  const Registered = kind && (page === "record" || listSeenBy(context.views?.items?.(), kind, context.principal)) ? registry?.lookup(kind, page) : undefined;
   const Component = (Registered ?? Fallback) as PageComponent<S>;
   // A record of a kind a room is about has its thread under its page, whoever designed the page (Graview HQ feature:f-chat-rooms).
   // And a record something is said about in one of the framework's own rooms (an ask of the inline AI): read there too (Graview HQ feature:f-conversations-in-the-graph).
@@ -625,7 +625,7 @@ function Opening<S extends AnySchema>({ context, Home }: { readonly context: Pag
   }, [views]);
   const opened = arriving ? openingOf(context.views?.arrangement?.()?.first, context.store.schema, context.views?.places() ?? []) : undefined;
   // A kind's list said for roles this seat holds none of is no place it opens on: it opens at the home (Graview HQ feature:f-kind-list-roles).
-  const opening = opened?.to === "kind" && !listSeenBy(context.views?.arrangement?.(), opened.kind, context.principal) ? undefined : opened;
+  const opening = opened?.to === "kind" && !listSeenBy(context.views?.items?.(), opened.kind, context.principal) ? undefined : opened;
   const to =
     opening?.to === "place" ? pathOfPlace(context, opening.place) : opening?.to === "kind" ? `/${pluralSlug(context.store.schema, opening.kind)}` : undefined;
   return to ? <Navigate to={to} replace /> : <Home context={context} />;
@@ -870,7 +870,7 @@ export function PagesAppWithoutAi<S extends AnySchema>({
    * THE SEAT THE READER TOOK, where the app offers seats and no provider
    * above holds them. The face names the person by their seat (the tenth
    * walk found "user-lena" on the person's button: the seats never reached
-   * the provider), and once they reach it the person's menu offers "Sit as
+   * the provider), and once they reach it the one menu offers "Sit as
    * somebody else" — so the face sits there too, until the app hands it
    * another principal.
    */

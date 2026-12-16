@@ -76,11 +76,10 @@ async function buildHost() {
           height: "100%",
           fonts: false,
           studio: false,
-          hostActions: [
-            { label: "Change the app", href: "/apps/things/change" },
-            { label: "Your apps", href: "/apps" },
-            { label: "Report this app", href: "/report?app=things" },
-          ],
+          menu: {
+            app: { rows: [{ label: "Change the app", href: "/apps/things/change" }, { label: "Report this app", href: "/report?app=things" }] },
+            workspace: { rows: [{ label: "Your apps", href: "/apps" }] },
+          },
         });
         window.__handle.drawn().then(() => { window.__ready = true; });`,
       resolveDir: resolve(repoRoot, "packages/embed"),
@@ -114,17 +113,17 @@ async function buildHost() {
   return { stop: () => (host.close(), rmSync(out, { recursive: true, force: true })) };
 }
 
-/** What the person's menu holds when it is open: its line, its controls, the host's actions. */
+/** What the one menu holds when it is open: its line, its controls, the host's rows. */
 function theMenu(page) {
   return page.evaluate(() => {
-    const pane = document.querySelector('[data-testid="profile"]');
+    const pane = document.querySelector('[data-testid="app-menu"]');
     if (!pane || pane.hidden) return null;
     const visible = (element) => element.getBoundingClientRect().height > 0;
     const line = pane.querySelector('[data-testid="lazy-part-missing"]');
     return {
       line: line && visible(line) ? line.textContent.replace(/\s+/g, " ").trim() : null,
       retry: pane.querySelector('[data-testid="lazy-part-retry"]') !== null,
-      hostActions: [...pane.querySelectorAll('[data-testid="host-action"]')].filter(visible).map((one) => one.textContent.trim()),
+      hostActions: [...pane.querySelectorAll('[data-testid="app-menu-row"]')].filter(visible).map((one) => one.textContent.trim()),
       controls: [...pane.querySelectorAll("button, a[href], input, select")].filter(visible).length,
       keyboard: document.activeElement === document.body ? "body" : (document.activeElement?.getAttribute("data-testid") ?? document.activeElement?.tagName.toLowerCase() ?? null),
     };
@@ -132,8 +131,8 @@ function theMenu(page) {
 }
 
 async function openTheMenu(page) {
-  await page.locator('[data-testid="profile-button"]:visible').first().click();
-  await page.waitForSelector('[data-testid="profile"]:not([hidden])', { timeout: 5000 });
+  await page.locator('[data-testid="app-menu-open"]:visible').first().click();
+  await page.waitForSelector('[data-testid="app-menu"]:not([hidden])', { timeout: 5000 });
   await page.waitForTimeout(400);
   return theMenu(page);
 }
@@ -211,7 +210,7 @@ try {
         const { context, page, blocked } = await aPageOnATrain(browser, errors, engine);
         await context.setOffline(false);
         const first = await openTheMenu(page);
-        await page.locator('[data-testid="profile"] [data-testid="lazy-part-retry"]').focus();
+        await page.locator('[data-testid="app-menu"] [data-testid="lazy-part-retry"]').focus();
         await page.keyboard.press("Enter");
         await page.waitForTimeout(600);
         const stillAway = await theMenu(page);

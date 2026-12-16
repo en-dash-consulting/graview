@@ -62,7 +62,7 @@ async function mounted(options: Partial<PagesEmbedOptions>) {
 
 function recording(): KeptViews & { readonly asked: string[] } {
   const asked: string[] = [];
-  const inner = memoryViews({ may: { views: true, lenses: true } });
+  const inner = memoryViews({ may: { views: true, declared: true } });
   return { asked, current: () => inner.current(), hide: (name) => void asked.push(`hide ${name}`), show: (name) => void asked.push(`show ${name}`), remove: (name) => void asked.push(`remove ${name}`), restore: (name) => void asked.push(`restore ${name}`) };
 }
 

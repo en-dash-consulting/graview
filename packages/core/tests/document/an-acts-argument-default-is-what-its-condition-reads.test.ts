@@ -11,7 +11,7 @@ import { mayRun } from "../../src/seat.js";
 const store = () => {
   const compiled = compileDocument({
     format: "graview-document",
-    formatVersion: 1,
+    formatVersion: 2,
     name: "Errands",
     kinds: { errand: { fields: { name: { type: "string", required: true }, note: { type: "string" }, urgent: { type: "boolean" }, prio: { type: "enum", options: ["low", "high"] } } } },
     acts: {

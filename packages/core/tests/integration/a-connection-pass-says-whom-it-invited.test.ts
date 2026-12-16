@@ -18,7 +18,7 @@ import { connection, connectionStatus, guestsOf, type Fetcher, type SyncReport }
 
 const home = (guests: Record<string, unknown>, whole?: unknown) => ({
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Home",
   kinds: {
     person: { fields: { name: { type: "string", required: true }, emails: { type: "list", of: "string" }, inviteMe: { type: "boolean" } } },

@@ -2,7 +2,7 @@
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { memoryViews, Store, type AnySchema, type GraviewApp, type KeptViews, type LensTidyEdit } from "@graview/core";
+import { memoryViews, Store, type AnySchema, type GraviewApp, type KeptViews, type DeclaredViewEdit } from "@graview/core";
 import { compileDocument } from "@graview/core/check";
 import { editDocument } from "@graview/core/document";
 import { fetchDeclaredLenses, fetchInspector } from "@graview/primitives";
@@ -58,9 +58,9 @@ async function open(options: { readonly face: "pages" | "scene"; readonly path?:
   const app = compile(document);
   const store = new Store({ schema: app.schema, snapshot: seed as never });
   const kept = memoryViews({
-    may: { views: true, lenses: true },
+    may: { views: true, declared: true },
     declaration: {
-      change: (edit: LensTidyEdit) => {
+      change: (edit: DeclaredViewEdit) => {
         const edited = editDocument(document, [edit]);
         if (!edited.ok) throw new Error(edited.findings.map((finding) => finding.message).join("; "));
         document = edited.document;
@@ -94,22 +94,22 @@ async function openPlaces(host: HTMLElement) {
     await settle();
   }
 }
-async function hide(kept: KeptViews, what: { readonly view: string } | LensTidyEdit) {
-  await act(async () => void (await ("view" in what ? kept.hide(what.view) : kept.lens!(what))));
+async function hide(kept: KeptViews, what: { readonly view: string } | DeclaredViewEdit) {
+  await act(async () => void (await ("view" in what ? kept.hide(what.view) : kept.declared!(what))));
   await settle();
 }
-async function show(kept: KeptViews, what: { readonly view: string } | LensTidyEdit) {
-  await act(async () => void (await ("view" in what ? kept.show(what.view) : kept.lens!({ ...what, hidden: false } as LensTidyEdit))));
+async function show(kept: KeptViews, what: { readonly view: string } | DeclaredViewEdit) {
+  await act(async () => void (await ("view" in what ? kept.show(what.view) : kept.declared!({ ...what, hidden: false } as DeclaredViewEdit))));
   await settle();
 }
 
 describe("a view hidden from the place menu", { timeout: 30_000 }, () => {
   const cases = [
-    { name: "a kind's list", face: "pages", path: "/seats", label: "Seats", what: { op: "set-lens-hidden", title: "seat", hidden: true } },
-    { name: "a declared lens", face: "pages", path: "/places/by-day", label: "By day", what: { op: "set-lens-hidden", title: "By day", on: "shift", hidden: true } },
+    { name: "a kind's list", face: "pages", path: "/seats", label: "Seats", what: { op: "set-view-hidden", title: "seat", hidden: true } },
+    { name: "a declared lens", face: "pages", path: "/places/by-day", label: "By day", what: { op: "set-view-hidden", title: "By day", of: "shift", hidden: true } },
     { name: "a view the host keeps", face: "pages", path: "/places/seat-chart", label: "Seat chart", what: { view: "seat-chart" } },
     { name: "a view the host keeps, on the scene", face: "scene", stop: "#focus=aggregate:seat&in.view=seat-chart", label: "Seat chart", what: { view: "seat-chart" } },
-    { name: "a declared lens, on the scene", face: "scene", stop: "#focus=aggregate:shift&in.view=by-day", label: "By day", what: { op: "set-lens-hidden", title: "By day", on: "shift", hidden: true } },
+    { name: "a declared lens, on the scene", face: "scene", stop: "#focus=aggregate:shift&in.view=by-day", label: "By day", what: { op: "set-view-hidden", title: "By day", of: "shift", hidden: true } },
   ] as const;
   for (const one of cases) {
     it(`leaves the bar while it is the place open, and comes back on Show: ${one.name}`, async () => {
@@ -130,7 +130,7 @@ describe("a view hidden from the place menu", { timeout: 30_000 }, () => {
 
   it("leaves the bar from anywhere else too, and the page it was on is still at its address", async () => {
     const { host, kept } = await open({ face: "pages", path: "/" });
-    await hide(kept, { op: "set-lens-hidden", title: "seat", hidden: true });
+    await hide(kept, { op: "set-view-hidden", title: "seat", hidden: true });
     await hide(kept, { view: "seat-chart" });
     await openPlaces(host);
     expect(offered(host)).not.toContain("Seats");

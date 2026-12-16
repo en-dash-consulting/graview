@@ -217,10 +217,10 @@ try {
       }, kept?.nodes?.length ?? 0);
     };
     const pressInMenu = async (label) => {
-      await bed.click('[data-testid="profile-button"]');
-      await bed.waitForSelector('[data-testid="host-action"]', { timeout: 20_000 });
-      const offered = await bed.evaluate(() => [...document.querySelectorAll('[data-testid="host-action"]')].map((one) => one.textContent.trim()));
-      await Promise.all([bed.waitForNavigation({ waitUntil: "load" }), bed.locator('[data-testid="host-action"]', { hasText: label }).first().click()]);
+      await bed.click('[data-testid="app-menu-open"]');
+      await bed.waitForSelector('[data-testid="app-menu-row"]', { timeout: 20_000 });
+      const offered = await bed.evaluate(() => [...document.querySelectorAll('[data-testid="app-menu-row"]')].map((one) => one.textContent.trim()));
+      await Promise.all([bed.waitForNavigation({ waitUntil: "load" }), bed.locator('[data-testid="app-menu-row"]', { hasText: label }).first().click()]);
       return offered;
     };
     await bed.goto(`${at("seedbed")}/?theme=light&remember=1`, { waitUntil: "load" });
@@ -257,9 +257,14 @@ try {
    * way to tell from inside it whether Things persisted anything at all.
    *
    * Driven here end to end: an edit made on the desk survives a reload of the
-   * desk, and is there at the app's OWN port in the same browser, because
-   * both go through `open()` with the same scope. And the two demos keep two
-   * stores, because each names its own.
+   * desk, and a fresh page of the desk in the same browser opens on it,
+   * because the mounted app goes through `open()` as it does at its own
+   * port. The desk and the app's own port are DIFFERENT ORIGINS (another
+   * port is another origin), and a browser keeps each origin's storage
+   * apart: the same `open()` keeps the desk's copy of Things in the desk's
+   * storage and the port's in the port's, so the app at its own port opens
+   * on its own store, untouched by the desk. And the two demos on the desk
+   * keep two stores, because each names its own scope.
    */
   const desk = await serving("launcher", portFor("launcher"), repoRoot);
   try {
@@ -267,65 +272,57 @@ try {
     const page = await context.newPage({ viewport: { width: 1400, height: 900 } });
     const deskErrors = [];
     page.on("pageerror", (error) => deskErrors.push(String(error).slice(0, 90)));
-    const onTheDesk = async (app) => {
+    /*
+     * The desk mounts each demo's ONE FACE at `/<id>/`, so a page of it is an
+     * address on the desk: here, the deposit's own page in Things.
+     */
+    const onTheDesk = async (app, path = "/") => {
       // `remember=1` because a driven browser starts fresh unless it asks to,
       // which is what keeps every other harness from inheriting the last one's.
-      await page.goto(`${at("launcher")}/?theme=light&remember=1&app=${app}`, { waitUntil: "load" });
-      /*
-       * For the MOUNT, not for a card: a garden can be empty on purpose,
-       * and waiting for something pickable there waits for ever. A district
-       * exists whether or not anything is in it — which is the seedbed's
-       * whole first screen.
-       */
-      await page.waitForFunction(
-        () => document.querySelector("[data-graview-view]") !== null,
-        null,
-        { timeout: 40_000 },
-      );
+      await page.goto(`${at("launcher")}/${app}${path}?theme=light&today=2026-09-01&remember=1`, { waitUntil: "load" });
+      // For the MOUNT: the desk's "Opening…" gone and the face's own page on screen.
+      await page.waitForFunction(() => !document.querySelector('[data-testid="opening"]') && document.querySelector("#root main") !== null, null, { timeout: 60_000 });
       await page.waitForTimeout(1000);
     };
-    /* A thing's acts: the menu a right-click opens on it (the scene draws no strip beside a selection). */
-    const offeredOn = async (target, id, label) => {
-      if (await target.$('[data-testid="context-menu"]')) {
-        await target.keyboard.press("Escape");
-        await target.waitForTimeout(200);
-      }
-      await target.click(`[data-graview-pick="${id}"]`, { button: "right" });
-      await target.waitForSelector('[data-testid="context-menu"] [data-affordance]', { timeout: 20_000 });
-      return target.evaluate(
-        (wanted) =>
-          [...document.querySelectorAll('[data-testid="context-menu"] [data-affordance]')].some((button) =>
-            (button.textContent ?? "").includes(wanted),
-          ),
-        label,
-      );
+    /* Whether "Finish" is offered on the deposit's own page: once it is pressed, the page offers to put it back instead. */
+    const ACTS = "main [data-affordance]";
+    const offersFinish = async (target) => {
+      await target.waitForSelector(ACTS, { timeout: 20_000 });
+      return target.evaluate((selector) => [...document.querySelectorAll(selector)].some((one) => /^Finish\b/.test(one.textContent?.trim() ?? "")), ACTS);
     };
 
-    await onTheDesk("todo");
-    const FINISH = 'Finish "Pay the deposit"';
-    const beforeEdit = await offeredOn(page, "t-deposit", FINISH);
-    await page.locator('[data-testid="context-menu"] [data-affordance]', { hasText: FINISH }).first().click();
+    await onTheDesk("todo", "/tasks/t-deposit");
+    const beforeEdit = await offersFinish(page);
+    await page.locator(ACTS, { hasText: /^Finish/ }).first().click();
     await page.waitForTimeout(1000);
-    const afterEdit = await offeredOn(page, "t-deposit", FINISH);
+    const afterEdit = await offersFinish(page);
 
-    await onTheDesk("todo");
-    const afterReload = await offeredOn(page, "t-deposit", FINISH);
+    await onTheDesk("todo", "/tasks/t-deposit");
+    const afterReload = await offersFinish(page);
 
-    // The same browser, at the app's own port: one store, two doors.
+    // A fresh page of the desk, in the same browser: it opens on the store the edit was kept in.
+    const fresh = await context.newPage({ viewport: { width: 1400, height: 900 } });
+    await fresh.goto(`${at("launcher")}/todo/tasks/t-deposit?theme=light&today=2026-09-01&remember=1`, { waitUntil: "load" });
+    await fresh.waitForFunction(() => !document.querySelector('[data-testid="opening"]') && document.querySelector("#root main") !== null, null, { timeout: 60_000 });
+    await fresh.waitForTimeout(1000);
+    const onAFreshPage = await offersFinish(fresh);
+    await fresh.close();
+
+    // The same browser, at the app's own port: another origin, so its own store, which the desk's edit never reached.
     const own = await serving("todo", portFor("todo"), repoRoot);
     const alone = await context.newPage({ viewport: { width: 1400, height: 900 } });
-    await alone.goto(`${at("todo")}/scene/?today=2026-09-01&remember=1`, { waitUntil: "load" });
+    await alone.goto(`${at("todo")}/tasks/t-deposit?today=2026-09-01&remember=1`, { waitUntil: "load" });
     await alone.waitForFunction(() => "__todoReady" in window, null, { timeout: 60_000 });
     await alone.waitForTimeout(1000);
-    const atItsOwnPort = await offeredOn(alone, "t-deposit", FINISH);
+    const atItsOwnPort = await offersFinish(alone);
     await alone.close();
     own.stop();
 
     // And the garden, which has nothing of Things' in it.
     await onTheDesk("seedbed");
-    const separate = await page.evaluate(() => document.querySelector('[data-graview-pick="t-deposit"]') === null);
+    const separate = await page.evaluate(() => document.querySelector('[data-graview-pick="t-deposit"]') === null && !document.body.innerText.includes("Pay the deposit"));
 
-    report.steps.onTheDesk = { beforeEdit, afterEdit, afterReload, atItsOwnPort, separate };
+    report.steps.onTheDesk = { beforeEdit, afterEdit, afterReload, onAFreshPage, atItsOwnPort, separate };
     report.steps.deskErrors = deskErrors;
     await page.close();
     await context.close();
@@ -374,14 +371,17 @@ report.verdict = {
   aDrivenBrowserStartsFromTheSeed: isSeed(s.driven) && (s.driven?.log ?? []).length === 0,
   aFreshContextStartsFromTheSeed: isSeed(s.stranger),
   /*
-   * An edit made on the DESK is the app's own edit: still there after the
-   * desk reloads, and there at the app's own port in the same browser.
+   * An edit made on the DESK is kept in the desk's own store: still there
+   * after the desk reloads and on a fresh page of the desk. The app at its
+   * own port is another origin, with storage of its own, so it opens on its
+   * own store, untouched by the desk.
    */
-  theLauncherMountsTheDemoTheWayItOpensItself:
+  anEditOnTheDeskIsKeptInTheDesksStore:
     s.onTheDesk?.beforeEdit === true &&
     s.onTheDesk?.afterEdit === false &&
     s.onTheDesk?.afterReload === false &&
-    s.onTheDesk?.atItsOwnPort === false,
+    s.onTheDesk?.onAFreshPage === false,
+  theAppAtItsOwnPortOpensOnItsOwnStore: s.onTheDesk?.atItsOwnPort === true,
   // Two demos on one desk keep two stores, because each names its own scope.
   eachDemoKeepsItsOwnStore: s.onTheDesk?.separate === true,
   /* The seedbed opens on the example garden; "Start empty" empties it, and it stays empty until the example is loaded again. */

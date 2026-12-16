@@ -127,7 +127,7 @@ describe("a document's date and time is asked for as one", () => {
   it("is a date with a time, kept as an instant, in an act's form and in its edit", () => {
     const compiled = compileDocument({
       format: "graview-document",
-      formatVersion: 1,
+      formatVersion: 2,
       name: "Meetings",
       kinds: { meeting: { fields: { name: { type: "string", required: true }, starts: { type: "datetime" }, on: { type: "date" } } } },
       acts: { "add-meeting": { title: "Add a meeting", creates: "meeting" } },

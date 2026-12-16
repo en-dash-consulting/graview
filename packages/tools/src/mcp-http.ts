@@ -2,6 +2,9 @@ import type { AnySchema, Principal, Store } from "@graview/core";
 import { createMcpAdapter } from "./agent/adapters.js";
 import { createToolRuntime, type ToolRuntimeOptions } from "./agent/tools.js";
 import { answerMcp, INVALID_REQUEST, MCP_PROTOCOL_VERSION, PARSE_ERROR, type JsonRpcRequest, type McpAdapterLike } from "./mcp-protocol.js";
+// Acting as a persona, loaded before any app is (Graview HQ feature:f-mention-any-marked-kind-and-act-as): a persona kind is given its acts here with no import of the app's own.
+import { loadPersonas } from "@graview/core/rooms";
+loadPersonas();
 
 /**
  * MCP FOR REMOTE HOSTS (FR-10): Streamable HTTP, stateless, as a fetch handler.

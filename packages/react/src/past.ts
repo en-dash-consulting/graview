@@ -37,7 +37,7 @@ export interface Playback<S extends AnySchema = AnySchema> {
    * closes the timeline and comes back to now.
    */
   show(seq: number | null, options?: { readonly focus?: boolean }): void;
-  /** Whether the keyboard was asked to go on to the timeline's scrubber as it is drawn (History pressed in the app menu, or a host's `showHistory()`). */
+  /** Whether the keyboard was asked to go on to the timeline's scrubber as it is drawn (History pressed in the one menu, or a host's `showHistory()`). */
   readonly focusWanted?: boolean;
   /** The timeline took the keyboard, or let it be: asked no more. */
   focused?(): void;
@@ -96,7 +96,7 @@ export function useLiveStore<S extends AnySchema>(shown: Store<S>, principal: Pr
 /*
  * THE HISTORY, OPENED FROM OUTSIDE THE FACE (Roadmap f-host-opens-history):
  * a host's own menu, through its mount handle, asks the face it mounted to
- * open its timeline at now — the way History in the app menu does —
+ * open its timeline at now — the way History in the one menu does —
  * without reaching into the tree. The door is the mount's own, handed down
  * by context, and what listens on it is where a timeline is drawn
  * (`PastBar`), not every provider under it: a studio's or a picture's has

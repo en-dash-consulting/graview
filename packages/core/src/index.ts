@@ -219,7 +219,7 @@ export type { MadeRef } from "./mutations/made.js";
 // Operation log — attribution, causality, selective undo.
 export { OperationLog } from "./ops/log.js";
 export { bareOp, inverseOf, inverted, withInverse } from "./ops/inverse.js";
-export type { Epoch, LogArchive, LogReading } from "./ops/log.js";
+export type { Epoch, KeptFar, LogArchive, LogReading } from "./ops/log.js";
 export { isWithheld, namesUnseen, redact, touchedBy, touchesUnseen, withhold, WITHHELD_AUTHOR, WITHHELD_INTENT, type SeatLens } from "./ops/withheld.js";
 export { FieldRevisions, fieldsWritten, NEVER_WRITTEN, writtenBy } from "./ops/revisions.js";
 export type { FieldConflict, FieldRevision } from "./ops/revisions.js";
@@ -257,6 +257,8 @@ export {
   isSystem,
   isBounded,
   seatsOf,
+  NO_SEAT,
+  MOST_BOUNDS,
   unbounded,
   permits,
   permittedMutations,
@@ -369,7 +371,8 @@ export { writersOf, type Writers } from "./ops/writers.js";
 export type { FieldsKept, RecordedLog, Records } from "./permissions/sight.js";
 // Which records the viewer made, and who made each where the seat may be told (HQ feature:f-views-know-who-made-a-record).
 export { madeByFor, type MadeBy, type MadeByStore } from "./made-by.js";
-export { boundPeopleFor, hidesFrom, toldTouches, touchesSaid, logSeenBy, namedAuthors, seatLens, seenBy, seesId, servesReaders, type SeenOptions } from "./seen.js";
+export { boundPeopleFor, hidesFrom, seatKeyOf, toldTouches, logSeenBy, namedAuthors, seatLens, seenBy, seesId, servesReaders, type SeenOptions } from "./seen.js";
+export { touchesSaid, valuesSaid } from "./touches-said.js";
 // Asked by a page and a guest without the seat's judging (`served-touches.ts`).
 export { markServed, offersTouches, servedLeftOut } from "./served-touches.js";
 export { onPublish, PUBLISH, readsPublished, type Publishing } from "./publish.js";
@@ -410,6 +413,8 @@ export type {
   ApplyResult,
   BatchPreview,
   CompactOptions,
+  LinkAnswers,
+  LinkWrite,
   PastDeclaration,
   PastPoint,
   PlannedChange,
@@ -427,7 +432,7 @@ export type { Tick } from "./clock.js";
 // Views — the cardinality x fidelity matrix.
 // The views a person tidies from the place menu (Roadmap f-place-menu-views): the host's seam and a memory keeper; the registry as it leaves it is `useTidiedViews` on `@graview/react`.
 export { memoryViews, withMemoryRevisions, NO_KEPT_VIEWS, placeTidying, REMOVED_VIEW_DAYS, removedLensName } from "./views/kept.js";
-export type { ForkedPage, KeptViews, KeptViewsMay, KeptViewsState, LensTidyEdit, MemoryViewsOptions, RemovedView, ViewForkKept, ViewReviseAnswer, ViewRevisionKept } from "./views/kept.js";
+export type { ForkedPage, KeptViews, KeptViewsMay, KeptViewsState, DeclaredViewEdit, MemoryViewsOptions, RemovedView, ViewForkKept, ViewReviseAnswer, ViewRevisionKept } from "./views/kept.js";
 // A worker view's relations it reads and is never handed (HQ f-view-problem-key-follow-ups): one check, for a view proposed and a template's views alike.
 export { farKindKey, farKindsRefused, unhandedEdgeProblems, unhandedEdges } from "./views/far-kinds.js";
 export type { EdgesOf, ViewReads } from "./views/far-kinds.js";
@@ -454,10 +459,15 @@ export {
   HOME_SLUG,
   OVERVIEW_PATH,
   OVERVIEW_SLUG,
-  pagesTitle,
-  sceneTitle,
+  PAGES_TITLE,
+  SCENE_TITLE,
   requiredRolesOf,
 } from "./places.js";
+// The app's views, one ordered list (format 2): a kind's list, a picture a lens draws, a blocks place or a host's view, each by its id.
+export { appViews, arrangedPagesOf, DRAWS_LIST, DRAWS_VIEW, hiddenListKinds, isHostViewItem, isLensItem, isListItem, itemNamed, itemsOf, kindListOf, kindListsOf, lensViewsOfDocument, listItemOf, listItemTitle, ofKinds, VIEW_ID, viewsOfDocument } from "./view-items.js";
+export type { AppView, ViewBindings, ViewDraws, ViewItem } from "./view-items.js";
+export { DEFAULT_NAV, NAV_PART_WORDS, NAV_PARTS, NAV_STYLES, navDrawnAs, navOf } from "./nav.js";
+export type { Nav, NavDeclaration, NavPart, NavStyle } from "./nav.js";
 // A place's address under a host's base path, and back (FR-106).
 export { addressOf, basePathOf, pathWithin } from "./address.js";
 // Every place an app has (`placesOf`, `placesFrom`) is `@graview/core/seat`'s, and judging the arrangement (`arrangementFindings`) `@graview/core/check`'s (FR-179).
@@ -507,6 +517,8 @@ export type { SchemaBinding } from "./bind.js";
 export { InvalidArguments } from "./mutations/invalid-arguments.js";
 export { resolveModules } from "./modules.js";
 export { declareInstallation, INSTALLATION_MODULE } from "./installation.js";
+/** An agent's persona, for an app to turn on (Graview HQ feature:f-mention-any-marked-kind-and-act-as); what reads it is on `@graview/core/rooms`. */
+export { personaKind } from "./rooms/persona-kind.js";
 export type { Installation, InstallationOf, InstallationOptions } from "./installation.js";
 export type { ModuleDeclaration, ModuleMap, ModuleProjection } from "./modules.js";
 export type {

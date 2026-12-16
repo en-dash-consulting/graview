@@ -176,23 +176,26 @@ describe("a blocks lens is a place drawn from blocks", () => {
   it("does not draw without a kind to stand on, or without blocks, and says why", () => {
     const doc = {
       ...lifelogics,
-      lenses: [
-        { name: "blocks", title: "Nowhere", options: { blocks: [{ text: "hi" }] } },
-        { name: "blocks", title: "Empty", on: "offer" },
-      ],
+      views: {
+        ...lifelogics.views,
+        items: [
+          { id: "nowhere", title: "Nowhere", draws: "blocks", options: { blocks: [{ text: "hi" }] } },
+          { id: "empty", title: "Empty", of: "offer", draws: "blocks" },
+        ],
+      },
     };
     const { drawn, undrawn, findings } = declaredLenses(compiled(doc));
     expect(drawn).toEqual([]);
     expect(undrawn.map((lens) => lens.title)).toEqual(["Nowhere", "Empty"]);
-    expect(findings.map((f) => f.path)).toEqual(["lenses.0.on", "lenses.1.options.blocks"]);
+    expect(findings.map((f) => f.path)).toEqual(["views.items.0.of", "views.items.1.options.blocks"]);
   });
 
   it("holds its blocks to the vocabulary, at their path — as warnings, since a lens called blocks compiled before it drew", () => {
-    const doc = { ...lifelogics, lenses: [{ name: "blocks", title: "Bad", on: "offer", options: { blocks: [{ headline: "{name}" }, { sparkle: true }] } }] };
+    const doc = { ...lifelogics, views: { ...lifelogics.views, items: [{ id: "bad", title: "Bad", of: "offer", draws: "blocks", options: { blocks: [{ headline: "{name}" }, { sparkle: true }] } }] } };
     expect(errors(doc)).toEqual([]);
-    expect(compile(doc).findings.filter((f) => f.path.startsWith("lenses.")).map((f) => [f.code, f.path])).toEqual([
-      ["view-name", "lenses.0.options.blocks.0.headline"],
-      ["view-block", "lenses.0.options.blocks.1"],
+    expect(compile(doc).findings.filter((f) => f.path.startsWith("views.items.")).map((f) => [f.code, f.path])).toEqual([
+      ["view-name", "views.items.0.options.blocks.0.headline"],
+      ["view-block", "views.items.0.options.blocks.1"],
     ]);
   });
 });

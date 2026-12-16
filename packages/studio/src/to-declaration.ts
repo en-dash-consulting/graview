@@ -29,6 +29,9 @@ import {
   type GraviewApp,
   type InvariantDefinition,
   type LensDeclaration,
+  type ViewItem,
+  isLensItem,
+  ofKinds,
   type PageFields,
   type Policy,
   type Sight,
@@ -39,7 +42,7 @@ import { screenPlaceOf } from "@graview/core/devices";
 import { withRooms } from "@graview/core/rooms";
 import * as z from "zod";
 import { DECLARED_KIND, type FieldType } from "./meta.js";
-import { fieldTypeOf, lensNodeId } from "./from-declaration.js";
+import { fieldTypeOf, lensNodeId, studioLenses } from "./from-declaration.js";
 
 /*
  * THE GRAPH READ BACK AS A DECLARATION. Kinds become `defineNode`, fields
@@ -541,29 +544,45 @@ export function graphToDeclaration(snapshot: GraphSnapshot | Reading, options: D
     return { ok: true, bindings: out as LensDeclaration["bindings"] };
   };
 
-  const baseLenses = new Map((base?.lenses ?? []).map((lens) => [lensNodeId(lens), lens]));
-  const lenses: LensDeclaration[] = read.ofKind("lens").flatMap((lens) => {
-    const kept = baseLenses.get(lens.id) ?? (base?.lenses ?? []).find((one) => one.name === name(lens) && !one.title);
-    const requiredRoles = list(lens, "requires") ?? [];
-    const binds = (str(lens, "binds") as "fields" | "entities" | undefined) ?? (kept ? bindsOf(kept) : "fields");
-    const followed = followBindings(kept?.bindings, binds);
-    if (!followed.ok) return [];
-    // Kept off the lists, or not, as the studio now says (`set-lens-hidden`).
-    const { hidden: _kept, export: _keptExport, ...keptRest } = kept ?? {};
-    return [
-      {
-        ...keptRest,
+  const baseLenses = studioLenses(base);
+  const baseByNode = new Map(baseLenses.map((entry) => [lensNodeId(entry.identity), entry]));
+  const lenses: LensDeclaration[] = [];
+  /** Each view a lens draws, as the studio now says it, by the view it was. */
+  const lensItems = new Map<ViewItem, ViewItem>();
+  for (const lens of read.ofKind("lens")) {
+    const entry = baseByNode.get(lens.id) ?? baseLenses.find((one) => one.declared !== undefined && one.identity.name === name(lens) && !one.identity.title);
+    const binds = (str(lens, "binds") as "fields" | "entities" | undefined) ?? (entry?.declared ? bindsOf(entry.declared) : entry ? bindsOf({ name: entry.identity.name } as LensDeclaration) : "fields");
+    const followed = followBindings(entry?.identity.bindings as LensDeclaration["bindings"], binds);
+    if (!followed.ok) continue;
+    if (entry?.item) {
+      // A view a lens draws: kept off the lists, or not, and offering "Export CSV", or not, as the studio now says (`set-view-hidden`, `set-view-export`).
+      const { hidden: _hidden, export: _export, bindings: _bindings, of: was, ...rest } = entry.item;
+      const of = ofKinds(entry.item).map(follow);
+      if (of.some((kind) => !liveKinds.has(kind))) continue;
+      lensItems.set(entry.item, {
+        ...rest,
+        // The kinds a view stands on follow a rename like its bindings (FR-79).
+        ...(was === undefined ? {} : { of: Array.isArray(was) ? of : of[0]! }),
+        ...(followed.bindings ? { bindings: followed.bindings as ViewItem["bindings"] } : {}),
         ...(bool(lens, "hidden") ? { hidden: true } : {}),
-        // Offering "Export CSV" or not, likewise (`set-lens-export`).
         ...((lens as { export?: unknown }).export === false ? { export: false } : {}),
-        name: name(lens),
-        requiredRoles,
-        ...(str(lens, "binds") ? { binds: str(lens, "binds") as "fields" | "entities" } : {}),
-        ...(followed.bindings ? { bindings: followed.bindings } : {}),
-        // The kind a declared lens stands on follows a rename like its bindings (FR-79).
-        ...(kept?.on ? { on: follow(kept.on) } : {}),
-      },
-    ];
+      });
+      continue;
+    }
+    lenses.push({
+      ...(entry?.declared ?? {}),
+      name: name(lens),
+      requiredRoles: list(lens, "requires") ?? [],
+      ...(str(lens, "binds") ? { binds: str(lens, "binds") as "fields" | "entities" } : {}),
+      ...(followed.bindings ? { bindings: followed.bindings } : {}),
+    } as LensDeclaration);
+  }
+  // The app's views in their order: a lens's as the studio says it, a kind's list and a host's view carried, following a renamed kind and leaving with a removed one.
+  const viewItems = (base?.viewItems ?? []).flatMap((item): ViewItem[] => {
+    if (isLensItem(item)) return lensItems.has(item) ? [lensItems.get(item)!] : [];
+    const of = ofKinds(item).map(follow);
+    if (of.some((kind) => !liveKinds.has(kind))) return [];
+    return [item.of === undefined ? item : { ...item, of: Array.isArray(item.of) ? of : of[0]! }];
   });
 
   // The strip a device offers, in its order, as the studio now says it (Roadmap f-device-nav-bar).
@@ -587,6 +606,7 @@ export function graphToDeclaration(snapshot: GraphSnapshot | Reading, options: D
     invariants,
     ...(policy ? { policy } : {}),
     ...(lenses.length > 0 ? { lenses } : {}),
+    ...(viewItems.length > 0 ? { viewItems } : {}),
     ...(brand ? { brand } : {}),
     ...(base?.modules ? { modules: base.modules } : {}),
     ...(base?.intelligence ? { intelligence: base.intelligence } : {}),

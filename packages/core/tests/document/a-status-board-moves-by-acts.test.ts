@@ -5,14 +5,14 @@ import { compileDocument } from "../../src/check.js";
 import { describePlace } from "../../src/document/describe-place.js";
 import { checkApp } from "../../src/cli/check.js";
 import { describeApp } from "../../src/cli/describe.js";
-import { declaredLenses, Store, type AnySchema, type GraviewApp, type Principal } from "../../src/index.js";
+import { declaredLenses, Store, viewsOfDocument, type AnySchema, type GraviewApp, type Principal } from "../../src/index.js";
 import { placesOf } from "../../src/seat.js";
 import { columnMoves, statusColumns } from "../../src/describe.js";
 
 /**
  * A STATUS BOARD (FR-97): a shipped `columns` lens.
  *
- *   lenses: [{ name: "columns", title: "The board", bindings: { task: { column: "status" } } }]
+ *   views: { items: [{ id: "the-board", title: "The board", of: "task", draws: "columns", bindings: { task: { column: "status" } } }] }
  *
  * Columns in the field's declared order, each record drawn by its card, and
  * a move to another column offered only where an act the seat may run sets
@@ -75,8 +75,8 @@ describe("a document declaring a columns lens on a status field", () => {
   });
 
   it("does not draw on a field that is not a choice, and says so at the binding's path", () => {
-    const result = compileDocument({ ...tasks, lenses: [{ name: "columns", title: "The board", bindings: { task: { column: "label" } } }] }, { today: () => "2026-10-06" });
-    expect(result.findings.filter((f) => f.code.endsWith("lens-cannot-draw")).map((f) => [f.path, f.severity])).toEqual([["lenses.0.bindings.task.column", "warning"]]);
+    const result = compileDocument({ ...tasks, views: { ...tasks.views, items: [{ id: "the-board", title: "The board", of: "task", draws: "columns", bindings: { task: { column: "label" } } }] } }, { today: () => "2026-10-06" });
+    expect(result.findings.filter((f) => f.code.endsWith("lens-cannot-draw")).map((f) => [f.path, f.severity])).toEqual([["views.items.0.bindings.task.column", "warning"]]);
   });
 });
 
@@ -163,9 +163,10 @@ describe("describePlace says a board as its columns", () => {
 });
 
 describe("a board in the edit ops", () => {
-  it("is added with add-lens, its bindings held: a kind, and a field of it that is a choice", () => {
-    const { lenses: _none, pages: _first, ...bare } = tasks as GraviewDocument & { lenses?: unknown; pages?: unknown };
-    const added = editDocument(bare as GraviewDocument, [{ op: "add-lens", lens: "columns", title: "Where things stand", bindings: { task: { column: "status" } } }]);
+  it("is added with add-view, its bindings held: a kind, and a field of it that is a choice", () => {
+    const { pages: _first, ...rest } = tasks as GraviewDocument & { pages?: unknown };
+    const bare = { ...rest, views: { ...rest.views, items: [] } };
+    const added = editDocument(bare as GraviewDocument, [{ op: "add-view", draws: "columns", title: "Where things stand", bindings: { task: { column: "status" } } }]);
     expect(added.ok).toBe(true);
     if (added.ok) expect(declaredLenses(compiled(added.document)).drawn.map((lens) => lens.title)).toEqual(["Where things stand"]);
     for (const [bindings, path] of [
@@ -175,7 +176,7 @@ describe("a board in the edit ops", () => {
       [{ task: { column: "stage" } }, "edits.0.bindings.task.column"],
       [{ task: { column: "label" } }, "edits.0.bindings.task.column"],
     ] as const) {
-      const outcome = editDocument(bare as GraviewDocument, [{ op: "add-lens", lens: "columns", title: "Where things stand", ...(bindings ? { bindings } : {}) }]);
+      const outcome = editDocument(bare as GraviewDocument, [{ op: "add-view", draws: "columns", title: "Where things stand", ...(bindings ? { bindings } : {}) }]);
       expect(outcome.ok, JSON.stringify(bindings)).toBe(false);
       if (!outcome.ok) expect(outcome.findings.map((f) => f.path)).toEqual([path]);
     }
@@ -184,7 +185,7 @@ describe("a board in the edit ops", () => {
   it("refuses the removal of its column field, naming the lens", () => {
     const outcome = editDocument(tasks, [{ op: "remove-field", kind: "task", field: "status" }]);
     expect(outcome.ok).toBe(false);
-    if (!outcome.ok) expect(outcome.findings.map((f) => f.message).join(" ")).toContain('the lens "The board" (lenses.0) draws by its column');
+    if (!outcome.ok) expect(outcome.findings.map((f) => f.message).join(" ")).toContain('the lens "The board" (views.items.0) draws by its column');
   });
 
   it("follows a rename of its field and its kind, and goes with its kind", () => {
@@ -194,10 +195,10 @@ describe("a board in the edit ops", () => {
     ]);
     expect(renamed.ok).toBe(true);
     if (!renamed.ok) return;
-    expect(renamed.document.lenses?.[0]?.["bindings"]).toEqual({ chore: { column: "stage" } });
+    expect(viewsOfDocument(renamed.document)[0]).toMatchObject({ of: "chore", bindings: { chore: { column: "stage" } } });
     expect(declaredLenses(compiled(renamed.document)).drawn.map((lens) => lens.kinds)).toEqual([["chore"]]);
     const removed = editDocument(tasks, [{ op: "remove-kind", kind: "task" }]);
     expect(removed.ok).toBe(true);
-    if (removed.ok) expect(removed.document.lenses).toBeUndefined();
+    if (removed.ok) expect(viewsOfDocument(removed.document)).toEqual([]);
   });
 });

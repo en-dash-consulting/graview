@@ -1145,6 +1145,7 @@ root.render(&lt;PagesApp context={{ store, brand, principal, views: views() }} /
 </ul>
 <p>The app bar, one row over any shell (<code>barAbove</code>): the name, the place you are on — whose list holds the home, the Lists, the Pictures (standing on a wide bar, else under More, as an empty kind is) — Find, standing, person. A shell with a rail of its own says <code>surface("shell", Shell, { without: ["places"] })</code>: the bar keeps all that and names no place. Each list, record and picture opens with a trail (<code>nav</code> "You are here": the section, the kind's list, the page itself current), its hrefs under the base.</p>
 <p><strong>Arrange it, declared</strong>: which kinds and lenses stand on the bar and in what order, which hide, where a visit lands and what the home opens on (blocks, or the jobs its people bring) is <code>examples/arrange-places.md</code>.</p>
+<p><strong>Say how the nav is drawn</strong>: <code>pages: { nav: { style, omit } }</code> — the full-width <code>"bar"</code> (unsaid), a <code>"pill"</code> that ends before the menu's control, or a <code>"side"</code> nav listing the app's views (<code>appViews</code>) at the page's left; on a phone every style is the pill, a side nav's views a sheet from it. <code>omit</code> leaves out <code>"places"</code>, <code>"people"</code>, <code>"inbox"</code> or <code>"talk"</code>; <code>graview check</code> refuses any other word, and the <code>set-nav</code> edit switches it in place: <code>examples/nav-styles.md</code>.</p>
 <p><strong>With <code>views</code></strong> (plus <code>settings</code>/<code>presence</code>) the face puts the scene's provider under its routes:</p>
 <ul>
 <li><code>/places</code>, <code>/places/&lt;as&gt;</code> — every named lens as a page (fullscreen, over the kind's members, the beginning acts beneath unless the lens says <code>create: false</code>). A kind's page lists its pictures; a pick in a lens travels to the record. A kind's own row (one × glyph) is each line of its list, and its own page view (one × full) heads its record. A view whose manifest says <code>heading: "own"</code> has nothing drawn over it, and `create: false<code> no add forms under it (</code>graview-worker-view`).</li>
@@ -1202,11 +1203,11 @@ pnpm test                                               # render every page you 
 <li>Whether a page gives every act <code>facts.actions</code> offers room: only a person can see that.</li>
 </ul>
 <h3>Arrange the places</h3>
-<p>The routed face (<code>graview-pages</code>) derives a place for every kind and every titled lens: a home, a list per kind, a page per named lens. Which of them a person meets first, in what order, and which stand on the bar is declared, not drawn: one <code>pages</code> key, a <code>home</code> and a <code>purpose</code>, read by every face, the city and <code>placesOf</code> alike.</p>
+<p>The routed face (<code>graview-pages</code>) derives a place for every kind and every view the app lists: a home, a list per kind, a page per picture. The views are one ordered list (<code>viewItems</code> in code, <code>views.items</code> in a document): each kind's list (<code>draws: "list"</code>, written or derived) and each picture, each at its id's address. Which of them a person meets first, in what order, and which stand on the bar is declared, not drawn: one <code>pages</code> key naming views by id, a <code>home</code> and a <code>purpose</code>, read by every face, the city and <code>placesOf</code> alike (<code>appViews(app)</code> is that list in its order).</p>
 <h4>Do this</h4>
 <ol>
-<li><strong>Order and hide, declared.</strong> `pages: { order: ["offer", "package"], hide: ["party"], first: "The offers" }<code>. </code>order` sorts gallery, nav, city; <code>hide</code> keeps kinds off the home and the bar's places (listed only while you are on one), each still at its address and in Find; <code>first</code> (place, kind or <code>"home"</code>) is where a new visit lands; a drawn home stays Home, on the bar and at <code>/</code>. <code>primary</code> stands on the bar. <code>placesOf(app)</code> (<code>/seat</code>) lists them.</li>
-<li><strong>Keep a lens only a home links to off the bar.</strong> A lens may be <code>hidden: true</code> (the set-lens-hidden edit): off the bar and the page list, still at its address; set-lens-hidden on a kind (`title: "party"<code>) writes </code>hide`.</li>
+<li><strong>Order and hide, declared.</strong> `pages: { order: ["offer", "package"], hide: ["party"], first: "the-offers" }<code>. </code>order` sorts gallery, nav, city; <code>hide</code> keeps kinds off the home and the bar's places (listed only while you are on one), each still at its address and in Find; <code>first</code> (place, kind or <code>"home"</code>) is where a new visit lands; a drawn home stays Home, on the bar and at <code>/</code>. <code>primary</code> stands on the bar. <code>placesOf(app)</code> (<code>/seat</code>) lists them.</li>
+<li><strong>Keep a view only a home links to off the bar.</strong> A view may be <code>hidden: true</code> (the set-view-hidden edit): off the bar and the page list, still at its address; set-view-hidden on a kind (`title: "party"<code>) writes </code>hidden` on its list item.</li>
 <li><strong>Name a view the host keeps</strong> (a script view, by its manifest <code>name</code>) as <code>view:&lt;name&gt;</code> in <code>order</code>, <code>first</code> and <code>primary</code>: listed among the lists where ordered, opened on, stood up. The declaration cannot know the host's views, so <code>graview check</code> notes one not registered here ("not drawn here yet") rather than refusing it; how a host hands its manifests (<code>views</code> to <code>editDocument</code>, <code>compileDocument</code>, <code>placesOf</code>) is <code>graview-host-page</code>.</li>
 <li><strong>Draw the home as data</strong> (FR-81): <code>home</code>, blocks as in <code>graview-view-specs</code> (<code>views.home</code>), replaces the gallery's body, and the app opens on it (FR-136): 40 blocks at its top (a group is one; 120 in all), and a <code>figure</code> may say <code>emphasis: "large"</code>.</li>
 <li><strong>Or let the jobs lead it.</strong> No home, and <code>purpose.jobs</code> (the face handed <code>app</code>): the home opens on the jobs. The first with records waiting is the title, its count, five records, its <code>act</code> on each; others follow smaller, one with nothing waiting a quiet line, the gallery after. A drawn home answers a job only by listing its kind (<code>design-job-unanswered</code>). <code>composeDesign(document)</code> (<code>@graview/core/compose</code>) proposes jobs (<code>inferJobs</code>), a home, rows and glances where missing, the critic's edits and an accent, as one change.</li>
@@ -1231,6 +1232,38 @@ graview describe ./dist/domain/app.js                  # the lenses drawn as pla
 <li>Whether the jobs are the right jobs. <code>inferJobs</code> proposes from the declaration; the questions people bring are theirs to say.</li>
 </ul>
 <p>*From <code>examples/arrange-places.md</code>.*</p>
+<h3>Say how the nav is drawn</h3>
+<p>Every app has the one bar: its name, the places, Find, the tools and the one menu at the right end. How it is drawn is the declaration's to say, once, beside the rest of the arrangement (Graview HQ feature:f-nav-styles-declared):</p>
+<div class="code" data-scroller><pre><code class="language-ts">// code
+defineApp({ …, pages: { nav: { style: "side", omit: ["people"] } } });</code></pre></div>
+<div class="code" data-scroller><pre><code class="language-json">// a document
+{ "pages": { "nav": { "style": "pill", "omit": ["inbox", "talk"] } } }</code></pre></div>
+<h4>The three styles</h4>
+<ul>
+<li><strong><code>"bar"</code></strong> (unsaid): the full-width bar. The places stand on its row where they fit, the rest under More.</li>
+<li><strong><code>"pill"</code></strong>: the same row drawn as a rounded pill that ends before the one menu's control (the host's mark, where the host gives one), which stands outside it at the bar's right end.</li>
+<li><strong><code>"side"</code></strong>: a rail at the page's left, under the bar, listing Home and then the app's views in the order <code>appViews(app)</code> says them — each kind's list (in <code>pages.order</code>, then as declared), then every other view in <code>views.items</code> order — each with its mark, the one you are on marked current. The bar keeps the name, Find, the tools and the menu; the rail holds nothing the menu does. The one face's page and its level control keep clear of it.</li>
+</ul>
+<p><strong>On a phone every style is the pill.</strong> There is no rail on a phone: a side nav's views are one control in the pill (the place you are on), and they open from it as a sheet, in the same order.</p>
+<h4>What a nav may leave out</h4>
+<p><code>omit</code> names parts the bar draws, from a closed set (<code>NAV_PARTS</code>):</p>
+<div data-scroller class="tablewrap"><table><thead><tr><th>Part</th><th>What is not drawn</th></tr></thead><tbody><tr><td><code>"places"</code></td><td>the places on the bar: Home, each list and view, More (not with <code>"side"</code>, which is its places)</td></tr><tr><td><code>"people"</code></td><td>who else is here, beside the tools</td></tr><tr><td><code>"inbox"</code></td><td>the bell: what waits for you, what has happened, what you asked</td></tr><tr><td><code>"talk"</code></td><td>Talk, the button that opens every conversation</td></tr></tbody></table></div>
+<p>The one menu is never left out: it holds the app's search, its scheme and who you are. A place left off the bar is still at its address, in Find and wherever it is linked.</p>
+<h4>Change it as an edit</h4>
+<p>An agent switches the nav with one document edit, checked as it is made:</p>
+<div class="code" data-scroller><pre><code class="language-json">{ "op": "set-nav", "style": "side", "omit": ["people"] }
+{ "op": "set-nav", "style": null, "omit": null }</code></pre></div>
+<p><code>null</code> takes a part of it back; an empty <code>omit</code> draws every part. It says what it did ("The nav is drawn as a side nav listing the app's views; on a phone it is the pill.") and a diff says the same. A host hands the changed app to the page (<code>handle.setApp</code>) and the bar is drawn the new way where the reader is.</p>
+<h4>Then find out whether it worked</h4>
+<p><code>graview check</code> refuses, with the path and the words it knows:</p>
+<ul>
+<li><code>nav-style-unknown</code> — a style that is not <code>"bar"</code>, <code>"pill"</code> or <code>"side"</code>;</li>
+<li><code>nav-omit-unknown</code> — a part the nav does not draw (<code>"sidebar"</code>, <code>"menu"</code>);</li>
+<li><code>nav-side-omits-places</code> — a side nav told to leave out its places;</li>
+<li><code>nav-omit-not-a-list</code>, <code>nav-not-an-object</code> — a shape it cannot read.</li>
+</ul>
+<p>Then open it at a desk's width and a phone's, in the light scheme and the dark: the bar's <code>data-nav-drawn</code> says which style was drawn (<code>pnpm verify nav-styles</code> holds each, with the keyboard and axe).</p>
+<p>*From <code>examples/nav-styles.md</code>.*</p>
 <h3>Type a record's prose together</h3>
 <p>A note, a brief, an essay: two people open the same record and type. A whole-value save makes the second Save overwrite the first. A field</p>
 <p><strong>typed together</strong> sends each keystroke as a splice instead, at once, with no Save, and draws the others' carets, so both keep their words.</p>

@@ -24,7 +24,7 @@ const tomorrow = addDays(today, 1);
 
 const meals = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Family meals",
   description: "What we're eating at family dinners this week.",
   roles: ["owner", "editor", "viewer"],
@@ -45,7 +45,7 @@ const mealsSeed = {
 };
 const vendors = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Wedding vendors",
   description: "Who we're hiring, what they quoted, and who's booked.",
   kinds: { vendor: { noun: "vendor", plural: "vendors", fields: { name: { type: "string", required: true }, quote: { type: "number" }, due: { type: "date" } } } },
@@ -54,7 +54,7 @@ const vendors = {
 const vendorsSeed = { nodes: [{ id: "vendor:florist", kind: "vendor", name: "Petal florist", quote: 900 }], edges: [] };
 const calendar = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Family calendar",
   description: "What the family has on, day by day.",
   kinds: { event: { noun: "event", plural: "events", fields: { name: { type: "string", required: true }, on: { type: "date" }, notes: { type: "text" } } } },

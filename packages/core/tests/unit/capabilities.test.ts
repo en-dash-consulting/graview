@@ -33,7 +33,8 @@ describe("capabilities()", () => {
     expect(said.version).toBe(FRAMEWORK_VERSION);
     expect(said.protocol).toBe(WIRE_PROTOCOL);
     expect(said.formats).toEqual(FORMATS);
-    expect(said.documentFormats).toEqual([`${FORMAT}@${FORMAT_VERSION}`]);
+    // Every format it reads, the older upgraded as they are read, the last the one it writes.
+    expect(said.documentFormats).toEqual(Array.from({ length: FORMAT_VERSION }, (_, at) => `${FORMAT}@${at + 1}`));
     for (const id of said.shipped) expect(id).toMatch(/^FR-\d+$/);
     expect(new Set(said.shipped).size).toBe(said.shipped.length);
   });

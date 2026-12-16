@@ -73,8 +73,8 @@
  * shaped like Cloud's (`scripts/fixtures/desk-bar/workshop.gdd.json`) and
  * on the same with thirty places, at 1000, 1024, 1280 (also at twice the
  * pixels) and 1440 px and on a phone: one row of at most 48 px, every
- * control on its middle line and none at the top edge; right after the
- * app's name the app menu's control, reached from the keyboard, whose menu
+ * control on its middle line and none at the top edge; at the bar's
+ * right end the one menu's control, reached from the keyboard, whose menu
  * holds Scene and Pages and marks the one drawn (Roadmap f-app-bar-calm); on Pages the place you are on as one control
  * — on a phone, the page's first line — whose list holds every place, each
  * two presses away by pointer and by keyboard, Escape giving the keyboard
@@ -211,7 +211,8 @@ const OWNER = { kind: "human", id: "u:owner", roles: ["owner"] };
 const ORG = resolve(repoRoot, "scripts/fixtures/quiet/org.gdd.json");
 const ORG_SEED = resolve(repoRoot, "scripts/fixtures/quiet/org.seed.json");
 const VENDORS = resolve(repoRoot, "scripts/fixtures/quiet/vendor-shortlist.template.json");
-const ORG_PLACES = JSON.parse(readFileSync(ORG, "utf8")).lenses.map((lens) => lens.title);
+/** The org's pictures: its views a lens draws (format 2), every view but a kind's list, by title. */
+const ORG_PLACES = (JSON.parse(readFileSync(ORG, "utf8")).views?.items ?? []).filter((item) => item.draws !== "list").map((item) => item.title);
 /* Cloud's workshop app (FR-137, FR-138): three kinds and two pictures named in sentences. */
 const WORKSHOP = resolve(repoRoot, "scripts/fixtures/desk-bar/workshop.gdd.json");
 const WORKSHOP_SEED = resolve(repoRoot, "scripts/fixtures/desk-bar/workshop.seed.json");
@@ -293,7 +294,7 @@ async function buildHost() {
          */
         const kinds = ["date", "decision", "deliverable"];
         let shop = workshop;
-        if (asked.get("many") === "1") shop = { ...shop, lenses: [...shop.lenses, ...Array.from({ length: 23 }, (_, i) => ({ name: "blocks", title: "What the room said about the " + ["budget", "county", "pilot", "board", "season"][i % 5] + ", part " + (i + 1), on: kinds[i % 3], options: { blocks: [{ list: "all('" + kinds[i % 3] + "')", as: "row" }] } }))] };
+        if (asked.get("many") === "1") shop = { ...shop, views: { ...shop.views, items: [...(shop.views?.items ?? []), ...Array.from({ length: 23 }, (_, i) => ({ id: "what-the-room-said-about-the-" + ["budget", "county", "pilot", "board", "season"][i % 5] + "-part-" + (i + 1), title: "What the room said about the " + ["budget", "county", "pilot", "board", "season"][i % 5] + ", part " + (i + 1), of: kinds[i % 3], draws: "blocks", options: { blocks: [{ list: "all('" + kinds[i % 3] + "')", as: "row" }] } }))] } };
         if (asked.get("home") === "1") shop = { ...shop, views: { ...shop.views, home: [{ headline: "This week at the workshop" }, { list: "all('deliverable')", as: "row" }] } };
         /*
          * In the wide face, the org's places are named at the edge of a line: nineteen
@@ -301,7 +302,7 @@ async function buildHost() {
          * room sized for the average runs short by a line a name.
          */
         const edgeNames = ${JSON.stringify(EDGE_NAMES)};
-        let document_ = isWorkshop ? shop : isOrg && asked.get("font") === "wide" ? { ...org, lenses: org.lenses.map((lens, i) => ({ ...lens, title: edgeNames[i % edgeNames.length] })) } : isOrg ? org : vendors.document;
+        let document_ = isWorkshop ? shop : isOrg && asked.get("font") === "wide" ? { ...org, views: { ...org.views, items: org.views.items.map((item, i) => (item.draws === "list" ? item : { ...item, title: edgeNames[i % edgeNames.length] })) } } : isOrg ? org : vendors.document;
         /* The app under another name: a one-word name, or one long enough to give (the bar fits its box). */
         if (asked.get("name")) document_ = { ...document_, name: asked.get("name") };
         /* A box on the host's page, as graview.dev's landing page gives the garden: so wide, on a desk however wide. */
@@ -577,7 +578,7 @@ try {
             await close();
           }
           /*
-           * FR-158, as Cloud met it: the scene reached by the app menu from Pages, its places opened at once and the
+           * FR-158, as Cloud met it: the scene reached by the one menu from Pages, its places opened at once and the
            * held entry pressed — on a phone and at 1024, where the scene's pictures fold into More.
            */
           if (face === "graview") {
@@ -629,7 +630,7 @@ try {
                   menu: Boolean(bar?.querySelector('[data-testid="app-menu-open"]')),
                   find: Boolean(bar?.querySelector('[data-testid="app-find"] input')),
                   standing: Boolean(bar?.querySelector('[data-testid="standing"], [data-testid="inbox-button"]')),
-                  person: Boolean(bar?.querySelector('[data-testid="profile-button"]')),
+                  person: Boolean(bar?.querySelector('[data-testid="app-menu-open"]')),
                   places: document.querySelectorAll('[data-place-path], [data-testid="app-places-open"]').length,
                 };
               })),
@@ -720,7 +721,7 @@ try {
           results.firstFrames.push({ engine, scheme, box, frames, past });
           await context.close();
         }
-        /* The faces are the app menu's, not the row's (Roadmap f-app-bar-calm): on a desk's whole page and in a box, its control named. */
+        /* The faces are the one menu's, not the row's (Roadmap f-app-bar-calm): on a desk's whole page and in a box, its control named. */
         for (const face of ["graview", "pages"]) {
           for (const box of [0, 720]) {
             const { page, close } = await open(`doc=workshop&face=${face}&heading=1${box ? `&box=${box}` : ""}`, BOX_DESK);
@@ -921,7 +922,7 @@ try {
           }
         }
       }
-      /* ---- FR-137: the scene and a list are two presses apart through the app menu, from the pointer and the keyboard */
+      /* ---- FR-137: the scene and a list are two presses apart through the one menu, from the pointer and the keyboard */
       for (const viewport of [DESK, PHONE]) {
         const { page, close } = await open("doc=vendors&face=pages", viewport);
         results.switchPresses.push({ engine, scheme, viewport: `${viewport.width}×${viewport.height}`, ...(await sceneAndBack(page)) });
@@ -1033,9 +1034,9 @@ try {
     one.switch.pages.name === "Pages" &&
     one.switch.scene.pressed === (one.face !== "pages") &&
     one.switch.pages.pressed === (one.face === "pages") &&
-    one.switch.rightAfterTheName &&
-    /— app menu$/.test(one.switch.name ?? "");
-  report.checks.theAppMenuSaysSceneAndPagesAndMarksTheOneDrawn = {
+    one.switch.atTheRightEnd &&
+    /— menu: /.test(one.switch.name ?? "");
+  report.checks.theOneMenuAtTheRightEndSaysSceneAndPagesAndMarksTheOneDrawn = {
     seen: [...results.bars, ...results.deskBars].map(({ engine, scheme, doc, places, face, viewport, dpr, switch: said }) => ({ engine, scheme, doc: doc ?? `workshop, ${places} places`, face, viewport, ...(dpr ? { dpr } : {}), switch: said })),
     ok: results.bars.length > 0 && results.deskBars.length > 0 && [...results.bars, ...results.deskBars].every(menuSays),
   };
@@ -1156,7 +1157,7 @@ try {
     },
     /*
      * A SHELL WITH A RAIL OF ITS OWN KEEPS THE BAR WITHOUT ITS PLACES
-     * (`without: ["places"]`): the app menu, Find, the standing and the person
+     * (`without: ["places"]`): the one menu, Find and the standing
      * on both faces, and no place of the pages named on the bar; the scene's
      * pictures are the scene's, and stay.
      */
@@ -1274,9 +1275,9 @@ try {
       seen: results.firstFrames,
       ok: results.firstFrames.length === engines.length * SCHEMES.length * 2 && results.firstFrames.every((one) => one.frames > 0 && one.past <= 2),
     },
-    theFacesAreInTheAppMenuNotOnTheRowAndItsControlIsNamed: {
+    theFacesAreInTheOneMenuNotOnTheRowAndItsControlIsNamed: {
       seen: results.boxMenus,
-      ok: results.boxMenus.length === engines.length * SCHEMES.length * 4 && results.boxMenus.every((one) => one.control && /— app menu$/.test(one.name ?? "") && one.says.join() === "Scene,Pages" && one.onTheRow.length === 0),
+      ok: results.boxMenus.length === engines.length * SCHEMES.length * 4 && results.boxMenus.every((one) => one.control && /— menu: /.test(one.name ?? "") && one.says.join() === "Scene,Pages" && one.onTheRow.length === 0),
     },
   };
   if (!ONLY_NOTICES) Object.assign(report.checks, BOX_CHECKS);
@@ -1455,27 +1456,28 @@ function linesOf(boxes) {
 }
 
 /**
- * THE APP MENU'S CONTROL (FR-137, Roadmap f-app-bar-calm): the chevron
- * right after the app's name — its accessible name, the faces it says the
- * menu holds before it is opened (`data-scene`, `data-pages`), its width,
- * and whether it stands right after the name, in the app's own part of the
- * row. What the menu marks drawn is read by opening it (`facesInTheMenu`).
+ * THE ONE MENU'S CONTROL (FR-137, Roadmap f-app-bar-calm, f-one-menu-top-right):
+ * the control at the bar's right end — its accessible name, the faces it
+ * says the menu holds before it is opened (`data-scene`, `data-pages`), its
+ * width, and whether it is the last control on the row, among the bar's
+ * tools, with nothing of the app's name around it. What the menu marks
+ * drawn is read by opening it (`facesInTheMenu`).
  */
 function theMenuControl(header) {
   const button = header?.querySelector('[data-testid="app-menu-open"]');
   if (!button) return null;
-  const app = header.querySelector(".graview-bar-app");
-  const name = header.querySelector(".graview-bar-name");
-  const between = name ? button.getBoundingClientRect().left - name.getBoundingClientRect().right : null;
+  const tools = header.querySelector(".graview-bar-tools");
+  const right = button.getBoundingClientRect().right;
+  const after = [...header.querySelectorAll(".graview-bar-row :is(a, button, input)")].filter((one) => one !== button && !one.closest('[hidden], [data-testid="app-menu"]') && one.getBoundingClientRect().width > 1 && one.getBoundingClientRect().left >= right - 1);
   return {
     name: button.getAttribute("aria-label"),
     says: { scene: button.getAttribute("data-scene"), pages: button.getAttribute("data-pages") },
     width: Math.round(button.getBoundingClientRect().width),
-    rightAfterTheName: Boolean(app?.contains(button)) && between !== null && between >= -1 && between <= 24,
+    atTheRightEnd: Boolean(tools?.contains(button)) && !header.querySelector(".graview-bar-app")?.contains(button) && after.length === 0,
   };
 }
 
-/** The app menu opened (Roadmap f-app-bar-calm): its Scene and Pages rows, their names and which is drawn checked; put away again. */
+/** The one menu opened (Roadmap f-app-bar-calm): its Scene and Pages rows, their names and which is drawn checked; put away again. */
 async function facesInTheMenu(page) {
   const within = "[data-graview-embed]";
   const opened = await openAppMenu(page, { within, timeout: 5_000 }).then(() => true, () => false);
@@ -1492,12 +1494,12 @@ async function facesInTheMenu(page) {
   return { opened, ...faces };
 }
 
-/** A bar read in the page, with what its app menu holds read by opening it: under `switch`, the key the claims have always read. */
+/** A bar read in the page, with what its one menu holds read by opening it: under `switch`, the key the claims have always read. */
 async function withTheMenu(page, seen) {
   return { ...seen, switch: seen.switch ? { ...seen.switch, ...(await facesInTheMenu(page)) } : null };
 }
 
-/** To the scene by the app menu's Scene, and wait until the embed draws it. */
+/** To the scene by the one menu's Scene, and wait until the embed draws it. */
 async function toScene(page) {
   await toFace(page, "scene", { within: "[data-graview-embed]" });
   await page.waitForFunction(() => document.querySelector("[data-graview-embed]")?.getAttribute("data-graview-embed") !== "pages", null, { timeout: 10_000 });
@@ -1527,7 +1529,7 @@ function saysOverview(root) {
  * THE ROW, MEASURED CONTROL BY CONTROL (FR-138): the bar's height, rule
  * included; the lines its controls' middles stand on; each control that
  * stands off the row's middle, and how near the top edge the nearest
- * comes; the place control's words and where it stands; and the app menu's control.
+ * comes; the place control's words and where it stands; and the one menu's control.
  */
 function theRow() {
   const root = document.querySelector("[data-graview-embed]");
@@ -1633,7 +1635,7 @@ async function theBarAtRest(ms) {
     cap = max.endsWith("%") ? Math.round(((inner * parseFloat(max)) / 100) * 10) / 10 : max === "none" ? null : parseFloat(max);
   }
   const box = (selector) => { const one = header?.querySelector(selector); if (!one) return null; const r = one.getBoundingClientRect(); return [Math.round(r.left * 10) / 10, Math.round(r.width * 10) / 10]; };
-  const geometry = { app: box(".graview-bar-app"), home: box(".graview-bar-home"), name: box(".graview-bar-app-name"), probe: box(".graview-bar-name-probe"), menu: box(".graview-bar-menu-open"), mid: box(".graview-bar-mid"), find: box(".graview-bar-find"), row: box(".graview-bar-row") };
+  const geometry = { app: box(".graview-bar-app"), home: box(".graview-bar-home"), name: box(".graview-bar-app-name"), probe: box(".graview-bar-name-probe"), menu: box('[data-testid="app-menu-open"]'), mid: box(".graview-bar-mid"), find: box(".graview-bar-find"), row: box(".graview-bar-row") };
   return { states: [...states].map((one) => JSON.parse(one)), frames, natural, cap, geometry };
 }
 
@@ -1651,7 +1653,7 @@ async function pressPlace(page, selector) {
 }
 
 /**
- * A PICK MADE AT ONCE (FR-140): Pages (from the app menu), the place list and an entry pressed
+ * A PICK MADE AT ONCE (FR-140): Pages (from the one menu), the place list and an entry pressed
  * one after another with no pause, then the routed face waited for — not a
  * timer, its own page: the place's heading (a list's) or the bar saying the
  * place with no list's heading under it (the home) — for up to 5 s.
@@ -1818,7 +1820,7 @@ async function slashStaysInAShadowField(page) {
   return stays;
 }
 
-/** The faces off the row (Roadmap f-app-bar-calm): the app menu's control and its name, what it says the menu holds, and any control standing on the row itself that says "Scene" or "Pages". */
+/** The faces off the row (Roadmap f-app-bar-calm): the one menu's control and its name, what it says the menu holds, and any control standing on the row itself that says "Scene" or "Pages". */
 function theFacesOffTheRow() {
   const header = document.querySelector("[data-graview-embed] [data-graview-app-bar]");
   const control = header?.querySelector('[data-testid="app-menu-open"]');
@@ -1832,9 +1834,9 @@ function theFacesOffTheRow() {
 
 /**
  * FROM A LIST TO THE SCENE AND BACK (FR-137): a list by the place control,
- * the scene by the app menu's Scene — drawn under the same bar, Scene
+ * the scene by the one menu's Scene — drawn under the same bar, Scene
  * marked in the menu — and its Pages again, back on the same list. Then by
- * keyboard: Tab to the app menu's control, Enter, on to Scene, Enter.
+ * keyboard: Tab to the one menu's control, Enter, on to Scene, Enter.
  */
 async function sceneAndBack(page) {
   const within = "[data-graview-embed]";
@@ -1853,16 +1855,16 @@ async function sceneAndBack(page) {
   await settle();
   const backToTheList = (await face()) === "pages" && (await heading()) === "vendors";
   const pagesMarked = (await shown()) === "pages";
-  /* By keyboard: from the list, Tab from the app's name to the app menu's control, Enter; on to Scene, and Enter. */
+  /* By keyboard: from the list, Tab from the app's name to the one menu's control at the bar's end, Enter; on to Scene, and Enter. */
   let byKeyboard = false;
   const active = () => page.evaluate(() => document.activeElement?.getAttribute("data-testid") ?? null);
   await page.locator('[data-testid="app-home"]').focus();
-  for (let step = 0; step < 6; step++) {
+  for (let step = 0; step < 30; step++) {
     await page.keyboard.press("Tab");
     if ((await active()) !== "app-menu-open") continue;
     await page.keyboard.press("Enter");
     await page.locator('[data-testid="app-face-scene"]').waitFor({ state: "visible", timeout: 5_000 }).catch(() => undefined);
-    for (let into = 0; into < 6 && (await active()) !== "app-face-scene"; into++) await page.keyboard.press("Tab");
+    for (let into = 0; into < 10 && (await active()) !== "app-face-scene"; into++) await page.keyboard.press("Tab");
     if ((await active()) === "app-face-scene") {
       await page.keyboard.press("Enter");
       await settle();
@@ -1880,7 +1882,7 @@ async function sceneAndBack(page) {
  * pressed as a harness reaches it (`pressPlace`), each landing on its place
  * with the bar saying its name; on the scene (FR-144), with the scene's
  * `in.view` the picture's own, and none for the whole thing. Then by
- * keyboard: Tab from the app's name reaches the app menu's control, every place
+ * keyboard: Tab from the app's name reaches the one menu's control, every place
  * standing and the control that opens the rest; Enter opens the list with
  * the keyboard in it; Escape gives it back to the control; Tab walks every
  * entry; Enter on one goes there, and the keyboard is never left on the body.
@@ -1931,15 +1933,17 @@ async function everyPlaceInTwoPresses(page, shot, scene = false) {
   const keyboard = { opener, menuReached: false, controlReached: !opener, into: !opener, escapeBack: !opener, entriesByTab: 0, went: false, onBody: false };
   const seen = new Set();
   await page.locator('[data-testid="app-home"]').focus();
-  for (let step = 0; step < entries.length + 10; step++) {
+  // The one menu's control is the bar's last (f-one-menu-top-right): the walk goes on past the places to it.
+  for (let step = 0; step < entries.length + 30; step++) {
     await page.keyboard.press("Tab");
     const at = await active();
     if (at === "app-menu-open") keyboard.menuReached = true;
     if (at?.startsWith("app-place-") && at !== "app-place-current") seen.add(at);
     if (at === "app-places-open") keyboard.controlReached = true;
-    if (opener ? keyboard.controlReached : seen.size === entries.length) break;
+    if ((opener ? keyboard.controlReached : seen.size === entries.length) && keyboard.menuReached) break;
   }
   if (opener && keyboard.controlReached) {
+    await page.locator('[data-testid="app-places-open"]').focus();
     await page.keyboard.press("Enter");
     await page.waitForTimeout(150);
     keyboard.into = await page.evaluate(() => document.querySelector('[data-testid="app-places"]')?.contains(document.activeElement) === true);

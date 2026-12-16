@@ -11,6 +11,7 @@ import {
   nameOfAuthor,
   orderKinds,
   type PagesArrangement,
+  type ViewItem,
 } from "@graview/core";
 import { excerptOf, readableFields } from "@graview/core/words";
 import { Fragment } from "react";
@@ -314,7 +315,7 @@ export const liveKinds = <S extends AnySchema>(store: Store<S>, principal?: Prin
  * The kinds this face lists, in the declaration's order (FR-80): the kinds
  * `pages.order` names first, the rest as declared.
  */
-type Arranged<S extends AnySchema> = { readonly store: Store<S>; readonly principal?: Principal; readonly views?: { arrangement?(): PagesArrangement | undefined } };
+type Arranged<S extends AnySchema> = { readonly store: Store<S>; readonly principal?: Principal; readonly views?: { arrangement?(): PagesArrangement | undefined; items?(): readonly ViewItem[] } };
 
 export const arrangedKinds = <S extends AnySchema>(context: Arranged<S>): readonly string[] =>
   orderKinds(liveKinds(context.store, context.principal), context.views?.arrangement?.()?.order);
@@ -324,10 +325,10 @@ export const homeKinds = <S extends AnySchema>(context: Arranged<S>): readonly s
   const arrangement = context.views?.arrangement?.();
   const hidden = new Set(arrangement?.hide ?? []);
   // Nor a kind whose own list is said for roles this seat holds none of (Graview HQ feature:f-kind-list-roles): its card and its count are the way into that list.
-  return arrangedKinds(context).filter((kind) => !hidden.has(kind) && listSeenBy(arrangement, kind, context.principal));
+  return arrangedKinds(context).filter((kind) => !hidden.has(kind) && listSeenBy(context.views?.items?.(), kind, context.principal));
 };
 
 /** Whether this seat is drawn a kind's own list (`pages.lists.<kind>.roles`, Graview HQ feature:f-kind-list-roles): a link to it is offered only where it is. */
-export const listDrawn = <S extends AnySchema>(context: Arranged<S>, kind: string): boolean => listSeenBy(context.views?.arrangement?.(), kind, context.principal);
+export const listDrawn = <S extends AnySchema>(context: Arranged<S>, kind: string): boolean => listSeenBy(context.views?.items?.(), kind, context.principal);
 
 export const capitalize = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);

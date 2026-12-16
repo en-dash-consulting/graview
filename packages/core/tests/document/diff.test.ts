@@ -68,8 +68,8 @@ describe("format upgrades", () => {
 
   it("a current document passes through untouched; a missing step is a sentence", async () => {
     const { upgradeDocument } = await import("../../src/document/index.js");
-    const doc = { format: "graview-document", formatVersion: 1, name: "Now" };
+    const doc = { format: "graview-document", formatVersion: 2, name: "Now" };
     expect(upgradeDocument(doc)).toEqual({ document: doc });
-    expect(() => upgradeDocument(doc, {}, 2)).toThrow(/no upgrade from format 1 to 2/);
+    expect(() => upgradeDocument(doc, {}, 3)).toThrow(/no upgrade from format 2 to 3/);
   });
 });

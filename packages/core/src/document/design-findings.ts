@@ -7,6 +7,8 @@ import { warning, type Finding } from "./findings.js";
 import { homeOf, viewsOf, type ViewBlock } from "./views.js";
 import { parseTemplate } from "./template-parse.js";
 import type { GraviewDocument, KindSpec } from "./schema.js";
+import { upgradeDocument } from "./upgrade.js";
+import { arrangedPagesOf, kindListsOf, viewsOfDocument } from "../view-items.js";
 
 /*
  * THE LOOK, JUDGED (Roadmap f-design-critic). Every other finding says what
@@ -58,10 +60,16 @@ export interface DesignOptions {
  */
 export const MOST_PLACES = MOST_STANDING * 2;
 
-type Lens = { readonly name?: unknown; readonly title?: unknown; readonly on?: unknown; readonly bindings?: unknown; readonly options?: unknown; readonly hidden?: unknown };
+type Lens = { readonly name?: unknown; readonly title?: unknown; readonly on?: unknown; readonly bindings?: unknown; readonly options?: unknown; readonly hidden?: unknown; readonly id?: unknown; readonly at: string };
 type Block = Record<string, unknown>;
 
-const lensesOf = (document: GraviewDocument): readonly Lens[] => (document.lenses ?? []) as readonly Lens[];
+/** The pictures a document draws — its views a lens draws (format 2) — each read as a lens is, with where it is said (`views.items.<i>`). */
+const lensesOf = (document: GraviewDocument): readonly Lens[] =>
+  viewsOfDocument(document).flatMap((item, index): Lens[] =>
+    typeof item["draws"] === "string" && item["draws"] !== "list" && !item["draws"].startsWith("view:")
+      ? [{ name: item["draws"], title: item["title"], on: typeof item["of"] === "string" ? item["of"] : undefined, bindings: item["bindings"], options: item["options"], hidden: item["hidden"], id: item["id"], at: `views.items.${index}` }]
+      : [],
+  );
 const titleOf = (lens: Lens): string | undefined => (typeof lens.title === "string" && lens.title.trim().length > 0 ? lens.title : undefined);
 const listed = (lens: Lens): boolean => titleOf(lens) !== undefined && lens.hidden !== true;
 const kindsOfLens = (lens: Lens): readonly string[] => (typeof lens.on === "string" ? [lens.on] : lens.bindings && typeof lens.bindings === "object" ? Object.keys(lens.bindings) : []);
@@ -200,7 +208,7 @@ function wholeSplits(document: GraviewDocument): Map<string, string> {
       if (typeof column === "string" && !out.has(`${kind}|${column}`)) out.set(`${kind}|${column}`, `"${title}"`);
     }
   });
-  const lists = (document.pages as { lists?: Record<string, { group?: unknown }> } | undefined)?.lists ?? {};
+  const lists = kindListsOf(viewsOfDocument(document) as never);
   for (const [kind, list] of Object.entries(lists)) {
     const by = typeof list.group === "string" ? list.group : (list.group as { by?: unknown } | undefined)?.by;
     if (typeof by === "string" && !out.has(`${kind}|${by}`)) out.set(`${kind}|${by}`, `the list of ${pluralOfKind(document, kind)}`);
@@ -211,7 +219,7 @@ function wholeSplits(document: GraviewDocument): Map<string, string> {
 const removeLens = (document: GraviewDocument, lens: Lens): Record<string, unknown> => {
   const title = titleOf(lens)!;
   const twice = lensesOf(document).filter((one) => titleOf(one)?.toLowerCase() === title.toLowerCase()).length > 1;
-  return { op: "remove-lens", title, ...(twice && typeof lens.on === "string" ? { on: lens.on } : {}) };
+  return { op: "remove-view", title, ...(twice && typeof lens.on === "string" ? { of: lens.on } : {}) };
 };
 
 /**
@@ -238,7 +246,7 @@ function repeatedPlaces(document: GraviewDocument, jobs: readonly DesignJob[]): 
     findings.push(
       warning(
         "design-repeated-place",
-        `lenses.${index}`,
+        lens.at,
         `"${titleOf(lens)}" draws what "${titleOf(lenses[first]!)}" draws: the same lens over the same records, bound the same way, so a person meets one picture under two names.`,
         `remove "${titleOf(lens)}"; "${titleOf(lenses[first]!)}" stays`,
         [removeLens(document, lens)],
@@ -267,7 +275,7 @@ function repeatedPlaces(document: GraviewDocument, jobs: readonly DesignJob[]): 
     findings.push(
       warning(
         "design-repeated-place",
-        `lenses.${found[0]!.index}`,
+        found[0]!.lens.at,
         `${quoted(titles)} ${titles.length === 1 ? "shows" : "each show"} the ${pluralOfKind(document, kind)} of one ${field} (${found.map((one) => one.value).join(", ")}), which ${keeper} already shows side by side with every other ${field}: the same split, ${titles.length === 1 ? "one column of it again" : "a column at a time"}.`,
         `remove ${quoted(titles)}; ${keeper} keeps the whole split`,
         found.map((one) => removeLens(document, one.lens)),
@@ -305,7 +313,8 @@ function shownWhole(lens: Lens): readonly string[] {
 }
 
 function tooManyPlaces(document: GraviewDocument, removed: ReadonlySet<number>): Finding[] {
-  const hide = new Set(document.pages?.hide ?? []);
+  const items = viewsOfDocument(document) as never;
+  const hide = new Set(arrangedPagesOf(document.pages, items)?.hide ?? []);
   const lists = Object.keys(document.kinds).filter((kind) => !hide.has(kind));
   const lenses = lensesOf(document);
   const titled = new Set<string>();
@@ -323,9 +332,9 @@ function tooManyPlaces(document: GraviewDocument, removed: ReadonlySet<number>):
   const stands = (...words: string[]) => words.some((word) => standing.has(word.toLowerCase()));
   const splits = wholeSplits(document);
   const whole = new Set(pictures.flatMap((index) => shownWhole(lenses[index]!)));
-  // A place is a lens by its index, or a kind's list by its kind (hidden by its name: `set-lens-hidden` keeps it off as `pages.hide`).
+  // A place is a lens by its index, or a kind's list by its kind (hidden by its name: `set-view-hidden` keeps it off as `pages.hide`).
   const ranked = [
-    ...pictures.filter((index) => !stands(titleOf(lenses[index]!)!)).map((index) => ({ title: titleOf(lenses[index]!)!, said: `"${titleOf(lenses[index]!)!}"`, at: index, rank: specificity(lenses[index]!, splits) })),
+    ...pictures.filter((index) => !stands(titleOf(lenses[index]!)!, String(lenses[index]!.id ?? ""))).map((index) => ({ title: titleOf(lenses[index]!)!, said: `"${titleOf(lenses[index]!)!}"`, at: index, rank: specificity(lenses[index]!, splits) })),
     ...lists.filter((kind) => whole.has(kind) && !stands(kind, pluralOfKind(document, kind))).map((kind) => ({ title: kind, said: `the list of ${pluralOfKind(document, kind)}`, at: lists.indexOf(kind), rank: 1 })),
   ].sort((a, b) => a.rank - b.rank || b.at - a.at);
   const chosen = ranked.slice(0, count - MOST_PLACES);
@@ -334,10 +343,10 @@ function tooManyPlaces(document: GraviewDocument, removed: ReadonlySet<number>):
   return [
     warning(
       "design-too-many-places",
-      "lenses",
+      "views.items",
       `This app offers ${count} places — ${lists.length} ${lists.length === 1 ? "list" : "lists"} and ${pictures.length} ${pictures.length === 1 ? "picture" : "pictures"} — and the bar stands ${MOST_STANDING - 1} beside Home; past ${MOST_PLACES} the rest is a list to search, not a choice to see.`,
-      `keep ${listedWords(titles)} off the bar and the home (set-lens-hidden): ${titles.length === 1 ? "it says" : "they say"} the least of ${titles.length === 1 ? "its" : "their"} own — a slice of what another place shows whole first, then a list a picture already shows whole — and a link or the address still reaches ${titles.length === 1 ? "it" : "them"}`,
-      chosen.map((one) => ({ op: "set-lens-hidden", title: one.title, hidden: true })),
+      `keep ${listedWords(titles)} off the bar and the home (set-view-hidden): ${titles.length === 1 ? "it says" : "they say"} the least of ${titles.length === 1 ? "its" : "their"} own — a slice of what another place shows whole first, then a list a picture already shows whole — and a link or the address still reaches ${titles.length === 1 ? "it" : "them"}`,
+      chosen.map((one) => ({ op: "set-view-hidden", title: one.title, hidden: true })),
     ),
   ];
 }
@@ -632,9 +641,9 @@ function jobFindings(document: GraviewDocument, jobs: readonly DesignJob[]): Fin
     });
   }
   const asked = new Set(jobs.map((job) => job.kind));
-  lenses.forEach((lens, index) => {
+  lenses.forEach((lens) => {
     if (!listed(lens) || kindsOfLens(lens).length === 0 || kindsOfLens(lens).some((kind) => asked.has(kind))) return;
-    findings.push({ ...warning("design-place-for-no-job", `lenses.${index}`, `"${titleOf(lens)}" answers none of the jobs this app says it is for.`, `keep it off the bar (set-lens-hidden), or say the job it answers`, [{ op: "set-lens-hidden", title: titleOf(lens)!, hidden: true }]), severity: "note" });
+    findings.push({ ...warning("design-place-for-no-job", lens.at, `"${titleOf(lens)}" answers none of the jobs this app says it is for.`, `keep it off the bar (set-view-hidden), or say the job it answers`, [{ op: "set-view-hidden", title: titleOf(lens)!, hidden: true }]), severity: "note" });
   });
   return findings;
 }
@@ -653,7 +662,9 @@ function jobBlocks(job: DesignJob): Block[] {
  * declaration order. Warnings only, each with the edits that fix it.
  * Exported from `@graview/core/check` for a host to ask alone.
  */
-export function designFindings(document: GraviewDocument, options: DesignOptions = {}): Finding[] {
+export function designFindings(handed: GraviewDocument, options: DesignOptions = {}): Finding[] {
+  // Read in the current format (format 2: its views as `views.items`), as the edits it proposes write it.
+  const document = upgradeDocument(handed).document as GraviewDocument;
   const jobs = options.jobs ?? jobsSaid(document);
   const repeated = repeatedPlaces(document, jobs);
   return [

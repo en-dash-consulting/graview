@@ -253,17 +253,17 @@ describe("a pointer at rest gets one quiet chip, where the host asked for chips"
     // The reader's switch, in the person menu.
     const reader = counted(0.9);
     const third = await rendered({ fast: reader.fast, hoverChips: true });
-    await act(async () => document.querySelector<HTMLButtonElement>('[data-testid="profile-button"]')!.click());
+    await act(async () => document.querySelector<HTMLButtonElement>('[data-testid="app-menu-open"]')!.click());
     await settle();
     const offButton = document.querySelector<HTMLButtonElement>('[data-testid="setting-hover-chips-off"]');
     expect(offButton).not.toBeNull();
     await act(async () => offButton!.click());
-    await act(async () => document.querySelector<HTMLButtonElement>('[data-testid="profile-button"]')!.click());
+    await act(async () => document.querySelector<HTMLButtonElement>('[data-testid="app-menu-open"]')!.click());
     await over(row(third.host, "book"));
     await settle();
     expect(reader.calls.fast).toBe(0);
     expect(chips().length).toBe(0);
-    await act(async () => document.querySelector<HTMLButtonElement>('[data-testid="profile-button"]')!.click());
+    await act(async () => document.querySelector<HTMLButtonElement>('[data-testid="app-menu-open"]')!.click());
     await settle();
     await act(async () => document.querySelector<HTMLButtonElement>('[data-testid="setting-hover-chips-on"]')!.click());
   });

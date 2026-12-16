@@ -26,11 +26,13 @@ const feature = {
   edges: { partOf: { to: ["area"], cardinality: "one" } },
 };
 const area = { fields: { name: { type: "string", required: true } }, label: "{name}" };
-const slice = (stage: string) => ({ name: "blocks", on: "feature", title: `Stage: ${stage[0]!.toUpperCase()}${stage.slice(1)}`, options: { blocks: [{ headline: `{count(all('feature') where stage == '${stage}')} ${stage}` }, { as: "card", list: `all('feature') where stage == '${stage}'`, sort: { by: "name", direction: "asc" } }] } });
-const board = { name: "columns", title: "Stage board", bindings: { feature: { column: "stage" } } };
+const slice = (stage: string) => ({ id: `stage-${stage}`, draws: "blocks", of: "feature", title: `Stage: ${stage[0]!.toUpperCase()}${stage.slice(1)}`, options: { blocks: [{ headline: `{count(all('feature') where stage == '${stage}')} ${stage}` }, { as: "card", list: `all('feature') where stage == '${stage}'`, sort: { by: "name", direction: "asc" } }] } });
+const board = { id: "stage-board", draws: "columns", of: "feature", title: "Stage board", bindings: { feature: { column: "stage" } } };
 
-const base = (more: Record<string, unknown> = {}): GraviewDocument => {
-  const read = readDocument({ format: "graview-document", formatVersion: 1, name: "Roadmap", kinds: { feature, area }, ...more });
+/** A Roadmap document; `items` are its views (`views.items`), beside any other `views` it is handed. */
+const base = ({ items, views, ...more }: Record<string, unknown> = {}): GraviewDocument => {
+  const said = items === undefined ? views : { ...(views as object | undefined), items };
+  const read = readDocument({ format: "graview-document", formatVersion: 2, name: "Roadmap", kinds: { feature, area }, ...more, ...(said === undefined ? {} : { views: said }) });
   if (!read.document) throw new Error(JSON.stringify(read.findings));
   return read.document;
 };
@@ -39,38 +41,38 @@ const only = (findings: readonly Finding[], code: string) => findings.filter((f)
 
 describe("the checker judges the look", () => {
   it("says nothing of an app with a few places, a derived home and cards that say more than their name", () => {
-    expect(designFindings(base({ lenses: [board] }))).toEqual([]);
+    expect(designFindings(base({ items: [board] }))).toEqual([]);
   });
 
   it("finds a board's columns shown again one place at a time, and removes the slices, keeping the board", () => {
-    const document = base({ lenses: [board, slice("considering"), slice("planned"), slice("building"), slice("shipped")] });
+    const document = base({ items: [board, slice("considering"), slice("planned"), slice("building"), slice("shipped")] });
     const [repeated, ...rest] = only(designFindings(document), "design-repeated-place");
     expect(rest).toEqual([]);
-    expect(repeated).toMatchObject({ severity: "warning", path: "lenses.1" });
+    expect(repeated).toMatchObject({ severity: "warning", path: "views.items.1" });
     expect(repeated!.message).toContain('"Stage board"');
     expect(repeated!.message).toContain('"Stage: Planned"');
-    expect(repeated!.edits).toEqual(["Stage: Considering", "Stage: Planned", "Stage: Building", "Stage: Shipped"].map((title) => ({ op: "remove-lens", title })));
+    expect(repeated!.edits).toEqual(["Stage: Considering", "Stage: Planned", "Stage: Building", "Stage: Shipped"].map((title) => ({ op: "remove-view", title })));
   });
 
   it("keeps the kind's own list where it is grouped by the field the slices split", () => {
-    const document = base({ lenses: [slice("planned")], pages: { lists: { feature: { group: { by: "stage" } } } } });
+    const document = base({ items: [slice("planned"), { id: "features", of: "feature", draws: "list", options: { group: { by: "stage" } } }] });
     const [repeated] = only(designFindings(document), "design-repeated-place");
     expect(repeated!.message).toMatch(/the list of features/i);
-    expect(repeated!.edits).toEqual([{ op: "remove-lens", title: "Stage: Planned" }]);
+    expect(repeated!.edits).toEqual([{ op: "remove-view", title: "Stage: Planned" }]);
   });
 
   it("does not call a slice a repeat when nothing shows the whole split", () => {
-    expect(only(designFindings(base({ lenses: [slice("planned"), slice("building")] })), "design-repeated-place")).toEqual([]);
+    expect(only(designFindings(base({ items: [slice("planned"), slice("building")] })), "design-repeated-place")).toEqual([]);
   });
 
   it("finds two lenses bound the same way, and removes the later one", () => {
-    const [repeated] = only(designFindings(base({ lenses: [board, { ...board, title: "Pipeline" }] })), "design-repeated-place");
-    expect(repeated).toMatchObject({ path: "lenses.1", edits: [{ op: "remove-lens", title: "Pipeline" }] });
+    const [repeated] = only(designFindings(base({ items: [board, { ...board, id: "pipeline", title: "Pipeline" }] })), "design-repeated-place");
+    expect(repeated).toMatchObject({ path: "views.items.1", edits: [{ op: "remove-view", title: "Pipeline" }] });
     expect(repeated!.message).toContain('"Stage board"');
   });
 
   it("applies the edits it carries, and the app they leave is not judged the same again", () => {
-    const document = base({ lenses: [board, slice("considering"), slice("planned"), { ...board, title: "Pipeline" }] });
+    const document = base({ items: [board, slice("considering"), slice("planned"), { ...board, id: "pipeline", title: "Pipeline" }] });
     const edits = designFindings(document).flatMap((f) => f.edits ?? []);
     const edited = editDocument(document, edits as never);
     if (!edited.ok) throw new Error(JSON.stringify(edited.findings));
@@ -78,14 +80,14 @@ describe("the checker judges the look", () => {
   });
 
   it("counts more places than the bar and its More hold, and hides the least specific by name, never one pages.primary stands up", () => {
-    const pictures = Array.from({ length: 12 }, (_, i) => ({ name: "blocks", on: "feature", title: `Picture ${i + 1}`, options: { blocks: [{ as: "row", list: i % 2 ? `all('feature') where stage == 'shipped' and name != 'x${i}'` : `all('feature') | (all('area') where name != 'x${i}')` }] } }));
-    const document = base({ lenses: [board, ...pictures], pages: { primary: ["Picture 12"] } });
+    const pictures = Array.from({ length: 12 }, (_, i) => ({ id: `picture-${i + 1}`, draws: "blocks", of: "feature", title: `Picture ${i + 1}`, options: { blocks: [{ as: "row", list: i % 2 ? `all('feature') where stage == 'shipped' and name != 'x${i}'` : `all('feature') | (all('area') where name != 'x${i}')` }] } }));
+    const document = base({ items: [board, ...pictures], pages: { primary: ["picture-12"] } });
     const [many] = only(designFindings(document), "design-too-many-places");
     // 2 lists and 13 pictures: 15 places, 3 past the 12 a person scans.
-    expect(many).toMatchObject({ severity: "warning", path: "lenses" });
+    expect(many).toMatchObject({ severity: "warning", path: "views.items" });
     expect(many!.message).toContain("15 places");
     expect(many!.edits).toHaveLength(3);
-    for (const edit of many!.edits!) expect(edit).toMatchObject({ op: "set-lens-hidden", hidden: true });
+    for (const edit of many!.edits!) expect(edit).toMatchObject({ op: "set-view-hidden", hidden: true });
     const hidden = many!.edits!.map((edit) => edit["title"]);
     // A slice of the split the board shows goes before a picture of several kinds; the board, and what primary names, stay.
     expect(hidden).toEqual(["Picture 10", "Picture 8", "Picture 6"]);
@@ -95,14 +97,14 @@ describe("the checker judges the look", () => {
 
   it("hides a kind's bare list before the board that shows every one of them, and the edit applies", () => {
     const more = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`extra${i}`, { fields: { name: { type: "string", required: true } } }]));
-    const document = base({ kinds: { feature, area, ...more }, lenses: [board] });
+    const document = base({ kinds: { feature, area, ...more }, items: [board] });
     const [many] = only(designFindings(document), "design-too-many-places");
     expect(many!.message).toContain("13 places");
-    expect(many!.edits).toEqual([{ op: "set-lens-hidden", title: "feature", hidden: true }]);
+    expect(many!.edits).toEqual([{ op: "set-view-hidden", title: "feature", hidden: true }]);
     expect(many!.fix).toContain("the list of features");
     const edited = editDocument(document, many!.edits as never);
     if (!edited.ok) throw new Error(JSON.stringify(edited.findings));
-    expect(edited.document.pages?.hide).toEqual(["feature"]);
+    expect((edited.document.views?.["items"] as { of?: string; draws: string; hidden?: boolean }[]).find((item) => item.draws === "list" && item.of === "feature")?.hidden).toBe(true);
     expect(only(designFindings(edited.document), "design-too-many-places")).toEqual([]);
   });
 
@@ -132,21 +134,22 @@ describe("the checker judges the look", () => {
 
   it("finds the main kind with no card and no glance, when its derived card would pick by declaration order", () => {
     const busy = { fields: { name: { type: "string", required: true }, notes: { type: "text" }, code: { type: "string" }, due: { type: "date" }, status: { type: "enum", options: ["open", "done"] } }, label: "{name}", edges: { area: { to: ["area"] } } };
-    const document = base({ kinds: { task: busy, area }, lenses: [{ name: "columns", title: "Board", bindings: { task: { column: "status" } } }] });
+    const items = [{ id: "board", draws: "columns", of: "task", title: "Board", bindings: { task: { column: "status" } } }];
+    const document = base({ kinds: { task: busy, area }, items });
     const [main] = only(designFindings(document), "design-no-card-for-main-kind");
     expect(main).toMatchObject({ path: "kinds.task.glance", edits: [{ op: "set-glance", kind: "task", fields: ["status", "due", "code"] }] });
-    expect(only(designFindings(base({ kinds: { task: { ...busy, glance: ["status"] }, area }, lenses: document.lenses })), "design-no-card-for-main-kind")).toEqual([]);
-    expect(only(designFindings(base({ kinds: { task: { ...busy, fields: { name: busy.fields.name, status: busy.fields.status } }, area }, lenses: document.lenses })), "design-no-card-for-main-kind")).toEqual([]);
+    expect(only(designFindings(base({ kinds: { task: { ...busy, glance: ["status"] }, area }, items })), "design-no-card-for-main-kind")).toEqual([]);
+    expect(only(designFindings(base({ kinds: { task: { ...busy, fields: { name: busy.fields.name, status: busy.fields.status } }, area }, items })), "design-no-card-for-main-kind")).toEqual([]);
   });
 
   it("is said by graview check as warnings that never fail it, the edits beside the words", () => {
-    const document = base({ lenses: [board, slice("planned")] });
+    const document = base({ items: [board, slice("planned")] });
     const compiled = compileDocument(document, { today: () => "2026-10-24" });
     expect(compiled.ok).toBe(true);
     const repeated = only(compiled.findings, "design-repeated-place");
     expect(repeated).toHaveLength(1);
     expect(compiled.findings.filter((f) => f.code.startsWith("design-") || f.code.startsWith("check:design-")).every((f) => f.severity === "warning" && !f.code.startsWith("check:"))).toBe(true);
-    expect(sayFindings(repeated)).toContain('{"op":"remove-lens","title":"Stage: Planned"}');
+    expect(sayFindings(repeated)).toContain('{"op":"remove-view","title":"Stage: Planned"}');
   });
 
   it("is said of a TypeScript app by checkApp, with its edits", () => {
@@ -155,21 +158,21 @@ describe("the checker judges the look", () => {
     const app = defineApp({
       name: "tasks",
       schema,
-      lenses: [
-        { name: "columns", title: "By status", bindings: { task: { column: "status" } } },
-        { name: "columns", title: "Status board", bindings: { task: { column: "status" } } },
+      viewItems: [
+        { id: "by-status", draws: "columns", of: "task", title: "By status", bindings: { task: { column: "status" } } },
+        { id: "status-board", draws: "columns", of: "task", title: "Status board", bindings: { task: { column: "status" } } },
       ],
     } as never);
     const result = checkApp(app);
     const repeated = result.findings.find((f) => f.code === "design-repeated-place");
-    expect(repeated).toMatchObject({ severity: "warning", edits: [{ op: "remove-lens", title: "Status board" }] });
+    expect(repeated).toMatchObject({ severity: "warning", edits: [{ op: "remove-view", title: "Status board" }] });
     expect(result.ok).toBe(true);
   });
 
   it("leaves a job's two findings to the jobs it is handed, and says nothing of them without any", () => {
-    const document = base({ lenses: [board] });
+    const document = base({ items: [board] });
     expect(designFindings(document, { jobs: [] })).toEqual([]);
-    const homed = base({ lenses: [board], views: { home: [{ headline: "{count(all('feature'))} features" }] } });
+    const homed = base({ items: [board], views: { home: [{ headline: "{count(all('feature'))} features" }] } });
     const said = designFindings(homed, { jobs: [{ name: "unfiled", ask: "Which areas have nothing in them?", kind: "area" }] });
     expect(codes(said)).toEqual(expect.arrayContaining(["design-job-unanswered", "design-place-for-no-job"]));
   });

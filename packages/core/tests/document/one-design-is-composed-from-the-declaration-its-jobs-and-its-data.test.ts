@@ -17,7 +17,7 @@ import { accentProblem, createSchema, defineApp, defineNode, z, type Brand } fro
  */
 const fixture = (name: string) => JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8")) as GraviewDocument;
 const read = (raw: Record<string, unknown>): GraviewDocument => {
-  const found = readDocument({ format: "graview-document", formatVersion: 1, ...raw });
+  const found = readDocument({ format: "graview-document", formatVersion: 2, ...raw });
   if (!found.document) throw new Error(JSON.stringify(found.findings));
   return found.document;
 };
@@ -113,18 +113,18 @@ describe("composing one design", () => {
   });
 
   it("carries the critic's own edits: a place that repeats another is removed, the main kind given a glance", () => {
-    const board = { name: "columns", title: "Stage board", bindings: { feature: { column: "stage" } } };
+    const board = { id: "stage-board", title: "Stage board", of: "feature", draws: "columns", bindings: { feature: { column: "stage" } } };
     const roadmap = read({
       name: "Roadmap",
       kinds: {
         feature: { fields: { name: { type: "string", required: true }, summary: { type: "text" }, notes: { type: "text" }, stage: { type: "enum", options: ["considering", "building", "shipped"] } }, label: "{name}", edges: { partOf: { to: ["area"], cardinality: "one" } } },
         area: { fields: { name: { type: "string", required: true } }, label: "{name}" },
       },
-      lenses: [board, { ...board, title: "Stages again" }],
+      views: { items: [board, { ...board, id: "stages-again", title: "Stages again" }] },
       brand: { accent: "#0f6e5c" },
     });
     const composed = composeDesign(roadmap);
-    expect(composed.edits).toEqual(expect.arrayContaining([{ op: "remove-lens", title: "Stages again" }, { op: "set-glance", kind: "feature", fields: ["stage"] }]));
+    expect(composed.edits).toEqual(expect.arrayContaining([{ op: "remove-view", title: "Stages again" }, { op: "set-glance", kind: "feature", fields: ["stage"] }]));
     expect(composed.said.length).toBe(composed.edits.length);
   });
 

@@ -1,6 +1,6 @@
 {
   "format": "graview-document",
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "Purchase scenarios",
   "description": "Ways to buy a house, each linking the house it buys, which lives in an app of its own: a link to another app (FR-171), named by the host, and a relation to the house record there, read as the viewer.",
   "roles": ["owner", "guest"],
@@ -29,14 +29,15 @@
   "views": {
     "scenario": {
       "card": [{ "title": "{name}" }, { "field": "house" }]
-    }
-  },
-  "lenses": [
-    {
-      "name": "blocks",
-      "title": "The plans",
-      "on": "scenario",
-      "options": { "blocks": [{ "list": "all('scenario')", "as": "card" }] }
-    }
-  ]
+    },
+    "items": [
+      {
+        "id": "the-plans",
+        "title": "The plans",
+        "of": "scenario",
+        "draws": "blocks",
+        "options": { "blocks": [{ "list": "all('scenario')", "as": "card" }] }
+      }
+    ]
+  }
 }

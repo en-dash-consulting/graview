@@ -1,3 +1,4 @@
+import { viewsOfDocument } from "../view-items.js";
 import { derivedActOf } from "../mutations/derived-names.js";
 import { documentRelationActOf } from "./relation-acts.js";
 import type { GraviewDocument } from "./schema.js";
@@ -84,7 +85,10 @@ export function frameworkPath(where: string, document: GraviewDocument): string 
   const lens = /^lens "([^"]+)"\s*(.*)$/.exec(where);
   if (lens) {
     const index = (document.lenses ?? []).findIndex((l) => (l as { name?: unknown }).name === lens[1]);
-    return index >= 0 ? joined(`lenses.${index}`, dotted(lens[2]!.trim())) : "lenses";
+    if (index >= 0) return joined(`lenses.${index}`, dotted(lens[2]!.trim()));
+    // Or one of the app's views a lens draws (format 2), by its title or its lens.
+    const item = viewsOfDocument(document).findIndex((one) => one["title"] === lens[1] || one["draws"] === lens[1]);
+    return item >= 0 ? joined(`views.items.${item}`, dotted(lens[2]!.trim())) : "lenses";
   }
   // A setting by name: the document holds its settings in a list.
   const setting = /^settings\["([^"]+)"\](.*)$/.exec(where);

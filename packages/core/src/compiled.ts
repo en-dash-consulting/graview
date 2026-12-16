@@ -1,6 +1,6 @@
 import { canonicalize } from "./document/canonical.js";
 import { respellDocument } from "./document/respell.js";
-import { appFrom, type AppFromOptions, type CompiledDocument, type RefusedDocument } from "./document/compiled.js";
+import { appFrom, asFormat2, type AppFromOptions, type CompiledDocument, type RefusedDocument } from "./document/compiled.js";
 
 /*
  * `@graview/core/compiled` — the app a host compiled on its server, built
@@ -58,9 +58,11 @@ const compiler = () =>
  * in a cache from an earlier version of the document carries that version,
  * whole and well formed, and building it would run yesterday's acts against
  * the host's today. Two that mean the same are the same canonical text, so
- * the check costs a walk of the document and none of the compiler; a
- * document in an older format, which a compiled app holds upgraded, is
- * compiled here, as it would have been without one. A key renamed within
+ * the check costs a walk of the document and none of the compiler. A
+ * document in format 1 — every app its host has not moved — is read in
+ * format 2 first, as the compile that made the app read it (0.3.0): told
+ * apart from the upgraded document the compiled app holds, every unmoved
+ * app fetched the compiler and compiled itself in the page. A key renamed within
  * the format is not a different document (FR-134): both are read in this
  * build's spelling, so a document stored as an older build wrote it is
  * built from the app this build compiled of it.
@@ -75,5 +77,5 @@ function compiledFrom(compiled: unknown, document: unknown): boolean {
       return false;
     }
   }
-  return said !== undefined && canonicalize(respellDocument(said).document) === canonicalize(respellDocument(handed).document);
+  return said !== undefined && canonicalize(asFormat2(respellDocument(said).document)) === canonicalize(asFormat2(respellDocument(handed).document));
 }

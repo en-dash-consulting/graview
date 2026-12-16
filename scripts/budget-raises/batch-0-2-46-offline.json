@@ -1,0 +1,6 @@
+{
+  "budget": "the offline embed handed a compiled app, as one file",
+  "minified": 2900,
+  "gzipped": 1100,
+  "note": "Raised with the 0.2.46 batch (2026-12-15): security and reliability fixes (#945). Measured against main: 2,840 / 1,039 B more, held to 2,900 / 1,100. Measured at 2,378,877 / 808,338 B against 2,376,037 / 807,299 B."
+}

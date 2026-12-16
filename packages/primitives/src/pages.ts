@@ -41,8 +41,8 @@ export { AppMark, AppTitle, useFavicon, useThemeColor } from "./app-title.js";
 export { BarInbox, useInboxWanted } from "./bar-activity.js";
 // What the app's seat did, for the inbox's Activity, on the one face as on the Scene's.
 export { useCallLog } from "./call-log.js";
-export { AppBar, BarFindContext, barPlaceAt, barPlaces, BAR_HEIGHT, BAR_PHONE, HOME_KEY, HOME_PATH, TOOL, toolStyle, useBarFind } from "./app-bar.js";
-export type { AppMenuRow, BarFace, BarFaces, BarFind, BarGo, BarPlace, BarPlaceGroup, BarScheme, BarShare, BarStatus, SchemeChoice } from "./app-bar.js";
+export { AppBar, BarFindContext, barPlaceAt, barPlaces, BAR_HEIGHT, BAR_PHONE, HOME_KEY, HOME_PATH, menuSections, TOOL, toolStyle, useBarFind } from "./app-bar.js";
+export type { BarMark, BarMenu, MenuRow, MenuSearch, BarMenuSection, BarMenuSectionKey, BarFace, BarFaces, BarFind, BarGo, BarPlace, BarPlaceGroup, BarScheme, BarShare, BarStatus, SchemeChoice } from "./app-bar.js";
 // The ways past what stands before the work (WCAG 2.4.1), and the groups that are one Tab stop.
 export { focusInto, SkipLinks } from "./skip-links.js";
 export type { SkipTo } from "./skip-links.js";
@@ -55,8 +55,6 @@ export { HeadingsUnder, HomeLine, pageSays, PlacePageHead, registerViewSpecs, Sp
 export { useEndsAboveItsList } from "./stretched-link.js";
 export { StandingDot, standingWords } from "./workbench/standing.js";
 export { useViewportHeight } from "./primitives/measure.js";
-export { Profile } from "./profile.js";
-export type { HostAction } from "./profile.js";
 export { viewsCss } from "./views-css.js";
 // Where a notice stands over a picture, clear of what stands at its foot (FR-133): the routed face's way back is one.
 export { FOOT_MOVED, FOOT_OBSTACLES, NARROW_PICTURE, placeAtTheFoot, placeAtTheTop } from "./notice-place.js";

@@ -15,6 +15,7 @@ import {
   type AppPlace,
   type Hit,
   type PagesArrangement,
+  type ViewItem,
   type Place,
   type Principal,
   type Store, offersTouches } from "@graview/core";
@@ -107,8 +108,10 @@ export interface AskContext {
   readonly place?: string;
   /** The day a week starts on: 1 (Monday) when unsaid, 0 for Sunday. */
   readonly weekStartsOn?: 0 | 1;
-  /** The app's arrangement (`app.pages`, `views.arrangement()`): which roles each kind's own list is drawn for. */
+  /** The app's arrangement (`app.pages`, `views.arrangement()`). */
   readonly pages?: PagesArrangement;
+  /** The app's views (`app.viewItems`, `views.items()`): which roles each kind's own list is drawn for. */
+  readonly items?: readonly ViewItem[];
 }
 
 export const NOTHING_BY_THAT_NAME = "Nothing by that name here.";
@@ -285,7 +288,7 @@ export function resolveAsk<S extends AnySchema>(store: Store<S>, text: string, c
   const isList = (place: AppPlace) => place.kind !== null && place.address === kindPath(schema, place.kind);
   const listOffered = (kind: string) =>
     context.principal === undefined ||
-    (context.pages !== undefined ? listSeenBy(context.pages, kind, context.principal) : seesByRole((context.places ?? []).find((place) => place.kind === kind && isList(place))?.roles, context.principal));
+    (context.items !== undefined ? listSeenBy(context.items, kind, context.principal) : seesByRole((context.places ?? []).find((place) => place.kind === kind && isList(place))?.roles, context.principal));
   const places = (context.places ?? []).filter((place) => place.kind === null || (visible.has(place.kind) && (!isList(place) || listOffered(place.kind))));
   const graph = seen.graph as unknown as { getNode(id: string): AnyNode | undefined; nodesOfKind(kind: string): readonly AnyNode[]; allNodes(): readonly AnyNode[] };
 
@@ -914,10 +917,8 @@ function list(items: readonly string[]): string {
  * kind's list, with the same addresses — for a seat that is handed a store
  * and its views rather than the app.
  */
-export function placesFromViews(schema: AnySchema, places: readonly Place[], options: { readonly scene?: string; readonly pages?: PagesArrangement } = {}): AppPlace[] {
-  // The scene's word, said outright, stands over the arrangement's.
-  const pages = options.scene !== undefined ? { ...options.pages, scene: options.scene } : options.pages;
-  return [...placesFrom(schema, places, pages ? { pages } : {})].map(({ first: _first, hidden: _hidden, lens: _lens, ...place }) => place);
+export function placesFromViews(schema: AnySchema, places: readonly Place[], options: { readonly pages?: PagesArrangement; readonly items?: readonly ViewItem[] } = {}): AppPlace[] {
+  return [...placesFrom(schema, places, { ...(options.pages ? { pages: options.pages } : {}), ...(options.items ? { items: options.items } : {}) })].map(({ first: _first, hidden: _hidden, lens: _lens, ...place }) => place);
 }
 
 /** What the resolver is handed from a turn's context. */
@@ -927,6 +928,8 @@ export function askContextOf(context: ChatContext & AskContext, today?: string):
     ...(context.places ? { places: context.places } : {}),
     // The arrangement a kind's list's roles are said in: handed, else the app's.
     ...((context.pages ?? context.app?.pages) ? { pages: (context.pages ?? context.app?.pages)! } : {}),
+    // The views a kind's list's roles are said in: handed, else the app's.
+    ...((context.items ?? context.app?.viewItems) ? { items: (context.items ?? context.app?.viewItems)! } : {}),
     ...(context.selection ? { selection: context.selection } : {}),
     ...(context.place ? { place: context.place } : {}),
     ...((today ?? context.today) ? { today: today ?? context.today } : {}),

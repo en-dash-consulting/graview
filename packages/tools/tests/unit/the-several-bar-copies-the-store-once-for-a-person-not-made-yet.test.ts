@@ -12,7 +12,7 @@ import { actsForSeveral } from "../../src/index.js";
  */
 const made = compileDocument({
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Rocks",
   roles: ["family"],
   kinds: {

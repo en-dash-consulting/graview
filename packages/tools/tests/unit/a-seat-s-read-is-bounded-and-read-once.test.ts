@@ -15,7 +15,7 @@ import { alreadyRead, TURN_CALLS } from "../../src/seat-model.js";
  */
 const DOCUMENT = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Skills",
   kinds: {
     component: {

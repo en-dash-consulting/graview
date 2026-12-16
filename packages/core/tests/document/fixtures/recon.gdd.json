@@ -1,6 +1,6 @@
 {
   "format": "graview-document",
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "Recon",
   "description": "A research engagement: who we talked to, what we asked, what we found, and what we are doing about it.",
   "kinds": {
@@ -306,36 +306,30 @@
       "says": "{name} is being done by nobody"
     }
   },
-  "lenses": [
-    {
-      "name": "columns",
-      "title": "Actions by status",
-      "bindings": {
-        "action": {
-          "column": "status"
-        }
+  "views": {
+    "items": [
+      {
+        "id": "actions-by-status",
+        "title": "Actions by status",
+        "of": "action",
+        "draws": "columns",
+        "bindings": { "action": { "column": "status" } }
+      },
+      {
+        "id": "the-pipeline",
+        "title": "The pipeline",
+        "of": "opportunity",
+        "draws": "columns",
+        "bindings": { "opportunity": { "column": "stage" } }
+      },
+      {
+        "id": "due-dates",
+        "title": "Due dates",
+        "of": "action",
+        "draws": "calendar",
+        "requiredRoles": ["start"],
+        "bindings": { "action": { "start": "due" } }
       }
-    },
-    {
-      "name": "columns",
-      "title": "The pipeline",
-      "bindings": {
-        "opportunity": {
-          "column": "stage"
-        }
-      }
-    },
-    {
-      "name": "calendar",
-      "title": "Due dates",
-      "requiredRoles": [
-        "start"
-      ],
-      "bindings": {
-        "action": {
-          "start": "due"
-        }
-      }
-    }
-  ]
+    ]
+  }
 }

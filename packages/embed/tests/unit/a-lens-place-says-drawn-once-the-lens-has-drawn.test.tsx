@@ -36,11 +36,12 @@ const app = defineApp({
   name: "Threat Watch",
   schema: createSchema([remediation]),
   mutations: [],
-  lenses: [
+  viewItems: [
     {
-      name: "blocks",
+      id: "what-to-do",
       title: "What to do",
-      on: "remediation",
+      of: "remediation",
+      draws: "blocks",
       create: false,
       options: { blocks: [{ text: "Grouped by who does it." }, { as: "row", list: "all('remediation')" }] },
     },

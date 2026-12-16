@@ -16,7 +16,7 @@ import { workerViewProps, type WorkerViewManifest } from "../../src/host/manifes
  */
 const trips = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Field trips",
   kinds: {
     trip: { noun: "trip", plural: "trips", label: "{name}", fields: { name: { type: "string", required: true }, where: { type: "place" } } },

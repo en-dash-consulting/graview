@@ -12,7 +12,26 @@ import { editDocument } from "../../src/document/index.js";
  * and its fix is the document edit a host applies: applied, the finding is
  * gone and nothing else is.
  */
-const review = JSON.parse(readFileSync(new URL("./fixtures/review.gdd.json", import.meta.url), "utf8"));
+const stored = JSON.parse(readFileSync(new URL("./fixtures/review.gdd.json", import.meta.url), "utf8"));
+/*
+ * The review as a format-2 document may still say it: its two kinds' lists untitled, and beside them a blocks
+ * lens over each that lists every record and nothing else ("Root causes", "This week", which pages.first names).
+ * Reading the format-1 review folds such lenses into the lists (`upgrade-to-2.ts`); written in format 2, they stand.
+ */
+const lensOver = (id: string, title: string, kind: string) => ({ id, title, of: kind, draws: "blocks", options: { blocks: [{ list: `all('${kind}')`, as: "row" }] } });
+const review = {
+  ...stored,
+  views: {
+    ...stored.views,
+    items: [
+      { id: "all-root-causes", of: "root-cause", draws: "list" },
+      { id: "all-weeks", of: "week", draws: "list" },
+      lensOver("root-causes", "Root causes", "root-cause"),
+      lensOver("this-week", "This week", "week"),
+    ],
+  },
+};
+const lensTitled = (document: typeof review, title: string) => (document.views.items as Record<string, unknown>[]).find((item) => item["title"] === title) as { options: { blocks: unknown[] } };
 const findingsOf = (document: unknown) => {
   const compiled = compileDocument(document, { today: () => "2026-10-15" });
   if (!compiled.ok) throw new Error(JSON.stringify(compiled.findings.filter((finding) => finding.severity === "error")));
@@ -20,9 +39,9 @@ const findingsOf = (document: unknown) => {
 };
 
 describe("two views that show the same thing", () => {
-  it("finds a lens that is only a kind's list, keeps the list page, and fixes it with remove-lens", () => {
+  it("finds a lens that is only a kind's list, keeps the list page, and fixes it with remove-view", () => {
     const found = findingsOf(review).find((finding) => finding.message.includes('"Root causes"'));
-    expect(found).toMatchObject({ severity: "warning", edits: [{ op: "remove-lens", title: "Root causes" }] });
+    expect(found).toMatchObject({ severity: "warning", edits: [{ op: "remove-view", title: "Root causes" }] });
     expect(found?.message).toContain("Keep the Root causes page");
     const fixed = editDocument(review, found!.edits!);
     expect(fixed.ok).toBe(true);
@@ -38,16 +57,17 @@ describe("two views that show the same thing", () => {
 
   it("finds two lenses that draw the same picture under two titles, and keeps the one said first", () => {
     const twice = structuredClone(review);
-    const board = { name: "blocks", title: "Where they stand", on: "root-cause", options: { blocks: [{ headline: "Every cause" }, { list: "all('root-cause')", as: "card" }] } };
-    twice.lenses = [...twice.lenses, board, { ...board, title: "Standing" }];
+    const board = { id: "where-they-stand", title: "Where they stand", of: "root-cause", draws: "blocks", options: { blocks: [{ headline: "Every cause" }, { list: "all('root-cause')", as: "card" }] } };
+    twice.views.items = [...twice.views.items, board, { ...board, id: "standing", title: "Standing" }] as never;
     const found = findingsOf(twice).find((finding) => finding.message.includes('"Standing"'));
     expect(found?.message).toContain('Keep "Where they stand"');
-    expect(found?.edits).toEqual([{ op: "remove-lens", title: "Standing" }]);
+    expect(found?.edits).toEqual([{ op: "remove-view", title: "Standing" }]);
   });
 
   it("says nothing of a view that shows more than a list", () => {
     const more = structuredClone(review);
-    more.lenses[0].options.blocks = [{ headline: "Why it happened" }, ...more.lenses[0].options.blocks];
+    const lens = lensTitled(more, "Root causes");
+    lens.options.blocks = [{ headline: "Why it happened" }, ...lens.options.blocks];
     expect(findingsOf(more).some((finding) => finding.message.includes('"Root causes"'))).toBe(false);
   });
 });

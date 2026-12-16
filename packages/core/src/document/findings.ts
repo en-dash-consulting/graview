@@ -32,7 +32,7 @@ export interface Finding {
   readonly fix?: string;
   /**
    * The edits that do it, in `editDocument`'s (and `propose_change`'s) words —
-   * `{ "op": "remove-lens", "title": "Stage: Planned" }` — where they can be
+   * `{ "op": "remove-view", "title": "Stage: Planned" }` — where they can be
    * written down: a host applies them as they are.
    */
   readonly edits?: readonly Record<string, unknown>[];

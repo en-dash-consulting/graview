@@ -1,6 +1,6 @@
 {
   "format": "graview-document",
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "Job search",
   "description": "The roles we're going for, the companies behind them, who we know there, and what happens next.",
   "kinds": {

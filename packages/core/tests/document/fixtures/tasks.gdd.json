@@ -1,6 +1,6 @@
 {
   "format": "graview-document",
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "The tasks",
   "description": "A small team's tasks, on a board by where each one stands.",
   "kinds": {
@@ -43,6 +43,16 @@
       { "roles": ["viewer"], "kinds": ["task"], "own": true }
     ]
   },
-  "lenses": [{ "name": "columns", "title": "The board", "bindings": { "task": { "column": "status" } } }],
-  "pages": { "first": "The board" }
+  "pages": { "first": "the-board" },
+  "views": {
+    "items": [
+      {
+        "id": "the-board",
+        "title": "The board",
+        "of": "task",
+        "draws": "columns",
+        "bindings": { "task": { "column": "status" } }
+      }
+    ]
+  }
 }

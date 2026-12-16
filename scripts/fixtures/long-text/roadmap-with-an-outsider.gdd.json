@@ -1,6 +1,6 @@
 {
   "format": "graview-document",
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "Graview Roadmap, with an outsider",
   "description": "The Roadmap's briefs, with a seat that sees each brief but not its body: what verify-typed-together serves a seat that may not see the field typed together.",
   "roles": [

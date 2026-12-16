@@ -31,6 +31,8 @@ import type { Author, Operation } from "./ops/types.js";
 import { humanizeField, withArticle } from "./schema/define-node.js";
 import { placeSlug } from "./views/types.js";
 import { own } from "./own.js";
+import { upgradeDocument } from "./document/upgrade.js";
+import { lensViewsOfDocument } from "./view-items.js";
 
 // ── the shapes ──────────────────────────────────────────────────────────────
 
@@ -455,14 +457,14 @@ function sequences(ctx: Context): AppSuggestion[] {
 function retirements(ctx: Context, opens: Readonly<Record<string, number>> | undefined): AppSuggestion[] {
   if (!opens || Math.max(0, ...Object.values(opens)) < ctx.minPeople) return [];
   const most = Math.max(...Object.values(opens));
-  return ((ctx.document.lenses ?? []) as readonly { readonly title?: string; readonly hidden?: boolean }[]).flatMap((lens) => {
+  return (lensViewsOfDocument(ctx.document) as readonly { readonly id?: string; readonly title?: string; readonly hidden?: boolean }[]).flatMap((lens) => {
     if (!lens.title || lens.hidden) return [];
-    const slug = placeSlug(lens.title);
+    const slug = lens.id ?? placeSlug(lens.title);
     if (opens[slug] !== 0) return [];
     return [
       {
         key: `retire:${slug}`.slice(0, 120),
-        edits: [{ op: "set-lens-hidden", title: lens.title, hidden: true }],
+        edits: [{ op: "set-view-hidden", title: lens.title, hidden: true }],
         said: `Hide “${lens.title}” from the bar and the page list; it is still reached by its address, and one edit brings it back.`,
         why: `Nobody opened “${lens.title}”, while the most opened place had ${people(most)}.`,
         evidence: { people: 0, times: 0 },
@@ -522,7 +524,8 @@ export function learningFrom(input: LearnInput): Learned {
   const minPeople = Math.max(2, Math.floor(input.minPeople ?? 3));
   const records = input.records ?? [];
   const ctx: Context = {
-    document: input.document,
+    // Read in the current format (format 2: its views as `views.items`), as an edit it suggests writes it.
+    document: upgradeDocument(input.document).document as GraviewDocument,
     minPeople,
     ...(input.log ? { log: readLog(input.log, records) } : {}),
     records,

@@ -18,7 +18,8 @@ import { nounOf, pluralOf, withArticle } from "../schema/define-node.js";
 import type { DerivesDeclaration } from "../keep-linked.js";
 import { ruleLineWords } from "../invariants/line.js";
 import { ruleLine } from "../lines.js";
-import { declaredLenses, isShippedLens } from "../places.js";
+import { boundLenses, declaredLenses, isShippedLens } from "../places.js";
+import { arrangedPagesOf, itemsOf, kindListOf, kindListsOf } from "../view-items.js";
 import { listsRecords } from "../lenses-that-list.js";
 import { placesOf } from "../app-places.js";
 import { columnReach } from "../columns.js";
@@ -35,7 +36,6 @@ import { sayAmount } from "../document/amount.js";
 import { linkedRelations } from "../schema/linked.js";
 import { linkedRelationWords } from "../linked.js";
 import { collaborativeFieldOf } from "../schema/collaborative-of.js";
-import { own } from "../own.js";
 
 /**
  * WHAT THIS APP IS, READ OUT — the rung between `check` and a browser.
@@ -243,16 +243,17 @@ export function describeApp<S extends AnySchema>(
       `${lensesDeclared.drawn.length} declared ${lensesDeclared.drawn.length === 1 ? "lens draws" : "lenses draw"} as places, with no view of the app's own: ${list(
         lensesDeclared.drawn.map((lens) => {
           const at = everywhere.find((place) => place.slug === lens.as && (place.kind === lens.kinds[0] || (lens.kinds[0] !== undefined && place.over?.includes(lens.kinds[0]))));
-          return `"${lens.title}" (the ${lens.lens} over ${list(lens.kinds.map((kind) => pluralOf(app.schema, kind)))}${lens.across ? ` across ${pluralOf(app.schema, lens.across)}` : ""}, at ${at?.address ?? placePath(lens.as)}${lens.hidden ? "; hidden: kept off the bar and the page list, reached by its address" : ""}${app.lenses?.[lens.index]?.export === false && listsRecords(lens.lens) ? "; offers nobody Export CSV" : ""})`;
+          return `"${lens.title}" (the ${lens.lens} over ${list(lens.kinds.map((kind) => pluralOf(app.schema, kind)))}${lens.across ? ` across ${pluralOf(app.schema, lens.across)}` : ""}, at ${at?.address ?? placePath(lens.as)}${lens.hidden ? "; hidden: kept off the bar and the page list, reached by its address" : ""}${itemsOf(app)[lens.index]?.export === false && listsRecords(lens.lens) ? "; offers nobody Export CSV" : ""})`;
         }),
       )}.`,
     );
   }
-  // What a kind's list opens as (`pages.lists.<kind>.opens`): so an agent can tell what its address shows.
-  for (const [kind, list] of Object.entries(app.pages?.lists ?? {})) {
-    if (list.opens === undefined || !lensesDeclared.drawn.some((lens) => lens.kinds.includes(kind) && lens.as === placeSlug(list.opens!))) continue;
+  // What a kind's list opens as (its list item's `opens`): so an agent can tell what its address shows.
+  for (const [kind, list] of Object.entries(kindListsOf(itemsOf(app)))) {
+    const opened = list.opens === undefined ? undefined : lensesDeclared.drawn.find((lens) => lens.kinds.includes(kind) && (lens.as === list.opens || lens.as === placeSlug(list.opens!) || placeSlug(lens.title) === placeSlug(list.opens!)));
+    if (!opened) continue;
     const at = kindPath(app.schema as AnySchema, kind);
-    lines.push(`The list of ${pluralOf(app.schema, kind).toLowerCase()} at ${at} opens as "${list.opens}"; the list itself is at ${at}?drawn=built-in.`);
+    lines.push(`The list of ${pluralOf(app.schema, kind).toLowerCase()} at ${at} opens as "${opened.title}"; the list itself is at ${at}?drawn=built-in.`);
   }
   // A status board (FR-97) moves a card only by an act; say which, so nobody expects a drag the policy will not run.
   for (const lens of lensesDeclared.drawn.filter((one) => one.lens === "columns")) {
@@ -286,15 +287,17 @@ export function describeApp<S extends AnySchema>(
       `Its home is drawn from ${app.home.length} ${app.home.length === 1 ? "block" : "blocks"} of its own${lists > 0 ? `, ${lists} of them ${lists === 1 ? "a list" : "lists"} of records` : ""}, in place of the derived home; an empty graph still opens on the way in.`,
     );
   }
-  if (app.pages) {
+  const arranged = arrangedPagesOf(app.pages, itemsOf(app));
+  const declaredLists = kindListsOf(itemsOf(app));
+  if (arranged || Object.keys(declaredLists).length > 0) {
     const first = everywhere.find((place) => place.first);
-    const order = (app.pages.order ?? []).filter((kind) => kinds.includes(kind));
-    const hidden = (app.pages.hide ?? []).filter((kind) => kinds.includes(kind));
+    const order = (arranged?.order ?? []).filter((kind) => kinds.includes(kind));
+    const hidden = (arranged?.hide ?? []).filter((kind) => kinds.includes(kind));
     if (first) lines.push(`It opens on ${first.kind === null ? "its home" : `"${first.title}"`} (${first.address}).`);
     if (order.length > 0) lines.push(`The home and the city take the kinds in this order: ${list(order)}${order.length < kinds.length ? ", then the rest as declared" : ""}.`);
     if (hidden.length > 0) lines.push(`Left off the home, and still at their own addresses and in search: ${list(hidden)}.`);
     // Every list offers "Export CSV" (Roadmap f-view-export-csv) but those its declaration switches off.
-    const unexported = Object.entries(app.pages.lists ?? {}).flatMap(([kind, one]) => (kinds.includes(kind) && one.export === false ? [kind] : []));
+    const unexported = Object.entries(declaredLists).flatMap(([kind, one]) => (kinds.includes(kind) && one.export === false ? [kind] : []));
     if (unexported.length > 0) lines.push(`Offers nobody Export CSV on the list of: ${list(unexported)}.`);
   }
   if (!app.views) {
@@ -346,8 +349,8 @@ export function describeApp<S extends AnySchema>(
       `  ${kind}: sort by ${list(say(offers.sorts))}; filter by ${list(say(offers.filters))}; group by ${offers.groups.length === 0 ? "nothing" : list(say(offers.groups))}` +
         `${offers.natural ? `; sorted by ${offers.natural.by} unless asked` : ""}.`,
     );
-    // How its list opens, where the declaration says (`pages.lists.<kind>.sort` and `.group`).
-    const declared = own(app.pages?.lists, kind);
+    // How its list opens, where the declaration says (its list item's `options.sort` and `.group`).
+    const declared = kindListOf(itemsOf(app), kind);
     const typeOf = (key: string) => {
       const type = offers.sorts.find((offer) => offer.key === key)?.type;
       if (type === "choice" || type === "boolean" || type === "number" || type === "date") return type;
@@ -356,7 +359,7 @@ export function describeApp<S extends AnySchema>(
     const opens = declared ? kindListWords(declared, typeOf) : {};
     if (opens.sort || opens.group) lines.push(`    Its list opens ${[opens.sort, opens.group].filter(Boolean).join(", ")}.`);
   }
-  for (const lens of app.lenses ?? []) {
+  for (const lens of boundLenses(app)) {
     if (!lens.arrangedBy) continue;
     const words = Object.entries(lens.arrangedBy).map(([part, value]) => `${part}=${value}`);
     lines.push(`  The ${lens.name} lens opens with ${list(words)}.`);

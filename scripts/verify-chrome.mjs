@@ -126,7 +126,7 @@ async function buildHost() {
           ...(asked.get("path") ? { path: asked.get("path") } : {}),
           // A host that refuses every change to the declaration, when the page asks: the framework says so in a toast of its own (FR-237).
           ...(asked.get("refuse")
-            ? { keptViews: memoryViews({ may: { views: true, lenses: true }, declaration: { change: () => Promise.reject(new Error("The app could not be changed: the host is holding it while a repair is checked.")), restore() {} } }) }
+            ? { keptViews: memoryViews({ may: { views: true, declared: true }, declaration: { change: () => Promise.reject(new Error("The app could not be changed: the host is holding it while a repair is checked.")), restore() {} } }) }
             : {}),
           // The host's Report this (FR-237), when the page asks: what it is handed is kept for the claim.
           ...(asked.get("report") ? { onReport: (report) => { (window.__reports ??= []).push(report); } } : {}),
@@ -135,12 +135,15 @@ async function buildHost() {
            * draws who is here (FR-155) and its list is opened with the rest of the family.
            */
           ...(asked.get("company") ? { presence: { here() {}, leave() {}, onWho(listener) { listener([{ participant: "human:user-sam:tab", kind: "human", name: "Sam", hue: 200, stop: "#overview=1", at: new Date().toISOString(), held: "socket" }]); return () => undefined; } } } : {}),
-          // A host's own actions, as Graview Cloud has them (FR-72).
-          hostActions: [
-            { label: "Change the app", href: "/apps/things/change" },
-            { label: "Your apps", href: "/apps" },
-            { label: "Report this app", href: "/report?app=things" },
-          ],
+          /*
+           * A host's own rows, as Graview Cloud has them (FR-72), each in its section of the one menu (f-one-menu-top-right): about the
+           * app under This app, the workspace's under This workspace, the person's everywhere under Global.
+           */
+          menu: {
+            app: { rows: [{ label: "Change the app", href: "/apps/things/change" }, { label: "Report this app", href: "/report?app=things" }] },
+            workspace: { label: "Okafor household", rows: [{ label: "Your apps", href: "/apps" }] },
+            global: { rows: [{ label: "Account settings", href: "/account" }] },
+          },
           // A host's buttons on the bar itself (FR-227): Cloud's "Send feedback", one tap from the reader.
           barActions: [
             { label: "Send feedback", icon: "✉", onSelect: () => { window.__feedback = (window.__feedback ?? 0) + 1; } },
@@ -156,7 +159,14 @@ async function buildHost() {
           ...(asked.get("needs") ? { notifications: [{ id: "n-review", title: "Ada proposed a change to review", needs: true }, { id: "n-news", title: "The newsletter went out" }] } : {}),
           ...(asked.get("calm")
             ? {
-                appMenu: [{ label: "App settings", href: "#app-settings" }, { label: "Connections", href: "#connections" }],
+                // The one menu as Graview Cloud fills it: its mark at the bar's right end, its search beyond the app, a row in each section.
+                menu: {
+                  mark: { icon: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>', label: "Graview Cloud" },
+                  search: { label: "Search everywhere", onSearch: (words) => { (window.__searched ??= []).push(words); } },
+                  app: { rows: [{ label: "App settings", href: "#app-settings" }, { label: "Connections", href: "#connections" }] },
+                  workspace: { label: "Okafor household", rows: [{ label: "Switch workspace", href: "#workspaces" }] },
+                  global: { rows: [{ label: "Account settings", href: "#account" }, { label: "Sign out", onSelect: () => { window.__signedOut = (window.__signedOut ?? 0) + 1; } }] },
+                },
                 schemeChoice: { value: "system", onChoose: (value) => { window.__schemeChosen = value; } },
                 notifications: [{ id: "n-invite", title: "Sam invited you to Things", at: "2026-11-01T09:00:00Z" }, { id: "n-digest", title: "Your weekly digest is ready", at: "2026-10-31T09:00:00Z", read: true }],
                 onNotificationsSeen: (ids) => { (window.__seen ??= []).push(...ids); },
@@ -492,19 +502,19 @@ async function everyPopoverOn(page, where, size, seen) {
   return results;
 }
 
-/** The host's actions in the profile menu, reached from the keyboard alone, and readable in the scheme the embed wears. */
+/** The host's rows in the one menu, reached from the keyboard alone, and readable in the scheme the embed wears. */
 async function hostActionsByKeyboard(page) {
-  await page.locator('[data-testid="profile-button"]:visible').first().focus();
+  await page.locator('[data-testid="app-menu-open"]:visible').first().focus();
   await page.keyboard.press("Enter");
-  await page.waitForSelector('[data-testid="profile"]:not([hidden])', { timeout: 3000 });
+  await page.waitForSelector('[data-testid="app-menu"]:not([hidden]) [data-testid="app-menu-row"]', { timeout: 10_000 });
   const reached = [];
-  for (let presses = 0; presses < 40 && reached.length < 3; presses++) {
+  for (let presses = 0; presses < 60 && reached.length < 4; presses++) {
     const at = await page.evaluate(() => {
       const active = document.activeElement;
-      return active?.getAttribute("data-testid") === "host-action" ? active.textContent : null;
+      return active?.getAttribute("data-testid") === "app-menu-row" ? active.textContent : null;
     });
     if (at && !reached.includes(at)) reached.push(at);
-    if (reached.length < 3) await page.keyboard.press("Tab");
+    if (reached.length < 4) await page.keyboard.press("Tab");
   }
   const looks = await page.evaluate(() => {
     const channel = (value) => {
@@ -515,8 +525,8 @@ async function hostActionsByKeyboard(page) {
       const [r, g, b] = rgb.match(/[\d.]+/g).map(Number);
       return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
     };
-    const pane = document.querySelector('[data-testid="profile"]');
-    const link = pane.querySelector('[data-testid="host-action"]');
+    const pane = document.querySelector('[data-testid="app-menu"]');
+    const link = pane.querySelector('[data-testid="app-menu-row"]');
     const ink = luminance(getComputedStyle(link).color);
     // The floating panel is a gradient: its first stop is the ground the words stand on.
     const style = getComputedStyle(pane);
@@ -526,7 +536,7 @@ async function hostActionsByKeyboard(page) {
     return {
       scheme: pane.closest("[data-graview-scheme]")?.getAttribute("data-graview-scheme") ?? null,
       contrast: Math.round(((light + 0.05) / (dark + 0.05)) * 100) / 100,
-      inThePane: [...pane.querySelectorAll('[data-testid="host-action"]')].map((one) => [one.textContent, one.getAttribute("href")]),
+      inThePane: [...pane.querySelectorAll('[data-testid="app-menu-row"]')].map((one) => [one.textContent, one.getAttribute("href")]),
     };
   });
   /* Nothing of the host's stands over the embed: no fixed element outside it covers any of its box. */
@@ -667,9 +677,9 @@ async function theHostsNotices(page) {
   said.toast = await noticeLooks(page, "toast");
   said.aloud = await page.evaluate(() => document.querySelector('[data-testid="notices-said"]')?.textContent ?? null);
   /* A popover opened after the toast: the toast keeps the top rung. */
-  await page.locator('[data-testid="profile-button"]:visible').first().click();
+  await page.locator('[data-testid="app-menu-open"]:visible').first().click();
   await page.waitForTimeout(250);
-  said.overTheProfile = await toastOverThePopover(page, "profile");
+  said.overTheProfile = await toastOverThePopover(page, "app-menu");
   await page.keyboard.press("Escape");
   /* A toast goes by itself; a banner stays, and changes in place. The toast is waited for until it goes, no longer than the time it was given before. */
   const toastFrom = Date.now();
@@ -1206,10 +1216,10 @@ try {
     report.checks.aVisitorIsOfferedSignInRatherThanAVote = { ...offered, ok: Object.values(offered).every((one) => one.ok) };
   }
   /*
-   * ---- The account pane says a visitor is not signed in, and offers the host's sign-in first (f-profile-pane-says-signed-out), on
-   * both faces: the host's one shared signed-out seat finds the person's button named "Not signed in", opens it from the keyboard and
-   * reads "Not signed in" — no "Signed in as", no role line, never its id or "A visitor" as a name — with the keyboard on the host's sign-in, the pane's first control; Enter on it asks the host once, and the
-   * keyboard never lands on <body>.
+   * ---- The one menu says a visitor is not signed in, and offers the host's sign-in first under Global (f-profile-pane-says-signed-out,
+   * f-one-menu-top-right), on both faces: the host's one shared signed-out seat finds the menu's control named "Not signed in", opens it
+   * from the keyboard onto its search, and reads "Not signed in" — no "Signed in as", no role line, never its id or "A visitor" as a name;
+   * Global's first control is the host's sign-in, Tab reaches it, Enter on it asks the host once, and the keyboard never lands on <body>.
    */
   {
     const told = {};
@@ -1218,16 +1228,22 @@ try {
       page.on("pageerror", (error) => errors.push(error.message));
       await page.goto(`${at("chrome-host")}/?face=${face}&signedOut=1`, { waitUntil: "load" });
       await page.waitForFunction(() => window.__ready === true, null, { timeout: 60_000 });
-      await page.waitForSelector('[data-testid="profile-button"]', { timeout: 30_000 });
-      const button = await page.evaluate(() => document.querySelector('[data-testid="profile-button"]')?.getAttribute("aria-label") ?? null);
-      await page.focus('[data-testid="profile-button"]');
+      await page.waitForSelector('[data-testid="app-menu-open"]', { timeout: 30_000 });
+      const button = await page.evaluate(() => document.querySelector('[data-testid="app-menu-open"]')?.getAttribute("aria-label") ?? null);
+      await page.focus('[data-testid="app-menu-open"]');
       await page.keyboard.press("Enter");
-      await page.waitForSelector('[data-testid="profile"] [data-testid="profile-sign-in"]', { timeout: 10_000 }).catch(() => {});
+      await page.waitForSelector('[data-testid="app-menu"] [data-testid="profile-sign-in"]', { timeout: 10_000 }).catch(() => {});
       await page.waitForTimeout(150);
+      const opened = await page.evaluate(() => document.activeElement?.getAttribute("data-testid") ?? document.activeElement?.tagName ?? null);
+      for (let presses = 0; presses < 40; presses++) {
+        if ((await page.evaluate(() => document.activeElement?.getAttribute("data-testid"))) === "profile-sign-in") break;
+        await page.keyboard.press("Tab");
+      }
       const seen = await page.evaluate(() => {
-        const pane = document.querySelector('[data-testid="profile"]');
+        const pane = document.querySelector('[data-testid="app-menu"]');
+        const global = pane?.querySelector('[data-menu-section="global"]');
         const text = pane?.textContent ?? "";
-        const first = pane?.querySelector("button, a[href], input, select, textarea, [tabindex]:not([tabindex='-1'])");
+        const first = global?.querySelector("button, a[href], input, select, textarea, [tabindex]:not([tabindex='-1'])");
         return {
           notSignedIn: text.includes("Not signed in"),
           signedInAs: text.includes("Signed in as"),
@@ -1245,11 +1261,11 @@ try {
       await page.close();
       const ok =
         seen.notSignedIn && !seen.signedInAs && !seen.roleLine && seen.first === "profile-sign-in" && seen.said === "Sign in to make changes" &&
-        seen.keyboard === "profile-sign-in" && after.asked === 1 && after.keyboard !== "BODY" && !seen.namedAsSomebody &&
+        opened === "app-menu-search-box" && seen.keyboard === "profile-sign-in" && after.asked === 1 && after.keyboard !== "BODY" && !seen.namedAsSomebody &&
         /^Not signed in/.test(button ?? "") && !/anonymous|A visitor/.test(button ?? "");
-      told[face] = { button, seen, after, ok };
+      told[face] = { button, opened, seen, after, ok };
     }
-    report.checks.theAccountPaneSaysAVisitorIsNotSignedInAndOffersTheHostsSignInFirst = { ...told, ok: Object.values(told).every((one) => one.ok) };
+    report.checks.theOneMenuSaysAVisitorIsNotSignedInAndOffersTheHostsSignInFirstUnderGlobal = { ...told, ok: Object.values(told).every((one) => one.ok) };
   }
   /*
    * ---- "Not now" is one person's, and the tray says what tidying did while they were away, on both faces: the host hands what
@@ -1494,7 +1510,7 @@ try {
         if (drawn) await page.keyboard.press("Enter");
         await page.waitForTimeout(200);
         const handed = await page.evaluate(() => ({ reports: window.__reports ?? [], version: window.__version, stillThere: document.querySelector('[data-testid="notice-report"]') !== null }));
-        await page.evaluate(() => document.querySelector('[data-testid="profile-button"]')?.focus());
+        await page.evaluate(() => document.querySelector('[data-testid="app-menu-open"]')?.focus());
         // Gone once its time runs out: waited for, no longer than the time it was given before.
         await page.waitForFunction(() => document.querySelector('[data-testid="notice-report"]') === null, null, { timeout: 7_500 }).catch(() => {});
         const gone = await page.evaluate(() => document.querySelector('[data-testid="notice-report"]') === null);
@@ -1529,8 +1545,8 @@ try {
       page.evaluate(() => {
         const bar = document.querySelector('[data-testid="app-bar"]');
         if (!bar) return null;
-        // The bar's own parts: not what its panes hold (the person's menu holds what the host and the app put there) nor what Activity holds.
-        const ids = [...bar.querySelectorAll("[data-testid]")].filter((el) => !el.closest('[data-testid="profile"], .graview-bar-own')).map((el) => el.getAttribute("data-testid"));
+        // The bar's own parts: not what its panes hold (the one menu holds what the host and the app put there) nor what Activity holds.
+        const ids = [...bar.querySelectorAll("[data-testid]")].filter((el) => !el.closest('[data-testid="app-menu"], .graview-bar-own')).map((el) => el.getAttribute("data-testid"));
         const row = bar.getBoundingClientRect();
         const parts = [...bar.querySelectorAll(".graview-bar-row > *, .graview-bar-tools > *, .graview-bar-own > *")].filter((el) => el.getBoundingClientRect().width > 0);
         return {
@@ -1594,7 +1610,7 @@ try {
         if (!bar) return null;
         const box = bar.getBoundingClientRect();
         const row = bar.querySelector(".graview-bar-row").getBoundingClientRect();
-        const away = '[data-testid="app-menu"], [data-testid="app-places"], [data-testid="here-list"], [data-testid="host-bar-actions"], [data-testid="app-share"], [data-testid="inbox"], [data-testid="profile"], [data-testid="problems"], .graview-bar-ruler, [hidden]';
+        const away = '[data-testid="app-menu"], [data-testid="app-places"], [data-testid="here-list"], [data-testid="host-bar-actions"], [data-testid="app-share"], [data-testid="inbox"], [data-testid="problems"], .graview-bar-ruler, [hidden]';
         const controls = [...bar.querySelectorAll(".graview-bar-row :is(button, a, input)")].filter((el) => {
           if (el.closest(away) || (el.getAttribute("data-testid") ?? "").startsWith("skip-")) return false;
           const at = el.getBoundingClientRect();
@@ -1696,31 +1712,77 @@ try {
             };
           }
           if (place.hosted) {
-            /* The app menu, reached by the keyboard: Scene and Pages, the one drawn pressed; the host's rows; the scheme, System chosen. */
+            /*
+             * The one menu (f-one-menu-top-right), reached by the keyboard from the one control at the bar's right end, wearing the host's
+             * mark: the keyboard lands on its search, the first thing in it; then This app (Scene and Pages, the one drawn pressed; the
+             * host's app rows; the scheme, System chosen), This workspace and Global, in that order, each a group a screen reader names
+             * by its head; no second menu anywhere on the bar; and on a phone the same menu, as a sheet.
+             */
+            const control = await page.evaluate(() => {
+              const bar = document.querySelector('[data-testid="app-bar"]');
+              const row = bar.querySelector(".graview-bar-row");
+              const shown = [...row.querySelectorAll("button, a, input")].filter((el) => el.getBoundingClientRect().width > 1 && !el.closest('[data-testid="app-menu"], [hidden]'));
+              const last = shown.at(-1);
+              return {
+                controls: bar.querySelectorAll('[data-testid="app-menu-open"]').length,
+                atTheEnd: last?.getAttribute("data-testid") === "app-menu-open",
+                mark: bar.querySelector('[data-testid="app-menu-open"] [data-testid="app-menu-host-mark"]') !== null,
+                // The menus it took the place of: the chevron beside the name and the person's own button.
+                second: document.querySelectorAll('[data-testid="profile-button"], [data-testid="profile"], .graview-bar-app [aria-haspopup]').length,
+                expanded: bar.querySelector('[data-testid="app-menu-open"]')?.getAttribute("aria-expanded") ?? null,
+              };
+            });
             await page.locator('[data-testid="app-menu-open"]').focus();
             await page.keyboard.press("Enter");
             await page.waitForSelector('[data-testid="app-menu"] [data-testid="app-face-scene"]', { timeout: 10_000 }).catch(() => {});
             const menu = await page.evaluate(() => {
               const pane = document.querySelector('[data-testid="app-menu"]');
               if (!pane || pane.hidden) return null;
+              const app = pane.querySelector('[data-menu-section="app"]');
+              const named = (el) => el.getAttribute("aria-label") ?? (el.getAttribute("aria-labelledby") ? document.getElementById(el.getAttribute("aria-labelledby"))?.textContent?.trim() : null) ?? null;
               return {
                 name: document.querySelector('[data-testid="app-menu-open"]')?.getAttribute("aria-label") ?? null,
+                paneName: named(pane),
+                sections: [...pane.querySelectorAll("[data-menu-section]")].map((one) => `${one.getAttribute("data-menu-section")}: ${one.getAttribute("role") === "group" ? named(one) : "(no group)"}`),
+                keyboard: document.activeElement?.getAttribute("data-testid") ?? null,
+                firstControl: pane.querySelector("button, a[href], input")?.getAttribute("data-testid") ?? null,
+                sheet: pane.hasAttribute("data-sheet"),
                 faces: [...pane.querySelectorAll('[data-testid^="app-face-"]')].map((one) => `${one.textContent}${one.getAttribute("aria-pressed") === "true" ? " (pressed)" : ""}`),
-                rows: [...pane.querySelectorAll('[data-testid="app-menu-row"]')].map((one) => one.textContent),
+                rows: [...(app?.querySelectorAll('[data-testid="app-menu-row"]') ?? [])].map((one) => one.textContent),
+                elsewhere: [...pane.querySelectorAll('[data-menu-section="workspace"] [data-testid="app-menu-row"], [data-menu-section="global"] [data-testid="app-menu-row"]')].map((one) => one.textContent),
                 scheme: [...pane.querySelectorAll('[data-testid^="app-menu-scheme-"]')].map((one) => `${one.textContent}${one.getAttribute("aria-pressed") === "true" ? " (pressed)" : ""}`),
               };
             });
             const pane = await paneSaid(page, "app-menu");
+            /* What is typed in its search is the bar's Find for this app, and the host's search beyond it, one press away. */
+            let searched = null;
+            if (menu?.keyboard === "app-menu-search-box") {
+              await page.keyboard.type("paint");
+              await page.waitForSelector('[data-testid="app-menu-search-beyond"]', { timeout: 3000 }).catch(() => {});
+              const beyond = page.locator('[data-testid="app-menu-search-beyond"]');
+              if (await beyond.count()) {
+                await beyond.focus();
+                await page.keyboard.press("Enter");
+              }
+              await page.waitForTimeout(100);
+              searched = await page.evaluate(() => ({ handed: window.__searched ?? [] }));
+              // A row pressed puts the menu away, as the host's search does: open it again by the keyboard, onto its search.
+              await closeAll(page);
+              await page.locator('[data-testid="app-menu-open"]').focus();
+              await page.keyboard.press("Enter");
+              await page.waitForSelector('[data-testid="app-menu"] [data-testid="app-menu-display"]', { timeout: 10_000 }).catch(() => {});
+            }
             /*
-             * The scheme, picked by the keyboard alone (f-scheme-choice-mount): Tab from where the menu put the keyboard to Dark, then
-             * Enter, and the host's onChoose hears "dark". The host keeps the choice, so System stays pressed until the host hands the
+             * The scheme, picked by the keyboard alone (f-scheme-choice-mount): Tab from where the menu put the keyboard to Display,
+             * Enter to open it in place, Tab on to Dark, then Enter, and the host's onChoose hears "dark". The host keeps the choice, so System stays pressed until the host hands the
              * embed the new one with `setSchemeChoice`, and then Dark is the one pressed.
              */
             const reached = [];
-            for (let step = 0; step < 12; step++) {
+            for (let step = 0; step < 30; step++) {
               const on = await page.evaluate(() => document.activeElement?.getAttribute("data-testid") ?? null);
               reached.push(on);
               if (on === "app-menu-scheme-dark") break;
+              if (on === "app-menu-display" && (await page.evaluate(() => document.activeElement?.getAttribute("aria-expanded"))) === "false") await page.keyboard.press("Enter");
               await page.keyboard.press("Tab");
             }
             const byKeyboard = reached.at(-1) === "app-menu-scheme-dark";
@@ -1757,13 +1819,21 @@ try {
             await closeAll(page);
             const current = place.face === "pages" ? "Pages (pressed)" : "Scene (pressed)";
             menus[key] = {
+              control,
               menu,
               pane,
+              searched,
               chosen,
               switched,
               ok:
-                menu !== null && menu.name === "Things — app menu" && menu.faces.length === 2 && menu.faces.includes(current) &&
+                control.controls === 1 && control.atTheEnd && control.mark && control.second === 0 && control.expanded === "false" &&
+                menu !== null && menu.name === "Graview Cloud — menu: search, Things, Okafor household and Graview Cloud" && menu.paneName === "Things — menu" &&
+                JSON.stringify(menu.sections) === JSON.stringify(["search: Search", "app: Things", "workspace: Okafor household", "global: Graview Cloud"]) &&
+                menu.keyboard === "app-menu-search-box" && menu.firstControl === "app-menu-search-box" && menu.sheet === (width < 500) &&
+                JSON.stringify(searched?.handed) === JSON.stringify(["paint"]) &&
+                menu.faces.length === 2 && menu.faces.includes(current) &&
                 JSON.stringify(menu.rows) === JSON.stringify(["App settings", "Connections"]) &&
+                JSON.stringify(menu.elsewhere) === JSON.stringify(["Switch workspace", "Account settings", "Sign out"]) &&
                 JSON.stringify(menu.scheme) === JSON.stringify(["System (pressed)", "Light", "Dark"]) &&
                 pane !== null && pane.inTheViewport && pane.keyboardIn && chosen === "dark" && switched !== false,
             };
@@ -1825,7 +1895,7 @@ try {
                 drawn: at.width > 1,
                 afterThePeople: (() => {
                   const ids = [...document.querySelectorAll('[data-testid="app-bar"] [data-testid]')].map((one) => one.getAttribute("data-testid"));
-                  return ids.indexOf("here-open") < ids.indexOf("app-share-open") && ids.indexOf("app-share-open") < ids.indexOf("profile-button");
+                  return ids.indexOf("here-open") < ids.indexOf("app-share-open") && ids.indexOf("app-share-open") < ids.indexOf("app-menu-open");
                 })(),
               };
             });
@@ -1870,7 +1940,7 @@ try {
     const all = (one) => Object.values(one).every((said) => said.ok);
     report.checks.theBarHoldsStillAndNothingOnItOverlapsAtEveryWidth = { ...stillness, ok: all(stillness) };
     report.checks.findIsABoxWhereThereIsRoomAndTheMagnifierSooner = { ...finds, ok: all(finds) };
-    report.checks.theAppMenuHoldsTheScenePagesTheHostsRowsAndTheScheme = { ...menus, ok: all(menus) };
+    report.checks.oneMenuAtTheTopRightHoldsSearchThenThisAppThisWorkspaceAndGlobal = { ...menus, ok: all(menus) };
     report.checks.aPersonPicksTheSchemeByKeyboardAndTheHostsChoiceMovesThePress = { ...schemes, ok: all(schemes) };
     report.checks.oneInboxIsOneBellWithOneCountAndThreeTabs = { ...inboxes, ok: all(inboxes) };
     report.checks.aHostsShareSaysInASentenceWhoCanOpenTheApp = { ...shares, ok: all(shares) };
@@ -1906,7 +1976,7 @@ try {
             standing: visible(standing) ? [...standing.querySelectorAll('[data-testid="host-bar-action"]')].map((el) => el.textContent.trim()) : null,
             folded: visible(open) ? open.getAttribute("aria-label") : null,
             onTheRow,
-            beforeTheTools: first >= 0 && first < ids.findIndex((id) => id === "standing" || id === "profile-button"),
+            beforeTheTools: first >= 0 && first < ids.findIndex((id) => id === "standing" || id === "app-menu-open"),
           };
         });
         /* "Send feedback" by the keyboard: on the row, or in the list behind the one control. */
@@ -1979,12 +2049,12 @@ try {
     },
   );
   report.checks.thePictureKeepsItsWidthWithNoAskBox = { ...seat, ok: Object.values(seat).every((one) => one.ok) };
-  /* ---- FR-72: a host's own actions are in the profile menu, reached by the keyboard, readable in both schemes, with nothing of the host's over the scene */
-  const wanted = ["Change the app", "Your apps", "Report this app"];
+  /* ---- FR-72: a host's own rows are in the one menu, each in its section in order, reached by the keyboard, readable in both schemes, with nothing of the host's over the scene */
+  const wanted = ["Change the app", "Report this app", "Your apps", "Account settings"];
   const astray = Object.entries(hosts)
     .filter(([, said]) => JSON.stringify(said.reached) !== JSON.stringify(wanted) || said.scheme !== said.colorScheme || said.contrast < 4.5 || said.overTheScene.length > 0)
     .map(([where, said]) => `${where}: ${JSON.stringify(said)}`);
-  report.checks.aHostsActionsAreInTheProfileByKeyboardInBothSchemes = { hosts, astray, ok: Object.keys(hosts).length > 0 && astray.length === 0 };
+  report.checks.aHostsRowsAreInTheOneMenuInSectionOrderByKeyboardInBothSchemes = { hosts, astray, ok: Object.keys(hosts).length > 0 && astray.length === 0 };
   report.checks.noPageThrew = { errors, ok: errors.length === 0 };
   report.passed = Object.values(report.checks).every((check) => check.ok);
 } catch (error) {

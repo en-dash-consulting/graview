@@ -55,9 +55,15 @@ describe("a host's scheme choice in the app menu (Roadmap f-scheme-choice-mount)
     const onChoose = (value: SchemeChoice) => void chose.push(value);
     await opened(mounter, { ...face, schemeChoice: { value: "light", onChoose } }, async (host, handle) => {
       expect(await schemeSaid(host)).toEqual(["System", "Light (pressed)", "Dark"]);
+      // A group named Appearance, behind the menu's one Display row, which opens it in place.
       const group = host.querySelector('[data-testid="app-menu-scheme"]')!;
-      expect(group.getAttribute("role")).toBe("group");
-      expect(document.getElementById(group.getAttribute("aria-labelledby")!)?.textContent).toBe("Appearance");
+      expect(group.tagName).toBe("FIELDSET");
+      expect(group.querySelector("legend")?.textContent).toBe("Appearance");
+      const display = host.querySelector<HTMLButtonElement>('[data-testid="app-menu-display"]')!;
+      expect(group.closest("[hidden]")).not.toBeNull();
+      await act(async () => display.click());
+      expect(display.getAttribute("aria-expanded")).toBe("true");
+      expect(group.closest("[hidden]")).toBeNull();
       await act(async () => host.querySelector<HTMLButtonElement>('[data-testid="app-menu-scheme-dark"]')!.click());
       expect(chose).toEqual(["dark"]);
       // The host keeps the choice: nothing moves until it says so.

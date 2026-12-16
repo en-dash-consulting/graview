@@ -1,8 +1,9 @@
-import { createMemoryAdapter, defineApp, type Principal } from "@graview/core";
+import { defineApp, type Principal } from "@graview/core";
 import { createStoreHandler, LIVE_PATH, openRemote, seatHeaders, type LiveServerMessage } from "@graview/ship";
 import { describe, expect, it } from "vitest";
 import { createToolRuntime } from "../../src/index.js";
 import { coach, MUTATIONS, parent, policy, schema } from "../../../core/tests/support/hidden-phones.js";
+import { adapterWithSecret } from "../../../core/tests/support/marks.js";
 
 /**
  * A FIELD A SEAT MAY NOT SEE NEVER LEAVES THE STORE FOR THAT SEAT (Roadmap
@@ -25,7 +26,7 @@ const at = (seat: Principal, path: string, init: RequestInit = {}) => new Reques
 
 /** A served roster where the coach added Ann, with a phone number or without, and called her. */
 async function served(phone: string | undefined) {
-  const handler = await createStoreHandler({ app, adapter: createMemoryAdapter(), seed: seed as never, trustSeatHeaders: true });
+  const handler = await createStoreHandler({ app, adapter: adapterWithSecret(), seed: seed as never, trustSeatHeaders: true });
   handler.store.apply({ name: "add-player", args: { name: "Ann", ...(phone ? { phone, medical: "asthma" } : {}) } }, { author: coach });
   handler.store.apply({ name: "call-player", args: { id: "player:ann" } }, { author: coach });
   return handler;

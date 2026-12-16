@@ -11,14 +11,14 @@ import type { AppCloud, AppFound } from "../../src/runtime/types.js";
  * AN APP HANDS A HOST NO LIST ITS ROLES KEEP FROM THE SEAT (Graview HQ
  * feature:f-kind-list-roles-every-door).
  *
- * The tasks app's list of tasks is the owners' (`pages.lists.task.roles`).
+ * The tasks app's list of tasks is the owners' (its list item's `roles` in `views.items`).
  * Its in-app end answers a viewer's cloud with the tasks counted and where
  * each task's page is, and no path to the list; an owner's with both. The
  * shape names the list among the places only to the owner, and a record a
  * viewer finds still carries its own page.
  */
 const tasks = JSON.parse(readFileSync(resolve(import.meta.dirname, "../../../core/tests/document/fixtures/tasks.gdd.json"), "utf8"));
-const compiled = compileDocumentWithoutCheck({ ...tasks, pages: { lists: { task: { roles: ["owner"] } } } });
+const compiled = compileDocumentWithoutCheck({ ...tasks, views: { ...tasks.views, items: [...tasks.views.items, { id: "tasks", of: "task", draws: "list", roles: ["owner"] }] } });
 if (!compiled.ok) throw new Error("tasks did not compile");
 const app = compiled.app as GraviewApp<AnySchema>;
 const store = new Store<AnySchema>({

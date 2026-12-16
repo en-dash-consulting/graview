@@ -1,6 +1,6 @@
 {
   "format": "graview-document",
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "The review",
   "description": "What a review found, where it is and how bad it is.",
   "kinds": {
@@ -28,21 +28,6 @@
   },
   "roles": ["owner"],
   "policy": { "grants": [{ "roles": ["owner"], "mutations": "*" }] },
-  "lenses": [
-    {
-      "name": "blocks",
-      "title": "The summary",
-      "on": "finding",
-      "create": false,
-      "options": { "blocks": [{ "text": "{count(all('finding')) | words} findings, read here." }, { "list": "all('finding')", "as": "row" }] }
-    },
-    {
-      "name": "blocks",
-      "title": "Every finding",
-      "on": "finding",
-      "options": { "blocks": [{ "list": "all('finding')", "as": "card" }] }
-    }
-  ],
   "views": {
     "home": [
       { "headline": "The review, at a glance" },
@@ -90,6 +75,28 @@
     "finding": {
       "card": [{ "title": "{name}" }, { "badge": "{severity}", "tone": "warn" }, { "badge": "{area}" }, { "badge": "{phase}" }],
       "page": [{ "badge": "{severity}", "tone": "warn" }, { "badge": "{area}" }, { "badge": "{phase}" }]
-    }
+    },
+    "items": [
+      {
+        "id": "the-summary",
+        "title": "The summary",
+        "of": "finding",
+        "draws": "blocks",
+        "create": false,
+        "options": {
+          "blocks": [
+            { "text": "{count(all('finding')) | words} findings, read here." },
+            { "list": "all('finding')", "as": "row" }
+          ]
+        }
+      },
+      {
+        "id": "every-finding",
+        "title": "Every finding",
+        "of": "finding",
+        "draws": "blocks",
+        "options": { "blocks": [{ "list": "all('finding')", "as": "card" }] }
+      }
+    ]
   }
 }

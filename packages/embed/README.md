@@ -355,8 +355,8 @@ app's own name — as a host that mounts with `label: app.name` gives it —
 follows the new app: the embed's accessible name and each landmark inside
 say the new name, and the bar's name — its heading — is the new app's. A label the host chose ("Chapter 13") stays;
 `setApp(app, store, { label })` gives another, and `handle.setLabel(label)`
-renames the embed in place. `handle.setHostActions(actions)` changes the
-host's own actions in the profile menu the same way.
+renames the embed in place. `handle.setMenu(menu)` changes the host's
+sections of the one menu the same way.
 
 A host that must remount reads the place first and hands it back:
 
@@ -426,27 +426,41 @@ controls, then popovers, dialogs and notices, `--graview-layer-scene`
 through `--graview-layer-toast`. A host that lays something of its own over
 the embed reads the rung it means rather than guessing a number.
 
-## The host's own actions
+## The one menu
 
-A host's links about the app and the person — "Change the app", "Your
-apps", "Report this app" — go in the person's menu on the app bar, under who is
-signed in, rather than in a menu of the host's own laid over the scene:
+The bar has one menu, opened from its top right: search first, then This
+app, This workspace and Global. The framework draws the sections, their
+heads and the search; a host fills them — its links about the app
+("Change the app", "Report this app") under This app, the workspace's
+under This workspace, the person's everywhere ("Your apps", "Sign out")
+under Global — rather than laying a menu of its own over the scene:
 
 ```ts
 mount(root, {
   app,
-  hostActions: [
-    { label: "Change the app", href: `/apps/${id}/change` },
-    { label: "Your apps", href: "/apps" },
-    { label: "Report this app", href: `/report?app=${slug}`, target: "_blank" },
-    { label: "Sign out", onSelect: () => signOut() },   // a press rather than a link
-  ],
+  menu: {
+    mark: { icon: logoSvg, label: "Your service" },        // the menu's control, at the bar's right end
+    search: { label: "Search everywhere", onSearch: (words) => searchAll(words) },
+    app: { rows: [
+      { label: "Change the app", href: `/apps/${id}/change` },
+      { label: "Report this app", href: `/report?app=${slug}`, target: "_blank" },
+    ] },
+    workspace: { label: "Okafor household", rows: [{ label: "Switch workspace", href: "/workspaces" }] },
+    global: { rows: [
+      { label: "Your apps", href: "/apps" },
+      { label: "Sign out", onSelect: () => signOut() },   // a press rather than a link
+    ] },
+  },
 });
 ```
 
-Each is a stop for the keyboard in the menu, in the order given, drawn in
-the embed's own scheme; a press closes the menu. The whole-page Shell takes
-the same host actions.
+Each row is a stop for the keyboard in the menu, in the order given, drawn
+in the embed's own scheme; a press closes the menu. A section with no rows
+is not drawn. Without a `mark` the control is the person (their initial),
+and Global is headed "You". What the menu's search is handed is the bar's
+own Find for this app; `search.onSearch` takes it beyond the app. On a
+phone the same menu opens as a sheet. The whole-page Shell and the pages'
+`mount` take the same `menu`, and `handle.setMenu` changes it.
 
 A press a reader should see without opening anything — "Send feedback" —
 goes on the bar itself:
@@ -589,7 +603,7 @@ how many milliseconds it took.
 
 ## What the host can keep
 
-The Studio is in the person's menu on the scene for the seat that keeps the app, and writes
+The Studio is in the one menu, under This app, for the seat that keeps the app, and writes
 through a dev server's door or hands over files. A host whose readers
 cannot save a declaration leaves it off, or keeps what it applies:
 

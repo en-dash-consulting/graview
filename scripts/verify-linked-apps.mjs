@@ -72,7 +72,7 @@ writeFileSync(
   join(org, "app.json"),
   JSON.stringify({
     format: "graview-document",
-    formatVersion: 1,
+    formatVersion: 2,
     name: "En Dash Org",
     address: "@nick/en-dash-org",
     kinds: {
@@ -103,7 +103,7 @@ writeFileSync(
   join(hr, "app.json"),
   JSON.stringify({
     format: "graview-document",
-    formatVersion: 1,
+    formatVersion: 2,
     name: "En Dash HR",
     address: "@nick/en-dash-hr",
     kinds: {
@@ -325,7 +325,8 @@ try {
       asThePage: asThePage.answer?.label ?? asThePage,
       asSomeoneElse: asSomeoneElse.answer,
       unlinked: unlinked.answer,
-      ok: asThePage.answer?.label === "Nick Daniel" && asSomeoneElse.answer?.denied === true && !JSON.stringify(asSomeoneElse).includes("Nick") && unlinked.answer === null,
+      // Another seat is answered as at an address no relation goes to.
+      ok: asThePage.answer?.label === "Nick Daniel" && asSomeoneElse.answer === null && JSON.stringify(asSomeoneElse) === JSON.stringify(unlinked) && unlinked.answer === null,
     };
   }
 

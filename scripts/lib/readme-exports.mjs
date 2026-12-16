@@ -31,7 +31,7 @@ export const NOT_EXPORTS = new Map([
   ["keptViews", "an option of the embed's mount, FrameOptions and GraviewProvider, not an export (0.1.38)"],
   ["setApp", "a method of the embed's handle, not an export (FR-116)"],
   ["setLabel", "a method of the embed's handle, not an export (FR-128)"],
-  ["setHostActions", "a method of the embed's handle, not an export (FR-128)"],
+  ["setMenu", "a method of the embed's handle, not an export (FR-128, f-one-menu-top-right)"],
   ["barActions", "an option of the embed's mount, the pages' mount, FrameOptions and the Shell, not an export (FR-227)"],
   ["onReport", "an option of the embed's mount, the pages' mount, FrameOptions and the Shell, not an export (FR-237)"],
   ["onProposeChange", "an option of the embed's mount, the pages' mount, FrameOptions, GraviewProvider and the pages' context, not an export (Roadmap f-seat-reshape)"],

@@ -614,7 +614,7 @@ export function OnePlace<S extends AnySchema>({
     [has, schema, openAt],
   );
   /* A kind's list said for roles this seat holds none of is not opened from the scene (Graview HQ feature:f-kind-list-roles-every-door): its records still are. */
-  const opensList = useCallback((kind: string) => listSeenBy(context.views?.arrangement?.(), kind, context.principal), [context.views, context.principal]);
+  const opensList = useCallback((kind: string) => listSeenBy(context.views?.items?.(), kind, context.principal), [context.views, context.principal]);
   /* A press that would open such a list says why it opens nothing (Graview HQ feature:f-kind-list-roles-last-doors): heard politely and seen at the foot of the page, then gone. */
   const [listKept, setListKept] = useState<{ readonly sentence: string; readonly at: number } | null>(null);
   useEffect(() => {
@@ -1393,7 +1393,7 @@ function Altitude({
   const stopTips = [PAGE, PANEL, CITY].map((stop) => intent.on(stop === level ? tip : `${LEVEL_NAMES[stop]} (${LEVEL_KEYS[stop]})`));
   const keys = (stop: number): string => [LEVEL_KEYS[stop], stop === level + 1 ? "] Alt+ArrowUp" : stop === level - 1 ? "[ Alt+ArrowDown Escape" : ""].filter(Boolean).join(" ");
   return (
-    <div ref={box} role="region" aria-label="Where you are" data-testid="altitude" data-graview-one-face-level={level} data-graview-foot="" style={{ position: "fixed", left: 16, right: "calc(16px + var(--graview-talk-dock, 0px))", bottom: "calc(16px + var(--graview-talk-sheet, 0px))", zIndex: ONE_FACE_LAYERS.control, display: "flex", flexWrap: "wrap-reverse", alignItems: "flex-end", gap: 8, pointerEvents: "none" }}>
+    <div ref={box} role="region" aria-label="Where you are" data-testid="altitude" data-graview-one-face-level={level} data-graview-foot="" style={{ position: "fixed", left: "calc(16px + var(--graview-nav-side, 0px))", right: "calc(16px + var(--graview-talk-dock, 0px))", bottom: "calc(16px + var(--graview-talk-sheet, 0px))", zIndex: ONE_FACE_LAYERS.control, display: "flex", flexWrap: "wrap-reverse", alignItems: "flex-end", gap: 8, pointerEvents: "none" }}>
       {/* The legend over the control, in the same column: the room the camera keeps at the foot is theirs together. */}
       <div data-graview-one-face-dock="" style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: keyOpen && !small ? 30 : 8, pointerEvents: "none" }}>
       {keyOpen ? <CityKey close={() => setKeyOpen(false)} /> : null}

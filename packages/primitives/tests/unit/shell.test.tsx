@@ -5,8 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { AgentSeat, registerDefaultViews, Shell } from "../../src/index.js";
-import { ProfilePane } from "../../src/bar-panes.js";
-import { AppMenuPane } from "../../src/app-menu.js";
+import { MenuPart, type MenuPartProps } from "../../src/menu-pane.js";
 
 /**
  * The shell is the one file every app used to write and get slightly wrong.
@@ -34,11 +33,12 @@ const render = (props: Partial<Parameters<typeof Shell<typeof schema>>[0]> = {})
     </GraviewProvider>,
   );
 
-/** What is behind the person, as it draws once fetched. */
-const pane = (part: "top" | "rest") =>
+/** A part of the one menu, as it draws once fetched. */
+const part = (which: MenuPartProps["which"], props: Partial<MenuPartProps> = {}) => <MenuPart which={which} appName="Field Notes" history={false} appRows={[]} me={undefined} who="Somebody" close={() => {}} {...props} />;
+const pane = (which: MenuPartProps["which"]) =>
   renderToStaticMarkup(
     <GraviewProvider store={store()} views={registerDefaultViews(schema, createViews(schema))} initialView={{ ...EMPTY_VIEW, overview: true }}>
-      <ProfilePane part={part} name="Somebody" me={undefined} hostActions={[]} close={() => {}} />
+      {part(which)}
     </GraviewProvider>,
   );
 
@@ -54,10 +54,10 @@ describe("the shell", () => {
   it("carries the parts the harnesses drive, under the ids they use", () => {
     const html = render({ seat: () => <button type="button" data-testid="agent-x">seat</button> });
     // The one app bar, as an embed's scene face wears it (FR-131, FR-137); Find and the inbox are put in it once it has drawn.
-    for (const id of ["app-bar", "app-home", "app-menu-open", "standing", "overview", "profile-button"]) {
+    for (const id of ["app-bar", "app-home", "app-menu-open", "standing", "overview", "profile-mark"]) {
       expect(html, id).toContain(`data-testid="${id}"`);
     }
-    // The scene and the pages are the app menu's, fetched when it is first opened; its control says what they are called.
+    // The scene and the pages are the one menu's, fetched when it is first opened; its control says what they are called.
     expect(html).toMatch(/data-testid="app-menu-open"[^>]*data-scene="[^"]+"[^>]*data-pages="[^"]+"/);
     // The way home is the app's front page on the pages, as an embed's is.
     expect(html).toMatch(/href="\/pages"[^>]*data-testid="app-home"/);
@@ -70,23 +70,25 @@ describe("the shell", () => {
    * scheme buttons — two controls for one setting. It also carried "Show
    * the installation" and "Studio" beside the places, where every reader
    * met two controls only a keeper can use, in the same row as the app's
-   * own pictures. The scheme is the app menu's now (Roadmap
-   * f-app-bar-calm), and only there.
+   * own pictures. The scheme is the one menu's now (Roadmap
+   * f-app-bar-calm, Graview HQ feature:f-one-menu-top-right), and only there.
    */
-  it("keeps the scheme in the app menu, and the installation and the studio behind the profile, rather than on the bar", () => {
+  it("keeps the scheme, the installation and the studio in the one menu under This app, rather than on the bar", () => {
     const html = render({ studio: <button type="button" data-testid="studio-place">Studio</button> });
-    // One scheme control, and it is the pair inside the app menu — fetched when the menu is first reached for.
+    // One scheme control, and it is the pair under the app menu's Display — fetched when the menu is first reached for.
     expect(html).not.toContain('data-testid="scheme"');
-    expect(pane("rest")).not.toContain('data-testid="profile-scheme-');
-    const menu = renderToStaticMarkup(<AppMenuPane rows={[]} scheme={{ value: "light", onChoose: () => {}, offers: ["light", "dark"] }} close={() => {}} />);
+    expect(pane("person")).not.toContain('data-testid="profile-scheme-');
+    const menu = renderToStaticMarkup(part("app-after", { scheme: { value: "light", onChoose: () => {}, offers: ["light", "dark"] } }));
     expect(menu).toMatch(/data-testid="app-menu-scheme-light"[^>]*aria-pressed="true"/);
     expect(menu).toMatch(/data-testid="app-menu-scheme-dark"[^>]*aria-pressed="false"/);
     expect(menu).not.toContain('data-testid="app-menu-scheme-system"');
     // The keeper's ways in are in the pane, which is mounted and hidden.
     expect(html).toContain('data-testid="profile-keeping"');
     expect(html).toContain('data-testid="studio-place"');
-    // And the person is one tool on the bar, named for who it is and what is behind it.
-    expect(html).toMatch(/data-testid="profile-button"[^>]*aria-label="[^"]+ — you, your seat and your settings"/);
+    expect(html).toMatch(/data-menu-section="app"(?:(?!data-menu-section).)*data-testid="profile-keeping"/);
+    // And the menu is one tool at the bar's right end, named for who it is and what is behind it.
+    expect(html).toMatch(/data-testid="app-menu-open"[^>]*aria-label="[^"]+ — menu: search, Field Notes and you"/);
+    expect(html).not.toContain('data-testid="profile-button"');
   });
 
   it("names the seat's roles in words, never their ids", () => {
@@ -98,7 +100,7 @@ describe("the shell", () => {
         initialView={{ ...EMPTY_VIEW, overview: true }}
         principal={{ kind: "human", id: "dana", roles: ["sales-manager"] }}
       >
-        <ProfilePane part="top" name="Dana" me={undefined} hostActions={[]} close={() => {}} />
+        {part("person", { who: "Dana" })}
       </GraviewProvider>,
     );
     expect(html).toContain(">Sales manager<");

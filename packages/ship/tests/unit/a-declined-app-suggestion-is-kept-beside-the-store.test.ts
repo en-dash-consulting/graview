@@ -15,7 +15,7 @@ import { createFileAdapter, fileLearned, learnedFileOf } from "../../src/index.j
  */
 const document = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Wedding",
   kinds: { vendor: { noun: "vendor", plural: "vendors", fields: { name: { type: "string", required: true } } } },
 } as unknown as GraviewDocument;

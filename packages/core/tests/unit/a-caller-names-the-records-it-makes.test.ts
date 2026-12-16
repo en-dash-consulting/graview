@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { compileDocument } from "../../src/check.js";
-import { bindSchema, createSchema, defineNode, nodeRef, seatMark, Store, type AnySchema, type GraviewApp, type Policy } from "../../src/index.js";
+import { bindSchema, createSchema, defineNode, nodeRef, Store, type AnySchema, type GraviewApp, type Policy } from "../../src/index.js";
 
 /**
  * A CALLER NAMES THE RECORDS IT MAKES (Roadmap f-1-0-client-ids).
@@ -130,7 +130,7 @@ describe("a caller names the records it makes", () => {
     const compiled = compileDocument(
       {
         format: "graview-document",
-        formatVersion: 1,
+        formatVersion: 2,
         name: "Plans",
         kinds: {
           feature: { noun: "feature", plural: "Features", fields: { name: { type: "string", required: true } }, edges: { tier: { to: ["plan"], cardinality: "one", inverse: "features" } } },
@@ -167,7 +167,7 @@ describe("a caller names the records it makes", () => {
     };
     const store = open(sight);
     const helper = { kind: "human" as const, id: "gus", roles: ["helper"] };
-    const own = `task:milk.${seatMark("gus")}`;
+    const own = `task:milk.${store.seatMarkOf("gus")}`;
     store.apply({ name: "add-task", args: { id: own, label: "Milk" } }, { author: helper });
     expect(store.graph.getNode(own)).toBeDefined();
     expect(() => store.apply({ name: "add-task", args: { id: "task:bread", label: "Bread" } }, { author: helper })).toThrow(/makes its own id here/);

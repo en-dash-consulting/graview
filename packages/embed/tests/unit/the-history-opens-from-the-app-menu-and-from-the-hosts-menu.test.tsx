@@ -334,13 +334,14 @@ describe("History under a host's own bar", () => {
       try {
         await settled(() => expect(host.textContent).toContain("Third"));
         await awhile();
-        if ("name" in bar) expect(host.querySelector('[data-testid="app-menu-open"]'), "no nameless chevron for History alone").toBeNull();
-        else {
-          await click(host.querySelector('[data-testid="app-menu-open"]'));
-          await awhile();
-          expect(host.querySelector('[data-testid="app-menu"] [data-testid="app-face-pages"]')).not.toBeNull();
-          expect(host.querySelector('[data-testid="app-menu-history"]')).toBeNull();
-        }
+        // The one menu stands for search and the person; under a host's bar that says the app's name it holds no History, nor a This app with History alone.
+        await click(host.querySelector('[data-testid="app-menu-open"]'));
+        await settled(() => expect(host.querySelector('[data-testid="app-menu"] :is(.graview-bar-item, input, [data-testid="profile-who"])')).not.toBeNull());
+        await awhile();
+        if ("name" in bar) expect(host.querySelector('[data-testid="app-menu"] [data-menu-section="app"]'), "no This app for History alone").toBeNull();
+        else expect(host.querySelector('[data-testid="app-menu"] [data-testid="app-face-pages"]')).not.toBeNull();
+        expect(host.querySelector('[data-testid="app-menu-history"]')).toBeNull();
+        await click(host.querySelector('[data-testid="app-menu-open"]'));
         await act(async () => void handle!.showHistory());
         await settled(() => atNow(host));
         // The host's own menu pressed, and put away: the keyboard goes on to the scrubber.

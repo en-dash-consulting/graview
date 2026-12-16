@@ -7,7 +7,7 @@ import { useGraview, useNavigation } from "@graview/react/provider";
  *
  * A module drawn only for those who administer it is never a district for
  * anyone else. For the seat that may run its acts there is one control, in
- * the person's menu on the app bar (FR-131): press it and the installation's own
+ * the one menu on the app bar (FR-131): press it and the installation's own
  * kinds — the people, the invitations — rise into the scene beside the
  * domain, as ordinary districts with ordinary cards and acts; press it
  * again and they are gone. It is a stop (`show=installation` in the
@@ -22,11 +22,12 @@ export function ShowInstallation<S extends AnySchema>() {
   const mine = administered.filter((module) => module.canShow);
   if (mine.length === 0) return null;
   return (
-    <div role="group" aria-label="Administered" data-testid="administered" style={{ display: "flex", gap: 6 }}>
+    <div role="group" aria-label="Administered" data-testid="administered" style={{ display: "grid", gap: 2 }}>
       {mine.map((module) => (
         <button
           key={module.name}
           type="button"
+          className="graview-bar-item"
           aria-pressed={module.shown}
           data-testid={`show-${module.name}`}
           title={
@@ -35,18 +36,10 @@ export function ShowInstallation<S extends AnySchema>() {
               : (module.description ?? `Show the ${module.name}'s own districts beside the domain`)
           }
           onClick={() => go(withShown(view, module.name, !module.shown))}
-          style={{
-            padding: "3px 11px",
-            borderRadius: 999,
-            fontSize: "0.875rem",
-            borderWidth: 1,
-            borderStyle: "solid",
-            borderColor: module.shown ? "var(--graview-accent)" : "var(--graview-edge)",
-            color: module.shown ? "var(--graview-accent)" : "var(--graview-ink-muted)",
-            background: module.shown ? "var(--graview-panel)" : "transparent",
-          }}
         >
-          {module.shown ? `Hide the ${module.name}` : `Show the ${module.name}`}
+          {/* A plain row of the one menu, as the others are: no pill. */}
+          <span className="graview-bar-mark" />
+          <span>{module.shown ? `Hide the ${module.name}` : `Show the ${module.name}`}</span>
         </button>
       ))}
     </div>

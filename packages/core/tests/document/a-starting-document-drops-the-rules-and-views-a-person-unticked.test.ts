@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { compileDocument } from "../../src/check.js";
 import { startingDocument, type DropPart } from "../../src/compose.js";
 import { editDocument, type GraviewDocument } from "../../src/document/index.js";
+import { lensViewsOfDocument } from "../../src/index.js";
 
 /*
  * A STARTING DOCUMENT DROPS THE RULES AND VIEWS A PERSON UNTICKED. The
@@ -14,7 +15,8 @@ import { editDocument, type GraviewDocument } from "../../src/document/index.js"
  */
 const catalog = JSON.parse(readFileSync(new URL("./fixtures/cloud-catalog.json", import.meta.url), "utf8")) as { id: string; document: GraviewDocument }[];
 const shortlist = catalog.find((one) => one.id === "vendor-shortlist")!.document;
-const titles = (document: GraviewDocument) => (document.lenses ?? []).map((lens) => (lens as { title?: string }).title);
+/** The titles of a document's pictures: its views that a lens draws (format 2's `views.items`). */
+const titles = (document: GraviewDocument) => lensViewsOfDocument(document).map((item) => item["title"]);
 
 describe("a starting document drops the rules and views a person unticked", () => {
   const drop: DropPart[] = [
@@ -38,7 +40,7 @@ describe("a starting document drops the rules and views a person unticked", () =
     ]);
     expect(made.took.some((part) => part.part === "booked-needs-quote" || part.part === "Deadlines")).toBe(false);
     expect(made.edits).toContainEqual({ op: "remove-rule", rule: "booked-needs-quote" });
-    expect(made.edits).toContainEqual({ op: "remove-lens", title: "Deadlines" });
+    expect(made.edits).toContainEqual({ op: "remove-view", title: "Deadlines" });
     const replayed = editDocument(shortlist, made.edits);
     if (!replayed.ok) throw new Error(JSON.stringify(replayed.findings));
     expect(replayed.document).toEqual(made.document);

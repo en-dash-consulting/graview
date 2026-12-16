@@ -12,7 +12,7 @@ import { linkedRecordsOver } from "../../src/linked.js";
 export const org = (): GraviewDocument =>
   ({
     format: "graview-document",
-    formatVersion: 1,
+    formatVersion: 2,
     name: "En Dash Org",
     roles: ["admin", "manager"],
     policy: {
@@ -38,7 +38,7 @@ export const org = (): GraviewDocument =>
 export const hr = (): GraviewDocument =>
   ({
     format: "graview-document",
-    formatVersion: 1,
+    formatVersion: 2,
     name: "En Dash HR",
     kinds: {
       departure: {

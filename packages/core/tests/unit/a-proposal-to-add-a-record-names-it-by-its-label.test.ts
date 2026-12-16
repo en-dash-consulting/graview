@@ -13,7 +13,7 @@ import { Store, type AnySchema, type GraviewApp } from "../../src/index.js";
  */
 const CLOUD = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Graview Cloud",
   kinds: {
     "revenue-stream": {

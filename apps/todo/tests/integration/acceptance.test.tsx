@@ -41,10 +41,10 @@ describe("a todo list is enough to show the whole shape", () => {
     // The domain's four, and the installation's two — who is here is in the
     // graph, as ordinary kinds, drawn only for the seat that keeps them.
     // The rooms' message kind, folded in by `defineApp` (Graview HQ feature:f-chat-rooms).
-    expect(todoApp.schema.kinds).toEqual(["list", "task", "rule", "reason", "user", "invitation", "message"]);
+    expect(todoApp.schema.kinds).toEqual(["list", "task", "rule", "reason", "user", "invitation", "persona", "message"]);
     expect(todoApp.mutations?.length).toBeGreaterThan(5);
     expect(todoApp.invariants?.length).toBe(3);
-    expect(todoApp.lenses?.map((lens) => lens.name)).toEqual(["reach", "calendar", "timeline"]);
+    expect(todoApp.viewItems?.filter((item) => item.draws !== "list").map((item) => item.draws)).toEqual(["reach", "calendar", "timeline"]);
   });
 
   it("draws its declared lenses as places with no registration of its own (FR-79)", () => {

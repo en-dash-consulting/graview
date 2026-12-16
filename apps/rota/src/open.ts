@@ -11,7 +11,8 @@ import example from "./data/example.json";
 import { rotaApp } from "./domain/app.js";
 import { rotaBrand } from "./domain/brand.js";
 import type { RotaSchema } from "./domain/schema.js";
-import { openingSeat, today } from "./ui/app.js";
+import { openingSeat } from "./ui/seats.js";
+import { today } from "./ui/when.js";
 
 /**
  * HOW ROTA OPENS ITSELF, wherever it is opened — its own port, the

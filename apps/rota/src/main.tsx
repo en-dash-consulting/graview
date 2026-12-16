@@ -2,13 +2,11 @@ import { aiThroughDevServer } from "@graview/tools";
 import { themeCss, type Scheme } from "@graview/primitives";
 import { applySettings } from "@graview/react";
 import { createRoot } from "react-dom/client";
-import { PagesApp } from "@graview/pages";
 import { open } from "./open.js";
 import { rotaApp } from "./domain/app.js";
 import { rotaBrand } from "./domain/brand.js";
-import { RotaApp, rotaSeat, rotaStudio, SEATS, today } from "./ui/app.js";
-import { rotaDesign } from "./ui/design.js";
-import { rotaViews } from "./ui/views.js";
+import { RotaApp } from "./ui/app.js";
+import { RotaFace } from "./ui/face.js";
 
 /*
  * ONE FACE. The roster is one `PagesApp` at `/`, as Things is: every page
@@ -136,27 +134,13 @@ if (!root) throw new Error("no #root");
 
 if (!sceneOwnFace) {
   createRoot(root).render(
-    <PagesApp
-      context={{
-        ...(ai ? { ai } : {}),
-        store,
-        brand: rotaBrand,
-        signature: true,
-        // `?scene=off`: the routed face alone, with its switch to the Scene's own face (the fixture at `/scene/`).
-        ...(sceneOff ? { sceneUnderPages: false, sceneHref: "/scene/?scene=off" } : {}),
-        invariantContext: { today: today() },
-        principal,
-        remembers,
-        // The app's pictures: every named lens a page and a view on its district, the nav the bar.
-        views: rotaViews(),
-        settings: rotaApp.settings ?? [],
-        app: rotaApp,
-        // The seats a reader may take, the seat in Activity and the studio under "Keeping this app", as on Things' one face.
-        seats: SEATS,
-        seat: rotaSeat,
-        studio: rotaStudio,
-      }}
-      registry={rotaDesign(rotaApp.schema)}
+    <RotaFace
+      store={store}
+      principal={principal}
+      remembers={remembers}
+      {...(ai ? { ai } : {})}
+      // `?scene=off`: the routed face alone, with its switch to the Scene's own face (the fixture at `/scene/`).
+      {...(sceneOff ? { context: { sceneUnderPages: false, sceneHref: "/scene/?scene=off" } } : {})}
     />,
   );
 } else {

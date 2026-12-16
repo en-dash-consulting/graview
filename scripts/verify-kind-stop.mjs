@@ -41,8 +41,8 @@ const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-prac
  * "everyKindWithoutAPictureOpensToItsStop", by name.
  */
 const APPS = [
-  { app: "gauntlet", ready: "__graviewReady", query: "as=u-4f1c9a", kinds: ["room", "session", "speaker", "staff", "topic"] },
-  // Things' root is the one face; its Scene's own face, whose kind stop this reads, is at /scene/.
+  // Every example's root is the one face; its Scene's own face, whose kind stop this reads, is at /scene/.
+  { app: "gauntlet", ready: "__graviewReady", query: "as=u-4f1c9a", kinds: ["room", "session", "speaker", "staff", "topic"], scene: "/scene" },
   { app: "todo", ready: "__todoReady", query: "", kinds: ["rule", "reason"], scene: "/scene" },
   // The garden, the roster and the discography are one face at their roots too; their Scene's own face is at /scene/.
   { app: "seedbed", ready: "__seedbedReady", query: "", kinds: ["planting", "rotation", "rule"], scene: "/scene" },
@@ -173,7 +173,7 @@ try {
   let page = await context.newPage();
   page.on("pageerror", (error) => report.pageErrors.push(`walk: ${String(error.message).slice(0, 200)}`));
   const open = async (hash) => {
-    await page.goto(`${at("gauntlet")}/?theme=dark&as=u-4f1c9a${hash}`, { waitUntil: "load", timeout: 120_000 });
+    await page.goto(`${at("gauntlet")}/scene/?theme=dark&as=u-4f1c9a${hash}`, { waitUntil: "load", timeout: 120_000 });
     await page.waitForFunction(() => "__graviewReady" in window, undefined, { timeout: 120_000 });
     await page.waitForSelector('[data-testid="kind-stop"]', { timeout: 15_000 });
     await page.waitForTimeout(500);
@@ -232,7 +232,7 @@ try {
     const was = page;
     // eslint-disable-next-line no-global-assign
     page = tab;
-    await tab.goto(`${at("gauntlet")}/?theme=${scheme}&as=u-4f1c9a#overview=1&focus=aggregate%3Atalk&in.view=the-timetable`, { waitUntil: "load", timeout: 120_000 });
+    await tab.goto(`${at("gauntlet")}/scene/?theme=${scheme}&as=u-4f1c9a#overview=1&focus=aggregate%3Atalk&in.view=the-timetable`, { waitUntil: "load", timeout: 120_000 });
     await tab.waitForFunction(() => "__graviewReady" in window, undefined, { timeout: 120_000 });
     await tab.waitForSelector('[data-testid="lens-panel"]', { timeout: 15_000 }).catch(() => undefined);
     await tab.waitForTimeout(1200);
@@ -247,7 +247,7 @@ try {
     swap.backToLens = await panels();
     if (!phone) {
       // A kind's stop open from altitude, then a lens chosen on the bar: the lens is what is drawn, and no stop.
-      await tab.goto(`${at("gauntlet")}/?theme=${scheme}&as=u-4f1c9a#overview=1&focus=aggregate%3Atopic`, { waitUntil: "load", timeout: 120_000 });
+      await tab.goto(`${at("gauntlet")}/scene/?theme=${scheme}&as=u-4f1c9a#overview=1&focus=aggregate%3Atopic`, { waitUntil: "load", timeout: 120_000 });
       await tab.waitForFunction(() => "__graviewReady" in window, undefined, { timeout: 120_000 });
       await tab.waitForSelector('[data-graview-map-panel] [data-testid="kind-stop"]', { timeout: 15_000 }).catch(() => undefined);
       await tab.waitForTimeout(1200);
@@ -419,9 +419,9 @@ try {
    * under its own middle and its lower corners, in each engine.
    */
   const LISTS = [
-    { list: "kind-stop", url: () => `${at("gauntlet")}/?theme=light&as=u-4f1c9a#focus=aggregate%3Aroom`, ready: "__graviewReady" },
+    { list: "kind-stop", url: () => `${at("gauntlet")}/scene/?theme=light&as=u-4f1c9a#focus=aggregate%3Aroom`, ready: "__graviewReady" },
     { list: "pages", url: () => `${at("todo")}/tasks?today=2026-09-01` },
-    { list: "pages-long", url: () => `${at("gauntlet")}/pages/rooms?as=u-4f1c9a`, ready: "__graviewReady" },
+    { list: "pages-long", url: () => `${at("gauntlet")}/rooms?as=u-4f1c9a`, ready: "__graviewReady" },
   ];
   const lastRowIsFree = () => {
     const boxes = [...document.querySelectorAll("[data-graview-choose-box]")].filter((box) => box.getBoundingClientRect().width > 0);

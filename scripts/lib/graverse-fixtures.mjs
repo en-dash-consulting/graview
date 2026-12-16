@@ -39,7 +39,7 @@ function roster() {
   return {
     document: {
       format: "graview-document",
-      formatVersion: 1,
+      formatVersion: 2,
       name: "Roster",
       address: "@club/roster",
       description: "Who plays for which of the club's teams.",
@@ -81,7 +81,7 @@ function fixtures() {
   return {
     document: {
       format: "graview-document",
-      formatVersion: 1,
+      formatVersion: 2,
       name: "Fixtures",
       address: "@club/fixtures",
       description: "Where and when the club plays.",
@@ -128,7 +128,7 @@ function kitchen() {
   return {
     document: {
       format: "graview-document",
-      formatVersion: 1,
+      formatVersion: 2,
       name: "Kitchen",
       address: "@home/kitchen",
       description: "What the house cooks, from what.",

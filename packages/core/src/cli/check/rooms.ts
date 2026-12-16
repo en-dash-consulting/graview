@@ -1,4 +1,5 @@
 import { appRoomFindings } from "../../rooms/findings.js";
+import { appMentionFindings } from "../../rooms/mention-findings.js";
 import { keptTalkIn } from "../../rooms/held.js";
 import { documentOf } from "../../document/to-document.js";
 import type { AnySchema } from "../../schema/schema.js";
@@ -21,5 +22,9 @@ export function checkRooms<S extends AnySchema>(ctx: CheckContext<S>): void {
       message: finding.message,
       fix: finding.fix,
     });
+  }
+  // The kinds chat may name (Graview HQ feature:f-mention-any-marked-kind-and-act-as): `mention-kind-unlabeled`, `persona-*`.
+  for (const finding of appMentionFindings(app as never)) {
+    add({ severity: finding.severity, code: finding.code, where: `defineNode("${finding.kind}")${finding.key === "label" ? ".label" : `.${finding.key}`}`, message: finding.message, fix: finding.fix });
   }
 }

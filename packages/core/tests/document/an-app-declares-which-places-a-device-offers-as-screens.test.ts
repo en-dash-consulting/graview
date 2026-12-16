@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { createSchema, defineApp, defineNode, z } from "../../src/index.js";
+import { createSchema, defineApp, defineNode, viewsOfDocument, z } from "../../src/index.js";
 import { checkApp, compileDocument } from "../../src/check.js";
 import { editDocument, readDocument, toDocument, type GraviewDocument } from "../../src/document/index.js";
 import { deviceScreensOf, LONGEST_SCREEN_LABEL, MOST_DEVICE_SCREENS, screenLabelWidth } from "../../src/devices.js";
@@ -89,7 +89,7 @@ describe("a screen's word, as a person counts it", () => {
     });
     if (!long.ok) throw new Error(JSON.stringify(long.findings));
     expect(deviceScreensOf(long.app).map((screen) => screen.label)).toEqual(["Home", "Unbooked…"]);
-    const titled = compileDocument({ ...vendors, lenses: [{ name: "blocks", title: "The vendors we are still deciding between", on: "vendor", options: { blocks: [{ list: "all('vendor')", as: "row" }] } }] });
+    const titled = compileDocument({ ...vendors, views: { ...vendors.views, items: [...viewsOfDocument(vendors), { id: "deciding", draws: "blocks", title: "The vendors we are still deciding between", of: "vendor", options: { blocks: [{ list: "all('vendor')", as: "row" }] } }] } } as GraviewDocument);
     if (!titled.ok) throw new Error(JSON.stringify(titled.findings));
     for (const screen of deviceScreensOf(titled.app)) expect([...new Intl.Segmenter().segment(screen.label)].length, screen.label).toBeLessThanOrEqual(LONGEST_SCREEN_LABEL);
     expect(deviceScreensOf(titled.app).map((screen) => screen.label)).toContain("Vendors we…");
@@ -195,17 +195,17 @@ describe("the edits", () => {
 
   it("carry a screen along when its lens is drawn anew under another title, and drop it when the lens or its job goes", () => {
     const lensed = editDocument(vendors, [
-      { op: "add-lens", title: "The shortlist", on: "vendor", options: { blocks: [{ list: "all('vendor')", as: "row" }] } },
+      { op: "add-view", title: "The shortlist", of: "vendor", options: { blocks: [{ list: "all('vendor')", as: "row" }] } },
       { op: "add-job", job: { name: "unbooked", ask: "Who is still unbooked?", kind: "vendor", where: "status != 'booked'" } },
       { op: "add-device-screen", screen: { place: "The shortlist", label: "Shortlist" } },
       { op: "add-device-screen", screen: { place: "job:unbooked", label: "Unbooked" } },
     ]);
     if (!lensed.ok) throw new Error(JSON.stringify(lensed.findings));
-    const retitled = editDocument(lensed.document, [{ op: "add-lens", replace: "The shortlist", title: "Our picks", on: "vendor", options: { blocks: [{ list: "all('vendor')", as: "row" }] } }]);
+    const retitled = editDocument(lensed.document, [{ op: "add-view", replace: "The shortlist", title: "Our picks", of: "vendor", options: { blocks: [{ list: "all('vendor')", as: "row" }] } }]);
     if (!retitled.ok) throw new Error(JSON.stringify(retitled.findings));
-    expect(retitled.document.devices?.screens?.map((screen) => screen.place)).toEqual(["/places/our-picks", "job:unbooked"]);
+    expect(retitled.document.devices?.screens?.map((screen) => screen.place)).toEqual(["/places/the-shortlist", "job:unbooked"]);
     expect(compileDocument(retitled.document).ok).toBe(true);
-    const gone = editDocument(retitled.document, [{ op: "remove-lens", title: "Our picks" }, { op: "remove-job", name: "unbooked" }]);
+    const gone = editDocument(retitled.document, [{ op: "remove-view", title: "Our picks" }, { op: "remove-job", name: "unbooked" }]);
     if (!gone.ok) throw new Error(JSON.stringify(gone.findings));
     expect(gone.document.devices).toBeUndefined();
     expect(compileDocument(gone.document).ok).toBe(true);
@@ -214,19 +214,19 @@ describe("the edits", () => {
   it("carry a screen along a lens retitled twice in one change, onward or back", () => {
     const blocks = { blocks: [{ list: "all('vendor')", as: "row" }] };
     const base = editDocument(vendors, [
-      { op: "add-lens", title: "The shortlist", on: "vendor", options: blocks },
+      { op: "add-view", title: "The shortlist", of: "vendor", options: blocks },
       { op: "add-device-screen", screen: { place: "The shortlist", label: "Shortlist" } },
     ]);
     if (!base.ok) throw new Error(JSON.stringify(base.findings));
     const onward = editDocument(base.document, [
-      { op: "add-lens", replace: "The shortlist", title: "Our picks", on: "vendor", options: blocks },
-      { op: "add-lens", replace: "Our picks", title: "Final picks", on: "vendor", options: blocks },
+      { op: "add-view", replace: "The shortlist", title: "Our picks", of: "vendor", options: blocks },
+      { op: "add-view", replace: "Our picks", title: "Final picks", of: "vendor", options: blocks },
     ]);
     if (!onward.ok) throw new Error(JSON.stringify(onward.findings));
-    expect(onward.document.devices?.screens).toEqual([{ place: "/places/final-picks", label: "Shortlist" }]);
+    expect(onward.document.devices?.screens).toEqual([{ place: "/places/the-shortlist", label: "Shortlist" }]);
     const back = editDocument(base.document, [
-      { op: "add-lens", replace: "The shortlist", title: "Our picks", on: "vendor", options: blocks },
-      { op: "add-lens", replace: "Our picks", title: "The shortlist", on: "vendor", options: blocks },
+      { op: "add-view", replace: "The shortlist", title: "Our picks", of: "vendor", options: blocks },
+      { op: "add-view", replace: "Our picks", title: "The shortlist", of: "vendor", options: blocks },
     ]);
     if (!back.ok) throw new Error(JSON.stringify(back.findings));
     expect(back.document.devices?.screens).toEqual([{ place: "The shortlist", label: "Shortlist" }]);
@@ -234,7 +234,7 @@ describe("the edits", () => {
 
   it("keep a screen on its kind's list when a lens comes to be titled as that list, naming it by its address — and the checker warns of a word that names two places", () => {
     const blocks = { blocks: [{ list: "all('vendor')", as: "row" }] };
-    const titled = editDocument(withScreens([{ place: "categories", label: "Categories" }]), [{ op: "add-lens", title: "Categories", on: "vendor", options: blocks }]);
+    const titled = editDocument(withScreens([{ place: "categories", label: "Categories" }]), [{ op: "add-view", title: "Categories", of: "vendor", options: blocks }]);
     if (!titled.ok) throw new Error(JSON.stringify(titled.findings));
     expect(titled.document.devices?.screens).toEqual([{ place: "/categories", label: "Categories" }]);
     const compiled = compileDocument(titled.document);

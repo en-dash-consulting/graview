@@ -1,8 +1,8 @@
 import { linkedKeyOf, parseLinkedKey, type LinkedRecord, type LinkedRecordAnswer, type Principal } from "@graview/core";
 import { admit, askWithin, counted } from "./fan.js";
 import { findEverywhere, type FindOptions } from "./find.js";
-import { appFor, universeLinkedRecords } from "./linked.js";
-import { isRefused, type AppAddress, type AppActs, type EverywhereAnswer, type FarWrite, type FarWritten, type ReachedApp, type Refused, type UniverseHost, type UniverseLimits, type UniverseSeat } from "./types.js";
+import { appFor, universeLinkedRecords, type UniverseLinkedRecords } from "./linked.js";
+import { isRefused, type Admitted, type AppAddress, type AppActs, type EverywhereAnswer, type FarWrite, type FarWritten, type ReachedApp, type Refused, type UniverseHost, type UniverseLimits, type UniverseSeat } from "./types.js";
 
 /*
  * THE GRAVERSE APP (Graview HQ feature:f-graverse-app-and-plans, FR-247).
@@ -32,6 +32,16 @@ import { isRefused, type AppAddress, type AppActs, type EverywhereAnswer, type F
  * the moment it lands, so a plan stopped by a refusal or a closed laptop is
  * applied again from the first part not done; and each done part keeps the
  * batch it made there, so that app's part alone can be taken back.
+ *
+ * SAFE ON A HOST (Graview HQ feature:f-graverse-plans-safe-on-hosts): each
+ * part carries its own key (`partKey`), the same on every try, so a part
+ * applied again — after an answer that did not come in time, or a status
+ * the Graverse app did not keep — lands once, and its app answers with the
+ * batch it made the first time; an answer that did not come is unknown,
+ * never refused. Taking a part back takes back only what that plan's part
+ * made, a suggested part withdrawn from its app's tray. One call is
+ * admitted once, and reads and changes only within the reach it is given
+ * (`GraverseOptions.within`).
  */
 
 /** Where the local hub keeps the Graverse app, by address, unless the registry already holds one. */
@@ -219,10 +229,52 @@ export interface Kept {
   readonly searches: readonly KeptSearch[];
   readonly links: readonly KeptLink[];
   readonly plans: readonly KeptPlan[];
+  /** Read within a narrowed reach (`GraverseOptions.within`): how many bookmarks, links and plans name an app outside it, and are left out. */
+  readonly left?: number;
   readonly said: string;
 }
 
 /* ── reaching the Graverse app ─────────────────────────────────────────── */
+
+/**
+ * WHAT ONE CALL OF THE GRAVERSE IS HELD TO (Graview HQ
+ * feature:f-graverse-plans-safe-on-hosts): the apps it reaches. A host whose
+ * conversation reaches only some apps says which (`within`), and what is
+ * kept of any other app — a bookmark of a record there, a link with an end
+ * there, a plan with a part there — is left out of every reading and every
+ * change, and counted (`Kept.left`). Unsaid, every app the host opens.
+ */
+export interface GraverseOptions {
+  /** The apps this call reaches, by the host's address. The Graverse app itself is always within. */
+  readonly within?: readonly AppAddress[];
+}
+
+/** One call of the Graverse: its host and seat, its reach, and its one admission (`graverse`), asked the first time it is needed. */
+interface Call<H> {
+  readonly host: UniverseHost<H>;
+  readonly seat: UniverseSeat<H>;
+  readonly within?: ReadonlySet<string>;
+  /** The Graverse app's address, once it is opened: always within. */
+  home?: AppAddress;
+  admitted(): Promise<Admitted | Refused>;
+}
+
+function callOf<H>(host: UniverseHost<H>, seat: UniverseSeat<H>, options: GraverseOptions = {}): Call<H> {
+  let admitted: Promise<Admitted | Refused> | undefined;
+  return { host, seat, ...(options.within ? { within: new Set(options.within) } : {}), admitted: () => (admitted ??= admit(host, seat, "graverse")) };
+}
+
+/** Whether an app is within the call's reach. */
+const within = <H>(c: Call<H>, address: string): boolean => c.within === undefined || c.within.has(address) || address === c.home;
+
+/** The sentence an app outside the call's reach is refused in. */
+const outside = (address: string): Refused => ({ refused: `${address} is not among the apps this conversation reaches.` });
+
+/** Far records read as the seat, under the call's one admission. */
+async function readerOf<H>(c: Call<H>): Promise<UniverseLinkedRecords | Refused> {
+  const admitted = await c.admitted();
+  return isRefused(admitted) ? admitted : universeLinkedRecords(c.host, c.seat, admitted);
+}
 
 interface Opened {
   readonly app: ReachedApp;
@@ -233,39 +285,64 @@ interface Opened {
 const NOT_KEPT = "Nothing is kept across apps on this host.";
 
 /** The seat's Graverse app, opened as the seat the host holds there; made first when `make`; null when there is none yet. */
-async function graverseApp<H>(host: UniverseHost<H>, seat: UniverseSeat<H>, make: boolean): Promise<Opened | Refused | null> {
-  const admitted = await admit(host, seat, "graverse");
+async function graverseApp<H>(c: Call<H>, make: boolean): Promise<Opened | Refused | null> {
+  const admitted = await c.admitted();
   if (isRefused(admitted)) return admitted;
+  const { host, seat } = c;
   if (!host.graverse) return { refused: NOT_KEPT };
   const address = await host.graverse(seat, { make }).catch((error: unknown): Refused => ({ refused: `The Graverse app could not be ${make ? "made" : "found"}: ${error instanceof Error ? error.message : String(error)}` }));
   if (address === null || isRefused(address)) return address;
   const app = await appFor(host, seat, address);
   if (app === null) return make ? { refused: `The Graverse app at ${address} could not be found.` } : null;
-  if (app === "denied") return { refused: `The Graverse app at ${address} cannot be opened.` };
   const principal = await host.seatIn(seat, app.address).catch((): Refused => ({ refused: "could not be opened" }));
   if (isRefused(principal)) return { refused: `The Graverse app at ${address} ${principal.refused}.` };
+  c.home = app.address;
   return { app, principal, limits: admitted.limits };
 }
 
-/** One write, carried to an app's door with the host's deadline; a throw or a missing door is a refusal. */
-async function carry<H>(host: UniverseHost<H>, seat: UniverseSeat<H>, address: AppAddress, principal: Principal, write: FarWrite, ms: number): Promise<FarWritten | Refused> {
+/** A write whose answer did not come in time: it may yet land there, once at most (its key). */
+export interface Unknown {
+  readonly as: "unknown";
+  readonly error: string;
+}
+
+/** What carrying a write came to: its app's answer, a refusal, or unknown. */
+export type Carried = FarWritten | Refused | Unknown;
+
+const isUnknown = (carried: Carried): carried is Unknown => !isRefused(carried) && carried.as === "unknown";
+
+/** Why a write's fate is unknown. */
+const NOT_IN_TIME = "it did not answer in time, so it may yet land there (once at most)";
+
+/**
+ * One write, carried to an app's door with the host's deadline. A missing
+ * door is a refusal; no answer in time, or a throw on the way, is unknown —
+ * never refused, since the write may still land there, and its key makes it
+ * land once however often it is carried again.
+ */
+async function carry<H>(c: Call<H>, address: AppAddress, principal: Principal, write: FarWrite, ms: number): Promise<Carried> {
+  const { host, seat } = c;
   if (!host.act) return { refused: "This host runs no act in another app." };
   const control = new AbortController();
   const timer = setTimeout(() => control.abort(new Error("deadline")), Math.max(0, ms));
   try {
-    return await host.act(seat, address, principal, write, control.signal);
-  } catch (error) {
-    return { refused: error instanceof Error ? error.message : "it did not answer just now" };
+    return await Promise.race([
+      host.act(seat, address, principal, write, control.signal),
+      new Promise<never>((_, fail) => control.signal.addEventListener("abort", () => fail(control.signal.reason), { once: true })),
+    ]);
+  } catch {
+    return { as: "unknown", error: NOT_IN_TIME };
   } finally {
     clearTimeout(timer);
   }
 }
 
-/** Acts in the Graverse app as the person, through the Graverse: one change, all or none. */
-async function keep<H>(host: UniverseHost<H>, seat: UniverseSeat<H>, opened: Opened, calls: readonly PlannedAct[], basis: string): Promise<FarWritten | Refused> {
+/** A write in the Graverse app as the person: one change, all or none, under one key however often it is carried. */
+function keepWrite(calls: readonly PlannedAct[], basis: string): FarWrite | undefined {
   const [first, ...rest] = calls;
-  if (!first) return { as: "unchanged" };
-  const write: FarWrite = {
+  if (!first) return undefined;
+  return {
+    key: mintId("keep"),
     act: first.act,
     args: first.args,
     ...(rest.length > 0 ? { also: rest } : {}),
@@ -274,11 +351,24 @@ async function keep<H>(host: UniverseHost<H>, seat: UniverseSeat<H>, opened: Ope
     lineage: { basis: basis.slice(0, 200) },
     via: "graverse",
   };
-  return carry(host, seat, opened.app.address, opened.principal, write, opened.limits.perAppMs);
 }
 
-const writtenRefusal = (written: FarWritten | Refused): Refused | undefined =>
-  isRefused(written) ? written : written.as === "refused" ? { refused: written.error } : written.as === "suggested" ? { refused: "The Graverse app took it as a suggestion, for a person there to accept." } : undefined;
+/** Acts in the Graverse app as the person, through the Graverse: one change, all or none. */
+async function keep<H>(c: Call<H>, opened: Opened, calls: readonly PlannedAct[], basis: string): Promise<Carried> {
+  const write = keepWrite(calls, basis);
+  return write ? carry(c, opened.app.address, opened.principal, write, opened.limits.perAppMs) : { as: "unchanged" };
+}
+
+const writtenRefusal = (written: Carried): Refused | undefined =>
+  isRefused(written)
+    ? written
+    : written.as === "refused"
+      ? { refused: written.error }
+      : written.as === "unknown"
+        ? { refused: "The Graverse app did not answer in time: it may yet keep it, once at most." }
+        : written.as === "suggested"
+          ? { refused: "The Graverse app took it as a suggestion, for a person there to accept." }
+          : undefined;
 
 /** A fresh id of a kind: `<kind>:<ten letters and digits>`. */
 export function mintId(kind: string): string {
@@ -321,46 +411,71 @@ function keptWords(kept: Omit<Kept, "said">): string {
     counted(kept.plans.length, "plan"),
   ];
   const gone = [...kept.bookmarks.map((one) => one.record), ...kept.links.flatMap((one) => [one.from, one.to])].filter((ref) => ref && ref.state !== "there").length;
-  return `Kept in ${kept.address}: ${parts.join(", ")}.${gone > 0 ? ` ${counted(gone, "record")} kept here ${gone === 1 ? "is" : "are"} not there for you now.` : ""}`;
+  const left = kept.left ?? 0;
+  return `Kept in ${kept.address}: ${parts.join(", ")}.${gone > 0 ? ` ${counted(gone, "record")} kept here ${gone === 1 ? "is" : "are"} not there for you now.` : ""}${left > 0 ? ` ${counted(left, "more thing", "more things")} kept here ${left === 1 ? "names an app" : "name apps"} this conversation does not reach, and ${left === 1 ? "is" : "are"} left out.` : ""}`;
 }
 
 /**
  * EVERYTHING THE PERSON KEEPS ACROSS APPS, AS THEY READ IT NOW: the
  * Graverse app's records, each bookmarked or linked record read in its own
- * app as the person (gone, or denied, where it is not theirs to read).
+ * app as the person (gone, or denied, where it is not theirs to read). With
+ * `within`, only what is kept of those apps: the rest is left out and
+ * counted (`left`), and no record of another app is read.
  */
-export async function keptIn<H>(host: UniverseHost<H>, seat: UniverseSeat<H>): Promise<Kept | Refused> {
-  const opened = await graverseApp(host, seat, false);
+export async function keptIn<H>(host: UniverseHost<H>, seat: UniverseSeat<H>, options: GraverseOptions = {}): Promise<Kept | Refused> {
+  return keptWith(callOf(host, seat, options));
+}
+
+async function keptWith<H>(c: Call<H>): Promise<Kept | Refused> {
+  const opened = await graverseApp(c, false);
   if (isRefused(opened)) return opened;
   const empty = { bookmarks: [], collections: [], searches: [], links: [], plans: [] };
   if (opened === null) return { address: null, ...empty, said: keptWords({ address: null, ...empty }) };
+  const reader = await readerOf(c);
+  if (isRefused(reader)) return reader;
   const { app, principal, limits } = opened;
-  const ask = (question: Parameters<typeof askWithin>[4]) => askWithin(host, seat, app, principal, question, limits.perAppMs);
+  const ask = (question: Parameters<typeof askWithin>[4]) => askWithin(c.host, c.seat, app, principal, question, limits.perAppMs);
   const listed = await ask({ q: "linked", address: app.address, search: { kinds: [...GRAVERSE_KINDS], query: "", limit: MOST_KEPT * GRAVERSE_KINDS.length }, budget: { records: MOST_KEPT * GRAVERSE_KINDS.length } });
   if (!("answer" in listed)) return { refused: `The Graverse app ${"refused" in listed ? listed.refused : "was slow to answer"}.` };
   const records = (listed.answer as { found?: readonly LinkedRecord[] }).found ?? [];
+  // A record named here is within when its app is; a value naming none is within.
+  const reaches = (value: unknown): boolean => {
+    const parsed = parseLinkedKey(value);
+    return !parsed || within(c, parsed.address);
+  };
+  let left = 0;
   const of = (kind: string) => records.filter((one) => one.kind === kind);
   // Each collection's bookmarks and each plan's parts: one step on from it, by the relation that joins them.
   const walk = async (from: LinkedRecord, relation: string): Promise<readonly LinkedRecord[]> => {
     const got = await ask({ q: "linked", address: app.address, walk: { kind: from.kind, id: from.id, direction: "in", relation }, budget: { records: MOST_KEPT } });
     return "answer" in got ? ((got.answer as { found?: readonly LinkedRecord[] }).found ?? []) : [];
   };
+  const bookmarks = of("bookmark").filter((one) => reaches(one.fields["record"]) || (left++, false));
+  const shownBookmarks = new Set(bookmarks.map((one) => one.id));
+  const links = of("link").filter((one) => (reaches(one.fields["from"]) && reaches(one.fields["to"])) || (left++, false));
   const collections = await Promise.all(
-    of("collection").map(async (one): Promise<KeptCollection> => ({ id: one.id, name: str(one.fields["name"]) ?? one.label, ...(str(one.fields["note"]) ? { note: str(one.fields["note"])! } : {}), bookmarks: (await walk(one, "in")).map((bookmark) => bookmark.id) })),
+    of("collection").map(async (one): Promise<KeptCollection> => ({
+      id: one.id,
+      name: str(one.fields["name"]) ?? one.label,
+      ...(str(one.fields["note"]) ? { note: str(one.fields["note"])! } : {}),
+      bookmarks: (await walk(one, "in")).map((bookmark) => bookmark.id).filter((id) => shownBookmarks.has(id)),
+    })),
   );
-  const plans = await Promise.all(
-    of("plan").map(async (one): Promise<KeptPlan> => {
-      const parts = (await walk(one, "of"))
-        .filter((part) => part.kind === "plan-part")
-        .map(partOf)
-        .sort((a, b) => a.order - b.order);
-      return { id: one.id, title: str(one.fields["title"]) ?? one.label, status: planStatusOf(parts, str(one.fields["status"]) as PlanStatus | undefined), ...(str(one.fields["said"]) ? { said: str(one.fields["said"])! } : {}), parts };
-    }),
-  );
+  const plans = (
+    await Promise.all(
+      of("plan").map(async (one): Promise<KeptPlan> => {
+        const parts = (await walk(one, "of"))
+          .filter((part) => part.kind === "plan-part")
+          .map(partOf)
+          .sort((a, b) => a.order - b.order);
+        return { id: one.id, title: str(one.fields["title"]) ?? one.label, status: planStatusOf(parts, str(one.fields["status"]) as PlanStatus | undefined), ...(str(one.fields["said"]) ? { said: str(one.fields["said"])! } : {}), parts };
+      }),
+    )
+  ).filter((plan) => plan.parts.every((part) => within(c, part.app)) || (left++, false));
   // Every record kept here, read in its own app as the person, one question per app.
-  const refs = [...of("bookmark").map((one) => one.fields["record"]), ...of("link").flatMap((one) => [one.fields["from"], one.fields["to"]])].map((value) => parseLinkedKey(value)).filter((ref) => ref !== undefined);
+  const refs = [...bookmarks.map((one) => one.fields["record"]), ...links.flatMap((one) => [one.fields["from"], one.fields["to"]])].map((value) => parseLinkedKey(value)).filter((ref) => ref !== undefined);
   const unique = [...new Map(refs.map((ref) => [linkedKeyOf(ref), ref])).values()];
-  const answers = unique.length > 0 ? await universeLinkedRecords(host, seat).resolveMany(unique) : [];
+  const answers = unique.length > 0 ? await reader.resolveMany(unique) : [];
   const read = new Map(unique.map((ref, at) => [linkedKeyOf(ref), answers[at] ?? null]));
   const answerOf = (value: unknown) => {
     const parsed = parseLinkedKey(value);
@@ -370,7 +485,7 @@ export async function keptIn<H>(host: UniverseHost<H>, seat: UniverseSeat<H>): P
   const kept = {
     address: app.address,
     url: app.url,
-    bookmarks: of("bookmark").map((one): KeptBookmark => {
+    bookmarks: bookmarks.map((one): KeptBookmark => {
       const record = refOf(one.fields["record"], answerOf(one.fields["record"]));
       return { id: one.id, title: str(one.fields["title"]) ?? one.label, ...(str(one.fields["note"]) ? { note: str(one.fields["note"])! } : {}), ...(record ? { record } : {}), collections: inCollections(one.id) };
     }),
@@ -382,12 +497,13 @@ export async function keptIn<H>(host: UniverseHost<H>, seat: UniverseSeat<H>): P
       ...(str(one.fields["ran"]) ? { ran: str(one.fields["ran"])! } : {}),
       ...(typeof one.fields["found"] === "number" ? { found: one.fields["found"] } : {}),
     })),
-    links: of("link").map((one): KeptLink => {
+    links: links.map((one): KeptLink => {
       const from = refOf(one.fields["from"], answerOf(one.fields["from"]));
       const to = refOf(one.fields["to"], answerOf(one.fields["to"]));
       return { id: one.id, says: str(one.fields["says"]) ?? one.label, ...(from ? { from } : {}), ...(to ? { to } : {}) };
     }),
     plans,
+    ...(c.within ? { left } : {}),
   };
   return { ...kept, said: keptWords(kept) };
 }
@@ -425,23 +541,29 @@ export interface KeptChange {
 }
 
 /** A record named as a key (`@<address>/<kind>:<id>`), read in its app as the person, or refused in words. */
-async function readable<H>(host: UniverseHost<H>, seat: UniverseSeat<H>, value: unknown): Promise<{ readonly key: string; readonly record: LinkedRecord } | Refused> {
+async function readable<H>(c: Call<H>, value: unknown): Promise<{ readonly key: string; readonly record: LinkedRecord } | Refused> {
   const parsed = parseLinkedKey(value);
   if (!parsed) return { refused: `${JSON.stringify(value)} names no record: write it @<space>/<app>/<kind>:<id>, as a find's result names it.` };
-  const answer = await universeLinkedRecords(host, seat).resolve(parsed, seat.person);
+  // The Graverse app itself is always within: opened first to know its address.
+  if (c.within && c.home === undefined) await graverseApp(c, false);
+  if (!within(c, parsed.address)) return outside(parsed.address);
+  const reader = await readerOf(c);
+  if (isRefused(reader)) return reader;
+  const answer = await reader.resolve(parsed, c.seat.person);
   if (answer === null) return { refused: `There is no ${parsed.kind} ${parsed.id} in ${parsed.address} that you can see.` };
   if ("denied" in answer) return { refused: `${parsed.address} is not yours to open.` };
   return { key: linkedKeyOf(parsed), record: answer };
 }
 
 /** Bookmarks a record of any app, under a title (its label there when unsaid), in a collection named or made. */
-export async function bookmarkRecord<H>(host: UniverseHost<H>, seat: UniverseSeat<H>, asked: { readonly record: string; readonly title?: string; readonly note?: string; readonly collection?: string }): Promise<KeptChange | Refused> {
-  const target = await readable(host, seat, asked.record);
+export async function bookmarkRecord<H>(host: UniverseHost<H>, seat: UniverseSeat<H>, asked: { readonly record: string; readonly title?: string; readonly note?: string; readonly collection?: string }, options: GraverseOptions = {}): Promise<KeptChange | Refused> {
+  const c = callOf(host, seat, options);
+  const target = await readable(c, asked.record);
   if (isRefused(target)) return target;
-  const opened = await graverseApp(host, seat, true);
+  const opened = await graverseApp(c, true);
   if (opened === null) return { refused: NOT_KEPT };
   if (isRefused(opened)) return opened;
-  const kept = await keptIn(host, seat);
+  const kept = await keptWith(c);
   if (isRefused(kept)) return kept;
   const title = (asked.title ?? target.record.label).slice(0, 200);
   const already = kept.bookmarks.find((one) => one.record?.ref === target.key);
@@ -458,93 +580,101 @@ export async function bookmarkRecord<H>(host: UniverseHost<H>, seat: UniverseSea
     if (!already?.collections.includes(into.id)) calls.push({ act: "connect-bookmark-in", args: { id, to: into.id } });
   }
   if (calls.length === 0) return { id, said: `${title} is already kept${into ? ` in ${into.name}` : ""}.` };
-  const written = await keep(host, seat, opened, calls, `Bookmarked ${target.record.label}`);
+  const written = await keep(c, opened, calls, `Bookmarked ${target.record.label}`);
   const refused = writtenRefusal(written);
   if (refused) return refused;
   return { id, said: already ? `${already.title} is now in ${into!.name} too.` : `Bookmarked ${target.record.label} from ${target.record.app ?? parseLinkedKey(target.key)!.address}${into ? ` in ${into.name}` : ""}.` };
 }
 
 /** Makes a collection, or says it is there. */
-export async function makeCollection<H>(host: UniverseHost<H>, seat: UniverseSeat<H>, asked: { readonly name: string; readonly note?: string }): Promise<KeptChange | Refused> {
+export async function makeCollection<H>(host: UniverseHost<H>, seat: UniverseSeat<H>, asked: { readonly name: string; readonly note?: string }, options: GraverseOptions = {}): Promise<KeptChange | Refused> {
   const name = asked.name.trim().slice(0, 200);
   if (!name) return { refused: "A collection needs a name." };
-  const opened = await graverseApp(host, seat, true);
+  const c = callOf(host, seat, options);
+  const opened = await graverseApp(c, true);
   if (opened === null) return { refused: NOT_KEPT };
   if (isRefused(opened)) return opened;
-  const kept = await keptIn(host, seat);
+  const kept = await keptWith(c);
   if (isRefused(kept)) return kept;
   const there = kept.collections.find((one) => one.name.toLowerCase() === name.toLowerCase());
   if (there) return { id: there.id, said: `${there.name} is already a collection.` };
   const id = mintId("collection");
-  const refused = writtenRefusal(await keep(host, seat, opened, [{ act: "add-collection", args: { id, name, ...(asked.note ? { note: asked.note.slice(0, 2_000) } : {}) } }], `Made the collection ${name}`));
+  const refused = writtenRefusal(await keep(c, opened, [{ act: "add-collection", args: { id, name, ...(asked.note ? { note: asked.note.slice(0, 2_000) } : {}) } }], `Made the collection ${name}`));
   return refused ?? { id, said: `Made the collection ${name}.` };
 }
 
 /** Saves a find across every app to run again. */
-export async function saveSearch<H>(host: UniverseHost<H>, seat: UniverseSeat<H>, asked: { readonly query: string; readonly name?: string }): Promise<KeptChange | Refused> {
+export async function saveSearch<H>(host: UniverseHost<H>, seat: UniverseSeat<H>, asked: { readonly query: string; readonly name?: string }, options: GraverseOptions = {}): Promise<KeptChange | Refused> {
   const query = asked.query.trim().slice(0, 500);
   if (!query) return { refused: "Say what the search finds." };
-  const opened = await graverseApp(host, seat, true);
+  const c = callOf(host, seat, options);
+  const opened = await graverseApp(c, true);
   if (opened === null) return { refused: NOT_KEPT };
   if (isRefused(opened)) return opened;
-  const kept = await keptIn(host, seat);
+  const kept = await keptWith(c);
   if (isRefused(kept)) return kept;
   const there = kept.searches.find((one) => one.query === query);
   if (there) return { id: there.id, said: `“${query}” is already saved as ${there.name}.` };
   const id = mintId("saved-search");
   const name = (asked.name?.trim() || query).slice(0, 200);
-  const refused = writtenRefusal(await keep(host, seat, opened, [{ act: "save-search", args: { id, name, query } }], `Saved the search ${name}`));
+  const refused = writtenRefusal(await keep(c, opened, [{ act: "save-search", args: { id, name, query } }], `Saved the search ${name}`));
   return refused ?? { id, said: `Saved “${query}” as ${name}.` };
 }
 
-/** A saved search run again: the find's answer, and the search marked with when it ran and what it found. */
-export async function runSavedSearch<H>(host: UniverseHost<H>, seat: UniverseSeat<H>, asked: { readonly search: string; readonly now?: string }, options: FindOptions = {}): Promise<{ readonly search: KeptSearch; readonly answer: EverywhereAnswer } | Refused> {
-  const opened = await graverseApp(host, seat, false);
+/** A saved search run again: the find's answer, and the search marked with when it ran and what it found. The find is part of this one call, under its one admission. */
+export async function runSavedSearch<H>(host: UniverseHost<H>, seat: UniverseSeat<H>, asked: { readonly search: string; readonly now?: string }, options: FindOptions & GraverseOptions = {}): Promise<{ readonly search: KeptSearch; readonly answer: EverywhereAnswer } | Refused> {
+  const c = callOf(host, seat, options);
+  const opened = await graverseApp(c, false);
   if (opened === null) return { refused: "No search is saved yet." };
   if (isRefused(opened)) return opened;
-  const kept = await keptIn(host, seat);
+  const kept = await keptWith(c);
   if (isRefused(kept)) return kept;
   const wanted = asked.search.trim().toLowerCase();
   const search = kept.searches.find((one) => one.id === asked.search || one.name.toLowerCase() === wanted || one.query.toLowerCase() === wanted);
   if (!search) return { refused: `No saved search is called ${JSON.stringify(asked.search)}.` };
-  const answer = await findEverywhere(host, seat, search.query, options);
+  const admitted = await c.admitted();
+  if (isRefused(admitted)) return admitted;
+  // Only the apps this call reaches are asked, and counted.
+  const answer = await findEverywhere(host, seat, search.query, { ...options, admitted });
   if (isRefused(answer)) return answer;
   // The Graverse app itself is not a place a saved search looks: what it keeps names the records found elsewhere.
   const found = answer.groups.filter((group) => group.app.address !== opened.app.address).reduce((sum, group) => sum + group.total, 0);
   const ran = asked.now ?? new Date().toISOString();
-  await keep(host, seat, opened, [{ act: "edit-saved-search", args: { id: search.id, ran, found } }], `Ran the saved search ${search.name}`);
+  await keep(c, opened, [{ act: "edit-saved-search", args: { id: search.id, ran, found } }], `Ran the saved search ${search.name}`);
   return { search: { ...search, ran, found }, answer };
 }
 
 /** Links two records of any apps, with a line saying why (both names when unsaid). */
-export async function linkRecords<H>(host: UniverseHost<H>, seat: UniverseSeat<H>, asked: { readonly from: string; readonly to: string; readonly says?: string }): Promise<KeptChange | Refused> {
-  const [from, to] = await Promise.all([readable(host, seat, asked.from), readable(host, seat, asked.to)]);
+export async function linkRecords<H>(host: UniverseHost<H>, seat: UniverseSeat<H>, asked: { readonly from: string; readonly to: string; readonly says?: string }, options: GraverseOptions = {}): Promise<KeptChange | Refused> {
+  const c = callOf(host, seat, options);
+  const [from, to] = await Promise.all([readable(c, asked.from), readable(c, asked.to)]);
   if (isRefused(from)) return from;
   if (isRefused(to)) return to;
   if (from.key === to.key) return { refused: "A record is not linked to itself." };
-  const opened = await graverseApp(host, seat, true);
+  const opened = await graverseApp(c, true);
   if (opened === null) return { refused: NOT_KEPT };
   if (isRefused(opened)) return opened;
   const says = (asked.says?.trim() || `${from.record.label} and ${to.record.label}`).slice(0, 200);
   const id = mintId("link");
-  const refused = writtenRefusal(await keep(host, seat, opened, [{ act: "add-link", args: { id, says } }, { act: "edit-link", args: { id, from: from.key, to: to.key } }], `Linked ${from.record.label} and ${to.record.label}`));
+  const refused = writtenRefusal(await keep(c, opened, [{ act: "add-link", args: { id, says } }, { act: "edit-link", args: { id, from: from.key, to: to.key } }], `Linked ${from.record.label} and ${to.record.label}`));
   return refused ?? { id, said: `Linked ${from.record.label} (${from.record.app ?? "its app"}) and ${to.record.label} (${to.record.app ?? "its app"}): ${says}.` };
 }
 
 /** Takes one kept thing out of the Graverse app: a bookmark, a collection, a saved search, a link, or a plan with its parts. Undo in that app puts it back. */
-export async function forgetKept<H>(host: UniverseHost<H>, seat: UniverseSeat<H>, asked: { readonly id: string }): Promise<KeptChange | Refused> {
+export async function forgetKept<H>(host: UniverseHost<H>, seat: UniverseSeat<H>, asked: { readonly id: string }, options: GraverseOptions = {}): Promise<KeptChange | Refused> {
   const kind = asked.id.slice(0, asked.id.indexOf(":"));
   if (!(GRAVERSE_KINDS as readonly string[]).includes(kind) || kind === "plan-part") return { refused: `${JSON.stringify(asked.id)} is nothing the Graverse keeps: a bookmark, a collection, a saved search, a link or a plan.` };
-  const opened = await graverseApp(host, seat, false);
+  const c = callOf(host, seat, options);
+  const opened = await graverseApp(c, false);
   if (opened === null) return { refused: "Nothing is kept yet." };
   if (isRefused(opened)) return opened;
-  const kept = await keptIn(host, seat);
+  const kept = await keptWith(c);
   if (isRefused(kept)) return kept;
   const plan = kept.plans.find((one) => one.id === asked.id);
   const named = kept.bookmarks.find((one) => one.id === asked.id)?.title ?? kept.collections.find((one) => one.id === asked.id)?.name ?? kept.searches.find((one) => one.id === asked.id)?.name ?? kept.links.find((one) => one.id === asked.id)?.says ?? plan?.title;
   if (named === undefined) return { refused: `Nothing kept is ${asked.id}.` };
   const calls: PlannedAct[] = [{ act: `remove-${kind}`, args: { id: asked.id } }, ...(plan?.parts ?? []).map((part) => ({ act: "remove-plan-part", args: { id: part.id } }))];
-  const refused = writtenRefusal(await keep(host, seat, opened, calls, `Forgot ${named}`));
+  const refused = writtenRefusal(await keep(c, opened, calls, `Forgot ${named}`));
   return refused ?? { id: asked.id, said: `${named} is no longer kept.` };
 }
 
@@ -557,19 +687,31 @@ export interface PartAsked {
   readonly acts: readonly PlannedAct[];
 }
 
-/** What planning answered: the plan as kept, and each part previewed in its app (what it would make and change, or why it would be refused). */
+/** What planning answered: the plan as kept, and each part previewed in its app (what it would make and change, why it would be refused, or that it did not answer in time). */
 export interface Planned {
   readonly plan: KeptPlan;
-  readonly previews: readonly { readonly part: string; readonly app: string; readonly would: FarWritten | Refused }[];
+  readonly previews: readonly { readonly part: string; readonly app: string; readonly would: Carried }[];
   readonly said: string;
 }
 
 const planAuthor = (plan: { readonly id: string; readonly title: string }) => ({ id: `${plan.id}@graverse`.slice(0, 160), name: `Plan “${plan.title}” in the Graverse`.slice(0, 200) });
 
-/** One part's write in its app: its acts as one change there, said as the plan. */
-function partWrite(plan: { readonly id: string; readonly title: string }, part: Pick<KeptPart, "acts">, as: FarWrite["as"]): FarWrite {
+/**
+ * A PART'S OWN KEY, THE SAME ON EVERY TRY: its plan and its part
+ * (`<plan id>.<part id>`). Applying the part again — after a refusal, an
+ * answer that did not come in time, or a status the Graverse app did not
+ * keep — carries the same key, so its app makes it once and answers what it
+ * came to the first time, the batch it was made in too.
+ */
+export function partKey(plan: { readonly id: string }, part: { readonly id: string }): string {
+  return `${plan.id}.${part.id}`.replace(/[^A-Za-z0-9_.:-]/g, "-").slice(0, 120);
+}
+
+/** One part's write in its app: its acts as one change there, said as the plan, under `key`. */
+function partWrite(plan: { readonly id: string; readonly title: string }, part: Pick<KeptPart, "acts">, as: FarWrite["as"], key: string): FarWrite {
   const [first, ...rest] = part.acts;
   return {
+    key,
     act: first!.act,
     args: first!.args,
     ...(rest.length > 0 ? { also: rest } : {}),
@@ -580,11 +722,13 @@ function partWrite(plan: { readonly id: string; readonly title: string }, part: 
   };
 }
 
-/** Whether the app at `address` is one the seat may change, and as which seat; refused in words when not. */
-async function appToChange<H>(host: UniverseHost<H>, seat: UniverseSeat<H>, address: string): Promise<{ readonly app: ReachedApp; readonly principal: Principal; readonly may: "apply" | "suggest" } | Refused> {
+/** Whether the app at `address` is one the seat may change, and as which seat; refused in words when not, or when it is outside the call's reach. */
+async function appToChange<H>(c: Call<H>, address: string): Promise<{ readonly app: ReachedApp; readonly principal: Principal; readonly may: "apply" | "suggest" } | Refused> {
+  const { host, seat } = c;
+  if (!within(c, address)) return outside(address);
   const app = await appFor(host, seat, address);
   if (app === null) return { refused: `There is no app at ${address} you can reach.` };
-  if (app === "denied") return { refused: `${address} is not yours to open.` };
+  if (!within(c, app.address)) return outside(address);
   const principal = await host.seatIn(seat, app.address).catch((): Refused => ({ refused: "could not be opened" }));
   if (isRefused(principal)) return { refused: `${app.name}: ${principal.refused}` };
   const may = host.mayChange ? await host.mayChange(seat, app.address, principal).catch((): Refused => ({ refused: "it did not say whether you may change it" })) : host.act ? "suggest" : ({ refused: "this host runs no act in another app" } satisfies Refused);
@@ -592,16 +736,18 @@ async function appToChange<H>(host: UniverseHost<H>, seat: UniverseSeat<H>, addr
   return { app, principal, may };
 }
 
-const wouldWords = (would: FarWritten | Refused): string =>
+const wouldWords = (would: Carried): string =>
   isRefused(would)
     ? `would not run: ${would.refused}`
     : would.as === "refused"
       ? `would be refused: ${would.error}`
-      : would.as === "unchanged"
-        ? "would change nothing"
-        : would.as === "previewed"
-          ? `would ${[would.made?.length ? `make ${counted(would.made.length, "record")}` : "", would.changed?.length ? `change ${counted(would.changed.length, "record")}` : ""].filter(Boolean).join(" and ") || "change nothing"}`
-          : `would be ${would.as}`;
+      : would.as === "unknown"
+        ? "did not say in time what it would do"
+        : would.as === "unchanged"
+          ? "would change nothing"
+          : would.as === "previewed"
+            ? `would ${[would.made?.length ? `make ${counted(would.made.length, "record")}` : "", would.changed?.length ? `change ${counted(would.changed.length, "record")}` : ""].filter(Boolean).join(" and ") || "change nothing"}`
+            : `would be ${would.as}`;
 
 /**
  * PLANS A CHANGE TO SEVERAL APPS: kept as a plan record in the Graverse
@@ -609,7 +755,11 @@ const wouldWords = (would: FarWritten | Refused): string =>
  * changed there), so what it would make or change, or why it would be
  * refused, is said before anything is applied.
  */
-export async function planChange<H>(host: UniverseHost<H>, seat: UniverseSeat<H>, asked: { readonly title: string; readonly parts: readonly PartAsked[] }): Promise<Planned | Refused> {
+export async function planChange<H>(host: UniverseHost<H>, seat: UniverseSeat<H>, asked: { readonly title: string; readonly parts: readonly PartAsked[] }, options: GraverseOptions = {}): Promise<Planned | Refused> {
+  return planWith(callOf(host, seat, options), asked);
+}
+
+async function planWith<H>(c: Call<H>, asked: { readonly title: string; readonly parts: readonly PartAsked[] }): Promise<Planned | Refused> {
   const title = asked.title.trim().slice(0, 200);
   if (!title) return { refused: "A plan needs a title that says what it does." };
   const parts = asked.parts.filter((part) => part.acts.length > 0);
@@ -620,17 +770,20 @@ export async function planChange<H>(host: UniverseHost<H>, seat: UniverseSeat<H>
     const bad = part.acts.find((act) => typeof act?.act !== "string" || !/^[a-z][a-z0-9-]{0,80}$/.test(act.act) || typeof act.args !== "object" || act.args === null || Array.isArray(act.args));
     if (bad) return { refused: `${part.app}: each act is { act, args }, an act's name and its arguments; ${JSON.stringify(bad).slice(0, 120)} is not.` };
   }
-  const opened = await graverseApp(host, seat, true);
+  const opened = await graverseApp(c, true);
   if (opened === null) return { refused: NOT_KEPT };
   if (isRefused(opened)) return opened;
+  const beyond = parts.find((part) => !within(c, part.app));
+  if (beyond) return outside(beyond.app);
   const plan = { id: mintId("plan"), title };
-  const previews: { part: string; app: string; would: FarWritten | Refused }[] = [];
+  const previews: { part: string; app: string; would: Carried }[] = [];
   const calls: PlannedAct[] = [{ act: "add-plan", args: { id: plan.id, title, status: "draft" } }];
   const kept: KeptPart[] = [];
   for (const [order, part] of parts.entries()) {
     const id = mintId("plan-part");
-    const target = await appToChange(host, seat, part.app);
-    const would = isRefused(target) ? target : await carry(host, seat, target.app.address, target.principal, partWrite(plan, part, "preview"), opened.limits.perAppMs);
+    const target = await appToChange(c, part.app);
+    // A preview keeps nothing, and carries a key of its own: never the one the part is applied under.
+    const would = isRefused(target) ? target : await carry(c, target.app.address, target.principal, partWrite(plan, part, "preview", mintId("preview")), opened.limits.perAppMs);
     const app = isRefused(target) ? part.app : target.app.address;
     const partTitle = (part.title?.trim() || `${counted(part.acts.length, "act")} in ${isRefused(target) ? part.app : target.app.name}`).slice(0, 200);
     previews.push({ part: id, app, would });
@@ -641,7 +794,7 @@ export async function planChange<H>(host: UniverseHost<H>, seat: UniverseSeat<H>
     );
     kept.push({ id, title: partTitle, app, order, acts: part.acts, status: "pending", said, undo: [] });
   }
-  const refused = writtenRefusal(await keep(host, seat, opened, calls, `Planned ${title}`));
+  const refused = writtenRefusal(await keep(c, opened, calls, `Planned ${title}`));
   if (refused) return refused;
   const blocked = previews.filter((one) => isRefused(one.would) || (!isRefused(one.would) && one.would.as === "refused")).length;
   return {
@@ -652,11 +805,11 @@ export async function planChange<H>(host: UniverseHost<H>, seat: UniverseSeat<H>
 }
 
 /** A plan kept in the Graverse app, by id or title, or refused in words. */
-async function planOf<H>(host: UniverseHost<H>, seat: UniverseSeat<H>, asked: string): Promise<{ readonly opened: Opened; readonly plan: KeptPlan } | Refused> {
-  const opened = await graverseApp(host, seat, false);
+async function planOf<H>(c: Call<H>, asked: string): Promise<{ readonly opened: Opened; readonly plan: KeptPlan } | Refused> {
+  const opened = await graverseApp(c, false);
   if (opened === null) return { refused: "No plan is kept yet." };
   if (isRefused(opened)) return opened;
-  const kept = await keptIn(host, seat);
+  const kept = await keptWith(c);
   if (isRefused(kept)) return kept;
   const plan = kept.plans.find((one) => one.id === asked) ?? kept.plans.find((one) => one.title.toLowerCase() === asked.trim().toLowerCase());
   return plan ? { opened, plan } : { refused: `No plan is ${JSON.stringify(asked)}.` };
@@ -680,106 +833,152 @@ const planSaid = (plan: KeptPlan): string => {
   return `“${plan.title}” is ${plan.status === "partly" ? "partly applied" : plan.status === "draft" ? "not applied yet" : plan.status}: ${words.join("; ")}.`;
 };
 
-/** Marks one part in the Graverse app as it now stands, and the plan's status with it: kept at once, so a plan stopped here resumes from here. */
-async function markPart<H>(host: UniverseHost<H>, seat: UniverseSeat<H>, opened: Opened, plan: KeptPlan, part: KeptPart): Promise<KeptPlan> {
+/** How many times a part's status is carried to the Graverse app before it is said not kept. */
+const MARK_TRIES = 3;
+
+/** The sentence a status the Graverse app did not keep is said in. */
+const NOT_MARKED = "Its state could not be kept in the Graverse app just now: applying the plan again finds what landed by its key, and makes nothing twice.";
+
+/**
+ * Marks one part in the Graverse app as it now stands, and the plan's
+ * status with it: kept at once, so a plan stopped here resumes from here.
+ * The write is carried again, under its one key, until the Graverse app
+ * keeps it; when it never does, `kept` is false — and what landed is still
+ * found by the part's own key the next time the plan is applied.
+ */
+async function markPart<H>(c: Call<H>, opened: Opened, plan: KeptPlan, part: KeptPart): Promise<{ readonly plan: KeptPlan; readonly kept: boolean }> {
   const parts = plan.parts.map((one) => (one.id === part.id ? part : one));
   const next: KeptPlan = { ...plan, parts, status: planStatusOf(parts) };
   const said = planSaid(next);
-  await keep(
-    host,
-    seat,
-    opened,
+  const write = keepWrite(
     [
       { act: "edit-plan-part", args: { id: part.id, status: part.status, said: part.said ?? "", undo: JSON.stringify(part.undo) } },
       { act: "edit-plan", args: { id: plan.id, status: next.status, said } },
     ],
     `${plan.title}: ${part.title} ${part.status}`,
-  );
-  return { ...next, said };
+  )!;
+  for (let tries = 0; tries < MARK_TRIES; tries++) {
+    const written = await carry(c, opened.app.address, opened.principal, write, opened.limits.perAppMs);
+    if (!writtenRefusal(written)) return { plan: { ...next, said }, kept: true };
+  }
+  return { plan: { ...next, said }, kept: false };
+}
+
+/** A part as its app's answer leaves it. */
+function landedAs(part: KeptPart, written: Carried): KeptPart {
+  if (isRefused(written)) return { ...part, status: "failed", said: written.refused, undo: [] };
+  switch (written.as) {
+    case "refused":
+      return { ...part, status: "failed", said: written.error, undo: [] };
+    case "unknown":
+      // Not refused: it may yet land there. It stays pending, and applying again carries the same key, so it lands once.
+      return { ...part, status: "pending", said: `${NOT_IN_TIME}; applying the plan again finds out`, undo: [] };
+    case "suggested":
+      return { ...part, status: "suggested", said: "waits in its app's Suggested tray for a person there", undo: written.batch ? [written.batch] : [] };
+    case "unchanged":
+      return { ...part, status: "done", said: "changed nothing: it was already so", undo: [] };
+    default:
+      return { ...part, status: "done", said: `${[written.made?.length ? `made ${counted(written.made.length, "record")}` : "", written.changed?.length ? `changed ${counted(written.changed.length, "record")}` : ""].filter(Boolean).join(" and ") || "applied"}`, undo: written.batch ? [written.batch] : [] };
+  }
 }
 
 /**
  * APPLIES A PLAN, APP BY APP, FROM THE FIRST PART NOT DONE: each part's
  * acts land as one change in its app, as the seat the host holds there,
- * said as the plan. A part refused there is marked failed with that app's
- * words and the plan stops there — the parts after it stay pending — so
- * applying it again resumes at the part that failed. A part the seat may
- * only suggest waits in that app's Suggested tray, marked suggested.
+ * said as the plan, under the part's own key (`partKey`). A part refused
+ * there is marked failed with that app's words and the plan stops there —
+ * the parts after it stay pending — so applying it again resumes at the
+ * part that failed. A part whose app did not answer in time stays pending,
+ * said unknown, and the plan stops there too; applying again carries the
+ * same key, so it lands once. A part the seat may only suggest waits in
+ * that app's Suggested tray, marked suggested.
  */
-export async function applyPlan<H>(host: UniverseHost<H>, seat: UniverseSeat<H>, asked: { readonly plan: string }): Promise<PlanApplied | Refused> {
-  const found = await planOf(host, seat, asked.plan);
+export async function applyPlan<H>(host: UniverseHost<H>, seat: UniverseSeat<H>, asked: { readonly plan: string }, options: GraverseOptions = {}): Promise<PlanApplied | Refused> {
+  const c = callOf(host, seat, options);
+  const found = await planOf(c, asked.plan);
   if (isRefused(found)) return found;
   const { opened } = found;
   let plan = found.plan;
   const todo = plan.parts.filter((part) => part.status === "pending" || part.status === "failed");
   if (todo.length === 0) return { plan, said: `${planSaid(plan)} Nothing is left to apply.` };
+  let unmarked = false;
+  let unknown: KeptPart | undefined;
   for (const part of todo) {
-    if (part.acts.length === 0) {
-      plan = await markPart(host, seat, opened, plan, { ...part, status: "done", said: "had nothing to do", undo: [] });
-      continue;
+    let landed: KeptPart;
+    if (part.acts.length === 0) landed = { ...part, status: "done", said: "had nothing to do", undo: [] };
+    else {
+      const target = await appToChange(c, part.app);
+      const written = isRefused(target) ? target : await carry(c, target.app.address, target.principal, partWrite(plan, part, target.may === "apply" ? "apply" : "suggest", partKey(plan, part)), opened.limits.perAppMs);
+      landed = landedAs(part, written);
+      if (isUnknown(written)) unknown = landed;
     }
-    const target = await appToChange(host, seat, part.app);
-    const written = isRefused(target) ? target : await carry(host, seat, target.app.address, target.principal, partWrite(plan, part, target.may === "apply" ? "apply" : "suggest"), opened.limits.perAppMs);
-    const landed: KeptPart = isRefused(written)
-      ? { ...part, status: "failed", said: written.refused, undo: [] }
-      : written.as === "refused"
-        ? { ...part, status: "failed", said: written.error, undo: [] }
-        : written.as === "suggested"
-          ? { ...part, status: "suggested", said: "waits in its app's Suggested tray for a person there", undo: [] }
-          : written.as === "unchanged"
-            ? { ...part, status: "done", said: "changed nothing: it was already so", undo: [] }
-            : { ...part, status: "done", said: `${[written.made?.length ? `made ${counted(written.made.length, "record")}` : "", written.changed?.length ? `changed ${counted(written.changed.length, "record")}` : ""].filter(Boolean).join(" and ") || "applied"}`, undo: written.batch ? [written.batch] : [] };
-    plan = await markPart(host, seat, opened, plan, landed);
-    // Each app is its own store: a refusal stops the plan here, and what landed before it stays, each part undoable on its own.
-    if (landed.status === "failed") break;
+    const marked = await markPart(c, opened, plan, landed);
+    plan = marked.plan;
+    // The Graverse app keeps no state just now: stop, and the next apply finds what landed by its key.
+    if (!marked.kept) {
+      unmarked = true;
+      break;
+    }
+    // Each app is its own store: a refusal, or an answer that did not come, stops the plan here; what landed before it stays, each part undoable on its own.
+    if (landed.status === "failed" || unknown) break;
   }
-  return { plan, said: planSaid(plan) };
+  return { plan, said: `${planSaid(plan)}${unknown ? ` ${unknown.title} did not answer in time: it may yet land there, once at most; applying the plan again finds out.` : ""}${unmarked ? ` ${NOT_MARKED}` : ""}` };
 }
 
 /**
  * TAKES BACK ONE APP'S PART OF A PLAN (by its id or its app), or, with no
  * part named, every part that landed, the last first: each by the batch it
- * made in its app, undone there as the plan. A part a later change in that
- * app rests on is refused in that app's words, and stays done.
+ * made in its app, undone there as the plan — a part that waits in that
+ * app's Suggested tray is withdrawn from it. A part a later change in that
+ * app rests on, or a suggestion a person there already answered, is refused
+ * in that app's words, and stays as it was.
  */
-export async function undoPlanPart<H>(host: UniverseHost<H>, seat: UniverseSeat<H>, asked: { readonly plan: string; readonly part?: string }): Promise<PlanApplied | Refused> {
-  const found = await planOf(host, seat, asked.plan);
+export async function undoPlanPart<H>(host: UniverseHost<H>, seat: UniverseSeat<H>, asked: { readonly plan: string; readonly part?: string }, options: GraverseOptions = {}): Promise<PlanApplied | Refused> {
+  const c = callOf(host, seat, options);
+  const found = await planOf(c, asked.plan);
   if (isRefused(found)) return found;
   const { opened } = found;
   let plan = found.plan;
-  const parts = asked.part
-    ? plan.parts.filter((part) => part.id === asked.part || part.app === asked.part)
-    : [...plan.parts].reverse().filter((part) => part.status === "done" && part.undo.length > 0);
+  const landed = (part: KeptPart) => (part.status === "done" || part.status === "suggested") && part.undo.length > 0;
+  const parts = asked.part ? plan.parts.filter((part) => part.id === asked.part || part.app === asked.part) : [...plan.parts].reverse().filter(landed);
   if (parts.length === 0) return { refused: asked.part ? `“${plan.title}” has no part ${JSON.stringify(asked.part)}.` : `Nothing of “${plan.title}” has landed to take back.` };
   const refusals: string[] = [];
+  let unmarked = false;
   for (const part of parts) {
-    if (part.status !== "done" || part.undo.length === 0) {
-      refusals.push(`${part.title} ${part.status === "undone" ? "is already taken back" : part.status === "done" ? "changed nothing to take back" : `is ${part.status}, so nothing of it landed`}`);
+    if (!landed(part)) {
+      refusals.push(
+        `${part.title} ${part.status === "undone" ? "is already taken back" : part.status === "done" ? "changed nothing to take back" : part.status === "suggested" ? "waits in its app's Suggested tray, where a person there declines it" : `is ${part.status}, so nothing of it landed`}`,
+      );
       continue;
     }
-    const target = await appToChange(host, seat, part.app);
-    const write: FarWrite = { ...partWrite(plan, part, "apply"), act: "undo", args: {}, undo: part.undo };
+    const target = await appToChange(c, part.app);
+    // Its own key each time it is asked: taking back is judged again in that app on every try.
+    const write: FarWrite = { ...partWrite(plan, part, "apply", mintId("undo")), act: "undo", args: {}, undo: part.undo };
     delete (write as { also?: unknown }).also;
-    const written = isRefused(target) ? target : await carry(host, seat, target.app.address, target.principal, write, opened.limits.perAppMs);
-    const refused = isRefused(written) ? written.refused : written.as === "refused" ? written.error : undefined;
+    const written = isRefused(target) ? target : await carry(c, target.app.address, target.principal, write, opened.limits.perAppMs);
+    const refused = isRefused(written) ? written.refused : written.as === "refused" ? written.error : written.as === "unknown" ? "it did not answer in time, so it may yet be taken back there; asking again says" : undefined;
     if (refused) {
       refusals.push(`${part.title} could not be taken back: ${refused}`);
       continue;
     }
-    plan = await markPart(host, seat, opened, plan, { ...part, status: "undone", said: "taken back", undo: [] });
+    const marked = await markPart(c, opened, plan, { ...part, status: "undone", said: part.status === "suggested" ? "withdrawn from its app's Suggested tray" : "taken back", undo: [] });
+    plan = marked.plan;
+    if (!marked.kept) unmarked = true;
   }
-  return { plan, said: `${planSaid(plan)}${refusals.length > 0 ? ` ${refusals.join("; ")}.` : ""}` };
+  return { plan, said: `${planSaid(plan)}${refusals.length > 0 ? ` ${refusals.join("; ")}.` : ""}${unmarked ? " What was taken back could not be marked in the Graverse app just now." : ""}` };
 }
 
 /* ── cleanup and moves, planned ────────────────────────────────────────── */
 
 /** The acts the seat is offered in an app, with their inputs: what a move reads to make a record there. */
-async function actsIn<H>(host: UniverseHost<H>, seat: UniverseSeat<H>, address: string): Promise<{ readonly app: ReachedApp; readonly acts: AppActs } | Refused> {
-  const admitted = await admit(host, seat, "graverse");
+async function actsIn<H>(c: Call<H>, address: string): Promise<{ readonly app: ReachedApp; readonly acts: AppActs } | Refused> {
+  const { host, seat } = c;
+  const admitted = await c.admitted();
   if (isRefused(admitted)) return admitted;
+  if (!within(c, address)) return outside(address);
   const app = await appFor(host, seat, address);
   if (app === null) return { refused: `There is no app at ${address} you can reach.` };
-  if (app === "denied") return { refused: `${address} is not yours to open.` };
+  if (!within(c, app.address)) return outside(address);
   const principal = await host.seatIn(seat, app.address).catch((): Refused => ({ refused: "could not be opened" }));
   if (isRefused(principal)) return { refused: `${app.name}: ${principal.refused}` };
   const got = await askWithin(host, seat, app, principal, { q: "acts", budget: admitted.limits.questionBudget }, admitted.limits.perAppMs);
@@ -789,25 +988,35 @@ async function actsIn<H>(host: UniverseHost<H>, seat: UniverseSeat<H>, address: 
 const propertiesOf = (input: Readonly<Record<string, unknown>> | undefined): readonly string[] => Object.keys(((input ?? {}) as { properties?: Record<string, unknown> }).properties ?? {});
 
 /** Merges duplicates in one app: each of `drop` into `keep`, which takes their links; they are archived there. One part, one change. */
-export async function planMerge<H>(host: UniverseHost<H>, seat: UniverseSeat<H>, asked: { readonly app: string; readonly kind: string; readonly keep: string; readonly drop: readonly string[]; readonly title?: string }): Promise<Planned | Refused> {
+export async function planMerge<H>(host: UniverseHost<H>, seat: UniverseSeat<H>, asked: { readonly app: string; readonly kind: string; readonly keep: string; readonly drop: readonly string[]; readonly title?: string }, options: GraverseOptions = {}): Promise<Planned | Refused> {
   const drop = [...new Set(asked.drop)].filter((id) => id !== asked.keep);
   if (drop.length === 0) return { refused: "Name at least one duplicate to merge into the one kept." };
-  return planChange(host, seat, {
+  return planChange(
+    host,
+    seat,
+    {
     title: asked.title ?? `Merge ${counted(drop.length, "duplicate")} into ${asked.keep}`,
     parts: [{ app: asked.app, title: `Merge ${counted(drop.length, asked.kind)} in ${asked.app}`, acts: drop.map((id) => ({ act: `merge-${asked.kind}`, args: { id, into: asked.keep } })) }],
-  });
+    },
+    options,
+  );
 }
 
 /** Edits many records of one kind in one app at once: each set to the same values, as one change there. */
-export async function planBulkEdit<H>(host: UniverseHost<H>, seat: UniverseSeat<H>, asked: { readonly app: string; readonly kind: string; readonly records: readonly string[]; readonly set: Readonly<Record<string, unknown>>; readonly title?: string }): Promise<Planned | Refused> {
+export async function planBulkEdit<H>(host: UniverseHost<H>, seat: UniverseSeat<H>, asked: { readonly app: string; readonly kind: string; readonly records: readonly string[]; readonly set: Readonly<Record<string, unknown>>; readonly title?: string }, options: GraverseOptions = {}): Promise<Planned | Refused> {
   const records = [...new Set(asked.records)];
   const fields = Object.keys(asked.set).filter((key) => key !== "id");
   if (records.length === 0 || fields.length === 0) return { refused: "Name the records and the fields to set on them." };
   const set = Object.fromEntries(fields.map((key) => [key, asked.set[key]]));
-  return planChange(host, seat, {
+  return planChange(
+    host,
+    seat,
+    {
     title: asked.title ?? `Set ${fields.join(", ")} on ${counted(records.length, asked.kind)}`,
     parts: [{ app: asked.app, title: `Edit ${counted(records.length, asked.kind)} in ${asked.app}`, acts: records.map((id) => ({ act: `edit-${asked.kind}`, args: { id, ...set } })) }],
-  });
+    },
+    options,
+  );
 }
 
 /**
@@ -820,11 +1029,12 @@ export async function planBulkEdit<H>(host: UniverseHost<H>, seat: UniverseSeat<
  * kind the seat sees there, at most `MOST_PLANNED`. A kind `to` does not
  * declare is refused: the kind is added to its declaration first.
  */
-export async function planMove<H>(host: UniverseHost<H>, seat: UniverseSeat<H>, asked: { readonly from: string; readonly to: string; readonly kind: string; readonly records?: readonly string[]; readonly act?: string; readonly title?: string }): Promise<Planned | Refused> {
+export async function planMove<H>(host: UniverseHost<H>, seat: UniverseSeat<H>, asked: { readonly from: string; readonly to: string; readonly kind: string; readonly records?: readonly string[]; readonly act?: string; readonly title?: string }, options: GraverseOptions = {}): Promise<Planned | Refused> {
   if (asked.from === asked.to) return { refused: "A record is moved to another app." };
-  const target = await actsIn(host, seat, asked.to);
+  const c = callOf(host, seat, options);
+  const target = await actsIn(c, asked.to);
   if (isRefused(target)) return target;
-  const source = await actsIn(host, seat, asked.from);
+  const source = await actsIn(c, asked.from);
   if (isRefused(source)) return source;
   if (!target.acts.kinds.includes(asked.kind)) return { refused: `${target.app.name} keeps no ${asked.kind}: add the kind to its declaration first (propose_change, or the studio), then move its records.` };
   const makes = asked.act ?? [`add-${asked.kind}`, `new-${asked.kind}`, `create-${asked.kind}`].find((name) => target.acts.acts[name]);
@@ -835,7 +1045,8 @@ export async function planMove<H>(host: UniverseHost<H>, seat: UniverseSeat<H>, 
   const archive = `archive-${asked.kind}`;
   if (!source.acts.acts[archive]) return { refused: `${source.app.name} offers you no way to set ${asked.kind} records aside (${archive}), so a record moved from there would be left in both.` };
   // The records, read in their app as the person: named, or every one of the kind they see there.
-  const reader = universeLinkedRecords(host, seat);
+  const reader = await readerOf(c);
+  if (isRefused(reader)) return reader;
   let records: LinkedRecord[];
   if (asked.records && asked.records.length > 0) {
     const answers = await reader.resolveMany([...new Set(asked.records)].slice(0, MOST_PLANNED).map((id) => ({ address: source.app.address, kind: asked.kind, id })));
@@ -860,7 +1071,7 @@ export async function planMove<H>(host: UniverseHost<H>, seat: UniverseSeat<H>, 
     { app: source.app.address, title: `Set ${counted(records.length, asked.kind)} aside in ${source.app.name}`, acts: records.map((record) => ({ act: archive, args: { id: record.id } })) },
   ];
   // What the Graverse keeps of them follows them.
-  const kept = await keptIn(host, seat);
+  const kept = await keptWith(c);
   if (!isRefused(kept) && kept.address !== null) {
     const moved = new Map(records.map((record) => [linkedKeyOf({ address: source.app.address, kind: asked.kind, id: record.id }), linkedKeyOf({ address: target.app.address, kind: asked.kind, id: record.id })]));
     const repoint: PlannedAct[] = [
@@ -873,5 +1084,5 @@ export async function planMove<H>(host: UniverseHost<H>, seat: UniverseSeat<H>, 
     ];
     if (repoint.length > 0) parts.push({ app: kept.address, title: `Point ${counted(repoint.length, "bookmark or link", "bookmarks and links")} at ${target.app.name}`, acts: repoint });
   }
-  return planChange(host, seat, { title: asked.title ?? `Move ${counted(records.length, asked.kind)} from ${source.app.name} to ${target.app.name}`, parts });
+  return planWith(c, { title: asked.title ?? `Move ${counted(records.length, asked.kind)} from ${source.app.name} to ${target.app.name}`, parts });
 }

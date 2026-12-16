@@ -4,6 +4,9 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.3.1`](https://graview.dev/docs/releases.html#v0-3-1)
+- [`0.3.0`](https://graview.dev/docs/releases.html#v0-3-0)
+- [`0.2.46`](https://graview.dev/docs/releases.html#v0-2-46)
 - [`0.2.45`](https://graview.dev/docs/releases.html#v0-2-45)
 - [`0.2.44`](https://graview.dev/docs/releases.html#v0-2-44)
 - [`0.2.43`](https://graview.dev/docs/releases.html#v0-2-43)
@@ -122,9 +125,58 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
+## 0.3.1
+
+Published December 16, 2026 · the current version
+
+A long list keeps its end in Safari, and a host can say a linked app is closed to its reader.
+
+- **A long list keeps its end in Safari.** Scrolled to the bottom, the list stays there, and its last row comes clear of what is fixed at the foot of the window instead of jumping back up.
+- **A host can say a linked app is closed to its reader.** A link, a search or a walk into another app the reader may not open can answer "no access" where the host turns that on, so the pages, pictures and tools say so; left off, such an app still reads as an address with no app.
+
+**Before you upgrade:** Breaks: nothing. New and optional: `UniverseHost.tellsDenied` on `@graview/hub/runtime`; a host that leaves it off sees no change, and the local hub and `graview preview` leave it off. Ops, stored formats and the declaration are unchanged.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.3.1) · [The full changelog for 0.3.1](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#031)
+
+## 0.3.0
+
+Published December 16, 2026
+
+One list of views, one menu, and a nav each app chooses.
+
+- **One list of views (format 2).** A kind's lists and the lenses are one ordered list, `views.items`. An app written in format 1 still opens and is upgraded as it is read, keeping every titled place and its address; `graview migrate` rewrites a project's own declaration, and is the command to run after an upgrade.
+- **One menu at the top right.** The app menu and the person's menu are one: search first, then This app, This workspace and Global. It reads at a glance: Display holds the scheme, and Edit this app opens the declaration on the one face.
+- **An app says how its nav is drawn**: a full bar, a pill or a side nav, and what it leaves out, checked by `graview check`. On a phone every bar is the pill.
+- **Chat names more than people.** A mention can name any kind marked mentionable, an agent can act as a persona, and a person can resolve, archive and remove the threads their own agent posted.
+- **What you have read follows you**: a room read on one page or device shows read on the others already open.
+- **The Graverse page fits a hosted account**: its local parts can be left out, and it takes a host's folders, words and controls.
+- **Every demo app draws the one face**, and the desk mounts each one's.
+- An app its host has not moved to format 2 is built from the app its server compiled, without the compiler.
+- **Security and reliability fixes.**
+- A hosted page carries 18.0 KB more up front, and 18.1 KB more when it is handed a compiled app.
+
+**Before you upgrade:** Breaks for a host: a document is format 2 once written, its views one list in `views.items`; a stored format-1 document still opens and is upgraded in memory, `upgradeDocument` keeps it as format 2, and `graview migrate` rewrites a project's declaration. A format-2 document that still says `pages.lists`, a lens with a `title`, `pages.scene` or `pages.pages` is refused, a kind called `items` must be renamed, and in code `GraviewApp.viewItems` replaces titled `lenses` and `pages.lists`. A host's `appMenu` (`AppMenuRow[]`) and `hostActions` (`HostAction[]`) are one `menu: BarMenu`, `handle.setAppMenu` and `handle.setHostActions` are `handle.setMenu`, and `Profile` and `HostAction` are no longer exported. The edits on views are renamed with no alias: `add-lens`, `remove-lens`, `set-lens-hidden`, `set-lens-export` and `set-lens-roles` are `add-view`, `remove-view`, `set-view-hidden`, `set-view-export` and `set-view-roles` (`draws` for `lens`, `of` for `on`), and the studio's acts follow them; `KeptViews.lens` and `KeptViewsMay.lenses` are `declared`, `LensTidyEdit` is `DeclaredViewEdit`, and `POST /graview/views` takes `{ declared: <edit> }`. A host that applies acts and is not one this repository ships calls `loadPersonas()` from `@graview/core/rooms` for an app's personas to act. `StoreOptions.refusesLinkTo` is handed a `LinkWrite` and may answer with a promise, `linkerSeat` is `writerSeat`, `LinkedNotice.reader` is `writer`, `FarWrite.key` is required, and the in-app answer's walk returns `{ walkable, found }`; every Graverse function takes `GraverseOptions` last. New: `graview migrate` and `@graview/core/migrate`, `pages.nav`, `mentionable` and `persona` on a kind, a host's options on the Graverse page, `FarActCall.source` and `FarStepChange.source` on `@graview/tools/workflows`, and `FAR_BATCH`, `isFarBatch` and `farMade` on `@graview/core/linked`. Ops and primitives are unchanged; `seatMark` is as 0.2.46 left it.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.3.0) · [The full changelog for 0.3.0](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#030)
+
+## 0.2.46
+
+Published December 16, 2026
+
+Security and reliability fixes.
+
+- **Security and reliability fixes** across the store, the served app, the local hub and the pages.
+- **A store says where its ids' marks come from**: a host hands the store the app's own secret (`StoreOptions.seatMarks`), and a store opened without one says so once in development.
+- **A view and another app are told who made a record** and who touched it, said as a person's record or a word.
+- A hosted page carries 2.2 KB more up front, and 2.2 KB more when it is handed a compiled app.
+
+**Before you upgrade:** Breaks for a host: `seatMark` now takes the app's secret, `seatMark(me, secret)`, and throws when called without one; pass `StoreOptions.seatMarks: (me) => seatMark(me, secret)` with a secret the host keeps (`openStore` keeps one in the store's meta). An id minted before the upgrade and sent afterwards, from a page left open across it or an offline queue, is refused and must be sent again without an id. A link to a record in an app the reader cannot open now shows as not found, and the local hub and a preview answer such an app as an address with no app. New ids a limited seat's acts mint end differently than before; ids already kept are unchanged. New and optional: `Store.seatMarkOf`, `valuesSaid`, `NO_SEAT`, `MOST_BOUNDS` and `seatKeyOf`, and `/graview/state` hands a page its seat's `mark`, which an older client ignores. Ops, stored formats and the declaration are unchanged.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.2.46) · [The full changelog for 0.2.46](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0246)
+
 ## 0.2.45
 
-Published December 15, 2026 · the current version
+Published December 15, 2026
 
 A long list or status board draws only what is near the screen, a field can reference any record in any app, an owner can view the app as a member, and an n8n node reaches Graview Cloud or a host you run.
 

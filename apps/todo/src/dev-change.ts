@@ -70,6 +70,7 @@ function laidOver(code: GraviewApp<AnySchema>, compiled: GraviewApp<AnySchema>):
     ...(compiled.home ? { home: compiled.home } : {}),
     ...(compiled.pages ? { pages: compiled.pages } : {}),
     ...(compiled.lenses ? { lenses: compiled.lenses } : {}),
+    ...(compiled.viewItems ? { viewItems: compiled.viewItems } : {}),
     mutations: [...(code.mutations ?? []), ...(compiled.mutations ?? []).filter((mutation) => !named.has(mutation.name))],
     invariants: [...(code.invariants ?? []), ...(compiled.invariants ?? []).filter((invariant) => !ruled.has(invariant.name))],
   } as GraviewApp<AnySchema>;

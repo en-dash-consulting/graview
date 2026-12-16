@@ -1,6 +1,6 @@
 {
   "format": "graview-document",
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "Household chores",
   "description": "The jobs that keep a home running, who's on each this week, and when each was last done.",
   "kinds": {

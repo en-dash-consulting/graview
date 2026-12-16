@@ -40,7 +40,7 @@ removes it. `mentions: false` reads `@Name` as plain words. Every key is in
   record: a seat that may not see a task sees none of what was said about
   it. Hand a page `store.seenBy(principal)` and it is already so.
 - **The face.** Each app-wide room is a page at `/~rooms/<word>` ("Talk
-  in …" in the person's menu); a record with a thread shows it under its page, in the
+  in …" in the one menu); a record with a thread shows it under its page, in the
   page's column, whoever designed the page. A log a screen reader hears
   grow, a composer ("Message Household", "Write a comment…") — Enter
   sends, Shift+Enter is a new line — and Edit and Remove on what is yours.
@@ -49,7 +49,7 @@ removes it. `mentions: false` reads `@Name` as plain words. Every key is in
   the same first message. What is new is counted by thread too
   (`unreadFor(...).byThread`), and the bell still counts all of it. An
   agent's seat replies with `post-message` and `replyTo`.
-- **Conversations.** "Conversations" in the person's menu
+- **Conversations.** "Conversations" in the one menu
   (`/~conversations`) lists every room and record thread the reader may
   see, newest first, what is new marked (`conversationsOf`). A record
   something is said about has a count on its building at Nearby and on the
@@ -68,6 +68,15 @@ removes it. `mentions: false` reads `@Name` as plain words. Every key is in
   ("2 new in Household"; "Sam mentioned you" needs them), from a read-up-to
   marker kept like any per-viewer value (`viewerState`, view
   `graview:rooms`).
+- **More than people.** `@` offers the people, an agent's personas
+  (`personaKind()`: a name, an `owner`, `rules`) and any kind marked
+  `mentionable: true` (it needs a label), grouped and badged. A persona
+  reaches whoever holds it (`graview:act-as`, one holder, it expires),
+  else its owner; another record the people linked to it (a role, its
+  holders). Say otherwise with `registerMentionResolver` from
+  `@graview/core/rooms`. An agent's post says "Desk, for Nick"; that
+  person may resolve, archive (`graview:archive-thread`) and remove it,
+  never edit it.
 - **Kept out of** lists, counts, the Map's districts, the home, Activity
   and a static export; an export of the app's data carries them. For a
   template or a remix, pass the snapshot through `withoutTalk` from

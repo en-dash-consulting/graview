@@ -65,7 +65,7 @@ describe("pages.primary", () => {
     const changed = editDocument(document, [{ op: "arrange-pages", primary: ["volunteer", "The floor"] }]);
     expect(changed.ok).toBe(true);
     if (!changed.ok) return;
-    expect((changed.document.pages as { primary?: unknown }).primary).toEqual(["volunteer", "The floor"]);
+    expect((changed.document.pages as { primary?: unknown }).primary).toEqual(["volunteer", "the-floor"]); // a view by its id, as the arrangement keeps it (format 2)
     expect(changed.said.join(" ")).toContain("beside Home");
     expect(editDocument(document, [{ op: "arrange-pages", primary: ["ghost"] }]).ok).toBe(false);
   });

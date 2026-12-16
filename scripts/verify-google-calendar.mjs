@@ -378,7 +378,7 @@ try {
   const declared = (filter) => {
     const compiled = compileDocument({
       format: "graview-document",
-      formatVersion: 1,
+      formatVersion: 2,
       name: `Filtered ${run}`,
       kinds: { meeting: { fields: { name: { type: "string", required: true }, starts: { type: "datetime" }, ends: { type: "datetime" } } } },
       acts: { "add-meeting": { creates: "meeting" } },
@@ -460,7 +460,7 @@ try {
   const guestsTag = `#${run}-guests`;
   const guestsCompiled = compileDocument({
     format: "graview-document",
-    formatVersion: 1,
+    formatVersion: 2,
     name: `Guests ${run}`,
     kinds: {
       person: { fields: { name: { type: "string", required: true }, emails: { type: "list", of: "string" }, inviteMe: { type: "boolean" } } },

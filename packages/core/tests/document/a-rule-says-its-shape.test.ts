@@ -23,7 +23,7 @@ import { answerSeenBy } from "../../src/seat.js";
 /** Every shape the rule language writes, over a small model of plans, scenarios, vendors and chores. */
 const DOCUMENT = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Shapes",
   kinds: {
     assumptions: {
@@ -273,7 +273,7 @@ describe("a rule says its shape", () => {
 
     it("a long text is said as its start, so a message carries a value and not a field's whole contents", () => {
       const result = compileDocument(
-        { format: "graview-document", formatVersion: 1, name: "Notes", kinds: { note: { fields: { title: { type: "string" }, body: { type: "string" } }, label: "{title}" } }, rules: { "body-short": { title: "A short body", over: "note", require: "body == 'ok'" } } },
+        { format: "graview-document", formatVersion: 2, name: "Notes", kinds: { note: { fields: { title: { type: "string" }, body: { type: "string" } }, label: "{title}" } }, rules: { "body-short": { title: "A short body", over: "note", require: "body == 'ok'" } } },
         { today: () => "2026-10-09" },
       );
       if (!result.ok) throw new Error("the document compiles");

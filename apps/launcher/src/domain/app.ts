@@ -15,16 +15,17 @@ export const launcherApp = defineApp({
   invariants: launcherInvariants,
   /** What belongs to the reader: how big the words are, and whether things move. */
   settings: readerSettings(),
-  lenses: [
+  viewItems: [
+    /*
+     * Apps against the framework's capabilities: an empty row is a
+     * capability nothing uses, an empty column an app exercising nothing.
+     * A view of its own on the one face, standing between both districts.
+     */
     {
-      name: "coverage",
-      binds: "entities",
-      requiredRoles: ["rows", "columns", "link"],
-      bindings: {
-        rows: { kind: "capability" },
-        columns: { kind: "app" },
-        link: { edge: "uses" },
-      },
+      id: "what-each-app-exercises",
+      title: "What each app exercises",
+      draws: "coverage",
+      bindings: { rows: { kind: "capability" }, columns: { kind: "app" }, link: { edge: "uses" } },
     },
   ],
 });

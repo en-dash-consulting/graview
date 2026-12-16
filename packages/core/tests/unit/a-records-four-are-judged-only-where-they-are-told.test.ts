@@ -40,7 +40,7 @@ const home = () => new Store<AnySchema>({ schema: family, policy: rules, now: cl
 const guarded = { roles: ["member", "guest"], policy: { grants: [{ roles: "*", mutations: "*" }], sees: [{ roles: ["member"], kinds: ["task"] }, { roles: ["guest"], kinds: ["task"], hide: ["note"] }] } };
 const tasks = (extra: Record<string, unknown>) => ({
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "T",
   kinds: { task: { noun: "task", plural: "tasks", label: "{title}", fields: { title: { type: "string", required: true }, note: { type: "string" }, done: { type: "boolean" } } } },
   ...guarded,

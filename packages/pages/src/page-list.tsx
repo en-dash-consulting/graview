@@ -10,6 +10,7 @@ import {
   isAppLinkField,
   isCurrent,
   labelOf,
+  listItemTitle,
   listSeenBy,
   LOCAL_LAYERS,
   type AnyNodeDefinition,
@@ -19,6 +20,7 @@ import {
   type Condition,
   type NodeOfSchema,
   offersTouches,
+  kindListOf,
 } from "@graview/core";
 import { describeSearched, matchNode, parseQuery } from "@graview/core/search";
 import { readableFields, whoIn } from "@graview/core/words";
@@ -115,7 +117,7 @@ export function DefaultListPage<S extends AnySchema>({ context }: { context: Pag
   const builtIn = address.get("drawn") === BUILT_IN;
   const kind = kindOfSlug(context.store.schema, params["slug"] ?? "");
   // A kind's own list said for roles this seat holds none of lands as an address the app does not have, as such a lens's does (Graview HQ feature:f-kind-list-roles); its records' own pages still open.
-  if (!kind || !listSeenBy(context.views?.arrangement?.(), kind, context.principal)) {
+  if (!kind || !listSeenBy(context.views?.items?.(), kind, context.principal)) {
     return (
       <PageMain context={context}>
         <PageTitle context={context}>No such kind of thing here.</PageTitle>
@@ -248,7 +250,7 @@ export function ListPage<S extends AnySchema>({ context, kind, opening, row: own
    * (done, declined) last and shut. A person sorts or groups it another way,
    * and the address says so; a design's own opening wins over it.
    */
-  const declared = context.views?.arrangement?.()?.lists?.[kind];
+  const declared = kindListOf(context.views?.items?.(), kind);
   const declaredOpening = listOpening(declared);
   const declaredGroup = listGroup(declared?.group);
   const natural = naturalOpening(large, when);
@@ -529,7 +531,7 @@ export function ListPage<S extends AnySchema>({ context, kind, opening, row: own
    * `ARRANGE_FROM` records the line is the count alone — unless the address
    * already arranged it, when the line says how and offers the way back.
    */
-  // Its pictures, but none kept off the lists (`set-lens-hidden`): hidden is hidden here too.
+  // Its pictures, but none kept off the lists (`set-view-hidden`): hidden is hidden here too.
   const pictures = placesOf(context).filter((place) => place.kind === kind && !place.hidden);
   // What the declaration says this list filters by (`pages.lists.<kind>.filters`), when it says.
   const named = declared?.filters;
@@ -871,7 +873,8 @@ export function ListPage<S extends AnySchema>({ context, kind, opening, row: own
           {bare ? null : <HeadTrail context={context} />}
           <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", columnGap: 10, rowGap: 4, minWidth: 0 }}>
             <KindMark kind={kind} brand={brand} schema={store.schema} size={8} />
-            <PageTitle context={context}>{plural}</PageTitle>
+            {/* A list its item titles ("This week", a picture of the kind's records folded into its list) is headed by that title, as the bar names it. */}
+            <PageTitle context={context}>{listItemTitle(context.views?.items?.(), kind) ?? plural}</PageTitle>
             {creators.length > 0 ? (
               /*
                * ADDING ONE IS THE PRESS AFTER THE HEADING. Following a place

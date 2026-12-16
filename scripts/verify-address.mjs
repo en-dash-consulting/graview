@@ -129,7 +129,7 @@ const SWAP_BASE = "/apps/a2";
 /** Where the tasks are served with a blocks lens of cards beside the board (FR-189). */
 const CARDS_BASE = "/apps/a3";
 /** Cards grouped by where each task stands, as Cloud's Roadmap draws its features by stage. */
-const BY_STATUS = { name: "blocks", title: "By status", on: "task", options: { blocks: [{ list: "all('task')", group: { by: "status" }, sort: "label", as: "card" }] } };
+const BY_STATUS = { id: "by-status", title: "By status", of: "task", draws: "blocks", options: { blocks: [{ list: "all('task')", group: { by: "status" }, sort: "label", as: "card" }] } };
 /** Where the tasks are served with a view the host keeps, ordered first and opened on, and the people kept off the places. */
 const VIEWS_BASE = "/apps/a4";
 const TO_DO = { name: "to-do", title: "To do", attach: "task", cardinality: "many" };
@@ -288,7 +288,7 @@ async function buildHost() {
         const framed = location.pathname.startsWith("${FRAMED_BASE}");
         const asked = new URLSearchParams(location.search);
         const formPage = location.pathname.startsWith("${FORM_BASE}");
-        const compiled = { app: compile(cards ? { ...tasks, lenses: [...tasks.lenses, ${JSON.stringify(BY_STATUS)}] } : kept ? { ...tasks, pages: ${JSON.stringify(VIEWS_PAGES)} } : fitted ? { ...tasks, pages: { first: "home" }, views: ${JSON.stringify(FITTED_VIEWS)} } : spanning ? { ...tasks, pages: { first: "home" }, views: ${JSON.stringify(FITTED_VIEWS)} } : homes || torn || designed || drafted || framed ? { ...tasks, pages: { first: "home" } } : tasks) };
+        const compiled = { app: compile(cards ? { ...tasks, views: { ...tasks.views, items: [...(tasks.views?.items ?? []), ${JSON.stringify(BY_STATUS)}] } } : kept ? { ...tasks, pages: ${JSON.stringify(VIEWS_PAGES)} } : fitted ? { ...tasks, pages: { first: "home" }, views: { ...${JSON.stringify(FITTED_VIEWS)}, items: tasks.views?.items ?? [] } } : spanning ? { ...tasks, pages: { first: "home" }, views: { ...${JSON.stringify(FITTED_VIEWS)}, items: tasks.views?.items ?? [] } } : homes || torn || designed || drafted || framed ? { ...tasks, pages: { first: "home" } } : tasks) };
         const article = location.pathname.startsWith("/article");
         window.__navigated = [];
         /*
@@ -303,7 +303,7 @@ async function buildHost() {
           const changed = {
             // A chat's set-name (FR-128): the same app, called something else.
             renamed: (d) => ({ ...d, name: "A proposal, renamed" }),
-            views: (d) => ({ ...d, views: { ...d.views, home: [{ headline: "A changed home" }, ...d.views.home] }, lenses: [...d.lenses, { name: "blocks", title: "The parties", on: "party", options: { blocks: [{ headline: "Who is in it" }] } }] }),
+            views: (d) => ({ ...d, views: { ...d.views, home: [{ headline: "A changed home" }, ...d.views.home], items: [...(d.views.items ?? []), { id: "the-parties", title: "The parties", of: "party", draws: "blocks", options: { blocks: [{ headline: "Who is in it" }] } }] } }),
             "no-questions": (d) => {
               const { question: _q, ...kinds } = d.kinds;
               const { question: _v, ...views } = d.views;
@@ -311,8 +311,7 @@ async function buildHost() {
                 ...d,
                 kinds,
                 pages: { ...d.pages, order: d.pages.order.filter((kind) => kind !== "question") },
-                lenses: d.lenses.filter((lens) => lens.on !== "question"),
-                views: { ...views, home: views.home.filter((block) => !mentions(block, "question")) },
+                views: { ...views, home: views.home.filter((block) => !mentions(block, "question")), items: (views.items ?? []).filter((item) => ![item.of].flat().includes("question")) },
                 policy: { ...d.policy, sees: d.policy.sees.map((sees) => ({ ...sees, kinds: sees.kinds.filter((kind) => kind !== "question") })) },
               };
             },
@@ -465,7 +464,7 @@ async function buildHost() {
                     registry,
                   ),
                 keptViews: {
-                  current: () => ({ hidden: [], removed: [${JSON.stringify(STORY_REMOVED)}], may: { views: true, lenses: false } }),
+                  current: () => ({ hidden: [], removed: [${JSON.stringify(STORY_REMOVED)}], may: { views: true, declared: false } }),
                   hide: () => {},
                   show: () => {},
                   remove: () => {},

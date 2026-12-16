@@ -34,7 +34,7 @@ describe("a page made its own view, in memory", () => {
   });
 
   it("is refused to a seat that may not change views, and not offered by a host that lends no fork", async () => {
-    const viewer = withMemoryRevisions(memoryViews({ may: { views: false, lenses: false } }));
+    const viewer = withMemoryRevisions(memoryViews({ may: { views: false, declared: false } }));
     expect(() => viewer.draftFork!(fork)).toThrow(/may change this app's views/);
     expect((await checkViewForkHost(viewer, fork)).claims.offersForking).toBe(false);
     expect((await checkViewForkHost(memoryViews(), fork)).said[0]).toContain("lend no fork");

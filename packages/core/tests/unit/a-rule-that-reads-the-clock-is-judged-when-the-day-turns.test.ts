@@ -15,7 +15,7 @@ import { defineInvariant, defineNode, createSchema, Store, tickEachDay, untilThe
  */
 const DOCUMENT = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Chores",
   kinds: {
     chore: {

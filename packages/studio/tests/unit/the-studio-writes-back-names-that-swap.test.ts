@@ -15,7 +15,7 @@ const vendors = JSON.parse(readFileSync(new URL("../../../core/tests/document/fi
 
 const three: GraviewDocument = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Orchard",
   kinds: {
     apple: { fields: { name: { type: "string", required: true }, crisp: { type: "boolean" } }, edges: { growsNear: { to: ["berry"] }, shadedBy: { to: ["cherry"] } } },

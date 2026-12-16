@@ -2,6 +2,7 @@ import { createSchema, defineApp, defineMutation, defineNode, Store, type Princi
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { createStoreHandler, liveProtocol, type LimitAnswer } from "../../src/runtime.js";
+import { testMarks } from "../../../core/tests/support/marks.js";
 
 /**
  * A HOST THAT ROUTES ITS OWN REQUESTS ANSWERS `POST /graview/ops` AS SHIP DOES.
@@ -54,7 +55,7 @@ const kim: Principal = { kind: "human", id: "kim", name: "Kim", roles: ["keeper"
 const viewer: Principal = { kind: "human", id: "vi", name: "Vi", roles: [] };
 
 const aStore = () =>
-  new Store({ schema, mutations: app.mutations ?? [], policy, snapshot: { nodes: [{ id: "t0", kind: "task", label: "Book the hall" }], edges: [] } as never, ids: (() => { let n = 0; return () => `op${++n}`; })(), now: () => "2026-10-03T00:00:00.000Z" });
+  new Store({ schema, mutations: app.mutations ?? [], policy, seatMarks: testMarks, snapshot: { nodes: [{ id: "t0", kind: "task", label: "Book the hall" }], edges: [] } as never, ids: (() => { let n = 0; return () => `op${++n}`; })(), now: () => "2026-10-03T00:00:00.000Z" });
 
 /** Bodies in an order that meets every answer the route has. */
 const SCRIPT: { seat: Principal; body: string; limit?: LimitAnswer }[] = [

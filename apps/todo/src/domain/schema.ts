@@ -1,5 +1,5 @@
 import { createSchema, defineNode, effectivity, fileField, isoDate, summarize } from "@graview/core";
-import { todoInstallation } from "./installation.js";
+import { todoInstallation, todoPersona } from "./installation.js";
 import { z } from "zod";
 
 /**
@@ -191,5 +191,5 @@ export const reason = defineNode("reason", {
  * empty tuple and leave `user` in the graph and not in the type. They carry
  * their own types now, so `TodoSchema` names all six.
  */
-export const todoSchema = createSchema([list, task, rule, reason, ...todoInstallation.kinds]);
+export const todoSchema = createSchema([list, task, rule, reason, ...todoInstallation.kinds, todoPersona]);
 export type TodoSchema = typeof todoSchema;

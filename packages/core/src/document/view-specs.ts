@@ -20,8 +20,8 @@ type DeclaredKind = { readonly fields?: { readonly shape?: Readonly<Record<strin
  * `viewSpecs.<kind>.<slot>.<block>`: the vocabulary a document's `views`
  * is held to, read against the declared schema — its fields, its relations,
  * and its figures (the kind's own, or the brand's). With `home`, the
- * declaration's home view at `home.<block>`; with `lenses`, the blocks of
- * each lens drawn from blocks at `lenses.<i>.options.blocks` (FR-81).
+ * declaration's home view at `home.<block>`; with `items`, the blocks of
+ * each view drawn from blocks at `views.items.<i>.options.blocks` (FR-81).
  */
 export function validateViewSpecs(
   schema: AnySchema,
@@ -30,7 +30,7 @@ export function validateViewSpecs(
     readonly figures?: Readonly<Record<string, string>>;
     readonly at?: string;
     readonly home?: unknown;
-    readonly lenses?: unknown;
+    readonly items?: unknown;
   } = {},
 ): Finding[] {
   const declared = schema.kinds as readonly string[];
@@ -63,6 +63,6 @@ export function validateViewSpecs(
   const vocabulary: Vocabulary = { namesOf, sources: (edge) => declared.filter((kind) => own(definitionOf(kind)?.edges, edge)) };
   const findings = validateAll(specs, options.at ?? "viewSpecs", namesOf, kinds, edges, "app", vocabulary);
   if (options.home !== undefined) subjectless(options.home, "home", vocabulary, kinds, edges, findings, "the home");
-  blockLenses(options.lenses, vocabulary, kinds, edges, findings);
+  blockLenses(options.items, vocabulary, kinds, edges, findings);
   return findings;
 }

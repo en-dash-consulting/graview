@@ -1,4 +1,4 @@
-import { declaredLenses, sceneTitle, type AnySchema, type GraviewApp, type Place } from "@graview/core";
+import { declaredLenses, type AnySchema, type GraviewApp, type Place } from "@graview/core";
 import { placesOf } from "@graview/core/seat";
 import { describe, expect, it } from "vitest";
 import { placesFromViews } from "../../src/go.js";
@@ -39,7 +39,7 @@ const said = (places: readonly { slug: string; title: string; kind: string | nul
 describe("the places a face holds, on every example app", () => {
   for (const [name, app] of Object.entries(apps)) {
     it(`are ${name}'s declared places, called and addressed the same, in the same order`, () => {
-      expect(said(placesFromViews(app.schema, registered(app), { scene: sceneTitle(app.pages), pages: app.pages }))).toEqual(said(placesOf(app)));
+      expect(said(placesFromViews(app.schema, registered(app), { ...(app.pages ? { pages: app.pages } : {}), ...(app.viewItems ? { items: app.viewItems } : {}) }))).toEqual(said(placesOf(app)));
     });
   }
 });

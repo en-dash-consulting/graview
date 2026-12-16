@@ -7,7 +7,7 @@ import { isDraftFailure, recipeDraft, type DraftResult, type SeatDraft } from ".
 /*
  * A KIND'S DERIVED PICTURE IS A DRAFT. A kind the app drew no picture of
  * opens to one the framework derives — a board, a calendar, a list — and
- * keeping it is the same `add-lens` edit a picture the seat was asked for
+ * keeping it is the same `add-view` edit a picture the seat was asked for
  * is: made by the seat's own templates, judged as a declared lens is.
  */
 
@@ -24,13 +24,13 @@ describe("a derived picture, as a draft", () => {
     const board = drafted(recipeDraft({ lens: "columns", kind: "planting", column: "status" }, { app: seedbed }));
     expect(board.title).toBe("Plantings by status");
     expect(board.drawn.lens).toBe("columns");
-    expect(board.edit).toMatchObject({ op: "add-lens", lens: "columns", on: "planting", bindings: { planting: { column: "status" } } });
+    expect(board.edit).toMatchObject({ op: "add-view", draws: "columns", of: "planting", bindings: { planting: { column: "status" } } });
   });
 
   it("is a list called for every record when nothing arranges it — never the kind's own address", () => {
     const list = drafted(recipeDraft({ lens: "blocks", kind: "room", as: "row" }, { app: gauntlet }));
     expect(list.title).toBe("Every room");
-    expect(list.edit).toMatchObject({ op: "add-lens", lens: "blocks", on: "room" });
+    expect(list.edit).toMatchObject({ op: "add-view", draws: "blocks", of: "room" });
     const arranged = drafted(recipeDraft({ lens: "blocks", kind: "room", as: "row", sort: { by: "seats", direction: "desc" } }, { app: gauntlet }));
     expect(arranged.title).toBe("Rooms in order of seats");
   });

@@ -56,7 +56,7 @@ describe("Markdown in a text field, through the studio (FR-180)", () => {
   it("keeps the document's format, and says a change of it as editDocument does", () => {
     const document = {
       format: "graview-document",
-      formatVersion: 1,
+      formatVersion: 2,
       name: "Roadmap",
       kinds: { brief: { fields: { title: { type: "string", required: true }, body: { type: "text", format: "markdown" }, notes: { type: "text" } } } },
     } as unknown as GraviewDocument;

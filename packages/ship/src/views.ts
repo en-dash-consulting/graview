@@ -1,4 +1,4 @@
-import { actingAs, isBounded, removedLensName, type AnySchema, type KeptViews, type KeptViewsMay, type LensTidyEdit, type Principal, type Store } from "@graview/core";
+import { actingAs, isBounded, removedLensName, type AnySchema, type KeptViews, type KeptViewsMay, type DeclaredViewEdit, type Principal, type Store } from "@graview/core";
 import { VIEWS_PATH } from "./remote-views.js";
 
 /**
@@ -6,7 +6,7 @@ import { VIEWS_PATH } from "./remote-views.js";
  * route, `/graview/views`. `GET` answers what is hidden and recently
  * deleted, and what the asking seat may do (`may`); `POST { hide | show |
  * remove | restore: <name> }` does it to a script view the host keeps, and
- * `POST { lens: <set-lens-hidden | set-lens-export | remove-lens> }` to a declared lens, where
+ * `POST { declared: <set-view-hidden | set-view-export | remove-view> }` to a view the declaration says, where
  * the host writes the declaration. Each is answered with the state after
  * it, or refused with a sentence: 403 where the seat may not, 400 where the
  * body says nothing this route does.
@@ -50,34 +50,34 @@ export function keepsTheApp(store: Store<AnySchema>, seat: Principal): boolean {
   return policy.grants.some((grant) => grant.mutations === "*" && !grant.self && (grant.kinds === undefined || grant.kinds === "*") && (grant.roles === "*" || roles.some((role) => (grant.roles as readonly string[]).includes(role))));
 }
 
-const isLensEdit = (edit: unknown): edit is LensTidyEdit => {
+const isDeclaredEdit = (edit: unknown): edit is DeclaredViewEdit => {
   if (typeof edit !== "object" || edit === null) return false;
-  const { op, title, on, hidden, export: exported } = edit as Record<string, unknown>;
-  if (typeof title !== "string" || title === "" || (on !== undefined && typeof on !== "string")) return false;
-  return (op === "set-lens-hidden" && typeof hidden === "boolean") || (op === "set-lens-export" && typeof exported === "boolean") || op === "remove-lens";
+  const { op, title, of, hidden, export: exported } = edit as Record<string, unknown>;
+  if (typeof title !== "string" || title === "" || (of !== undefined && typeof of !== "string")) return false;
+  return (op === "set-view-hidden" && typeof hidden === "boolean") || (op === "set-view-export" && typeof exported === "boolean") || op === "remove-view";
 };
 
-const SAY = 'Say what to do with which view: { hide | show | remove | restore: "<its name>" }, or { lens: { op: "set-lens-hidden" | "set-lens-export" | "remove-lens", title, on?, hidden?, export? } }.';
+const SAY = 'Say what to do with which view: { hide | show | remove | restore: "<its name>" }, or { declared: { op: "set-view-hidden" | "set-view-export" | "remove-view", title, of?, hidden?, export? } }.';
 
 /** What is hidden and deleted as the asking seat is told it, or one action done for it. */
 export async function answerViews(method: string, body: unknown, may: KeptViewsMay, views: KeptViews): Promise<ViewsAnswer> {
-  const state = () => ({ ...views.current(), may: { views: may.views, lenses: may.lenses && Boolean(views.lens) } });
+  const state = () => ({ ...views.current(), may: { views: may.views, declared: may.declared && Boolean(views.declared) } });
   if (method === "GET") return { status: 200, body: state() };
   if (method !== "POST") return { status: 405, body: { error: `${VIEWS_PATH} is read with GET and changed with POST.`, reason: "invalid" } };
   const asked = (body ?? {}) as Record<string, unknown>;
   const name = (key: string) => (typeof asked[key] === "string" && asked[key] !== "" ? (asked[key] as string) : undefined);
   try {
-    if (asked["lens"] !== undefined) {
-      if (!isLensEdit(asked["lens"])) return { status: 400, body: { error: SAY, reason: "invalid" } };
-      if (!views.lens) return { status: 403, body: { error: "This host does not change the app's declaration, so its lenses are not hidden or deleted here.", reason: "forbidden" } };
-      if (!may.lenses) return { status: 403, body: { error: "Only the app's owner hides or deletes a lens the app declares.", reason: "forbidden" } };
-      await views.lens(asked["lens"]);
+    if (asked["declared"] !== undefined) {
+      if (!isDeclaredEdit(asked["declared"])) return { status: 400, body: { error: SAY, reason: "invalid" } };
+      if (!views.declared) return { status: 403, body: { error: "This host does not change the app's declaration, so its lenses are not hidden or deleted here.", reason: "forbidden" } };
+      if (!may.declared) return { status: 403, body: { error: "Only the app's owner hides or deletes a lens the app declares.", reason: "forbidden" } };
+      await views.declared(asked["declared"]);
       return { status: 200, body: state() };
     }
     const restore = name("restore");
     if (restore !== undefined) {
       const lens = views.current().removed.find((one) => one.name === restore)?.lens;
-      if (!(lens ? may.lenses : may.views)) return { status: 403, body: { error: lens ? "Only the app's owner restores a lens the app declares." : "Only the app's owner or an editor restores a view.", reason: "forbidden" } };
+      if (!(lens ? may.declared : may.views)) return { status: 403, body: { error: lens ? "Only the app's owner restores a lens the app declares." : "Only the app's owner or an editor restores a view.", reason: "forbidden" } };
       await views.restore(restore);
       return { status: 200, body: state() };
     }
@@ -89,7 +89,7 @@ export async function answerViews(method: string, body: unknown, may: KeptViewsM
     // A deleted lens is kept under `lens:<title>`, beside the script views: a seat that may not restore it may not replace or clear it either.
     const target = (hide ?? show ?? remove)!;
     const lensNamed = target.startsWith(removedLensName("")) || views.current().removed.some((one) => one.name === target && one.lens);
-    if (lensNamed && !may.lenses) return { status: 403, body: { error: "Only the app's owner changes a lens the app declares.", reason: "forbidden" } };
+    if (lensNamed && !may.declared) return { status: 403, body: { error: "Only the app's owner changes a lens the app declares.", reason: "forbidden" } };
     if (hide !== undefined) await views.hide(hide);
     else if (show !== undefined) await views.show(show);
     else {

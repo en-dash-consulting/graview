@@ -29,7 +29,7 @@ function coded(fields: Record<string, z.ZodType> = { name: z.string() }) {
 const rocks = (extra: { fields?: Record<string, unknown>; acts?: Record<string, unknown>; nodes?: unknown[] } = {}) => {
   const doc = {
     format: "graview-document",
-    formatVersion: 1,
+    formatVersion: 2,
     name: "Rocks",
     roles: ["family"],
     kinds: {
@@ -104,7 +104,7 @@ describe("a code act that reads ctx.me where a profile can have no record", () =
 
 describe("people-unmakeable", () => {
   it("does not warn where the kind's only required word is long text, which holds the name", () => {
-    const doc = (fields: Record<string, unknown>) => ({ format: "graview-document", formatVersion: 1, name: "T", roles: ["m"], kinds: { member: { noun: "member", plural: "members", people: true, fields }, idea: { noun: "idea", plural: "ideas", fields: { title: { type: "string", required: true } }, edges: { votedBy: { to: ["member"], description: "v", inverse: "w" } } } }, acts: { vote: { title: "Vote", on: "idea", effects: [{ connect: "votedBy", from: "$subject", to: "$me" }] } }, policy: { grants: [{ roles: ["m"], mutations: "*" }] } });
+    const doc = (fields: Record<string, unknown>) => ({ format: "graview-document", formatVersion: 2, name: "T", roles: ["m"], kinds: { member: { noun: "member", plural: "members", people: true, fields }, idea: { noun: "idea", plural: "ideas", fields: { title: { type: "string", required: true } }, edges: { votedBy: { to: ["member"], description: "v", inverse: "w" } } } }, acts: { vote: { title: "Vote", on: "idea", effects: [{ connect: "votedBy", from: "$subject", to: "$me" }] } }, policy: { grants: [{ roles: ["m"], mutations: "*" }] } });
     const said = (fields: Record<string, unknown>) => compileDocument(doc(fields) as never).findings.filter((one) => one.code === "people-unmakeable");
     expect(said({ bio: { type: "text", required: true } })).toEqual([]);
     expect(said({ name: { type: "string", required: true }, bio: { type: "text", required: true } })).toHaveLength(1);

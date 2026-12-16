@@ -29,7 +29,7 @@ const memos = defineApp({ name: "memos", schema, mutations: [add], version: 1 })
 
 const document: GraviewDocument = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Memos",
   kinds: { memo: { fields: { title: { type: "string", required: true }, status: { type: "enum", options: ["draft", "sent"] } } } },
   acts: { "add-memo": { title: "Add a memo", creates: "memo" } },

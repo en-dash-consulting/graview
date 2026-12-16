@@ -1,5 +1,6 @@
 import {
   actingAs,
+  NO_SEAT,
   declaredLenses,
   isShippedLens,
   isBounded,
@@ -11,9 +12,12 @@ import {
   type DrawnLens,
   type GraviewApp,
   type HostView,
-  type LensDeclaration,
+  placeSlug,
   type Principal,
-  type ShippedLensName, sightReaches } from "@graview/core";
+  type ShippedLensName,
+  type ViewItem,
+  sightReaches,
+} from "@graview/core";
 import { placesOf } from "@graview/core/seat";
 import { parseExpr, type Expr } from "@graview/core/document";
 import { fieldSpecOf } from "@graview/core/blocks";
@@ -47,11 +51,11 @@ import { capitalize } from "./capital.js";
  * app's schema narrowed to the kinds the seat's sight reaches, so a kind it
  * may not see is a kind that does not exist ("Nothing by that name here").
  *
- * Kept, a draft is the `add-lens` edit it carries: `keepLens`
+ * Kept, a draft is the `add-view` edit it carries: `keepLens`
  * (`@graview/tools/keep`, where the declaration is written) runs it
  * through `editDocument`, `compileDocument` (graview check) and
  * `diffDocuments` for a document app, or `checkApp` for a declared one,
- * and hands back the `remove-lens` edit that takes it back.
+ * and hands back the `remove-view` edit that takes it back.
  *
  * `@graview/tools/draft` — an entry of its own, fetched when the seat is
  * first asked to draw: a page whose reader never asks carries none of it.
@@ -67,20 +71,20 @@ export interface DraftLens {
 }
 
 /** The document edit a draft becomes when it is kept. */
-export interface AddLensEdit {
-  readonly op: "add-lens";
+export interface AddViewEdit {
+  readonly op: "add-view";
   readonly title: string;
-  readonly lens: ShippedLensName;
-  readonly on: string;
+  readonly draws: ShippedLensName;
+  readonly of: string;
   readonly bindings?: Readonly<Record<string, unknown>>;
   readonly options?: Readonly<Record<string, unknown>>;
 }
 
 /** The document edit that takes a kept lens back. */
-export interface RemoveLensEdit {
-  readonly op: "remove-lens";
+export interface RemoveViewEdit {
+  readonly op: "remove-view";
   readonly title: string;
-  readonly on?: string;
+  readonly of?: string;
 }
 
 /**
@@ -129,7 +133,7 @@ export interface SeatDraft {
   /** What `@graview/primitives` draws it with (`declaredLensView`). */
   readonly drawn: DrawnLens;
   /** The edit keeping it would make. */
-  readonly edit: AddLensEdit;
+  readonly edit: AddViewEdit;
   /** A template read the ask; or a model wrote it, and it was judged before it was drawn. */
   readonly by: "template" | "model";
   /** What was asked, in order: the first ask, then each refinement. */
@@ -183,7 +187,7 @@ export function draftSight<S extends AnySchema>(app: Pick<GraviewApp<S>, "schema
     return { kinds: all.filter((kind) => each.every((kinds) => kinds.has(kind))) };
   }
   const roles = actingAs(principal).roles ?? [];
-  const reached = (sight: (typeof sees)[number], kind: string) => (sight.roles === "*" || roles.some((role) => (sight.roles as readonly string[]).includes(role))) && sightReaches(app.policy, sight, actingAs(principal), kind);
+  const reached = (sight: (typeof sees)[number], kind: string) => principal !== NO_SEAT && (sight.roles === "*" || roles.some((role) => (sight.roles as readonly string[]).includes(role))) && sightReaches(app.policy, sight, actingAs(principal), kind);
   const granted = new Set(sees.flatMap((sight) => sight.kinds.filter((kind) => reached(sight, kind))));
   return { kinds: all.filter((kind) => granted.has(kind)) };
 }
@@ -658,7 +662,7 @@ function lensOf(recipe: DraftRecipe, title: string): DraftLens {
 function freeTitle<S extends AnySchema>(title: string, options: DraftOptions<S>): string {
   const { app } = options;
   const slug = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "");
-  const taken = new Set(["home", "overview", ...placesOf(app, options.views ? { views: options.views } : {}).map((place) => place.slug), ...(app.lenses ?? []).flatMap((lens) => (lens.title ? [slug(lens.title)] : []))]);
+  const taken = new Set(["home", "overview", ...placesOf(app, options.views ? { views: options.views } : {}).map((place) => place.slug), ...(app.viewItems ?? []).flatMap((item) => [item.id, ...(item.aliases ?? []), ...(item.title ? [slug(item.title)] : [])])]);
   if (!taken.has(slug(title))) return title;
   for (let n = 2; ; n++) if (!taken.has(slug(`${title} ${n}`))) return `${title} ${n}`;
 }
@@ -823,13 +827,13 @@ export function judgeLens<S extends AnySchema>(app: GraviewApp<S>, lens: DraftLe
       if (typeof binding["kind"] === "string" && !schema.tryDefinition(binding["kind"])) return fail("Nothing by that name here");
     }
   }
-  const extended = { ...app, schema, lenses: [...(app.lenses ?? []), lens as unknown as LensDeclaration] } as GraviewApp<AnySchema>;
-  const index = extended.lenses!.length - 1;
+  const extended = { ...app, schema, viewItems: [...(app.viewItems ?? []), viewItemOfLens(lens)] } as GraviewApp<AnySchema>;
+  const index = extended.viewItems!.length - 1;
   const sorted = declaredLenses(extended);
-  const at = `lenses.${index}`;
+  const at = `views.items.${index}`;
   const finding = sorted.findings.find((one) => one.path === at || one.path.startsWith(`${at}.`));
   if (finding) return fail(finding.message.replace(/^"[^"]*" /, "it "));
-  const undrawn = sorted.undrawn.find((one) => one.index === index);
+  const undrawn = sorted.undrawn.find((one) => one.at === at);
   if (undrawn) return fail(undrawn.why);
   const drawn = sorted.drawn.find((one) => one.index === index);
   if (!drawn) return fail("its bindings name something the app does not have");
@@ -842,14 +846,19 @@ export function judgeLens<S extends AnySchema>(app: GraviewApp<S>, lens: DraftLe
   return { ok: true, drawn };
 }
 
+/** A draft's lens as one of the app's views (format 2): at its title's address word. */
+export function viewItemOfLens(lens: DraftLens): ViewItem {
+  return { id: placeSlug(lens.title) || "view", title: lens.title, ...(lens.on ? { of: lens.on } : {}), draws: lens.name, ...(lens.bindings ? { bindings: lens.bindings as ViewItem["bindings"] } : {}), ...(lens.options ? { options: lens.options } : {}) };
+}
+
 /** The edit that keeps a lens. */
-export function lensEditOf(lens: DraftLens): AddLensEdit {
-  return { op: "add-lens", title: lens.title, lens: lens.name, on: lens.on, ...(lens.bindings ? { bindings: lens.bindings } : {}), ...(lens.options ? { options: lens.options } : {}) };
+export function lensEditOf(lens: DraftLens): AddViewEdit {
+  return { op: "add-view", title: lens.title, draws: lens.name, of: lens.on, ...(lens.bindings ? { bindings: lens.bindings } : {}), ...(lens.options ? { options: lens.options } : {}) };
 }
 
 /** The edit that takes a kept lens back. */
-export function takeBackEditOf(edit: Pick<AddLensEdit, "title" | "on">): RemoveLensEdit {
-  return { op: "remove-lens", title: edit.title, on: edit.on };
+export function takeBackEditOf(edit: Pick<AddViewEdit, "title" | "of">): RemoveViewEdit {
+  return { op: "remove-view", title: edit.title, of: edit.of };
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -937,7 +946,7 @@ function fromRecipe<S extends AnySchema>(recipe: DraftRecipe, reading: Reading, 
  * when the app declared no picture of it (`@graview/primitives`' kind
  * stop) — a board by its main choice, a calendar of its main date, a list
  * — made, titled and judged exactly as a draft the seat was asked for, so
- * keeping it is the same `add-lens` edit. A plain list of every record is
+ * keeping it is the same `add-view` edit. A plain list of every record is
  * titled "Every <noun>": the kind's own plural is its list page's address.
  */
 export function recipeDraft<S extends AnySchema>(recipe: DraftRecipe, options: DraftOptions<S>): DraftResult {
@@ -1187,15 +1196,15 @@ async function modelDraft<S extends AnySchema>(ask: string, options: DraftOption
  * code-declared app shows "Your lenses" in its place list without its
  * declaration changing. A kept lens that no longer draws is passed over.
  */
-export function withReaderLenses<S extends AnySchema>(app: GraviewApp<S>, kept: readonly AddLensEdit[], sight?: DraftSight): GraviewApp<S> {
-  let lenses = [...(app.lenses ?? [])];
+export function withReaderLenses<S extends AnySchema>(app: GraviewApp<S>, kept: readonly AddViewEdit[], sight?: DraftSight): GraviewApp<S> {
+  let items = [...(app.viewItems ?? [])];
   for (const edit of kept) {
-    const lens: DraftLens = { name: edit.lens, title: edit.title, on: edit.on, ...(edit.bindings ? { bindings: edit.bindings } : {}), ...(edit.options ? { options: edit.options } : {}) };
-    if (lenses.some((one) => one.title === lens.title)) continue;
-    const judged = judgeLens({ ...app, lenses } as GraviewApp<S>, lens, sight);
-    if (judged.ok) lenses = [...lenses, lens as unknown as LensDeclaration];
+    const lens: DraftLens = { name: edit.draws, title: edit.title, on: edit.of, ...(edit.bindings ? { bindings: edit.bindings } : {}), ...(edit.options ? { options: edit.options } : {}) };
+    if (items.some((one) => one.title === lens.title || one.id === placeSlug(lens.title))) continue;
+    const judged = judgeLens({ ...app, viewItems: items } as GraviewApp<S>, lens, sight);
+    if (judged.ok) items = [...items, viewItemOfLens(lens)];
   }
-  return lenses.length === (app.lenses ?? []).length ? app : ({ ...app, lenses } as GraviewApp<S>);
+  return items.length === (app.viewItems ?? []).length ? app : ({ ...app, viewItems: items } as GraviewApp<S>);
 }
 
 /**

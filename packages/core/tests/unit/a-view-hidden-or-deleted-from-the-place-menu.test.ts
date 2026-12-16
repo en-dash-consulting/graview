@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { memoryViews, removedLensName, type LensTidyEdit, type RemovedView } from "../../src/index.js";
+import { memoryViews, removedLensName, type DeclaredViewEdit, type RemovedView } from "../../src/index.js";
 
 /**
  * A VIEW HIDDEN OR DELETED FROM THE PLACE MENU (Roadmap f-place-menu-views).
@@ -30,14 +30,14 @@ describe("a view hidden or deleted from the place menu", () => {
   });
 
   it("offers declared lenses only where the host writes the declaration, and restores a removed lens by its rollback", async () => {
-    expect(memoryViews({ may: { views: true, lenses: true } }).current().may).toEqual({ views: true, lenses: false });
-    const changes: LensTidyEdit[] = [];
+    expect(memoryViews({ may: { views: true, declared: true } }).current().may).toEqual({ views: true, declared: false });
+    const changes: DeclaredViewEdit[] = [];
     const restored: RemovedView[] = [];
-    const kept = memoryViews({ may: { views: true, lenses: true }, declaration: { change: (edit) => void changes.push(edit), restore: (entry) => void restored.push(entry) } });
-    expect(kept.current().may.lenses).toBe(true);
-    await kept.lens?.({ op: "set-lens-hidden", title: "By day", hidden: true });
-    await kept.lens?.({ op: "remove-lens", title: "By day", on: "task" });
-    expect(changes.map((edit) => edit.op)).toEqual(["set-lens-hidden", "remove-lens"]);
+    const kept = memoryViews({ may: { views: true, declared: true }, declaration: { change: (edit) => void changes.push(edit), restore: (entry) => void restored.push(entry) } });
+    expect(kept.current().may.declared).toBe(true);
+    await kept.declared?.({ op: "set-view-hidden", title: "By day", hidden: true });
+    await kept.declared?.({ op: "remove-view", title: "By day", of: "task" });
+    expect(changes.map((edit) => edit.op)).toEqual(["set-view-hidden", "remove-view"]);
     expect(kept.current().removed[0]).toMatchObject({ name: removedLensName("By day"), title: "By day", kind: "task", lens: true });
     await kept.restore(removedLensName("By day"));
     expect(restored.map((entry) => entry.title)).toEqual(["By day"]);
@@ -46,8 +46,8 @@ describe("a view hidden or deleted from the place menu", () => {
 
   it("never lets a script view's removal replace a deleted lens of the same name", async () => {
     const restored: RemovedView[] = [];
-    const kept = memoryViews({ may: { views: true, lenses: true }, declaration: { change: () => undefined, restore: (entry) => void restored.push(entry) } });
-    await kept.lens?.({ op: "remove-lens", title: "Calendar" });
+    const kept = memoryViews({ may: { views: true, declared: true }, declaration: { change: () => undefined, restore: (entry) => void restored.push(entry) } });
+    await kept.declared?.({ op: "remove-view", title: "Calendar" });
     expect(() => kept.remove(removedLensName("Calendar"))).toThrow(/deleted lens of the declaration/);
     expect(kept.current().removed[0]).toMatchObject({ name: removedLensName("Calendar"), lens: true });
     await kept.restore(removedLensName("Calendar"));

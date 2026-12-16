@@ -1,3 +1,4 @@
+import { navSentences } from "../nav-findings.js";
 import { isTouchedField } from "../graph/touched.js";
 import { withArticle } from "../schema/define-node.js";
 import { canonicalize } from "./canonical.js";
@@ -7,7 +8,8 @@ import { emojiOf } from "../theme/marks.js";
 import { quoted, quotedAtTheEnd } from "./quote.js";
 import { narrows, rangeWords } from "./range.js";
 import { formatWords } from "./format-words.js";
-import { respellDocument } from "./respell.js";
+import { upgradeDocument } from "./upgrade.js";
+import { isListItem, itemNamed, kindListOf, viewsOfDocument, type ViewItem } from "../view-items.js";
 import type { GraviewDocument } from "./schema.js";
 import { homeOf, VIEW_SLOTS, viewsOf } from "./views.js";
 import { capitalize, listed, lowerFirst } from "../capital.js";
@@ -88,9 +90,9 @@ export function derivesSentence(kind: string, derives: { readonly from: string; 
 }
 
 export function diffDocuments(stored: GraviewDocument, proposed: GraviewDocument, options: DiffOptions = {}): DocumentDiff {
-  // A key renamed within the format is not a change (FR-134): both are read as this build spells them.
-  const before = respellDocument(stored).document;
-  const after = respellDocument(proposed).document;
+  // A key renamed within the format is not a change (FR-134), nor is a move to the current format (format 2): both are read as this build spells and says them.
+  const before = upgradeDocument(stored).document as GraviewDocument;
+  const after = upgradeDocument(proposed).document as GraviewDocument;
   const sentences: string[] = [];
   const removedKinds: string[] = [];
   const removedFields: { kind: string; field: string }[] = [];
@@ -239,8 +241,10 @@ export function diffDocuments(stored: GraviewDocument, proposed: GraviewDocument
   if (!same(before.brand?.timeZone, after.brand?.timeZone)) sentences.push(timeZoneSentence(after.brand?.timeZone));
 
   sentences.push(...viewSentences(before, after));
-  sentences.push(...lensSentences(before.lenses ?? [], after.lenses ?? []));
-  sentences.push(...pagesSentences(before.pages, after.pages, after.kinds));
+  // The lenses with no place, and the app's views a lens draws, each compared as itself; a kind's list with its arrangement.
+  const pictures = (doc: GraviewDocument): LooseLens[] => [...(doc.lenses ?? []), ...viewsOfDocument(doc).filter((item) => !isListItem(item as unknown as ViewItem))];
+  sentences.push(...lensSentences(pictures(before), pictures(after)));
+  sentences.push(...pagesSentences(before.pages, after.pages, after.kinds, viewsOfDocument(before) as unknown as ViewItem[], viewsOfDocument(after) as unknown as ViewItem[]));
   sentences.push(...workflowSentences(before.workflows, after.workflows));
   for (const k of ["modules", "settings"] as const) if (!same(before[k], after[k])) sentences.push(`The app's ${k} change.`);
 
@@ -381,8 +385,9 @@ function factSentences(was: Record<string, unknown> | undefined, now: Record<str
 }
 
 type LooseLens = Record<string, unknown>;
-const lensKey = (lens: LooseLens, index: number) => (typeof lens["title"] === "string" ? `${lens["title"]}|${String(lens["on"] ?? "")}` : `#${index}:${String(lens["name"] ?? "")}`);
-const lensName = (lens: LooseLens) => (typeof lens["title"] === "string" ? `A lens "${lens["title"]}"` : `A ${String(lens["name"] ?? "")} lens`);
+/** A view by its id, which a new title keeps; a lens with no place by where it is and what it is. */
+const lensKey = (lens: LooseLens, index: number) => (typeof lens["id"] === "string" ? `@${lens["id"]}` : `#${index}:${String(lens["name"] ?? "")}`);
+const lensName = (lens: LooseLens) => (typeof lens["title"] === "string" ? `A lens "${lens["title"]}"` : `A ${String(lens["draws"] ?? lens["name"] ?? "")} lens`);
 
 /** The lenses, compared by title: "A lens "The packages" is added." */
 function lensSentences(before: readonly LooseLens[], after: readonly LooseLens[]): string[] {
@@ -394,15 +399,18 @@ function lensSentences(before: readonly LooseLens[], after: readonly LooseLens[]
     const the = lensName(lens).replace(/^A lens/, "The lens").replace(/^A /, "The ");
     if (!old) out.push(`${lensName(lens)} is added${lens["hidden"] === true ? ", kept off the bar and the page list" : ""}.`);
     else if (!same(old, lens)) {
+      // Called something else, at the same address.
+      if (typeof old["title"] === "string" && typeof lens["title"] === "string" && old["title"] !== lens["title"]) out.push(`The lens "${old["title"]}" is now "${lens["title"]}"; it is still at /places/${String(lens["id"])}.`);
       // Kept off the lists or put back on them: said as itself, and whatever else changed besides.
       const hiding = (old["hidden"] === true) !== (lens["hidden"] === true);
       if (hiding) out.push(lens["hidden"] === true ? `${the} is kept off the bar and the page list; a link or navigate still reaches it.` : `${the} is listed on the bar and the page list again.`);
       // "Export CSV" offered or not (Roadmap f-view-export-csv), likewise.
       const exporting = (old["export"] === false) !== (lens["export"] === false);
       if (exporting) out.push(lens["export"] === false ? `${the} offers Export CSV to nobody.` : `${the} offers Export CSV again.`);
-      const { hidden: _was, export: _wasExported, ...oldRest } = old;
-      const { hidden: _now, export: _nowExported, ...rest } = lens;
-      if ((!hiding && !exporting) || !same(oldRest, rest)) out.push(`${the} changes.`);
+      const { hidden: _was, export: _wasExported, title: _wasTitle, ...oldRest } = old;
+      const { hidden: _now, export: _nowExported, title: _nowTitle, ...rest } = lens;
+      const retitled = old["title"] !== lens["title"];
+      if ((!hiding && !exporting && !retitled) || !same(oldRest, rest)) out.push(`${the} changes.`);
     }
   }
   for (const [key, lens] of was) if (!now.has(key)) out.push(`${lensName(lens).replace(/^A lens/, "The lens").replace(/^A /, "The ")} is removed.`);
@@ -411,7 +419,7 @@ function lensSentences(before: readonly LooseLens[], after: readonly LooseLens[]
   return out;
 }
 
-type Arrangement = { order?: readonly string[]; hide?: readonly string[]; first?: string; primary?: readonly string[]; scene?: string; pages?: string; history?: boolean; lists?: Readonly<Record<string, KindList>> } | undefined;
+type Arrangement = { order?: readonly string[]; hide?: readonly string[]; first?: string; primary?: readonly string[]; history?: boolean; nav?: unknown } | undefined;
 
 /** The app's workflows (Roadmap f-jobs-declared), by name: added, removed, paused, resumed, or changed. */
 function workflowSentences(before: GraviewDocument["workflows"], after: GraviewDocument["workflows"]): string[] {
@@ -435,8 +443,12 @@ function workflowSentences(before: GraviewDocument["workflows"], after: GraviewD
 }
 
 /** The arrangement (FR-80), compared part by part. */
-function pagesSentences(before: Arrangement, after: Arrangement, kinds: GraviewDocument["kinds"]): string[] {
-  if (same(before, after)) return [];
+function pagesSentences(before: Arrangement, after: Arrangement, kinds: GraviewDocument["kinds"], itemsBefore: readonly ViewItem[], itemsAfter: readonly ViewItem[]): string[] {
+  const listsOf = (items: readonly ViewItem[]): Readonly<Record<string, KindList & { hidden?: boolean }>> =>
+    Object.fromEntries(items.filter(isListItem).flatMap((item) => (typeof item.of === "string" ? [[item.of, { ...kindListOf(items, item.of), ...(item.hidden === true ? { hidden: true } : {}) }]] : [])));
+  const was = { lists: listsOf(itemsBefore) };
+  const now = { lists: listsOf(itemsAfter) };
+  if (same(before, after) && same(was, now)) return [];
   const out: string[] = [];
   // A host's view by its name (`view:<name>`), said as one.
   const word = (one: string) => (one.startsWith("view:") ? `the view "${one.slice(5)}"` : one);
@@ -448,25 +460,27 @@ function pagesSentences(before: Arrangement, after: Arrangement, kinds: GraviewD
     if (newly.length > 0) out.push(`The places and the front page leave off ${newly.join(", ")}.`);
     if (shown.length > 0) out.push(`The places and the front page show ${shown.join(", ")} again.`);
   }
-  if (!same(before?.first, after?.first)) out.push(after?.first === undefined || after.first.trim().toLowerCase() === "home" ? "The app opens at its home." : after.first.startsWith("view:") ? `The app opens on ${word(after.first)}.` : `The app opens on "${after.first}".`);
+  if (!same(before?.first, after?.first)) out.push(after?.first === undefined || after.first.trim().toLowerCase() === "home" ? "The app opens at its home." : after.first.startsWith("view:") ? `The app opens on ${word(after.first)}.` : `The app opens on "${itemsAfter.find((item) => item.id === after.first)?.title ?? after.first}".`);
   if (!same(before?.primary, after?.primary)) out.push(after?.primary && after.primary.length > 0 ? `The bar stands up ${after.primary.map(word).join(", ")} beside Home.` : "The bar stands up the main kinds and their pictures again.");
-  if (!same(before?.scene, after?.scene)) out.push(after?.scene === undefined ? "The switch calls the scene Scene again." : `The switch calls the scene "${after.scene}".`);
-  if (!same(before?.pages, after?.pages)) out.push(after?.pages === undefined ? "The switch calls the pages Pages again." : `The switch calls the pages "${after.pages}".`);
   // History is on unless it is switched off: `true` and unsaid are one.
   if ((before?.history === false) !== (after?.history === false)) out.push(after?.history === false ? "The app offers no History." : "The app offers History again.");
-  for (const kind of new Set([...Object.keys(before?.lists ?? {}), ...Object.keys(after?.lists ?? {})])) {
-    const filters = after?.lists?.[kind]?.filters;
-    if (!same(before?.lists?.[kind]?.filters, filters)) out.push(filters && filters.length > 0 ? `The ${kind} list filters by ${filters.join(", ")}.` : `The ${kind} list offers the filters it works out again.`);
+  // How the nav is drawn, said as `set-nav` says it.
+  out.push(...navSentences(before?.nav, after?.nav));
+  for (const kind of new Set([...Object.keys(was.lists ?? {}), ...Object.keys(now.lists ?? {})])) {
+    const filters = now.lists?.[kind]?.filters;
+    if (!same(was.lists?.[kind]?.filters, filters)) out.push(filters && filters.length > 0 ? `The ${kind} list filters by ${filters.join(", ")}.` : `The ${kind} list offers the filters it works out again.`);
     // The order and grouping it opens in, said as the edit says them.
     const spec = kinds[kind] as { fields?: Record<string, { type?: string }>; computed?: Record<string, unknown> } | undefined;
-    const words = kindListWords(after?.lists?.[kind] ?? {}, (key) => (spec?.computed?.[key] !== undefined ? "number" : sortTypeOfDocumentField(spec?.fields?.[key]?.type)));
-    if (!same(before?.lists?.[kind]?.sort, after?.lists?.[kind]?.sort)) out.push(words.sort ? `The ${kind} list opens ${words.sort}.` : `The ${kind} list opens in its own order again.`);
-    if (!same(before?.lists?.[kind]?.group, after?.lists?.[kind]?.group)) out.push(words.group ? `The ${kind} list opens ${words.group}.` : `The ${kind} list opens ungrouped again.`);
-    if (!same(before?.lists?.[kind]?.opens, after?.lists?.[kind]?.opens)) out.push(after?.lists?.[kind]?.opens ? `The ${kind} list opens as "${after.lists[kind]!.opens}".` : `The ${kind} list opens as a list again.`);
-    if ((before?.lists?.[kind]?.export === false) !== (after?.lists?.[kind]?.export === false)) out.push(after?.lists?.[kind]?.export === false ? `The ${kind} list offers Export CSV to nobody.` : `The ${kind} list offers Export CSV again.`);
+    const words = kindListWords(now.lists?.[kind] ?? {}, (key) => (spec?.computed?.[key] !== undefined ? "number" : sortTypeOfDocumentField(spec?.fields?.[key]?.type)));
+    if (!same(was.lists?.[kind]?.sort, now.lists?.[kind]?.sort)) out.push(words.sort ? `The ${kind} list opens ${words.sort}.` : `The ${kind} list opens in its own order again.`);
+    if (!same(was.lists?.[kind]?.group, now.lists?.[kind]?.group)) out.push(words.group ? `The ${kind} list opens ${words.group}.` : `The ${kind} list opens ungrouped again.`);
+    if (!same(was.lists?.[kind]?.opens, now.lists?.[kind]?.opens)) out.push(now.lists?.[kind]?.opens ? `The ${kind} list opens as "${itemNamed(itemsAfter, now.lists[kind]!.opens!)?.title ?? now.lists[kind]!.opens}".` : `The ${kind} list opens as a list again.`);
+    if ((was.lists?.[kind]?.export === false) !== (now.lists?.[kind]?.export === false)) out.push(now.lists?.[kind]?.export === false ? `The ${kind} list offers Export CSV to nobody.` : `The ${kind} list offers Export CSV again.`);
     // Who its page is drawn for (Graview HQ feature:f-kind-list-roles): the page only, its records are the sights'.
-    const roles = after?.lists?.[kind]?.roles;
-    if (!same(before?.lists?.[kind]?.roles, roles)) out.push(roles && roles.length > 0 ? `The ${kind} list is drawn only for ${roles.map((role) => `"${role}"`).join(", ")}.` : `The ${kind} list is drawn for everybody again.`);
+    const roles = now.lists?.[kind]?.roles;
+    // Kept off the bar's places and the front page, or listed again.
+    if ((was.lists?.[kind]?.hidden === true) !== (now.lists?.[kind]?.hidden === true)) out.push(now.lists?.[kind]?.hidden === true ? `The ${kind} list is kept off the bar's places and the front page; its address still reaches it.` : `The ${kind} list is listed on the bar's places and the front page again.`);
+    if (!same(was.lists?.[kind]?.roles, roles)) out.push(roles && roles.length > 0 ? `The ${kind} list is drawn only for ${roles.map((role) => `"${role}"`).join(", ")}.` : `The ${kind} list is drawn for everybody again.`);
   }
   if (out.length === 0) out.push("The app's pages change.");
   return out;

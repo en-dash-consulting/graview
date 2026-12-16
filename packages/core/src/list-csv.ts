@@ -127,7 +127,7 @@ export interface ShownListToExport extends ListCsvOptions {
 export interface ShownListSaid {
   /** `true` where the declaration offers nobody "Export CSV" here: the owner is offered "Turn on export". */
   readonly off: boolean;
-  /** What `set-lens-export` names: a lens by its title and kind, a kind's list by its kind. */
+  /** What `set-view-export` names: a lens by its title and kind, a kind's list by its kind. */
   readonly about: { readonly lens: string; readonly on?: string } | { readonly kind: string };
   /** The list as it is shown now, asked when somebody presses Export. */
   read(): ShownListToExport;
@@ -137,7 +137,7 @@ export interface ShownListSaid {
    * "Turn off export" or "Turn on export" (`switchExport`). Made by the
    * list, so a menu drawn before any list carries none of their words.
    */
-  menu(owner: boolean, keeper: Pick<KeptViews, "lens"> | undefined, board: ExportNotices | null): { readonly id: string; readonly label: string; readonly run: () => void }[];
+  menu(owner: boolean, keeper: Pick<KeptViews, "declared"> | undefined, board: ExportNotices | null): { readonly id: string; readonly label: string; readonly run: () => void }[];
 }
 
 /** Where a page says what an act did: a notice board's `notify`, as `@graview/primitives` draws one. */
@@ -147,15 +147,15 @@ export interface ExportNotices {
 
 /**
  * "EXPORT CSV" OFFERED ON A PLACE, OR TO NOBODY, FROM ITS MENU: a change to
- * the declaration the host writes — `set-lens-export`, on a lens by its
+ * the declaration the host writes — `set-view-export`, on a lens by its
  * title, on a kind's list by its kind — said in the page's notices once it
  * is done, or in the host's words when it refused. Fetched with the press.
  */
-export async function switchExport(said: Pick<ShownListSaid, "about" | "read">, keeper: Pick<KeptViews, "lens">, on: boolean, board?: ExportNotices | null): Promise<boolean> {
+export async function switchExport(said: Pick<ShownListSaid, "about" | "read">, keeper: Pick<KeptViews, "declared">, on: boolean, board?: ExportNotices | null): Promise<boolean> {
   const title = said.read().title;
   const about = said.about;
   try {
-    await keeper.lens?.("kind" in about ? { op: "set-lens-export", title: about.kind, export: on } : { op: "set-lens-export", title: about.lens, ...(about.on !== undefined ? { on: about.on } : {}), export: on });
+    await keeper.declared?.("kind" in about ? { op: "set-view-export", title: about.kind, export: on } : { op: "set-view-export", title: about.lens, ...(about.on !== undefined ? { of: about.on } : {}), export: on });
   } catch (error) {
     board?.notify({ kind: "toast", tone: "bad", sentence: error instanceof Error && error.message ? error.message : on ? `Export could not be turned on for “${title}”.` : `Export could not be turned off for “${title}”.` });
     return false;

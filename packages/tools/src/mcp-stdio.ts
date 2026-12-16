@@ -1,4 +1,7 @@
 import { answerMcp, PARSE_ERROR, type JsonRpcRequest, type McpAdapterLike } from "./mcp-protocol.js";
+// Acting as a persona, loaded before any app is (Graview HQ feature:f-mention-any-marked-kind-and-act-as): a persona kind is given its acts here with no import of the app's own.
+import { loadPersonas } from "@graview/core/rooms";
+loadPersonas();
 
 /**
  * MCP OVER STDIO, without a dependency.

@@ -9,6 +9,7 @@ import { createRotaStore } from "../apps/rota/src/domain/app.js";
 import rotaExample from "../apps/rota/src/data/example.json";
 import { createTodoStore } from "../apps/todo/src/domain/app.js";
 import todoExample from "../apps/todo/src/data/example.json";
+import { sweep } from "./support/sweep.js";
 
 /**
  * MAY THIS SEAT RUN THIS ACT ON THIS RECORD (HQ feature
@@ -32,7 +33,7 @@ import todoExample from "../apps/todo/src/data/example.json";
  */
 const ideasDocument = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Ideas",
   roles: ["lead", "member"],
   kinds: {
@@ -124,7 +125,7 @@ function roster(): Store<AnySchema> {
 function followed(): Store<AnySchema> {
   const compiled = compileDocument({
     format: "graview-document",
-    formatVersion: 1,
+    formatVersion: 2,
     name: "Plans",
     roles: ["planner", "viewer"],
     kinds: {
@@ -286,7 +287,7 @@ function applied(make: () => Store<AnySchema>, seat: Principal, name: string, ar
 describe("whether a seat may run an act on a record", () => {
   for (const { name, fresh, seats } of apps) {
 
-    it(`agrees with applying it, for every seat, act and record of ${name}`, () => {
+    sweep(`agrees with applying it, for every seat, act and record of ${name}`, () => {
       const store = fresh();
       const disagreements: string[] = [];
       let compared = 0;
@@ -313,9 +314,9 @@ describe("whether a seat may run an act on a record", () => {
       // It said more than one thing: some acts are allowed, and some refused by the policy.
       expect(answers.has("allowed")).toBe(true);
       expect([...answers].some((one) => one.startsWith("refused:"))).toBe(true);
-    }, 60_000);
+    });
 
-    it(`on ${name}, handed only the record, names what is still to fill and refuses only what applying would`, () => {
+    sweep(`on ${name}, handed only the record, names what is still to fill and refuses only what applying would`, () => {
       const store = fresh();
       const wrong: string[] = [];
       for (const seat of seats) {
@@ -449,7 +450,7 @@ describe("whether a seat may run an act on a record", () => {
     const { compileDocument } = await import("@graview/core/check");
     const compiled = compileDocument({
       format: "graview-document",
-      formatVersion: 1,
+      formatVersion: 2,
       name: "Errands",
       kinds: { errand: { fields: { name: { type: "string", required: true }, status: { type: "enum", options: ["open", "done"], default: "open" }, note: { type: "string" } } } },
       acts: {

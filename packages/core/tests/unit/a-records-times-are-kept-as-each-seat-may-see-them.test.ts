@@ -160,14 +160,14 @@ describe("nothing outside the framework says when a record was made", () => {
     expect(unseatedSnapshot({ nodes: [record], edges: [] }).nodes[0]).toEqual({ id: "a", kind: "task", label: "A" });
     // An export of this installation keeps them, to restore it.
     expect(unseatedSnapshot({ nodes: [record], edges: [] }, { touched: "kept" }).nodes[0]).toEqual(record);
-    const doc = { format: "graview-document", formatVersion: 1, name: "T", kinds: { task: { noun: "task", plural: "tasks", fields: { label: { type: "string" } } } } } as never;
+    const doc = { format: "graview-document", formatVersion: 2, name: "T", kinds: { task: { noun: "task", plural: "tasks", fields: { label: { type: "string" } } } } } as never;
     const [first] = templateSeedPrimitives({ nodes: [record], edges: [] } as never, doc);
     expect(touchedOf((first as { node: object }).node)).toEqual({});
   });
 });
 
 describe("a value a kind kept under one of the names is no stamp", () => {
-  const before: GraviewDocument = { format: "graview-document", formatVersion: 1, name: "Chores", kinds: { chore: { noun: "chore", plural: "chores", label: "{title}", fields: { title: { type: "string", required: true }, updatedAt: { type: "date" } } } } } as never;
+  const before: GraviewDocument = { format: "graview-document", formatVersion: 2, name: "Chores", kinds: { chore: { noun: "chore", plural: "chores", label: "{title}", fields: { title: { type: "string", required: true }, updatedAt: { type: "date" } } } } } as never;
   const after: GraviewDocument = { ...before, kinds: { chore: { noun: "chore", plural: "chores", label: "{title}", fields: { title: { type: "string", required: true }, lastSwept: { type: "date", renamedFrom: "updatedAt" } } } } } as never;
 
   it("is never read as one: a day is not an instant", () => {

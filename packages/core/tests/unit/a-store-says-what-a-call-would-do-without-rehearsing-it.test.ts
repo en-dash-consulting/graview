@@ -69,7 +69,7 @@ describe("what a call would do", () => {
   it("is judged under the author's sight: a record kept from it is no record", () => {
     const made = compileDocument({
       format: "graview-document",
-      formatVersion: 1,
+      formatVersion: 2,
       name: "Rocks",
       roles: ["family", "guest"],
       kinds: {

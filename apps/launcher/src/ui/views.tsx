@@ -7,6 +7,7 @@ import {
   Roster,
   createCoverageLens,
   hueFor,
+  registerDeclaredLenses,
   registerDefaultViews,
 } from "@graview/primitives";
 import {
@@ -18,6 +19,7 @@ import {
   type ViewProps,
 } from "@graview/react";
 import { addressOf, APPS } from "../domain/survey.js";
+import { launcherApp } from "../domain/app.js";
 import { launcherSchema, type LauncherSchema } from "../domain/schema.js";
 import { useLiveness } from "./liveness.js";
 
@@ -253,5 +255,6 @@ export function launcherViews(): ReactViewRegistry<S> {
     .register("capability", { cardinality: "many", fidelity: "full" }, MatrixView)
     .register("capability", { cardinality: "many", fidelity: "summary" }, MatrixView);
 
-  return registry;
+  // And the views the declaration titles, "What each app exercises" among them: each a page and a view in the city.
+  return registerDeclaredLenses(registry, launcherApp);
 }

@@ -47,6 +47,10 @@
  * its menu folds into "1 resolved" at the foot of its room, the keyboard on
  * that line; Enter opens it in place, and Reopen brings the thread back.
  *
+ * And (Graview HQ feature:f-mention-any-marked-kind-and-act-as): typing
+ * "@" offers the people and the app's agents (its personas), grouped, each
+ * with a badge of its own, and the keyboard names one.
+ *
  *   node scripts/verify-rooms.mjs [--engine=chromium|webkit|firefox] [--quick]
  *
  * Writes docs/rooms.json; with ROOMS_SHOTS=<dir>, photographs into it.
@@ -345,25 +349,62 @@ try {
     ok: mentioned.some((one) => /Sam mentioned you in Household/.test(one)) && /need/.test(mentionBell ?? "") && shownAsMention.includes("@Nora:user-nora"),
   };
 
+  /* --------------- the @ picker offers the people and the agents, each badged (Graview HQ feature:f-mention-any-marked-kind-and-act-as) */
+  reach("theAtPickerOffersPeopleAndAgents");
+  {
+    const field = sam.locator('[data-testid="room-page"] [data-testid="composer-field"]');
+    await field.click();
+    await field.fill("");
+    await sam.keyboard.type("Ask @");
+    await sam.waitForSelector('[data-testid="room-page"] [data-testid="mention-picker"]', { timeout: 10_000 });
+    const offered = await sam.$$eval('[data-testid="room-page"] [data-testid="mention-option"]', (all) => all.map((one) => ({ group: one.closest('[data-testid="mention-group"]')?.getAttribute("aria-label"), name: one.firstElementChild?.textContent, badge: one.querySelector('[data-testid="mention-badge"]')?.textContent, badgeIs: one.querySelector('[data-testid="mention-badge"]')?.getAttribute("data-badge") })));
+    const pointsAt = await field.getAttribute("aria-activedescendant");
+    await sam.keyboard.type("Pl");
+    await sam.waitForFunction(() => document.querySelectorAll('[data-testid="room-page"] [data-testid="mention-option"]').length === 1, undefined, { timeout: 5_000 }).catch(() => undefined);
+    await sam.keyboard.press("Enter");
+    await sam.waitForTimeout(300);
+    const written = await field.inputValue();
+    const closed = (await sam.locator('[data-testid="room-page"] [data-testid="mention-picker"]').count()) === 0;
+    const kept = await keyboard(sam);
+    await shot(sam, "mention-picker");
+    await field.fill("");
+    const person = offered.filter((one) => one.badgeIs === "person").map((one) => `${one.name} (${one.badge})`);
+    const agents = offered.filter((one) => one.badgeIs === "agent").map((one) => `${one.name} (${one.badge})`);
+    report.checks.theAtPickerOffersPeopleAndAgents = {
+      offered,
+      pointsAt,
+      written,
+      closed,
+      kept,
+      ok: person.includes("Nora (Person)") && person.includes("Sam (Person)") && agents.includes("Planner (Agent)") && offered.findIndex((one) => one.badgeIs === "agent") > offered.findLastIndex((one) => one.badgeIs === "person") && offered.find((one) => one.name === "Planner")?.group === "Agents" && !!pointsAt && written === "Ask @Planner " && closed && kept.on === "composer-field",
+    };
+  }
+
   /* -------------------------- every conversation, one list, from the person's menu */
+  // One row, "Conversations", opens the docked Talk panel beside the page: the rooms and the threads are in it, not rows of the menu (Graview HQ feature:f-one-menu-top-right).
   reach("conversationsFromThePersonsMenu");
   await nora.goto(`${at("todo")}/lists?${DAY}&server=${printed}&as=user-nora`, { waitUntil: "load" });
   await ready(nora);
-  await nora.click('[data-testid="profile-button"]');
+  await nora.click('[data-testid="app-menu-open"]');
   const menuRow = nora.getByRole("menuitem", { name: "Conversations" }).or(nora.getByRole("button", { name: "Conversations" })).or(nora.getByRole("link", { name: "Conversations" }));
   const inMenu = await menuRow.first().waitFor({ state: "visible", timeout: 10_000 }).then(() => true, () => false);
+  const menuRows = await nora.evaluate(() => [...document.querySelectorAll('[data-testid="app-menu"] [data-testid="app-menu-row"]')].map((one) => one.textContent?.replace(/\s+/g, " ").trim() ?? ""));
+  const oneTalkRow = menuRows.filter((one) => /^Conversations$|^Talk in |^Chat with /.test(one)).length === 1;
   if (inMenu) await menuRow.first().click();
-  else await nora.goto(`${at("todo")}/~conversations?${DAY}&server=${printed}&as=user-nora`, { waitUntil: "load" });
-  await nora.waitForSelector('[data-testid="conversations-page"] [data-testid="conversation"]', { timeout: 20_000 });
-  const listed = await nora.$$eval('[data-testid="conversation"]', (rows) => rows.map((row) => ({ key: row.getAttribute("data-key"), unread: row.getAttribute("data-unread"), at: row.querySelector("time")?.getAttribute("datetime") ?? null, text: row.textContent?.replace(/\s+/g, " ").trim() ?? "" })));
+  const panelOpened = await nora.waitForSelector('[data-testid="talk-panel"] [data-testid="talk-conversation"]', { timeout: 20_000 }).then(() => true, () => false);
+  const listed = await nora.$$eval('[data-testid="talk-panel"] [data-testid="talk-conversation"]', (rows) => rows.map((row) => ({ key: row.getAttribute("data-key"), unread: row.getAttribute("data-unread"), at: row.querySelector("time")?.getAttribute("datetime") ?? null, text: row.textContent?.replace(/\s+/g, " ").trim() ?? "" })));
   const newestFirst = listed.every((one, i) => i === 0 || (listed[i - 1].at ?? "") >= (one.at ?? ""));
   await shot(nora, "conversations-desk");
+  await nora.keyboard.press("Escape");
   report.checks.conversationsFromThePersonsMenu = {
     inMenu,
+    menuRows,
+    oneTalkRow,
+    panelOpened,
     url: new URL(nora.url()).pathname,
     listed,
     newestFirst,
-    ok: inMenu && new URL(nora.url()).pathname === "/~conversations" && listed.some((one) => one.key === "household") && listed.some((one) => one.key === "task-talk@t-book") && newestFirst,
+    ok: inMenu && oneTalkRow && panelOpened && new URL(nora.url()).pathname === "/lists" && listed.some((one) => one.key === "household") && listed.some((one) => one.key === "task-talk@t-book") && newestFirst,
   };
 
   /* ----------------------- what is said about a record, on its building at Nearby and the Map */
@@ -741,10 +782,14 @@ try {
     await page.addInitScript(SUPPORT);
     await page.goto(`${at("todo")}/tasks/t-book?${DAY}&fresh=1&as=user-sam`, { waitUntil: "load", timeout: 90_000 });
     await ready(page);
-    // From the keyboard: the person's button, then the row, then Enter.
-    await page.focus('[data-testid="profile-button"]');
+    // From the keyboard: the person's button, then Conversations, then the support chat first in the Talk panel, then Enter.
+    await page.focus('[data-testid="app-menu-open"]');
     await page.keyboard.press("Enter");
-    const row = page.getByRole("button", { name: "Chat with Things support" }).or(page.getByRole("link", { name: "Chat with Things support" }));
+    const conversations = page.getByRole("button", { name: "Conversations" }).or(page.getByRole("link", { name: "Conversations" }));
+    await conversations.first().waitFor({ state: "visible", timeout: 10_000 });
+    await conversations.first().focus();
+    await page.keyboard.press("Enter");
+    const row = page.locator('[data-testid="talk-panel"]').getByRole("button", { name: /Chat with Things support/ });
     await row.first().waitFor({ state: "visible", timeout: 10_000 });
     await row.first().focus();
     await page.keyboard.press("Enter");
@@ -813,9 +858,9 @@ try {
     const record = await page.evaluate(() => ({ thread: document.querySelector('[data-testid="record-thread"]') !== null, said: document.body.textContent?.includes("Saturday works for the van.") ?? false, named: document.body.textContent?.includes("Book") ?? false }));
     await shot(page, "chat-off-record");
     // The person's menu: no Conversations, no room; the host's own support chat, which it gave, still there.
-    await page.click('[data-testid="profile-button"]');
+    await page.click('[data-testid="app-menu-open"]');
     const support = await page.getByRole("button", { name: "Chat with Things support" }).or(page.getByRole("link", { name: "Chat with Things support" })).first().waitFor({ state: "visible", timeout: 10_000 }).then(() => true, () => false);
-    const menu = await page.evaluate(() => [...document.querySelectorAll('[data-testid="host-action"]')].map((one) => one.textContent?.replace(/\s+/g, " ").trim() ?? ""));
+    const menu = await page.evaluate(() => [...document.querySelectorAll('[data-testid="app-menu-row"]')].map((one) => one.textContent?.replace(/\s+/g, " ").trim() ?? ""));
     const menuTalk = menu.filter((one) => /^Conversations$|^Talk in /.test(one));
     // The menu was read: the support row is among its rows.
     const menuRead = menu.some((one) => /Chat with Things support/.test(one));
@@ -1244,7 +1289,7 @@ try {
     const page0 = await page.evaluate(() => ({ door: document.querySelectorAll('[data-testid="talk-open"]').length, badges: document.querySelectorAll('[data-testid="talk-badge"]').length, panel: document.querySelectorAll('[data-testid="talk-panel"]').length, light: document.querySelectorAll("[data-graview-talk-light]").length }));
     await toLevel(page, 2);
     const map = await page.evaluate(() => ({ door: document.querySelectorAll('[data-testid="talk-open"]').length, badges: document.querySelectorAll("[data-graview-talk]").length }));
-    await page.click('[data-testid="profile-button"]');
+    await page.click('[data-testid="app-menu-open"]');
     const support = await page.getByRole("button", { name: "Chat with Things support" }).or(page.getByRole("link", { name: "Chat with Things support" })).first().waitFor({ state: "visible", timeout: 10_000 }).then(() => true, () => false);
     await page.keyboard.press("Escape");
     report.checks.withTalkOffNoTalkIsOffered = { page: page0, map, support, ok: page0.door === 0 && page0.badges === 0 && page0.panel === 0 && page0.light === 0 && map.door === 0 && map.badges === 0 && support };
@@ -1267,7 +1312,7 @@ try {
   const chair = await shared.newPage();
   chair.on("pageerror", (error) => errors.push(`chair: ${error.message}`));
   await chair.addInitScript(KEEP);
-  await chair.goto(`${at("gauntlet")}/pages/~rooms/program-team?as=u-4f1c9a&fresh=1`, { waitUntil: "load", timeout: 120_000 });
+  await chair.goto(`${at("gauntlet")}/~rooms/program-team?as=u-4f1c9a&fresh=1`, { waitUntil: "load", timeout: 120_000 });
   await chair.waitForSelector('[data-testid="room-page"] [data-testid="composer-field"]', { timeout: 120_000 });
   await write(chair, '[data-testid="room-page"]', "Program locks on Friday.");
   const chairSaid = await said(chair, "Program locks on Friday.");
@@ -1282,7 +1327,7 @@ try {
   const visitor = await shared.newPage();
   visitor.on("pageerror", (error) => errors.push(`visitor: ${error.message}`));
   await visitor.addInitScript(KEEP);
-  await visitor.goto(`${at("gauntlet")}/pages/~rooms/program-team?as=u-anon-0&remember=1`, { waitUntil: "load", timeout: 120_000 });
+  await visitor.goto(`${at("gauntlet")}/~rooms/program-team?as=u-anon-0&remember=1`, { waitUntil: "load", timeout: 120_000 });
   await visitor.waitForSelector('[data-testid="room-missing"], [data-testid="room-page"]', { timeout: 120_000 });
   const visitorRoom = await visitor.evaluate(() => ({ missing: document.querySelector('[data-testid="room-missing"]') !== null, said: document.body.textContent?.includes("Program locks on Friday") ?? false }));
   const visitorSees = await visitor.evaluate(() => {

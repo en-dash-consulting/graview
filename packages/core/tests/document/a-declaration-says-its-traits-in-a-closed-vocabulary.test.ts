@@ -92,7 +92,7 @@ describe("Cloud's templates", () => {
         }
         for (const rule of one.rules) expect(document.rules?.[rule]).toBeDefined();
         for (const act of one.acts) expect(document.acts?.[act]).toBeDefined();
-        const titles = (document.lenses ?? []).map((lens) => (lens as { title?: string }).title);
+        const titles = ((document.views?.["items"] ?? []) as { title?: string }[]).map((item) => item.title);
         for (const lens of one.lenses) expect(titles).toContain(lens);
         expect(one.said).toMatch(/^[A-Z].*\.$/);
       }

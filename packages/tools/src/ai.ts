@@ -147,7 +147,7 @@ export interface HostAi {
    * the Thinking slot. Off unless the host says `true`: a hover is not a
    * question the reader asked, and a host that meters every call should
    * not pay for one it did not choose. Only with a Fast slot; each reader
-   * may turn it off again in the person menu.
+   * may turn it off again in the one menu.
    */
   readonly hoverChips?: boolean;
   /**

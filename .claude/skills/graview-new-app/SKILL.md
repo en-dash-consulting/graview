@@ -141,6 +141,15 @@ graview doctor     # one Graview release everywhere; React's pair; PATH from a c
 Run the project's own `graview`, not `npx -y graview@<pin>`: inside a pnpm
 workspace holding the release, npx finds no bin.
 
+**After upgrading Graview, run `graview migrate`.** It runs every migration
+the release brought, in order: each declaration document and template is
+rewritten in place (a second run changes nothing), and what it cannot
+rewrite — a `defineApp` in TypeScript, a module that mounts the app — it
+names file by file, each change at its line with the text to write. Make
+those, then `graview migrate --check` (exits 1 while anything is due; put it
+in CI). `--dry-run` prints the diff first; `graview doctor` and `graview
+check` say when one is due.
+
 Report the real output. On a new app the useful early findings are
 `mutation-untitled`, `mutation-undescribed`, `edge-without-inverse` and
 `required-invariant-unregistered` — things that look fine until somebody

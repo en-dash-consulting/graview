@@ -12,7 +12,7 @@ import { connection, type Fetcher } from "../../src/sync/index.js";
 
 const meetings = (connections: Record<string, unknown>, more: Record<string, unknown> = {}) => ({
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Meetings",
   kinds: {
     meeting: {

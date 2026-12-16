@@ -14,7 +14,7 @@ import { declaredWorkflows, documentWorkflowFindings, kindNoun, STEP_KINDS, work
 
 const NEWS = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "News",
   kinds: { story: { label: "{title}", fields: { title: { type: "string", required: true } } } },
   policy: { grants: [{ roles: ["editor"], mutations: "*" }], sees: [{ roles: ["editor"], kinds: ["story"] }] },

@@ -167,7 +167,7 @@ export function FindBox<S extends AnySchema>({ compact = false }: { readonly com
    * every other kind out of sight; one kind alone shows its rows whole.
    */
   /* A kind's own list said for roles this seat holds none of is no row to go into (Graview HQ feature:f-kind-list-roles-last-doors): its records still are found. */
-  const opensList = useCallback((kind: string) => listSeenBy(views.arrangement?.(), kind, principal), [views, principal]);
+  const opensList = useCallback((kind: string) => listSeenBy(views.items?.(), kind, principal), [views, principal]);
   const groups = useMemo<readonly Group[]>(() => {
     const held = new Map<string, Row[]>();
     for (const [index, hit] of (found?.hits ?? []).entries()) {

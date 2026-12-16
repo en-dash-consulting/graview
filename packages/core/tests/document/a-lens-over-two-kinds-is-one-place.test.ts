@@ -26,13 +26,13 @@ const withClasses = {
   pages: undefined,
 };
 
-function compiled(lenses: unknown[]): GraviewApp<AnySchema> {
-  const result = compileDocument({ ...withClasses, lenses }, { today: () => "2026-09-01" });
+function compiled(items: unknown[]): GraviewApp<AnySchema> {
+  const result = compileDocument({ ...withClasses, views: { ...withClasses.views, items } }, { today: () => "2026-09-01" });
   if (!result.ok) throw new Error(`the document compiles: ${JSON.stringify(result.findings.filter((f) => f.severity === "error"))}`);
   return result.app as GraviewApp<AnySchema>;
 }
 
-const timetable = { name: "calendar", title: "The timetable", bindings: { shift: { start: "on" }, class: { start: "on" } } };
+const timetable = { id: "the-timetable", draws: "calendar", title: "The timetable", bindings: { shift: { start: "on" }, class: { start: "on" } } };
 
 describe("one lens over two kinds", () => {
   it("is one place in placesOf, at one address, saying every kind it is over", () => {
@@ -66,14 +66,14 @@ describe("one lens over two kinds", () => {
 
 describe("two different lenses that share a title, on different kinds", () => {
   const twins = [
-    { name: "calendar", title: "The timetable", bindings: { shift: { start: "on" } } },
-    { name: "calendar", title: "The timetable", bindings: { class: { start: "on" } }, options: { range: "week" } },
+    { id: "the-timetable", draws: "calendar", title: "The timetable", bindings: { shift: { start: "on" } } },
+    { id: "the-class-timetable", draws: "calendar", title: "The timetable", bindings: { class: { start: "on" } }, options: { range: "week" } },
   ];
 
   it("both draw, and the checker says two pictures are listed under one name", () => {
     const app = compiled(twins);
-    expect(checkApp(app).findings.filter((f) => f.code.startsWith("lens-"))).toEqual([expect.objectContaining({ code: "lens-title-repeated", where: "lenses.1.title", severity: "warning" })]);
-    expect(placesOf(app).filter((place) => place.title === "The timetable").map((place) => place.address)).toEqual(["/places/the-timetable?of=shifts", "/places/the-timetable?of=classes"]);
+    expect(checkApp(app).findings.filter((f) => f.code.startsWith("lens-"))).toEqual([expect.objectContaining({ code: "lens-title-repeated", where: "views.items.1.title", severity: "warning" })]);
+    expect(placesOf(app).filter((place) => place.title === "The timetable").map((place) => place.address)).toEqual(["/places/the-timetable", "/places/the-class-timetable"]);
   });
 
   it("is told apart in a list by whose it is", () => {

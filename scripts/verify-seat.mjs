@@ -187,17 +187,17 @@ try {
      * lands on the picture rather than on a popover.
      */
     const bar = async () => {
-      await page.click('[data-testid="profile-button"]');
+      await page.click('[data-testid="app-menu-open"]');
       // What is behind the person is fetched when first reached for (FR-131): wait for who is signed in.
-      await page.waitForFunction(() => document.querySelector('[data-testid="profile"]')?.textContent?.includes("Signed in as"), null, { timeout: 10_000 });
+      await page.waitForFunction(() => document.querySelector('[data-testid="app-menu"]')?.textContent?.includes("Signed in as"), null, { timeout: 10_000 });
       const said = await page.evaluate(() => ({
         // The person on the bar is a mark; who it is is its name (FR-131).
-        signedInAs: document.querySelector('[data-testid="profile-button"]')?.getAttribute("aria-label")?.trim(),
-        seats: [...document.querySelectorAll('[data-testid="profile"] [data-testid="seats"] button')].map(
+        signedInAs: document.querySelector('[data-testid="app-menu-open"]')?.getAttribute("aria-label")?.trim(),
+        seats: [...document.querySelectorAll('[data-testid="app-menu"] [data-testid="seats"] button')].map(
           (b) => b.textContent.trim(),
         ),
         sittingAs: document
-          .querySelector('[data-testid="profile"] [data-testid="seats"] button[aria-pressed="true"]')
+          .querySelector('[data-testid="app-menu"] [data-testid="seats"] button[aria-pressed="true"]')
           ?.textContent.trim(),
         canShow: document.querySelector('[data-testid="show-installation"]') !== null,
       }));
@@ -212,11 +212,11 @@ try {
  */
 const openProfile = async (page) => {
   const shown = await page.evaluate(() => {
-    const pane = document.querySelector('[data-testid="profile"]');
+    const pane = document.querySelector('[data-testid="app-menu"]');
     return pane !== null && !pane.hasAttribute("hidden");
   });
   if (shown) return;
-  const button = await page.$('[data-testid="profile-button"]');
+  const button = await page.$('[data-testid="app-menu-open"]');
   if (!button) return;
   await button.click();
   await page.waitForTimeout(350);

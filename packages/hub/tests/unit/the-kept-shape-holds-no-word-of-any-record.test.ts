@@ -12,7 +12,7 @@ import { held } from "../support/universe.js";
 const CANARY = "zqxcanary";
 const app = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Pricing",
   description: "Quotes for fences.",
   purpose: { for: "The sales team", jobs: [{ name: "open-quotes", ask: "Which quotes are still open?", kind: "quote" }] },

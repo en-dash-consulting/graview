@@ -1,5 +1,5 @@
 import { arrange, arrangeable, throughEdges } from "@graview/core/arrange";
-import { counted, dayAsRead, offersTouches, fieldWords, isoToday, labelOf, numberAsRead, pluralLabel, type AnySchema, type Arrangement, type GraviewApp, type NodeOfSchema } from "@graview/core";
+import { counted, dayAsRead, kindListOf, offersTouches, fieldWords, isoToday, labelOf, numberAsRead, pluralLabel, type AnySchema, type Arrangement, type GraviewApp, type NodeOfSchema } from "@graview/core";
 import { failureWords } from "@graview/core/words";
 import { kindCardId, withFocus, withOverview, withWithin, type ViewState } from "@graview/layout/view";
 import { withPast } from "@graview/layout/view-moves";
@@ -212,7 +212,7 @@ export function KindStop<S extends AnySchema>({ kind, members: given, flagged = 
     [members, arrangement, schema, store, flaggedSet, today, graph], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const offers = useMemo(() => throughEdges(schema, arrangeable(schema, kind, { touched: offersTouches(store) })), [schema, kind, store]);
-  const named = views.arrangement?.()?.lists?.[kind]?.filters;
+  const named = kindListOf(views.items?.(), kind)?.filters;
   const rearrange = (next: Arrangement) => go(withArrangement(stop, next));
 
   /* THE DRAFT IT IS, as the seat would draw it: what keeping it declares. */

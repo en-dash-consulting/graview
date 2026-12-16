@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { SettingDeclaration } from "../../src/app.js";
-import { DocumentSpec, RESPELLED } from "../../src/document/index.js";
+import { DocumentSpec, RESPELLED, upgradeDocument } from "../../src/document/index.js";
 
 /**
  * FR-134. NO KEY A DOCUMENT COULD CARRY IS TAKEN AWAY UNSAID.
@@ -18,6 +18,14 @@ import { DocumentSpec, RESPELLED } from "../../src/document/index.js";
  * A key added is not judged: add its path to the list when it ships, so the
  * next rename of it is caught too.
  */
+/**
+ * The keys format 2 took away, with its upgrade step (upgrade-to-2.ts): the
+ * switch between the scene and the pages is gone from the one face, so its
+ * words (`pages.scene`, `pages.pages`, and `pages.overview` before them) are
+ * dropped as an older document is upgraded.
+ */
+const TAKEN_BY_FORMAT_2 = new Set(["pages.overview", "pages.pages", "pages.scene"]);
+
 const recorded = JSON.parse(readFileSync(new URL("./fixtures/document-keys.json", import.meta.url), "utf8")) as string[];
 
 type Def = { readonly type: string } & Record<string, unknown>;
@@ -82,14 +90,21 @@ function readable(): Set<string> {
 describe("the keys a document could carry", () => {
   it("are read: the walk finds the shape the reader holds", () => {
     const paths = readable();
-    for (const path of ["name", "kinds.*.fields.*.type", "kinds.*.edges.*.cardinality", "rules.*.require", "brand.currency", "pages.scene", "pages.pages", "settings[].honored"]) expect(paths).toContain(path);
+    for (const path of ["name", "kinds.*.fields.*.type", "kinds.*.edges.*.cardinality", "rules.*.require", "brand.currency", "pages.primary", "pages.first", "settings[].honored"]) expect(paths).toContain(path);
   });
 
   it("are every one still read, as it was spelled or as RESPELLED reads it", () => {
     const paths = readable();
     const respelled = new Map(RESPELLED.map((one) => [`${one.where}.${one.was}`, `${one.where}.${one.now}`]));
-    const lost = recorded.filter((path) => !paths.has(path) && !paths.has(respelled.get(path) ?? ""));
+    const lost = recorded.filter((path) => !paths.has(path) && !paths.has(respelled.get(path) ?? "") && !TAKEN_BY_FORMAT_2.has(path));
     expect(lost, "a key an older document carries is no longer read: add a line to RESPELLED in packages/core/src/document/respell.ts, or move the format with an upgrade step").toEqual([]);
+  });
+
+  it("that format 2 took away are dropped by its upgrade step, and the rest of the document read", () => {
+    const old = { format: "graview-document", formatVersion: 1, name: "Old", kinds: { task: { fields: { title: { type: "string" } } } }, pages: { order: ["task"], scene: "Map", pages: "Lists", overview: "The hall" } };
+    const upgraded = upgradeDocument(old).document as { pages?: Record<string, unknown> };
+    expect(upgraded).toMatchObject({ formatVersion: 2, pages: { order: ["task"] } });
+    for (const path of TAKEN_BY_FORMAT_2) expect(upgraded.pages, path).not.toHaveProperty(path.split(".")[1]!);
   });
 
   it("keep the old spelling on the list beside the new", () => {

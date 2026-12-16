@@ -269,15 +269,17 @@ export function ChatPanel<S extends AnySchema>({
       const { placesFromViews } = await import("@graview/tools/go");
       const here = place ?? view.within?.["view"];
       const arranged = views.arrangement?.();
+      const items = views.items?.();
       const today = store.today();
       return answer(store, text, {
         ...context,
         selection: subject.id ? [subject.id] : selection,
         principal: { ...author, ...(principal.roles ? { roles: principal.roles } : {}) },
         // Arranged as the bar arranges them, the scene called what the bar calls it.
-        places: placesFromViews(store.schema, views.places(), arranged ? { pages: arranged } : {}),
-        // And the arrangement itself, which says whom each kind's own list is drawn for.
+        places: placesFromViews(store.schema, views.places(), { ...(arranged ? { pages: arranged } : {}), ...(items ? { items } : {}) }),
+        // And the arrangement and the views themselves, which say whom each kind's own list is drawn for.
         ...(arranged ? { pages: arranged } : {}),
+        ...(items ? { items } : {}),
         ...(here ? { place: here } : {}),
         ...(today ? { today } : {}),
         // And a host's turn reads with the same tools: its `describe_place` knows the app too.

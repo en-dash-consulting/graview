@@ -4,7 +4,6 @@ import { applySettings, useTidiedViews } from "@graview/react";
 import { createRoot } from "react-dom/client";
 import { useMemo, useState, type ReactNode } from "react";
 import type { DevApp, DevAppChanges } from "./dev-change.js";
-import { PagesApp } from "@graview/pages";
 import { lendViewPressing } from "@graview/guest/host/pressing";
 
 // A draft's controls are pressed before anybody sees it: a page that draws PagesApp itself, not the embed, lends the headless run as the embed does.
@@ -17,8 +16,8 @@ import type { HistoryHost } from "@graview/core/history";
 import { open } from "./open.js";
 import { todoApp } from "./domain/app.js";
 import { thingsBrand } from "./domain/brand.js";
-import { today, TodoApp, todoSeat, todoStudio } from "./ui/app.js";
-import { thingsDesign } from "./ui/design.js";
+import { TodoApp } from "./ui/app.js";
+import { ThingsFace } from "./ui/face.js";
 import { todoViews } from "./ui/views.js";
 
 /*
@@ -157,7 +156,7 @@ void import("@graview/core/subscriptions").then(({ watchSubscriptions }) =>
 
 /*
  * CHAT WITH THE PEOPLE WHO KEEP THINGS (Graview HQ feature:f-support-chat).
- * In development the person's menu offers "Chat with Things support", its
+ * In development the one menu offers "Chat with Things support", its
  * thread kept in this page by `memorySupport`, which answers a while later
  * as staff would; Graview Cloud hands its own staff transport instead. A
  * harness hands its own as `__todoSupport` before the page loads, and a
@@ -231,11 +230,14 @@ if (!sceneOwnFace) {
   createRoot(root).render(
     <Changing>
       {(shown, host, pagesViews) => (
-    <PagesApp
+    <ThingsFace
+      store={shown.store as typeof opened.store}
+      principal={principal}
+      remembers={remembers}
+      {...(presence ? { presence } : {})}
+      {...(ai ? { ai } : {})}
+      app={shown.app}
       context={{
-        store: shown.store as typeof opened.store,
-        brand: thingsBrand,
-        signature: true,
         /*
          * ONE FACE, unsaid: the Scene's own city under every page, one
          * camera moving the same page from Page to Nearby (a panel beside
@@ -243,43 +245,15 @@ if (!sceneOwnFace) {
          * reads the pages as the routed face alone.
          */
         ...(sceneOff ? { sceneUnderPages: false, sceneHref: "/scene/?scene=off" } : {}),
-        invariantContext: { today: today() },
-        /*
-         * THE SEAT. The pages list the kinds this seat may see and withhold
-         * the acts it may not, from the app's own policy, and the city under
-         * them narrows by the same — `?as=user-sam` sits somebody down.
-         */
-        principal,
-        remembers,
-        /*
-         * THE APP'S PICTURES: the registry the city draws from, so every
-         * named lens is a page and a view on its district, and the nav is the bar.
-         */
+        // Things' own views over the app as it stands, with what development adds (above).
         views: pagesViews(),
         ...(keptViews ? { keptViews } : {}),
-        settings: todoApp.settings ?? [],
-        app: shown.app as typeof todoApp,
-        ...(presence ? { presence } : {}),
-        ...(ai ? { ai } : {}),
         ...(files ? { files } : {}),
         subscriptions,
         ...(support ? { support } : {}),
         ...(history ? { history } : {}),
         ...(onProposeChange ? { onProposeChange } : host ? { onProposeChange: host.onProposeChange, composeChange: host.composeChange, onDraftChange: host.onDraftChange } : {}),
-        /*
-         * THE SEAT AND THE STUDIO, on the one bar: the seat in the bell's
-         * Activity, the studio in the person's menu under "Keeping this app".
-         */
-        seat: todoSeat,
-        studio: todoStudio,
       }}
-      /*
-       * THE APP'S OWN FACE, over the same derivations. Every surface is
-       * replaced; nothing here reaches past the framework. The routes it
-       * does not register — the not-found page, which has no kind to
-       * register on — render the framework's own inside this shell.
-       */
-      registry={thingsDesign(todoApp.schema)}
     />
       )}
     </Changing>,

@@ -12,7 +12,7 @@ import { DocumentSpec, type GraviewDocument } from "../../src/document/index.js"
 const shifts = (sight: Record<string, unknown>): GraviewDocument =>
   ({
     format: "graview-document",
-    formatVersion: 1,
+    formatVersion: 2,
     name: "Shifts",
     kinds: { shift: { label: "{title}", fields: { title: { type: "string" }, startsAt: { type: "datetime" }, payRate: { type: "number" } } } },
     roles: ["staff", "public"],

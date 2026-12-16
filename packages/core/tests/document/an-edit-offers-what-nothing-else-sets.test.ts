@@ -81,7 +81,7 @@ describe("the derived edit's arguments", () => {
 describe("a field an act sets on the record at the other end of a link (FR-115's setsOther)", () => {
   const doc = {
     format: "graview-document",
-    formatVersion: 1,
+    formatVersion: 2,
     name: "Sharing",
     kinds: {
       person: { fields: { name: { type: "string", required: true } }, edges: { owns: { to: ["thing"] } } },

@@ -50,7 +50,7 @@ describe("the fields a record offers to change in place", () => {
   it("leave out a field whose document act's condition does not hold for the record", () => {
     const compiled = compileDocument({
       format: "graview-document",
-      formatVersion: 1,
+      formatVersion: 2,
       name: "Posts",
       kinds: { post: { label: "{title}", fields: { title: { type: "string", required: true }, status: { type: "enum", options: ["draft", "published"], required: true }, body: { type: "text" } } } },
       acts: { revise: { title: "Revise", on: "post", writes: ["body"], allowedWhen: "status == 'draft'" } },

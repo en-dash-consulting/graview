@@ -69,17 +69,18 @@ any other.
    per format, unit or list item type (`kinds.vendor.fields.quote`).
 
    Without the studio, `editDocument` covers the rest of a document too:
-   `add-lens` (`replace` retitles; `at` puts one back), `remove-lens`,
-   `{ op: "set-lens-hidden" }` (`hidden: true` keeps a lens off the bar and the page
+   `add-view` (`replace` retitles; `at` puts one back), `remove-view`,
+   `{ op: "set-view-hidden" }` (`hidden: true` keeps a lens off the bar and the page
    list, still reached by its address, a link or `navigate`),
-   `{ op: "set-lens-roles" }` (`roles: ["coach"]` draws it for those alone; `null` for everybody),
+   `{ op: "set-view-roles" }` (`roles: ["coach"]` draws it for those alone; `null` for everybody),
    which takes a kind's own list too, by its plural (`title: "tasks"`) or
-   `on: "task"`, kept as `pages.lists.task.roles`: the list's page leaves the
+   `of: "task"`, kept as the task list item's `roles` in `views.items`: the list's page leaves the
    bar, `placesOf` and the static page for every other seat, and its address
    lands as no such list. It hides the page, never the records: what a seat
    sees of tasks is still its sights', and a task's own page still opens for
    a seat whose sight shows it,
-   `set-home`, `arrange-pages` (`order`, `hide`, `first`, `scene` and `pages` — the switch's words; `null` clears),
+   `set-home`, `arrange-pages` (`order`, `hide`, `first`, `primary`, naming views by id or title; `null` clears),
+   `set-nav` (`style`: `"bar"`, `"pill"` or `"side"`, `omit`: the nav's parts; `null` clears),
    `set-computed` (`expr: null` removes it and what reads it),
    `set-format` (a number's `format` — `money`, `percent`, `duration` —
    and `unit`, or a text field's `markdown`; `null` clears; said in words,
@@ -114,7 +115,7 @@ any other.
 
 6. **Put it on a page.** On the app's own bar: `studio: <StudioPlace
    app={app} />` on `PagesApp`'s context (or `Shell`'s `studio`) is a way
-   in under "Keeping this app" in the person's menu, and in development
+   in, "Edit this app", in the one menu, and in development
    Apply writes the files into `src/domain` through `studioDoor()` in
    vite.config.ts. Or as an app of its own: mount `studioApp()` with
    `declarationToGraph(app)` as the seed, and register

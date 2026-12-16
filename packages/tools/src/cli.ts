@@ -17,6 +17,9 @@ import { createToolRuntime } from "./agent/tools.js";
 import { serveMcpStdio } from "./mcp-stdio.js";
 import { applyPlan, planFrom, type PlannedCall } from "./plan.js";
 import type { DreamAnswers, DreamCache, DreamModel } from "./tidy.js";
+// Acting as a persona, loaded before any app is (Graview HQ feature:f-mention-any-marked-kind-and-act-as): a persona kind is given its acts here with no import of the app's own.
+import { loadPersonas } from "@graview/core/rooms";
+loadPersonas();
 
 /**
  * THE AGENT HOST. An external agent — an editor's assistant, a worker on a
@@ -380,7 +383,7 @@ async function applyTemplate(argv: readonly string[], where: string): Promise<nu
     await host.refresh();
     const store = host.store;
     const target = preview
-      ? new Store({ schema: app.schema, mutations: app.mutations ?? [], invariants: app.invariants ?? [], ...(app.policy ? { policy: app.policy } : {}), ...(app.publishing ? { publishing: app.publishing } : {}), ...(app.tidying ? { tidying: app.tidying } : {}), ...(store.timeZone ? { timeZone: store.timeZone } : {}), appTimeZone: store.appTimeZone ?? null, snapshot: store.graph.snapshot() })
+      ? new Store({ schema: app.schema, mutations: app.mutations ?? [], invariants: app.invariants ?? [], ...(app.policy ? { policy: app.policy } : {}), ...(app.publishing ? { publishing: app.publishing } : {}), ...(app.tidying ? { tidying: app.tidying } : {}), ...(store.timeZone ? { timeZone: store.timeZone } : {}), appTimeZone: store.appTimeZone ?? null, snapshot: store.graph.snapshot(), seatMarks: (me: string) => store.seatMarkOf(me) })
       : store;
     const plan = planFrom(target, made.setup.map((call) => ({ mutation: call.name, args: call.args, why: call.intent })), { principal, app });
     if (plan.refused.length > 0) {
@@ -489,7 +492,7 @@ export async function apply(argv: readonly string[]): Promise<number> {
      * its earlier ones make and no single preview can say those.
      */
     const target = preview
-      ? new Store({ schema: app.schema, mutations: app.mutations ?? [], invariants: app.invariants ?? [], ...(app.policy ? { policy: app.policy } : {}), ...(app.publishing ? { publishing: app.publishing } : {}), ...(app.tidying ? { tidying: app.tidying } : {}), ...(store.timeZone ? { timeZone: store.timeZone } : {}), appTimeZone: store.appTimeZone ?? null, snapshot: store.graph.snapshot() })
+      ? new Store({ schema: app.schema, mutations: app.mutations ?? [], invariants: app.invariants ?? [], ...(app.policy ? { policy: app.policy } : {}), ...(app.publishing ? { publishing: app.publishing } : {}), ...(app.tidying ? { tidying: app.tidying } : {}), ...(store.timeZone ? { timeZone: store.timeZone } : {}), appTimeZone: store.appTimeZone ?? null, snapshot: store.graph.snapshot(), seatMarks: (me: string) => store.seatMarkOf(me) })
       : store;
     const plan = planFrom(target, calls, { principal, app });
     if (plan.refused.length > 0) {

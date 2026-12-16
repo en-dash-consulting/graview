@@ -11,7 +11,7 @@ import { bindSchema, createSchema, defineNode, nodeRef, Store, z, type AnySchema
 const rocks = () => {
   const doc = {
     format: "graview-document",
-    formatVersion: 1,
+    formatVersion: 2,
     name: "Rocks",
     roles: ["family", "guest"],
     kinds: {

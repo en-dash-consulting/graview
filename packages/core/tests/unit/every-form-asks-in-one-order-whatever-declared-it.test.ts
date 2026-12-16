@@ -19,7 +19,7 @@ const names = (fields: readonly { readonly name: string }[]) => fields.map((fiel
 
 const threatDocument = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Threat Watch",
   kinds: {
     threat: {

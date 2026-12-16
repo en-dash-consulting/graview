@@ -17,13 +17,13 @@ import { theOneFaceHasCome } from "./on-the-one-face.js";
 /**
  * A PRESS ON A LIST KEPT FROM THE SEAT SAYS WHY (Graview HQ
  * feature:f-kind-list-roles-last-doors). The tasks' list is the owners'
- * (`pages.lists.task.roles`). At the city, a press on the tasks' district
+ * (its list item's `roles`, `views.items`). At the city, a press on the tasks' district
  * — the scene choosing it — opened the list for an owner and, for a viewer,
  * did nothing anyone could see. It now says, politely and at the foot of
  * the page, that the list is not open to them; an owner still goes in.
  */
 const tasks = JSON.parse(readFileSync(resolve(import.meta.dirname, "../../../core/tests/document/fixtures/tasks.gdd.json"), "utf8"));
-const compiled = compileDocument({ ...tasks, pages: { lists: { task: { roles: ["owner"] } } } }, { today: () => "2026-10-06" });
+const compiled = compileDocument({ ...tasks, views: { ...tasks.views, items: [...(tasks.views?.items ?? []), { id: "tasks", of: "task", draws: "list", roles: ["owner"] }] } }, { today: () => "2026-10-06" });
 if (!compiled.ok) throw new Error(`tasks with a list said for the owners did not compile: ${JSON.stringify(compiled.findings)}`);
 const app = compiled.app as GraviewApp<AnySchema>;
 

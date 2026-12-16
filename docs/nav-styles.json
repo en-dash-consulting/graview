@@ -1,0 +1,1100 @@
+{
+  "at": "2026-12-15T10:43:29.362Z",
+  "engine": "chromium",
+  "document": "scripts/fixtures/quiet/org.gdd.json",
+  "checks": {
+    "barDrawsAsItselfOnADesk.light": {
+      "ok": true,
+      "detail": {
+        "style": "bar",
+        "drawnAs": "bar",
+        "header": {
+          "left": 0,
+          "right": 1280,
+          "top": 0,
+          "bottom": 48,
+          "width": 1280,
+          "height": 48
+        },
+        "row": {
+          "left": 0,
+          "right": 1280,
+          "top": 0,
+          "bottom": 47,
+          "width": 1280,
+          "height": 47
+        },
+        "rowRadius": 0,
+        "menu": {
+          "left": 1234,
+          "right": 1264,
+          "top": 9,
+          "bottom": 39,
+          "width": 30,
+          "height": 30
+        },
+        "rail": null,
+        "main": {
+          "left": -1,
+          "right": 1220,
+          "top": 88,
+          "bottom": 2661,
+          "width": 0,
+          "height": 0
+        },
+        "foot": {
+          "left": 19,
+          "right": 73,
+          "top": 755,
+          "bottom": 781,
+          "width": 54,
+          "height": 26
+        },
+        "window": {
+          "width": 1280,
+          "height": 800
+        },
+        "placesOnTheRow": true,
+        "placeLine": false,
+        "viewsInThePill": false,
+        "views": [
+          "kind:person",
+          "kind:component",
+          "kind:skill",
+          "kind:strength",
+          "kind:constraint",
+          "kind:message",
+          ":load-map",
+          ":who-owns-what",
+          ":strengths",
+          ":skills-and-levels",
+          ":nick-s-plate",
+          ":handoff-runway",
+          ":hard-lines",
+          ":what-slices-call-for"
+        ],
+        "keyboardOnBody": true
+      }
+    },
+    "axeFindsNothingInTheBar.light": {
+      "ok": true,
+      "detail": []
+    },
+    "pillDrawsAsItselfOnADesk.light": {
+      "ok": true,
+      "detail": {
+        "style": "pill",
+        "drawnAs": "pill",
+        "header": {
+          "left": 0,
+          "right": 1280,
+          "top": 0,
+          "bottom": 48,
+          "width": 1280,
+          "height": 48
+        },
+        "row": {
+          "left": 8,
+          "right": 1234,
+          "top": 6,
+          "bottom": 42,
+          "width": 1226,
+          "height": 36
+        },
+        "rowRadius": 999,
+        "menu": {
+          "left": 1242,
+          "right": 1272,
+          "top": 8,
+          "bottom": 38,
+          "width": 30,
+          "height": 30
+        },
+        "rail": null,
+        "main": {
+          "left": -1,
+          "right": 1220,
+          "top": 88,
+          "bottom": 2661,
+          "width": 0,
+          "height": 0
+        },
+        "foot": {
+          "left": 19,
+          "right": 73,
+          "top": 755,
+          "bottom": 781,
+          "width": 54,
+          "height": 26
+        },
+        "window": {
+          "width": 1280,
+          "height": 800
+        },
+        "placesOnTheRow": true,
+        "placeLine": false,
+        "viewsInThePill": false,
+        "views": [
+          "kind:person",
+          "kind:component",
+          "kind:skill",
+          "kind:strength",
+          "kind:constraint",
+          "kind:message",
+          ":load-map",
+          ":who-owns-what",
+          ":strengths",
+          ":skills-and-levels",
+          ":nick-s-plate",
+          ":handoff-runway",
+          ":hard-lines",
+          ":what-slices-call-for"
+        ],
+        "keyboardOnBody": true
+      }
+    },
+    "axeFindsNothingInThePill.light": {
+      "ok": true,
+      "detail": []
+    },
+    "sideDrawsAsItselfOnADesk.light": {
+      "ok": true,
+      "detail": {
+        "rail": {
+          "box": {
+            "left": 0,
+            "right": 232,
+            "top": 47,
+            "bottom": 799,
+            "width": 232,
+            "height": 752
+          },
+          "label": "En Dash Org · The app’s views",
+          "names": [
+            "home",
+            "kind:person",
+            "kind:component",
+            "kind:skill",
+            "kind:strength",
+            "kind:constraint",
+            "place:component:load-map",
+            "place:person:who-owns-what",
+            "place:person:strengths",
+            "place:skill:skills-and-levels",
+            "place:component:nick-s-plate",
+            "place:component:handoff-runway",
+            "place:constraint:hard-lines",
+            "place:component:what-slices-call-for",
+            "connections"
+          ],
+          "current": "home"
+        },
+        "views": [
+          "kind:person",
+          "kind:component",
+          "kind:skill",
+          "kind:strength",
+          "kind:constraint",
+          "kind:message",
+          ":load-map",
+          ":who-owns-what",
+          ":strengths",
+          ":skills-and-levels",
+          ":nick-s-plate",
+          ":handoff-runway",
+          ":hard-lines",
+          ":what-slices-call-for"
+        ],
+        "header": {
+          "left": 0,
+          "right": 1280,
+          "top": 0,
+          "bottom": 48,
+          "width": 1280,
+          "height": 48
+        }
+      }
+    },
+    "theSideNavKeepsThePageClearOfIt.light": {
+      "ok": true,
+      "detail": {
+        "rail": {
+          "left": 0,
+          "right": 232,
+          "top": 47,
+          "bottom": 799,
+          "width": 232,
+          "height": 752
+        },
+        "main": {
+          "left": 247,
+          "right": 1260,
+          "top": 88,
+          "bottom": 2398,
+          "width": 0,
+          "height": 0
+        },
+        "foot": {
+          "left": 251,
+          "right": 305,
+          "top": 755,
+          "bottom": 781,
+          "width": 54,
+          "height": 26
+        }
+      }
+    },
+    "axeFindsNothingInTheSide.light": {
+      "ok": true,
+      "detail": []
+    },
+    "barDrawsAsThePillOnAPhone.light": {
+      "ok": true,
+      "detail": {
+        "style": "bar",
+        "drawnAs": "pill",
+        "header": {
+          "left": 0,
+          "right": 390,
+          "top": 0,
+          "bottom": 48,
+          "width": 390,
+          "height": 48
+        },
+        "row": {
+          "left": 4,
+          "right": 352,
+          "top": 6,
+          "bottom": 42,
+          "width": 348,
+          "height": 36
+        },
+        "rowRadius": 999,
+        "menu": {
+          "left": 356,
+          "right": 386,
+          "top": 8,
+          "bottom": 38,
+          "width": 30,
+          "height": 30
+        },
+        "rail": null,
+        "main": {
+          "left": -1,
+          "right": 370,
+          "top": 133,
+          "bottom": 3431,
+          "width": 0,
+          "height": 0
+        },
+        "foot": {
+          "left": 19,
+          "right": 83,
+          "top": 783,
+          "bottom": 827,
+          "width": 64,
+          "height": 44
+        },
+        "window": {
+          "width": 390,
+          "height": 844
+        },
+        "placesOnTheRow": false,
+        "placeLine": true,
+        "viewsInThePill": false,
+        "views": [
+          "kind:person",
+          "kind:component",
+          "kind:skill",
+          "kind:strength",
+          "kind:constraint",
+          "kind:message",
+          ":load-map",
+          ":who-owns-what",
+          ":strengths",
+          ":skills-and-levels",
+          ":nick-s-plate",
+          ":handoff-runway",
+          ":hard-lines",
+          ":what-slices-call-for"
+        ],
+        "keyboardOnBody": true
+      }
+    },
+    "axeFindsNothingInThePillOnAPhone.bar.light": {
+      "ok": true,
+      "detail": []
+    },
+    "pillDrawsAsThePillOnAPhone.light": {
+      "ok": true,
+      "detail": {
+        "style": "pill",
+        "drawnAs": "pill",
+        "header": {
+          "left": 0,
+          "right": 390,
+          "top": 0,
+          "bottom": 48,
+          "width": 390,
+          "height": 48
+        },
+        "row": {
+          "left": 4,
+          "right": 352,
+          "top": 6,
+          "bottom": 42,
+          "width": 348,
+          "height": 36
+        },
+        "rowRadius": 999,
+        "menu": {
+          "left": 356,
+          "right": 386,
+          "top": 8,
+          "bottom": 38,
+          "width": 30,
+          "height": 30
+        },
+        "rail": null,
+        "main": {
+          "left": -1,
+          "right": 370,
+          "top": 133,
+          "bottom": 3431,
+          "width": 0,
+          "height": 0
+        },
+        "foot": {
+          "left": 19,
+          "right": 83,
+          "top": 783,
+          "bottom": 827,
+          "width": 64,
+          "height": 44
+        },
+        "window": {
+          "width": 390,
+          "height": 844
+        },
+        "placesOnTheRow": false,
+        "placeLine": true,
+        "viewsInThePill": false,
+        "views": [
+          "kind:person",
+          "kind:component",
+          "kind:skill",
+          "kind:strength",
+          "kind:constraint",
+          "kind:message",
+          ":load-map",
+          ":who-owns-what",
+          ":strengths",
+          ":skills-and-levels",
+          ":nick-s-plate",
+          ":handoff-runway",
+          ":hard-lines",
+          ":what-slices-call-for"
+        ],
+        "keyboardOnBody": true
+      }
+    },
+    "axeFindsNothingInThePillOnAPhone.pill.light": {
+      "ok": true,
+      "detail": []
+    },
+    "sideDrawsAsThePillOnAPhoneItsViewsASheet.light": {
+      "ok": true,
+      "detail": {
+        "at": {
+          "style": "side",
+          "drawnAs": "pill",
+          "header": {
+            "left": 0,
+            "right": 390,
+            "top": 0,
+            "bottom": 48,
+            "width": 390,
+            "height": 48
+          },
+          "row": {
+            "left": 4,
+            "right": 352,
+            "top": 6,
+            "bottom": 42,
+            "width": 348,
+            "height": 36
+          },
+          "rowRadius": 999,
+          "menu": {
+            "left": 356,
+            "right": 386,
+            "top": 8,
+            "bottom": 38,
+            "width": 30,
+            "height": 30
+          },
+          "rail": null,
+          "main": {
+            "left": -1,
+            "right": 370,
+            "top": 88,
+            "bottom": 3386,
+            "width": 0,
+            "height": 0
+          },
+          "foot": {
+            "left": 19,
+            "right": 83,
+            "top": 783,
+            "bottom": 827,
+            "width": 64,
+            "height": 44
+          },
+          "window": {
+            "width": 390,
+            "height": 844
+          },
+          "placesOnTheRow": true,
+          "placeLine": false,
+          "viewsInThePill": true,
+          "views": [
+            "kind:person",
+            "kind:component",
+            "kind:skill",
+            "kind:strength",
+            "kind:constraint",
+            "kind:message",
+            ":load-map",
+            ":who-owns-what",
+            ":strengths",
+            ":skills-and-levels",
+            ":nick-s-plate",
+            ":handoff-runway",
+            ":hard-lines",
+            ":what-slices-call-for"
+          ],
+          "keyboardOnBody": true
+        },
+        "sheet": {
+          "left": 0,
+          "right": 390,
+          "names": [
+            "home",
+            "kind:person",
+            "kind:component",
+            "kind:skill",
+            "kind:strength",
+            "kind:constraint",
+            "place:component:load-map",
+            "place:person:who-owns-what",
+            "place:person:strengths",
+            "place:skill:skills-and-levels",
+            "place:component:nick-s-plate",
+            "place:component:handoff-runway",
+            "place:constraint:hard-lines",
+            "place:component:what-slices-call-for",
+            "connections"
+          ],
+          "current": "home",
+          "keyboardBack": true
+        }
+      }
+    },
+    "axeFindsNothingInThePillOnAPhone.side.light": {
+      "ok": true,
+      "detail": []
+    },
+    "barDrawsAsItselfOnADesk.dark": {
+      "ok": true,
+      "detail": {
+        "style": "bar",
+        "drawnAs": "bar",
+        "header": {
+          "left": 0,
+          "right": 1280,
+          "top": 0,
+          "bottom": 48,
+          "width": 1280,
+          "height": 48
+        },
+        "row": {
+          "left": 0,
+          "right": 1280,
+          "top": 0,
+          "bottom": 47,
+          "width": 1280,
+          "height": 47
+        },
+        "rowRadius": 0,
+        "menu": {
+          "left": 1234,
+          "right": 1264,
+          "top": 9,
+          "bottom": 39,
+          "width": 30,
+          "height": 30
+        },
+        "rail": null,
+        "main": {
+          "left": -1,
+          "right": 1220,
+          "top": 88,
+          "bottom": 2661,
+          "width": 0,
+          "height": 0
+        },
+        "foot": {
+          "left": 19,
+          "right": 73,
+          "top": 755,
+          "bottom": 781,
+          "width": 54,
+          "height": 26
+        },
+        "window": {
+          "width": 1280,
+          "height": 800
+        },
+        "placesOnTheRow": true,
+        "placeLine": false,
+        "viewsInThePill": false,
+        "views": [
+          "kind:person",
+          "kind:component",
+          "kind:skill",
+          "kind:strength",
+          "kind:constraint",
+          "kind:message",
+          ":load-map",
+          ":who-owns-what",
+          ":strengths",
+          ":skills-and-levels",
+          ":nick-s-plate",
+          ":handoff-runway",
+          ":hard-lines",
+          ":what-slices-call-for"
+        ],
+        "keyboardOnBody": true
+      }
+    },
+    "axeFindsNothingInTheBar.dark": {
+      "ok": true,
+      "detail": []
+    },
+    "pillDrawsAsItselfOnADesk.dark": {
+      "ok": true,
+      "detail": {
+        "style": "pill",
+        "drawnAs": "pill",
+        "header": {
+          "left": 0,
+          "right": 1280,
+          "top": 0,
+          "bottom": 48,
+          "width": 1280,
+          "height": 48
+        },
+        "row": {
+          "left": 8,
+          "right": 1234,
+          "top": 6,
+          "bottom": 42,
+          "width": 1226,
+          "height": 36
+        },
+        "rowRadius": 999,
+        "menu": {
+          "left": 1242,
+          "right": 1272,
+          "top": 8,
+          "bottom": 38,
+          "width": 30,
+          "height": 30
+        },
+        "rail": null,
+        "main": {
+          "left": -1,
+          "right": 1220,
+          "top": 88,
+          "bottom": 2661,
+          "width": 0,
+          "height": 0
+        },
+        "foot": {
+          "left": 19,
+          "right": 73,
+          "top": 755,
+          "bottom": 781,
+          "width": 54,
+          "height": 26
+        },
+        "window": {
+          "width": 1280,
+          "height": 800
+        },
+        "placesOnTheRow": true,
+        "placeLine": false,
+        "viewsInThePill": false,
+        "views": [
+          "kind:person",
+          "kind:component",
+          "kind:skill",
+          "kind:strength",
+          "kind:constraint",
+          "kind:message",
+          ":load-map",
+          ":who-owns-what",
+          ":strengths",
+          ":skills-and-levels",
+          ":nick-s-plate",
+          ":handoff-runway",
+          ":hard-lines",
+          ":what-slices-call-for"
+        ],
+        "keyboardOnBody": true
+      }
+    },
+    "axeFindsNothingInThePill.dark": {
+      "ok": true,
+      "detail": []
+    },
+    "sideDrawsAsItselfOnADesk.dark": {
+      "ok": true,
+      "detail": {
+        "rail": {
+          "box": {
+            "left": 0,
+            "right": 232,
+            "top": 47,
+            "bottom": 799,
+            "width": 232,
+            "height": 752
+          },
+          "label": "En Dash Org · The app’s views",
+          "names": [
+            "home",
+            "kind:person",
+            "kind:component",
+            "kind:skill",
+            "kind:strength",
+            "kind:constraint",
+            "place:component:load-map",
+            "place:person:who-owns-what",
+            "place:person:strengths",
+            "place:skill:skills-and-levels",
+            "place:component:nick-s-plate",
+            "place:component:handoff-runway",
+            "place:constraint:hard-lines",
+            "place:component:what-slices-call-for",
+            "connections"
+          ],
+          "current": "home"
+        },
+        "views": [
+          "kind:person",
+          "kind:component",
+          "kind:skill",
+          "kind:strength",
+          "kind:constraint",
+          "kind:message",
+          ":load-map",
+          ":who-owns-what",
+          ":strengths",
+          ":skills-and-levels",
+          ":nick-s-plate",
+          ":handoff-runway",
+          ":hard-lines",
+          ":what-slices-call-for"
+        ],
+        "header": {
+          "left": 0,
+          "right": 1280,
+          "top": 0,
+          "bottom": 48,
+          "width": 1280,
+          "height": 48
+        }
+      }
+    },
+    "theSideNavKeepsThePageClearOfIt.dark": {
+      "ok": true,
+      "detail": {
+        "rail": {
+          "left": 0,
+          "right": 232,
+          "top": 47,
+          "bottom": 799,
+          "width": 232,
+          "height": 752
+        },
+        "main": {
+          "left": 247,
+          "right": 1260,
+          "top": 88,
+          "bottom": 2398,
+          "width": 0,
+          "height": 0
+        },
+        "foot": {
+          "left": 251,
+          "right": 305,
+          "top": 755,
+          "bottom": 781,
+          "width": 54,
+          "height": 26
+        }
+      }
+    },
+    "axeFindsNothingInTheSide.dark": {
+      "ok": true,
+      "detail": []
+    },
+    "barDrawsAsThePillOnAPhone.dark": {
+      "ok": true,
+      "detail": {
+        "style": "bar",
+        "drawnAs": "pill",
+        "header": {
+          "left": 0,
+          "right": 390,
+          "top": 0,
+          "bottom": 48,
+          "width": 390,
+          "height": 48
+        },
+        "row": {
+          "left": 4,
+          "right": 352,
+          "top": 6,
+          "bottom": 42,
+          "width": 348,
+          "height": 36
+        },
+        "rowRadius": 999,
+        "menu": {
+          "left": 356,
+          "right": 386,
+          "top": 8,
+          "bottom": 38,
+          "width": 30,
+          "height": 30
+        },
+        "rail": null,
+        "main": {
+          "left": -1,
+          "right": 370,
+          "top": 133,
+          "bottom": 3431,
+          "width": 0,
+          "height": 0
+        },
+        "foot": {
+          "left": 19,
+          "right": 83,
+          "top": 783,
+          "bottom": 827,
+          "width": 64,
+          "height": 44
+        },
+        "window": {
+          "width": 390,
+          "height": 844
+        },
+        "placesOnTheRow": false,
+        "placeLine": true,
+        "viewsInThePill": false,
+        "views": [
+          "kind:person",
+          "kind:component",
+          "kind:skill",
+          "kind:strength",
+          "kind:constraint",
+          "kind:message",
+          ":load-map",
+          ":who-owns-what",
+          ":strengths",
+          ":skills-and-levels",
+          ":nick-s-plate",
+          ":handoff-runway",
+          ":hard-lines",
+          ":what-slices-call-for"
+        ],
+        "keyboardOnBody": true
+      }
+    },
+    "axeFindsNothingInThePillOnAPhone.bar.dark": {
+      "ok": true,
+      "detail": []
+    },
+    "pillDrawsAsThePillOnAPhone.dark": {
+      "ok": true,
+      "detail": {
+        "style": "pill",
+        "drawnAs": "pill",
+        "header": {
+          "left": 0,
+          "right": 390,
+          "top": 0,
+          "bottom": 48,
+          "width": 390,
+          "height": 48
+        },
+        "row": {
+          "left": 4,
+          "right": 352,
+          "top": 6,
+          "bottom": 42,
+          "width": 348,
+          "height": 36
+        },
+        "rowRadius": 999,
+        "menu": {
+          "left": 356,
+          "right": 386,
+          "top": 8,
+          "bottom": 38,
+          "width": 30,
+          "height": 30
+        },
+        "rail": null,
+        "main": {
+          "left": -1,
+          "right": 370,
+          "top": 133,
+          "bottom": 3431,
+          "width": 0,
+          "height": 0
+        },
+        "foot": {
+          "left": 19,
+          "right": 83,
+          "top": 783,
+          "bottom": 827,
+          "width": 64,
+          "height": 44
+        },
+        "window": {
+          "width": 390,
+          "height": 844
+        },
+        "placesOnTheRow": false,
+        "placeLine": true,
+        "viewsInThePill": false,
+        "views": [
+          "kind:person",
+          "kind:component",
+          "kind:skill",
+          "kind:strength",
+          "kind:constraint",
+          "kind:message",
+          ":load-map",
+          ":who-owns-what",
+          ":strengths",
+          ":skills-and-levels",
+          ":nick-s-plate",
+          ":handoff-runway",
+          ":hard-lines",
+          ":what-slices-call-for"
+        ],
+        "keyboardOnBody": true
+      }
+    },
+    "axeFindsNothingInThePillOnAPhone.pill.dark": {
+      "ok": true,
+      "detail": []
+    },
+    "sideDrawsAsThePillOnAPhoneItsViewsASheet.dark": {
+      "ok": true,
+      "detail": {
+        "at": {
+          "style": "side",
+          "drawnAs": "pill",
+          "header": {
+            "left": 0,
+            "right": 390,
+            "top": 0,
+            "bottom": 48,
+            "width": 390,
+            "height": 48
+          },
+          "row": {
+            "left": 4,
+            "right": 352,
+            "top": 6,
+            "bottom": 42,
+            "width": 348,
+            "height": 36
+          },
+          "rowRadius": 999,
+          "menu": {
+            "left": 356,
+            "right": 386,
+            "top": 8,
+            "bottom": 38,
+            "width": 30,
+            "height": 30
+          },
+          "rail": null,
+          "main": {
+            "left": -1,
+            "right": 370,
+            "top": 88,
+            "bottom": 3386,
+            "width": 0,
+            "height": 0
+          },
+          "foot": {
+            "left": 19,
+            "right": 83,
+            "top": 783,
+            "bottom": 827,
+            "width": 64,
+            "height": 44
+          },
+          "window": {
+            "width": 390,
+            "height": 844
+          },
+          "placesOnTheRow": true,
+          "placeLine": false,
+          "viewsInThePill": true,
+          "views": [
+            "kind:person",
+            "kind:component",
+            "kind:skill",
+            "kind:strength",
+            "kind:constraint",
+            "kind:message",
+            ":load-map",
+            ":who-owns-what",
+            ":strengths",
+            ":skills-and-levels",
+            ":nick-s-plate",
+            ":handoff-runway",
+            ":hard-lines",
+            ":what-slices-call-for"
+          ],
+          "keyboardOnBody": true
+        },
+        "sheet": {
+          "left": 0,
+          "right": 390,
+          "names": [
+            "home",
+            "kind:person",
+            "kind:component",
+            "kind:skill",
+            "kind:strength",
+            "kind:constraint",
+            "place:component:load-map",
+            "place:person:who-owns-what",
+            "place:person:strengths",
+            "place:skill:skills-and-levels",
+            "place:component:nick-s-plate",
+            "place:component:handoff-runway",
+            "place:constraint:hard-lines",
+            "place:component:what-slices-call-for",
+            "connections"
+          ],
+          "current": "home",
+          "keyboardBack": true
+        }
+      }
+    },
+    "axeFindsNothingInThePillOnAPhone.side.dark": {
+      "ok": true,
+      "detail": []
+    },
+    "theSideNavIsReachedAndFollowedByTheKeyboardAndMarksWhereYouAre": {
+      "ok": true,
+      "detail": {
+        "target": "kind:component",
+        "on": "kind:component",
+        "path": "/components",
+        "current": "kind:component"
+      }
+    },
+    "whatTheAppLeavesOutIsNotDrawn": {
+      "ok": true,
+      "detail": {
+        "left": {
+          "inbox": false,
+          "talk": false,
+          "people": false,
+          "menu": true,
+          "places": false
+        },
+        "unsaid": {
+          "inbox": true,
+          "talk": true,
+          "people": true,
+          "menu": true,
+          "places": true
+        }
+      }
+    },
+    "anEditSwitchesTheNavInPlace": {
+      "ok": true,
+      "detail": {
+        "steps": [
+          {
+            "edit": {
+              "style": "side"
+            },
+            "said": [
+              "The nav is drawn as a side nav listing the app's views; on a phone it is the pill."
+            ],
+            "drawnAs": "side",
+            "rail": true
+          },
+          {
+            "edit": {
+              "style": "pill",
+              "omit": [
+                "people"
+              ]
+            },
+            "said": [
+              "The nav is drawn as a pill that ends before the menu; on a phone it is the pill.",
+              "The nav leaves out people."
+            ],
+            "drawnAs": "pill",
+            "rail": false
+          },
+          {
+            "edit": {
+              "style": null,
+              "omit": null
+            },
+            "said": [
+              "The nav is drawn as the full-width bar; on a phone it is the pill.",
+              "The nav draws every part again."
+            ],
+            "drawnAs": "bar",
+            "rail": false
+          }
+        ],
+        "kept": true
+      }
+    },
+    "graviewCheckRefusesANavThatNamesWhatItDoesNotDraw": {
+      "ok": true,
+      "detail": {
+        "good": 0,
+        "omit": {
+          "status": 1,
+          "said": "✗ pages.nav.omit.0: pages.nav.omit names \"sidebar\", which is not a part the nav draws, so there is nothing to leave out. — Name one of \"places\" (the app's places on the bar: Home, each list and each view, and More), \"people\" (who else is here, beside the tools), \"inbox\" (the bell: what waits for you, what has happened, what you asked), \"talk\" (Talk, the button that opens every conversation in the app). The menu is never left out."
+        },
+        "style": {
+          "status": 1,
+          "said": "✗ pages.nav.style: pages.nav.style is \"floating\", which is not a way the nav is drawn. — Say one of \"bar\", \"pill\", \"side\": the full-width bar, a pill that ends before the menu, or a side nav listing the app's views."
+        }
+      }
+    },
+    "noPageErrors": {
+      "ok": true,
+      "detail": []
+    }
+  },
+  "passed": true
+}

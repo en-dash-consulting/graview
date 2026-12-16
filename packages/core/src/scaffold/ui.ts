@@ -132,10 +132,10 @@ ${worker.imports}
  * at every fidelity from the declaration alone, \`registerViewSpecs\` draws
  * the cards, rows and pages the declaration writes as data (\`viewSpecs\` in
  * domain/app.ts — checked by \`graview check\`), and
- * \`registerDeclaredLenses\` draws every lens the declaration gives a title
- * as a PLACE, listed by name in the bar:
+ * \`registerDeclaredLenses\` draws every picture among the app's views as a
+ * PLACE, listed by name in the bar:
  *
- *   lenses: [{ name: "calendar", title: "The month", bindings: { ${ids.kind}: { start: "<date field>" } } }]
+ *   viewItems: [{ id: "the-month", title: "The month", of: "${ids.kind}", draws: "calendar", bindings: { ${ids.kind}: { start: "<date field>" } } }]
  *
  * Write a view for a kind when the generic one is genuinely wrong, not on
  * principle — see the framework's \`apps/todo/src/ui/views.tsx\` for one
@@ -382,7 +382,7 @@ type S = ${ids.SchemaType};
 /*
  * THE SEAT AND THE STUDIO, ON THE APP'S BAR. The bell's Activity holds the
  * seat under "The agent's seat", with every call it makes; the person's
- * menu holds the studio under "Keeping this app". \`src/main.tsx\` hands
+ * menu holds the studio as "Edit this app". \`src/main.tsx\` hands
  * both to the face.
  */
 
@@ -517,7 +517,7 @@ const devHostFiles = (import.meta as { env?: { DEV?: boolean } }).env?.DEV ? fil
  * \`views\`, the registry the city draws with, the pages land on a gallery
  * of them — every kind as a card until you title a lens, then the lens by
  * its name. The bar's bell holds the agent's seat in its Activity, and the
- * person's menu the studio (see ui/seat.tsx). \`sceneUnderPages: false\`
+ * one menu the studio (see ui/seat.tsx). \`sceneUnderPages: false\`
  * would keep the pages alone, without the city.
  */
 createRoot(root).render(

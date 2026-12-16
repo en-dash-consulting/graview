@@ -33,16 +33,27 @@ describe("pages.first beside a drawn home", () => {
   });
 });
 
+/*
+ * In format 2 the review's "Root causes" is the root causes' own list, titled: one place, nothing to fold. A lens
+ * titled as the list is still two places with one name.
+ */
+const withRootCausesLens = (title: string) => {
+  const document = structuredClone(review);
+  const items = document.views.items as Record<string, unknown>[];
+  delete items.find((item) => item["of"] === "root-cause")!["title"];
+  items.push({ id: "why", title, of: "root-cause", draws: "blocks", options: { blocks: [{ headline: "Why it happened" }, { list: "all('root-cause')", as: "card" }] } });
+  return document;
+};
+
 describe("a place titled as a kind's list is", () => {
   it("is a warning naming the list and what the bar does", () => {
-    const warning = findingsOf(review).find((finding) => finding.code === "check:pages-place-named-as-a-list");
+    const warning = findingsOf(withRootCausesLens("Root causes")).find((finding) => finding.code === "check:pages-place-named-as-a-list");
     expect(warning).toMatchObject({ severity: "warning" });
     expect(warning?.message).toBe('The place "Root causes" has the name of the list of every root cause, so the bar names the place "Root causes" and folds the list into More as "All root causes" (still at /root-causes).');
   });
 
-  it("is not said of a place with a name of its own", () => {
-    const renamed = structuredClone(review);
-    renamed.lenses[0].title = "Why it happened";
-    expect(findingsOf(renamed).some((finding) => finding.code === "check:pages-place-named-as-a-list")).toBe(false);
+  it("is not said of a place with a name of its own, nor of the kind's own list titled so", () => {
+    expect(findingsOf(withRootCausesLens("Why it happened")).some((finding) => finding.code === "check:pages-place-named-as-a-list")).toBe(false);
+    expect(findingsOf(review).some((finding) => finding.code === "check:pages-place-named-as-a-list")).toBe(false);
   });
 });

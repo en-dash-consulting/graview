@@ -31,6 +31,7 @@
  */
 import { MESSAGE_KIND } from "./rooms/shape.js";
 import { mentionablesOf, mentionsIn } from "./rooms/read.js";
+import { reachedBy, reaches } from "./rooms/mentions.js";
 import { mentionsOnIn, roomsOfSchema } from "./rooms/kind.js";
 import { parseExpr, type Expr } from "./document/expr/parse.js";
 import { evaluateExpr, ExprEvalError, type KindShape } from "./document/expr/evaluate.js";
@@ -354,7 +355,8 @@ function matchBatches(any: Store<AnySchema>, batches: readonly (readonly Operati
     for (const subscription of judged) {
       const who = subscription.who;
       // A mention is somebody's own where its seat made it: one profile of an account naming another is news to the other.
-      const own = subscription.when.on === "mentioned" ? seatPersonOf(by) !== undefined && seatPersonOf(by) === seatPersonOf(who) : maker !== undefined && maker === who.id;
+      // An agent a mention reaches as a persona's holder is told of everything but what it said itself (Graview HQ feature:f-mention-any-marked-kind-and-act-as).
+      const own = subscription.when.on === "mentioned" ? (who.kind === "agent" ? who.id !== undefined && (by as Principal | undefined)?.id === who.id : seatPersonOf(by) !== undefined && seatPersonOf(by) === seatPersonOf(who)) : maker !== undefined && maker === who.id;
       if (!subscription.alsoMine && own) continue;
       const lens = seatLens(any, who);
       /*
@@ -598,16 +600,17 @@ function matchOne(store: Store<AnySchema>, seen: Store<AnySchema>, subscription:
       return reached.length > 0 ? records(reached) : undefined;
     }
     case "mentioned": {
-      // A message the subscriber may read that names them now and did not before (Graview HQ feature:f-chat-rooms).
-      const me = personOf(store, subscription.who);
+      // A message the subscriber may read that reaches them now and did not before (Graview HQ feature:f-chat-rooms): naming them, a persona they act as or own, a role they hold.
+      const me = subscription.who.kind === "agent" ? subscription.who.id : personOf(store, subscription.who);
       if (me === undefined) return undefined;
-      const people = mentionablesOf(seen.graph as never, store.schema);
+      // A persona's claim judged when the message was written, never by the clock that reads the log.
+      const people = mentionablesOf(seen.graph as never, store.schema, { now: ops.at(-1)!.at });
       const named = touched.filter((id) => {
         if (kindOf(id) !== MESSAGE_KIND) return false;
         const now = seen.graph.getNode(id) as unknown as { readonly body?: string; readonly room?: string; readonly removed?: boolean; readonly hidden?: boolean } | undefined;
-        if (!now || now.removed || now.hidden || !mentionsOnIn(store.schema, now.room) || !mentionsIn(now.body ?? "", people).includes(me)) return false;
+        if (!now || now.removed || now.hidden || !mentionsOnIn(store.schema, now.room) || !reaches(mentionsIn(now.body ?? "", people), people, me)) return false;
         const before = nodeBefore(nodeAfter(store, id, last), id, primitives) as { readonly body?: string } | undefined;
-        return !before || !mentionsIn(before.body ?? "", people).includes(me);
+        return !before || !reaches(mentionsIn(before.body ?? "", people), people, me);
       });
       return named.length > 0 ? records(named) : undefined;
     }
@@ -702,13 +705,18 @@ export function mentionSubscriptions(store: Store<AnySchema>, ops: readonly Oper
     primitive.op === "add-node" && primitive.node.kind === MESSAGE_KIND ? [String((primitive.node as Record<string, unknown>)["body"] ?? "")] : primitive.op === "patch-node" && typeof primitive.after["body"] === "string" ? [primitive.after["body"] as string] : [],
   );
   if (bodies.length === 0) return [];
-  const people = mentionablesOf(store.graph as never, store.schema);
-  const named = new Set(bodies.flatMap((body) => mentionsIn(body, people)));
-  const already = new Set(listed.filter((one) => one.when.on === "mentioned").map((one) => personOf(store, one.who)));
-  return [...named].filter((id) => !already.has(id)).map((id) => {
+  // Whoever acts as a persona when the commit was made, never by the clock that reads it.
+  const people = mentionablesOf(store.graph as never, store.schema, { now: ops.at(-1)?.at });
+  const reached = reachedBy([...new Set(bodies.flatMap((body) => mentionsIn(body, people)))], people);
+  const already = new Set(listed.filter((one) => one.when.on === "mentioned").map((one) => (one.who.kind === "agent" ? one.who.id : personOf(store, one.who))));
+  return reached.filter((one) => !already.has(one.id)).map((one) => {
+    // An agent acting as a persona is told as itself, for the person it acts for, bounded by them (Graview HQ feature:f-mention-any-marked-kind-and-act-as).
+    if (one.agent) {
+      const person = one.agent.for !== undefined ? seatFor(store, one.agent.for, people.find((candidate) => candidate.id === one.agent!.for)?.name) : undefined;
+      return { id: `mention:${one.id}`, who: { kind: "agent", id: one.id, ...(one.name ? { name: one.name } : {}), ...(person ? { onBehalfOf: person } : {}) }, app: app ?? "app", when: { on: "mentioned" }, at: new Date(0).toISOString() } as Subscription;
+    }
     // Judged with no roles of its own: a record's fields are the app's, never who a person is. A host that knows their seat says it (`MatchOptions.subscriber`), else a mention reaches them only where anybody may read it.
-    const name = people.find((one) => one.id === id)?.name;
-    return { id: `mention:${id}`, who: seatFor(store, id, name), app: app ?? "app", when: { on: "mentioned" }, at: new Date(0).toISOString() } as Subscription;
+    return { id: `mention:${one.id}`, who: seatFor(store, one.id, one.name), app: app ?? "app", when: { on: "mentioned" }, at: new Date(0).toISOString() } as Subscription;
   });
 }
 

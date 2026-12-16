@@ -1,0 +1,425 @@
+{
+  "document": {
+    "format": "graview-document",
+    "formatVersion": 1,
+    "name": "rota",
+    "version": 3,
+    "kinds": {
+      "shift": {
+        "fields": {
+          "label": {
+            "type": "string",
+            "required": true
+          },
+          "on": {
+            "type": "date",
+            "required": true
+          },
+          "from": {
+            "type": "integer",
+            "min": 0,
+            "max": 1439,
+            "required": true
+          },
+          "until": {
+            "type": "integer",
+            "min": 0,
+            "max": 1440,
+            "required": true
+          },
+          "day": {
+            "type": "enum",
+            "options": [
+              "mon",
+              "tue",
+              "wed",
+              "thu",
+              "fri",
+              "sat",
+              "sun"
+            ],
+            "required": true
+          },
+          "notes": {
+            "type": "string"
+          }
+        },
+        "plural": "Shifts",
+        "description": "A stretch of time somebody has to be there for.",
+        "edges": {
+          "covered-by": {
+            "to": [
+              "volunteer"
+            ],
+            "description": "who is covering it",
+            "inverse": "what they are covering"
+          },
+          "held-at": {
+            "to": [
+              "location"
+            ],
+            "cardinality": "one",
+            "description": "where it happens",
+            "inverse": "what happens here"
+          }
+        },
+        "fieldRoles": {
+          "start": "from",
+          "end": "until",
+          "day": "day"
+        }
+      },
+      "location": {
+        "fields": {
+          "label": {
+            "type": "string",
+            "required": true
+          },
+          "directions": {
+            "type": "string"
+          }
+        },
+        "plural": "Locations",
+        "description": "Somewhere shifts happen."
+      },
+      "volunteer": {
+        "fields": {
+          "label": {
+            "type": "string",
+            "required": true
+          },
+          "phone": {
+            "type": "string",
+            "required": true
+          },
+          "limit": {
+            "type": "integer",
+            "min": 1,
+            "max": 14,
+            "required": true
+          },
+          "status": {
+            "type": "enum",
+            "options": [
+              "available",
+              "away",
+              "left"
+            ],
+            "required": true
+          }
+        },
+        "plural": "Volunteers",
+        "description": "Somebody who has said they will turn up.",
+        "lifecycle": {
+          "field": "status",
+          "retired": [
+            "left"
+          ]
+        }
+      },
+      "rule": {
+        "fields": {
+          "label": {
+            "type": "string",
+            "required": true
+          }
+        },
+        "plural": "Rules",
+        "description": "Something this roster holds itself to."
+      },
+      "user": {
+        "fields": {
+          "label": {
+            "type": "string",
+            "required": true
+          },
+          "email": {
+            "type": "string",
+            "required": true
+          },
+          "roles": {
+            "type": "enum",
+            "multiple": true,
+            "options": [
+              "coordinator",
+              "volunteer",
+              "viewer"
+            ],
+            "required": true
+          },
+          "status": {
+            "type": "enum",
+            "options": [
+              "active",
+              "removed"
+            ],
+            "required": true
+          }
+        },
+        "plural": "People",
+        "description": "Somebody who may use this installation, and the roles they hold.",
+        "lifecycle": {
+          "field": "status",
+          "retired": [
+            "removed"
+          ]
+        },
+        "people": true
+      },
+      "invitation": {
+        "fields": {
+          "label": {
+            "type": "string",
+            "required": true
+          },
+          "email": {
+            "type": "string",
+            "required": true
+          },
+          "roles": {
+            "type": "enum",
+            "multiple": true,
+            "options": [
+              "coordinator",
+              "volunteer",
+              "viewer"
+            ],
+            "required": true
+          },
+          "status": {
+            "type": "enum",
+            "options": [
+              "pending",
+              "accepted",
+              "revoked"
+            ],
+            "required": true
+          }
+        },
+        "plural": "Invitations",
+        "description": "Somebody asked to join, and the roles they will hold when they do.",
+        "lifecycle": {
+          "field": "status",
+          "retired": [
+            "accepted",
+            "revoked"
+          ]
+        },
+        "edges": {
+          "became": {
+            "to": [
+              "user"
+            ],
+            "description": "who it became",
+            "inverse": "the invitation they came by",
+            "appendOnly": true
+          }
+        }
+      }
+    },
+    "roles": [
+      "coordinator",
+      "volunteer",
+      "viewer"
+    ],
+    "policy": {
+      "grants": [
+        {
+          "roles": "*",
+          "mutations": [
+            "edit-user"
+          ],
+          "kinds": [
+            "user"
+          ],
+          "self": true,
+          "describe": "Anyone may change their own name and address."
+        }
+      ]
+    },
+    "modules": {
+      "installation": {
+        "description": "Who may use this installation, who has been asked to, and what each may do.",
+        "kinds": [
+          "user",
+          "invitation"
+        ],
+        "mutations": [],
+        "visibility": "admin"
+      }
+    },
+    "lenses": [
+      {
+        "name": "calendar",
+        "title": "The quarter",
+        "bindings": {
+          "shift": {
+            "start": "on",
+            "label": "label"
+          }
+        },
+        "options": {
+          "range": "quarter",
+          "today": "2026-09-14"
+        }
+      },
+      {
+        "name": "calendar",
+        "title": "The fortnight",
+        "bindings": {
+          "shift": {
+            "start": "on",
+            "label": "label"
+          }
+        },
+        "arrangedBy": {
+          "group": "held-at"
+        },
+        "options": {
+          "range": "month",
+          "today": "2026-09-14"
+        }
+      },
+      {
+        "name": "timeline",
+        "title": "The week",
+        "bindings": {
+          "shift": {
+            "start": "from",
+            "end": "until",
+            "column": "day"
+          }
+        }
+      },
+      {
+        "name": "coverage",
+        "title": "Who is covering what",
+        "on": "volunteer",
+        "bindings": {
+          "rows": {
+            "kind": "shift"
+          },
+          "columns": {
+            "kind": "volunteer"
+          },
+          "link": {
+            "edge": "covered-by"
+          }
+        }
+      },
+      {
+        "name": "reach",
+        "title": "Who may do what",
+        "on": "user"
+      }
+    ],
+    "pages": {
+      "primary": [
+        "shift",
+        "volunteer",
+        "The week",
+        "The fortnight"
+      ]
+    },
+    "settings": [
+      {
+        "name": "text-size",
+        "title": "Text size",
+        "honored": "root-font-size",
+        "initial": "browser",
+        "options": [
+          {
+            "value": "14px",
+            "label": "Smaller"
+          },
+          {
+            "value": "browser",
+            "label": "Default"
+          },
+          {
+            "value": "20px",
+            "label": "Larger"
+          },
+          {
+            "value": "32px",
+            "label": "Largest"
+          }
+        ]
+      },
+      {
+        "name": "motion",
+        "title": "Motion",
+        "honored": "root-attribute",
+        "initial": "system",
+        "options": [
+          {
+            "value": "system",
+            "label": "Default"
+          },
+          {
+            "value": "reduce",
+            "label": "Reduced"
+          },
+          {
+            "value": "full",
+            "label": "Full"
+          }
+        ]
+      }
+    ]
+  },
+  "places": [
+    {
+      "address": "/",
+      "title": "Home"
+    },
+    {
+      "address": "/places/overview",
+      "title": "Scene"
+    },
+    {
+      "address": "/places/the-quarter",
+      "title": "The quarter"
+    },
+    {
+      "address": "/places/the-fortnight",
+      "title": "The fortnight"
+    },
+    {
+      "address": "/places/the-week",
+      "title": "The week"
+    },
+    {
+      "address": "/places/who-is-covering-what",
+      "title": "Who is covering what"
+    },
+    {
+      "address": "/places/who-may-do-what",
+      "title": "Who may do what"
+    },
+    {
+      "address": "/shifts",
+      "title": "Shifts"
+    },
+    {
+      "address": "/locations",
+      "title": "Locations"
+    },
+    {
+      "address": "/volunteers",
+      "title": "Volunteers"
+    },
+    {
+      "address": "/rules",
+      "title": "Rules"
+    },
+    {
+      "address": "/people",
+      "title": "People"
+    },
+    {
+      "address": "/invitations",
+      "title": "Invitations"
+    }
+  ]
+}

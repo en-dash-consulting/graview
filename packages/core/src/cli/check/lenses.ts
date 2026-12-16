@@ -1,3 +1,4 @@
+import { navFindings } from "../../nav-findings.js";
 import { walkKinds } from "../../schema/path.js";
 import type { AnySchema } from "../../schema/schema.js";
 
@@ -14,12 +15,13 @@ import type { AnySchema } from "../../schema/schema.js";
  * and never a failure.
  */
 import type { CheckContext } from "./context.js";
-import { bindsOf, declaredLenses, isShippedLens, mapCoordinatesOf, mapTypesOf, requiredRolesOf } from "../../places.js";
+import { bindsOf, boundLenses, declaredLenses, isShippedLens, mapCoordinatesOf, mapTypesOf, requiredRolesOf } from "../../places.js";
 import { mapProblemOf, mapProblemWords } from "../../map-words.js";
 import { arrangementFindings, placeRolesFindings } from "../../app-places.js";
 import { viewPolicyRefusals } from "../../revisions/policy-views.js";
 import { arrangeable, listFieldsOf, throughEdges } from "../../arrangement.js";
 import { kindListFindings } from "../../kind-list.js";
+import { isListItem, itemsOf, kindListOf, ofKinds } from "../../view-items.js";
 import { fieldOf } from "./context.js";
 import { columnReach } from "../../columns.js";
 import { nounOf, withArticle } from "../../schema/define-node.js";
@@ -67,7 +69,7 @@ export function checkLensBindings<S extends AnySchema>(ctx: CheckContext<S>): vo
     for (const edge of Object.keys(edges ?? {})) edgeKinds.add(edge);
   }
 
-  for (const lens of app.lenses ?? []) {
+  for (const lens of boundLenses(app)) {
     /*
      * An `entities` lens binds roles to whole kinds and edges rather than a
      * kind's fields to roles. Checking it against the field-binding shape
@@ -311,14 +313,15 @@ export function checkDeclaredLenses<S extends AnySchema>(ctx: CheckContext<S>): 
    * only decides it does not draw, so a page carries none of these sentences.
    */
   for (const undrawn of declared.undrawn) {
-    const lens = ctx.app.lenses?.[undrawn.index];
+    const item = undrawn.at.startsWith("views.") ? itemsOf(ctx.app)[undrawn.index] : undefined;
+    const lens = item ? { name: item.draws, bindings: item.bindings } : undefined;
     if (lens?.name !== "map" || !undrawn.title) continue;
     for (const [kind, roles] of Object.entries((lens.bindings ?? {}) as Record<string, unknown>)) {
       if (typeof roles !== "object" || roles === null || !ctx.app.schema.tryDefinition(kind)) continue;
       const types = mapTypesOf(ctx.app.schema, kind);
       if (mapCoordinatesOf(roles as Record<string, unknown>, types) !== false) continue;
       const words = mapProblemWords(kind, roles as Record<string, unknown>, mapProblemOf(roles as Record<string, unknown>, types));
-      ctx.add({ severity: "warning", code: words.code, where: `lenses.${undrawn.index}.${words.path}`, message: `"${undrawn.title}" cannot draw: ${words.message}.`, fix: words.fix });
+      ctx.add({ severity: "warning", code: words.code, where: `${undrawn.at}.${words.path}`, message: `"${undrawn.title}" cannot draw: ${words.message}.`, fix: words.fix });
       break;
     }
   }
@@ -330,7 +333,7 @@ export function checkDeclaredLenses<S extends AnySchema>(ctx: CheckContext<S>): 
    * this says the rest, at its path (here, not there: a page carries that).
    */
   for (const lens of declared.drawn) {
-    const given = ctx.app.lenses?.[lens.index]?.options as Record<string, unknown> | undefined;
+    const given = itemsOf(ctx.app)[lens.index]?.options as Record<string, unknown> | undefined;
     if (!given) continue;
     for (const key of ["search", "filters", "collapsed", "hidden", "cap", "move"]) {
       if (!(key in given) || JSON.stringify(given[key]) === JSON.stringify(lens.options[key])) continue;
@@ -345,7 +348,7 @@ export function checkDeclaredLenses<S extends AnySchema>(ctx: CheckContext<S>): 
             : key === "move"
               ? [`says move is ${JSON.stringify(given[key])}, neither true nor false`, `Say "move": true for a Move button under each card, or drop it: a card moves by drag, by the keyboard and from its menu.`]
               : [`names ${strays.map((one) => JSON.stringify(one)).join(", ")} among its ${key} columns, which the field does not have`, `Name columns by their values, as a list.`];
-      ctx.add({ severity: "warning", code: "lens-option", where: `lenses.${lens.index}.options.${key}`, message: `"${lens.title}" ${what[0]}, so it leaves ${strays.length === 1 ? "it" : "them"} out.`, fix: what[1]! });
+      ctx.add({ severity: "warning", code: "lens-option", where: `views.items.${lens.index}.options.${key}`, message: `"${lens.title}" ${what[0]}, so it leaves ${strays.length === 1 ? "it" : "them"} out.`, fix: what[1]! });
     }
   }
   /*
@@ -357,13 +360,13 @@ export function checkDeclaredLenses<S extends AnySchema>(ctx: CheckContext<S>): 
    * a page carries up front.)
    */
   declared.drawn.forEach((lens, at) => {
-    const named = declared.drawn.slice(0, at).find((other) => other.as === lens.as);
+    const named = declared.drawn.slice(0, at).find((other) => other.title.toLowerCase() === lens.title.toLowerCase());
     if (!named) return;
     ctx.add({
       severity: "warning",
       code: "lens-title-repeated",
-      where: `lenses.${lens.index}.title`,
-      message: `"${lens.title}" is the title of lenses.${named.index} too, over ${named.kinds.join(" and ")}, so two different pictures are listed under one name.`,
+      where: `views.items.${lens.index}.title`,
+      message: `"${lens.title}" is the title of views.items.${named.index} too, over ${named.kinds.join(" and ")}, so two different pictures are listed under one name.`,
       fix: "Give each its own title — or, for one picture over both kinds, declare one lens that binds them both.",
     });
   });
@@ -393,7 +396,7 @@ export function checkDeclaredLenses<S extends AnySchema>(ctx: CheckContext<S>): 
         ctx.add({
           severity: "warning",
           code: "lens-column-written-unsaid",
-          where: `lenses.${lens.index}.bindings.${kind}.column`,
+          where: `views.items.${lens.index}.bindings.${kind}.column`,
           message: `${listed} write ${roles.column} on ${withArticle(nounOf(definition, kind))} without saying to what, so "${lens.title}" moves no card into ${unreached.map((one) => one.label).join(", ")}.`,
           fix: `Say the value each one writes: sets: { ${roles.column}: "<the value it writes>" } beside writes, and it is the move to that column.`,
         });
@@ -404,7 +407,7 @@ export function checkDeclaredLenses<S extends AnySchema>(ctx: CheckContext<S>): 
       ctx.add({
         severity: "note",
         code: "lens-column-unreached",
-        where: `lenses.${lens.index}.bindings.${kind}.column`,
+        where: `views.items.${lens.index}.bindings.${kind}.column`,
         message: `"${lens.title}" has ${unreached.length === 1 ? "a column" : "columns"} no act moves a card into: ${unreached.map((one) => one.label).join(", ")}.`,
         fix: `Give ${kind} an act that sets ${roles.column} to ${unreached.map((one) => `"${one.value}"`).join(" or ")} (a named step), or one that takes the ${roles.column} it is given.`,
       });
@@ -432,19 +435,22 @@ export function checkPagesArrangement<S extends AnySchema>(ctx: CheckContext<S>)
       fix: `Write "history": false to offer it nowhere, or drop it.`,
     });
   }
+  // How the nav is drawn, and what it leaves out (Graview HQ feature:f-nav-styles-declared).
+  for (const finding of navFindings((ctx.app.pages as { nav?: unknown } | undefined)?.nav)) ctx.add({ severity: finding.severity, code: finding.code, where: finding.path, message: finding.message, fix: finding.fix });
   const kinds = ctx.app.schema.kinds as readonly string[];
-  for (const [kind, list] of Object.entries(ctx.app.pages?.lists ?? {})) {
-    if (!kinds.includes(kind)) {
-      ctx.add({ severity: "warning", code: "pages-kind-unknown", where: `pages.lists.${kind}`, message: `pages.lists names "${kind}", which is not a kind, so it is passed over.`, fix: `Use one of: ${kinds.join(", ")}.` });
-      continue;
-    }
+  for (const [index, item] of itemsOf(ctx.app).entries()) {
+    const kind = isListItem(item) ? ofKinds(item)[0] : undefined;
+    // A list of no kind is `view-list-of`'s to say (`viewItemFindings`).
+    if (kind === undefined || !kinds.includes(kind)) continue;
+    const list = kindListOf([item], kind)!;
+    const at = `views.items.${index}`;
     const offers = throughEdges(ctx.app.schema, arrangeable(ctx.app.schema, kind)).filters;
-    (list.filters ?? []).forEach((key, index) => {
+    (list.filters ?? []).forEach((key, filter) => {
       if (offers.some((offer) => offer.key === key)) return;
       ctx.add({
         severity: "warning",
         code: "pages-filter-unknown",
-        where: `pages.lists.${kind}.filters.${index}`,
+        where: `${at}.options.filters.${filter}`,
         message: `The list of ${kind} cannot be filtered by "${key}", so it is passed over.`,
         fix: `Name a field, a relation, "is", or a choice at a relation's far end: ${offers.map((offer) => offer.key).join(", ")}.`,
       });
@@ -452,10 +458,10 @@ export function checkPagesArrangement<S extends AnySchema>(ctx: CheckContext<S>)
     // "Export CSV" is switched with true or false (Roadmap f-view-export-csv).
     const exported: unknown = (list as { export?: unknown }).export;
     if (exported !== undefined && typeof exported !== "boolean") {
-      ctx.add({ severity: "warning", code: "pages-list-export-not-a-boolean", where: `pages.lists.${kind}.export`, message: `The list of ${kind} says export is ${JSON.stringify(exported)}, which is not true or false, so it offers "Export CSV".`, fix: `Write "export": false to offer it to nobody, or drop it.` });
+      ctx.add({ severity: "warning", code: "pages-list-export-not-a-boolean", where: `${at}.export`, message: `The list of ${kind} says export is ${JSON.stringify(exported)}, which is not true or false, so it offers "Export CSV".`, fix: `Write "export": false to offer it to nobody, or drop it.` });
     }
     // The order and grouping it opens in are refused when they name what the kind does not have: the list would open some other way, unsaid.
-    for (const finding of kindListFindings(kind, list, listFieldsOf(ctx.app.schema, kind))) {
+    for (const finding of kindListFindings(kind, list, listFieldsOf(ctx.app.schema, kind), `${at}.options`)) {
       ctx.add({ severity: "error", code: "pages-list-arrangement", where: finding.path, message: finding.message, fix: finding.fix });
     }
   }

@@ -1,6 +1,6 @@
 {
   "name": "@graview/core",
-  "version": "0.2.45",
+  "version": "0.3.1",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -40,6 +40,10 @@
     "./check": {
       "types": "./dist/check.d.ts",
       "default": "./dist/check.js"
+    },
+    "./migrate": {
+      "types": "./dist/migrate.d.ts",
+      "default": "./dist/migrate.js"
     },
     "./blocks": {
       "types": "./dist/blocks.d.ts",
@@ -268,6 +272,8 @@
     "./dist/field-sight.js",
     "./src/field-sight.ts",
     "./dist/publishing.js",
+    "./dist/rooms/persona.js",
+    "./src/rooms/persona.ts",
     "./src/publishing.ts",
     "./dist/tidying.js",
     "./src/tidying.ts",

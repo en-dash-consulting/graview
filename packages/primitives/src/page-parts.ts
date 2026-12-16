@@ -1,5 +1,5 @@
 import { arrange, arrangeable, parseArrangement, type ArrangeContext } from "@graview/core/arrange";
-import { fieldWords, labelOf, nounOf, pluralLabel, type AnySchema } from "@graview/core";
+import { fieldWords, kindListOf, labelOf, nounOf, pluralLabel, type AnySchema } from "@graview/core";
 import type { GraviewContextValue, MenuPage } from "@graview/react/provider";
 import { parseExpr } from "@graview/core/document";
 import { mayChangeDeclaration } from "@graview/tools/section";
@@ -175,7 +175,7 @@ export function nudgesFor(part: PagePart, here: PartHere): string[] {
       const day = shown.some((node) => ISO.test(String((node as Record<string, unknown>)[missing] ?? "")));
       nudges.push(day && !/date|day/.test(words(missing)) ? `Show the ${words(missing)} date on each row` : `Show ${words(missing)} on each row`);
     }
-    const sorted = here.views.arrangement?.()?.lists?.[part.kind] as { readonly sort?: string | { readonly by?: string } } | undefined;
+    const sorted = kindListOf(here.views.items?.(), part.kind) as { readonly sort?: string | { readonly by?: string } } | undefined;
     const by = typeof sorted?.sort === "string" ? sorted.sort : sorted?.sort?.by;
     if (dated && by !== dated) nudges.push(`Sort these by ${/date|day/.test(words(dated)) ? words(dated) : `${words(dated)} date`}, soonest first`);
   }

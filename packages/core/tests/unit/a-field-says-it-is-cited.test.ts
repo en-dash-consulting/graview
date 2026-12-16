@@ -18,7 +18,7 @@ import { templateFindings } from "../../src/document/instantiate-template.js";
  */
 const cities = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Cities",
   kinds: {
     city: {

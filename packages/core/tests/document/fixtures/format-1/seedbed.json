@@ -1,0 +1,265 @@
+{
+  "document": {
+    "format": "graview-document",
+    "formatVersion": 1,
+    "name": "seedbed",
+    "kinds": {
+      "gardener": {
+        "fields": {
+          "label": {
+            "type": "string",
+            "required": true
+          }
+        },
+        "plural": "Gardeners",
+        "description": "Someone with soil under their nails."
+      },
+      "plot": {
+        "fields": {
+          "label": {
+            "type": "string",
+            "required": true
+          },
+          "beds": {
+            "type": "integer",
+            "min": 1,
+            "required": true
+          },
+          "x": {
+            "type": "number",
+            "min": 0,
+            "max": 1
+          },
+          "y": {
+            "type": "number",
+            "min": 0,
+            "max": 1
+          }
+        },
+        "plural": "Plots",
+        "description": "A patch of ground with a number and a caretaker.",
+        "edges": {
+          "tended-by": {
+            "to": [
+              "gardener"
+            ],
+            "description": "who looks after it",
+            "inverse": "what they look after"
+          }
+        }
+      },
+      "planting": {
+        "fields": {
+          "label": {
+            "type": "string",
+            "required": true
+          },
+          "sown": {
+            "type": "date",
+            "required": true
+          },
+          "harvested": {
+            "type": "date"
+          },
+          "status": {
+            "type": "enum",
+            "options": [
+              "growing",
+              "harvested",
+              "failed"
+            ],
+            "required": true
+          }
+        },
+        "plural": "Plantings",
+        "description": "Something in the ground, from sowing to harvest.",
+        "lifecycle": {
+          "field": "status",
+          "retired": [
+            "harvested",
+            "failed"
+          ]
+        },
+        "edges": {
+          "grows-in": {
+            "to": [
+              "plot"
+            ],
+            "description": "the plot it is planted in",
+            "inverse": "what is planted here",
+            "appendOnly": true
+          }
+        }
+      },
+      "rotation": {
+        "fields": {
+          "label": {
+            "type": "string",
+            "required": true
+          },
+          "family": {
+            "type": "enum",
+            "options": [
+              "brassicas",
+              "legumes",
+              "roots",
+              "alliums",
+              "resting"
+            ],
+            "required": true
+          },
+          "from": {
+            "type": "date",
+            "required": true
+          },
+          "to": {
+            "type": "date",
+            "required": true
+          }
+        },
+        "plural": "Rotations",
+        "description": "What a plot grows through a season, before it moves on to the next family.",
+        "edges": {
+          "turns-over": {
+            "to": [
+              "plot"
+            ],
+            "cardinality": "one",
+            "description": "the plot it turns over",
+            "inverse": "what it grows, year by year",
+            "appendOnly": true
+          },
+          "holds": {
+            "to": [
+              "planting"
+            ],
+            "description": "what went in during this turn",
+            "inverse": "the turn of the rotation it went in under",
+            "appendOnly": true
+          }
+        }
+      },
+      "rule": {
+        "fields": {
+          "label": {
+            "type": "string",
+            "required": true
+          }
+        },
+        "plural": "Rules",
+        "description": "An agreement the garden holds itself to."
+      }
+    },
+    "lenses": [
+      {
+        "name": "calendar",
+        "requiredRoles": [
+          "start"
+        ],
+        "bindings": {
+          "planting": {
+            "start": "sown",
+            "end": "harvested",
+            "label": "label"
+          }
+        }
+      },
+      {
+        "name": "coverage",
+        "binds": "entities",
+        "requiredRoles": [
+          "rows",
+          "columns",
+          "link"
+        ],
+        "bindings": {
+          "rows": {
+            "kind": "plot"
+          },
+          "columns": {
+            "kind": "gardener"
+          },
+          "link": {
+            "edge": "tended-by"
+          }
+        }
+      }
+    ],
+    "settings": [
+      {
+        "name": "text-size",
+        "title": "Text size",
+        "honored": "root-font-size",
+        "initial": "browser",
+        "options": [
+          {
+            "value": "14px",
+            "label": "Smaller"
+          },
+          {
+            "value": "browser",
+            "label": "Default"
+          },
+          {
+            "value": "20px",
+            "label": "Larger"
+          },
+          {
+            "value": "32px",
+            "label": "Largest"
+          }
+        ]
+      },
+      {
+        "name": "motion",
+        "title": "Motion",
+        "honored": "root-attribute",
+        "initial": "system",
+        "options": [
+          {
+            "value": "system",
+            "label": "Default"
+          },
+          {
+            "value": "reduce",
+            "label": "Reduced"
+          },
+          {
+            "value": "full",
+            "label": "Full"
+          }
+        ]
+      }
+    ]
+  },
+  "places": [
+    {
+      "address": "/",
+      "title": "Home"
+    },
+    {
+      "address": "/places/overview",
+      "title": "Scene"
+    },
+    {
+      "address": "/gardeners",
+      "title": "Gardeners"
+    },
+    {
+      "address": "/plots",
+      "title": "Plots"
+    },
+    {
+      "address": "/plantings",
+      "title": "Plantings"
+    },
+    {
+      "address": "/rotations",
+      "title": "Rotations"
+    },
+    {
+      "address": "/rules",
+      "title": "Rules"
+    }
+  ]
+}

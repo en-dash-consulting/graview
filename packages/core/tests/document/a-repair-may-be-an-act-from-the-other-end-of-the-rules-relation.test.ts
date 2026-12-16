@@ -15,7 +15,7 @@ import type { GraviewDocument } from "../../src/document/index.js";
 const review = (act: Record<string, unknown>): GraviewDocument =>
   ({
     format: "graview-document",
-    formatVersion: 1,
+    formatVersion: 2,
     name: "Review",
     kinds: {
       finding: { noun: "finding", plural: "findings", label: "{title}", fields: { title: { type: "string", required: true }, serious: { type: "boolean" } } },

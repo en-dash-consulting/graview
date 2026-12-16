@@ -674,10 +674,11 @@ the interface, or an agent reads a tool schema.
   there, and in development Apply writes it back into \`src/domain\`. Both
   read the same declaration as the derived tool schemas.
 - **One face.** \`/\` is the app as ordinary routed pages, at any width. It
-  lands on a gallery of the app's pictures — every kind drawn as a card until
-  you title a lens, then the lens by its name — with lists, records, forms
-  and the problems derived from the declaration, and any of them replaceable
-  with a page you write (see \`src/ui/pages.tsx\`). The pages stand over the
+  lands on a gallery of the app's pictures — every kind drawn as a card
+  until you list a picture among its views, then the picture by its name —
+  with lists, records, forms and the problems derived from the declaration,
+  and any of them replaceable with a page you write (see
+  \`src/ui/pages.tsx\`). The pages stand over the
   app's own city: the control at the bottom left (Page · Nearby · Map, or
   Alt+↑ and Alt+↓) moves the page you are on out beside the records it shows,
   and then to the whole map.

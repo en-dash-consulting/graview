@@ -1,5 +1,5 @@
 import { unfoldedApp } from "@graview/core/rooms";
-import { ANY_RECORD_TARGET, bindsOf, isAnyRecordRelation, isPlacePoint, isRepeatField, linkedRelationOf, nodeRefArgs, placeSlug, repeatedBy, repeatKey, requiredRolesOf, type LensDeclaration } from "@graview/core";
+import { ANY_RECORD_TARGET, bindsOf, isAnyRecordRelation, isLensItem, isPlacePoint, isRepeatField, linkedRelationOf, nodeRefArgs, ofKinds, placeSlug, repeatedBy, repeatKey, requiredRolesOf, type LensDeclaration, type ViewItem } from "@graview/core";
 import { computedOf, documentOf } from "@graview/core/document";
 import { fieldSpecOf } from "@graview/core/blocks";
 import { isMarkdownField } from "@graview/core/words";
@@ -305,18 +305,18 @@ export function declarationToGraph<S extends AnySchema>(folded: GraviewApp<S>): 
     for (const kind of sight.kinds) edges.push({ kind: "shows", from: id, to: kindId(kind) });
   });
 
-  for (const lens of app.lenses ?? []) {
+  for (const { identity, declared, item } of studioLenses(app)) {
     // Two lenses of one name are two places when each has its own title (FR-79).
-    const id = lensNodeId(lens);
-    const requires = requiredRolesOf(lens);
+    const id = lensNodeId(identity);
+    const requires = requiredRolesOf(declared ?? { name: identity.name });
     nodes.push({
       id,
       kind: "lens",
-      label: lens.name,
-      ...(lens.binds ? { binds: lens.binds } : {}),
+      label: identity.name,
+      ...(declared?.binds ? { binds: declared.binds } : {}),
       ...(requires.length > 0 ? { requires: [...requires] } : {}),
-      ...(lens.hidden === true ? { hidden: true } : {}),
-      ...(lens.export === false ? { export: false } : {}),
+      ...(item?.hidden === true ? { hidden: true } : {}),
+      ...(item?.export === false ? { export: false } : {}),
     });
   }
 
@@ -344,6 +344,20 @@ export function declarationToGraph<S extends AnySchema>(folded: GraviewApp<S>): 
 export type { z };
 
 /** A lens as the studio reads its id from it: a declaration's, or a document's lens as JSON. */
+/**
+ * THE LENSES THE STUDIO SHOWS: each untitled lens (bindings the checker
+ * holds, `app.lenses`), and each view a lens draws (`app.viewItems`, format
+ * 2), named as a lens was — its lens, its title and the kinds it stands on.
+ */
+export function studioLenses(app: Pick<GraviewApp<AnySchema>, "lenses" | "viewItems"> | undefined): readonly { readonly identity: LensIdentity; readonly declared?: LensDeclaration; readonly item?: ViewItem }[] {
+  const untitled = (app?.lenses ?? []).map((declared) => ({ identity: declared as LensIdentity, declared }));
+  const drawn = (app?.viewItems ?? []).filter(isLensItem).map((item) => {
+    const of = ofKinds(item);
+    return { identity: { name: item.draws, ...(item.title !== undefined ? { title: item.title } : {}), ...(of.length === 1 ? { on: of[0]! } : {}), ...(item.bindings !== undefined ? { bindings: item.bindings } : {}) } as LensIdentity, item };
+  });
+  return [...untitled, ...drawn];
+}
+
 export interface LensIdentity {
   readonly name: string;
   readonly title?: string;

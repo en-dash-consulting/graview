@@ -1,11 +1,12 @@
 import { isPlaceless } from "./rooms/kind.js";
 import type { GraviewApp } from "./app.js";
 import { LENSES_THAT_LIST, listsRecords } from "./lenses-that-list.js";
-import { arrangedEntries, bindsOf, declaredLenses, HOME_SLUG, isShippedLens, MOST_STANDING, openingOf, OVERVIEW_PATH, OVERVIEW_SLUG, pagesTitle, sceneTitle, viewReference, type PlaceFinding, type ShippedLensName } from "./places.js";
+import { arrangedEntries, bindsOf, declaredLenses, HOME_SLUG, isShippedLens, MOST_STANDING, openingOf, OVERVIEW_PATH, OVERVIEW_SLUG, SCENE_TITLE, viewReference, type PlaceFinding, type ShippedLensName } from "./places.js";
 import type { AnySchema } from "./schema/schema.js";
 import type { Principal } from "./permissions/types.js";
 import { declaredRolesOf, listRolesOf, rolesListFindings, seesByRole, type PlaceRolesFinding } from "./views/seen-by-role.js";
 import { allLabel, nounOf, pluralLabel, pluralOf } from "./schema/define-node.js";
+import { arrangedPagesOf, hiddenListKinds, listItemTitle, isLensItem, isListItem, itemsOf, ofKinds, VIEW_ID, type ViewItem } from "./view-items.js";
 import { kindPath, onePerPicture, placePath, placeSlug, samePicture, sharesItsName, type HostView, type PagesArrangement, type Place } from "./views/types.js";
 
 /*
@@ -27,24 +28,23 @@ import { kindPath, onePerPicture, placePath, placeSlug, samePicture, sharesItsNa
  */
 export function arrangementFindings<S extends AnySchema>(app: GraviewApp<S>, options: { readonly views?: readonly HostView[] } = {}): readonly PlaceFinding[] {
   const places = placesOfLenses(app, options.views);
-  const pages = app.pages;
+  const pages = arrangedPagesOf(app.pages, itemsOf(app));
   const findings: PlaceFinding[] = [];
-  /* A LENS KEPT OFF THE LISTS says so with true, and is a place to keep off them: it has a title. */
-  (app.lenses ?? []).forEach((lens, index) => {
-    const hidden: unknown = lens.hidden;
-    const titled = typeof lens.title === "string" && lens.title.trim().length > 0;
+  const items = itemsOf(app);
+  findings.push(...viewItemFindings(app));
+  /* A VIEW KEPT OFF THE LISTS says so with true or false, and "EXPORT CSV" is switched with true or false on a view that has a list to write (Roadmap f-view-export-csv). */
+  items.forEach((item, index) => {
+    const at = `views.items.${index}`;
+    const named = typeof item.title === "string" && item.title.trim() ? `"${item.title.trim()}"` : at;
+    const hidden: unknown = item.hidden;
     if (hidden !== undefined && typeof hidden !== "boolean") {
-      findings.push({ severity: "warning", code: "lens-hidden-not-a-boolean", path: `lenses.${index}.hidden`, message: `${titled ? `"${lens.title}"` : `lenses.${index}`} says hidden is ${JSON.stringify(hidden)}, which is not true or false, so it is listed.`, fix: `Write "hidden": true to keep it off the lists, or drop it.` });
-    } else if (hidden === true && !titled) {
-      findings.push({ severity: "note", code: "lens-hidden-untitled", path: `lenses.${index}.hidden`, message: `lenses.${index} is hidden, but it has no title, so it is no place to hide.`, fix: `Give it a title to make it a place, or drop "hidden".` });
+      findings.push({ severity: "warning", code: "view-hidden-not-a-boolean", path: `${at}.hidden`, message: `${named} says hidden is ${JSON.stringify(hidden)}, which is not true or false, so it is listed.`, fix: `Write "hidden": true to keep it off the lists, or drop it.` });
     }
-    /* "EXPORT CSV" IS SWITCHED WITH TRUE OR FALSE, on a lens that has a list to write (Roadmap f-view-export-csv). */
-    const exported: unknown = lens.export;
-    const named = titled ? `"${lens.title}"` : `lenses.${index}`;
+    const exported: unknown = item.export;
     if (exported !== undefined && typeof exported !== "boolean") {
-      findings.push({ severity: "warning", code: "lens-export-not-a-boolean", path: `lenses.${index}.export`, message: `${named} says export is ${JSON.stringify(exported)}, which is not true or false, so it offers "Export CSV".`, fix: `Write "export": false to offer it to nobody, or drop it.` });
-    } else if (exported !== undefined && isShippedLens(lens.name) && !listsRecords(lens.name)) {
-      findings.push({ severity: "warning", code: "lens-export-lists-no-records", path: `lenses.${index}.export`, message: `${named} says export, but the ${lens.name} lens lists no records, so it has nothing to export and the switch does nothing.`, fix: `Drop "export": only ${LENSES_THAT_LIST.join(", ")} list records.` });
+      findings.push({ severity: "warning", code: "view-export-not-a-boolean", path: `${at}.export`, message: `${named} says export is ${JSON.stringify(exported)}, which is not true or false, so it offers "Export CSV".`, fix: `Write "export": false to offer it to nobody, or drop it.` });
+    } else if (exported !== undefined && isLensItem(item) && isShippedLens(item.draws) && !listsRecords(item.draws)) {
+      findings.push({ severity: "warning", code: "view-export-lists-no-records", path: `${at}.export`, message: `${named} says export, but the ${item.draws} lens lists no records, so it has nothing to export and the switch does nothing.`, fix: `Drop "export": only a list and ${LENSES_THAT_LIST.join(", ")} list records.` });
     }
   });
   findings.push(...duplicateViewFindings(app));
@@ -54,7 +54,7 @@ export function arrangementFindings<S extends AnySchema>(app: GraviewApp<S>, opt
       severity: "warning",
       code: "pages-overview-taken",
       path: "pages",
-      message: `The place "${taken.title}" has the address the scene keeps (${OVERVIEW_PATH}), so the bar's "${sceneTitle(pages)}" and it cannot both be reached there.`,
+      message: `The place "${taken.title}" has the address the scene keeps (${OVERVIEW_PATH}), so the bar's "${SCENE_TITLE}" and it cannot both be reached there.`,
       fix: `Give "${taken.title}" another title (or another "as"): the scene keeps ${OVERVIEW_PATH} whatever the declaration calls it.`,
     });
   }
@@ -72,15 +72,6 @@ export function arrangementFindings<S extends AnySchema>(app: GraviewApp<S>, opt
     });
   }
   if (!pages) return findings;
-  if (sceneTitle(pages).toLowerCase() === pagesTitle(pages).toLowerCase()) {
-    findings.push({
-      severity: "warning",
-      code: "pages-faces-alike",
-      path: "pages",
-      message: `The bar's switch would call both the scene and the pages "${sceneTitle(pages)}", so a reader could not tell its two buttons apart.`,
-      fix: `Give pages.scene and pages.pages two different words (unsaid, they are "Scene" and "Pages").`,
-    });
-  }
   const kinds = app.schema.kinds as readonly string[];
   /*
    * A HOST'S VIEW BY NAME (`view:<name>`), in the order, the first place or
@@ -137,16 +128,6 @@ export function arrangementFindings<S extends AnySchema>(app: GraviewApp<S>, opt
       });
     }
   });
-  for (const [kind, list] of Object.entries(pages?.lists ?? {})) {
-    if (list.opens === undefined || places.some((place) => place.kind === kind && placeSlug(place.title) === placeSlug(list.opens!))) continue;
-    findings.push({
-      severity: "warning",
-      code: "list-opens-no-place",
-      path: `pages.lists.${kind}.opens`,
-      message: `The ${kind} list opens as "${list.opens}", which is not a place over ${kind}, so it opens as a list.`,
-      fix: `Name a lens over ${kind}, or take "opens" away.`,
-    });
-  }
   (pages.primary ?? []).forEach((word, index) => {
     const opening = openingOf(word, app.schema, places);
     if (opening?.to === "place" && opening.place.hidden) {
@@ -155,7 +136,7 @@ export function arrangementFindings<S extends AnySchema>(app: GraviewApp<S>, opt
         code: "pages-primary-hidden",
         path: `pages.primary.${index}`,
         message: `pages.primary names "${word}", a lens kept off the lists (hidden), so the bar cannot stand it up.`,
-        fix: `Show the lens (set-lens-hidden with "hidden": false), or leave it out of pages.primary.`,
+        fix: `Show the lens (set-view-hidden with "hidden": false), or leave it out of pages.primary.`,
       });
     }
   });
@@ -180,7 +161,8 @@ export function arrangementFindings<S extends AnySchema>(app: GraviewApp<S>, opt
   // A drawn home and another first place: each does one thing, and a reader of the declaration is told which.
   const opening = openingOf(pages.first, app.schema, places);
   if (opening !== undefined && opening.to !== "home" && ((app.home?.length ?? 0) > 0 || app.views?.homeView?.() !== undefined)) {
-    const where = opening.to === "place" ? `"${opening.place.title}"` : `the ${pluralOf(app.schema, opening.kind)} list`;
+    const titled = opening.to === "place" ? undefined : listItemTitle(items, opening.kind);
+    const where = opening.to === "place" ? `"${opening.place.title}"` : titled !== undefined ? `"${titled}"` : `the ${pluralOf(app.schema, opening.kind)} list`;
     findings.push({
       severity: "note",
       code: "pages-first-beside-home",
@@ -189,6 +171,53 @@ export function arrangementFindings<S extends AnySchema>(app: GraviewApp<S>, opt
       fix: `Nothing to change if that is the intent. To open on the drawn home, take pages.first away (or set it to "home").`,
     });
   }
+  return findings;
+}
+
+/**
+ * WHAT THE APP'S VIEWS SAY WRONGLY OF THEMSELVES (format 2): an id that is
+ * no address word, or one two views share; an alias another view answers
+ * to; a list of no kind, or two lists of one kind; a list opening as a view
+ * that is not over its kind. What a lens draws is `declaredLenses`' to say.
+ */
+export function viewItemFindings<S extends AnySchema>(app: GraviewApp<S>): readonly PlaceFinding[] {
+  const items = itemsOf(app);
+  const kinds = app.schema.kinds as readonly string[];
+  const findings: PlaceFinding[] = [];
+  const ids = new Map<string, number>();
+  const lists = new Map<string, number>();
+  items.forEach((item, index) => {
+    const at = `views.items.${index}`;
+    const named = typeof item.title === "string" && item.title.trim() ? `"${item.title.trim()}"` : at;
+    if (typeof item.id !== "string" || !VIEW_ID.test(item.id)) {
+      findings.push({ severity: "warning", code: "view-id-shape", path: `${at}.id`, message: `${named} has the id ${JSON.stringify(item.id)}, which is not an address word, so nothing can name it.`, fix: `Give it an id of lower case letters, digits and dashes${typeof item.title === "string" && placeSlug(item.title) ? `, like "${placeSlug(item.title)}"` : ""}.` });
+    } else if (ids.has(item.id)) {
+      findings.push({ severity: "warning", code: "view-id-taken", path: `${at}.id`, message: `${named} has the id "${item.id}", which views.items.${ids.get(item.id)} has too, so one address would name two views and the later is not drawn.`, fix: "Give each view its own id." });
+    } else ids.set(item.id, index);
+    if (isListItem(item)) {
+      const of = ofKinds(item);
+      if (of.length !== 1 || !kinds.includes(of[0]!)) {
+        findings.push({ severity: "warning", code: "view-list-of", path: `${at}.of`, message: `${named} is a list of ${JSON.stringify(item.of)}, which is not one kind, so it opens no list.`, fix: `Say "of": one of ${kinds.map((kind) => `"${kind}"`).join(", ")}.` });
+      } else if (lists.has(of[0]!)) {
+        findings.push({ severity: "warning", code: "view-list-twice", path: at, message: `${named} is a second list of ${pluralOf(app.schema, of[0]!)} (views.items.${lists.get(of[0]!)} is the first), and a kind has one list, so it is passed over.`, fix: `Say everything about the ${pluralOf(app.schema, of[0]!)} list in views.items.${lists.get(of[0]!)}, or draw another picture of them with a lens.` });
+      } else lists.set(of[0]!, index);
+    }
+  });
+  items.forEach((item, index) => {
+    (Array.isArray(item.aliases) ? item.aliases : []).forEach((alias, at) => {
+      if (typeof alias === "string" && VIEW_ID.test(alias) && !ids.has(alias)) return;
+      findings.push({ severity: "warning", code: "view-alias", path: `views.items.${index}.aliases.${at}`, message: `views.items.${index} answers to ${JSON.stringify(alias)}, which ${typeof alias === "string" && ids.has(alias) ? "is another view's id" : "is not an address word"}, so no link reaches it by that word.`, fix: "Take the alias away, or give it a word no view is called." });
+    });
+  });
+  // A list opens as a view over its kind (Roadmap f-display-options-switch), named by its id or its title.
+  const drawn = declaredLenses(app).drawn;
+  items.forEach((item, index) => {
+    const kind = isListItem(item) ? ofKinds(item)[0] : undefined;
+    if (kind === undefined || item.opens === undefined) return;
+    const opens = String(item.opens);
+    if (drawn.some((lens) => lens.kinds.includes(kind) && (lens.as === opens || lens.as === placeSlug(opens) || placeSlug(lens.title) === placeSlug(opens)))) return;
+    findings.push({ severity: "warning", code: "list-opens-no-place", path: `views.items.${index}.opens`, message: `The ${kind} list opens as "${opens}", which is not a view over ${kind}, so it opens as a list.`, fix: `Name a lens over ${kind} by its id, or take "opens" away.` });
+  });
   return findings;
 }
 
@@ -244,7 +273,7 @@ export interface AppPlace {
   readonly hidden?: boolean;
   /** Where the app opens (`pages.first`). */
   readonly first?: boolean;
-  /** The roles it is drawn for (a lens's or a view's `roles`, a kind's list's `pages.lists.<kind>.roles`); everybody where unsaid. */
+  /** The roles it is drawn for (a view's `roles`, a kind's list item's among them); everybody where unsaid. */
   readonly roles?: readonly string[];
 }
 
@@ -260,7 +289,9 @@ export interface AppPlace {
 export function placesOf<S extends AnySchema>(app: GraviewApp<S>, options: { readonly views?: readonly HostView[]; readonly principal?: Principal } = {}): readonly AppPlace[] {
   /* Given a seat, only the places it is drawn (Graview HQ feature:f-places-and-views-by-role): one said for roles it holds none of is not listed, nor first. */
   const lensPlaces = placesOfLenses(app, options.views);
-  const all = placesFrom(app.schema, options.principal ? lensPlaces.filter((place) => seesByRole(place.roles, options.principal)) : lensPlaces, { ...(app.pages ? { pages: app.pages } : {}), lenses: declaredLenses(app).drawn, home: (app.home?.length ?? 0) > 0 });
+  const items = itemsOf(app);
+  const pages = arrangedPagesOf(app.pages, items);
+  const all = placesFrom(app.schema, options.principal ? lensPlaces.filter((place) => seesByRole(place.roles, options.principal)) : lensPlaces, { ...(pages ? { pages } : {}), items, lenses: declaredLenses(app).drawn, home: (app.home?.length ?? 0) > 0 });
   /* A kind's own list said for roles it holds none of, likewise (Graview HQ feature:f-kind-list-roles); its records are still the sights'. */
   return options.principal ? all.filter((place) => seesByRole(place.roles, options.principal)) : all;
 }
@@ -275,7 +306,7 @@ export function placesOf<S extends AnySchema>(app: GraviewApp<S>, options: { rea
 export function placesFrom(
   schema: AnySchema,
   lensPlaces: readonly Place[],
-  options: { readonly pages?: PagesArrangement; readonly lenses?: readonly { readonly as: string; readonly kinds: readonly string[]; readonly lens: ShippedLensName }[]; readonly home?: boolean } = {},
+  options: { readonly pages?: PagesArrangement; readonly items?: readonly ViewItem[]; readonly lenses?: readonly { readonly as: string; readonly kinds: readonly string[]; readonly lens: ShippedLensName }[]; readonly home?: boolean } = {},
 ): readonly AppPlace[] {
   const { pages } = options;
   // The framework's own kinds — a room's messages — are read in their room, never a list of the app's (Graview HQ feature:f-chat-rooms).
@@ -290,7 +321,7 @@ export function placesFrom(
   const out: AppPlace[] = [
     { slug: HOME_SLUG, title: "Home", kind: null, cardinality: "many", address: "/", stop: "#", ...(opening?.to === "home" || (opening === undefined && options.home) ? { first: true } : {}) },
     // The scene, a place like the others (FR-132): its stop rides on its address.
-    { slug: OVERVIEW_SLUG, title: sceneTitle(pages), kind: null, cardinality: "many", address: OVERVIEW_PATH, stop: "#" },
+    { slug: OVERVIEW_SLUG, title: SCENE_TITLE, kind: null, cardinality: "many", address: OVERVIEW_PATH, stop: "#" },
   ];
   // A picture over several kinds once, under the first of them in the arrangement's order.
   const byKind = onePerPicture([...places].sort((a, b) => kinds.indexOf(a.kind) - kinds.indexOf(b.kind)));
@@ -321,13 +352,13 @@ export function placesFrom(
     const kind = entry.kind;
     out.push({
       slug: kindPath(schema, kind).slice(1),
-      title: pluralLabel(schema, kind),
+      title: listItemTitle(options.items, kind) ?? pluralLabel(schema, kind),
       kind,
       cardinality: "many",
       address: kindPath(schema, kind),
       stop: `#focus=aggregate:${kind}`,
       ...(hidden.has(kind) ? { hidden: true } : {}),
-      ...(listRolesOf(pages, kind) ? { roles: listRolesOf(pages, kind)! } : {}),
+      ...(listRolesOf(options.items, kind) ? { roles: listRolesOf(options.items, kind)! } : {}),
       ...(opening?.to === "kind" && opening.kind === kind ? { first: true } : {}),
     });
   }
@@ -345,7 +376,7 @@ export function placesFrom(
  * the kind's own list page already is. Each is a board, a place on the bar
  * and an address a person has to choose between for nothing. The checker
  * says which to keep, and the fix is the document edit that takes the other
- * away (`remove-lens`), so a host applies it rather than anybody editing by
+ * away (`remove-view`), so a host applies it rather than anybody editing by
  * hand.
  */
 
@@ -356,21 +387,22 @@ const canonical = (value: unknown): string => {
   return JSON.stringify(value) ?? "undefined";
 };
 
-/** The kinds a lens is a picture of, in order. */
-function kindsOfLens(lens: NonNullable<GraviewApp["lenses"]>[number]): readonly string[] {
-  if (lens.on) return [lens.on];
-  const bindings = (lens.bindings ?? {}) as Readonly<Record<string, unknown>>;
-  if (bindsOf(lens) === "entities") return [...new Set(Object.values(bindings).flatMap((binding) => (binding && typeof binding === "object" && typeof (binding as { kind?: unknown }).kind === "string" ? [(binding as { kind: string }).kind] : [])))];
+/** The kinds a view is a picture of, in order. */
+export function kindsOfView(item: ViewItem): readonly string[] {
+  const of = ofKinds(item);
+  if (of.length > 0) return of;
+  const bindings = (item.bindings ?? {}) as Readonly<Record<string, unknown>>;
+  if (bindsOf({ name: item.draws }) === "entities") return [...new Set(Object.values(bindings).flatMap((binding) => (binding && typeof binding === "object" && typeof (binding as { kind?: unknown }).kind === "string" ? [(binding as { kind: string }).kind] : [])))];
   return Object.keys(bindings);
 }
 
-/** What a lens draws, said once: two lenses with the same words draw the same picture. */
-const pictureOf = (lens: NonNullable<GraviewApp["lenses"]>[number]): string =>
-  canonical({ name: lens.name, kinds: [...kindsOfLens(lens)].sort(), bindings: lens.bindings ?? {}, options: lens.options ?? {}, arrangedBy: lens.arrangedBy ?? null, binds: bindsOf(lens), roles: lens.requiredRoles ?? [], create: lens.create ?? true, export: lens.export ?? true });
+/** What a view draws, said once: two views with the same words draw the same picture. */
+const pictureOf = (item: ViewItem): string =>
+  canonical({ name: item.draws, kinds: [...kindsOfView(item)].sort(), bindings: item.bindings ?? {}, options: item.options ?? {}, arrangedBy: item.arrangedBy ?? null, create: item.create ?? true, export: item.export ?? true });
 
-/** The kind whose whole list a blocks lens is and nothing more — one block, `all('<kind>')` — or null. */
-function onlyAKindsList(lens: NonNullable<GraviewApp["lenses"]>[number], kinds: readonly string[]): string | null {
-  if (lens.name !== "blocks") return null;
+/** The kind whose whole list a blocks view is and nothing more — one block, `all('<kind>')` — or null. */
+export function onlyAKindsList(lens: Pick<ViewItem, "draws" | "options">, kinds: readonly string[]): string | null {
+  if (lens.draws !== "blocks") return null;
   const blocks = (lens.options as { blocks?: unknown } | undefined)?.blocks;
   if (!Array.isArray(blocks) || blocks.length !== 1) return null;
   const block = blocks[0] as Record<string, unknown> | null;
@@ -382,64 +414,65 @@ function onlyAKindsList(lens: NonNullable<GraviewApp["lenses"]>[number], kinds: 
 }
 
 export function duplicateViewFindings<S extends AnySchema>(app: GraviewApp<S>): readonly PlaceFinding[] {
-  const lenses = app.lenses ?? [];
+  const items = itemsOf(app);
   const kinds = app.schema.kinds as readonly string[];
-  // Named by the arrangement as the bar and the opening read it: by title, by its address word, or as a host's view.
-  const named = (title: string) => {
-    const said = new Set([title.trim().toLowerCase(), placeSlug(title), `view:${placeSlug(title)}`]);
+  // Named by the arrangement as the bar and the opening read it: by title, by its id, or as a host's view.
+  const named = (item: ViewItem) => {
+    const title = String(item.title ?? "");
+    const said = new Set([title.trim().toLowerCase(), placeSlug(title), item.id, `view:${placeSlug(title)}`]);
     return [...(app.pages?.primary ?? []), ...(app.pages?.first ? [app.pages.first] : [])].some((one) => said.has(one.trim().toLowerCase()) || said.has(placeSlug(one)));
   };
-  const hiddenKinds = new Set(app.pages?.hide ?? []);
+  const hiddenKinds = new Set([...(app.pages?.hide ?? []), ...hiddenListKinds(items)]);
   const findings: PlaceFinding[] = [];
   const seen = new Map<string, number>();
-  lenses.forEach((lens, index) => {
-    const title = typeof lens.title === "string" ? lens.title.trim() : "";
-    // Untitled is no place; hidden is no place on the bar; one for some seats only is not the list every seat has.
-    if (!title || lens.hidden === true) return;
-    const list = lens.requiredRoles?.length || lens.create === false ? null : onlyAKindsList(lens, kinds);
+  items.forEach((item, index) => {
+    const title = typeof item.title === "string" ? item.title.trim() : "";
+    // A list is the list; untitled is no place; hidden is no place on the bar; one for some seats only is not the list every seat has.
+    if (!isLensItem(item) || !title || item.hidden === true) return;
+    const list = item.create === false || item.roles !== undefined ? null : onlyAKindsList(item, kinds);
     if (list && hiddenKinds.has(list)) return;
     if (list) {
       const plural = pluralLabel(app.schema, list);
       // Named by the arrangement, the place is not removed out from under it: the arrangement is pointed at the list first.
-      if (named(title)) {
+      if (named(item)) {
         findings.push({
           severity: "note",
           code: "view-duplicates-another",
-          path: `lenses.${index}`,
+          path: `views.items.${index}`,
           message: `The view "${title}" shows every ${nounOf(app.schema.tryDefinition(list), list)} as a list and nothing else, which is what the ${plural} page (${kindPath(app.schema, list)}) already shows. The arrangement names "${title}", so it stays until the arrangement names the list instead.`,
-          fix: `Name "${list}" where pages names "${title}", then remove "${title}" ({"op": "remove-lens", "title": "${title}"}).`,
+          fix: `Name "${list}" where pages names "${title}", then remove "${title}" ({"op": "remove-view", "title": "${title}"}).`,
         });
         return;
       }
       findings.push({
         severity: "warning",
         code: "view-duplicates-another",
-        path: `lenses.${index}`,
+        path: `views.items.${index}`,
         message: `The view "${title}" shows every ${nounOf(app.schema.tryDefinition(list), list)} as a list and nothing else, which is what the ${plural} page (${kindPath(app.schema, list)}) already shows — two boards and two places for one view. Keep the ${plural} page.`,
-        fix: `Remove "${title}" ({"op": "remove-lens", "title": "${title}"}); to say more than the list, give it a headline or a figure and it is a view of its own.`,
-        edits: [{ op: "remove-lens", title }],
+        fix: `Remove "${title}" ({"op": "remove-view", "title": "${title}"}); to say more than the list, give it a headline or a figure and it is a view of its own.`,
+        edits: [{ op: "remove-view", title }],
       });
       return;
     }
-    const picture = pictureOf(lens);
+    const picture = pictureOf(item);
     const first = seen.get(picture);
     if (first === undefined) {
       seen.set(picture, index);
       return;
     }
-    const earlier = lenses[first]!;
+    const earlier = items[first]!;
     const earlierTitle = String(earlier.title).trim();
     // Keep the one the arrangement names (first, or on the bar's row); else the one said first.
-    const keepLater = named(title) && !named(earlierTitle);
+    const keepLater = named(item) && !named(earlier);
     const [keep, drop, dropAt] = keepLater ? [title, earlierTitle, first] : [earlierTitle, title, index];
     if (keepLater) seen.set(picture, index);
     findings.push({
       severity: "warning",
       code: "view-duplicates-another",
-      path: `lenses.${dropAt}`,
-      message: `The views "${keep}" and "${drop}" draw the same ${lens.name} of the same ${kindsOfLens(lens).map((kind) => pluralLabel(app.schema, kind).toLowerCase()).join(" and ") || "records"}, with the same options — two boards and two places for one view. Keep "${keep}"${keepLater ? ", which the arrangement names" : ", said first"}.`,
-      fix: `Remove "${drop}" ({"op": "remove-lens", "title": "${drop}"}), and point any link to it at "${keep}".`,
-      edits: [{ op: "remove-lens", title: drop }],
+      path: `views.items.${dropAt}`,
+      message: `The views "${keep}" and "${drop}" draw the same ${item.draws} of the same ${kindsOfView(item).map((kind) => pluralLabel(app.schema, kind).toLowerCase()).join(" and ") || "records"}, with the same options — two boards and two places for one view. Keep "${keep}"${keepLater ? ", which the arrangement names" : ", said first"}.`,
+      fix: `Remove "${drop}" ({"op": "remove-view", "title": "${drop}"}), and point any link to it at "${keep}".`,
+      edits: [{ op: "remove-view", title: drop }],
     });
   });
   return findings;
@@ -458,9 +491,12 @@ export function duplicateViewFindings<S extends AnySchema>(app: GraviewApp<S>): 
 export function placeRolesFindings<S extends AnySchema>(app: GraviewApp<S>, views: readonly HostView[] = []): readonly PlaceRolesFinding[] {
   const declared = declaredRolesOf(app);
   const out: PlaceRolesFinding[] = [];
-  (app.lenses ?? []).forEach((lens, index) => out.push(...rolesListFindings((lens as { roles?: unknown }).roles, declared, typeof lens.title === "string" && lens.title ? `"${lens.title}"` : `lenses.${index}`, `lenses.${index}.roles`)));
+  // A kind's own list said for roles as a picture is (Graview HQ feature:f-kind-list-roles): every view of the app.
+  itemsOf(app).forEach((item, index) => {
+    const kind = isListItem(item) ? ofKinds(item)[0] : undefined;
+    const who = kind !== undefined ? `The list of ${pluralOf(app.schema, kind)}` : typeof item.title === "string" && item.title ? `"${item.title}"` : `views.items.${index}`;
+    out.push(...rolesListFindings((item as { roles?: unknown }).roles, declared, who, `views.items.${index}.roles`));
+  });
   for (const view of views) out.push(...rolesListFindings((view as { roles?: unknown }).roles, declared, `The view "${view.name}"`, `views.${view.name}.roles`));
-  // A kind's own list said for roles, as a lens is (Graview HQ feature:f-kind-list-roles).
-  for (const [kind, list] of Object.entries(app.pages?.lists ?? {})) out.push(...rolesListFindings((list as { roles?: unknown } | undefined)?.roles, declared, `The list of ${pluralOf(app.schema, kind)}`, `pages.lists.${kind}.roles`));
   return out;
 }

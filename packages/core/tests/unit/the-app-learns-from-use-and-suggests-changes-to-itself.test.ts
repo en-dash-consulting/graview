@@ -18,7 +18,7 @@ import { Store, type AnySchema, type Author, type GraviewApp, type Operation } f
 
 const wedding: GraviewDocument = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Wedding",
   kinds: {
     vendor: {
@@ -40,10 +40,12 @@ const wedding: GraviewDocument = {
     "flag-for-call": { title: "Flag for a call", on: "vendor", sets: { callBack: true } },
     book: { title: "Book it", on: "vendor", sets: { stage: "booked" }, writes: ["price"] },
   },
-  lenses: [
-    { name: "columns", title: "Pipeline", bindings: { vendor: { column: "stage" } } },
-    { name: "columns", title: "Old board", bindings: { vendor: { column: "stage" } } },
-  ],
+  views: {
+    items: [
+      { id: "pipeline", title: "Pipeline", of: "vendor", draws: "columns", bindings: { vendor: { column: "stage" } } },
+      { id: "old-board", title: "Old board", of: "vendor", draws: "columns", bindings: { vendor: { column: "stage" } } },
+    ],
+  },
 } as unknown as GraviewDocument;
 
 const compiled = compileDocument(wedding);
@@ -229,7 +231,7 @@ describe("a place nobody opens", () => {
   it("suggests hiding a declared place nobody opened, from counts a host passes", () => {
     const [retire, ...rest] = ofKind(learnFromUse({ document: wedding, opens: { pipeline: 5, "old-board": 0 } }), "retire:");
     expect(rest).toEqual([]);
-    expect(retire).toMatchObject({ key: "retire:old-board", edits: [{ op: "set-lens-hidden", title: "Old board", hidden: true }], evidence: { people: 0, times: 0 } });
+    expect(retire).toMatchObject({ key: "retire:old-board", edits: [{ op: "set-view-hidden", title: "Old board", hidden: true }], evidence: { people: 0, times: 0 } });
   });
 
   it("says nothing when hardly anybody opens anything", () => {

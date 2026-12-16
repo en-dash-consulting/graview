@@ -1,4 +1,6 @@
 import type { AnySchema, KindOfSchema } from "../schema/schema.js";
+import { arrangedPagesOf, type ViewItem } from "../view-items.js";
+import type { NavDeclaration } from "../nav.js";
 
 /** One node, or a group of them standing in for a kind. */
 export type Cardinality = "one" | "many";
@@ -56,6 +58,10 @@ export interface ViewRegistration<V = unknown> {
  */
 export interface ViewMeta {
   readonly title?: string;
+  /** Its address word (`/places/<as>`): a view's id (format 2), its title's address word where unsaid. */
+  readonly as?: string;
+  /** Other address words it answers to: a view's aliases, which an older address still lands on. */
+  readonly aliases?: readonly string[];
   /**
    * For a picture over TWO kinds — a coverage matrix of practices against
    * concerns — the other kind. A drive-in for such a picture stands on the
@@ -97,7 +103,7 @@ export interface ViewMeta {
   /**
    * A LENS THE DECLARATION DECLARES (`app.lenses`), registered by
    * `registerDeclaredLenses`: hidden and deleted as a change to the
-   * declaration (`set-lens-hidden`, `remove-lens`), by whoever may change it.
+   * declaration (`set-view-hidden`, `remove-view`), by whoever may change it.
    */
   readonly declared?: boolean;
   /**
@@ -261,8 +267,10 @@ export function sharesItsName(place: Pictured, places: readonly Pictured[]): boo
  * a different picture of the same name — whose, "The timetable · talks",
  * so two entries never read alike.
  */
-export function placeLabel(place: Pictured & { readonly title: string }, places: readonly Pictured[], schema: { tryDefinition(kind: string): { readonly plural?: string } | undefined }): string {
-  return sharesItsName(place, places) ? `${place.title} · ${(schema.tryDefinition(place.kind)?.plural ?? `${place.kind}s`).toLowerCase()}` : place.title;
+export function placeLabel(place: Pictured & { readonly title: string }, places: readonly (Pictured & { readonly title?: string })[], schema: { tryDefinition(kind: string): { readonly plural?: string } | undefined }): string {
+  /* Two views of one title at two addresses (format 2 gives each its own id) read alike as much as two at one address do. */
+  const readsAlike = sharesItsName(place, places) || places.some((other) => other.title === place.title && other.kind !== place.kind && !samePicture(place, other));
+  return readsAlike ? `${place.title} · ${(schema.tryDefinition(place.kind)?.plural ?? `${place.kind}s`).toLowerCase()}` : place.title;
 }
 
 /** One view given as the home's body (FR-81), with the name a host's view registered it under (FR-202). */
@@ -314,9 +322,15 @@ export interface ViewRegistry<S extends AnySchema, V = unknown> {
    * an app opens on. `arrange` sets it (the last word wins); a registry
    * that was never arranged answers undefined, and every face keeps the
    * declaration's own order.
+   *
+   * Beside it, the app's views (`viewItems`, format 2): every face reads a
+   * kind's list — its filters, order, groups, export, roles, the view it
+   * opens as — from its list item (`kindListOf(views.items?.(), kind)`).
    */
-  arrange?(arrangement: PagesArrangement | undefined): ViewRegistry<S, V>;
+  arrange?(arrangement: PagesArrangement | undefined, items?: readonly ViewItem[]): ViewRegistry<S, V>;
   arrangement?(): PagesArrangement | undefined;
+  /** The app's views as its declaration says them (`viewItems`); none where it was never arranged with any. */
+  items?(): readonly ViewItem[];
   /**
    * THE HOME'S OWN VIEW (FR-81), which no kind owns: what both faces draw
    * as the home's body in place of the derived one, once there is
@@ -372,14 +386,18 @@ export function createViewRegistry<S extends AnySchema, V = unknown>(
   const order: ViewRegistration<V>[] = [];
 
   let arranged: PagesArrangement | undefined;
+  let viewItems: readonly ViewItem[] = [];
   const homes: HomeRegistration<V>[] = [];
 
   const registry: ViewRegistry<S, V> = {
-    arrange(arrangement) {
+    arrange(arrangement, items) {
       if (arrangement !== undefined) arranged = arrangement;
+      if (items !== undefined) viewItems = items;
       return registry;
     },
-    arrangement: () => arranged,
+    // As a face reads it: a list named by its item's id is its kind, and a list item kept off the lists is hidden as `pages.hide` hides it.
+    arrangement: () => arrangedPagesOf(arranged, viewItems),
+    items: () => viewItems,
     home(view, meta) {
       if (view !== undefined) homes.push({ view, ...(meta?.name !== undefined ? { name: meta.name } : {}), ...(meta?.roles ? { roles: meta.roles } : {}) });
       return registry;
@@ -413,8 +431,9 @@ export function createViewRegistry<S extends AnySchema, V = unknown>(
       // A place beside the kind's pictures, or one kept off the lists, is reached by its name alone.
       if (!meta?.beside && !over.hidden) entries.set(key(kind, cell), registration);
       if (meta?.title) {
-        const as = placeSlug(meta.title);
+        const as = meta.as ?? placeSlug(meta.title);
         entries.set(key(kind, cell, as), registration);
+        for (const alias of meta.aliases ?? []) if (!entries.has(key(kind, cell, alias))) entries.set(key(kind, cell, alias), registration);
         if (cell.cardinality === "many" && !named.some((place) => place.kind === kind && place.as === as)) {
           named.push({ kind, title: meta.title, as, ...(meta.across ? { across: meta.across } : {}), ...over, ...(meta.lens ? { lens: meta.lens } : {}), ...(meta.reads?.length ? { reads: meta.reads } : {}), ...(meta.acts?.length ? { acts: meta.acts } : {}) });
         }
@@ -497,16 +516,8 @@ export interface PagesArrangement {
   /** Where a new visit lands: a place's title, a kind, `view:<name>` for a host's view, or "home". */
   readonly first?: string;
   /**
-   * WHAT THE BAR'S SWITCH CALLS THE SCENE (FR-137): "Scene" when the
-   * declaration says none. Its address stays `/places/overview` whatever
-   * it is called (FR-132).
-   */
-  readonly scene?: string;
-  /** WHAT THE SWITCH CALLS THE ROUTED FACE (FR-137): "Pages" when the declaration says none. */
-  readonly pages?: string;
-  /**
    * WHETHER THE APP OFFERS ITS HISTORY (Roadmap f-host-opens-history): on
-   * when unsaid. `false` offers it nowhere — no History in the app menu,
+   * when unsaid. `false` offers it nowhere — no History in the one menu,
    * no "As it was" on a row of Activity, and a host's `showHistory()`
    * answers `false` — for an app whose graph is its seed alone, with
    * nothing to look back on.
@@ -526,25 +537,26 @@ export interface PagesArrangement {
    */
   readonly primary?: readonly string[];
   /**
-   * WHAT EACH KIND'S LIST OFFERS TO FILTER BY, by kind: its `filters`, in
-   * order — a field, a relation, `is`, or `<relation>.<field>` for a choice
-   * on the record at a relation's far end. The choice fields among them
-   * stand over the list as chips with counts; the rest are under Filter.
-   * Unsaid, the list offers every way but a relation to a kind with many
-   * records, and its first two choice fields as chips.
+   * HOW THE APP'S NAV IS DRAWN (Graview HQ feature:f-nav-styles-declared):
+   * the full-width `bar` (unsaid), a `pill` that ends before the one
+   * menu's control, or a `side` nav that lists the app's views at the
+   * page's left; and the parts it leaves out (`NAV_PARTS`). On a phone
+   * every style draws as the pill.
    *
-   *   pages: { lists: { request: { filters: ["status", "area", "became.stage"] } } }
+   *   pages: { nav: { style: "side", omit: ["people"] } }
    */
-  readonly lists?: Readonly<Record<string, KindList>>;
+  readonly nav?: NavDeclaration;
 }
 
 /**
- * ONE KIND'S LIST, AS THE DECLARATION OPENS IT: what it offers to filter
- * by, the order it opens in, and how it opens grouped. The order and the
- * grouping are where the list starts, not a rule: a person sorts or groups
- * it another way, and the address says so.
+ * ONE KIND'S LIST, AS THE DECLARATION OPENS IT, read from its list item
+ * (`kindListOf`, `view-items.ts`): what it offers to filter by, the order
+ * it opens in, and how it opens grouped — the item's `options` — with
+ * whether it exports, the view it opens as and the roles it is for. The
+ * order and the grouping are where the list starts, not a rule: a person
+ * sorts or groups it another way, and the address says so.
  *
- *   lists: { request: {
+ *   { id: "requests", of: "request", draws: "list", options: {
  *     filters: ["status", "area"],
  *     sort: { by: "votes", direction: "desc", then: "label" },
  *     group: { by: "status", order: ["new", "planned", "done", "declined"], closed: ["done", "declined"] },
@@ -560,7 +572,7 @@ export interface KindList {
   readonly export?: boolean;
   /**
    * THE PLACE THIS LIST OPENS AS (Roadmap f-display-options-switch), by its
-   * title: a lens over the kind, drawn under the list's own heading at the
+   * id (or title): a lens over the kind, drawn under the list's own heading at the
    * list's own address, with the list the app draws by itself one link away.
    */
   readonly opens?: string;

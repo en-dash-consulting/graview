@@ -2,7 +2,7 @@ import type { ViewProblem, ViewProblemSaid } from "./problems.js";
 import { imageRefusedWords } from "./open-judge.js";
 import { keepClicked } from "./clicked.js";
 import { guestPlacesOf } from "./links-words.js";
-import { listSeenBy, type AnySchema, type AppVideo, type FileValue, type HostFiles, type LinkedReader, type PagesArrangement, type Principal, type SignIn, type Store, type ViewerState } from "@graview/core";
+import { listSeenBy, type AnySchema, type AppVideo, type FileValue, type HostFiles, type LinkedReader, type PagesArrangement, type Principal, type ViewItem, type SignIn, type Store, type ViewerState } from "@graview/core";
 import { readsOnlyUnseen, unseenOf, viewKinds } from "./unseen.js";
 import { createMine, keptForTheVisit, viewerOf, visitOf } from "./mine.js";
 import { storedFilesOf } from "./marks.js";
@@ -219,8 +219,10 @@ export interface MountWorkerViewOptions<S extends AnySchema> {
    * Scene, the home and the lists.
    */
   readonly places?: () => readonly GuestPlace[];
-  /** The app's arrangement (`views.arrangement()`): what the declaration calls the Scene, for the vocabulary's title of it. */
+  /** The app's arrangement (`views.arrangement()`), for the vocabulary's names of its places. */
   readonly arrangement?: () => PagesArrangement | undefined;
+  /** The app's views (`views.items()`): which roles each kind's own list is drawn for. */
+  readonly items?: () => readonly ViewItem[];
   /**
    * The app's look now. Read off the region by default: the `--graview-*`
    * tokens it inherits, and the scheme of the nearest `data-graview-scheme`
@@ -1037,7 +1039,7 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
   const keptNow = () => new Set([...options.store.kindsKeptFrom(options.principal), ...options.store.modules.disabledKinds]);
   const kept = () => (batch ? (batch.kept ??= keptNow()) : keptNow());
   /* A kind's list said for roles this seat holds none of is no link's end (Graview HQ feature:f-kind-list-roles-every-door): its records still are. */
-  const listOffered = (kind: string) => listSeenBy(options.arrangement?.(), kind, options.principal);
+  const listOffered = (kind: string) => listSeenBy(options.items?.(), kind, options.principal);
   const listsNow = () => listsOf(options.store.schema, kept(), listOffered);
   const lists = () => (batch ? (batch.lists ??= listsNow()) : listsNow());
   /* The one vocabulary (FR-235): the Scene, the home, each kind's list and each titled place, as the headless check reads them. */

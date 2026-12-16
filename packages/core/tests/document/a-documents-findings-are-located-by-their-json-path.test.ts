@@ -11,7 +11,7 @@ import { compileDocument } from "../../src/check.js";
  */
 const tracker = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Tracker",
   kinds: {
     module: { noun: "module", plural: "modules", label: "{name}", fields: { name: { type: "string", required: true } } },

@@ -20,7 +20,7 @@ import { describePlace } from "../../src/describe.js";
  * does not declare.
  */
 const tasks = JSON.parse(readFileSync(resolve(import.meta.dirname, "../document/fixtures/tasks.gdd.json"), "utf8"));
-const withRoles = (roles: unknown) => ({ ...tasks, lenses: [{ ...tasks.lenses[0], roles }, { name: "blocks", title: "The welcome", on: "task", options: { blocks: [{ headline: "Welcome" }] }, roles: ["viewer", "visitor"] }] });
+const withRoles = (roles: unknown) => ({ ...tasks, views: { ...tasks.views, items: [{ ...tasks.views.items[0], roles }, { id: "the-welcome", title: "The welcome", of: "task", draws: "blocks", options: { blocks: [{ headline: "Welcome" }] }, roles: ["viewer", "visitor"] }] } });
 const compiled = compileDocument(withRoles(["owner"]), { today: () => "2026-10-06" });
 if (!compiled.ok) throw new Error("tasks with roles did not compile");
 const app = compiled.app as GraviewApp<AnySchema>;
@@ -134,11 +134,11 @@ describe("describe_place for one seat", () => {
 });
 
 describe("graview check and the roles a place is said for", () => {
-  const codes = (roles: unknown) => checkApp({ ...app, lenses: [{ ...app.lenses![0]!, roles }] } as never).findings.filter((one) => one.code.startsWith("place-role"));
+  const codes = (roles: unknown) => checkApp({ ...app, viewItems: [{ ...app.viewItems![0]!, roles }] } as never).findings.filter((one) => one.code.startsWith("place-role"));
 
   it("refuses a role the app does not declare", () => {
     const found = codes(["owners"]);
-    expect(found.map((one) => [one.severity, one.code, one.where])).toEqual([["error", "place-role-undeclared", "lenses.0.roles"]]);
+    expect(found.map((one) => [one.severity, one.code, one.where])).toEqual([["error", "place-role-undeclared", "views.items.0.roles"]]);
     expect(found[0]!.message).toContain('"owners"');
   });
 
@@ -158,11 +158,11 @@ describe("graview check and the roles a place is said for", () => {
 });
 
 describe("a lens added by an edit, said for roles", () => {
-  const lens = { op: "add-lens", title: "The plan", lens: "blocks", on: "task", options: { blocks: [{ headline: "Plan" }] } };
+  const lens = { op: "add-view", title: "The plan", draws: "blocks", of: "task", options: { blocks: [{ headline: "Plan" }] } };
 
   it("keeps the roles it is said for", () => {
     const edited = editDocument(tasks, [{ ...lens, roles: ["owner", "visitor"] }]);
-    expect(edited.ok && (edited.document.lenses as { title?: string; roles?: unknown }[]).find((one) => one.title === "The plan")?.roles).toEqual(["owner", "visitor"]);
+    expect(edited.ok && (edited.document.views?.["items"] as { title?: string; roles?: unknown }[]).find((one) => one.title === "The plan")?.roles).toEqual(["owner", "visitor"]);
   });
 
   it("refuses a role the app does not declare", () => {

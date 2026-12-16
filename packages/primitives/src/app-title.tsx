@@ -19,7 +19,7 @@ import { useMarkup } from "./markup.js";
  */
 
 /** The brand's mark alone, `size` pixels tall — its logo, or with none its page icon's emoji; nothing when there is none, or none that may be drawn. */
-export function AppMark({ brand, size = 22 }: { readonly brand: Brand | undefined; readonly size?: number }) {
+export function AppMark({ brand, size = 22, testId = "app-mark" }: { readonly brand: Brand | undefined; readonly size?: number; /** Another name where the mark is drawn twice: the menu's head says the app beside the bar's. */ readonly testId?: string }) {
   // A path under /graview/assets/ is drawn where the host serves the app's own images (its base, Roadmap f-brand-marks-under-app-base).
   const assetsAt = useHostAssets();
   const logo = logoOf(brand);
@@ -31,7 +31,7 @@ export function AppMark({ brand, size = 22 }: { readonly brand: Brand | undefine
   const box: CSSProperties = { display: "inline-flex", flex: "0 0 auto", height: size, color: "var(--graview-accent)" };
   // No logo: the page icon's emoji stands in, drawn as text and said by the name beside it.
   const emoji = emojiMark(brand);
-  if (emoji) return <span className="graview-logo graview-emoji-mark" data-testid="app-mark" aria-hidden style={{ ...box, alignItems: "center", fontSize: `${(size * 0.86) / 16}rem`, lineHeight: 1 }}>{emoji}</span>;
+  if (emoji) return <span className="graview-logo graview-emoji-mark" data-testid={testId} aria-hidden style={{ ...box, alignItems: "center", fontSize: `${(size * 0.86) / 16}rem`, lineHeight: 1 }}>{emoji}</span>;
   if (!light) return null;
   const alt = brand?.logoAlt ?? brand?.name ?? "";
   const said = alt !== "" && alt !== brand?.name;
@@ -46,7 +46,7 @@ export function AppMark({ brand, size = 22 }: { readonly brand: Brand | undefine
     const face = (mark: string, markup: ReturnType<typeof useMarkup>, scheme: "light" | "dark") =>
       isInlineSvg(mark) ? <span className="graview-logo-face" data-graview-scheme-only={scheme} dangerouslySetInnerHTML={markup} /> : <img className="graview-logo-face" data-graview-scheme-only={scheme} src={assetSrc(assetsAt, mark)} alt="" />;
     return (
-      <span className="graview-logo" data-testid="app-mark" style={box} {...named}>
+      <span className="graview-logo" data-testid={testId} style={box} {...named}>
         {face(light, lightMarkup, "light")}
         {face(dark, darkMarkup, "dark")}
       </span>
@@ -54,8 +54,8 @@ export function AppMark({ brand, size = 22 }: { readonly brand: Brand | undefine
   }
   // Only a light one, and the brand asked: in the dark scheme alone it is inverted and screened onto the ground (theme.ts).
   const fallback = logo?.darkFallback === "invert" ? { "data-graview-logo-fallback": "invert" } : {};
-  if (isInlineSvg(light)) return <span className="graview-logo" data-testid="app-mark" style={box} {...fallback} {...named} dangerouslySetInnerHTML={lightMarkup} />;
-  return <img className="graview-logo" data-testid="app-mark" src={assetSrc(assetsAt, light)} alt={said ? alt : ""} {...fallback} style={{ ...box, width: "auto" }} />;
+  if (isInlineSvg(light)) return <span className="graview-logo" data-testid={testId} style={box} {...fallback} {...named} dangerouslySetInnerHTML={lightMarkup} />;
+  return <img className="graview-logo" data-testid={testId} src={assetSrc(assetsAt, light)} alt={said ? alt : ""} {...fallback} style={{ ...box, width: "auto" }} />;
 }
 
 /** A mark that may be drawn: inline SVG that could not act, or an address an image is drawn from. */

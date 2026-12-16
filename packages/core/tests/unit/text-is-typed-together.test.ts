@@ -270,7 +270,7 @@ describe("text is typed together", () => {
 describe("a document field says whether it is typed together", () => {
   const doc = (fields: Record<string, unknown>) => ({
     format: "graview-document",
-    formatVersion: 1,
+    formatVersion: 2,
     name: "Notes",
     kinds: { note: { label: "title", fields: { title: { type: "string", required: true }, ...fields } } },
   });

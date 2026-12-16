@@ -1,6 +1,6 @@
 import { lendAiChunks } from "./ai-chunks.js";
 import { EVERY_AI_CHUNK } from "./every-ai-chunk.js";
-import { assetSrc, faviconHref, pagesTitle, sceneTitle, type AnySchema, type AppVideo, type HostFiles, type ViewerState, type KeptViews, type ResolveApp } from "@graview/core";
+import { assetSrc, faviconHref, PAGES_TITLE, SCENE_TITLE, type AnySchema, type AppVideo, type HostFiles, type ViewerState, type KeptViews, type ResolveApp } from "@graview/core";
 import { BesideTheMap, HostAssetsContext, HostMenuItems, HostFilesContext, HostReelContext, HostViewerStateContext, KeptViewsProvider, PanFree, Scene, useGraview, useHostAssets, useHostReel, useNavigation, UrlSync, useTheKeyboardLandsSomewhere, type HostMenuItem, type Scheme, type SceneProps } from "@graview/react";
 import type { ToolCall } from "@graview/tools";
 import { useCallback, useMemo, useState, type ReactNode, useRef } from "react";
@@ -8,12 +8,11 @@ import { withOverview } from "@graview/layout/view";
 import { LinesKey } from "./lines-key.js";
 import { MapPanel } from "./map-panel-door.js";
 import { ShowInstallation } from "./installation.js";
-import { Profile, type HostAction } from "./profile.js";
 import { createNoticeBoard, frameworkVoice, NoticeBoardContext, Notices, sceneReportWhere, type NoticeBoard, type NoticeReport, type NoticeReporting } from "./notices.js";
 import { DraftDoor } from "./draft-door.js";
 import { appKeyOf } from "./reader-lenses.js";
 import { registerReaderLenses } from "./declared-lens-doors.js";
-import { AppBar, type AppMenuRow, type BarAction, type BarFind, type BarShare, type BarStatus } from "./app-bar.js";
+import { AppBar, type BarAction, type BarMenu, type BarFind, type BarShare, type BarStatus } from "./app-bar.js";
 import { SceneSkips } from "./scene-skips.js";
 import { useScenePlaces } from "./scene-places.js";
 import { SceneBarTools, SceneTrail } from "./scene-bar.js";
@@ -87,18 +86,18 @@ export interface ShellProps {
    */
   readonly studio?: ReactNode;
   /**
-   * THE HOST'S OWN ACTIONS (FR-72): links or presses drawn in the profile
-   * menu under who is signed in — a hosting service's "Your apps", say.
-   */
-  readonly hostActions?: readonly HostAction[];
-  /**
    * THE HOST'S BUTTONS ON THE BAR (FR-227): presses — "Send feedback", say
    * — drawn on the app bar itself, before the standing and the person,
    * folded into one control on a narrow bar. A host's, never the app's.
    */
   readonly barActions?: readonly BarAction[];
-  /** THE HOST'S ROWS IN THE APP MENU (Roadmap f-app-bar-calm), after the scene and the pages. */
-  readonly appMenu?: readonly AppMenuRow[];
+  /**
+   * THE ONE MENU AS THE HOST FILLS IT (Graview HQ feature:f-one-menu-top-right):
+   * its mark at the bar's right end, its search beyond this app, and its
+   * rows for This app, This workspace and Global — a hosting service's
+   * "Your apps", "Sign out".
+   */
+  readonly menu?: BarMenu;
   /** A HOST'S SHARE beside the people (Roadmap f-app-bar-calm): who can open the app, in a sentence, and where that changes. */
   readonly share?: BarShare;
   /** A HOST'S STATUS beside its tools (Roadmap f-bar-status-item): a word and a mark, its sentence on hover and as its description. */
@@ -112,7 +111,7 @@ export interface ShellProps {
   readonly onReport?: (report: NoticeReport) => void;
   /**
    * A GRAVIEW SIGNATURE: a quiet "Built with Graview" at the foot of the
-   * person's menu, linking to graview.dev. Off by default — an app leads
+   * one menu, linking to graview.dev. Off by default — an app leads
    * with its own name and mark; Graview's own examples turn it on.
    */
   readonly signature?: boolean;
@@ -209,9 +208,8 @@ function ShellFace<S extends AnySchema>({
   onScheme,
   profileHref,
   studio,
-  hostActions,
   barActions,
-  appMenu,
+  menu,
   share,
   status,
   onReport,
@@ -259,7 +257,6 @@ function ShellFace<S extends AnySchema>({
   const scenePlaces = useScenePlaces();
   // The screen's height, measured again when a phone turns (FR-165): `100vh` kept the first one.
   const screen = useViewportHeight();
-  const arrangement = views.arrangement?.();
   /*
    * THE WAY HOME: the app's front page on the pages, as an embed's is; with
    * no pages, the scene's home stop — from above, where it names none.
@@ -289,9 +286,9 @@ function ShellFace<S extends AnySchema>({
         {...(pagesHref
           ? {
               faces: {
-                scene: { label: sceneTitle(arrangement), current: true, go: () => undefined },
+                scene: { label: SCENE_TITLE, current: true, go: () => undefined },
                 // The pages are on their own address.
-                pages: { label: pagesTitle(arrangement), current: false, go: () => window.location.assign(pagesHref) },
+                pages: { label: PAGES_TITLE, current: false, go: () => window.location.assign(pagesHref) },
               },
             }
           : {})}
@@ -302,32 +299,23 @@ function ShellFace<S extends AnySchema>({
         onFind={setBarFind}
         skips={<SceneSkips />}
         {...(barActions ? { actions: barActions } : {})}
-        {...(appMenu ? { appMenu } : {})}
+        {...(menu ? { menu } : {})}
         {...(share ? { share } : {})}
         {...(status ? { status } : {})}
-        // The scheme, in the app menu: light or dark, which the Shell's host keeps.
+        // The scheme, in the one menu: light or dark, which the Shell's host keeps.
         scheme={{ value: scheme, onChoose: (chosen) => (chosen === "system" ? undefined : onScheme(chosen)), offers: ["light", "dark"] }}
-        tools={
+        tools={<Standing clean={standing} />}
+        /*
+         * WHO YOU ARE AND WHAT YOU SET FOR YOURSELF, in the one menu at the
+         * bar's right end, with the keeper's ways in — the installation and
+         * the studio — under This app (Graview HQ feature:f-one-menu-top-right).
+         */
+        {...(profileHref ? { profileHref } : {})}
+        signature={signature}
+        keeping={
           <>
-            <Standing clean={standing} />
-            {/*
-              * WHO YOU ARE, AND WHAT YOU SET FOR YOURSELF — last on the bar,
-              * where every application in the world puts it. The seat
-              * switcher lives inside it: "who am I" and "be somebody else"
-              * are one question. The installation and the studio are behind
-              * it too, with the other things only the keeper can use.
-              */}
-            <Profile<S>
-              {...(profileHref ? { profileHref } : {})}
-              {...(hostActions ? { hostActions } : {})}
-              signature={signature}
-              keeping={
-                <>
-                  <ShowInstallation<S> />
-                  {studio}
-                </>
-              }
-            />
+            <ShowInstallation<S> />
+            {studio}
           </>
         }
       />

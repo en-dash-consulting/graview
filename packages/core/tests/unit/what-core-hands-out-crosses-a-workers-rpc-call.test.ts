@@ -22,7 +22,7 @@ import { choiceWords } from "../../src/schema/choice-words.js";
 
 const recordBook = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "League record book",
   kinds: {
     constructor: { noun: "constructor", plural: "constructors", label: "{name}", fields: { name: { type: "string", required: true }, base: { type: "string" }, points: { type: "number" }, stage: { type: "enum", options: ["entered", "racing"] } }, edges: { rival: { to: ["constructor"], cardinality: "many" } } },
@@ -119,7 +119,7 @@ describe("what core hands out crosses a Workers RPC call", () => {
   });
 
   it("still refuses an edit naming a kind called constructor that a plain document does not declare", () => {
-    const base = { format: "graview-document", formatVersion: 1, name: "x", kinds: { thing: { noun: "thing", plural: "things", label: "{name}", fields: { name: { type: "string", required: true } } } } };
+    const base = { format: "graview-document", formatVersion: 2, name: "x", kinds: { thing: { noun: "thing", plural: "things", label: "{name}", fields: { name: { type: "string", required: true } } } } };
     const made = compileDocument(base);
     if (!made.ok) throw new Error("the base compiles");
     expect(Object.getPrototypeOf(made.document.kinds)).toBe(Object.prototype);
@@ -129,12 +129,12 @@ describe("what core hands out crosses a Workers RPC call", () => {
 
   it("judges what a document says it was renamed from against a previous version handed as plain data", () => {
     const thing = { noun: "thing", plural: "things", label: "{name}", fields: { name: { type: "string", required: true } } };
-    const previous = acrossRpc(readDocument({ format: "graview-document", formatVersion: 1, name: "x", kinds: { thing } }).document!);
+    const previous = acrossRpc(readDocument({ format: "graview-document", formatVersion: 2, name: "x", kinds: { thing } }).document!);
     // A kind named constructor, new in this version, says its field was another: there was no constructor before.
-    const added = compileDocument({ format: "graview-document", formatVersion: 1, name: "x", kinds: { thing, constructor: { ...thing, fields: { title: { type: "string", required: true, renamedFrom: "name" } }, label: "{title}" } } }, { previous });
+    const added = compileDocument({ format: "graview-document", formatVersion: 2, name: "x", kinds: { thing, constructor: { ...thing, fields: { title: { type: "string", required: true, renamedFrom: "name" } }, label: "{title}" } } }, { previous });
     expect(added.findings.map((f) => f.code)).toContain("renamed-from-nothing");
     // A kind that says it was constructor, which the previous version never had.
-    const renamed = compileDocument({ format: "graview-document", formatVersion: 1, name: "x", kinds: { team: { ...thing, renamedFrom: "constructor" } } }, { previous });
+    const renamed = compileDocument({ format: "graview-document", formatVersion: 2, name: "x", kinds: { team: { ...thing, renamedFrom: "constructor" } } }, { previous });
     expect(renamed.ok).toBe(false);
     expect(renamed.findings.map((f) => f.path)).toContain("kinds.team.renamedFrom");
   });

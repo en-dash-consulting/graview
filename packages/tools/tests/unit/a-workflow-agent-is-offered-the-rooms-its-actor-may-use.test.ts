@@ -24,7 +24,7 @@ const compiled = (document: unknown): GraviewApp<AnySchema> => {
 const household = (rooms: Record<string, unknown>) =>
   compiled({
     format: "graview-document",
-    formatVersion: 1,
+    formatVersion: 2,
     name: "Household",
     kinds: { task: { label: "{title}", fields: { title: { type: "string", required: true } } } },
     roles: ["keeper", "member"],
@@ -37,7 +37,7 @@ const CLOSED = household({ keepers: { title: "Keepers", read: ["keeper"] } });
 
 const HOME = compiled({
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Home",
   kinds: { chore: { label: "{title}", fields: { title: { type: "string", required: true } } } },
   workflows: {
@@ -75,7 +75,7 @@ describe("a model's step offered its own app's post-message", () => {
   const own = (rooms: Record<string, unknown>) => {
     const result = compileDocumentWithoutCheck({
       format: "graview-document",
-      formatVersion: 1,
+      formatVersion: 2,
       name: "Household",
       kinds: { task: { label: "{title}", fields: { title: { type: "string", required: true } } } },
       roles: ["keeper", "member"],

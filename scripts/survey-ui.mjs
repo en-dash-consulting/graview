@@ -34,11 +34,11 @@ const out = resolve(repoRoot, "docs/survey");
  */
 const openProfile = async (page) => {
   const shown = await page.evaluate(() => {
-    const pane = document.querySelector('[data-testid="profile"]');
+    const pane = document.querySelector('[data-testid="app-menu"]');
     return pane !== null && !pane.hasAttribute("hidden");
   });
   if (shown) return;
-  const button = await page.$('[data-testid="profile-button"]');
+  const button = await page.$('[data-testid="app-menu-open"]');
   if (!button) return;
   await button.click();
   await page.waitForTimeout(350);

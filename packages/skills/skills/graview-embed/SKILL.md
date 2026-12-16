@@ -45,8 +45,8 @@ the project's `pnpm typecheck` covers the embed from day one.
    does the same for a page that is one file (opened from disk, an
    export), its path after the `#`: links are `#/…`, and Back, Forward
    and a reload land where the reader was. One app bar: the
-   name and its app menu, the place you are on opening the rest, Find,
-   one inbox, the people, the standing, the person; `bar: false` drops
+   name, the place you are on opening the rest, Find, one inbox, the
+   people, the standing, the one menu at its right end; `bar: false` drops
    it, `bar: { name: false }` (and `heading: false`) under a product's
    own bar. `face: "picture"` is ONE lens alone (`stop: "#view=the-week"`),
    no bar. `sceneUnderPages: false` draws the routed face alone instead,
@@ -60,13 +60,13 @@ the project's `pnpm typecheck` covers the embed from day one.
    `data-theme` stamp; `setScheme` follows a host toggle; `fonts: false`
    when the host already loads them; `brand` / `setBrand` to dress it.
    Where the host keeps a person's Appearance, `schemeChoice: { value:
-   "system" | "light" | "dark", onChoose }` draws the three in the app
+   "system" | "light" | "dark", onChoose }` draws the three in the one
    menu, the host's value pressed. A press only calls `onChoose`: keep the
    choice, stamp `data-theme`, then `handle.setSchemeChoice({ value,
    onChoose })` moves the press (`undefined` takes it off).
 5. **Make the policy felt, if the page is about it.** `seats` lists the
    principals a reader may take — each a label and a `Principal` — in the
-   person's menu; the acts and the pages narrow the moment one sits down,
+   one menu; the acts and the pages narrow the moment one sits down,
    and `setSeat` does it from the host. See `graview-permissions`.
 6. **Many on one page: mount when near.** `mountWhenNear(elements,
    mountOne)` mounts each as the reader scrolls toward it, so a page of
@@ -127,7 +127,7 @@ from its own origin and passes `worker: { url }` (the guest README).
 ## Worked examples
 
 - `apps/seedbed/src/site-embed.ts` — the docs site's chapters, many to a
-  page, mounted as the reader nears them, the rota's seats in the person's menu
+  page, mounted as the reader nears them, the rota's seats in the one menu
 - `apps/rota/src/embed.ts` — two embeds of one app on one host page, each
   named for what it shows
 - `packages/core/src/scaffold/ui.ts` — what `graview create` writes

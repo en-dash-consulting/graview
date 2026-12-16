@@ -1,4 +1,4 @@
-import { bindsOf, type GraviewApp } from "@graview/core";
+import { bindsOf, isLensItem, type GraviewApp } from "@graview/core";
 import { rotaApp } from "@graview/rota";
 import { seedbedApp } from "@graview/seedbed";
 import { todoApp } from "@graview/todo";
@@ -100,8 +100,13 @@ const definitions = (app: GraviewApp) =>
     .map((kind) => app.schema.tryDefinition(kind))
     .filter((definition): definition is NonNullable<typeof definition> => definition !== undefined);
 
-const usesLens = (name: string) => (app: GraviewApp) =>
-  (app.lenses ?? []).some((lens) => lens.name === name);
+/** Every lens an app declares: those with no place, and those its views draw. */
+const lensesOf = (app: GraviewApp): readonly { readonly name: string; readonly binds?: "fields" | "entities" }[] => [
+  ...(app.lenses ?? []),
+  ...(app.viewItems ?? []).filter(isLensItem).map((item) => ({ name: item.draws })),
+];
+
+const usesLens = (name: string) => (app: GraviewApp) => lensesOf(app).some((lens) => lens.name === name);
 
 /**
  * The framework capabilities worth tracking, each decided by looking at the
@@ -227,7 +232,7 @@ export const CAPABILITIES: readonly Capability[] = [
     id: "cap-entity-lens",
     label: "A lens binding kinds and edges",
     area: "lens",
-    holds: (app) => (app.lenses ?? []).some((lens) => bindsOf(lens) === "entities"),
+    holds: (app) => lensesOf(app).some((lens) => bindsOf(lens) === "entities"),
     shownIn: "rota",
     stop: "/volunteers",
   },

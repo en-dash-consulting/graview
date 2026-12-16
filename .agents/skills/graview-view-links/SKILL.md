@@ -94,7 +94,7 @@ narrowed (`in.filter`); a section is looked for there too. A filter on a
 field the kind lacks, or a choice it lacks, goes nowhere and says why
 (`Features have no field "stag" to filter by; they filter by …`), so link
 to the list narrowed rather than to a lens per filter; a lens kept only
-as a link target can be hidden (set-lens-hidden, `graview-pages/examples/arrange-places.md`).
+as a link target can be hidden (set-view-hidden, `graview-pages/examples/arrange-places.md`).
 
 ## A jump, what is in sight, and a file
 

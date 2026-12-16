@@ -27,7 +27,7 @@ import type {
   InvariantDefinition,
   Violation,
 } from "./invariants/types.js";
-import { compileMutation, emptyRecordsLeftOut, mintPersonId } from "./mutations/define-mutation.js";
+import { compileMutation, emptyRecordsLeftOut, mintPersonId, seatMark } from "./mutations/define-mutation.js";
 import { wouldRun } from "./mutations/would-run.js";
 import { actSpelledAs, nearestAct } from "./mutations/act-spelling.js";
 import { InvalidArguments } from "./mutations/invalid-arguments.js";
@@ -36,7 +36,7 @@ import { repeatingFields, repeatMakes } from "./mutations/derive-repeats.js";
 import type { ActingSeat, AnyMutationDefinition, MutationCall } from "./mutations/types.js";
 import { uploadedHere } from "./schema/files.js";
 import { namesMade, resolveMade } from "./mutations/made.js";
-import { OperationLog, type Epoch, type LogArchive } from "./ops/log.js";
+import { OperationLog, type Epoch, type KeptFar, type LogArchive } from "./ops/log.js";
 import type { Author, Batch, Operation, SentOut, Via } from "./ops/types.js";
 import { lineageOf, type Lineage } from "./ops/lineage.js";
 import { KEEP_LINK, keepLinkMutation, keepLinkVia } from "./mutations/keep-link.js";
@@ -223,16 +223,36 @@ export interface StoreOptions<S extends AnySchema> {
    */
   readonly mayAttach?: (href: string, seat: ActingSeat | undefined) => boolean;
   /**
-   * WHICH FAR RECORDS AN ACT MAY LINK, AS THE HOST SAYS (Graview HQ
-   * feature:f-any-record-reference): asked of each record in another app a
-   * call writes into a relation to another app — a relation to any record
-   * in any app above all — with the sentence it is refused in, or undefined
-   * where it may. A host that knows where apps live answers it (an app kept
-   * in a shared repository may not link one personal to this machine). Not
-   * asked of what another store sends (`receive`), a host's own `append`,
-   * or `applyPrimitives`. Unsaid, every well-formed record may be linked.
+   * THE MARK ON THE IDS A SEAT MINTS where it may not see every record of a
+   * kind (FR-55), by the seat's id: a host's, `seatMark(me, secret)` under a
+   * secret of the app's it keeps and never serves (`@graview/ship`'s
+   * `openStore` keeps one with the store); a page's, the mark its host
+   * handed its own seat. Unsaid, or saying nothing for a seat, the store
+   * marks with a secret of its own, drawn when it opens.
    */
-  readonly refusesLinkTo?: (ref: LinkedRecordRef) => string | undefined;
+  readonly seatMarks?: (me: string) => string | undefined;
+  /**
+   * WHICH FAR RECORDS AN ACT MAY LINK, AS THE HOST SAYS (Graview HQ
+   * feature:f-any-record-reference, feature:f-universe-host-per-writer-links):
+   * asked of each record in another app a call writes into a relation to
+   * another app — a relation to any record in any app above all — handed
+   * the seat writing it, the record it is written on and the relation,
+   * with the sentence it is refused in, or undefined where it may. It may
+   * answer later (a promise: a host reading its database or the writer's
+   * sight there): `applyChecked` (`@graview/core/linked`) awaits every
+   * answer before the change is applied, and `apply` and `applyAll`, which
+   * cannot wait, refuse a link whose answer is not in yet, unless handed
+   * them (`ApplyOptions.links`, from `askLinks`). A preview lets one through.
+   * A change made where nothing can wait — a workflow's step here, a
+   * suggestion accepted, the app's own actor — is refused a link whose
+   * answer is a promise: a host answers at once wherever it can (from what
+   * it already knows of the writer), and with a promise only on a miss. A host that
+   * knows where apps live answers it (an app kept in a shared repository
+   * may not link one personal to this machine). Not asked of what another
+   * store sends (`receive`), a host's own `append`, an undo, or
+   * `applyPrimitives`. Unsaid, every well-formed record may be linked.
+   */
+  readonly refusesLinkTo?: (link: LinkWrite) => string | undefined | Promise<string | undefined>;
   /**
    * The app's declared intelligence providers, so an AGENT is held to the
    * allowlist it was declared with.
@@ -307,6 +327,52 @@ export class PastError extends GraphError {
   }
 }
 
+/** One record of another app a call writes into a relation to another app, as `StoreOptions.refusesLinkTo` is asked of it. */
+export interface LinkWrite {
+  /** The far record linked. */
+  readonly ref: LinkedRecordRef;
+  /** The seat writing the link, as the store judges it: for a workflow's act, its system author on behalf of a person. */
+  readonly writer: Principal;
+  /** Who the link is kept as written by (`linkWriterOf`): the person, for an agent or a workflow acting for one; undefined for a seat with no id. Its far records are read as them. */
+  readonly by: string | undefined;
+  /** The record the link is written on, here. */
+  readonly record: { readonly kind: string; readonly id: string };
+  /** The relation it is written into. */
+  readonly relation: string;
+}
+
+/** Who wrote each link a checkpoint's records hold, link by link (`@graview/core/linked` fills it): kept beside the fields' writers, `<field>\u0000<value>`. */
+export const LINK_WRITERS: { behind?: (store: Store<AnySchema>, nodes: readonly { readonly id: string; readonly kind: string }[]) => Record<string, Record<string, string>> } = ((globalThis as Record<symbol, object | undefined>)[Symbol.for("@graview/core:link-writers")] ??= {}) as never;
+
+/** Where a store keeps, while it gathers a change's links or applies with the host's answers, those links or answers (`askLinks`, `@graview/core/linked`). Private to this module and the one that asks. */
+export const LINK_STATE: unique symbol = Symbol("graview.store.links") as never;
+/** What `LINK_STATE` holds: the links a rehearsal gathers, or the host's answers a change applies with. */
+export interface LinkState {
+  readonly gathered?: LinkWrite[];
+  readonly answered?: LinkAnswers;
+}
+
+/** One link's key: who writes it, by which relation, to which far record — asked once per change, however many records it is written on (an id minted when the change lands may differ from its rehearsal's). */
+export const linkWriteKey = (link: LinkWrite): string => JSON.stringify([link.writer.kind, link.writer.id ?? null, link.writer.onBehalfOf?.id ?? null, link.record.kind, link.relation, link.ref.address, link.ref.kind, link.ref.id]);
+
+/** The sentence a link is refused in when its host's answer is not in yet: `apply` cannot wait for one, and a host hands its answers in (`ApplyOptions.links`, `askLinks`). */
+const LINK_UNCHECKED = "it was not checked before the change";
+
+/**
+ * WHERE A CHANGE FROM ANOTHER APP IS KEPT (`far:<key>`, Graview HQ
+ * feature:f-far-act-made-once-everywhere): the batch a far act's door names
+ * (`ApplyOptions[FAR_BATCH]`, `SuggestOptions[FAR_BATCH]`), so one key is
+ * made once. A batch in that space is named only through this; a caller's
+ * own `batch` is never one (`isFarBatch`).
+ */
+export const FAR_BATCH: unique symbol = Symbol("graview.store.far-batch") as never;
+
+/** What a checkpoint keeps of the changes from other apps behind it (`Epoch.far`), where the module that keeps them is loaded (`@graview/core/linked`, wherever a far act's door is). */
+export const FAR_KEPT: { behind?: (ops: readonly Operation[], carried: Readonly<Record<string, KeptFar>> | undefined) => Record<string, KeptFar> } = ((globalThis as Record<symbol, object | undefined>)[Symbol.for("@graview/core:far-kept")] ??= {}) as never;
+
+/** Whether a batch is a change from another app's (`far:<key>`): kept apart from every batch a caller names. */
+export const isFarBatch = (batch: unknown): batch is string => typeof batch === "string" && batch.startsWith("far:");
+
 export interface ApplyOptions {
   /**
    * Who is acting. A principal is an author with roles, so the thing the log
@@ -315,6 +381,8 @@ export interface ApplyOptions {
   readonly author?: Author | Principal;
   /** Groups several mutations under one gesture or one agent turn. */
   readonly batch?: string;
+  /** The batch a change from another app is kept in (`far:<key>`), named by its door alone (`FAR_BATCH`). */
+  readonly [FAR_BATCH]?: string;
   /**
    * What the gesture was for. Recorded beside each op's own sentence, as
    * `batchIntent`, and read as the batch's intent; it no longer replaces
@@ -349,7 +417,12 @@ export interface ApplyOptions {
    * of is diffed against its text now.
    */
   readonly base?: readonly FieldRevision[];
+  /** The host's answers for the links the change writes, from `askLinks` (`@graview/core/linked`): what a host whose `refusesLinkTo` answers later applies with. */
+  readonly links?: LinkAnswers;
 }
+
+/** The host's answers for the links one change writes (`askLinks`, `@graview/core/linked`), handed to `applyAll` as `ApplyOptions.links`. */
+export type LinkAnswers = ReadonlyMap<string, string | undefined>;
 
 /**
  * WHAT A CHANGE WOULD DO, before it is kept (`ApplyOptions.admit`): its
@@ -673,7 +746,9 @@ function keptKindsSeat(principal: Principal, depth = 0): string | undefined {
   // And the seat bounding it (`Principal.boundBy`): a bounded seat is never the seat alone.
   const within = principal.boundBy === undefined ? null : depth < 8 ? keptKindsSeat(principal.boundBy, depth + 1) : undefined;
   if (within === undefined) return undefined;
-  return JSON.stringify([kind ?? null, id ?? null, roles, profile ? [profile.id, profile.name] : null, boundPersonOf(principal) ?? null, behind, ...(within === null ? [] : [within])]);
+  // And whether it is a visitor, a shared seat or one on a link (`admitsSeat`): never the member's answer. Which visitor of a shared seat is no part of it.
+  const visiting = [principal.shared === true, principal.linkVisitor === true];
+  return JSON.stringify([kind ?? null, id ?? null, roles, profile ? [profile.id, profile.name] : null, boundPersonOf(principal) ?? null, behind, ...visiting, ...(within === null ? [] : [within])]);
 }
 
 function storeTag(): string {
@@ -752,8 +827,14 @@ export class Store<S extends AnySchema> {
   private readonly now: () => string;
   /** Which stored pictures a seat may attach, as the host said (`StoreOptions.mayAttach`). */
   private readonly mayAttach: StoreOptions<S>["mayAttach"];
+  private readonly seatMarks: StoreOptions<S>["seatMarks"];
+  private readonly markSecret = storeTag() + storeTag() + storeTag();
+  /** Whether this store has said, once, that it marks with a secret of its own (in development only). */
+  private toldOfOwnSecret = false;
   /** Which far records an act may link, as the host said (`StoreOptions.refusesLinkTo`). */
   private readonly refusesLinkTo: StoreOptions<S>["refusesLinkTo"];
+  /** While `askLinks` gathers the links a change writes, or a change applies with `ApplyOptions.links`: those links, or the host's answers (`@graview/core/linked`). */
+  [LINK_STATE]?: LinkState;
   private readonly validate: boolean;
   private readonly mintBatch: (kind: "batch" | "undo") => string;
   /**
@@ -836,6 +917,7 @@ export class Store<S extends AnySchema> {
     this.nextId = options.ids ?? (() => `op${++this.opCount}`);
     this.now = options.now ?? (() => new Date().toISOString());
     this.mayAttach = options.mayAttach;
+    this.seatMarks = options.seatMarks;
     this.refusesLinkTo = options.refusesLinkTo;
     this.validate = options.validate ?? true;
     const tag = storeTag();
@@ -1065,7 +1147,7 @@ export class Store<S extends AnySchema> {
     const op: Operation = {
       id: this.nextId(),
       seq: this.log.length,
-      batch: options.batch ?? this.mintBatch("batch"),
+      batch: this.ownBatch(options.batch) ?? this.mintBatch("batch"),
       author: MODULES_AUTHOR,
       intent: capitalize(said),
       mutation: null,
@@ -1163,7 +1245,14 @@ export class Store<S extends AnySchema> {
    * answered as itself, so no change joins its batch to be taken back with
    * it — or to stand in the way of taking it back.
    */
-  private ownBatch(batch: string | undefined): string | undefined {
+  private ownBatch(batch: string | undefined, far?: string): string | undefined {
+    if (far !== undefined) {
+      if (!isFarBatch(far) || far.length > 124) throw new GraphError("A change from another app is kept under far:<key>.");
+      // One key, one change: a far batch already made here is never joined.
+      if (this.log.opsInBatch(far).length > 0 || (this.log.horizonEpoch()?.far && Object.hasOwn(this.log.horizonEpoch()!.far!, far))) throw new GraphError("That key's change is already made here.");
+      return far;
+    }
+    if (isFarBatch(batch)) throw new GraphError("A far: batch is a change from another app's: a change names a batch of its own.");
     if (batch !== undefined && this.log.opsInBatch(batch).some((op) => op.suggests !== undefined)) throw new GraphError("That batch is a suggestion's: a change is a batch of its own.");
     return batch;
   }
@@ -1637,6 +1726,21 @@ export class Store<S extends AnySchema> {
   }
 
   /**
+   * The mark on the ids a seat mints where it may not see every record of a
+   * kind (`StoreOptions.seatMarks`), by the seat's id (`ctx.me`), or by the
+   * seat itself; nothing for nobody. A host hands a page its own seat's.
+   */
+  seatMarkOf(me: string | Principal | undefined): string | undefined {
+    if (typeof me === "object") me = meIn(this.schema, this.seated(me));
+    if (me === undefined) return undefined;
+    if (this.seatMarks === undefined && !this.toldOfOwnSecret && (this.policy?.sees?.length ?? 0) > 0 && inDevelopment()) {
+      this.toldOfOwnSecret = true;
+      console.warn("[graview] This store marks the ids its seats mint with a secret it drew when it opened, so the marks change each time it opens again. Keep the app's own secret and pass StoreOptions.seatMarks: (me) => seatMark(me, secret); @graview/ship's openStore does.");
+    }
+    return this.seatMarks?.(me) ?? seatMark(me, this.markSecret);
+  }
+
+  /**
    * AN ACT RUNS UNDER ITS AUTHOR'S SIGHT (FR-55). Its body, its guard, its
    * refusal and its sentence read the store as the author is served it,
    * so a record the author may not see is to the act what one that does
@@ -1652,6 +1756,8 @@ export class Store<S extends AnySchema> {
     // Who `$me` is: the person, for an agent acting for one (Roadmap f-act-as-me).
     const me = {
       me: author && meIn(this.schema, author),
+      // The seat's own mark on the ids it mints, where it may not see every record of a kind.
+      mark: this.seatMarkOf(author),
       // Who acts as themselves, and when (Graview HQ feature:f-chat-rooms): a message's author and its time.
       by: author && actingSeat(author),
       now: this.now(),
@@ -2218,7 +2324,7 @@ export class Store<S extends AnySchema> {
       throw new ActRefusal(`"${definition.title ?? definition.name}" cannot say whose record a person is: only binding an account to it does.`);
     }
     // A record of another app the host says this app may not link (Graview HQ feature:f-any-record-reference): refused in the host's words.
-    const linkRefused = this.refusesLinkTo && this.linkRefusal(compiled.primitives);
+    const linkRefused = this.refusesLinkTo && this.linkRefusal(compiled.primitives, as as Principal);
     if (linkRefused) throw new ActRefusal(`"${definition.title ?? definition.name}" can't link that record: ${linkRefused}`, "forbidden");
     if (isAutomated(as)) {
       const refused = tidyingRefusal(this.schema, this.graph, compiled.primitives, this.authorName(as), { declaration: !this.suggesting && !decided });
@@ -2228,15 +2334,30 @@ export class Store<S extends AnySchema> {
   }
 
   /** The host's refusal of the first record of another app these writes link, or undefined. */
-  private linkRefusal(primitives: readonly Primitive[]): string | undefined {
+  private linkRefusal(primitives: readonly Primitive[], writer: Principal): string | undefined {
     for (const one of primitives) {
       const written = one.op === "add-node" ? one.node : one.op === "patch-node" ? one.after : undefined;
+      const id = one.op === "add-node" ? one.node.id : one.op === "patch-node" ? one.id : undefined;
       const kind = one.op === "add-node" ? one.node.kind : one.op === "patch-node" ? this.graph.getNode(one.id)?.kind : undefined;
-      if (!written || kind === undefined) continue;
+      if (!written || kind === undefined || id === undefined) continue;
       for (const [field, relation] of linkedRelations(this.schema.tryDefinition(kind as string) as never)) {
         if (!Object.hasOwn(written, field)) continue;
         for (const ref of linkedRefsOf((written as Record<string, unknown>)[field], relation)) {
-          const refused = this.refusesLinkTo!(ref);
+          const link: LinkWrite = { ref, writer, by: actingAs(writer).id, record: { kind: kind as string, id }, relation: field };
+          const state = this[LINK_STATE];
+          // Gathered for `askLinks`: nothing is asked yet.
+          if (state?.gathered) {
+            state.gathered.push(link);
+            continue;
+          }
+          const key = linkWriteKey(link);
+          const refused = state?.answered?.has(key) ? state.answered.get(key) : this.refusesLinkTo!(link);
+          if (refused instanceof Promise) {
+            refused.catch(() => undefined);
+            // A preview cannot wait for the host's answer, and lets it through; the change itself is checked when applied.
+            if (this.rehearsing) continue;
+            return LINK_UNCHECKED;
+          }
           if (refused) return refused;
         }
       }
@@ -2474,10 +2595,22 @@ export class Store<S extends AnySchema> {
    * (`openRemote` sends each one down the wire).
    */
   private applying(asked: readonly MutationCall[], options: ApplyOptions, context?: InvariantContext): ApplyResult<S> {
+    if (options.links === undefined) return this.applyingCalls(asked, options, context);
+    // The host's answers for the links it writes, read where each is judged (`linkRefusal`).
+    const was = this[LINK_STATE];
+    this[LINK_STATE] = { answered: options.links };
+    try {
+      return this.applyingCalls(asked, options, context);
+    } finally {
+      this[LINK_STATE] = was;
+    }
+  }
+
+  private applyingCalls(asked: readonly MutationCall[], options: ApplyOptions, context?: InvariantContext): ApplyResult<S> {
     // Each act by the name the store gives it, however the call spelled it.
     const calls = asked.map((call) => this.spelledCall(call));
     this.writable(calls[0]?.name ?? "apply");
-    const batch = this.ownBatch(options.batch) ?? this.mintBatch("batch");
+    const batch = this.ownBatch(options.batch, options[FAR_BATCH]) ?? this.mintBatch("batch");
     const author = withValidProfile(options.author ?? this.by);
     // A seat bounded by another's sight changes nothing, whatever the policy (Graview HQ feature:f-seat-bounded-by-another-seat).
     if (isBounded(author as Principal)) throw new PermissionDeniedError(boundedRefusal(calls[0]?.name ?? "apply"));
@@ -2788,6 +2921,7 @@ export class Store<S extends AnySchema> {
    */
   append(ops: readonly AppendOp[], options: { readonly batch?: string } = {}): readonly Operation[] {
     this.writable("append");
+    if (isFarBatch(options.batch) || ops.some((made) => isFarBatch((made as { readonly batch?: unknown }).batch))) throw new GraphError("A far: batch is a change from another app's: a host's ops name a batch of their own.");
     if (ops.length === 0) return [];
     const taken = new Set(this.log.all().map((op) => op.id));
     let batch: string | undefined;
@@ -2969,6 +3103,8 @@ export class Store<S extends AnySchema> {
     const ids = typeof batchIds === "string" ? [batchIds] : batchIds;
     const author = withValidProfile(options.author ?? this.by);
     if (isBounded(author as Principal)) throw new PermissionDeniedError(boundedRefusal("undo"));
+    // The batch it is kept in is judged first, whatever takes it back.
+    this.ownBatch(options.batch);
     const lifted = DECLINES.lift?.(this, ids, options, author);
     if (lifted) return lifted as ApplyResult<S>;
     /*
@@ -3741,7 +3877,7 @@ export class Store<S extends AnySchema> {
   private epochAt(seq: number): Epoch {
     const ops = this.log.all();
     // What the store keeps of who made what and what was removed is written here, from the log, never carried over from an epoch.
-    const { creators: _creators, removed: _removed, writers: _writers, published: _published, declines: _declines, bound: _bound, ...checkpoint } = this.log.checkpointAt(this.schema, seq, { validate: this.validate });
+    const { creators: _creators, removed: _removed, writers: _writers, published: _published, declines: _declines, bound: _bound, far: _far, ...checkpoint } = this.log.checkpointAt(this.schema, seq, { validate: this.validate });
     /*
      * Who made each record behind it, so a store opened on it still knows (an `own` sight reads the log for it);
      * what each record removed behind it was, so a field naming one is still judged as naming it; and who wrote
@@ -3750,11 +3886,16 @@ export class Store<S extends AnySchema> {
     const base = new Set(checkpoint.base.nodes.map((node) => node.id));
     const { creators, removed } = behind(this.log, seq, (id) => base.has(id));
     const records = recordsOf(this.log);
-    const writers = writersBehind(this.log, seq, checkpoint.base.nodes, (value) => namesUnseen(value, (id) => !base.has(id) && records.kindOf(id) === undefined));
+    const writers = writersBehind(this.log, seq, checkpoint.base.nodes, (value, node, field) => linkedRelations(this.schema.tryDefinition(node.kind as string) as never).has(field) || namesUnseen(value, (id) => !base.has(id) && records.kindOf(id) === undefined));
+    // Who wrote each link to another app, link by link, where the module that reads them is loaded (`@graview/core/linked`, wherever links are served).
+    const linkWriters = LINK_WRITERS.behind?.(this as never, checkpoint.base.nodes);
+    if (linkWriters) for (const [id, wrote] of Object.entries(linkWriters)) (writers as Record<string, Record<string, string>>)[id] = { ...(writers as Record<string, Record<string, string>>)[id], ...wrote };
     const kept = (map: object | undefined) => map && Object.keys(map).length > 0;
     // What people declined, so the undo or unlink that said it can go to the archive and the actor still not make it again.
     const carried = this.log.horizonEpoch()?.declines;
     const declines = DECLINES.kept ? DECLINES.kept(ops, this.actMeanings(), carried) : carried;
+    // Each change from another app behind it, so its key is still made once (`far:<key>`).
+    const far = FAR_KEPT.behind ? FAR_KEPT.behind(ops.slice(0, seq - this.log.horizon), this.log.horizonEpoch()?.far) : this.log.horizonEpoch()?.far;
     /*
      * The modules on at its seq and how far readers were served there, which the ops before it said and which go to the
      * archive with them: so a module off stays off (FR-12) and a store whose publish ops were archived still knows what
@@ -3768,6 +3909,7 @@ export class Store<S extends AnySchema> {
       ...(removed && { removed }),
       ...(kept(writers) && { writers }),
       ...(kept(declines) && { declines }),
+      ...(kept(far) && { far }),
       ...given("enabledModules", ops.slice(0, seq - this.log.horizon).reverse().find((op) => op.enabledModules)?.enabledModules ?? this.log.horizonEpoch()?.enabledModules),
       ...given("publishedThrough", PUBLISHING.seq?.(this, seq)),
     };
@@ -3822,3 +3964,12 @@ export interface CompactOptions {
   readonly format?: number;
 }
 
+/**
+ * A process in development: one whose `NODE_ENV` says neither production
+ * nor test. A page has no `process`, and a production host sets it, so
+ * neither is told what only a developer can act on.
+ */
+function inDevelopment(): boolean {
+  const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
+  return env !== undefined && env["NODE_ENV"] !== "production" && env["NODE_ENV"] !== "test";
+}

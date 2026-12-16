@@ -6,15 +6,16 @@ import { fileURLToPath } from "node:url";
 const app = (name: string) =>
   fileURLToPath(new URL(`../${name}/src/index.ts`, import.meta.url));
 /**
- * The apps' UI entry points.
+ * The apps' faces: each one's one face (`ui/face.tsx`), the same component
+ * its own `main.tsx` draws at its root.
  *
  * Their `src/index.ts` deliberately exports only the DOMAIN — the declaration
  * `graview check` reads — so importing a React component from one goes
  * through an explicit alias rather than by widening what an app package
  * means.
  */
-const ui = (name: string) =>
-  fileURLToPath(new URL(`../${name}/src/ui/app.tsx`, import.meta.url));
+const face = (name: string) =>
+  fileURLToPath(new URL(`../${name}/src/ui/face.tsx`, import.meta.url));
 /**
  * And how each app OPENS itself: its adapter, its scope, its seat. The desk
  * mounts through this so an edit made here is the same edit the app has at
@@ -38,13 +39,13 @@ export default defineConfig({
     alias: [
       ...sourceAliases(),
       // Longest first: Vite matches an alias as a prefix, so the bare package
-      // name would otherwise swallow the `/ui` and `/open` sub-paths.
+      // name would otherwise swallow the `/face` and `/open` sub-paths.
       { find: "@graview/todo/open", replacement: opens("todo") },
       { find: "@graview/seedbed/open", replacement: opens("seedbed") },
       { find: "@graview/rota/open", replacement: opens("rota") },
-      { find: "@graview/todo/ui", replacement: ui("todo") },
-      { find: "@graview/seedbed/ui", replacement: ui("seedbed") },
-      { find: "@graview/rota/ui", replacement: ui("rota") },
+      { find: "@graview/todo/face", replacement: face("todo") },
+      { find: "@graview/seedbed/face", replacement: face("seedbed") },
+      { find: "@graview/rota/face", replacement: face("rota") },
       { find: "@graview/todo", replacement: app("todo") },
       { find: "@graview/seedbed", replacement: app("seedbed") },
       { find: "@graview/rota", replacement: app("rota") },

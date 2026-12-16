@@ -14,7 +14,7 @@ import { createSchema, defineApp, defineNode, Store, type AnySchema, type Gravie
  */
 const threatWatch = (grant: readonly string[], repair: string) => ({
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Threat Watch",
   roles: ["owner", "analyst"],
   kinds: {

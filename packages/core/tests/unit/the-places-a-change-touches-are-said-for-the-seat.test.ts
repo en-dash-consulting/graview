@@ -18,10 +18,13 @@ const compiled = compileDocument(
     ...tasks,
     roles: ["crew", "client"],
     policy: { grants: [{ roles: ["crew"], mutations: "*" }], sees: [{ roles: ["crew", "client"], kinds: ["task", "person"] }] },
-    lenses: [
-      { name: "columns", title: "Crew board", bindings: { task: { column: "status" } }, roles: ["crew"] },
-      { name: "columns", title: "Client board", bindings: { task: { column: "status" } }, roles: ["client"] },
-    ],
+    views: {
+      ...tasks.views,
+      items: [
+        { id: "crew-board", draws: "columns", title: "Crew board", bindings: { task: { column: "status" } }, roles: ["crew"] },
+        { id: "client-board", draws: "columns", title: "Client board", bindings: { task: { column: "status" } }, roles: ["client"] },
+      ],
+    },
     pages: {},
   },
   { today: () => "2026-12-06" },

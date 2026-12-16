@@ -1,8 +1,8 @@
 import { seatFromHeaders, type UniverseAnswerer } from "./handler.js";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { extname, join, normalize, resolve, sep } from "node:path";
-import { ANY_APP, createMemoryAdapter, isBounded, linkedRelations, memoryViews, placeSlug, type AnySchema, type GraviewApp, type LensTidyEdit, type PersistenceAdapter, type Principal, type RemovedView, type Store, type StoreOptions } from "@graview/core";
-import { editDocument } from "@graview/core/document";
+import { ANY_APP, createMemoryAdapter, isBounded, lensViewsOfDocument, linkedRelations, viewsOfDocument, memoryViews, placeSlug, type AnySchema, type GraviewApp, type DeclaredViewEdit, type PersistenceAdapter, type Principal, type RemovedView, type Store, type StoreOptions } from "@graview/core";
+import { editDocument, upgradeDocument } from "@graview/core/document";
 import { formVisitor } from "@graview/core/forms";
 import { randomUUID } from "node:crypto";
 import { compileDocument } from "@graview/core/check";
@@ -125,8 +125,8 @@ export interface PreviewOptions {
    * machine (`graview preview` hands it when the page sits as that person,
    * with no `--as` or `--roles`). `LINKED_DOOR_PATH` answers a page through
    * it only while the page sits as `principal`; any other seat, or a
-   * preview handed none, is told the far app is not open to it, never read
-   * as someone else.
+   * preview handed none, is answered as at an address with no app, never
+   * read as someone else.
    */
   readonly linked?: (question: LinkedQuestion) => Promise<unknown>;
 }
@@ -219,7 +219,6 @@ export async function servePreview(options: PreviewOptions): Promise<Preview> {
    * a deleted lens kept as it was, so Restore puts it back where it stood.
    */
   const removedLenses = new Map<string, { readonly lens: Record<string, unknown>; readonly at: number }>();
-  const lensesOf = (doc: unknown) => ((doc as { lenses?: Record<string, unknown>[] }).lenses ?? []).filter((lens) => typeof lens === "object" && lens !== null);
   const write = (edits: readonly unknown[]) => {
     const edited = editDocument(document as never, edits);
     if (!edited.ok) throw new Error(edited.findings.map((finding) => finding.message).join(" "));
@@ -229,19 +228,24 @@ export async function servePreview(options: PreviewOptions): Promise<Preview> {
     handed = JSON.stringify({ document, compiled: serializeCompiled(next), principal, ...drafted });
   };
   const declaration = {
-    change(edit: LensTidyEdit) {
-      if (edit.op === "remove-lens") {
-        const lenses = lensesOf(document);
-        const at = lenses.findIndex((lens) => typeof lens["title"] === "string" && placeSlug(lens["title"]) === placeSlug(edit.title));
-        if (at >= 0) removedLenses.set(edit.title, { lens: lenses[at]!, at });
+    change(edit: DeclaredViewEdit) {
+      if (edit.op === "remove-view") {
+        // The lens and where it stands, read from one upgrade: a format-1 document is upgraded afresh each time it is read.
+        const upgraded = upgradeDocument(document).document;
+        const views = viewsOfDocument(upgraded);
+        const lensViewsOf = new Set(lensViewsOfDocument(upgraded));
+        const lens = views.filter((one) => lensViewsOf.has(one)).find((one) => one["id"] === edit.title || (typeof one["title"] === "string" && placeSlug(one["title"]) === placeSlug(edit.title)));
+        if (lens) removedLenses.set(edit.title, { lens, at: views.indexOf(lens) });
       }
       write([edit]);
     },
     restore(removed: RemovedView) {
       const held = removedLenses.get(removed.title);
       if (!held) throw new Error(`"${removed.title}" was deleted before this preview started, so it cannot be put back from here.`);
-      const { name, title, on, bindings, options: lensOptions, create } = held.lens as { name?: string; title: string; on?: string; bindings?: unknown; options?: unknown; create?: boolean };
-      write([{ op: "add-lens", title, ...(name ? { lens: name } : {}), ...(on ? { on } : {}), ...(bindings ? { bindings } : {}), ...(lensOptions ? { options: lensOptions } : {}), ...(create === false ? { create } : {}), at: held.at }]);
+      // Put back at its own id, so its address and every link to it are what they were.
+      const { id, draws: name, title, of, bindings, options: lensOptions, create } = held.lens as { id?: string; draws?: string; title: string; of?: unknown; bindings?: unknown; options?: unknown; create?: boolean };
+      const kind = typeof of === "string" ? of : undefined;
+      write([{ op: "add-view", title, ...(id ? { id } : {}), ...(name ? { draws: name } : {}), ...(kind ? { of: kind } : {}), ...(bindings ? { bindings } : {}), ...(lensOptions ? { options: lensOptions } : {}), ...(create === false ? { create } : {}), at: held.at }]);
       removedLenses.delete(removed.title);
     },
   };
@@ -341,7 +345,8 @@ export async function servePreview(options: PreviewOptions): Promise<Preview> {
     if (address === undefined || (!linksAnyApp && !linkedAddresses.has(address))) return json(200, { answer: question.search ? [] : null });
     const asking = seatFromHeaders(request);
     const same = asking.kind === principal.kind && asking.id === principal.id && (asking.roles ?? []).join(",") === (principal.roles ?? []).join(",") && !asking.onBehalfOf && !isBounded(asking);
-    if (!options.linked || !same) return json(200, { answer: { denied: true } });
+    // Another seat is answered as an address with no app.
+    if (!options.linked || !same) return json(200, { answer: question.search ? [] : null });
     return json(200, { answer: (await options.linked(question).catch(() => null)) ?? null });
   };
 
@@ -398,8 +403,8 @@ export async function servePreview(options: PreviewOptions): Promise<Preview> {
     ownOrigin: true,
     where: options.where ?? "memory (gone when the preview stops)",
     // The page's seat may tidy every view, the declaration's lenses among them, which this preview writes into its document; an app in code is not written, so its lenses stay.
-    views: code ? memoryViews({ may: { views: true, lenses: false } }) : memoryViews({ may: { views: true, lenses: true }, declaration }),
-    mayTidyViews: () => ({ views: true, lenses: !code }),
+    views: code ? memoryViews({ may: { views: true, declared: false } }) : memoryViews({ may: { views: true, declared: true }, declaration }),
+    mayTidyViews: () => ({ views: true, declared: !code }),
     answer,
     ...(options.key !== undefined ? { key: options.key } : {}),
   });

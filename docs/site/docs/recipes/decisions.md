@@ -62,7 +62,7 @@ The files: [`app.json`](https://graview.dev/recipes/decisions/app.json) and [`se
 ```json
 {
   "format": "graview-document",
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "Larkspur decisions",
   "description": "Larkspur's architecture decision records (docs/adr): each decision, its status and date, what superseded it, and the modules it affects.",
   "kinds": {

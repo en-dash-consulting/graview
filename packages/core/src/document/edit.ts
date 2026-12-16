@@ -48,6 +48,7 @@ import {
   EdgeSpec,
   FIELD_NAME,
   FIELD_TYPES,
+  FORMAT_VERSION,
   FieldSpec,
   GrantSpec,
   KindSpec,
@@ -71,7 +72,9 @@ import { darkLogoSentence, logoParts } from "./logo.js";
 import { emojiOf } from "../theme/marks.js";
 import { canonicalize } from "./canonical.js";
 import { quotedAtTheEnd } from "./quote.js";
-import { isRecord as isObject, respellDocument } from "./respell.js";
+import { isRecord as isObject } from "./respell.js";
+import { upgradeDocument } from "./upgrade.js";
+import { kindsALensStandsOn, ofSaid } from "./lens-stands-on.js";
 import { refName } from "./compiled.js";
 import { derivesSentence, localeSentence, timeZoneSentence } from "./diff.js";
 import { accentProblem } from "../theme/accent.js";
@@ -86,6 +89,7 @@ import { quoted } from "./quote.js";
 import { sightConditionProblems } from "./sight-conditions.js";
 import { FIRST_GRANT, FIRST_SIGHT, grantBody, grantGone, grantSentence, NO_GRANT_LEFT, NO_SIGHT_LEFT, peopleKinds, peopleSentence, appTidyingSentence, archivesSentence, tidyingSentence, nounWords, pluralWords as pluralOf, sightGone, sightSentence, sightWords, whoWords, type GrantWords, type SightWords } from "./policy-words.js";
 import { own, plainData } from "../own.js";
+import { navFindings, navSentences } from "../nav-findings.js";
 
 /*
  * STRUCTURAL EDITS — a closed vocabulary for changing what an app declares.
@@ -122,6 +126,13 @@ export type EditOutcome =
       readonly document: GraviewDocument;
       readonly said: readonly string[];
       readonly fills: readonly Fill[];
+      /**
+       * The format the handed document was written in, where it was older
+       * than this build's: the change is made, and written, in the current
+       * format (format 2 says an app's views as `views.items`), and `said`
+       * says so first. A host that keeps the document keeps it moved.
+       */
+      readonly upgraded?: number;
       /**
        * Where the host handed its views (`EditOptions.views`): every one of
        * them as it stands after the change — a manifest that read a name the
@@ -204,10 +215,10 @@ function rolesStillNamed(before: Doc, after: Doc, views: readonly HostView[], at
   const gone = declaredRolesOfDocument(before).filter((role) => role !== VISITOR_SEAT && !now.includes(role));
   const findings: Finding[] = [];
   for (const role of gone) {
-    const lenses = (Array.isArray(after.lenses) ? (after.lenses as Doc[]) : []).filter((lens) => isObject(lens) && Array.isArray(lens["roles"]) && (lens["roles"] as unknown[]).includes(role)).map((lens) => `the lens "${String(lens["title"] ?? lens["name"])}"`);
-    // A kind's own list drawn for it, as a lens is (Graview HQ feature:f-kind-list-roles).
-    const lists = Object.entries(isObject(after.pages) && isObject((after.pages as Doc)["lists"]) ? ((after.pages as Doc)["lists"] as Doc) : {}).filter(([kind, list]) => isObject(list) && Array.isArray(list["roles"]) && (list["roles"] as unknown[]).includes(role) && isObject(after.kinds) && (after.kinds as Doc)[kind] !== undefined).map(([kind]) => `the list of ${pluralWords(after, kind)}`);
-    lenses.push(...lists);
+    // A view drawn for it — a picture, or a kind's own list (Graview HQ feature:f-kind-list-roles).
+    const lenses = itemsIn(after)
+      .filter((item) => Array.isArray(item["roles"]) && (item["roles"] as unknown[]).includes(role) && (!isListView(item) || (isObject(after.kinds) && (after.kinds as Doc)[String(item["of"])] !== undefined)))
+      .map((item) => (isListView(item) ? `the list of ${pluralWords(after, String(item["of"]))}` : `the lens "${String(item["title"] ?? item["id"])}"`));
     const named = views.filter((view) => Array.isArray(view.roles) && view.roles.includes(role)).map((view) => `the view "${view.title ?? view.name}"`);
     const places = [...lenses, ...named];
     if (places.length === 0) continue;
@@ -217,7 +228,7 @@ function rolesStillNamed(before: Doc, after: Doc, views: readonly HostView[], at
         at,
         `this change takes away the role "${role}", which ${listOf(places)} ${places.length === 1 ? "is" : "are"} still drawn for, so ${places.length === 1 ? "it" : "they"} would be drawn for nobody`,
         lenses.length > 0
-          ? `take "${role}" off ${listOf(lenses)} in the same change ({"op": "set-lens-roles", "title": …, "roles": [...] or null})${named.length > 0 ? `, and off ${listOf(named)}'s manifest first` : ""}, or keep the role`
+          ? `take "${role}" off ${listOf(lenses)} in the same change ({"op": "set-view-roles", "title": …, "roles": [...] or null})${named.length > 0 ? `, and off ${listOf(named)}'s manifest first` : ""}, or keep the role`
           : `take "${role}" off ${listOf(named)}'s manifest first, or keep the role`,
       ),
     );
@@ -257,13 +268,14 @@ export const EDIT_OPS = [
   "rename-view",
   "set-glance",
   "set-page-fields",
-  "add-lens",
-  "remove-lens",
-  "set-lens-hidden",
-  "set-lens-export",
-  "set-lens-roles",
+  "add-view",
+  "remove-view",
+  "set-view-hidden",
+  "set-view-export",
+  "set-view-roles",
   "set-home",
   "arrange-pages",
+  "set-nav",
   "set-computed",
   "set-people",
   "set-archives",
@@ -384,8 +396,8 @@ function buildShapes(): Record<EditOp, z.ZodMiniType> {
     "set-description": z.strictObject({ op: z.literal("set-description"), description: z.union([z.string().check(z.minLength(1), z.maxLength(500)), z.null()]) }),
     "set-label": z.strictObject({ op: z.literal("set-label"), kind: kindName, field: z.optional(fieldName), label: z.union([z.string().check(z.minLength(1), z.maxLength(300)), z.null()]) }),
     "set-describe": z.strictObject({ op: z.literal("set-describe"), kind: kindName, describe: z.union([z.string().check(z.minLength(1), z.maxLength(300)), z.null()]) }),
-    // A kind's slot; the front page (`slot: "home"`, no kind); or a blocks lens's blocks, by its title (FR-84).
-    "set-view": z.strictObject({ op: z.literal("set-view"), kind: z.optional(kindName), slot: z.optional(z.enum([...VIEW_SLOTS, "home"])), lens: z.optional(lensTitle), blocks: z.union([z.array(z.unknown()).check(z.minLength(1)), z.null()]) }),
+    // A kind's slot; the front page (`slot: "home"`, no kind); or a blocks view's blocks, by its title (FR-84).
+    "set-view": z.strictObject({ op: z.literal("set-view"), kind: z.optional(kindName), slot: z.optional(z.enum([...VIEW_SLOTS, "home"])), title: z.optional(lensTitle), blocks: z.union([z.array(z.unknown()).check(z.minLength(1)), z.null()]) }),
     // A view the host keeps, by its name (`view:<name>` or bare), and what it is called now (Roadmap f-rename-view).
     "rename-view": z.strictObject({ op: z.literal("rename-view"), view: z.string().check(z.minLength(1), z.maxLength(80)), to: z.string().check(z.minLength(1), z.maxLength(80)) }),
     "set-glance": z.strictObject({ op: z.literal("set-glance"), kind: kindName, fields: z.array(fieldName).check(z.maxLength(20)) }),
@@ -396,11 +408,15 @@ function buildShapes(): Record<EditOp, z.ZodMiniType> {
         fields: z.array(fieldName).check(z.maxLength(40)),
         groups: z.optional(z.union([z.array(z.strictObject({ title: z.string().check(z.minLength(1), z.maxLength(60)), fields: z.array(fieldName).check(z.minLength(1), z.maxLength(40)) })).check(z.maxLength(12)), z.null()])),
       }),
-    "add-lens": z.strictObject({
-        op: z.literal("add-lens"),
+    "add-view": z.strictObject({
+        op: z.literal("add-view"),
         title: lensTitle,
-        lens: z.optional(z.string().check(z.minLength(1), z.maxLength(40))),
-        on: z.optional(kindName),
+        // The view's id, its address word (`/places/<id>`): its title's where unsaid; kept when it is retitled.
+        id: z.optional(z.string().check(z.minLength(1), z.maxLength(60), z.regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/))),
+        // What draws it: a lens Graview ships (`blocks` where unsaid), as `views.items[].draws` says it.
+        draws: z.optional(z.string().check(z.minLength(1), z.maxLength(40))),
+        // The kind it stands on; where unsaid, the kinds its bindings name (`lens-stands-on.ts`, the rule the format's upgrade writes `of` by).
+        of: z.optional(kindName),
         bindings: z.optional(z.record(z.string(), z.unknown())),
         options: z.optional(z.record(z.string(), z.unknown())),
         // False: the place's page leaves off the forms that begin its kind.
@@ -410,13 +426,13 @@ function buildShapes(): Record<EditOp, z.ZodMiniType> {
         at: z.optional(z.int().check(z.gte(0))),
         replace: z.optional(lensTitle),
       }),
-    "remove-lens": z.strictObject({ op: z.literal("remove-lens"), title: lensTitle, on: z.optional(kindName) }),
+    "remove-view": z.strictObject({ op: z.literal("remove-view"), title: lensTitle, of: z.optional(kindName) }),
     // A lens kept off the bar's places, the page list and the home's gallery, still reached by its address, a link or navigate.
-    "set-lens-hidden": z.strictObject({ op: z.literal("set-lens-hidden"), title: lensTitle, on: z.optional(kindName), hidden: z.boolean() }),
+    "set-view-hidden": z.strictObject({ op: z.literal("set-view-hidden"), title: lensTitle, of: z.optional(kindName), hidden: z.boolean() }),
     // Whether a place that lists records offers "Export CSV" (a lens, or a kind's list by its kind or plural): on unless switched off.
-    "set-lens-export": z.strictObject({ op: z.literal("set-lens-export"), title: lensTitle, on: z.optional(kindName), export: z.boolean() }),
-    // The roles drawn a declared lens, "visitor" among them, or null for everybody: judged by the edit, as add-lens judges them (place-roles-shape, place-role-undeclared).
-    "set-lens-roles": z.strictObject({ op: z.literal("set-lens-roles"), title: z.optional(lensTitle), on: z.optional(kindName), roles: z.optional(z.unknown()) }),
+    "set-view-export": z.strictObject({ op: z.literal("set-view-export"), title: lensTitle, of: z.optional(kindName), export: z.boolean() }),
+    // The roles drawn a declared lens, "visitor" among them, or null for everybody: judged by the edit, as add-view judges them (place-roles-shape, place-role-undeclared).
+    "set-view-roles": z.strictObject({ op: z.literal("set-view-roles"), title: z.optional(lensTitle), of: z.optional(kindName), roles: z.optional(z.unknown()) }),
     "set-home": z.strictObject({ op: z.literal("set-home"), blocks: z.union([z.array(z.unknown()).check(z.minLength(1)), z.null()]) }),
     "arrange-pages": z.strictObject({
         op: z.literal("arrange-pages"),
@@ -425,8 +441,6 @@ function buildShapes(): Record<EditOp, z.ZodMiniType> {
         hide: z.optional(z.union([z.array(kindName).check(z.maxLength(40)), z.null()])),
         first: z.optional(z.union([z.string().check(z.minLength(1), z.maxLength(80)), z.null()])),
         primary: z.optional(z.union([z.array(z.string().check(z.minLength(1), z.maxLength(80))).check(z.maxLength(40)), z.null()])),
-        scene: z.optional(z.union([z.string().check(z.minLength(1), z.maxLength(40)), z.null()])),
-        pages: z.optional(z.union([z.string().check(z.minLength(1), z.maxLength(40)), z.null()])),
         // What a kind's list offers to filter by: `{ "request": ["status", "became.stage"] }`; null or [] gives a kind back its derived filters.
         filters: z.optional(z.record(kindName, z.union([z.array(z.string().check(z.minLength(1), z.maxLength(120))).check(z.maxLength(40)), z.null()]))),
         // The order a kind's list opens in: `{ "feature": { "by": "score", "direction": "desc", "then": "label" } }` or a key; null gives it back its own.
@@ -435,8 +449,12 @@ function buildShapes(): Record<EditOp, z.ZodMiniType> {
         group: z.optional(z.record(kindName, z.union([listGroupShape, z.null()]))),
         // The place a kind's list opens as, by a lens's title: `{ "task": "Tasks by status" }`; null opens it as a list again.
         opens: z.optional(z.record(kindName, z.union([lensTitle, z.null()]))),
-        // The scene's word as a chat or a tool written before 0.1.17 sends it (FR-132's key, RESPELLED as `scene`).
-        overview: z.optional(z.union([z.string().check(z.minLength(1), z.maxLength(40)), z.null()])),
+      }),
+    // How the app's nav is drawn (Graview HQ feature:f-nav-styles-declared): "bar", "pill" or "side", and the parts it leaves out; null takes either back.
+    "set-nav": z.strictObject({
+        op: z.literal("set-nav"),
+        style: z.optional(z.union([z.string().check(z.minLength(1), z.maxLength(40)), z.null()])),
+        omit: z.optional(z.union([z.array(z.string().check(z.minLength(1), z.maxLength(40))).check(z.maxLength(20)), z.null()])),
       }),
     "set-computed": z.strictObject({
         op: z.literal("set-computed"),
@@ -810,8 +828,6 @@ class Editor {
   private readonly kindOrigin = new Map<string, string | undefined>();
   private readonly fieldOrigin = new Map<string, string | undefined>();
   private readonly edgeOrigin = new Map<string, string | undefined>();
-  /** A lens drawn anew under another title: its title's address word now, and the one it had in the base document. */
-  private readonly lensOrigin = new Map<string, string>();
   /** Each name this change moved, in order: what a kept view's manifest reads follows it (HQ feature:f-rename-carries-kept-views). */
   readonly moves: Move[] = [];
 
@@ -1257,20 +1273,22 @@ class Editor {
       }
       case "set-page-fields":
         return this.setPageFields(i, e);
-      case "add-lens":
+      case "add-view":
         return this.addLens(i, e);
-      case "remove-lens":
+      case "remove-view":
         return this.removeLens(i, e);
-      case "set-lens-hidden":
+      case "set-view-hidden":
         return this.setLensHidden(i, e);
-      case "set-lens-export":
+      case "set-view-export":
         return this.setLensExport(i, e);
-      case "set-lens-roles":
+      case "set-view-roles":
         return this.setLensRoles(i, e);
       case "set-home":
         return this.setHome(i, e.blocks);
       case "arrange-pages":
         return this.arrangePages(i, e);
+      case "set-nav":
+        return this.setNav(i, e);
       case "set-computed":
         return this.setComputed(i, e);
       case "set-people":
@@ -1586,9 +1604,9 @@ class Editor {
     }
     const kind = [...this.kindOrigin].find(([, origin]) => origin === place.kind)?.[0];
     if (kind === undefined) return undefined;
+    // A view keeps its id, its address, whatever it is called now.
     const pictured = place.address.startsWith("/places/");
-    const slug = pictured ? ([...this.lensOrigin].find(([, origin]) => origin === place.slug)?.[0] ?? place.slug) : undefined;
-    const found = places.find((one) => one.kind === kind && (pictured ? one.address.startsWith("/places/") && one.slug === slug : !one.address.startsWith("/places/")));
+    const found = places.find((one) => one.kind === kind && (pictured ? one.address.startsWith("/places/") && one.slug === place.slug : !one.address.startsWith("/places/")));
     return found ? { is: "place", place: found } : undefined;
   }
 
@@ -1663,24 +1681,24 @@ class Editor {
 
   /** Blocks checked where they will stand: an error refuses the edit at that path, so a chat is told before anything is previewed. */
   private blocksHold(i: number, at: string): boolean {
-    const found = validateViews(this.doc as GraviewDocument).filter((f) => f.severity === "error" || f.path.startsWith("lenses."));
+    const found = validateViews(this.doc as GraviewDocument).filter((f) => f.severity === "error" || f.path.startsWith("views.items."));
     const here = found.filter((f) => f.path === at || f.path.startsWith(`${at}.`));
     for (const f of here) this.fail(i, `blocks${f.path.slice(at.length)}`, f.message, f.fix);
     return here.length === 0;
   }
 
   private setView(i: number, e: Doc) {
-    if (e.lens !== undefined) {
-      if (e.kind !== undefined || e.slot !== undefined) return this.fail(i, "lens", "a lens's blocks are set by its title alone; leave out kind and slot");
-      const index = this.lensIndex(i, e.lens);
+    if (e.title !== undefined) {
+      if (e.kind !== undefined || e.slot !== undefined) return this.fail(i, "title", "a view's blocks are set by its title alone; leave out kind and slot");
+      const index = this.lensIndex(i, e.title);
       if (index < 0) return;
-      const lens = this.doc.lenses[index];
-      if (lens.name !== "blocks") return this.fail(i, "lens", `"${e.lens}" is drawn by the ${String(lens.name)} lens, not from blocks`, "add-lens with replace to draw it from blocks instead");
-      if (e.blocks === null) return this.fail(i, "blocks", "a blocks lens is its blocks; remove-lens takes it away");
+      const lens = this.items()[index]!;
+      if (lens.draws !== "blocks") return this.fail(i, "title", `"${e.title}" is drawn by the ${String(lens.draws)} lens, not from blocks`, "add-view with replace to draw it from blocks instead");
+      if (e.blocks === null) return this.fail(i, "blocks", "a blocks lens is its blocks; remove-view takes it away");
       const was = lens.options?.blocks;
       lens.options = { ...(lens.options ?? {}), blocks: e.blocks };
-      if (!this.blocksHold(i, `lenses.${index}.options.blocks`)) return;
-      this.said.push(`The lens "${e.lens}" is drawn from ${blockWords(e.blocks)}${was ? " now" : ""}.`);
+      if (!this.blocksHold(i, `views.items.${index}.options.blocks`)) return;
+      this.said.push(`The lens "${e.title}" is drawn from ${blockWords(e.blocks)}${was ? " now" : ""}.`);
       return;
     }
     if (e.slot === "home") {
@@ -1690,7 +1708,7 @@ class Editor {
     if (e.kind === undefined || e.slot === undefined) return this.fail(i, e.kind === undefined ? "kind" : "slot", 'set-view names a kind and a slot ("card", "row" or "page"), the front page (slot "home"), or a lens by its title');
     if (!this.kind(i, e.kind)) return;
     const views = (this.doc.views ??= {});
-    if (Array.isArray(views[e.kind])) return this.fail(i, "kind", `"${e.kind}" here is the front page's blocks, not a kind's views`);
+    if (Array.isArray(views[e.kind])) return this.fail(i, "kind", `"${e.kind}" here is ${e.kind === "items" ? "the app's views" : "the front page's blocks"}, not a kind's views`);
     const noun = nounOf(this.doc, e.kind);
     if (e.blocks === null) {
       const slots = own(views, e.kind) as Record<string, unknown> | undefined;
@@ -1720,64 +1738,128 @@ class Editor {
     this.said.push(had ? `The front page changes: ${blockWords(blocks)}.` : `The front page gets a view of its own: ${blockWords(blocks)}.`);
   }
 
+  // ── the app's views (`views.items`, format 2) ──
+
+  /** The app's views as the draft says them: none where it says none. */
+  private items(): Doc[] {
+    const items = this.doc.views?.items;
+    return Array.isArray(items) ? items : [];
+  }
+
+  /** The app's views, made where the draft says none. */
+  private itemsMade(): Doc[] {
+    const views = (this.doc.views ??= {});
+    if (!Array.isArray(views.items)) views.items = [];
+    return views.items;
+  }
+
+  /** No views left: none said, and `views` itself gone when nothing else is in it. */
+  private itemsTidied(): void {
+    const views = this.doc.views;
+    if (!views || !Array.isArray(views.items) || views.items.length > 0) return;
+    delete views.items;
+    if (Object.keys(views).length === 0) delete this.doc.views;
+  }
+
+  /** An id no view has or answers to, made from words. */
+  private freshViewId(words: string, fallback = "view"): string {
+    const taken = new Set(this.items().flatMap((item) => [item["id"], ...(Array.isArray(item["aliases"]) ? item["aliases"] : [])]));
+    const base = placeSlug(words) || fallback;
+    let id = base;
+    for (let n = 2; taken.has(id); n += 1) id = `${base}-${n}`;
+    return id;
+  }
+
+  /** A kind's list item, where the draft says one; made, among the other lists, where `make`. */
+  private listItem(kind: string, make = false): Doc | undefined {
+    const items = this.items();
+    const found = items.find((item) => isListView(item) && item["of"] === kind);
+    if (found || !make) return found;
+    const made: Doc = { id: this.freshViewId(pluralWords(this.doc, kind), kind), of: kind, draws: "list" };
+    const all = this.itemsMade();
+    const after = all.reduce((last, item, index) => (isListView(item) ? index : last), -1);
+    all.splice(after + 1, 0, made);
+    return made;
+  }
+
+  /** A kind's list item that says nothing a derived list does not is unsaid. */
+  private listTidied(kind: string): void {
+    const item = this.listItem(kind);
+    if (!item) return;
+    if (isObject(item["options"]) && Object.keys(item["options"]).length === 0) delete item["options"];
+    if (Object.keys(item).every((key) => key === "id" || key === "of" || key === "draws")) {
+      const items = this.items();
+      items.splice(items.indexOf(item), 1);
+      this.itemsTidied();
+    }
+  }
+
   /** The lens a title names (and an `on`, when two lenses share a title), or -1 having said why. */
   private lensIndex(i: number, title: string, on?: string, path = "title"): number {
-    const lenses: Doc[] = this.doc.lenses ?? [];
-    const matches = lenses.flatMap((lens, index) => (isObject(lens) && typeof lens["title"] === "string" && (lens["title"] === title || placeSlug(lens["title"]) === placeSlug(title)) && (on === undefined || lensStandsOn(lens, on)) ? [index] : []));
+    const lenses: Doc[] = this.items();
+    const matches = lenses.flatMap((lens, index) => (isLensView(lens) && (lens["id"] === title || (typeof lens["title"] === "string" && (lens["title"] === title || placeSlug(lens["title"]) === placeSlug(title)))) && (on === undefined || lensStandsOn(lens, on)) ? [index] : []));
     if (matches.length === 1) return matches[0]!;
-    const titles = lenses.flatMap((lens) => (isObject(lens) && typeof lens["title"] === "string" ? [`"${lens["title"]}"`] : []));
+    const titles = lenses.flatMap((lens) => (isLensView(lens) && typeof lens["title"] === "string" ? [`"${lens["title"]}"`] : []));
     if (matches.length === 0) this.fail(i, path, `there is no lens "${title}"${titles.length ? `; the lenses are ${titles.join(", ")}` : ""}`);
-    else this.fail(i, "on", `${matches.length} lenses are called "${title}"; say which kind it stands on with "on"`);
+    else this.fail(i, "of", `${matches.length} views are called "${title}"; say which kind it stands on with "of"`);
     return -1;
   }
 
   private addLens(i: number, e: Doc) {
-    const name: string = e.lens ?? "blocks";
-    if (!isShippedLens(name)) return this.fail(i, "lens", `"${name}" is not a lens Graview draws`, `one of ${SHIPPED_LENS_NAMES.join(", ")}`);
-    if (e.on !== undefined && !this.kind(i, e.on)) return;
-    const lenses: Doc[] = (this.doc.lenses ??= []);
+    const name: string = e.draws ?? "blocks";
+    if (!isShippedLens(name)) return this.fail(i, "draws", `"${name}" is not a lens Graview draws`, `one of ${SHIPPED_LENS_NAMES.join(", ")}`);
+    if (e.of !== undefined && !this.kind(i, e.of)) return;
+    const lenses: Doc[] = this.itemsMade();
     let at = lenses.length;
     let was: Doc | undefined;
     if (e.replace !== undefined) {
-      at = this.lensIndex(i, e.replace, e.on, "replace");
-      if (at < 0) return;
+      at = this.lensIndex(i, e.replace, e.of, "replace");
+      if (at < 0) return this.itemsTidied();
       was = lenses[at];
-      // A device's screen of the lens follows it to its new title (`followScreens`).
-      const before = typeof was?.["title"] === "string" ? placeSlug(was["title"]) : undefined;
-      if (before !== undefined && placeSlug(e.title) !== before) {
-        // Retitled again in the same change, onward or back: one entry, from the title it had in the base document.
-        this.lensOrigin.set(placeSlug(e.title), this.lensOrigin.get(before) ?? before);
-        this.lensOrigin.delete(before);
-      }
     }
+    // A view drawn anew in another's place keeps its id, so its address and every link to it stay; a new one's id is its title's address word.
+    if (e.id !== undefined && was === undefined && lenses.some((other) => other["id"] === e.id || (Array.isArray(other["aliases"]) && other["aliases"].includes(e.id)))) {
+      this.itemsTidied();
+      return this.fail(i, "id", `there is already a view whose id is "${e.id}"`, "give this one an id of its own, or leave the id out");
+    }
+    const id: string = was ? String(was["id"]) : (e.id ?? this.freshViewId(e.title));
     // A lens drawn anew in another's place stays off the lists if that one was.
-    const lens: Doc = { name, title: e.title, ...(e.on !== undefined ? { on: e.on } : {}), ...(e.bindings !== undefined ? { bindings: e.bindings } : {}), ...(e.options !== undefined ? { options: e.options } : {}), ...(was?.["hidden"] === true ? { hidden: true } : {}), ...(was?.["export"] === false ? { export: false } : {}), ...(e.create === false ? { create: false } : {}), ...(Array.isArray(e.roles) ? { roles: e.roles } : Array.isArray(was?.["roles"]) ? { roles: was!["roles"] } : {}) };
+    // Where it stands, by the one rule the format's upgrade says `of` by: said, else the kinds its bindings name.
+    const of = kindsALensStandsOn({ said: e.of, draws: name, bindings: e.bindings }, Object.keys(this.doc.kinds ?? {}));
+    const lens: Doc = { id, title: e.title, ...ofSaid(of), draws: name, ...(e.bindings !== undefined ? { bindings: e.bindings } : {}), ...(e.options !== undefined ? { options: e.options } : {}), ...(was?.["hidden"] === true ? { hidden: true } : {}), ...(was?.["export"] === false ? { export: false } : {}), ...(e.create === false ? { create: false } : {}), ...(Array.isArray(e.roles) ? { roles: e.roles } : Array.isArray(was?.["roles"]) ? { roles: was!["roles"] } : {}), ...(Array.isArray(was?.["aliases"]) ? { aliases: was!["aliases"] } : {}) };
     // Drawn only for roles the app declares (Graview HQ feature:f-places-and-views-by-role): one nobody holds hides the place from everybody.
     if (Array.isArray(e.roles)) {
       const refused = rolesListFindings(e.roles, declaredRolesOfDocument(this.doc), `"${e.title}"`, "roles")[0];
-      if (refused) return this.failAs(refused.code, i, "roles", refused.message, refused.fix);
+      if (refused) {
+        this.itemsTidied();
+        return this.failAs(refused.code, i, "roles", refused.message, refused.fix);
+      }
     }
-    // A title is an address: one lens a title on a kind.
-    const clash = lenses.findIndex((other, index) => index !== at && isObject(other) && typeof other["title"] === "string" && placeSlug(other["title"]) === placeSlug(e.title) && (e.on === undefined || other["on"] === undefined || other["on"] === e.on));
-    if (clash >= 0) return this.titleTaken(i, lenses[clash]!);
+    // A title says which view it is: one lens a title on a kind.
+    const clash = lenses.findIndex((other, index) => index !== at && isLensView(other) && typeof other["title"] === "string" && placeSlug(other["title"]) === placeSlug(e.title) && (e.of === undefined || ofKindsIn(other).length === 0 || ofKindsIn(other).includes(e.of)));
+    if (clash >= 0) {
+      this.itemsTidied();
+      return this.titleTaken(i, lenses[clash]!);
+    }
     // An option the lens does not take would apply and do nothing: refused in the checker's own words (FR-190).
     const stray = isObject(e.options) ? Object.keys(e.options).find((key) => !(SHIPPED_LENSES[name].options as readonly string[]).includes(key)) : undefined;
     if (stray !== undefined) {
+      this.itemsTidied();
       const said = unknownLensOption(name, stray, e.title);
       return this.failAs("lens-option-unknown", i, `options.${stray}`, said.message, said.fix);
     }
     if (name === "blocks") {
-      if (e.on === undefined) return this.fail(i, "on", "a lens drawn from blocks says which kind it is a place of", 'say "on": "<kind>"');
-      if (!Array.isArray(e.options?.blocks) || e.options.blocks.length === 0) return this.fail(i, "options.blocks", 'a lens drawn from blocks has blocks: "options": {"blocks": [{"headline": "…"}, {"list": "all(\'<kind>\')", "as": "card"}]}');
+      if (e.of === undefined) return (this.itemsTidied(), this.fail(i, "of", "a view drawn from blocks says which kind it is a place of", 'say "of": "<kind>"'));
+      if (!Array.isArray(e.options?.blocks) || e.options.blocks.length === 0) return (this.itemsTidied(), this.fail(i, "options.blocks", 'a lens drawn from blocks has blocks: "options": {"blocks": [{"headline": "…"}, {"list": "all(\'<kind>\')", "as": "card"}]}'));
     }
-    if (name === "columns" && !(this.columnsHold(i, e.bindings) && this.boardOptionsHold(i, e.bindings as Doc, e.options))) return;
-    if (name === "timeline" && !this.timelineHolds(i, e.bindings, e.options)) return;
-    if (name === "map" && !this.mapHolds(i, e.bindings)) return;
+    if (name === "columns" && !(this.columnsHold(i, e.bindings) && this.boardOptionsHold(i, e.bindings as Doc, e.options))) return this.itemsTidied();
+    if (name === "timeline" && !this.timelineHolds(i, e.bindings, e.options)) return this.itemsTidied();
+    if (name === "map" && !this.mapHolds(i, e.bindings)) return this.itemsTidied();
     if (was) lenses[at] = lens;
     else lenses.splice(e.at === undefined ? lenses.length : Math.min(e.at, lenses.length), 0, lens);
     const index = was ? at : lenses.indexOf(lens);
-    if (name === "blocks" && !this.blocksHold(i, `lenses.${index}.options.blocks`)) return;
-    const over = lens.on ?? kindsBound(lens)[0];
+    if (name === "blocks" && !this.blocksHold(i, `views.items.${index}.options.blocks`)) return;
+    const over = ofKindsIn(lens)[0] ?? kindsBound(lens)[0];
     const where = over ? `, over ${pluralWords(this.doc, over)}` : "";
     const formless = lens.create === false ? "; its page offers no form to add one" : "";
     if (!was) {
@@ -1785,22 +1867,20 @@ class Editor {
       return;
     }
     const retitled = was["title"] !== e.title;
-    // Where the app opens follows a lens it named, by its new title (FR-80).
+    // Where the app opens follows a lens it named by its title, to its id (FR-80); a list that opens as it is named by id, and stays.
     let follows = "";
     if (retitled && namesLens(this.doc.pages?.first, String(was["title"]))) {
-      this.doc.pages.first = e.title;
+      this.doc.pages.first = id;
       follows = "; the app still opens on it";
     }
-    // A kind's list that opens as it follows too, or a new title leaves the list opening as nothing.
-    const opener = retitled ? (own(this.doc.pages?.lists, (was["on"] as string | undefined) ?? kindsBound(was)[0] ?? "") as Doc | undefined) : undefined;
-    if (opener && namesLens(opener["opens"], String(was["title"]))) opener["opens"] = e.title;
+    for (const list of this.items()) if (isListView(list) && retitled && namesLens(list["opens"], String(was["title"]))) list["opens"] = id;
     // Drawn in the place of one kept off the lists, it is kept off them too: said, so a lens meant to be seen is shown.
-    const stays = lens.hidden === true ? `; it stays off the bar and the page list, as "${String(was["title"])}" was, until set-lens-hidden with "hidden": false shows it` : "";
-    this.said.push(retitled ? `The lens "${String(was["title"])}" is now "${e.title}"${where}${follows}${stays}.` : `The lens "${e.title}" changes${where}${stays}.`);
+    const stays = lens.hidden === true ? `; it stays off the bar and the page list, as "${String(was["title"])}" was, until set-view-hidden with "hidden": false shows it` : "";
+    this.said.push(retitled ? `The lens "${String(was["title"])}" is now "${e.title}"${where}${follows}${stays}; it is still at /places/${id}.` : `The lens "${e.title}" changes${where}${stays}.`);
   }
 
   /**
-   * A TITLE ANOTHER LENS HOLDS. A title is an address, so add-lens refuses
+   * A TITLE ANOTHER LENS HOLDS. A title is an address, so add-view refuses
    * it — and says which lens holds it (what draws it, over what, and
    * whether it is kept off the lists, where a reader of the page never
    * sees it), and the one way to take it: "replace" with that title. An
@@ -1811,14 +1891,14 @@ class Editor {
    */
   private titleTaken(i: number, held: Doc) {
     const title = String(held["title"]);
-    const over = typeof held["on"] === "string" ? held["on"] : kindsBound(held)[0];
-    const what = `the ${typeof held["name"] === "string" ? held["name"] : "blocks"} lens${over ? ` over ${pluralWords(this.doc, over)}` : ""}`;
+    const over = ofKindsIn(held)[0] ?? kindsBound(held)[0];
+    const what = `the ${typeof held["draws"] === "string" ? held["draws"] : "blocks"} lens${over ? ` over ${pluralWords(this.doc, over)}` : ""}`;
     const hidden = held["hidden"] === true;
     this.fail(
       i,
       "title",
-      `there is already a lens called "${title}" — ${what}${hidden ? ", kept off the bar and the page list (set-lens-hidden), which still holds its title and its address" : ""}`,
-      `to draw this one in its place, say "replace": "${title}"${hidden ? ' (it stays off the lists, as that one is, until set-lens-hidden with "hidden": false shows it)' : ""}; or give this one a title of its own`,
+      `there is already a lens called "${title}" — ${what}${hidden ? ", kept off the bar and the page list (set-view-hidden), which still holds its title and its address" : ""}`,
+      `to draw this one in its place, say "replace": "${title}"${hidden ? ' (it stays off the lists, as that one is, until set-view-hidden with "hidden": false shows it)' : ""}; or give this one a title of its own`,
     );
   }
 
@@ -1946,15 +2026,15 @@ class Editor {
    * the page list or the home's gallery. A lens a custom home links to.
    */
   private setLensHidden(i: number, e: Doc) {
-    // A KIND'S LIST, where no lens has the title: kept off the bar's places and the front page (`pages.hide`), still at its address.
-    const kind = e.on === undefined ? this.listNamed(e.title) : undefined;
+    // A KIND'S LIST, where no lens has the title: its list item kept off the bar's places and the front page, still at its address.
+    const kind = e.of === undefined ? this.listNamed(e.title) : undefined;
     if (kind !== undefined) return this.setListHidden(i, kind, e.hidden);
-    const index = this.lensIndex(i, e.title, e.on);
+    const index = this.lensIndex(i, e.title, e.of);
     if (index < 0) return;
-    const lens: Doc = this.doc.lenses[index];
+    const lens: Doc = this.items()[index]!;
     const title = String(lens["title"]);
     const primary: readonly string[] = Array.isArray(this.doc.pages?.primary) ? this.doc.pages.primary : [];
-    if (e.hidden && primary.some((word) => namesLens(word, title))) {
+    if (e.hidden && primary.some((word) => namesLens(word, title) || word === lens["id"])) {
       return this.fail(i, "hidden", `pages.primary stands "${title}" on the bar, so it cannot be kept off the lists`, 'take it out of "primary" with arrange-pages first');
     }
     const was = lens["hidden"] === true;
@@ -1966,19 +2046,19 @@ class Editor {
 
   /**
    * "EXPORT CSV" OFFERED ON A PLACE, OR TO NOBODY (Roadmap f-view-export-csv):
-   * a lens that lists records, or a kind's list (`pages.lists.<kind>.export`)
+   * a lens that lists records, or a kind's list (its list item's `export`)
    * named by its kind or its plural where no lens has the title. On is the
    * default, so turning it on takes the key away.
    */
   private setLensExport(i: number, e: Doc) {
-    const kind = e.on === undefined ? this.listNamed(e.title) : undefined;
+    const kind = e.of === undefined ? this.listNamed(e.title) : undefined;
     if (kind !== undefined) return this.setListExport(kind, e.export);
-    const index = this.lensIndex(i, e.title, e.on);
+    const index = this.lensIndex(i, e.title, e.of);
     if (index < 0) return;
-    const lens: Doc = this.doc.lenses[index];
+    const lens: Doc = this.items()[index]!;
     const title = String(lens["title"]);
-    if (isShippedLens(String(lens["name"])) && !listsRecords(String(lens["name"]))) {
-      return this.fail(i, "export", `"${title}" is a ${String(lens["name"])} lens, which lists no records, so it has nothing to export`, `only ${LENSES_THAT_LIST.join(", ")} lenses and a kind's list offer "Export CSV"`);
+    if (isShippedLens(String(lens["draws"])) && !listsRecords(String(lens["draws"]))) {
+      return this.fail(i, "export", `"${title}" is a ${String(lens["draws"])} lens, which lists no records, so it has nothing to export`, `only ${LENSES_THAT_LIST.join(", ")} lenses and a kind's list offer "Export CSV"`);
     }
     const was = lens["export"] !== false;
     if (e.export) delete lens["export"];
@@ -1990,30 +2070,30 @@ class Editor {
   /**
    * WHICH ROLES A DECLARED LENS IS DRAWN FOR, set, changed or cleared (Graview
    * HQ feature:f-set-lens-roles-edit): the lens by its title (and its kind,
-   * with "on", where two share a title), its roles judged as add-lens judges
+   * with "of", where two share a title), its roles judged as add-view judges
    * them. Null draws it for everybody again. A kind's own list, named by its
    * plural or its kind, takes roles the same way (Graview HQ
-   * feature:f-kind-list-roles), kept as `pages.lists.<kind>.roles`: the page
+   * feature:f-kind-list-roles), kept as its list item's `roles`: the page
    * is drawn only for them, and who sees its records is still the sights'.
    */
   private setLensRoles(i: number, e: Doc) {
-    // A kind's list named by its kind alone ("on" and no title) is a list, as one named by its plural is (Graview HQ feature:f-sights-sharp-edges).
-    const kind = e.title === undefined ? (e.on !== undefined && this.doc.kinds[e.on] ? (e.on as string) : undefined) : e.on === undefined ? this.listNamed(e.title) : undefined;
+    // A kind's list named by its kind alone ("of" and no title) is a list, as one named by its plural is (Graview HQ feature:f-sights-sharp-edges).
+    const kind = e.title === undefined ? (e.of !== undefined && this.doc.kinds[e.of] ? (e.of as string) : undefined) : e.of === undefined ? this.listNamed(e.title) : undefined;
     if (kind !== undefined) return this.setListRoles(i, kind, e.roles);
     if (e.title === undefined) {
-      const titles = (this.doc.lenses ?? []).flatMap((lens: Doc) => (isObject(lens) && typeof lens["title"] === "string" ? [`"${lens["title"]}"`] : []));
-      return this.failAs("place-roles-shape", i, "title", `set-lens-roles names the lens it sets by its title, and this one names none${e.on !== undefined ? `, and "${e.on}" is not a kind this app has` : ""}`, `"title": the lens's title${titles.length ? ` (${listOf(titles)})` : ""}, with "on" its kind where two lenses share a title`);
+      const titles = this.items().flatMap((lens: Doc) => (isLensView(lens) && typeof lens["title"] === "string" ? [`"${lens["title"]}"`] : []));
+      return this.failAs("place-roles-shape", i, "title", `set-view-roles names the lens it sets by its title, and this one names none${e.of !== undefined ? `, and "${e.of}" is not a kind this app has` : ""}`, `"title": the view's title${titles.length ? ` (${listOf(titles)})` : ""}, with "of" its kind where two views share a title`);
     }
-    const index = this.lensIndex(i, e.title, e.on);
+    const index = this.lensIndex(i, e.title, e.of);
     if (index < 0) return;
-    const lens: Doc = this.doc.lenses[index];
+    const lens: Doc = this.items()[index]!;
     const title = String(lens["title"]);
     const was: readonly string[] | undefined = Array.isArray(lens["roles"]) ? lens["roles"] : undefined;
     if (e.roles === null) {
       delete lens["roles"];
       return void this.said.push(was ? `The lens "${title}" is drawn for everybody again.` : `The lens "${title}" was already drawn for everybody.`);
     }
-    if (e.roles === undefined) return this.failAs("place-roles-shape", i, "roles", `set-lens-roles says which roles "${title}" is drawn for, and this one says none`, `"roles": ["${declaredRolesOfDocument(this.doc)[0] ?? "member"}"], or "roles": null to draw it for everybody`);
+    if (e.roles === undefined) return this.failAs("place-roles-shape", i, "roles", `set-view-roles says which roles "${title}" is drawn for, and this one says none`, `"roles": ["${declaredRolesOfDocument(this.doc)[0] ?? "member"}"], or "roles": null to draw it for everybody`);
     const refused = rolesListFindings(e.roles, declaredRolesOfDocument(this.doc), `"${title}"`, "roles")[0];
     if (refused) return this.failAs(refused.code, i, "roles", refused.message, refused.fix);
     const roles = [...new Set(e.roles as string[])];
@@ -2025,32 +2105,27 @@ class Editor {
 
   /**
    * WHICH ROLES A KIND'S OWN LIST IS DRAWN FOR (Graview HQ
-   * feature:f-kind-list-roles): one more page, as a lens is. Kept as
-   * `pages.lists.<kind>.roles`; null draws it for everybody again. The
-   * page only: what records a seat sees is still its sights', and a
-   * record's own page still opens for a seat that may see the record.
+   * feature:f-kind-list-roles): one more page, as a lens is. Kept as its
+   * list item's `roles`; null draws it for everybody again. The page only:
+   * what records a seat sees is still its sights', and a record's own page
+   * still opens for a seat that may see the record.
    */
   private setListRoles(i: number, kind: string, given: unknown) {
     const plural = pluralWords(this.doc, kind);
-    const lists: Doc | undefined = this.doc.pages?.lists;
-    const was: readonly string[] | undefined = Array.isArray(lists?.[kind]?.roles) ? lists![kind].roles : undefined;
+    const held = this.listItem(kind);
+    const was: readonly string[] | undefined = Array.isArray(held?.["roles"]) ? held!["roles"] : undefined;
     if (given === null) {
       if (was) {
-        delete lists![kind].roles;
-        if (Object.keys(lists![kind]).length === 0) delete lists![kind];
-        if (Object.keys(lists!).length === 0) delete this.doc.pages.lists;
-        if (Object.keys(this.doc.pages).length === 0) delete this.doc.pages;
+        delete held!["roles"];
+        this.listTidied(kind);
       }
       return void this.said.push(was ? `The list of ${plural} is drawn for everybody again.` : `The list of ${plural} was already drawn for everybody.`);
     }
-    if (given === undefined) return this.failAs("place-roles-shape", i, "roles", `set-lens-roles says which roles the list of ${plural} is drawn for, and this one says none`, `"roles": ["${declaredRolesOfDocument(this.doc)[0] ?? "member"}"], or "roles": null to draw it for everybody`);
+    if (given === undefined) return this.failAs("place-roles-shape", i, "roles", `set-view-roles says which roles the list of ${plural} is drawn for, and this one says none`, `"roles": ["${declaredRolesOfDocument(this.doc)[0] ?? "member"}"], or "roles": null to draw it for everybody`);
     const refused = rolesListFindings(given, declaredRolesOfDocument(this.doc), `The list of ${plural}`, "roles")[0];
     if (refused) return this.failAs(refused.code, i, "roles", refused.message, refused.fix);
     const roles = [...new Set(given as string[])];
-    const pages = (this.doc.pages ??= {});
-    const all = (pages.lists ??= {});
-    const list = own(all, kind) ?? (all[kind] = {} as NonNullable<(typeof all)[string]>);
-    list.roles = roles;
+    this.listItem(kind, true)!["roles"] = roles;
     const who = listOf(roles.map((role) => (role === VISITOR_SEAT ? "visitors" : `"${role}"`)));
     if (was && was.length === roles.length && was.every((role) => roles.includes(role))) this.said.push(`The list of ${plural} was already drawn only for ${who}.`);
     else this.said.push(`The list of ${plural} is drawn only for ${who}${was ? "" : "; every other seat is not offered it"}. Who sees which ${plural} is still the sights', and each one's own page still opens for them.`);
@@ -2059,59 +2134,63 @@ class Editor {
   /** A kind's list offering "Export CSV", or offering it to nobody. */
   private setListExport(kind: string, exported: boolean) {
     const plural = pluralWords(this.doc, kind);
-    const pages = (this.doc.pages ??= {});
-    const lists = (pages.lists ??= {});
-    const list = own(lists, kind) ?? (lists[kind] = {} as NonNullable<(typeof lists)[string]>);
-    const was = list.export !== false;
-    if (exported) delete list.export;
-    else list.export = false;
-    if (Object.keys(list).length === 0) delete lists[kind];
-    if (Object.keys(lists).length === 0) delete pages.lists;
-    if (Object.keys(pages).length === 0) delete this.doc.pages;
+    const list = this.listItem(kind, true)!;
+    const was = list["export"] !== false;
+    if (exported) delete list["export"];
+    else list["export"] = false;
+    this.listTidied(kind);
     if (was === exported) this.said.push(exported ? `The list of ${plural} already offers Export CSV.` : `The list of ${plural} already offers Export CSV to nobody.`);
     else this.said.push(exported ? `The list of ${plural} offers Export CSV again.` : `The list of ${plural} offers Export CSV to nobody.`);
   }
 
-  /** The kind whose list a title names — the kind's name or its plural — where no lens is called that. */
+  /** The kind whose list a title names — the kind's name, its plural, or its list item's id or title — where no lens is called that. */
   private listNamed(title: string): string | undefined {
-    const lenses: Doc[] = this.doc.lenses ?? [];
-    if (lenses.some((lens) => isObject(lens) && typeof lens["title"] === "string" && placeSlug(lens["title"]) === placeSlug(title))) return undefined;
+    if (this.items().some((lens) => isLensView(lens) && (lens["id"] === title || (typeof lens["title"] === "string" && placeSlug(lens["title"]) === placeSlug(title))))) return undefined;
+    const item = this.items().find((one) => isListView(one) && (one["id"] === title || (typeof one["title"] === "string" && placeSlug(one["title"]) === placeSlug(title))));
+    if (item && typeof item["of"] === "string" && this.doc.kinds[item["of"]]) return item["of"];
     return Object.keys(this.doc.kinds).find((kind) => kind === title || placeSlug(pluralWords(this.doc, kind)) === placeSlug(title));
   }
 
-  /** A kind's list kept off the bar's places and the front page, or put back on them. */
+  /** A kind's list kept off the bar's places and the front page (its list item `hidden: true`), or put back on them. */
   private setListHidden(i: number, kind: string, hidden: boolean) {
     const plural = pluralWords(this.doc, kind);
     const primary: readonly string[] = Array.isArray(this.doc.pages?.primary) ? this.doc.pages.primary : [];
-    if (hidden && primary.some((word) => word === kind || placeSlug(word) === placeSlug(plural))) {
+    const id = this.listItem(kind)?.["id"];
+    if (hidden && primary.some((word) => word === kind || word === id || placeSlug(word) === placeSlug(plural))) {
       return this.fail(i, "hidden", `pages.primary stands the list of ${plural} on the bar, so it cannot be kept off the lists`, 'take it out of "primary" with arrange-pages first');
     }
-    const pages = (this.doc.pages ??= {});
-    const was: readonly string[] = Array.isArray(pages.hide) ? pages.hide : [];
-    if (was.includes(kind) === hidden) {
-      if (Object.keys(pages).length === 0) delete this.doc.pages;
+    const hiddenBy: readonly string[] = Array.isArray(this.doc.pages?.hide) ? this.doc.pages.hide : [];
+    const was = this.listItem(kind)?.["hidden"] === true || hiddenBy.includes(kind) || (id !== undefined && hiddenBy.includes(id));
+    if (was === hidden) {
       this.said.push(hidden ? `The list of ${plural} was already kept off the lists.` : `The list of ${plural} was already listed.`);
       return;
     }
-    const hide = hidden ? [...was, kind] : was.filter((one) => one !== kind);
-    if (hide.length > 0) pages.hide = hide;
-    else delete pages.hide;
-    if (Object.keys(pages).length === 0) delete this.doc.pages;
+    if (hidden) this.listItem(kind, true)!["hidden"] = true;
+    else {
+      const item = this.listItem(kind);
+      if (item) delete item["hidden"];
+      this.listTidied(kind);
+      // Kept off by the arrangement too: listed again there.
+      if (this.doc.pages && Array.isArray(this.doc.pages.hide)) {
+        const hide = this.doc.pages.hide.filter((one: string) => one !== kind && one !== id);
+        if (hide.length > 0) this.doc.pages.hide = hide;
+        else delete this.doc.pages.hide;
+        if (Object.keys(this.doc.pages).length === 0) delete this.doc.pages;
+      }
+    }
     this.said.push(hidden ? `The list of ${plural} is kept off the bar's places and the front page; its address and the links to it still reach it.` : `The list of ${plural} is listed on the bar's places and the front page again.`);
   }
 
   private removeLens(i: number, e: Doc) {
-    const index = this.lensIndex(i, e.title, e.on);
+    const index = this.lensIndex(i, e.title, e.of);
     if (index < 0) return;
     const said = this.removeLensAt(index);
     this.said.push(`${capitalize(said.replace(/ \(the app opens at its home again\)$/, ""))} is removed${said.endsWith("again)") ? "; the app opens at its home again" : ""}.`);
   }
 
   private arrangePages(i: number, given: Doc) {
-    // `overview` is the scene's word as 0.1.15 and 0.1.16 took it (FR-134): read as `scene`, which wins when both are said.
-    const { overview, ...rest } = given;
-    const e: Doc = rest.scene === undefined && overview !== undefined ? { ...rest, scene: overview } : rest;
-    if (e.order === undefined && e.hide === undefined && e.first === undefined && e.scene === undefined && e.pages === undefined && e.primary === undefined && e.filters === undefined && e.sort === undefined && e.group === undefined && e.opens === undefined) return this.fail(i, "", 'arrange-pages says at least one of "order", "hide", "first", "primary", "scene", "pages", "filters", "sort", "group" or "opens"');
+    const e: Doc = given;
+    if (e.order === undefined && e.hide === undefined && e.first === undefined && e.primary === undefined && e.filters === undefined && e.sort === undefined && e.group === undefined && e.opens === undefined) return this.fail(i, "", 'arrange-pages says at least one of "order", "hide", "first", "primary", "filters", "sort", "group" or "opens"');
     // A list's order and grouping are judged as the checker judges them, each refusal its sentence.
     for (const part of ["sort", "group"] as const) {
       for (const [kind, spec] of Object.entries((e[part] ?? {}) as Record<string, unknown>)) {
@@ -2128,12 +2207,22 @@ class Editor {
         if (!offered.includes(key)) return this.fail(i, `filters.${kind}.${n}`, `${kind} cannot be filtered by "${key}"`, `name one of ${offered.join(", ")}`);
       }
     }
-    const titles = (this.doc.lenses ?? []).flatMap((lens: Doc) => (isObject(lens) && typeof lens["title"] === "string" ? [`"${lens["title"]}"`] : []));
+    const titles = this.items().flatMap((lens: Doc) => (isLensView(lens) && typeof lens["title"] === "string" ? [`"${lens["title"]}"`] : []));
+    /** A view named by its id or its title: its id, which is what the arrangement and a list's `opens` keep. */
+    const viewId = (word: string): string | undefined => {
+      const item = this.items().find((lens) => isLensView(lens) && (lens["id"] === word || namesLens(word, String(lens["title"] ?? ""))));
+      return item ? String(item["id"]) : undefined;
+    };
+    const opensAs = new Map<string, string | null>();
     for (const [kind, title] of Object.entries((e.opens ?? {}) as Record<string, string | null>)) {
       if (!this.doc.kinds[kind]) return this.fail(i, `opens.${kind}`, `"${kind}" is not a kind this app has; it has ${Object.keys(this.doc.kinds).join(", ")}`);
-      if (title === null) continue;
-      const over = ((this.doc.lenses ?? []) as Doc[]).some((lens) => isObject(lens) && namesLens(title, String(lens["title"])) && (lens["on"] ?? kindsBound(lens)[0]) === kind);
+      if (title === null) {
+        opensAs.set(kind, null);
+        continue;
+      }
+      const over = this.items().find((lens) => isLensView(lens) && (lens["id"] === title || namesLens(title, String(lens["title"] ?? ""))) && (ofKindsIn(lens)[0] ?? kindsBound(lens)[0]) === kind);
       if (!over) return this.fail(i, `opens.${kind}`, `"${title}" is not a place over ${pluralWords(this.doc, kind)}`, `name a lens over them (${titles.join(", ") || "none is declared"})`);
+      opensAs.set(kind, String(over["id"]));
     }
     const kinds = Object.keys(this.doc.kinds);
     // A host's view is named as `view:<its name>`; by its title or name too where the host says its views (`EditOptions.views`).
@@ -2141,7 +2230,7 @@ class Editor {
     const primary: string[] = [];
     for (const [n, word] of (e.primary ?? []).entries()) {
       if (typeof word === "string" && this.opens(word) && word.trim().toLowerCase() !== "home") {
-        primary.push(word);
+        primary.push(viewId(word) ?? word);
         continue;
       }
       const view = typeof word === "string" ? this.viewNamed(i, `primary.${n}`, word) : undefined;
@@ -2161,7 +2250,7 @@ class Editor {
       if (!kinds.includes(kind)) return this.fail(i, `hide.${n}`, `"${kind}" is not a kind this app has; it has ${kinds.join(", ")}`);
       if (e.hide.indexOf(kind) !== n) return this.fail(i, `hide.${n}`, `"${kind}" is named twice`);
     }
-    let first: string | null | undefined = e.first;
+    let first: string | null | undefined = typeof e.first === "string" ? (viewId(e.first) ?? e.first) : e.first;
     if (typeof e.first === "string" && !this.opens(e.first)) {
       const view = this.viewNamed(i, "first", e.first);
       if (view === null) return;
@@ -2196,7 +2285,11 @@ class Editor {
         said.push("the app opens at its home");
       } else {
         pages.first = first;
-        said.push(`the app opens on ${viewReference(first!) !== undefined ? this.viewWords(first!) : `"${first}"`}`);
+        // A view by its id is said by its title: the id is an address word, not what a person calls it.
+        const titled = itemsIn(this.doc).find((item) => item["id"] === first)?.["title"];
+        // Named by its title, kept by its id: said, so a host that reads pages.first back is not surprised by a word it never wrote.
+        const byId = typeof titled === "string" && e.first.trim() !== first ? ` (kept as its id, "${first}", which a retitle leaves standing)` : "";
+        said.push(`the app opens on ${viewReference(first!) !== undefined ? this.viewWords(first!) : `"${typeof titled === "string" ? titled : first}"`}${byId}`);
       }
     }
     if (e.primary !== undefined) {
@@ -2208,26 +2301,19 @@ class Editor {
         said.push(`the bar stands up ${listOf(primary.map((word: string) => (viewReference(word) !== undefined ? this.viewWords(word) : `"${word}"`)))} beside Home`);
       }
     }
-    // What the bar's switch calls the two faces (FR-137); the scene's address stays /places/overview.
-    for (const [face, word] of [["scene", "Scene"], ["pages", "Pages"]] as const) {
-      const asked = e[face];
-      if (asked === undefined) continue;
-      if (asked === null || asked.trim() === "" || asked.trim() === word) {
-        delete pages[face];
-        said.push(`the switch calls the ${face} ${word}`);
-      } else {
-        pages[face] = asked.trim();
-        said.push(`the switch calls the ${face} "${pages[face]}"`);
-      }
-    }
-    // Each kind's list keeps what this edit does not say: its filters, its order, its grouping.
+    // Each kind's list keeps what this edit does not say: its filters, its order, its grouping (its list item's options), and the view it opens as.
     const listOfKind = (kind: string, part: "filters" | "sort" | "group" | "opens", value: unknown) => {
-      const lists = (pages.lists ??= {});
-      const list = own(lists, kind) ?? (lists[kind] = {} as NonNullable<(typeof lists)[string]>);
-      if (value === null) delete list[part];
-      else list[part] = value;
-      if (Object.keys(list).length === 0) delete lists[kind];
-      if (Object.keys(lists).length === 0) delete pages.lists;
+      const list = this.listItem(kind, value !== null);
+      if (!list) return;
+      if (part === "opens") {
+        if (value === null) delete list["opens"];
+        else list["opens"] = value;
+      } else {
+        const options = isObject(list["options"]) ? list["options"] : (list["options"] = {});
+        if (value === null) delete options[part];
+        else options[part] = value;
+      }
+      this.listTidied(kind);
     };
     for (const [kind, keys] of Object.entries((e.filters ?? {}) as Record<string, readonly string[] | null>)) {
       if (keys === null || keys.length === 0) {
@@ -2247,7 +2333,7 @@ class Editor {
       }
     }
     for (const [kind, title] of Object.entries((e.opens ?? {}) as Record<string, string | null>)) {
-      listOfKind(kind, "opens", title);
+      listOfKind(kind, "opens", opensAs.get(kind) ?? null);
       said.push(title === null ? `the list of ${pluralWords(this.doc, kind)} opens as a list again` : `the list of ${pluralWords(this.doc, kind)} opens as "${title}"`);
     }
     if (Object.keys(pages).length === 0) delete this.doc.pages;
@@ -2261,7 +2347,8 @@ class Editor {
    * grouping — and says so. A list left saying nothing is unsaid.
    */
   private listsFollow(kind: string, from: string, to: string | undefined): string[] {
-    const list: Doc | undefined = own(this.doc.pages?.lists, kind);
+    const item = this.listItem(kind);
+    const list: Doc | undefined = isObject(item?.["options"]) ? item!["options"] : undefined;
     if (!list) return [];
     const out: string[] = [];
     const sort = listSort(list.sort);
@@ -2289,7 +2376,8 @@ class Editor {
 
   /** A field retyped or a choice dropped: the list's order and grouping keep what still holds, and let go of what does not. */
   private listsHold(kind: string, removedOptions: readonly string[] = []): string[] {
-    const list: Doc | undefined = own(this.doc.pages?.lists, kind);
+    const item = this.listItem(kind);
+    const list: Doc | undefined = isObject(item?.["options"]) ? item!["options"] : undefined;
     if (!list) return [];
     const out: string[] = [];
     if (isObject(list.group) && removedOptions.length > 0) {
@@ -2302,8 +2390,8 @@ class Editor {
         if (!out.includes(`the ${kind} list's grouping`)) out.push(`the ${kind} list's grouping`);
       }
     }
-    for (const finding of kindListFindings(kind, list as KindList, documentListFields(this.doc.kinds[kind]))) {
-      const part = finding.path.slice(`pages.lists.${kind}.`.length).startsWith("sort") ? "sort" : "group";
+    for (const finding of kindListFindings(kind, list as KindList, documentListFields(this.doc.kinds[kind]), "list")) {
+      const part = finding.path.slice("list.".length).startsWith("sort") ? "sort" : "group";
       if (list[part] === undefined) continue;
       delete list[part];
       out.push(`the ${kind} list's ${part === "sort" ? "order" : "grouping"}`);
@@ -2313,11 +2401,7 @@ class Editor {
   }
 
   private listsTidied(kind: string) {
-    const lists = this.doc.pages?.lists;
-    if (!lists) return;
-    if (own(lists, kind) && Object.keys(own(lists, kind)!).length === 0) delete lists[kind];
-    if (Object.keys(lists).length === 0) delete this.doc.pages.lists;
-    if (Object.keys(this.doc.pages).length === 0) delete this.doc.pages;
+    this.listTidied(kind);
   }
 
   /** What a key of a kind's list reads as, for the words its order is said in: a computed field is a number. */
@@ -2451,7 +2535,7 @@ class Editor {
     if (word.toLowerCase() === "home" || word === "/") return true;
     if (this.doc.kinds[word]) return true;
     if (Object.keys(this.doc.kinds).some((k) => placeSlug(pluralWords(this.doc, k)) === placeSlug(word))) return true;
-    return (this.doc.lenses ?? []).some((lens: Doc) => isObject(lens) && typeof lens["title"] === "string" && namesLens(word, lens["title"]));
+    return this.items().some((lens: Doc) => (isLensView(lens) && (lens["id"] === word || (typeof lens["title"] === "string" && namesLens(word, lens["title"])))) || (isListView(lens) && lens["id"] === word));
   }
 
   private setComputed(i: number, e: Doc) {
@@ -2649,6 +2733,26 @@ class Editor {
     this.said.push(tidyingSentence(this.doc.kinds, e.kind, undefined, tidying, already));
   }
 
+  /** How the app's nav is drawn, and what it leaves out (Graview HQ feature:f-nav-styles-declared): refused as the checker refuses it. */
+  private setNav(i: number, e: Doc) {
+    if (e.style === undefined && e.omit === undefined) return this.fail(i, "", 'set-nav says "style", "omit", or both');
+    const was = this.doc.pages?.nav as Doc | undefined;
+    const nav: Doc = { ...(was ?? {}) };
+    if (e.style === null) delete nav.style;
+    else if (e.style !== undefined) nav.style = e.style;
+    if (e.omit === null || (Array.isArray(e.omit) && e.omit.length === 0)) delete nav.omit;
+    else if (e.omit !== undefined) nav.omit = [...new Set(e.omit as string[])];
+    const [finding] = navFindings(nav, "nav");
+    if (finding) return this.fail(i, finding.path.replace(/^nav\./, "").replace(/^nav$/, ""), finding.message.replace(/\.$/, ""), finding.fix.replace(/\.$/, ""));
+    const pages: Doc = { ...(this.doc.pages ?? {}) };
+    if (Object.keys(nav).length === 0) delete pages.nav;
+    else pages.nav = nav;
+    if (Object.keys(pages).length === 0) delete this.doc.pages;
+    else this.doc.pages = pages;
+    const said = navSentences(was, pages.nav);
+    this.said.push(...(said.length > 0 ? said : ["The nav is drawn as it was."]));
+  }
+
   /**
    * WHAT THE APP SAYS OF SUGGESTIONS AS A WHOLE (Roadmap f-suggestion-votes):
    * `tidying.autoAcceptAt`, the votes for a suggestion at which the app's
@@ -2838,11 +2942,10 @@ class Editor {
       delete this.doc.brand.accents[from];
       touched.push("its hue");
     }
-    // Its list's filters, order and grouping follow it.
-    const lists = this.doc.pages?.lists;
-    if (lists?.[from] !== undefined && lists[to] === undefined) {
-      lists[to] = lists[from];
-      delete lists[from];
+    // Its list follows it.
+    const list = this.listItem(from);
+    if (list && !this.listItem(to)) {
+      list["of"] = to;
       touched.push(`its list`);
     }
     // Where the app opens, when it named the kind by its plural, follows the plural (FR-80).
@@ -2963,16 +3066,18 @@ class Editor {
       }
     }
     gone.push(...this.pruneViews(swept), ...this.pruneLenses(swept), ...this.pruneJobs(swept));
+    // Its list goes with it, its filters, order and roles too (Graview HQ feature:f-kind-list-roles: roles left behind were judged and could not be cleared), and the arrangement's words for it.
+    const list = this.listItem(kind);
+    if (list) {
+      this.items().splice(this.items().indexOf(list), 1);
+      this.itemsTidied();
+      if (this.doc.pages) for (const part of ["order", "hide", "primary"] as const) if (Array.isArray(this.doc.pages[part])) this.doc.pages[part] = this.doc.pages[part].filter((word: string) => word !== list["id"]);
+    }
     // The arrangement names kinds (FR-80): a kind that is gone is no longer ordered or hidden, nor where the app opens.
     if (this.doc.pages) {
       for (const part of ["order", "hide", "primary"] as const) {
         const named = this.doc.pages[part];
         if (Array.isArray(named)) this.doc.pages[part] = named.filter((k: string) => k !== kind);
-      }
-      // Its list's filters, order and roles go with it (Graview HQ feature:f-kind-list-roles: roles left behind were judged and could not be cleared).
-      if (isObject(this.doc.pages.lists) && own(this.doc.pages.lists, kind) !== undefined) {
-        delete this.doc.pages.lists[kind];
-        if (Object.keys(this.doc.pages.lists).length === 0) delete this.doc.pages.lists;
       }
       const first = this.doc.pages.first;
       if (typeof first === "string" && (first === kind || placeSlug(first) === placeSlug(removedPlural))) {
@@ -3658,12 +3763,15 @@ class Editor {
       }
     }
 
-    // Lenses: the kinds they stand on, what they bind, what they are told, and what a blocks lens says.
-    for (const lens of doc.lenses ?? []) {
+    // Lenses and the views they draw: the kinds they stand on, what they bind, what they are told, and what a blocks lens says.
+    for (const lens of [...(Array.isArray(doc.lenses) ? (doc.lenses as Doc[]) : []), ...itemsIn(doc).filter(isLensView)]) {
+      if (!isObject(lens)) continue;
       const before = JSON.stringify(lens);
       rewriteLens(doc, lens, r);
-      if (JSON.stringify(lens) !== before) touched.push(lens["title"] ? `the lens "${String(lens["title"])}"` : `the ${String(lens["name"] ?? "")} lens`);
+      if (JSON.stringify(lens) !== before) touched.push(lens["title"] ? `the lens "${String(lens["title"])}"` : `the ${drawsOf(lens)} lens`);
     }
+    // A kind's list stands on its kind.
+    if (r.t === "kind") for (const list of itemsIn(doc).filter(isListView)) if (list["of"] === r.from && !itemsIn(doc).some((other) => isListView(other) && other["of"] === r.to)) list["of"] = r.to;
 
     // Pages name kinds: in the order, the kinds the home leaves off, and where the app opens (FR-80).
     if (r.t === "kind" && doc.pages) {
@@ -3865,9 +3973,9 @@ class Editor {
   private pruneLenses(r: Rename): string[] {
     const doc = this.doc;
     const gone: string[] = [];
-    const lenses: Doc[] = doc.lenses ?? [];
-    const leaving: number[] = [];
-    lenses.forEach((lens, index) => {
+    const lenses: Doc[] = [...(Array.isArray(doc.lenses) ? (doc.lenses as Doc[]) : []), ...this.items().filter(isLensView)];
+    const leaving: Doc[] = [];
+    lenses.forEach((lens) => {
       if (!isObject(lens)) return;
       let draws = true;
       const bindings = lens["bindings"];
@@ -3898,7 +4006,7 @@ class Editor {
           }
         }
       }
-      if (r.t === "kind" && lens["on"] === r.from) draws = false;
+      if (r.t === "kind" && ofKindsIn(lens).includes(r.from)) draws = false;
       const options = lens["options"];
       if (isObject(options)) {
         if (Array.isArray(options["blocks"])) {
@@ -3916,10 +4024,10 @@ class Editor {
           } else if (value === r.from && (r.t !== "field" || lensStandsOn(lens, r.kind))) delete options[key];
         }
       }
-      if (!draws) leaving.push(index);
+      if (!draws) leaving.push(lens);
     });
-    for (const index of leaving.reverse()) gone.push(this.removeLensAt(index));
-    return gone.reverse();
+    for (const lens of leaving) gone.push(this.removeLensOf(lens));
+    return gone;
   }
 
   /**
@@ -3930,11 +4038,12 @@ class Editor {
    */
   private lensesDrawnBy(i: number, r: Rename): boolean {
     let refused = false;
-    (this.doc.lenses ?? []).forEach((lens: Doc, index: number) => {
+    const bound: [Doc, string][] = [...(Array.isArray(this.doc.lenses) ? (this.doc.lenses as Doc[]) : []).map((lens, index): [Doc, string] => [lens, `lenses.${index}`]), ...this.items().flatMap((lens, index): [Doc, string][] => (isLensView(lens) ? [[lens, `views.items.${index}`]] : []))];
+    bound.forEach(([lens, at]) => {
       if (!isObject(lens) || !isObject(lens["bindings"])) return;
       const bindings = lens["bindings"] as Record<string, unknown>;
       const required = requiredRoles(lens);
-      const title = String(lens["title"] ?? lens["name"] ?? index);
+      const title = String(lens["title"] ?? drawsOf(lens));
       const roles: string[] = [];
       if (lensBinds(lens) === "entities") {
         for (const [role, b] of Object.entries(bindings)) {
@@ -3948,32 +4057,51 @@ class Editor {
       for (const role of roles) {
         refused = true;
         const what = r.t === "field" ? `${r.kind}'s ${r.from}` : `the "${r.from}" relation`;
-        this.fail(i, "", `the lens "${title}" (lenses.${index}) draws by its ${role}, which is ${what}, and cannot draw without it`, `remove the lens first ({"op": "remove-lens", "title": "${title}"}), or bind ${role} to something else`);
+        this.fail(i, "", `the lens "${title}" (${at}) draws by its ${role}, which is ${what}, and cannot draw without it`, `remove the lens first ({"op": "remove-view", "title": "${title}"}), or bind ${role} to something else`);
       }
     });
     return refused;
   }
 
-  /** Remove the lens at an index; `pages.first` that named it is dropped, so the app opens at its home. */
+  /** Remove the view at an index of `views.items`; see `removeLensOf`. */
   private removeLensAt(index: number): string {
-    const lens = this.doc.lenses[index];
+    return this.removeLensOf(this.items()[index]!);
+  }
+
+  /**
+   * Remove a lens, or the view a lens draws; `pages.first` that named it is
+   * dropped, so the app opens at its home, and a list that opened as it
+   * opens as a list again.
+   */
+  private removeLensOf(lens: Doc): string {
+    const items = this.items();
     const title = lens?.["title"] ? String(lens["title"]) : undefined;
-    this.doc.lenses.splice(index, 1);
-    if (this.doc.lenses.length === 0) delete this.doc.lenses;
-    let said = title ? `the lens "${title}"` : `the ${String(lens?.["name"] ?? "")} lens`;
-    if (title && this.doc.pages?.first !== undefined && namesLens(this.doc.pages.first, title)) {
+    const id = items.includes(lens) ? String(lens["id"]) : undefined;
+    if (id !== undefined) {
+      items.splice(items.indexOf(lens), 1);
+      this.itemsTidied();
+    } else if (Array.isArray(this.doc.lenses)) {
+      this.doc.lenses.splice(this.doc.lenses.indexOf(lens), 1);
+      if (this.doc.lenses.length === 0) delete this.doc.lenses;
+    }
+    let said = title ? `the lens "${title}"` : `the ${drawsOf(lens)} lens`;
+    if (title && this.doc.pages?.first !== undefined && (namesLens(this.doc.pages.first, title) || this.doc.pages.first === id)) {
       delete this.doc.pages.first;
       if (Object.keys(this.doc.pages).length === 0) delete this.doc.pages;
       said += " (the app opens at its home again)";
     }
-    // A kind's list that opened as it opens as a list again.
-    const over = lens ? ((lens["on"] as string | undefined) ?? kindsBound(lens)[0]) : undefined;
-    const lists = this.doc.pages?.lists as Record<string, Doc> | undefined;
-    if (title && over && lists?.[over] && namesLens(lists[over]["opens"], title)) {
-      delete lists[over]["opens"];
-      if (Object.keys(lists[over]).length === 0) delete lists[over];
-      if (Object.keys(lists).length === 0) delete this.doc.pages.lists;
+    // Nor does the bar stand it up.
+    if (id !== undefined && Array.isArray(this.doc.pages?.primary)) {
+      const primary = this.doc.pages.primary.filter((word: string) => word !== id && !(title && namesLens(word, title)));
+      if (primary.length > 0) this.doc.pages.primary = primary;
+      else delete this.doc.pages.primary;
       if (Object.keys(this.doc.pages).length === 0) delete this.doc.pages;
+    }
+    // A kind's list that opened as it opens as a list again.
+    for (const list of this.items().filter(isListView)) {
+      if (id === undefined || !(list["opens"] === id || (title && namesLens(list["opens"], title)))) continue;
+      delete list["opens"];
+      if (typeof list["of"] === "string") this.listTidied(list["of"]);
     }
     return said;
   }
@@ -4138,17 +4266,34 @@ function blockWords(blocks: readonly unknown[]): string {
 
 // ── lenses as a change sees them ─────────────────────────────────────────────
 
+/** The app's views a document says (`views.items`, format 2). */
+function itemsIn(doc: Doc): Doc[] {
+  const items = isObject(doc["views"]) ? (doc["views"] as Doc)["items"] : undefined;
+  return Array.isArray(items) ? (items as unknown[]).filter(isObject) as Doc[] : [];
+}
+/** Whether a view is a kind's list. */
+const isListView = (item: Doc): boolean => isObject(item) && item["draws"] === "list";
+/** Whether a view is drawn by a lens: not a kind's list, nor a host's view. */
+const isLensView = (item: Doc): boolean => isObject(item) && typeof item["draws"] === "string" && item["draws"] !== "list" && !item["draws"].startsWith("view:");
+/** What draws a view (`draws`), or a lens with no place (`name`). */
+const drawsOf = (lens: Doc): string => String(lens["draws"] ?? lens["name"] ?? "");
+/** The kinds a view says it stands on (`of`). */
+function ofKindsIn(lens: Doc): string[] {
+  const of = lens["of"];
+  return typeof of === "string" ? [of] : Array.isArray(of) ? of.filter((one): one is string => typeof one === "string") : [];
+}
+
 /** How a lens binds: a kind's fields to its roles, or kinds, relations and fields to its roles, or nothing. */
 function lensBinds(lens: Doc): "fields" | "entities" | "nothing" {
   if (lens["binds"] === "fields" || lens["binds"] === "entities") return lens["binds"];
-  const name = String(lens["name"] ?? "");
+  const name = drawsOf(lens);
   return isShippedLens(name) ? SHIPPED_LENSES[name].binds : "fields";
 }
 
 /** The roles a lens cannot draw without: its own, or the shipped lens's. */
 function requiredRoles(lens: Doc): readonly string[] {
   if (Array.isArray(lens["requiredRoles"])) return lens["requiredRoles"] as string[];
-  const name = String(lens["name"] ?? "");
+  const name = drawsOf(lens);
   return isShippedLens(name) ? SHIPPED_LENSES[name].requiredRoles : [];
 }
 
@@ -4164,7 +4309,7 @@ function roleKind(bindings: Record<string, unknown>, role: string): string | und
 
 /** Whether a lens stands on a kind: its `on`, a kind it binds fields of, or a kind a role binds. */
 function lensStandsOn(lens: Doc, kind: string): boolean {
-  if (lens["on"] === kind) return true;
+  if (ofKindsIn(lens).includes(kind)) return true;
   const bindings = lens["bindings"];
   if (!isObject(bindings)) return false;
   if (lensBinds(lens) === "entities") return Object.values(bindings).some((b) => isObject(b) && b["kind"] === kind);
@@ -4181,7 +4326,8 @@ const namesLens = (first: unknown, title: string): boolean => typeof first === "
  * template of a blocks lens — through the parser, as everywhere else.
  */
 function rewriteLens(doc: Doc, lens: Doc, r: Rename): void {
-  if (r.t === "kind" && lens["on"] === r.from) lens["on"] = r.to;
+  if (r.t === "kind" && lens["of"] === r.from) lens["of"] = r.to;
+  if (r.t === "kind" && Array.isArray(lens["of"])) lens["of"] = lens["of"].map((kind: unknown) => (kind === r.from ? r.to : kind));
   const bindings = lens["bindings"];
   if (isObject(bindings)) {
     if (lensBinds(lens) === "entities") {
@@ -4300,13 +4446,17 @@ function pruneBlock(doc: Doc, b: Record<string, unknown>, ctx: Kinds, r: Rename,
  */
 export function editDocument(document: GraviewDocument, edits: readonly unknown[], options: EditOptions = {}): EditOutcome {
   if (!Array.isArray(edits)) return { ok: false, findings: [error("edit", "edits", "edits are a list, like [{\"op\": \"add-field\", …}]")] };
-  // No edits is no change: the document as it was, in the current spelling (FR-134), and nothing said.
-  if (edits.length === 0) return { ok: true, document: plainData(clone(respellDocument(document).document)), said: [], fills: [] };
   if (edits.length > MAX_EDITS) return { ok: false, findings: [error("edit", "edits", `at most ${MAX_EDITS} edits at once`)] };
-  // Edited as this build spells it, so what the edit writes says each key's current name (FR-134).
-  const current = respellDocument(document).document;
+  // Edited as this build spells it and in its format, so what the edit writes says each key's current name (FR-134) and the app's views as one list (format 2).
+  const up = upgradeDocument(document);
+  const current = up.document as GraviewDocument;
+  const upgraded = up.from !== undefined ? { upgraded: up.from } : {};
+  const movedSaid = up.from !== undefined ? [`The app is written in format ${FORMAT_VERSION} now (it was in format ${up.from}): its lists and its lenses are one list of views, views.items, each at the address it had.`, ...(up.folded ?? []).map((fold) => `"${fold.title}" only listed every ${fold.kind}, so it is the list of ${pluralWords(current, fold.kind)} now (${fold.into})${fold.titled ? ", under its title" : `, which keeps its own title`}${fold.lands ? "; its old address still lands there" : "; its old address was another view's already, so it no longer lands there"}.`)] : [];
+  // No edits is no change: the document as it was, in the current spelling and format, and nothing else said.
+  if (edits.length === 0) return { ok: true, document: plainData(clone(current)), said: movedSaid, fills: [], ...upgraded };
   // Its tables of names hold only what it declares, as a compile reads them: an edit naming `constructor` finds that kind or none.
   const editor = new Editor(namedByName(clone(current)), current, options);
+  editor.said.push(...movedSaid);
   edits.forEach((raw, i) => {
     if (editor.findings.length > 0) return;
     if (!isObject(raw)) return editor.findings.push(error("edit", `edits.${i}`, 'an edit is an object like {"op": "add-field", "kind": "vendor", "field": "deposit", "type": "number"}'));
@@ -4348,7 +4498,7 @@ export function editDocument(document: GraviewDocument, edits: readonly unknown[
   const noticed = () => (notices.length > 0 ? { notices } : {});
   if (!options.views) {
     editor.said.push(...notices.map((one) => `${one.message} ${one.fix}`));
-    return { ok: true, document: plainData(editor.doc as GraviewDocument), said: editor.said, fills: editor.fills, ...noticed() };
+    return { ok: true, document: plainData(editor.doc as GraviewDocument), said: editor.said, fills: editor.fills, ...upgraded, ...noticed() };
   }
   /*
    * THE KEPT VIEWS FOLLOW THE RENAME (HQ feature:f-rename-carries-kept-views).
@@ -4392,7 +4542,7 @@ export function editDocument(document: GraviewDocument, edits: readonly unknown[
     }
   }
   editor.said.push(...notices.map((one) => `${one.message} ${one.fix}`));
-  return { ok: true, document: plainData(editor.doc as GraviewDocument), said: editor.said, fills: editor.fills, views, carried, ...(policyBreaks.length > 0 ? { policyBreaks } : {}), ...noticed() };
+  return { ok: true, document: plainData(editor.doc as GraviewDocument), said: editor.said, fills: editor.fills, ...upgraded, views, carried, ...(policyBreaks.length > 0 ? { policyBreaks } : {}), ...noticed() };
 }
 
 /** A name a change moved: a kind, one kind's field, a relation (one name across the app), or an act. */
@@ -4532,7 +4682,7 @@ function carryView(view: HostView, moves: readonly Move[], declaring: (relation:
 
 /** What a document's places are made of, as one string: its kinds and their words, its lenses, its jobs and its arrangement. */
 function placesSaid(doc: Doc): string {
-  return JSON.stringify([Object.entries(doc.kinds ?? {}).map(([kind, spec]) => [kind, (spec as Doc).plural ?? null, (spec as Doc).noun ?? null]), doc.lenses ?? null, (doc.purpose?.jobs ?? []).map((job: Doc) => [job.name, job.kind, job.roles ?? null]), doc.pages ?? null, Boolean(doc.views?.home)]);
+  return JSON.stringify([Object.entries(doc.kinds ?? {}).map(([kind, spec]) => [kind, (spec as Doc).plural ?? null, (spec as Doc).noun ?? null]), itemsIn(doc), (doc.purpose?.jobs ?? []).map((job: Doc) => [job.name, job.kind, job.roles ?? null]), doc.pages ?? null, Boolean(doc.views?.home)]);
 }
 
 /** What a declaration holds, enough for the rule language's name walk: each kind's fields, and where its relations go. */

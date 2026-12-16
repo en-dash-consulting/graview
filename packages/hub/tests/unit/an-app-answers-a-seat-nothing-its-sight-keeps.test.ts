@@ -20,7 +20,7 @@ import { held } from "../support/universe.js";
 
 const roster = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Roster",
   kinds: {
     person: { noun: "person", plural: "people", people: true, fields: { name: { type: "string", required: true } } },

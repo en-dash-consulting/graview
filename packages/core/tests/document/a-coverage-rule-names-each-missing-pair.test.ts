@@ -22,7 +22,7 @@ import { createSchema, defineApp, defineNode, Store, z, type AnySchema, type Gra
 /** The voter guide, as the Roadmap describes it: candidate → stances → issue. */
 const GUIDE = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Voter guide",
   kinds: {
     candidate: {
