@@ -18,6 +18,7 @@
  *
  * Writes docs/navigation.json.
  */
+import { openFind } from "./lib/bar.mjs";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -1490,8 +1491,8 @@ async function aSearchIsAStop() {
     await phone.waitForFunction(() => "__todoReady" in window, undefined, { timeout: 120_000 });
     await phone.evaluate(() => { document.documentElement.style.fontSize = "32px"; });
     await phone.waitForTimeout(1200);
-    // A phone's bar keeps Find behind its magnifier, as an embed's does: pressed, the box opens over the row.
-    await phone.click('[data-testid="app-find-open"]');
+    // Find is Search in the one menu, at every width: pressed, the box opens over the bar's row (Graview HQ feature:f-one-menu-as-drawn).
+    await openFind(phone);
     await phone.focus('[data-testid="find-box"]');
     await phone.keyboard.type("move", { delay: 40 });
     await phone.waitForTimeout(700);

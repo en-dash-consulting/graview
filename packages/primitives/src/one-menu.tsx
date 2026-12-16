@@ -1,71 +1,136 @@
-import { isInlineSvg, labelOf, nameOfAuthor, type AnyGraphNode, type Brand } from "@graview/core";
-import { POPOVER_STYLE, useGraviewIfAny, usePopover } from "@graview/react/provider";
+import {
+  isInlineSvg,
+  labelOf,
+  nameOfAuthor,
+  personIndicator,
+  type AnyGraphNode,
+  type Brand,
+} from "@graview/core";
+import {
+  POPOVER_STYLE,
+  useGraviewIfAny,
+  usePopover,
+} from "@graview/react/provider";
 import { hoverChipsOn } from "@graview/tools/frame";
-import { Suspense, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { FACE_EVENT, menuSections, toolStyle, type BarFaces, type BarMenu, type BarScheme, type MenuRow, type BarMenuSectionKey } from "./app-bar.js";
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import {
+  FACE_EVENT,
+  menuParts,
+  searchAt,
+  toolStyle,
+  type BarAction,
+  type BarFaces,
+  type BarMenu,
+  type BarScheme,
+  type BarShare,
+  type BarStatus,
+  type BarMenuItem,
+} from "./app-bar.js";
 import { AppMark } from "./app-title.js";
 import { barPanes } from "./bar-panes-door.js";
 import { useMarkup } from "./markup.js";
+import { MenuOpenerContext } from "./menu-opener.js";
 
 /*
- * ONE MENU AT THE TOP RIGHT (Graview HQ feature:f-one-menu-top-right).
+ * THE ONE MENU, AS DRAWN (Graview HQ feature:f-one-menu-as-drawn).
  *
- * The bar had two menus: the app's, a chevron beside its name — the scene
- * and the pages, History, a host's rows, the scheme — and the person's, a
- * letter at the right end — who you are, the host's own actions, the
- * keeper's ways in, the seats, your settings. Which one held what had to be
- * learned, and a host's rows were split between them by a rule nobody saw.
+ * 0.3.0 put everything the bar had held into one long list — search first,
+ * then a row per line under four headings — and left the bar as crowded as
+ * it was. The menu is a card now, opened from the mark at the bar's top
+ * right, and the bar holds only the app, its pages and the mark.
  *
- * Now there is one, opened from the bar's right end — the host's mark where
- * the host gives one, else the person — and it reads from the nearest thing
- * to the farthest:
+ *   the app's part  — headed by the app's mark and its name, the sharing
+ *                     state under the name where the host says it, and the
+ *                     person's avatar in the corner (who you are, the seats,
+ *                     opened in place); then a grid of short items: the
+ *                     host's (Sharing, Settings, Rename), Chat and
+ *                     Notifications (the face's own tools, drawn into
+ *                     `own`), the scene and the pages, History, Display;
+ *   a divider, then
+ *   the host's part — headed by the host's mark and its name: a nested card
+ *                     ("This workspace") and the host's items (Graverse,
+ *                     Account settings), and Search, unless the host
+ *                     places it elsewhere (`search.at`).
  *
- *   search      — first: what is typed goes to this app's Find, the bar's
- *                 own box, and the host's search reaches the rest;
- *   This app    — its logo and its name: the scene and the pages, History,
- *                 Conversations, the host's rows about the app, the
- *                 keeper's ways in ("Edit this app"), and Display — the
- *                 scheme and the reader's settings, opened in place;
- *   This workspace — the host's rows: switch workspace, the other apps;
- *   Global      — headed by the host's mark: who you are and the seats,
- *                 and the host's rows: account settings, sign out.
- *
- * A section with no rows is not drawn. The bar draws the control at once;
- * what is behind it is fetched with the bar's panes when it is first
- * reached for, as the person's menu was. The keeper's ways in are mounted
- * whether or not it is open, hidden while it is closed: the studio they
- * open outlives the menu.
+ * A part with nothing in it is not drawn. The bar draws the control and the
+ * card's frame at once; the items behind it are fetched with the bar's panes
+ * when it is first reached for. Notifications, who else is here and the
+ * rest open their own pane from the mark as the menu closes
+ * (`useFromTheMark`), and the keyboard goes back to the mark.
  */
 
 const MENU_CSS = `
-.graview-one-menu{width:min(320px,calc(100vw - 24px));gap:2px}
-.graview-one-menu[data-sheet]{width:var(--graview-bar-width,100vw);max-width:100vw;border-radius:0 0 12px 12px}
-.graview-one-menu-section{display:grid;gap:2px;margin:0;padding:6px 0 4px}
-.graview-one-menu-section+.graview-one-menu-section{border-top:1px solid var(--graview-edge)}
-.graview-one-menu-section[data-menu-section=app]:not(:has(button,a,input)){display:none}
-.graview-one-menu-head{display:flex;align-items:center;gap:8px;min-height:24px;margin:2px 8px 4px;font-size:.6875rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--graview-ink-muted)}
-.graview-one-menu-head[data-named]{font-size:.875rem;letter-spacing:normal;text-transform:none;color:var(--graview-ink)}
-.graview-one-menu-head .graview-bar-host-mark{width:16px;height:16px}
-.graview-one-menu .graview-profile-keeping{gap:2px;margin:0}
+.graview-one-menu{box-sizing:border-box;width:min(340px,calc(100vw - 16px));max-height:min(80vh,640px);overflow:auto;padding:16px;border-radius:14px;border:1px solid var(--graview-edge);background:var(--graview-float);box-shadow:var(--graview-lift-high);color:var(--graview-ink);font-family:var(--graview-font-body,system-ui)}
+.graview-one-menu[hidden]{display:none}
+.graview-one-menu-part{display:grid;gap:12px;margin:0;padding:0}
+.graview-one-menu-part+.graview-one-menu-part{margin-top:16px;padding-top:16px;border-top:1px solid var(--graview-edge)}
+.graview-one-menu-head{display:flex;align-items:center;gap:10px;min-height:32px;margin:0;font-size:1rem;font-weight:600;line-height:1.25;color:var(--graview-ink)}
+.graview-one-menu-named{display:grid;min-width:0;flex:1 1 auto}
+.graview-one-menu-named>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.graview-one-menu-status{display:inline-flex;align-items:center;gap:5px;font-size:.8125rem;font-weight:400;color:var(--graview-ink-muted)}
+.graview-one-menu-status .graview-bar-host-mark{width:12px;height:12px;font-size:.75rem}
+.graview-one-menu-corner{display:flex;align-items:center;gap:6px;margin-left:auto;flex:0 0 auto}
+.graview-one-menu-avatar{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;height:34px;padding:0 4px;margin:0;border-radius:8px;border:0;background:none;color:var(--graview-ink);font:inherit;cursor:pointer}
+.graview-one-menu-avatar:hover,.graview-one-menu-avatar[aria-expanded=true]{background:color-mix(in srgb,var(--graview-ink) 7%,transparent)}
+.graview-one-menu-indicator{display:inline-flex;line-height:0;color:var(--graview-ink)}
+.graview-one-menu-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 8px;margin:0 -8px}
+.graview-one-menu-wide{grid-column:1/-1}
+.graview-one-menu-grid>:is(.graview-one-menu-own,.graview-bar-inbox),.graview-one-menu-own>.graview-bar-inbox{display:contents}
+.graview-one-menu-grid :is(.graview-one-menu-item,.graview-bar-tool,[data-testid=standing-link]){position:relative;display:flex!important;align-items:center;justify-content:flex-start!important;gap:6px;box-sizing:border-box;width:100%;min-width:0!important;height:auto!important;min-height:36px;margin:0;padding:6px 8px!important;border:0!important;border-radius:8px!important;background:none!important;box-shadow:none;font:inherit;font-size:.875rem!important;font-weight:500!important;line-height:1.25!important;letter-spacing:normal;text-transform:none;text-align:left;text-decoration:none;color:var(--graview-ink)!important;cursor:pointer}
+.graview-one-menu-grid :is(.graview-one-menu-item,.graview-bar-tool,[data-testid=standing-link]):hover{background:color-mix(in srgb,var(--graview-ink) 7%,transparent)!important}
+.graview-one-menu-grid :is(.graview-one-menu-item,.graview-bar-tool,[data-testid=standing-link]):is([aria-pressed=true],[aria-expanded=true]){background:color-mix(in srgb,var(--graview-accent) 14%,transparent)!important;font-weight:600!important}
+.graview-one-menu-grid .graview-bar-tool>svg{display:none}
+.graview-one-menu [data-testid=standing]{display:none!important}
+.graview-one-menu-grid [data-testid=standing-link]{gap:8px}
+.graview-one-menu-grid [data-testid=standing-link]::after{content:attr(aria-label)}
+.graview-one-menu-grid .graview-bar-tool .graview-bar-badge{position:static;margin-left:2px;transform:none}
+.graview-one-menu-grid .graview-bar-host-mark{width:14px;height:14px;font-size:.8125rem}
+.graview-bar-tool-word{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.graview-one-menu-grid .graview-bar-tool-word{position:static;width:auto;height:auto;overflow:visible;clip:auto;white-space:normal}
+.graview-one-menu-card{display:grid;gap:4px;padding:10px 12px 6px;border-radius:10px;background:color-mix(in srgb,var(--graview-ink) 4%,transparent)}
+.graview-one-menu-card>.graview-one-menu-head{min-height:24px;font-size:.875rem}
+.graview-one-menu-card .graview-one-menu-grid{margin:0 -6px}
+.graview-one-menu-head .graview-bar-host-mark{width:24px;height:24px;font-size:1.25rem}
+.graview-one-menu-head .graview-bar-host-mark svg{width:24px;height:24px}
+.graview-one-menu .graview-profile-keeping{display:grid;grid-column:1/-1;gap:2px;margin:0;padding:0 8px}
+.graview-one-menu .graview-profile-keeping:not(:has(button,a)){display:none}
 .graview-one-menu .graview-profile-keeping>*{justify-self:stretch}
-.graview-one-menu-opener{border-radius:999px}
-${/* The bar's tool (TOOL, 30px) less its edge, written out: app-bar.js imports this module, so nothing of it is read as this module loads. */ ""}
-.graview-one-menu-initial{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:999px;font-size:.8125rem;font-weight:600;background:var(--graview-panel-muted);color:var(--graview-ink);border:1px solid var(--graview-edge)}`;
+.graview-one-menu-person{display:grid;gap:4px;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--graview-ink) 4%,transparent)}
+.graview-one-menu-person[hidden]{display:none}
+.graview-one-menu-opener{position:relative}
+.graview-one-menu-opener:hover{background:color-mix(in srgb,var(--graview-ink) 7%,transparent)!important}
+.graview-bar-menu-at:has([data-testid=inbox-count],[data-testid=inbox-dot]) .graview-one-menu-opener::after{content:"";position:absolute;top:3px;right:3px;width:8px;height:8px;border-radius:999px;background:var(--graview-accent);box-shadow:0 0 0 2px var(--graview-bar)}`;
 
-const NO_ROWS: readonly MenuRow[] = [];
+const NO_ITEMS: readonly BarMenuItem[] = [];
 
 /** The parts behind the control, fetched with the bar's panes: the first one drawn says, once, when it did not arrive (FR-139). */
 type PartProps = Parameters<typeof import("./bar-panes.js").MenuPart>[0];
-const SaidPart = barPanes.part((panes, props: PartProps) => <panes.MenuPart {...props} />, { what: "The menu" });
-const QuietPart = barPanes.part((panes, props: PartProps) => <panes.MenuPart {...props} />, { quiet: true });
+const SaidPart = barPanes.part(
+  (panes, props: PartProps) => <panes.MenuPart {...props} />,
+  { what: "The menu" },
+);
+const QuietPart = barPanes.part(
+  (panes, props: PartProps) => <panes.MenuPart {...props} />,
+  { quiet: true },
+);
 
-/** Words a section is said by in the control's name. */
+/** Words a list is said by in the control's name. */
 function sayList(words: readonly string[]): string {
-  return words.length <= 1 ? (words[0] ?? "") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;
+  return words.length <= 1
+    ? (words[0] ?? "")
+    : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;
 }
 
 /**
- * THE ONE MENU'S CONTROL AND WHAT IT OPENS (Graview HQ feature:f-one-menu-top-right).
+ * THE ONE MENU'S CONTROL AND THE CARD IT OPENS (Graview HQ feature:f-one-menu-as-drawn).
  * The app bar draws it at its right end; a host with a bar of its own — the
  * desk — stands it at the end of that bar, handing the same `menu`.
  */
@@ -77,37 +142,61 @@ export function OneMenu({
   scheme,
   history = false,
   menu,
-  appRows = NO_ROWS,
+  appItems = NO_ITEMS,
   keeping,
   profileHref,
   signature = false,
   person: said = true,
+  openFind,
   findWith,
+  setOwn,
+  actions,
+  status,
+  share,
+  here,
+  tools,
+  onOpener,
 }: {
-  /** The app's name: This app's head, and what the menu is called. */
+  /** The app's name: the app part's head, and what the menu is called. */
   readonly name: string;
-  /** The app's brand, for its logo at This app's head. */
+  /** The app's brand, for its mark at the app part's head. */
   readonly brand: Brand | undefined;
-  /** A phone's bar: the menu opens as a sheet as wide as the bar. */
+  /** A phone's bar. */
   readonly compact?: boolean | undefined;
-  /** The scene and the pages, This app's first rows. */
+  /** The scene and the pages, two of the app part's items. */
   readonly faces?: BarFaces | undefined;
-  /** The scheme, chosen under This app. */
+  /** The scheme, chosen under Display. */
   readonly scheme?: BarScheme | undefined;
-  /** Whether This app offers History. */
+  /** Whether the app part offers History. */
   readonly history?: boolean | undefined;
-  /** The menu as the host fills it: its mark, its search, its rows for each section. */
+  /** The menu as the host fills it: its mark, its items, its part, where search stands. */
   readonly menu?: BarMenu | undefined;
-  /** The face's own rows for This app, before the host's. */
-  readonly appRows?: readonly MenuRow[] | undefined;
-  /** The keeper's ways in, under This app. */
+  /** The face's own items for the app part (its conversations, the host's support). */
+  readonly appItems?: readonly BarMenuItem[] | undefined;
+  /** The keeper's ways in, under the app part's items. */
   readonly keeping?: ReactNode;
   readonly profileHref?: ((userId: string) => string) | undefined;
   readonly signature?: boolean | undefined;
-  /** Whether Global says who you are and offers the seats, where a provider is. */
+  /** Whether the avatar says who you are and offers the seats, where a provider is. */
   readonly person?: boolean | undefined;
-  /** Hands what is typed at the menu's top to this app's Find; none, and the search is the host's alone. */
+  /** Opens this app's Find over the bar's row; none, and the menu offers no Search of the app's own. */
+  readonly openFind?: (() => void) | undefined;
+  /** Hands a `"first"` box's words to this app's Find. */
   readonly findWith?: ((words: string) => void) | undefined;
+  /** Where the face draws its own tools (Chat, Notifications), among the app part's items. */
+  readonly setOwn?: ((element: HTMLElement | null) => void) | undefined;
+  /** The host's buttons (FR-227), items of the host's part. */
+  readonly actions?: readonly BarAction[] | undefined;
+  /** The host's word on who can open the app, under the app's name. */
+  readonly status?: BarStatus | undefined;
+  /** The host's Share, an item that opens its sentence in place. */
+  readonly share?: BarShare | undefined;
+  /** Who else is here, beside the avatar. */
+  readonly here?: ReactNode;
+  /** The face's tools: the standing, and where a face draws them here, its Chat and Notifications; among the items.  */
+  readonly tools?: ReactNode;
+  /** Told the control, for a pane opened from inside the menu to hang from. */
+  readonly onOpener?: ((element: HTMLElement | null) => void) | undefined;
 }) {
   const graview = useGraviewIfAny();
   const popover = usePopover("app-menu");
@@ -121,23 +210,66 @@ export function OneMenu({
   const [everOpened, setEverOpened] = useState(false);
   if (open && !everOpened) setEverOpened(true);
   const ids = `graview-one-menu-${useId().replace(/:/g, "")}`;
+  const [opener, setOpener] = useState<HTMLElement | null>(null);
+  const holdTrigger = popover.trigger.ref;
+  const holdOpener = useCallback(
+    (element: HTMLElement | null) => {
+      holdTrigger(element);
+      setOpener(element);
+    },
+    [holdTrigger],
+  );
+  const toldOpener = useRef(onOpener);
+  toldOpener.current = onOpener;
+  useEffect(() => toldOpener.current?.(opener), [opener]);
+  const putAway = useRef(() => popover.setOpen(false));
+  putAway.current = () => popover.setOpen(false);
 
-  /* A part asked to go to the other face (`FACE_EVENT`): gone to as the menu's row would, without opening the menu. */
-  const opener = useRef<HTMLElement | null>(null);
+  /* A part asked to go to the other face (`FACE_EVENT`): gone to as the menu's item would, without opening the menu. */
   const held = useRef(faces);
   held.current = faces;
   useEffect(() => {
-    const element = opener.current;
-    if (!element) return;
+    if (!opener) return;
     const go = (event: Event) => {
-      const one = held.current?.[(event as CustomEvent<"scene" | "pages">).detail];
+      const one =
+        held.current?.[(event as CustomEvent<"scene" | "pages">).detail];
       if (!one || one.current) return;
       one.reach?.();
       one.go();
     };
-    element.addEventListener(FACE_EVENT, go);
-    return () => element.removeEventListener(FACE_EVENT, go);
-  }, []);
+    opener.addEventListener(FACE_EVENT, go);
+    return () => opener.removeEventListener(FACE_EVENT, go);
+  }, [opener]);
+
+  /*
+   * A FACE'S OWN TOOL PRESSED IN THE MENU PUTS THE MENU AWAY: Chat docks its
+   * panel beside the face, Notifications opens its pane from the mark. Heard
+   * on the element, not through React: the tools are portals from the face's
+   * tree, whose presses never bubble through this one.
+   */
+  const [own, holdOwn] = useState<HTMLElement | null>(null);
+  useEffect(() => setOwn?.(own), [own, setOwn]);
+  const [handed, holdHanded] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    const pressed = (event: Event) => {
+      const target =
+        event.target instanceof Element
+          ? event.target.closest("button,a")
+          : null;
+      // The inbox's own press opens its pane, which puts the menu away itself.
+      if (
+        target &&
+        target.getAttribute("aria-haspopup") === null &&
+        !target.hasAttribute("data-graview-popover-trigger")
+      )
+        queueMicrotask(() => putAway.current());
+    };
+    const at = [own, handed].filter((one): one is HTMLElement => one !== null);
+    for (const one of at) one.addEventListener("click", pressed);
+    return () => {
+      for (const one of at) one.removeEventListener("click", pressed);
+    };
+  }, [own, handed]);
 
   /*
    * WHO IS AT THIS KEYBOARD, where a provider says: the seat's own record
@@ -145,155 +277,405 @@ export function OneMenu({
    * app names an author. A visitor the host offers a way in is nobody yet.
    */
   const person = said && graview !== null;
-  const me: AnyGraphNode | undefined = graview && graview.principal.id !== undefined ? graview.store.graph.getNode(graview.principal.id) : undefined;
+  const me: AnyGraphNode | undefined =
+    graview && graview.principal.id !== undefined
+      ? graview.store.graph.getNode(graview.principal.id)
+      : undefined;
   const who = !graview
     ? ""
     : me !== undefined
       ? labelOf(graview.store.schema.tryDefinition(me.kind as string), me)
       : graview.principal.id === undefined
         ? "Nobody in particular"
-        : nameOfAuthor(graview.principal, { graph: graview.store.graph as never, schema: graview.store.schema, seats: graview.seats, people: graview.people });
+        : nameOfAuthor(graview.principal, {
+            graph: graview.store.graph as never,
+            schema: graview.store.schema,
+            seats: graview.seats,
+            people: graview.people,
+          });
   const visitor = Boolean(person && graview?.signIn);
+  const [personOpen, setPersonOpen] = useState(false);
 
-  const appHas = Boolean(faces) || history || Boolean(scheme) || appRows.length > 0 || keeping !== undefined || (graview?.settings.length ?? 0) > 0 || Boolean(graview && hoverChipsOn(graview.ai));
-  const sections = menuSections({ menu, finds: findWith !== undefined, app: appHas, person });
+  const finds = openFind !== undefined;
+  const at = searchAt(menu);
+  const hostActions = actions ?? [];
+  // The host's buttons are the host's part's where it has one, else the app's.
+  // A host's part with nothing in it is not drawn (`menuParts`); its buttons alone give it one.
+  const hostPart =
+    hostActions.length > 0 &&
+    (menu?.host !== undefined || menu?.mark !== undefined);
+  const appHas =
+    Boolean(faces) ||
+    history ||
+    Boolean(scheme) ||
+    appItems.length > 0 ||
+    keeping !== undefined ||
+    person ||
+    Boolean(share) ||
+    Boolean(setOwn) ||
+    (!hostPart && hostActions.length > 0) ||
+    (graview?.settings.length ?? 0) > 0 ||
+    Boolean(graview && hoverChipsOn(graview.ai));
+  const parts = [...menuParts({ menu, finds, app: appHas })];
+  if (hostPart && !parts.includes("host")) parts.push("host");
+  const searches = finds || Boolean(menu?.search?.onSearch);
+  // Search falls to the app's part where the host's part it was placed in is not drawn.
+  const searchIn = !searches
+    ? null
+    : at === "host" && !parts.includes("host")
+      ? "app"
+      : at;
   const close = () => popover.setOpen(false);
   // The parts in the order they are drawn: the first says, once, when it did not arrive.
-  const drawn: PartProps["which"][] = sections.flatMap((section): PartProps["which"][] => (section === "app" ? ["app", "app-after"] : section === "global" ? (person ? ["person", "global"] : ["global"]) : [section]));
+  const drawn: PartProps["which"][] = parts.flatMap(
+    (part): PartProps["which"][] =>
+      part === "app"
+        ? ["app", "app-after"]
+        : part === "host"
+          ? ["host"]
+          : ["search"],
+  );
   if (signature) drawn.push("foot");
   const part = (which: PartProps["which"]) => {
     if (!everOpened) return null;
     const Drawn = which === drawn[0] ? SaidPart : QuietPart;
     return (
       <Suspense fallback={null}>
-        <Drawn which={which} appName={name} menu={menu} faces={faces} scheme={scheme} history={history} appRows={appRows} findWith={findWith} me={me} who={who} profileHref={profileHref} close={close} />
+        <Drawn
+          which={which}
+          appName={name}
+          menu={menu}
+          faces={faces}
+          scheme={scheme}
+          history={history}
+          appItems={appItems}
+          openFind={openFind}
+          findWith={findWith}
+          searchIn={searchIn}
+          actions={
+            which === "host" || (which === "app-after" && !hostPart)
+              ? hostActions
+              : []
+          }
+          share={share}
+          me={me}
+          who={who}
+          profileHref={profileHref}
+          close={close}
+        />
       </Suspense>
     );
   };
 
-  // A menu that would hold nothing is not drawn: no control opens an empty pane.
-  if (sections.length === 0 && signature === false) return null;
+  // A menu that would hold nothing is not drawn: no control opens an empty card.
+  if (parts.length === 0 && signature === false) return null;
   const mark = menu?.mark;
-  const lead = mark ? mark.label : visitor ? "Not signed in" : person ? who : name;
-  const named: Record<BarMenuSectionKey, string> = { search: "search", app: menu?.app?.label ?? name, workspace: menu?.workspace?.label ?? "this workspace", global: menu?.global?.label ?? mark?.label ?? (visitor ? "sign in" : "you") };
-  const label = `${lead} — menu: ${sayList(sections.map((section) => named[section]))}`;
+  const hostName = menu?.host?.label ?? mark?.label;
+  // Named for whose it is and what it holds: "Nora — menu: Homeflow and Graview".
+  // Named for the person where they have a name of their own; a seat nobody named ("somebody") is just the menu.
+  const named =
+    person &&
+    !visitor &&
+    who !== "" &&
+    graview?.principal.id !== undefined &&
+    !/^(somebody|nobody in particular)$/i.test(who);
+  const label = `${visitor ? "Not signed in — menu" : named ? `${who} — menu` : "Menu"}: ${sayList([name, ...(parts.includes("host") && hostName ? [hostName] : [])])}`;
 
   return (
-    <div className="graview-bar-menu-at" style={{ position: "relative", flex: "0 0 auto" }}>
+    <div
+      className="graview-bar-menu-at"
+      style={{
+        position: "relative",
+        flex: "0 0 auto",
+        display: "flex",
+        alignItems: "center",
+      }}
+    >
       <style>{MENU_CSS}</style>
       <button
         type="button"
         className="graview-one-menu-opener"
         data-testid="app-menu-open"
         {...popover.trigger}
-        ref={(element: HTMLElement | null) => {
-          popover.trigger.ref(element);
-          opener.current = element;
-        }}
+        ref={holdOpener}
         onClick={popover.toggle}
         onPointerEnter={reach}
         onFocus={reach}
         aria-label={label}
-        title={label}
+        title={named ? who : "Menu"}
         // What the scene and the pages are called here, for a first look's hint before the menu has been opened.
-        {...(faces ? { "data-scene": faces.scene.label, "data-pages": faces.pages.label } : {})}
-        style={{ ...toolStyle, borderRadius: 999 }}
+        {...(faces
+          ? { "data-scene": faces.scene.label, "data-pages": faces.pages.label }
+          : {})}
+        style={{ ...toolStyle, padding: "0 3px" }}
       >
-        {mark ? <MarkIcon icon={mark.icon} /> : person ? <PersonMark who={who} visitor={visitor} /> : <MenuMark />}
+        <Indicator
+          who={named ? who : ""}
+          visitor={visitor}
+          picture={menu?.avatar}
+          size={28}
+          testId="profile-mark"
+        />
       </button>
-      <div
-        {...popover.pane}
-        role="group"
-        aria-label={`${name} — menu`}
-        data-testid="app-menu"
-        data-graview-offstage=""
-        hidden={!open}
-        className="graview-bar-list graview-one-menu"
-        {...(compact ? { "data-sheet": "" } : {})}
-        style={POPOVER_STYLE}
-      >
-        {sections.includes("search") ? (
-          <div role="group" aria-label="Search" data-testid="app-menu-search" data-menu-section="search" className="graview-one-menu-section">
-            {part("search")}
-          </div>
-        ) : null}
-        {sections.includes("app") ? (
-          <div role="group" aria-labelledby={`${ids}-app`} data-testid="app-menu-section-app" data-menu-section="app" className="graview-one-menu-section">
-            <div className="graview-one-menu-head" data-named="">
-              {/* Drawn once the menu has been opened, as its rows are: a mark that is a path is an image, and a closed menu asks for nothing. */}
-              {everOpened ? <AppMark brand={brand} size={18} testId="app-menu-mark" /> : null}
-              <span id={`${ids}-app`} data-testid="app-menu-app-name">{menu?.app?.label ?? name}</span>
+      <MenuOpenerContext.Provider value={opener}>
+        <div
+          {...popover.pane}
+          role="dialog"
+          aria-label={`${name} — menu`}
+          data-testid="app-menu"
+          data-graview-offstage=""
+          hidden={!open}
+          className="graview-one-menu"
+          {...(compact ? { "data-sheet": "" } : {})}
+          style={POPOVER_STYLE}
+        >
+          {parts.includes("search") ? (
+            <div
+              role="group"
+              aria-label="Search"
+              data-testid="app-menu-search"
+              data-menu-part="search"
+              className="graview-one-menu-part"
+            >
+              {part("search")}
             </div>
-            {part("app")}
-            {/*
-              * THE WAYS INTO THE APP ITSELF, for whoever keeps it — the
-              * installation, "Edit this app" — plain rows like the others,
-              * under no heading of their own, mounted whether or not the
-              * menu is open: the studio they open outlives it. The block
-              * hides itself when it holds nothing (`.graview-profile-keeping`,
-              * theme.ts), as for a seat that may not edit.
-              */}
-            {keeping !== undefined ? (
-              <div className="graview-profile-keeping" data-testid="profile-keeping">
-                {keeping}
+          ) : null}
+          {parts.includes("app") ? (
+            <section
+              aria-labelledby={`${ids}-app`}
+              data-testid="app-menu-part-app"
+              data-menu-part="app"
+              className="graview-one-menu-part"
+            >
+              <div className="graview-one-menu-head">
+                {/* Drawn once the menu has been opened, as its items are: a mark that is a path is an image, and a closed menu asks for nothing. */}
+                {everOpened ? (
+                  <AppMark brand={brand} size={24} testId="app-menu-mark" />
+                ) : null}
+                <span className="graview-one-menu-named">
+                  <span id={`${ids}-app`} data-testid="app-menu-app-name">
+                    {name}
+                  </span>
+                  {status ? <StatusLine status={status} /> : null}
+                </span>
+                <span className="graview-one-menu-corner">
+                  {here}
+                  {person ? (
+                    <button
+                      type="button"
+                      className="graview-one-menu-avatar"
+                      data-testid="profile-open"
+                      aria-expanded={personOpen || visitor}
+                      aria-controls={`${ids}-person`}
+                      aria-label={visitor ? "Not signed in" : `You: ${who}`}
+                      title={visitor ? "Not signed in" : who}
+                      onClick={() => setPersonOpen((was) => !was)}
+                    >
+                      <Indicator
+                        who={named ? who : ""}
+                        visitor={visitor}
+                        picture={menu?.avatar}
+                        size={26}
+                        testId="app-menu-avatar"
+                      />
+                    </button>
+                  ) : null}
+                </span>
               </div>
-            ) : null}
-            {part("app-after")}
-          </div>
-        ) : null}
-        {sections.includes("workspace") ? (
-          <div role="group" aria-labelledby={`${ids}-workspace`} data-testid="app-menu-section-workspace" data-menu-section="workspace" className="graview-one-menu-section">
-            <div id={`${ids}-workspace`} className="graview-one-menu-head">
-              {menu?.workspace?.label ?? "This workspace"}
-            </div>
-            {part("workspace")}
-          </div>
-        ) : null}
-        {sections.includes("global") ? (
-          <div role="group" aria-labelledby={`${ids}-global`} data-testid="app-menu-section-global" data-menu-section="global" className="graview-one-menu-section">
-            <div className="graview-one-menu-head" {...(mark ? { "data-named": "" } : {})}>
-              {mark ? <MarkIcon icon={mark.icon} /> : null}
-              <span id={`${ids}-global`}>{menu?.global?.label ?? mark?.label ?? "You"}</span>
-            </div>
-            {person ? part("person") : null}
-            {part("global")}
-          </div>
-        ) : null}
-        {signature ? part("foot") : null}
-      </div>
+              {person ? (
+                <div
+                  id={`${ids}-person`}
+                  className="graview-one-menu-person"
+                  data-testid="app-menu-person"
+                  hidden={!(personOpen || visitor)}
+                >
+                  {part("person")}
+                </div>
+              ) : null}
+              <div
+                className="graview-one-menu-grid"
+                data-testid="app-menu-items"
+              >
+                {part("app")}
+                {/* The face's own tools — Chat, Notifications — drawn here by the face, whether or not the menu is open. */}
+                {setOwn ? (
+                  <div
+                    ref={holdOwn}
+                    className="graview-one-menu-own"
+                    data-graview-bar-own=""
+                  />
+                ) : null}
+                {/* The face's tools handed to the bar — the standing, and on a shell of the pages' own, its Chat and Notifications. */}
+                {tools ? (
+                  <div ref={holdHanded} className="graview-one-menu-own">
+                    {tools}
+                  </div>
+                ) : null}
+                {part("app-after")}
+                {/*
+                 * THE WAYS INTO THE APP ITSELF, for whoever keeps it — the
+                 * installation, "Edit this app" — mounted whether or not the
+                 * menu is open: the studio they open outlives it. The block
+                 * hides itself when it holds nothing, as for a seat that may not edit.
+                 */}
+                {keeping !== undefined ? (
+                  <div
+                    className="graview-profile-keeping"
+                    data-testid="profile-keeping"
+                  >
+                    {keeping}
+                  </div>
+                ) : null}
+              </div>
+            </section>
+          ) : null}
+          {parts.includes("host") ? (
+            <section
+              aria-labelledby={`${ids}-host`}
+              data-testid="app-menu-part-host"
+              data-menu-part="host"
+              className="graview-one-menu-part"
+            >
+              <div className="graview-one-menu-head">
+                {mark ? <MarkIcon icon={mark.icon} /> : null}
+                <span id={`${ids}-host`}>{hostName ?? "More"}</span>
+              </div>
+              {part("host")}
+            </section>
+          ) : null}
+          {signature ? part("foot") : null}
+        </div>
+      </MenuOpenerContext.Provider>
     </div>
   );
 }
 
-/** The host's mark: an inline `<svg>` drawn as one, anything else as the glyph it is; hidden from a reader, the label says it. */
-function MarkIcon({ icon }: { readonly icon: string }) {
-  const markup = useMarkup(isInlineSvg(icon) ? icon : undefined);
-  return markup ? <span className="graview-bar-host-mark" data-testid="app-menu-host-mark" aria-hidden="true" dangerouslySetInnerHTML={markup} /> : <span className="graview-bar-host-mark" data-testid="app-menu-host-mark" aria-hidden="true">{icon}</span>;
-}
-
-/** The person: the first letter of their name in a circle, or — a visitor offered a way in — a person's outline. */
-function PersonMark({ who, visitor }: { readonly who: string; readonly visitor: boolean }) {
+/** The host's sharing state, under the app's name: its word, the sentence its description; a link where it has an `href`. */
+function StatusLine({ status }: { readonly status: BarStatus }) {
+  const said = `graview-status-said-${useId().replace(/:/g, "")}`;
+  const own =
+    status.icon &&
+    status.icon !== "lock" &&
+    status.icon !== "globe" &&
+    status.icon !== "people"
+      ? status.icon
+      : undefined;
+  const words = (
+    <>
+      {own ? <MarkIcon icon={own} testId="app-status-mark" /> : null}
+      <span className="graview-bar-status-words">{status.label}</span>
+    </>
+  );
   return (
-    <span aria-hidden="true" data-testid="profile-mark" className="graview-one-menu-initial">
-      {visitor ? (
-        <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.4">
-          <circle cx="8" cy="5.5" r="2.75" />
-          <path d="M2.75 14c.6-2.9 2.7-4.5 5.25-4.5s4.65 1.6 5.25 4.5" />
-        </svg>
+    <span className="graview-one-menu-status">
+      {status.href !== undefined ? (
+        <a
+          data-testid="app-status"
+          href={status.href}
+          {...(status.target ? { target: status.target, rel: "noopener" } : {})}
+          title={status.description}
+          aria-describedby={said}
+          style={{ color: "inherit" }}
+        >
+          {words}
+        </a>
       ) : (
-        (who.trim()[0] ?? "?").toUpperCase()
+        <span
+          data-testid="app-status"
+          title={status.description}
+          aria-describedby={said}
+        >
+          {words}
+        </span>
       )}
+      <span id={said} className="graview-bar-said">
+        {status.description}
+      </span>
     </span>
   );
 }
 
-/** Three lines: the menu where there is neither a host's mark nor a person to draw. */
-function MenuMark() {
-  return (
-    <svg width={16} height={16} viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-      <path d="M3 4.5 H13 M3 8 H13 M3 11.5 H13" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-    </svg>
+/** The host's mark: an inline `<svg>` drawn as one, anything else as the glyph it is; hidden from a reader, the label says it. */
+function MarkIcon({
+  icon,
+  testId = "app-menu-host-mark",
+}: {
+  readonly icon: string;
+  readonly testId?: string;
+}) {
+  const markup = useMarkup(isInlineSvg(icon) ? icon : undefined);
+  return markup ? (
+    <span
+      className="graview-bar-host-mark"
+      data-testid={testId}
+      aria-hidden="true"
+      dangerouslySetInnerHTML={markup}
+    />
+  ) : (
+    <span
+      className="graview-bar-host-mark"
+      data-testid={testId}
+      aria-hidden="true"
+    >
+      {icon}
+    </span>
   );
+}
+
+/**
+ * THE PERSON'S INDICATOR (Graview HQ feature:f-one-menu-as-drawn): the
+ * Graview symbol, shortened, its top tile holding the person — the host's
+ * picture of them, else their initials — and empty for nobody in particular
+ * or a visitor not signed in. The same at the bar's top right on every
+ * page, whatever the app's nav (`personIndicator`, `@graview/core`).
+ */
+function Indicator({
+  who,
+  visitor,
+  picture,
+  size,
+  testId,
+}: {
+  readonly who: string;
+  readonly visitor: boolean;
+  readonly picture?: string | undefined;
+  readonly size: number;
+  readonly testId: string;
+}) {
+  const id = `graview-indicator-${useId().replace(/:/g, "")}`;
+  const shown = visitor
+    ? undefined
+    : picture !== undefined && isInlineSvg(picture)
+      ? `data:image/svg+xml;utf8,${encodeURIComponent(picture)}`
+      : picture;
+  const initials = visitor ? "" : initialsOf(who);
+  return (
+    <span
+      className="graview-one-menu-indicator"
+      data-testid={testId}
+      aria-hidden="true"
+      dangerouslySetInnerHTML={{
+        __html: personIndicator({
+          size,
+          id,
+          ...(shown ? { picture: shown } : {}),
+          initials,
+        }),
+      }}
+    />
+  );
+}
+
+/** One letter for one word, the first and last for more: "Nora" → N, "Ada Lovelace" → AL. */
+export function initialsOf(name: string): string {
+  const words = name
+    .trim()
+    .split(/\s+/)
+    .filter((word) => /\p{L}|\p{N}/u.test(word[0] ?? ""));
+  if (words.length === 0) return "";
+  return (
+    words.length === 1 ? words[0]![0]! : `${words[0]![0]}${words.at(-1)![0]}`
+  ).toUpperCase();
 }
 
 /** When the page is idle and online — or, where the browser cannot say when it is idle, a little after it has drawn. */
@@ -301,7 +683,13 @@ function whenIdle(then: () => void): () => void {
   const go = () => {
     if (typeof navigator === "undefined" || navigator.onLine !== false) then();
   };
-  const idle = globalThis as { requestIdleCallback?: (run: () => void, options?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
+  const idle = globalThis as {
+    requestIdleCallback?: (
+      run: () => void,
+      options?: { timeout: number },
+    ) => number;
+    cancelIdleCallback?: (id: number) => void;
+  };
   if (idle.requestIdleCallback) {
     const asked = idle.requestIdleCallback(go, { timeout: 5000 });
     return () => idle.cancelIdleCallback?.(asked);

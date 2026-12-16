@@ -289,12 +289,14 @@ export {
   GRAVIEW_COLORS,
   GRAVIEW_FACE,
   graviewSymbol,
+  personIndicator,
+  INDICATOR_VIEWBOX,
   LOGO_RULES,
   PLAIN_WEIGHTS,
   symbolCut,
   WEIGHTS,
 } from "./theme/identity.js";
-export type { SymbolOptions } from "./theme/identity.js";
+export type { IndicatorOptions, SymbolOptions } from "./theme/identity.js";
 export { isoShade, SHAPE, shapeOf, TYPOGRAPHY, typographyOf } from "./theme/look.js";
 export { assetSrc, emojiMark, emojiOf, emojiProblem, emojiSvg, faviconHref, HOST_ASSETS, isInlineSvg, logoFor, logoOf, logoScheme, markHref, markProblem, MAX_INLINE_SVG, svgProblem } from "./theme/marks.js";
 export { DOCUMENT_FONTS, familiesIn, fontProblem, isSystemFamily, stackOf, SYSTEM_FONTS, SYSTEM_STACKS } from "./theme/fonts.js";

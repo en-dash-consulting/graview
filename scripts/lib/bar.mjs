@@ -1,12 +1,13 @@
 /**
  * THE APP BAR'S MENU AND INBOX, PRESSED AS A PERSON PRESSES THEM (Roadmap
- * f-app-bar-calm, f-one-menu-top-right).
+ * f-app-bar-calm, Graview HQ feature:f-one-menu-as-drawn).
  *
- * The scene and the pages are not on the row: they are the first rows of
- * This app in the one menu, the control at the bar's right end
- * (`app-menu-open`), drawn only while it is open. What waits for a person and what has happened are
- * one inbox, the bell (`inbox-button`), whose tabs are For you, Activity and
- * Your asks. A harness that went to the scene, or read Activity, does it
+ * The bar's row holds the app, its pages and the mark (`app-menu-open`),
+ * which opens the one menu, a card. The scene and the pages, Search, Chat
+ * and Notifications are items of that card, drawn only while it is open.
+ * What waits for a person and what has happened are one inbox, its item
+ * Notifications (`inbox-button`), whose pane opens from the mark as the
+ * menu closes; its tabs are For you, Activity and Your asks. A harness that went to the scene, or read Activity, does it
  * through these, so a claim downstream of them cannot pass without the
  * press. Each takes a Page or a Frame, and `within` — a selector — where a
  * page holds more than one bar.
@@ -18,7 +19,7 @@ const at = (page, within, selector) => (within ? page.locator(within).locator(se
 export async function openAppMenu(page, { within, timeout = 10_000 } = {}) {
   const menu = at(page, within, '[data-testid="app-menu"]');
   if ((await menu.count()) === 0) await at(page, within, '[data-testid="app-menu-open"]').click({ timeout });
-  await at(page, within, '[data-testid="app-menu"] [data-testid="app-faces"], [data-testid="app-menu"] [data-testid="app-menu-rows"], [data-testid="app-menu"] [data-testid="app-menu-display"], [data-testid="app-menu"] [data-testid="profile-who"], [data-testid="app-menu"] [data-testid="profile-signed-out"]').waitFor({ state: "visible", timeout });
+  await at(page, within, '[data-testid="app-menu"] [data-testid="app-faces"] button, [data-testid="app-menu"] [data-testid="app-menu-item"], [data-testid="app-menu"] [data-testid="app-menu-display"], [data-testid="app-menu"] [data-testid="profile-open"], [data-testid="app-menu"] [data-testid="profile-signed-out"]').waitFor({ state: "visible", timeout });
 }
 
 /** Put the one menu away, by its own control, where it is open. */
@@ -69,7 +70,7 @@ export async function chooseScheme(page, value, { within, timeout = 10_000 } = {
  * only when there is anything, so this waits for it first.
  */
 export async function openInboxTab(page, tab = "activity", { within, timeout = 10_000 } = {}) {
-  if ((await at(page, within, '[data-testid="inbox"]').count()) === 0) await at(page, within, '[data-testid="inbox-button"]').click({ timeout });
+  if ((await at(page, within, '[data-testid="inbox"]').count()) === 0) await pressInTheMenu(page, '[data-testid="inbox-button"]', { within, timeout });
   const chosen = at(page, within, `[data-testid="inbox-tab-${tab}"]`);
   await chosen.waitFor({ state: "visible", timeout });
   if ((await chosen.getAttribute("aria-selected")) !== "true") await chosen.click({ timeout });
@@ -91,5 +92,28 @@ export async function openProblems(page, options = {}) {
 /** Put the inbox away, by its own bell, where it is open. */
 export async function closeInbox(page, { within } = {}) {
   if ((await at(page, within, '[data-testid="inbox"]').count()) === 0) return;
-  await at(page, within, '[data-testid="inbox-button"]').click();
+  await page.keyboard.press("Escape");
+}
+
+/**
+ * PRESS ONE OF THE ONE MENU'S ITEMS — Notifications (`inbox-button`), Chat
+ * (`talk-open`), Search (`app-menu-search-open`), who else is here
+ * (`here-open`) — as a person does: open the menu from the mark, wait for
+ * the item, press it. The menu puts itself away.
+ */
+export async function pressInTheMenu(page, selector, { within, timeout = 10_000 } = {}) {
+  const menu = at(page, within, '[data-testid="app-menu"]');
+  if ((await menu.count()) === 0) await at(page, within, '[data-testid="app-menu-open"]').click({ timeout });
+  const item = at(page, within, `[data-testid="app-menu"] ${selector}`);
+  await item.waitFor({ state: "visible", timeout });
+  await item.click({ timeout });
+}
+
+/** Open this app's Find over the bar's row, from the one menu's Search, and wait for its box. */
+export async function openFind(page, { within, timeout = 10_000 } = {}) {
+  const box = at(page, within, '[data-testid="app-bar"] [data-testid="find-box"]');
+  if ((await box.count()) > 0) return box;
+  await pressInTheMenu(page, '[data-testid="app-menu-search-open"]', { within, timeout });
+  await box.waitFor({ state: "visible", timeout });
+  return box;
 }

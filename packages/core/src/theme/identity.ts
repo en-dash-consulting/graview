@@ -148,3 +148,58 @@ export function graviewSymbol(options: SymbolOptions = {}): string {
     : 'aria-hidden="true"';
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${cut.viewBox}" width="${width}" height="${size}" ${named} focusable="false">${cut.body}</svg>`;
 }
+
+/**
+ * THE PERSON'S INDICATOR (Graview HQ feature:f-one-menu-as-drawn): the
+ * Graview symbol, shortened — its stem and base drawn up so it sits in a
+ * bar's height — with its top tile a mask that holds the person: their
+ * picture, else their initials, else nothing (a page with nobody signed in).
+ * The one opener of a person's menu and settings, the same on every page:
+ * each app's bar, the Graverse page, a host's own pages.
+ *
+ * An inline SVG string in `currentColor`. `id` names the tile's mask, so
+ * two drawn on one page each say their own; `title` names it for a reader
+ * (absent, it is decorative beside a control that says what it opens).
+ */
+export interface IndicatorOptions {
+  /** The displayed height in CSS pixels; 32 unless told. */
+  readonly size?: number;
+  /** The person's picture: an image's address, drawn in the tile. */
+  readonly picture?: string | undefined;
+  /** Their initials, drawn in the tile where there is no picture: one or two letters. */
+  readonly initials?: string | undefined;
+  /** A name for the tile's mask, unique on the page. */
+  readonly id?: string;
+  readonly title?: string;
+}
+
+/** The shortened symbol's box: the regular cut's, its base drawn 26 units nearer the tile. */
+export const INDICATOR_VIEWBOX = "0 4 196 126";
+const TILE = "81,63 15,49 84,12 181,12 120,56";
+
+export function personIndicator(options: IndicatorOptions = {}): string {
+  const size = options.size ?? 32;
+  const [, , w, h] = INDICATOR_VIEWBOX.split(" ").map(Number) as [number, number, number, number];
+  const width = Math.round(((size * w) / h) * 100) / 100;
+  const escape = (text: string) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+  const id = escape(options.id ?? "graview-indicator");
+  const named = options.title ? `role="img" aria-label="${escape(options.title)}"` : 'aria-hidden="true"';
+  const initials = (options.initials ?? "").trim().slice(0, 2).toUpperCase();
+  const inside = options.picture
+    ? `<image href="${escape(options.picture)}" x="15" y="12" width="166" height="51" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id})"/>`
+    : initials
+      ? `<text x="98" y="38" text-anchor="middle" dominant-baseline="central" font-size="40" font-weight="650" font-family="inherit" fill="currentColor" stroke="none">${escape(initials)}</text>`
+      : "";
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${INDICATOR_VIEWBOX}" width="${width}" height="${size}" ${named} focusable="false" data-graview-indicator="">` +
+    `<defs><clipPath id="${id}"><polygon points="${TILE}"/></clipPath></defs>` +
+    `<polygon points="${TILE}" style="fill:var(--graview-indicator-tile, color-mix(in srgb, currentColor 10%, transparent));stroke:none"/>` +
+    inside +
+    '<g fill="none" stroke="currentColor" stroke-width="8.4" stroke-linejoin="round">' +
+    `<polygon points="${TILE}"/>` +
+    '<path d="M60 74 L15 101 L101 124 L179 81 L123 72"/>' +
+    '<path d="M101 87 V99" stroke-linecap="round"/></g>' +
+    '<circle cx="101" cy="74" r="10" fill="var(--graview-mark-point, currentColor)"/>' +
+    "</svg>"
+  );
+}

@@ -54,7 +54,8 @@ describe("an embed's landmarks", () => {
     const root = createRoot(host);
     await act(async () => root.render(<Embed app={app} face="pages" pages={scrolled} label="Lot" fonts={false} />));
     await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
-    const regions = [...host.querySelectorAll("section[aria-label], [role=region]")].filter((el) => el.getAttribute("aria-label") === "Lot");
+    // A section said as a group (the one menu's part named for the app, which the embed turns into one) is no region.
+    const regions = [...host.querySelectorAll("section[aria-label]:not([role]), [role=region]")].filter((el) => el.getAttribute("aria-label") === "Lot");
     expect(regions).toHaveLength(1);
     expect(host.querySelector('[role=group][aria-label="Lot"]')).not.toBeNull();
     await act(async () => root.unmount());

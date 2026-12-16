@@ -743,7 +743,7 @@ function Drawing<S extends AnySchema>(props: EmbedProps<S>) {
               home={{ ...(hrefOf?.("/") !== undefined ? { href: hrefOf("/") } : {}), go: () => toPage("/"), current: onPages && pageAt.split("?")[0] === "/" }}
               reach={{ ...(hrefOf ? { href: hrefOf } : {}), go: (place) => toPage(place.path) }}
               standing={standing}
-              {...(props.support ? { appRows: [{ label: supportRowLabel(props.support.title), onSelect: () => void openSupport(props.support!) }] } : {})}
+              {...(props.support ? { appItems: [{ label: supportRowLabel(props.support.title), onSelect: () => void openSupport(props.support!) }] } : {})}
               barActions={props.barActions}
               menu={props.menu}
               schemeChoice={props.schemeChoice}

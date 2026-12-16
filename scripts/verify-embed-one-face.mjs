@@ -136,7 +136,7 @@ import { viewsCss } from "../packages/primitives/dist/views-css.js";
 import { sceneCss, themeCss } from "../packages/primitives/dist/scene-css.js";
 import { servePreview } from "../packages/ship/dist/index.js";
 import { launchEngine } from "./lib/engine.mjs";
-import { closeAppMenu } from "./lib/bar.mjs";
+import { closeAppMenu, openFind } from "./lib/bar.mjs";
 import { portFor } from "./lib/ports.mjs";
 import { graviewSources } from "./lib/graview-sources.mjs";
 import { takeKeyboardOff } from "./lib/leave.mjs";
@@ -148,14 +148,23 @@ const PROFILES = [
   { name: "desk", options: { viewport: { width: 1280, height: 800 } } },
   { name: "phone", options: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } },
 ];
-/** The bar's controls a person reaches at every level: each a selector, the first that is drawn counted. */
+/**
+ * The bar's controls a person reaches at every level: each a selector, the
+ * first that is drawn counted. The bar holds the app, its pages and the
+ * person's indicator that opens the one menu; Find, Notifications and
+ * Sharing are items of that menu (Graview HQ feature:f-one-menu-as-drawn),
+ * which `drawsTheOneFace` opens and reads.
+ */
 const CONTROLS = {
   name: '[data-testid="app-home"], [data-testid="app-name"]',
   places: '[data-testid="app-places-open"], [data-testid="app-places"], [data-testid="app-place-current"]',
-  find: '[data-testid="app-find-open"], [data-testid="app-find"]',
+  person: '[data-testid="app-menu-open"]',
+};
+/** What the one menu holds that the bar used to: Find, Notifications, Sharing. */
+const IN_THE_MENU = {
+  find: '[data-testid="app-menu-search-open"]',
   notices: '[data-testid="inbox-button"]',
   share: '[data-testid="app-share-open"]',
-  person: '[data-testid="app-menu-open"]',
 };
 const LEVELS = ["Page", "Nearby", "City"];
 
@@ -260,12 +269,13 @@ async function profile(browser, url, { name, options }, errors) {
         await page.locator('[data-testid="app-menu"] button').locator("visible=true").first().waitFor({ state: "visible", timeout: 10_000 });
         const rows = await page.locator('[data-testid="app-menu"]').locator("visible=true").first().evaluate((el) => el.querySelectorAll("button, a").length);
         const scene = await page.locator('[data-testid="app-face-scene"]').count();
+        const holds = await page.evaluate((items) => Object.fromEntries(Object.entries(items).map(([name, selector]) => [name, [...document.querySelectorAll(`[data-testid="app-menu"] ${selector}`)].some((one) => one.getBoundingClientRect().width > 0)])), IN_THE_MENU);
         await closeAppMenu(page);
-        return { opened: true, rows, scene };
+        return { opened: true, rows, scene, holds };
       },
       (error) => ({ opened: false, rows: 0, scene: null, error: String(error?.message ?? error) }),
     );
-    checks[at("drawsTheOneFace")] = { ...drawn, menu, ok: drawn.root === "pages" && drawn.oneFace === 1 && drawn.control === 1 && menu.opened && menu.rows > 0 && menu.scene === 0 };
+    checks[at("drawsTheOneFace")] = { ...drawn, menu, ok: drawn.root === "pages" && drawn.oneFace === 1 && drawn.control === 1 && menu.opened && menu.rows > 0 && menu.scene === 0 && Object.values(menu.holds ?? {}).every(Boolean) };
 
     const slot = await page.evaluate(() => ({
       bars: document.querySelectorAll("[data-graview-app-bar]").length,
@@ -326,8 +336,8 @@ async function profile(browser, url, { name, options }, errors) {
     await blur(page);
     await page.keyboard.press("2");
     await restAt(page, 1);
-    const opener = page.locator('[data-testid="app-find-open"]').locator("visible=true").first();
-    if ((await opener.count()) > 0) await opener.click({ timeout: 5_000 });
+    // Find is put away until asked for: asked for from the one menu's Search, as a person asks.
+    if ((await page.locator('[data-graview-one-face-bar] [data-testid="nav-find"]').locator("visible=true").count()) === 0) await openFind(page);
     const box = page.locator('[data-graview-one-face-bar] [data-testid="find-box"], [data-graview-one-face-bar] [data-testid="nav-find"]').locator("visible=true").first();
     await box.click({ timeout: 5_000 });
     await page.keyboard.type("13]", { delay: 60 });

@@ -146,8 +146,8 @@ describe("the pictures on pages", () => {
   it("has the one menu and the place you are on on the one bar, and every place in the list it opens: the home, the Lists, the Pictures (FR-137, FR-138)", () => {
     const html = draw("/");
     const bar = html.slice(html.indexOf('data-testid="app-bar"'), html.indexOf("</header>"));
-    // The scene and the pages are the one menu's rows, fetched when it opens; the bar holds its control at its right end.
-    expect(bar).toMatch(/data-testid="app-menu-open"[^>]*aria-label="[^"]* — menu: search, [^"]*"/);
+    // The scene and the pages are the one menu's items, fetched when it opens; the bar holds its control at its right end.
+    expect(bar).toMatch(/data-testid="app-menu-open"[^>]*aria-label="[^"]*[Mm]enu: [^"]+"/);
     expect(bar).not.toContain("graview-bar-faces");
     expect(bar.toLowerCase()).not.toContain("overview");
     expect(bar).toMatch(/data-testid="app-place-current"[^>]*>Home</);

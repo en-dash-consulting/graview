@@ -164,7 +164,7 @@ import { graviewSources } from "./lib/graview-sources.mjs";
 import { at, portFor } from "./lib/ports.mjs";
 import { vacant } from "./lib/serve.mjs";
 import { partPath } from "./lib/parts.mjs";
-import { closeAppMenu, faceShown, openAppMenu, toFace } from "./lib/bar.mjs";
+import { closeAppMenu, closeInbox, faceShown, openAppMenu, pressInTheMenu, toFace } from "./lib/bar.mjs";
 import { arrangeByKeyboard, endClearsTheFoot, FIRST_RECORD_WITHIN, listHead } from "./lib/arranging-line.mjs";
 import { settled, until } from "./lib/settled.mjs";
 import { takeKeyboardOff } from "./lib/leave.mjs";
@@ -629,7 +629,7 @@ try {
                   bar: Boolean(bar),
                   menu: Boolean(bar?.querySelector('[data-testid="app-menu-open"]')),
                   find: Boolean(bar?.querySelector('[data-testid="app-find"] input')),
-                  standing: Boolean(bar?.querySelector('[data-testid="standing"], [data-testid="inbox-button"]')),
+                  standing: Boolean(bar?.querySelector('[data-testid="standing"], [data-testid="app-menu"] [data-testid="inbox-button"]')),
                   person: Boolean(bar?.querySelector('[data-testid="app-menu-open"]')),
                   places: document.querySelectorAll('[data-place-path], [data-testid="app-places-open"]').length,
                 };
@@ -1001,9 +1001,10 @@ try {
   };
   report.checks.aSkillRowKeepsItsLevelAndProgressWholeOnBothFaces = { seen: results.skillRows, ok: results.skillRows.length === engines.length * SCHEMES.length * 2 && results.skillRows.every((one) => one.badge === "Lv 3" && one.badgeWhole && one.progress === "3 of 5" && one.progressWhole) };
   report.checks.noBoardCardWearsItsOwnColumnsStatus = { seen: results.boards, ok: results.boards.length > 0 && results.boards.every((one) => one.columns >= 3 && one.worn.length === 0) };
-  report.checks.theProblemCountIsSaidOnceAboveTheFold = {
+  // The bell is Notifications in the one menu (Graview HQ feature:f-one-menu-as-drawn): the count is never said twice above the fold, and the mark carries the dot that says there is something.
+  report.checks.theProblemCountIsNeverSaidTwiceAboveTheFoldAndTheMarkCarriesItsDot = {
     seen: results.problemCounts,
-    ok: results.problemCounts.length === engines.length * SCHEMES.length * 4 && results.problemCounts.every((one) => one.count > 0 && one.said.length === 1),
+    ok: results.problemCounts.length === engines.length * SCHEMES.length * 4 && results.problemCounts.every((one) => one.count > 0 && one.said.length <= 1 && one.dot),
   };
   report.checks.theBarsProblemCountIsNamedAndOpensFromTheKeyboard = {
     seen: results.problemsByKeyboard,
@@ -1011,7 +1012,8 @@ try {
   };
   report.checks.oneBarRowOnADeskAndAPhone = {
     seen: results.bars.map(({ engine, scheme, doc, face, viewport, rows, placeLineUnderTheBar, bars }) => ({ engine, scheme, doc, face, viewport, rows, placeLineUnderTheBar, bars })),
-    ok: results.bars.length === engines.length * SCHEMES.length * 8 && results.bars.every((one) => one.rows === 1 && one.bars === 1 && one.contentUnderTheBar && (!one.phone || one.face !== "pages" || one.placeLineUnderTheBar)),
+    // On a phone the place you are on is said in the pill beside the app's name, not on a line under the bar (Graview HQ feature:f-one-menu-as-drawn).
+    ok: results.bars.length === engines.length * SCHEMES.length * 8 && results.bars.every((one) => one.rows === 1 && one.bars === 1 && one.contentUnderTheBar && !one.placeLineUnderTheBar),
   };
   report.checks.oneHeadingNamesTheAppOnBothFaces = {
     seen: results.bars.map(({ engine, scheme, doc, face, viewport, headings, name }) => ({ engine, scheme, doc, face, viewport, name, headings })),
@@ -1021,9 +1023,10 @@ try {
     seen: results.bars.map(({ engine, scheme, doc, face, viewport, repeated, findBoxes }) => ({ engine, scheme, doc, face, viewport, repeated, findBoxes })),
     ok: results.bars.length > 0 && results.bars.every((one) => one.repeated.length === 0 && one.findBoxes === 1),
   };
-  report.checks.theBarsToolsAreOneSizeAndNamed = {
+  // The bar's one tool is the mark that opens the one menu (Graview HQ feature:f-one-menu-as-drawn): a tool's size, and named.
+  report.checks.theBarsOneToolIsTheMarkAToolsSizeAndNamed = {
     seen: results.bars.map(({ engine, scheme, doc, face, viewport, tools }) => ({ engine, scheme, doc, face, viewport, tools })),
-    ok: results.bars.length > 0 && results.bars.every((one) => one.tools.length >= 3 && one.tools.every((tool) => tool.height >= 28 && tool.height <= 32 && tool.named)),
+    ok: results.bars.length > 0 && results.bars.every((one) => one.tools.length === 1 && one.tools.every((tool) => tool.height >= 28 && tool.height <= 32 && tool.named)),
   };
   const menuSays = (one) =>
     one.switch !== null &&
@@ -1035,7 +1038,7 @@ try {
     one.switch.scene.pressed === (one.face !== "pages") &&
     one.switch.pages.pressed === (one.face === "pages") &&
     one.switch.atTheRightEnd &&
-    /— menu: /.test(one.switch.name ?? "");
+    /(^|— )Menu: |— menu: /.test(one.switch.name ?? "");
   report.checks.theOneMenuAtTheRightEndSaysSceneAndPagesAndMarksTheOneDrawn = {
     seen: [...results.bars, ...results.deskBars].map(({ engine, scheme, doc, places, face, viewport, dpr, switch: said }) => ({ engine, scheme, doc: doc ?? `workshop, ${places} places`, face, viewport, ...(dpr ? { dpr } : {}), switch: said })),
     ok: results.bars.length > 0 && results.deskBars.length > 0 && [...results.bars, ...results.deskBars].every(menuSays),
@@ -1061,9 +1064,10 @@ try {
     seen: results.deskBars.map(({ engine, scheme, places, face, viewport, dpr, off, nearestTheTop }) => ({ engine, scheme, places, face, viewport, dpr, nearestTheTop, ...(off.length > 0 ? { off } : {}) })),
     ok: deskBarsAll && results.deskBars.every((one) => one.off.length === 0 && one.nearestTheTop >= 4),
   };
-  report.checks.thePlaceYouAreOnIsSaidOnTheRowOrThePhonesFirstLineOnBothFaces = {
+  // On a phone too the place is on the row, in the pill beside the app's name (Graview HQ feature:f-one-menu-as-drawn).
+  report.checks.thePlaceYouAreOnIsSaidOnTheRowAtEveryWidthOnBothFaces = {
     seen: results.deskBars.map(({ engine, scheme, places, face, viewport, dpr, place }) => ({ engine, scheme, places, face, viewport, dpr, place })),
-    ok: deskBarsAll && results.deskBars.every((one) => one.place.said === (one.face === "pages" ? "Email to Todd" : "Everything") && (one.phone ? one.place.firstLine : one.place.onTheRow)),
+    ok: deskBarsAll && results.deskBars.every((one) => one.place.said === (one.face === "pages" ? "Email to Todd" : "Everything") && one.place.onTheRow && !one.place.firstLine),
   };
   report.checks.everyPlaceIsTwoPressesAwayByPointerAndKeyboard = {
     seen: results.twoPresses,
@@ -1091,9 +1095,9 @@ try {
       seen: standing.map((one) => ({ ...whereStanding(one), height: one.height, lines: one.lines, ...(one.off.length > 0 ? { off: one.off } : {}) })),
       ok: standingAll && standing.every((one) => one.lines === 1 && one.height <= BAR_MOST && one.off.length === 0 && one.nearestTheTop >= 4),
     },
-    thePlaceYouAreOnIsAlwaysSeenOnTheRowOrThePhonesFirstLine: {
+    thePlaceYouAreOnIsAlwaysSeenOnTheRowAtEveryWidth: {
       seen: standing.map((one) => ({ ...whereStanding(one), place: one.place })),
-      ok: standingAll && standing.every((one) => one.place.said === (one.face === "pages" ? "Email to Todd" : "Everything") && one.place.seen && ((one.box || one.width) < BAR_PHONE_WIDTH ? one.place.firstLine : one.place.onTheRow)),
+      ok: standingAll && standing.every((one) => one.place.said === (one.face === "pages" ? "Email to Todd" : "Everything") && one.place.seen && one.place.onTheRow && !one.place.firstLine),
     },
     /*
      * RANKED (FR-145): the workshop's main places — Home, its three kinds and
@@ -1277,7 +1281,7 @@ try {
     },
     theFacesAreInTheOneMenuNotOnTheRowAndItsControlIsNamed: {
       seen: results.boxMenus,
-      ok: results.boxMenus.length === engines.length * SCHEMES.length * 4 && results.boxMenus.every((one) => one.control && /— menu: /.test(one.name ?? "") && one.says.join() === "Scene,Pages" && one.onTheRow.length === 0),
+      ok: results.boxMenus.length === engines.length * SCHEMES.length * 4 && results.boxMenus.every((one) => one.control && /(^|— )Menu: |— menu: /.test(one.name ?? "") && one.says.join() === "Scene,Pages" && one.onTheRow.length === 0),
     },
   };
   if (!ONLY_NOTICES) Object.assign(report.checks, BOX_CHECKS);
@@ -1350,7 +1354,9 @@ function problemCountSaid() {
   const told = standing?.getAttribute("aria-label")?.match(/(\d+) rules? broken(?: in (\d+) places)?/);
   const count = Number(told?.[2] ?? told?.[1] ?? 0);
   const said = [];
-  if (count === 0) return { count, said };
+  const opener = document.querySelector('[data-testid="app-menu-open"]');
+  const dot = opener !== null && !["none", "normal"].includes(getComputedStyle(opener, "::after").content);
+  if (count === 0) return { count, said, dot };
   const number = new RegExp(`(^|\\D)${count}(\\D|$)`);
   const shown = (element) => {
     const box = element.getBoundingClientRect();
@@ -1375,7 +1381,7 @@ function problemCountSaid() {
     const leading = element.closest("a, button") ?? element;
     if (/problem/i.test(text) || element.closest(leadsToProblems) !== null) said.push({ text: leading.textContent.trim().replace(/\s+/g, " ").slice(0, 80), where: leading.getAttribute("data-testid") ?? leading.tagName.toLowerCase() });
   }
-  return { count, said };
+  return { count, said, dot };
 }
 
 /**
@@ -1424,8 +1430,9 @@ function theBar() {
     repeated.push({ text, where: element.closest("[data-testid]")?.getAttribute("data-testid") ?? element.tagName.toLowerCase() });
   }
   /* Find boxes of the app's own — a lens may carry a box for its own words, which is the picture's, not the bar's. */
-  const findBoxes = [...document.querySelectorAll('input[type="search"]')].filter((one) => shown(one) && (header?.contains(one) || /^(Find anything|Narrow this list)$/.test(one.getAttribute("aria-label") ?? ""))).length + (shown(header?.querySelector('[data-testid="app-find-open"]')) ? 1 : 0);
-  const tools = header ? [...header.querySelectorAll(".graview-bar-tools > *")].flatMap((one) => (one.matches("button, a, input") ? [one] : [...one.querySelectorAll("button, a, input")])).filter(shown).map((one) => ({ name: one.getAttribute("aria-label") ?? one.textContent.trim(), height: Math.round(one.getBoundingClientRect().height), named: Boolean((one.getAttribute("aria-label") ?? "").trim()) })) : [];
+  /* Find is put away until asked for, one item of the one menu (Graview HQ feature:f-one-menu-as-drawn): counted once, whether its box stands open or Search waits in the menu. */
+  const findBoxes = [...document.querySelectorAll('input[type="search"]')].filter((one) => shown(one) && (header?.contains(one) || /^(Find anything|Narrow this list)$/.test(one.getAttribute("aria-label") ?? ""))).length + (header?.querySelector('[data-testid="app-find"]') && header?.querySelector('[data-testid="app-menu-open"]') && !shown(header?.querySelector('[data-testid="find-box"]')) ? 1 : 0);
+  const tools = header ? [...header.querySelectorAll(".graview-bar-tools > *")].flatMap((one) => (one.matches("button, a, input") ? [one] : [...one.querySelectorAll("button, a, input")])).filter((one) => shown(one) && !one.closest('[data-testid="app-menu"], [hidden]')).map((one) => ({ name: one.getAttribute("aria-label") ?? one.textContent.trim(), height: Math.round(one.getBoundingClientRect().height), named: Boolean((one.getAttribute("aria-label") ?? "").trim()) })) : [];
   return { rows: lines, placeLineUnderTheBar, bars: header ? 1 + others.length : others.length, contentUnderTheBar, headings, name, repeated, findBoxes, tools, switch: theMenuControl(header), saysOverview: saysOverview(root) };
 }
 
@@ -1597,10 +1604,7 @@ async function theBarAtRest(ms) {
     return {
       places: mid?.getAttribute("data-places") ?? (mid?.hasAttribute("data-place") ? "one control" : "none"),
       standing: standing.join(" "),
-      find: (() => {
-        const opener = header?.querySelector('[data-testid="app-find-open"]');
-        return opener ? (getComputedStyle(opener).display === "none" ? "box" : "magnifier") : null;
-      })(),
+      find: header?.hasAttribute("data-finding") ? "open" : "put away",
       lines: name ? Math.round(name.getBoundingClientRect().height / parseFloat(getComputedStyle(name).lineHeight)) : 0,
     };
   };
@@ -1751,7 +1755,8 @@ async function findInEveryForm(page) {
       const at = document.activeElement;
       if (!at) return null;
       if (at.matches('input[type="search"]') && /^(Find anything|Narrow this list)$/.test(at.getAttribute("aria-label") ?? "")) return at.getBoundingClientRect().width >= 80 ? "box" : "squeezed";
-      if (at.matches('[data-testid="app-find-open"]')) return "opener";
+      // Find is Search in the one menu (Graview HQ feature:f-one-menu-as-drawn): the mark that opens it is the way there.
+      if (at.matches('[data-testid="app-menu-open"]')) return "opener";
       return null;
     });
   await page.evaluate(() => document.querySelector('[data-testid="app-home"]')?.focus());
@@ -1763,11 +1768,19 @@ async function findInEveryForm(page) {
     if (at === "opener") {
       await page.keyboard.press("Enter");
       await page.waitForTimeout(150);
+      for (let on = 0; on < 30; on++) {
+        if ((await page.evaluate(() => document.activeElement?.getAttribute("data-testid"))) === "app-menu-search-open") break;
+        await page.keyboard.press("Tab");
+      }
+      await page.keyboard.press("Enter");
+      await page.waitForTimeout(150);
       byTab = (await isFind()) === "box";
       break;
     }
   }
+  // Find put away again: Escape empties the box, a second puts it away.
   await page.keyboard.press("Escape");
+  if (byTab) await page.keyboard.press("Escape");
   await takeKeyboardOff(page);
   await page.waitForTimeout(150);
   await page.keyboard.press("ControlOrMeta+k");
@@ -2065,19 +2078,27 @@ function theHome() {
   return { face, homeView: Boolean(view), width: box ? Math.round(box.width) : null, page: page ? Math.round(page.width) : null, fullWidth, floating, underTheBar, place: root?.querySelector('[data-testid="app-place-current"]')?.textContent.trim() ?? null };
 }
 
-/** The bell: its accessible name says the count, Tab reaches it, and Enter opens the problems it counts. */
+/** Notifications, in the one menu: its accessible name says the count, Tab reaches the mark and then it in the open menu, and Enter opens the problems it counts. */
 async function problemsByKeyboard(page) {
   const named = await page.evaluate(() => {
-    const bell = document.querySelector('button[data-testid="inbox-button"]');
+    const bell = document.querySelector('[data-testid="app-menu"] button[data-testid="inbox-button"]');
     return bell !== null && /\d+ rules? broken/.test(bell.getAttribute("aria-label") ?? "");
   });
   let reached = false;
+  let opened0 = false;
   for (let step = 0; step < 60 && !reached; step++) {
     await page.keyboard.press("Tab");
-    reached = await page.evaluate(() => document.activeElement?.getAttribute("data-testid") === "inbox-button");
+    const on = await page.evaluate(() => document.activeElement?.getAttribute("data-testid"));
+    if (on === "app-menu-open" && !opened0) {
+      opened0 = true;
+      await page.keyboard.press("Enter");
+      await page.waitForTimeout(200);
+      continue;
+    }
+    reached = on === "inbox-button";
   }
   if (reached) await page.keyboard.press("Enter");
-  const opened = reached && (await page.waitForSelector('[data-testid="problems"] li', { timeout: 5000 }).then(() => true, () => false));
+  const opened = reached && (await page.waitForSelector('[data-testid="problems"] li', { state: "attached", timeout: 5000 }).then(() => true, () => false));
   return { named, reached, opened };
 }
 
@@ -2380,10 +2401,10 @@ function offerSays(page) {
 
 /** Activity, from the scene's bar — the inbox's tab (Roadmap f-app-bar-calm): there, it opens, and it lists the change with its undo. */
 async function activityReaches(page, name) {
-  const button = page.locator('[data-graview-app-bar] [data-testid="inbox-button"]').first();
-  const inTheBar = await button.isVisible().catch(() => false);
+  // Notifications is an item of the one menu, opened from the mark (Graview HQ feature:f-one-menu-as-drawn).
+  const inTheBar = (await page.locator('[data-graview-app-bar] [data-testid="app-menu"] [data-testid="inbox-button"]').count()) > 0;
   if (!inTheBar) return { inTheBar, opens: false, listsTheChange: false, offersItsUndo: false };
-  await button.click();
+  await pressInTheMenu(page, '[data-testid="inbox-button"]', { within: "[data-graview-app-bar]" });
   const tab = page.locator('[data-testid="inbox-tab-activity"]').first();
   if ((await tab.getAttribute("aria-selected", { timeout: 3_000 }).catch(() => null)) !== "true") await tab.click().catch(() => undefined);
   await settled(page, { most: 400 });
@@ -2391,8 +2412,8 @@ async function activityReaches(page, name) {
     const pane = document.querySelector('[data-testid="activity"]');
     return { opens: pane !== null && pane.getBoundingClientRect().height > 1, listsTheChange: (pane?.textContent ?? "").includes(name), offersItsUndo: Boolean(pane?.querySelector('[data-testid="undo-turn"]')) };
   }, name);
-  // Closed as it was opened, by its bell (Escape on the scene also backs the picture out to home).
-  await button.click();
+  // Put away by Escape, which the open inbox takes as its own: its bell is in the menu, which a press on the mark would open instead.
+  await closeInbox(page);
   await settled(page, { most: 300 });
   await park(page);
   return { inTheBar, ...seen };

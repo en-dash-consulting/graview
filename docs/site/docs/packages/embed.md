@@ -188,30 +188,37 @@ Every popover, menu and list of suggestions the embed draws — the profile, the
 
 ### The one menu
 
-The bar has one menu, opened from its top right: search first, then This app, This workspace and Global. The framework draws the sections, their heads and the search; a host fills them — its links about the app ("Change the app", "Report this app") under This app, the workspace's under This workspace, the person's everywhere ("Your apps", "Sign out") under Global — rather than laying a menu of its own over the scene:
+The bar is quiet: the app's icon and name, its pages, and at its top right the person's indicator, the Graview symbol shortened with the person in its top tile. Everything else — Find, chat, notifications, sharing, who else is here — is in the one menu it opens, a card in two parts: the app, headed by its icon and name with the person in the corner, then a small grid of short items; and the host's part, headed by the host's mark and name, with an optional nested card and its own short items. The framework draws the card; a host fills it rather than laying a menu of its own over the scene:
 
 ```ts
 mount(root, {
   app,
   menu: {
-    mark: { icon: logoSvg, label: "Your service" },        // the menu's control, at the bar's right end
+    avatar: me.pictureUrl,                                   // in the indicator's tile; unsaid, their initials
+    app: [                                                   // the app part's grid, first
+      { label: "Sharing", onSelect: () => openSharing() },
+      { label: "Settings", href: `/apps/${id}/settings` },
+    ],
+    host: {
+      label: "Your service",                                 // heads the host's part, beside `mark`
+      card: { label: "This workspace", items: [
+        { label: "Switch", href: "/workspaces" },
+        { label: "Other apps", href: "/apps" },
+      ] },
+      items: [
+        { label: "Account settings", href: "/account" },
+        { label: "Sign out", onSelect: () => signOut() },   // a press rather than a link
+      ],
+    },
+    mark: { icon: logoSvg, label: "Your service" },
     search: { label: "Search everywhere", onSearch: (words) => searchAll(words) },
-    app: { rows: [
-      { label: "Change the app", href: `/apps/${id}/change` },
-      { label: "Report this app", href: `/report?app=${slug}`, target: "_blank" },
-    ] },
-    workspace: { label: "Okafor household", rows: [{ label: "Switch workspace", href: "/workspaces" }] },
-    global: { rows: [
-      { label: "Your apps", href: "/apps" },
-      { label: "Sign out", onSelect: () => signOut() },   // a press rather than a link
-    ] },
   },
 });
 ```
 
-Each row is a stop for the keyboard in the menu, in the order given, drawn in the embed's own scheme; a press closes the menu. A section with no rows is not drawn. Without a `mark` the control is the person (their initial), and Global is headed "You". What the menu's search is handed is the bar's own Find for this app; `search.onSearch` takes it beyond the app. On a phone the same menu opens as a sheet. The whole-page Shell and the pages' `mount` take the same `menu`, and `handle.setMenu` changes it.
+Each item is a stop for the keyboard, in the order given, in the embed's own scheme; a press closes the menu, and Escape closes it and puts the keyboard back on the indicator. Search stands in the host's part unless `search.at` says `"app"` or `"first"`; it opens the bar's own Find for this app, and `search.onSearch` takes it beyond. Without `host` there is no host's part. On a phone the same card opens from the same corner. The whole-page Shell and the pages' `mount` take the same `menu`, and `handle.setMenu` changes it.
 
-A press a reader should see without opening anything — "Send feedback" — goes on the bar itself:
+A press of the host's own — "Send feedback" — is `barActions`:
 
 ```ts
 mount(root, {
@@ -223,7 +230,7 @@ mount(root, {
 handle.setBarActions([...]);   // changed live; undefined takes them off
 ```
 
-`barActions` draws each as a button on the app bar, on every face, before the standing and the person, named by its label (the `icon` — an emoji, a glyph or an inline `<svg>` — is hidden from a reader who cannot see it). Where the bar is too narrow for them, on a phone or in a small box, they fold into one control, "More", that lists them. They are the host's only: no declaration and no sandboxed view can put a button on the bar. The whole-page Shell takes the same `barActions`.
+`barActions` draws each as an item of the one menu, on every face — in the host's part where there is one, else the app's — named by its label (the `icon` — an emoji, a glyph or an inline `<svg>` — is hidden from a reader who cannot see it). They are the host's only: no declaration and no sandboxed view can put a button on the bar. The whole-page Shell takes the same `barActions`.
 
 ### The quick ask
 

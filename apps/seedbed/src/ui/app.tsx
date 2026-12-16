@@ -134,7 +134,7 @@ export function SeedbedApp({
     >
       <Shell<S>
         standing="Every rule holds"
-        {...(garden ? { menu: { app: { rows: GARDEN_ACTIONS } } } : {})}
+        {...(garden ? { menu: { app: GARDEN_ACTIONS } } : {})}
         // Graview's own example, so it signs itself — quietly, in the one menu.
         signature
         // The fixture at `/scene/`: its way back to the pages is the app's root.

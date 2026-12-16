@@ -1,0 +1,63 @@
+// @vitest-environment jsdom
+import { describe, expect, it } from "vitest";
+import { INDICATOR_VIEWBOX, personIndicator } from "../../src/index.js";
+
+/**
+ * THE PERSON'S INDICATOR (Graview HQ feature:f-one-menu-as-drawn): the
+ * Graview symbol, shortened, at the top right of every page, its top tile a
+ * mask that holds the person — their picture, else their initials, else
+ * nothing for somebody not signed in — and the one opener of their menu.
+ */
+const drawn = (markup: string): SVGSVGElement => {
+  const at = document.createElement("div");
+  at.innerHTML = markup;
+  return at.querySelector("svg")!;
+};
+
+describe("personIndicator", () => {
+  it("draws the picture in the tile, clipped by the tile's own mask named by the id given", () => {
+    const svg = drawn(personIndicator({ picture: "/people/ada.jpg", initials: "AO", id: "ada-tile" }));
+    const image = svg.querySelector("image")!;
+    expect(image.getAttribute("href")).toBe("/people/ada.jpg");
+    expect(image.getAttribute("clip-path")).toBe("url(#ada-tile)");
+    expect(svg.querySelector("clipPath")!.id).toBe("ada-tile");
+    // A picture, not the initials beside it.
+    expect(svg.querySelector("text")).toBeNull();
+    expect(svg.getAttribute("viewBox")).toBe(INDICATOR_VIEWBOX);
+  });
+
+  it("draws the initials where there is no picture, at most two, in capitals", () => {
+    const svg = drawn(personIndicator({ initials: "ada" }));
+    expect(svg.querySelector("image")).toBeNull();
+    expect(svg.querySelector("text")!.textContent).toBe("AD");
+  });
+
+  it("leaves the tile empty for nobody in particular", () => {
+    const svg = drawn(personIndicator());
+    expect(svg.querySelector("image")).toBeNull();
+    expect(svg.querySelector("text")).toBeNull();
+    expect(svg.querySelector("clipPath")).not.toBeNull();
+  });
+
+  it("is decorative unless it is named, and an image of what it is named when it is", () => {
+    expect(drawn(personIndicator({ initials: "AO" })).getAttribute("aria-hidden")).toBe("true");
+    const named = drawn(personIndicator({ initials: "AO", title: "Ada Okafor" }));
+    expect(named.getAttribute("role")).toBe("img");
+    expect(named.getAttribute("aria-label")).toBe("Ada Okafor");
+    expect(named.hasAttribute("aria-hidden")).toBe(false);
+  });
+
+  it("escapes what it is handed, so a name or an address cannot write markup", () => {
+    const svg = drawn(personIndicator({ picture: '/a.jpg"/><script>', title: '<b>"x"</b>' }));
+    expect(svg.querySelector("script")).toBeNull();
+    expect(svg.querySelector("image")!.getAttribute("href")).toBe('/a.jpg"/><script>');
+    expect(svg.getAttribute("aria-label")).toBe('<b>"x"</b>');
+  });
+
+  it("is as tall as asked, its width in the shortened symbol's proportion", () => {
+    const svg = drawn(personIndicator({ size: 63 }));
+    const [, , w, h] = INDICATOR_VIEWBOX.split(" ").map(Number) as [number, number, number, number];
+    expect(Number(svg.getAttribute("height"))).toBe(63);
+    expect(Number(svg.getAttribute("width"))).toBeCloseTo((63 * w) / h, 1);
+  });
+});

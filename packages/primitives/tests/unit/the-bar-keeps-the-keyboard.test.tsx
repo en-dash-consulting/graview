@@ -2,16 +2,17 @@
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 import { act, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { AppBar } from "../../src/index.js";
 
 /**
- * THE BAR KEEPS THE KEYBOARD (FR-131). On a phone the bar's Find is a
- * magnifier that opens the box over the bar's first row; put away by
- * Escape, the box gave the keyboard to the page's body — the scene's Find
- * takes Escape for itself and lets go of the keys on an empty box — and a
- * reader on a keyboard had to start again from the top of the page. It
- * goes back to the magnifier that opened it.
+ * THE BAR KEEPS THE KEYBOARD (FR-131). The bar's Find is put away until
+ * it is asked for — Search in the one menu (Graview HQ
+ * feature:f-one-menu-as-drawn) — and opens its box over the bar's row; put
+ * away by Escape, the box gave the keyboard to the page's body — the
+ * scene's Find takes Escape for itself and lets go of the keys on an empty
+ * box — and a reader on a keyboard had to start again from the top of the
+ * page. It goes back to the menu's control it was opened from.
  */
 const frame = () => new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
 
@@ -39,18 +40,27 @@ afterEach(() => {
   host = undefined;
 });
 
-describe("the bar's Find on a phone", () => {
-  it("gives the keyboard back to the magnifier when Escape puts the box away, after the words are cleared first", async () => {
+describe("the bar's Find, opened from the one menu", () => {
+  it("gives the keyboard back to the menu's control when Escape puts the box away, after the words are cleared first", async () => {
     host = document.createElement("div");
     document.body.append(host);
     const root = createRoot(host);
     await act(async () => {
       root.render(<AppBar brand={undefined} name="Errands" home={{ go: () => undefined, current: true }} places={[]} current={null} reach={{}} tools={null} findBox={<SceneLikeBox />} />);
     });
-    const opener = host.querySelector<HTMLButtonElement>('[data-testid="app-find-open"]')!;
+    const opener = host.querySelector<HTMLButtonElement>('[data-testid="app-menu-open"]')!;
     opener.focus();
+    act(() => opener.click());
+    for (const end = Date.now() + 4000; !host.querySelector('[data-testid="app-menu-search-open"]'); ) {
+      if (Date.now() > end) throw new Error("Search was never drawn in the menu");
+      await act(async () => {
+        await vi.dynamicImportSettled();
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      });
+    }
     await act(async () => {
-      opener.click();
+      host!.querySelector<HTMLButtonElement>('[data-testid="app-menu-search-open"]')!.click();
+      await frame();
       await frame();
     });
     const box = host.querySelector<HTMLInputElement>('[data-testid="app-find"] input')!;
@@ -69,7 +79,7 @@ describe("the bar's Find on a phone", () => {
     await escape();
     expect(box.value).toBe("");
     expect(document.activeElement).toBe(box);
-    // The empty box: put away, and the keyboard is on the magnifier, not the body.
+    // The empty box: put away, and the keyboard is on the menu's control, not the body.
     await escape();
     expect(document.activeElement).not.toBe(document.body);
     expect(document.activeElement).toBe(opener);

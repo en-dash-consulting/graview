@@ -304,7 +304,7 @@ function Desk({ scheme, views }: { scheme: Scheme; views: ReturnType<typeof laun
    * with the way into each (`ui/pages.tsx`); "What each app exercises" is a
    * view of its own, standing in the desk's city between the apps and the
    * capabilities; the seat that opens the thinnest app is in the bell's
-   * Activity, and every app is in the one menu under This workspace.
+   * Activity, and every app is in the one menu's card, The apps on this desk.
    */
   return (
     <PagesApp<S>
@@ -315,7 +315,7 @@ function Desk({ scheme, views }: { scheme: Scheme; views: ReturnType<typeof laun
         settings: launcherApp.settings ?? [],
         remembers: false,
         seat: (onCall) => <AuditButton onCall={onCall} />,
-        menu: { workspace: { label: "The apps on this desk", rows: APPS.map((entry) => ({ label: `Open ${entry.label}`, onSelect: () => desk.show(entry.id) })) } },
+        menu: { host: { label: "This desk", card: { label: "The apps on this desk", items: APPS.map((entry) => ({ label: entry.label, onSelect: () => desk.show(entry.id) })) } } },
       }}
       registry={deskPages(launcherSchema)}
     />

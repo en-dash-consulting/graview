@@ -150,8 +150,8 @@ export function FindBox<S extends AnySchema>({ compact = false }: { readonly com
       // Where the key was typed, a worker view's shadow root or a guest's frame included: `document.activeElement` names only their host.
       if (slash && keysAreWriting(event)) return;
       event.preventDefault();
-      // A phone's bar keeps the box put away until it is asked for.
-      if (box.getClientRects().length === 0) box.closest<HTMLElement>("[data-graview-app-bar]")?.querySelector<HTMLButtonElement>('[data-testid="app-find-open"]')?.click();
+      // The bar keeps the box put away until it is asked for (Graview HQ feature:f-one-menu-as-drawn).
+      if (box.getClientRects().length === 0) box.closest<HTMLElement>("[data-graview-app-bar]")?.dispatchEvent(new CustomEvent("graview:open-find")); // OPEN_FIND_EVENT (app-bar.tsx)
       box.focus({ preventScroll: true });
       box.select();
       setOpen(true);

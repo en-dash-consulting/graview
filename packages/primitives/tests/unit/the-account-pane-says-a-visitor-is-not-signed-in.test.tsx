@@ -42,7 +42,7 @@ async function pane(signIn?: SignIn, presence?: PresenceChannel) {
   await act(async () => {
     root.render(
       <GraviewProvider store={store} principal={visitor} {...(signIn ? { signIn } : {})} {...(presence ? { presence } : {})} views={registerDefaultViews(schema, createViews(schema))} initialView={{ ...EMPTY_VIEW, overview: true }}>
-        <MenuPart which="person" appName="Notes" history={false} appRows={[]} who="A visitor" me={undefined} close={close} />
+        <MenuPart which="person" appName="Notes" history={false} appItems={[]} searchIn={null} actions={[]} who="A visitor" me={undefined} close={close} />
       </GraviewProvider>,
     );
   });
@@ -100,19 +100,20 @@ describe("the one menu's control, for a visitor the host offers a way in", () =>
     return host.querySelector('[data-testid="app-menu-open"]')!;
   }
 
-  it("is named Not signed in, and wears a person's outline rather than a letter", async () => {
+  it("is named Not signed in, and its indicator's tile is empty rather than holding a letter", async () => {
     const found = await button({ label: "Sign in to make changes", run: () => {} });
-    expect(found.getAttribute("aria-label")).toBe("Not signed in — menu: sign in");
+    expect(found.getAttribute("aria-label")).toBe("Not signed in — menu: Notes");
     expect(found.getAttribute("aria-label")).not.toMatch(/A visitor|anonymous/);
     const mark = found.querySelector('[data-testid="profile-mark"]')!;
-    expect(mark.querySelector("svg")).not.toBeNull();
+    expect(mark.querySelector("svg[data-graview-indicator]")).not.toBeNull();
+    expect(mark.querySelector("text, image")).toBeNull();
     expect(mark.textContent).toBe("");
   });
 
-  it("without a way in, is named for the person and wears their letter", async () => {
+  it("without a way in, is named for the person and holds their initials in its tile", async () => {
     const found = await button();
-    expect(found.getAttribute("aria-label")).toBe("A visitor — menu: you");
-    expect(found.querySelector('[data-testid="profile-mark"] svg')).toBeNull();
+    expect(found.getAttribute("aria-label")).toBe("A visitor — menu: Notes");
+    expect(found.querySelector('[data-testid="profile-mark"] svg text')!.textContent).toBe("AV");
   });
 });
 

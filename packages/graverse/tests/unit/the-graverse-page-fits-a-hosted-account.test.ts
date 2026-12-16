@@ -334,3 +334,39 @@ describe("the Graverse page's outline", () => {
     expect(hint.getAttribute("aria-label")).toBeTruthy();
   });
 });
+
+/*
+ * THE PERSON'S INDICATOR, FREE-STANDING AT THE TOP RIGHT (Graview HQ
+ * feature:f-one-menu-as-drawn): the same shortened Graview symbol every
+ * app's bar opens its menu with, its tile holding the person the host names,
+ * pressed as the host says; with no host, the symbol alone.
+ */
+describe("the Graverse page stands the person's indicator at its top right", () => {
+  it("draws the symbol alone, with an empty tile, on the local hub", async () => {
+    const { client } = fakeHost([app(1)]);
+    const root = await mount({ client });
+    const indicator = root.querySelector<HTMLElement>("[data-testid=person-indicator]")!;
+    expect(indicator.tagName).toBe("SPAN");
+    expect(indicator.getAttribute("aria-label")).toBe("Graview");
+    expect(indicator.querySelector("svg[data-graview-indicator]")).not.toBeNull();
+    expect(indicator.querySelector("svg text, svg image")).toBeNull();
+  });
+
+  it("holds the host's person — their initials, or their picture — and opens what the host opens from it", async () => {
+    const { client } = fakeHost([app(1)]);
+    const opened: HTMLElement[] = [];
+    const root = await mount({ client, person: { name: "Nora Quinn", onOpen: (at) => opened.push(at) } });
+    const indicator = root.querySelector<HTMLButtonElement>("button[data-testid=person-indicator]")!;
+    expect(indicator.getAttribute("aria-label")).toBe("Nora Quinn — menu");
+    expect(indicator.querySelector("svg text")?.textContent).toBe("NQ");
+    indicator.click();
+    expect(opened).toEqual([indicator]);
+    mounted?.destroy();
+    document.body.innerHTML = "";
+    const pictured = await mount({ client, person: { name: "Nora", picture: "/me.png", href: "/account" } });
+    const link = pictured.querySelector<HTMLAnchorElement>("a[data-testid=person-indicator]")!;
+    expect(link.getAttribute("href")).toBe("/account");
+    expect(link.querySelector("svg image")?.getAttribute("href")).toBe("/me.png");
+    expect(link.querySelector("svg text")).toBeNull();
+  });
+});

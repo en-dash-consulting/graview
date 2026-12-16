@@ -1,6 +1,6 @@
 import { supportRowLabel, useSupportHere } from "./support-door.js";
 import { TalkButton, useTalkDock } from "./talk-door.js";
-import { AppBar, barPlaceAt, barPlaces, focusInto, keysAreWriting, SkipLinks, StandingDot, standingWords, toolStyle, useFavicon, useThemeColor } from "@graview/primitives/pages";
+import { AppBar, barPlaceAt, barPlaces, focusInto, keysAreWriting, OPEN_FIND_EVENT, SkipLinks, StandingDot, standingWords, toolStyle, useFavicon, useThemeColor } from "@graview/primitives/pages";
 import { PagesInbox } from "./pages-activity.js";
 import { assetSrc, faviconHref, navOf, PAGES_TITLE, pluralLabel, roomsOn, SCENE_TITLE, talkOn } from "@graview/core";
 import { askerOfReader, readsSharedTalk, talkSeenOf } from "./asker-of-reader.js";
@@ -241,7 +241,7 @@ function OwnBar<S extends AnySchema>({ context }: { readonly context: PageContex
         {...(context.menu ? { menu: context.menu } : {})}
         {...(context.signature ? { signature: true } : {})}
         {...(context.studio !== undefined ? { keeping: context.studio } : {})}
-        {...(talk.length > 0 ? { appRows: talk } : {})}
+        {...(talk.length > 0 ? { appItems: talk } : {})}
         tools={
           <>
             {/* The standing, as the problems' own page: a dot and its name, with no count of its own; the bell counts what needs you (Roadmap f-inbox-needs-you-first). */}
@@ -475,8 +475,8 @@ export function PageFind<S extends AnySchema>({
       const nowhere = target === document.body || target === document.documentElement;
       if (!input || !(nowhere || !root || (target instanceof Node && root.contains(target)))) return;
       event.preventDefault();
-      // A phone's bar keeps the box put away until it is asked for.
-      input.closest<HTMLElement>("[data-graview-app-bar]")?.querySelector<HTMLButtonElement>('[data-testid="app-find-open"]')?.click();
+      // The bar keeps the box put away until it is asked for (Graview HQ feature:f-one-menu-as-drawn).
+      input.closest<HTMLElement>("[data-graview-app-bar]")?.dispatchEvent(new CustomEvent(OPEN_FIND_EVENT));
       requestAnimationFrame(() => {
         input.focus();
         input.select();

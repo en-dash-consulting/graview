@@ -687,7 +687,7 @@ async function chosen(page, where) {
     } else if (how === "find") {
       goal = "/tasks/t-book";
       from = null;
-      await page.locator('[data-testid="one-place-bar"] [data-testid="nav-find"]:visible, [data-testid="one-place-bar"] [data-testid="app-find-open"]:visible').first().click();
+      await askFind(page);
       await page.keyboard.type("Book the van");
       // Until Find offers it: on a CPU four times slower the words are typed and searched after a fixed 600 ms had gone, and Enter chose the search page itself.
       await page.waitForFunction(() => document.querySelector('[data-testid="find-hit"]')?.textContent?.includes("Book the van"), undefined, { timeout: 15_000 }).catch(() => {});
@@ -987,7 +987,7 @@ async function shortcuts(page, where) {
   await page.waitForTimeout(400);
   seen.zoomKeys.push({ where, taken: zoom, level: await levelOf(page), ok: zoom.length === 0 && (await levelOf(page)) === 1 });
   // In a field, the keys type.
-  await page.locator('[data-testid="one-place-bar"] [data-testid="nav-find"]:visible, [data-testid="one-place-bar"] [data-testid="app-find-open"]:visible').first().click();
+  await askFind(page);
   await page.keyboard.type("123[]");
   await page.waitForTimeout(500);
   const typed = await page.evaluate(() => (document.activeElement instanceof HTMLInputElement ? document.activeElement.value : null));
@@ -1191,6 +1191,15 @@ async function noOvershoot(page, where) {
   return { where, moves, ok: moves.every((move) => move.arrived && move.moved >= 5 && move.zoomBack === 0 && move.widthBack === 0) };
 }
 
+/** Find, as a person reaches it: the design's own box where it draws one, else Search in the one menu, which opens the bar's box with the keyboard in it. */
+async function askFind(page) {
+  const own = page.locator('[data-testid="one-place-bar"] [data-testid="nav-find"]:visible').first();
+  if ((await own.count()) > 0) return own.click();
+  await page.locator('[data-testid="one-place-bar"] [data-testid="app-menu-open"]:visible').first().click();
+  await page.locator('[data-testid="app-menu"] [data-testid="app-menu-search-open"]:visible').first().click();
+  await page.locator('[data-testid="one-place-bar"] [data-testid="find-box"]:visible').first().waitFor({ timeout: 10_000 });
+}
+
 /*
  * THE BAR STAYS, AND WORKS, AT EVERY LEVEL: at the page, beside the city,
  * at the city and half way between, each of its controls is in the window,
@@ -1203,7 +1212,7 @@ async function bar(page, where) {
   const check = () =>
     page.evaluate(() => {
       const slot = document.querySelector('[data-testid="one-place-bar"]');
-      const controls = [...slot.querySelectorAll('[data-testid="app-menu-open"], [data-testid="app-find-open"], [data-testid="nav-find"], [data-testid="standing-link"], [data-testid="inbox-open"], button[aria-label*="Inbox"], [data-testid="profile-open"], button[aria-label*="your seat"]')].filter((el) => el.getBoundingClientRect().width > 0);
+      const controls = [...slot.querySelectorAll('[data-testid="app-menu-open"], [data-testid="nav-find"], [data-testid="standing-link"], [data-testid="inbox-open"], button[aria-label*="Inbox"], [data-testid="profile-open"], button[aria-label*="your seat"]')].filter((el) => el.getBoundingClientRect().width > 0);
       return {
         top: slot.getBoundingClientRect().top,
         controls: controls.map((el) => {
@@ -1229,7 +1238,7 @@ async function bar(page, where) {
   await page.locator('[data-testid="app-menu-history"]').click();
   const history = await page.waitForSelector('[data-testid="timeline"]', { timeout: 8_000 }).then(() => true, () => false);
   const level = await levelOf(page);
-  const ok = states.every((state) => state.top === 0 && state.controls.length >= 3 && state.controls.every((c) => c.inside && c.clear && !c.inert && c.tabbable)) && history && level === 2;
+  const ok = states.every((state) => state.top === 0 && state.controls.some((c) => /menu/i.test(c.name ?? "")) && state.controls.every((c) => c.inside && c.clear && !c.inert && c.tabbable)) && history && level === 2;
   return { where, states, history, level, ok };
 }
 
@@ -2548,7 +2557,8 @@ async function drawnOnce(browser) {
       // Find, as a person reaches it: its box, or the button that opens it.
       let find = bar?.querySelector('[data-testid="app-find"] input, input[data-testid="nav-find"], input[type="search"]');
       if (!find) {
-        bar?.querySelector('[data-testid="app-find-open"]')?.click();
+        // Put away until asked for, as ⌘K asks (Graview HQ feature:f-one-menu-as-drawn).
+        bar?.dispatchEvent(new CustomEvent("graview:open-find"));
         await new Promise((resolve) => setTimeout(resolve, 50));
         find = bar?.querySelector('[data-testid="app-find"] input, input[data-testid="nav-find"], input[type="search"]');
       }
