@@ -1,7 +1,7 @@
 {
   "budget": "a hosted page",
-  "minified": 18400,
-  "gzipped": 6100,
+  "minified": 19200,
+  "gzipped": 6400,
   "changeset": "batch-0-3-0-up-front.md",
-  "note": "Raised with the 0.3.0 batch (2026-12-16): format 2's one list of views and its upgrade (#931), the one menu (#930, #954) and nav styles (#939), the demo apps on the one face (#953), graview migrate (#950), mentions of any marked kind and personas (#952), room reads that follow other pages (#955), the Graverse page's hosted options (#956), the edits on views in view words (#957), and security and reliability fixes (#959). Measured against main: 18,269 / 6,004 B more, held to 18,400 / 6,100. Measured at 826,116 / 287,434 B against 807,847 / 281,430 B."
+  "note": "Raised with the 0.3.0 batch (2026-12-16): format 2's one list of views and its upgrade (#931), the one menu (#930, #954) and nav styles (#939), the demo apps on the one face (#953), graview migrate (#950), mentions of any marked kind and personas (#952), room reads that follow other pages (#955), the Graverse page's hosted options (#956), the edits on views in view words (#957), and security and reliability fixes (#959, #960). Measured against main: 19,138 / 6,253 B more, held to 19,200 / 6,400. Measured at 826,985 / 287,683 B against 807,847 / 281,430 B."
 }
