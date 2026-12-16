@@ -1,26 +1,5 @@
 # @graview/guest
 
-## 0.3.0
-
-### Patch Changes
-
-- ba2c63e: Format 2: a kind's lists and the lenses are one list of views. A document says every place the app shows in `views.items`, in order: each kind's list (`{ "id": "tasks", "of": "task", "draws": "list", "options": { "filters": [...], "sort": ..., "group": ... } }`) and each picture (`{ "id": "the-week", "title": "The week", "of": "task", "draws": "calendar", "options": { "range": "week" } }`), a blocks place (`"draws": "blocks"`) or a host's view (`"draws": "view:<name>"`). An item's `id` is its address word, `/places/<id>`, and stays when it is retitled; `aliases` keep an older address landing on it. `pages.order`, `primary`, `first` and `hide` name views by id. In code the same list is `defineApp({ viewItems })`, and `appViews(app)` is the ordered list a nav reads, every kind's list said or derived. `upgradeDocument` gains its first step, from format 1 to 2: each titled lens becomes an item at the address it had, `pages.lists` becomes each kind's list item, a blocks lens that only listed a kind folds into that kind's list and a second lens of the same picture into the first (each answering its old address), and `pages.scene` and `pages.pages` go. Every example app's format-1 declaration upgrades with nothing lost. The edits that make, change and hide lenses act on `views.items`: `add-lens` writes an item (an `id` may be given), `set-lens-hidden`, `set-lens-export` and `set-lens-roles` set a view's or a kind's list's, and `arrange-pages` writes a list's filters, sort, group and what it opens as onto its list item. The example apps, the starters, the scaffold and the skills are written in format 2.
-  
-  Compatibility: breaking for a host that writes documents or declares lenses in code. A format-2 document that still says `pages.lists`, a lens with a `title`, `pages.scene` or `pages.pages` is refused (`pages-lists-moved`, `lens-is-a-view`, `pages-switch-gone`), as is a kind called `items`, where the views now are (`kind-name-reserved`: rename the kind), and `arrange-pages` no longer takes `scene`, `pages` or `overview`. A stored format-1 document still opens unmigrated: `compileDocument` upgrades it in memory and writes nothing back. To migrate an app, call `upgradeDocument(stored)` from `@graview/core/document` and keep the `document` it returns as one new version authored by the system; it is pure and idempotent, and a format-2 document comes back unchanged. `editDocument` upgrades the document it is handed, so its result is format 2, and says so with `upgraded: 1` and a first sentence in `said`: persist that result as you persist any edit. A document builder writes `views.items` instead of titled `lenses` and `pages.lists`, and names views by id in `pages`. In code, `GraviewApp.viewItems` replaces titled `lenses` and `pages.lists` (`LensDeclaration` has no `title`, `on`, `hidden` or `create`; `PagesArrangement` has no `lists`, `scene` or `pages`); `listSeenBy` and `listRolesOf` take the view items; a view registry's `arrange(pages, items)` takes them as its second argument; `placesFromViews` lost its `scene` option; `sceneTitle()` and `pagesTitle()` are the constants `SCENE_TITLE` and `PAGES_TITLE`. `capabilities().documentFormats` names `graview-document@1` and `graview-document@2`.
-- Updated dependencies [092075f]
-- Updated dependencies [ba2c63e]
-- Updated dependencies [1739a0f]
-- Updated dependencies [680ad93]
-- Updated dependencies [43c1b0e]
-- Updated dependencies [5edc571]
-- Updated dependencies [1739a0f]
-- Updated dependencies [712f8c6]
-- Updated dependencies [ee850d2]
-- Updated dependencies [3517af5]
-- Updated dependencies [d05eb34]
-  - @graview/core@0.3.0
-  - @graview/react@0.3.0
-
 ## 0.2.46
 
 ### Patch Changes
