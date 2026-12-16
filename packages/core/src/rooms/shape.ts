@@ -310,6 +310,15 @@ export interface MessageRecord {
   readonly authorName?: string;
   /** `human`, `agent`, `system`: who the author was. */
   readonly authorKind?: string;
+  /**
+   * WHOSE AGENT SAID IT (Graview HQ feature:f-mention-any-marked-kind-and-act-as):
+   * on an agent's message, the name of the person it acts for, as they were
+   * named when it posted. Every agent's post says whose it is.
+   */
+  readonly forName?: string;
+  /** The persona it was said as (`post-message`'s `as`): the record's id, and its name when it was said. Its author is still the seat that said it. */
+  readonly persona?: string;
+  readonly personaName?: string;
   /** When it was said, an ISO instant. */
   readonly at: string;
   /** The message it answers, in the same room or thread. */

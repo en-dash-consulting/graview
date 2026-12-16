@@ -236,6 +236,26 @@ export interface NodeDefinitionSpec<
    */
   readonly people?: boolean;
   /**
+   * A RECORD OF THIS KIND MAY BE NAMED IN CHAT (Graview HQ
+   * feature:f-mention-any-marked-kind-and-act-as): `@` offers it beside the
+   * people, badged by its kind, so a vendor, a team or a role ("@on-call")
+   * can be named. Whom naming it tells is a mention resolver's to say
+   * (`registerMentionResolver`, `@graview/core/rooms`); by default, the
+   * people it is linked to. The kind needs a label (`mention-kind-unlabeled`).
+   */
+  readonly mentionable?: boolean;
+  /**
+   * THIS KIND IS AN AGENT'S PERSONA (Graview HQ
+   * feature:f-mention-any-marked-kind-and-act-as): a name, an owner (its
+   * `owner` relation to the people), what it is for (`rules`), and who acts
+   * as it now (`heldBy`, `heldByName`, `heldFor`, `heldUntil`, written only
+   * by `graview:act-as` and `graview:stop-acting-as`). A persona may be named
+   * in chat, and a mention reaches whoever acts as it, else its owner.
+   * `personaKind()` declares one; `graview check` holds a hand-made one to
+   * the shape (`persona-*`).
+   */
+  readonly persona?: boolean;
+  /**
    * `false`: ITS RECORDS ARE NOT SET ASIDE (FR-173). The kind is given no
    * `archive-<kind>`, `unarchive-<kind>` or `merge-<kind>`: what it holds
    * is kept or removed, never archived — a declaration's own parts in the

@@ -507,6 +507,8 @@ export type { SchemaBinding } from "./bind.js";
 export { InvalidArguments } from "./mutations/invalid-arguments.js";
 export { resolveModules } from "./modules.js";
 export { declareInstallation, INSTALLATION_MODULE } from "./installation.js";
+/** An agent's persona, for an app to turn on (Graview HQ feature:f-mention-any-marked-kind-and-act-as); what reads it is on `@graview/core/rooms`. */
+export { personaKind } from "./rooms/persona-kind.js";
 export type { Installation, InstallationOf, InstallationOptions } from "./installation.js";
 export type { ModuleDeclaration, ModuleMap, ModuleProjection } from "./modules.js";
 export type {

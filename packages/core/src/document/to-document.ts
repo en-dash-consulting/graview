@@ -73,6 +73,8 @@ export function toDocument<S extends AnySchema>(folded: GraviewApp<S>): ToDocume
       computed?: KindSpec["computed"];
       fieldRoles?: Readonly<Record<string, string>>;
       people?: boolean;
+      mentionable?: boolean;
+      persona?: boolean;
       archives?: false;
       tidying?: "never" | "no-links";
     };
@@ -136,6 +138,8 @@ export function toDocument<S extends AnySchema>(folded: GraviewApp<S>): ToDocume
       ...(definition?.computed && Object.keys(definition.computed).length > 0 ? { computed: unsaid(definition.computed) } : {}),
       ...(definition?.fieldRoles ? { fieldRoles: { ...definition.fieldRoles } } : {}),
       ...(definition?.people ? { people: true } : {}),
+      ...(definition?.mentionable ? { mentionable: true } : {}),
+      ...(definition?.persona ? { persona: true } : {}),
       ...(definition?.archives === false ? { archives: false as const } : {}),
       ...(definition?.tidying ? { tidying: definition.tidying } : {}),
     } as KindSpec;

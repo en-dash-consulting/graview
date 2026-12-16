@@ -513,7 +513,7 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
     const edgeDecls = Object.fromEntries(Object.entries(localEdges(spec.edges)).map(([n, { renamedFrom: _, ...e }]) => [n, e]));
     // What the definition says as the document says it, where it is said.
     const fieldAliases = Object.entries(spec.fields).flatMap(([n, f]) => (f.aliases ? [[n, f.aliases] as const] : []));
-    const said = <K extends "plural" | "noun" | "aliases" | "description" | "figure" | "fieldRoles" | "lifecycle" | "people">(key: K) => (spec[key] ? { [key]: spec[key] } : {});
+    const said = <K extends "plural" | "noun" | "aliases" | "description" | "figure" | "fieldRoles" | "lifecycle" | "people" | "mentionable" | "persona">(key: K) => (spec[key] ? { [key]: spec[key] } : {});
     return defineNode(kind, {
       fields: z.object(shape) as never,
       edges: edgeDecls,
@@ -529,6 +529,8 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
       ...said("figure"),
       ...said("fieldRoles"),
       ...said("people"),
+      ...said("mentionable"),
+      ...said("persona"),
       archives: spec.archives,
       ...(spec.tidying ? { tidying: spec.tidying } : {}),
       // As the document says them, each the compile read as a length of time saying `as: "duration"` (`durations.ts`).

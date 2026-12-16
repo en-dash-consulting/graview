@@ -17,6 +17,11 @@ import { fileSchema, isFileValue, isImage, type FileValue } from "../schema/file
 import { AI_ROOM_ACTS, ANY_RECORD, ASKS_ROOM, chatOn, DESIGN_ROOM, EDIT_MESSAGE, FRAMEWORK_ROOMS, INTENTS, isFrameworkRoom, HIDE_MESSAGE, KEEP_AI_TURN, LONGEST_MESSAGE, MESSAGE_KIND, MOST_PICTURES, POST_MESSAGE, REMOVE_MESSAGE, REOPEN_THREAD, REQUEST_STATUSES, RESOLVE_THREAD, ROOM_ACTS, SET_MESSAGE_INTENT, SET_REQUEST_STATUS, SETTLE_AI_TURN, SHARE_CONVERSATION, roomsOpenTo, threadRoomsFor, type AppRooms, type ChatSwitched, type Intent, type MessageRecord, type RequestStatus, type RoomDeclaration } from "./shape.js";
 import { guessIntent, type IntentContext } from "./intent.js";
 import { touchesIn } from "./touches.js";
+import { seatIdOf } from "./seat.js";
+import { PERSONA_ACTS, personaActs, personaKindsOf, personaSaidAs } from "./persona.js";
+
+/** Who a message is by: the acting seat as itself (`seatIdOf`). */
+const authorOf = (ctx: MutationContext<AnySchema>): string => seatIdOf(ctx.by, ctx.me);
 import type { TalkSettings } from "./talk-shape.js";
 
 /*
@@ -159,6 +164,10 @@ export function messageKind(rooms: AppRooms, talk?: TalkSettings): AnyNodeDefini
       author: z.string().check(z.minLength(1)),
       authorName: z.optional(z.string()),
       authorKind: z.optional(z.string()),
+      // Whose agent said it, and the persona it was said as (Graview HQ feature:f-mention-any-marked-kind-and-act-as).
+      forName: z.optional(z.string()),
+      persona: z.optional(z.string()),
+      personaName: z.optional(z.string()),
       at: z.string().check(z.minLength(1)),
       replyTo: z.optional(z.string()),
       editedAt: z.optional(z.string()),
@@ -184,7 +193,7 @@ export function messageKind(rooms: AppRooms, talk?: TalkSettings): AnyNodeDefini
     // A message is talk: kept, changed by its author, taken out by its tombstone — never archived, merged or tidied.
     archives: false,
     tidying: "never",
-    fixed: { room: "A message stays in the room it was said in.", about: "A message stays on the record it was said about.", author: "A message is its author's.", authorName: "Said as they were named when they posted.", authorKind: "Said as who they were when they posted.", at: "When it was said.", replyTo: "What it answers stays what it answered.", asker: "A conversation with the AI stays its asker's.", door: "Where the conversation was had.", interaction: "What the AI was asked, once." },
+    fixed: { room: "A message stays in the room it was said in.", about: "A message stays on the record it was said about.", author: "A message is its author's.", authorName: "Said as they were named when they posted.", authorKind: "Said as who they were when they posted.", forName: "Said for whom it was said.", persona: "Said as the persona it was said as.", personaName: "Said as the persona was named.", at: "When it was said.", replyTo: "What it answers stays what it answered.", asker: "A conversation with the AI stays its asker's.", door: "Where the conversation was had.", interaction: "What the AI was asked, once." },
   });
   PLACELESS.add(definition);
   // The rooms the app declared, never the framework's: a page draws a room, a thread or a bell only for those.
@@ -280,18 +289,6 @@ export const SIGN_IN_TO_ASK = "Sign in to send the owners a request.";
 /** What a message said to the owners is: a request or a report, never talk. */
 const toOwnersIntent = (intent: Intent): Intent => (intent === "report" ? "report" : "request");
 
-/** Who a message is by: the acting seat as itself — an agent by its own id, or its name, never as the person it acts for. */
-function authorOf(ctx: MutationContext<AnySchema>): string {
-  const by = ctx.by;
-  if (by?.kind === "agent") {
-    if (by.id !== undefined) return by.id;
-    // An agent with no id of its own is itself for the person it acts for: two people's agents of one name are two authors.
-    const name = (by.name ?? "agent").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "agent";
-    return `agent:${name}${by.person?.id !== undefined ? `@${by.person.id}` : ""}`;
-  }
-  return by?.id ?? ctx.me ?? by?.kind ?? "someone";
-}
-
 /** Extra the acts of an app's rooms are made with: what the host said of talk, and the acts a message may name (for the guess at what it is). */
 export interface RoomActsOptions {
   readonly talk?: TalkSettings;
@@ -303,6 +300,7 @@ export interface RoomActsOptions {
 /** The three acts of an app's rooms: post, edit your own, remove your own (or anybody's, for a role a room lets moderate). */
 export function roomActs(rooms: AppRooms, schema?: AnySchema, options: RoomActsOptions = {}): AnyMutationDefinition<AnySchema>[] {
   const threads = threadKinds(rooms, schema);
+  const personas = schema ? personaKindsOf(schema) : [];
   const talk = options.talk;
   /** Whether the acting seat is on a conversation with the owners: whoever began it, the app's owners, or the host's own seat. */
   const ownersSide = (ctx: MutationContext<AnySchema>, _rooms: AppRooms, asker: string | undefined): boolean =>
@@ -319,7 +317,9 @@ export function roomActs(rooms: AppRooms, schema?: AnySchema, options: RoomActsO
       pictures: z.optional(z.array(fileSchema("image")).check(z.maxLength(MOST_PICTURES))),
       replyTo: z.optional(refTo([MESSAGE_KIND])),
       intent: z.optional(z.enum(INTENTS as unknown as [Intent, ...Intent[]])),
-    }) as unknown as ClassicType<{ room: string; about?: string; body?: string; pictures?: FileValue[]; replyTo?: string; intent?: Intent }>,
+      // A persona the seat acts as now (`graview:act-as`): the message is said as it, and still says whose agent said it.
+      ...(personas.length > 0 ? { as: z.optional(refTo(personas)) } : {}),
+    }) as unknown as ClassicType<{ room: string; about?: string; body?: string; pictures?: FileValue[]; replyTo?: string; intent?: Intent; as?: string }>,
     describe: (args, graph) => {
       const room = rooms[args.room];
       const about = "about" in args && typeof args.about === "string" ? graph.getNode(args.about) : undefined;
@@ -360,6 +360,7 @@ export function roomActs(rooms: AppRooms, schema?: AnySchema, options: RoomActsO
       if (room.to === "owners" && answered && !ownersSide(ctx as never, rooms, asker)) throw new ActRefusal("Only whoever began it, or the app's owners, may answer a conversation with the owners.", "forbidden");
       const by = ctx.by;
       const author = authorOf(ctx as never);
+      const said = "as" in args && typeof args.as === "string" && args.as !== "" ? personaSaidAs(ctx as never, args.as) : undefined;
       const touches = touchesIn(body, ctx.graph as never, (schema ?? ctx.schema) as AnySchema, about);
       ctx.addNode({
         // Unguessable, so an id asked for or stepped past says nothing of a room the seat may not read.
@@ -372,6 +373,8 @@ export function roomActs(rooms: AppRooms, schema?: AnySchema, options: RoomActsO
         author,
         ...(by?.name ? { authorName: by.name } : {}),
         ...(by?.kind ? { authorKind: by.kind } : {}),
+        ...(by?.kind === "agent" && by.person?.name ? { forName: by.person.name } : {}),
+        ...(said ? { persona: said.id, personaName: said.name } : {}),
         at: ctx.now ?? new Date().toISOString(),
         ...(args.replyTo !== undefined ? { replyTo: args.replyTo } : {}),
         ...(asker !== undefined ? { asker } : {}),
@@ -829,9 +832,10 @@ export function frameworkRoomSights(policy: Policy | undefined): Sight[] {
  * that sees everything else as before and keeps each conversation with the
  * AI to whoever asked it.
  */
-export function roomsPolicy(policy: Policy | undefined, rooms: AppRooms, kinds: readonly string[], taken: ReadonlySet<string> = new Set()): Policy | undefined {
+export function roomsPolicy(policy: Policy | undefined, rooms: AppRooms, kinds: readonly string[], taken: ReadonlySet<string> = new Set(), personas = false): Policy | undefined {
   const base: Policy = policy ?? { grants: [framework({ roles: "*", mutations: "*", describe: "Everybody may do everything here." } as Grant)] };
-  const acts = [...(Object.keys(rooms).length > 0 ? ROOM_ACTS : []), ...AI_ROOM_ACTS];
+  // A persona's two acts (Graview HQ feature:f-mention-any-marked-kind-and-act-as): open to every seat, each refusing whoever is not the persona's owner or their agent.
+  const acts = [...(Object.keys(rooms).length > 0 ? ROOM_ACTS : []), ...AI_ROOM_ACTS, ...(personas ? PERSONA_ACTS : [])];
   const grant = taken.size === 0 && acts.length === ROOMS_GRANT.mutations.length ? ROOMS_GRANT : framework({ ...ROOMS_GRANT, mutations: acts.filter((act) => !taken.has(act)) } as Grant);
   const grants = base.grants.some((one) => FRAMEWORK.has(one) && one.mutations !== "*") ? base.grants : [...base.grants, grant];
   const sights = base.sees?.length ? base.sees : [framework({ roles: "*", kinds: kinds.filter((kind) => kind !== MESSAGE_KIND), describe: "Everybody sees everything else here." } as Sight)];
@@ -873,9 +877,11 @@ export function foldRooms<A extends GraviewApp<AnySchema>>(app: A, rooms: AppRoo
   const taken = new Set((app.mutations ?? []).map((mutation) => mutation.name));
   const own = (app.mutations ?? []).map((mutation) => ({ name: mutation.name, title: (mutation as { readonly title?: string }).title }));
   const editors = editorRolesOf(app.policy);
-  const acts = [...(Object.keys(rooms).length > 0 ? roomActs(rooms, schema as AnySchema, { acts: () => own, editors, ...(talk ? { talk } : {}) }) : []), ...aiRoomActs(schema as AnySchema, rooms, () => own, editors, ownerRolesOf(app.policy))].filter((act) => !taken.has(act.name));
+  const personas = personaActs(schema as AnySchema);
+  for (const act of personas) FRAMEWORK.add(act);
+  const acts = [...(Object.keys(rooms).length > 0 ? roomActs(rooms, schema as AnySchema, { acts: () => own, editors, ...(talk ? { talk } : {}) }) : []), ...aiRoomActs(schema as AnySchema, rooms, () => own, editors, ownerRolesOf(app.policy)), ...personas].filter((act) => !taken.has(act.name));
   // An act of the app's own by one of these names (`room-act-taken`) is not widened by the rooms' grant.
-  const policy = roomsPolicy(app.policy, rooms, schema.kinds as readonly string[], taken);
+  const policy = roomsPolicy(app.policy, rooms, schema.kinds as readonly string[], taken, personas.length > 0);
   const folded = { ...app, schema, mutations: [...(app.mutations ?? []), ...acts], ...(policy ? { policy } : {}) } as A;
   UNFOLDED.set(folded, app);
   FOLDED_OF_SCHEMA.set(schema, folded);

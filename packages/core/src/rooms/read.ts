@@ -1,5 +1,4 @@
 import type { GraviewApp } from "../app.js";
-import { labelOf } from "../schema/define-node.js";
 import type { AnySchema } from "../schema/schema.js";
 import { ownerRolesOfFolded, unfoldedApp } from "./kind.js";
 import type { Policy, Principal } from "../permissions/types.js";
@@ -7,6 +6,9 @@ import { actingAs, isLinkVisitor, isSystem, visitorAskerOf } from "../permission
 import type { TalkSettings } from "./talk-shape.js";
 import { isFrameworkRoom, mayReadRoom, MESSAGE_KIND, roomKey, rolesMayPostIn, type AppRooms, type MessageRecord, type RoomDeclaration } from "./shape.js";
 import { own, nameTable, plainData } from "../own.js";
+import { reaches, type Mentionable } from "./mentions.js";
+
+export { mentionablesOf, type Mentionable } from "./mentions.js";
 
 /*
  * READING AN APP'S ROOMS (Graview HQ feature:f-chat-rooms): each with its
@@ -239,24 +241,6 @@ export function messagesIn(graph: { nodesOfKind(kind: string): readonly unknown[
   return allMessages(graph).filter((message) => message.room === room && (message.about ?? undefined) === (about ?? undefined));
 }
 
-/** A person of the app, as a mention names them. */
-export interface Mentionable {
-  readonly id: string;
-  readonly name: string;
-}
-
-/** The people a mention may name: every record of a kind that stands for the people, by its name. */
-export function mentionablesOf(graph: { nodesOfKind(kind: string): readonly unknown[] }, schema: AnySchema): readonly Mentionable[] {
-  return schema.definitions.flatMap((definition) =>
-    (definition as { readonly people?: boolean }).people
-      ? (graph.nodesOfKind(definition.kind) as ({ id: string; kind: string } & Record<string, unknown>)[]).flatMap((node) => {
-          const name = labelOf(definition as never, node as never).trim();
-          return name && node["status"] !== "removed" ? [{ id: node.id, name }] : [];
-        })
-      : [],
-  );
-}
-
 const WORD = /[\p{L}\p{N}_'-]/u;
 
 /**
@@ -386,7 +370,7 @@ export function unreadFor(person: string | undefined, graph: { nodesOfKind(kind:
     if (read !== undefined && message.at <= read) continue;
     byRoom[key] = (own(byRoom, key) ?? 0) + 1;
     total++;
-    const named = person !== undefined && mentionsIn(message.body, people).includes(person);
+    const named = reaches(mentionsIn(message.body, people), people, person);
     if (named) {
       mentions++;
       mentionsByRoom[key] = (own(mentionsByRoom, key) ?? 0) + 1;
