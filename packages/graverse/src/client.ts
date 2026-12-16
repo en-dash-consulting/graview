@@ -42,7 +42,7 @@ export interface GraverseClient {
 const refusedOf = (status: number, body: unknown): Refused =>
   typeof body === "object" && body !== null && typeof (body as { refused?: unknown }).refused === "string" ? (body as Refused) : { refused: `The hub answered ${status}.` };
 
-async function post<T>(fetcher: typeof fetch, url: string, body: unknown, signal?: AbortSignal): Promise<T | Refused> {
+async function post<T>(fetcher: typeof fetch, url: string, body: unknown, unreached: string, signal?: AbortSignal): Promise<T | Refused> {
   try {
     const answered = await fetcher(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), credentials: "same-origin", ...(signal ? { signal } : {}) });
     const parsed = (await answered.json().catch(() => null)) as unknown;
@@ -50,11 +50,18 @@ async function post<T>(fetcher: typeof fetch, url: string, body: unknown, signal
     return parsed as T;
   } catch (error) {
     if (signal?.aborted) throw error;
-    return { refused: "The hub could not be reached. Is it still running? graview hub status says." };
+    return { refused: unreached };
   }
 }
 
-const UNREACHED = "The hub could not be reached. Is it still running? graview hub status says.";
+/** What the page says when the hub does not answer at all; a host says its own (`HubClientWords`). */
+export const HUB_UNREACHED = "The hub could not be reached. Is it still running? graview hub status says.";
+
+/** The client's own words, for a host that serves these routes itself (Graview HQ feature:f-graverse-page-hosted-options). */
+export interface HubClientWords {
+  /** Said when the host could not be reached at all: `HUB_UNREACHED` unless told. */
+  readonly unreachable?: string;
+}
 
 /** One line of JSON at a time from a response, as each arrives; a line may arrive in pieces. */
 async function* linesOf<T>(answered: Response): AsyncIterable<T> {
@@ -81,23 +88,24 @@ async function* linesOf<T>(answered: Response): AsyncIterable<T> {
 }
 
 /** A change asked of the hub, its answer said in a sentence. */
-async function change(fetcher: typeof fetch, url: string, init: RequestInit): Promise<HubSaid> {
+async function change(fetcher: typeof fetch, url: string, init: RequestInit, unreached: string): Promise<HubSaid> {
   try {
     const answered = await fetcher(url, { ...init, credentials: "same-origin" });
     const body = (await answered.json().catch(() => null)) as { said?: unknown; address?: unknown } | null;
     const said = typeof body?.said === "string" ? body.said : `The hub answered ${answered.status}.`;
     return { ok: answered.ok, said, ...(typeof body?.address === "string" ? { address: body.address as AppAddress } : {}) };
   } catch {
-    return { ok: false, said: UNREACHED };
+    return { ok: false, said: unreached };
   }
 }
 
-/** The hub at `base` (the page's own origin unless told), asked with `fetcher`. */
-export function hubClient(base = "", fetcher: typeof fetch = (...args) => fetch(...args)): GraverseClient {
+/** The hub at `base` (the page's own origin unless told), asked with `fetcher`, saying `words` where it has its own. */
+export function hubClient(base = "", fetcher: typeof fetch = (...args) => fetch(...args), words: HubClientWords = {}): GraverseClient {
   const at = (path: string) => `${base.replace(/\/$/, "")}${path}`;
+  const unreached = words.unreachable ?? HUB_UNREACHED;
   return {
-    describe: (options = {}) => post<UniverseDescription>(fetcher, at("/universe/describe"), options.after ? { after: options.after } : {}),
-    cloud: (app, signal) => post<AppCloud>(fetcher, at("/universe/cloud"), { app }, signal),
+    describe: (options = {}) => post<UniverseDescription>(fetcher, at("/universe/describe"), options.after ? { after: options.after } : {}, unreached),
+    cloud: (app, signal) => post<AppCloud>(fetcher, at("/universe/cloud"), { app }, unreached, signal),
     async *find(query, options = {}) {
       let answered: Response;
       try {
@@ -110,7 +118,7 @@ export function hubClient(base = "", fetcher: typeof fetch = (...args) => fetch(
         });
       } catch (error) {
         if (options.signal?.aborted) return;
-        yield { type: "call-refused", refused: { refused: "The hub could not be reached. Is it still running? graview hub status says." } };
+        yield { type: "call-refused", refused: { refused: unreached } };
         void error;
         return;
       }
@@ -146,7 +154,7 @@ export function hubClient(base = "", fetcher: typeof fetch = (...args) => fetch(
         const body = (await answered.json().catch(() => null)) as { apps?: ManagedApp[]; home?: unknown } | null;
         return answered.ok && Array.isArray(body?.apps) ? { apps: body.apps, ...(typeof body.home === "string" ? { home: body.home } : {}) } : { refused: `The hub answered ${answered.status}.` };
       } catch {
-        return { refused: UNREACHED };
+        return { refused: unreached };
       }
     },
     async look(path, options = {}) {
@@ -157,20 +165,20 @@ export function hubClient(base = "", fetcher: typeof fetch = (...args) => fetch(
         return { refused: (body && "refused" in body && body.refused) || (body && "said" in body && body.said) || `The hub answered ${answered.status}.` };
       } catch (error) {
         if (options.signal?.aborted) throw error;
-        return { refused: UNREACHED };
+        return { refused: unreached };
       }
     },
-    add: (path, options = {}) => change(fetcher, at("/hub/apps"), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ path, ...(options.space ? { space: options.space } : {}), ...(options.sameApp ? { sameApp: true } : {}) }) }),
-    remove: (target) => change(fetcher, at(`/hub/apps?${"address" in target ? `address=${encodeURIComponent(target.address)}` : `path=${encodeURIComponent(target.path)}`}`), { method: "DELETE" }),
-    use: (path) => change(fetcher, at("/hub/use"), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ path }) }),
-    graverse: (tool, args) => post(fetcher, at("/universe/graverse"), { tool, args }),
+    add: (path, options = {}) => change(fetcher, at("/hub/apps"), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ path, ...(options.space ? { space: options.space } : {}), ...(options.sameApp ? { sameApp: true } : {}) }) }, unreached),
+    remove: (target) => change(fetcher, at(`/hub/apps?${"address" in target ? `address=${encodeURIComponent(target.address)}` : `path=${encodeURIComponent(target.path)}`}`), { method: "DELETE" }, unreached),
+    use: (path) => change(fetcher, at("/hub/use"), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ path }) }, unreached),
+    graverse: (tool, args) => post(fetcher, at("/universe/graverse"), { tool, args }, unreached),
     async *scan(roots, signal) {
       let answered: Response;
       try {
         answered = await fetcher(at("/hub/scan"), { method: "POST", headers: { "content-type": "application/json", accept: "application/x-ndjson" }, body: JSON.stringify({ roots }), credentials: "same-origin", ...(signal ? { signal } : {}) });
       } catch {
         if (signal?.aborted) return;
-        yield { type: "refused", root: "", said: UNREACHED };
+        yield { type: "refused", root: "", said: unreached };
         return;
       }
       if (!answered.ok || !answered.body) {

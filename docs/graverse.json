@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-15T12:39:26.479Z",
+  "at": "2026-12-16T06:34:44.971Z",
   "engines": [
     "chromium",
     "webkit",
@@ -78,13 +78,78 @@
           "ok": true
         },
         "firefox desk": {
-          "said": "This engine drew no WebGL here: the page is the index alone, with no labels to count.",
-          "drawn": false,
+          "labels": [
+            {
+              "kind": "space",
+              "space": "club",
+              "app": null,
+              "text": "club"
+            },
+            {
+              "kind": "space",
+              "space": "home",
+              "app": null,
+              "text": "home"
+            }
+          ],
           "ok": true
         },
         "firefox phone": {
-          "said": "This engine drew no WebGL here: the page is the index alone, with no labels to count.",
-          "drawn": false,
+          "labels": [
+            {
+              "kind": "space",
+              "space": "club",
+              "app": null,
+              "text": "club"
+            },
+            {
+              "kind": "space",
+              "space": "home",
+              "app": null,
+              "text": "home"
+            }
+          ],
+          "ok": true
+        }
+      }
+    },
+    "theOutlineGoesH1H2H3AndEveryWordSitsInALandmarkWhereverThePageIsMounted": {
+      "ok": true,
+      "runs": {
+        "chromium desk": {
+          "onTheHub": [],
+          "asAHostMountsIt": [],
+          "hintShown": true,
+          "ok": true
+        },
+        "chromium phone": {
+          "onTheHub": [],
+          "asAHostMountsIt": [],
+          "hintShown": false,
+          "ok": true
+        },
+        "webkit desk": {
+          "onTheHub": [],
+          "asAHostMountsIt": [],
+          "hintShown": true,
+          "ok": true
+        },
+        "webkit phone": {
+          "onTheHub": [],
+          "asAHostMountsIt": [],
+          "hintShown": false,
+          "ok": true
+        },
+        "firefox desk": {
+          "onTheHub": [],
+          "asAHostMountsIt": [],
+          "hintShown": true,
+          "ok": true
+        },
+        "firefox phone": {
+          "onTheHub": [],
+          "asAHostMountsIt": [],
+          "hintShown": false,
           "ok": true
         }
       }
@@ -652,6 +717,92 @@
             }
           ],
           "ok": true
+        },
+        "firefox desk": {
+          "atHome": [
+            {
+              "kind": "app",
+              "space": "club",
+              "app": "@club/fixtures",
+              "text": "Fixtures5 found"
+            },
+            {
+              "kind": "app",
+              "space": "club",
+              "app": "@club/roster",
+              "text": "Roster4 found"
+            },
+            {
+              "kind": "app",
+              "space": "home",
+              "app": "@home/kitchen",
+              "text": "Kitchen1 found"
+            }
+          ],
+          "far": [
+            {
+              "kind": "app",
+              "space": "club",
+              "app": "@club/fixtures",
+              "text": "Fixtures5 found"
+            },
+            {
+              "kind": "app",
+              "space": "club",
+              "app": "@club/roster",
+              "text": "Roster4 found"
+            },
+            {
+              "kind": "app",
+              "space": "home",
+              "app": "@home/kitchen",
+              "text": "Kitchen1 found"
+            }
+          ],
+          "ok": true
+        },
+        "firefox phone": {
+          "atHome": [
+            {
+              "kind": "app",
+              "space": "club",
+              "app": "@club/fixtures",
+              "text": "Fixtures5 found"
+            },
+            {
+              "kind": "app",
+              "space": "club",
+              "app": "@club/roster",
+              "text": "Roster4 found"
+            },
+            {
+              "kind": "app",
+              "space": "home",
+              "app": "@home/kitchen",
+              "text": "Kitchen1 found"
+            }
+          ],
+          "far": [
+            {
+              "kind": "app",
+              "space": "club",
+              "app": "@club/fixtures",
+              "text": "Fixtures5 found"
+            },
+            {
+              "kind": "app",
+              "space": "club",
+              "app": "@club/roster",
+              "text": "Roster4 found"
+            },
+            {
+              "kind": "app",
+              "space": "home",
+              "app": "@home/kitchen",
+              "text": "Kitchen1 found"
+            }
+          ],
+          "ok": true
         }
       }
     },
@@ -827,42 +978,42 @@
       "runs": {
         "chromium desk": {
           "foundHidden": 0,
-          "answers": 5,
+          "answers": 7,
           "sent": 0,
           "inPage": false,
           "ok": true
         },
         "chromium phone": {
           "foundHidden": 0,
-          "answers": 5,
+          "answers": 7,
           "sent": 0,
           "inPage": false,
           "ok": true
         },
         "webkit desk": {
           "foundHidden": 0,
-          "answers": 5,
+          "answers": 7,
           "sent": 0,
           "inPage": false,
           "ok": true
         },
         "webkit phone": {
           "foundHidden": 0,
-          "answers": 5,
+          "answers": 7,
           "sent": 0,
           "inPage": false,
           "ok": true
         },
         "firefox desk": {
           "foundHidden": 0,
-          "answers": 5,
+          "answers": 7,
           "sent": 0,
           "inPage": false,
           "ok": true
         },
         "firefox phone": {
           "foundHidden": 0,
-          "answers": 5,
+          "answers": 7,
           "sent": 0,
           "inPage": false,
           "ok": true
@@ -917,13 +1068,25 @@
           "ok": true
         },
         "firefox desk": {
-          "said": "This engine drew no WebGL here.",
-          "drawn": false,
+          "moved": {
+            "x": -80,
+            "y": -39.99999999999994
+          },
+          "by": {
+            "x": -80,
+            "y": -40
+          },
           "ok": true
         },
         "firefox phone": {
-          "said": "This engine drew no WebGL here.",
-          "drawn": false,
+          "moved": {
+            "x": -80,
+            "y": 39.99999999999994
+          },
+          "by": {
+            "x": -80,
+            "y": 40
+          },
           "ok": true
         }
       }
@@ -948,7 +1111,7 @@
             "Fixtures"
           ],
           "opened": {
-            "origin": "http://127.0.0.1:45237",
+            "origin": "http://127.0.0.1:56151",
             "path": "/",
             "title": "Fixtures",
             "failed": null
@@ -972,7 +1135,7 @@
             "Fixtures"
           ],
           "opened": {
-            "origin": "http://127.0.0.1:45237",
+            "origin": "http://127.0.0.1:56151",
             "path": "/",
             "title": "Fixtures",
             "failed": null
@@ -982,11 +1145,11 @@
         "webkit desk": {
           "at": {
             "x": 800.6996811679386,
-            "y": 414.59526737908214,
-            "depth": 1328.7628970341514
+            "y": 414.59526737908203,
+            "depth": 1328.7628970341511
           },
           "again": {
-            "x": 709.9999999999999,
+            "x": 710,
             "y": 455.5,
             "depth": 171.19506590923638
           },
@@ -996,7 +1159,7 @@
             "Fixtures"
           ],
           "opened": {
-            "origin": "http://127.0.0.1:45237",
+            "origin": "http://127.0.0.1:56151",
             "path": "/",
             "title": "Fixtures",
             "failed": null
@@ -1005,14 +1168,14 @@
         },
         "webkit phone": {
           "at": {
-            "x": 110.66127373159176,
+            "x": 110.66127373159172,
             "y": 283.5862484378936,
-            "depth": 2580.909732131311
+            "depth": 2580.9097321313097
           },
           "again": {
             "x": 195,
             "y": 212.625,
-            "depth": 354.3676870139122
+            "depth": 354.36768701391225
           },
           "chosen": [
             "Everything",
@@ -1020,7 +1183,7 @@
             "Fixtures"
           ],
           "opened": {
-            "origin": "http://127.0.0.1:45237",
+            "origin": "http://127.0.0.1:56151",
             "path": "/",
             "title": "Fixtures",
             "failed": null
@@ -1028,13 +1191,51 @@
           "ok": true
         },
         "firefox desk": {
-          "said": "This engine drew no WebGL here.",
-          "drawn": false,
+          "at": {
+            "x": 800.6996811679386,
+            "y": 414.59526737908203,
+            "depth": 1328.7628970341511
+          },
+          "again": {
+            "x": 710,
+            "y": 455.5,
+            "depth": 171.19506590923638
+          },
+          "chosen": [
+            "Everything",
+            "club",
+            "Fixtures"
+          ],
+          "opened": {
+            "origin": "http://127.0.0.1:56151",
+            "path": "/",
+            "title": "Fixtures",
+            "failed": null
+          },
           "ok": true
         },
         "firefox phone": {
-          "said": "This engine drew no WebGL here.",
-          "drawn": false,
+          "at": {
+            "x": 110.6612737315919,
+            "y": 283.5867672367217,
+            "depth": 2580.909732131312
+          },
+          "again": {
+            "x": 195,
+            "y": 212.625,
+            "depth": 354.36768701391225
+          },
+          "chosen": [
+            "Everything",
+            "club",
+            "Fixtures"
+          ],
+          "opened": {
+            "origin": "http://127.0.0.1:56151",
+            "path": "/",
+            "title": "Fixtures",
+            "failed": null
+          },
           "ok": true
         }
       }
@@ -1047,7 +1248,7 @@
           "afterEnter": "detail-heading",
           "onOpen": "open",
           "app": {
-            "origin": "http://127.0.0.1:38331",
+            "origin": "http://127.0.0.1:56161",
             "path": "/",
             "title": "Kitchen",
             "failed": null
@@ -1059,7 +1260,7 @@
           "afterEnter": "detail-heading",
           "onOpen": "open",
           "app": {
-            "origin": "http://127.0.0.1:38331",
+            "origin": "http://127.0.0.1:56161",
             "path": "/",
             "title": "Kitchen",
             "failed": null
@@ -1071,7 +1272,7 @@
           "afterEnter": "detail-heading",
           "onOpen": "open",
           "app": {
-            "origin": "http://127.0.0.1:38331",
+            "origin": "http://127.0.0.1:56161",
             "path": "/",
             "title": "Kitchen",
             "failed": null
@@ -1087,7 +1288,7 @@
           "onRecord": "record:player-0",
           "label": "Ann Hollis",
           "record": {
-            "origin": "http://127.0.0.1:41643",
+            "origin": "http://127.0.0.1:56170",
             "path": "/players/player-0",
             "title": "Roster",
             "failed": null
@@ -1099,7 +1300,7 @@
           "onRecord": "record:player-0",
           "label": "Ann Hollis",
           "record": {
-            "origin": "http://127.0.0.1:41643",
+            "origin": "http://127.0.0.1:56170",
             "path": "/players/player-0",
             "title": "Roster",
             "failed": null
@@ -1111,7 +1312,7 @@
           "onRecord": "record:player-0",
           "label": "Ann Hollis",
           "record": {
-            "origin": "http://127.0.0.1:41643",
+            "origin": "http://127.0.0.1:56170",
             "path": "/players/player-0",
             "title": "Roster",
             "failed": null
@@ -1158,12 +1359,12 @@
           "gliding": false,
           "at": {
             "x": 710,
-            "y": 455.4999999999999,
+            "y": 455.5,
             "depth": 285.55768492069956
           },
           "middle": {
             "x": 710,
-            "y": 455.4999999999999,
+            "y": 455.5,
             "depth": 285.55768492069956
           },
           "centered": 0,
@@ -1172,26 +1373,46 @@
         "webkit phone": {
           "gliding": false,
           "at": {
-            "x": 195.00000000000006,
-            "y": 212.62499999999994,
-            "depth": 537.0307368084073
+            "x": 195,
+            "y": 212.6250000000001,
+            "depth": 537.0307368084074
           },
           "middle": {
-            "x": 195.00000000000006,
-            "y": 212.62499999999994,
-            "depth": 537.0307368084073
+            "x": 195,
+            "y": 212.6250000000001,
+            "depth": 537.0307368084074
           },
           "centered": 0,
           "ok": true
         },
         "firefox desk": {
-          "said": "This engine drew no WebGL here.",
-          "drawn": false,
+          "gliding": false,
+          "at": {
+            "x": 710,
+            "y": 455.5,
+            "depth": 285.55768492069956
+          },
+          "middle": {
+            "x": 710,
+            "y": 455.5,
+            "depth": 285.55768492069956
+          },
+          "centered": 0,
           "ok": true
         },
         "firefox phone": {
-          "said": "This engine drew no WebGL here.",
-          "drawn": false,
+          "gliding": false,
+          "at": {
+            "x": 195,
+            "y": 212.625,
+            "depth": 539.4428708038773
+          },
+          "middle": {
+            "x": 195,
+            "y": 212.625,
+            "depth": 539.4428708038773
+          },
+          "centered": 0,
           "ok": true
         }
       }
@@ -2935,35 +3156,35 @@
     "stopped"
   ],
   "timing": {
-    "wall": 95,
-    "cpu": 96,
+    "wall": 129,
+    "cpu": 79.9,
     "serverStartup": 0,
     "servers": [],
-    "beforeFirstBrowser": 2298,
+    "beforeFirstBrowser": 3112,
     "browsers": 3,
-    "browserLaunch": 1235,
-    "fixedWaits": 10300,
-    "fixedWaitCount": 52,
+    "browserLaunch": 1211,
+    "fixedWaits": 13500,
+    "fixedWaitCount": 72,
     "fixedWaitSites": [
       {
-        "at": "verify-graverse.mjs:158",
-        "ms": 5700,
-        "count": 38
+        "at": "verify-graverse.mjs:161",
+        "ms": 8100,
+        "count": 54
       },
       {
-        "at": "verify-graverse.mjs:480",
+        "at": "verify-graverse.mjs:517",
         "ms": 3000,
         "count": 6
       },
       {
-        "at": "verify-graverse.mjs:258",
-        "ms": 1200,
-        "count": 4
+        "at": "verify-graverse.mjs:295",
+        "ms": 1800,
+        "count": 6
       },
       {
-        "at": "verify-graverse.mjs:309",
-        "ms": 400,
-        "count": 4
+        "at": "verify-graverse.mjs:346",
+        "ms": 600,
+        "count": 6
       }
     ],
     "settledWaits": 0,
