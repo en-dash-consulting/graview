@@ -8,15 +8,15 @@ import { isRefused, type AppQuestion, type ReachedApp, type Refused, type Univer
  * the far app found by its address — `appAt` where the host looks one up (any
  * app the reader's door opens, listed in reach or not), else in the seat's
  * reach (or an alias) — opened as the seat the host says it holds there, and
- * asked the `linked` question. An app not there is no record; one the seat
- * may not open is denied.
+ * asked the `linked` question. An app not there, and one the seat may not
+ * open, are alike: no record, nothing found.
  */
 
-/** The app at an address for this seat: found, denied (there, and not theirs to open), or none. */
-export async function appFor<H>(host: UniverseHost<H>, seat: UniverseSeat<H>, address: string): Promise<ReachedApp | "denied" | null> {
+/** The app at an address for this seat, or none: one there that is not theirs to open is none to them. */
+export async function appFor<H>(host: UniverseHost<H>, seat: UniverseSeat<H>, address: string): Promise<ReachedApp | null> {
   if (host.appAt) {
     const found = await host.appAt(seat, address).catch((): Refused => ({ refused: "could not be opened" }));
-    return found === null ? null : isRefused(found) ? "denied" : found;
+    return found === null || isRefused(found) ? null : found;
   }
   return (await reachAll(host, seat)).find((app) => app.address === address || (app.aliases ?? []).includes(address as never)) ?? null;
 }
@@ -24,15 +24,16 @@ export async function appFor<H>(host: UniverseHost<H>, seat: UniverseSeat<H>, ad
 type LinkedAsk = Omit<Extract<AppQuestion, { q: "linked" }>, "q" | "address">;
 type Opened = { readonly app: ReachedApp; readonly answer: { readonly record?: LinkedRecord | null; readonly records?: readonly (LinkedRecord | null)[]; readonly found?: readonly LinkedRecord[] } | null };
 
-/** The far app opened as the seat for one `linked` question: its answer (null when it did not answer), denied, or no app. */
+/** The far app opened as the seat for one `linked` question: its answer (null when it did not answer), denied to a seat with no universe, or no app. */
 async function askLinked<H>(host: UniverseHost<H>, seat: UniverseSeat<H>, address: string, question: LinkedAsk): Promise<Opened | "denied" | null> {
   // Admitted first, like every universe call: a seat that gets no universe reads no far record.
   const admitted = await admit(host, seat, "linked");
   if (isRefused(admitted)) return "denied";
   const app = await appFor(host, seat, address);
-  if (app === null || app === "denied") return app;
+  if (app === null) return null;
   const principal = await host.seatIn(seat, app.address).catch((): Refused => ({ refused: "could not be opened" }));
-  if (isRefused(principal)) return "denied";
+  // No seat there: the app is none to them, as one not there is.
+  if (isRefused(principal)) return null;
   const got = await askWithin(host, seat, app, principal, { q: "linked", address, ...question }, admitted.limits.perAppMs);
   return { app, answer: "answer" in got ? got.answer : null };
 }
@@ -43,8 +44,8 @@ export interface UniverseLinkedRecords extends LinkedRecords {
   /**
    * MANY FAR RECORDS, ONE QUESTION PER APP (a link just set, a far change
    * said to the apps that link it): each answer in the order asked — the
-   * record as the seat sees it, null where it is not there for them, denied
-   * where they may not open its app. At most `MOST_READ` of one app are
+   * record as the seat sees it, null where it is not there for them or they
+   * may not open its app, denied where they hold no universe. At most `MOST_READ` of one app are
    * read; the rest are answered null.
    */
   resolveMany(refs: readonly LinkedRecordRef[]): Promise<readonly LinkedRecordAnswer[]>;

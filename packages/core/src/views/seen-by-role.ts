@@ -1,4 +1,4 @@
-import { actingAs, isBounded, isSystem, isVisitorSeat, rolesOf, seatsOf } from "../permissions/policy.js";
+import { actingAs, isBounded, isSystem, isVisitorSeat, NO_SEAT, rolesOf, seatsOf } from "../permissions/policy.js";
 import type { Policy, Principal } from "../permissions/types.js";
 import type { AnySchema } from "../schema/schema.js";
 import { listItemOf, type ViewItem } from "../view-items.js";
@@ -58,6 +58,7 @@ export function listSeenBy(items: readonly ViewItem[] | undefined, kind: string,
  */
 export function roleSeatKey(principal: Principal | undefined): string {
   if (!principal) return "";
+  if (principal === NO_SEAT) return "\u0000no-seat";
   if (isBounded(principal)) return seatsOf(principal).map(roleSeatKey).join("|within:");
   const acting = actingAs(principal);
   return JSON.stringify([isSystem(principal), isVisitorSeat(principal), [...(acting.roles ?? [])].sort()]);

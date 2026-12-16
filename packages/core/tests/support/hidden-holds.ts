@@ -1,4 +1,5 @@
 import { ActRefusal, bindSchema, createSchema, defineNode, nodeRef, Store, z, type AnySchema, type Policy, type Principal } from "../../src/index.js";
+import { testMarks } from "./marks.js";
 
 /*
  * A ROOM, AND A HOLD ON IT THAT A GUEST MAY NOT SEE (FR-55): acts whose
@@ -105,6 +106,7 @@ export const keeper: Principal = { kind: "human", id: "person:kim", roles: ["kee
 /** The world, with or without the hold the guest may not see. */
 export function world(held: boolean): Store<AnySchema> {
   return new Store<AnySchema>({
+    seatMarks: testMarks,
     schema: schema as unknown as AnySchema,
     mutations: MUTATIONS as never,
     invariants: [said] as never,

@@ -1,5 +1,6 @@
 import {
   actingAs,
+  NO_SEAT,
   declaredLenses,
   isShippedLens,
   isBounded,
@@ -186,7 +187,7 @@ export function draftSight<S extends AnySchema>(app: Pick<GraviewApp<S>, "schema
     return { kinds: all.filter((kind) => each.every((kinds) => kinds.has(kind))) };
   }
   const roles = actingAs(principal).roles ?? [];
-  const reached = (sight: (typeof sees)[number], kind: string) => (sight.roles === "*" || roles.some((role) => (sight.roles as readonly string[]).includes(role))) && sightReaches(app.policy, sight, actingAs(principal), kind);
+  const reached = (sight: (typeof sees)[number], kind: string) => principal !== NO_SEAT && (sight.roles === "*" || roles.some((role) => (sight.roles as readonly string[]).includes(role))) && sightReaches(app.policy, sight, actingAs(principal), kind);
   const granted = new Set(sees.flatMap((sight) => sight.kinds.filter((kind) => reached(sight, kind))));
   return { kinds: all.filter((kind) => granted.has(kind)) };
 }

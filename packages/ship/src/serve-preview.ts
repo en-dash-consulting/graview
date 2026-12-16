@@ -125,8 +125,8 @@ export interface PreviewOptions {
    * machine (`graview preview` hands it when the page sits as that person,
    * with no `--as` or `--roles`). `LINKED_DOOR_PATH` answers a page through
    * it only while the page sits as `principal`; any other seat, or a
-   * preview handed none, is told the far app is not open to it, never read
-   * as someone else.
+   * preview handed none, is answered as at an address with no app, never
+   * read as someone else.
    */
   readonly linked?: (question: LinkedQuestion) => Promise<unknown>;
 }
@@ -345,7 +345,8 @@ export async function servePreview(options: PreviewOptions): Promise<Preview> {
     if (address === undefined || (!linksAnyApp && !linkedAddresses.has(address))) return json(200, { answer: question.search ? [] : null });
     const asking = seatFromHeaders(request);
     const same = asking.kind === principal.kind && asking.id === principal.id && (asking.roles ?? []).join(",") === (principal.roles ?? []).join(",") && !asking.onBehalfOf && !isBounded(asking);
-    if (!options.linked || !same) return json(200, { answer: { denied: true } });
+    // Another seat is answered as an address with no app.
+    if (!options.linked || !same) return json(200, { answer: question.search ? [] : null });
     return json(200, { answer: (await options.linked(question).catch(() => null)) ?? null });
   };
 

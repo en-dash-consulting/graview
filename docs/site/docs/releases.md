@@ -4,6 +4,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.2.46`](https://graview.dev/docs/releases.html#v0-2-46)
 - [`0.2.45`](https://graview.dev/docs/releases.html#v0-2-45)
 - [`0.2.44`](https://graview.dev/docs/releases.html#v0-2-44)
 - [`0.2.43`](https://graview.dev/docs/releases.html#v0-2-43)
@@ -122,9 +123,24 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
+## 0.2.46
+
+Published December 16, 2026 · the current version
+
+Security and reliability fixes.
+
+- **Security and reliability fixes** across the store, the served app, the local hub and the pages.
+- **A store says where its ids' marks come from**: a host hands the store the app's own secret (`StoreOptions.seatMarks`), and a store opened without one says so once in development.
+- **A view and another app are told who made a record** and who touched it, said as a person's record or a word.
+- A hosted page carries 2.2 KB more up front, and 2.2 KB more when it is handed a compiled app.
+
+**Before you upgrade:** Breaks for a host: `seatMark` now takes the app's secret, `seatMark(me, secret)`, and throws when called without one; pass `StoreOptions.seatMarks: (me) => seatMark(me, secret)` with a secret the host keeps (`openStore` keeps one in the store's meta). An id minted before the upgrade and sent afterwards, from a page left open across it or an offline queue, is refused and must be sent again without an id. A link to a record in an app the reader cannot open now shows as not found, and the local hub and a preview answer such an app as an address with no app. New ids a limited seat's acts mint end differently than before; ids already kept are unchanged. New and optional: `Store.seatMarkOf`, `valuesSaid`, `NO_SEAT`, `MOST_BOUNDS` and `seatKeyOf`, and `/graview/state` hands a page its seat's `mark`, which an older client ignores. Ops, stored formats and the declaration are unchanged.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.2.46) · [The full changelog for 0.2.46](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#0246)
+
 ## 0.2.45
 
-Published December 15, 2026 · the current version
+Published December 15, 2026
 
 A long list or status board draws only what is near the screen, a field can reference any record in any app, an owner can view the app as a member, and an n8n node reaches Graview Cloud or a host you run.
 

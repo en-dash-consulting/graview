@@ -260,7 +260,8 @@ describe("a hosted page", () => {
     // 1264 KB with the 0.2.41 batch again (2026-12-11): a large app quicker to type in and redraw (a store keeping what it judged for each state of its graph) and quicker to open and scroll (a record's computed values worked out once for what they read), measured against main: the pages face measured 1_293_560 B, 3_321 over the 1260 KB ceiling before it.
     // 1265 KB with the 0.2.43 batch together (2026-12-14): security and reliability fixes for the hub's search, a frame view reading a linked record in another app as its seat does, and a view's pictures drawn from the host's smaller copies, measured against main: the pages face measured 1_294_602 B, 266 over the 1264 KB ceiling before it.
     // 1276 KB with the 0.2.45 batch together (2026-12-15): a long list drawing only the rows near the screen, a field that references any record in any app, a seat bounded by another seat's sight, views told who made a record and small fixes, measured against main: the pages face measured 1_305_586 B, 10_284 more than main and 10_227 over the 1265 KB ceiling before it.
-    for (const [face, one] of Object.entries(measured.beforeDrawn)) expect(holdBytes({ name: `a hosted page before its ${face} face draws`, minified: one.minified, budget: { minified: 1276 * 1024 - 1 } })).toEqual([]);
+    // 1278 KB with the 0.2.46 batch (2026-12-15): security and reliability fixes, measured against main: the pages face measured 1_307_799 B, 2_213 more than main and 1_176 over the 1276 KB ceiling before it.
+    for (const [face, one] of Object.entries(measured.beforeDrawn)) expect(holdBytes({ name: `a hosted page before its ${face} face draws`, minified: one.minified, budget: { minified: 1278 * 1024 - 1 } })).toEqual([]);
   });
 
   it("fetches the inspector's pane, and the seat's tools behind it, when an act is first wanted or the page is idle, not with the scene", () => {

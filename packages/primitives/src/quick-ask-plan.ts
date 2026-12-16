@@ -142,7 +142,7 @@ export async function planFor(env: InlineEnv, options: { readonly said: string; 
   const app = composed.app as { readonly schema: AnySchema; readonly mutations?: readonly unknown[]; readonly invariants?: readonly unknown[]; readonly policy?: unknown };
   try {
     // Told a record's four as the page's own store is (`offersTouches`).
-    const scratch = markServed(new Store<AnySchema>({ schema: app.schema, mutations: app.mutations ?? [], invariants: app.invariants ?? [], ...(app.policy ? { policy: app.policy } : {}), snapshot: env.store.graph.snapshot() as never } as never), offersTouches(env.store as never));
+    const scratch = markServed(new Store<AnySchema>({ schema: app.schema, mutations: app.mutations ?? [], invariants: app.invariants ?? [], ...(app.policy ? { policy: app.policy } : {}), snapshot: env.store.graph.snapshot() as never, seatMarks: (me: string) => (env.store as unknown as Store<AnySchema>).seatMarkOf(me) } as never), offersTouches(env.store as never));
     scratch.previewAll(records, { author: env.principal });
   } catch {
     return { refused: `${missing.said} I could not make that work here.` };

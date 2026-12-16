@@ -501,9 +501,9 @@ export interface UniverseHost<Host = unknown> {
    * REACH BY ADDRESS: the app at `address` (an address a relation or a step
    * names, or an alias) as this seat's door opens it, whether or not `reach`
    * lists it — a public app opened by its link, an app another workspace
-   * holds. Null when no app there, or none this seat may know of; a Refused
-   * when it is there and the seat may not open it, which a link reads as
-   * denied. Without it, the app is found in `reach` alone.
+   * holds. Null when no app is there; a host should answer null to a reader
+   * who may not open the app, as at an address with no app. A Refused is
+   * read as null. Without it, the app is found in `reach` alone.
    */
   appAt?(seat: UniverseSeat<Host>, address: string): Promise<ReachedApp | Refused | null>;
 

@@ -7,6 +7,7 @@ import {
   isEmptyDiff,
   tickEachDay,
   OperationLog,
+  seatMark,
   snapshotHash,
   Store,
   type AnySchema,
@@ -122,6 +123,13 @@ export interface OpenStoreOptions<S extends AnySchema> {
   readonly profilePeople?: ReadonlyMap<string, string>;
 }
 
+/** Thirty-two random bytes, as hex: a secret drawn once for a store and kept with it. */
+function freshSecret(): string {
+  const bytes = new Uint8Array(32);
+  globalThis.crypto.getRandomValues(bytes);
+  return [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
 /*
  * ONE WRITER PER SCOPE. Nothing here locks: two opens of the same scope
  * would interleave sequence numbers and overwrite each other's snapshots.
@@ -205,6 +213,8 @@ export async function openStore<S extends AnySchema>(
   let seq = horizon + persisted.length;
 
   const meta = (await adapter.loadMeta?.(scope)) ?? null;
+  // The app's own secret its seats' marks are keyed by: kept with the meta, never served (`StoredMeta.idSecret`).
+  const idSecret = meta?.idSecret ?? freshSecret();
   /*
    * A SNAPSHOT IN A NEWER FORMAT IS NOT FOLDED (FR-31). A rolled-back
    * framework meeting what its successor wrote says so — the host refolds
@@ -379,6 +389,7 @@ export async function openStore<S extends AnySchema>(
     ids,
     // A stored history is read back later, so its timestamps are real ones.
     now: () => new Date().toISOString(),
+    seatMarks: (me: string) => seatMark(me, idSecret),
     ...storeOptions,
   });
 
@@ -429,7 +440,7 @@ export async function openStore<S extends AnySchema>(
   try {
     if (stored === null || migrated.length > 0 || rebuilt || replayed?.folded) await adapter.save(scope, store.snapshot());
     // Stamped for the checkpoint it begins at: snapshot format 2 when that lies past what stood published, which a build before it would misread.
-    await adapter.saveMeta?.(scope, { version: target, ...formatStamp(store.log.horizonEpoch()), ...(peopleMark ? { profilePeople: peopleMark } : {}) });
+    await adapter.saveMeta?.(scope, { version: target, ...formatStamp(store.log.horizonEpoch()), ...(peopleMark ? { profilePeople: peopleMark } : {}), idSecret });
   } catch (error) {
     report(error);
   }
@@ -509,7 +520,7 @@ export async function openStore<S extends AnySchema>(
          * snapshot format 2, whose meta is written before the checkpoint lands, and one that is not, after — so a write
          * that fails between them leaves a store at most stamped newer than it is, never older.
          */
-        const stamp = { version: target, ...formatStamp(made), ...(peopleMark ? { profilePeople: peopleMark } : {}) };
+        const stamp = { version: target, ...formatStamp(made), ...(peopleMark ? { profilePeople: peopleMark } : {}), idSecret };
         const newer = stamp.formats.snapshot > 1;
         if (newer) await adapter.saveMeta?.(scope, stamp);
         await adapter.compact(scope, made);

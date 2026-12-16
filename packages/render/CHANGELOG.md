@@ -1,5 +1,14 @@
 # @graview/render
 
+## 0.2.46
+
+### Patch Changes
+
+- Updated dependencies [1ca1cc1]
+- Updated dependencies [7e951d3]
+  - @graview/core@0.2.46
+  - @graview/layout@0.2.46
+
 ## 0.2.45
 
 ### Patch Changes

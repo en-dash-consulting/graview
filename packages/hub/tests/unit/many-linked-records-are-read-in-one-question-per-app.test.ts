@@ -10,7 +10,7 @@ import { held, host, seatOf } from "../support/universe.js";
  * feature:f-universe-host-carries-cross-app). A link just set, or a far
  * change said to the apps that link it, names many records; each far app is
  * asked once (`linked` with `refs`) and answers each in the order asked, as
- * the seat sees it — null for one kept from it or not there — and denied for
+ * the seat sees it — null for one kept from it or not there — and null for
  * every record of an app the seat may not open.
  */
 
@@ -39,10 +39,10 @@ describe("many linked records", () => {
     expect(universe.recorded.questions.map((q) => q.q)).toEqual(["linked", "linked"]);
   });
 
-  it("answers denied for every record of an app the seat may not open", async () => {
+  it("answers none for every record of an app the seat may not open, as for one not there", async () => {
     const universe = host([held("@nick/house", doc("House", "room"), rooms, { seat: () => ({ refused: "Not yours." }) }), held("@nick/garage", doc("Garage", "car"), cars)]);
     const answers = await universeLinkedRecords(universe, seatOf(guest)).resolveMany([ref("@nick/house", "room", "room:a"), ref("@nick/garage", "car", "car:1"), ref("@nick/house", "room", "room:c")]);
-    expect(answers.map((one) => (one && "label" in one ? (one as LinkedRecord).label : one))).toEqual([{ denied: true }, "Van", { denied: true }]);
+    expect(answers.map((one) => (one && "label" in one ? (one as LinkedRecord).label : one))).toEqual([null, "Van", null]);
   });
 
   it("reads at most MOST_READ of one app in one question, saying the rest were not read", () => {
