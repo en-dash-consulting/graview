@@ -173,7 +173,8 @@ function OwnBar<S extends AnySchema>({ context }: { readonly context: PageContex
   const conversations = dock ? () => dock.open() : rooms || talksWithTheAi ? () => navigate("/~conversations") : undefined;
   // Chat with the host's staff (Graview HQ feature:f-support-chat): inside Conversations where there is that row, else a row of its own.
   const support = useSupportHere();
-  const talk = conversations ? [{ label: "Conversations", icon: TALK_ICON, onSelect: conversations }] : support ? [{ label: supportItemLabel(support.support), icon: TALK_ICON, onSelect: support.open }] : [];
+  // Where Talk docks, its own Chat is the menu's one item for it (Graview HQ feature:f-one-menu-as-drawn): no second "Conversations" beside it.
+  const talk = dock && !nav.omit.has("talk") ? [] : conversations ? [{ label: "Conversations", icon: TALK_ICON, onSelect: conversations }] : support ? [{ label: supportItemLabel(support.support), icon: TALK_ICON, onSelect: support.open }] : [];
   const here = `${location.pathname}${location.search}`;
   const broken = store.violations(invariantContext);
   const problems = broken.length;

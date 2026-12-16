@@ -151,7 +151,12 @@ export function FindBox<S extends AnySchema>({ compact = false }: { readonly com
       if (slash && keysAreWriting(event)) return;
       event.preventDefault();
       // The bar keeps the box put away until it is asked for (Graview HQ feature:f-one-menu-as-drawn).
-      if (box.getClientRects().length === 0) box.closest<HTMLElement>("[data-graview-app-bar]")?.dispatchEvent(new CustomEvent("graview:open-find")); // OPEN_FIND_EVENT (app-bar.tsx)
+      if (box.getClientRects().length === 0) {
+        const bar = box.closest<HTMLElement>("[data-graview-app-bar]");
+        // Shown at once, so the keyboard is in the box before the next key; the bar's own state follows the event.
+        bar?.setAttribute("data-finding", "");
+        bar?.dispatchEvent(new CustomEvent("graview:open-find")); // OPEN_FIND_EVENT (app-bar.tsx)
+      }
       box.focus({ preventScroll: true });
       box.select();
       setOpen(true);

@@ -783,10 +783,10 @@ try {
     await page.addInitScript(SUPPORT);
     await page.goto(`${at("todo")}/tasks/t-book?${DAY}&fresh=1&as=user-sam`, { waitUntil: "load", timeout: 90_000 });
     await ready(page);
-    // From the keyboard: the person's button, then Conversations, then the support chat first in the Talk panel, then Enter.
+    // From the keyboard: the one menu's control, then Chat (where Talk docks it is the menu's one item for it), then the support chat first in the Talk panel, then Enter.
     await page.focus('[data-testid="app-menu-open"]');
     await page.keyboard.press("Enter");
-    const conversations = page.getByRole("button", { name: "Conversations" }).or(page.getByRole("link", { name: "Conversations" }));
+    const conversations = page.locator('[data-testid="app-menu"]').getByRole("button", { name: /^(Chat|Conversations)$/ });
     await conversations.first().waitFor({ state: "visible", timeout: 10_000 });
     await conversations.first().focus();
     await page.keyboard.press("Enter");

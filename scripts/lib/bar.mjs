@@ -18,7 +18,12 @@ const at = (page, within, selector) => (within ? page.locator(within).locator(se
 /** Open the one menu (if it is not open already) and wait for its rows. */
 export async function openAppMenu(page, { within, timeout = 10_000 } = {}) {
   const menu = at(page, within, '[data-testid="app-menu"]');
-  if ((await menu.count()) === 0) await at(page, within, '[data-testid="app-menu-open"]').click({ timeout });
+  // The pane is always drawn, hidden while the menu is closed: opened from the mark unless it stands open.
+  // A press that only put away what stood open before it (a record's acts, a context menu) is pressed again, as a person would.
+  for (let press = 0; press < 2 && !(await menu.isVisible().catch(() => false)); press++) {
+    await at(page, within, '[data-testid="app-menu-open"]').click({ timeout });
+    await menu.waitFor({ state: "visible", timeout: 2_000 }).catch(() => {});
+  }
   await at(page, within, '[data-testid="app-menu"] [data-testid="app-faces"] button, [data-testid="app-menu"] [data-testid="app-menu-item"], [data-testid="app-menu"] [data-testid="app-menu-display"], [data-testid="app-menu"] [data-testid="profile-open"], [data-testid="app-menu"] [data-testid="profile-signed-out"]').waitFor({ state: "visible", timeout });
 }
 
@@ -103,7 +108,12 @@ export async function closeInbox(page, { within } = {}) {
  */
 export async function pressInTheMenu(page, selector, { within, timeout = 10_000 } = {}) {
   const menu = at(page, within, '[data-testid="app-menu"]');
-  if ((await menu.count()) === 0) await at(page, within, '[data-testid="app-menu-open"]').click({ timeout });
+  // The pane is always drawn, hidden while the menu is closed: opened from the mark unless it stands open.
+  // A press that only put away what stood open before it (a record's acts, a context menu) is pressed again, as a person would.
+  for (let press = 0; press < 2 && !(await menu.isVisible().catch(() => false)); press++) {
+    await at(page, within, '[data-testid="app-menu-open"]').click({ timeout });
+    await menu.waitFor({ state: "visible", timeout: 2_000 }).catch(() => {});
+  }
   const item = at(page, within, `[data-testid="app-menu"] ${selector}`);
   await item.waitFor({ state: "visible", timeout });
   await item.click({ timeout });
@@ -111,7 +121,8 @@ export async function pressInTheMenu(page, selector, { within, timeout = 10_000 
 
 /** Open this app's Find over the bar's row, from the one menu's Search, and wait for its box. */
 export async function openFind(page, { within, timeout = 10_000 } = {}) {
-  const box = at(page, within, '[data-testid="app-bar"] [data-testid="find-box"]');
+  // The bar's own box, or a page's own Find standing in it (a list's "Narrow this list", `nav-find`).
+  const box = at(page, within, '[data-testid="app-bar"] :is([data-testid="find-box"], input[data-testid="nav-find"])').locator("visible=true").first();
   if ((await box.count()) > 0) return box;
   await pressInTheMenu(page, '[data-testid="app-menu-search-open"]', { within, timeout });
   await box.waitFor({ state: "visible", timeout });

@@ -34,7 +34,12 @@ function findIn(within: ParentNode, words: string): boolean {
   const box = within.querySelector<HTMLInputElement>(FIND_BOX);
   if (!box) return false;
   // The bar keeps the box put away until it is asked for (Graview HQ feature:f-one-menu-as-drawn).
-  if (box.getClientRects().length === 0) box.closest<HTMLElement>("[data-graview-app-bar]")?.dispatchEvent(new CustomEvent("graview:open-find")); // OPEN_FIND_EVENT (app-bar.tsx)
+  if (box.getClientRects().length === 0) {
+    const bar = box.closest<HTMLElement>("[data-graview-app-bar]");
+    // Shown at once, so the keyboard is in the box before the next key; the bar's own state follows the event.
+    bar?.setAttribute("data-finding", "");
+    bar?.dispatchEvent(new CustomEvent("graview:open-find")); // OPEN_FIND_EVENT (app-bar.tsx)
+  }
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(box, words);
   box.dispatchEvent(new Event("input", { bubbles: true }));
   box.focus({ preventScroll: true });

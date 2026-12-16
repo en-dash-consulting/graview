@@ -1847,7 +1847,9 @@ export const JOBS = {
         const link = page.locator('a[href$="/problems"]').locator("visible=true").first();
         if (!(await person.pressSkip("problems", "the skip to the problems"))) {
           if (!(await link.isVisible().catch(() => false))) {
-            const menu = page.getByRole("button", { name: /every place|more (place|picture)|(?<!app |— )menu|sections|kinds|navigation/i }).first();
+            // The standing is an item of the one menu, from the mark (Graview HQ feature:f-one-menu-as-drawn); else a menu of the page's own.
+            const mark = page.locator('[data-testid="app-menu-open"]').locator("visible=true").first();
+            const menu = (await page.locator('[data-testid="app-menu"] a[href$="/problems"]').count()) > 0 ? mark : page.getByRole("button", { name: /every place|more (place|picture)|(?<!app |— )menu|sections|kinds|navigation/i }).first();
             if (await menu.isVisible().catch(() => false)) await person.press(menu, "the menu");
           }
           await person.press(page.locator('a[href$="/problems"]').locator("visible=true").first(), "the Problems link");

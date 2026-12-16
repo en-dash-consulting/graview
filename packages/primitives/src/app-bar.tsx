@@ -856,6 +856,8 @@ export function AppBar({
    * and is put away again as the keyboard leaves it with nothing typed.
    */
   const folded = true;
+  // How Find draws what it finds: a sheet as wide as the bar below `BAR_FIND_FOLDS`, the wide strip and its panel above.
+  const [narrow, setNarrow] = useState(false);
   const [finding, setFinding] = useState(false);
   // The one menu's control, the mark: what a pane opened from the menu hangs from, and where Find gives the keyboard back.
   const [menuOpener, setMenuOpener] = useState<HTMLElement | null>(null);
@@ -894,6 +896,7 @@ export function AppBar({
     const read = () => {
       const width = element.getBoundingClientRect().width;
       setCompact(width < BAR_PHONE);
+      setNarrow(width < BAR_FIND_FOLDS);
       // What hangs from the bar as wide as it (a phone's Find sheet) is told the bar's width, not the screen's.
       element.style.setProperty("--graview-bar-width", `${Math.round(width)}px`);
       pillEnds(element);
@@ -924,8 +927,8 @@ export function AppBar({
   const told = useRef(onFind);
   told.current = onFind;
   useLayoutEffect(() => {
-    told.current?.(find && slot ? { slot, compact: folded, own, opener: menuOpener, ...(nav.omit.size > 0 ? { omit: nav.omit } : {}) } : null);
-  }, [find, slot, folded, own, menuOpener, nav.omit]);
+    told.current?.(find && slot ? { slot, compact: narrow, own, opener: menuOpener, ...(nav.omit.size > 0 ? { omit: nav.omit } : {}) } : null);
+  }, [find, slot, narrow, own, menuOpener, nav.omit]);
   useLayoutEffect(() => () => told.current?.(null), []);
   const openFind = useCallback(() => {
     setFinding(true);
