@@ -224,14 +224,14 @@ app's `complete`, an ask no template reads goes to the model for the same
 JSON, and what comes back is judged as a declared lens is (`judgeLens`)
 before anything is drawn. Every draft is judged against the kinds the seat
 may see, so a kind it may not see reads as one that is not there. A
-`SeatDraft` carries its `add-lens` edit (`lensEditOf`); a draft that cannot
+`SeatDraft` carries its `add-view` edit (`lensEditOf`); a draft that cannot
 be drawn is a `DraftFailure`: one sentence, and the last good draft.
 
 Keeping one changes the declaration, which is the host's, so it is another
 entry: `@graview/tools/keep`. `keepLens({ document }, draft.edit)` runs the
 edit through `editDocument`, `compileDocument` (graview check) and
 `diffDocuments`, and hands back the document to write, the place it made and
-the `remove-lens` edit that takes it back (`takeBackLens`).
+the `remove-view` edit that takes it back (`takeBackLens`).
 `keepLens({ app }, edit)` does the same for an app declared in code, judged
 by `checkApp`. `withReaderLenses` puts a reader's own kept lenses beside a
 declaration's, passing over one that no longer draws.
@@ -240,7 +240,7 @@ An agent reaches the same two steps as tools when its host offers them:
 `createToolRuntime(store, { app, drafts: { complete, keep } })` lists
 `draft_view` (a read: an ask, a lens to check, or the lens on screen to
 change) and, with `keep`, `keep_lens`, which hands `keep` the checked
-`add-lens` edit. `toolDefinitions(app, principal, { drafts: "keep" })` lists
+`add-view` edit. `toolDefinitions(app, principal, { drafts: "keep" })` lists
 the same surface without a store.
 
 ## Records by name

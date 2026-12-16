@@ -15,7 +15,7 @@ export function mapProblemOf(roles: Readonly<Record<string, unknown>>, types: Re
 
 /*
  * WHY A MAP CANNOT PIN A KIND, IN WORDS (Graview HQ feature:f-map-lens):
- * what `graview check` and `add-lens` say, in one code and one fix each.
+ * what `graview check` and `add-view` say, in one code and one fix each.
  * Apart from `./places.ts`, which a page draws its bar with and which only
  * decides whether a map draws: a page carries none of these sentences.
  */
@@ -24,7 +24,7 @@ export function mapProblemOf(roles: Readonly<Record<string, unknown>>, types: Re
 export const mapBindingsWords = (kind: string): string =>
   `Give ${kind} a place field ("type": "place"), whose point the host keeps beside it as "<field>Geo": { "lat", "lng" }, and bind it: "bindings": { "${kind}": { "place": "<the place field>" } } — or bind two number fields: "bindings": { "${kind}": { "lat": "<a number field>", "lng": "<a number field>" } }.`;
 
-/** A map's problem with one kind, as the checker and `add-lens` say it: the code, the binding it is at (under the lens), and the sentence. */
+/** A map's problem with one kind, as the checker and `add-view` say it: the code, the binding it is at (under the lens), and the sentence. */
 export function mapProblemWords(kind: string, roles: Readonly<Record<string, unknown>>, found: MapProblem): { readonly code: "lens-no-coordinates" | "lens-cannot-draw"; readonly path: string; readonly message: string; readonly fix: string } {
   const fix = mapBindingsWords(kind);
   if (found.problem === "none") return { code: "lens-no-coordinates", path: `bindings.${kind}`, message: `${kind} has no coordinates — no place field the host finds a point for, and no latitude and longitude`, fix };

@@ -190,7 +190,7 @@ export function DefaultRecordPage<S extends AnySchema>({ context }: { context: P
   const unfilled = inPlace && fileFieldsOf(definition).length > 0;
   /*
    * WHERE IT IS SEEN: the pictures of its kind, or across it — never one
-   * kept off the lists (`set-lens-hidden`). A lens hidden is reached by its
+   * kept off the lists (`set-view-hidden`). A lens hidden is reached by its
    * address and a link, and listed nowhere; a record's page had listed the
    * hidden ones first, ahead of the pictures the app meant to show.
    */

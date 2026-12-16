@@ -14,20 +14,28 @@
  *      key carried as it was.
  *   3. A lens that is only a kind's list (a blocks lens of one
  *      `{ "list": "all('<kind>')" }`) is that kind's list item, keeping its
- *      title, and its id stays an alias so its old address still lands. Two
- *      lenses that draw the same picture are one view: the one the
- *      arrangement names (else the first) stays, and the other's id is its
- *      alias.
+ *      title, and its id stays an alias so its old address still lands. One
+ *      lens a kind's list at most: a second that only lists the same kind
+ *      is a view of its own, as is every other titled lens. Two lenses that
+ *      draw the same picture stay two views: each is a titled place a
+ *      person made, and which to keep is theirs to say — the checker's
+ *      `view-duplicates-another` names the pair and offers the edit. Each
+ *      lens folded into a list is reported (`FoldedView`), so the host and
+ *      `editDocument` can say where a titled place went.
  *   4. `pages.scene` and `pages.pages` go (there is no switch on the one
  *      face); a word of `pages.order`, `primary`, `first` or `hide` that
  *      named a lens by its title names its view by id.
  *   5. An untitled lens is bindings the checker holds, and stays in `lenses`.
  *
  * Pure, and a step of history: it reads JSON and returns JSON, and it never
- * changes once released, so it imports nothing — not even the lens table,
- * which may grow after it — and a page that reads a compiled app an older
- * build made (`appFrom`) runs it without the schema.
+ * changes once released, so it imports nothing but the rule for what a
+ * lens stands on (`lens-stands-on.ts`, itself import-free, shared with
+ * add-view so an added view and an upgraded one say `of` alike) — not even
+ * the lens table, which may grow after it — and a page that reads a
+ * compiled app an older build made (`appFrom`) runs it without the schema.
  */
+
+import { kindsALensStandsOn, ofSaid } from "./lens-stands-on.js";
 
 type Json = Record<string, unknown>;
 
@@ -36,27 +44,8 @@ const isObject = (value: unknown): value is Json => typeof value === "object" &&
 /** An address word, as `placeSlug` made one when format 2 was written. */
 const slug = (title: string): string => title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
-/** The lenses that bound kinds' fields, and the role a lens over whole kinds names its kind by, as format 1 knew them. */
-const FIELD_LENSES = new Set(["timeline", "calendar", "columns", "map"]);
-const KIND_ROLE: Readonly<Record<string, string>> = { coverage: "rows", board: "slots", plan: "regions" };
-
-/** A value said the same whatever order its keys were written in. */
-const canonical = (value: unknown): string => {
-  if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
-  if (isObject(value)) return `{${Object.keys(value).filter((key) => value[key] !== undefined).sort().map((key) => `${JSON.stringify(key)}:${canonical(value[key])}`).join(",")}}`;
-  return JSON.stringify(value) ?? "undefined";
-};
-
-/** The kinds a format-1 lens stood on: its `on`, else what its bindings name. */
-function kindsOf(lens: Json, kinds: readonly string[]): readonly string[] {
-  if (typeof lens["on"] === "string") return [lens["on"]];
-  const bindings = isObject(lens["bindings"]) ? lens["bindings"] : {};
-  const name = String(lens["name"]);
-  if (FIELD_LENSES.has(name)) return Object.keys(bindings).filter((kind) => isObject(bindings[kind]) && kinds.includes(kind));
-  const role = KIND_ROLE[name];
-  const bound = role !== undefined && isObject(bindings[role]) ? bindings[role]["kind"] : undefined;
-  return typeof bound === "string" && kinds.includes(bound) ? [bound] : [];
-}
+/** The kinds a format-1 lens stood on: its `on`, else what its bindings name (`lens-stands-on.ts`, the rule add-view writes `of` by too). */
+const kindsOf = (lens: Json, kinds: readonly string[]): readonly string[] => kindsALensStandsOn({ said: lens["on"], draws: lens["name"], bindings: lens["bindings"] }, kinds);
 
 /** The kind whose whole list a blocks lens is and nothing more, or undefined. */
 /** What a lens that is only a kind's list may say and still fold into that list with nothing lost. */
@@ -76,7 +65,23 @@ function onlyAList(lens: Json, kinds: readonly string[]): string | undefined {
   return said && kinds.includes(said[1]!) ? said[1]! : undefined;
 }
 
-export function upgradeToFormat2(document: Json): Json {
+/** A titled lens the upgrade folded into a kind's list: its title, the list it is now (by id) and that list's kind. Its old address word is the list's alias. */
+export interface FoldedView {
+  readonly title: string;
+  readonly into: string;
+  readonly kind: string;
+  /** Whether the list took its title (false where the list already had one). */
+  readonly titled: boolean;
+  /** Whether its old address still lands, on the list (false where another view already answered it). */
+  readonly lands: boolean;
+}
+
+/** What a step says it did beside the document it returns. */
+export interface UpgradeNotes {
+  readonly folded: FoldedView[];
+}
+
+export function upgradeToFormat2(document: Json, notes?: UpgradeNotes): Json {
   const doc: Json = structuredClone(document);
   const kindSpecs = isObject(doc["kinds"]) ? doc["kinds"] : {};
   const kinds = Object.keys(kindSpecs);
@@ -146,10 +151,7 @@ export function upgradeToFormat2(document: Json): Json {
   const pictures: Json[] = [];
   /** What each lens title said is now: the id of the view that answers to it. */
   const renamed = new Map<string, string>();
-  const said = (word: unknown): string => (typeof word === "string" ? word.trim().toLowerCase() : "");
-  const arranged = new Set([...(Array.isArray(pages["primary"]) ? (pages["primary"] as unknown[]) : []), pages["first"]].map(said).filter(Boolean));
-  const namedByArrangement = (title: string, id: string) => arranged.has(title.trim().toLowerCase()) || arranged.has(id) || arranged.has(slug(title));
-  const pictureOf = new Map<string, Json>();
+  const listFolded = new Set<string>();
   for (const one of lenses) {
     const title = isObject(one) && typeof one["title"] === "string" ? one["title"].trim() : "";
     if (!isObject(one) || title === "") {
@@ -161,43 +163,28 @@ export function upgradeToFormat2(document: Json): Json {
     }
     const of = kindsOf(one, kinds);
     const list = onlyAList(one, kinds);
-    /* 3. Only a kind's list: that kind's list item, keeping its title, its own address an alias. */
-    if (list !== undefined && !hide.has(list)) {
+    /* 3. Only a kind's list: that kind's list item, keeping its title, its own address an alias — the first such lens of a kind; a second is a view, so no title is lost. */
+    if (list !== undefined && !hide.has(list) && !listFolded.has(list)) {
+      listFolded.add(list);
       const item = listItem(list);
       const alias = slug(title);
+      const titled = item["title"] === undefined || item["title"] === title;
       if (item["title"] === undefined) item["title"] = title;
+      const lands = alias === item["id"] || (alias !== "" && !ids.has(alias));
       if (alias && alias !== item["id"] && !ids.has(alias)) {
         ids.add(alias);
         item["aliases"] = [...((item["aliases"] as string[] | undefined) ?? []), alias];
       }
       if (one["export"] === false && item["export"] === undefined) item["export"] = false;
       renamed.set(title.toLowerCase(), item["id"] as string);
+      notes?.folded.push({ title, into: item["id"] as string, kind: list, titled, lands });
       continue;
     }
     const { name, title: _title, on: _on, ...rest } = one;
     const id = fresh(slug(title), `view-${pictures.length + 1}`);
-    const item: Json = { id, title, ...(of.length === 1 ? { of: of[0] } : of.length > 1 ? { of: [...of] } : {}), draws: name, ...rest };
+    const item: Json = { id, title, ...ofSaid(of), draws: name, ...rest };
     renamed.set(title.toLowerCase(), id);
     if (!renamed.has(slug(title))) renamed.set(slug(title), id);
-    /* 3. Two lenses of one picture: one view, the other's id its alias. */
-    // Everything it says but its title: two lenses fold only where nothing else tells them apart, so neither loses a key.
-    const picture = one["hidden"] === true ? undefined : canonical({ ...rest, name, of: [...of].sort(), bindings: one["bindings"] ?? {}, options: one["options"] ?? {}, arrangedBy: one["arrangedBy"] ?? null, create: one["create"] ?? true, export: one["export"] ?? true, roles: one["roles"] ?? null });
-    const earlier = picture === undefined ? undefined : pictureOf.get(picture);
-    if (earlier) {
-      const keepLater = namedByArrangement(title, id) && !namedByArrangement(String(earlier["title"]), String(earlier["id"]));
-      const [stays, goes] = keepLater ? [item, earlier] : [earlier, item];
-      stays["aliases"] = [...((stays["aliases"] as string[] | undefined) ?? []), goes["id"] as string, ...((goes["aliases"] as string[] | undefined) ?? [])];
-      renamed.set(String(goes["title"]).toLowerCase(), stays["id"] as string);
-      renamed.set(String(stays["title"]).toLowerCase(), stays["id"] as string);
-      if (keepLater) {
-        pictures[pictures.indexOf(earlier)] = item;
-        delete item["aliases"];
-        item["aliases"] = [goes["id"] as string, ...((goes["aliases"] as string[] | undefined) ?? [])];
-        pictureOf.set(picture!, item);
-      }
-      continue;
-    }
-    if (picture !== undefined) pictureOf.set(picture, item);
     pictures.push(item);
   }
   // A view's own title, a lens folded into it, or its address word: the id the arrangement names it by now.
@@ -224,3 +211,12 @@ export function upgradeToFormat2(document: Json): Json {
   if (items.length > 0) doc["views"] = { ...(isObject(doc["views"]) ? doc["views"] : {}), items };
   return doc;
 }
+
+/**
+ * A document read in format 2 without the upgrade's dispatcher
+ * (`upgrade.ts`): a format-1 document upgraded in memory, anything else as
+ * handed. What a page reads a document's views with (`viewsOfDocument`)
+ * and builds a compiled app an older build made from (`appFrom`), so
+ * neither carries `upgradeDocument` up front.
+ */
+export const asFormat2 = <D>(document: D): D => (isObject(document) && document["format"] === "graview-document" && document["formatVersion"] === 1 ? ({ ...upgradeToFormat2(document), formatVersion: 2 } as D) : document);

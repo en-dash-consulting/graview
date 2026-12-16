@@ -103,7 +103,7 @@ export interface ViewMeta {
   /**
    * A LENS THE DECLARATION DECLARES (`app.lenses`), registered by
    * `registerDeclaredLenses`: hidden and deleted as a change to the
-   * declaration (`set-lens-hidden`, `remove-lens`), by whoever may change it.
+   * declaration (`set-view-hidden`, `remove-view`), by whoever may change it.
    */
   readonly declared?: boolean;
   /**

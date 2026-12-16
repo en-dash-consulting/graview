@@ -21,7 +21,6 @@
  * Exported on `@graview/core/compose`, on no page.
  */
 import type { GraviewDocument, KindSpec } from "./document/schema.js";
-import { upgradeDocument } from "./document/upgrade.js";
 import { lensViewsOfDocument } from "./view-items.js";
 import { humanizeField } from "./schema/define-node.js";
 
@@ -125,7 +124,7 @@ type Acts = NonNullable<GraviewDocument["acts"]>;
 const actsOn = (document: GraviewDocument, kind: string): [string, Acts[string]][] => Object.entries(document.acts ?? {}).filter(([, act]) => [act.on ?? []].flat().includes(kind));
 type Lens = { readonly name?: unknown; readonly title?: unknown; readonly bindings?: unknown; readonly on?: unknown };
 /** The pictures a document draws: its views a lens draws (format 2), read as a lens is — a document of an older format read as it would be upgraded. */
-const lensesOf = (document: GraviewDocument): Lens[] => lensViewsOfDocument(upgradeDocument(document).document).map((item) => ({ name: item["draws"], title: item["title"], bindings: item["bindings"], on: typeof item["of"] === "string" ? item["of"] : undefined }));
+const lensesOf = (document: GraviewDocument): Lens[] => lensViewsOfDocument(document).map((item) => ({ name: item["draws"], title: item["title"], bindings: item["bindings"], on: typeof item["of"] === "string" ? item["of"] : undefined }));
 const titleOf = (lens: Lens) => (typeof lens.title === "string" ? lens.title : undefined);
 const bindingsOf = (lens: Lens): Record<string, Record<string, unknown>> => (lens.bindings && typeof lens.bindings === "object" ? (lens.bindings as Record<string, Record<string, unknown>>) : {});
 /** A single target kind of this document, where a relation leads to one. */

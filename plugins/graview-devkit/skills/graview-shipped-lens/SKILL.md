@@ -1,6 +1,6 @@
 ---
 name: graview-shipped-lens
-description: Declare one of the lenses Graview ships — a calendar, a status board, a coverage, a timeline, a board, a plan, a map, a blocks place — as one of the app's views, a place with its bindings and options, let the owner switch a list between them, and read what graview check and add-lens refuse (an option the lens does not take, a lens that cannot draw, a title taken) rather than drawing a lens that quietly ignores a key.
+description: Declare one of the lenses Graview ships — a calendar, a status board, a coverage, a timeline, a board, a plan, a map, a blocks place — as one of the app's views, a place with its bindings and options, let the owner switch a list between them, and read what graview check and add-view refuse (an option the lens does not take, a lens that cannot draw, a title taken) rather than drawing a lens that quietly ignores a key.
 ---
 
 # Declare a shipped lens
@@ -25,7 +25,7 @@ is bindings the checker holds, for a lens the app wrote.
 
 Writing a lens of your own, one that binds roles so another domain can
 reuse it, is `graview-lens`. **Declare before you write**: a shipped lens
-is data, so a document, a chat and `add-lens` can all say it.
+is data, so a document, a chat and `add-view` can all say it.
 
 ## The lenses and what each takes
 
@@ -67,7 +67,7 @@ when the bindings do not (reach; a coverage over its columns).
 - **A timeline** lays out spans by number — minutes of a day, 0 to 1440 —
   so `start` and `end` are number fields, and it needs columns: named in
   `columns`, or read from the choices of the field its `column` role is
-  bound to. Over dates it draws nothing, and `add-lens` refuses it
+  bound to. Over dates it draws nothing, and `add-view` refuses it
   (`lens-cannot-draw`); spans of dates are a calendar's, `{ start, end }`.
 - **A coverage**'s `sort` orders its rows and `columnSort` its columns;
   a status board's `sort` orders its cards: a field or `{ by, direction }`,
@@ -106,7 +106,7 @@ Any place may say `create: false` when it is read, not written (its
 page drops the forms that add one), `hidden: true` to keep it off the
 lists while it stays a link target, `roles: ["coach", "visitor"]` to draw
 it only for those roles (any other seat is not offered it nor told of it,
-and the checker refuses a role the app does not declare; `{ op: "set-lens-roles" }`
+and the checker refuses a role the app does not declare; `{ op: "set-view-roles" }`
 changes them on a lens already declared, and on a kind's own list (the page
 only: its records stay the sights'), `null` for everybody), and `arrangedBy`
 in the grammar (`{ group: "held-at" }`) for how it opens, held to the
@@ -125,22 +125,22 @@ The checker holds every view a lens draws and says, at its path
   its fix: "The columns lens takes no option "shade", so "Work" ignores
   it." / "Use one of: sort, search, filters, move, collapsed, cap,
   hidden." A declaration carrying one still compiles, with the warning;
-  **`add-lens` refuses it** at `edits.<i>.options.<key>`, and a change
+  **`add-view` refuses it** at `edits.<i>.options.<key>`, and a change
   sent as a JSON patch or a whole document is judged by
   `lensOptionsRefused(stored, proposed)` (`@graview/core/document`): an
   error for each such key the same lens did not already carry.
 - `lens-no-coordinates` — a map over a kind with no place field and no
-  latitude and longitude; `add-lens` refuses it.
+  latitude and longitude; `add-view` refuses it.
 - `lens-cannot-draw` — it binds no kind, its board's column field is not a
   choice, its timeline has no columns or binds a field that is not a
   number (its fix names the bindings a timeline takes, and the calendar), its calendar's `today` is not a
   date or its `range` not one it opens at, it stands on what is not a
   kind, or its title has nothing to make an address of.
 - `view-draws-unknown` — `draws` names no list, shipped lens or host's view;
-  `view-id-taken` — two views at one id, so one address. `add-lens`
+  `view-id-taken` — two views at one id, so one address. `add-view`
   names the lens that holds the title, hidden or not (hiding frees no
   title); `"replace": "<that title>"` draws yours in its place, kept off
-  the lists if that one was, until set-lens-hidden shows it;
+  the lists if that one was, until set-view-hidden shows it;
   `lens-options-not-an-object`, `lens-sort`, `lens-horizon`, `lens-create`
   and `lens-is-a-view` (a titled `lenses` entry, which belongs in the
   views) say the rest.

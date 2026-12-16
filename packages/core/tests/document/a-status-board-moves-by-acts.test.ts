@@ -163,10 +163,10 @@ describe("describePlace says a board as its columns", () => {
 });
 
 describe("a board in the edit ops", () => {
-  it("is added with add-lens, its bindings held: a kind, and a field of it that is a choice", () => {
+  it("is added with add-view, its bindings held: a kind, and a field of it that is a choice", () => {
     const { pages: _first, ...rest } = tasks as GraviewDocument & { pages?: unknown };
     const bare = { ...rest, views: { ...rest.views, items: [] } };
-    const added = editDocument(bare as GraviewDocument, [{ op: "add-lens", lens: "columns", title: "Where things stand", bindings: { task: { column: "status" } } }]);
+    const added = editDocument(bare as GraviewDocument, [{ op: "add-view", draws: "columns", title: "Where things stand", bindings: { task: { column: "status" } } }]);
     expect(added.ok).toBe(true);
     if (added.ok) expect(declaredLenses(compiled(added.document)).drawn.map((lens) => lens.title)).toEqual(["Where things stand"]);
     for (const [bindings, path] of [
@@ -176,7 +176,7 @@ describe("a board in the edit ops", () => {
       [{ task: { column: "stage" } }, "edits.0.bindings.task.column"],
       [{ task: { column: "label" } }, "edits.0.bindings.task.column"],
     ] as const) {
-      const outcome = editDocument(bare as GraviewDocument, [{ op: "add-lens", lens: "columns", title: "Where things stand", ...(bindings ? { bindings } : {}) }]);
+      const outcome = editDocument(bare as GraviewDocument, [{ op: "add-view", draws: "columns", title: "Where things stand", ...(bindings ? { bindings } : {}) }]);
       expect(outcome.ok, JSON.stringify(bindings)).toBe(false);
       if (!outcome.ok) expect(outcome.findings.map((f) => f.path)).toEqual([path]);
     }

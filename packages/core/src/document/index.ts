@@ -25,7 +25,7 @@ export type { CarriedView, DeclaredKinds, DocumentEdit, EditOptions, EditOutcome
 export type { ChangeNotice } from "./sight-notices.js";
 export type { MigrationPlan, MigrationOptions, StoredGraph, MigrationFill } from "./migrate.js";
 export { upgradeDocument, UPGRADES } from "./upgrade.js";
-export type { Upgrade, Upgraded } from "./upgrade.js";
+export type { FoldedView, Upgrade, UpgradeNotes, Upgraded } from "./upgrade.js";
 export { RESPELLED, respellDocument } from "./respell.js";
 export type { Respelled, Respelling } from "./respell.js";
 export { coverageRule, expressionRule, shapesOfSchema } from "./rules.js";

@@ -39,9 +39,9 @@ const findingsOf = (document: unknown) => {
 };
 
 describe("two views that show the same thing", () => {
-  it("finds a lens that is only a kind's list, keeps the list page, and fixes it with remove-lens", () => {
+  it("finds a lens that is only a kind's list, keeps the list page, and fixes it with remove-view", () => {
     const found = findingsOf(review).find((finding) => finding.message.includes('"Root causes"'));
-    expect(found).toMatchObject({ severity: "warning", edits: [{ op: "remove-lens", title: "Root causes" }] });
+    expect(found).toMatchObject({ severity: "warning", edits: [{ op: "remove-view", title: "Root causes" }] });
     expect(found?.message).toContain("Keep the Root causes page");
     const fixed = editDocument(review, found!.edits!);
     expect(fixed.ok).toBe(true);
@@ -61,7 +61,7 @@ describe("two views that show the same thing", () => {
     twice.views.items = [...twice.views.items, board, { ...board, id: "standing", title: "Standing" }] as never;
     const found = findingsOf(twice).find((finding) => finding.message.includes('"Standing"'));
     expect(found?.message).toContain('Keep "Where they stand"');
-    expect(found?.edits).toEqual([{ op: "remove-lens", title: "Standing" }]);
+    expect(found?.edits).toEqual([{ op: "remove-view", title: "Standing" }]);
   });
 
   it("says nothing of a view that shows more than a list", () => {

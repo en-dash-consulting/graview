@@ -231,7 +231,7 @@ describe("a place nobody opens", () => {
   it("suggests hiding a declared place nobody opened, from counts a host passes", () => {
     const [retire, ...rest] = ofKind(learnFromUse({ document: wedding, opens: { pipeline: 5, "old-board": 0 } }), "retire:");
     expect(rest).toEqual([]);
-    expect(retire).toMatchObject({ key: "retire:old-board", edits: [{ op: "set-lens-hidden", title: "Old board", hidden: true }], evidence: { people: 0, times: 0 } });
+    expect(retire).toMatchObject({ key: "retire:old-board", edits: [{ op: "set-view-hidden", title: "Old board", hidden: true }], evidence: { people: 0, times: 0 } });
   });
 
   it("says nothing when hardly anybody opens anything", () => {

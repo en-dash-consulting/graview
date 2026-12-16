@@ -409,8 +409,8 @@ export interface FrameOptions<S extends AnySchema = AnySchema> {
   readonly notices?: NoticeBoard;
   /**
    * WHERE A LENS THE SEAT DREW IS KEPT. Pressed "Keep as a lens", the seat
-   * hands this the check-clean `add-lens` edit (and, taken back, the
-   * `remove-lens` edit). A host that writes the declaration — the document
+   * hands this the check-clean `add-view` edit (and, taken back, the
+   * `remove-view` edit). A host that writes the declaration — the document
    * an app was opened from — writes it and answers `{ kept: true }`; then
    * `setApp` with the new document. Otherwise, or unsaid, the lens is kept
    * as the reader's own, in this browser, and the seat says "Ask the owner

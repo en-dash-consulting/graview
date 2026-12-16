@@ -258,7 +258,7 @@ const addField = (c: Composer, from: string, kind: string, field: string, spec: 
 const addRelation = (c: Composer, from: string, kind: string, relation: string, spec: Record<string, unknown>) => c.apply({ op: "add-relation", kind, relation, ...spec }, from, [{ part: `${kind}.${relation}`, what: "relation" }]);
 const addAct = (c: Composer, from: string, act: string, spec: Record<string, unknown>) => c.apply({ op: "add-act", act, ...spec }, from, [{ part: act, what: "act" }]);
 const addRule = (c: Composer, from: string, rule: string, spec: Record<string, unknown>) => c.apply({ op: "add-rule", rule, ...spec }, from, [{ part: rule, what: "rule" }]);
-const addLens = (c: Composer, from: string, title: string, spec: Record<string, unknown>) => c.apply({ op: "add-lens", title, ...spec }, from, [{ part: title, what: "lens" }]);
+const addLens = (c: Composer, from: string, title: string, spec: Record<string, unknown>) => c.apply({ op: "add-view", title, ...spec }, from, [{ part: title, what: "lens" }]);
 
 /*
  * THE MODULES, one a trait. Each reads the document as it stands, reuses
@@ -279,7 +279,7 @@ const MODULES: Readonly<Record<TraitName, Module>> = {
     const give = c.freeAct(`give-${main}`, "give-to");
     addAct(c, from, give, { title: "Give it to someone", on: main, connects: owner, description: `Say who ${an(c.noun(main))} ${c.noun(main)} is on.`, fromTheOtherEnd: `Give them one of the ${c.plural(main)}` });
     addRule(c, from, c.freeRule(`${main}-has-an-owner`), { title: `Every ${c.noun(main)} has somebody on it`, description: `${capital(an(c.noun(main)))} ${c.noun(main)} that is everyone's is nobody's.`, over: main, require: `present(${owner})`, says: `Nobody is on ${c.label(main)}`, repairs: [{ act: give, label: "Give it to someone" }] });
-    addLens(c, from, c.freeTitle("Who has what"), { lens: "coverage", bindings: { rows: { kind: main }, columns: { kind: person }, link: { edge: owner } } });
+    addLens(c, from, c.freeTitle("Who has what"), { draws: "coverage", bindings: { rows: { kind: main }, columns: { kind: person }, link: { edge: owner } } });
   },
 
   status(c, from) {
@@ -300,7 +300,7 @@ const MODULES: Readonly<Record<TraitName, Module>> = {
         addAct(c, from, c.freeAct(`mark-${kebab(option)}`), { title: `Mark ${option.toLowerCase()}`, on: main, sets: { [status.field]: option }, allowedWhen: `${status.field} != ${quote(option)}`, refusal: `${c.label(main)} is already ${option.toLowerCase()}`, description: `Move it to ${option.toLowerCase()}.` });
       }
     }
-    addLens(c, from, c.freeTitle(`${c.Plural(main)} by ${humanizeField(status.field).toLowerCase()}`), { lens: "columns", bindings: { [main]: { column: status.field } } });
+    addLens(c, from, c.freeTitle(`${c.Plural(main)} by ${humanizeField(status.field).toLowerCase()}`), { draws: "columns", bindings: { [main]: { column: status.field } } });
   },
 
   schedule(c, from) {
@@ -314,7 +314,7 @@ const MODULES: Readonly<Record<TraitName, Module>> = {
     addAct(c, from, set, { title: "Set the date", on: main, writes: [due], description: "Say when it is due, or move the date." });
     const open = c.stillOpen(main);
     addRule(c, from, c.freeRule(`${main}-on-time`), { title: `${c.Plural(main)} are done by their date`, over: main, when: open ? `present(${due}) and ${open}` : `present(${due})`, require: `days(today(), ${due}) >= 0`, says: `${c.label(main)} is past its date`, repairs: [{ act: set, label: "Move the date" }] });
-    addLens(c, from, c.freeTitle(`${c.Plural(main)} by date`), { lens: "calendar", bindings: { [main]: { start: due } } });
+    addLens(c, from, c.freeTitle(`${c.Plural(main)} by date`), { draws: "calendar", bindings: { [main]: { start: due } } });
   },
 
   budget(c, from) {
@@ -351,7 +351,7 @@ const MODULES: Readonly<Record<TraitName, Module>> = {
     }
     const at = c.freeField(main, "at", "location");
     if (!addRelation(c, from, main, at, { to: [place], cardinality: "one", description: "where it is", inverse: "what is here" })) return;
-    addLens(c, from, c.freeTitle(`${c.Plural(main)} by place`), { lens: "coverage", bindings: { rows: { kind: main }, columns: { kind: place }, link: { edge: at } } });
+    addLens(c, from, c.freeTitle(`${c.Plural(main)} by place`), { draws: "coverage", bindings: { rows: { kind: main }, columns: { kind: place }, link: { edge: at } } });
   },
 
   sources(c, from) {
@@ -408,7 +408,7 @@ const MODULES: Readonly<Record<TraitName, Module>> = {
     if (!addRelation(c, from, main, inSeason, { to: [season], cardinality: "one", description: "the season it belongs to", inverse: `its ${c.plural(main)}` })) return;
     if (!Object.values(c.spec(main).fields).some(isDate)) addField(c, from, main, c.freeField(main, "date", "happenedOn"), { type: "date", description: "when it happened" });
     if (!Object.entries(c.spec(main).fields).some(([name]) => /result|outcome|score/i.test(name))) addField(c, from, main, c.freeField(main, "result"), { type: "string", description: "how it ended" });
-    addLens(c, from, c.freeTitle(`${c.Plural(main)} by ${c.noun(season)}`), { lens: "coverage", bindings: { rows: { kind: main }, columns: { kind: season }, link: { edge: inSeason } } });
+    addLens(c, from, c.freeTitle(`${c.Plural(main)} by ${c.noun(season)}`), { draws: "coverage", bindings: { rows: { kind: main }, columns: { kind: season }, link: { edge: inSeason } } });
   },
 
   publishing(c, from) {
@@ -501,7 +501,7 @@ function dropTrait(c: Composer, name: TraitName, from: string) {
   if (!trait) return c.said.push(`${c.doc.name} has no ${traitWords(name)} to leave out.`);
   const shared = new Set(traits.filter((one) => one.trait !== name).flatMap((one) => [...one.fields, ...one.relations]));
   const main = c.main;
-  const removeLens = (title: string) => c.apply({ op: "remove-lens", title }) && c.left.push({ part: title, what: "lens", from });
+  const removeLens = (title: string) => c.apply({ op: "remove-view", title }) && c.left.push({ part: title, what: "lens", from });
   for (const rule of trait.rules) if (c.doc.rules?.[rule] && c.apply({ op: "remove-rule", rule })) c.left.push({ part: rule, what: "rule", from });
   for (const title of trait.lenses) removeLens(title);
   if (name === "private") {
@@ -551,7 +551,7 @@ function dropRule(c: Composer, rule: string, from: string) {
 /** Drop a lens by its title, or say the base has none called so. */
 function dropLens(c: Composer, title: string, from: string) {
   if (!lensViewsOfDocument(c.doc).some((lens) => (lens as { title?: unknown }).title === title)) return c.said.push(`${c.doc.name} has no view called ${title} to leave out.`);
-  if (c.apply({ op: "remove-lens", title })) c.left.push({ part: title, what: "lens", from });
+  if (c.apply({ op: "remove-view", title })) c.left.push({ part: title, what: "lens", from });
 }
 
 /** A part to drop, said as what it is: a bare name is a trait when it names one and no kind does, else a kind. */

@@ -8,7 +8,7 @@ import { diffDocuments, editDocument, readDocument, toDocument } from "../../src
  * "EXPORT CSV" IS OFFERED ON A PLACE THAT LISTS RECORDS, UNLESS SWITCHED OFF
  * (Roadmap f-view-export-csv): "allow a dev/user to choose it to be hidden
  * or shown for a view." `export: false` on a lens, or on a kind's list
- * (its list item in `views.items`), offers it to nobody; `set-lens-export`
+ * (its list item in `views.items`), offers it to nobody; `set-view-export`
  * switches it, said in words; `graview check` judges a switch that is not
  * true or false, and one on a lens with no records to write; the place
  * carries it to the page as `hidden` is carried; `toDocument` writes it
@@ -25,12 +25,12 @@ const itemsOf = (document: { views?: unknown }) => ((document.views as { items?:
 const shiftList = (document: { views?: unknown }) => itemsOf(document).find((item) => item.draws === "list" && item.of === "shift");
 
 describe("a place that offers Export CSV unless switched off", () => {
-  it("is switched on a lens by set-lens-export, said in words, and switched back the same way, the key gone", () => {
-    const off = editDocument(hall, [{ op: "set-lens-export", title: "The month", export: false }]);
+  it("is switched on a lens by set-view-export, said in words, and switched back the same way, the key gone", () => {
+    const off = editDocument(hall, [{ op: "set-view-export", title: "The month", export: false }]);
     if (!off.ok) throw new Error(JSON.stringify(off.findings));
     expect(off.said).toEqual(['The lens "The month" offers Export CSV to nobody.']);
     expect(itemsOf(off.document).find((item) => item.title === "The month")?.export).toBe(false);
-    const on = editDocument(off.document, [{ op: "set-lens-export", title: "the month", export: true }]);
+    const on = editDocument(off.document, [{ op: "set-view-export", title: "the month", export: true }]);
     if (!on.ok) throw new Error(JSON.stringify(on.findings));
     expect(on.said).toEqual(['The lens "The month" offers Export CSV again.']);
     expect(itemsOf(on.document).find((item) => item.title === "The month")).not.toHaveProperty("export");
@@ -38,12 +38,12 @@ describe("a place that offers Export CSV unless switched off", () => {
   });
 
   it("is switched on a kind's list by its kind or plural, as its list item's export, and taken away when on again", () => {
-    const off = editDocument(hall, [{ op: "set-lens-export", title: "shifts", export: false }]);
+    const off = editDocument(hall, [{ op: "set-view-export", title: "shifts", export: false }]);
     if (!off.ok) throw new Error(JSON.stringify(off.findings));
     expect(off.said[0]).toMatch(/^The list of shifts offers Export CSV to nobody\.$/i);
     expect(shiftList(off.document)?.export).toBe(false);
     expect(diffDocuments(hall, off.document).sentences).toContain("The shift list offers Export CSV to nobody.");
-    const on = editDocument(off.document, [{ op: "set-lens-export", title: "shift", export: true }]);
+    const on = editDocument(off.document, [{ op: "set-view-export", title: "shift", export: true }]);
     if (!on.ok) throw new Error(JSON.stringify(on.findings));
     expect(shiftList(on.document)?.export).toBeUndefined();
     // The compiled app carries it where a page reads it.
@@ -51,7 +51,7 @@ describe("a place that offers Export CSV unless switched off", () => {
   });
 
   it("refuses a lens that lists no records: a blocks place has nothing to export", () => {
-    const outcome = editDocument(hall, [{ op: "set-lens-export", title: "Who keeps the hall", export: false }]);
+    const outcome = editDocument(hall, [{ op: "set-view-export", title: "Who keeps the hall", export: false }]);
     expect(outcome.ok).toBe(false);
     if (outcome.ok) return;
     expect(outcome.findings[0]?.message).toContain("lists no records");

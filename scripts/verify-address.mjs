@@ -464,7 +464,7 @@ async function buildHost() {
                     registry,
                   ),
                 keptViews: {
-                  current: () => ({ hidden: [], removed: [${JSON.stringify(STORY_REMOVED)}], may: { views: true, lenses: false } }),
+                  current: () => ({ hidden: [], removed: [${JSON.stringify(STORY_REMOVED)}], may: { views: true, declared: false } }),
                   hide: () => {},
                   show: () => {},
                   remove: () => {},

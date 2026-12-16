@@ -370,9 +370,9 @@ export const lensNode = defineNode("lens", {
      * could ever be.
      */
     requires: z.array(z.string()).optional(),
-    /** Kept off the bar's places and the page list: still reached by its address, a link or `navigate` (`set-lens-hidden`). */
+    /** Kept off the bar's places and the page list: still reached by its address, a link or `navigate` (`set-view-hidden`). */
     hidden: z.boolean().optional(),
-    /** `false`: nobody is offered "Export CSV" on the place (`set-lens-export`). On when unsaid. */
+    /** `false`: nobody is offered "Export CSV" on the place (`set-view-export`). On when unsaid. */
     export: z.boolean().optional(),
   }),
   label: (node) => node.label,
@@ -1097,10 +1097,10 @@ export const removeSight = act("remove-sight", {
 
 /**
  * TAKE A PLACE AWAY: a lens the app declared, and the place its title made.
- * Said to the document as `remove-lens` (a lens kept from the seat's draft
+ * Said to the document as `remove-view` (a lens kept from the seat's draft
  * is taken back the same way); the records it drew are not touched.
  */
-export const removeLens = act("remove-lens", {
+export const removeLens = act("remove-view", {
   title: "Take the lens away",
   description: "Stop drawing this lens. A lens with a title is a place, and the place goes with it; nothing it drew is removed.",
   subject: { kinds: ["lens"], arg: "id" },
@@ -1116,9 +1116,9 @@ export const removeLens = act("remove-lens", {
  * KEEP A PLACE OFF THE LISTS, or put it back: a lens with a title stays a
  * place at its address — a link or a view's `navigate` still reaches it —
  * but the bar and the page list do not offer it. Said to the document as
- * `set-lens-hidden`.
+ * `set-view-hidden`.
  */
-export const setLensHidden = act("set-lens-hidden", {
+export const setLensHidden = act("set-view-hidden", {
   title: "Keep the lens off the lists",
   description: "Keep this lens off the bar and the page list, or list it again. It stays a place at its address, reached by a link or a view's navigate.",
   subject: { kinds: ["lens"], arg: "id" },
@@ -1133,9 +1133,9 @@ export const setLensHidden = act("set-lens-hidden", {
 /**
  * "EXPORT CSV" OFFERED ON A PLACE, OR TO NOBODY (Roadmap f-view-export-csv):
  * a lens that lists records offers to write them as a spreadsheet unless
- * it says not to. Said to the document as `set-lens-export`.
+ * it says not to. Said to the document as `set-view-export`.
  */
-export const setLensExport = act("set-lens-export", {
+export const setLensExport = act("set-view-export", {
   title: "Offer Export CSV on the lens",
   description: "Offer Export CSV on this lens, or offer it to nobody. A lens that lists records offers it unless it says not to.",
   subject: { kinds: ["lens"], arg: "id" },

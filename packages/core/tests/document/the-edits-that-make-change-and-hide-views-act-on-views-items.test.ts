@@ -28,10 +28,10 @@ const saysTheOldShapes = (document: Json) =>
   Boolean(document["pages"]?.["lists"] || document["pages"]?.["scene"] || document["pages"]?.["pages"] || (document["lenses"] ?? []).some((lens: Json) => typeof lens["title"] === "string"));
 
 describe("the edits that make, change and hide views act on views.items", () => {
-  it("add-lens writes a view, at the id it is given or one made of its title", () => {
+  it("add-view writes a view, at the id it is given or one made of its title", () => {
     const made = edited([
-      { op: "add-lens", lens: "columns", title: "By day", on: "task", bindings: { task: { column: "day" } } },
-      { op: "add-lens", id: "the-day", lens: "calendar", title: "Today", on: "task", bindings: { task: { start: "due" } }, options: { range: "day" } },
+      { op: "add-view", draws: "columns", title: "By day", of: "task", bindings: { task: { column: "day" } } },
+      { op: "add-view", id: "the-day", draws: "calendar", title: "Today", of: "task", bindings: { task: { start: "due" } }, options: { range: "day" } },
     ]);
     expect(item(made, "by-day")).toMatchObject({ id: "by-day", title: "By day", of: "task", draws: "columns", bindings: { task: { column: "day" } } });
     expect(item(made, "the-day")).toMatchObject({ title: "Today", draws: "calendar", options: { range: "day" } });
@@ -39,17 +39,17 @@ describe("the edits that make, change and hide views act on views.items", () => 
   });
 
   it("a view retitled keeps its id, so its address and the arrangement naming it stand", () => {
-    const retitled = edited([{ op: "add-lens", lens: "calendar", title: "This month", on: "task", bindings: { task: { start: "due", done: "done" } }, options: { range: "month" }, replace: "The month" }]);
+    const retitled = edited([{ op: "add-view", draws: "calendar", title: "This month", of: "task", bindings: { task: { start: "due", done: "done" } }, options: { range: "month" }, replace: "The month" }]);
     expect(item(retitled, "the-month")).toMatchObject({ title: "This month", draws: "calendar" });
     expect(items(retitled).filter((one) => one["title"] === "The month")).toEqual([]);
     expect(retitled["pages"]["primary"]).toContain("the-month");
   });
 
-  it("set-lens-hidden, set-lens-export and set-lens-roles set a picture's own keys on its view", () => {
+  it("set-view-hidden, set-view-export and set-view-roles set a picture's own keys on its view", () => {
     const set = edited([
-      { op: "set-lens-hidden", title: "Who may do what", hidden: true },
-      { op: "set-lens-export", title: "The month", export: false },
-      { op: "set-lens-roles", title: "The week", roles: ["keeper"] },
+      { op: "set-view-hidden", title: "Who may do what", hidden: true },
+      { op: "set-view-export", title: "The month", export: false },
+      { op: "set-view-roles", title: "The week", roles: ["keeper"] },
     ]);
     expect(item(set, "who-may-do-what")).toMatchObject({ hidden: true });
     expect(item(set, "the-month")).toMatchObject({ export: false });
@@ -58,9 +58,9 @@ describe("the edits that make, change and hide views act on views.items", () => 
 
   it("the same edits set a kind's list's keys on its list item", () => {
     const set = edited([
-      { op: "set-lens-hidden", title: "reason", hidden: true },
-      { op: "set-lens-export", title: "tasks", export: false },
-      { op: "set-lens-roles", on: "task", roles: ["keeper"] },
+      { op: "set-view-hidden", title: "reason", hidden: true },
+      { op: "set-view-export", title: "tasks", export: false },
+      { op: "set-view-roles", of: "task", roles: ["keeper"] },
     ]);
     expect(item(set, "reasons")).toMatchObject({ of: "reason", draws: "list", hidden: true });
     expect(item(set, "tasks")).toMatchObject({ of: "task", draws: "list", export: false, roles: ["keeper"] });
@@ -74,7 +74,7 @@ describe("the edits that make, change and hide views act on views.items", () => 
   });
 
   it("removing a picture takes its view and its id out of the arrangement", () => {
-    const removed = edited([{ op: "remove-lens", title: "The week" }]);
+    const removed = edited([{ op: "remove-view", title: "The week" }]);
     expect(item(removed, "the-week")).toBeUndefined();
     expect(removed["pages"]["primary"]).not.toContain("the-week");
   });

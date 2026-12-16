@@ -124,7 +124,7 @@ describe("composing one design", () => {
       brand: { accent: "#0f6e5c" },
     });
     const composed = composeDesign(roadmap);
-    expect(composed.edits).toEqual(expect.arrayContaining([{ op: "remove-lens", title: "Stages again" }, { op: "set-glance", kind: "feature", fields: ["stage"] }]));
+    expect(composed.edits).toEqual(expect.arrayContaining([{ op: "remove-view", title: "Stages again" }, { op: "set-glance", kind: "feature", fields: ["stage"] }]));
     expect(composed.said.length).toBe(composed.edits.length);
   });
 

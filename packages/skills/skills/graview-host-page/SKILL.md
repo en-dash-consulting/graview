@@ -111,7 +111,7 @@ as a view's place) and `runWorkerViewHeadless({ …, views })`, whose check
 then knows a link to a titled view's place; unsaid, it says such a link
 as a doubt, not as going nowhere.
 The place menu's Hide on a kind's list reaches `keptViews.lens` as
-`{ op: "set-lens-hidden", title: "<kind>", hidden }`: written into
+`{ op: "set-view-hidden", title: "<kind>", hidden }`: written into
 `pages.hide`, as any declared lens's is.
 
 ## Then find out whether it worked

@@ -354,7 +354,7 @@ export interface MenuRow {
  * head says. A section with no rows (and nothing of the framework's) is not
  * drawn.
  */
-export interface MenuSection {
+export interface BarMenuSection {
   /** The head: the app's name for This app, "This workspace", the host's mark's label (else "You") for Global. */
   readonly label?: string;
   readonly rows: readonly MenuRow[];
@@ -395,15 +395,15 @@ export interface BarMenu {
   readonly mark?: BarMark;
   readonly search?: MenuSearch;
   /** Rows about the app — sharing, settings, rename, move, chat, notifications — after the framework's. */
-  readonly app?: MenuSection;
+  readonly app?: BarMenuSection;
   /** Rows about the workspace the app is in: switch workspace, other apps, its settings. */
-  readonly workspace?: MenuSection;
+  readonly workspace?: BarMenuSection;
   /** Rows about the person everywhere — account settings, all notifications, the Graverse, sign out — before who you are here. */
-  readonly global?: MenuSection;
+  readonly global?: BarMenuSection;
 }
 
 /** The menu's sections in the order they are drawn. */
-export type MenuSectionKey = "search" | "app" | "workspace" | "global";
+export type BarMenuSectionKey = "search" | "app" | "workspace" | "global";
 
 /**
  * WHICH OF THE MENU'S SECTIONS ARE DRAWN, IN ORDER: search first, then This
@@ -421,10 +421,10 @@ export function menuSections(input: {
   readonly app: boolean;
   /** Whether the person is said: who you are, the seats. */
   readonly person: boolean;
-}): readonly MenuSectionKey[] {
+}): readonly BarMenuSectionKey[] {
   const { menu, finds, app, person } = input;
-  const holds = (section: MenuSection | undefined) => (section?.rows.length ?? 0) > 0;
-  const out: MenuSectionKey[] = [];
+  const holds = (section: BarMenuSection | undefined) => (section?.rows.length ?? 0) > 0;
+  const out: BarMenuSectionKey[] = [];
   if (finds || menu?.search) out.push("search");
   if (app || holds(menu?.app)) out.push("app");
   if (holds(menu?.workspace)) out.push("workspace");
@@ -1596,7 +1596,7 @@ function Places({ places, current, here: named, reach, scene, stands: weighed, s
    */
   const graview = useGraviewIfAny();
   const tidied = graview?.keptViews?.current();
-  const tidies = Boolean(tidied && (tidied.removed.length > 0 || graview!.views.places().some((place) => place.hidden) || (tidied.may.lenses && (graview!.views.arrangement?.()?.hide?.length ?? 0) > 0)));
+  const tidies = Boolean(tidied && (tidied.removed.length > 0 || graview!.views.places().some((place) => place.hidden) || (tidied.may.declared && (graview!.views.arrangement?.()?.hide?.length ?? 0) > 0)));
   return (
     <nav className={stands ? "graview-bar-places" : "graview-bar-place-at"} aria-label={scene ? "What the scene shows" : "The app’s places"} {...(stands ? { "data-testid": "app-places-standing" } : {})} {...gestures}>
       {stands?.map((at) => <PlaceEntry key={places[at]!.key} place={places[at]!} current={current} reach={reach} standing done={() => undefined} />)}

@@ -15,7 +15,7 @@ import { askedFormFields } from "../../src/forms.js";
  * An app had nineteen field trips with a place field and could only list
  * them. A map is now one of the shipped lenses: bound to a place field,
  * whose point the host keeps beside it (`whereGeo: { lat, lng }`), or to a
- * latitude and a longitude; `graview check` and `add-lens` refuse one over a
+ * latitude and a longitude; `graview check` and `add-view` refuse one over a
  * kind with no coordinates, in the words the other lens refusals use; and
  * the point is kept on the record, served only to who may see the place.
  */
@@ -51,7 +51,7 @@ describe("a declared map", () => {
 });
 
 describe("graview check, of a map over a kind with no coordinates", () => {
-  it("says it cannot draw, at the kind's binding, in the code add-lens refuses it under", () => {
+  it("says it cannot draw, at the kind's binding, in the code add-view refuses it under", () => {
     const result = compiled(withItems([{ id: "who-leads", draws: "map", title: "Who leads", bindings: { teacher: {} } }]));
     const finding = result.findings.find((one) => one.code.endsWith("lens-no-coordinates"));
     expect(finding).toMatchObject({ path: "views.items.0.bindings.teacher" });
@@ -68,9 +68,9 @@ describe("graview check, of a map over a kind with no coordinates", () => {
   });
 });
 
-describe("add-lens with a map", () => {
+describe("add-view with a map", () => {
   it("refuses one over a kind with no coordinates, naming the place field a host finds a point for", () => {
-    const refused = editDocument(bare as GraviewDocument, [{ op: "add-lens", title: "Who leads", lens: "map", bindings: { teacher: {} } }]);
+    const refused = editDocument(bare as GraviewDocument, [{ op: "add-view", title: "Who leads", draws: "map", bindings: { teacher: {} } }]);
     expect(refused.ok).toBe(false);
     if (refused.ok) return;
     expect(refused.findings).toHaveLength(1);
@@ -79,14 +79,14 @@ describe("add-lens with a map", () => {
   });
 
   it("refuses one bound to a place that is not a place field", () => {
-    const refused = editDocument(bare as GraviewDocument, [{ op: "add-lens", title: "Trips", lens: "map", bindings: { trip: { place: "name" } } }]);
+    const refused = editDocument(bare as GraviewDocument, [{ op: "add-view", title: "Trips", draws: "map", bindings: { trip: { place: "name" } } }]);
     expect(refused.ok).toBe(false);
     if (refused.ok) return;
     expect(refused.findings[0]).toMatchObject({ code: "lens-cannot-draw", path: "edits.0.bindings.trip.place" });
   });
 
   it("accepts one over a place field, and it draws as a place", () => {
-    const added = editDocument(bare as GraviewDocument, [{ op: "add-lens", title: "Where we go", lens: "map", bindings: { trip: { place: "where" } } }]);
+    const added = editDocument(bare as GraviewDocument, [{ op: "add-view", title: "Where we go", draws: "map", bindings: { trip: { place: "where" } } }]);
     expect(added.ok).toBe(true);
     if (!added.ok) return;
     expect(declaredLenses(compiled(added.document).app).drawn.map((one) => [one.lens, one.as])).toEqual([["map", "where-we-go"]]);

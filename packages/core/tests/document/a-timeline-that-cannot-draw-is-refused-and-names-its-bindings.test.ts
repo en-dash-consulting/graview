@@ -7,7 +7,7 @@ import { declaredLenses } from "../../src/index.js";
 /**
  * A TIMELINE IS ACCEPTED ONLY WHERE IT DRAWS (Roadmap f-lifelogics-findings,
  * request bug-a-timeline-lens-is-accepted-but-never-becomes-a-place). On
- * LifeLogics Estimates an `add-lens` with lens `timeline` over an
+ * LifeLogics Estimates an `add-view` with lens `timeline` over an
  * initiative's start and end dates applied cleanly and was never a place: a
  * timeline lays out spans by number (minutes of a day) across columns, and
  * dates with no column gave it neither. Now the edit refuses it in the
@@ -20,19 +20,19 @@ const { lenses: _lenses, pages: _pages, ...bare } = every as typeof every & { le
 const document = structuredClone({ ...bare, views: { ...every.views, items: [] } }) as typeof every;
 document.kinds["shift"]!.fields["ends"] = { type: "date" };
 
-describe("add-lens with a timeline", () => {
+describe("add-view with a timeline", () => {
   it("refuses one over dates, naming the bindings a timeline takes and the calendar that draws dates", () => {
-    const refused = editDocument(document, [{ op: "add-lens", title: "Roadmap", lens: "timeline", bindings: { shift: { start: "on", end: "ends" } } }]);
+    const refused = editDocument(document, [{ op: "add-view", title: "Roadmap", draws: "timeline", bindings: { shift: { start: "on", end: "ends" } } }]);
     expect(refused.ok).toBe(false);
     if (refused.ok) return;
     expect(refused.findings).toHaveLength(1);
     expect(refused.findings[0]).toMatchObject({ severity: "error", code: "lens-cannot-draw", path: "edits.0.bindings.shift.start" });
     expect(refused.findings[0]!.message).toContain("shift's on is a date field, and a timeline's axis is a number");
-    expect(refused.findings[0]!.fix).toContain('"lens": "calendar", "bindings": { "shift": { "start": "on", "end": "ends" } }');
+    expect(refused.findings[0]!.fix).toContain('"draws": "calendar", "bindings": { "shift": { "start": "on", "end": "ends" } }');
   });
 
   it("refuses one over numbers with nowhere to put a span", () => {
-    const refused = editDocument(document, [{ op: "add-lens", title: "The day", lens: "timeline", bindings: { shift: { start: "from", end: "until" } } }]);
+    const refused = editDocument(document, [{ op: "add-view", title: "The day", draws: "timeline", bindings: { shift: { start: "from", end: "until" } } }]);
     expect(refused.ok).toBe(false);
     if (refused.ok) return;
     expect(refused.findings[0]).toMatchObject({ code: "lens-cannot-draw", path: "edits.0.options.columns" });
@@ -40,8 +40,8 @@ describe("add-lens with a timeline", () => {
 
   it("accepts one over numbers with columns, and it draws as a place", () => {
     for (const lens of [
-      { op: "add-lens", title: "The week", lens: "timeline", bindings: { shift: { start: "from", end: "until", column: "day" } } },
-      { op: "add-lens", title: "The week", lens: "timeline", bindings: { shift: { start: "from", end: "until" } }, options: { columns: ["mon", "tue"] } },
+      { op: "add-view", title: "The week", draws: "timeline", bindings: { shift: { start: "from", end: "until", column: "day" } } },
+      { op: "add-view", title: "The week", draws: "timeline", bindings: { shift: { start: "from", end: "until" } }, options: { columns: ["mon", "tue"] } },
     ]) {
       const added = editDocument(document, [lens]);
       expect(added.ok).toBe(true);
@@ -60,6 +60,6 @@ describe("the checker, of a timeline declared by hand over dates", () => {
     expect(finding).toMatchObject({ path: "views.items.0.bindings.shift.start" });
     expect(finding?.message).toContain('its start "on" is not a number');
     expect(finding?.fix).toContain('"start": "<a number field>", "end": "<a number field>", "column": "<a choice field, like a weekday>"');
-    expect(finding?.fix).toContain('"lens": "calendar"');
+    expect(finding?.fix).toContain('"draws": "calendar"');
   });
 });

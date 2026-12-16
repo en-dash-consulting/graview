@@ -37,8 +37,8 @@ describe("a place may leave off its create form", () => {
     expect(schema.properties.views.properties.items.items.properties["create"]).toMatchObject({ type: "boolean" });
   });
 
-  it("is written by add-lens, and said", () => {
-    const outcome = editDocument(review, [{ op: "add-lens", title: "The report", on: "finding", create: false, options: { blocks: [{ list: "all('finding')", as: "row" }] } }]);
+  it("is written by add-view, and said", () => {
+    const outcome = editDocument(review, [{ op: "add-view", title: "The report", of: "finding", create: false, options: { blocks: [{ list: "all('finding')", as: "row" }] } }]);
     if (!outcome.ok) throw new Error(JSON.stringify(outcome.findings));
     expect(viewsOfDocument(outcome.document).at(-1)).toMatchObject({ id: "the-report", title: "The report", create: false });
     expect(outcome.said.join(" ")).toMatch(/A lens "The report" is added, over findings; its page offers no form to add one\./);

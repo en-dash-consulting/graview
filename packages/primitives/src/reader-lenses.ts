@@ -7,11 +7,11 @@ import type { AnySchema } from "@graview/core";
  * Kept in this browser, under the app's name, and laid beside the app's own
  * places when a face opens: a place on the bar, a page at `/places/<as>`,
  * a picture the scene can stand in front of. Never what a kind draws by
- * default, and never written into the declaration: the `add-lens` edit
+ * default, and never written into the declaration: the `add-view` edit
  * goes to the host (`onKeepLens`) as well, for whoever does write it.
  */
 
-/** A lens as an `add-lens` edit says it: what a reader keeps, and what the seat hands its host. */
+/** A lens a reader kept, as this browser stores it (`lens` and `on`, the words it was first kept in): `add-view` says them as `draws` and `of`. */
 export interface KeptLens {
   readonly title: string;
   readonly lens: string;

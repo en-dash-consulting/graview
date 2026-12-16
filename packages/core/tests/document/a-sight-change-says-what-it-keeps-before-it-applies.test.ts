@@ -104,15 +104,15 @@ describe("a view's script read for acts from its code", () => {
   });
 });
 
-describe("set-lens-roles on a kind and no title", () => {
+describe("set-view-roles on a kind and no title", () => {
   it("sets the kind's own list's roles, never a schema message (feature:f-kind-list-roles)", () => {
-    const list = editDocument(tasks, [{ op: "set-lens-roles", on: "task", roles: ["owner"] }]);
+    const list = editDocument(tasks, [{ op: "set-view-roles", of: "task", roles: ["owner"] }]);
     if (!list.ok) throw new Error(JSON.stringify(list.findings));
     expect(list.said[0]).toMatch(/^The list of tasks is drawn only for "owner"/);
   });
 
   it("is refused in a sentence naming the lenses where it names neither a title nor a kind", () => {
-    const none = editDocument(tasks, [{ op: "set-lens-roles", roles: ["owner"] }]);
+    const none = editDocument(tasks, [{ op: "set-view-roles", roles: ["owner"] }]);
     expect(none.ok).toBe(false);
     if (none.ok) return;
     expect(none.findings[0]).toMatchObject({ code: "place-roles-shape", path: "edits.0.title" });

@@ -148,7 +148,7 @@ async function serveHost() {
         const visitor = new URLSearchParams(location.search).get("visitor") === "1";
         const compiled = compileDocumentWithoutCheck(tasks, { today: () => "2026-09-01" });
         if (!compiled.ok) throw new Error("the document did not compile");
-        const keptViews = withMemoryRevisions(memoryViews({ may: { views: !visitor, lenses: false } }));
+        const keptViews = withMemoryRevisions(memoryViews({ may: { views: !visitor, declared: false } }));
         window.__keeper = keptViews;
         window.__handle = mount(document.getElementById("app"), {
           // The routed face and its scene, which this harness holds: an embed draws the one face unless told otherwise.

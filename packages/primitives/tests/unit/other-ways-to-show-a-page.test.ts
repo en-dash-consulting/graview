@@ -106,7 +106,7 @@ describe("keeping one", () => {
     await flips.keep();
     expect(asks).toHaveBeenCalledTimes(1);
     const edits = (asks.mock.calls[0] as unknown as [{ edits: readonly { op: string }[] }])[0].edits;
-    expect(edits.map((one) => one.op)).toEqual(["add-lens", "set-lens-hidden", "arrange-pages"]);
+    expect(edits.map((one) => one.op)).toEqual(["add-view", "set-view-hidden", "arrange-pages"]);
     expect(flips.get().phase).toBe("kept");
     // The one change composes whole: the list opens as the new place, and it stands on no list of its own.
     const after = composeAppChange({ document, edits: edits as never });
@@ -124,7 +124,7 @@ describe("keeping one", () => {
     const options = displayOptionsFor(input(undefined, { place: "The board" }));
     const edit = options[0]!.edits[0] as { op: string; title: string; replace?: string };
     expect(options[0]!.edits).toHaveLength(1);
-    expect(edit).toMatchObject({ op: "add-lens", title: "The board", replace: "The board" });
+    expect(edit).toMatchObject({ op: "add-view", title: "The board", replace: "The board" });
   });
 
   it("opens a place the kind already has, with no new one", () => {
@@ -283,7 +283,7 @@ describe("what keeping one takes away", () => {
     const options = displayOptionsFor(input(undefined, { app: hiddenCompiled.app as never, document: authorsHidden }));
     expect(options.length).toBeGreaterThan(0);
     for (const one of options) {
-      expect((one.edits as readonly { op: string }[]).some((edit) => edit.op === "remove-lens")).toBe(false);
+      expect((one.edits as readonly { op: string }[]).some((edit) => edit.op === "remove-view")).toBe(false);
       const composed = composeAppChange({ document: authorsHidden, edits: one.edits as never });
       if (!composed.ok) throw new Error(composed.refused);
       expect(viewsOfDocument(composed.document).some((view) => view["title"] === "The authors")).toBe(true);
@@ -314,14 +314,14 @@ describe("what keeping one opens", () => {
   it("is never a hidden lens that shows less than the preview did", () => {
     for (const options of [{ hidden: ["done"] }, { cap: 1 }]) {
       const edits = boardOf(displayOptionsFor(input(undefined, withHidden(options)))).edits as readonly { op: string; title?: string }[];
-      expect(edits.map((one) => one.op)).toEqual(["add-lens", "set-lens-hidden", "arrange-pages"]);
+      expect(edits.map((one) => one.op)).toEqual(["add-view", "set-view-hidden", "arrange-pages"]);
       expect(edits[0]!.title).not.toBe("The authors");
     }
   });
 
   it("is never a hidden lens that draws otherwise than the preview did", () => {
     const edits = boardOf(displayOptionsFor(input(undefined, withHidden({ sort: "due" })))).edits as readonly { op: string }[];
-    expect(edits[0]!.op).toBe("add-lens");
+    expect(edits[0]!.op).toBe("add-view");
   });
 
   it("offers the whole board where the list opens as a narrowed one", () => {
@@ -428,7 +428,7 @@ describe("what a lens says of its records", () => {
 });
 
 describe("a place that says more than its records", () => {
-  const narrowing = { op: "add-lens", title: "Open tasks", lens: "blocks", on: "task", options: { blocks: [{ list: "all('task') where status != 'done'", as: "card" }] } };
+  const narrowing = { op: "add-view", title: "Open tasks", draws: "blocks", of: "task", options: { blocks: [{ list: "all('task') where status != 'done'", as: "card" }] } };
   const composed = composeAppChange({ document, edits: [narrowing as never] });
   if (!composed.ok) throw new Error(composed.refused);
   const on = { app: composed.app as never, document: composed.document };

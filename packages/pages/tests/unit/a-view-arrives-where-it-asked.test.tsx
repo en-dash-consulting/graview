@@ -20,14 +20,14 @@ import { PagesApp } from "../../src/index.js";
  * kind's list or a lens narrowed — `?filter=`, the word the list's own
  * arranging line writes — and to a section (`#…`), which the page scrolls
  * to and hands the keyboard; the address the host is told carries all of
- * it, so it can be shared. A lens kept off the lists (`set-lens-hidden`)
+ * it, so it can be shared. A lens kept off the lists (`set-view-hidden`)
  * is not on the bar, the page list or the home's gallery, and is still
  * drawn at its address.
  */
 const hall = readDocument(JSON.parse(readFileSync(resolve(import.meta.dirname, "../../../core/tests/document/fixtures/every-lens.gdd.json"), "utf8"))).document!;
 const edited = editDocument(hall, [
   { op: "arrange-pages", first: null },
-  { op: "set-lens-hidden", title: "By day", hidden: true },
+  { op: "set-view-hidden", title: "By day", hidden: true },
 ]);
 if (!edited.ok) throw new Error(JSON.stringify(edited.findings));
 const compiled = compileDocument(edited.document, { today: () => "2026-09-01" });

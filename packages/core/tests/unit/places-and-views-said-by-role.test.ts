@@ -158,7 +158,7 @@ describe("graview check and the roles a place is said for", () => {
 });
 
 describe("a lens added by an edit, said for roles", () => {
-  const lens = { op: "add-lens", title: "The plan", lens: "blocks", on: "task", options: { blocks: [{ headline: "Plan" }] } };
+  const lens = { op: "add-view", title: "The plan", draws: "blocks", of: "task", options: { blocks: [{ headline: "Plan" }] } };
 
   it("keeps the roles it is said for", () => {
     const edited = editDocument(tasks, [{ ...lens, roles: ["owner", "visitor"] }]);

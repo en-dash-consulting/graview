@@ -1,6 +1,7 @@
 import type { ArrangementWords } from "./arrangement.js";
 import type { EntityBinding } from "./app.js";
 import type { KindList } from "./views/types.js";
+import { asFormat2 } from "./document/upgrade-to-2.js";
 
 /*
  * AN APP'S VIEWS, ONE LIST (format 2, docs/pages-and-lenses-are-one.md).
@@ -64,7 +65,7 @@ export interface ViewItem {
   readonly roles?: readonly string[];
   /** A list's: the view it opens as, by id, drawn under the list's own heading at the list's address. */
   readonly opens?: string;
-  /** Other address words that reach it: a view folded into this one by the format's upgrade keeps its old links. */
+  /** Other address words that reach it: a lens the format's upgrade folded into this kind's list keeps its old links. */
   readonly aliases?: readonly string[];
 }
 
@@ -196,9 +197,16 @@ export function listItemTitle(items: readonly ViewItem[] | undefined, kind: stri
   return typeof title === "string" && title.trim().length > 0 ? title.trim() : undefined;
 }
 
-/** The views a document says (`views.items`, format 2), as it says them: none where it says none. */
+/**
+ * The views a document says (`views.items`, format 2), as it says them:
+ * none where it says none. A document of an older format is read as it
+ * upgrades (in memory, the one handed untouched), so a format-1 document's
+ * lists and titled lenses are its views here too and no host needs a
+ * reader of its own.
+ */
 export function viewsOfDocument(document: unknown): readonly Record<string, unknown>[] {
-  const views = typeof document === "object" && document !== null ? (document as { views?: unknown }).views : undefined;
+  const read = asFormat2(document);
+  const views = typeof read === "object" && read !== null ? (read as { views?: unknown }).views : undefined;
   const items = typeof views === "object" && views !== null && !Array.isArray(views) ? (views as { items?: unknown }).items : undefined;
   return Array.isArray(items) ? items.filter((item): item is Record<string, unknown> => typeof item === "object" && item !== null && !Array.isArray(item)) : [];
 }

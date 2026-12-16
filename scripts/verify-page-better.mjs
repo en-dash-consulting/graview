@@ -301,7 +301,7 @@ async function serveHost() {
           if (!composed.ok) throw new Error(composed.refused);
           return composed;
         };
-        const keptViews = withMemoryRevisions(memoryViews({ may: { views: !visitor, lenses: false } }));
+        const keptViews = withMemoryRevisions(memoryViews({ may: { views: !visitor, declared: false } }));
         window.__keeper = keptViews;
         window.__handle = mount(document.getElementById("app"), {
           // The routed face and its scene, which this harness holds: an embed draws the one face unless told otherwise.
@@ -1305,7 +1305,7 @@ try {
       return [...bar.querySelectorAll("button")].filter((one) => getComputedStyle(one).backgroundColor === said).map((one) => one.textContent);
     });
     await shot(page, "other-ways-option");
-    report.checks.thePersonReadsPlainWordsAndOneFilledButton = { bar: seen.bar, filled, ok: !JARGON.test(seen.bar) && !/\btask\b.*:|add-lens|columns|blocks/.test(seen.bar) && filled.length === 1 && filled[0] === "Keep" };
+    report.checks.thePersonReadsPlainWordsAndOneFilledButton = { bar: seen.bar, filled, ok: !JARGON.test(seen.bar) && !/\btask\b.*:|add-view|columns|blocks/.test(seen.bar) && filled.length === 1 && filled[0] === "Keep" };
   }
 
   reach("keepMakesItTheListWithItsHeadingItsFormAndItsWayToTheList");

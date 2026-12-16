@@ -179,7 +179,7 @@ export interface PageContext<S extends AnySchema> {
   readonly typing?: (node: string, field: string) => Promise<FieldTyping>;
   /**
    * Where a lens the seat drew is kept (`onKeepLens`): handed the
-   * check-clean `add-lens` edit, and `remove-lens` to take it back. A host
+   * check-clean `add-view` edit, and `remove-view` to take it back. A host
    * that writes the declaration answers `{ kept: true }`; otherwise the
    * lens is the reader's own.
    */

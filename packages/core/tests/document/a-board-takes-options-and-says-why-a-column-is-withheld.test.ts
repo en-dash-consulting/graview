@@ -13,7 +13,7 @@ import { columnChoices } from "../../src/describe.js";
  * The card's menu says "Move to ›" with every other column: the ones this
  * seat may move it to, and the ones withheld, each with the reason a press
  * would have met. And a declared board takes `search`, `filters`, `move`,
- * `collapsed`, `cap` and `hidden` — through `add-lens` as through the
+ * `collapsed`, `cap` and `hidden` — through `add-view` as through the
  * declaration — each held to what the kind has, a stray said and left out.
  */
 const read = (name: string) => JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8")) as GraviewDocument;
@@ -77,13 +77,13 @@ describe("a declared board's options", () => {
     expect(drawn["move"]).toBeUndefined();
   });
 
-  it("takes them through add-lens, and refuses a column the field does not have", () => {
+  it("takes them through add-view, and refuses a column the field does not have", () => {
     const { views: _none, pages: _first, ...bare } = tasks as GraviewDocument & { views?: unknown; pages?: unknown };
-    const added = editDocument(bare as GraviewDocument, [{ op: "add-lens", title: "Work", lens: "columns", bindings: { task: { column: "status" } }, options: { search: ["label"], filters: ["status"], collapsed: ["done"], cap: 10 } }]);
+    const added = editDocument(bare as GraviewDocument, [{ op: "add-view", title: "Work", draws: "columns", bindings: { task: { column: "status" } }, options: { search: ["label"], filters: ["status"], collapsed: ["done"], cap: 10 } }]);
     expect(added.ok).toBe(true);
     if (!added.ok) return;
     expect(declaredLenses(compiled(added.document).app).drawn[0]?.options).toMatchObject({ search: ["label"], filters: ["status"], collapsed: ["done"], cap: 10 });
-    const refused = editDocument(bare as GraviewDocument, [{ op: "add-lens", title: "Work", lens: "columns", bindings: { task: { column: "status" } }, options: { hidden: ["later"] } }]);
+    const refused = editDocument(bare as GraviewDocument, [{ op: "add-view", title: "Work", draws: "columns", bindings: { task: { column: "status" } }, options: { hidden: ["later"] } }]);
     expect(refused.ok).toBe(false);
     if (refused.ok) return;
     expect(refused.findings[0]?.path).toBe("edits.0.options.hidden");

@@ -63,18 +63,18 @@ export function useViewTidyingSection(away?: (place: Place, after: Place | undef
        * "EXPORT CSV" (Roadmap f-view-export-csv): the records the place
        * shows, where it is drawn and lists records, unless its declaration
        * offers it to nobody — and, for whoever may change the declaration,
-       * the switch that offers it or not, `set-lens-export`.
+       * the switch that offers it or not, `set-view-export`.
        */
       // What the list drawn here says of itself: its rows, made by the list.
       const exporting = (key: string, owner: boolean): MenuItem[] => shownAt(key)?.().menu(owner, keeper, board) ?? [];
       /*
        * A KIND'S LIST, on Pages: kept off the places (`pages.hide`) as a
-       * change to the declaration — `set-lens-hidden` on the kind — by
+       * change to the declaration — `set-view-hidden` on the kind — by
        * whoever may change it. Still at its address, and Show brings it back.
        */
       if (target.place === undefined) {
         if (target.face !== "pages" || kind === undefined || target.on !== undefined) return null;
-        const owner = state?.may.lenses === true && keeper?.lens !== undefined;
+        const owner = state?.may.declared === true && keeper?.declared !== undefined;
         const title = pluralLabel(context!.store.schema, kind);
         const hidden = views.arrangement?.()?.hide?.includes(kind) === true;
         return section([
@@ -102,7 +102,7 @@ export function useViewTidyingSection(away?: (place: Place, after: Place | undef
               },
             ]
           : []),
-        ...exporting(`place:${place.as}`, how === "lens"),
+        ...exporting(`place:${place.as}`, how === "declared"),
       ]);
     };
   }, [keeper, views, board, away]);

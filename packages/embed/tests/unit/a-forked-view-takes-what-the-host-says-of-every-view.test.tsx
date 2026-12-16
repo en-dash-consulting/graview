@@ -63,7 +63,7 @@ const font = `url(data:font/woff2;base64,${Buffer.from("wOF2".padEnd(2_000, "x")
 const OWN_FACE = `@font-face { font-family: "Shout"; src: ${font} format("woff2") }\n.title { font-family: Shout, serif }`;
 
 /** The host's keeper, listing one page made its own view. */
-const keeping = (): KeptViews => ({ ...memoryViews({ may: { views: true, lenses: true } }), forked: () => [FORK] });
+const keeping = (): KeptViews => ({ ...memoryViews({ may: { views: true, declared: true } }), forked: () => [FORK] });
 
 beforeAll(() => preload("pages"), 60_000);
 let handle: EmbedHandle | undefined;

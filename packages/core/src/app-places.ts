@@ -136,7 +136,7 @@ export function arrangementFindings<S extends AnySchema>(app: GraviewApp<S>, opt
         code: "pages-primary-hidden",
         path: `pages.primary.${index}`,
         message: `pages.primary names "${word}", a lens kept off the lists (hidden), so the bar cannot stand it up.`,
-        fix: `Show the lens (set-lens-hidden with "hidden": false), or leave it out of pages.primary.`,
+        fix: `Show the lens (set-view-hidden with "hidden": false), or leave it out of pages.primary.`,
       });
     }
   });
@@ -376,7 +376,7 @@ export function placesFrom(
  * the kind's own list page already is. Each is a board, a place on the bar
  * and an address a person has to choose between for nothing. The checker
  * says which to keep, and the fix is the document edit that takes the other
- * away (`remove-lens`), so a host applies it rather than anybody editing by
+ * away (`remove-view`), so a host applies it rather than anybody editing by
  * hand.
  */
 
@@ -440,7 +440,7 @@ export function duplicateViewFindings<S extends AnySchema>(app: GraviewApp<S>): 
           code: "view-duplicates-another",
           path: `views.items.${index}`,
           message: `The view "${title}" shows every ${nounOf(app.schema.tryDefinition(list), list)} as a list and nothing else, which is what the ${plural} page (${kindPath(app.schema, list)}) already shows. The arrangement names "${title}", so it stays until the arrangement names the list instead.`,
-          fix: `Name "${list}" where pages names "${title}", then remove "${title}" ({"op": "remove-lens", "title": "${title}"}).`,
+          fix: `Name "${list}" where pages names "${title}", then remove "${title}" ({"op": "remove-view", "title": "${title}"}).`,
         });
         return;
       }
@@ -449,8 +449,8 @@ export function duplicateViewFindings<S extends AnySchema>(app: GraviewApp<S>): 
         code: "view-duplicates-another",
         path: `views.items.${index}`,
         message: `The view "${title}" shows every ${nounOf(app.schema.tryDefinition(list), list)} as a list and nothing else, which is what the ${plural} page (${kindPath(app.schema, list)}) already shows — two boards and two places for one view. Keep the ${plural} page.`,
-        fix: `Remove "${title}" ({"op": "remove-lens", "title": "${title}"}); to say more than the list, give it a headline or a figure and it is a view of its own.`,
-        edits: [{ op: "remove-lens", title }],
+        fix: `Remove "${title}" ({"op": "remove-view", "title": "${title}"}); to say more than the list, give it a headline or a figure and it is a view of its own.`,
+        edits: [{ op: "remove-view", title }],
       });
       return;
     }
@@ -471,8 +471,8 @@ export function duplicateViewFindings<S extends AnySchema>(app: GraviewApp<S>): 
       code: "view-duplicates-another",
       path: `views.items.${dropAt}`,
       message: `The views "${keep}" and "${drop}" draw the same ${item.draws} of the same ${kindsOfView(item).map((kind) => pluralLabel(app.schema, kind).toLowerCase()).join(" and ") || "records"}, with the same options — two boards and two places for one view. Keep "${keep}"${keepLater ? ", which the arrangement names" : ", said first"}.`,
-      fix: `Remove "${drop}" ({"op": "remove-lens", "title": "${drop}"}), and point any link to it at "${keep}".`,
-      edits: [{ op: "remove-lens", title: drop }],
+      fix: `Remove "${drop}" ({"op": "remove-view", "title": "${drop}"}), and point any link to it at "${keep}".`,
+      edits: [{ op: "remove-view", title: drop }],
     });
   });
   return findings;

@@ -464,7 +464,7 @@ function retirements(ctx: Context, opens: Readonly<Record<string, number>> | und
     return [
       {
         key: `retire:${slug}`.slice(0, 120),
-        edits: [{ op: "set-lens-hidden", title: lens.title, hidden: true }],
+        edits: [{ op: "set-view-hidden", title: lens.title, hidden: true }],
         said: `Hide “${lens.title}” from the bar and the page list; it is still reached by its address, and one edit brings it back.`,
         why: `Nobody opened “${lens.title}”, while the most opened place had ${people(most)}.`,
         evidence: { people: 0, times: 0 },

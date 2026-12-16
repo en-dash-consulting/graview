@@ -8,7 +8,7 @@ import { diffDocuments, editDocument, readDocument } from "../../src/document/in
 /**
  * A LENS KEPT OFF THE LISTS. An app whose custom home links to lenses as
  * targets ("features where stage is building") ended with a page list of
- * six of them. A lens marked hidden — `set-lens-hidden`, or `hidden: true`
+ * six of them. A lens marked hidden — `set-view-hidden`, or `hidden: true`
  * on a lens in TypeScript — is still a place at its address, reached by a
  * link or `navigate`, but is not offered by the bar, the page list or the
  * home's gallery (`a-hidden-lens-is-reached-not-listed` in pages draws it).
@@ -21,26 +21,26 @@ const appOf = (document: unknown) => {
 };
 
 describe("a lens kept off the lists", () => {
-  it("is set by set-lens-hidden, which says so in words, and taken back the same way", () => {
-    const hidden = editDocument(hall, [{ op: "set-lens-hidden", title: "By day", hidden: true }]);
+  it("is set by set-view-hidden, which says so in words, and taken back the same way", () => {
+    const hidden = editDocument(hall, [{ op: "set-view-hidden", title: "By day", hidden: true }]);
     if (!hidden.ok) throw new Error(JSON.stringify(hidden.findings));
     expect(hidden.said).toEqual(['The lens "By day" is kept off the bar and the page list; a link or navigate still reaches it.']);
     expect(viewsOfDocument(hidden.document).find((item) => item["id"] === "by-day")?.["hidden"]).toBe(true);
-    const shown = editDocument(hidden.document, [{ op: "set-lens-hidden", title: "by day", hidden: false }]);
+    const shown = editDocument(hidden.document, [{ op: "set-view-hidden", title: "by day", hidden: false }]);
     if (!shown.ok) throw new Error(JSON.stringify(shown.findings));
     expect(shown.said).toEqual(['The lens "By day" is listed on the bar and the page list again.']);
     expect(viewsOfDocument(shown.document).find((item) => item["id"] === "by-day")).not.toHaveProperty("hidden");
   });
 
   it("is said by diffDocuments, the preview of the change", () => {
-    const hidden = editDocument(hall, [{ op: "set-lens-hidden", title: "By day", hidden: true }]);
+    const hidden = editDocument(hall, [{ op: "set-view-hidden", title: "By day", hidden: true }]);
     if (!hidden.ok) throw new Error("not hidden");
     expect(diffDocuments(hall, hidden.document).sentences).toContain('The lens "By day" is kept off the bar and the page list; a link or navigate still reaches it.');
     expect(diffDocuments(hidden.document, hall).sentences).toContain('The lens "By day" is listed on the bar and the page list again.');
   });
 
   it("refuses a lens that is not there, naming the lenses there are", () => {
-    const outcome = editDocument(hall, [{ op: "set-lens-hidden", title: "By night", hidden: true }]);
+    const outcome = editDocument(hall, [{ op: "set-view-hidden", title: "By night", hidden: true }]);
     expect(outcome.ok).toBe(false);
     if (outcome.ok) return;
     expect(outcome.findings[0]?.message).toMatch(/there is no lens "By night"; the lenses are .*"By day"/);
@@ -49,14 +49,14 @@ describe("a lens kept off the lists", () => {
   it("refuses to hide a lens pages.primary stands on the bar", () => {
     const primary = editDocument(hall, [{ op: "arrange-pages", primary: ["By day"] }]);
     if (!primary.ok) throw new Error(JSON.stringify(primary.findings));
-    const outcome = editDocument(primary.document, [{ op: "set-lens-hidden", title: "By day", hidden: true }]);
+    const outcome = editDocument(primary.document, [{ op: "set-view-hidden", title: "By day", hidden: true }]);
     expect(outcome.ok).toBe(false);
     if (outcome.ok) return;
     expect(outcome.findings[0]?.message).toContain('pages.primary stands "By day" on the bar');
   });
 
   it("is still a place at its address, said hidden where a host lists the places", () => {
-    const hidden = editDocument(hall, [{ op: "set-lens-hidden", title: "By day", hidden: true }]);
+    const hidden = editDocument(hall, [{ op: "set-view-hidden", title: "By day", hidden: true }]);
     if (!hidden.ok) throw new Error("not hidden");
     const app = appOf(hidden.document);
     expect(declaredLenses(app).drawn.find((lens) => lens.title === "By day")?.hidden).toBe(true);

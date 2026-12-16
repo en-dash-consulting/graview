@@ -3,14 +3,14 @@ import { isLensItem, ofKinds, placeSlug, pluralOf, type AnySchema, type AppPlace
 import { placesOf } from "@graview/core/seat";
 import { checkApp, compileDocument } from "@graview/core/check";
 import { diffDocuments, editDocument, upgradeDocument, type DocumentEdit, type GraviewDocument } from "@graview/core/document";
-import { lensEditOf, takeBackEditOf, viewItemOfLens, type AddLensEdit, type DraftLens, type RemoveLensEdit } from "./draft.js";
+import { lensEditOf, takeBackEditOf, viewItemOfLens, type AddViewEdit, type DraftLens, type RemoveViewEdit } from "./draft.js";
 
 /*
  * KEEPING A DRAFTED VIEW AS A LENS, where the declaration is written.
  *
  * `@graview/tools/draft` draws a view and judges it with what a page
  * already runs; keeping one changes the declaration, which is the host's:
- * the `add-lens` edit through `editDocument`, `compileDocument` (graview
+ * the `add-view` edit through `editDocument`, `compileDocument` (graview
  * check) and `diffDocuments` for a document, or `checkApp` over the
  * declaration with the lens beside its own for an app declared in code.
  * An entry of its own, `@graview/tools/keep`, so a page that draws drafts
@@ -31,8 +31,8 @@ export interface LensKept<S extends AnySchema = AnySchema> {
   /** What the change does, in `diffDocuments`' sentences (a document) or the edit's own (a declaration). */
   readonly sentences: readonly string[];
   /** The edit that was made, and the one that takes it back. */
-  readonly edit: AddLensEdit | RemoveLensEdit;
-  readonly undo: AddLensEdit | RemoveLensEdit;
+  readonly edit: AddViewEdit | RemoveViewEdit;
+  readonly undo: AddViewEdit | RemoveViewEdit;
   /** The document after it, for a document app: what the host writes. */
   readonly document?: GraviewDocument;
   /** The app after it, checked. */
@@ -49,29 +49,29 @@ export interface LensRefused {
 
 
 /**
- * KEEP A DRAFT AS A LENS: the `add-lens` edit, previewed and checked. For a
+ * KEEP A DRAFT AS A LENS: the `add-view` edit, previewed and checked. For a
  * document app, `editDocument` → `compileDocument` (graview check) →
  * `diffDocuments`, and the document to write; for an app declared in code,
  * the declaration with the lens beside its own, judged by `checkApp`, and
- * the edit to hand the host (`onKeepLens`). Either way, the `remove-lens`
+ * the edit to hand the host (`onKeepLens`). Either way, the `remove-view`
  * edit that takes it back.
  */
-export async function keepLens<S extends AnySchema>(holder: LensHolder<S>, edit: AddLensEdit): Promise<LensKept<S> | LensRefused> {
+export async function keepLens<S extends AnySchema>(holder: LensHolder<S>, edit: AddViewEdit): Promise<LensKept<S> | LensRefused> {
   return changeLenses(holder, edit, takeBackEditOf(edit));
 }
 
-/** TAKE A KEPT LENS BACK: the `remove-lens` edit, through the same checks; its undo adds it again. */
-export async function takeBackLens<S extends AnySchema>(holder: LensHolder<S>, edit: RemoveLensEdit, kept?: AddLensEdit): Promise<LensKept<S> | LensRefused> {
+/** TAKE A KEPT LENS BACK: the `remove-view` edit, through the same checks; its undo adds it again. */
+export async function takeBackLens<S extends AnySchema>(holder: LensHolder<S>, edit: RemoveViewEdit, kept?: AddViewEdit): Promise<LensKept<S> | LensRefused> {
   // The view as it is now, upgraded where the document is older (format 2 says the app's views as `views.items`).
   const items: readonly ViewItem[] = "document" in holder ? (((upgradeDocument(holder.document).document as GraviewDocument).views?.["items"] as readonly ViewItem[] | undefined) ?? []) : (holder.app.viewItems ?? []);
-  const was = items.find((item) => isLensItem(item) && (item.title === edit.title || item.id === edit.title) && (edit.on === undefined || ofKinds(item).length === 0 || ofKinds(item).includes(edit.on))) as Record<string, unknown> | undefined;
-  const again: AddLensEdit = kept ?? (was ? lensEditOf({ name: was["draws"] as ShippedLensName, title: edit.title, on: ofKinds(was as unknown as ViewItem)[0] ?? edit.on ?? "", ...(was["bindings"] ? { bindings: was["bindings"] as Record<string, unknown> } : {}), ...(was["options"] ? { options: was["options"] as Record<string, unknown> } : {}) }) : { op: "add-lens", title: edit.title, lens: "blocks", on: edit.on ?? "" });
+  const was = items.find((item) => isLensItem(item) && (item.title === edit.title || item.id === edit.title) && (edit.of === undefined || ofKinds(item).length === 0 || ofKinds(item).includes(edit.of))) as Record<string, unknown> | undefined;
+  const again: AddViewEdit = kept ?? (was ? lensEditOf({ name: was["draws"] as ShippedLensName, title: edit.title, on: ofKinds(was as unknown as ViewItem)[0] ?? edit.of ?? "", ...(was["bindings"] ? { bindings: was["bindings"] as Record<string, unknown> } : {}), ...(was["options"] ? { options: was["options"] as Record<string, unknown> } : {}) }) : { op: "add-view", title: edit.title, draws: "blocks", of: edit.of ?? "" });
   return changeLenses(holder, edit, again);
 }
 
-async function changeLenses<S extends AnySchema>(holder: LensHolder<S>, edit: AddLensEdit | RemoveLensEdit, undo: AddLensEdit | RemoveLensEdit): Promise<LensKept<S> | LensRefused> {
+async function changeLenses<S extends AnySchema>(holder: LensHolder<S>, edit: AddViewEdit | RemoveViewEdit, undo: AddViewEdit | RemoveViewEdit): Promise<LensKept<S> | LensRefused> {
 
-  const adding = edit.op === "add-lens";
+  const adding = edit.op === "add-view";
   const said = adding ? `Adds “${edit.title}” to the places.` : `Takes “${edit.title}” out of the places.`;
   if ("document" in holder) {
     const edited = editDocument(holder.document, [edit as unknown as DocumentEdit]);
@@ -95,14 +95,14 @@ async function changeLenses<S extends AnySchema>(holder: LensHolder<S>, edit: Ad
       const hidden = held.hidden ? ", kept off the bar and the page list, which still holds its title and its address" : "";
       return refused([{ path: "views.items", message: `there is already a lens called “${edit.title}” — the ${held.draws} lens${over}${hidden}; give this one a title of its own` }]);
     }
-    const made = viewItemOfLens({ name: edit.lens, title: edit.title, on: edit.on, ...(edit.bindings ? { bindings: edit.bindings } : {}), ...(edit.options ? { options: edit.options } : {}) } as DraftLens);
+    const made = viewItemOfLens({ name: edit.draws, title: edit.title, on: edit.of, ...(edit.bindings ? { bindings: edit.bindings } : {}), ...(edit.options ? { options: edit.options } : {}) } as DraftLens);
     // An id no view has, a kind's list among them, as an edit to a document picks one.
     const taken = new Set(items.flatMap((item) => [item.id, ...(item.aliases ?? [])]));
     let id = made.id;
     for (let n = 2; taken.has(id); n += 1) id = `${made.id}-${n}`;
     next = [...items, { ...made, id }];
   } else {
-    const gone = lenses.find((lens) => (lens.title === edit.title || lens.id === edit.title) && (edit.on === undefined || ofKinds(lens).length === 0 || ofKinds(lens).includes(edit.on)));
+    const gone = lenses.find((lens) => (lens.title === edit.title || lens.id === edit.title) && (edit.of === undefined || ofKinds(lens).length === 0 || ofKinds(lens).includes(edit.of)));
     if (!gone) return refused([{ path: "views.items", message: `there is no lens “${edit.title}”` }]);
     next = items.filter((item) => item !== gone);
   }

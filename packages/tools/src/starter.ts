@@ -1,4 +1,4 @@
-import { upgradeDocument, type GraviewDocument } from "@graview/core/document";
+import type { GraviewDocument } from "@graview/core/document";
 import { lensViewsOfDocument } from "@graview/core";
 import { TRAITS, TRAIT_WORDS, pluralWords, traitsOf, type TraitName } from "@graview/core/compose";
 import type { Answer, Decide } from "./fast.js";
@@ -134,7 +134,7 @@ const pluralOf = (kind: string, kinds: GraviewDocument["kinds"]) => lower(plural
 type Lens = { readonly draws?: unknown; readonly title?: unknown };
 /** The pictures a document draws: its views a lens draws (format 2), the document read in the current format. */
 const lensesOf = (document: GraviewDocument): { name: string; title: string }[] =>
-  (lensViewsOfDocument(upgradeDocument(document).document) as Lens[]).flatMap((lens) => (typeof lens.title === "string" ? [{ name: typeof lens.draws === "string" ? lens.draws : "lens", title: lens.title }] : []));
+  (lensViewsOfDocument(document) as Lens[]).flatMap((lens) => (typeof lens.title === "string" ? [{ name: typeof lens.draws === "string" ? lens.draws : "lens", title: lens.title }] : []));
 
 /**
  * A README AS THE MODEL READS IT: from its first plain sentence — past the
