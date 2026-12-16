@@ -29,9 +29,10 @@ with these.
    workflow's actor; a dry run lists each far act in `run.far`, naming the
    app, and keeps nothing there; a real one runs it there with the run's
    lineage, so that app's log says which run made it. Each far act carries
-   a key and is made there once: an act step's `key` keys the same change
-   alike in every run, so a later run does not make it again; one that did
-   not answer in time is `unknown`, never refused. A host with none
+   a key and is made there once: with an act step's `key`, it is keyed by
+   the step and the change here it answers, so a retried run makes it once
+   and a later change, a value set back included, is made again; one that
+   did not answer in time is `unknown`, never refused. A host with none
    refuses the step: "this host does not let workflows reach other apps".
    A host refuses in its own words by answering `{ refused: "sentence" }`;
    the step says that sentence. `farAppsOver({ "@self/graview-public":

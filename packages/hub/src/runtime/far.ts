@@ -144,25 +144,23 @@ function drawnNonce(): string {
 }
 
 /**
- * THE KEY OF A STEP'S CHANGE IN ANOTHER APP, THE SAME IN EVERY RUN (Graview
- * HQ feature:f-far-act-made-once-everywhere): where the step says a key for
- * its change (`lineage.key`, an act step's `key`), the far act's key is drawn
- * from the source app, the person it runs for, the workflow, that key and
- * the act with its arguments, so a later run making the same change is the same act there,
- * made once; a different change under the same key is a new one. Undefined
- * where the step says no key.
+ * THE KEY OF A STEP'S CHANGE IN ANOTHER APP, ONE PER CHANGE IT ANSWERS
+ * (Graview HQ feature:f-far-act-made-once-everywhere): where the step says a
+ * key for its change (`lineage.key`, an act step's `key`), the far act's key
+ * is drawn from the source app, the person it runs for, the workflow, the
+ * step, that key, and the change here it answers (`FarActCall.source`: the
+ * record's last write, or the run's window). A retry of the same run answers
+ * the same change, and is made there once; a later change is a new act,
+ * even one that sets a value back to what an earlier run wrote. Undefined
+ * where the step says no key, or the runner says no change.
  */
-async function changeKey(from: FarRunOptions["from"], person: string | undefined, call: { readonly act: string; readonly args: Readonly<Record<string, unknown>>; readonly lineage: unknown; readonly origin: FarOrigin }): Promise<string | undefined> {
+async function changeKey(from: FarRunOptions["from"], person: string | undefined, call: { readonly lineage: unknown; readonly origin: FarOrigin; readonly source?: string }): Promise<string | undefined> {
   const said = (call.lineage as { readonly key?: unknown } | undefined)?.key;
-  if (typeof said !== "string" || said === "") return undefined;
-  const text = JSON.stringify([from.id ?? from.address, person ?? null, call.origin.workflow, said, call.act, sortedArgs(call.args)]);
+  if (typeof said !== "string" || said === "" || typeof call.source !== "string" || call.source === "") return undefined;
+  const text = JSON.stringify([from.id ?? from.address, person ?? null, call.origin.workflow, call.origin.step, said, call.source]);
   const digest = new Uint8Array(await globalThis.crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
   return `wf.${[...digest.slice(0, 20)].map((byte) => byte.toString(16).padStart(2, "0")).join("")}`;
 }
-
-/** Arguments in one order however they were written, so the same change reads the same. */
-const sortedArgs = (value: unknown): unknown =>
-  Array.isArray(value) ? value.map(sortedArgs) : typeof value === "object" && value !== null ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, sortedArgs((value as Record<string, unknown>)[key])])) : value;
 
 /** The batch a far act with this key is kept in there, or undefined for a key that is none. */
 const keptBatch = (key: unknown): string | undefined => (typeof key === "string" && /^[A-Za-z0-9_.:-]{1,120}$/.test(key) ? `far:${key}` : undefined);

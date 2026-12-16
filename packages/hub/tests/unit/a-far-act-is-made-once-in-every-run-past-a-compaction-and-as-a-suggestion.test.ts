@@ -2,16 +2,17 @@ import { describe, expect, it } from "vitest";
 import type { AnySchema, Lineage, Principal, Store } from "@graview/core";
 import { FAR_BATCH } from "@graview/core/linked";
 import { acceptSuggestion, suggest, suggestions } from "@graview/core/tidying";
-import type { FarApp, FarOrigin } from "@graview/tools/workflows";
+import { memoryWorkflowLog, runWorkflow, type FarApp, type FarOrigin } from "@graview/tools/workflows";
 import { actInApp, universeFarApps } from "../../src/runtime/far.js";
 import type { FarWrite, UniverseSeat } from "../../src/runtime/types.js";
-import { held, host } from "../support/universe.js";
+import { compiled, held, host } from "../support/universe.js";
 
 /*
  * A FAR ACT IS MADE ONCE EVERYWHERE (Graview HQ
  * feature:f-far-act-made-once-everywhere). A workflow step that says a key
- * for its change carries the same far key in every run, so a later run of
- * the same change is the same act there; the far app's door keeps what each
+ * for its change keys its far act by the step and the change here it
+ * answers, so a retried run of one change is the same act there, and a
+ * later change — a value set back included — is another; the far app's door keeps what each
  * key made past a compaction, keys a suggestion the same way, and answers a
  * key only to the author that made it. A batch in the far: space is kept by
  * a far act's door alone: a change names a batch of its own.
@@ -40,52 +41,80 @@ function universe() {
   return { far, hub: host([far], { lookup: true }) };
 }
 
-async function runOnce(hub: ReturnType<typeof host>, run: string, call: { act: string; args: Record<string, unknown>; key?: string }) {
+async function runOnce(hub: ReturnType<typeof host>, run: string, call: { act: string; args: Record<string, unknown>; key?: string; source?: string }, seat: UniverseSeat = owner) {
   const origin = originOf(run);
-  const app = (await universeFarApps(hub, owner, { from }).otherApp(PUBLIC, origin)) as FarApp;
-  return app.act({ act: call.act, args: call.args, as: "apply", author: origin.author, lineage: lineageOf(run, call.key), origin });
+  const app = (await universeFarApps(hub, seat, { from }).otherApp(PUBLIC, origin)) as FarApp;
+  return app.act({ act: call.act, args: call.args, as: "apply", author: origin.author, lineage: lineageOf(run, call.key), origin, ...(call.source ? { source: call.source } : {}) });
 }
 
-describe("a far act keyed by its step's change", () => {
-  it("carries the same key in a later run of the same change, and is made there once", async () => {
+/** HQ keeps a ticket in step with Graview Public's: each run sets the far ticket's count to HQ's, keyed by the ticket. */
+const HQ_DOC = {
+  format: "graview-document",
+  formatVersion: 1,
+  name: "HQ",
+  kinds: { ticket: { label: "{title}", fields: { title: { type: "string", required: true }, count: { type: "number" }, publicId: { type: "string" } } } },
+  workflows: {
+    "keep-count": {
+      title: "Keep Graview Public's count in step",
+      when: [{ every: "day 07:00" }],
+      approve: "apply",
+      steps: [{ act: `${PUBLIC}/bump-ticket`, over: { kind: "ticket" }, args: { id: { expr: "publicId" }, count: { expr: "count" } }, key: "{publicId}" }],
+    },
+  },
+};
+
+describe("a far act keyed by its step and the change it answers", () => {
+  it("writes a value set back to what an earlier run wrote: A, then B, then A again, three times", async () => {
     const { far, hub } = universe();
-    const first = await runOnce(hub, "workflow:sync:1", { act: "add-ticket", args: { title: "From HQ" }, key: "hq-42" });
-    const later = await runOnce(hub, "workflow:sync:2", { act: "add-ticket", args: { title: "From HQ" }, key: "hq-42" });
+    const hq = held("@self/hq", HQ_DOC, { nodes: [{ id: "h-1", kind: "ticket", title: "Login broken", count: 1, publicId: "t-1" }], edges: [] });
+    const app = compiled(HQ_DOC);
+    const log = memoryWorkflowLog();
+    const run = () => runWorkflow({ app, store: hq.store, log, workflow: "keep-count", now: "2026-12-15T07:00:00.000Z", farApps: universeFarApps(hub, owner, { from }) });
+    const set = (count: number) => hq.store.applyPrimitives([{ op: "patch-node", id: "h-1", before: {}, after: { count } } as never]);
+    await run(); // The first run after the workflow is added is dry.
+    const counts: unknown[] = [];
+    for (const count of [1, 2, 1]) {
+      if (count !== 1 || counts.length > 0) set(count);
+      expect((await run()).far?.map((one) => one.as)).toEqual(["applied"]);
+      counts.push((far.store.graph.getNode("t-1") as unknown as { count: number }).count);
+    }
+    expect(counts).toEqual([1, 2, 1]);
+    const keys = hub.recorded.writes.filter((one) => one.write.as === "apply").map((one) => one.write.key);
+    expect(new Set(keys).size).toBe(3);
+    // Run again with nothing changed in HQ: the same change, under the same key, made once.
+    await run();
+    const again = hub.recorded.writes.filter((one) => one.write.as === "apply").map((one) => one.write.key);
+    expect(again.at(-1)).toBe(keys.at(-1));
+  });
+
+  it("is made once when a run of the same change is tried again", async () => {
+    const { far, hub } = universe();
+    await runOnce(hub, "workflow:sync:1", { act: "bump-ticket", args: { id: "t-1", count: 3 }, key: "t-1", source: "op:41" });
+    far.store.apply({ name: "bump-ticket", args: { id: "t-1", count: 9 } }, { author: nick });
+    const again = await runOnce(hub, "workflow:sync:2", { act: "bump-ticket", args: { id: "t-1", count: 3 }, key: "t-1", source: "op:41" });
     const [one, two] = hub.recorded.writes.map((it) => it.write.key);
     expect(one).toMatch(/^wf\.[0-9a-f]{40}$/);
     expect(two).toBe(one);
-    expect(added(far.store)).toBe(2);
-    expect(later).toMatchObject({ as: "applied", op: (first as { op: string }).op });
-  });
-
-  it("is a new act when the change under the same key is another, and when the step says no key", async () => {
-    const { far, hub } = universe();
-    await runOnce(hub, "workflow:sync:1", { act: "add-ticket", args: { title: "From HQ" }, key: "hq-42" });
-    await runOnce(hub, "workflow:sync:2", { act: "add-ticket", args: { title: "Renamed in HQ" }, key: "hq-42" });
-    await runOnce(hub, "workflow:sync:3", { act: "add-ticket", args: { title: "Unkeyed" } });
-    await runOnce(hub, "workflow:sync:4", { act: "add-ticket", args: { title: "Unkeyed" } });
-    expect(new Set(hub.recorded.writes.map((it) => it.write.key)).size).toBe(4);
-    expect(added(far.store)).toBe(5);
+    expect(again).toMatchObject({ as: "applied" });
+    expect((far.store.graph.getNode("t-1") as unknown as { count: number }).count).toBe(9);
   });
 
   it("keys a run for another person apart, so their same change is theirs and not refused", async () => {
     const { far, hub } = universe();
-    await runOnce(hub, "workflow:sync:1", { act: "add-ticket", args: { title: "From HQ" }, key: "hq-42" });
-    const origin = originOf("workflow:sync:2");
+    await runOnce(hub, "workflow:sync:1", { act: "add-ticket", args: { title: "From HQ" }, key: "hq-42", source: "op:7" });
     const ada: UniverseSeat = { person: { kind: "human", id: "user:ada" }, via: "system" };
-    const app = (await universeFarApps(hub, ada, { from }).otherApp(PUBLIC, origin)) as FarApp;
-    expect(await app.act({ act: "add-ticket", args: { title: "From HQ" }, as: "apply", author: origin.author, lineage: lineageOf("workflow:sync:2", "hq-42"), origin })).toMatchObject({ as: "applied" });
+    expect(await runOnce(hub, "workflow:sync:2", { act: "add-ticket", args: { title: "From HQ" }, key: "hq-42", source: "op:7" }, ada)).toMatchObject({ as: "applied" });
     const [one, two] = hub.recorded.writes.map((it) => it.write.key);
     expect(two).not.toBe(one);
     expect(added(far.store)).toBe(3);
   });
 
-  it("reads the same change however its arguments were ordered", async () => {
-    const { hub } = universe();
-    await runOnce(hub, "workflow:sync:1", { act: "bump-ticket", args: { id: "t-1", count: 2 }, key: "t-1" });
-    await runOnce(hub, "workflow:sync:2", { act: "bump-ticket", args: { count: 2, id: "t-1" }, key: "t-1" });
-    const [one, two] = hub.recorded.writes.map((it) => it.write.key);
-    expect(two).toBe(one);
+  it("is a new act in every run where the step says no key", async () => {
+    const { far, hub } = universe();
+    await runOnce(hub, "workflow:sync:3", { act: "add-ticket", args: { title: "Unkeyed" }, source: "op:7" });
+    await runOnce(hub, "workflow:sync:4", { act: "add-ticket", args: { title: "Unkeyed" }, source: "op:7" });
+    expect(new Set(hub.recorded.writes.map((it) => it.write.key)).size).toBe(2);
+    expect(added(far.store)).toBe(3);
   });
 });
 
