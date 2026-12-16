@@ -23,8 +23,9 @@ import { useMarkup } from "./markup.js";
  *   search      — first: what is typed goes to this app's Find, the bar's
  *                 own box, and the host's search reaches the rest;
  *   This app    — its logo and its name: the scene and the pages, History,
- *                 the app's rooms, the host's rows about the app, the
- *                 scheme, the keeper's ways in, the reader's settings;
+ *                 Conversations, the host's rows about the app, the
+ *                 keeper's ways in ("Edit this app"), and Display — the
+ *                 scheme and the reader's settings, opened in place;
  *   This workspace — the host's rows: switch workspace, the other apps;
  *   Global      — headed by the host's mark: who you are and the seats,
  *                 and the host's rows: account settings, sign out.
@@ -45,7 +46,8 @@ const MENU_CSS = `
 .graview-one-menu-head{display:flex;align-items:center;gap:8px;min-height:24px;margin:2px 8px 4px;font-size:.6875rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--graview-ink-muted)}
 .graview-one-menu-head[data-named]{font-size:.875rem;letter-spacing:normal;text-transform:none;color:var(--graview-ink)}
 .graview-one-menu-head .graview-bar-host-mark{width:16px;height:16px}
-.graview-one-menu .graview-profile-keeping{margin:4px 8px}
+.graview-one-menu .graview-profile-keeping{gap:2px;margin:0}
+.graview-one-menu .graview-profile-keeping>*{justify-self:stretch}
 .graview-one-menu-opener{border-radius:999px}
 ${/* The bar's tool (TOOL, 30px) less its edge, written out: app-bar.js imports this module, so nothing of it is read as this module loads. */ ""}
 .graview-one-menu-initial{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:999px;font-size:.8125rem;font-weight:600;background:var(--graview-panel-muted);color:var(--graview-ink);border:1px solid var(--graview-edge)}`;
@@ -157,7 +159,7 @@ export function OneMenu({
   const sections = menuSections({ menu, finds: findWith !== undefined, app: appHas, person });
   const close = () => popover.setOpen(false);
   // The parts in the order they are drawn: the first says, once, when it did not arrive.
-  const drawn: PartProps["which"][] = sections.flatMap((section): PartProps["which"][] => (section === "app" ? (graview ? ["app", "app-after"] : ["app"]) : section === "global" ? (person ? ["person", "global"] : ["global"]) : [section]));
+  const drawn: PartProps["which"][] = sections.flatMap((section): PartProps["which"][] => (section === "app" ? ["app", "app-after"] : section === "global" ? (person ? ["person", "global"] : ["global"]) : [section]));
   if (signature) drawn.push("foot");
   const part = (which: PartProps["which"]) => {
     if (!everOpened) return null;
@@ -225,19 +227,18 @@ export function OneMenu({
             {part("app")}
             {/*
               * THE WAYS INTO THE APP ITSELF, for whoever keeps it — the
-              * installation, the studio — mounted whether or not the menu is
-              * open: the studio they open outlives it. The block hides itself
-              * when it holds nothing (`.graview-profile-keeping`, theme.ts).
+              * installation, "Edit this app" — plain rows like the others,
+              * under no heading of their own, mounted whether or not the
+              * menu is open: the studio they open outlives it. The block
+              * hides itself when it holds nothing (`.graview-profile-keeping`,
+              * theme.ts), as for a seat that may not edit.
               */}
             {keeping !== undefined ? (
               <div className="graview-profile-keeping" data-testid="profile-keeping">
-                <span className="graview-one-menu-head" style={{ margin: 0 }}>
-                  Keeping this app
-                </span>
                 {keeping}
               </div>
             ) : null}
-            {graview ? part("app-after") : null}
+            {part("app-after")}
           </div>
         ) : null}
         {sections.includes("workspace") ? (

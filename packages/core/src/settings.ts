@@ -25,7 +25,6 @@ export function textSize(): SettingDeclaration {
   return {
     name: "text-size",
     title: "Text size",
-    description: "Applies everywhere: the picture, the panes and the pages.",
     honored: "root-font-size",
     /*
      * THE STARTING OPTION DEFERS RATHER THAN DECIDES.
@@ -47,7 +46,8 @@ export function textSize(): SettingDeclaration {
      */
     options: [
       { value: "14px", label: "Smaller" },
-      { value: "browser", label: "As your browser has it" },
+      // "Default": under Display, beside Smaller and Larger, it says the browser's own size without a sentence.
+      { value: "browser", label: "Default" },
       { value: "20px", label: "Larger" },
       { value: "32px", label: "Largest" },
     ],
@@ -59,7 +59,7 @@ export function textSize(): SettingDeclaration {
  *
  * The stylesheet already honors `prefers-reduced-motion` from the system.
  * This is the override for the person whose system says one thing and who
- * wants another here — so "As your system has it" is the starting value and
+ * wants another here — so "Default", the system's say, is the starting value and
  * stamps no attribute at all, leaving the media query to answer.
  */
 export function motion(): SettingDeclaration {
@@ -69,7 +69,8 @@ export function motion(): SettingDeclaration {
     honored: "root-attribute",
     initial: "system",
     options: [
-      { value: "system", label: "As your system has it" },
+      // "Default": the system's own say, under Motion beside Reduced and Full.
+      { value: "system", label: "Default" },
       { value: "reduce", label: "Reduced" },
       { value: "full", label: "Full" },
     ],

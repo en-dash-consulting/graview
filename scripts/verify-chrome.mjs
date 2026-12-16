@@ -1770,11 +1770,11 @@ try {
               await closeAll(page);
               await page.locator('[data-testid="app-menu-open"]').focus();
               await page.keyboard.press("Enter");
-              await page.waitForSelector('[data-testid="app-menu"] [data-testid="app-menu-scheme-dark"]', { timeout: 10_000 }).catch(() => {});
+              await page.waitForSelector('[data-testid="app-menu"] [data-testid="app-menu-display"]', { timeout: 10_000 }).catch(() => {});
             }
             /*
-             * The scheme, picked by the keyboard alone (f-scheme-choice-mount): Tab from where the menu put the keyboard to Dark, then
-             * Enter, and the host's onChoose hears "dark". The host keeps the choice, so System stays pressed until the host hands the
+             * The scheme, picked by the keyboard alone (f-scheme-choice-mount): Tab from where the menu put the keyboard to Display,
+             * Enter to open it in place, Tab on to Dark, then Enter, and the host's onChoose hears "dark". The host keeps the choice, so System stays pressed until the host hands the
              * embed the new one with `setSchemeChoice`, and then Dark is the one pressed.
              */
             const reached = [];
@@ -1782,6 +1782,7 @@ try {
               const on = await page.evaluate(() => document.activeElement?.getAttribute("data-testid") ?? null);
               reached.push(on);
               if (on === "app-menu-scheme-dark") break;
+              if (on === "app-menu-display" && (await page.evaluate(() => document.activeElement?.getAttribute("aria-expanded"))) === "false") await page.keyboard.press("Enter");
               await page.keyboard.press("Tab");
             }
             const byKeyboard = reached.at(-1) === "app-menu-scheme-dark";

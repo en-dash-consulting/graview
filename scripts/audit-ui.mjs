@@ -17,7 +17,7 @@ import { engineName, launchEngine } from "./lib/engine.mjs";
 import { serving } from "./lib/serve.mjs";
 import { at, portFor } from "./lib/ports.mjs";
 import { pressPlace } from "./lib/places.mjs";
-import { openActivity } from "./lib/bar.mjs";
+import { openActivity, openDisplay } from "./lib/bar.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const ENGINE = engineName();
@@ -53,9 +53,11 @@ const APPS = {
      * the city came apart at the setting its own profile pane offers.
      */
     largest: async (p) => {
-      await openProfile(p);
+      await openDisplay(p);
       await p.click('[data-testid="setting-text-size-32px"]');
       await p.waitForTimeout(500);
+      // Once to fold Display, once to put the menu away.
+      await p.keyboard.press("Escape");
       await p.keyboard.press("Escape");
       await p.waitForTimeout(1200);
     },
@@ -281,9 +283,11 @@ const APPS = {
      * the city came apart at the setting its own profile pane offers.
      */
     largest: async (p) => {
-      await openProfile(p);
+      await openDisplay(p);
       await p.click('[data-testid="setting-text-size-32px"]');
       await p.waitForTimeout(500);
+      // Once to fold Display, once to put the menu away.
+      await p.keyboard.press("Escape");
       await p.keyboard.press("Escape");
       await p.waitForTimeout(1200);
     },

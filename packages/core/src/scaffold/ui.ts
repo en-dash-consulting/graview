@@ -382,7 +382,7 @@ type S = ${ids.SchemaType};
 /*
  * THE SEAT AND THE STUDIO, ON THE APP'S BAR. The bell's Activity holds the
  * seat under "The agent's seat", with every call it makes; the person's
- * menu holds the studio under "Keeping this app". \`src/main.tsx\` hands
+ * menu holds the studio as "Edit this app". \`src/main.tsx\` hands
  * both to the face.
  */
 

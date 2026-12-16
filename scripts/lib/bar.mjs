@@ -18,7 +18,7 @@ const at = (page, within, selector) => (within ? page.locator(within).locator(se
 export async function openAppMenu(page, { within, timeout = 10_000 } = {}) {
   const menu = at(page, within, '[data-testid="app-menu"]');
   if ((await menu.count()) === 0) await at(page, within, '[data-testid="app-menu-open"]').click({ timeout });
-  await at(page, within, '[data-testid="app-menu"] [data-testid="app-faces"], [data-testid="app-menu"] [data-testid="app-menu-rows"], [data-testid="app-menu"] [data-testid="app-menu-scheme"], [data-testid="app-menu"] [data-testid="profile-who"], [data-testid="app-menu"] [data-testid="profile-signed-out"]').waitFor({ state: "visible", timeout });
+  await at(page, within, '[data-testid="app-menu"] [data-testid="app-faces"], [data-testid="app-menu"] [data-testid="app-menu-rows"], [data-testid="app-menu"] [data-testid="app-menu-display"], [data-testid="app-menu"] [data-testid="profile-who"], [data-testid="app-menu"] [data-testid="profile-signed-out"]').waitFor({ state: "visible", timeout });
 }
 
 /** Put the one menu away, by its own control, where it is open. */
@@ -44,9 +44,21 @@ export async function faceShown(page, { within, timeout = 10_000 } = {}) {
   return shown;
 }
 
-/** Choose the app's appearance — "system", "light" or "dark" — from the one menu, and put it away. */
-export async function chooseScheme(page, value, { within, timeout = 10_000 } = {}) {
+/**
+ * Open the one menu and its Display row (the scheme, text size, motion),
+ * which opens in place: what it holds is hidden until it is pressed.
+ */
+export async function openDisplay(page, { within, timeout = 10_000 } = {}) {
   await openAppMenu(page, { within, timeout });
+  const row = at(page, within, '[data-testid="app-menu"] [data-testid="app-menu-display"]');
+  await row.waitFor({ state: "visible", timeout });
+  if ((await row.getAttribute("aria-expanded")) !== "true") await row.click({ timeout });
+  await at(page, within, '[data-testid="app-menu"] [data-testid="app-menu-display-pane"]').waitFor({ state: "visible", timeout });
+}
+
+/** Choose the app's appearance — "system", "light" or "dark" — from the one menu's Display, and put it away. */
+export async function chooseScheme(page, value, { within, timeout = 10_000 } = {}) {
+  await openDisplay(page, { within, timeout });
   await at(page, within, `[data-testid="app-menu-scheme-${value}"]`).click({ timeout });
   await closeAppMenu(page, { within });
 }

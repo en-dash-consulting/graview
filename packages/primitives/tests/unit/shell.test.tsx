@@ -75,10 +75,10 @@ describe("the shell", () => {
    */
   it("keeps the scheme, the installation and the studio in the one menu under This app, rather than on the bar", () => {
     const html = render({ studio: <button type="button" data-testid="studio-place">Studio</button> });
-    // One scheme control, and it is the pair inside the app menu — fetched when the menu is first reached for.
+    // One scheme control, and it is the pair under the app menu's Display — fetched when the menu is first reached for.
     expect(html).not.toContain('data-testid="scheme"');
     expect(pane("person")).not.toContain('data-testid="profile-scheme-');
-    const menu = renderToStaticMarkup(part("app", { scheme: { value: "light", onChoose: () => {}, offers: ["light", "dark"] } }));
+    const menu = renderToStaticMarkup(part("app-after", { scheme: { value: "light", onChoose: () => {}, offers: ["light", "dark"] } }));
     expect(menu).toMatch(/data-testid="app-menu-scheme-light"[^>]*aria-pressed="true"/);
     expect(menu).toMatch(/data-testid="app-menu-scheme-dark"[^>]*aria-pressed="false"/);
     expect(menu).not.toContain('data-testid="app-menu-scheme-system"');

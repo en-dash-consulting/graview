@@ -20,7 +20,7 @@ import { serving } from "./lib/serve.mjs";
 import { stored } from "./lib/stored.mjs";
 import { arrangeByKeyboard, chooseOnTheLine, endClearsTheFoot, FIRST_RECORD_WITHIN, listHead, wholeList } from "./lib/arranging-line.mjs";
 import { at, portFor } from "./lib/ports.mjs";
-import { closeAppMenu, openAppMenu } from "./lib/bar.mjs";
+import { closeAppMenu, openAppMenu, openDisplay } from "./lib/bar.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, "..");
@@ -152,7 +152,7 @@ async function theReadersOwnTextSize(phone) {
   await phone.goto(`${at("todo")}/scene/?today=2026-09-01&fresh=1`, { waitUntil: "load" });
   await phone.waitForFunction(() => "__todoReady" in window, null, { timeout: 60_000 });
   await phone.waitForTimeout(600);
-  await phone.click('[data-testid="app-menu-open"]');
+  await openDisplay(phone);
   await phone.waitForSelector('[data-testid="setting-text-size-32px"]', { timeout: 10_000 });
   await phone.click('[data-testid="setting-text-size-32px"]');
   await phone.waitForTimeout(400);
@@ -614,8 +614,8 @@ async function theProfilePaneIsReachable(axeSource) {
    * pane OPEN — closed, it is one button and proves nothing.
    */
   const axeOnThePane = async (page) => {
-    await page.click('[data-testid="app-menu-open"]');
-    await page.waitForSelector('[data-testid="app-menu"]', { timeout: 10_000 });
+    // With Display open: the settings are behind it, and a pane judged without them proves nothing of them.
+    await openDisplay(page);
     await page.addScriptTag({ content: axeSource });
     return page.evaluate(async () => {
       const result = await window.axe.run(document, { resultTypes: ["violations"] });
@@ -644,7 +644,7 @@ async function backToTheReadersOwnSize(phone) {
   await phone.goto(`${at("todo")}/scene/?today=2026-09-01`, { waitUntil: "load" });
   await phone.waitForFunction(() => "__todoReady" in window, null, { timeout: 60_000 });
   await phone.waitForTimeout(500);
-  await phone.click('[data-testid="app-menu-open"]');
+  await openDisplay(phone);
   await phone.waitForSelector('[data-testid="setting-text-size-browser"]', { timeout: 10_000 });
   await phone.click('[data-testid="setting-text-size-browser"]');
   await phone.waitForTimeout(300);

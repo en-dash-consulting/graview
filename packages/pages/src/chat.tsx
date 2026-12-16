@@ -9,7 +9,8 @@ import { PageMain } from "./page-shell.js";
 import { SMALL, h1, h2, lede, quiet } from "./page-typography.js";
 import { roomReadsFor, useRoomReads } from "./room-reads.js";
 import { threadWanted, wantThread } from "./thread-wanted.js";
-import { useTalkDock } from "./talk-door.js";
+import { TalkMark, useTalkDock } from "./talk-door.js";
+import { supportRowLabel, supportThreadOf, useSupportHere, useSupportThread, type SupportHere } from "./support-door.js";
 import { AttachButton, AttachedPictures, usePictureAttach } from "./chat-pictures.js";
 
 /*
@@ -833,18 +834,63 @@ function Thread({ context, room, record, name, readOnly }: { readonly context: P
 }
 
 /**
+ * THE HOST'S SUPPORT CHAT, AS ONE OF THE CONVERSATIONS (Graview HQ
+ * feature:f-support-chat, feature:f-one-menu-top-right): first in the
+ * Talk panel and on every conversation's page, so the one menu offers one
+ * Conversations row rather than a row for each place to talk. Its thread is
+ * the person's alone, never in the app's graph, so it is no conversation of
+ * the graph's: a row that opens the support panel, with the replies that
+ * wait unseen. `onOpen` runs first, to put the keyboard where the panel
+ * gives it back to.
+ */
+export function SupportConversation({ here, className, style, onOpen }: { readonly here: SupportHere; readonly className?: string; readonly style?: CSSProperties; readonly onOpen?: () => void }) {
+  const { unseen } = useSupportThread(supportThreadOf(here.support));
+  const label = supportRowLabel(here.support.title);
+  return (
+    <button
+      type="button"
+      data-testid="support-conversation"
+      {...(className ? { className } : {})}
+      {...(unseen > 0 ? { "data-unread": String(unseen) } : {})}
+      onClick={() => {
+        onOpen?.();
+        here.open();
+      }}
+      style={style}
+    >
+      <span aria-hidden="true" style={{ display: "inline-grid", placeItems: "center", width: 32, height: 32, borderRadius: 999, background: "var(--graview-panel-muted)", color: "var(--graview-ink-muted)" }}>
+        <TalkMark size={16} />
+      </span>
+      <span style={{ display: "grid", minWidth: 0 }}>
+        <span style={{ fontWeight: unseen > 0 ? 700 : 600, overflowWrap: "anywhere" }}>{label}</span>
+        <span style={{ ...quiet, fontSize: SMALL }}>Just between you and them</span>
+      </span>
+      {unseen > 0 ? (
+        <span data-testid="support-unread" style={{ fontSize: SMALL, fontWeight: 600, color: "var(--graview-accent)", whiteSpace: "nowrap", alignSelf: "start", paddingTop: 2 }}>
+          {unseen} new
+        </span>
+      ) : (
+        <span />
+      )}
+    </button>
+  );
+}
+
+/**
  * EVERY CONVERSATION THIS READER MAY SEE, at `/~conversations` (Graview HQ
  * feature:f-conversations-in-the-graph): each room for the whole app and
  * each record's thread with something said in it, newest first, what is
  * new marked — whatever room it is, the app's own or one the framework
  * keeps. A room opens at its page, a record's thread under the record's;
- * a conversation with no page of its own opens here.
+ * a conversation with no page of its own opens here. The host's support
+ * chat, where it gives one, is first.
  */
 export function ConversationsPage({ context }: { readonly context: PageContext<AnySchema> }) {
   const tick = useStoreTick(context.store);
   const principal = context.principal ?? ANYONE;
   const reads = useRoomReads(roomReadsFor(context.viewerState, principal.id));
   const [shown, setShown] = useState<string | null>(null);
+  const support = useSupportHere();
   const store = context.store;
   const rooms = roomsHere(store);
   const people = useMemo(() => mentionablesOf(store.graph as never, store.schema), [store, tick]);
@@ -860,7 +906,8 @@ export function ConversationsPage({ context }: { readonly context: PageContext<A
       <h1 style={h1} data-graview-page-title="">
         Conversations
       </h1>
-      {list.length === 0 ? (
+      {support ? <SupportConversation here={support} style={{ ...row, marginBottom: 2 }} /> : null}
+      {list.length === 0 && !support ? (
         <p data-testid="conversations-empty" style={lede}>
           No conversations yet.
         </p>
