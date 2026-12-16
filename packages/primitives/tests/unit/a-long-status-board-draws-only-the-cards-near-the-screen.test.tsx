@@ -167,6 +167,28 @@ describe("a long status board", { timeout: 60_000 }, () => {
     await unmount();
   });
 
+  it("holds its height while a step takes cards out, so WebKit keeps the scroll at the end", async () => {
+    const { host, unmount } = await open();
+    // Each card a step takes out, and the board's least height as it goes.
+    const held: string[] = [];
+    const removeChild = Node.prototype.removeChild;
+    Node.prototype.removeChild = function <T extends Node>(this: Node, child: T): T {
+      if (child instanceof HTMLElement && child.hasAttribute("data-graview-listed")) held.push(board(host).style.minHeight);
+      return removeChild.call(this, child) as T;
+    };
+    try {
+      await scrollTo(WHOLE);
+    } finally {
+      Node.prototype.removeChild = removeChild;
+    }
+    expect(drawn(host, "f0000")).toBe(false);
+    expect(held.length).toBeGreaterThan(0);
+    expect(new Set(held)).toEqual(new Set([`${WHOLE}px`]));
+    // Let go once the step is drawn: the board stands as tall as its cards say.
+    expect(board(host).style.minHeight).toBe("");
+    await unmount();
+  });
+
   it("says each card's place in its whole column", async () => {
     const { host, unmount } = await open();
     await scrollTo(200 * CARD);
