@@ -196,6 +196,8 @@ export {
   subjectKindsOf,
   unwrittenFields,
 } from "./mutations/derive-edits.js";
+// What a seat is not asked for an act, because its sight keeps the field it writes: what the actions strip offers by, on every page.
+export { keptArguments } from "./mutations/kept-arguments.js";
 export { nodeRef, nodeRefArgs, nodeRefKinds } from "./mutations/node-ref.js";
 export type { NodeRefArg } from "./mutations/node-ref.js";
 // What an argument asks for (`argShape`, `describeArg`) is `@graview/core/words`', fetched with what asks (FR-179).

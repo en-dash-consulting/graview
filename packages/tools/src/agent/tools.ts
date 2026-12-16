@@ -834,6 +834,8 @@ function actTool(mutation: AnyMutationDefinition, name: string, kept: ReadonlySe
   // A room act's `room` offers the rooms this seat may use, and none it may not; a seat with none is not offered the act.
   const input = roomsOfferedIn(mutation, tool.inputSchema, rooms);
   if (!input) return undefined;
+  // An act that cannot run without an argument this seat is never shown is no tool of its: the store refuses it whatever it is handed (Graview HQ feature:f-sights-say-a-control-plane).
+  if (((input as { readonly required?: readonly string[] }).required ?? []).some((name) => kept.has(name))) return undefined;
   const title = actTitle(mutation);
   const description = tool.nodeRefs.length > 0 ? `${tool.description}${/[.!?]$/.test(tool.description) ? "" : "."} ${BY_NAME}` : tool.description;
   return {

@@ -9,6 +9,7 @@ import { MissingRecordError } from "./graph/graph.js";
 import { heldRefKinds } from "./mutations/node-ref.js";
 import { wouldRefuse } from "./graph/would-refuse.js";
 import { FIELD_SIGHT } from "./permissions/sight.js";
+import { keptArguments } from "./mutations/kept-arguments.js";
 import { isAutomated, tidyingRefusal } from "./ops/tidying.js";
 import { isUnset, type Primitive } from "./graph/primitives.js";
 import type { AnyGraphNode } from "./graph/types.js";
@@ -183,6 +184,18 @@ function partly<S extends AnySchema>(judged: Store<S>, seat: Principal, mutation
   const makes = mutation as { readonly creates?: readonly unknown[]; readonly connects?: readonly unknown[]; readonly severs?: readonly unknown[] };
   if (kept && writes.length > 0 && writes.every((field) => kept(field)) && !makes.creates?.length && !makes.connects?.length && !makes.severs?.length) {
     return refused("arguments", "invalid", `"${mutation.title ?? mutation.name}" writes ${writes.map((field) => `"${field}"`).join(", ")}, which this seat is not shown on this record`);
+  }
+  /*
+   * AN ACT THAT CANNOT RUN WITHOUT A FIELD THE SEAT IS NOT SHOWN (Graview
+   * HQ feature:f-sights-say-a-control-plane): an argument it must be given
+   * writes a field the seat's sight keeps, here or on the record it makes,
+   * so no form could ask for it and `apply` refuses it whatever it is
+   * handed. Refused now, so nothing offers it.
+   */
+  if (toFill.length > 0) {
+    const keeps = keptArguments(judged as never, seat, mutation as never, record?.id);
+    const needs = toFill.filter((name) => keeps.has(name));
+    if (needs.length > 0) return refused("sight", "invalid", `"${mutation.title ?? mutation.name}" needs ${needs.map((name) => `"${name}"`).join(", ")}, which this seat is not shown`);
   }
   // The app's own actor changes no record a person said to leave alone, nor a kind the app never tidies: what `apply` holds it to, of the record the act changes.
   if (record && isAutomated(seat as never) && (writes.length > 0 || makes.connects?.length || makes.severs?.length)) {

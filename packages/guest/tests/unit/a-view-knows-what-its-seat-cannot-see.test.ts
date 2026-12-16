@@ -25,15 +25,15 @@ describe("what a view is told its seat is kept from", () => {
   it("tells a parent the fields its sight hides, and nothing of any record", () => {
     const shown = props(parent);
     expect(shown.unseen).toEqual({ kinds: ["vendor"], fields: { player: ["phone"], memo: ["code"] } });
-    // The memo a parent is handed none of is not counted, nor named: no count of any kind is said.
+    // No count of any kind is said; the memo is handed without its code, which the kind requires (Graview HQ feature:f-sights-say-a-control-plane).
     expect(shown.unseen).not.toHaveProperty("withheld");
-    expect(shown.nodes!.map((node) => node.id)).toEqual(["player:ada"]);
+    expect(shown.nodes!.map((node) => node.id)).toEqual(["player:ada", "memo:gate"]);
   });
 
   it("never carries a hidden value, nor the label of a record kept", () => {
-    for (const seat of [parent, visitor]) {
+    for (const [seat, kept] of [[parent, ["555 0101", "7731", "Hart's Bakery", "Saturday bar"]], [visitor, ["555 0101", "7731", "Gate", "Hart's Bakery", "Saturday bar"]]] as const) {
       const wire = JSON.stringify(props(seat));
-      for (const word of ["555 0101", "7731", "Gate", "Hart's Bakery", "Saturday bar"]) expect(wire, word).not.toContain(word);
+      for (const word of kept) expect(wire, word).not.toContain(word);
     }
   });
 

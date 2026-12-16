@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { createMemoryAdapter, type AnySchema, type GraviewApp, type Principal, type Store } from "@graview/core";
 import { bindPerson, hostSeat } from "@graview/core/binding";
 import { compileDocument } from "@graview/core/check";
-import { keptArguments } from "@graview/core/forms";
+import { keptArguments } from "@graview/core";
 import { pastOf } from "@graview/core/past";
 import { describe, expect, it } from "vitest";
 import { createStoreHandler, liveProtocol, openRemote, seatHeaders, type LivePeer, type LiveServerMessage } from "../../src/index.js";
