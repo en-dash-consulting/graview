@@ -108,6 +108,8 @@ export interface RemoteState {
    * server before it. A record that is not the seat's is never named.
    */
   readonly own?: readonly string[];
+  /** The seat's own mark on the ids it mints (`Store.seatMarkOf`), so the ids this page mints are the ones its host makes; absent for nobody, or from a server before it. */
+  readonly mark?: string;
   /** Something this seat alone would see was left out of what it is served, its sight bounded by another's (`Principal.boundBy`); absent where nothing was. Read on the page as `servedLeftOut`. */
   readonly leftOut?: true;
 }
@@ -732,6 +734,8 @@ async function opening<S extends AnySchema>(
      * impossible rather than unlikely.
      */
     ids: localIds(),
+    // The page acts as its own seat: the ids it mints carry the mark its host keeps for that seat, so they are the ones made there.
+    ...(state.mark !== undefined ? { seatMarks: () => state.mark } : {}),
     ...(options.storeOptions ?? {}),
   });
   // Made from what its seat is served: never read as the host's own store, whoever it was given; told the four as its server says (`offersTouches`), and which records are its own where it says (`servedOwn`).

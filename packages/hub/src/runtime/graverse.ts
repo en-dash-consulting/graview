@@ -241,7 +241,6 @@ async function graverseApp<H>(host: UniverseHost<H>, seat: UniverseSeat<H>, make
   if (address === null || isRefused(address)) return address;
   const app = await appFor(host, seat, address);
   if (app === null) return make ? { refused: `The Graverse app at ${address} could not be found.` } : null;
-  if (app === "denied") return { refused: `The Graverse app at ${address} cannot be opened.` };
   const principal = await host.seatIn(seat, app.address).catch((): Refused => ({ refused: "could not be opened" }));
   if (isRefused(principal)) return { refused: `The Graverse app at ${address} ${principal.refused}.` };
   return { app, principal, limits: admitted.limits };
@@ -584,7 +583,6 @@ function partWrite(plan: { readonly id: string; readonly title: string }, part: 
 async function appToChange<H>(host: UniverseHost<H>, seat: UniverseSeat<H>, address: string): Promise<{ readonly app: ReachedApp; readonly principal: Principal; readonly may: "apply" | "suggest" } | Refused> {
   const app = await appFor(host, seat, address);
   if (app === null) return { refused: `There is no app at ${address} you can reach.` };
-  if (app === "denied") return { refused: `${address} is not yours to open.` };
   const principal = await host.seatIn(seat, app.address).catch((): Refused => ({ refused: "could not be opened" }));
   if (isRefused(principal)) return { refused: `${app.name}: ${principal.refused}` };
   const may = host.mayChange ? await host.mayChange(seat, app.address, principal).catch((): Refused => ({ refused: "it did not say whether you may change it" })) : host.act ? "suggest" : ({ refused: "this host runs no act in another app" } satisfies Refused);
@@ -779,7 +777,6 @@ async function actsIn<H>(host: UniverseHost<H>, seat: UniverseSeat<H>, address: 
   if (isRefused(admitted)) return admitted;
   const app = await appFor(host, seat, address);
   if (app === null) return { refused: `There is no app at ${address} you can reach.` };
-  if (app === "denied") return { refused: `${address} is not yours to open.` };
   const principal = await host.seatIn(seat, app.address).catch((): Refused => ({ refused: "could not be opened" }));
   if (isRefused(principal)) return { refused: `${app.name}: ${principal.refused}` };
   const got = await askWithin(host, seat, app, principal, { q: "acts", budget: admitted.limits.questionBudget }, admitted.limits.perAppMs);

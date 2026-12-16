@@ -1,0 +1,6 @@
+{
+  "budget": "embed with the studio handed in",
+  "minified": 2300,
+  "gzipped": 1000,
+  "note": "Raised with the 0.2.46 batch (2026-12-15): security and reliability fixes (#945). Measured against main: 2,230 / 908 B more, held to 2,300 / 1,000. Measured at 2,237,069 / 790,075 B against 2,234,839 / 789,167 B."
+}

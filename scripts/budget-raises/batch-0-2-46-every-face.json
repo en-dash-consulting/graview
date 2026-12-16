@@ -1,0 +1,6 @@
+{
+  "budget": "every face",
+  "minified": 2700,
+  "gzipped": 1200,
+  "note": "Raised with the 0.2.46 batch (2026-12-15): security and reliability fixes (#945). Measured against main: 2,583 / 1,106 B more, held to 2,700 / 1,200. Measured at 3,843,579 / 1,399,046 B against 3,840,996 / 1,397,940 B."
+}

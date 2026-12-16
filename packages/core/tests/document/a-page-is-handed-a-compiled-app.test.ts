@@ -15,6 +15,7 @@ import { rotaApp } from "../../../../apps/rota/src/domain/app.js";
 import { gauntletApp } from "../../../../apps/gauntlet/src/domain/app.js";
 import { discographyApp } from "../../../../apps/discography/src/domain/app.js";
 import { ruleLine } from "../../src/lines.js";
+import { testMarks } from "../support/marks.js";
 
 /**
  * FR-123. A HOST CAN HAND THE PAGE A COMPILED APP.
@@ -124,6 +125,7 @@ function seedOf(document: GraviewDocument): Seed {
 const storeOf = (app: GraviewApp<AnySchema>, seed: Seed) => {
   let tick = 0;
   return new Store<AnySchema>({
+    seatMarks: testMarks,
     schema: app.schema,
     mutations: app.mutations ?? [],
     invariants: app.invariants ?? [],

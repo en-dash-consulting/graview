@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { bindSchema, createSchema, defineNode, nodeRef, Store, z, type AnySchema, type Policy, type Principal } from "../../src/index.js";
 import { importRows } from "../../src/import/index.js";
+import { testMarks } from "../support/marks.js";
 
 /**
  * AN IMPORT MAKES ONLY WHAT ITS IMPORTER MAY (FR-177, FR-55). A row is a
@@ -70,6 +71,7 @@ const helper: Principal = { kind: "human", id: "person:jo", roles: ["helper"] };
 
 function world(hidden = false): Store<AnySchema> {
   return new Store<AnySchema>({
+    seatMarks: testMarks,
     schema: schema as unknown as AnySchema,
     mutations: [addVendor, book, keep] as never,
     policy,

@@ -32,10 +32,10 @@ describe("a relation to another app", () => {
     expect(await universeLinkedRecords(universe, seatOf(guest)).find({ address: "@nick/house", kinds: ["room"], query: "de", limit: 5 }, guest)).toEqual([expect.objectContaining({ id: "room:den" })]);
   });
 
-  it("is no record outside reach, and denied where the person holds no seat", async () => {
+  it("is no record outside reach, nor where the person holds no seat, and denied to a seat given no universe", async () => {
     const shut = host([held("@nick/house", house, rooms, { seat: () => ({ refused: "Not yours." }) })]);
-    expect(await universeLinkedRecords(shut, seatOf()).resolve({ address: "@nick/house", kind: "room", id: "room:attic" }, { kind: "human" })).toEqual({ denied: true });
-    expect(await universeLinkedRecords(shut, seatOf()).find({ address: "@nick/house", kinds: ["room"], query: "", limit: 5 }, { kind: "human" })).toEqual({ denied: true });
+    expect(await universeLinkedRecords(shut, seatOf()).resolve({ address: "@nick/house", kind: "room", id: "room:attic" }, { kind: "human" })).toBeNull();
+    expect(await universeLinkedRecords(shut, seatOf()).find({ address: "@nick/house", kinds: ["room"], query: "", limit: 5 }, { kind: "human" })).toEqual([]);
     const refused = host([held("@nick/house", house, rooms)], { admit: () => ({ refused: "No universe for a visitor." }) });
     expect(await universeLinkedRecords(refused, seatOf()).resolve({ address: "@nick/house", kind: "room", id: "room:attic" }, { kind: "human" })).toEqual({ denied: true });
     expect(refused.recorded.admitted).toEqual(["linked"]);
