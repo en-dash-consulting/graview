@@ -43,8 +43,8 @@ A host that is not the local hub mounts the same page with
 page as the hub serves it. `manage: false` leaves out "Apps on this
 machine" and asks nothing of `/hub/*`; `kept: false` leaves out "Kept
 across apps", Save this search, Bookmark and Choose, and calls no Graverse
-tool. `describeCalls` (64 unless told) is how many more describe calls the
-page makes following `after`, so every app gets its counts; past it the
+tool. Its describeCalls (`DESCRIBE_CALLS`, 64, unless told) is how many more
+describe calls the page makes following `after`, so every app gets its counts; past it the
 index says how many apps are not counted yet, with Count the rest.
 `words` gives the host's own `loading`, `empty` and `unreachable`, said as
 plain text; `controls` is a node placed in a slot after the find box
