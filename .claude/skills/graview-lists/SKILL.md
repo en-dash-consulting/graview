@@ -87,7 +87,7 @@ an e-ink screen, is `examples/static-pages.md`.
    lifecycle's field) up to 300 records, a calendar where today's month has
    short records on its main date, else a table of its glance and its
    relations, 50 rows at a time. "Keep as a lens" declares that picture
-   (`add-lens`). So give a kind a lifecycle or a `status`, a `glance`, and
+   (`add-view`). So give a kind a lifecycle or a `status`, a `glance`, and
    a creating act with a `title` before you write it a view.
 
 4. **Let several be done at once — it is already there.** A kind's list, a
@@ -114,7 +114,7 @@ an e-ink screen, is `examples/static-pages.md`.
    (a "Group" column first), the name, then each field as the page says it,
    under the seat's sight. Off for everyone with `"export": false` on the
    view (a lens's or the kind's list item); the owner's menu says "Turn off
-   export" (the edit `{ "op": "set-lens-export" }`). A host that
+   export" (the edit `{ "op": "set-view-export" }`). A host that
    saves files passes `onExport`.
 
 ## Then find out whether it worked

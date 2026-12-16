@@ -1,4 +1,4 @@
-import { NO_KEPT_VIEWS, type KeptViews, type KeptViewsState, type LensTidyEdit, type Principal } from "@graview/core";
+import { NO_KEPT_VIEWS, type KeptViews, type KeptViewsState, type DeclaredViewEdit, type Principal } from "@graview/core";
 import { seatHeaders } from "./remote.js";
 import { servedAddress } from "./seat-headers.js";
 
@@ -11,13 +11,13 @@ import { servedAddress } from "./seat-headers.js";
  */
 export const VIEWS_PATH = "/graview/views";
 
-/** What `POST /graview/views` takes: one action on one view, or a declared lens's change. */
+/** What `POST /graview/views` takes: one action on one view, or a change to a view the declaration says. */
 export type ViewsPost =
   | { readonly hide: string }
   | { readonly show: string }
   | { readonly remove: string; readonly about?: { readonly title: string; readonly kind: string } }
   | { readonly restore: string }
-  | { readonly lens: LensTidyEdit };
+  | { readonly declared: DeclaredViewEdit };
 
 export interface RemoteViewsOptions {
   /** Where the server is, as `openRemote` is told. */
@@ -47,7 +47,7 @@ export interface RemoteViewsOptions {
 }
 
 /** The asking seat's view of the views it may tidy, on a served store; `ready` resolves once the first answer is in. */
-export function remoteViews(options: RemoteViewsOptions): KeptViews & { lens: NonNullable<KeptViews["lens"]>; readonly ready: Promise<void>; refresh(): Promise<void>; close(): void } {
+export function remoteViews(options: RemoteViewsOptions): KeptViews & { declared: NonNullable<KeptViews["declared"]>; readonly ready: Promise<void>; refresh(): Promise<void>; close(): void } {
   const doFetch = options.fetch ?? fetch;
   // The address `graview serve` printed carries its run's key: sent as a header.
   const keyed = servedAddress(options.url, options.headers);
@@ -86,8 +86,8 @@ export function remoteViews(options: RemoteViewsOptions): KeptViews & { lens: No
       await call("POST", { restore: name });
       if (lens) await options.onDeclaration?.();
     },
-    async lens(edit) {
-      await call("POST", { lens: edit });
+    async declared(edit) {
+      await call("POST", { declared: edit });
       await options.onDeclaration?.();
     },
   };

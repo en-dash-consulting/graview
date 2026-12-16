@@ -12,7 +12,7 @@ import tasks from "../document/fixtures/tasks.gdd.json";
  * list the app draws by itself stays one link away.
  */
 const document = tasks as unknown as GraviewDocument;
-const board: DocumentEdit = { op: "add-lens", title: "Tasks by status", lens: "columns", on: "task", bindings: { task: { column: "status" } } };
+const board: DocumentEdit = { op: "add-view", title: "Tasks by status", draws: "columns", of: "task", bindings: { task: { column: "status" } } };
 /** The view a kind's list opens as: its list item's `opens`, by id. */
 const opensOf = (doc: GraviewDocument, kind: string) => kindListOf((doc.views as { items?: ViewItem[] } | undefined)?.items, kind)?.opens;
 const edited = (from: GraviewDocument, ...edits: DocumentEdit[]) => {
@@ -41,7 +41,7 @@ describe("a kind's list opens as a place of its own", () => {
   it("gives the list back when asked, or when its place goes", () => {
     const opened = edited(document, board, { op: "arrange-pages", opens: { task: "Tasks by status" } }).document;
     expect(opensOf(edited(opened, { op: "arrange-pages", opens: { task: null } }).document, "task")).toBeUndefined();
-    expect(opensOf(edited(opened, { op: "remove-lens", title: "Tasks by status" }).document, "task")).toBeUndefined();
+    expect(opensOf(edited(opened, { op: "remove-view", title: "Tasks by status" }).document, "task")).toBeUndefined();
   });
 
   it("follows its place when the place takes another title: the place keeps its id, which the list names", () => {
@@ -52,8 +52,8 @@ describe("a kind's list opens as a place of its own", () => {
   });
 
   it("changes only the list of the kind whose lens it is, when another kind has a lens of that title", () => {
-    const two = edited(document, board, { op: "add-lens", title: "Tasks by status", lens: "blocks", on: "person", options: { blocks: [{ list: "all('person')" }] } }, { op: "arrange-pages", opens: { task: "Tasks by status", person: "Tasks by status" } }).document;
-    const removed = edited(two, { op: "remove-lens", title: "Tasks by status", on: "task" }).document;
+    const two = edited(document, board, { op: "add-view", title: "Tasks by status", draws: "blocks", of: "person", options: { blocks: [{ list: "all('person')" }] } }, { op: "arrange-pages", opens: { task: "Tasks by status", person: "Tasks by status" } }).document;
+    const removed = edited(two, { op: "remove-view", title: "Tasks by status", of: "task" }).document;
     expect(opensOf(removed, "task")).toBeUndefined();
     // The second place of that title takes an id of its own, which its kind's list names.
     expect(opensOf(removed, "person")).toBe("tasks-by-status-2");

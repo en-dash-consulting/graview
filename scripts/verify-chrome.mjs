@@ -126,7 +126,7 @@ async function buildHost() {
           ...(asked.get("path") ? { path: asked.get("path") } : {}),
           // A host that refuses every change to the declaration, when the page asks: the framework says so in a toast of its own (FR-237).
           ...(asked.get("refuse")
-            ? { keptViews: memoryViews({ may: { views: true, lenses: true }, declaration: { change: () => Promise.reject(new Error("The app could not be changed: the host is holding it while a repair is checked.")), restore() {} } }) }
+            ? { keptViews: memoryViews({ may: { views: true, declared: true }, declaration: { change: () => Promise.reject(new Error("The app could not be changed: the host is holding it while a repair is checked.")), restore() {} } }) }
             : {}),
           // The host's Report this (FR-237), when the page asks: what it is handed is kept for the claim.
           ...(asked.get("report") ? { onReport: (report) => { (window.__reports ??= []).push(report); } } : {}),

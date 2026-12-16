@@ -388,7 +388,7 @@ try {
 
     /*
      * A timeline is a place where it draws (Roadmap f-lifelogics-findings): bound to number fields (minutes of
-     * a day) and a choice of days, each shift is a span on its page. One bound to dates is refused by add-lens
+     * a day) and a choice of days, each shift is a span on its page. One bound to dates is refused by add-view
      * before it is ever a place (`a-timeline-that-cannot-draw-is-refused-and-names-its-bindings.test.ts`).
      */
     const week = await open(`face=pages&path=${encodeURIComponent("/places/the-week")}`, { width: 1280, height: 900 });

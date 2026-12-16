@@ -9,7 +9,7 @@ import { compileDocument } from "../../src/check.js";
  * f-lens-option-refused). 0.1.38 applied a color option spelled as Cloud sent it on a
  * board, and `move: true` on a calendar, with only a warning, and drew the
  * lens without it: a misspelled key applied and did nothing. Now an
- * `add-lens` — and a lens a JSON patch declares, judged by
+ * `add-view` — and a lens a JSON patch declares, judged by
  * `lensOptionsRefused` against the document it changes — is refused with
  * the finding's own words and fix, as a column the board does not have
  * already is. A document that already carries such a key still compiles,
@@ -20,9 +20,9 @@ const { pages: _first, ...rest } = tasks as GraviewDocument & { pages?: unknown 
 const bare = { ...rest, views: { ...rest.views, items: [] } };
 /* The key Graview Cloud sent, in its own spelling: built here so the repository's spelling check reads none. */
 const FOREIGN_KEY = ["colo", "ur"].join("");
-const BOARD = { op: "add-lens", title: "Work", lens: "columns", bindings: { task: { column: "status" } } };
+const BOARD = { op: "add-view", title: "Work", draws: "columns", bindings: { task: { column: "status" } } };
 
-describe("add-lens", () => {
+describe("add-view", () => {
   it("refuses an option a board does not take, in the finding's own words and fix", () => {
     const refused = editDocument(bare as GraviewDocument, [{ ...BOARD, options: { [FOREIGN_KEY]: "red" } }]);
     expect(refused.ok).toBe(false);
@@ -39,7 +39,7 @@ describe("add-lens", () => {
   });
 
   it("refuses move on a calendar, which only a board takes", () => {
-    const refused = editDocument(bare as GraviewDocument, [{ op: "add-lens", title: "When", lens: "calendar", bindings: { task: { start: "due" } }, options: { move: true } }]);
+    const refused = editDocument(bare as GraviewDocument, [{ op: "add-view", title: "When", draws: "calendar", bindings: { task: { start: "due" } }, options: { move: true } }]);
     expect(refused.ok).toBe(false);
     if (refused.ok) return;
     expect(refused.findings[0]).toMatchObject({ code: "lens-option-unknown", path: "edits.0.options.move", message: 'The calendar lens takes no option "move", so "When" ignores it.', fix: "Use one of: today, range, weekStartsOn, perCell, horizon, arranging, search, filters." });

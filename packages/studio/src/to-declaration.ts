@@ -555,7 +555,7 @@ export function graphToDeclaration(snapshot: GraphSnapshot | Reading, options: D
     const followed = followBindings(entry?.identity.bindings as LensDeclaration["bindings"], binds);
     if (!followed.ok) continue;
     if (entry?.item) {
-      // A view a lens draws: kept off the lists, or not, and offering "Export CSV", or not, as the studio now says (`set-lens-hidden`, `set-lens-export`).
+      // A view a lens draws: kept off the lists, or not, and offering "Export CSV", or not, as the studio now says (`set-view-hidden`, `set-view-export`).
       const { hidden: _hidden, export: _export, bindings: _bindings, of: was, ...rest } = entry.item;
       const of = ofKinds(entry.item).map(follow);
       if (of.some((kind) => !liveKinds.has(kind))) continue;

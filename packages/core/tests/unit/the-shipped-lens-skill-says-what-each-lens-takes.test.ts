@@ -6,7 +6,7 @@ import { SHIPPED_LENSES, SHIPPED_LENS_NAMES } from "../../src/places.js";
  * THE SKILL'S TABLE IS THE TABLE. `graview-shipped-lens` lists each lens
  * the framework draws with what it binds, its roles and the options it
  * takes, so an agent declaring one reads a key rather than guessing it —
- * the guess `add-lens` now refuses (FR-190). A table copied into prose
+ * the guess `add-view` now refuses (FR-190). A table copied into prose
  * goes stale the day a lens takes another option, so each row is held to
  * `SHIPPED_LENSES` here.
  */

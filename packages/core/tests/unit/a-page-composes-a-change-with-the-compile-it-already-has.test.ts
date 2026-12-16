@@ -59,8 +59,8 @@ describe("the composer a page fetches", () => {
 
   it("refuses what the host's checker would refuse of a page's own changes: a lens bound to nothing, a page's address taken", () => {
     const changes: Record<string, unknown[]> = {
-      aBoardBoundToNoField: [{ op: "add-lens", title: "By owner", lens: "board", on: "task", bindings: { column: "nope" } }],
-      aCalendarOnADateNothingDeclares: [{ op: "add-lens", title: "Cal", lens: "calendar", on: "task", bindings: { date: "label" } }],
+      aBoardBoundToNoField: [{ op: "add-view", title: "By owner", draws: "board", of: "task", bindings: { column: "nope" } }],
+      aCalendarOnADateNothingDeclares: [{ op: "add-view", title: "Cal", draws: "calendar", of: "task", bindings: { date: "label" } }],
       aKindWhosePagesTakeAnAddress: [{ op: "add-kind", kind: "tasks", noun: "task", plural: "tasks", fields: { label: { type: "string", required: true } } }],
     };
     for (const [name, edits] of Object.entries(changes)) {

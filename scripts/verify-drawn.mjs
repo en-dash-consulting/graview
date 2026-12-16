@@ -273,12 +273,12 @@ async function buildHost() {
           : registry;
         // The host's keeper, writing down every ask: a draft must ask it nothing.
         window.__keptAsked = [];
-        const asks = { current: () => ({ hidden: [], removed: [], may: { views: true, lenses: true } }), hide: (name) => void window.__keptAsked.push("hide " + name), show: (name) => void window.__keptAsked.push("show " + name), remove: (name) => void window.__keptAsked.push("remove " + name), restore: (name) => void window.__keptAsked.push("restore " + name) };
+        const asks = { current: () => ({ hidden: [], removed: [], may: { views: true, declared: true } }), hide: (name) => void window.__keptAsked.push("hide " + name), show: (name) => void window.__keptAsked.push("show " + name), remove: (name) => void window.__keptAsked.push("remove " + name), restore: (name) => void window.__keptAsked.push("restore " + name) };
         // The place menu as Cloud keeps it (?tidy=1): what is hidden held, and a change to the declaration handed back as a new app.
         const tidy = params.has("tidy");
         let declared = roadmap;
         const keptViews = !tidy ? asks : memoryViews({
-          may: { views: true, lenses: true },
+          may: { views: true, declared: true },
           declaration: {
             change: (edit) => {
               const edited = editDocument(declared, [edit]);

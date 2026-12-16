@@ -13,7 +13,7 @@ import { editDocument, readDocument } from "../../src/document/index.js";
  * hands its views to the edit — so it is ordered among the kinds' lists,
  * stands on the bar and is where the app opens; the checker says a name
  * no view registered here has is "not drawn here yet" rather than refusing
- * it. And a kind's list is kept off the places by `set-lens-hidden`, as a
+ * it. And a kind's list is kept off the places by `set-view-hidden`, as a
  * lens is.
  */
 const hall = readDocument(JSON.parse(readFileSync(new URL("./fixtures/every-lens.gdd.json", import.meta.url), "utf8"))).document!;
@@ -104,12 +104,12 @@ describe("the places, with the host's views", () => {
 });
 
 describe("a kind's list kept off the lists", () => {
-  it("is set-lens-hidden on the kind, by its name or plural, written on its list item (or let off pages.hide) and said in words", () => {
-    const hidden = edited([{ op: "set-lens-hidden", title: "Seats", hidden: true }]);
+  it("is set-view-hidden on the kind, by its name or plural, written on its list item (or let off pages.hide) and said in words", () => {
+    const hidden = edited([{ op: "set-view-hidden", title: "Seats", hidden: true }]);
     expect(hidden.document.pages?.hide).toEqual(["room"]);
     expect(viewsOfDocument(hidden.document).find((item) => item["draws"] === "list" && item["of"] === "seat")).toMatchObject({ hidden: true });
     expect(hidden.said).toEqual(["The list of seats is kept off the bar's places and the front page; its address and the links to it still reach it."]);
-    const shown = editDocument(hidden.document, [{ op: "set-lens-hidden", title: "room", hidden: false }]);
+    const shown = editDocument(hidden.document, [{ op: "set-view-hidden", title: "room", hidden: false }]);
     if (!shown.ok) throw new Error(JSON.stringify(shown.findings));
     expect(shown.document.pages?.hide).toBeUndefined();
     expect(viewsOfDocument(shown.document).find((item) => item["draws"] === "list" && item["of"] === "seat")).toMatchObject({ hidden: true });
@@ -117,13 +117,13 @@ describe("a kind's list kept off the lists", () => {
   });
 
   it("is said hidden where a host lists the places, and still has its address", () => {
-    const app = appOf(edited([{ op: "set-lens-hidden", title: "seat", hidden: true }]).document).app as GraviewApp<AnySchema>;
+    const app = appOf(edited([{ op: "set-view-hidden", title: "seat", hidden: true }]).document).app as GraviewApp<AnySchema>;
     expect(placesOf(app).find((place) => place.slug === "seats")).toMatchObject({ address: "/seats", hidden: true });
   });
 
   it("is refused where pages.primary stands it on the bar", () => {
     const primary = edited([{ op: "arrange-pages", primary: ["seat"] }]);
-    const outcome = editDocument(primary.document, [{ op: "set-lens-hidden", title: "seat", hidden: true }]);
+    const outcome = editDocument(primary.document, [{ op: "set-view-hidden", title: "seat", hidden: true }]);
     expect(outcome.ok).toBe(false);
     if (outcome.ok) return;
     expect(outcome.findings[0]?.message).toContain("pages.primary stands the list of seats on the bar");

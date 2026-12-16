@@ -1,7 +1,7 @@
 import { HOME_SLUG, kindPath, listSeenBy, placePath, placeSlug, pluralLabel, sharesItsName, type AnySchema } from "@graview/core";
 import { useGraview, type KeepLensAnswer, type SeatKept } from "@graview/react/provider";
 import type { SeatMove } from "@graview/tools";
-import type { AddLensEdit, SeatDraft } from "@graview/tools/draft";
+import type { AddViewEdit, SeatDraft } from "@graview/tools/draft";
 import { useContext } from "react";
 import { registerLensPlaces } from "./declared-lens-doors.js";
 import { NoticeBoardContext } from "./notices.js";
@@ -11,7 +11,7 @@ import type { ReactViewRegistry } from "@graview/react/provider";
 /**
  * KEEP A DRAWN VIEW AS A LENS, AND TAKE IT BACK.
  *
- * The draft carries its `add-lens` edit, judged as a declared lens is
+ * The draft carries its `add-view` edit, judged as a declared lens is
  * (`@graview/tools/draft`). Kept, the edit goes to the host (`onKeepLens`):
  * a host that writes the declaration — a document app's server, a dev
  * server — answers that it did, and the lens is in the places for everyone.
@@ -21,7 +21,7 @@ import type { ReactViewRegistry } from "@graview/react/provider";
  * edit vocabulary stay with the host (`@graview/tools/keep`): nothing here
  * writes a declaration.
  *
- * Take back is the inverse: the `remove-lens` edit to the host, or the
+ * Take back is the inverse: the `remove-view` edit to the host, or the
  * reader's own lens dropped, and the place gone. The conversation keeps it
  * under the line that says the lens was kept; with the seat put away, a
  * notice (FR-133) says it too, where the app has a board.
@@ -54,10 +54,10 @@ function forgetLensPlace(registry: ReactViewRegistry<AnySchema>, title: string):
 const wasKept = (answer: KeepLensAnswer): { readonly written: boolean; readonly said?: string } =>
   answer === true ? { written: true } : typeof answer === "object" && answer !== null ? { written: answer.kept === true, ...(answer.said ? { said: answer.said } : {}) } : { written: false };
 
-const lensOf = (edit: AddLensEdit): KeptLens => ({
+const lensOf = (edit: AddViewEdit): KeptLens => ({
   title: edit.title,
-  lens: edit.lens,
-  on: edit.on,
+  lens: edit.draws,
+  on: edit.of,
   ...(edit.bindings ? { bindings: edit.bindings } : {}),
   ...(edit.options ? { options: edit.options } : {}),
 });
@@ -86,7 +86,7 @@ export function useLensKeeping(go: (move: SeatMove) => void): LensKeeping {
     const { edit } = kept;
     if (kept.written && onKeepLens) {
       try {
-        await onKeepLens({ op: "remove-lens", title: edit.title, on: edit.on });
+        await onKeepLens({ op: "remove-view", title: edit.title, of: edit.of });
       } catch {
         // The host could not take it out of the declaration: it goes from this page all the same.
       }
@@ -99,14 +99,14 @@ export function useLensKeeping(go: (move: SeatMove) => void): LensKeeping {
       { role: "seat" as const, text: `Took “${edit.title}” back out of the places.` },
     ]);
     // Wherever the reader stood, the place is gone: its kind's own list is the nearest place that is not, where this seat is offered it, else the home (Graview HQ feature:f-kind-list-roles-every-door).
-    const title = pluralLabel(store.schema, edit.on);
-    if (listSeenBy(views.items?.(), edit.on, principal)) go({ to: "kind", kind: edit.on, title, address: kindPath(store.schema, edit.on), said: `Went to ${title}.` });
+    const title = pluralLabel(store.schema, edit.of);
+    if (listSeenBy(views.items?.(), edit.of, principal)) go({ to: "kind", kind: edit.of, title, address: kindPath(store.schema, edit.of), said: `Went to ${title}.` });
     else go({ to: "place", slug: HOME_SLUG, title: "Home", address: "/", said: "Went to Home." });
   };
 
   const keep = async (draft: SeatDraft): Promise<void> => {
     const title = freeTitle(draft.edit.title, views.places());
-    const edit: AddLensEdit = { ...draft.edit, title };
+    const edit: AddViewEdit = { ...draft.edit, title };
     let written = false;
     let said: string | undefined;
     if (onKeepLens) {

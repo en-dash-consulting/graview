@@ -506,8 +506,8 @@ export function documentEdits(document: GraviewDocument, before: Reading, after:
       const node = has.get(id);
       const changed = !old || !node || !same(old, node) || !same(outEdges(before, id), outEdges(after, id));
       if (!changed) continue;
-      /* A titled lens kept off the lists, or put back: `set-lens-hidden`, when that is all that changed. */
-      /* And one offering "Export CSV" or not: `set-lens-export`, likewise — both when both changed and nothing else did. */
+      /* A titled lens kept off the lists, or put back: `set-view-hidden`, when that is all that changed. */
+      /* And one offering "Export CSV" or not: `set-view-export`, likewise — both when both changed and nothing else did. */
       const hiding = sort === "lens" && old !== undefined && node !== undefined && (old["hidden"] === true) !== (node["hidden"] === true);
       const exporting = sort === "lens" && old !== undefined && node !== undefined && (old["export"] === false) !== (node["export"] === false);
       if (old && node && (hiding || exporting)) {
@@ -515,17 +515,17 @@ export function documentEdits(document: GraviewDocument, before: Reading, after:
         const { hidden: _now, export: _nowExported, ...nodeRest } = node;
         const declared = viewDrawnAs(id);
         if (declared && same(oldRest, nodeRest) && same(outEdges(before, id), outEdges(after, id))) {
-          const at = declared.on !== undefined ? { on: declared.on } : {};
-          if (hiding) edits.push({ op: "set-lens-hidden", title: declared.title, ...at, hidden: node["hidden"] === true });
-          if (exporting) edits.push({ op: "set-lens-export", title: declared.title, ...at, export: node["export"] !== false });
+          const at = declared.on !== undefined ? { of: declared.on } : {};
+          if (hiding) edits.push({ op: "set-view-hidden", title: declared.title, ...at, hidden: node["hidden"] === true });
+          if (exporting) edits.push({ op: "set-view-export", title: declared.title, ...at, export: node["export"] !== false });
           continue;
         }
       }
-      // A titled lens taken away is a place taken away: `remove-lens`, the edit that takes back a lens the seat kept.
+      // A titled lens taken away is a place taken away: `remove-view`, the edit that takes back a lens the seat kept.
       if (sort === "lens" && old && !node) {
         const declared = viewDrawnAs(id);
         if (declared) {
-          edits.push({ op: "remove-lens", title: declared.title, ...(declared.on !== undefined ? { on: declared.on } : {}) });
+          edits.push({ op: "remove-view", title: declared.title, ...(declared.on !== undefined ? { of: declared.on } : {}) });
           continue;
         }
       }

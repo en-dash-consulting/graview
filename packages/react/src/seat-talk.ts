@@ -1,5 +1,5 @@
 import type { ChatReply, OfferedQuestion, ProposedCall, SeatMove, SeatOffer } from "@graview/tools";
-import type { AddLensEdit, RemoveLensEdit, SeatDraft } from "@graview/tools/draft";
+import type { AddViewEdit, RemoveViewEdit, SeatDraft } from "@graview/tools/draft";
 import type { ComposeChangeHost, DraftChangeHost, ProposeChangeAnswer, ProposeChangeHost, ReshapeProposal } from "@graview/tools/reshape";
 import { useSyncExternalStore } from "react";
 
@@ -64,14 +64,14 @@ export type { ComposeChangeHost, DraftChangeHost, ProposeChangeAnswer, ProposeCh
 
 /** A lens kept from a draft: the edit, whether the declaration has it now, and whether it was taken back. */
 export interface SeatKept {
-  readonly edit: AddLensEdit;
+  readonly edit: AddViewEdit;
   /** True when the host wrote it into the declaration; false when it is the reader's own. */
   readonly written: boolean;
   readonly taken?: boolean;
 }
 
-/** A lens edit the seat hands its host: keep a drawn view (`add-lens`), or take one back (`remove-lens`). */
-export type LensEdit = AddLensEdit | RemoveLensEdit;
+/** A lens edit the seat hands its host: keep a drawn view (`add-view`), or take one back (`remove-view`). */
+export type LensEdit = AddViewEdit | RemoveViewEdit;
 
 /** What a host says it did with a lens edit: `kept` when the declaration has the change now. */
 export type KeepLensAnswer = boolean | { readonly kept: boolean; readonly said?: string } | undefined | void;

@@ -12,16 +12,16 @@ import type { Place } from "./types.js";
  * A script view drawn by a chat is the HOST's — it stores the view and its
  * replaced versions — so hiding, deleting and restoring it are the host's
  * too, through `KeptViews`. A declared lens is the declaration's: hidden by
- * `set-lens-hidden` and deleted by `remove-lens`, a change to the
+ * `set-view-hidden` and deleted by `remove-view`, a change to the
  * declaration the host writes with its usual rollback (`KeptViews.lens`).
  * The page only asks; the host decides who may (`KeptViewsState.may`) and
  * refuses what it did not allow.
  */
 
-/** What this viewer may tidy, as the host decides: script views (an owner or an editor), declared lenses (the owner). */
+/** What this viewer may tidy, as the host decides: the host's script views (an owner or an editor), and the views the declaration says, `views.items` (the owner). */
 export interface KeptViewsMay {
   readonly views: boolean;
-  readonly lenses: boolean;
+  readonly declared: boolean;
 }
 
 /** A view deleted and still kept: in the drop-down's "Recently deleted" until `until`, then gone for good. */
@@ -52,13 +52,13 @@ export interface KeptViewsState {
 
 /**
  * A declared lens's change from the place menu: kept off the lists or put
- * back (`set-lens-hidden`), "Export CSV" offered or not (`set-lens-export`,
- * on a kind's list by its kind), or deleted (`remove-lens`).
+ * back (`set-view-hidden`), "Export CSV" offered or not (`set-view-export`,
+ * on a kind's list by its kind), or deleted (`remove-view`).
  */
-export type LensTidyEdit =
-  | { readonly op: "set-lens-hidden"; readonly title: string; readonly on?: string; readonly hidden: boolean }
-  | { readonly op: "set-lens-export"; readonly title: string; readonly on?: string; readonly export: boolean }
-  | { readonly op: "remove-lens"; readonly title: string; readonly on?: string };
+export type DeclaredViewEdit =
+  | { readonly op: "set-view-hidden"; readonly title: string; readonly of?: string; readonly hidden: boolean }
+  | { readonly op: "set-view-export"; readonly title: string; readonly of?: string; readonly export: boolean }
+  | { readonly op: "remove-view"; readonly title: string; readonly of?: string };
 
 /**
  * THE HOST'S VIEWS, AS THE PLACE MENU TIDIES THEM (`keptViews` on the
@@ -74,7 +74,7 @@ export type LensTidyEdit =
  *   restore          a view listed under `removed`, back where it was —
  *                    a declared lens by taking back the change that
  *                    removed it
- *   lens             a declared lens's `set-lens-hidden` or `remove-lens`:
+ *   declared         a declared view's `set-view-hidden` or `remove-view`:
  *                    written as any change to the declaration, the page
  *                    handed the new app (`setApp`), a removed lens listed
  *                    under `removed` with `lens: true`. Unsaid, declared
@@ -88,7 +88,7 @@ export interface KeptViews {
   /** `about` is what the page knows of it — its title and kind — for a host that lists it by them. */
   remove(name: string, about?: { readonly title: string; readonly kind: string }): void | Promise<void>;
   restore(name: string): void | Promise<void>;
-  lens?(edit: LensTidyEdit): void | Promise<void>;
+  declared?(edit: DeclaredViewEdit): void | Promise<void>;
   /**
    * A SCRIPT VIEW REVISED (Roadmap f-make-this-section-better): "Make this
    * better" on a section of a view composed a whole new source — the
@@ -178,12 +178,12 @@ const DAY_MS = 86_400_000;
 export const removedLensName = (title: string): string => `lens:${title}`;
 
 /** Nothing hidden, nothing deleted, nothing allowed: a host that keeps no views. */
-export const NO_KEPT_VIEWS: KeptViewsState = { hidden: [], removed: [], may: { views: false, lenses: false } };
+export const NO_KEPT_VIEWS: KeptViewsState = { hidden: [], removed: [], may: { views: false, declared: false } };
 
 /** How a place is tidied: by the host, as a view it keeps; as a change to the declaration; or not by this viewer at all. */
-export function placeTidying(place: Pick<Place, "name" | "declared">, state: KeptViewsState, keeper: KeptViews): "view" | "lens" | null {
+export function placeTidying(place: Pick<Place, "name" | "declared">, state: KeptViewsState, keeper: KeptViews): "view" | "declared" | null {
   if (place.name !== undefined && state.may.views) return "view";
-  if (place.declared && state.may.lenses && keeper.lens) return "lens";
+  if (place.declared && state.may.declared && keeper.declared) return "declared";
   return null;
 }
 
@@ -200,11 +200,11 @@ export interface MemoryViewsOptions {
   readonly by?: () => string | undefined;
   /**
    * THE DECLARATION, for declared lenses: `change` writes a lens's
-   * `set-lens-hidden` or `remove-lens`; `restore` takes back the removal of
+   * `set-view-hidden` or `remove-view`; `restore` takes back the removal of
    * the lens listed (the host's rollback). Without it, `lens` is not offered.
    */
   readonly declaration?: {
-    change(edit: LensTidyEdit): void | Promise<void>;
+    change(edit: DeclaredViewEdit): void | Promise<void>;
     restore(removed: RemovedView): void | Promise<void>;
   };
 }
@@ -219,7 +219,7 @@ export interface MemoryViewsOptions {
 export function memoryViews(options: MemoryViewsOptions = {}): KeptViews {
   const now = options.now ?? Date.now;
   const keep = (options.days ?? REMOVED_VIEW_DAYS) * DAY_MS;
-  const may = options.may ?? { views: true, lenses: false };
+  const may = options.may ?? { views: true, declared: false };
   let hidden: readonly string[] = [...(options.initial?.hidden ?? [])];
   let removed: readonly RemovedView[] = [...(options.initial?.removed ?? [])];
   let state: KeptViewsState | null = null;
@@ -245,7 +245,7 @@ export function memoryViews(options: MemoryViewsOptions = {}): KeptViews {
   return {
     current() {
       fresh();
-      state ??= { hidden, removed, may: declaration ? may : { ...may, lenses: false } };
+      state ??= { hidden, removed, may: declaration ? may : { ...may, declared: false } };
       return state;
     },
     onChange(listener) {
@@ -282,11 +282,11 @@ export function memoryViews(options: MemoryViewsOptions = {}): KeptViews {
     },
     ...(declaration
       ? {
-          async lens(edit: LensTidyEdit) {
+          async declared(edit: DeclaredViewEdit) {
             await declaration.change(edit);
-            if (edit.op === "remove-lens") {
+            if (edit.op === "remove-view") {
               const name = removedLensName(edit.title);
-              removed = [removal(name, edit.title, edit.on, true), ...removed.filter((one) => one.name !== name)];
+              removed = [removal(name, edit.title, edit.of, true), ...removed.filter((one) => one.name !== name)];
             }
             changed();
           },

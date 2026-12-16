@@ -186,12 +186,12 @@ const opensNow = (input: OptionsInput): string | undefined => {
 
 /** The change keeping a new lens makes: in the place's own name on a place; beside the rest, off the lists, and what the list opens as on a kind's list. */
 function editsOfLens(input: OptionsInput, lens: DraftLens): readonly unknown[] {
-  const spec = { lens: lens.name, on: input.kind, ...(lens.bindings ? { bindings: lens.bindings } : {}), ...(lens.options ? { options: lens.options } : {}) };
+  const spec = { draws: lens.name, of: input.kind, ...(lens.bindings ? { bindings: lens.bindings } : {}), ...(lens.options ? { options: lens.options } : {}) };
   if (input.place !== undefined) {
     const was = lensesOf(input.app).find((one) => one.title === input.place);
-    return [{ op: "add-lens", title: input.place, ...spec, replace: input.place, ...(was?.create === false ? { create: false } : {}) }];
+    return [{ op: "add-view", title: input.place, ...spec, replace: input.place, ...(was?.create === false ? { create: false } : {}) }];
   }
-  return [{ op: "add-lens", title: lens.title, ...spec }, { op: "set-lens-hidden", title: lens.title, on: input.kind, hidden: true }, opensAs(input, lens.title)];
+  return [{ op: "add-view", title: lens.title, ...spec }, { op: "set-view-hidden", title: lens.title, of: input.kind, hidden: true }, opensAs(input, lens.title)];
 }
 
 const opensAs = (input: OptionsInput, title: string) => ({ op: "arrange-pages", opens: { [input.kind]: title } });

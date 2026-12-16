@@ -51,14 +51,14 @@ describe("the checker judges the look", () => {
     expect(repeated).toMatchObject({ severity: "warning", path: "views.items.1" });
     expect(repeated!.message).toContain('"Stage board"');
     expect(repeated!.message).toContain('"Stage: Planned"');
-    expect(repeated!.edits).toEqual(["Stage: Considering", "Stage: Planned", "Stage: Building", "Stage: Shipped"].map((title) => ({ op: "remove-lens", title })));
+    expect(repeated!.edits).toEqual(["Stage: Considering", "Stage: Planned", "Stage: Building", "Stage: Shipped"].map((title) => ({ op: "remove-view", title })));
   });
 
   it("keeps the kind's own list where it is grouped by the field the slices split", () => {
     const document = base({ items: [slice("planned"), { id: "features", of: "feature", draws: "list", options: { group: { by: "stage" } } }] });
     const [repeated] = only(designFindings(document), "design-repeated-place");
     expect(repeated!.message).toMatch(/the list of features/i);
-    expect(repeated!.edits).toEqual([{ op: "remove-lens", title: "Stage: Planned" }]);
+    expect(repeated!.edits).toEqual([{ op: "remove-view", title: "Stage: Planned" }]);
   });
 
   it("does not call a slice a repeat when nothing shows the whole split", () => {
@@ -67,7 +67,7 @@ describe("the checker judges the look", () => {
 
   it("finds two lenses bound the same way, and removes the later one", () => {
     const [repeated] = only(designFindings(base({ items: [board, { ...board, id: "pipeline", title: "Pipeline" }] })), "design-repeated-place");
-    expect(repeated).toMatchObject({ path: "views.items.1", edits: [{ op: "remove-lens", title: "Pipeline" }] });
+    expect(repeated).toMatchObject({ path: "views.items.1", edits: [{ op: "remove-view", title: "Pipeline" }] });
     expect(repeated!.message).toContain('"Stage board"');
   });
 
@@ -87,7 +87,7 @@ describe("the checker judges the look", () => {
     expect(many).toMatchObject({ severity: "warning", path: "views.items" });
     expect(many!.message).toContain("15 places");
     expect(many!.edits).toHaveLength(3);
-    for (const edit of many!.edits!) expect(edit).toMatchObject({ op: "set-lens-hidden", hidden: true });
+    for (const edit of many!.edits!) expect(edit).toMatchObject({ op: "set-view-hidden", hidden: true });
     const hidden = many!.edits!.map((edit) => edit["title"]);
     // A slice of the split the board shows goes before a picture of several kinds; the board, and what primary names, stay.
     expect(hidden).toEqual(["Picture 10", "Picture 8", "Picture 6"]);
@@ -100,7 +100,7 @@ describe("the checker judges the look", () => {
     const document = base({ kinds: { feature, area, ...more }, items: [board] });
     const [many] = only(designFindings(document), "design-too-many-places");
     expect(many!.message).toContain("13 places");
-    expect(many!.edits).toEqual([{ op: "set-lens-hidden", title: "feature", hidden: true }]);
+    expect(many!.edits).toEqual([{ op: "set-view-hidden", title: "feature", hidden: true }]);
     expect(many!.fix).toContain("the list of features");
     const edited = editDocument(document, many!.edits as never);
     if (!edited.ok) throw new Error(JSON.stringify(edited.findings));
@@ -149,7 +149,7 @@ describe("the checker judges the look", () => {
     const repeated = only(compiled.findings, "design-repeated-place");
     expect(repeated).toHaveLength(1);
     expect(compiled.findings.filter((f) => f.code.startsWith("design-") || f.code.startsWith("check:design-")).every((f) => f.severity === "warning" && !f.code.startsWith("check:"))).toBe(true);
-    expect(sayFindings(repeated)).toContain('{"op":"remove-lens","title":"Stage: Planned"}');
+    expect(sayFindings(repeated)).toContain('{"op":"remove-view","title":"Stage: Planned"}');
   });
 
   it("is said of a TypeScript app by checkApp, with its edits", () => {
@@ -165,7 +165,7 @@ describe("the checker judges the look", () => {
     } as never);
     const result = checkApp(app);
     const repeated = result.findings.find((f) => f.code === "design-repeated-place");
-    expect(repeated).toMatchObject({ severity: "warning", edits: [{ op: "remove-lens", title: "Status board" }] });
+    expect(repeated).toMatchObject({ severity: "warning", edits: [{ op: "remove-view", title: "Status board" }] });
     expect(result.ok).toBe(true);
   });
 

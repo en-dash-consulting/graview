@@ -65,7 +65,7 @@ async function mounted(options: Partial<EmbedOptions>) {
 /** A host's keeper that writes down every ask. */
 function recording(): KeptViews & { readonly asked: string[] } {
   const asked: string[] = [];
-  const inner = memoryViews({ may: { views: true, lenses: true } });
+  const inner = memoryViews({ may: { views: true, declared: true } });
   return {
     asked,
     current: () => inner.current(),

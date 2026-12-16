@@ -165,12 +165,28 @@ describe("the upgrade loses nothing a lens said", () => {
     expect(itemsOf(format1({ lenses: [cards] }))).toEqual([expect.objectContaining({ id: "all", draws: "blocks" })]);
   });
 
-  it("folds two lenses of one picture only where nothing but the title tells them apart, and says the one left once in the arrangement", () => {
+  it("keeps two lenses of one picture as two views, each at its own address, and leaves which to keep to the checker's finding", () => {
     const week = (title: string, more: Json = {}) => ({ name: "calendar", title, on: "task", bindings: { task: { start: "due" } }, ...more });
-    const folded = upgraded(format1({ lenses: [week("Week A"), week("Week B")], pages: { primary: ["Week A", "Week B"] } }));
-    expect(folded["views"]["items"]).toEqual([expect.objectContaining({ id: "week-a", aliases: ["week-b"] })]);
-    expect(folded["pages"]["primary"]).toEqual(["week-a"]);
-    expect(itemsOf(format1({ lenses: [week("Week A"), week("Week B", { requiredRoles: ["start"] })] })).map((item) => item["id"])).toEqual(["week-a", "week-b"]);
+    const moved = upgradeDocument(format1({ lenses: [week("Week A"), week("Week B")], pages: { primary: ["Week A", "Week B"] } }));
+    const document = moved.document as Json;
+    expect(document["views"]["items"].map((item: Json) => [item["id"], item["title"], item["aliases"]])).toEqual([["week-a", "Week A", undefined], ["week-b", "Week B", undefined]]);
+    expect(document["pages"]["primary"]).toEqual(["week-a", "week-b"]);
+    expect(moved.folded).toBeUndefined();
+    const compiled = compileDocument(document as never);
+    expect(compiled.findings.filter((finding) => finding.code === "check:view-duplicates-another").map((finding) => finding.message)).toEqual([expect.stringContaining('"Week A" and "Week B"')]);
+  });
+
+  it("folds one lens that only lists a kind into its list, names it in what the upgrade and the first edit say, and keeps a second such lens a view", () => {
+    const all = (title: string) => ({ name: "blocks", title, on: "task", options: { blocks: [{ list: "all('task')" }] } });
+    const handed = format1({ lenses: [all("Everything"), all("All of it")] });
+    const moved = upgradeDocument(handed);
+    expect(moved.folded).toEqual([{ title: "Everything", into: "everything", kind: "task" }]);
+    const items = (moved.document as Json)["views"]["items"] as Json[];
+    expect(items.map((item) => [item["id"], item["title"], item["draws"]])).toEqual([["everything", "Everything", "list"], ["all-of-it", "All of it", "blocks"]]);
+    const edited = editDocument(handed as never, [{ op: "set-name", name: "Folded" }]);
+    expect(edited.ok).toBe(true);
+    if (!edited.ok) return;
+    expect(edited.said[1]).toBe('"Everything" only listed every task, so it is the task list now (everything), under its title; its old address still lands there.');
   });
 
   it("refuses a kind called items in format 2, where the views are", () => {

@@ -21,7 +21,7 @@ export interface DisplayOptionOffer {
   readonly id: string;
   /** What the switch calls it, in a few plain words. */
   readonly label: string;
-  /** The lens, as `add-lens` says one: a shipped lens's name, a title, its bindings and options. */
+  /** The lens, as `add-view` says one: a shipped lens's name, a title, its bindings and options. */
   readonly lens: {
     readonly lens: string;
     readonly title: string;

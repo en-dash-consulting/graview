@@ -427,7 +427,7 @@ export type { Tick } from "./clock.js";
 // Views — the cardinality x fidelity matrix.
 // The views a person tidies from the place menu (Roadmap f-place-menu-views): the host's seam and a memory keeper; the registry as it leaves it is `useTidiedViews` on `@graview/react`.
 export { memoryViews, withMemoryRevisions, NO_KEPT_VIEWS, placeTidying, REMOVED_VIEW_DAYS, removedLensName } from "./views/kept.js";
-export type { ForkedPage, KeptViews, KeptViewsMay, KeptViewsState, LensTidyEdit, MemoryViewsOptions, RemovedView, ViewForkKept, ViewReviseAnswer, ViewRevisionKept } from "./views/kept.js";
+export type { ForkedPage, KeptViews, KeptViewsMay, KeptViewsState, DeclaredViewEdit, MemoryViewsOptions, RemovedView, ViewForkKept, ViewReviseAnswer, ViewRevisionKept } from "./views/kept.js";
 // A worker view's relations it reads and is never handed (HQ f-view-problem-key-follow-ups): one check, for a view proposed and a template's views alike.
 export { farKindKey, farKindsRefused, unhandedEdgeProblems, unhandedEdges } from "./views/far-kinds.js";
 export type { EdgesOf, ViewReads } from "./views/far-kinds.js";
@@ -461,6 +461,9 @@ export {
 // The app's views, one ordered list (format 2): a kind's list, a picture a lens draws, a blocks place or a host's view, each by its id.
 export { appViews, arrangedPagesOf, DRAWS_LIST, DRAWS_VIEW, hiddenListKinds, isHostViewItem, isLensItem, isListItem, itemNamed, itemsOf, kindListOf, kindListsOf, lensViewsOfDocument, listItemOf, listItemTitle, ofKinds, VIEW_ID, viewsOfDocument } from "./view-items.js";
 export type { AppView, ViewBindings, ViewDraws, ViewItem } from "./view-items.js";
+// A document of an older format read as this build writes it (in memory; the host keeps the result as one new version): beside the views, so a host reads a format-1 document's views without the compiler (`@graview/core/document` says it too).
+export { upgradeDocument } from "./document/upgrade.js";
+export type { FoldedView, Upgraded } from "./document/upgrade.js";
 export { DEFAULT_NAV, NAV_PART_WORDS, NAV_PARTS, NAV_STYLES, navDrawnAs, navOf } from "./nav.js";
 export type { Nav, NavDeclaration, NavPart, NavStyle } from "./nav.js";
 // A place's address under a host's base path, and back (FR-106).

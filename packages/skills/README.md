@@ -37,7 +37,7 @@ skills say which parts of their work the checker cannot see.
 | `graview-tidying` | Set records aside instead of deleting them, merge a duplicate, and let the app's own actor tidy by suggestion |
 | `graview-invariant` | Write a rule that names the mutations that would repair it, in the rule language |
 | `graview-lens` | Build a lens that binds roles rather than field names, so another domain can reuse it |
-| `graview-shipped-lens` | Declare a lens the framework ships as a titled place, with the options it takes and what the checker and `add-lens` refuse |
+| `graview-shipped-lens` | Declare a lens the framework ships as a titled place, with the options it takes and what the checker and `add-view` refuse |
 | `graview-agent-seat` | Wire an agent seat that shares the interface's actions rather than shadowing them |
 | `graview-permissions` | Declare who may do what, once, and who the people are, and let the strip and the seat narrow themselves |
 | `graview-brand` | Put someone's name on an installation without forking a package |

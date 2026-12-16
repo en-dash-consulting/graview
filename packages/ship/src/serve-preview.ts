@@ -1,7 +1,7 @@
 import { seatFromHeaders, type UniverseAnswerer } from "./handler.js";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { extname, join, normalize, resolve, sep } from "node:path";
-import { ANY_APP, createMemoryAdapter, isBounded, lensViewsOfDocument, linkedRelations, viewsOfDocument, memoryViews, placeSlug, type AnySchema, type GraviewApp, type LensTidyEdit, type PersistenceAdapter, type Principal, type RemovedView, type Store, type StoreOptions } from "@graview/core";
+import { ANY_APP, createMemoryAdapter, isBounded, lensViewsOfDocument, linkedRelations, viewsOfDocument, memoryViews, placeSlug, type AnySchema, type GraviewApp, type DeclaredViewEdit, type PersistenceAdapter, type Principal, type RemovedView, type Store, type StoreOptions } from "@graview/core";
 import { editDocument, upgradeDocument } from "@graview/core/document";
 import { formVisitor } from "@graview/core/forms";
 import { randomUUID } from "node:crypto";
@@ -228,8 +228,8 @@ export async function servePreview(options: PreviewOptions): Promise<Preview> {
     handed = JSON.stringify({ document, compiled: serializeCompiled(next), principal, ...drafted });
   };
   const declaration = {
-    change(edit: LensTidyEdit) {
-      if (edit.op === "remove-lens") {
+    change(edit: DeclaredViewEdit) {
+      if (edit.op === "remove-view") {
         // The lens and where it stands, read from one upgrade: a format-1 document is upgraded afresh each time it is read.
         const upgraded = upgradeDocument(document).document;
         const views = viewsOfDocument(upgraded);
@@ -244,8 +244,8 @@ export async function servePreview(options: PreviewOptions): Promise<Preview> {
       if (!held) throw new Error(`"${removed.title}" was deleted before this preview started, so it cannot be put back from here.`);
       // Put back at its own id, so its address and every link to it are what they were.
       const { id, draws: name, title, of, bindings, options: lensOptions, create } = held.lens as { id?: string; draws?: string; title: string; of?: unknown; bindings?: unknown; options?: unknown; create?: boolean };
-      const on = typeof of === "string" ? of : undefined;
-      write([{ op: "add-lens", title, ...(id ? { id } : {}), ...(name ? { lens: name } : {}), ...(on ? { on } : {}), ...(bindings ? { bindings } : {}), ...(lensOptions ? { options: lensOptions } : {}), ...(create === false ? { create } : {}), at: held.at }]);
+      const kind = typeof of === "string" ? of : undefined;
+      write([{ op: "add-view", title, ...(id ? { id } : {}), ...(name ? { draws: name } : {}), ...(kind ? { of: kind } : {}), ...(bindings ? { bindings } : {}), ...(lensOptions ? { options: lensOptions } : {}), ...(create === false ? { create } : {}), at: held.at }]);
       removedLenses.delete(removed.title);
     },
   };
@@ -402,8 +402,8 @@ export async function servePreview(options: PreviewOptions): Promise<Preview> {
     ownOrigin: true,
     where: options.where ?? "memory (gone when the preview stops)",
     // The page's seat may tidy every view, the declaration's lenses among them, which this preview writes into its document; an app in code is not written, so its lenses stay.
-    views: code ? memoryViews({ may: { views: true, lenses: false } }) : memoryViews({ may: { views: true, lenses: true }, declaration }),
-    mayTidyViews: () => ({ views: true, lenses: !code }),
+    views: code ? memoryViews({ may: { views: true, declared: false } }) : memoryViews({ may: { views: true, declared: true }, declaration }),
+    mayTidyViews: () => ({ views: true, declared: !code }),
     answer,
     ...(options.key !== undefined ? { key: options.key } : {}),
   });

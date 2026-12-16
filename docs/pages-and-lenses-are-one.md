@@ -106,20 +106,37 @@ other view in `viewItems` order.
   `document` as a new version authored by the system. It is pure and
   idempotent: a format-2 document comes back as it was.
 - `editDocument` upgrades the document it is handed, writes format 2,
-  says so first in `said`, and reports `upgraded: 1`, so an edit to an
-  unmoved app moves it.
+  says so first in `said` (and names each titled place folded into a
+  kind's list, where it went and that its address still lands), and
+  reports `upgraded: 1`, so an edit to an unmoved app moves it.
+  `upgradeDocument` answers the same folds as `folded`.
+- `upgradeDocument` is on `@graview/core` beside `appViews`, and on
+  `@graview/core/document`: it reaches no checker and no compiler (the
+  respelling, the format's number and the step), which a hosted page
+  already carries for `@graview/core/compiled`. `viewsOfDocument` and
+  `lensViewsOfDocument` read a document of an older format as it upgrades,
+  so a host needs no reader of its own.
 - A format-2 document that still says `pages.lists`, a titled lens,
   `pages.scene` or `pages.pages` is refused at its path
   (`pages-lists-moved`, `lens-is-a-view`,
   `pages-switch-gone`) with the item to write instead.
-- The edits act on `views.items`: `add-lens` writes an item (its `id` may
-  be given; a retitle keeps it, so its address stands), `set-lens-hidden`,
-  `set-lens-export` and `set-lens-roles` set it on a view or a kind's list
-  item, and `arrange-pages` writes a list's filters, sort, group and
-  `opens` onto the list item. `arrange-pages` no longer takes `scene`,
-  `pages` or `overview`.
-- An item's `aliases` are older address words it answers: a picture folded
-  into another, or a blocks place folded into a kind's list, still lands.
+- The edits act on `views.items` and say its words: `add-view` writes an
+  item (`draws` and `of` as the item says them; its `id` may be given; a
+  retitle keeps it, so its address stands), `remove-view`,
+  `set-view-hidden`, `set-view-export` and `set-view-roles` take a view by
+  its `title` (and `of` where two share one) or a kind's list, `set-view`
+  takes a blocks view by its `title`, and `arrange-pages` writes a list's
+  filters, sort, group and `opens` onto the list item. `arrange-pages` no
+  longer takes `scene`, `pages` or `overview`. These were `add-lens`,
+  `remove-lens`, `set-lens-hidden`, `set-lens-export` and
+  `set-lens-roles` (`lens` and `on`) before 0.3.0, renamed outright: no
+  stored thing keeps an edit (a document is stored as a document, and an
+  op log replays its primitives), so there is nothing to migrate.
+- `of`, where a view does not say it, is the kinds its bindings name, by
+  one rule (`lens-stands-on.ts`) that the upgrade and `add-view` both
+  write it by.
+- An item's `aliases` are older address words it answers: a blocks place
+  folded into a kind's list still lands.
 
 Held by
 `packages/core/tests/document/a-format-1-document-upgrades-to-one-list-of-views.test.ts`,
@@ -138,10 +155,13 @@ history like any other change and can be compared and rolled back:
    arrangedBy, hidden, export, create }`.
 2. A lens that duplicates a kind's list (a `blocks` lens of exactly one
    `{ list: "all('<kind>')" }`) becomes that kind's `list` item, keeping its
-   title, and is not kept twice. Two lenses that draw the same picture under
-   two titles become one item, keeping the one the arrangement names (else
-   the first), and the other's `id` is recorded in `aliases` so old links
-   resolve.
+   title, its `id` recorded in `aliases` so old links resolve — the first
+   such lens of a kind; a second is a view of its own, so no title is
+   lost. Two lenses that draw the same picture under two titles stay two
+   views: each is a titled place somebody made, and which to keep is theirs
+   to say. The checker's `view-duplicates-another` names the pair, says
+   which to keep and offers the `remove-view` edit; an upgrade that folded
+   them took that choice and a place on the bar from them without a word.
 3. `pages.scene` and `pages.pages` are dropped. `pages.order/primary/first/
    hide` entries that named a lens by title are rewritten to its `id`.
 4. Untitled lenses (bindings the checker holds, no place) stay in `lenses`.
@@ -161,7 +181,7 @@ gains one system-authored version.
   options and arrangement under two titles. The message says to keep the
   one the arrangement names, else the one said first.
 
-Each finding carries `edits: [{ "op": "remove-lens", "title": "…" }]`, the
+Each finding carries `edits: [{ "op": "remove-view", "title": "…" }]`, the
 mechanical fix a host applies (Cloud's `apply_change`, the studio, `graview
 check` prints it as `edit:`). When the arrangement (`pages.first` or
 `pages.primary`) names the duplicate, it is a note instead, with no edit: point
@@ -244,7 +264,7 @@ when staff choose:
    it did in 0.1.
 2. **See what moving an app would do.** `compileDocument(document).findings`
    includes `check:view-duplicates-another`, a warning. Each finding carries
-   `edits` (for example `[{ "op": "remove-lens", "title": "Root causes" }]`)
+   `edits` (for example `[{ "op": "remove-view", "title": "Root causes" }]`)
    and says which view stays. A note without `edits` means the arrangement
    names the duplicate: point `pages.first` or `pages.primary` at the list
    first.

@@ -77,7 +77,7 @@ export const SHIPPED_LENS_NAMES = Object.keys(SHIPPED_LENSES) as readonly Shippe
 /**
  * AN OPTION A SHIPPED LENS DOES NOT TAKE, IN WORDS (`lens-option-unknown`):
  * what the checker warns of a declaration that carries one, and what
- * `add-lens` and `lensOptionsRefused` refuse a change that brings one with
+ * `add-view` and `lensOptionsRefused` refuse a change that brings one with
  * (FR-190). One sentence and one fix, wherever it is said.
  */
 export const unknownLensOption = (name: ShippedLensName, key: string, title: string, takes: readonly string[] = SHIPPED_LENSES[name].options): { readonly message: string; readonly fix: string } => ({
@@ -194,7 +194,7 @@ export type MapCoordinates = { readonly place: string } | { readonly lat: string
  * fields as a type each (`place`, `number`, or anything else). A binding
  * that names no field of the kind is the binding check's to say:
  * undefined. Why it cannot, in words, is `mapProblemOf` (`map-words.ts`),
- * which the checker and `add-lens` say and a page never loads.
+ * which the checker and `add-view` say and a page never loads.
  */
 export function mapCoordinatesOf(roles: Readonly<Record<string, unknown>>, types: Readonly<Record<string, string>>): MapCoordinates | false | undefined {
   const { place, lat, lng } = roles as Record<string, string | undefined>;

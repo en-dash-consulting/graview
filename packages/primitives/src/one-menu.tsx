@@ -2,7 +2,7 @@ import { isInlineSvg, labelOf, nameOfAuthor, type AnyGraphNode, type Brand } fro
 import { POPOVER_STYLE, useGraviewIfAny, usePopover } from "@graview/react/provider";
 import { hoverChipsOn } from "@graview/tools/frame";
 import { Suspense, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { FACE_EVENT, menuSections, toolStyle, type BarFaces, type BarMenu, type BarScheme, type MenuRow, type MenuSectionKey } from "./app-bar.js";
+import { FACE_EVENT, menuSections, toolStyle, type BarFaces, type BarMenu, type BarScheme, type MenuRow, type BarMenuSectionKey } from "./app-bar.js";
 import { AppMark } from "./app-title.js";
 import { barPanes } from "./bar-panes-door.js";
 import { useMarkup } from "./markup.js";
@@ -173,7 +173,7 @@ export function OneMenu({
   if (sections.length === 0 && signature === false) return null;
   const mark = menu?.mark;
   const lead = mark ? mark.label : visitor ? "Not signed in" : person ? who : name;
-  const named: Record<MenuSectionKey, string> = { search: "search", app: menu?.app?.label ?? name, workspace: menu?.workspace?.label ?? "this workspace", global: menu?.global?.label ?? mark?.label ?? (visitor ? "sign in" : "you") };
+  const named: Record<BarMenuSectionKey, string> = { search: "search", app: menu?.app?.label ?? name, workspace: menu?.workspace?.label ?? "this workspace", global: menu?.global?.label ?? mark?.label ?? (visitor ? "sign in" : "you") };
   const label = `${lead} — menu: ${sayList(sections.map((section) => named[section]))}`;
 
   return (

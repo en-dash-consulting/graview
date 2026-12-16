@@ -20,8 +20,8 @@ in its order).
    Home, on the bar and at `/`. `primary` stands on the bar.
    `placesOf(app)` (`/seat`) lists them.
 2. **Keep a view only a home links to off the bar.** A view may be
-   `hidden: true` (the set-lens-hidden edit): off the bar and the page
-   list, still at its address; set-lens-hidden on a kind (`title:
+   `hidden: true` (the set-view-hidden edit): off the bar and the page
+   list, still at its address; set-view-hidden on a kind (`title:
    "party"`) writes `hidden` on its list item.
 3. **Name a view the host keeps** (a script view, by its manifest `name`)
    as `view:<name>` in `order`, `first` and `primary`: listed among the

@@ -7,7 +7,7 @@ import { compileDocumentWithoutCheck, editDocument, type GraviewDocument } from 
  * A CHECKER'S CODE IN A COMPILE CARRIES `check:` BEFORE IT, AND IS THE SAME
  * CODE (Roadmap f-count-past-graph-budget,
  * request:lens-cannot-draw-code-prefix). Cloud read `check:lens-cannot-draw`
- * from `compileDocument` and `lens-cannot-draw` from an `add-lens` refusal
+ * from `compileDocument` and `lens-cannot-draw` from an `add-view` refusal
  * and the 0.1.63 notes, and matched both. The prefix is systematic: what
  * the checker found of the app a document compiles to carries it; what the
  * document's own judgments found, the checker run alone and an edit's
@@ -34,7 +34,7 @@ describe("a finding code", () => {
   });
 
   it("is bare in an edit's refusal, and the same code once the prefix is stripped", () => {
-    const refused = editDocument(document, [{ op: "add-lens", title: "Roadmap", lens: "timeline", bindings: { shift: { start: "on", end: "ends", column: "day" } } }]);
+    const refused = editDocument(document, [{ op: "add-view", title: "Roadmap", draws: "timeline", bindings: { shift: { start: "on", end: "ends", column: "day" } } }]);
     expect(refused.ok).toBe(false);
     if (refused.ok) return;
     const compiled = compileDocument(overDates, { today: () => "2026-10-28" });

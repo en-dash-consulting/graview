@@ -69,12 +69,12 @@ any other.
    per format, unit or list item type (`kinds.vendor.fields.quote`).
 
    Without the studio, `editDocument` covers the rest of a document too:
-   `add-lens` (`replace` retitles; `at` puts one back), `remove-lens`,
-   `{ op: "set-lens-hidden" }` (`hidden: true` keeps a lens off the bar and the page
+   `add-view` (`replace` retitles; `at` puts one back), `remove-view`,
+   `{ op: "set-view-hidden" }` (`hidden: true` keeps a lens off the bar and the page
    list, still reached by its address, a link or `navigate`),
-   `{ op: "set-lens-roles" }` (`roles: ["coach"]` draws it for those alone; `null` for everybody),
+   `{ op: "set-view-roles" }` (`roles: ["coach"]` draws it for those alone; `null` for everybody),
    which takes a kind's own list too, by its plural (`title: "tasks"`) or
-   `on: "task"`, kept as the task list item's `roles` in `views.items`: the list's page leaves the
+   `of: "task"`, kept as the task list item's `roles` in `views.items`: the list's page leaves the
    bar, `placesOf` and the static page for every other seat, and its address
    lands as no such list. It hides the page, never the records: what a seat
    sees of tasks is still its sights', and a task's own page still opens for

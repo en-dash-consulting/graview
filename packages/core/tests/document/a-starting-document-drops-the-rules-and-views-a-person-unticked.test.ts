@@ -40,7 +40,7 @@ describe("a starting document drops the rules and views a person unticked", () =
     ]);
     expect(made.took.some((part) => part.part === "booked-needs-quote" || part.part === "Deadlines")).toBe(false);
     expect(made.edits).toContainEqual({ op: "remove-rule", rule: "booked-needs-quote" });
-    expect(made.edits).toContainEqual({ op: "remove-lens", title: "Deadlines" });
+    expect(made.edits).toContainEqual({ op: "remove-view", title: "Deadlines" });
     const replayed = editDocument(shortlist, made.edits);
     if (!replayed.ok) throw new Error(JSON.stringify(replayed.findings));
     expect(replayed.document).toEqual(made.document);

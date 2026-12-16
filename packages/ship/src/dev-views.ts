@@ -32,7 +32,7 @@ export interface DevViewsOptions {
 /** The dev door's handler, for a server that is not Vite's. */
 export function devViewsHandler(options: DevViewsOptions = {}) {
   const views = options.views ?? memoryViews();
-  const may = options.may ?? { views: true, lenses: false };
+  const may = options.may ?? { views: true, declared: false };
   return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     if (!fromThisApp(req)) return sendJson(res, 403, { error: DOOR_LOCKED });
     try {

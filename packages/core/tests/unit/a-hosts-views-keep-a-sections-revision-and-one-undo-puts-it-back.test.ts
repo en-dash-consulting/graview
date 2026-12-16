@@ -22,7 +22,7 @@ describe("a host's views, revising a view", () => {
 
   it("are not offered for revising without revisions, and refuse a seat that may not change views", async () => {
     expect(memoryViews().revise).toBeUndefined();
-    const visitor = withMemoryRevisions(memoryViews({ may: { views: false, lenses: false } }));
+    const visitor = withMemoryRevisions(memoryViews({ may: { views: false, declared: false } }));
     expect(() => visitor.revise!({ name: "home", title: "Home", source: "a", before: "b", section: "x", said: "" })).toThrow("Only someone who may change this app's views");
   });
 

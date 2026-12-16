@@ -37,7 +37,7 @@ export { DISMISS_SUGGESTION, withNotNow } from "./agent/not-now.js";
 export { READ_CHARS, READ_HITS, READ_LINKS, READ_PAGE, READ_PROBLEMS, READ_TEXT } from "./agent/bounds.js";
 export type {
   DraftTools,
-  KeptLensEdit,
+  KeptViewEdit,
   Resolved,
   ToolDefinitionsOptions,
   ToolResult,
