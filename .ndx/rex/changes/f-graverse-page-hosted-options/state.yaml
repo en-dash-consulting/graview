@@ -1,6 +1,8 @@
 schema: "rex/v2"
 items:
   "f-graverse-page-hosted-options":
-    status: "in_progress"
+    status: "completed"
+    completedAt: "2026-12-16T14:00:00Z"
+    resolutionDetail: "Shipped in 0.3.0 by #956, through batch #961."
     startedAt: "2026-12-16T06:10:00.000Z"
-    lastModified: "2026-12-16T06:10:00.000Z"
+    lastModified: "2026-12-16T14:00:00Z"
