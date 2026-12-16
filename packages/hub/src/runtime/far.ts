@@ -1,4 +1,5 @@
 import type { AnySchema, MutationCall, Primitive, Principal, Store } from "@graview/core";
+import { askLinks } from "@graview/core/linked";
 import { suggest } from "@graview/core/tidying";
 import type { FarActAnswer, FarApp, FarApps, FarOrigin, FarReached } from "@graview/tools/workflows";
 import { admit, askWithin } from "./fan.js";
@@ -49,12 +50,16 @@ export interface FarActed {
 
 /** The sentence a far app says when its host could not be asked. */
 const NOT_NOW = "it did not answer just now";
+/** Why a far act's fate is unknown: the run stopped waiting, and the act carries its key, so it is made there at most once. */
+const NOT_IN_TIME = "it did not answer in time, so it may yet be made there (once at most)";
 
 /** `FarApps` over a host for one run, and what that run reached in other apps (`acted`). */
 export function universeFarApps<H>(host: UniverseHost<H>, seat: UniverseSeat<H>, options: FarRunOptions): FarApps & { readonly acted: () => readonly FarActed[] } {
   const reached = new Map<string, Promise<FarReached | undefined>>();
   const acted: FarActed[] = [];
   let acts = 0;
+  // One draw per run's reach into other apps: each act's key is this, its step and its place, unguessable and never another run's.
+  const nonce = drawnNonce();
 
   const reach = async (address: string): Promise<FarReached | undefined> => {
     const admitted = await admit(host, seat, "far");
@@ -85,6 +90,8 @@ export function universeFarApps<H>(host: UniverseHost<H>, seat: UniverseSeat<H>,
         if (!host.act) return { as: "refused", error: "this host runs no act in another app" };
         const as = call.as === "preview" || call.origin.dry ? "preview" : call.as === "apply" && may === "apply" ? "apply" : "suggest";
         const write: FarWrite = {
+          // One key per act of this run: the far door makes it at most once, however late or often it arrives.
+          key: `${nonce}:${call.origin.step}:${acts}`,
           act: call.act,
           args: call.args,
           as,
@@ -96,9 +103,13 @@ export function universeFarApps<H>(host: UniverseHost<H>, seat: UniverseSeat<H>,
         const timer = setTimeout(() => control.abort(new Error("deadline")), Math.max(0, admitted.limits.perAppMs));
         let answer: FarWritten | Refused;
         try {
-          answer = await host.act(seat, app.address, principal, write, control.signal);
+          answer = await Promise.race([
+            host.act(seat, app.address, principal, write, control.signal),
+            new Promise<never>((_, fail) => control.signal.addEventListener("abort", () => fail(control.signal.reason), { once: true })),
+          ]);
         } catch {
-          return { as: "refused", error: NOT_NOW };
+          // Past the deadline, or lost on the way back: it may have been made there, so it is never said refused.
+          return { as: "unknown", error: NOT_IN_TIME };
         } finally {
           clearTimeout(timer);
         }
@@ -125,6 +136,16 @@ export function universeFarApps<H>(host: UniverseHost<H>, seat: UniverseSeat<H>,
   };
 }
 
+/** Twenty letters and digits no other run draws: what makes each far act's key its own, in any app, however its run was named. */
+function drawnNonce(): string {
+  const bytes = new Uint8Array(15);
+  globalThis.crypto.getRandomValues(bytes);
+  return [...bytes].map((byte) => byte.toString(36).padStart(2, "0")).join("").slice(0, 20);
+}
+
+/** The batch a far act with this key is kept in there, or undefined for a key that is none. */
+const keptBatch = (key: unknown): string | undefined => (typeof key === "string" && /^[A-Za-z0-9_.:-]{1,120}$/.test(key) ? `far:${key}` : undefined);
+
 /** The records a change's primitives made and changed, each said only where there are some. */
 function touched(primitives: readonly Primitive[]): { made?: string[]; changed?: string[] } {
   const made = new Set<string>();
@@ -143,14 +164,22 @@ function touched(primitives: readonly Primitive[]): { made?: string[]; changed?:
  * tray, with the run's lineage. What a host that holds the store answers
  * `UniverseHost.act` with; a host with its own door (a room that holds
  * writes, counts a plan's ops) keeps its own. Refused in the store's words.
+ * Applied once per key: kept as the batch `far:<key>`, a write whose key
+ * was already made here answers what it made then and makes nothing again.
+ * The store's `refusesLinkTo` is awaited for every far record it links.
  */
-export function actInApp(store: Store<AnySchema>, seat: Principal, write: FarWrite): FarWritten {
+export async function actInApp(store: Store<AnySchema>, seat: Principal, write: FarWrite): Promise<FarWritten> {
   if (seat.kind === "system" && !seat.onBehalfOf) return { as: "refused", error: "A workflow acts in another app on behalf of a person." };
   // A workflow's channel, a plan's (`plan:<id>`, Graview HQ feature:f-graverse-app-and-plans), or the Graverse's own; anything else is said as the system's.
   const via = (/^(?:workflow|plan):[A-Za-z0-9_:-]{1,80}$/.test(write.via) || write.via === "graverse" ? write.via : "system") as never;
   const author = { kind: "system", id: write.author.id.slice(0, 160), name: write.author.name.slice(0, 200), ...(seat.roles ? { roles: seat.roles } : {}), via, onBehalfOf: seat, automated: true } as unknown as Principal;
   const options = { author, via, lineage: write.lineage };
   if (write.undo !== undefined) return undoInApp(store, write.undo, write.as, options);
+  const batch = keptBatch(write.key);
+  if (write.as === "apply" && batch === undefined) return { as: "refused", error: "A change from another app carries its own key, so it is made once." };
+  // Already made under this key (a late arrival, a retry): what it made then, and nothing again.
+  const made = batch !== undefined && write.as === "apply" ? store.log.opsInBatch(batch) : [];
+  if (made.length > 0) return { as: "applied", ...touched(made.flatMap((op) => op.primitives)), op: made[0]!.id, batch: batch! };
   const calls: MutationCall[] = [{ name: write.act, args: { ...write.args } }, ...(write.also ?? []).map((one) => ({ name: one.act, args: { ...one.args } }))];
   try {
     const preview = store.previewAll(calls, options);
@@ -160,7 +189,11 @@ export function actInApp(store: Store<AnySchema>, seat: Principal, write: FarWri
       const op = suggest(store, calls, options);
       return { as: "suggested", ...(op ? { op: op.id } : {}) };
     }
-    const result = store.applyAll(calls, options);
+    const links = await askLinks(store, calls, options);
+    // Made meanwhile under this key (the same write arrived twice at once): once.
+    const meanwhile = store.log.opsInBatch(batch!);
+    if (meanwhile.length > 0) return { as: "applied", ...touched(meanwhile.flatMap((op) => op.primitives)), op: meanwhile[0]!.id, batch: batch! };
+    const result = store.applyAll(calls, { ...options, batch: batch!, links });
     return { as: "applied", ...touched(result.primitives), ...(result.ops[0] ? { op: result.ops[0].id } : {}), ...(result.batch ? { batch: result.batch } : {}) };
   } catch (error) {
     return { as: "refused", error: error instanceof Error ? error.message : String(error) };

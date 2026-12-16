@@ -265,6 +265,8 @@ async function keep<H>(host: UniverseHost<H>, seat: UniverseSeat<H>, opened: Ope
   const [first, ...rest] = calls;
   if (!first) return { as: "unchanged" };
   const write: FarWrite = {
+    // Its own key: made once there, however often it arrives.
+    key: mintId("keep"),
     act: first.act,
     args: first.args,
     ...(rest.length > 0 ? { also: rest } : {}),
@@ -569,6 +571,8 @@ const planAuthor = (plan: { readonly id: string; readonly title: string }) => ({
 function partWrite(plan: { readonly id: string; readonly title: string }, part: Pick<KeptPart, "acts">, as: FarWrite["as"]): FarWrite {
   const [first, ...rest] = part.acts;
   return {
+    // One key per attempt: a late or repeated arrival of it is made once there; applying the part again is a new attempt.
+    key: mintId("part"),
     act: first!.act,
     args: first!.args,
     ...(rest.length > 0 ? { also: rest } : {}),

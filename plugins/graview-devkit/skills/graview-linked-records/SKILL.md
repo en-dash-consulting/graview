@@ -112,9 +112,10 @@ host's to say, every time, as the viewer.
    store, name, opens, href } })` from `@graview/core/linked` is that host
    over stores in memory — tests and a host holding both apps use it as is.
    When the far record changes there, the host calls
-   `recordLinkedChange(store, { ref, fields, app })`: one op per linking
-   record, authored by the far app, naming what changed and none of its
-   values, so Activity and the record's history say it. The page's reader
+   `recordLinkedChange(store, { ref, fields, writer, app })`, read as
+   `writer`, who wrote the link (`linkWriterOf`): one op per record whose
+   link they wrote, authored by the far app, naming what changed and none
+   of its values, so Activity and the record's history say it. The page's reader
    (`linkedReads`) is asked again with `forget(ref)`: that record, and every
    walk that started at it or reached it; then `store.reread()`. A record
    that newly joins a walk is not one it reached: forget the record it
@@ -137,7 +138,9 @@ host's to say, every time, as the viewer.
    the local hub's registry and refuses a relation to a personal app's kind
    (`linked-personal`); `graview serve`, `preview` and the hub refuse a
    value that links a record of one. A host of its own hands the store
-   `refusesLinkTo` (`personalLinkRefusal` from `@graview/core/check`).
+   `refusesLinkTo({ ref, writer, record, relation })`, which may answer
+   later (applied through `applyChecked` from `@graview/core/linked`; `personalLinkRefusal` from
+   `@graview/core/check`). `linkedAppsOf` says which apps the values link.
 
 8. **Keep and change across apps through the Graverse app.** The hub makes
    it on the first keep: bookmarks (in collections), saved searches and

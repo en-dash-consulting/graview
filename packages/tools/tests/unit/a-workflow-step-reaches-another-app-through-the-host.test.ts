@@ -110,6 +110,22 @@ describe("an act step that runs another app's act", () => {
     expect(third.far).toBeUndefined();
   });
 
+  it("says an act whose fate there is unknown as unknown, held back, and never as refused (HQ feature:f-universe-host-per-writer-links)", async () => {
+    const { hq, public: far } = stores();
+    const over = farAppsOver({ [PUBLIC_ADDRESS]: { store: far, name: "Graview Public" } });
+    const farApps = {
+      async otherApp(address: string, origin: Parameters<typeof over.otherApp>[1]) {
+        const app = await over.otherApp(address, origin);
+        return app && !("refused" in app) ? { ...app, act: async () => ({ as: "unknown" as const, error: "it did not answer in time, so it may yet be made there (once at most)" }) } : app;
+      },
+    };
+    const { second: run } = await runTwice({ app: HQ, store: hq, workflow: "sync-tickets", farApps });
+    expect(run.outcome).toBe("partial");
+    expect(run.far?.map((one) => [one.as, one.error])).toEqual([["unknown", "it did not answer in time, so it may yet be made there (once at most)"]]);
+    expect(run.heldBack.map((one) => one.why)).toEqual([`Step 1: Graview Public (${PUBLIC_ADDRESS}) did not say whether it made “set-ticket-status”: it did not answer in time, so it may yet be made there (once at most)`]);
+    expect(run.notes).toContain(`In Graview Public (${PUBLIC_ADDRESS}) 1 act did not answer in time and may have been made there.`);
+  });
+
   it("asks a person there when the workflow says ask: the change waits in that app's Suggested tray", async () => {
     const { hq, public: far } = stores();
     const { second: run } = await runTwice({ app: HQ, store: hq, workflow: "ask-public", farApps: farAppsOver({ [PUBLIC_ADDRESS]: { store: far } }) });

@@ -147,7 +147,8 @@ export function writersOf(log: WrittenLog): Writers {
 }
 
 /**
- * WHO WROTE EACH FIELD OF `base` THAT `names` SAYS NAMES A RECORD, as a
+ * WHO WROTE EACH FIELD OF `base` THAT `names` SAYS NAMES A RECORD (here, or
+ * in another app: a link's writer is who its far records are read as), as a
  * checkpoint at `seq` keeps it (`Epoch.writers`, FR-199): record id to
  * field to the seat that wrote the value it holds there. A seat is served
  * its own words, so a field it wrote naming a record it may not see is
@@ -159,13 +160,13 @@ export function writersBehind(
   log: WrittenLog,
   seq: number,
   base: readonly { readonly id: string; readonly kind: string }[],
-  names: (value: unknown) => boolean,
+  names: (value: unknown, node: { readonly id: string; readonly kind: string }, field: string) => boolean,
 ): Record<string, Record<string, string>> {
   const writers = writersOf(log);
   const behind = nameTable<Record<string, string>>();
   for (const node of base) {
     for (const field in node) {
-      if (!Object.hasOwn(node, field) || field === "id" || field === "kind" || !names((node as Record<string, unknown>)[field])) continue;
+      if (!Object.hasOwn(node, field) || field === "id" || field === "kind" || !names((node as Record<string, unknown>)[field], node, field)) continue;
       const by = writers.writerAt(node.id, field, seq);
       if (by !== undefined) (behind[node.id] ??= nameTable())[field] = by;
     }

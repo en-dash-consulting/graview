@@ -22,7 +22,7 @@ export async function appFor<H>(host: UniverseHost<H>, seat: UniverseSeat<H>, ad
 }
 
 type LinkedAsk = Omit<Extract<AppQuestion, { q: "linked" }>, "q" | "address">;
-type Opened = { readonly app: ReachedApp; readonly answer: { readonly record?: LinkedRecord | null; readonly records?: readonly (LinkedRecord | null)[]; readonly found?: readonly LinkedRecord[] } | null };
+type Opened = { readonly app: ReachedApp; readonly answer: { readonly walkable?: false; readonly record?: LinkedRecord | null; readonly records?: readonly (LinkedRecord | null)[]; readonly found?: readonly LinkedRecord[] } | null };
 
 /** The far app opened as the seat for one `linked` question: its answer (null when it did not answer), denied to a seat with no universe, or no app. */
 async function askLinked<H>(host: UniverseHost<H>, seat: UniverseSeat<H>, address: string, question: LinkedAsk): Promise<Opened | "denied" | null> {
@@ -68,7 +68,8 @@ export function universeLinkedRecords<H>(host: UniverseHost<H>, seat: UniverseSe
       // One step on in the far app, opened as the seat the host says it holds there (HQ feature:f-linked-records-in-views).
       const got = await askLinked(host, seat, walk.from.address, { walk: { kind: walk.from.kind, id: walk.from.id, direction: walk.direction, relation: walk.relation }, budget: { records: MOST_WALKED } });
       if (got === "denied") return { denied: true };
-      return got?.answer ? (got.answer.found ?? []).map((record) => withHref(got.app, record)) : null;
+      // Can't walk there (no such relation, a start not there for them) is null, as no app or no answer is; a walk that reached nothing is [].
+      return got?.answer && got.answer.walkable !== false ? (got.answer.found ?? []).map((record) => withHref(got.app, record)) : null;
     },
     async resolveMany(refs) {
       const out: LinkedRecordAnswer[] = refs.map(() => null);

@@ -22,7 +22,7 @@ export { appCloud } from "./cloud.js";
 export { universeTools, type UniverseTool, type UniverseToolDefinition, type UniverseToolResult, type UniverseToolsOptions } from "./tools.js";
 export type { GraverseToolName } from "./tool.js";
 export { appFor, universeLinkedRecords, type UniverseLinkedRecords } from "./linked.js";
-export { MOST_LINKED_APPS, MOST_LINKERS, readForLinks, tellLinkers, type ReadHere, type TellOptions } from "./notices.js";
+export { MOST_LINKED_APPS, MOST_LINKERS, MOST_WRITERS, readForLinks, tellLinkers, type ReadHere, type TellOptions } from "./notices.js";
 export { actInApp, universeFarApps, type FarActed, type FarRunOptions } from "./far.js";
 export {
   applyPlan,

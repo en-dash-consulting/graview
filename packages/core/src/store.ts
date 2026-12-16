@@ -233,15 +233,26 @@ export interface StoreOptions<S extends AnySchema> {
   readonly seatMarks?: (me: string) => string | undefined;
   /**
    * WHICH FAR RECORDS AN ACT MAY LINK, AS THE HOST SAYS (Graview HQ
-   * feature:f-any-record-reference): asked of each record in another app a
-   * call writes into a relation to another app — a relation to any record
-   * in any app above all — with the sentence it is refused in, or undefined
-   * where it may. A host that knows where apps live answers it (an app kept
-   * in a shared repository may not link one personal to this machine). Not
-   * asked of what another store sends (`receive`), a host's own `append`,
-   * or `applyPrimitives`. Unsaid, every well-formed record may be linked.
+   * feature:f-any-record-reference, feature:f-universe-host-per-writer-links):
+   * asked of each record in another app a call writes into a relation to
+   * another app — a relation to any record in any app above all — handed
+   * the seat writing it, the record it is written on and the relation,
+   * with the sentence it is refused in, or undefined where it may. It may
+   * answer later (a promise: a host reading its database or the writer's
+   * sight there): `applyChecked` (`@graview/core/linked`) awaits every
+   * answer before the change is applied, and `apply` and `applyAll`, which
+   * cannot wait, refuse a link whose answer is not in yet, unless handed
+   * them (`ApplyOptions.links`, from `askLinks`). A preview lets one through.
+   * A change made where nothing can wait — a workflow's step here, a
+   * suggestion accepted, the app's own actor — is refused a link whose
+   * answer is a promise: a host answers at once wherever it can (from what
+   * it already knows of the writer), and with a promise only on a miss. A host that
+   * knows where apps live answers it (an app kept in a shared repository
+   * may not link one personal to this machine). Not asked of what another
+   * store sends (`receive`), a host's own `append`, an undo, or
+   * `applyPrimitives`. Unsaid, every well-formed record may be linked.
    */
-  readonly refusesLinkTo?: (ref: LinkedRecordRef) => string | undefined;
+  readonly refusesLinkTo?: (link: LinkWrite) => string | undefined | Promise<string | undefined>;
   /**
    * The app's declared intelligence providers, so an AGENT is held to the
    * allowlist it was declared with.
@@ -316,6 +327,37 @@ export class PastError extends GraphError {
   }
 }
 
+/** One record of another app a call writes into a relation to another app, as `StoreOptions.refusesLinkTo` is asked of it. */
+export interface LinkWrite {
+  /** The far record linked. */
+  readonly ref: LinkedRecordRef;
+  /** The seat writing the link, as the store judges it: for a workflow's act, its system author on behalf of a person. */
+  readonly writer: Principal;
+  /** Who the link is kept as written by (`linkWriterOf`): the person, for an agent or a workflow acting for one; undefined for a seat with no id. Its far records are read as them. */
+  readonly by: string | undefined;
+  /** The record the link is written on, here. */
+  readonly record: { readonly kind: string; readonly id: string };
+  /** The relation it is written into. */
+  readonly relation: string;
+}
+
+/** Who wrote each link a checkpoint's records hold, link by link (`@graview/core/linked` fills it): kept beside the fields' writers, `<field>\u0000<value>`. */
+export const LINK_WRITERS: { behind?: (store: Store<AnySchema>, nodes: readonly { readonly id: string; readonly kind: string }[]) => Record<string, Record<string, string>> } = ((globalThis as Record<symbol, object | undefined>)[Symbol.for("@graview/core:link-writers")] ??= {}) as never;
+
+/** Where a store keeps, while it gathers a change's links or applies with the host's answers, those links or answers (`askLinks`, `@graview/core/linked`). Private to this module and the one that asks. */
+export const LINK_STATE: unique symbol = Symbol("graview.store.links") as never;
+/** What `LINK_STATE` holds: the links a rehearsal gathers, or the host's answers a change applies with. */
+export interface LinkState {
+  readonly gathered?: LinkWrite[];
+  readonly answered?: LinkAnswers;
+}
+
+/** One link's key: who writes it, by which relation, to which far record — asked once per change, however many records it is written on (an id minted when the change lands may differ from its rehearsal's). */
+export const linkWriteKey = (link: LinkWrite): string => JSON.stringify([link.writer.kind, link.writer.id ?? null, link.writer.onBehalfOf?.id ?? null, link.record.kind, link.relation, link.ref.address, link.ref.kind, link.ref.id]);
+
+/** The sentence a link is refused in when its host's answer is not in yet: `apply` cannot wait for one, and a host hands its answers in (`ApplyOptions.links`, `askLinks`). */
+const LINK_UNCHECKED = "it was not checked before the change";
+
 export interface ApplyOptions {
   /**
    * Who is acting. A principal is an author with roles, so the thing the log
@@ -358,7 +400,12 @@ export interface ApplyOptions {
    * of is diffed against its text now.
    */
   readonly base?: readonly FieldRevision[];
+  /** The host's answers for the links the change writes, from `askLinks` (`@graview/core/linked`): what a host whose `refusesLinkTo` answers later applies with. */
+  readonly links?: LinkAnswers;
 }
+
+/** The host's answers for the links one change writes (`askLinks`, `@graview/core/linked`), handed to `applyAll` as `ApplyOptions.links`. */
+export type LinkAnswers = ReadonlyMap<string, string | undefined>;
 
 /**
  * WHAT A CHANGE WOULD DO, before it is kept (`ApplyOptions.admit`): its
@@ -769,6 +816,8 @@ export class Store<S extends AnySchema> {
   private toldOfOwnSecret = false;
   /** Which far records an act may link, as the host said (`StoreOptions.refusesLinkTo`). */
   private readonly refusesLinkTo: StoreOptions<S>["refusesLinkTo"];
+  /** While `askLinks` gathers the links a change writes, or a change applies with `ApplyOptions.links`: those links, or the host's answers (`@graview/core/linked`). */
+  [LINK_STATE]?: LinkState;
   private readonly validate: boolean;
   private readonly mintBatch: (kind: "batch" | "undo") => string;
   /**
@@ -2251,7 +2300,7 @@ export class Store<S extends AnySchema> {
       throw new ActRefusal(`"${definition.title ?? definition.name}" cannot say whose record a person is: only binding an account to it does.`);
     }
     // A record of another app the host says this app may not link (Graview HQ feature:f-any-record-reference): refused in the host's words.
-    const linkRefused = this.refusesLinkTo && this.linkRefusal(compiled.primitives);
+    const linkRefused = this.refusesLinkTo && this.linkRefusal(compiled.primitives, as as Principal);
     if (linkRefused) throw new ActRefusal(`"${definition.title ?? definition.name}" can't link that record: ${linkRefused}`, "forbidden");
     if (isAutomated(as)) {
       const refused = tidyingRefusal(this.schema, this.graph, compiled.primitives, this.authorName(as), { declaration: !this.suggesting && !decided });
@@ -2261,15 +2310,30 @@ export class Store<S extends AnySchema> {
   }
 
   /** The host's refusal of the first record of another app these writes link, or undefined. */
-  private linkRefusal(primitives: readonly Primitive[]): string | undefined {
+  private linkRefusal(primitives: readonly Primitive[], writer: Principal): string | undefined {
     for (const one of primitives) {
       const written = one.op === "add-node" ? one.node : one.op === "patch-node" ? one.after : undefined;
+      const id = one.op === "add-node" ? one.node.id : one.op === "patch-node" ? one.id : undefined;
       const kind = one.op === "add-node" ? one.node.kind : one.op === "patch-node" ? this.graph.getNode(one.id)?.kind : undefined;
-      if (!written || kind === undefined) continue;
+      if (!written || kind === undefined || id === undefined) continue;
       for (const [field, relation] of linkedRelations(this.schema.tryDefinition(kind as string) as never)) {
         if (!Object.hasOwn(written, field)) continue;
         for (const ref of linkedRefsOf((written as Record<string, unknown>)[field], relation)) {
-          const refused = this.refusesLinkTo!(ref);
+          const link: LinkWrite = { ref, writer, by: actingAs(writer).id, record: { kind: kind as string, id }, relation: field };
+          const state = this[LINK_STATE];
+          // Gathered for `askLinks`: nothing is asked yet.
+          if (state?.gathered) {
+            state.gathered.push(link);
+            continue;
+          }
+          const key = linkWriteKey(link);
+          const refused = state?.answered?.has(key) ? state.answered.get(key) : this.refusesLinkTo!(link);
+          if (refused instanceof Promise) {
+            refused.catch(() => undefined);
+            // A preview cannot wait for the host's answer, and lets it through; the change itself is checked when applied.
+            if (this.rehearsing) continue;
+            return LINK_UNCHECKED;
+          }
           if (refused) return refused;
         }
       }
@@ -2507,6 +2571,18 @@ export class Store<S extends AnySchema> {
    * (`openRemote` sends each one down the wire).
    */
   private applying(asked: readonly MutationCall[], options: ApplyOptions, context?: InvariantContext): ApplyResult<S> {
+    if (options.links === undefined) return this.applyingCalls(asked, options, context);
+    // The host's answers for the links it writes, read where each is judged (`linkRefusal`).
+    const was = this[LINK_STATE];
+    this[LINK_STATE] = { answered: options.links };
+    try {
+      return this.applyingCalls(asked, options, context);
+    } finally {
+      this[LINK_STATE] = was;
+    }
+  }
+
+  private applyingCalls(asked: readonly MutationCall[], options: ApplyOptions, context?: InvariantContext): ApplyResult<S> {
     // Each act by the name the store gives it, however the call spelled it.
     const calls = asked.map((call) => this.spelledCall(call));
     this.writable(calls[0]?.name ?? "apply");
@@ -3783,7 +3859,10 @@ export class Store<S extends AnySchema> {
     const base = new Set(checkpoint.base.nodes.map((node) => node.id));
     const { creators, removed } = behind(this.log, seq, (id) => base.has(id));
     const records = recordsOf(this.log);
-    const writers = writersBehind(this.log, seq, checkpoint.base.nodes, (value) => namesUnseen(value, (id) => !base.has(id) && records.kindOf(id) === undefined));
+    const writers = writersBehind(this.log, seq, checkpoint.base.nodes, (value, node, field) => linkedRelations(this.schema.tryDefinition(node.kind as string) as never).has(field) || namesUnseen(value, (id) => !base.has(id) && records.kindOf(id) === undefined));
+    // Who wrote each link to another app, link by link, where the module that reads them is loaded (`@graview/core/linked`, wherever links are served).
+    const linkWriters = LINK_WRITERS.behind?.(this as never, checkpoint.base.nodes);
+    if (linkWriters) for (const [id, wrote] of Object.entries(linkWriters)) (writers as Record<string, Record<string, string>>)[id] = { ...(writers as Record<string, Record<string, string>>)[id], ...wrote };
     const kept = (map: object | undefined) => map && Object.keys(map).length > 0;
     // What people declined, so the undo or unlink that said it can go to the archive and the actor still not make it again.
     const carried = this.log.horizonEpoch()?.declines;

@@ -71,6 +71,7 @@ function farNotes(far: readonly FarWrite[]): string[] {
       ...(count("applied") > 0 ? [`it ran ${acts(count("applied"))}`] : []),
       ...(count("suggested") > 0 ? [`it suggested ${acts(count("suggested"))} for a person there to approve`] : []),
       ...(count("refused") > 0 ? [`${acts(count("refused"))} ${count("refused") === 1 ? "was" : "were"} refused there`] : []),
+      ...(count("unknown") > 0 ? [`${acts(count("unknown"))} did not answer in time and may have been made there`] : []),
     ];
     return parts.length > 0 ? [`In ${where} ${parts.join("; ")}.`] : [];
   });
@@ -286,6 +287,10 @@ export async function runWorkflow<S extends AnySchema>(options: RunWorkflowOptio
             refused = true;
             heldBack.push({ step: index, why: `${at}: ${name ? `${name} (${change.address})` : change.address} refused “${change.act}”: ${answer.error}` });
           }
+          if (answer.as === "unknown") {
+            refused = true;
+            heldBack.push({ step: index, why: `${at}: ${name ? `${name} (${change.address})` : change.address} did not say whether it made “${change.act}”: ${answer.error}` });
+          }
           far.push({
             step: index,
             app: change.address,
@@ -294,8 +299,8 @@ export async function runWorkflow<S extends AnySchema>(options: RunWorkflowOptio
             args: change.args,
             as: answer.as,
             ...(answer.as === "applied" || answer.as === "previewed" ? { ...(answer.made ? { made: [...answer.made] } : {}), ...(answer.changed ? { changed: [...answer.changed] } : {}) } : {}),
-            ...(answer.as !== "refused" && answer.op ? { op: answer.op } : {}),
-            ...(answer.as === "refused" ? { error: answer.error } : {}),
+            ...(answer.as !== "refused" && answer.as !== "unknown" && answer.op ? { op: answer.op } : {}),
+            ...(answer.as === "refused" || answer.as === "unknown" ? { error: answer.error } : {}),
             ...(change.key ? { key: change.key } : {}),
           });
           return answer;

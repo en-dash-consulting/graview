@@ -184,9 +184,9 @@ describe("a record referenced in any app is read as the viewer", () => {
 
   it("keeps a far change in the history of the record that references it, and not of one that references the same id in another app", () => {
     const { shelfStore } = threeApps();
-    shelfStore.apply({ name: "edit-shelf", args: { id: "s1", bookmarks: [linkedKeyOf(ELM)] } });
-    expect(recordLinkedChange(shelfStore, { ref: ELM, fields: ["street"], app: "House" })).toHaveLength(1);
-    expect(recordLinkedChange(shelfStore, { ref: { ...ELM, address: "@nick/org" }, fields: ["street"] })).toEqual([]);
+    shelfStore.apply({ name: "edit-shelf", args: { id: "s1", bookmarks: [linkedKeyOf(ELM)] } }, { author: { kind: "human", id: "user:nick" } });
+    expect(recordLinkedChange(shelfStore, { ref: ELM, fields: ["street"], writer: "user:nick", app: "House" })).toHaveLength(1);
+    expect(recordLinkedChange(shelfStore, { ref: { ...ELM, address: "@nick/org" }, fields: ["street"], writer: "user:nick" })).toEqual([]);
   });
 
   it("is drawn on a record's card like a linked record, the value never shown", () => {

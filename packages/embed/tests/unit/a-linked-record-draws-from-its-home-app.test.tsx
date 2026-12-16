@@ -112,7 +112,9 @@ describe("a record in another app on a record's page", () => {
   it("keeps a far value's change in the record's history, said as the far app's", async () => {
     const store = new Store<AnySchema>({ schema: scenarioApp.schema as AnySchema, mutations: scenarioApp.mutations ?? [], snapshot: seed as never });
     const element = await open("/scenarios/outright", OWNER, store);
-    await act(async () => void recordLinkedChange(store, { ref: { address: "@nick/house", kind: "house", id: "h1" }, fields: ["listPrice"], app: "House" }));
+    // The owner wrote the link, so the change is read as the owner and kept on it.
+    for (const forHouse of ["house:h2", "house:h1"]) store.apply({ name: "edit-scenario", args: { id: "outright", forHouse } }, { author: { kind: "human", id: "user:owner" } });
+    await act(async () => void recordLinkedChange(store, { ref: { address: "@nick/house", kind: "house", id: "h1" }, fields: ["listPrice"], writer: "user:owner", app: "House" }));
     expect(element.textContent).toContain("Buy it outright: the linked record changed in House — list price");
   });
 

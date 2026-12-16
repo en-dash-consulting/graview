@@ -413,6 +413,8 @@ export type {
   ApplyResult,
   BatchPreview,
   CompactOptions,
+  LinkAnswers,
+  LinkWrite,
   PastDeclaration,
   PastPoint,
   PlannedChange,
