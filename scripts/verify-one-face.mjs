@@ -1197,7 +1197,8 @@ async function askFind(page) {
   if ((await own.count()) > 0) return own.click();
   await page.locator('[data-testid="one-place-bar"] [data-testid="app-menu-open"]:visible').first().click();
   await page.locator('[data-testid="app-menu"] [data-testid="app-menu-search-open"]:visible').first().click();
-  await page.locator('[data-testid="one-place-bar"] [data-testid="find-box"]:visible').first().waitFor({ timeout: 10_000 });
+  // The bar's box, or on a list the list's own (the face's Find there narrows the list), with the keyboard in it.
+  await page.waitForFunction(() => document.activeElement?.matches('[data-testid="find-box"], input[data-testid="nav-find"], [data-testid="app-find"] input'), null, { timeout: 10_000 });
 }
 
 /*
@@ -2556,10 +2557,14 @@ async function drawnOnce(browser) {
       if (bar) bar.__drawnOnce = 1;
       // Find, as a person reaches it: its box, or the button that opens it.
       let find = bar?.querySelector('[data-testid="app-find"] input, input[data-testid="nav-find"], input[type="search"]');
-      if (!find) {
+      if (!find || find.getClientRects().length === 0) {
         // Put away until asked for, as ⌘K asks (Graview HQ feature:f-one-menu-as-drawn).
         bar?.dispatchEvent(new CustomEvent("graview:open-find"));
-        await new Promise((resolve) => setTimeout(resolve, 50));
+        // Until the bar has drawn it over the row: a box still put away takes no keyboard.
+        for (let wait = 0; wait < 40; wait++) {
+          await new Promise((resolve) => setTimeout(resolve, 25));
+          if (bar?.querySelector('[data-testid="app-find"] input, input[data-testid="nav-find"], input[type="search"]')?.getClientRects().length) break;
+        }
         find = bar?.querySelector('[data-testid="app-find"] input, input[data-testid="nav-find"], input[type="search"]');
       }
       if (find) find.__drawnOnce = 1;

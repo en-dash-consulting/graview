@@ -944,12 +944,13 @@ export function AppBar({
     escaping.current = false;
     requestAnimationFrame(() => opener.current?.focus());
   }, []);
-  /* A press away from the bar while Find is open over the row puts it away, its words with it, as any pane of the bar's is. */
+  /* A press away from Find while it is open over the row puts it away, its words with it, as any pane of the bar's is. */
   useEffect(() => {
     if (!finding) return;
     const away = (event: Event) => {
       const target = event.target instanceof Element ? event.target : null;
-      if (!target || bar.current?.contains(target) || target.closest("[data-graview-popover]")) return;
+      // Anywhere but the box and what it opened: the bar's own ground beside it too.
+      if (!target || target.closest(".graview-bar-find, [data-graview-popover]")) return;
       const box = slot?.querySelector<HTMLInputElement>("input");
       if (box && document.activeElement === box) box.blur();
       setFinding(false);

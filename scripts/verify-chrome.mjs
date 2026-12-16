@@ -500,7 +500,7 @@ async function everyPopoverOn(page, where, size, seen) {
     if (entry.focus !== "into") await page.waitForTimeout(2700);
     if (await openOne(page, listed)) {
       // While Find is open its box is the bar's row: away from it is below the bar.
-      const ground = await bareGround(page, entry.trigger === "find-box" ? [140, 220, 300] : undefined);
+      const ground = await bareGround(page, entry.trigger === "find-box" ? Array.from({ length: 18 }, (_, i) => 100 + i * 40) : undefined);
       await page.mouse.click(ground.x, ground.y);
       await page.waitForTimeout(200);
       away = { open: await isOpen(page, entry), keyboard: await keyboardAt(page, entry), at: ground };

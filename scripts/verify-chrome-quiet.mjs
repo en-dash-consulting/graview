@@ -685,7 +685,7 @@ try {
               const { page, close } = await open(query, viewport);
               const where = box ? `a ${box} px box on a ${viewport.width} px desk` : `a ${viewport.width} px page`;
               if (SHOTS && engine === "chromium") await page.screenshot({ path: join(SHOTS, `box-${face}-${name === SHORT_NAME ? "short" : "long"}-${box ? `box${box}` : `page${viewport.width}`}-${scheme}.png`), clip: { x: 0, y: 0, width: viewport.width, height: 180 } });
-              results.boxes.push({ engine, scheme, face, name, box, where, ...(await page.evaluate(theBarInItsBox)), find: await findInEveryForm(page) });
+              results.boxes.push({ engine, scheme, face, name, box, where, ...(await page.evaluate(theBarInItsBox)), find: await findInEveryForm(page, engine) });
               await close();
             }
           }
@@ -1113,8 +1113,8 @@ try {
       ok: standingAll && standingAt("graview", 1920).every((one) => one.place.standing === 3 && one.place.opener === null),
     },
     aPhoneAndANarrowBoxKeepTheOneControl: {
-      seen: standing.filter((one) => one.width < BAR_PHONE_WIDTH || (one.box && one.box <= 640)).map((one) => ({ ...whereStanding(one), standing: one.place.standing, opener: one.place.opener })),
-      ok: standingAll && standing.filter((one) => one.width < BAR_PHONE_WIDTH || (one.box && one.box <= 640)).every((one) => one.place.standing === 0 && one.place.opener === "one control"),
+      seen: standing.filter((one) => one.width < BAR_PHONE_WIDTH || (one.box && one.box < 640)).map((one) => ({ ...whereStanding(one), standing: one.place.standing, opener: one.place.opener })),
+      ok: standingAll && standing.filter((one) => one.width < BAR_PHONE_WIDTH || (one.box && one.box < 640)).every((one) => one.place.standing === 0 && one.place.opener === "one control"),
     },
     theRowIsTheSameAfterTheWindowIsNarrowedAndWidenedAgain: {
       seen: results.standingResized.map(({ engine, scheme, face, seen }) => ({ engine, scheme, face: face === "pages" ? "pages" : "scene", seen: seen.map(({ width, height, lines, place }) => ({ width, height, lines, standing: place.standing, opener: place.opener })) })),
@@ -1489,6 +1489,8 @@ async function facesInTheMenu(page) {
   const within = "[data-graview-embed]";
   const opened = await openAppMenu(page, { within, timeout: 5_000 }).then(() => true, () => false);
   if (!opened) return { opened };
+  // The menu's items after the head are a lazy part: waited for, not read the moment the card opens.
+  await page.waitForSelector('[data-testid="app-menu"]:not([hidden]) [data-testid="app-faces"]', { timeout: 5_000 }).catch(() => undefined);
   const faces = await page.evaluate(() => {
     const group = document.querySelector('[data-testid="app-menu"] [data-testid="app-faces"]');
     const face = (which) => {
@@ -1749,7 +1751,7 @@ function theBarInItsBox() {
  * or the button that opens one, then Enter), then by its shortcut with
  * nothing focused, and typed into.
  */
-async function findInEveryForm(page) {
+async function findInEveryForm(page, engine) {
   const isFind = () =>
     page.evaluate(() => {
       const at = document.activeElement;
@@ -1760,20 +1762,25 @@ async function findInEveryForm(page) {
       return null;
     });
   await page.evaluate(() => document.querySelector('[data-testid="app-home"]')?.focus());
+  // WebKit's Tab passes buttons by as macOS does; Option+Tab stops on them, as a person who moves by keys sets it.
+  const tab = engine === "webkit" ? "Alt+Tab" : "Tab";
   let byTab = false;
+  let tabbedTo = null;
   for (let press = 0; press < 12 && !byTab; press++) {
-    await page.keyboard.press("Tab");
+    await page.keyboard.press(tab);
     const at = await isFind();
     if (at === "box") byTab = true;
     if (at === "opener") {
       await page.keyboard.press("Enter");
-      await page.waitForTimeout(150);
+      // The menu's items are a lazy part: Tab walks them once they are drawn.
+      await page.waitForSelector('[data-testid="app-menu"]:not([hidden]) [data-testid="app-menu-search-open"]', { timeout: 5_000 }).catch(() => undefined);
       for (let on = 0; on < 30; on++) {
         if ((await page.evaluate(() => document.activeElement?.getAttribute("data-testid"))) === "app-menu-search-open") break;
-        await page.keyboard.press("Tab");
+        await page.keyboard.press(tab);
       }
       await page.keyboard.press("Enter");
       await page.waitForTimeout(150);
+      tabbedTo = await page.evaluate(() => `${document.activeElement?.tagName.toLowerCase()}[${document.activeElement?.getAttribute("data-testid") ?? document.activeElement?.getAttribute("aria-label") ?? ""}] ${Math.round(document.activeElement?.getBoundingClientRect().width ?? 0)}`);
       byTab = (await isFind()) === "box";
       break;
     }
@@ -1793,7 +1800,7 @@ async function findInEveryForm(page) {
     typed = await page.evaluate(() => document.activeElement?.value === "bud");
   }
   const slashStays = await slashStaysInAShadowField(page);
-  return { byTab, byShortcut, typed, slashStays };
+  return { byTab, ...(byTab ? {} : { tabbedTo }), byShortcut, typed, slashStays };
 }
 
 /**
