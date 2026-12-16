@@ -157,7 +157,8 @@ export function toDocument<S extends AnySchema>(folded: GraviewApp<S>): ToDocume
     const asked = mutation as { host?: string; hostKind?: string; by?: readonly ("person" | "agent")[]; title?: string; description?: string; subject?: unknown };
     if (asked.host !== undefined) {
       const kind = asked.hostKind === undefined ? {} : asked.subject ? { on: asked.hostKind } : { creates: asked.hostKind };
-      hostActs[mutation.name] = { ...(asked.title ? { title: asked.title } : {}), ...(asked.description ? { description: asked.description } : {}), ...kind, host: asked.host, ...(asked.by ? { by: [...asked.by] as ["person"] } : {}) };
+      // Its title only where the declaration said one: the compile's own words for it are not written back, so the text stays the one its host marked.
+      hostActs[mutation.name] = { ...(asked.title && asked.title !== mutation.name.replace(/-/g, " ") ? { title: asked.title } : {}), ...(asked.description ? { description: asked.description } : {}), ...kind, host: asked.host, ...(asked.by ? { by: [...asked.by] as ["person"] } : {}) };
       continue;
     }
     unwritten.add(mutation.name);

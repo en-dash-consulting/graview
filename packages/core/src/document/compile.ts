@@ -40,8 +40,7 @@ import { durationsOf } from "./durations.js";
 import { fieldsKeptInStep } from "./kept-in-step.js";
 import { isRecord } from "./respell.js";
 import { askedOrder, pageFieldFindings } from "./page-fields.js";
-import { declarationHash, isSystemDeclaration, markCompiled, type SystemDeclaration } from "../host/mark.js";
-import { hostKeysOf, hostManifestFindings, hostShapeFindings } from "../host/declared.js";
+import { hostKeysOf, isSystemDeclaration, judgedUnder, markCompiled, type SystemDeclaration } from "../host/mark.js";
 import {
   build,
   COMPILED_FORMAT,
@@ -215,11 +214,10 @@ export function readByName(raw: unknown, options: ReadOptions = {}): { readonly 
   const document = namedByName(parsed.data);
   const hosted = hostKeysOf(document);
   if (hosted.length === 0) return { document, findings: validate(document) };
-  const refused = keptInTheHost(given, hosted, options.system);
+  const judged = keptInTheHost(given, document, hosted, options.system);
   // Refused, the document is not handed back at all: no door may go on with what it says.
-  if (refused.length > 0) return { findings: refused };
-  const system = options.system!;
-  return { document, findings: [...validate(document), ...hostShapeFindings(document), ...hostManifestFindings(document, system.manifest)] };
+  if ("refused" in judged) return { findings: judged.refused };
+  return { document, findings: [...validate(document), ...judged.findings] };
 }
 
 /*
@@ -228,14 +226,11 @@ export function readByName(raw: unknown, options: ReadOptions = {}): { readonly 
  * mark, every `host` and `by` is refused; with it, the document must be one
  * of those the mark names, exactly, or it is refused as changed.
  */
-function keptInTheHost(raw: unknown, paths: readonly string[], system: SystemDeclaration | undefined): Finding[] {
-  if (!isSystemDeclaration(system)) {
-    return paths.map((path) =>
-      error("host-kind-not-system", path, "only a declaration its host marked as its own can keep records in the host; this one is not marked", "keep these records in the app: drop host (and by on its acts)"),
-    );
-  }
-  if (!system.hashes.includes(declarationHash(raw))) return [error("system-declaration-changed", "", "this declaration keeps records in the host, and it is not one its host marked as its own: it was changed, or it is another", "its host's own release changes it, never an edit")];
-  return [];
+function keptInTheHost(raw: unknown, document: GraviewDocument, paths: readonly string[], system: SystemDeclaration | undefined): { readonly refused: readonly Finding[] } | { readonly findings: readonly Finding[] } {
+  // The mark judges what it covers, and holds the declaration to its host's manifest: kept with the mark, never on a page.
+  const judged = judgedUnder(system, raw, document);
+  if (judged) return judged;
+  return { refused: paths.map((path) => error("host-kind-not-system", path, "only a declaration its host marked as its own can keep records in the host; this one is not marked", "keep these records in the app: drop host (and by on its acts)")) };
 }
 
 

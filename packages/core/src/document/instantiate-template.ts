@@ -4,7 +4,7 @@ import { checkTemplate, expandSetup, templateFrameFaceFindings, readGraviewTempl
 import type { Finding } from "./findings.js";
 import { seedLinks, uncitedValues } from "../cited.js";
 import { uncitedFinding } from "./uncited-findings.js";
-import { hostKeysOf } from "../host/declared.js";
+import { hostKeysOf } from "../host/mark.js";
 import { error } from "./findings.js";
 
 /*

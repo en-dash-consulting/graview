@@ -1148,6 +1148,10 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
     code, and checked with the JSON path of every finding. With
     --previous &lt;file&gt;, check holds every renamedFrom to the version before.
     A template (a graview-template .json) is read as the document inside it.
+    With --system &lt;module&gt;, a document that keeps kinds in its host is
+    checked under the host's mark the module exports as `system`
+    (systemDeclaration, @graview/core/host): the mark your server hands
+    its store. Without it, every "host" is refused.
 </code></pre></div>
       <p>Loads &lt;entry&gt; (a module whose default export, or <code>app</code> export, is a GraviewApp) and reports schema problems. Exits 1 on any error. Reads the face too — the project's src/ (the nearest package.json up from &lt;entry&gt;), or the directory --face names — and warns of a module that imports, loads or fetches a JSON file of the project's for content (face-reads-content-beside-the-graph): what it shows from there is on no record. The declaration, a seed and a template are read where they are. With --seed, warns of each record there holding a value in a cited field (cites) with nothing in the field or relation that cites it.</p>
     </section>

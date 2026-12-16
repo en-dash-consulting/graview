@@ -2,6 +2,7 @@ import { error, type Finding } from "../document/findings.js";
 import type { GraviewDocument } from "../document/schema.js";
 import { isLinkedTarget } from "../schema/linked.js";
 import type { HostManifest } from "./types.js";
+export { hostKeysOf } from "./mark.js";
 
 /*
  * WHAT A DECLARATION SAYS OF KINDS ITS HOST KEEPS, as the compile reads it
@@ -13,17 +14,6 @@ import type { HostManifest } from "./types.js";
  */
 
 const asArray = <T>(v: T | readonly T[] | undefined): readonly T[] => [v ?? []].flat() as readonly T[];
-
-/** Every place a declaration says `host` or `by`, as paths: empty for an app that keeps all its records itself. */
-export function hostKeysOf(document: Pick<GraviewDocument, "kinds" | "acts">): readonly string[] {
-  const paths: string[] = [];
-  for (const [kind, spec] of Object.entries(document.kinds ?? {})) if ((spec as { host?: unknown }).host !== undefined) paths.push(`kinds.${kind}.host`);
-  for (const [name, act] of Object.entries(document.acts ?? {})) {
-    if ((act as { host?: unknown }).host !== undefined) paths.push(`acts.${name}.host`);
-    if ((act as { by?: unknown }).by !== undefined) paths.push(`acts.${name}.by`);
-  }
-  return paths;
-}
 
 /** The kinds a declaration says its host keeps, by name. */
 export function hostKindsOf(document: Pick<GraviewDocument, "kinds">): ReadonlySet<string> {
@@ -76,7 +66,7 @@ export function hostShapeFindings(document: GraviewDocument): Finding[] {
       continue;
     }
     const extra = Object.keys(act).filter((key) => !HOST_ACT_KEYS.has(key));
-    if (extra.length > 0) findings.push(error("host-act-shape", `${at}.${extra[0]}`, `"${name}" is the host's act, so it says what to ask the host and changes nothing here itself: ${extra.map((key) => `"${key}"`).join(", ")} ${extra.length === 1 ? "is" : "are"} not for it`, "keep title, description, on or creates, args, allowedWhen, refusal, host and by"));
+    if (extra.length > 0) findings.push(error("host-act-shape", `${at}.${extra[0]}`, `"${name}" is the host's act, so it says what to ask the host and changes nothing here itself: ${extra.map((key) => `"${key}"`).join(", ")} ${extra.length === 1 ? "is" : "are"} not for it`, "keep title, description, on or creates, args, allowedWhen, refusal, destructive, losesNothing, host and by"));
     const subject = on.length > 0 ? on : asArray(act.creates);
     if (subject.length !== 1 || (act.on !== undefined && act.creates !== undefined)) findings.push(error("host-act-shape", at, `"${name}" is the host's act, and says one kind the host keeps: "on" for an act on one of its records, or "creates" for one that is not`, 'say "on": "<kind>" or "creates": "<kind>"'));
     else if (!kept(subject[0]!)) findings.push(error("host-act-shape", `${at}.${act.on !== undefined ? "on" : "creates"}`, `"${name}" is the host's act, and ${subject[0]} is not a kind the host keeps`, `put "host" on ${subject[0]}, or drop it from the act`));

@@ -708,7 +708,7 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
           return what ? `${title}: ${what}` : title;
         },
         // The host's act (Graview HQ feature:f-host-backed-kinds): who may run it, and what to ask the host. Its records are not kept here.
-        ...(act.host !== undefined ? { host: act.host, hostKind: [act.on ?? act.creates ?? []].flat()[0], by: act.by ?? ["person"] } : {}),
+        ...(act.host !== undefined ? { host: act.host, hostKind: [act.on ?? act.creates ?? []].flat()[0], ...(act.by ? { by: act.by } : {}) } : {}),
         apply(context: MutationContext<never>, input: Record<string, unknown>) {
           // Nothing here does the host's act: a store with no host for it refuses it before this, and this refuses it too.
           if (act.host !== undefined) throw new ActRefusal(`"${title}" changes records the host keeps, and none are kept here`);

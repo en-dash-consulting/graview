@@ -15,6 +15,7 @@
  * (`compiledAsItsHostsOwn`). A host's, on no page; no `node:` builtin.
  */
 export type { HostActBy, HostActed, HostCollection, HostFound, HostManifest, HostQuery, HostRecord, HostRefused, HostWhere, KindHost } from "./host/types.js";
-export { compiledAsItsHostsOwn, declarationHash, isSystemDeclaration, manifestProblem, systemDeclaration, type SystemDeclaration } from "./host/mark.js";
-export { hostKeysOf, hostKindsOf } from "./host/declared.js";
+export { compiledAsItsHostsOwn, hostKeysOf, isSystemDeclaration, type SystemDeclaration } from "./host/mark.js";
+export { declarationHash, manifestProblem, systemDeclaration } from "./host/system.js";
+export { hostKindsOf } from "./host/declared.js";
 export { hostKindFindings, type HostKindCheck } from "./host/findings.js";
