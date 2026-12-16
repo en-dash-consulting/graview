@@ -17,7 +17,7 @@ import { flushSync } from "react-dom";
 import { createNoticeBoard, frameworkVoice, NoticeBoardContext, type Notice, type NoticeHandle } from "@graview/primitives/frame";
 import { barLeaves, FaceBoundary, FrameBar, FrameFirstLook, FrameNotices, hostBarOf, InBarSlot, rootStyle, hostBarProps, type HostBar, placeOfPath, providerProps, storeOf, titleBelow, storeSwitches, useErrorReport, useFrame, useIntrinsicHeight, useReady, useSteering, useViews, type EmbedHostContext, type FrameOptions } from "./frame.js";
 import { addressOf, pathWithin } from "@graview/core";
-import { appKeyOf, BarFindContext, type AppMenuRow, type BarFind, type BarScheme, type BarShare, type BarStatus } from "@graview/primitives/frame";
+import { appKeyOf, BarFindContext, type BarFind, type BarMenu, type BarScheme, type BarShare, type BarStatus } from "@graview/primitives/frame";
 import { EVERY_AI_CHUNK, lendAiChunks } from "@graview/primitives/frame";
 
 // The routed face draws the AI where the host gives a model: its doors fetch what this entry lends (Graview HQ feature:f-embed-smaller-offline-entry).
@@ -55,7 +55,7 @@ export interface PagesEmbedOptions<S extends AnySchema = AnySchema> extends Fram
 }
 
 export interface PagesEmbedProps<S extends AnySchema = AnySchema> extends PagesEmbedOptions<S> {
-  /** Called when a seat is taken in the person's menu; the host decides who sits. */
+  /** Called when a seat is taken in the one menu; the host decides who sits. */
   readonly onSeat?: (principal: Principal) => void;
 }
 
@@ -134,9 +134,8 @@ function PagesDrawing<S extends AnySchema>(props: PagesEmbedProps<S>) {
                   home={{ ...(props.hrefOf?.("/") !== undefined ? { href: props.hrefOf("/") } : address ? { href: addressOf("/", base) } : hashed ? { href: hashHref("/") } : {}), go: () => steer("/"), current: at.split("?")[0] === "/" }}
                   reach={{ ...(props.hrefOf ? { href: props.hrefOf } : address ? { href: (path: string) => addressOf(path, base) } : hashed ? { href: hashHref } : {}), go: (place) => steer(place.path) }}
                   standing={standing}
-                  hostActions={props.hostActions}
                   barActions={props.barActions}
-                  appMenu={props.appMenu}
+                  menu={props.menu}
                   schemeChoice={props.schemeChoice}
                   share={props.share}
                   status={props.status}
@@ -178,17 +177,15 @@ export interface PagesEmbedHandle {
   setWhileAway(away: AwaySummary | undefined): void;
   /** What the embed is called (FR-128): its accessible name, and the name each landmark inside is said after. */
   setLabel(label: string): void;
-  /** The host's own actions in the profile menu (FR-72), now. */
-  setHostActions(actions: PagesEmbedOptions["hostActions"]): void;
   /** The host's buttons on the bar (FR-227), now; `undefined` takes them off. */
   setBarActions(actions: PagesEmbedOptions["barActions"]): void;
-  /** The host's rows in the app menu (Roadmap f-app-bar-calm), now; `undefined` takes them off. */
-  setAppMenu(rows: readonly AppMenuRow[] | undefined): void;
+  /** The one menu as the host fills it (Graview HQ feature:f-one-menu-top-right) — its mark, its search, its rows for This app, This workspace and Global — now; `undefined` leaves the framework's own. */
+  setMenu(menu: BarMenu | undefined): void;
   /** The host's Share beside the people (Roadmap f-app-bar-calm), now: who can open the app changed, say; `undefined` takes it off. */
   setShare(share: BarShare | undefined): void;
   /** The host's status beside its tools (Roadmap f-bar-status-item), now: who can open the app changed, say; `undefined` takes it off. */
   setStatus(status: BarStatus | undefined): void;
-  /** The scheme the app menu offers (Roadmap f-scheme-choice-mount), now: the person's choice as the host keeps it; `undefined` takes it off. */
+  /** The scheme the one menu offers (Roadmap f-scheme-choice-mount), now: the person's choice as the host keeps it; `undefined` takes it off. */
   setSchemeChoice(choice: BarScheme | undefined): void;
   /** The host's notifications in the inbox (Roadmap f-app-bar-calm), now; `undefined` takes them off. */
   setNotifications(notifications: readonly HostNotification[] | undefined): void;
@@ -196,7 +193,7 @@ export interface PagesEmbedHandle {
   setDraftView(draft: EmbedDraftView | null): void;
   /** Says something in the app's own notices (FR-75): a toast, or a banner that stays until it is cleared. */
   notify(notice: Notice): NoticeHandle;
-  /** Opens the app's history from the host's own menu (Roadmap f-host-opens-history): the timeline History in the app menu opens, at now, on this mount alone. Whether the face heard it: `false` before it has drawn, which then opens it as it arrives, after `unmount`, and always where the declaration switches History off (`pages: { history: false }`), which opens nothing. */
+  /** Opens the app's history from the host's own menu (Roadmap f-host-opens-history): the timeline History in the one menu opens, at now, on this mount alone. Whether the face heard it: `false` before it has drawn, which then opens it as it arrives, after `unmount`, and always where the declaration switches History off (`pages: { history: false }`), which opens nothing. */
   showHistory(): boolean;
   readonly store: Store<AnySchema>;
   unmount(): void;
@@ -221,7 +218,6 @@ export function mount<S extends AnySchema>(element: HTMLElement, options: PagesE
     whileAway(away: AwaySummary | undefined): void;
     path(path: string): void;
     label(label: string): void;
-    hostActions(actions: PagesEmbedOptions["hostActions"]): void;
     barActions(actions: PagesEmbedOptions["barActions"]): void;
     hostBar(bar: HostBar): void;
     draft(draft: EmbedDraftView | null): void;
@@ -236,11 +232,10 @@ export function mount<S extends AnySchema>(element: HTMLElement, options: PagesE
     const [brand, setBrand] = useState<Brand | undefined>(options.brand);
     const [whileAway, setWhileAway] = useState<AwaySummary | undefined>(options.whileAway);
     const [label, setLabel] = useState<string | undefined>(options.label);
-    const [hostActions, setHostActions] = useState<PagesEmbedOptions["hostActions"]>(options.hostActions);
     const [barActions, setBarActions] = useState<PagesEmbedOptions["barActions"]>(options.barActions);
     const [hostBar, setHostBar] = useState<HostBar>(() => hostBarOf(options));
     const [draft, setDraft] = useState<EmbedDraftView | null | undefined>(options.draftView);
-    set = { path: setPath, scheme: setScheme, seat: setSeat, seats: setSeats, people: setPeople, hostContext: setHostContext, brand: setBrand, whileAway: setWhileAway, label: setLabel, hostActions: setHostActions, barActions: setBarActions, hostBar: (bar) => setHostBar((held) => ({ ...held, ...bar })), draft: setDraft };
+    set = { path: setPath, scheme: setScheme, seat: setSeat, seats: setSeats, people: setPeople, hostContext: setHostContext, brand: setBrand, whileAway: setWhileAway, label: setLabel, barActions: setBarActions, hostBar: (bar) => setHostBar((held) => ({ ...held, ...bar })), draft: setDraft };
     return (
       <HistoryDoorContext.Provider value={door}>
       <PagesEmbed<S>
@@ -255,7 +250,6 @@ export function mount<S extends AnySchema>(element: HTMLElement, options: PagesE
         {...(path !== undefined ? { path } : {})}
         whileAway={whileAway}
         label={label}
-        hostActions={hostActions}
         barActions={barActions}
         {...hostBarProps(hostBar)}
         draftView={draft}
@@ -278,9 +272,8 @@ export function mount<S extends AnySchema>(element: HTMLElement, options: PagesE
     setBrand: (brand) => flushSync(() => set?.brand(brand)),
     setWhileAway: (away) => flushSync(() => set?.whileAway(away)),
     setLabel: (label) => flushSync(() => set?.label(label)),
-    setHostActions: (actions) => flushSync(() => set?.hostActions(actions)),
     setBarActions: (actions) => flushSync(() => set?.barActions(actions)),
-    setAppMenu: (appMenu) => flushSync(() => set?.hostBar({ appMenu })),
+    setMenu: (menu) => flushSync(() => set?.hostBar({ menu })),
     setShare: (share) => flushSync(() => set?.hostBar({ share })),
     setStatus: (status) => flushSync(() => set?.hostBar({ status })),
     setSchemeChoice: (schemeChoice) => flushSync(() => set?.hostBar({ schemeChoice })),
@@ -306,6 +299,6 @@ export { DRAWN_ATTRIBUTE, PAINTED_ATTRIBUTE } from "./drawn.js";
 export type { EmbedDraftView, ForkedViewDefaults } from "./draft.js";
 export type { EmbedWhere } from "./where.js";
 export type { EmbedBar, EmbedError, EmbedErrorWhere, EmbedHostContext, EmbedReady, EmbedRemote } from "./frame.js";
-export type { HostAction } from "@graview/primitives/frame";
+export type { BarMenu, MenuRow, MenuSearch, BarMenuSection } from "@graview/primitives/frame";
 export { createNoticeBoard } from "@graview/primitives/frame";
 export type { Notice, NoticeAction, NoticeBoard, NoticeHandle, NoticeReport, NoticeTone } from "@graview/primitives/frame";

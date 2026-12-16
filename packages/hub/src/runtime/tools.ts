@@ -3,7 +3,7 @@ import { graverseTools } from "./graverse-tools.js";
 import { findEverywhere } from "./find.js";
 import { route } from "./route.js";
 import { refusal, text, type UniverseTool } from "./tool.js";
-import { isRefused, type UniverseHost, type UniverseSeat } from "./types.js";
+import { isRefused, type AppAddress, type UniverseHost, type UniverseSeat } from "./types.js";
 
 export type { UniverseTool, UniverseToolDefinition, UniverseToolResult } from "./tool.js";
 
@@ -18,15 +18,17 @@ export type { UniverseTool, UniverseToolDefinition, UniverseToolResult } from ".
  * its words and its tool, is `./describe-tool.js` (`@graview/hub/runtime/describe`).
  */
 
-export interface UniverseToolsOptions {
+export interface UniverseToolsOptions<Call = unknown> {
   /** The host's note on text people wrote, said with every answer that carries any. */
   readonly untrusted?: string;
   /** The Graverse app's tools too, where the host keeps one (`UniverseHost.graverse`). */
   readonly graverse?: boolean;
+  /** The apps a Graverse call reaches, by address (`GraverseToolsOptions.within`); every app the host opens when unsaid. */
+  readonly within?: (call: Call) => readonly AppAddress[] | undefined;
 }
 
 /** The three tools over a host (and the Graverse's, with `graverse`); `seatOf` says who a call is from (the person, and the agent for them). */
-export function universeTools<H, Call = unknown>(host: UniverseHost<H>, seatOf: (call: Call) => UniverseSeat<H>, options: UniverseToolsOptions = {}): readonly UniverseTool<Call>[] {
+export function universeTools<H, Call = unknown>(host: UniverseHost<H>, seatOf: (call: Call) => UniverseSeat<H>, options: UniverseToolsOptions<Call> = {}): readonly UniverseTool<Call>[] {
   const said = options.untrusted === undefined ? {} : { untrusted: options.untrusted };
   return [
     describeUniverseTool(host, seatOf),
@@ -55,6 +57,6 @@ export function universeTools<H, Call = unknown>(host: UniverseHost<H>, seatOf: 
         return isRefused(answer) ? refusal(answer) : { text: answer.lead, structured: answer as unknown as Record<string, unknown> };
       },
     },
-    ...(options.graverse ? graverseTools(host, seatOf, said) : []),
+    ...(options.graverse ? graverseTools(host, seatOf, { ...said, ...(options.within ? { within: options.within } : {}) }) : []),
   ];
 }

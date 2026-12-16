@@ -12,7 +12,7 @@ import { ActRefusal, Store, type AnySchema, type GraviewApp } from "../../src/in
  */
 const tasks = (acts: Record<string, unknown>, more: Record<string, unknown> = {}) => ({
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Tasks",
   description: "What there is to do, and who does it.",
   kinds: {

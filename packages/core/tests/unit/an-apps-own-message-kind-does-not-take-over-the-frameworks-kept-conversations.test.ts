@@ -63,7 +63,7 @@ describe("an app's own message kind", () => {
 
   it("is an error to a document's checked compile once the app holds them", () => {
     const held = holding().graph;
-    const document = { format: "graview-document", formatVersion: 1, name: "Plain", kinds: { task: { fields: { label: { type: "string", required: true } } }, message: { fields: { body: { type: "string" } } } } };
+    const document = { format: "graview-document", formatVersion: 2, name: "Plain", kinds: { task: { fields: { label: { type: "string", required: true } } }, message: { fields: { body: { type: "string" } } } } };
     const compiled = compileDocument(document as never, { held });
     expect(compiled.ok).toBe(false);
     expect(compiled.findings.filter((finding) => finding.code === "ai-room-kind-taken").map((finding) => finding.severity)).toEqual(["error"]);

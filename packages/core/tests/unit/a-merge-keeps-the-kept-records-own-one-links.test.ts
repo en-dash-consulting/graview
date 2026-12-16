@@ -158,7 +158,7 @@ describe("a merge keeps the kept record's own one-to-one links", () => {
   it("keeps the target's own value in an app written as a document too", () => {
     const compiled = compileDocument({
       format: "graview-document",
-      formatVersion: 1,
+      formatVersion: 2,
       name: "Roadmap",
       kinds: {
         area: { fields: { name: { type: "string" } } },

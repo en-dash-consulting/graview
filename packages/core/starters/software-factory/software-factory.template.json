@@ -15,7 +15,7 @@
   ],
   "document": {
     "format": "graview-document",
-    "formatVersion": 1,
+    "formatVersion": 2,
     "name": "Software Factory",
     "description": "A software project's loop in one place: what people ask for, the features that answer them, the releases that ship them, the briefs agents leave each other, and the jobs that run the loop.",
     "kinds": {
@@ -719,60 +719,6 @@
         "job-run": 125
       }
     },
-    "pages": {
-      "lists": {
-        "feature": {
-          "group": {
-            "by": "stage",
-            "order": [
-              "building",
-              "planned",
-              "considering",
-              "shipped"
-            ],
-            "closed": [
-              "shipped"
-            ]
-          }
-        },
-        "request": {
-          "group": {
-            "by": "status",
-            "order": [
-              "open",
-              "accepted",
-              "done",
-              "declined"
-            ],
-            "closed": [
-              "done",
-              "declined"
-            ]
-          }
-        },
-        "release": {
-          "sort": {
-            "by": "date",
-            "direction": "desc",
-            "then": "label"
-          }
-        },
-        "brief": {
-          "sort": {
-            "by": "date",
-            "direction": "desc",
-            "then": "label"
-          }
-        },
-        "job-run": {
-          "sort": {
-            "by": "ran",
-            "direction": "desc",
-            "then": "label"
-          }
-        }
-      }
-    },
     "views": {
       "home": [
         {
@@ -831,6 +777,50 @@
           "empty": "No open requests.",
           "limit": 8,
           "list": "all('request') where status == 'open'"
+        }
+      ],
+      "items": [
+        {
+          "id": "requests",
+          "of": "request",
+          "draws": "list",
+          "options": {
+            "group": {
+              "by": "status",
+              "order": ["open", "accepted", "done", "declined"],
+              "closed": ["done", "declined"]
+            }
+          }
+        },
+        {
+          "id": "features",
+          "of": "feature",
+          "draws": "list",
+          "options": {
+            "group": {
+              "by": "stage",
+              "order": ["building", "planned", "considering", "shipped"],
+              "closed": ["shipped"]
+            }
+          }
+        },
+        {
+          "id": "releases",
+          "of": "release",
+          "draws": "list",
+          "options": { "sort": { "by": "date", "direction": "desc", "then": "label" } }
+        },
+        {
+          "id": "briefs",
+          "of": "brief",
+          "draws": "list",
+          "options": { "sort": { "by": "date", "direction": "desc", "then": "label" } }
+        },
+        {
+          "id": "job-runs",
+          "of": "job-run",
+          "draws": "list",
+          "options": { "sort": { "by": "ran", "direction": "desc", "then": "label" } }
         }
       ]
     }

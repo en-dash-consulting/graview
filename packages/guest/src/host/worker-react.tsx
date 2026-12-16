@@ -1,5 +1,5 @@
 import type { ViewProblemSaid } from "./problems.js";
-import type { AnySchema, KindOfSchema, LinkedReader, LinkedViewer, PagesArrangement, Principal, SignIn, Store } from "@graview/core";
+import type { AnySchema, KindOfSchema, LinkedReader, LinkedViewer, PagesArrangement, Principal, SignIn, Store, ViewItem } from "@graview/core";
 import { DefaultDrawnElsewhere, HomeFallsBack, isDefaultView, markAhead, markPreviews, markViewPlace, markReplacesPage, PageOfItsOwn, useGoTo, useGraviewIfAny, useKeptDrawings, useHostAssets, useHostFiles, useHostReel, useHostViewerState, usePlayback, ViewContentHeight, type GoTo, type KeptDrawing, type ReactViewRegistry, type ViewComponent, type ViewProps } from "@graview/react/provider";
 import { setViewPlace } from "@graview/react/drawing";
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type ContextType, type ReactNode } from "react";
@@ -118,8 +118,10 @@ interface MountProps {
   readonly goTo?: GoTo;
   /** The app's named places. */
   readonly places?: () => readonly GuestPlace[];
-  /** The app's arrangement: what the declaration calls the Scene, for the vocabulary a link is judged by (FR-235). */
+  /** The app's arrangement, for the vocabulary a link is judged by (FR-235). */
   readonly arrangement?: () => PagesArrangement | undefined;
+  /** The app's views: which roles each kind's own list is drawn for. */
+  readonly items?: () => readonly ViewItem[];
   /** Changes when the app's scheme does: the view is pushed its look again. */
   readonly scheme?: string;
   /** The app's brand (FR-127): its name and logo, pushed again when it changes. */
@@ -139,6 +141,7 @@ interface Reads {
   goTo: MountProps["goTo"];
   places: MountProps["places"];
   arrangement: MountProps["arrangement"];
+  items: MountProps["items"];
   onFailure: MountProps["onFailure"];
   brand: GuestBrand | undefined;
   reel: ReturnType<typeof useHostReel>;
@@ -199,7 +202,7 @@ function drawInstead(definition: WorkerViewDefinition, source: string | undefine
 }
 
 /** The region a worker view is drawn in, mounted when it is drawn; the host's half is fetched then. */
-function WorkerViewMount({ definition: given, store, principal, input, goTo, places, arrangement, scheme, brand, onFailure, drawsItsOwn, tick, keptAs }: MountProps) {
+function WorkerViewMount({ definition: given, store, principal, input, goTo, places, arrangement, items, scheme, brand, onFailure, drawsItsOwn, tick, keptAs }: MountProps) {
   /* A revision kept in this page is drawn in the view's own place, from its code. */
   const instead = useSyncExternalStore(hearDrawnInstead, () => DRAWN_INSTEAD.get(given), () => undefined);
   const definition = useMemo<WorkerViewDefinition>(() => (instead === undefined ? given : { ...given, worker: { source: instead } }), [given, instead]);
@@ -223,8 +226,8 @@ function WorkerViewMount({ definition: given, store, principal, input, goTo, pla
   const linked = graviewHere?.linkedReads && sameSeat(graviewHere.linkedReads.viewer, principal) ? graviewHere.linkedReads.read : undefined;
   /* The deck it is drawn in, where it presents (Graview HQ feature:f-present-mode-view-control): told where it stands, and asked for by the view. */
   const deck = useContext(DeckContext);
-  const latest = useRef<Reads>({ input, goTo, places, arrangement, onFailure, brand: served, reel, hostFiles, hostAssets, viewerState, told, signIn, linked, deck });
-  latest.current = { input, goTo, places, arrangement, onFailure, brand: served, reel, hostFiles, hostAssets, viewerState, told, signIn, linked, deck };
+  const latest = useRef<Reads>({ input, goTo, places, arrangement, items, onFailure, brand: served, reel, hostFiles, hostAssets, viewerState, told, signIn, linked, deck });
+  latest.current = { input, goTo, places, arrangement, items, onFailure, brand: served, reel, hostFiles, hostAssets, viewerState, told, signIn, linked, deck };
   /*
    * THE PAGE IS LEFT, AND GONE BACK TO (Graview HQ
    * f-custom-pages-do-not-flash). The view is put by as it stands when the
@@ -314,6 +317,7 @@ function WorkerViewMount({ definition: given, store, principal, input, goTo, pla
         goTo: () => box.reads.current.goTo,
         places: () => box.reads.current.places?.() ?? [],
         arrangement: () => box.reads.current.arrangement?.(),
+        items: () => box.reads.current.items?.() ?? [],
         brand: () => box.reads.current.brand,
         reel: () => box.reads.current.reel,
         /* Off its page, a view that fails is let go, and judged afresh where its page is gone back to. */
@@ -459,6 +463,7 @@ export function workerView(definition: WorkerViewDefinition, options: { readonly
         goTo={goTo}
         places={() => graview.views.places()}
         arrangement={() => graview.views.arrangement?.()}
+        items={() => graview.views.items?.() ?? []}
         scheme={graview.scheme}
         brand={graview.brand}
         tick={props}
@@ -629,7 +634,7 @@ export function workerHome(definition: WorkerViewDefinition, options: { readonly
         store={context.store}
         principal={context.principal ?? graview?.principal ?? { kind: "human" }}
         goTo={goTo}
-        {...(graview ? { places: () => graview.views.places(), arrangement: () => graview.views.arrangement?.(), scheme: graview.scheme, brand: graview.brand } : {})}
+        {...(graview ? { places: () => graview.views.places(), arrangement: () => graview.views.arrangement?.(), items: () => graview.views.items?.() ?? [], scheme: graview.scheme, brand: graview.brand } : {})}
         drawsItsOwn={Fallback !== undefined}
         keptAs={`home ${definition.manifest.name}`}
         onFailure={(reason, detail) => {

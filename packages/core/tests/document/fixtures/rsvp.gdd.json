@@ -1,6 +1,6 @@
 {
   "format": "graview-document",
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "Garden party",
   "description": "Who is coming to the garden party, answered by people who never join the workspace.",
   "kinds": {

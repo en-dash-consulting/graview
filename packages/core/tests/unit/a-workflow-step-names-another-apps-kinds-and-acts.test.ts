@@ -17,7 +17,7 @@ import { documentWorkflowFindings, farReferenceOf, kindNoun, stepKindOf, workflo
 
 const HQ = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "HQ",
   kinds: {
     ticket: { label: "{title}", fields: { title: { type: "string", required: true }, status: { type: "enum", options: ["open", "done"] }, public: { type: "boolean" } } },

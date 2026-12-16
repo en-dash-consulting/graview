@@ -1,4 +1,4 @@
-import { fieldWords, labelOf, nounOf, type AnySchema, type DisplayChoice, type DisplayChoiceHeard, type DisplayOptionOffer, type DisplayOptionsAsked, type DisplayOptionsHost, type DrawnLens, type GraviewApp } from "@graview/core";
+import { fieldWords, isLensItem, itemNamed, kindListOf, labelOf, nounOf, type AnySchema, type DisplayChoice, type DisplayChoiceHeard, type DisplayOptionOffer, type DisplayOptionsAsked, type DisplayOptionsHost, type DrawnLens, type GraviewApp } from "@graview/core";
 import { districtState } from "@graview/core/city";
 import { lowerFirst } from "@graview/core/words";
 import { fieldSpecOf } from "@graview/core/blocks";
@@ -173,21 +173,25 @@ function shapeOfLens(lens: { readonly name: string; readonly options?: Readonly<
   return lens.name;
 }
 
-/** The app's lenses, as the declaration says them. */
-const lensesOf = (app: OptionsInput["app"]) => (app.lenses ?? []) as readonly (DraftLens & { readonly hidden?: boolean; readonly create?: boolean })[];
+/** The app's pictures — its views a lens draws — read as a draft's lens is. */
+const lensesOf = (app: OptionsInput["app"]): readonly (DraftLens & { readonly hidden?: boolean; readonly create?: boolean })[] =>
+  (app.viewItems ?? []).filter(isLensItem).map((item) => ({ name: item.draws as DraftLens["name"], title: item.title ?? item.id, on: typeof item.of === "string" ? item.of : (undefined as unknown as string), ...(item.bindings ? { bindings: item.bindings as Readonly<Record<string, unknown>> } : {}), ...(item.options ? { options: item.options } : {}), ...(item.hidden ? { hidden: true } : {}), ...(item.create === false ? { create: false } : {}) }));
 const overKind = (lens: DraftLens, kind: string) => lens.on === kind || (lens.on === undefined && Object.prototype.hasOwnProperty.call(lens.bindings ?? {}, kind));
 
 /** The title a kind's list opens as now, where it opens as one. */
-const opensNow = (input: OptionsInput): string | undefined => (input.app.pages?.lists as Readonly<Record<string, { readonly opens?: string }>> | undefined)?.[input.kind]?.opens;
+const opensNow = (input: OptionsInput): string | undefined => {
+  const opens = kindListOf(input.app.viewItems, input.kind)?.opens;
+  return opens === undefined ? undefined : (itemNamed(input.app.viewItems, opens)?.title ?? opens);
+};
 
 /** The change keeping a new lens makes: in the place's own name on a place; beside the rest, off the lists, and what the list opens as on a kind's list. */
 function editsOfLens(input: OptionsInput, lens: DraftLens): readonly unknown[] {
-  const spec = { lens: lens.name, on: input.kind, ...(lens.bindings ? { bindings: lens.bindings } : {}), ...(lens.options ? { options: lens.options } : {}) };
+  const spec = { draws: lens.name, of: input.kind, ...(lens.bindings ? { bindings: lens.bindings } : {}), ...(lens.options ? { options: lens.options } : {}) };
   if (input.place !== undefined) {
     const was = lensesOf(input.app).find((one) => one.title === input.place);
-    return [{ op: "add-lens", title: input.place, ...spec, replace: input.place, ...(was?.create === false ? { create: false } : {}) }];
+    return [{ op: "add-view", title: input.place, ...spec, replace: input.place, ...(was?.create === false ? { create: false } : {}) }];
   }
-  return [{ op: "add-lens", title: lens.title, ...spec }, { op: "set-lens-hidden", title: lens.title, on: input.kind, hidden: true }, opensAs(input, lens.title)];
+  return [{ op: "add-view", title: lens.title, ...spec }, { op: "set-view-hidden", title: lens.title, of: input.kind, hidden: true }, opensAs(input, lens.title)];
 }
 
 const opensAs = (input: OptionsInput, title: string) => ({ op: "arrange-pages", opens: { [input.kind]: title } });
@@ -264,7 +268,7 @@ export function displayOptionsFor(input: OptionsInput): readonly DisplayOption[]
   if (input.place === undefined) {
     for (const lens of lensesOf(input.app)) {
       if (lens.title === undefined || lens.hidden === true || !overKind(lens, input.kind) || lens.title === opensNow(input) || lensNarrows(lens, input.kind)) continue;
-      const verdict = judgeLens({ ...input.app, lenses: lensesOf(input.app).filter((one) => one !== lens) } as never, { ...lens, on: input.kind }, input.sight);
+      const verdict = judgeLens({ ...input.app, viewItems: (input.app.viewItems ?? []).filter((item) => (item.title ?? item.id) !== lens.title) } as never, { ...lens, on: input.kind }, input.sight);
       if (!verdict.ok || withheldAtTheAddress(input, verdict.drawn)) continue;
       const edits = [opensAs(input, lens.title)];
       if (!passes(input, edits)) continue;

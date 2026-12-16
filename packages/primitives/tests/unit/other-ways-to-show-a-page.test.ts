@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { Store, type AnySchema, type GraviewApp } from "@graview/core";
+import { Store, viewsOfDocument, type AnySchema, type GraviewApp } from "@graview/core";
 import { compileDocument } from "@graview/core/check";
 import { catalogOf, existingViewsOf } from "@graview/core/catalog";
 import { composeAppChange } from "@graview/core/compose";
@@ -36,7 +36,7 @@ const input = (nodes = storeOf().graph.nodesOfKind("task"), more: Partial<Parame
 const shapes = (options: readonly DisplayOption[]) => options.map((one) => one.shape);
 const asked = (options: readonly DisplayOption[], shape: string) => options.find((one) => one.shape === shape)!;
 
-const bare = compileDocument({ ...document, lenses: [], pages: {}, kinds: { ...document.kinds, note: { noun: "note", plural: "notes", fields: { label: { type: "string", required: true } } } } } as never);
+const bare = compileDocument({ ...document, views: {}, pages: {}, kinds: { ...document.kinds, note: { noun: "note", plural: "notes", fields: { label: { type: "string", required: true } } } } } as never);
 if (!bare.ok) throw new Error("the plain fixture compiles");
 
 describe("the options on offer", () => {
@@ -106,13 +106,13 @@ describe("keeping one", () => {
     await flips.keep();
     expect(asks).toHaveBeenCalledTimes(1);
     const edits = (asks.mock.calls[0] as unknown as [{ edits: readonly { op: string }[] }])[0].edits;
-    expect(edits.map((one) => one.op)).toEqual(["add-lens", "set-lens-hidden", "arrange-pages"]);
+    expect(edits.map((one) => one.op)).toEqual(["add-view", "set-view-hidden", "arrange-pages"]);
     expect(flips.get().phase).toBe("kept");
     // The one change composes whole: the list opens as the new place, and it stands on no list of its own.
     const after = composeAppChange({ document, edits: edits as never });
     if (!after.ok) throw new Error(after.refused);
-    const title = (after.document.pages?.lists?.["task"] as { opens?: string }).opens!;
-    expect(after.document.lenses?.find((one) => one.title === title)?.hidden).toBe(true);
+    const opens = viewsOfDocument(after.document).find((one) => one["of"] === "task" && one["draws"] === "list")?.["opens"];
+    expect(viewsOfDocument(after.document).find((one) => one["id"] === opens)?.["hidden"]).toBe(true);
     await flips.undo();
     expect(undo).toHaveBeenCalledTimes(1);
     expect(flips.get().phase).toBe("undone");
@@ -124,7 +124,7 @@ describe("keeping one", () => {
     const options = displayOptionsFor(input(undefined, { place: "The board" }));
     const edit = options[0]!.edits[0] as { op: string; title: string; replace?: string };
     expect(options[0]!.edits).toHaveLength(1);
-    expect(edit).toMatchObject({ op: "add-lens", title: "The board", replace: "The board" });
+    expect(edit).toMatchObject({ op: "add-view", title: "The board", replace: "The board" });
   });
 
   it("opens a place the kind already has, with no new one", () => {
@@ -273,8 +273,8 @@ describe("what a host hands in", () => {
 describe("what keeping one takes away", () => {
   const authorsHidden = {
     ...document,
-    lenses: [...(document.lenses ?? []), { name: "columns", title: "The authors", on: "task", hidden: true, bindings: { task: { column: "status" } } }],
-    pages: { first: "The authors", lists: { task: { opens: "The authors" } } },
+    views: { ...document.views, items: [...viewsOfDocument(document), { id: "the-authors", title: "The authors", of: "task", draws: "columns", hidden: true, bindings: { task: { column: "status" } } }, { id: "tasks", of: "task", draws: "list", opens: "the-authors" }] },
+    pages: { first: "the-authors" },
   } as unknown as GraviewDocument;
   const hiddenCompiled = compileDocument(authorsHidden);
   if (!hiddenCompiled.ok) throw new Error("the fixture compiles");
@@ -283,11 +283,11 @@ describe("what keeping one takes away", () => {
     const options = displayOptionsFor(input(undefined, { app: hiddenCompiled.app as never, document: authorsHidden }));
     expect(options.length).toBeGreaterThan(0);
     for (const one of options) {
-      expect((one.edits as readonly { op: string }[]).some((edit) => edit.op === "remove-lens")).toBe(false);
+      expect((one.edits as readonly { op: string }[]).some((edit) => edit.op === "remove-view")).toBe(false);
       const composed = composeAppChange({ document: authorsHidden, edits: one.edits as never });
       if (!composed.ok) throw new Error(composed.refused);
-      expect(composed.document.lenses?.some((lens) => lens.title === "The authors")).toBe(true);
-      expect(composed.document.pages?.first).toBe("The authors");
+      expect(viewsOfDocument(composed.document).some((view) => view["title"] === "The authors")).toBe(true);
+      expect(composed.document.pages?.first).toBe("the-authors");
     }
   });
 
@@ -304,7 +304,7 @@ describe("what keeping one takes away", () => {
 
 describe("what keeping one opens", () => {
   const withHidden = (options: Record<string, unknown>, opens?: string) => {
-    const authored = { ...document, lenses: [{ name: "columns", title: "The authors", on: "task", hidden: true, bindings: { task: { column: "status" } }, options }], pages: opens ? { lists: { task: { opens } } } : {} } as unknown as GraviewDocument;
+    const authored = { ...document, views: { items: [{ id: "the-authors", title: "The authors", of: "task", draws: "columns", hidden: true, bindings: { task: { column: "status" } }, options }, ...(opens ? [{ id: "tasks", of: "task", draws: "list", opens }] : [])] }, pages: {} } as unknown as GraviewDocument;
     const made = compileDocument(authored);
     if (!made.ok) throw new Error("the fixture compiles");
     return { app: made.app as never, document: authored };
@@ -314,18 +314,18 @@ describe("what keeping one opens", () => {
   it("is never a hidden lens that shows less than the preview did", () => {
     for (const options of [{ hidden: ["done"] }, { cap: 1 }]) {
       const edits = boardOf(displayOptionsFor(input(undefined, withHidden(options)))).edits as readonly { op: string; title?: string }[];
-      expect(edits.map((one) => one.op)).toEqual(["add-lens", "set-lens-hidden", "arrange-pages"]);
+      expect(edits.map((one) => one.op)).toEqual(["add-view", "set-view-hidden", "arrange-pages"]);
       expect(edits[0]!.title).not.toBe("The authors");
     }
   });
 
   it("is never a hidden lens that draws otherwise than the preview did", () => {
     const edits = boardOf(displayOptionsFor(input(undefined, withHidden({ sort: "due" })))).edits as readonly { op: string }[];
-    expect(edits[0]!.op).toBe("add-lens");
+    expect(edits[0]!.op).toBe("add-view");
   });
 
   it("offers the whole board where the list opens as a narrowed one", () => {
-    expect(boardOf(displayOptionsFor(input(undefined, withHidden({ cap: 1 }, "The authors"))))).toBeDefined();
+    expect(boardOf(displayOptionsFor(input(undefined, withHidden({ cap: 1 }, "the-authors"))))).toBeDefined();
   });
 
   it("uses again the lens a host's option made, rather than adding another on every keep", () => {
@@ -355,7 +355,7 @@ describe("what keeping one opens", () => {
 describe("at an address that narrows the list", () => {
   /* The list opens as a board, which narrows itself by `?filter=`; one that flows would draw the list there instead (Roadmap f-other-ways-at-a-filter). */
   const opened = (() => {
-    const authored = { ...document, lenses: [...((document as { lenses?: readonly unknown[] }).lenses ?? []), { name: "columns", title: "Kept board", on: "task", hidden: true, bindings: { task: { column: "status" } } }], pages: { lists: { task: { opens: "Kept board" } } } } as unknown as GraviewDocument;
+    const authored = { ...document, views: { ...document.views, items: [...viewsOfDocument(document), { id: "kept-board", title: "Kept board", of: "task", draws: "columns", hidden: true, bindings: { task: { column: "status" } } }, { id: "tasks", of: "task", draws: "list", opens: "kept-board" }] }, pages: {} } as unknown as GraviewDocument;
     const made = compileDocument(authored);
     if (!made.ok) throw new Error("the fixture compiles");
     return { app: made.app as never, document: authored };
@@ -428,7 +428,7 @@ describe("what a lens says of its records", () => {
 });
 
 describe("a place that says more than its records", () => {
-  const narrowing = { op: "add-lens", title: "Open tasks", lens: "blocks", on: "task", options: { blocks: [{ list: "all('task') where status != 'done'", as: "card" }] } };
+  const narrowing = { op: "add-view", title: "Open tasks", draws: "blocks", of: "task", options: { blocks: [{ list: "all('task') where status != 'done'", as: "card" }] } };
   const composed = composeAppChange({ document, edits: [narrowing as never] });
   if (!composed.ok) throw new Error(composed.refused);
   const on = { app: composed.app as never, document: composed.document };

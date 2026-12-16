@@ -24,7 +24,7 @@ const seed = JSON.parse(readFileSync(new URL("beatles.seed.json", fixtures), "ut
 
 function draw(title: string, options?: Record<string, unknown>, snapshot: unknown = seed, fidelity: "full" | "summary" | "glyph" = "full") {
   const document = structuredClone(base);
-  if (options) document.lenses.find((lens: { title: string }) => lens.title === title).options = options;
+  if (options) document.views.items.find((view: { title: string }) => view.title === title).options = options;
   const compiled = compileDocument(document, { today: () => "2026-10-15" });
   if (!compiled.ok) throw new Error(JSON.stringify(compiled.findings.filter((f) => f.severity === "error")));
   const app = compiled.app as GraviewApp<AnySchema>;

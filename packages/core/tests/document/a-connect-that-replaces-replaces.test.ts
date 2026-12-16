@@ -17,7 +17,7 @@ import { Store, type AnySchema, type GraviewApp, type Primitive } from "../../sr
  */
 const doc = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Pricing model",
   kinds: {
     feature: {

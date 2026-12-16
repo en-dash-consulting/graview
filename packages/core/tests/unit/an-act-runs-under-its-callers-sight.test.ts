@@ -163,7 +163,7 @@ describe("an act runs under its caller's sight", () => {
 describe("a document's act runs under its caller's sight", () => {
   const DEALS = {
     format: "graview-document",
-    formatVersion: 1,
+    formatVersion: 2,
     name: "Deals",
     roles: ["owner", "agent"],
     kinds: {

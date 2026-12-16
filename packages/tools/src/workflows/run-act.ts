@@ -127,8 +127,18 @@ async function runFarAct(step: ActStep, context: StepContext): Promise<void> {
     for (const [name, value] of Object.entries(step.args ?? {})) args[name] = workflowValue(value, record, store, now);
     const basis = `“${context.workflow.title}”${record ? ` for ${String((record as Record<string, unknown>)["name"] ?? (record as Record<string, unknown>)["title"] ?? record.id)}` : ""}`;
     const key = step.key !== undefined ? workflowKey(step.key, { ...(record ?? {}), ...args }) : undefined;
-    await context.changeFar({ address: ref.address, app, act: ref.name, args, basis, ...(key !== undefined ? { key } : {}) });
+    await context.changeFar({ address: ref.address, app, act: ref.name, args, basis, ...(key !== undefined ? { key } : {}), ...(id !== undefined ? { source: lastWrote(store, id) } : {}) });
   }
+}
+
+/** The last op that wrote a record (made, changed or removed it), by id; behind the horizon, the horizon. */
+function lastWrote(store: Store<AnySchema>, id: string): string {
+  const ops = store.log.all();
+  for (let at = ops.length - 1; at >= 0; at--) {
+    const op = ops[at]!;
+    if (op.primitives.some((one) => (one.op === "add-node" || one.op === "remove-node" ? one.node.id === id : "id" in one && (one as { readonly id?: unknown }).id === id))) return op.id;
+  }
+  return `horizon:${store.log.horizon}`;
 }
 
 export const runActStep: StepRunner<ActStep> = {

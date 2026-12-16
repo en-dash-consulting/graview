@@ -11,7 +11,7 @@ import { lowerFirst } from "../../src/words.js";
  */
 const threatWatch = readDocument({
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Threat Watch",
   kinds: {
     cve: { noun: "CVE", plural: "CVEs", label: "{name}", fields: { name: { type: "string", required: true }, score: { type: "number" } } },

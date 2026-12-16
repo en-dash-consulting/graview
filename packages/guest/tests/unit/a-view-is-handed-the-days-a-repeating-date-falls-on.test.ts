@@ -18,7 +18,7 @@ import { workerViewProps, type WorkerViewManifest } from "../../src/host/manifes
  */
 const document = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Pickups",
   kinds: {
     pickup: { label: "{title}", fields: { title: { type: "string" }, startsAt: { type: "datetime", required: true, repeats: true } } },

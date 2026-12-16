@@ -18,7 +18,7 @@ import { exportBundle, migrateProfilePeople, openStore, profilePeopleCount } fro
  */
 const DOCUMENT = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Rocks",
   roles: ["family"],
   kinds: {

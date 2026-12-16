@@ -32,7 +32,7 @@ describe("a document runs without code", () => {
   it("refuses a document that does not compile, with the JSON path of each finding", () => {
     const dir = mkdtempSync(join(tmpdir(), "graview-doc-"));
     const broken = join(dir, "broken.json");
-    writeFileSync(broken, JSON.stringify({ format: "graview-document", formatVersion: 1, name: "Broken", kinds: { task: { fields: { title: { type: "string" } }, edges: { for: { to: ["project"] } } } } }));
+    writeFileSync(broken, JSON.stringify({ format: "graview-document", formatVersion: 2, name: "Broken", kinds: { task: { fields: { title: { type: "string" } }, edges: { for: { to: ["project"] } } } } }));
     const checked = run(["check", "--document", broken, "--json"]);
     expect(checked.code).toBe(1);
     const said = JSON.parse(checked.out) as { ok: boolean; findings: { severity: string; path: string; message: string }[] };
@@ -83,7 +83,7 @@ describe("a document runs without code", () => {
   // FR-22: a rename from nothing would move nothing, and the values it meant to keep would be dropped.
   it("graview check --previous refuses a renamedFrom naming nothing in the previous version", () => {
     const dir = mkdtempSync(join(tmpdir(), "graview-doc-"));
-    const doc = (fields: Record<string, unknown>) => ({ format: "graview-document", formatVersion: 1, name: "Chores", kinds: { chore: { fields } } });
+    const doc = (fields: Record<string, unknown>) => ({ format: "graview-document", formatVersion: 2, name: "Chores", kinds: { chore: { fields } } });
     const previous = join(dir, "v1.json");
     writeFileSync(previous, JSON.stringify(doc({ title: { type: "string", required: true }, hours: { type: "number" } })));
     const right = join(dir, "v2.json");

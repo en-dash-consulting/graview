@@ -8,7 +8,7 @@ import { PagesApp, type PageContext } from "../../src/index.js";
 /**
  * HIDDEN MEANS HIDDEN FROM "SEEN IN" TOO. An app built in Graview Cloud
  * kept the boards it was given at creation off the lists with
- * `set-lens-hidden`, and drew its own. A record's page still said "Seen
+ * `set-view-hidden`, and drew its own. A record's page still said "Seen
  * in:" every one of the hidden boards, first, ahead of the pictures the
  * app meant to show — and the kind's list said them under "Also as:". A
  * lens kept off the lists is reached by its address and a link, and

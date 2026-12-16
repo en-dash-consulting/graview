@@ -1,64 +1,56 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { compileDocument } from "../../src/check.js";
-import { editDocument, toDocument, type GraviewDocument } from "../../src/document/index.js";
-import { sceneTitle } from "../../src/index.js";
+import { editDocument, type GraviewDocument } from "../../src/document/index.js";
 
 /**
- * FR-134 AND FR-137: THE SCENE'S OLD WORD KEEPS WORKING EVERYWHERE IT WAS SAID.
+ * FR-134 AND FR-137, IN FORMAT 2: THE SCENE'S OLD WORDS ARE READ, AND LET GO.
  *
- * 0.1.15 and 0.1.16 wrote what the scene is called as `pages.overview`, at
- * most 40 characters, and `arrange-pages` took it as `overview`. 0.1.17 reads
- * the key as `pages.scene` (RESPELLED). A respelling that narrows what the
- * key may hold, or an edit vocabulary that refuses the word an older chat
- * sends, takes away what a stored document or a host's tool already says.
+ * 0.1.15 and 0.1.16 wrote what the scene is called as `pages.overview`, and
+ * 0.1.17 as `pages.scene`, beside `pages.pages` for the other half of the
+ * switch. Format 2 has one face and no switch, so a stored document that
+ * says those words still compiles and is given back without them, an edit
+ * that says them is refused by its name, and a format-2 document that says
+ * them is told where they went.
  */
 const document = JSON.parse(readFileSync(new URL("./fixtures/every-lens.gdd.json", import.meta.url), "utf8")) as GraviewDocument;
-const FORTY = "The whole of the hall, from far above it"; // 40 characters, as 0.1.16 took them
+const older = { ...document, formatVersion: 1, pages: { ...document.pages, overview: "The hall", scene: "The floor", pages: "Lists" } } as unknown as GraviewDocument;
 
-describe("a document 0.1.16 wrote with the scene's word", () => {
-  it("compiles at any length 0.1.16 accepted, and the switch says it", () => {
-    expect(FORTY).toHaveLength(40);
-    const old = compileDocument({ ...document, pages: { ...document.pages, overview: FORTY } }, { today: () => "2026-09-01" });
-    if (!old.ok) throw new Error(JSON.stringify(old.findings.filter((finding) => finding.severity === "error")));
-    expect(sceneTitle(old.app.pages)).toBe(FORTY);
-    expect(toDocument(old.app).document.pages).toMatchObject({ scene: FORTY });
+describe("a format-1 document that names the switch", () => {
+  it("compiles, and the switch's words are gone from what it reads", () => {
+    const compiled = compileDocument(older, { today: () => "2026-09-01" });
+    if (!compiled.ok) throw new Error(JSON.stringify(compiled.findings.filter((finding) => finding.severity === "error")));
+    for (const word of ["overview", "scene", "pages"]) expect(compiled.app.pages).not.toHaveProperty(word);
   });
 
-  it("is given back in the current spelling by an edit list that changes nothing, as by any other", () => {
-    const stored = { ...document, pages: { ...document.pages, overview: "The hall" } } as GraviewDocument;
-    const edited = editDocument(stored, []);
+  it("is given back in format 2 by an edit list that changes nothing, without the words, and the stored one is untouched", () => {
+    const edited = editDocument(older, []);
     if (!edited.ok) throw new Error(JSON.stringify(edited.findings));
-    expect(edited.document.pages).toMatchObject({ scene: "The hall" });
-    expect(edited.document.pages).not.toHaveProperty("overview");
-    expect(stored.pages).toHaveProperty("overview", "The hall");
+    expect(edited.document.formatVersion).toBe(2);
+    for (const word of ["overview", "scene", "pages"]) expect(edited.document.pages).not.toHaveProperty(word);
+    expect(edited.said[0]).toMatch(/format 2 now \(it was in format 1\)/);
+    expect(older.pages).toHaveProperty("overview", "The hall");
   });
 });
 
-describe("arrange-pages from a chat or a tool written before 0.1.17", () => {
-  it("reads overview as the scene's word", () => {
-    const edited = editDocument(document, [{ op: "arrange-pages", overview: "The hall" }]);
-    if (!edited.ok) throw new Error(JSON.stringify(edited.findings));
-    expect(edited.document.pages).toMatchObject({ scene: "The hall" });
-    expect(edited.document.pages).not.toHaveProperty("overview");
-    expect(edited.said.join(" ")).toMatch(/the switch calls the scene "The hall"/i);
-  });
-
-  it("keeps scene when it says both", () => {
-    const edited = editDocument(document, [{ op: "arrange-pages", overview: "The hall", scene: "The floor" }]);
-    if (!edited.ok) throw new Error(JSON.stringify(edited.findings));
-    expect(edited.document.pages).toMatchObject({ scene: "The floor" });
+describe("arrange-pages from a chat or a tool written before format 2", () => {
+  it("refuses overview, scene and pages by name, since there is no switch to name", () => {
+    for (const word of ["overview", "scene", "pages"]) {
+      const edited = editDocument(document, [{ op: "arrange-pages", [word]: "The hall" } as never]);
+      expect(edited.ok).toBe(false);
+      expect(edited.ok ? [] : edited.findings.map((finding) => finding.message)).toEqual([`"${word}" is not part of arrange-pages`]);
+    }
   });
 });
 
-describe("the switch's two words", () => {
-  const findings = (pages: Record<string, unknown>) =>
-    compileDocument({ ...document, pages: { ...document.pages, ...pages } }, { today: () => "2026-09-01" }).findings.filter((finding) => finding.code === "check:pages-faces-alike");
-
-  it("are warned of when they say the same, since the switch would offer one word twice", () => {
-    expect(findings({ scene: "Lists", pages: "lists" }).map((finding) => [finding.path, finding.severity])).toEqual([["pages", "warning"]]);
-    expect(findings({ scene: "Pages" })).toHaveLength(1);
-    expect(findings({ scene: "The hall", pages: "Lists" })).toEqual([]);
-    expect(findings({})).toEqual([]);
+describe("a format-2 document that still names the switch", () => {
+  it("is refused at each word's path, with where it went", () => {
+    const compiled = compileDocument({ ...document, pages: { ...document.pages, scene: "The hall", pages: "Lists" } } as GraviewDocument, { today: () => "2026-09-01" });
+    expect(compiled.ok).toBe(false);
+    const gone = compiled.findings.filter((finding) => finding.code === "pages-switch-gone");
+    expect(gone.map((finding) => [finding.path, finding.severity])).toEqual([
+      ["pages.scene", "error"],
+      ["pages.pages", "error"],
+    ]);
   });
 });

@@ -19,7 +19,11 @@
  * - `linkedChange`, `recordLinkedChange` — a far value's change, kept in the
  *   READING app's history: an op authored by the far app (`system`,
  *   `app:<address>`, via `app:<address>`) on each record that links it,
- *   naming what changed and nothing of its value.
+ *   naming what changed and nothing of its value — on the records whose
+ *   link was written by the seat the change was read as (`linkWriterOf`).
+ * - `linkedAppsOf`, `watchLinkedApps` — the far apps a store's values link,
+ *   their kinds and who wrote the links, kept as the values change: what a
+ *   host's index of who links whom is built from, `@*` values included.
  * - `linkedRelationWords` — a relation to another app, said: what
  *   `describe_app` and the agent's tools tell a model.
  */
@@ -38,8 +42,10 @@ import type { AnySchema } from "./schema/schema.js";
 import type { AnyNodeDefinition } from "./schema/types.js";
 import type { Principal } from "./permissions/types.js";
 import type { Operation } from "./ops/types.js";
-import { isAnyRecordRelation, linkedKeyOf, linksInto } from "./schema/linked.js";
-import type { Store } from "./store.js";
+import { isAnyRecordRelation, linkedKeyOf, linksInto, parseLinkedKey } from "./schema/linked.js";
+import { FAR_KEPT, LINK_STATE, LINK_WRITERS, linkWriteKey, type ApplyOptions, type ApplyResult, type LinkAnswers, type LinkWrite, type Store } from "./store.js";
+import type { MutationCall } from "./mutations/types.js";
+import { writersOf } from "./ops/writers.js";
 
 export type { LinkedRead, LinkedReader, LinkedRecord, LinkedRecordAnswer, LinkedRecordRef, LinkedRecords, LinkedRelation, LinkedSearch, LinkedViewer, LinkedWalk, LinkedWalkAnswer, LinkedWalked };
 
@@ -211,22 +217,109 @@ export interface LinkedChange {
   readonly ref: LinkedRecordRef;
   /** Which of its fields changed; their values are the far app's, and not kept here. */
   readonly fields: readonly string[];
+  /**
+   * WHOSE READING IT IS: the seat the far record was read as, which is the
+   * writer of the links it is kept on (`linkWriterOf`). Only the records
+   * whose link this seat wrote are told of it; another writer's links are
+   * told of the change as that writer reads it.
+   */
+  readonly writer: string;
   /** What the far app is called, as the history says where the change came from; its address when unsaid. */
   readonly app?: string;
   /** When it changed there; the store's clock when unsaid. */
   readonly at?: string;
 }
 
-/** The records of a store that link a far record, and the relation each links it by. */
-export function recordsLinking(store: Store<AnySchema>, ref: LinkedRecordRef): readonly { readonly id: string; readonly relation: string }[] {
+/** Each link a record's relation holds, by the value kept for it, and who wrote it there; kept for one log as it goes. */
+interface ElementWriters {
+  first: Operation | undefined;
+  /** The last op read, so a log cut back and grown again is read again. */
+  last: Operation | undefined;
+  seen: number;
+  readonly fields: Map<string, Map<string, string | undefined>>;
+}
+const ELEMENT_WRITERS = new WeakMap<object, ElementWriters>();
+
+const elementsOf = (value: unknown): readonly string[] => (Array.isArray(value) ? value : value === undefined || value === null ? [] : [value]).filter((one): one is string => typeof one === "string");
+
+/** Who wrote each link of each relation to another app, read from the log since it was last read (`linkWriterOf`). */
+function elementWriters(store: Store<AnySchema>): ElementWriters {
+  const ops = store.log.all();
+  let index = ELEMENT_WRITERS.get(store.log);
+  // A log cut back or compacted is read again from its start.
+  if (!index || index.first !== ops[0] || index.seen > ops.length || (index.seen > 0 && ops[index.seen - 1] !== index.last)) ELEMENT_WRITERS.set(store.log, (index = { first: ops[0], last: undefined, seen: 0, fields: new Map() }));
+  if (index.seen === ops.length) return index;
+  const writers = writersOf(store.log);
+  const horizon = store.log.horizon;
+  const kindOf = new Map<string, string>();
+  for (let at = index.seen; at < ops.length; at++) {
+    const seq = horizon + at;
+    for (const primitive of ops[at]!.primitives) {
+      if (primitive.op === "remove-node") {
+        for (const key of [...index.fields.keys()]) if (key.startsWith(`${primitive.node.id}\u0000`)) index.fields.delete(key);
+        continue;
+      }
+      if (primitive.op !== "add-node" && primitive.op !== "patch-node") continue;
+      const id = primitive.op === "add-node" ? primitive.node.id : primitive.id;
+      const kind = primitive.op === "add-node" ? primitive.node.kind : (kindOf.get(id) ?? (store.graph.getNode(id)?.kind as string | undefined));
+      if (kind === undefined) continue;
+      kindOf.set(id, kind as string);
+      const written = primitive.op === "add-node" ? primitive.node : primitive.after;
+      for (const field of linkedRelations(store.schema.tryDefinition(kind as string)).keys()) {
+        if (!Object.hasOwn(written, field)) continue;
+        const key = `${id}\u0000${field}`;
+        const held = index.fields.get(key);
+        // What it held before, where this log never said: the value the change replaced, all of it its field's writer's words then.
+        const before = held ?? new Map(elementsOf(primitive.op === "patch-node" ? primitive.before[field] : undefined).map((one) => [one, writers.writerAt(id, `${field}\u0000${one}`, seq) ?? writers.writerAt(id, field, seq)] as const));
+        const now = new Map<string, string | undefined>();
+        // A link kept is its first writer's still; a link new here is this change's (an undo's, the words it puts back).
+        for (const one of elementsOf((written as Record<string, unknown>)[field])) now.set(one, before.has(one) ? before.get(one) : writers.writerAt(id, field, seq + 1));
+        index.fields.set(key, now);
+      }
+    }
+  }
+  index.seen = ops.length;
+  index.last = ops[ops.length - 1];
+  return index;
+}
+
+/**
+ * WHO WROTE A LINK A RECORD'S RELATION HOLDS: the seat that put that value
+ * there — the person, for an agent or a workflow acting for one — kept as
+ * long as the link stays, whoever writes the relation's other links later;
+ * or, with no `value`, whoever wrote the relation's whole value last.
+ * Undefined where the log does not say (a record seeded with no op). A far
+ * record a link names is read as its writer, for this app's history and
+ * notices, and a link whose writer is unknown is read as nobody.
+ */
+export function linkWriterOf(store: Store<AnySchema>, id: string, relation: string, value?: string): string | undefined {
+  if (value === undefined) return writersOf(store.log).writerAt(id, relation, store.log.length);
+  const held = elementWriters(store).fields.get(`${id}\u0000${relation}`);
+  // A value written before the log's horizon is its field's writer's then, as a checkpoint keeps it.
+  if (held === undefined) return writersOf(store.log).writerAt(id, `${relation}\u0000${value}`, store.log.length) ?? writersOf(store.log).writerAt(id, relation, store.log.length);
+  if (held.has(value)) return held.get(value);
+  // A record named whole however its address was spelled.
+  const whole = (one: string) => {
+    const ref = parseLinkedKey(one);
+    return ref ? linkedKeyOf(ref) : one;
+  };
+  const wanted = whole(value);
+  for (const [one, writer] of held) if (whole(one) === wanted) return writer;
+  return undefined;
+}
+
+/** The records of a store that link a far record, the relation each links it by, and who wrote that link. */
+export function recordsLinking(store: Store<AnySchema>, ref: LinkedRecordRef): readonly { readonly id: string; readonly relation: string; readonly writer: string | undefined }[] {
   // A relation to any app's records keeps it named whole, so it links it only where its value names this app too.
   const kept = (link: LinkedRelation) => (isAnyRecordRelation(link) ? linkedKeyOf(ref) : linkedValue(ref));
-  const found: { id: string; relation: string }[] = [];
+  const found: { id: string; relation: string; writer: string | undefined }[] = [];
   for (const kind of store.schema.kinds as readonly string[]) {
     for (const [relation, link] of linkedRelations(store.schema.tryDefinition(kind))) {
       if (!linksInto(link, ref)) continue;
       for (const node of store.graph.nodesOfKind(kind as never, { archived: "all" }) as unknown as Record<string, unknown>[]) {
-        if (linkedRefsOf(node[relation], link).some((one) => (isAnyRecordRelation(link) ? linkedKeyOf(one) : linkedValue(one)) === kept(link))) found.push({ id: node["id"] as string, relation });
+        if (!linkedRefsOf(node[relation], link).some((one) => (isAnyRecordRelation(link) ? linkedKeyOf(one) : linkedValue(one)) === kept(link))) continue;
+        const id = node["id"] as string;
+        found.push({ id, relation, writer: linkWriterOf(store, id, relation, kept(link)) });
       }
     }
   }
@@ -235,24 +328,27 @@ export function recordsLinking(store: Store<AnySchema>, ref: LinkedRecordRef): r
 
 /**
  * A FAR VALUE'S CHANGE, KEPT IN THE READING APP'S HISTORY (FR-171): one op
- * on each record that links the far record, in one batch, authored by the
- * far app — `{ kind: "system", id: "app:<address>", name }`, via
- * `app:<address>` — saying which of its fields changed and nothing of
- * their values, which are the far app's to show to whoever may see them.
- * It reads the linking record and writes nothing: the reading app's own
- * values are as they were, and its Activity and the record's history say
- * "Buy it outright: the linked house changed in House — list price".
- * Nothing is kept when no record links it or nothing changed.
+ * on each record that links the far record by a link `change.writer`
+ * wrote, in one batch, authored by the far app — `{ kind: "system", id:
+ * "app:<address>", name }`, via `app:<address>` — saying which of its
+ * fields changed and nothing of their values, which are the far app's to
+ * show to whoever may see them. The fields are those the writer may see
+ * there (the host read the record as them): a link is never told more
+ * than its writer could read. It reads the linking record and writes
+ * nothing: the reading app's own values are as they were, and its
+ * Activity and the record's history say "Buy it outright: the linked
+ * house changed in House — list price". Nothing is kept when no record
+ * links it by that writer's link or nothing changed.
  */
 export function recordLinkedChange(store: Store<AnySchema>, change: LinkedChange): readonly Operation[] {
-  if (change.fields.length === 0) return [];
-  const linking = recordsLinking(store, change.ref);
+  if (change.fields.length === 0 || !change.writer) return [];
+  const linking = recordsLinking(store, change.ref).filter((one) => one.writer === change.writer);
   if (linking.length === 0) return [];
   const app = change.app ?? change.ref.address;
   const what = change.fields.map((field) => humanizeField(field).toLowerCase()).join(", ");
   const author = { kind: "system" as const, id: `app:${change.ref.address}`, name: app };
   return store.append(
-    linking.map(({ id }) => {
+    [...new Set(linking.map(({ id }) => id))].map((id) => {
       const node = store.graph.getNode(id) as ({ id: string; kind: string } & Record<string, unknown>) | undefined;
       const label = node ? labelOf(store.schema.tryDefinition(node.kind) as AnyNodeDefinition | undefined, node) : id;
       return {
@@ -267,6 +363,68 @@ export function recordLinkedChange(store: Store<AnySchema>, change: LinkedChange
       };
     }),
   );
+}
+
+/** One far app a store's values link: the address its values name, the kinds linked there, and who wrote the links. */
+export interface LinkedApp {
+  /** The far app's address as the values name it (`@nick/house`). */
+  readonly address: string;
+  /** Its kinds the values link, sorted. */
+  readonly kinds: readonly string[];
+  /** Who wrote the links (`linkWriterOf`), sorted; a link whose writer the log no longer knows names none. */
+  readonly writers: readonly string[];
+}
+
+/**
+ * THE FAR APPS A STORE'S VALUES LINK (HQ feature:f-universe-host-per-writer-links):
+ * every app a relation to another app names in a value — a declared
+ * relation's own app and each app a relation to any record in any app
+ * (`@*`) names record by record — with the kinds linked there and who
+ * wrote each link, archived records' links too. What a host's index of
+ * who links whom (`UniverseHost.linkers`) is built from, so it never scans
+ * values itself. Sorted by address.
+ */
+export function linkedAppsOf(store: Store<AnySchema>): readonly LinkedApp[] {
+  const apps = new Map<string, { kinds: Set<string>; writers: Set<string> }>();
+  for (const kind of store.schema.kinds as readonly string[]) {
+    const relations = linkedRelations(store.schema.tryDefinition(kind));
+    if (relations.size === 0) continue;
+    for (const node of store.graph.nodesOfKind(kind as never, { archived: "all" }) as unknown as Record<string, unknown>[]) {
+      for (const [relation, link] of relations) {
+        const refs = linkedRefsOf(node[relation], link);
+        for (const ref of refs) {
+          const writer = linkWriterOf(store, node["id"] as string, relation, isAnyRecordRelation(link) ? linkedKeyOf(ref) : linkedValue(ref));
+          let app = apps.get(ref.address);
+          if (!app) apps.set(ref.address, (app = { kinds: new Set(), writers: new Set() }));
+          app.kinds.add(ref.kind);
+          if (writer !== undefined) app.writers.add(writer);
+        }
+      }
+    }
+  }
+  return [...apps]
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([address, app]) => ({ address, kinds: [...app.kinds].sort(), writers: [...app.writers].sort() }));
+}
+
+/**
+ * THE FAR APPS A STORE'S VALUES LINK, KEPT AS THEY CHANGE: `listener` is
+ * told `linkedAppsOf(store)` now, and again after each change that alters
+ * it — a link set or cleared, another writer, a record removed. A store
+ * with no relation to another app is told once, an empty list. Answers
+ * the function that stops it.
+ */
+export function watchLinkedApps(store: Store<AnySchema>, listener: (apps: readonly LinkedApp[]) => void): () => void {
+  const linking = (store.schema.kinds as readonly string[]).some((kind) => linkedRelations(store.schema.tryDefinition(kind)).size > 0);
+  let said = linkedAppsOf(store);
+  listener(said);
+  if (!linking) return () => {};
+  return store.subscribe(() => {
+    const now = linkedAppsOf(store);
+    if (JSON.stringify(now) === JSON.stringify(said)) return;
+    said = now;
+    listener(now);
+  });
 }
 
 /**
@@ -284,4 +442,106 @@ export function linkedRelationWords(name: string, relation: LinkedRelation, edit
   const many = relation.cardinality === "many";
   const how = `link ${many ? "them" : "one"} by setting ${name} to ${many ? "a list of " : ""}"${relation.kinds[0]}:<id>"${editAct ? ` with ${editAct}` : ""}, an id found in that app (find_linked)`;
   return `${name} → ${many ? "records of" : "one"} ${kinds} in the app ${relation.address} (another app, read as the viewer; ${how})`;
+}
+
+/** The host's check of a link, kept private on the store: read here, where it is asked. */
+const linkCheckOf = (store: Store<AnySchema>) => (store as unknown as { readonly refusesLinkTo?: (link: LinkWrite) => string | undefined | Promise<string | undefined> }).refusesLinkTo;
+
+/** Whether any kind of a store has a relation to another app: one with none writes no link to check. */
+const linksAnywhere = (store: Store<AnySchema>): boolean => (store.schema.kinds as readonly string[]).some((kind) => linkedRelations(store.schema.tryDefinition(kind)).size > 0);
+
+/** Whether a store's host checks the links a change writes (`StoreOptions.refusesLinkTo`) and any kind may write one: where not, a host need not wait for `askLinks`. */
+export const checksLinks = (store: Store<AnySchema>): boolean => linkCheckOf(store) !== undefined && linksAnywhere(store);
+
+/**
+ * THE HOST'S ANSWER FOR EVERY LINK A CHANGE WRITES
+ * (`StoreOptions.refusesLinkTo`), AWAITED (HQ
+ * feature:f-universe-host-per-writer-links): the calls rehearsed as
+ * `options.author` to find each record of another app they link, and the
+ * host asked of each as that writing seat. Handed to `applyAll` as
+ * `ApplyOptions.links`, the change is refused, in the host's words, where
+ * the host refused a link; a link it writes that was not asked (the graph
+ * moved meanwhile) is asked then, and refused if its answer would have to
+ * wait. Nothing is applied or kept here. A host that keeps its own order of
+ * changes asks here first and applies in its turn; `applyChecked` does both.
+ */
+export async function askLinks(store: Store<AnySchema>, calls: readonly MutationCall[], options: Pick<ApplyOptions, "author" | "lineage"> = {}): Promise<LinkAnswers> {
+  const check = linkCheckOf(store);
+  if (!check || !linksAnywhere(store)) return new Map();
+  const gathered: LinkWrite[] = [];
+  const was = store[LINK_STATE];
+  store[LINK_STATE] = { gathered };
+  try {
+    store.previewAll(calls, { ...(options.author ? { author: options.author } : {}), ...(options.lineage !== undefined ? { lineage: options.lineage } : {}) });
+  } catch {
+    // Refused for another reason: `applyAll` refuses it again, in its own words.
+  } finally {
+    store[LINK_STATE] = was;
+  }
+  const asked = new Map<string, LinkWrite>();
+  for (const link of gathered) asked.set(linkWriteKey(link), link);
+  return new Map(await Promise.all([...asked].map(async ([key, link]) => [key, await check(link)] as const)));
+}
+
+/** `applyAll`, once the host has answered for every link the change writes (`askLinks`). A store whose host says nothing of links applies at once. */
+export async function applyChecked<S extends AnySchema>(store: Store<S>, calls: readonly MutationCall[], options: ApplyOptions = {}): Promise<ApplyResult<S>> {
+  return store.applyAll(calls, { ...options, links: await askLinks(store as unknown as Store<AnySchema>, calls, options) });
+}
+
+// A checkpoint keeps who wrote each link, link by link, so a log compacted behind it still reads each as its writer.
+LINK_WRITERS.behind = (store, nodes) => {
+  const behind: Record<string, Record<string, string>> = {};
+  for (const node of nodes) {
+    const relations = linkedRelations(store.schema.tryDefinition(node.kind));
+    for (const field of relations.keys()) {
+      for (const one of elementsOf((node as Record<string, unknown>)[field])) {
+        const writer = linkWriterOf(store, node.id, field, one);
+        if (writer !== undefined) (behind[node.id] ??= {})[`${field}\u0000${one}`] = writer;
+      }
+    }
+  }
+  return behind;
+};
+
+export { FAR_BATCH, isFarBatch } from "./store.js";
+export type { KeptFar } from "./ops/log.js";
+import type { KeptFar } from "./ops/log.js";
+
+/** What a checkpoint keeps of the changes from other apps behind it: what the one before kept, and each `far:` batch of `ops` it had not. */
+function keptFar(ops: readonly Operation[], carried?: Readonly<Record<string, KeptFar>>): Record<string, KeptFar> {
+  const kept: Record<string, KeptFar> = {};
+  for (const [batch, one] of Object.entries(carried ?? {})) kept[batch] = one;
+  for (const op of ops) {
+    if (!op.batch.startsWith("far:") || Object.hasOwn(kept, op.batch)) continue;
+    kept[op.batch] = { op: op.id, ...(op.author.id !== undefined ? { author: op.author.id } : {}), ...(op.author.onBehalfOf?.id !== undefined ? { for: op.author.onBehalfOf.id } : {}), ...(op.suggests !== undefined ? { suggested: true as const } : {}) };
+  }
+  return kept;
+}
+
+FAR_KEPT.behind = keptFar;
+
+
+/** What a change from another app made here under its batch (`far:<key>`, `FAR_BATCH`): its first op, who made it and for whom, whether it waits as a suggestion, and its ops while the log still holds them. */
+export interface FarMade {
+  readonly op: string;
+  readonly author?: string;
+  readonly for?: string;
+  readonly suggested: boolean;
+  /** Empty once the change went behind the horizon: the checkpoint keeps only that it was made. */
+  readonly ops: readonly Operation[];
+}
+
+/**
+ * WHAT A FAR ACT'S KEY MADE HERE (Graview HQ
+ * feature:f-far-act-made-once-everywhere): read from the log, or, past a
+ * compaction, from what the checkpoint kept (`Epoch.far`); undefined for a
+ * batch never made here. A door that makes a key once asks this first.
+ */
+export function farMade(store: Pick<Store<AnySchema>, "log">, batch: string): FarMade | undefined {
+  const ops = store.log.opsInBatch(batch);
+  const first = ops[0];
+  if (first) return { op: first.id, ...(first.author.id !== undefined ? { author: first.author.id } : {}), ...(first.author.onBehalfOf?.id !== undefined ? { for: first.author.onBehalfOf.id } : {}), suggested: first.suggests !== undefined, ops };
+  const far = store.log.horizonEpoch()?.far;
+  const kept = far && Object.hasOwn(far, batch) ? far[batch] : undefined;
+  return kept ? { op: kept.op, ...(kept.author !== undefined ? { author: kept.author } : {}), ...(kept.for !== undefined ? { for: kept.for } : {}), suggested: kept.suggested === true, ops: [] } : undefined;
 }

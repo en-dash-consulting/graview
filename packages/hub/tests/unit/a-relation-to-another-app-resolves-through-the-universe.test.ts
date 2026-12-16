@@ -10,7 +10,7 @@ import { held, host, seatOf } from "../support/universe.js";
 
 const house = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "House",
   roles: ["owner", "guest"],
   kinds: { room: { noun: "room", plural: "rooms", label: "{name}", fields: { name: { type: "string", required: true }, code: { type: "string" } } } },

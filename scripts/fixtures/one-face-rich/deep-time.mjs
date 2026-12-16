@@ -29,7 +29,7 @@ const many = (to, description, inverse) => ({ to: [to], description, inverse });
 
 export const document = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Deep Time",
   description: "The history of life on Earth: the eons, eras, periods and epochs, what lived in them and where it was dug up, and who dug it.",
   kinds: {

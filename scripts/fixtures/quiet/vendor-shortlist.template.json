@@ -16,7 +16,7 @@
   ],
   "document": {
     "format": "graview-document",
-    "formatVersion": 1,
+    "formatVersion": 2,
     "name": "Vendor shortlist",
     "description": "Who we might hire, what they quoted, and who's booked.",
     "kinds": {
@@ -290,52 +290,34 @@
             "as": "relative"
           }
         ]
-      }
-    },
-    "lenses": [
-      {
-        "name": "columns",
-        "title": "Vendors by status",
-        "bindings": {
-          "vendor": {
-            "column": "status"
-          }
-        }
       },
-      {
-        "name": "coverage",
-        "title": "Vendors by category",
-        "binds": "entities",
-        "requiredRoles": [
-          "rows",
-          "columns",
-          "link"
-        ],
-        "bindings": {
-          "rows": {
-            "kind": "vendor"
-          },
-          "columns": {
-            "kind": "category"
-          },
-          "link": {
-            "edge": "fills"
-          }
+      "items": [
+        {
+          "id": "vendors-by-status",
+          "title": "Vendors by status",
+          "of": "vendor",
+          "draws": "columns",
+          "bindings": { "vendor": { "column": "status" } }
+        },
+        {
+          "id": "vendors-by-category",
+          "title": "Vendors by category",
+          "of": "vendor",
+          "draws": "coverage",
+          "binds": "entities",
+          "requiredRoles": ["rows", "columns", "link"],
+          "bindings": { "rows": { "kind": "vendor" }, "columns": { "kind": "category" }, "link": { "edge": "fills" } }
+        },
+        {
+          "id": "deadlines",
+          "title": "Deadlines",
+          "of": "vendor",
+          "draws": "calendar",
+          "requiredRoles": ["start"],
+          "bindings": { "vendor": { "start": "due" } }
         }
-      },
-      {
-        "name": "calendar",
-        "title": "Deadlines",
-        "requiredRoles": [
-          "start"
-        ],
-        "bindings": {
-          "vendor": {
-            "start": "due"
-          }
-        }
-      }
-    ]
+      ]
+    }
   },
   "seed": {
     "nodes": [

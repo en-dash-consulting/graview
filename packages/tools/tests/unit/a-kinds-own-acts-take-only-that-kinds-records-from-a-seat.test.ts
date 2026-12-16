@@ -12,7 +12,7 @@ import { actOnSeveral, createToolRuntime } from "../../src/index.js";
 const app = () => {
   const compiled = compileDocument({
     format: "graview-document",
-    formatVersion: 1,
+    formatVersion: 2,
     name: "Keys",
     roles: ["packer", "runner"],
     kinds: {

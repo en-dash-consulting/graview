@@ -1,6 +1,6 @@
 {
   "format": "graview-document",
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "House repairs",
   "description": "Jobs around a house, each with the photos that show it and the papers that come with it: a picture or a document on a record (FR-162), put there through the host's files (FR-163).",
   "roles": ["owner"],
@@ -25,14 +25,15 @@
   "views": {
     "job": {
       "card": [{ "title": "{name}" }, { "image": "photos", "as": "thumb" }, { "badge": "{status}" }]
-    }
-  },
-  "lenses": [
-    {
-      "name": "blocks",
-      "title": "Around the house",
-      "on": "job",
-      "options": { "blocks": [{ "list": "all('job')", "as": "card" }] }
-    }
-  ]
+    },
+    "items": [
+      {
+        "id": "around-the-house",
+        "title": "Around the house",
+        "of": "job",
+        "draws": "blocks",
+        "options": { "blocks": [{ "list": "all('job')", "as": "card" }] }
+      }
+    ]
+  }
 }

@@ -38,7 +38,7 @@ function herd() {
   vi.setSystemTime(new Date("2026-10-25T10:00:00Z"));
   const opened = opening({
     format: "graview-document",
-    formatVersion: 1,
+    formatVersion: 2,
     name: "North Pole",
     kinds: {
       reindeer: { fields: { name: { type: "string", required: true }, notes: { type: "text" } } },
@@ -407,7 +407,7 @@ const ANA = { id: "person:ana", name: "Ana", emails: ["ana@example.com", "a@exam
 function calendar(guests: boolean, extra: Record<string, unknown> = {}) {
   const opened = opening({
     format: "graview-document",
-    formatVersion: 1,
+    formatVersion: 2,
     name: "Home",
     brand: { timeZone: "America/New_York" },
     kinds: {

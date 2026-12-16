@@ -1,6 +1,6 @@
 {
   "format": "graview-document",
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "Farm Bureau POM Workshop",
   "description": "The dates, the decisions and the deliverables of a two-day workshop, shaped like the app Graview Cloud built from a chat: three kinds and two pictures named in sentences.",
   "roles": ["owner"],
@@ -31,13 +31,34 @@
     "add-decision": { "title": "Add a decision", "creates": "decision", "description": "Write down what was agreed." },
     "add-deliverable": { "title": "Add a deliverable", "creates": "deliverable", "description": "Write down what is owed." }
   },
-  "lenses": [
-    { "name": "blocks", "title": "What the workshop covers", "on": "decision", "options": { "blocks": [{ "list": "all('decision')", "group": { "by": "status", "headings": { "open": "Still open", "agreed": "Agreed" } }, "as": "row", "empty": "Nothing decided yet." }] } },
-    { "name": "blocks", "title": "Email to Todd", "on": "deliverable", "options": { "blocks": [{ "list": "all('deliverable')", "as": "row", "empty": "Nothing owed yet." }] } }
-  ],
   "views": {
     "date": { "row": [{ "title": "{name}" }] },
     "decision": { "row": [{ "title": "{name}" }] },
-    "deliverable": { "row": [{ "title": "{name}" }] }
+    "deliverable": { "row": [{ "title": "{name}" }] },
+    "items": [
+      {
+        "id": "what-the-workshop-covers",
+        "title": "What the workshop covers",
+        "of": "decision",
+        "draws": "blocks",
+        "options": {
+          "blocks": [
+            {
+              "list": "all('decision')",
+              "group": { "by": "status", "headings": { "open": "Still open", "agreed": "Agreed" } },
+              "as": "row",
+              "empty": "Nothing decided yet."
+            }
+          ]
+        }
+      },
+      {
+        "id": "email-to-todd",
+        "title": "Email to Todd",
+        "of": "deliverable",
+        "draws": "blocks",
+        "options": { "blocks": [{ "list": "all('deliverable')", "as": "row", "empty": "Nothing owed yet." }] }
+      }
+    ]
   }
 }

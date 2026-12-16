@@ -378,7 +378,7 @@ describe("no act but binding writes the seat", () => {
   });
 
   it("refuses a declaration whose act sets a mark", () => {
-    const doc = { format: "graview-document", formatVersion: 1, name: "T", kinds: { member: { noun: "member", plural: "members", people: true, fields: { name: { type: "string", required: true } } } }, acts: { claim: { title: "Claim", on: "member", effects: [{ set: { $seat: "$me" } }] } } };
+    const doc = { format: "graview-document", formatVersion: 2, name: "T", kinds: { member: { noun: "member", plural: "members", people: true, fields: { name: { type: "string", required: true } } } }, acts: { claim: { title: "Claim", on: "member", effects: [{ set: { $seat: "$me" } }] } } };
     const made = compileDocument(doc as never);
     expect(made.ok).toBe(false);
     expect(made.findings.filter((one) => one.severity === "error").map((one) => one.message).join(" ")).toMatch(/"\$seat" is the framework.s own mark|this effect is not one Graview knows/);

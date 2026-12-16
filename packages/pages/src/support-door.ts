@@ -3,7 +3,7 @@ import { createContext, useContext, useSyncExternalStore } from "react";
 
 /*
  * THE DOOR TO A PERSON'S THREAD WITH THE HOST'S STAFF (Graview HQ
- * feature:f-support-chat): what the person's menu offers ("Chat with …")
+ * feature:f-support-chat): what the one menu offers ("Chat with …")
  * and the thread itself, held for the page's life whether or not the panel
  * is open — so a reply that arrives while it is shut is there when it opens,
  * and the bell says it came. The panel is fetched when it is first opened.

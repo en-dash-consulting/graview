@@ -6,6 +6,7 @@ import { fieldSays } from "./schema/field-words.js";
 import type { AnySchema } from "./schema/schema.js";
 import { kindPath, placeSlug, VIEW_REFERENCE, type PagesArrangement, type Place } from "./views/types.js";
 import { own } from "./own.js";
+import { isLensItem, itemsOf, ofKinds, VIEW_ID } from "./view-items.js";
 
 /**
  * THE LENSES THIS FRAMEWORK SHIPS, AND WHAT EACH ONE TAKES AS DATA (FR-79).
@@ -76,7 +77,7 @@ export const SHIPPED_LENS_NAMES = Object.keys(SHIPPED_LENSES) as readonly Shippe
 /**
  * AN OPTION A SHIPPED LENS DOES NOT TAKE, IN WORDS (`lens-option-unknown`):
  * what the checker warns of a declaration that carries one, and what
- * `add-lens` and `lensOptionsRefused` refuse a change that brings one with
+ * `add-view` and `lensOptionsRefused` refuse a change that brings one with
  * (FR-190). One sentence and one fix, wherever it is said.
  */
 export const unknownLensOption = (name: ShippedLensName, key: string, title: string, takes: readonly string[] = SHIPPED_LENSES[name].options): { readonly message: string; readonly fix: string } => ({
@@ -87,12 +88,12 @@ export const unknownLensOption = (name: ShippedLensName, key: string, title: str
 export const isShippedLens = (name: string): name is ShippedLensName => Object.hasOwn(SHIPPED_LENSES, name);
 
 /** The roles a lens requires: its own declaration's, or the shipped lens's when it names none. */
-export function requiredRolesOf(lens: LensDeclaration): readonly string[] {
+export function requiredRolesOf(lens: Pick<LensDeclaration, "name" | "requiredRoles">): readonly string[] {
   return lens.requiredRoles ?? (isShippedLens(lens.name) ? SHIPPED_LENSES[lens.name].requiredRoles : []);
 }
 
 /** Which shape its bindings take: its own word, or the shipped lens's when it says none. */
-export function bindsOf(lens: LensDeclaration): "fields" | "entities" {
+export function bindsOf(lens: Pick<LensDeclaration, "name" | "binds">): "fields" | "entities" {
   if (lens.binds) return lens.binds;
   return isShippedLens(lens.name) && SHIPPED_LENSES[lens.name].binds === "entities" ? "entities" : "fields";
 }
@@ -104,29 +105,34 @@ export function bindsOf(lens: LensDeclaration): "fields" | "entities" {
  * view (`registerDeclaredLenses`).
  */
 export interface DrawnLens {
-  /** Its index in `app.lenses`. */
+  /** Its index in `app.viewItems`. */
   readonly index: number;
   readonly lens: ShippedLensName;
   readonly title: string;
-  /** The place's address word: its title, lower-cased and hyphenated. */
+  /** The place's address word: its id. */
   readonly as: string;
+  /** Other address words it answers to (`ViewItem.aliases`): an older address still lands on it. */
+  readonly aliases?: readonly string[];
   /** The kinds it is a place over: its `on`, or derived from its bindings. */
   readonly kinds: readonly string[];
   /** The other kind of a picture over two (a coverage's columns). */
   readonly across?: string;
   /** What the factory is handed, as data. */
   readonly options: Readonly<Record<string, unknown>>;
-  /** Kept off the lists (`LensDeclaration.hidden`): reached by its address, a link or `navigate`. */
+  /** Kept off the lists (`ViewItem.hidden`): reached by its address, a link or `navigate`. */
   readonly hidden?: boolean;
-  /** `false`: its page leaves off the forms that begin its kind (`LensDeclaration.create`). */
+  /** `false`: its page leaves off the forms that begin its kind (`ViewItem.create`). */
   readonly create?: false;
-  /** The roles it is drawn for (`LensDeclaration.roles`); everybody where unsaid. */
+  /** The roles it is drawn for (`ViewItem.roles`); everybody where unsaid. */
   readonly roles?: readonly string[];
 }
 
 /** A declared lens that does not draw, and why — what `describe` says and `check` explains. */
 export interface UndrawnLens {
+  /** Its index in `app.viewItems`, or in `app.lenses` where `at` says so. */
   readonly index: number;
+  /** Where it is in the declaration: `views.items.<i>` or `lenses.<i>`. */
+  readonly at: string;
   readonly name: string;
   readonly title?: string;
   readonly why: string;
@@ -176,7 +182,7 @@ function isNumberField(schema: AnySchema, kind: string, field: string): boolean 
  * which lens draws that.
  */
 export const timelineBindingsWords = (kind: string, start = "start", end = "end"): string =>
-  `A timeline lays out spans by number — minutes of a day, 0 to 1440 — across columns: "bindings": { "${kind}": { "start": "<a number field>", "end": "<a number field>", "column": "<a choice field, like a weekday>" } }, or "options": { "columns": ["mon", "tue", …] }. For spans of dates, draw a calendar: "lens": "calendar", "bindings": { "${kind}": { "start": "${start}", "end": "${end}" } }, "options": { "range": "month" }.`;
+  `A timeline lays out spans by number — minutes of a day, 0 to 1440 — across columns: "bindings": { "${kind}": { "start": "<a number field>", "end": "<a number field>", "column": "<a choice field, like a weekday>" } }, or "options": { "columns": ["mon", "tue", …] }. For spans of dates, draw a calendar: "draws": "calendar", "bindings": { "${kind}": { "start": "${start}", "end": "${end}" } }, "options": { "range": "month" }.`;
 
 /** What a map pins a kind's records by: a place field whose point the host keeps beside it, or two number fields. */
 export type MapCoordinates = { readonly place: string } | { readonly lat: string; readonly lng: string };
@@ -188,7 +194,7 @@ export type MapCoordinates = { readonly place: string } | { readonly lat: string
  * fields as a type each (`place`, `number`, or anything else). A binding
  * that names no field of the kind is the binding check's to say:
  * undefined. Why it cannot, in words, is `mapProblemOf` (`map-words.ts`),
- * which the checker and `add-lens` say and a page never loads.
+ * which the checker and `add-view` say and a page never loads.
  */
 export function mapCoordinatesOf(roles: Readonly<Record<string, unknown>>, types: Readonly<Record<string, string>>): MapCoordinates | false | undefined {
   const { place, lat, lng } = roles as Record<string, string | undefined>;
@@ -241,22 +247,30 @@ export function declaredLenses<S extends AnySchema>(app: GraviewApp<S>): Declare
   const edges = new Set<string>();
   for (const kind of kinds) for (const edge of Object.keys((app.schema.tryDefinition(kind)?.edges as Record<string, unknown> | undefined) ?? {})) edges.add(edge);
   const fieldsOf = (kind: string) => Object.keys((app.schema.tryDefinition(kind)?.fields.shape as Record<string, unknown> | undefined) ?? {});
-  /** Titles already taken, per kind, so two places on one kind cannot share an address. */
+  /** Each id's first view, so two views cannot share an address. */
   const taken = new Map<string, number>();
+  itemsOf(app).forEach((item, index) => {
+    if (typeof item.id === "string" && !taken.has(item.id)) taken.set(item.id, index);
+  });
 
+  /* A lens with no place of its own is bindings the checker holds; one this app wrote is drawn by its own views. */
   (app.lenses ?? []).forEach((lens, index) => {
-    const at = `lenses.${index}`;
-    const title = typeof lens.title === "string" && lens.title.trim().length > 0 ? lens.title.trim() : undefined;
+    undrawn.push({ index, name: lens.name, at: `lenses.${index}`, why: isShippedLens(lens.name) ? "it is no view of the app, so it is bindings the checker holds and no place" : "it is a lens this app wrote, drawn by the app's own views" });
+  });
+  itemsOf(app).forEach((item, index) => {
+    if (!isLensItem(item)) return;
+    const at = `views.items.${index}`;
+    const of = ofKinds(item);
+    const lens = { name: item.draws as string, of, options: item.options, bindings: item.bindings, arrangedBy: item.arrangedBy, hidden: item.hidden, create: item.create, roles: item.roles };
+    const title = typeof item.title === "string" && item.title.trim().length > 0 ? item.title.trim() : undefined;
     const skip = (why: string, finding?: Omit<PlaceFinding, "severity"> & { severity?: PlaceFinding["severity"] }) => {
-      undrawn.push({ index, name: lens.name, ...(title ? { title } : {}), why });
+      undrawn.push({ index, name: lens.name, at, ...(title ? { title } : {}), why });
       if (finding) findings.push({ severity: "warning", ...finding });
     };
     if (!isShippedLens(lens.name)) {
-      if (title) skip(`"${lens.name}" is not a lens this framework draws`, { code: "lens-not-shipped", path: `${at}.name`, message: `"${title}" names the lens "${lens.name}", which the framework does not ship, so nothing draws it.`, fix: `Name one of ${SHIPPED_LENS_NAMES.join(", ")} — or register the view yourself and drop the title.` });
-      else skip("it is a lens this app wrote, drawn by the app's own views");
-      return;
+      return skip(`"${lens.name}" is not a lens this framework draws`, { code: "view-draws-unknown", path: `${at}.draws`, message: `${title ? `"${title}"` : `views.items.${index}`} draws "${lens.name}", which is not a list, a lens the framework ships or a host's view, so nothing draws it.`, fix: `Say "list", one of ${SHIPPED_LENS_NAMES.join(", ")}, or "view:<a host's view>" — or keep a lens this app wrote in "lenses", where the checker holds its bindings.` });
     }
-    if (!title) return skip("it has no title, so it is bindings the checker holds and no place");
+    if (!title) return skip("it has no title, so it is no place to name", { code: "view-title-missing", path: `${at}.title`, message: `views.items.${index} draws ${lens.name} but has no title, so nothing names it on the bar or at its address.`, fix: "Give it a title a person would say." });
     const shipped = SHIPPED_LENSES[lens.name];
     const given = isRecord(lens.options) ? lens.options : {};
     if (lens.options !== undefined && !isRecord(lens.options)) {
@@ -434,23 +448,24 @@ export function declaredLenses<S extends AnySchema>(app: GraviewApp<S>): Declare
       stands = [main];
     } else if (lens.name === "blocks") {
       // A place drawn from blocks stands where it is told, and draws what its blocks say (their words are checked with the views).
-      if (!lens.on) return bad(`${at}.on`, "it does not say which kind it stands on", `Say "on": "<the kind it is a place of>".`);
+      if (lens.of.length === 0) return bad(`${at}.of`, "it does not say which kind it stands on", `Say "of": "<the kind it is a place of>".`);
       if (!Array.isArray(options["blocks"]) || options["blocks"].length === 0) return bad(`${at}.options.blocks`, "it has no blocks to draw", `Say "options": { "blocks": [{ "headline": "…" }, { "list": "all('<kind>')", "as": "card" }] }.`);
     } else {
       // The reach lens draws the policy, over the people: it stands where it is told, or on the people.
       const people = ["user", "person", "member"].find((kind) => kinds.has(kind));
-      if (!lens.on && !people) return bad(`${at}.on`, "it does not say which kind it stands on", `Say "on": "<the kind whose records are the people>".`);
+      if (lens.of.length === 0 && !people) return bad(`${at}.of`, "it does not say which kind it stands on", `Say "of": "<the kind whose records are the people>".`);
       stands = people ? [people] : [];
     }
 
-    if (lens.on !== undefined) {
-      if (typeof lens.on !== "string" || !kinds.has(lens.on)) {
-        return bad(`${at}.on`, `it stands on "${String(lens.on)}", which is not a kind`, `Use one of: ${[...kinds].join(", ")}.`);
+    if (lens.of.length > 0 || item.of !== undefined) {
+      const unknownKind = lens.of.find((kind) => !kinds.has(kind));
+      if (lens.of.length === 0 || unknownKind !== undefined) {
+        return bad(`${at}.of`, `it stands on "${String(unknownKind ?? item.of)}", which is not a kind`, `Use one of: ${[...kinds].join(", ")}.`);
       }
-      stands = [lens.on];
+      stands = [...lens.of];
       // A coverage stood on its columns is across its rows: the other kind is whichever it does not stand on.
       if (lens.name === "coverage") {
-        const other = [options["rows"], options["columns"]].find((kind) => kind !== lens.on);
+        const other = [options["rows"], options["columns"]].find((kind) => kind !== lens.of[0]);
         across = typeof other === "string" ? other : undefined;
       }
     }
@@ -462,20 +477,16 @@ export function declaredLenses<S extends AnySchema>(app: GraviewApp<S>): Declare
       keepListed(options, "search", (one) => fields.includes(one));
       keepListed(options, "filters", (one) => chips.has(one.split(".")[0]!));
     }
-    const as = placeSlug(title);
-    if (as.length === 0) return bad(`${at}.title`, "its title has no letters or digits to make an address of", "Give it a title a person would say.");
-    for (const kind of stands) {
-      const key = `${kind}|${as}`;
-      if (taken.has(key)) {
-        return skip(`another lens on ${kind} is already called "${title}"`, { code: "lens-title-taken", path: `${at}.title`, message: `"${title}" is the title of lenses.${taken.get(key)} too, on the same kind, so one address would name two pictures.`, fix: "Give each its own title." });
-      }
-    }
-    for (const kind of stands) taken.set(`${kind}|${as}`, index);
-    const create = (lens as { create?: unknown }).create;
+    const as = typeof item.id === "string" ? item.id : "";
+    if (!VIEW_ID.test(as)) return bad(`${at}.id`, `its id "${as}" is not an address word`, `Give it an id of lower case letters, digits and dashes, like "${placeSlug(title) || "the-week"}".`);
+    // Two views of one id: the first is drawn, and the checker says so (`view-id-taken`).
+    if (taken.get(as) !== index) return skip(`another view already has the id "${as}"`);
+    const create: unknown = lens.create;
     if (create !== undefined && typeof create !== "boolean") {
       findings.push({ severity: "warning", code: "lens-create", path: `${at}.create`, message: `"${title}" says create ${JSON.stringify(create)}, which is neither true nor false, so its page keeps the forms that begin its kind.`, fix: `Say "create": false to leave them off, or drop it.` });
     }
-    drawn.push({ index, lens: lens.name, title, as, kinds: stands, ...(across ? { across } : {}), options, ...(lens.hidden === true ? { hidden: true } : {}), ...(create === false ? { create: false as const } : {}), ...(rolesSaid(lens.roles) ? { roles: lens.roles as readonly string[] } : {}) });
+    const aliases = (item.aliases ?? []).filter((alias) => typeof alias === "string" && VIEW_ID.test(alias) && alias !== as);
+    drawn.push({ index, lens: lens.name, title, as, ...(aliases.length > 0 ? { aliases } : {}), kinds: stands, ...(across ? { across } : {}), options, ...(lens.hidden === true ? { hidden: true } : {}), ...(create === false ? { create: false as const } : {}), ...(rolesSaid(lens.roles) ? { roles: lens.roles as readonly string[] } : {}) });
   });
   return { drawn, undrawn, findings };
 }
@@ -536,16 +547,10 @@ export const HOME_SLUG = "home";
 export const OVERVIEW_SLUG = "overview";
 /** The scene's address on the routed face (FR-132); its stop rides on it as the fragment. */
 export const OVERVIEW_PATH = `/places/${OVERVIEW_SLUG}`;
-/** What the scene is called on the bar's switch (FR-137): the declaration's word, else "Scene". */
-export function sceneTitle(pages: PagesArrangement | undefined): string {
-  const said = pages?.scene?.trim();
-  return said ? said : "Scene";
-}
-/** What the routed face is called on the bar's switch (FR-137): the declaration's word, else "Pages". */
-export function pagesTitle(pages: PagesArrangement | undefined): string {
-  const said = pages?.pages?.trim();
-  return said ? said : "Pages";
-}
+/** What the bar's switch calls the scene (FR-137), on a routed face that still draws one: the one face has no switch, and format 2 no word for it. */
+export const SCENE_TITLE = "Scene";
+/** What the switch calls the routed face (FR-137). */
+export const PAGES_TITLE = "Pages";
 
 /** Kinds in the arrangement's order: those `order` names first, the rest as given. */
 export function orderKinds(kinds: readonly string[], order: readonly string[] | undefined): readonly string[] {
@@ -601,4 +606,23 @@ export function openingOf(first: string | undefined, schema: AnySchema, places: 
   const kinds = schema.kinds as readonly string[];
   const kind = kinds.find((one) => one === word) ?? kinds.find((one) => kindPath(schema, one).slice(1) === slug);
   return kind ? { to: "kind", kind } : undefined;
+}
+
+/** A lens whose bindings the checker holds: one of `lenses`, or a view drawn by a lens, with where it is said. */
+export type BoundLens = LensDeclaration & { readonly title?: string; readonly at: string };
+
+/**
+ * EVERY LENS WHOSE BINDINGS THE CHECKER HOLDS: each of `lenses` (no place of
+ * its own) and each view drawn by a lens (`viewItems`), as one list, each at
+ * its path in the declaration. What the binding checks and `describe` read.
+ */
+export function boundLenses(app: Pick<GraviewApp, "lenses" | "viewItems">): readonly BoundLens[] {
+  return [
+    ...(app.lenses ?? []).map((lens, index) => ({ ...lens, at: `lenses.${index}` })),
+    ...itemsOf(app).flatMap((item, index) =>
+      isLensItem(item)
+        ? [{ name: item.draws, at: `views.items.${index}`, ...(typeof item.title === "string" ? { title: item.title } : {}), ...(item.bindings ? { bindings: item.bindings } : {}), ...(item.options ? { options: item.options } : {}), ...(item.arrangedBy ? { arrangedBy: item.arrangedBy } : {}) }]
+        : [],
+    ),
+  ];
 }

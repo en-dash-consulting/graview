@@ -88,7 +88,7 @@ import type { Author, Operation, Via } from "./ops/types.js";
 import type { Principal } from "./permissions/types.js";
 import type { AnySchema } from "./schema/schema.js";
 import { seatOf } from "./seat-of.js";
-import type { ApplyOptions, ApplyResult, Store } from "./store.js";
+import { FAR_BATCH, isFarBatch, type ApplyOptions, type ApplyResult, type Store } from "./store.js";
 import { EMPTY_DIFF } from "./graph/diff.js";
 import { ARCHIVED } from "./graph/archived.js";
 import { nameInPassing } from "./capital.js";
@@ -179,6 +179,8 @@ export interface SuggestOptions {
    * so judges it again. Unsaid, it waits until a person answers it.
    */
   readonly expiresAt?: string;
+  /** The batch a suggestion from another app is kept in (`far:<key>`), named by its door alone, so one key is suggested once. */
+  readonly [FAR_BATCH]?: string;
 }
 
 /** What reading the suggestions waiting is told besides who reads them. */
@@ -657,6 +659,15 @@ export function suggest<S extends AnySchema>(
     throw new GraphError(
       "A suggestion says what it is based on: { basis, confidence? }",
     );
+  const far = options[FAR_BATCH];
+  if (
+    far !== undefined &&
+    (!isFarBatch(far) ||
+      far.length > 124 ||
+      whole.log.opsInBatch(far).length > 0 ||
+      Object.hasOwn(whole.log.horizonEpoch()?.far ?? {}, far))
+  )
+    throw new GraphError("That key's change is already made here, or is no far:<key>.");
   const { suggestion: _answers, items: _took, ...lineage } = asked;
   const author = options.author ?? kept.by;
   if (
@@ -698,7 +709,7 @@ export function suggest<S extends AnySchema>(
   const op: Operation = {
     id: kept.nextId(),
     seq: whole.log.length,
-    batch: kept.mintBatch("batch"),
+    batch: far ?? kept.mintBatch("batch"),
     author,
     intent: planned.ops.map((one) => one.intent).join("; "),
     ...given("batchIntent", options.intent),

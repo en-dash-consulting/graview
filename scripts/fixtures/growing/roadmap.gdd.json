@@ -1,6 +1,6 @@
 {
   "format": "graview-document",
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "Product Roadmap",
   "description": "A product's roadmap grown large: a hundred and twenty features with long summaries, the requests people made, and who voted for them.",
   "roles": ["owner"],
@@ -46,21 +46,6 @@
     "add-feature": { "title": "Add a feature", "creates": "feature" },
     "add-request": { "title": "Add a request", "creates": "request" }
   },
-  "lenses": [
-    {
-      "name": "blocks",
-      "title": "Up next",
-      "on": "feature",
-      "options": {
-        "blocks": [
-          { "headline": "Being built" },
-          { "list": "all('feature') where stage == 'building'", "as": "card", "limit": 6 },
-          { "headline": "Every feature" },
-          { "list": "all('feature')", "as": "card", "limit": 9 }
-        ]
-      }
-    }
-  ],
   "views": {
     "feature": {
       "card": [{ "title": "{name}" }, { "badge": "{stage}" }, { "text": "{summary}" }],
@@ -73,6 +58,22 @@
         { "badge": "{count(in('votes'))} {count(in('votes')) | plural: 'vote'}" },
         { "text": "{summary}" }
       ]
-    }
+    },
+    "items": [
+      {
+        "id": "up-next",
+        "title": "Up next",
+        "of": "feature",
+        "draws": "blocks",
+        "options": {
+          "blocks": [
+            { "headline": "Being built" },
+            { "list": "all('feature') where stage == 'building'", "as": "card", "limit": 6 },
+            { "headline": "Every feature" },
+            { "list": "all('feature')", "as": "card", "limit": 9 }
+          ]
+        }
+      }
+    ]
   }
 }

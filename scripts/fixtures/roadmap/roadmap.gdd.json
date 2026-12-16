@@ -1,6 +1,6 @@
 {
   "format": "graview-document",
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "A Roadmap",
   "description": "A many-kind fixture of a product roadmap's shape: a hundred and forty-six features filed under fourteen areas, the requests behind them, the people who asked, the releases that shipped them and the briefs about them.",
   "kinds": {
@@ -272,54 +272,41 @@
       "description": "Remove one person's vote."
     }
   },
-  "lenses": [
-    {
-      "name": "columns",
-      "title": "Roadmap",
-      "bindings": {
-        "feature": {
-          "column": "stage"
-        }
-      }
-    },
-    {
-      "name": "columns",
-      "title": "Triage",
-      "bindings": {
-        "request": {
-          "column": "status"
-        }
-      }
-    },
-    {
-      "name": "coverage",
-      "title": "What each release touched",
-      "bindings": {
-        "rows": {
-          "kind": "release"
-        },
-        "columns": {
-          "kind": "area"
-        },
-        "link": {
-          "path": [
-            "partOf",
-            "ships"
-          ]
-        }
-      }
-    },
-    {
-      "name": "calendar",
-      "title": "Release calendar",
-      "bindings": {
-        "release": {
-          "start": "date"
+  "views": {
+    "items": [
+      {
+        "id": "roadmap",
+        "title": "Roadmap",
+        "of": "feature",
+        "draws": "columns",
+        "bindings": { "feature": { "column": "stage" } }
+      },
+      {
+        "id": "triage",
+        "title": "Triage",
+        "of": "request",
+        "draws": "columns",
+        "bindings": { "request": { "column": "status" } }
+      },
+      {
+        "id": "what-each-release-touched",
+        "title": "What each release touched",
+        "of": "release",
+        "draws": "coverage",
+        "bindings": {
+          "rows": { "kind": "release" },
+          "columns": { "kind": "area" },
+          "link": { "path": ["partOf", "ships"] }
         }
       },
-      "options": {
-        "range": "month"
+      {
+        "id": "release-calendar",
+        "title": "Release calendar",
+        "of": "release",
+        "draws": "calendar",
+        "bindings": { "release": { "start": "date" } },
+        "options": { "range": "month" }
       }
-    }
-  ]
+    ]
+  }
 }

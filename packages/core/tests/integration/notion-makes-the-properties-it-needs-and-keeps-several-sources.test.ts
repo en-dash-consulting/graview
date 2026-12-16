@@ -21,7 +21,7 @@ const SECRET = "secret_scriptedNotionIntegrationSecret0001";
 
 const document = (connections: Record<string, unknown>) => ({
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Garden",
   kinds: {
     task: {

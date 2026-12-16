@@ -442,7 +442,7 @@ The files: [`app.json`](https://graview.dev/recipes/architecture/app.json) and [
 ```json
 {
   "format": "graview-document",
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "Larkspur architecture",
   "description": "Larkspur's architecture: the zones its modules group into, what each module imports from the others, who owns each zone, and the modules no zone holds yet.",
   "roles": [

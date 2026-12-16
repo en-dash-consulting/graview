@@ -1188,6 +1188,7 @@ npm create graview@latest my-app        # or: pnpm create graview my-app</code><
 <div class="code" data-scroller><pre><code class="language-sh">pnpm verify        # typecheck, tests, build, graview check
 graview doctor     # one Graview release everywhere; React's pair; PATH from a checkout</code></pre></div>
 <p>Run the project's own <code>graview</code>, not <code>npx -y graview@&lt;pin&gt;</code>: inside a pnpm workspace holding the release, npx finds no bin.</p>
+<p><strong>After upgrading Graview, run <code>graview migrate</code>.</strong> It runs every migration the release brought, in order: each declaration document and template is rewritten in place (a second run changes nothing), and what it cannot rewrite — a <code>defineApp</code> in TypeScript, a module that mounts the app — it names file by file, each change at its line with the text to write. Make those, then <code>graview migrate --check</code> (exits 1 while anything is due; put it in CI). <code>--dry-run</code> prints the diff first; <code>graview doctor</code> and <code>graview check</code> say when one is due.</p>
 <p>Report the real output. On a new app the useful early findings are <code>mutation-untitled</code>, <code>mutation-undescribed</code>, <code>edge-without-inverse</code> and <code>required-invariant-unregistered</code> — things that look fine until somebody reads the interface or an agent reads a tool schema.</p>
 <h3>What the check cannot see</h3>
 <ul>

@@ -731,7 +731,8 @@ export function layout<S extends AnySchema>(
   }[] = [];
   for (const kind of schema.kinds as readonly string[]) {
     // The framework's own kinds (a room's messages, a conversation with the AI) stand on no district of the city.
-    if (hidden.has(kind) || isFrameworkKind(schema.tryDefinition(kind))) continue;
+    // An agent's personas stand on no district either: they are said in chat, and listed on their pages.
+    if (hidden.has(kind) || isFrameworkKind(schema.tryDefinition(kind)) || (schema.tryDefinition(kind) as { readonly persona?: boolean } | undefined)?.persona === true) continue;
     const all = groups.get(kind) ?? [];
     const members = all.filter(current);
     entries.push({

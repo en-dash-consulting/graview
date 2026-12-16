@@ -28,7 +28,7 @@ const vendors = readJson("packages/core/tests/document/fixtures/vendors.gdd.json
 const shortlist0110 = readJson("packages/core/tests/document/fixtures/shortlist-0.1.10.gdd.json");
 const twoLines = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Chores",
   kinds: { chore: { fields: { title: { type: "string", required: true }, done: { type: "boolean" } } } },
   acts: { "add-chore": { title: "Add a chore", creates: "chore" } },

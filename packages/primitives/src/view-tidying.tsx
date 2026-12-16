@@ -12,8 +12,8 @@ import "./frame.js"; // A door: tied to what the page drew first (TIED DOORS, pa
  * Hide and Delete for a view somebody may tidy: a script view the host keeps
  * (`ViewMeta.name`), where the host says this viewer may (`may.views`, an
  * owner or an editor); a declared lens (`ViewMeta.declared`), where the host
- * writes the declaration (`KeptViews.lens`) and says this viewer may change
- * it (`may.lenses`, the owner). Both are app-wide. The drop-down's foot
+ * writes the declaration (`KeptViews.declared`) and says this viewer may change
+ * it (`may.declared`, the owner). Both are app-wide. The drop-down's foot
  * lists what is Hidden, with Show, and what was Recently deleted, with
  * Restore, for as long as the host keeps it.
  *
@@ -32,7 +32,7 @@ export function useKeptViewsState(keeper: KeptViews | undefined): KeptViewsState
 }
 
 /** Whether this viewer may restore a deleted view: a lens is the declaration's, the rest the host's views. */
-const mayRestore = (removed: RemovedView, state: KeptViewsState): boolean => (removed.lens ? state.may.lenses : state.may.views);
+const mayRestore = (removed: RemovedView, state: KeptViewsState): boolean => (removed.lens ? state.may.declared : state.may.views);
 
 /** Runs one tidying, saying in the app's notices what the host refused, in its words. */
 async function tidy(board: NoticeBoard | null, run: () => void | Promise<void>, failed: string): Promise<boolean> {
@@ -49,18 +49,18 @@ async function tidy(board: NoticeBoard | null, run: () => void | Promise<void>, 
 }
 
 /** Keeps a place off the lists, or puts it back. */
-export function setHidden(place: Place, how: "view" | "lens", keeper: KeptViews, hidden: boolean, board: NoticeBoard | null): Promise<boolean> {
+export function setHidden(place: Place, how: "view" | "declared", keeper: KeptViews, hidden: boolean, board: NoticeBoard | null): Promise<boolean> {
   const name = place.name;
   return tidy(
     board,
-    () => (how === "view" && name !== undefined ? (hidden ? keeper.hide(name) : keeper.show(name)) : keeper.lens?.({ op: "set-lens-hidden", title: place.title, on: place.kind, hidden })),
+    () => (how === "view" && name !== undefined ? (hidden ? keeper.hide(name) : keeper.show(name)) : keeper.declared?.({ op: "set-view-hidden", title: place.title, of: place.kind, hidden })),
     hidden ? `“${place.title}” could not be hidden.` : `“${place.title}” could not be shown.`,
   );
 }
 
-/** Keeps a kind's list off the places (`pages.hide`), or puts it back: a change to the declaration, `set-lens-hidden` on the kind. */
+/** Keeps a kind's list off the places (`pages.hide`), or puts it back: a change to the declaration, `set-view-hidden` on the kind. */
 export function setListHidden(kind: string, title: string, keeper: KeptViews, hidden: boolean, board: NoticeBoard | null): Promise<boolean> {
-  return tidy(board, () => keeper.lens?.({ op: "set-lens-hidden", title: kind, hidden }), hidden ? `“${title}” could not be hidden.` : `“${title}” could not be shown.`);
+  return tidy(board, () => keeper.declared?.({ op: "set-view-hidden", title: kind, hidden }), hidden ? `“${title}” could not be hidden.` : `“${title}” could not be shown.`);
 }
 
 /** Restores a deleted view, by the name the host lists it under. */
@@ -69,11 +69,11 @@ export function restore(removed: Pick<RemovedView, "name" | "title">, keeper: Ke
 }
 
 /** Deletes a place, saying where it went and offering it back. */
-export async function remove(place: Place, how: "view" | "lens", keeper: KeptViews, board: NoticeBoard | null): Promise<boolean> {
+export async function remove(place: Place, how: "view" | "declared", keeper: KeptViews, board: NoticeBoard | null): Promise<boolean> {
   const name = how === "view" && place.name !== undefined ? place.name : removedLensName(place.title);
   const done = await tidy(
     board,
-    () => (how === "view" && place.name !== undefined ? keeper.remove(place.name, { title: place.title, kind: place.kind }) : keeper.lens?.({ op: "remove-lens", title: place.title, on: place.kind })),
+    () => (how === "view" && place.name !== undefined ? keeper.remove(place.name, { title: place.title, kind: place.kind }) : keeper.declared?.({ op: "remove-view", title: place.title, of: place.kind })),
     `“${place.title}” could not be deleted.`,
   );
   if (done) {
@@ -95,7 +95,7 @@ export interface HiddenList {
   readonly path: string;
 }
 
-export function useTidied(): { readonly keeper: KeptViews; readonly hidden: readonly Place[]; readonly lists: readonly HiddenList[]; readonly removed: readonly RemovedView[]; readonly how: (place: Place) => "view" | "lens" | null } | null {
+export function useTidied(): { readonly keeper: KeptViews; readonly hidden: readonly Place[]; readonly lists: readonly HiddenList[]; readonly removed: readonly RemovedView[]; readonly how: (place: Place) => "view" | "declared" | null } | null {
   const context = useGraviewIfAny();
   const keeper = context?.keptViews;
   const state = useKeptViewsState(keeper);
@@ -114,7 +114,7 @@ export function useTidied(): { readonly keeper: KeptViews; readonly hidden: read
     });
     // The kinds' lists kept off the places, where this viewer may change the declaration that keeps them off.
     const schema = context?.store.schema;
-    const lists = state.may.lenses && keeper.lens && schema ? (views.arrangement?.()?.hide ?? []).filter((kind) => schema.tryDefinition(kind) !== undefined).map((kind) => ({ kind, title: pluralLabel(schema, kind), path: kindPath(schema, kind) })) : [];
+    const lists = state.may.declared && keeper.declared && schema ? (views.arrangement?.()?.hide ?? []).filter((kind) => schema.tryDefinition(kind) !== undefined).map((kind) => ({ kind, title: pluralLabel(schema, kind), path: kindPath(schema, kind) })) : [];
     return { keeper, hidden, lists, removed: state.removed.filter((one) => mayRestore(one, state)), how };
   }, [keeper, state, views, context?.store.schema]);
 }

@@ -92,8 +92,8 @@ describe("the live host", () => {
   });
 
   it("goes to the Scene by its title too, and refuses to narrow it: there is no kind to narrow by", () => {
-    const live = placeVocabulary(schema, registry, { pages: { scene: "The map" } });
-    expect(judgeDestination({ place: "The map" }, { sees: () => false, places: live, lists: [], schema })).toEqual({ ok: true, arrival: { place: "overview" } });
+    const live = placeVocabulary(schema, registry);
+    expect(judgeDestination({ place: "Scene" }, { sees: () => false, places: live, lists: [], schema })).toEqual({ ok: true, arrival: { place: "overview" } });
     const narrowed = judgeDestination({ place: "overview", where: { title: "x" } }, { sees: () => false, places: live, lists: [], schema });
     expect(narrowed).toEqual({ ok: false, says: 'The place "overview" cannot be narrowed here: it goes nowhere.' });
   });

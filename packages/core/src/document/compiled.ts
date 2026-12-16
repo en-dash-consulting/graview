@@ -46,6 +46,7 @@ import { formatValue, renderTemplate, type Money, type TemplatePart } from "./te
 import { uncovered, type CoverPlan } from "./covers.js";
 import { rememberDocument } from "./remembered.js";
 import { isRecord, respellDocument } from "./respell.js";
+import { asFormat2 } from "./upgrade-to-2.js";
 import { moneyOf } from "./brand.js";
 import { markAmount } from "../schema/amount-mark.js";
 import { DATE_VALUE, ISO_DAY, isMoment, isoToday, TIME_OF_DAY } from "../days.js";
@@ -365,6 +366,16 @@ export function serializeCompiled(compiled: CompiledDocument): CompiledApp {
   return plainData({ ...plan, findings: [...compiled.findings] });
 }
 
+/**
+ * A compiled app an older build made carries its document as that build read
+ * it, format 1 among them: read in format 2, as `compileDocument` reads one,
+ * so its views are where this build reads them; and a format-1 document a
+ * host hands beside the app it compiled of it is read so too, as one
+ * document (`appFromOrCompile`). The step imports nothing, so the page pays
+ * for no schema.
+ */
+export { asFormat2 };
+
 const sameNames = (a: Readonly<Record<string, unknown>> | undefined, b: unknown) => isRecord(b) && Object.keys(a ?? {}).length === Object.keys(b).length && Object.keys(a ?? {}).every((name) => Object.hasOwn(b, name));
 
 /**
@@ -385,7 +396,7 @@ export function appFrom(compiled: unknown, options: AppFromOptions = {}): Compil
    * read a setting's `honored` under its old name.
    */
   const handed = compiled as unknown as CompiledApp;
-  const respelled = respellDocument(handed.document as GraviewDocument | undefined).document;
+  const respelled = asFormat2(respellDocument(handed.document as GraviewDocument | undefined).document);
   // Its tables of names hold only what it declares, as a compile reads them.
   const document = isRecord(respelled) && isRecord((respelled as { kinds?: unknown }).kinds) ? namedByName(respelled as GraviewDocument) : respelled;
   const plan: CompiledApp = document === handed.document ? handed : { ...handed, document: document as GraviewDocument };
@@ -513,7 +524,7 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
     const edgeDecls = Object.fromEntries(Object.entries(localEdges(spec.edges)).map(([n, { renamedFrom: _, ...e }]) => [n, e]));
     // What the definition says as the document says it, where it is said.
     const fieldAliases = Object.entries(spec.fields).flatMap(([n, f]) => (f.aliases ? [[n, f.aliases] as const] : []));
-    const said = <K extends "plural" | "noun" | "aliases" | "description" | "figure" | "fieldRoles" | "lifecycle" | "people">(key: K) => (spec[key] ? { [key]: spec[key] } : {});
+    const said = <K extends "plural" | "noun" | "aliases" | "description" | "figure" | "fieldRoles" | "lifecycle" | "people" | "mentionable" | "persona">(key: K) => (spec[key] ? { [key]: spec[key] } : {});
     return defineNode(kind, {
       fields: z.object(shape) as never,
       edges: edgeDecls,
@@ -529,6 +540,8 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
       ...said("figure"),
       ...said("fieldRoles"),
       ...said("people"),
+      ...said("mentionable"),
+      ...said("persona"),
       archives: spec.archives,
       ...(spec.tidying ? { tidying: spec.tidying } : {}),
       // As the document says them, each the compile read as a length of time saying `as: "duration"` (`durations.ts`).
@@ -984,6 +997,8 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
     ...(plan.brand ? { brand: plan.brand } : {}),
     ...(document.modules ? { modules: document.modules as never } : {}),
     ...(document.lenses ? { lenses: document.lenses as never } : {}),
+    // Its views, one ordered list (format 2): a kind's lists and its pictures, which every face reads.
+    ...(Array.isArray((document.views as Record<string, unknown> | undefined)?.["items"]) ? { viewItems: (document.views as Record<string, unknown>)["items"] as never } : {}),
     // The arrangement is the app's (FR-80): every face reads it beside the places.
     ...(document.pages ? { pages: document.pages as never } : {}),
     ...(document.settings ? { settings: document.settings as never } : {}),

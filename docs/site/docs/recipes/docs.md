@@ -61,7 +61,7 @@ The files: [`app.json`](https://graview.dev/recipes/docs/app.json) and [`seed.js
 ```json
 {
   "format": "graview-document",
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "Larkspur docs",
   "description": "Larkspur's docs, the modules they cover, who owns each module, and where the docs and the owners run out.",
   "kinds": {

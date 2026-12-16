@@ -12,14 +12,12 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type 
  * takes no name that is not.
  */
 export const POPOVERS = {
-  /** Who you are and your own settings, from the app bar (FR-131). */
-  profile: { trigger: "profile-button", pane: "profile", opens: "press", focus: "into", drawn: ["shell", "embed"] },
   /** What is broken, from Standing, on the bar and the strip. */
   /** Every place the app has — the home, the Lists, the Pictures — from the place control on Pages (FR-138), or what the scene can show from its own (FR-144); where places stand on the row, the rest, from "More" (FR-145). */
   places: { trigger: "app-places-open", pane: "app-places", opens: "press", focus: "into", drawn: ["embed"] },
   /** Who else is here, and where each one is, from the bar (FR-155). */
   here: { trigger: "here-open", pane: "here-list", opens: "press", focus: "into", drawn: ["shell", "embed", "pages"] },
-  /** The app menu, from the chevron beside the app's name (Roadmap f-app-bar-calm): the scene or the pages, a host's rows, the scheme. */
+  /** The one menu, from the bar's right end (Graview HQ feature:f-one-menu-top-right): search, then This app, This workspace and Global. */
   "app-menu": { trigger: "app-menu-open", pane: "app-menu", opens: "press", focus: "into", drawn: ["shell", "embed", "pages"] },
   /** One inbox (Roadmap f-app-bar-calm): what waits for you, what has happened and what you asked, from the bell. */
   inbox: { trigger: "inbox-button", pane: "inbox", opens: "press", focus: "into", drawn: ["shell", "embed", "pages"] },

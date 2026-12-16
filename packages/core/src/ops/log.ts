@@ -97,6 +97,15 @@ export interface Epoch {
    */
   readonly declines?: Readonly<Record<string, KeptDecline>>;
   /**
+   * THE CHANGES FROM OTHER APPS BEHIND IT, on a checkpoint (`horizon`, Graview
+   * HQ feature:f-far-act-made-once-everywhere): each `far:<key>` batch to
+   * what it was (`KeptFar`). A far act's door makes a key once, and reads
+   * the batch to know it did; without this a key whose change went to the
+   * archive would be made again. Written by `store.checkpoint`, carried from
+   * the checkpoint before; never served to a seat.
+   */
+  readonly far?: Readonly<Record<string, KeptFar>>;
+  /**
    * THE MODULES ON AT ITS SEQ, on a checkpoint (`horizon`, FR-12): the set
    * the last op before it to say one left (`enabledModules`), or the one
    * the checkpoint before it kept. The op that turned a module off goes to
@@ -132,6 +141,16 @@ export interface Epoch {
    * it existed), readers are served what the log folds.
    */
   readonly published?: readonly Epoch[];
+}
+
+/** A change from another app a checkpoint kept (`Epoch.far`): its first op, who made it and for whom, and whether it was a suggestion. */
+export interface KeptFar {
+  readonly op: string;
+  /** The author's id, as the op names it. */
+  readonly author?: string;
+  /** Whom the author acted for, by id. */
+  readonly for?: string;
+  readonly suggested?: true;
 }
 
 /**

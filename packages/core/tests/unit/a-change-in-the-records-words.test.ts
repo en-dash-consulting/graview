@@ -44,7 +44,7 @@ describe("the derived edit's sentence", () => {
 /** A feature of every field type a document declares, and a house in another app it may link. */
 const roadmap = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Roadmap",
   brand: { currency: "USD" },
   kinds: {

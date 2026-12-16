@@ -1,5 +1,5 @@
 import { excerpt, labelOf, layer, roomsOfSchema, seatKeyOf, talkOfSchema, threadRoomsFor, type AnySchema, type MessageRecord, type Principal } from "@graview/core";
-import { allMessages, askerSeenAs, talkSeatOf, conversationsOf, editorRolesOf, isVisitorPrincipal, talksAsVisitor, talkSeenBy, frameworkRoomTitle, INTENT_LABELS, isFrameworkRoom, LONGEST_MESSAGE, mayPostIn, mentionablesOf, messageGist, REQUEST_STATUS_LABELS, roomKey, threadRootOf, threadTouchpoints, threadsTouching, type Conversation, type Intent, type RequestStatus, type ResolvedRoom } from "@graview/core/rooms";
+import { allMessages, askerSeenAs, talkSeatOf, conversationsOf, editorRolesOf, isVisitorPrincipal, talksAsVisitor, talkSeenBy, frameworkRoomTitle, INTENT_LABELS, isFrameworkRoom, LONGEST_MESSAGE, mayPostIn, mentionablesOf, messageGist, REQUEST_STATUS_LABELS, roomKey, threadRootOf, threadTouchpoints, threadsTouching, type Conversation, type Intent, type RequestStatus, type ResolvedRoom, speakerOf } from "@graview/core/rooms";
 import { HOST_GUESS_PAUSE_MS, useIntentGuess } from "./intent-guess.js";
 import { openQuickAsk, useQuickAskDrawn } from "@graview/primitives/pages";
 import { useGraviewIfAny } from "@graview/react/provider";
@@ -7,7 +7,8 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSP
 import { useHref } from "react-router";
 import { Avatar, CloseIcon, momentWords, nameOf, SendIcon, sends, useGrows } from "./chat-message.js";
 import { AttachButton, AttachedPictures, NO_LISTENING, usePictureAttach, type PictureAttaching } from "./chat-pictures.js";
-import { ChatLog, frameworkRoom, glanceWords, Look, roomsHere } from "./chat.js";
+import { ChatLog, frameworkRoom, glanceWords, Look, roomsHere, SupportConversation } from "./chat.js";
+import { useSupportHere } from "./support-door.js";
 import { useStoreTick, type PageContext } from "./page-context.js";
 import { SMALL, quiet } from "./page-typography.js";
 import { kindOfSlug } from "./registry.js";
@@ -261,6 +262,18 @@ export function TalkPanel({ context, dock }: { readonly context: PageContext<Any
 
   const chosen = state.chosen ? conversationAt(state.chosen, rooms, store) : null;
   const close = () => dock.close();
+  /*
+   * THE HOST'S SUPPORT CHAT, FIRST IN THE LIST (Graview HQ feature:f-support-chat):
+   * its panel takes the place of this one, the page staying where it is so
+   * what it sends says where the person was. The keyboard is put first where
+   * this panel would give it back, so the support panel gives it back there.
+   */
+  const support = useSupportHere();
+  const toSupport = () => {
+    const back = cameFrom.current?.isConnected ? cameFrom.current : document.querySelector<HTMLElement>('[data-testid="talk-open"], [data-testid="app-menu-open"]');
+    back?.focus({ preventScroll: true });
+    close();
+  };
   const onKey = (event: KeyboardEvent<HTMLElement>) => {
     if (event.key !== "Escape" || event.defaultPrevented) return;
     event.preventDefault();
@@ -330,6 +343,7 @@ export function TalkPanel({ context, dock }: { readonly context: PageContext<Any
             ) : null}
           </div>
           <div style={{ flex: "1 1 auto", minHeight: 0, overflowY: "auto", overscrollBehavior: "contain", borderTop: "1px solid var(--gv-chat-line)" }} tabIndex={-1}>
+            {support && !aboutOnly ? <SupportConversation here={support} className="gv-talk-row" onOpen={toSupport} /> : null}
             {list.length === 0 ? (
               <p data-testid="talk-empty" style={{ ...quiet, margin: 0, padding: "16px" }}>
                 {aboutOnly && here ? `Nothing has been said about ${here.name} yet.` : filter === "all" ? "Nothing said yet. Say something below." : "Nothing here yet."}
@@ -406,7 +420,7 @@ function ConversationRow({ context, conversation: one, people, onChoose }: { rea
   const record = one.about !== undefined ? store.graph.getNode(one.about) : undefined;
   const recordName = record ? labelOf(store.schema.tryDefinition(record.kind as string) as never, record as never) : undefined;
   const mine = one.last.author === me;
-  const who = mine ? "You" : (people.find((person) => person.id === one.last.author)?.name ?? one.last.authorName ?? "Someone");
+  const who = mine ? "You" : speakerOf(one.last, people.find((person) => person.id === one.last.author)?.name);
   const intent = one.last.intent;
   const status = requestStatusOf(store, one);
   return (

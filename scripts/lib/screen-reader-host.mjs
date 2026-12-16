@@ -46,12 +46,12 @@ export async function buildRoadmapHost(repoRoot) {
         const PEOPLE = [{ id: "u:ada", name: "Ada Lovelace" }, { id: "u:ben", name: "Ben Okafor" }];
         const asked = new URLSearchParams(location.search);
         const me = PEOPLE.find((one) => one.id === "u:" + (asked.get("as") ?? "ada")) ?? PEOPLE[0];
-        // The roadmap's own lenses — two boards of columns among them — and a blocks lens beside them.
-        const blocks = { name: "blocks", title: "Up next", on: "feature", options: { blocks: [
+        // The roadmap's own pictures — two boards of columns among them — and a blocks place beside them, each one of its views.
+        const blocks = { id: "up-next", title: "Up next", of: "feature", draws: "blocks", options: { blocks: [
           { headline: "Being built" },
           { list: "all('feature') where stage == 'building'", as: "card", limit: 4 },
         ] } };
-        const compiled = compileDocumentWithoutCheck({ ...roadmap, lenses: [...roadmap.lenses, blocks] }, { today: () => "2026-10-12" });
+        const compiled = compileDocumentWithoutCheck({ ...roadmap, views: { ...roadmap.views, items: [...(roadmap.views?.items ?? []), blocks] } }, { today: () => "2026-10-12" });
         if (!compiled.ok) throw new Error(compiled.findings.map((one) => one.message).join("; "));
         const handle = mount(document.getElementById("app"), {
           // The routed face and its scene, which this harness holds: an embed draws the one face unless told otherwise.

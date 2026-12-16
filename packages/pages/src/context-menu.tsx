@@ -422,7 +422,7 @@ function Menu<S extends AnySchema>({ context, root, registry, children }: { read
       const place = target.place === undefined ? undefined : context.views?.places().find((one) => one.as === target.place);
       const aggregate = node ? undefined : target.about.length === 1 && target.about[0]!.startsWith("aggregate:") && !place ? kindOfAggregate(target.about[0]!) : undefined;
       // A kind's list said for roles this seat holds none of is not offered to open (Graview HQ feature:f-kind-list-roles-every-door).
-      const kind = aggregate !== undefined && listSeenBy(context.views?.arrangement?.(), aggregate, context.principal) ? aggregate : undefined;
+      const kind = aggregate !== undefined && listSeenBy(context.views?.items?.(), aggregate, context.principal) ? aggregate : undefined;
       const path = node ? recordPath(schema, node.kind, node.id) : place ? pathOfPlace(context, place) : kind ? `/${pluralSlug(schema, kind)}` : undefined;
       // The page it is already on, whatever else its address says (`?today=`, a list's arranging).
       const here = path !== undefined && pathname === path.split("?")[0];
@@ -445,7 +445,7 @@ function Menu<S extends AnySchema>({ context, root, registry, children }: { read
           const menu = last.current;
           items.push({ id: "add-in-column", label: `Add ${withArticle(nounOf(schema.tryDefinition(column.kind), column.kind))} in ${column.label}`, run: () => setMenuAt({ ...menu, begin: { act: adds.name, given: { [column.field]: column.value } } }) });
         }
-        const listPath = place ? pathOfPlace(context, place) : listSeenBy(context.views?.arrangement?.(), column.kind, context.principal) ? `/${pluralSlug(schema, column.kind)}` : undefined;
+        const listPath = place ? pathOfPlace(context, place) : listSeenBy(context.views?.items?.(), column.kind, context.principal) ? `/${pluralSlug(schema, column.kind)}` : undefined;
         if (listPath !== undefined) items.push({ id: "show-only-column", label: `Show only ${column.label}`, run: () => navigate(narrowedPath(listPath, { filter: `${column.field}:${column.value}` })) });
       }
       // Where the scene is to be had: the embed's own way, else the scene's address when the face owns its page.

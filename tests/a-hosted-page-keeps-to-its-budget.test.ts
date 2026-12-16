@@ -261,7 +261,8 @@ describe("a hosted page", () => {
     // 1265 KB with the 0.2.43 batch together (2026-12-14): security and reliability fixes for the hub's search, a frame view reading a linked record in another app as its seat does, and a view's pictures drawn from the host's smaller copies, measured against main: the pages face measured 1_294_602 B, 266 over the 1264 KB ceiling before it.
     // 1276 KB with the 0.2.45 batch together (2026-12-15): a long list drawing only the rows near the screen, a field that references any record in any app, a seat bounded by another seat's sight, views told who made a record and small fixes, measured against main: the pages face measured 1_305_586 B, 10_284 more than main and 10_227 over the 1265 KB ceiling before it.
     // 1278 KB with the 0.2.46 batch (2026-12-15): security and reliability fixes, measured against main: the pages face measured 1_307_799 B, 2_213 more than main and 1_176 over the 1276 KB ceiling before it.
-    for (const [face, one] of Object.entries(measured.beforeDrawn)) expect(holdBytes({ name: `a hosted page before its ${face} face draws`, minified: one.minified, budget: { minified: 1278 * 1024 - 1 } })).toEqual([]);
+    // 1298 KB with the 0.3.0 batch (2026-12-16): one list of views, one menu, a nav each app chooses, personas, the Graverse page's host options and security and reliability fixes, measured against main: the pages face measured 1_328_465 B, 19_794 over the 1278 KB ceiling before it; the scene face 1_308_576 B, 95 under it.
+    for (const [face, one] of Object.entries(measured.beforeDrawn)) expect(holdBytes({ name: `a hosted page before its ${face} face draws`, minified: one.minified, budget: { minified: 1298 * 1024 - 1 } })).toEqual([]);
   });
 
   it("fetches the inspector's pane, and the seat's tools behind it, when an act is first wanted or the page is idle, not with the scene", () => {
@@ -285,6 +286,10 @@ describe("a hosted page", () => {
 
   it("carries no checker: the page compiles with compileDocumentWithoutCheck, and graview check stays in Node", () => {
     expect(Object.keys(measured.upFront.modules).filter((module) => module.startsWith("core/src/cli/"))).toEqual([]);
+  });
+
+  it("carries none of the words that judge the shape of the app's views up front: compileDocument refuses a malformed views.items before a host keeps it, and the page reads the views it is handed", () => {
+    expect(Object.keys(measured.upFront.modules)).not.toContain("core/src/document/view-items-shape.ts");
   });
 
   it("names the package each input of the metafile belongs to", () => {

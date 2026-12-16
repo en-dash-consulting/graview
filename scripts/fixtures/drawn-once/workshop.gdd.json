@@ -1,6 +1,6 @@
 {
   "format": "graview-document",
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "Farm Bureau probe",
   "description": "The parts of a product operating model workshop, the topics each covers, and what comes out of it.",
   "kinds": {

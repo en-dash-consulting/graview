@@ -244,7 +244,7 @@ function RelationRow<S extends AnySchema>({ context, id, relation, inPlace }: { 
         ) : null}
         {/* THE OTHER WAY ROUND: the far kind's list, narrowed to this record — not for a relation that holds one. */}
         {!relation.one && relation.targets.length > 0
-          ? [...new Set(relation.targets.map((target) => target.kind))].filter((farKind) => listSeenBy(context.views?.arrangement?.(), farKind, context.principal)).map((farKind) => (
+          ? [...new Set(relation.targets.map((target) => target.kind))].filter((farKind) => listSeenBy(context.views?.items?.(), farKind, context.principal)).map((farKind) => (
               <Link
                 key={farKind}
                 to={`/${pluralSlug(store.schema, farKind)}?${encodeURIComponent(relation.edgeKind)}=${encodeURIComponent(id)}`}

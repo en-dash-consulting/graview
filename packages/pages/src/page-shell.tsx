@@ -1,8 +1,8 @@
 import { supportRowLabel, useSupportHere } from "./support-door.js";
-import { TalkButton } from "./talk-door.js";
-import { AppBar, barPlaceAt, barPlaces, focusInto, keysAreWriting, Profile, SkipLinks, StandingDot, standingWords, toolStyle, useFavicon, useThemeColor } from "@graview/primitives/pages";
+import { TalkButton, useTalkDock } from "./talk-door.js";
+import { AppBar, barPlaceAt, barPlaces, focusInto, keysAreWriting, SkipLinks, StandingDot, standingWords, toolStyle, useFavicon, useThemeColor } from "@graview/primitives/pages";
 import { PagesInbox } from "./pages-activity.js";
-import { assetSrc, faviconHref, pagesTitle, pluralLabel, roomsOn, sceneTitle, talkOn } from "@graview/core";
+import { assetSrc, faviconHref, navOf, PAGES_TITLE, pluralLabel, roomsOn, SCENE_TITLE, talkOn } from "@graview/core";
 import { askerOfReader, readsSharedTalk, talkSeenOf } from "./asker-of-reader.js";
 import type { AnySchema } from "@graview/core";
 import { Link, useHref, useLocation, useNavigate, useSearchParams } from "react-router";
@@ -134,6 +134,10 @@ function InSlot({ slot, host }: { readonly slot: HTMLElement; readonly host: HTM
  */
 export const OwnBarFind = createContext<{ readonly onFind: (find: BarFind | null) => void; readonly find: boolean; readonly places: boolean } | null>(null);
 
+/** Two speech bubbles, one answering the other (Talk's mark), as the one menu's row draws a mark: an inline `<svg>`. */
+const TALK_ICON =
+  '<svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true" focusable="false"><path d="M3 4.5A1.5 1.5 0 0 1 4.5 3h7A1.5 1.5 0 0 1 13 4.5v4A1.5 1.5 0 0 1 11.5 10H7l-3 2.5V10h0.5A1.5 1.5 0 0 1 3 8.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M15 7h0.5A1.5 1.5 0 0 1 17 8.5v4a1.5 1.5 0 0 1-1.5 1.5H15v2.5L12 14H9.5A1.5 1.5 0 0 1 8 12.5V12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+
 /**
  * The bar of a routed face that owns its page: the scene is on
  * its own address (`sceneHref`), every other place is this face's.
@@ -147,31 +151,33 @@ function OwnBar<S extends AnySchema>({ context }: { readonly context: PageContex
   // A shell with a rail of its own (`without: ["places"]`) keeps the bar and its tools; the bar names no place.
   const derived = toldFind?.places === false ? [] : barPlaces({ store: store as never, principal: context.principal, views: context.views, app: context.app as never });
   const places = derived;
+  // How the app's nav is drawn and what it leaves out (Graview HQ feature:f-nav-styles-declared): the bar reads it too.
+  const nav = navOf(context.views?.arrangement?.());
   /*
-   * THE APP'S ROOMS, IN THE PERSON'S MENU (Graview HQ feature:f-chat-rooms):
-   * each app-wide room this seat may read, a press away. Not on the bar: a
-   * room is no picture standing in the city. A thread is on its record's
-   * page, and what is new in any of them waits on the bell. None of it
-   * where the host turned chat off (Graview HQ feature:f-host-turns-chat-off).
+   * ONE CONVERSATIONS ROW, UNDER THIS APP IN THE ONE MENU (Graview HQ
+   * feature:f-chat-rooms, feature:f-one-menu-top-right): every room this
+   * seat may read, each record's thread, its conversations with the AI and
+   * the host's support chat, reached inside the one panel it opens — the
+   * docked Talk panel, where the face offers one, else every conversation's
+   * page — never a row each. A room is no picture standing in the city, so
+   * not on the bar. None of it where the host turned chat off (Graview HQ
+   * feature:f-host-turns-chat-off); the host's support, which it gave, is
+   * then a row of its own.
    */
   const rooms = roomsOn(store);
-  const roles = context.principal?.roles ?? [];
-  const talk = Object.entries(rooms ?? {})
-    .filter(([, room]) => !room.about && (room.read === undefined || room.read.some((role) => roles.includes(role))))
-    .map(([id, room]) => ({ label: `Talk in ${room.title}`, onSelect: () => navigate(`/~rooms/${id}`) }));
-  // Every conversation together, the rooms' and the records' threads, first (Graview HQ feature:f-conversations-in-the-graph).
-  // An app that declares no room has it once this person has a conversation with the AI of their own, or one shared with them.
+  const dock = useTalkDock();
+  // An app that declares no room has a page of conversations once this person has a conversation with the AI of their own, or one shared with them.
   // Whom this reader's own conversations with the AI are kept under: a visitor's one visitor, else the seat.
   const me = askerOfReader(context.principal);
   const talksWithTheAi = !rooms && talkOn(store) && (talkSeenOf(store as never, context.principal) as readonly { readonly room?: string; readonly asker?: string; readonly shared?: string; readonly removed?: boolean }[]).some((one) => !one.removed && one.room?.startsWith("~") && (readsSharedTalk(one.shared, context.principal) || (me !== undefined && one.asker === me)));
-  if (rooms || talksWithTheAi) talk.unshift({ label: "Conversations", onSelect: () => navigate("/~conversations") });
-  const arrangement = context.views?.arrangement?.();
+  const conversations = dock ? () => dock.open() : rooms || talksWithTheAi ? () => navigate("/~conversations") : undefined;
+  // Chat with the host's staff (Graview HQ feature:f-support-chat): inside Conversations where there is that row, else a row of its own.
+  const support = useSupportHere();
+  const talk = conversations ? [{ label: "Conversations", icon: TALK_ICON, onSelect: conversations }] : support ? [{ label: supportRowLabel(support.support.title), icon: TALK_ICON, onSelect: support.open }] : [];
   const here = `${location.pathname}${location.search}`;
   const broken = store.violations(invariantContext);
   const problems = broken.length;
   const said = standingWords(broken, "All rules hold");
-  // Chat with the host's staff, in the person's menu, where the host gives it (Graview HQ feature:f-support-chat).
-  const support = useSupportHere();
   // A record's own page: `/<its kind's plural>/<its id>`.
   const segments = location.pathname.split("/").filter(Boolean);
   const onRecord = segments.length === 2 && kindOfSlug(store.schema, segments[0]!) !== undefined && store.graph.getNode(decodeURIComponent(segments[1]!)) !== undefined;
@@ -192,8 +198,8 @@ function OwnBar<S extends AnySchema>({ context }: { readonly context: PageContex
           onTheOneFace(context)
             ? undefined
             : {
-                scene: { label: sceneTitle(arrangement), current: false, go: () => window.location.assign(sceneHref) },
-                pages: { label: pagesTitle(arrangement), current: true, go: () => undefined },
+                scene: { label: SCENE_TITLE, current: false, go: () => window.location.assign(sceneHref) },
+                pages: { label: PAGES_TITLE, current: true, go: () => undefined },
               }
         }
         places={places}
@@ -226,6 +232,16 @@ function OwnBar<S extends AnySchema>({ context }: { readonly context: PageContex
             ]}
           />
         }
+        /*
+         * THE ONE MENU (Graview HQ feature:f-one-menu-top-right): who you are
+         * where `views` is given, Conversations under This app, and, for whoever keeps the app, the way into its
+         * own declaration (`studio`), as on the Scene's own face.
+         */
+        person={Boolean(context.views)}
+        {...(context.menu ? { menu: context.menu } : {})}
+        {...(context.signature ? { signature: true } : {})}
+        {...(context.studio !== undefined ? { keeping: context.studio } : {})}
+        {...(talk.length > 0 ? { appRows: talk } : {})}
         tools={
           <>
             {/* The standing, as the problems' own page: a dot and its name, with no count of its own; the bell counts what needs you (Roadmap f-inbox-needs-you-first). */}
@@ -239,10 +255,8 @@ function OwnBar<S extends AnySchema>({ context }: { readonly context: PageContex
               * inbox there, so drawing it here too put two side by side on todo's routed face.
               */}
             {/* Talk: every conversation here, docked beside the face (Graview HQ feature:f-talk-to-the-app). */}
-            {toldFind ? null : <TalkButton />}
-            {toldFind ? null : <PagesInbox context={context} />}
-            {/* Who you are — the host's own actions (`hostActions`) and, for whoever keeps the app, the way into its own declaration (`studio`), as on the Scene's own face. */}
-            {context.views ? <Profile {...(context.signature ? { signature: true } : {})} {...(context.studio !== undefined ? { keeping: context.studio } : {})} {...(support || talk.length > 0 || (context.hostActions?.length ?? 0) > 0 ? { hostActions: [...(context.hostActions ?? []), ...talk, ...(support ? [{ label: supportRowLabel(support.support.title), onSelect: support.open }] : [])] } : {})} /> : null}
+            {toldFind || nav.omit.has("talk") ? null : <TalkButton />}
+            {toldFind || nav.omit.has("inbox") ? null : <PagesInbox context={context} />}
           </>
         }
       />

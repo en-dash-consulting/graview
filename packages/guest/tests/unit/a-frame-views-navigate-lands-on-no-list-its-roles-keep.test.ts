@@ -13,14 +13,14 @@ import { GUEST_PROTOCOL, navigateRequest, type HostHello } from "../../src/proto
  * A FRAME VIEW'S NAVIGATE LANDS ON NO LIST ITS SEAT'S ROLES KEEP FROM IT
  * (Graview HQ feature:f-kind-list-roles-last-doors). A worker view's links
  * were judged by the lists the seat is drawn; a frame view's `navigate` was
- * judged by the guest session, which had no arrangement to judge by, so a
- * viewer's "tasks" landed on the owners' list. Handed the arrangement, the
+ * judged by the guest session, which had no views to judge by, so a
+ * viewer's "tasks" landed on the owners' list. Handed the views, the
  * session sends a viewer nowhere, saying so, and an owner to the list; the
  * viewer's own task, and the people's list, still go. A frame view mounted
- * on a page is handed the arrangement by its host, and judged by it.
+ * on a page is handed the views by its host, and judged by it.
  */
 const tasks = JSON.parse(readFileSync(resolve(import.meta.dirname, "../../../core/tests/document/fixtures/tasks.gdd.json"), "utf8"));
-const compiled = compileDocumentWithoutCheck({ ...tasks, pages: { lists: { task: { roles: ["owner"] } } } });
+const compiled = compileDocumentWithoutCheck({ ...tasks, views: { ...tasks.views, items: [...(tasks.views?.items ?? []), { id: "tasks", of: "task", draws: "list", roles: ["owner"] }] } });
 if (!compiled.ok) throw new Error("tasks did not compile");
 const app = compiled.app as GraviewApp<AnySchema>;
 const store = new Store<AnySchema>({
@@ -36,7 +36,7 @@ const VIEWER: Principal = { kind: "human", id: "p2", roles: ["viewer"] };
 async function navigated(principal: Principal, ...to: Parameters<typeof navigateRequest>[0][]) {
   const arrived: Arrival[] = [];
   const lost: string[] = [];
-  const host = createGuestHost({ store, principal, view: "home", nonce: "n", send: () => {}, placesShown: () => [], arrangement: () => app.pages, onArrive: (one) => arrived.push(one), onLost: (said) => lost.push(said) });
+  const host = createGuestHost({ store, principal, view: "home", nonce: "n", send: () => {}, placesShown: () => [], items: () => app.viewItems, onArrive: (one) => arrived.push(one), onLost: (said) => lost.push(said) });
   for (const one of to) host.receive({ nonce: "n", ...navigateRequest(one) });
   for (let turn = 0; turn < 50 && arrived.length + lost.length < to.length; turn++) await new Promise((done) => setTimeout(done, 5));
   return { arrived, lost };
@@ -59,14 +59,14 @@ describe("a frame view's navigate to a kind's list said for a role", () => {
   });
 });
 
-describe("a frame view mounted with the app's arrangement", () => {
+describe("a frame view mounted with the app's views", () => {
   it("sends a seat outside the list's roles nowhere, and a seat in them to the list", async () => {
     const went = async (principal: Principal) => {
       const element = document.createElement("div");
       document.body.appendChild(element);
       const arrived: Arrival[] = [];
       const lost: string[] = [];
-      const frame = mountGuestView(element, { url: "https://cards.example/card.html", view: "home", store, principal, arrangement: () => app.pages, onArrive: (one) => arrived.push(one), onLost: (said) => lost.push(said) });
+      const frame = mountGuestView(element, { url: "https://cards.example/card.html", view: "home", store, principal, items: () => app.viewItems, onArrive: (one) => arrived.push(one), onLost: (said) => lost.push(said) });
       const posted = vi.spyOn(frame.iframe.contentWindow!, "postMessage");
       window.dispatchEvent(new MessageEvent("message", { data: { graview: "guest-ready", protocol: GUEST_PROTOCOL }, origin: "null", source: frame.iframe.contentWindow }));
       const [hello, , [port]] = posted.mock.calls[0]! as unknown as [HostHello, string, MessagePort[]];

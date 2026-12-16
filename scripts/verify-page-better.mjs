@@ -301,7 +301,7 @@ async function serveHost() {
           if (!composed.ok) throw new Error(composed.refused);
           return composed;
         };
-        const keptViews = withMemoryRevisions(memoryViews({ may: { views: !visitor, lenses: false } }));
+        const keptViews = withMemoryRevisions(memoryViews({ may: { views: !visitor, declared: false } }));
         window.__keeper = keptViews;
         window.__handle = mount(document.getElementById("app"), {
           // The routed face and its scene, which this harness holds: an embed draws the one face unless told otherwise.
@@ -1305,7 +1305,7 @@ try {
       return [...bar.querySelectorAll("button")].filter((one) => getComputedStyle(one).backgroundColor === said).map((one) => one.textContent);
     });
     await shot(page, "other-ways-option");
-    report.checks.thePersonReadsPlainWordsAndOneFilledButton = { bar: seen.bar, filled, ok: !JARGON.test(seen.bar) && !/\btask\b.*:|add-lens|columns|blocks/.test(seen.bar) && filled.length === 1 && filled[0] === "Keep" };
+    report.checks.thePersonReadsPlainWordsAndOneFilledButton = { bar: seen.bar, filled, ok: !JARGON.test(seen.bar) && !/\btask\b.*:|add-view|columns|blocks/.test(seen.bar) && filled.length === 1 && filled[0] === "Keep" };
   }
 
   reach("keepMakesItTheListWithItsHeadingItsFormAndItsWayToTheList");
@@ -1320,7 +1320,8 @@ try {
     await page.waitForFunction(() => document.activeElement?.getAttribute("data-testid") === "section-undo", null, { timeout: 5000 });
     await page.waitForSelector('[data-testid="place-lens"]', { timeout: 15_000 });
     const after = await page.evaluate(() => ({
-      opens: window.__changes.document().pages?.lists?.task?.opens,
+      // What the task list opens as, on its list item (format 2).
+      opens: (window.__changes.document().views?.items ?? []).find((one) => one.draws === "list" && one.of === "task")?.opens,
       applied: window.__changes.applied,
       title: document.querySelector("[data-graview-page-title]")?.textContent,
       path: location.pathname,
@@ -1378,11 +1379,15 @@ try {
     await shot(page, "other-ways-place");
     await page.click('[data-testid="section-keep"]');
     await page.waitForSelector('[data-section-phase="options-kept"]', { timeout: 15_000 });
-    const kept = await page.evaluate(() => ({ lens: window.__changes.document().lenses.find((one) => one.title === "The board"), count: window.__changes.document().lenses.length, path: location.pathname, title: document.querySelector("[data-graview-page-title]")?.textContent }));
+    const kept = await page.evaluate(() => {
+      // The pictures are the views a lens draws (format 2): every view but a kind's list.
+      const pictures = (window.__changes.document().views?.items ?? []).filter((one) => one.draws !== "list");
+      return { lens: pictures.find((one) => one.title === "The board"), count: pictures.length, path: location.pathname, title: document.querySelector("[data-graview-page-title]")?.textContent };
+    });
     await page.click('[data-testid="section-undo"]');
     await page.waitForSelector('[data-section-phase="options-undone"]', { timeout: 15_000 });
     const back = await page.evaluate(() => JSON.stringify(window.__changes.document()));
-    report.checks.aPlaceChangesWhatDrawsItAndKeepsItsAddress = { options: seen.options, kept: { name: kept.lens?.name, count: kept.count, path: kept.path, title: kept.title }, ok: !seen.options.some((one) => /^Board by/.test(one)) && kept.lens && kept.lens.name !== "columns" && kept.count === 1 && kept.path.endsWith("/places/the-board") && kept.title === "The board" && back === was };
+    report.checks.aPlaceChangesWhatDrawsItAndKeepsItsAddress = { options: seen.options, kept: { name: kept.lens?.draws, count: kept.count, path: kept.path, title: kept.title }, ok: !seen.options.some((one) => /^Board by/.test(one)) && kept.lens && kept.lens.draws !== "columns" && kept.count === 1 && kept.path.endsWith("/places/the-board") && kept.title === "The board" && back === was };
     await page.keyboard.press("Escape");
     await nowBare(page);
   }
@@ -1559,7 +1564,7 @@ try {
     await page.waitForTimeout(400);
     const kept = await page.evaluate(() => {
       const lens = document.querySelector('[data-testid="place-lens"]');
-      return { place: Boolean(lens), doing: /Book the hall/.test(lens?.textContent ?? ""), todo: /Write the brief/.test(lens?.textContent ?? ""), opens: window.__changes.document().pages?.lists?.task?.opens ?? null };
+      return { place: Boolean(lens), doing: /Book the hall/.test(lens?.textContent ?? ""), todo: /Write the brief/.test(lens?.textContent ?? ""), opens: (window.__changes.document().views?.items ?? []).find((one) => one.draws === "list" && one.of === "task")?.opens ?? null };
     });
     await page.click('[data-testid="section-close"]');
     await barGone(page);
@@ -1593,13 +1598,19 @@ try {
     await page.click(`${OPTION}:has-text("Cards")`);
     await page.click('[data-testid="section-keep"]');
     await page.waitForSelector('[data-section-phase="options-kept"]', { timeout: 15_000 });
-    const title = await page.evaluate(() => window.__changes.document().pages.lists.task.opens);
+    // What the task list opens as is a view, named by its id on the kind's list item (format 2); the view is said by its title.
+    const opened = await page.evaluate(() => {
+      const items = window.__changes.document().views?.items ?? [];
+      const opens = items.find((one) => one.draws === "list" && one.of === "task")?.opens;
+      return { id: opens, title: items.find((one) => one.id === opens)?.title };
+    });
+    const title = opened.title;
     await page.click('[data-testid="section-close"]');
     await barGone(page);
     await goTo(page, `/search?q=${encodeURIComponent(title)}`);
     await page.waitForTimeout(200);
     const found = await page.evaluate((said) => [...document.querySelectorAll("[data-graview-page-main] a")].some((one) => one.textContent.includes(said)), title);
-    await goTo(page, `/places/${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`);
+    await goTo(page, `/places/${opened.id}`);
     await page.waitForTimeout(200);
     const drawn = await page.evaluate((said) => ({ title: document.querySelector("[data-graview-page-title]")?.textContent, records: /Write the brief/.test(document.querySelector('[data-testid="place-lens"]')?.textContent ?? ""), said }), title);
     report.checks.anOldKeepIsNotFoundBySearchAndStaysAtItsAddress = { title, found, drawn, ok: !found && drawn.title === title && drawn.records };

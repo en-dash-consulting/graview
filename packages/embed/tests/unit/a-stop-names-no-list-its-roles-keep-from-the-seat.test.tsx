@@ -11,12 +11,12 @@ import { mount, preload, type EmbedHandle, type EmbedOptions } from "../../src/i
  * feature:f-kind-list-roles-last-doors). On the one face a stop handed with
  * no path names the page it opens at, and a kind's group or card
  * (`#focus=agg:task`) named its list. The tasks' list here is the owners'
- * (`pages.lists.task.roles`): a stop opens it for an owner, and for a
+ * (its list item's `roles`, `viewItems`): a stop opens it for an owner, and for a
  * member names no page, so the face opens where it would with no stop;
  * a task's own page is still named for both.
  */
 const task = defineNode("task", { fields: z.object({ label: z.string() }), plural: "Tasks" });
-const app = defineApp({ name: "Errands", schema: createSchema([task]), mutations: [], pages: { lists: { task: { roles: ["owner"] } } } } as never);
+const app = defineApp({ name: "Errands", schema: createSchema([task]), mutations: [], viewItems: [{ id: "tasks", of: "task", draws: "list", roles: ["owner"] }] } as never);
 const seed = { nodes: [{ id: "t1", kind: "task", label: "Buy stamps" }], edges: [] };
 const OWNER: Principal = { kind: "human", id: "p1", roles: ["owner"] };
 const MEMBER: Principal = { kind: "human", id: "p2", roles: ["member"] };

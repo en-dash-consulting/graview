@@ -4,7 +4,7 @@ import { createContext, createElement, lazy, useContext, useEffect, useLayoutEff
  * A PART OF THE PAGE FETCHED WHEN IT IS FIRST DRAWN, THAT NEVER BREAKS THE
  * PAGE WHEN IT DOES NOT ARRIVE (FR-139).
  *
- * The person's menu, the problems' rows, the faces, the studio and the
+ * The one menu, the problems' rows, the faces, the studio and the
  * views are each a chunk of their own, fetched as they are first drawn
  * (FR-57, FR-131). Drawn with `React.lazy`, one that failed to arrive — the
  * network away for a moment, a train, a tunnel — threw into the embed on

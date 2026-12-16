@@ -1,24 +1,28 @@
 # Arrange the places
 
 The routed face (`graview-pages`) derives a place for every kind and
-every titled lens: a home, a list per kind, a page per named lens. Which of
-them a person meets first, in what order, and which stand on the bar is
-declared, not drawn: one `pages` key, a `home` and a `purpose`, read by
-every face, the city and `placesOf` alike.
+every view the app lists: a home, a list per kind, a page per picture.
+The views are one ordered list (`viewItems` in code, `views.items` in a
+document): each kind's list (`draws: "list"`, written or derived) and
+each picture, each at its id's address. Which of them a person meets
+first, in what order, and which stand on the bar is declared, not drawn:
+one `pages` key naming views by id, a `home` and a `purpose`, read by
+every face, the city and `placesOf` alike (`appViews(app)` is that list
+in its order).
 
 ## Do this
 
 1. **Order and hide, declared.** `pages: { order: ["offer", "package"],
-   hide: ["party"], first: "The offers" }`. `order` sorts gallery, nav,
+   hide: ["party"], first: "the-offers" }`. `order` sorts gallery, nav,
    city; `hide` keeps kinds off the home and the bar's places (listed only
    while you are on one), each still at its address and in Find; `first`
    (place, kind or `"home"`) is where a new visit lands; a drawn home stays
    Home, on the bar and at `/`. `primary` stands on the bar.
    `placesOf(app)` (`/seat`) lists them.
-2. **Keep a lens only a home links to off the bar.** A lens may be
-   `hidden: true` (the set-lens-hidden edit): off the bar and the page
-   list, still at its address; set-lens-hidden on a kind (`title:
-   "party"`) writes `hide`.
+2. **Keep a view only a home links to off the bar.** A view may be
+   `hidden: true` (the set-view-hidden edit): off the bar and the page
+   list, still at its address; set-view-hidden on a kind (`title:
+   "party"`) writes `hidden` on its list item.
 3. **Name a view the host keeps** (a script view, by its manifest `name`)
    as `view:<name>` in `order`, `first` and `primary`: listed among the
    lists where ordered, opened on, stood up. The declaration cannot know

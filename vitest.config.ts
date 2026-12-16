@@ -59,6 +59,7 @@ export default defineConfig({
       "@graview/core/lines": fileURLToPath(new URL("./packages/core/src/lines.ts", import.meta.url)),
       "@graview/core/json-schema": fileURLToPath(new URL("./packages/core/src/json-schema.ts", import.meta.url)),
       "@graview/core/check": fileURLToPath(new URL("./packages/core/src/check.ts", import.meta.url)),
+      "@graview/core/migrate": fileURLToPath(new URL("./packages/core/src/migrate.ts", import.meta.url)),
       "@graview/core/scene": fileURLToPath(new URL("./packages/core/src/scene.ts", import.meta.url)),
       "@graview/core/city": fileURLToPath(new URL("./packages/core/src/city.ts", import.meta.url)),
       "@graview/core/figures": fileURLToPath(new URL("./packages/core/src/figures.ts", import.meta.url)),
@@ -146,15 +147,15 @@ export default defineConfig({
       "@graview/graverse/camera": fileURLToPath(new URL("./packages/graverse/src/camera.ts", import.meta.url)),
       "@graview/graverse": src("graverse"),
       // The subpaths first, or the bare-name alias swallows them.
-      "@graview/todo/ui": fileURLToPath(new URL("./apps/todo/src/ui/app.tsx", import.meta.url)),
+      "@graview/todo/face": fileURLToPath(new URL("./apps/todo/src/ui/face.tsx", import.meta.url)),
       "@graview/todo/open": fileURLToPath(new URL("./apps/todo/src/open.ts", import.meta.url)),
       "@graview/todo": app("todo"),
-      "@graview/seedbed/ui": fileURLToPath(new URL("./apps/seedbed/src/ui/app.tsx", import.meta.url)),
+      "@graview/seedbed/face": fileURLToPath(new URL("./apps/seedbed/src/ui/face.tsx", import.meta.url)),
       "@graview/seedbed/open": fileURLToPath(new URL("./apps/seedbed/src/open.ts", import.meta.url)),
       "@graview/seedbed": app("seedbed"),
       // Rota is reached from the launcher's and seedbed's own source, never a
       // test's — so the setup check walks app sources too (W-153).
-      "@graview/rota/ui": fileURLToPath(new URL("./apps/rota/src/ui/app.tsx", import.meta.url)),
+      "@graview/rota/face": fileURLToPath(new URL("./apps/rota/src/ui/face.tsx", import.meta.url)),
       "@graview/rota/open": fileURLToPath(new URL("./apps/rota/src/open.ts", import.meta.url)),
       "@graview/rota/views": fileURLToPath(new URL("./apps/rota/src/ui/views.tsx", import.meta.url)),
       "@graview/rota": app("rota"),

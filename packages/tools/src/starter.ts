@@ -1,4 +1,5 @@
 import type { GraviewDocument } from "@graview/core/document";
+import { lensViewsOfDocument } from "@graview/core";
 import { TRAITS, TRAIT_WORDS, pluralWords, traitsOf, type TraitName } from "@graview/core/compose";
 import type { Answer, Decide } from "./fast.js";
 import type { Question } from "./questions.js";
@@ -130,9 +131,10 @@ const README_EXCERPT = 280;
 const lower = (value: string) => value.toLowerCase();
 const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
 const pluralOf = (kind: string, kinds: GraviewDocument["kinds"]) => lower(pluralWords(kinds, kind));
-type Lens = { readonly name?: unknown; readonly title?: unknown };
+type Lens = { readonly draws?: unknown; readonly title?: unknown };
+/** The pictures a document draws: its views a lens draws (format 2), the document read in the current format. */
 const lensesOf = (document: GraviewDocument): { name: string; title: string }[] =>
-  (Array.isArray(document.lenses) ? (document.lenses as Lens[]) : []).flatMap((lens) => (typeof lens.title === "string" ? [{ name: typeof lens.name === "string" ? lens.name : "lens", title: lens.title }] : []));
+  (lensViewsOfDocument(document) as Lens[]).flatMap((lens) => (typeof lens.title === "string" ? [{ name: typeof lens.draws === "string" ? lens.draws : "lens", title: lens.title }] : []));
 
 /**
  * A README AS THE MODEL READS IT: from its first plain sentence — past the

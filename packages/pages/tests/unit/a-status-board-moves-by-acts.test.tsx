@@ -27,7 +27,7 @@ const compiled = compileDocument(tasks, { today: () => "2026-10-06" });
 if (!compiled.ok) throw new Error("tasks did not compile");
 const plain = compiled.app as GraviewApp<AnySchema>;
 // A board that asks for a Move button under each card (`move: true`); without it, a card moves by drag, the keyboard and its menu.
-const buttoned = compileDocument({ ...tasks, lenses: [{ ...tasks.lenses[0], options: { move: true } }] }, { today: () => "2026-10-06" });
+const buttoned = compileDocument({ ...tasks, views: { ...tasks.views, items: [{ ...tasks.views.items[0], options: { move: true } }] } }, { today: () => "2026-10-06" });
 if (!buttoned.ok) throw new Error("tasks with a Move button did not compile");
 
 const OWNER: Principal = { kind: "human", id: "p1", roles: ["owner"] };

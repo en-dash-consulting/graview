@@ -74,6 +74,8 @@ const APPS = [
   {
     app: "gauntlet",
     port: portFor("gauntlet"),
+    // The root is the one face; the Scene's own face, whose lines this reads, is at /scene/.
+    scene: "/scene",
     states: [["at rest", "/?theme=light"]],
     /* The ground, in a lens, at 1440 and on a phone, light and dark: nothing chosen draws no record's links; one chosen draws its own. */
     ground: [

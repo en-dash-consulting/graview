@@ -154,8 +154,8 @@ export function Timeline({ face }: { readonly face: TimelineFace }) {
    * f-playback-watch-problems). "Back to now" closes the timeline and goes
    * with it, so a press on it left the keyboard on <body>. What had the
    * keyboard as the timeline arrived has it again, a host's own button too;
-   * where that is gone — the app menu's History row, closed with its menu —
-   * the app menu's button of this face, within this timeline's own embed and
+   * where that is gone — the one menu's History row, closed with its menu —
+   * the one menu's button of this face, within this timeline's own embed and
    * never another app's on the page. Only where the keyboard was left nowhere: a person who went
    * on elsewhere keeps their place.
    */

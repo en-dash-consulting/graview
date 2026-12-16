@@ -1,5 +1,5 @@
 import { excerpt, labelOf, recordPath, roomsOfSchema, seatKeyOf, talkOfSchema, threadRoomsFor, type AnySchema, type MessageRecord, type Principal, type Store } from "@graview/core";
-import { allMessages, askerSeenAs, talkSeatOf, conversationsOf, editorRolesOf, threadsTouching, type TouchKind, frameworkRoomTitle, talksAsVisitor, mayPostIn, mayReadToOwners, mayReadShared, talkSeenBy, mayReadAiTurn, mayReadRoom, mentionablesOf, messageGist, messagesIn, roomKey, roomsOf, roomWords, threadKey, threadsIn, isResolved, LONGEST_MESSAGE, REOPEN_THREAD, RESOLVE_THREAD, type ResolvedRoom } from "@graview/core/rooms";
+import { allMessages, askerSeenAs, talkSeatOf, conversationsOf, editorRolesOf, threadsTouching, type TouchKind, frameworkRoomTitle, talksAsVisitor, mayPostIn, mayReadToOwners, mayReadShared, talkSeenBy, mayReadAiTurn, mayReadRoom, mentionablesOf, messageGist, messagesIn, roomKey, roomsOf, roomWords, threadKey, threadsIn, isResolved, LONGEST_MESSAGE, REOPEN_THREAD, RESOLVE_THREAD, type ResolvedRoom, speakerOf, isThreadArchived, isSetAside, ARCHIVE_THREAD, UNARCHIVE_THREAD } from "@graview/core/rooms";
 import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { CHAT_CSS, NARROW } from "./chat-look.js";
 import { authorWords, Avatar, quoted, CloseIcon, continues, dayOf, dayWords, DownIcon, MessageRow, momentWords, nameOf, SendIcon, sends, timeWords, useGrows, type MessageActs } from "./chat-message.js";
@@ -9,8 +9,10 @@ import { PageMain } from "./page-shell.js";
 import { SMALL, h1, h2, lede, quiet } from "./page-typography.js";
 import { roomReadsFor, useRoomReads } from "./room-reads.js";
 import { threadWanted, wantThread } from "./thread-wanted.js";
-import { useTalkDock } from "./talk-door.js";
+import { TalkMark, useTalkDock } from "./talk-door.js";
+import { supportRowLabel, supportThreadOf, useSupportHere, useSupportThread, type SupportHere } from "./support-door.js";
 import { AttachButton, AttachedPictures, usePictureAttach } from "./chat-pictures.js";
+import { useMentionPicker } from "./mention-picker.js";
 
 /*
  * A ROOM, DRAWN (Graview HQ feature:f-chat-rooms): what was said, live as
@@ -138,10 +140,14 @@ export function ChatLog({ context, room, about, label, fill, empty, readOnly }: 
    * feature:f-resolve-a-chat-thread): "2 resolved", opened in place, every
    * message of it kept; Reopen, a new reply or undo brings one back.
    */
-  const openThreads = useMemo(() => threads.filter((thread) => !isResolved(thread.root)), [threads]);
-  const resolvedThreads = useMemo(() => threads.filter((thread) => isResolved(thread.root)), [threads]);
+  const openThreads = useMemo(() => threads.filter((thread) => !isSetAside(thread.root)), [threads]);
+  const resolvedThreads = useMemo(() => threads.filter((thread) => isResolved(thread.root) && !isThreadArchived(thread.root)), [threads]);
+  // An archived thread is set aside whole (Graview HQ feature:f-person-tends-their-agents-threads): folded under "N archived", kept, brought back from its menu.
+  const archivedThreads = useMemo(() => threads.filter((thread) => isThreadArchived(thread.root)), [threads]);
   const [foldOpen, setFoldOpen] = useState(false);
+  const [archiveOpen, setArchiveOpen] = useState(false);
   const foldId = `${logId}resolved`;
+  const archiveId = `${logId}archived`;
   // A read-only store takes no message (Graview HQ feature:f-embed-read-only-mount): nothing to reply or post with is drawn.
   const posts = !readOnly && !context.store.readOnly && mayPostIn(room, principal.roles, visitorTalk(context));
   const key = roomKey(room.id, about);
@@ -222,8 +228,13 @@ export function ChatLog({ context, room, about, label, fill, empty, readOnly }: 
     if (!act(resolve ? RESOLVE_THREAD : REOPEN_THREAD, { id: opener })) return;
     requestAnimationFrame(() => (resolve ? box.current?.querySelector<HTMLElement>('[data-testid="threads-resolved-toggle"]') : box.current?.querySelector<HTMLElement>(`[data-message-id="${quoted(opener)}"]`))?.focus({ preventScroll: true }));
   };
+  // Archived, the thread goes under "N archived": the keyboard goes to that fold. Brought back, onto its first message.
+  const archiveThread = (opener: string, archive: boolean) => {
+    if (!act(archive ? ARCHIVE_THREAD : UNARCHIVE_THREAD, { id: opener })) return;
+    requestAnimationFrame(() => (archive ? box.current?.querySelector<HTMLElement>('[data-testid="threads-archived-toggle"]') : box.current?.querySelector<HTMLElement>(`[data-message-id="${quoted(opener)}"]`))?.focus({ preventScroll: true }));
+  };
   const settles = !readOnly && !context.store.readOnly;
-  const base: Omit<MessageActs, "onReply"> = { people, me, editing, setEditing, act, room, roles: principal.roles, ...(settles ? { onSettle: settle } : {}) };
+  const base: Omit<MessageActs, "onReply"> = { people, me, editing, setEditing, act, room, roles: principal.roles, ...(settles ? { onSettle: settle, onArchive: archiveThread } : {}) };
   let previous: { readonly message: MessageRecord; readonly replies: number } | undefined;
   /* One thread as the log draws it: its first message, "N replies", and the replies opened in place. */
   const drawThread = (thread: (typeof threads)[number]) => {
@@ -233,7 +244,7 @@ export function ChatLog({ context, room, about, label, fill, empty, readOnly }: 
     const tkey = threadKey(room.id, about, root);
     const readTo = marks[tkey];
     // A resolved thread has nothing new to say: it left the unread count.
-    const fresh = isResolved(thread.root) ? 0 : thread.replies.filter((one) => !one.removed && one.author !== me && (readTo === undefined || one.at > readTo)).length;
+    const fresh = isSetAside(thread.root) ? 0 : thread.replies.filter((one) => !one.removed && one.author !== me && (readTo === undefined || one.at > readTo)).length;
     const repliesId = `${logId}${root}-replies`;
     const day = dayOf(thread.root.at);
     const newDay = previous === undefined || dayOf(previous.message.at) !== day;
@@ -256,7 +267,7 @@ export function ChatLog({ context, room, about, label, fill, empty, readOnly }: 
             focus={replying?.root === root ? replying.asked : 0}
             onEscape={() => closeThread(root)}
             // A reply reopens a resolved thread, which moves out of the fold and is drawn anew: the keyboard follows it to its new field.
-            {...(isResolved(thread.root) ? { onSent: () => setReplying((was) => ({ root, asked: (was?.asked ?? 0) + 1 })) } : {})}
+            {...(isSetAside(thread.root) ? { onSent: () => setReplying((was) => ({ root, asked: (was?.asked ?? 0) + 1 })) } : {})}
           />
         ) : null}
       </div>
@@ -270,7 +281,11 @@ export function ChatLog({ context, room, about, label, fill, empty, readOnly }: 
         ) : null}
         <li data-testid="thread" data-thread={root} data-replies={count} {...(isResolved(thread.root) ? { "data-resolved": "" } : {})} style={{ display: "grid", minWidth: 0 }}>
           <MessageRow context={context} message={thread.root} first={first} acts={replyActs} />
-          {thread.root.resolvedAt !== undefined ? (
+          {thread.root.archivedAt !== undefined ? (
+            <p data-testid="thread-archived-says" style={{ ...quiet, fontSize: SMALL, margin: "0 0 2px", marginInlineStart: 40 }}>
+              {`Archived${thread.root.archivedBy !== undefined && thread.root.archivedBy === me ? " by you" : ""} · ${glanceWords(thread.root.archivedAt)}`}
+            </p>
+          ) : thread.root.resolvedAt !== undefined ? (
             <p data-testid="thread-resolved-says" style={{ ...quiet, fontSize: SMALL, margin: "0 0 2px", marginInlineStart: 40 }}>
               {`Resolved${thread.root.resolvedBy !== undefined && thread.root.resolvedBy === me ? " by you" : ""} · ${glanceWords(thread.root.resolvedAt)}`}
             </p>
@@ -350,6 +365,21 @@ export function ChatLog({ context, room, about, label, fill, empty, readOnly }: 
                     {(() => {
                       previous = undefined;
                       return resolvedThreads.map((thread) => drawThread(thread));
+                    })()}
+                  </ol>
+                ) : null}
+              </li>
+            ) : null}
+            {archivedThreads.length > 0 ? (
+              <li data-testid="threads-archived" className="gv-resolved" style={{ display: "grid", minWidth: 0 }}>
+                <button type="button" className="gv-thread-line" data-testid="threads-archived-toggle" aria-expanded={archiveOpen} aria-controls={archiveId} onClick={() => setArchiveOpen((was) => !was)}>
+                  {`${archivedThreads.length} archived`}
+                </button>
+                {archiveOpen ? (
+                  <ol id={archiveId} className="gv-list" data-testid="threads-archived-list" aria-label={`Archived threads in ${label}`}>
+                    {(() => {
+                      previous = undefined;
+                      return archivedThreads.map((thread) => drawThread(thread));
                     })()}
                   </ol>
                 ) : null}
@@ -446,6 +476,8 @@ export function Composer({ context, room, about, label, placeholder, replyTo, fo
     // Each ask a number of its own: asked again, the keyboard goes there again.
   }, [focus]);
   useGrows(area, text);
+  // The @ picker (Graview HQ feature:f-mention-any-marked-kind-and-act-as): where the room reads mentions.
+  const picking = useMentionPicker({ store: context.store, field: area, text, setText, on: room.mentions });
   // A read-only store takes no message, and says nothing of it (Graview HQ feature:f-embed-read-only-mount).
   if (context.store.readOnly) return null;
   if (!mayPostIn(room, principal.roles, visitorTalk(context))) {
@@ -487,6 +519,7 @@ export function Composer({ context, room, about, label, placeholder, replyTo, fo
         area.current?.focus({ preventScroll: true });
       }}
     >
+      {picking.picker}
       <AttachedPictures attaching={attaching} field={area} />
       <div className="gv-box">
         <AttachButton attaching={attaching} />
@@ -497,13 +530,19 @@ export function Composer({ context, room, about, label, placeholder, replyTo, fo
           data-testid="composer-field"
           aria-label={label}
           {...(reply ? {} : { "aria-describedby": hint })}
+          {...(picking.open ? { "aria-autocomplete": "list" as const, "aria-controls": picking.listId, ...(picking.activeId ? { "aria-activedescendant": picking.activeId } : {}) } : {})}
           value={text}
           maxLength={LONGEST_MESSAGE}
           rows={1}
           enterKeyHint="send"
           placeholder={placeholder}
-          onChange={(event) => setText(event.target.value)}
+          onChange={(event) => {
+            setText(event.target.value);
+            picking.follow();
+          }}
+          onSelect={picking.follow}
           onKeyDown={(event) => {
+            if (picking.onKeyDown(event)) return;
             if (sends(event)) {
               event.preventDefault();
               send();
@@ -833,18 +872,63 @@ function Thread({ context, room, record, name, readOnly }: { readonly context: P
 }
 
 /**
+ * THE HOST'S SUPPORT CHAT, AS ONE OF THE CONVERSATIONS (Graview HQ
+ * feature:f-support-chat, feature:f-one-menu-top-right): first in the
+ * Talk panel and on every conversation's page, so the one menu offers one
+ * Conversations row rather than a row for each place to talk. Its thread is
+ * the person's alone, never in the app's graph, so it is no conversation of
+ * the graph's: a row that opens the support panel, with the replies that
+ * wait unseen. `onOpen` runs first, to put the keyboard where the panel
+ * gives it back to.
+ */
+export function SupportConversation({ here, className, style, onOpen }: { readonly here: SupportHere; readonly className?: string; readonly style?: CSSProperties; readonly onOpen?: () => void }) {
+  const { unseen } = useSupportThread(supportThreadOf(here.support));
+  const label = supportRowLabel(here.support.title);
+  return (
+    <button
+      type="button"
+      data-testid="support-conversation"
+      {...(className ? { className } : {})}
+      {...(unseen > 0 ? { "data-unread": String(unseen) } : {})}
+      onClick={() => {
+        onOpen?.();
+        here.open();
+      }}
+      style={style}
+    >
+      <span aria-hidden="true" style={{ display: "inline-grid", placeItems: "center", width: 32, height: 32, borderRadius: 999, background: "var(--graview-panel-muted)", color: "var(--graview-ink-muted)" }}>
+        <TalkMark size={16} />
+      </span>
+      <span style={{ display: "grid", minWidth: 0 }}>
+        <span style={{ fontWeight: unseen > 0 ? 700 : 600, overflowWrap: "anywhere" }}>{label}</span>
+        <span style={{ ...quiet, fontSize: SMALL }}>Just between you and them</span>
+      </span>
+      {unseen > 0 ? (
+        <span data-testid="support-unread" style={{ fontSize: SMALL, fontWeight: 600, color: "var(--graview-accent)", whiteSpace: "nowrap", alignSelf: "start", paddingTop: 2 }}>
+          {unseen} new
+        </span>
+      ) : (
+        <span />
+      )}
+    </button>
+  );
+}
+
+/**
  * EVERY CONVERSATION THIS READER MAY SEE, at `/~conversations` (Graview HQ
  * feature:f-conversations-in-the-graph): each room for the whole app and
  * each record's thread with something said in it, newest first, what is
  * new marked — whatever room it is, the app's own or one the framework
  * keeps. A room opens at its page, a record's thread under the record's;
- * a conversation with no page of its own opens here.
+ * a conversation with no page of its own opens here. The host's support
+ * chat, where it gives one, is first.
  */
 export function ConversationsPage({ context }: { readonly context: PageContext<AnySchema> }) {
   const tick = useStoreTick(context.store);
   const principal = context.principal ?? ANYONE;
   const reads = useRoomReads(roomReadsFor(context.viewerState, principal.id));
   const [shown, setShown] = useState<string | null>(null);
+  const support = useSupportHere();
   const store = context.store;
   const rooms = roomsHere(store);
   const people = useMemo(() => mentionablesOf(store.graph as never, store.schema), [store, tick]);
@@ -860,7 +944,8 @@ export function ConversationsPage({ context }: { readonly context: PageContext<A
       <h1 style={h1} data-graview-page-title="">
         Conversations
       </h1>
-      {list.length === 0 ? (
+      {support ? <SupportConversation here={support} style={{ ...row, marginBottom: 2 }} /> : null}
+      {list.length === 0 && !support ? (
         <p data-testid="conversations-empty" style={lede}>
           No conversations yet.
         </p>
@@ -871,7 +956,7 @@ export function ConversationsPage({ context }: { readonly context: PageContext<A
             if (one.about !== undefined && !record) return null;
             const recordName = record ? labelOf(store.schema.tryDefinition(record.kind as string) as never, record as never) : undefined;
             const room = rooms.find((candidate) => candidate.id === one.room);
-            const who = one.last.author === principal.id ? "You" : (people.find((person) => person.id === one.last.author)?.name ?? one.last.authorName ?? "Someone");
+            const who = one.last.author === principal.id ? "You" : speakerOf(one.last, people.find((person) => person.id === one.last.author)?.name);
             const body = (
               <>
                 <Avatar context={context} person={one.last.author} name={one.last.author === principal.id ? nameOf(one.last, store) : who} mine={one.last.author === principal.id} />

@@ -20,7 +20,7 @@ import { ActRefusal, Store, type AnySchema, type GraviewApp } from "../../src/in
  */
 const cards = (act: Record<string, unknown>) => ({
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Cards",
   description: "Cards on a board.",
   kinds: {

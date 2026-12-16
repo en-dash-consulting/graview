@@ -15,8 +15,8 @@ import { mount as mountPages, type PagesEmbedHandle } from "../../src/pages.js";
  * embed's accessible name said the old name until a reload. A label that
  * was the app's own name now follows the app; a label the host chose stays
  * until the host says otherwise, by `setApp(app, store, { label })` or
- * `handle.setLabel(label)`. The host's own actions can be changed the same
- * way, `handle.setHostActions(actions)`.
+ * `handle.setLabel(label)`. The host's own menu can be changed the same
+ * way, `handle.setMenu(menu)`.
  */
 const task = defineNode("task", { fields: z.object({ label: z.string() }), plural: "Tasks" });
 const schema = createSchema([task]);
@@ -119,14 +119,14 @@ describe("handle.setLabel", () => {
   });
 });
 
-describe("handle.setHostActions", () => {
-  it("changes the host's own actions in the profile menu", async () => {
-    const { host, handle } = await open({ face: "pages", hostActions: [{ label: "Your apps", href: "https://cloud.example/apps" }] });
-    await act(async () => handle.setHostActions([{ label: "Change Chores", href: "https://cloud.example/apps/chores" }]));
-    await act(async () => host.querySelector<HTMLButtonElement>('[data-testid="profile-button"]')!.click());
+describe("handle.setMenu", () => {
+  it("changes the host's own rows in the one menu", async () => {
+    const { host, handle } = await open({ face: "pages", menu: { workspace: { rows: [{ label: "Your apps", href: "https://cloud.example/apps" }] } } });
+    await act(async () => handle.setMenu({ app: { rows: [{ label: "Change Chores", href: "https://cloud.example/apps/chores" }] } }));
+    await act(async () => host.querySelector<HTMLButtonElement>('[data-testid="app-menu-open"]')!.click());
     // What is behind the person is fetched when it is first reached for (FR-131).
-    for (let tries = 0; tries < 40 && !host.querySelector('[data-testid="profile"] [data-testid="host-action"]'); tries += 1) await act(async () => new Promise((wait) => setTimeout(wait, 25)));
-    const links = [...host.querySelectorAll('[data-testid="profile"] [data-testid="host-action"]')].map((link) => link.textContent);
+    for (let tries = 0; tries < 40 && !host.querySelector('[data-testid="app-menu"] [data-testid="app-menu-row"]'); tries += 1) await act(async () => new Promise((wait) => setTimeout(wait, 25)));
+    const links = [...host.querySelectorAll('[data-testid="app-menu"] [data-testid="app-menu-row"]')].map((link) => link.textContent);
     expect(links).toEqual(["Change Chores"]);
   });
 });

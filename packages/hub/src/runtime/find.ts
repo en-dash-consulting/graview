@@ -2,7 +2,7 @@ import { pluralOf, type Principal } from "@graview/core";
 import { parseQuery, squeeze } from "@graview/core/search";
 import { admit, askWithin, counted, darkSaid, inOrder, keyOf, named, reachAll, readable, readCursor, seatsIn, urlIn, writeCursor, type Cursor } from "./fan.js";
 import { shapeSeenBy, type AppShape } from "./shape.js";
-import { isRefused, type AppAddress, type AppFound, type EverywhereAnswer, type EverywhereEvent, type EverywhereGroup, type EverywhereSummary, type QueryCondition, type ReachedApp, type Refused, type SeenShape, type UniverseHost, type UniverseSeat } from "./types.js";
+import { isRefused, type Admitted, type AppAddress, type AppFound, type EverywhereAnswer, type EverywhereEvent, type EverywhereGroup, type EverywhereSummary, type QueryCondition, type ReachedApp, type Refused, type SeenShape, type UniverseHost, type UniverseSeat } from "./types.js";
 
 /*
  * FIND EVERYWHERE (Graview HQ feature:f-universe-catalog-and-find): one query,
@@ -148,6 +148,10 @@ export interface FindOptions {
   readonly signal?: AbortSignal;
   /** The host's note on text people wrote; `UNTRUSTED` when unsaid. */
   readonly untrusted?: string;
+  /** The admission of the call this find is part of (a saved search run again, a Graverse tool's), so it is not admitted again. */
+  readonly admitted?: Admitted;
+  /** Only these apps, by the host's address (a Graverse call within a narrowed reach): no other is asked. */
+  readonly within?: readonly AppAddress[];
 }
 
 /**
@@ -155,7 +159,7 @@ export interface FindOptions {
  * an agent reads `findEverywhere`, which is its last event.
  */
 export async function* findEverywhereStream<H>(host: UniverseHost<H>, seat: UniverseSeat<H>, query: string, options: FindOptions = {}): AsyncIterable<EverywhereEvent> {
-  const admitted = await admit(host, seat, "find");
+  const admitted = options.admitted ?? (await admit(host, seat, "find"));
   if (isRefused(admitted)) {
     yield { type: "call-refused", refused: admitted };
     return;
@@ -184,7 +188,7 @@ export async function* findEverywhereStream<H>(host: UniverseHost<H>, seat: Univ
   // The seat's Graverse app keeps what is found elsewhere — a bookmark beside its record would be found twice — so it is asked only when `app:` names it (Graview HQ feature:f-graverse-app-and-plans).
   const graverse = read.apps.length === 0 && host.graverse ? await host.graverse(seat, { make: false }).catch(() => null) : null;
   const reached = (await reachAll(host, seat)).filter(
-    (app) => app.address !== graverse && (read.apps.length === 0 || read.apps.some((value) => appNamed(app, value))) && (read.spaces.length === 0 || read.spaces.some((space) => squeeze(space.replace(/^@/, "")) === squeeze(app.space))),
+    (app) => app.address !== graverse && (options.within === undefined || options.within.includes(app.address)) && (read.apps.length === 0 || read.apps.some((value) => appNamed(app, value))) && (read.spaces.length === 0 || read.spaces.some((space) => squeeze(space.replace(/^@/, "")) === squeeze(app.space))),
   );
   const done = new Set(cursor?.done ?? []);
   const fresh = reached.filter((app) => !done.has(keyOf(app)));

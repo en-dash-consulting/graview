@@ -17,7 +17,7 @@
     ],
     "document": {
       "format": "graview-document",
-      "formatVersion": 1,
+      "formatVersion": 2,
       "name": "Writing a book",
       "description": "Who the book is for and what each reader should walk away with, the chapters that deliver it, and the ideas and stories that go in them.",
       "purpose": {
@@ -609,80 +609,44 @@
           "audience": 255
         }
       },
-      "lenses": [
-        {
-          "name": "columns",
-          "title": "Chapters by status",
-          "bindings": {
-            "chapter": {
-              "column": "status"
-            }
+      "views": {
+        "items": [
+          {
+            "id": "chapters-by-status",
+            "title": "Chapters by status",
+            "of": "chapter",
+            "draws": "columns",
+            "bindings": { "chapter": { "column": "status" } }
+          },
+          {
+            "id": "chapters-against-goals",
+            "title": "Chapters against goals",
+            "of": "chapter",
+            "draws": "coverage",
+            "binds": "entities",
+            "requiredRoles": ["rows", "columns", "link"],
+            "bindings": { "rows": { "kind": "chapter" }, "columns": { "kind": "goal" }, "link": { "edge": "delivers" } }
+          },
+          {
+            "id": "stories-against-chapters",
+            "title": "Stories against chapters",
+            "of": "story",
+            "draws": "coverage",
+            "binds": "entities",
+            "requiredRoles": ["rows", "columns", "link"],
+            "bindings": { "rows": { "kind": "story" }, "columns": { "kind": "chapter" }, "link": { "edge": "usedIn" } }
+          },
+          {
+            "id": "goals-against-audiences",
+            "title": "Goals against audiences",
+            "of": "goal",
+            "draws": "coverage",
+            "binds": "entities",
+            "requiredRoles": ["rows", "columns", "link"],
+            "bindings": { "rows": { "kind": "goal" }, "columns": { "kind": "audience" }, "link": { "edge": "serves" } }
           }
-        },
-        {
-          "name": "coverage",
-          "title": "Chapters against goals",
-          "binds": "entities",
-          "requiredRoles": [
-            "rows",
-            "columns",
-            "link"
-          ],
-          "bindings": {
-            "rows": {
-              "kind": "chapter"
-            },
-            "columns": {
-              "kind": "goal"
-            },
-            "link": {
-              "edge": "delivers"
-            }
-          }
-        },
-        {
-          "name": "coverage",
-          "title": "Stories against chapters",
-          "binds": "entities",
-          "requiredRoles": [
-            "rows",
-            "columns",
-            "link"
-          ],
-          "bindings": {
-            "rows": {
-              "kind": "story"
-            },
-            "columns": {
-              "kind": "chapter"
-            },
-            "link": {
-              "edge": "usedIn"
-            }
-          }
-        },
-        {
-          "name": "coverage",
-          "title": "Goals against audiences",
-          "binds": "entities",
-          "requiredRoles": [
-            "rows",
-            "columns",
-            "link"
-          ],
-          "bindings": {
-            "rows": {
-              "kind": "goal"
-            },
-            "columns": {
-              "kind": "audience"
-            },
-            "link": {
-              "edge": "serves"
-            }
-          }
-        }
-      ]
+        ]
+      }
     }
   },
   {
@@ -704,7 +668,7 @@
     ],
     "document": {
       "format": "graview-document",
-      "formatVersion": 1,
+      "formatVersion": 2,
       "name": "Bug bash",
       "description": "Everything found broken before a launch or a handover, where it is, how bad it is, and who is fixing it.",
       "purpose": {
@@ -983,71 +947,43 @@
       "brand": {
         "accent": "#4a5a70"
       },
-      "lenses": [
-        {
-          "name": "columns",
-          "title": "Issues by status",
-          "bindings": {
-            "issue": {
-              "column": "status"
-            }
+      "views": {
+        "items": [
+          {
+            "id": "issues-by-status",
+            "title": "Issues by status",
+            "of": "issue",
+            "draws": "columns",
+            "bindings": { "issue": { "column": "status" } }
+          },
+          {
+            "id": "bugs-by-area",
+            "title": "Bugs by area",
+            "of": "issue",
+            "draws": "coverage",
+            "binds": "entities",
+            "requiredRoles": ["rows", "columns", "link"],
+            "bindings": { "rows": { "kind": "issue" }, "columns": { "kind": "area" }, "link": { "edge": "area" } }
+          },
+          {
+            "id": "who-has-what",
+            "title": "Who has what",
+            "of": "issue",
+            "draws": "coverage",
+            "binds": "entities",
+            "requiredRoles": ["rows", "columns", "link"],
+            "bindings": { "rows": { "kind": "issue" }, "columns": { "kind": "person" }, "link": { "edge": "owner" } }
+          },
+          {
+            "id": "fixed-by-day",
+            "title": "Fixed, by day",
+            "of": "issue",
+            "draws": "calendar",
+            "requiredRoles": ["start"],
+            "bindings": { "issue": { "start": "fixedOn" } }
           }
-        },
-        {
-          "name": "coverage",
-          "title": "Bugs by area",
-          "binds": "entities",
-          "requiredRoles": [
-            "rows",
-            "columns",
-            "link"
-          ],
-          "bindings": {
-            "rows": {
-              "kind": "issue"
-            },
-            "columns": {
-              "kind": "area"
-            },
-            "link": {
-              "edge": "area"
-            }
-          }
-        },
-        {
-          "name": "coverage",
-          "title": "Who has what",
-          "binds": "entities",
-          "requiredRoles": [
-            "rows",
-            "columns",
-            "link"
-          ],
-          "bindings": {
-            "rows": {
-              "kind": "issue"
-            },
-            "columns": {
-              "kind": "person"
-            },
-            "link": {
-              "edge": "owner"
-            }
-          }
-        },
-        {
-          "name": "calendar",
-          "title": "Fixed, by day",
-          "requiredRoles": [
-            "start"
-          ],
-          "bindings": {
-            "issue": {
-              "start": "fixedOn"
-            }
-          }
-        }
-      ]
+        ]
+      }
     }
   },
   {
@@ -1070,7 +1006,7 @@
     ],
     "document": {
       "format": "graview-document",
-      "formatVersion": 1,
+      "formatVersion": 2,
       "name": "Club season",
       "description": "The season's fixtures, the players in the squad, and who has said they can play in each.",
       "purpose": {
@@ -1367,53 +1303,38 @@
       "brand": {
         "accent": "#0f6e5c"
       },
-      "lenses": [
-        {
-          "name": "columns",
-          "title": "Fixtures by status",
-          "bindings": {
-            "fixture": {
-              "column": "status"
+      "views": {
+        "items": [
+          {
+            "id": "fixtures-by-status",
+            "title": "Fixtures by status",
+            "of": "fixture",
+            "draws": "columns",
+            "bindings": { "fixture": { "column": "status" } }
+          },
+          {
+            "id": "the-fixtures",
+            "title": "The fixtures",
+            "of": "fixture",
+            "draws": "calendar",
+            "requiredRoles": ["start"],
+            "bindings": { "fixture": { "start": "date" } }
+          },
+          {
+            "id": "who-s-available",
+            "title": "Who's available",
+            "of": "fixture",
+            "draws": "coverage",
+            "binds": "entities",
+            "requiredRoles": ["rows", "columns", "link"],
+            "bindings": {
+              "rows": { "kind": "fixture" },
+              "columns": { "kind": "player" },
+              "link": { "path": ["by-player", "for-fixture"] }
             }
           }
-        },
-        {
-          "name": "calendar",
-          "title": "The fixtures",
-          "requiredRoles": [
-            "start"
-          ],
-          "bindings": {
-            "fixture": {
-              "start": "date"
-            }
-          }
-        },
-        {
-          "name": "coverage",
-          "title": "Who's available",
-          "binds": "entities",
-          "requiredRoles": [
-            "rows",
-            "columns",
-            "link"
-          ],
-          "bindings": {
-            "rows": {
-              "kind": "fixture"
-            },
-            "columns": {
-              "kind": "player"
-            },
-            "link": {
-              "path": [
-                "by-player",
-                "for-fixture"
-              ]
-            }
-          }
-        }
-      ]
+        ]
+      }
     }
   },
   {
@@ -1434,7 +1355,7 @@
     ],
     "document": {
       "format": "graview-document",
-      "formatVersion": 1,
+      "formatVersion": 2,
       "name": "Content calendar",
       "description": "The slots we publish in, the pieces going into them, and who is making each.",
       "purpose": {
@@ -1771,53 +1692,38 @@
       "brand": {
         "accent": "#9b3f8f"
       },
-      "lenses": [
-        {
-          "name": "columns",
-          "title": "Pieces by status",
-          "bindings": {
-            "piece": {
-              "column": "status"
+      "views": {
+        "items": [
+          {
+            "id": "pieces-by-status",
+            "title": "Pieces by status",
+            "of": "piece",
+            "draws": "columns",
+            "bindings": { "piece": { "column": "status" } }
+          },
+          {
+            "id": "the-calendar",
+            "title": "The calendar",
+            "of": "slot",
+            "draws": "calendar",
+            "requiredRoles": ["start"],
+            "bindings": { "slot": { "start": "date" } }
+          },
+          {
+            "id": "what-goes-out-where",
+            "title": "What goes out where",
+            "of": "piece",
+            "draws": "coverage",
+            "binds": "entities",
+            "requiredRoles": ["rows", "columns", "link"],
+            "bindings": {
+              "rows": { "kind": "piece" },
+              "columns": { "kind": "channel" },
+              "link": { "path": ["channel", "scheduled"] }
             }
           }
-        },
-        {
-          "name": "calendar",
-          "title": "The calendar",
-          "requiredRoles": [
-            "start"
-          ],
-          "bindings": {
-            "slot": {
-              "start": "date"
-            }
-          }
-        },
-        {
-          "name": "coverage",
-          "title": "What goes out where",
-          "binds": "entities",
-          "requiredRoles": [
-            "rows",
-            "columns",
-            "link"
-          ],
-          "bindings": {
-            "rows": {
-              "kind": "piece"
-            },
-            "columns": {
-              "kind": "channel"
-            },
-            "link": {
-              "path": [
-                "channel",
-                "scheduled"
-              ]
-            }
-          }
-        }
-      ]
+        ]
+      }
     }
   },
   {
@@ -1842,7 +1748,7 @@
     ],
     "document": {
       "format": "graview-document",
-      "formatVersion": 1,
+      "formatVersion": 2,
       "name": "Discography",
       "description": "An artist's whole catalog: the eras it falls into, the albums, EPs and singles, the songs on them and the ones that never came out, their genres, the members and collaborators, and who did what on each song.",
       "purpose": {
@@ -2426,92 +2332,52 @@
           "genre": 170
         }
       },
-      "lenses": [
-        {
-          "name": "columns",
-          "title": "Songs by status",
-          "bindings": {
-            "song": {
-              "column": "status"
-            }
+      "views": {
+        "items": [
+          {
+            "id": "songs-by-status",
+            "title": "Songs by status",
+            "of": "song",
+            "draws": "columns",
+            "bindings": { "song": { "column": "status" } }
+          },
+          {
+            "id": "the-releases",
+            "title": "The releases",
+            "of": "release",
+            "draws": "calendar",
+            "requiredRoles": ["start"],
+            "bindings": { "release": { "start": "released" } }
+          },
+          {
+            "id": "songs-by-release",
+            "title": "Songs by release",
+            "of": "song",
+            "draws": "coverage",
+            "binds": "entities",
+            "requiredRoles": ["rows", "columns", "link"],
+            "bindings": { "rows": { "kind": "song" }, "columns": { "kind": "release" }, "link": { "edge": "onRelease" } }
+          },
+          {
+            "id": "releases-by-era",
+            "title": "Releases by era",
+            "of": "release",
+            "draws": "coverage",
+            "binds": "entities",
+            "requiredRoles": ["rows", "columns", "link"],
+            "bindings": { "rows": { "kind": "release" }, "columns": { "kind": "era" }, "link": { "edge": "inEra" } }
+          },
+          {
+            "id": "songs-by-genre",
+            "title": "Songs by genre",
+            "of": "song",
+            "draws": "coverage",
+            "binds": "entities",
+            "requiredRoles": ["rows", "columns", "link"],
+            "bindings": { "rows": { "kind": "song" }, "columns": { "kind": "genre" }, "link": { "edge": "inGenre" } }
           }
-        },
-        {
-          "name": "calendar",
-          "title": "The releases",
-          "requiredRoles": [
-            "start"
-          ],
-          "bindings": {
-            "release": {
-              "start": "released"
-            }
-          }
-        },
-        {
-          "name": "coverage",
-          "title": "Songs by release",
-          "binds": "entities",
-          "requiredRoles": [
-            "rows",
-            "columns",
-            "link"
-          ],
-          "bindings": {
-            "rows": {
-              "kind": "song"
-            },
-            "columns": {
-              "kind": "release"
-            },
-            "link": {
-              "edge": "onRelease"
-            }
-          }
-        },
-        {
-          "name": "coverage",
-          "title": "Releases by era",
-          "binds": "entities",
-          "requiredRoles": [
-            "rows",
-            "columns",
-            "link"
-          ],
-          "bindings": {
-            "rows": {
-              "kind": "release"
-            },
-            "columns": {
-              "kind": "era"
-            },
-            "link": {
-              "edge": "inEra"
-            }
-          }
-        },
-        {
-          "name": "coverage",
-          "title": "Songs by genre",
-          "binds": "entities",
-          "requiredRoles": [
-            "rows",
-            "columns",
-            "link"
-          ],
-          "bindings": {
-            "rows": {
-              "kind": "song"
-            },
-            "columns": {
-              "kind": "genre"
-            },
-            "link": {
-              "edge": "inGenre"
-            }
-          }
-        }
-      ]
+        ]
+      }
     }
   },
   {
@@ -2532,7 +2398,7 @@
     ],
     "document": {
       "format": "graview-document",
-      "formatVersion": 1,
+      "formatVersion": 2,
       "name": "Event run-of-show",
       "description": "The sessions of the day, the time slots they fill, the rooms they happen in, and who is running each one.",
       "purpose": {
@@ -2852,59 +2718,35 @@
       "brand": {
         "accent": "#8f3f9b"
       },
-      "lenses": [
-        {
-          "name": "columns",
-          "title": "Sessions by status",
-          "bindings": {
-            "session": {
-              "column": "status"
-            }
+      "views": {
+        "items": [
+          {
+            "id": "sessions-by-status",
+            "title": "Sessions by status",
+            "of": "session",
+            "draws": "columns",
+            "bindings": { "session": { "column": "status" } }
+          },
+          {
+            "id": "rooms-and-sessions",
+            "title": "Rooms and sessions",
+            "of": "session",
+            "draws": "coverage",
+            "binds": "entities",
+            "requiredRoles": ["rows", "columns", "link"],
+            "bindings": { "rows": { "kind": "session" }, "columns": { "kind": "place" }, "link": { "edge": "venue" } }
+          },
+          {
+            "id": "who-runs-what",
+            "title": "Who runs what",
+            "of": "session",
+            "draws": "coverage",
+            "binds": "entities",
+            "requiredRoles": ["rows", "columns", "link"],
+            "bindings": { "rows": { "kind": "session" }, "columns": { "kind": "person" }, "link": { "edge": "lead" } }
           }
-        },
-        {
-          "name": "coverage",
-          "title": "Rooms and sessions",
-          "binds": "entities",
-          "requiredRoles": [
-            "rows",
-            "columns",
-            "link"
-          ],
-          "bindings": {
-            "rows": {
-              "kind": "session"
-            },
-            "columns": {
-              "kind": "place"
-            },
-            "link": {
-              "edge": "venue"
-            }
-          }
-        },
-        {
-          "name": "coverage",
-          "title": "Who runs what",
-          "binds": "entities",
-          "requiredRoles": [
-            "rows",
-            "columns",
-            "link"
-          ],
-          "bindings": {
-            "rows": {
-              "kind": "session"
-            },
-            "columns": {
-              "kind": "person"
-            },
-            "link": {
-              "edge": "lead"
-            }
-          }
-        }
-      ]
+        ]
+      }
     }
   },
   {
@@ -2924,7 +2766,7 @@
     ],
     "document": {
       "format": "graview-document",
-      "formatVersion": 1,
+      "formatVersion": 2,
       "name": "Gift exchange",
       "description": "The exchange, who's in, what they'd love, and who gives to whom: each giver sees only their own match.",
       "purpose": {
@@ -3460,29 +3302,25 @@
         "accent": "#b3121f",
         "currency": "USD"
       },
-      "lenses": [
-        {
-          "name": "columns",
-          "title": "Gifts by status",
-          "bindings": {
-            "idea": {
-              "column": "status"
-            }
+      "views": {
+        "items": [
+          {
+            "id": "gifts-by-status",
+            "title": "Gifts by status",
+            "of": "idea",
+            "draws": "columns",
+            "bindings": { "idea": { "column": "status" } }
+          },
+          {
+            "id": "exchange-day",
+            "title": "Exchange day",
+            "of": "exchange",
+            "draws": "calendar",
+            "requiredRoles": ["start"],
+            "bindings": { "exchange": { "start": "exchangeDate" } }
           }
-        },
-        {
-          "name": "calendar",
-          "title": "Exchange day",
-          "requiredRoles": [
-            "start"
-          ],
-          "bindings": {
-            "exchange": {
-              "start": "exchangeDate"
-            }
-          }
-        }
-      ]
+        ]
+      }
     }
   },
   {
@@ -3502,7 +3340,7 @@
     ],
     "document": {
       "format": "graview-document",
-      "formatVersion": 1,
+      "formatVersion": 2,
       "name": "Hiring loop",
       "description": "The people we're interviewing for a role, each interview in their loop, and what the interviewers thought.",
       "purpose": {
@@ -3872,53 +3710,38 @@
       "brand": {
         "accent": "#0f766e"
       },
-      "lenses": [
-        {
-          "name": "columns",
-          "title": "Candidates by stage",
-          "bindings": {
-            "candidate": {
-              "column": "stage"
+      "views": {
+        "items": [
+          {
+            "id": "candidates-by-stage",
+            "title": "Candidates by stage",
+            "of": "candidate",
+            "draws": "columns",
+            "bindings": { "candidate": { "column": "stage" } }
+          },
+          {
+            "id": "interview-calendar",
+            "title": "Interview calendar",
+            "of": "interview",
+            "draws": "calendar",
+            "requiredRoles": ["start"],
+            "bindings": { "interview": { "start": "date" } }
+          },
+          {
+            "id": "who-interviews-whom",
+            "title": "Who interviews whom",
+            "of": "candidate",
+            "draws": "coverage",
+            "binds": "entities",
+            "requiredRoles": ["rows", "columns", "link"],
+            "bindings": {
+              "rows": { "kind": "candidate" },
+              "columns": { "kind": "interviewer" },
+              "link": { "path": ["interviewer", "candidate"] }
             }
           }
-        },
-        {
-          "name": "calendar",
-          "title": "Interview calendar",
-          "requiredRoles": [
-            "start"
-          ],
-          "bindings": {
-            "interview": {
-              "start": "date"
-            }
-          }
-        },
-        {
-          "name": "coverage",
-          "title": "Who interviews whom",
-          "binds": "entities",
-          "requiredRoles": [
-            "rows",
-            "columns",
-            "link"
-          ],
-          "bindings": {
-            "rows": {
-              "kind": "candidate"
-            },
-            "columns": {
-              "kind": "interviewer"
-            },
-            "link": {
-              "path": [
-                "interviewer",
-                "candidate"
-              ]
-            }
-          }
-        }
-      ]
+        ]
+      }
     }
   },
   {
@@ -3938,7 +3761,7 @@
     ],
     "document": {
       "format": "graview-document",
-      "formatVersion": 1,
+      "formatVersion": 2,
       "name": "Household chores",
       "description": "The jobs that keep a home running, who's on each this week, and when each was last done.",
       "purpose": {
@@ -4194,41 +4017,27 @@
       "brand": {
         "accent": "#7a4fb0"
       },
-      "lenses": [
-        {
-          "name": "coverage",
-          "title": "Whose chores",
-          "binds": "entities",
-          "requiredRoles": [
-            "rows",
-            "columns",
-            "link"
-          ],
-          "bindings": {
-            "rows": {
-              "kind": "chore"
-            },
-            "columns": {
-              "kind": "person"
-            },
-            "link": {
-              "edge": "assigned"
-            }
+      "views": {
+        "items": [
+          {
+            "id": "whose-chores",
+            "title": "Whose chores",
+            "of": "chore",
+            "draws": "coverage",
+            "binds": "entities",
+            "requiredRoles": ["rows", "columns", "link"],
+            "bindings": { "rows": { "kind": "chore" }, "columns": { "kind": "person" }, "link": { "edge": "assigned" } }
+          },
+          {
+            "id": "last-done",
+            "title": "Last done",
+            "of": "chore",
+            "draws": "calendar",
+            "requiredRoles": ["start"],
+            "bindings": { "chore": { "start": "lastDone" } }
           }
-        },
-        {
-          "name": "calendar",
-          "title": "Last done",
-          "requiredRoles": [
-            "start"
-          ],
-          "bindings": {
-            "chore": {
-              "start": "lastDone"
-            }
-          }
-        }
-      ]
+        ]
+      }
     }
   },
   {
@@ -4247,7 +4056,7 @@
     ],
     "document": {
       "format": "graview-document",
-      "formatVersion": 1,
+      "formatVersion": 2,
       "name": "Job search",
       "description": "The roles we're going for, the companies behind them, who we know there, and what happens next.",
       "purpose": {
@@ -4727,53 +4536,34 @@
           "contact": 152
         }
       },
-      "lenses": [
-        {
-          "name": "columns",
-          "title": "Roles by status",
-          "bindings": {
-            "role": {
-              "column": "status"
-            }
+      "views": {
+        "items": [
+          {
+            "id": "roles-by-status",
+            "title": "Roles by status",
+            "of": "role",
+            "draws": "columns",
+            "bindings": { "role": { "column": "status" } }
+          },
+          {
+            "id": "dates",
+            "title": "Dates",
+            "of": ["step", "role"],
+            "draws": "calendar",
+            "requiredRoles": ["start"],
+            "bindings": { "step": { "start": "due" }, "role": { "start": "applied" } }
+          },
+          {
+            "id": "roles-by-company",
+            "title": "Roles by company",
+            "of": "role",
+            "draws": "coverage",
+            "binds": "entities",
+            "requiredRoles": ["rows", "columns", "link"],
+            "bindings": { "rows": { "kind": "role" }, "columns": { "kind": "company" }, "link": { "edge": "at" } }
           }
-        },
-        {
-          "name": "calendar",
-          "title": "Dates",
-          "requiredRoles": [
-            "start"
-          ],
-          "bindings": {
-            "step": {
-              "start": "due"
-            },
-            "role": {
-              "start": "applied"
-            }
-          }
-        },
-        {
-          "name": "coverage",
-          "title": "Roles by company",
-          "binds": "entities",
-          "requiredRoles": [
-            "rows",
-            "columns",
-            "link"
-          ],
-          "bindings": {
-            "rows": {
-              "kind": "role"
-            },
-            "columns": {
-              "kind": "company"
-            },
-            "link": {
-              "edge": "at"
-            }
-          }
-        }
-      ]
+        ]
+      }
     }
   },
   {
@@ -4798,7 +4588,7 @@
     ],
     "document": {
       "format": "graview-document",
-      "formatVersion": 1,
+      "formatVersion": 2,
       "name": "League record book",
       "description": "A league or series, season by season: its events and their winners, the competitors and the team each drives or plays for, the venues, and each season's champion and constructors' champion.",
       "purpose": {
@@ -5289,71 +5079,47 @@
           "constructor": 280
         }
       },
-      "lenses": [
-        {
-          "name": "columns",
-          "title": "Events by status",
-          "bindings": {
-            "event": {
-              "column": "status"
+      "views": {
+        "items": [
+          {
+            "id": "events-by-status",
+            "title": "Events by status",
+            "of": "event",
+            "draws": "columns",
+            "bindings": { "event": { "column": "status" } }
+          },
+          {
+            "id": "the-calendar",
+            "title": "The calendar",
+            "of": "event",
+            "draws": "calendar",
+            "requiredRoles": ["start"],
+            "bindings": { "event": { "start": "date" } }
+          },
+          {
+            "id": "who-won-where",
+            "title": "Who won where",
+            "of": "event",
+            "draws": "coverage",
+            "binds": "entities",
+            "requiredRoles": ["rows", "columns", "link"],
+            "bindings": { "rows": { "kind": "event" }, "columns": { "kind": "competitor" }, "link": { "edge": "wonBy" } }
+          },
+          {
+            "id": "who-drives-for-whom",
+            "title": "Who drives for whom",
+            "of": "competitor",
+            "draws": "coverage",
+            "binds": "entities",
+            "requiredRoles": ["rows", "columns", "link"],
+            "bindings": {
+              "rows": { "kind": "competitor" },
+              "columns": { "kind": "constructor" },
+              "link": { "edge": "drivesFor" }
             }
           }
-        },
-        {
-          "name": "calendar",
-          "title": "The calendar",
-          "requiredRoles": [
-            "start"
-          ],
-          "bindings": {
-            "event": {
-              "start": "date"
-            }
-          }
-        },
-        {
-          "name": "coverage",
-          "title": "Who won where",
-          "binds": "entities",
-          "requiredRoles": [
-            "rows",
-            "columns",
-            "link"
-          ],
-          "bindings": {
-            "rows": {
-              "kind": "event"
-            },
-            "columns": {
-              "kind": "competitor"
-            },
-            "link": {
-              "edge": "wonBy"
-            }
-          }
-        },
-        {
-          "name": "coverage",
-          "title": "Who drives for whom",
-          "binds": "entities",
-          "requiredRoles": [
-            "rows",
-            "columns",
-            "link"
-          ],
-          "bindings": {
-            "rows": {
-              "kind": "competitor"
-            },
-            "columns": {
-              "kind": "constructor"
-            },
-            "link": {
-              "edge": "drivesFor"
-            }
-          }
-        }
-      ]
+        ]
+      }
     }
   },
   {
@@ -5374,7 +5140,7 @@
     ],
     "document": {
       "format": "graview-document",
-      "formatVersion": 1,
+      "formatVersion": 2,
       "name": "Market map",
       "description": "The companies in a market, their products and prices, the sources behind every claim, and our picks for each job.",
       "purpose": {
@@ -5809,64 +5575,36 @@
               "as": "relative"
             }
           ]
-        }
-      },
-      "lenses": [
-        {
-          "name": "coverage",
-          "title": "Picks by use case",
-          "binds": "entities",
-          "requiredRoles": [
-            "rows",
-            "columns",
-            "link"
-          ],
-          "bindings": {
-            "rows": {
-              "kind": "use-case"
-            },
-            "columns": {
-              "kind": "product"
-            },
-            "link": {
-              "edge": "picks"
-            }
-          }
         },
-        {
-          "name": "coverage",
-          "title": "Who makes what",
-          "binds": "entities",
-          "requiredRoles": [
-            "rows",
-            "columns",
-            "link"
-          ],
-          "bindings": {
-            "rows": {
-              "kind": "product"
-            },
-            "columns": {
-              "kind": "company"
-            },
-            "link": {
-              "edge": "madeBy"
-            }
+        "items": [
+          {
+            "id": "picks-by-use-case",
+            "title": "Picks by use case",
+            "of": "use-case",
+            "draws": "coverage",
+            "binds": "entities",
+            "requiredRoles": ["rows", "columns", "link"],
+            "bindings": { "rows": { "kind": "use-case" }, "columns": { "kind": "product" }, "link": { "edge": "picks" } }
+          },
+          {
+            "id": "who-makes-what",
+            "title": "Who makes what",
+            "of": "product",
+            "draws": "coverage",
+            "binds": "entities",
+            "requiredRoles": ["rows", "columns", "link"],
+            "bindings": { "rows": { "kind": "product" }, "columns": { "kind": "company" }, "link": { "edge": "madeBy" } }
+          },
+          {
+            "id": "sources-by-last-check",
+            "title": "Sources by last check",
+            "of": "source",
+            "draws": "calendar",
+            "requiredRoles": ["start"],
+            "bindings": { "source": { "start": "checked" } }
           }
-        },
-        {
-          "name": "calendar",
-          "title": "Sources by last check",
-          "requiredRoles": [
-            "start"
-          ],
-          "bindings": {
-            "source": {
-              "start": "checked"
-            }
-          }
-        }
-      ]
+        ]
+      }
     }
   },
   {
@@ -5888,7 +5626,7 @@
     ],
     "document": {
       "format": "graview-document",
-      "formatVersion": 1,
+      "formatVersion": 2,
       "name": "Product roadmap",
       "description": "The features we're considering, planning, building and have shipped, the requests behind them, and the releases they went out in.",
       "purpose": {
@@ -6361,71 +6099,43 @@
       "brand": {
         "accent": "#5b4fc4"
       },
-      "lenses": [
-        {
-          "name": "columns",
-          "title": "Features by stage",
-          "bindings": {
-            "feature": {
-              "column": "stage"
-            }
+      "views": {
+        "items": [
+          {
+            "id": "features-by-stage",
+            "title": "Features by stage",
+            "of": "feature",
+            "draws": "columns",
+            "bindings": { "feature": { "column": "stage" } }
+          },
+          {
+            "id": "requests-and-features",
+            "title": "Requests and features",
+            "of": "request",
+            "draws": "coverage",
+            "binds": "entities",
+            "requiredRoles": ["rows", "columns", "link"],
+            "bindings": { "rows": { "kind": "request" }, "columns": { "kind": "feature" }, "link": { "edge": "feature" } }
+          },
+          {
+            "id": "what-went-out-when",
+            "title": "What went out when",
+            "of": "feature",
+            "draws": "coverage",
+            "binds": "entities",
+            "requiredRoles": ["rows", "columns", "link"],
+            "bindings": { "rows": { "kind": "feature" }, "columns": { "kind": "release" }, "link": { "edge": "release" } }
+          },
+          {
+            "id": "release-dates",
+            "title": "Release dates",
+            "of": "release",
+            "draws": "calendar",
+            "requiredRoles": ["start"],
+            "bindings": { "release": { "start": "date" } }
           }
-        },
-        {
-          "name": "coverage",
-          "title": "Requests and features",
-          "binds": "entities",
-          "requiredRoles": [
-            "rows",
-            "columns",
-            "link"
-          ],
-          "bindings": {
-            "rows": {
-              "kind": "request"
-            },
-            "columns": {
-              "kind": "feature"
-            },
-            "link": {
-              "edge": "feature"
-            }
-          }
-        },
-        {
-          "name": "coverage",
-          "title": "What went out when",
-          "binds": "entities",
-          "requiredRoles": [
-            "rows",
-            "columns",
-            "link"
-          ],
-          "bindings": {
-            "rows": {
-              "kind": "feature"
-            },
-            "columns": {
-              "kind": "release"
-            },
-            "link": {
-              "edge": "release"
-            }
-          }
-        },
-        {
-          "name": "calendar",
-          "title": "Release dates",
-          "requiredRoles": [
-            "start"
-          ],
-          "bindings": {
-            "release": {
-              "start": "date"
-            }
-          }
-        }
-      ]
+        ]
+      }
     }
   },
   {
@@ -6445,7 +6155,7 @@
     ],
     "document": {
       "format": "graview-document",
-      "formatVersion": 1,
+      "formatVersion": 2,
       "name": "Reading list and research",
       "description": "What we're trying to find out, what we're reading, and what each source actually says.",
       "purpose": {
@@ -6835,59 +6545,35 @@
       "brand": {
         "accent": "#2f7a4f"
       },
-      "lenses": [
-        {
-          "name": "columns",
-          "title": "Sources by status",
-          "bindings": {
-            "source": {
-              "column": "status"
-            }
+      "views": {
+        "items": [
+          {
+            "id": "sources-by-status",
+            "title": "Sources by status",
+            "of": "source",
+            "draws": "columns",
+            "bindings": { "source": { "column": "status" } }
+          },
+          {
+            "id": "sources-against-questions",
+            "title": "Sources against questions",
+            "of": "source",
+            "draws": "coverage",
+            "binds": "entities",
+            "requiredRoles": ["rows", "columns", "link"],
+            "bindings": { "rows": { "kind": "source" }, "columns": { "kind": "question" }, "link": { "edge": "informs" } }
+          },
+          {
+            "id": "claims-against-questions",
+            "title": "Claims against questions",
+            "of": "claim",
+            "draws": "coverage",
+            "binds": "entities",
+            "requiredRoles": ["rows", "columns", "link"],
+            "bindings": { "rows": { "kind": "claim" }, "columns": { "kind": "question" }, "link": { "edge": "bears-on" } }
           }
-        },
-        {
-          "name": "coverage",
-          "title": "Sources against questions",
-          "binds": "entities",
-          "requiredRoles": [
-            "rows",
-            "columns",
-            "link"
-          ],
-          "bindings": {
-            "rows": {
-              "kind": "source"
-            },
-            "columns": {
-              "kind": "question"
-            },
-            "link": {
-              "edge": "informs"
-            }
-          }
-        },
-        {
-          "name": "coverage",
-          "title": "Claims against questions",
-          "binds": "entities",
-          "requiredRoles": [
-            "rows",
-            "columns",
-            "link"
-          ],
-          "bindings": {
-            "rows": {
-              "kind": "claim"
-            },
-            "columns": {
-              "kind": "question"
-            },
-            "link": {
-              "edge": "bears-on"
-            }
-          }
-        }
-      ]
+        ]
+      }
     }
   },
   {
@@ -6907,7 +6593,7 @@
     ],
     "document": {
       "format": "graview-document",
-      "formatVersion": 1,
+      "formatVersion": 2,
       "name": "Renovation",
       "description": "The rooms we're redoing, the work in each, what we have to buy, and who's doing it.",
       "purpose": {
@@ -7361,71 +7047,43 @@
         "accent": "#3d5a80",
         "currency": "USD"
       },
-      "lenses": [
-        {
-          "name": "columns",
-          "title": "Tasks by status",
-          "bindings": {
-            "task": {
-              "column": "status"
-            }
+      "views": {
+        "items": [
+          {
+            "id": "tasks-by-status",
+            "title": "Tasks by status",
+            "of": "task",
+            "draws": "columns",
+            "bindings": { "task": { "column": "status" } }
+          },
+          {
+            "id": "tasks-by-room",
+            "title": "Tasks by room",
+            "of": "task",
+            "draws": "coverage",
+            "binds": "entities",
+            "requiredRoles": ["rows", "columns", "link"],
+            "bindings": { "rows": { "kind": "task" }, "columns": { "kind": "room" }, "link": { "edge": "in-room" } }
+          },
+          {
+            "id": "who-does-what",
+            "title": "Who does what",
+            "of": "task",
+            "draws": "coverage",
+            "binds": "entities",
+            "requiredRoles": ["rows", "columns", "link"],
+            "bindings": { "rows": { "kind": "task" }, "columns": { "kind": "trade" }, "link": { "edge": "done-by" } }
+          },
+          {
+            "id": "what-s-due",
+            "title": "What's due",
+            "of": "task",
+            "draws": "calendar",
+            "requiredRoles": ["start"],
+            "bindings": { "task": { "start": "due" } }
           }
-        },
-        {
-          "name": "coverage",
-          "title": "Tasks by room",
-          "binds": "entities",
-          "requiredRoles": [
-            "rows",
-            "columns",
-            "link"
-          ],
-          "bindings": {
-            "rows": {
-              "kind": "task"
-            },
-            "columns": {
-              "kind": "room"
-            },
-            "link": {
-              "edge": "in-room"
-            }
-          }
-        },
-        {
-          "name": "coverage",
-          "title": "Who does what",
-          "binds": "entities",
-          "requiredRoles": [
-            "rows",
-            "columns",
-            "link"
-          ],
-          "bindings": {
-            "rows": {
-              "kind": "task"
-            },
-            "columns": {
-              "kind": "trade"
-            },
-            "link": {
-              "edge": "done-by"
-            }
-          }
-        },
-        {
-          "name": "calendar",
-          "title": "What's due",
-          "requiredRoles": [
-            "start"
-          ],
-          "bindings": {
-            "task": {
-              "start": "due"
-            }
-          }
-        }
-      ]
+        ]
+      }
     }
   },
   {
@@ -7446,7 +7104,7 @@
     ],
     "document": {
       "format": "graview-document",
-      "formatVersion": 1,
+      "formatVersion": 2,
       "name": "Small inventory",
       "description": "The things you keep in stock, where each is kept, and every time some came in or went out.",
       "purpose": {
@@ -7752,41 +7410,27 @@
           "movement": 66
         }
       },
-      "lenses": [
-        {
-          "name": "coverage",
-          "title": "Where things are",
-          "binds": "entities",
-          "requiredRoles": [
-            "rows",
-            "columns",
-            "link"
-          ],
-          "bindings": {
-            "rows": {
-              "kind": "item"
-            },
-            "columns": {
-              "kind": "location"
-            },
-            "link": {
-              "edge": "kept-in"
-            }
+      "views": {
+        "items": [
+          {
+            "id": "where-things-are",
+            "title": "Where things are",
+            "of": "item",
+            "draws": "coverage",
+            "binds": "entities",
+            "requiredRoles": ["rows", "columns", "link"],
+            "bindings": { "rows": { "kind": "item" }, "columns": { "kind": "location" }, "link": { "edge": "kept-in" } }
+          },
+          {
+            "id": "when-stock-moved",
+            "title": "When stock moved",
+            "of": "movement",
+            "draws": "calendar",
+            "requiredRoles": ["start"],
+            "bindings": { "movement": { "start": "on" } }
           }
-        },
-        {
-          "name": "calendar",
-          "title": "When stock moved",
-          "requiredRoles": [
-            "start"
-          ],
-          "bindings": {
-            "movement": {
-              "start": "on"
-            }
-          }
-        }
-      ]
+        ]
+      }
     }
   },
   {
@@ -7809,7 +7453,7 @@
     ],
     "document": {
       "format": "graview-document",
-      "formatVersion": 1,
+      "formatVersion": 2,
       "name": "Team history",
       "description": "One team's story, era by era and season by season: the records and how each ended, the games people still talk about, the players and coaches, and the honors they won.",
       "purpose": {
@@ -8462,92 +8106,52 @@
           "era": 280
         }
       },
-      "lenses": [
-        {
-          "name": "columns",
-          "title": "How every season ended",
-          "bindings": {
-            "season": {
-              "column": "result"
-            }
+      "views": {
+        "items": [
+          {
+            "id": "how-every-season-ended",
+            "title": "How every season ended",
+            "of": "season",
+            "draws": "columns",
+            "bindings": { "season": { "column": "result" } }
+          },
+          {
+            "id": "the-games-that-mattered",
+            "title": "The games that mattered",
+            "of": "game",
+            "draws": "calendar",
+            "requiredRoles": ["start"],
+            "bindings": { "game": { "start": "date" } }
+          },
+          {
+            "id": "heroes-by-game",
+            "title": "Heroes by game",
+            "of": "game",
+            "draws": "coverage",
+            "binds": "entities",
+            "requiredRoles": ["rows", "columns", "link"],
+            "bindings": { "rows": { "kind": "game" }, "columns": { "kind": "person" }, "link": { "edge": "heroes" } }
+          },
+          {
+            "id": "seasons-by-era",
+            "title": "Seasons by era",
+            "of": "season",
+            "draws": "coverage",
+            "binds": "entities",
+            "requiredRoles": ["rows", "columns", "link"],
+            "bindings": { "rows": { "kind": "season" }, "columns": { "kind": "era" }, "link": { "edge": "inEra" } }
+          },
+          {
+            "id": "legends-by-era",
+            "title": "Legends by era",
+            "of": "person",
+            "draws": "coverage",
+            "binds": "entities",
+            "requiredRoles": ["rows", "columns", "link"],
+            "bindings": { "rows": { "kind": "person" }, "columns": { "kind": "era" }, "link": { "edge": "eras" } }
           }
-        },
-        {
-          "name": "calendar",
-          "title": "The games that mattered",
-          "requiredRoles": [
-            "start"
-          ],
-          "bindings": {
-            "game": {
-              "start": "date"
-            }
-          }
-        },
-        {
-          "name": "coverage",
-          "title": "Heroes by game",
-          "binds": "entities",
-          "requiredRoles": [
-            "rows",
-            "columns",
-            "link"
-          ],
-          "bindings": {
-            "rows": {
-              "kind": "game"
-            },
-            "columns": {
-              "kind": "person"
-            },
-            "link": {
-              "edge": "heroes"
-            }
-          }
-        },
-        {
-          "name": "coverage",
-          "title": "Seasons by era",
-          "binds": "entities",
-          "requiredRoles": [
-            "rows",
-            "columns",
-            "link"
-          ],
-          "bindings": {
-            "rows": {
-              "kind": "season"
-            },
-            "columns": {
-              "kind": "era"
-            },
-            "link": {
-              "edge": "inEra"
-            }
-          }
-        },
-        {
-          "name": "coverage",
-          "title": "Legends by era",
-          "binds": "entities",
-          "requiredRoles": [
-            "rows",
-            "columns",
-            "link"
-          ],
-          "bindings": {
-            "rows": {
-              "kind": "person"
-            },
-            "columns": {
-              "kind": "era"
-            },
-            "link": {
-              "edge": "eras"
-            }
-          }
-        }
-      ]
+        ]
+      }
     }
   },
   {
@@ -8566,7 +8170,7 @@
     ],
     "document": {
       "format": "graview-document",
-      "formatVersion": 1,
+      "formatVersion": 2,
       "name": "Trip planner",
       "description": "The days of a trip, where we sleep each night, what we've booked, and who's coming.",
       "purpose": {
@@ -8975,71 +8579,47 @@
         "accent": "#1f6f8b",
         "currency": "USD"
       },
-      "lenses": [
-        {
-          "name": "columns",
-          "title": "Bookings by status",
-          "bindings": {
-            "booking": {
-              "column": "status"
+      "views": {
+        "items": [
+          {
+            "id": "bookings-by-status",
+            "title": "Bookings by status",
+            "of": "booking",
+            "draws": "columns",
+            "bindings": { "booking": { "column": "status" } }
+          },
+          {
+            "id": "the-days",
+            "title": "The days",
+            "of": "day",
+            "draws": "calendar",
+            "requiredRoles": ["start"],
+            "bindings": { "day": { "start": "date" } }
+          },
+          {
+            "id": "bookings-by-day",
+            "title": "Bookings by day",
+            "of": "booking",
+            "draws": "coverage",
+            "binds": "entities",
+            "requiredRoles": ["rows", "columns", "link"],
+            "bindings": { "rows": { "kind": "booking" }, "columns": { "kind": "day" }, "link": { "edge": "covers" } }
+          },
+          {
+            "id": "who-s-booked-on-what",
+            "title": "Who's booked on what",
+            "of": "booking",
+            "draws": "coverage",
+            "binds": "entities",
+            "requiredRoles": ["rows", "columns", "link"],
+            "bindings": {
+              "rows": { "kind": "booking" },
+              "columns": { "kind": "traveller" },
+              "link": { "edge": "includes" }
             }
           }
-        },
-        {
-          "name": "calendar",
-          "title": "The days",
-          "requiredRoles": [
-            "start"
-          ],
-          "bindings": {
-            "day": {
-              "start": "date"
-            }
-          }
-        },
-        {
-          "name": "coverage",
-          "title": "Bookings by day",
-          "binds": "entities",
-          "requiredRoles": [
-            "rows",
-            "columns",
-            "link"
-          ],
-          "bindings": {
-            "rows": {
-              "kind": "booking"
-            },
-            "columns": {
-              "kind": "day"
-            },
-            "link": {
-              "edge": "covers"
-            }
-          }
-        },
-        {
-          "name": "coverage",
-          "title": "Who's booked on what",
-          "binds": "entities",
-          "requiredRoles": [
-            "rows",
-            "columns",
-            "link"
-          ],
-          "bindings": {
-            "rows": {
-              "kind": "booking"
-            },
-            "columns": {
-              "kind": "traveller"
-            },
-            "link": {
-              "edge": "includes"
-            }
-          }
-        }
-      ]
+        ]
+      }
     }
   },
   {
@@ -9057,7 +8637,7 @@
     ],
     "document": {
       "format": "graview-document",
-      "formatVersion": 1,
+      "formatVersion": 2,
       "name": "Vendor shortlist",
       "description": "Who we might hire, what they quoted, and who's booked.",
       "purpose": {
@@ -9354,52 +8934,34 @@
               "as": "relative"
             }
           ]
-        }
-      },
-      "lenses": [
-        {
-          "name": "columns",
-          "title": "Vendors by status",
-          "bindings": {
-            "vendor": {
-              "column": "status"
-            }
-          }
         },
-        {
-          "name": "coverage",
-          "title": "Vendors by category",
-          "binds": "entities",
-          "requiredRoles": [
-            "rows",
-            "columns",
-            "link"
-          ],
-          "bindings": {
-            "rows": {
-              "kind": "vendor"
-            },
-            "columns": {
-              "kind": "category"
-            },
-            "link": {
-              "edge": "fills"
-            }
+        "items": [
+          {
+            "id": "vendors-by-status",
+            "title": "Vendors by status",
+            "of": "vendor",
+            "draws": "columns",
+            "bindings": { "vendor": { "column": "status" } }
+          },
+          {
+            "id": "vendors-by-category",
+            "title": "Vendors by category",
+            "of": "vendor",
+            "draws": "coverage",
+            "binds": "entities",
+            "requiredRoles": ["rows", "columns", "link"],
+            "bindings": { "rows": { "kind": "vendor" }, "columns": { "kind": "category" }, "link": { "edge": "fills" } }
+          },
+          {
+            "id": "deadlines",
+            "title": "Deadlines",
+            "of": "vendor",
+            "draws": "calendar",
+            "requiredRoles": ["start"],
+            "bindings": { "vendor": { "start": "due" } }
           }
-        },
-        {
-          "name": "calendar",
-          "title": "Deadlines",
-          "requiredRoles": [
-            "start"
-          ],
-          "bindings": {
-            "vendor": {
-              "start": "due"
-            }
-          }
-        }
-      ]
+        ]
+      }
     }
   },
   {
@@ -9422,7 +8984,7 @@
     ],
     "document": {
       "format": "graview-document",
-      "formatVersion": 1,
+      "formatVersion": 2,
       "name": "Voter guide",
       "description": "One election's key dates, every race and ballot measure on it, who's running, and where each candidate stands, in their own words.",
       "purpose": {
@@ -10059,67 +9621,40 @@
               "text": "{summary|excerpt}"
             }
           ]
-        }
-      },
-      "lenses": [
-        {
-          "name": "coverage",
-          "title": "Who's running for what",
-          "binds": "entities",
-          "requiredRoles": [
-            "rows",
-            "columns",
-            "link"
-          ],
-          "bindings": {
-            "rows": {
-              "kind": "candidate"
-            },
-            "columns": {
-              "kind": "contest"
-            },
-            "link": {
-              "edge": "runsIn"
-            }
-          }
         },
-        {
-          "name": "coverage",
-          "title": "Stances by issue",
-          "binds": "entities",
-          "requiredRoles": [
-            "rows",
-            "columns",
-            "link"
-          ],
-          "bindings": {
-            "rows": {
-              "kind": "stance"
-            },
-            "columns": {
-              "kind": "issue"
-            },
-            "link": {
-              "edge": "onIssue"
+        "items": [
+          {
+            "id": "who-s-running-for-what",
+            "title": "Who's running for what",
+            "of": "candidate",
+            "draws": "coverage",
+            "binds": "entities",
+            "requiredRoles": ["rows", "columns", "link"],
+            "bindings": {
+              "rows": { "kind": "candidate" },
+              "columns": { "kind": "contest" },
+              "link": { "edge": "runsIn" }
             }
+          },
+          {
+            "id": "stances-by-issue",
+            "title": "Stances by issue",
+            "of": "stance",
+            "draws": "coverage",
+            "binds": "entities",
+            "requiredRoles": ["rows", "columns", "link"],
+            "bindings": { "rows": { "kind": "stance" }, "columns": { "kind": "issue" }, "link": { "edge": "onIssue" } }
+          },
+          {
+            "id": "what-s-due-when",
+            "title": "What's due when",
+            "of": ["milestone", "election"],
+            "draws": "calendar",
+            "requiredRoles": ["start"],
+            "bindings": { "milestone": { "start": "when" }, "election": { "start": "day" } }
           }
-        },
-        {
-          "name": "calendar",
-          "title": "What's due when",
-          "requiredRoles": [
-            "start"
-          ],
-          "bindings": {
-            "milestone": {
-              "start": "when"
-            },
-            "election": {
-              "start": "day"
-            }
-          }
-        }
-      ]
+        ]
+      }
     }
   },
   {
@@ -10140,7 +9675,7 @@
     ],
     "document": {
       "format": "graview-document",
-      "formatVersion": 1,
+      "formatVersion": 2,
       "name": "Watch desk",
       "description": "What we're watching, whether it's confirmed, what happened when, and the steps people should take.",
       "purpose": {
@@ -10765,55 +10300,34 @@
               "as": "relative"
             }
           ]
-        }
-      },
-      "lenses": [
-        {
-          "name": "columns",
-          "title": "Items by status",
-          "bindings": {
-            "item": {
-              "column": "status"
-            }
-          }
         },
-        {
-          "name": "calendar",
-          "title": "Timeline",
-          "requiredRoles": [
-            "start"
-          ],
-          "bindings": {
-            "update": {
-              "start": "date"
-            },
-            "item": {
-              "start": "firstSeen"
-            }
+        "items": [
+          {
+            "id": "items-by-status",
+            "title": "Items by status",
+            "of": "item",
+            "draws": "columns",
+            "bindings": { "item": { "column": "status" } }
+          },
+          {
+            "id": "timeline",
+            "title": "Timeline",
+            "of": ["update", "item"],
+            "draws": "calendar",
+            "requiredRoles": ["start"],
+            "bindings": { "update": { "start": "date" }, "item": { "start": "firstSeen" } }
+          },
+          {
+            "id": "items-by-topic",
+            "title": "Items by topic",
+            "of": "item",
+            "draws": "coverage",
+            "binds": "entities",
+            "requiredRoles": ["rows", "columns", "link"],
+            "bindings": { "rows": { "kind": "item" }, "columns": { "kind": "topic" }, "link": { "edge": "topic" } }
           }
-        },
-        {
-          "name": "coverage",
-          "title": "Items by topic",
-          "binds": "entities",
-          "requiredRoles": [
-            "rows",
-            "columns",
-            "link"
-          ],
-          "bindings": {
-            "rows": {
-              "kind": "item"
-            },
-            "columns": {
-              "kind": "topic"
-            },
-            "link": {
-              "edge": "topic"
-            }
-          }
-        }
-      ]
+        ]
+      }
     }
   },
   {
@@ -10834,7 +10348,7 @@
     ],
     "document": {
       "format": "graview-document",
-      "formatVersion": 1,
+      "formatVersion": 2,
       "name": "Website content",
       "description": "The pages of a site, the sections on each, and where every page is between draft and live.",
       "purpose": {
@@ -11197,71 +10711,43 @@
       "brand": {
         "accent": "#2f6f6a"
       },
-      "lenses": [
-        {
-          "name": "columns",
-          "title": "Pages by status",
-          "bindings": {
-            "page": {
-              "column": "status"
-            }
+      "views": {
+        "items": [
+          {
+            "id": "pages-by-status",
+            "title": "Pages by status",
+            "of": "page",
+            "draws": "columns",
+            "bindings": { "page": { "column": "status" } }
+          },
+          {
+            "id": "what-s-on-each-page",
+            "title": "What's on each page",
+            "of": "section",
+            "draws": "coverage",
+            "binds": "entities",
+            "requiredRoles": ["rows", "columns", "link"],
+            "bindings": { "rows": { "kind": "section" }, "columns": { "kind": "page" }, "link": { "edge": "page" } }
+          },
+          {
+            "id": "who-keeps-what",
+            "title": "Who keeps what",
+            "of": "page",
+            "draws": "coverage",
+            "binds": "entities",
+            "requiredRoles": ["rows", "columns", "link"],
+            "bindings": { "rows": { "kind": "page" }, "columns": { "kind": "person" }, "link": { "edge": "owner" } }
+          },
+          {
+            "id": "published-by-day",
+            "title": "Published, by day",
+            "of": "page",
+            "draws": "calendar",
+            "requiredRoles": ["start"],
+            "bindings": { "page": { "start": "published" } }
           }
-        },
-        {
-          "name": "coverage",
-          "title": "What's on each page",
-          "binds": "entities",
-          "requiredRoles": [
-            "rows",
-            "columns",
-            "link"
-          ],
-          "bindings": {
-            "rows": {
-              "kind": "section"
-            },
-            "columns": {
-              "kind": "page"
-            },
-            "link": {
-              "edge": "page"
-            }
-          }
-        },
-        {
-          "name": "coverage",
-          "title": "Who keeps what",
-          "binds": "entities",
-          "requiredRoles": [
-            "rows",
-            "columns",
-            "link"
-          ],
-          "bindings": {
-            "rows": {
-              "kind": "page"
-            },
-            "columns": {
-              "kind": "person"
-            },
-            "link": {
-              "edge": "owner"
-            }
-          }
-        },
-        {
-          "name": "calendar",
-          "title": "Published, by day",
-          "requiredRoles": [
-            "start"
-          ],
-          "bindings": {
-            "page": {
-              "start": "published"
-            }
-          }
-        }
-      ]
+        ]
+      }
     }
   }
 ]

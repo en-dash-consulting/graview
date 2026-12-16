@@ -18,7 +18,7 @@ import { fileURLToPath } from "node:url";
 import { engineName, launchEngine } from "./lib/engine.mjs";
 import { serving } from "./lib/serve.mjs";
 import { at, portFor } from "./lib/ports.mjs";
-import { openActivity } from "./lib/bar.mjs";
+import { closeAppMenu, openActivity, openDisplay } from "./lib/bar.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const { PRESENCE_TTL_MS, REMOTE_PRESENCE_TTL_MS } = await import(resolve(repoRoot, "packages/core/dist/index.js"));
@@ -165,13 +165,14 @@ try {
   await a.waitForTimeout(3300);
 
   /* ---------------------------------- A shares what she points at: B sees the outline */
-  await a.click('[data-testid="profile-button"]');
-  await a.waitForTimeout(300);
+  // The presence settings are in the one menu's Display, which opens in place.
+  await openDisplay(a);
   const seenAs = await a.evaluate(() => document.querySelector('[data-testid="profile-seen-as"]')?.textContent ?? null);
   const shareControl = await a.$('[data-testid="setting-share-over-shared"]');
   const privateByDefault = await a.evaluate(() => document.querySelector('[data-testid="setting-share-over-private"]')?.getAttribute("aria-pressed") === "true");
   if (shareControl) await shareControl.click();
-  await a.keyboard.press("Escape");
+  // Escape inside Display folds it and keeps the menu open, so the menu is put away by its own control.
+  await closeAppMenu(a);
   await a.waitForTimeout(200);
   report.checks.profileSaysHowSheIsSeen = { seenAs, ok: seenAs === "Seen by others as Nora" };
   const pick = await a.$('[data-graview-pick]');

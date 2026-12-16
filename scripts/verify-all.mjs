@@ -137,6 +137,8 @@ const CHAIN = [
   ["face-recipe", "verify-face-recipe.mjs"],
   // A date and a date and time typed as people say them ("tomorrow 3pm") or picked from a month by keyboard, the zone said, an end that moves with its start, on both faces and a phone (Roadmap f-date-inputs).
   ["date-inputs", "verify-date-inputs.mjs"],
+  // An app's nav as it declares it (Graview HQ feature:f-nav-styles-declared): a full-width bar, a pill before the menu, a side nav listing the views in order; every style the pill on a phone, a side nav's views a sheet from it; what it leaves out not drawn, an edit switching it in place, graview check refusing a part it does not draw; in both schemes.
+  ["nav-styles", "verify-nav-styles.mjs"],
   // A selected record drawn once, its relations said in their words, a district's name in its box, on a document shaped like Cloud's workshop, in three engines (FR-141–FR-143).
   ["drawn-once", "verify-drawn-once.mjs"],
   // The page says when a place has drawn and settled: after a late font, a worker view's late image and a view that fails, nothing moving after it, off on a move and back as the next place settles (FR-188); and a view proposed and not kept, pictured where it attaches, marked, and kept nowhere (FR-187).

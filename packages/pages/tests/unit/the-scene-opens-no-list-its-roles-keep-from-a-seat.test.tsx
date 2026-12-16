@@ -15,7 +15,7 @@ import { theOneFaceHasCome } from "./on-the-one-face.js";
  * THE SCENE OPENS NO LIST ITS ROLES KEEP FROM A SEAT (Graview HQ
  * feature:f-kind-list-roles-every-door).
  *
- * The tasks app's list of tasks is the owners' (`pages.lists.task.roles`).
+ * The tasks app's list of tasks is the owners' (the list item's `roles` (`views.items`)).
  * The menu about the tasks as a whole — what the scene's district and the
  * bar's entry open — offers an owner Open, and a viewer no Open, no new
  * tab and no way to the map's list; the city's district of tasks is a name
@@ -23,7 +23,7 @@ import { theOneFaceHasCome } from "./on-the-one-face.js";
  * said for nobody, stays offered to both.
  */
 const tasks = JSON.parse(readFileSync(resolve(import.meta.dirname, "../../../core/tests/document/fixtures/tasks.gdd.json"), "utf8"));
-const compiled = compileDocument({ ...tasks, pages: { lists: { task: { roles: ["owner"] } } } }, { today: () => "2026-10-06" });
+const compiled = compileDocument({ ...tasks, pages: {}, views: { ...tasks.views, items: [{ id: "tasks", of: "task", draws: "list", roles: ["owner"] }, ...tasks.views.items] } }, { today: () => "2026-10-06" });
 if (!compiled.ok) throw new Error(`tasks with a list said for the owners did not compile: ${JSON.stringify(compiled.findings)}`);
 const app = compiled.app as GraviewApp<AnySchema>;
 

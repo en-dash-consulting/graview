@@ -10,16 +10,20 @@ import type { AnySchema } from "../schema/schema.js";
 import { checkApp, formatFindings } from "./check.js";
 import { readDocument } from "../document/compile.js";
 import { compileDocument } from "../document/compile-checked.js";
-import { sayFindings } from "../document/findings.js";
+import { sayFindings, warning } from "../document/findings.js";
 import { isGraviewTemplate } from "../document/graview-template.js";
 import { templateFindings } from "../document/instantiate-template.js";
 import { create, CREATE_USAGE } from "./create.js";
 import { ADD_ON_USAGE, addOnCommand } from "./add-on.js";
 import { doctor, DOCTOR_USAGE } from "./doctor.js";
+import { MIGRATE_USAGE, migrateCommand, migrationFindings } from "./migrate.js";
+import { migrateDocument } from "../migrate/registry.js";
 import { auditFace, projectRootOf, withFaceFindings } from "./check/face.js";
 export { auditFace, FACE_READS_CONTENT, projectRootOf, withFaceFindings } from "./check/face.js";
 export { diagnose, doctor, DOCTOR_USAGE } from "./doctor.js";
 export type { DoctorFinding, DoctorLevel } from "./doctor.js";
+export { applyPlan, isDue, lineDiff, MIGRATE_USAGE, migrateCommand, planProject, sayPlan } from "./migrate.js";
+export type { ByHand, ProjectPlan, Rewrite } from "./migrate.js";
 import { describeApp } from "./describe.js";
 import { describePlace } from "../document/describe-place.js";
 import { Store } from "../store.js";
@@ -55,6 +59,7 @@ ${CREATE_USAGE}
       A template (a graview-template .json) is read as the document inside it.
 
 ${DOCTOR_USAGE}
+${MIGRATE_USAGE}
 ${ADD_ON_USAGE}
   graview docs <entry> [--out <dir>] [--views <module>]
       Writes llms.txt and agents.md next to the entry, or into <dir>.
@@ -249,6 +254,7 @@ export async function main(argv: string[], given: CoreWith = {}): Promise<number
   }
   if (command === "create") return create(argv.slice(1));
   if (command === "doctor") return doctor(argv.slice(1));
+  if (command === "migrate") return migrateCommand(argv.slice(1));
   if (command === "add-on") return addOnCommand(argv.slice(1));
   if (command === "lens") {
     /*
@@ -354,7 +360,17 @@ export async function main(argv: string[], given: CoreWith = {}): Promise<number
         // A shared app pointed at a personal one, where the local hub says where apps live (Graview HQ feature:f-any-record-reference).
         const placed = compiled.ok ? given.places?.(resolve(process.cwd(), entry)) : undefined;
         const personal = placed && compiled.ok ? personalLinks(compiled.app.schema as AnySchema, placed).map((one) => ({ severity: "error" as const, code: "linked-personal", path: `kinds.${one.kind}.edges.${one.relation}.to`, message: one.message, fix: one.fix })) : [];
-        const findings = [...compiled.findings, ...own, ...seeded, ...personal];
+        // A declaration in an older shape compiles, read as the current one in memory: said, with the command that writes it so (Graview HQ feature:f-graview-migrate).
+        const handed = documentIn(entry);
+        let parsed: unknown = handed;
+        try {
+          parsed = typeof handed === "string" ? JSON.parse(handed) : handed;
+        } catch {
+          parsed = undefined;
+        }
+        const due = migrateDocument(parsed).applied;
+        const migrating = due.length > 0 ? [warning("migration-due", template === undefined ? "formatVersion" : "document.formatVersion", `${entry} is due ${due.join(", ")}: it is read in this release's shapes as it compiles, and the file still says the older ones`, `run graview migrate --document ${entry}, which rewrites it in place (--dry-run shows the diff first)`)] : [];
+        const findings = [...compiled.findings, ...own, ...seeded, ...personal, ...migrating];
         const ok = compiled.ok && !own.some((f) => f.severity === "error") && personal.length === 0;
         if (argv.includes("--json")) process.stdout.write(`${JSON.stringify({ ok, findings }, null, 2)}\n`);
         else process.stdout.write(`${findings.length > 0 ? sayFindings(findings) : template !== undefined ? "✓ the template and its document compile and check clean" : "✓ the document compiles and checks clean"}\n`);
@@ -370,7 +386,9 @@ export async function main(argv: string[], given: CoreWith = {}): Promise<number
         return { severity: "warning" as const, code: said.code, where: at, message: said.message, fix: said.fix ?? "" };
       });
       const placed = given.places?.(resolve(process.cwd(), entry));
-      const result = withFaceFindings(checkApp(app, placed ? { places: placed } : {}), [...faceFindings, ...seeded]);
+      // What the project is due when Graview moved on: a source in an older shape, a declaration not yet rewritten (Graview HQ feature:f-graview-migrate).
+      const migrating = root ? migrationFindings(root) : [];
+      const result = withFaceFindings(checkApp(app, placed ? { places: placed } : {}), [...faceFindings, ...seeded, ...migrating]);
       if (argv.includes("--json")) {
         process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
       } else {

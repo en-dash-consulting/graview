@@ -17,7 +17,7 @@ const DATABASE = "1f2e3d4c5b6a79881f2e3d4c5b6a7988";
 const PAGE = "b0000000000000000000000000000001";
 const compiled = compileDocument({
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Garden",
   kinds: {
     task: { fields: { name: { type: "string", required: true } } },

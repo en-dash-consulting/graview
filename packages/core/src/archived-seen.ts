@@ -178,7 +178,7 @@ function servedAlone<S extends AnySchema>(store: Store<S>, epoch: Epoch, princip
     now: inside.now,
   });
   // What only the store judges by is never the seat's, whether or not its view is kept from anything (FR-199).
-  const { removed: _removed, writers: _writers, declines: _declines, bound: _bound, ...served } = unmarked(alone.seenBy(principal).log.epochs()[0]!) as Epoch;
+  const { removed: _removed, writers: _writers, declines: _declines, bound: _bound, far: _far, ...served } = unmarked(alone.seenBy(principal).log.epochs()[0]!) as Epoch;
   // Who made or touched each record, as the store now binds them: a store opened on that epoch alone knows none of the bindings made since.
   const rebound = touchesRebound(store as never, principal);
   return { ...served, base: { ...served.base, nodes: served.base.nodes.map((node) => rebound(node)) } };

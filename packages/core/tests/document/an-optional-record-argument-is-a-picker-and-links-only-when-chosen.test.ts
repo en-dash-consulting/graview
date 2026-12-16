@@ -20,7 +20,7 @@ import { Store, type AnySchema, type GraviewApp } from "../../src/index.js";
  */
 const thanksgiving = (to: Record<string, unknown>) => ({
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Thanksgiving",
   kinds: {
     household: { label: "{name}", fields: { name: { type: "string", required: true } } },

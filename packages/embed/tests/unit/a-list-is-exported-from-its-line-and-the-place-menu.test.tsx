@@ -2,7 +2,7 @@
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { memoryViews, type AnySchema, type GraviewApp, type KeptViews, type KeptViewsMay, type LensTidyEdit } from "@graview/core";
+import { memoryViews, type AnySchema, type GraviewApp, type KeptViews, type KeptViewsMay, type DeclaredViewEdit } from "@graview/core";
 import { compileDocument } from "@graview/core/check";
 import { parseCsv } from "@graview/core/import";
 import { fetchDeclaredLenses, fetchInspector } from "@graview/primitives";
@@ -17,7 +17,7 @@ import { mount, preload, type EmbedHandle, type EmbedOptions } from "../../src/i
  * offers it too; either writes the records shown, in their order, and
  * hands them to the host's `onExport` (else the browser downloads them).
  * Whoever may change the declaration is offered "Turn off export" — a
- * change to the declaration, `set-lens-export` — and where it is off
+ * change to the declaration, `set-view-export` — and where it is off
  * nobody is offered Export, and the owner is offered "Turn on export".
  */
 const hall = JSON.parse(readFileSync(resolve(import.meta.dirname, "../../../core/tests/document/fixtures/every-lens.gdd.json"), "utf8"));
@@ -27,7 +27,16 @@ const compile = (document: unknown) => {
   return compiled.app as GraviewApp<AnySchema>;
 };
 const app = compile(hall);
-const unexported = compile({ ...hall, pages: { ...hall.pages, lists: { shift: { export: false } } }, lenses: hall.lenses.map((lens: { title?: string }) => (lens.title === "By day" ? { ...lens, export: false } : lens)) });
+const unexported = compile({
+  ...hall,
+  views: {
+    ...hall.views,
+    items: [
+      { id: "shifts", of: "shift", draws: "list", export: false },
+      ...hall.views.items.map((view: { title?: string }) => (view.title === "By day" ? { ...view, export: false } : view)),
+    ],
+  },
+});
 const seed = {
   nodes: [
     { id: "s1", kind: "shift", label: "Monday door", day: "mon", from: 540, until: 720, on: "2026-09-07" },
@@ -90,7 +99,7 @@ async function openPlaces(host: HTMLElement) {
   if (host.querySelector('[data-testid="app-places"]')?.hasAttribute("hidden") !== false) await press(host.querySelector('[data-testid="app-places-open"]'));
   return host.querySelector<HTMLElement>('[data-testid="app-places"]')!;
 }
-const keeper = (may: KeptViewsMay, changes: LensTidyEdit[] = []) => memoryViews({ may, declaration: { change: (edit) => void changes.push(edit), restore: () => undefined } });
+const keeper = (may: KeptViewsMay, changes: DeclaredViewEdit[] = []) => memoryViews({ may, declaration: { change: (edit) => void changes.push(edit), restore: () => undefined } });
 const names = (host: HTMLElement) => [...host.querySelectorAll<HTMLElement>(".graview-row-title")].map((link) => link.textContent!.trim());
 
 describe("a list exported from its line and the place menu", () => {
@@ -116,48 +125,48 @@ describe("a list exported from its line and the place menu", () => {
     expect(body.map((row) => row[1])).toEqual(names(host));
   });
 
-  it("offers Export CSV in the place menu, and Turn off export to whoever may change the declaration, as set-lens-export on the kind", async () => {
-    const changes: LensTidyEdit[] = [];
-    const { host, saved } = await open("/shifts", { keptViews: keeper({ views: true, lenses: true }, changes) });
+  it("offers Export CSV in the place menu, and Turn off export to whoever may change the declaration, as set-view-export on the kind", async () => {
+    const changes: DeclaredViewEdit[] = [];
+    const { host, saved } = await open("/shifts", { keptViews: keeper({ views: true, declared: true }, changes) });
     await rightClick((await openPlaces(host)).querySelector('[data-testid="app-place-kind:shift"]'));
     expect(rows()).toEqual(expect.arrayContaining(["export-csv", "export-off"]));
     await press(menu()!.querySelector('[data-menu-item="export-csv"]'));
     expect(saved).toHaveLength(1);
     await rightClick((await openPlaces(host)).querySelector('[data-testid="app-place-kind:shift"]'));
     await press(menu()!.querySelector('[data-menu-item="export-off"]'));
-    expect(changes).toEqual([{ op: "set-lens-export", title: "shift", export: false }]);
+    expect(changes).toEqual([{ op: "set-view-export", title: "shift", export: false }]);
   });
 
   it("offers a reader who may not change the declaration Export CSV, and no switch", async () => {
-    const { host } = await open("/shifts", { keptViews: keeper({ views: false, lenses: false }) });
+    const { host } = await open("/shifts", { keptViews: keeper({ views: false, declared: false }) });
     await rightClick((await openPlaces(host)).querySelector('[data-testid="app-place-kind:shift"]'));
     expect(rows()).toContain("export-csv");
     expect(rows()).not.toContain("export-off");
   });
 
   it("offers nobody Export where the declaration switched it off, and the owner Turn on export", async () => {
-    const changes: LensTidyEdit[] = [];
-    const { host } = await open("/shifts", { app: unexported, keptViews: keeper({ views: true, lenses: true }, changes) });
+    const changes: DeclaredViewEdit[] = [];
+    const { host } = await open("/shifts", { app: unexported, keptViews: keeper({ views: true, declared: true }, changes) });
     expect(host.querySelector('[data-testid="list-export"]')).toBeNull();
     await rightClick((await openPlaces(host)).querySelector('[data-testid="app-place-kind:shift"]'));
     expect(rows()).not.toContain("export-csv");
     await press(menu()!.querySelector('[data-menu-item="export-on"]'));
-    expect(changes).toEqual([{ op: "set-lens-export", title: "shift", export: true }]);
+    expect(changes).toEqual([{ op: "set-view-export", title: "shift", export: true }]);
   });
 
-  it("exports a lens that lists records from its line and its place menu, and switches it as set-lens-export on the lens", async () => {
-    const changes: LensTidyEdit[] = [];
-    const { host, saved } = await open("/places/by-day", { keptViews: keeper({ views: true, lenses: true }, changes) });
+  it("exports a lens that lists records from its line and its place menu, and switches it as set-view-export on the lens", async () => {
+    const changes: DeclaredViewEdit[] = [];
+    const { host, saved } = await open("/places/by-day", { keptViews: keeper({ views: true, declared: true }, changes) });
     await press(host.querySelector('[data-testid="arrange-export"]'));
     expect(saved[0]?.name).toMatch(/^By day — /);
     await rightClick((await openPlaces(host)).querySelector('[data-testid="app-place-place:shift:by-day"]'));
     expect(rows()).toEqual(expect.arrayContaining(["export-csv", "export-off"]));
     await press(menu()!.querySelector('[data-menu-item="export-off"]'));
-    expect(changes).toEqual([{ op: "set-lens-export", title: "By day", on: "shift", export: false }]);
+    expect(changes).toEqual([{ op: "set-view-export", title: "By day", of: "shift", export: false }]);
   });
 
   it("offers nobody Export on a lens its declaration switched off", async () => {
-    const { host } = await open("/places/by-day", { app: unexported, keptViews: keeper({ views: false, lenses: false }) });
+    const { host } = await open("/places/by-day", { app: unexported, keptViews: keeper({ views: false, declared: false }) });
     expect(host.querySelector('[data-testid="arrange-export"]')).toBeNull();
     await rightClick((await openPlaces(host)).querySelector('[data-testid="app-place-place:shift:by-day"]'));
     expect(rows() ?? []).not.toContain("export-csv");

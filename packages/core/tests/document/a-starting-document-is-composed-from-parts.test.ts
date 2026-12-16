@@ -82,7 +82,7 @@ describe("dropping", () => {
     expect(Object.keys(made.document.rules ?? {})).toEqual(["booked-needs-quote"]);
     expect(Object.keys(made.document.acts ?? {})).not.toContain("add-category");
     expect(Object.keys(made.document.acts ?? {})).toContain("book");
-    expect((made.document.lenses ?? []).map((lens) => (lens as { title: string }).title)).toEqual(["Vendors by status", "Deadlines"]);
+    expect(((made.document.views?.["items"] ?? []) as { title?: string; draws: string }[]).filter((item) => item.draws !== "list").map((item) => item.title)).toEqual(["Vendors by status", "Deadlines"]);
     expect(made.left).toContainEqual({ part: "category", what: "kind", from: "Vendor shortlist" });
     expect(parts(made.took, "kind")).toEqual(["vendor"]);
     expect(made.document.name).toBe("Vendors");
@@ -289,7 +289,7 @@ describe("a reshape composed from a seat's reading", () => {
     expect(breakingOf(shortlist, { op: "remove-field", kind: "vendor", field: "quote" })).toBe("Vendor's quote values go.");
     expect(breakingOf(shortlist, { op: "remove-relation", kind: "vendor", relation: "category" })).toBe("The vendor → category links go.");
     expect(breakingOf(shortlist, { op: "remove-rule", rule: "over-budget" })).toBeUndefined();
-    expect(breakingOf(shortlist, { op: "remove-lens", title: "Compared" })).toBeUndefined();
+    expect(breakingOf(shortlist, { op: "remove-view", title: "Compared" })).toBeUndefined();
     const dropped = composeReshape({ document: shortlist, add: [], drop: ["category"] });
     expect(dropped.breaking).toEqual(["All categories records go, with their links."]);
     expect(dropped.left.map((part) => part.part)).toContain("category");

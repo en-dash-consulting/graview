@@ -292,7 +292,7 @@ describe("a list sorts, filters and groups by them", () => {
 
 const chores: GraviewDocument = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Chores",
   brand: { timeZone: "America/New_York" },
   kinds: {

@@ -21,7 +21,7 @@ const AT = "2026-11-26T14:30:00Z";
 
 const thanksgiving: GraviewDocument = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Thanksgiving",
   description: "Who brings what, and when we eat.",
   kinds: {

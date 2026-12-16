@@ -3,7 +3,7 @@ import type { HistoryHost } from "@graview/core/history";
 import type { DisplayOptionsHost } from "@graview/core";
 import { assetSrc, faviconHref, type Store, type AnySchema, type Brand, type GraviewApp, type HostFiles, type KeptViews, type ResolveApp, type LinkedRecords, type Person, type PresenceChannel, type Principal, type SignIn, type ViewerState, type AppVideo, type SubscriptionStore, type DismissalStore } from "@graview/core";
 import type { NavigationHow, PageComponent, PageRegistry } from "@graview/pages";
-import { AppBar, appKeyOf, barPlaceAt, barPlaces, FirstLookDoor, Notices, Profile, registerDeclaredLenses, registerReaderLenses, Standing, themeBaseCss, useFavicon, useScenePlaces, useThemeColor, useViewportHeight, type AppMenuRow, type BarAction, type BarFaces, type BarFind, type BarGo, type BarScheme, type BarShare, type BarStatus, type FirstLook, type HostAction, type NoticeBoard, type NoticeReport, type NoticeReporting } from "@graview/primitives/frame";
+import { AppBar, appKeyOf, barPlaceAt, barPlaces, FirstLookDoor, Notices, registerDeclaredLenses, registerReaderLenses, Standing, themeBaseCss, useFavicon, useScenePlaces, useThemeColor, useViewportHeight, type BarAction, type BarFaces, type BarFind, type BarGo, type BarMenu, type BarScheme, type MenuRow, type BarShare, type BarStatus, type FirstLook, type NoticeBoard, type NoticeReport, type NoticeReporting } from "@graview/primitives/frame";
 import { layerViews, useGraph, useTidiedViews, useGraview, useTheKeyboardLandsSomewhere, type AwaySummary, type ErrorReport, type FieldTyping, type KeepLensHost, type ProposeChangeHost, type ComposeChangeHost, type DraftChangeHost, type HostMenuItem, type MenuSectionSource, type OnExport, type HostNotification, type ReactViewRegistry, type ReaderMemory, type Scheme, type WorkflowRuns } from "@graview/react/provider";
 import type { HostAi } from "@graview/tools/frame";
 import { Component, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ErrorInfo, type ReactNode } from "react";
@@ -39,9 +39,9 @@ export type EmbedFace = "scene" | "graview" | "pages" | "picture";
 export interface EmbedBar {
   /** `false`: no switch between the scene and the pages. */
   readonly faces?: false;
-  /** `false`: no app mark and name, the way home; the host's own bar says it. Say `heading: false` too where the host's heading names the app. The app menu offers no History then: the host's own menu does, by `showHistory()` (unless the declaration switches History off, `pages: { history: false }`). */
+  /** `false`: no app mark and name, the way home; the host's own bar says it. Say `heading: false` too where the host's heading names the app. The one menu offers no History then: the host's own menu does, by `showHistory()` (unless the declaration switches History off, `pages: { history: false }`). */
   readonly name?: false;
-  /** `false`: the app menu offers no History (Roadmap f-host-opens-history); the host's own menu does, by `showHistory()`. The declaration's `pages: { history: false }` offers it nowhere, the host's menu included. */
+  /** `false`: the one menu offers no History (Roadmap f-host-opens-history); the host's own menu does, by `showHistory()`. The declaration's `pages: { history: false }` offers it nowhere, the host's menu included. */
   readonly history?: false;
 }
 
@@ -160,7 +160,7 @@ export interface FrameOptions<S extends AnySchema = AnySchema> {
   readonly presence?: PresenceChannel;
   /**
    * The seats a reader may take, when the page wants the policy to be felt
-   * rather than read: each is a name and a principal, shown in the person's menu and
+   * rather than read: each is a name and a principal, shown in the one menu and
    * pressed while it is at the keyboard. The bar, the pages and the acts
    * all narrow to the seat, so what a gardener may not do is struck through
    * the moment a gardener sits down.
@@ -332,14 +332,6 @@ export interface FrameOptions<S extends AnySchema = AnySchema> {
   /** What Standing says when nothing is wrong. */
   readonly standing?: string;
   /**
-   * THE HOST'S OWN ACTIONS (FR-72): "Your apps", "Change the app", "Report
-   * this app" — links (or presses, with `onSelect`) drawn in the bar's
-   * profile menu, under who is signed in, reached by the keyboard like
-   * everything else in it. Nothing of the host's needs to stand over the
-   * scene.
-   */
-  readonly hostActions?: readonly HostAction[];
-  /**
    * THE HOST'S BUTTONS ON THE BAR (FR-227): "Send feedback", say — presses
    * drawn on the app bar itself, on both faces, before the standing and
    * the person; on a bar too narrow for them, folded into one control that
@@ -349,13 +341,19 @@ export interface FrameOptions<S extends AnySchema = AnySchema> {
    */
   readonly barActions?: readonly BarAction[];
   /**
-   * THE HOST'S ROWS IN THE APP MENU (Roadmap f-app-bar-calm): the app's
-   * name opens a menu that holds the scene and the pages, then these —
-   * Graview Cloud's "App settings", "Connections" — each a link or a press
-   * with a mark beside its words where the host gives one. Set again with
-   * `setAppMenu`.
+   * THE ONE MENU AS THE HOST FILLS IT (Graview HQ feature:f-one-menu-top-right):
+   * one menu at the bar's right end — the host's `mark` where it gives
+   * one, else the person — that is search first (this app's Find, then the
+   * host's `search` beyond it), then This app, This workspace and Global.
+   * The framework draws the sections, their heads and its own rows (the
+   * scene and the pages, History, the scheme, the keeper's ways in, who you
+   * are, the seats, the reader's settings); the host adds rows to each —
+   * Graview Cloud's sharing and app settings under `app`, switch workspace
+   * under `workspace`, account settings and sign out under `global` — each
+   * a link or a press with a mark beside its words where the host gives
+   * one. A section with no rows is not drawn. Set again with `setMenu`.
    */
-  readonly appMenu?: readonly AppMenuRow[];
+  readonly menu?: BarMenu;
   /**
    * THE SCHEME, CHOSEN IN THE APP MENU (Roadmap f-scheme-choice-mount):
    * `{ value, onChoose }`, the person's choice of System, Light or Dark as
@@ -411,8 +409,8 @@ export interface FrameOptions<S extends AnySchema = AnySchema> {
   readonly notices?: NoticeBoard;
   /**
    * WHERE A LENS THE SEAT DREW IS KEPT. Pressed "Keep as a lens", the seat
-   * hands this the check-clean `add-lens` edit (and, taken back, the
-   * `remove-lens` edit). A host that writes the declaration — the document
+   * hands this the check-clean `add-view` edit (and, taken back, the
+   * `remove-view` edit). A host that writes the declaration — the document
    * an app was opened from — writes it and answers `{ kept: true }`; then
    * `setApp` with the new document. Otherwise, or unsaid, the lens is kept
    * as the reader's own, in this browser, and the seat says "Ask the owner
@@ -529,7 +527,7 @@ export interface FrameOptions<S extends AnySchema = AnySchema> {
   readonly subscriptions?: SubscriptionStore;
   /**
    * CHAT WITH THE HOST'S STAFF (Graview HQ feature:f-support-chat): the
-   * person's menu offers "Chat with <title>", which opens the routed face's
+   * one menu offers, under This app, "Chat with <title>", which opens the routed face's
    * panel holding the person's thread with the host's staff, carried by
    * `transport` and never kept in the app's graph. Unsaid, nothing shows.
    */
@@ -748,7 +746,7 @@ export function useViews<S extends AnySchema>(
     // The lenses this reader kept from the seat, beside the app's own.
     registerReaderLenses(views, app.schema, appKeyOf(props.brand ?? app.brand, app.schema));
     return (draft ? draft.register(views as never) : views) as ReactViewRegistry<S>;
-  }, [props.views, app.schema, app.viewSpecs, app.lenses, app.pages, app.home, draft]);
+  }, [props.views, app.schema, app.viewSpecs, app.lenses, app.viewItems, app.pages, app.home, draft]);
   // The pages the host made views of their own (Roadmap f-make-any-page-better), and the one shown as a draft.
   const forked = useForkedViews(views, props.keptViews, app.schema, props.forkedViews);
   // What the host lists as hidden or deleted (Roadmap f-place-menu-views), tidied out of every face at once.
@@ -1140,9 +1138,9 @@ export function FrameBar({
   home,
   reach,
   standing,
-  hostActions,
+  appRows,
   barActions,
-  appMenu,
+  menu,
   schemeChoice,
   share,
   status,
@@ -1154,7 +1152,7 @@ export function FrameBar({
   readonly name: string;
   /** Whether the bar draws the app's mark and name (`EmbedBar.name`). */
   readonly named?: boolean;
-  /** Whether the app menu offers History (`EmbedBar.history`). */
+  /** Whether the one menu offers History (`EmbedBar.history`). */
   readonly history?: boolean;
   readonly heading: 1 | 2 | 3 | 4 | 5 | 6 | false;
   /** The switch between the scene and the pages (FR-137); none where only the pages are drawn. */
@@ -1166,13 +1164,13 @@ export function FrameBar({
   readonly home: { readonly href?: string | undefined; readonly go: () => void; readonly current: boolean };
   readonly reach: BarGo;
   readonly standing: string;
-  /** The host's own actions, in the person's menu (FR-72). */
-  readonly hostActions?: readonly HostAction[] | undefined;
+  /** The face's own rows for This app — the host's support chat — after the scene and the pages. */
+  readonly appRows?: readonly MenuRow[] | undefined;
   /** The host's buttons on the bar (FR-227). */
   readonly barActions?: readonly BarAction[] | undefined;
-  /** The host's rows in the app menu (Roadmap f-app-bar-calm). */
-  readonly appMenu?: readonly AppMenuRow[] | undefined;
-  /** The scheme the app menu offers (Roadmap f-scheme-choice-mount). */
+  /** The one menu as the host fills it (Graview HQ feature:f-one-menu-top-right). */
+  readonly menu?: BarMenu | undefined;
+  /** The scheme the one menu offers (Roadmap f-scheme-choice-mount). */
   readonly schemeChoice?: BarScheme | undefined;
   /** The host's Share beside the people (Roadmap f-app-bar-calm). */
   readonly share?: BarShare | undefined;
@@ -1204,23 +1202,20 @@ export function FrameBar({
       onFind={onFind}
       {...(faces || at === null ? { scenePlaces: scene } : {})}
       {...(barActions ? { actions: barActions } : {})}
-      {...(appMenu ? { appMenu } : {})}
+      {...(menu ? { menu } : {})}
+      {...(appRows ? { appRows } : {})}
+      {...(keeping ? { keeping } : {})}
       {...(schemeChoice ? { scheme: schemeChoice } : {})}
       {...(share ? { share } : {})}
       {...(status ? { status } : {})}
-      tools={
-        <>
-          <Standing clean={standing} />
-          <Profile {...(hostActions ? { hostActions } : {})} {...(keeping ? { keeping } : {})} />
-        </>
-      }
+      tools={<Standing clean={standing} />}
     />
   );
 }
 
-/** WHAT A HOST SETS ON THE BAR AFTER MOUNTING (Roadmap f-app-bar-calm): its app menu rows, its Share, its status, the scheme choice and its notifications. */
+/** WHAT A HOST SETS ON THE BAR AFTER MOUNTING (Roadmap f-app-bar-calm): its one menu, its Share, its status, the scheme choice and its notifications. */
 export interface HostBar {
-  readonly appMenu?: readonly AppMenuRow[] | undefined;
+  readonly menu?: BarMenu | undefined;
   readonly share?: BarShare | undefined;
   readonly status?: BarStatus | undefined;
   readonly schemeChoice?: BarScheme | undefined;
@@ -1228,7 +1223,7 @@ export interface HostBar {
 }
 
 /** What the host gave on the bar when it mounted. */
-export const hostBarOf = (options: Pick<FrameOptions, "appMenu" | "share" | "status" | "schemeChoice" | "notifications">): HostBar => ({ appMenu: options.appMenu, share: options.share, status: options.status, schemeChoice: options.schemeChoice, notifications: options.notifications });
+export const hostBarOf = (options: Pick<FrameOptions, "menu" | "share" | "status" | "schemeChoice" | "notifications">): HostBar => ({ menu: options.menu, share: options.share, status: options.status, schemeChoice: options.schemeChoice, notifications: options.notifications });
 
 /**
  * The bar's host settings as the frame's props. Every one is said, an unset
@@ -1237,8 +1232,8 @@ export const hostBarOf = (options: Pick<FrameOptions, "appMenu" | "share" | "sta
  * `setSchemeChoice(undefined)` (or `setShare`, `setStatus`, …) could not take
  * back what it handed at mount.
  */
-export function hostBarProps(bar: HostBar): Pick<FrameOptions, "appMenu" | "share" | "status" | "schemeChoice" | "notifications"> {
-  return { appMenu: bar.appMenu, share: bar.share, status: bar.status, schemeChoice: bar.schemeChoice, notifications: bar.notifications };
+export function hostBarProps(bar: HostBar): Pick<FrameOptions, "menu" | "share" | "status" | "schemeChoice" | "notifications"> {
+  return { menu: bar.menu, share: bar.share, status: bar.status, schemeChoice: bar.schemeChoice, notifications: bar.notifications };
 }
 
 /** The level a page's own title is said at: one below the app's name on the bar, or 2 when the host's own heading says the name (FR-131). */

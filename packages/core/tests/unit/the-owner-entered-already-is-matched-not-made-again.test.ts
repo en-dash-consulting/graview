@@ -17,7 +17,7 @@ import { editDocument, type GraviewDocument } from "../../src/document/index.js"
  */
 const crew = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Crew",
   roles: ["owner", "member"],
   kinds: {

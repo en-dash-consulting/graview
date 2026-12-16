@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { Store, type AnySchema, type Principal } from "../../src/index.js";
+import { Store, viewsOfDocument, type AnySchema, type Principal } from "../../src/index.js";
 import { computedValues } from "../../src/blocks.js";
 import { diffDocuments, documentHash, editDocument, type Finding, type GraviewDocument } from "../../src/document/index.js";
 import { compileDocument } from "../../src/check.js";
@@ -36,25 +36,25 @@ const before = findings(lifelogics);
 /** An edit, its inverse, and what the diff says: previewed, applied, and rolled back to the same hash. */
 const ROUND_TRIPS: readonly { name: string; on?: GraviewDocument; edit: Record<string, unknown>; inverse: Record<string, unknown>; says: RegExp; said: RegExp }[] = [
   {
-    name: "add-lens",
-    edit: { op: "add-lens", title: "The parties", on: "party", options: { blocks: [{ headline: "Who is in it" }, { list: "all('party')", sort: { by: "role", direction: "choices" }, as: "row" }] } },
-    inverse: { op: "remove-lens", title: "The parties" },
+    name: "add-view",
+    edit: { op: "add-view", title: "The parties", of: "party", options: { blocks: [{ headline: "Who is in it" }, { list: "all('party')", sort: { by: "role", direction: "choices" }, as: "row" }] } },
+    inverse: { op: "remove-view", title: "The parties" },
     said: /^A lens "The parties" is added, over parties\.$/,
     says: /A lens "The parties" is added\./,
   },
   {
-    name: "remove-lens, put back where it was",
-    edit: { op: "remove-lens", title: "The packages" },
-    inverse: { op: "add-lens", at: 1, ...lensAsEdit(1) },
+    name: "remove-view, put back where it was",
+    edit: { op: "remove-view", title: "The packages" },
+    inverse: { op: "add-view", at: 1, ...lensAsEdit(1) },
     said: /^The lens "The packages" is removed\.$/,
     says: /The lens "The packages" is removed\./,
   },
   {
-    name: "add-lens replacing one, retitled",
-    edit: { op: "add-lens", replace: "Open questions", ...lensAsEdit(3), title: "What we do not know" },
-    inverse: { op: "add-lens", replace: "What we do not know", ...lensAsEdit(3) },
-    said: /^The lens "Open questions" is now "What we do not know", over open questions\.$/,
-    says: /A lens "What we do not know" is added\..*The lens "Open questions" is removed\./,
+    name: "add-view replacing one, retitled",
+    edit: { op: "add-view", replace: "Open questions", ...lensAsEdit(3), title: "What we do not know" },
+    inverse: { op: "add-view", replace: "What we do not know", ...lensAsEdit(3) },
+    said: /^The lens "Open questions" is now "What we do not know", over open questions; it is still at \/places\/open-questions\.$/,
+    says: /^The lens "Open questions" is now "What we do not know"; it is still at \/places\/open-questions\.$/,
   },
   {
     name: "set-home",
@@ -79,8 +79,8 @@ const ROUND_TRIPS: readonly { name: string; on?: GraviewDocument; edit: Record<s
   },
   {
     name: "set-view: a blocks lens's blocks",
-    edit: { op: "set-view", lens: "The offers", blocks: [{ headline: "Every offer" }, { list: "all('offer')", sort: { by: "net", direction: "desc" }, as: "row" }] },
-    inverse: { op: "set-view", lens: "The offers", blocks: (lifelogics.lenses![0] as { options: { blocks: unknown[] } }).options.blocks },
+    edit: { op: "set-view", title: "The offers", blocks: [{ headline: "Every offer" }, { list: "all('offer')", sort: { by: "net", direction: "desc" }, as: "row" }] },
+    inverse: { op: "set-view", title: "The offers", blocks: (viewsOfDocument(lifelogics)[0] as { options: { blocks: unknown[] } }).options.blocks },
     said: /^The lens "The offers" is drawn from a headline and a list of records now\.$/,
     says: /^The lens "The offers" changes\.$/,
   },
@@ -88,7 +88,7 @@ const ROUND_TRIPS: readonly { name: string; on?: GraviewDocument; edit: Record<s
     name: "arrange-pages",
     edit: { op: "arrange-pages", order: ["package", "offer"], hide: ["stakeholder", "party"], first: "The packages" },
     inverse: { op: "arrange-pages", order: ["offer", "package", "signal", "question", "party", "stakeholder"], hide: ["stakeholder"], first: null },
-    said: /^Packages and offers come first, in that order, the places and the front page leave off people and teams and parties and the app opens on "The packages"\.$/,
+    said: /^Packages and offers come first, in that order, the places and the front page leave off people and teams and parties and the app opens on "The packages" \(kept as its id, "the-packages", which a retitle leaves standing\)\.$/,
     says: /The places are put in a new order: package, offer\..*The places and the front page leave off party\..*The app opens on "The packages"\./,
   },
   {
@@ -107,10 +107,10 @@ const ROUND_TRIPS: readonly { name: string; on?: GraviewDocument; edit: Record<s
   },
 ];
 
-/** A lens of the fixture, as add-lens takes it. */
+/** A lens of the fixture, as add-view takes it. */
 function lensAsEdit(index: number): Record<string, unknown> {
-  const { name, ...rest } = lifelogics.lenses![index] as Record<string, unknown>;
-  return { lens: name, ...rest };
+  const { draws, of, ...rest } = viewsOfDocument(lifelogics)[index]!;
+  return { draws, ...(of !== undefined ? { of } : {}), ...rest };
 }
 
 describe("FR-84: every new edit previews, applies and rolls back", () => {
@@ -124,7 +124,7 @@ describe("FR-84: every new edit previews, applies and rolls back", () => {
       const named = before.findIndex((f) => f.includes("pages-place-named-as-a-list"));
       // A front page written with one headline is read first, where the fixture's three headlines were not (design-home-unfocused): the other it may take away.
       const unfocused = before.findIndex((f) => f.includes("design-home-unfocused"));
-      const takenAway = trip.name === "add-lens replacing one, retitled" ? named : trip.name === "set-home" || trip.name === "set-view on the front page" ? unfocused : -1;
+      const takenAway = trip.name === "add-view replacing one, retitled" ? named : trip.name === "set-home" || trip.name === "set-view on the front page" ? unfocused : -1;
       expect(findings(applied.document)).toEqual(before.filter((_, at) => at !== takenAway));
       const rolled = edit(applied.document, [trip.inverse]);
       expect(await documentHash(rolled.document)).toBe(await documentHash(start));
@@ -150,8 +150,8 @@ describe("FR-84: every new edit previews, applies and rolls back", () => {
 
   it("refuses a lens title that is already a place, and a lens no framework draws", () => {
     for (const bad of [
-      { op: "add-lens", title: "The offers", on: "offer", options: { blocks: [{ headline: "Again" }] } },
-      { op: "add-lens", title: "Somewhere", lens: "carousel", on: "offer" },
+      { op: "add-view", title: "The offers", of: "offer", options: { blocks: [{ headline: "Again" }] } },
+      { op: "add-view", title: "Somewhere", draws: "carousel", of: "offer" },
       { op: "arrange-pages", first: "Nowhere" },
       { op: "set-computed", kind: "offer", name: "name", expr: "1" },
       { op: "set-computed", kind: "offer", name: "loop", expr: "loop + 1" },
@@ -195,8 +195,8 @@ describe("FR-84: a rename reaches every place that names it", () => {
     expect(home).not.toMatch(/all\('offer'\)/);
     expect(home).toContain(`{count(all('item') where stage == 'start') | plural: 'front'}`);
     expect(home).toContain(`"list":"all('item')"`);
-    expect(renamed.lenses!.map((lens) => lens["on"])).toEqual(["item", "package", "signal", "question"]);
-    expect(JSON.stringify(renamed.lenses![0])).toContain("all('item') where stage == 'start') | words}");
+    expect(viewsOfDocument(renamed).map((item) => item["of"])).toEqual(["item", "package", "signal", "question"]);
+    expect(JSON.stringify(viewsOfDocument(renamed)[0])).toContain("all('item') where stage == 'start') | words}");
     const card = JSON.stringify((renamed.views as Record<string, { card?: unknown }>)["item"]!.card);
     expect(card).toContain("{price | money} at list");
     expect(renamed.pages).toEqual({ order: ["item", "package", "signal", "question", "party", "stakeholder"], hide: ["stakeholder"] });
@@ -233,8 +233,9 @@ describe("FR-84: a rename reaches every place that names it", () => {
 
   it("a retitled lens that the app opens on keeps it opening there", () => {
     const opening = edit(lifelogics, [{ op: "arrange-pages", first: "The packages" }]).document;
-    const { document, said } = edit(opening, [{ op: "add-lens", replace: "The packages", ...lensAsEdit(1), title: "The sets" }]);
-    expect(document.pages!.first).toBe("The sets");
+    const { document, said } = edit(opening, [{ op: "add-view", replace: "The packages", ...lensAsEdit(1), title: "The sets" }]);
+    // Retitled, the lens keeps its id, the address the app opens on.
+    expect(document.pages!.first).toBe("the-packages");
     expect(said.join(" ")).toMatch(/the app still opens on it/);
     expect(findings(document)).toEqual(before);
   });
@@ -247,7 +248,7 @@ describe("FR-84: a removal rewrites what names the thing away, or is refused nam
     const offers = home.find((block) => block["list"] === "all('offer')")!;
     expect(offers["group"]).toBeUndefined();
     expect(home.some((block) => JSON.stringify(block).includes("stage"))).toBe(false);
-    expect((document.lenses![0]!["options"] as { blocks: Record<string, unknown>[] }).blocks.map((block) => Object.keys(block)[0])).toEqual(["list"]);
+    expect((viewsOfDocument(document)[0]!["options"] as { blocks: Record<string, unknown>[] }).blocks.map((block) => Object.keys(block)[0])).toEqual(["list"]);
     expect(said.join(" ")).toMatch(/part of the front page/);
     expect(findings(document)).toEqual(before);
   });
@@ -261,7 +262,7 @@ describe("FR-84: a removal rewrites what names the thing away, or is refused nam
 
   it("removing a kind takes the lens that stands on it, the blocks that sweep it, and its place in the arrangement", () => {
     const { document } = edit(lifelogics, [{ op: "remove-kind", kind: "package" }]);
-    expect(document.lenses!.map((lens) => lens["title"])).toEqual(["The offers", "What we heard", "Open questions"]);
+    expect(viewsOfDocument(document).map((item) => item["title"])).toEqual(["The offers", "What we heard", "Open questions"]);
     expect(JSON.stringify(document.views)).not.toMatch(/'package'/);
     expect(document.pages!.order).not.toContain("package");
     // Fewer findings — package's own are gone with it — and none new.
@@ -270,7 +271,7 @@ describe("FR-84: a removal rewrites what names the thing away, or is refused nam
 
   it("removing a kind the app opens on, through its lens, opens the app at its home", () => {
     const { document, said } = edit(everyLens, [{ op: "remove-kind", kind: "seat" }]);
-    expect(document.lenses!.map((lens) => lens["title"])).not.toContain("The floor");
+    expect(viewsOfDocument(document).map((item) => item["title"])).not.toContain("The floor");
     expect(document.pages!.first).toBeUndefined();
     expect(said.join(" ")).toMatch(/the lens "The floor" \(the app opens at its home again\)/);
     expect(compileDocument(document).ok).toBe(true);
@@ -279,12 +280,12 @@ describe("FR-84: a removal rewrites what names the thing away, or is refused nam
   it("refuses to remove a field or a relation a lens draws by, naming each lens and role", () => {
     const field = editDocument(everyLens, [{ op: "remove-field", kind: "shift", field: "from" }]);
     expect(field.ok).toBe(false);
-    if (!field.ok) expect(field.findings.map((f) => f.message)).toEqual([`the lens "The week" (lenses.0) draws by its start, which is shift's from, and cannot draw without it`]);
+    if (!field.ok) expect(field.findings.map((f) => f.message)).toEqual([`the lens "The week" (views.items.0) draws by its start, which is shift's from, and cannot draw without it`]);
     const relation = editDocument(everyLens, [{ op: "remove-relation", kind: "shift", relation: "covered-by" }]);
     expect(relation.ok).toBe(false);
-    if (!relation.ok) expect(relation.findings.map((f) => f.message)).toEqual([`the lens "Who covers what" (lenses.2) draws by its link, which is the "covered-by" relation, and cannot draw without it`]);
+    if (!relation.ok) expect(relation.findings.map((f) => f.message)).toEqual([`the lens "Who covers what" (views.items.2) draws by its link, which is the "covered-by" relation, and cannot draw without it`]);
     // Once the lens is gone, the field goes too.
-    expect(editDocument(everyLens, [{ op: "remove-lens", title: "The week" }, { op: "remove-field", kind: "shift", field: "from" }]).ok).toBe(true);
+    expect(editDocument(everyLens, [{ op: "remove-view", title: "The week" }, { op: "remove-field", kind: "shift", field: "from" }]).ok).toBe(true);
   });
 
   it("renaming through a lens's bindings: a field a board reads, and a kind it stands on", () => {
@@ -293,8 +294,8 @@ describe("FR-84: a removal rewrites what names the thing away, or is refused nam
       { op: "rename-kind", kind: "seat", to: "chair" },
       { op: "rename-relation", kind: "shift", relation: "covered-by", to: "coveredBy" },
     ]);
-    expect(document.lenses![3]!["bindings"]).toEqual({ slots: { kind: "chair" }, x: { field: "across", on: "slots" }, y: { field: "y", on: "slots" }, fill: { edge: "taken-by" } });
-    expect(document.lenses![2]!["bindings"]).toMatchObject({ link: { edge: "coveredBy" } });
+    expect(viewsOfDocument(document)[3]!["bindings"]).toEqual({ slots: { kind: "chair" }, x: { field: "across", on: "slots" }, y: { field: "y", on: "slots" }, fill: { edge: "taken-by" } });
+    expect(viewsOfDocument(document)[2]!["bindings"]).toMatchObject({ link: { edge: "coveredBy" } });
     expect(document.pages!.order).toEqual(["volunteer", "chair", "shift"]);
     expect(compileDocument(document).ok).toBe(true);
   });

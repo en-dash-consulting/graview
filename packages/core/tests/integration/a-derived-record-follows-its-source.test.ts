@@ -18,7 +18,7 @@ import { connection, type Fetcher } from "../../src/sync/index.js";
  */
 const HOMEFLOW = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Homeflow",
   roles: ["planner", "viewer"],
   kinds: {

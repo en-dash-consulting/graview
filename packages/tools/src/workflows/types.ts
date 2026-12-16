@@ -130,14 +130,14 @@ export interface FarWrite {
   readonly name?: string;
   readonly act: string;
   readonly args: Readonly<Record<string, unknown>>;
-  /** Previewed (a dry run: nothing kept there), applied there, put in that app's Suggested tray, or refused there in its words. */
-  readonly as: "previewed" | "applied" | "suggested" | "refused";
+  /** Previewed (a dry run: nothing kept there), applied there, put in that app's Suggested tray, refused there in its words, or unknown: it did not answer in time, and may have been made there. */
+  readonly as: "previewed" | "applied" | "suggested" | "refused" | "unknown";
   /** The records it made and changed there, as that app's host says them. */
   readonly made?: readonly string[];
   readonly changed?: readonly string[];
   /** The op that holds it there, applied or suggested, where that host says it. */
   readonly op?: string;
-  /** Why that app refused it, in its words. */
+  /** Why that app refused it, in its words; or, unknown, why nobody can say. */
   readonly error?: string;
   /** The step's stable key for it (an act step's `key`), as that app was handed it on the lineage. */
   readonly key?: string;
@@ -172,14 +172,29 @@ export interface FarActCall {
   /** `basis`, `run`, `actor` (`workflow:<name>`), and `confidence`, `model` and `key` where the step says them. */
   readonly lineage: Lineage;
   readonly origin: FarOrigin;
+  /**
+   * THE CHANGE HERE THIS ACT ANSWERS: the id of the last op that wrote the
+   * record the step runs over, or the window of ops the run reads
+   * (`since:<seq>`). A retry of the same run answers the same change; a
+   * later change, even one setting a value back, is another. A host keys
+   * the far act by it with the step's key, so each change is made there once.
+   */
+  readonly source?: string;
 }
 
-/** What another app's host says became of a far act: made or previewed (and what it made and changed), suggested, nothing to change, or refused in that app's words. */
+/**
+ * What another app's host says became of a far act: made or previewed (and
+ * what it made and changed), suggested, nothing to change, refused in that
+ * app's words — or unknown: it did not answer in time, and the act may
+ * still be made there (it carried a key, so it is made at most once). A run
+ * never takes unknown for refused.
+ */
 export type FarActAnswer =
   | { readonly as: "applied" | "previewed"; readonly made?: readonly string[]; readonly changed?: readonly string[]; readonly op?: string }
   | { readonly as: "suggested"; readonly op?: string }
   | { readonly as: "unchanged" }
-  | { readonly as: "refused"; readonly error: string };
+  | { readonly as: "refused"; readonly error: string }
+  | { readonly as: "unknown"; readonly error: string };
 
 /** Another app, as a workflow's run reaches it through its host. */
 export interface FarApp {
@@ -225,6 +240,8 @@ export interface FarStepChange {
   readonly severity?: Severity;
   readonly model?: string;
   readonly key?: string;
+  /** The change here this act answers (`FarActCall.source`): the last op that wrote the record it runs over. Unsaid, the run's window. */
+  readonly source?: string;
 }
 
 /** The host's log of runs: the last of a workflow's, all of them newest first, and keeping one. */

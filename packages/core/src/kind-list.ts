@@ -3,7 +3,7 @@ import type { ArrangedGroup, ArrangeNode, Grouping, ListFields, Sort } from "./a
 import type { KindList, KindListGroup } from "./views/types.js";
 
 /**
- * A KIND'S LIST OPENS IN THE ORDER ITS DECLARATION SAYS (`pages.lists.<kind>`):
+ * A KIND'S LIST OPENS IN THE ORDER ITS DECLARATION SAYS (its list item, `views.items`):
  * sorted by a field or a rank the kind works out, ties broken by another,
  * grouped by a choice in an order of its own, with what is finished with —
  * done, declined — drawn last and closed, each said with its count. Only a
@@ -148,7 +148,7 @@ export function kindListWords(list: KindList, typeOf: (key: string) => "choice" 
  * that is not a choice or a yes or no, a group's order or a closed group
  * naming a value the field does not offer.
  */
-export function kindListFindings(kind: string, list: KindList, shape: ListFields, at = `pages.lists.${kind}`): ListFinding[] {
+export function kindListFindings(kind: string, list: KindList, shape: ListFields, at = `views.items.<the ${kind} list>.options`): ListFinding[] {
   const out: ListFinding[] = [];
   const sortable = ["label", ...Object.entries(shape.fields).filter(([, field]) => field.type !== "other").map(([name]) => name), ...shape.computed, ...TOUCHED_MOMENTS];
   if (list.sort !== undefined) {

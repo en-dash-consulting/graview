@@ -6,7 +6,7 @@ import { Scene, type SceneCamera } from "@graview/react";
 import { sceneCss } from "@graview/primitives/scene";
 import { useGraview, useNavigation, useViolations } from "@graview/react/provider";
 import { useOneFace } from "./one-place-control.js";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { aimAt, anchorOf, belowTheStrip, BOARD_ASPECT, carriedBetween, carriedThrough, frameSpacingAt, boardFaceWidth, framedTogether, homeReadableZoom, boardLeast, boardMost, boardWidthFor, fitBeside, fitCamera, frameOrigin, SIGN_GAP, SIGN_POST, signRoom, cameraBetween, cameraPutting, CITY, cityArea, footOf, leaveFrom, routeLine, LEVEL_LIVE, levelZooms, PAGE, pageBox, PANEL, panelBox, PHONE, project, restingLevel, SHEET_ORIGIN, standingAt, standingCss, unionOf, wordOnScreen, type Box, type Live, type PageWhere, type Point } from "./one-place-geometry.js";
 import type { OnePlaceCityProps } from "./one-place.js";
 import { placeSigns } from "./one-place-signs.js";
@@ -259,15 +259,23 @@ export function OnePlaceCity({ where, out, frame, sheet, connected, boards, curr
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seen]);
 
+  /** The kind a board stands beside, where that kind has a district: an agent's personas and the framework's own kinds have none, and their boards stand on the plaza. */
+  const onADistrict = useCallback(
+    (kind: string | null): string | null => {
+      const definition = kind === null ? undefined : (store.schema.tryDefinition(kind as never) as { readonly persona?: boolean } | undefined);
+      return kind !== null && definition !== undefined && !isFrameworkKind(definition as never) && definition.persona !== true ? kind : null;
+    },
+    [store],
+  );
   /*
    * THE PLAZA'S ROOM AT THE TOP: the views of no one kind, in rows, under
    * the bar. A kind's views find their own room beside its district
    * (`placeSigns`), clear of every name the face says there.
    */
   const plaza = useMemo(() => {
-    const count = boards.filter((board) => board.where.type !== "record" && signKindOf(board.where) === null).length;
+    const count = boards.filter((board) => board.where.type !== "record" && onADistrict(signKindOf(board.where)) === null).length;
     return count === 0 ? 0 : Math.ceil(signRoom(count, boardWidthFor(view)).height + 12);
-  }, [boards, view]);
+  }, [boards, view, onADistrict]);
   const sceneOptions = useMemo(() => ({ plaza: plaza + view.top }), [plaza, view.top]);
   /*
    * EACH DISTRICT'S NAME, said by this face: its kind's plural and how many
@@ -288,7 +296,7 @@ export function OnePlaceCity({ where, out, frame, sheet, connected, boards, curr
     return out;
   }, [violations, store]);
   // The framework's own kinds (a room's messages) stand on no district, so they have no name on the map.
-  const districtNames = (store.schema.kinds as readonly string[]).filter((kind) => !isFrameworkKind(store.schema.tryDefinition(kind as never))).map((kind) => ({ kind, plural: pluralOf(store, kind), count: store.graph.count(kind as never), problems: problemsOf.get(kind) ?? 0 }));
+  const districtNames = (store.schema.kinds as readonly string[]).filter((kind) => !isFrameworkKind(store.schema.tryDefinition(kind as never)) && (store.schema.tryDefinition(kind as never) as { readonly persona?: boolean } | undefined)?.persona !== true).map((kind) => ({ kind, plural: pluralOf(store, kind), count: store.graph.count(kind as never), problems: problemsOf.get(kind) ?? 0 }));
   const tagEls = useRef(new Map<string, HTMLElement>());
   const tagLayer = useRef<HTMLDivElement>(null);
   /*
@@ -685,7 +693,7 @@ export function OnePlaceCity({ where, out, frame, sheet, connected, boards, curr
       }
       const signs = state.current.boards.map((board) => ({
         key: board.key,
-        kind: board.where.type === "record" ? board.where.kind : signKindOf(board.where),
+        kind: onADistrict(board.where.type === "record" ? board.where.kind : signKindOf(board.where)),
         building: board.where.type === "record" && w.buildings.has(board.where.id) ? onScreen(w.buildings.get(board.where.id)!) : null,
         // Beside a page, where the city's side is narrow, the app's views stand before the kinds' own lists: a view whose district is in sight keeps its board. Under the page too, so a move from it to Nearby carries each board from a place in the same order, never a leap halfway.
         first: lvl !== CITY && board.where.type === "place",

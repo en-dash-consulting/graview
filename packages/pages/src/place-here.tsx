@@ -109,7 +109,7 @@ export function placeHere<S extends AnySchema>(
     // A record this seat cannot see, or that is gone, is named as its page names it: no id said to a person.
     const label = node && node.kind === kind ? labelOf(schema.tryDefinition(kind), node as never) : "Nothing lives here";
     // A kind's own list said for roles this seat holds none of is named on the trail, not linked (Graview HQ feature:f-kind-list-roles): the record's page opens, its list does not.
-    const listStep: PlaceStep = listSeenBy(context.views?.arrangement?.(), kind, context.principal) ? list : { label: list.label };
+    const listStep: PlaceStep = listSeenBy(context.views?.items?.(), kind, context.principal) ? list : { label: list.label };
     return { as: "record", kind, id: second, label, ...said(kind), trail: [...sectionStep(kind), listStep, step(label, recordPath(schema, kind, second), true)] };
   }
   // A page of the face's own, or of the app's: said by its name, else by the last of its words.

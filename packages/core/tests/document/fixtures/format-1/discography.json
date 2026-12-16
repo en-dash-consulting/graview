@@ -1,0 +1,325 @@
+{
+  "document": {
+    "format": "graview-document",
+    "formatVersion": 1,
+    "name": "Discography",
+    "version": 2,
+    "kinds": {
+      "song": {
+        "fields": {
+          "label": {
+            "type": "string",
+            "required": true
+          },
+          "track": {
+            "type": "integer",
+            "min": 1,
+            "max": 99
+          },
+          "duration": {
+            "type": "integer",
+            "min": 1,
+            "max": 3600
+          },
+          "explicit": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "enum",
+            "options": [
+              "released",
+              "unreleased",
+              "scrapped"
+            ],
+            "required": true
+          },
+          "demoed": {
+            "type": "date"
+          },
+          "notes": {
+            "type": "string"
+          }
+        },
+        "plural": "Songs",
+        "description": "A recorded song: a track on a release, one not yet released, or one that was scrapped.",
+        "lifecycle": {
+          "field": "status",
+          "retired": [
+            "unreleased",
+            "scrapped"
+          ]
+        },
+        "edges": {
+          "by": {
+            "to": [
+              "artist"
+            ],
+            "description": "the artist whose song it is",
+            "inverse": "their songs"
+          },
+          "features": {
+            "to": [
+              "artist"
+            ],
+            "description": "who it features",
+            "inverse": "the songs they are featured on"
+          },
+          "produced-by": {
+            "to": [
+              "artist"
+            ],
+            "description": "who produced it",
+            "inverse": "the songs they produced"
+          },
+          "about": {
+            "to": [
+              "theme"
+            ],
+            "description": "what it is about",
+            "inverse": "the songs about it"
+          }
+        },
+        "fieldRoles": {
+          "order": "track"
+        }
+      },
+      "album": {
+        "fields": {
+          "label": {
+            "type": "string",
+            "required": true
+          },
+          "released": {
+            "type": "date"
+          },
+          "type": {
+            "type": "enum",
+            "options": [
+              "album",
+              "ep",
+              "single",
+              "mixtape",
+              "compilation"
+            ],
+            "required": true
+          }
+        },
+        "plural": "Albums",
+        "description": "A release: an album, an EP, a single, a mixtape or a compilation.",
+        "edges": {
+          "tracks": {
+            "to": [
+              "song"
+            ],
+            "description": "the songs on it",
+            "inverse": "the releases it is on"
+          },
+          "released-by": {
+            "to": [
+              "artist"
+            ],
+            "description": "the artist whose release it is",
+            "inverse": "their releases"
+          }
+        },
+        "fieldRoles": {
+          "when": "released"
+        }
+      },
+      "artist": {
+        "fields": {
+          "label": {
+            "type": "string",
+            "required": true
+          }
+        },
+        "plural": "Artists",
+        "description": "Someone who makes the music: records it, features on it, or produces it."
+      },
+      "theme": {
+        "fields": {
+          "label": {
+            "type": "string",
+            "required": true
+          }
+        },
+        "plural": "Themes",
+        "description": "Recurring subject matter a song is about."
+      },
+      "era": {
+        "fields": {
+          "label": {
+            "type": "string",
+            "required": true
+          },
+          "notes": {
+            "type": "string"
+          }
+        },
+        "plural": "Eras",
+        "description": "A concept or an era that runs through several releases.",
+        "edges": {
+          "spans": {
+            "to": [
+              "album",
+              "song"
+            ],
+            "description": "the releases and songs in it",
+            "inverse": "the era it belongs to"
+          }
+        }
+      }
+    },
+    "roles": [
+      "label",
+      "artist",
+      "producer"
+    ],
+    "policy": {
+      "grants": [
+        {
+          "roles": [
+            "label"
+          ],
+          "mutations": "*"
+        }
+      ]
+    },
+    "lenses": [
+      {
+        "name": "coverage",
+        "title": "What the songs are about",
+        "bindings": {
+          "rows": {
+            "kind": "song"
+          },
+          "columns": {
+            "kind": "theme"
+          },
+          "link": {
+            "edge": "about"
+          }
+        }
+      },
+      {
+        "name": "calendar",
+        "title": "The releases",
+        "bindings": {
+          "album": {
+            "start": "released"
+          }
+        },
+        "options": {
+          "today": "1997-01-01",
+          "range": "years",
+          "horizon": {
+            "years": 30,
+            "title": "The career"
+          }
+        }
+      },
+      {
+        "name": "tracklist",
+        "binds": "entities",
+        "requiredRoles": [
+          "entries",
+          "order"
+        ],
+        "bindings": {
+          "entries": {
+            "edge": "tracks"
+          },
+          "order": {
+            "kind": "song"
+          }
+        },
+        "provenBy": "tests/lens-reuse.test.ts"
+      }
+    ],
+    "settings": [
+      {
+        "name": "text-size",
+        "title": "Text size",
+        "description": "Applies everywhere: the picture, the panes and the pages.",
+        "honored": "root-font-size",
+        "initial": "browser",
+        "options": [
+          {
+            "value": "14px",
+            "label": "Smaller"
+          },
+          {
+            "value": "browser",
+            "label": "As your browser has it"
+          },
+          {
+            "value": "20px",
+            "label": "Larger"
+          },
+          {
+            "value": "32px",
+            "label": "Largest"
+          }
+        ]
+      },
+      {
+        "name": "motion",
+        "title": "Motion",
+        "honored": "root-attribute",
+        "initial": "system",
+        "options": [
+          {
+            "value": "system",
+            "label": "As your system has it"
+          },
+          {
+            "value": "reduce",
+            "label": "Reduced"
+          },
+          {
+            "value": "full",
+            "label": "Full"
+          }
+        ]
+      }
+    ]
+  },
+  "places": [
+    {
+      "address": "/",
+      "title": "Home"
+    },
+    {
+      "address": "/places/overview",
+      "title": "Scene"
+    },
+    {
+      "address": "/places/what-the-songs-are-about",
+      "title": "What the songs are about"
+    },
+    {
+      "address": "/places/the-releases",
+      "title": "The releases"
+    },
+    {
+      "address": "/songs",
+      "title": "Songs"
+    },
+    {
+      "address": "/albums",
+      "title": "Albums"
+    },
+    {
+      "address": "/artists",
+      "title": "Artists"
+    },
+    {
+      "address": "/themes",
+      "title": "Themes"
+    },
+    {
+      "address": "/eras",
+      "title": "Eras"
+    }
+  ]
+}

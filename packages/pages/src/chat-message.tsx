@@ -1,5 +1,5 @@
 import { fileSrc, isFileValue, isImage, labelOf, localeFor, momentAsRead, safeFileHref, timeAsRead, timeZoneFor, weekdayAsRead, type AnySchema, type MessageRecord, type RequestAction, type RequestActionResult, type RequestAsked, type Store } from "@graview/core";
-import { answersRequests, mayEdit, mayRemove, mayResolve, mentionsIn, talkSeatOf, LONGEST_MESSAGE, REQUEST_STATUS_LABELS, type Mentionable, type ResolvedRoom } from "@graview/core/rooms";
+import { answersRequests, mayEdit, mayRemove, mayResolve, mentionsIn, reaches, speakerOf, talkSeatOf, LONGEST_MESSAGE, REQUEST_STATUS_LABELS, type Mentionable, type ResolvedRoom } from "@graview/core/rooms";
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Files } from "@graview/primitives/pages";
 import type { PageContext } from "./page-context.js";
@@ -57,7 +57,7 @@ export function dayWords(day: string, today: string = dayAt(Date.now())): string
 
 /** Whether `next` reads as part of the run `previous` began: one person, one day, close in time, nothing between them. */
 export function continues(previous: MessageRecord | undefined, next: MessageRecord, previousHasReplies: boolean): boolean {
-  if (!previous || previousHasReplies || previous.author !== next.author) return false;
+  if (!previous || previousHasReplies || previous.author !== next.author || previous.persona !== next.persona) return false;
   if (dayOf(previous.at) !== dayOf(next.at)) return false;
   const gap = Date.parse(next.at) - Date.parse(previous.at);
   return Number.isFinite(gap) && gap >= 0 && gap < GROUPED_WITHIN_MS;
@@ -115,9 +115,10 @@ function inline(text: string, people: readonly Mentionable[], me: string | undef
       if (named.length > 0) {
         const person = people.find((one) => one.id === named[0])!;
         const said = mention.slice(1).toLowerCase().startsWith(person.name.toLowerCase()) ? `@${mention.slice(1, 1 + person.name.length)}` : mention.split(" ")[0]!;
-        const mine = me !== undefined && person.id === me;
+        // The reader's own: named, or reached by what was named — a persona they own, a role they hold.
+        const mine = reaches([person.id], people, me);
         out.push(
-          <strong key={k} className="gv-mention" data-testid="mention" data-person={person.id} {...(mine ? { "data-me": "" } : {})} style={{ color: mine ? undefined : "var(--graview-accent)", fontWeight: 600 }}>
+          <strong key={k} className="gv-mention" data-testid="mention" data-person={person.id} {...(person.kind ? { "data-kind": person.kind } : {})} {...(mine ? { "data-me": "" } : {})} style={{ color: mine ? undefined : "var(--graview-accent)", fontWeight: 600 }}>
             {said}
           </strong>,
         );
@@ -150,7 +151,42 @@ export function MessageBody({ body, people, me }: { readonly body: string; reado
 }
 
 /** Whether a message names the reader. */
-export const namesMe = (message: MessageRecord, people: readonly Mentionable[], me: string | undefined): boolean => me !== undefined && !message.removed && message.author !== me && mentionsIn(message.body, people).includes(me);
+export const namesMe = (message: MessageRecord, people: readonly Mentionable[], me: string | undefined): boolean => me !== undefined && !message.removed && message.author !== me && reaches(mentionsIn(message.body, people), people, me);
+
+/**
+ * WHOSE AGENT SAID IT (Graview HQ feature:f-mention-any-marked-kind-and-act-as,
+ * feature:f-person-tends-their-agents-threads): beside an agent's name, or
+ * its persona's, ", for Nick" — the words `speakerOf` says it in everywhere
+ * else — and an "Agent" badge, never a person's. A person's post carries
+ * neither.
+ */
+export function agentWords(message: MessageRecord): string | undefined {
+  if (message.authorKind !== "agent") return undefined;
+  const whole = speakerOf(message);
+  const name = message.personaName ?? message.authorName ?? message.author;
+  return whole.startsWith(`${name}, `) ? whole.slice(name.length) : undefined;
+}
+
+/** The badge an agent's post carries, and the words that say whose it is; a persona's names the agent that said it on hover. */
+export function AgentBadge({ message }: { readonly message: MessageRecord }) {
+  if (message.authorKind !== "agent") return null;
+  const words = agentWords(message);
+  return (
+    <>
+      {words ? (
+        <span data-testid="message-agent-for" className="gv-name" style={{ fontWeight: 400, marginInlineStart: 0 }}>
+          {words}
+        </span>
+      ) : null}
+      <span data-testid="message-agent-badge" className="gv-badge" data-badge="agent" style={BADGE} {...(message.personaName && message.authorName ? { title: `Said by ${message.authorName}` } : {})}>
+        Agent
+      </span>
+    </>
+  );
+}
+
+/** A badge: what someone or something is, in a word, small beside its name. */
+export const BADGE = { display: "inline-block", fontSize: "0.72em", fontWeight: 600, lineHeight: 1.5, padding: "0 6px", borderRadius: 999, border: "1px solid color-mix(in srgb, var(--graview-ink) 22%, transparent)", color: "var(--graview-ink-muted, var(--graview-ink))", letterSpacing: "0.02em", whiteSpace: "nowrap" } as const;
 
 /* ----------------------------------------------------------------- icons */
 
@@ -209,6 +245,8 @@ export interface MessageActs {
   readonly roles: readonly string[] | undefined;
   /** Resolve or reopen the thread a message began (Graview HQ feature:f-resolve-a-chat-thread); none where the reader changes nothing here. Offered on a thread's first message to whoever may (`mayResolve`). */
   readonly onSettle?: (opener: string, resolve: boolean) => void;
+  /** Archive a thread whole, or bring it back (Graview HQ feature:f-person-tends-their-agents-threads): offered where Resolve is. */
+  readonly onArchive?: (opener: string, archive: boolean) => void;
 }
 
 /** How long a finger rests on a message before its menu opens. */
@@ -237,17 +275,18 @@ const backTo = (id: string) =>
  * is pointed at or reached; a finger holds it for the same menu.
  */
 export function MessageRow({ context, message, acts, reply, first }: { readonly context: PageContext<AnySchema>; readonly message: MessageRecord; readonly acts: MessageActs; readonly reply?: boolean; readonly first: boolean }) {
-  const { me, people, editing, setEditing, act, onReply, room, roles, onSettle } = acts;
+  const { me, people, editing, setEditing, act, onReply, room, roles, onSettle, onArchive } = acts;
   const mine = me !== undefined && message.author === me;
-  const name = nameOf(message, context.store);
-  const who = mine ? "You" : name;
+  // Said as a persona: under its name, its agent and whose it is said beside it.
+  const name = message.personaName ?? nameOf(message, context.store);
+  const who = mine && !message.personaName ? "You" : name;
   const when = timeWords(message.at);
   // A visitor of a shared seat changes only what was kept under them (`talkSeatOf`).
-  const { visitor, linkVisitor } = talkSeatOf(context.principal);
+  const { visitor, linkVisitor, agent } = talkSeatOf(context.principal);
   const editable = mayEdit(message, { id: me, ...(visitor ? { visitor } : {}) });
-  const removable = mayRemove(room, message, { id: me, roles, ...(visitor ? { visitor } : {}), ...(linkVisitor ? { linkVisitor } : {}) });
+  const removable = mayRemove(room, message, { id: me, roles, ...(visitor ? { visitor } : {}), ...(linkVisitor ? { linkVisitor } : {}), ...(agent ? { agent } : {}) });
   // A thread's first message offers Resolve, or Reopen once it is resolved, to its author and to whoever moderates the room.
-  const settles = onSettle !== undefined && !reply && mayResolve(room, message, { id: me, roles, ...(visitor ? { visitor } : {}), ...(linkVisitor ? { linkVisitor } : {}) });
+  const settles = onSettle !== undefined && !reply && mayResolve(room, message, { id: me, roles, ...(visitor ? { visitor } : {}), ...(linkVisitor ? { linkVisitor } : {}), ...(agent ? { agent } : {}) });
   const mentionsMe = namesMe(message, people, me);
   const [menu, setMenu] = useState(false);
   const held = useRef<{ timer: ReturnType<typeof setTimeout>; x: number; y: number } | null>(null);
@@ -283,7 +322,8 @@ export function MessageRow({ context, message, acts, reply, first }: { readonly 
   const items: MenuItem[] = [
     ...(onReply ? [{ key: "reply", label: "Reply", testid: "message-menu-reply", run: onReply }] : []),
     ...(editable ? [{ key: "edit", label: "Edit", testid: "message-edit", run: () => setEditing(message.id) }] : []),
-    ...(settles ? [message.resolvedAt !== undefined ? { key: "reopen", label: "Reopen thread", testid: "message-reopen", run: () => onSettle!(message.id, false) } : { key: "resolve", label: "Resolve thread", testid: "message-resolve", run: () => onSettle!(message.id, true) }] : []),
+    ...(settles && message.archivedAt === undefined ? [message.resolvedAt !== undefined ? { key: "reopen", label: "Reopen thread", testid: "message-reopen", run: () => onSettle!(message.id, false) } : { key: "resolve", label: "Resolve thread", testid: "message-resolve", run: () => onSettle!(message.id, true) }] : []),
+    ...(settles && onArchive ? [message.archivedAt !== undefined ? { key: "unarchive", label: "Bring thread back", testid: "message-unarchive", run: () => onArchive(message.id, false) } : { key: "archive", label: "Archive thread", testid: "message-archive", run: () => onArchive(message.id, true) }] : []),
     ...(canCopy ? [{ key: "copy", label: "Copy text", testid: "message-copy", run: () => void navigator.clipboard.writeText(message.body).catch(() => undefined) }] : []),
     ...(removable ? [{ key: "remove", label: "Remove", testid: "message-remove", bad: true, run: () => (act("remove-message", { id: message.id }), backTo(message.id)) }] : []),
   ];
@@ -299,7 +339,7 @@ export function MessageRow({ context, message, acts, reply, first }: { readonly 
       className="gv-msg"
       tabIndex={-1}
       role="article"
-      aria-label={`${who}, ${when}`}
+      aria-label={`${message.authorKind === "agent" ? `${speakerOf(message)}, an agent` : who}, ${when}`}
       {...(first ? { "data-first": "" } : {})}
       {...(reply ? { "data-reply": "" } : {})}
       {...(mine ? { "data-mine": "" } : {})}
@@ -335,13 +375,14 @@ export function MessageRow({ context, message, acts, reply, first }: { readonly 
         }
       }}
     >
-      {first ? <Avatar context={context} person={message.author} name={name} mine={mine} /> : <span className="gv-side" aria-hidden="true">{when}</span>}
+      {first ? <Avatar context={context} person={message.persona ?? message.author} name={name} mine={mine && !message.persona} /> : <span className="gv-side" aria-hidden="true">{when}</span>}
       <div style={{ minWidth: 0 }}>
         {first ? (
           <div className="gv-head">
             <span data-testid="message-author" className="gv-name">
               {who}
             </span>
+            <AgentBadge message={message} />
             {said}
             {message.editedAt && !message.removed ? <span className="gv-when">(edited)</span> : null}
           </div>

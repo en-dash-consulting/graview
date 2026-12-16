@@ -135,7 +135,7 @@ describe("in the bug bash with no free set-status", () => {
 describe("graview check notes a column nothing moves a card into", () => {
   it("in the vendor shortlist with no free set-status: Researching, at the binding's path", () => {
     const notes = checkApp(compiled(vendors)).findings.filter((f) => f.code === "lens-column-unreached");
-    expect(notes.map((f) => [f.severity, f.where, f.message])).toEqual([["note", "lenses.0.bindings.vendor.column", '"Vendors by status" has a column no act moves a card into: Researching.']]);
+    expect(notes.map((f) => [f.severity, f.where, f.message])).toEqual([["note", "views.items.0.bindings.vendor.column", '"Vendors by status" has a column no act moves a card into: Researching.']]);
   });
 
   it("and not in the bug bash, whose steps reach every column", () => {

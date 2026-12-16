@@ -12,7 +12,7 @@ import { held, host, seatOf } from "../support/universe.js";
 
 const people = (name: string, fields: Record<string, unknown>) => ({
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name,
   kinds: { person: { noun: "person", plural: "people", label: "{name}", fields: { name: { type: "string", required: true }, ...fields } } },
   acts: { "add-person": { title: "Add a person", creates: "person" } },

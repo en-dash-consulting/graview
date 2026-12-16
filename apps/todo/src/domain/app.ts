@@ -1,6 +1,6 @@
 import { defineApp, readerSettings, Store, type StoreOptions } from "@graview/core";
 import { thingsBrand } from "./brand.js";
-import { todoInstallation } from "./installation.js";
+import { todoInstallation, todoModules } from "./installation.js";
 import { todoInvariants } from "./invariants.js";
 import { todoMutations } from "./mutations.js";
 import { todoPolicy } from "./policy.js";
@@ -35,7 +35,7 @@ export const todoApp = defineApp({
    * A member never meets a district of people, a record page for one, or an
    * act on one — not refused, absent.
    */
-  modules: todoInstallation.modules,
+  modules: todoModules,
   /*
    * What belongs to the READER rather than to the installation: how big the
    * words are, and whether things move. The profile pane draws exactly
@@ -64,15 +64,7 @@ export const todoApp = defineApp({
    * may do what are one press further, in "More" — there, not hidden.
    */
   pages: {
-    primary: ["task", "list", "The week", "The month"],
-    /*
-     * A LIST NOBODY EXPORTS (Roadmap f-view-export-csv). Every list offers
-     * "Export CSV" of what it shows; the reasons are the household's own
-     * words about why a task matters, so this one offers it to nobody.
-     * Grouped by whether they are finished, the finished tasks stand last
-     * and shut — and an export still writes them.
-     */
-    lists: { reason: { export: false }, task: { group: { by: "done", closed: ["true"] } } },
+    primary: ["task", "list", "the-week", "the-month"],
   },
   /*
    * WHERE THE HOUSEHOLD TALKS (Graview HQ feature:f-chat-rooms). One room
@@ -87,13 +79,22 @@ export const todoApp = defineApp({
     "task-talk": { title: "Comments", about: "task", moderate: ["keeper"] },
   },
   /*
-   * THREE PICTURES, DECLARED AND DRAWN (FR-79). Each lens here has a title,
-   * so it is a place — a pill on the bar, a drive-in from altitude, a page
-   * at /places/<name> — and the framework draws it from these lines
+   * THE APP'S VIEWS, ONE LIST (format 2). A kind's list says how it opens;
+   * each picture is a place — a pill on the bar, a drive-in from altitude,
+   * a page at /places/<id> — and the framework draws it from these lines
    * alone: the UI registers none of them. The week is declared last, so it
    * is what the tasks' district draws when an address names no picture.
    */
-  lenses: [
+  viewItems: [
+    /*
+     * A LIST NOBODY EXPORTS (Roadmap f-view-export-csv). Every list offers
+     * "Export CSV" of what it shows; the reasons are the household's own
+     * words about why a task matters, so this one offers it to nobody.
+     * Grouped by whether they are finished, the finished tasks stand last
+     * and shut — and an export still writes them.
+     */
+    { id: "tasks", of: "task", draws: "list", options: { group: { by: "done", closed: ["true"] } } },
+    { id: "reasons", of: "reason", draws: "list", export: false },
     {
       /*
        * WHO MAY DO WHAT, as a picture of the people. The reach lens reads
@@ -101,9 +102,10 @@ export const todoApp = defineApp({
        * copy — and draws what each role reaches. A member never sees it,
        * because a member never sees the people.
        */
-      name: "reach",
+      id: "who-may-do-what",
       title: "Who may do what",
-      on: "user",
+      of: "user",
+      draws: "reach",
     },
     {
       /*
@@ -114,8 +116,9 @@ export const todoApp = defineApp({
        * store's own (`?today=` for a harness, the real one otherwise), the
        * same day the home's "late" and the quick ask's "this week" mean.
        */
-      name: "calendar",
+      id: "the-month",
       title: "The month",
+      draws: "calendar",
       bindings: { task: { start: "due", done: "done" } },
       options: { range: "month" },
     },
@@ -128,8 +131,9 @@ export const todoApp = defineApp({
        * claim, and it is worth seeing in the smallest app rather than only in
        * the ones built to prove it. Its columns are the values `day` takes.
        */
-      name: "timeline",
+      id: "the-week",
       title: "The week",
+      draws: "timeline",
       bindings: { task: { start: "plannedAt", end: "plannedUntil", column: "day" } },
     },
   ],
@@ -144,7 +148,7 @@ export function createTodoStore(options: Partial<StoreOptions<TodoSchema>> = {})
     mutations: todoApp.mutations as typeof todoActs,
     invariants: todoInvariants,
     policy: todoApp.policy ?? todoPolicy,
-    modules: todoInstallation.modules,
+    modules: todoModules,
     ...options,
   });
 }

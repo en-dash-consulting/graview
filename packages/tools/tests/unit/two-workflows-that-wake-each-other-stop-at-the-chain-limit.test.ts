@@ -16,7 +16,7 @@ import { memoryWorkflowLog, MOST_CHAIN, runWorkflow, type WorkflowLog, type Work
 
 const DOCUMENT = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Echo",
   kinds: {
     ping: { label: "{name}", fields: { name: { type: "string", required: true } } },

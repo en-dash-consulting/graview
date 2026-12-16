@@ -44,12 +44,11 @@ const store = () => new Store({ schema, mutations: [addNote], invariants: [], sn
  * hint's place is read against it.
  */
 const BOXES: Record<string, { left: number; top: number; width: number; height: number }> = {
-  "app-menu-open": { left: 180, top: 9, width: 24, height: 30 },
   standing: { left: 900, top: 9, width: 30, height: 30 },
   "standing-link": { left: 900, top: 9, width: 30, height: 30 },
   "inbox-button": { left: 860, top: 9, width: 30, height: 30 },
   "seat-field": { left: 16, top: 700, width: 360, height: 40 },
-  "profile-button": { left: 950, top: 9, width: 30, height: 30 },
+  "app-menu-open": { left: 950, top: 9, width: 30, height: 30 },
 };
 const realRect = HTMLElement.prototype.getBoundingClientRect;
 beforeAll(() => {
@@ -104,7 +103,7 @@ async function walk(host: Element): Promise<{ anchor: string; title: string; cov
     const shown = await hintArrives(host);
     if (!shown) break;
     const anchor = shown.getAttribute("data-first-look-anchor")!;
-    const control = host.querySelector<HTMLElement>(`[data-testid="${anchor === "faces" ? "app-menu-open" : anchor === "problems" ? "standing" : anchor === "activity" ? "inbox-button" : anchor === "ask" ? "app-find" : "profile-button"}"], [data-testid="standing-link"]`);
+    const control = host.querySelector<HTMLElement>(`[data-testid="${anchor === "faces" ? "app-menu-open" : anchor === "problems" ? "standing" : anchor === "activity" ? "inbox-button" : anchor === "ask" ? "app-find" : "app-menu-open"}"], [data-testid="standing-link"]`);
     const box = control?.getBoundingClientRect();
     const top = parseFloat(shown.style.top);
     // Under its control, or over it: never on it.

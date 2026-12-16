@@ -110,7 +110,7 @@ const textOf = (page, name) => {
 const PROPERTIES = { name: "Name", notes: "Notes", estimate: "Estimate", stage: "Stage", tags: "Tags", due: "Due", at: "At", finished: "Done", link: "Link", email: "Email", phone: "Phone", owner: "Owner" };
 const document = (databaseId) => ({
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: `Notion harness ${run}`,
   kinds: {
     task: {
@@ -331,7 +331,7 @@ try {
   claim("aDatabaseOfSeveralSourcesSaysThemToAConnectionThatNamesNone", unnamed.offline && /holds 2 data sources — .*Health checks — so the connection says which with source/.test(unnamed.problem ?? ""), { said: unnamed.problem ?? null });
   const checks = compileDocument({
     format: "graview-document",
-    formatVersion: 1,
+    formatVersion: 2,
     name: `Notion harness checks ${run}`,
     kinds: { check: { fields: { name: { type: "string", required: true }, vet: { type: "string" } } } },
     acts: { "add-check": { creates: "check" } },
@@ -362,7 +362,7 @@ try {
 
   const linkedApp = compileDocument({
     format: "graview-document",
-    formatVersion: 1,
+    formatVersion: 2,
     name: `Notion harness relations ${run}`,
     kinds: {
       reindeer: { fields: { name: { type: "string", required: true } }, edges: { checks: { to: ["check"] } } },
@@ -457,7 +457,7 @@ try {
   const toyTable = await table("toys", { Name: { title: {} }, Status: { select: { options: [{ name: "Not Started" }, { name: "In Progress" }, { name: "Complete" }] } }, Made: { number: { format: "number" } } });
   const workshop = compileDocument({
     format: "graview-document",
-    formatVersion: 1,
+    formatVersion: 2,
     name: `Notion harness workshop ${run}`,
     kinds: {
       reindeer: { fields: { name: { type: "string", required: true } } },
@@ -520,7 +520,7 @@ try {
   const noteTable = await table("notes", { Name: { title: {} }, About: { relation: { data_source_id: thingSource, type: "single_property", single_property: {} } } });
   const shelf = compileDocument({
     format: "graview-document",
-    formatVersion: 1,
+    formatVersion: 2,
     name: `Notion harness set aside ${run}`,
     kinds: {
       thing: { fields: { name: { type: "string", required: true }, notes: { type: "text" } } },

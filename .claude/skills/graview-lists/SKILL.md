@@ -19,13 +19,14 @@ an e-ink screen, is `examples/static-pages.md`.
 
 ## Do this
 
-1. **Say what a kind's list filters by.** In a document:
+1. **Say what a kind's list filters by.** A kind's list is one of the
+   app's views, so in a document:
 
    ```json
-   "pages": { "lists": { "request": { "filters": ["status", "area", "became", "became.stage"] } } }
+   "views": { "items": [{ "id": "requests", "of": "request", "draws": "list", "options": { "filters": ["status", "area", "became", "became.stage"] } }] }
    ```
 
-   In TypeScript, the same under `defineApp({ pages: { lists: … } })`.
+   In TypeScript, the same item under `defineApp({ viewItems: [ … ] })`.
    Each key is a field, a relation, `is`, or `<relation>.<field>` — a choice
    on the record at the far end ("The feature it became · Stage: Building").
    The choice fields among them stand over the list as chips with counts;
@@ -86,7 +87,7 @@ an e-ink screen, is `examples/static-pages.md`.
    lifecycle's field) up to 300 records, a calendar where today's month has
    short records on its main date, else a table of its glance and its
    relations, 50 rows at a time. "Keep as a lens" declares that picture
-   (`add-lens`). So give a kind a lifecycle or a `status`, a `glance`, and
+   (`add-view`). So give a kind a lifecycle or a `status`, a `glance`, and
    a creating act with a `title` before you write it a view.
 
 4. **Let several be done at once — it is already there.** A kind's list, a
@@ -112,8 +113,8 @@ an e-ink screen, is `examples/static-pages.md`.
    lens's arranging line, and in the place menu: the rows shown, in their order, filter, words and groups
    (a "Group" column first), the name, then each field as the page says it,
    under the seat's sight. Off for everyone with `"export": false` on the
-   lens or under `pages.lists.<kind>`; the owner's menu says "Turn off
-   export" (the edit `{ "op": "set-lens-export" }`). A host that
+   view (a lens's or the kind's list item); the owner's menu says "Turn off
+   export" (the edit `{ "op": "set-view-export" }`). A host that
    saves files passes `onExport`.
 
 ## Then find out whether it worked
@@ -123,13 +124,13 @@ graview check src/domain/app.ts
 ```
 
 It warns of a filter the kind cannot be filtered by (`pages-filter-unknown`)
-and names the keys it can, a kind `pages.lists` names that is not there
-(`pages-kind-unknown`); it refuses a list sorted by what the kind does
+and names the keys it can, a list item `of` a kind that is not there
+(`view-shape`); it refuses a list sorted by what the kind does
 not have, grouped by a field that is not a choice or a yes or no, or
 closing a value that is not one of its choices (`pages-list-arrangement`,
 an error, in a sentence); warns of an `export` that is not true or false
-(`lens-export-not-a-boolean`, `pages-list-export-not-a-boolean`) or on a
-lens with no records (`lens-export-lists-no-records`); and of a card or row that puts a `text` field whole in
+(`view-export-not-a-boolean`, `pages-list-export-not-a-boolean`) or on a
+lens with no records (`view-export-lists-no-records`); and of a card or row that puts a `text` field whole in
 a text block (`view-whole-text`: "feature card shows summary whole; it will
 be clamped"). Then look at the list at a phone's width as well as a desk's:
 

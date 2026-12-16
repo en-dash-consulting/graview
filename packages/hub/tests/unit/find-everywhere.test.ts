@@ -11,7 +11,7 @@ import { held, host, seatOf, type HeldApp } from "../support/universe.js";
 
 const crm = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "CRM",
   kinds: {
     person: { noun: "person", plural: "people", label: "{name}", fields: { name: { type: "string", required: true }, notes: { type: "text" }, status: { type: "enum", options: ["open", "closed"] } } },
@@ -34,7 +34,7 @@ const crmSeed = {
 };
 const wedding = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Wedding",
   kinds: { vendor: { noun: "vendor", plural: "vendors", label: "{name}", fields: { name: { type: "string", required: true }, price: { type: "number" }, status: { type: "enum", options: ["open", "booked"] } } } },
   acts: { "add-vendor": { title: "Add a vendor", creates: "vendor" } },
@@ -42,7 +42,7 @@ const wedding = {
 const weddingSeed = { nodes: [{ id: "vendor:petal", kind: "vendor", name: "Petal florist", price: 900, status: "open" }, { id: "vendor:cake", kind: "vendor", name: "Cake shop", price: 300, status: "booked" }], edges: [] };
 const notes = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Notes",
   kinds: { note: { noun: "note", plural: "notes", label: "{title}", fields: { title: { type: "string", required: true }, body: { type: "text" } } } },
   acts: { "add-note": { title: "Add a note", creates: "note" } },

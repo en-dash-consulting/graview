@@ -12,6 +12,7 @@ import { analyzeExpr } from "./expr/analyze.js";
 import { GRAPH_FACTS, type KindShape } from "./expr/evaluate.js";
 import { ExprSyntaxError, parseExpr, type Expr } from "./expr/parse.js";
 import { error, hasErrors, warning, type Finding } from "./findings.js";
+import { viewItemShapeFindings } from "./view-items-shape.js";
 import { sightConditionProblems } from "./sight-conditions.js";
 import { namedByName } from "./named.js";
 import { own, plainData } from "../own.js";
@@ -142,7 +143,8 @@ function protoNames(raw: unknown): Finding[] {
 /** A document read and judged, as plain data for whoever asked (Graview HQ feature:f-public-values-cross-workerd-rpc). */
 export function readDocument(raw: unknown): { readonly document?: GraviewDocument; readonly findings: readonly Finding[] } {
   const read = readByName(raw);
-  return read.document ? { ...read, document: plainData(read.document) } : read;
+  // Judged whole, the shape of its views too (`views.items`), which the compile a page runs leaves to the checker.
+  return read.document ? { findings: [...read.findings, ...viewItemShapeFindings(read.document)], document: plainData(read.document) } : read;
 }
 
 /** The same, its tables of names read by name: what the compile and the checker read. */
@@ -568,6 +570,7 @@ function validate(document: GraviewDocument): Finding[] {
     });
   }
   findings.push(...validateViews(document));
+  // The shape of the app's views, and the format-1 shapes format 2 refuses (`views.items`), are the checker's: `compileDocument` refuses them before a host keeps the document (compile-checked.ts), and a page reads the views it is handed defensively (`itemsOfDocument`).
   // A kind's computed fields are judged with the checker (`computedFindings`): one a page cannot work out is refused where it is read, not built wrong.
   return findings;
 }

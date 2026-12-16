@@ -18,7 +18,7 @@ import { refusalOf, Store, unwrittenFields, type AnySchema, type GraviewApp, typ
  */
 const PLANS = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Plans",
   roles: ["planner", "helper"],
   kinds: {

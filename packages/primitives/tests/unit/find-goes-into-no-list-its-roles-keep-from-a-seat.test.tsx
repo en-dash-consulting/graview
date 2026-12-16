@@ -14,7 +14,7 @@ import { declaredViews, FindBox } from "../../src/index.js";
 /**
  * FIND GOES INTO NO LIST ITS ROLES KEEP FROM A SEAT (Graview HQ
  * feature:f-kind-list-roles-last-doors). The tasks' own list is the
- * owners' (`pages.lists.task.roles`). Find offered a viewer the row that
+ * owners' (its list item's `roles`, `views.items`). Find offered a viewer the row that
  * "Goes into the tasks, all of them" and, under several kinds' records, the
  * row to all the tasks the words match — both into a list the viewer is
  * never drawn. A viewer is offered neither, and still finds every task its
@@ -24,7 +24,7 @@ import { declaredViews, FindBox } from "../../src/index.js";
 const tasks = JSON.parse(readFileSync(resolve(import.meta.dirname, "../../../core/tests/document/fixtures/tasks.gdd.json"), "utf8"));
 // Every task in the viewer's sight: the list is kept from it, never its records.
 const sees = [{ roles: ["owner", "viewer"], kinds: ["task", "person"] }];
-const compiled = compileDocument({ ...tasks, policy: { ...tasks.policy, sees }, pages: { lists: { task: { roles: ["owner"] } } } }, { today: () => "2026-10-06" });
+const compiled = compileDocument({ ...tasks, policy: { ...tasks.policy, sees }, views: { ...tasks.views, items: [...(tasks.views?.items ?? []), { id: "tasks", of: "task", draws: "list", roles: ["owner"] }] } }, { today: () => "2026-10-06" });
 if (!compiled.ok) throw new Error(`tasks with a list said for the owners did not compile: ${JSON.stringify(compiled.findings)}`);
 const app = compiled.app as GraviewApp<AnySchema>;
 

@@ -134,7 +134,7 @@ function nameOf(kind, i) {
   }
 }
 
-/** The document: the kinds, their relations, their counts worked out, the rules, cards toned by an expression, and lenses. */
+/** The document: the kinds, their relations, their counts worked out, the rules, cards toned by an expression, and its pictures among its views. */
 export function fieldSurveyDocument() {
   const kinds = {};
   for (const [kind, { plural, states }] of Object.entries(KINDS)) {
@@ -171,7 +171,7 @@ export function fieldSurveyDocument() {
   }
   return {
     format: "graview-document",
-    formatVersion: 1,
+    formatVersion: 2,
     name: "A field survey",
     description: "A made-up field survey at a real app's size: twenty kinds, a thousand records, four thousand links. Every name in it is invented.",
     kinds,
@@ -184,13 +184,15 @@ export function fieldSurveyDocument() {
       "sample-has-notes": { title: "A done sample has notes", over: "sample", require: "status != 'done' || present(notes)", says: "{name} is done with no notes." },
       "report-cites": { title: "A report cites its sources", over: "report", require: "count(out('cites')) >= 2", says: "{name} cites too little." },
     },
-    views,
-    lenses: [
-      { name: "columns", title: "Claims by status", bindings: { claim: { column: "status" } } },
-      { name: "columns", title: "Issues by status", bindings: { issue: { column: "status" } } },
-      { name: "columns", title: "Tasks board", bindings: { task: { column: "status" } } },
-      { name: "coverage", title: "Sites by area", bindings: { rows: { kind: "site" }, columns: { kind: "area" }, link: { edge: "inArea" } } },
-    ],
+    views: {
+      ...views,
+      items: [
+        { id: "claims-by-status", title: "Claims by status", of: "claim", draws: "columns", bindings: { claim: { column: "status" } } },
+        { id: "issues-by-status", title: "Issues by status", of: "issue", draws: "columns", bindings: { issue: { column: "status" } } },
+        { id: "tasks-board", title: "Tasks board", of: "task", draws: "columns", bindings: { task: { column: "status" } } },
+        { id: "sites-by-area", title: "Sites by area", of: "site", draws: "coverage", bindings: { rows: { kind: "site" }, columns: { kind: "area" }, link: { edge: "inArea" } } },
+      ],
+    },
   };
 }
 

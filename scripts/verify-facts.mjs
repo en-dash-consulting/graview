@@ -41,7 +41,7 @@ const SCHEMES = QUICK ? ["dark"] : ["light", "dark"];
 const TASK = "/tasks/t-paint?today=2026-09-01";
 /** The chair, who may change a talk; the gauntlet's seats are ids, never names. */
 const TALK_ID = "talk:memory-safety-without-garbage-collection-a-field-report-on-an-airline-s-booking-engine";
-const TALK = `/pages/talks/${encodeURIComponent(TALK_ID)}?as=u-4f1c9a`;
+const TALK = `/talks/${encodeURIComponent(TALK_ID)}?as=u-4f1c9a`;
 
 const report = { at: new Date().toISOString(), engines, checks: {} };
 const errors = [];

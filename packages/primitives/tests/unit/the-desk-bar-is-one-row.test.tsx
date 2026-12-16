@@ -64,13 +64,13 @@ function drawn(element: ReactElement) {
 }
 
 describe("the switch between the scene and the pages (FR-137)", () => {
-  it("is a group of two pressed-or-not buttons in the app menu, Scene and Pages, the one drawn pressed, each naming itself in words", async () => {
+  it("is a group of two pressed-or-not buttons in the one menu, Scene and Pages, the one drawn pressed, each naming itself in words", async () => {
     const said: string[] = [];
     const { root, host: at } = drawn(<AppBar brand={undefined} name="Farm Bureau POM Workshop" home={{ go: () => undefined, current: false }} faces={faces(true, said)} places={many} current="kind:k1" reach={{}} tools={null} find={false} />);
-    // Not on the row: behind the chevron beside the app's name.
+    // Not on the row: in the one menu at the bar's right end.
     expect(at.querySelector('[data-testid="app-faces"]')).toBeNull();
     const menu = at.querySelector<HTMLButtonElement>('[data-testid="app-menu-open"]')!;
-    expect(menu.getAttribute("aria-label")).toBe("Farm Bureau POM Workshop — app menu");
+    expect(menu.getAttribute("aria-label")).toBe("Farm Bureau POM Workshop — menu: Farm Bureau POM Workshop");
     const opened = async () => {
       act(() => menu.click());
       await settled(() => expect(at.querySelector('[data-testid="app-faces"]')).not.toBeNull());

@@ -16,7 +16,7 @@ import { refusalOf, Store, type AnySchema, type GraviewApp } from "../../src/ind
  */
 const doc = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Chores",
   kinds: {
     chore: {

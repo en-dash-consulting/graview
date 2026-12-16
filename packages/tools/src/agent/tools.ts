@@ -219,7 +219,7 @@ export interface ToolRuntimeOptions<S extends AnySchema> {
    * DRAWING A VIEW AND KEEPING IT: `draft_view` is listed — a read that
    * drafts a lens from an ask, or judges one the model wrote, under this
    * seat's sight — and, when the host can write the app's declaration,
-   * `keep_lens`, which hands `keep` the checked `add-lens` edit. Unsaid,
+   * `keep_lens`, which hands `keep` the checked `add-view` edit. Unsaid,
    * neither is listed.
    */
   readonly drafts?: DraftTools;
@@ -337,12 +337,12 @@ async function findLinked(seen: Store<AnySchema>, principal: Principal, args: Re
   return { ok: true, data: { relation: `${kind}.${name}`, app: address, records: answer.map((record) => linkedAnswer(record, relation)), link: `edit-${kind} with ${name} set to a record's value` } };
 }
 
-/** The `add-lens` edit `keep_lens` hands the host. */
-export interface KeptLensEdit {
-  readonly op: "add-lens";
+/** The `add-view` edit `keep_lens` hands the host. */
+export interface KeptViewEdit {
+  readonly op: "add-view";
   readonly title: string;
-  readonly lens: string;
-  readonly on: string;
+  readonly draws: string;
+  readonly of: string;
   readonly bindings?: Readonly<Record<string, unknown>>;
   readonly options?: Readonly<Record<string, unknown>>;
 }
@@ -350,8 +350,8 @@ export interface KeptLensEdit {
 /** What a host gives a seat that may draw views: its model, for an ask no template reads, and how a kept lens is written. */
 export interface DraftTools {
   readonly complete?: Completion;
-  /** Write the `add-lens` edit into the app's declaration (a document host's write); absent, `keep_lens` is not listed. */
-  readonly keep?: (edit: KeptLensEdit) => Promise<{ readonly ok: true; readonly said?: string } | { readonly ok: false; readonly error: string }>;
+  /** Write the `add-view` edit into the app's declaration (a document host's write); absent, `keep_lens` is not listed. */
+  readonly keep?: (edit: KeptViewEdit) => Promise<{ readonly ok: true; readonly said?: string } | { readonly ok: false; readonly error: string }>;
   /** The views the host keeps: a titled one's place is a title a draft does not take. */
   readonly views?: readonly HostView[];
 }
@@ -630,7 +630,7 @@ const DRAFT_VIEW: ToolDefinition = {
   name: "draft_view",
   title: "Draw a view",
   description:
-    'Draw a view of the data from words ("a board of tasks by status", "who covers what") as a lens the app could keep; or check a lens you wrote (lens); or change the one on screen (current, with ask: "only this month"). Returns the lens and its add-lens edit, or one sentence saying why not. Writes nothing.',
+    'Draw a view of the data from words ("a board of tasks by status", "who covers what") as a lens the app could keep; or check a lens you wrote (lens); or change the one on screen (current, with ask: "only this month"). Returns the lens and its add-view edit, or one sentence saying why not. Writes nothing.',
   inputSchema: {
     type: "object",
     properties: {
@@ -649,7 +649,7 @@ const KEEP_LENS: ToolDefinition = {
   name: "keep_lens",
   title: "Keep a view as a lens",
   description:
-    "Keep a lens draft_view drew as one of the app's places: checked again, then written as the add-lens edit. Returns the remove-lens edit that takes it back.",
+    "Keep a lens draft_view drew as one of the app's places: checked again, then written as the add-view edit. Returns the remove-view edit that takes it back.",
   inputSchema: { ...LENS_SPEC, additionalProperties: false },
   mutating: true,
   annotations: { title: "Keep a view as a lens", readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },

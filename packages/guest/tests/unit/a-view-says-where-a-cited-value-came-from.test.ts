@@ -17,7 +17,7 @@ import { citesFor } from "../../src/host/session.js";
 const compiled = compileDocument(
   {
     format: "graview-document",
-    formatVersion: 1,
+    formatVersion: 2,
     name: "Cities",
     kinds: {
       city: {

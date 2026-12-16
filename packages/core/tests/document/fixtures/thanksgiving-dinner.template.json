@@ -8,7 +8,7 @@
   "useCases": ["thanksgiving", "holiday", "dinner", "potluck", "family"],
   "document": {
     "format": "graview-document",
-    "formatVersion": 1,
+    "formatVersion": 2,
     "name": "Thanksgiving dinner",
     "description": "One dinner: the households coming, the dishes each brings, and the day as it runs.",
     "kinds": {

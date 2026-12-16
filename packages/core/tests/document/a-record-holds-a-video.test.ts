@@ -28,7 +28,7 @@ const porch: FileValue = { href: "/graview/files/3f9a.jpg", name: "porch.jpg", t
 const moments = (): GraviewDocument =>
   ({
     format: "graview-document",
-    formatVersion: 1,
+    formatVersion: 2,
     name: "Moments",
     kinds: {
       moment: {

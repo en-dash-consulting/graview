@@ -1,5 +1,5 @@
-import { counted, isCurrent, offersTouches, labelOf, onePerPicture, placeLabel, placeSlug, sharesItsName, type AnySchema, type Store, type Place } from "@graview/core";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import { counted, isCurrent, isListItem, itemNamed, kindListOf, kindPath, ofKinds, offersTouches, labelOf, onePerPicture, placeLabel, placeSlug, sharesItsName, type AnySchema, type Store, type Place } from "@graview/core";
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router";
 import { kindFacts } from "./facts.js";
 import { ViewBoundary } from "@graview/react/drawing";
 import { PageOfItsOwn, bleeds, bleedsFull, isDefaultView, listPageViewOf, type ViewProps } from "@graview/react/provider";
@@ -54,10 +54,12 @@ export function placesOf<S extends AnySchema>(context: PageContext<S>): readonly
   return views.places().filter((place) => live.has(place.kind));
 }
 
-/** The place a kind's list opens as (`pages.lists.<kind>.opens`), where there is one, and whether it flows with the page. */
+/** The place a kind's list opens as (its list item's `opens`, a view's id), where there is one, and whether it flows with the page. */
 export function listOpensAs<S extends AnySchema>(context: PageContext<S>, kind: string): { readonly place: Place; readonly flows: boolean } | undefined {
-  const opens = context.views?.arrangement?.()?.lists?.[kind]?.opens;
-  const place = opens === undefined ? undefined : placesOf(context).find((one) => one.kind === kind && one.as === placeSlug(opens));
+  const items = context.views?.items?.();
+  const opens = kindListOf(items, kind)?.opens;
+  const as = opens === undefined ? undefined : (itemNamed(items, opens)?.id ?? placeSlug(opens));
+  const place = as === undefined ? undefined : placesOf(context).find((one) => one.kind === kind && one.as === as);
   if (!place) return undefined;
   return { place, flows: (context.views?.resolve(place.kind, { cardinality: "many", fidelity: "full" }, place.as)?.view as { flows?: boolean } | undefined)?.flows === true };
 }
@@ -628,6 +630,19 @@ export function DefaultPlacePage<S extends AnySchema>({ context, asList }: { con
   const askedNarrowed = search.get("filter");
   const places = placesOf(context);
   const place = asList ?? places.find((candidate) => candidate.as === asked && (!of || pluralSlug(store.schema, candidate.kind) === of));
+  /*
+   * AN OLDER ADDRESS STILL LANDS (format 2): a view's alias — a picture
+   * folded into another, or a place that was only a kind's list — and a
+   * kind's list named by its view's id go where that view is now.
+   */
+  // Two pictures one title named on two kinds were one address word with `?of=`: each has an id of its own now.
+  const twin = place || !of ? undefined : (context.views?.items?.() ?? []).find((item) => typeof item.title === "string" && placeSlug(item.title) === asked && ofKinds(item).some((kind) => store.schema.tryDefinition(kind) && pluralSlug(store.schema, kind) === of));
+  const named = place ? undefined : (twin ?? itemNamed(context.views?.items?.(), asked));
+  const movedTo = named === undefined ? undefined : isListItem(named) ? (ofKinds(named)[0] !== undefined && store.schema.tryDefinition(ofKinds(named)[0]!) ? kindPath(store.schema, ofKinds(named)[0]!) : undefined) : named.id !== asked ? `/places/${encodeURIComponent(named.id)}` : undefined;
+  if (!place && movedTo !== undefined) {
+    const query = search.toString();
+    return <Navigate to={`${movedTo}${query ? `?${query}` : ""}`} replace />;
+  }
   if (!place) {
     return (
       <PageMain context={context}>
@@ -727,7 +742,7 @@ export function DefaultPlacePage<S extends AnySchema>({ context, asList }: { con
         {ownHeading ? null : (
           <p style={{ ...quiet, margin: 0, display: "flex", flexWrap: "wrap", gap: "4px 16px" }}>
             {kindsOfPlace(context, place).filter((kind) => !(isTheList && kind === place.kind)).map((kind, index) => (
-              <Link key={kind} to={`/${pluralSlug(store.schema, kind)}${context.views?.arrangement?.()?.lists?.[kind]?.opens !== undefined || (context.views !== undefined && listPageViewOf(context.views, kind) !== undefined) ? `?drawn=${BUILT_IN}${narrowedTo && kind === place.kind ? `&filter=${encodeURIComponent(narrowedTo)}` : ""}` : narrowedTo && kind === place.kind ? `?filter=${encodeURIComponent(narrowedTo)}` : ""}`} style={{ ...onward, ...quiet }} {...(index === 0 ? { "data-testid": "place-as-list" } : {})}>
+              <Link key={kind} to={`/${pluralSlug(store.schema, kind)}${kindListOf(context.views?.items?.(), kind)?.opens !== undefined || (context.views !== undefined && listPageViewOf(context.views, kind) !== undefined) ? `?drawn=${BUILT_IN}${narrowedTo && kind === place.kind ? `&filter=${encodeURIComponent(narrowedTo)}` : ""}` : narrowedTo && kind === place.kind ? `?filter=${encodeURIComponent(narrowedTo)}` : ""}`} style={{ ...onward, ...quiet }} {...(index === 0 ? { "data-testid": "place-as-list" } : {})}>
                 <Onward>All {(kind === place.kind ? plural : pluralOf(store, kind)).toLowerCase()} as a list</Onward>
               </Link>
             ))}

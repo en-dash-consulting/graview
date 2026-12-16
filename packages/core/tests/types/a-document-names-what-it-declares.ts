@@ -9,7 +9,7 @@ import { Store } from "../../src/store.js";
 
 export const tasks = defineDocument({
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "The tasks",
   kinds: {
     task: {
@@ -40,7 +40,7 @@ export const name: "The tasks" = tasks.name;
 
 defineDocument({
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Unknown keys",
   kinds: {
     task: {
@@ -53,7 +53,7 @@ defineDocument({
 
 defineDocument({
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Names it does not declare",
   kinds: {
     task: {
@@ -80,7 +80,7 @@ defineDocument({
 
 defineDocument({
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "A field key",
   kinds: {
     // @ts-expect-error — `choices` is not a key of a field: an enum's are its `options`.

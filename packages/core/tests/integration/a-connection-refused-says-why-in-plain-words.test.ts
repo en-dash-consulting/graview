@@ -13,7 +13,7 @@ import { editDocument, sayFindings, type Finding } from "../../src/document/inde
 
 const rota = (more: Record<string, unknown> = {}) => ({
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Rota",
   kinds: {
     block: {

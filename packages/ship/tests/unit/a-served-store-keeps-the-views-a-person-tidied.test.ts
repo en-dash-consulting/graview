@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createMemoryAdapter, createSchema, defineApp, defineNode, memoryViews, type LensTidyEdit, type Principal } from "@graview/core";
+import { createMemoryAdapter, createSchema, defineApp, defineNode, memoryViews, type DeclaredViewEdit, type Principal } from "@graview/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { fileViews, remoteViews, serveStore, VIEWS_PATH, type ServedStore } from "../../src/index.js";
@@ -31,7 +31,7 @@ describe("a served store's views a person tidied", () => {
     served = await serveStore({ app, adapter: createMemoryAdapter(), trustSeatHeaders: true });
     const views = remoteViews({ url: served.url, principal: keeper });
     await views.ready;
-    expect(views.current().may).toEqual({ views: true, lenses: false });
+    expect(views.current().may).toEqual({ views: true, declared: false });
     let told = 0;
     views.onChange?.(() => told++);
     await views.hide("board");
@@ -43,37 +43,37 @@ describe("a served store's views a person tidied", () => {
     expect(views.current().removed).toEqual([]);
     expect(told).toBe(4);
     // A declared lens is the declaration's, which this host does not write.
-    await expect(views.lens({ op: "remove-lens", title: "By day" })).rejects.toThrow(/does not change the app's declaration/);
+    await expect(views.declared({ op: "remove-view", title: "By day" })).rejects.toThrow(/does not change the app's declaration/);
   });
 
   it("refuses a seat that does not keep the app, in a sentence, and tells it it may do nothing", async () => {
     served = await serveStore({ app, adapter: createMemoryAdapter(), trustSeatHeaders: true });
     const views = remoteViews({ url: served.url, principal: reader });
     await views.ready;
-    expect(views.current().may).toEqual({ views: false, lenses: false });
+    expect(views.current().may).toEqual({ views: false, declared: false });
     await expect(views.hide("board")).rejects.toThrow("Only the app's owner or an editor hides or deletes a view.");
     const odd = await fetch(`${served.url}${VIEWS_PATH}`, { method: "POST", headers: { "content-type": "application/json", "x-graview-seat": "nick", "x-graview-roles": "keeper" }, body: JSON.stringify({ hush: "board" }) });
     expect(odd.status).toBe(400);
   });
 
   it("hands a declared lens's change to the host that writes the declaration, as the host decides who may", async () => {
-    const changes: LensTidyEdit[] = [];
+    const changes: DeclaredViewEdit[] = [];
     served = await serveStore({
       app,
       adapter: createMemoryAdapter(),
       trustSeatHeaders: true,
       views: memoryViews({ declaration: { change: (edit) => void changes.push(edit), restore: () => undefined } }),
-      mayTidyViews: (seat) => ({ views: true, lenses: seat.id === "nick" }),
+      mayTidyViews: (seat) => ({ views: true, declared: seat.id === "nick" }),
     });
     const owner = remoteViews({ url: served.url, principal: keeper });
     await owner.ready;
-    expect(owner.current().may).toEqual({ views: true, lenses: true });
-    await owner.lens({ op: "set-lens-hidden", title: "By day", hidden: true });
-    expect(changes).toEqual([{ op: "set-lens-hidden", title: "By day", hidden: true }]);
+    expect(owner.current().may).toEqual({ views: true, declared: true });
+    await owner.declared({ op: "set-view-hidden", title: "By day", hidden: true });
+    expect(changes).toEqual([{ op: "set-view-hidden", title: "By day", hidden: true }]);
     const editor = remoteViews({ url: served.url, principal: reader });
     await editor.ready;
-    expect(editor.current().may).toEqual({ views: true, lenses: false });
-    await expect(editor.lens({ op: "remove-lens", title: "By day" })).rejects.toThrow("Only the app's owner hides or deletes a lens the app declares.");
+    expect(editor.current().may).toEqual({ views: true, declared: false });
+    await expect(editor.declared({ op: "remove-view", title: "By day" })).rejects.toThrow("Only the app's owner hides or deletes a lens the app declares.");
   });
 
   it("judges an agent as the store judges it: by the roles it shares with its person, and by its declared may", async () => {
@@ -109,13 +109,13 @@ describe("a served store's views a person tidied", () => {
       adapter: createMemoryAdapter(),
       seatOf: () => asking,
       views: memoryViews({ declaration: { change: () => undefined, restore: (entry) => void restored.push(entry.title) } }),
-      mayTidyViews: (seat) => ({ views: true, lenses: seat.id === "nick" }),
+      mayTidyViews: (seat) => ({ views: true, declared: seat.id === "nick" }),
     });
     const post = async (seat: Principal, body: unknown) => {
       asking = seat;
       return fetch(`${served!.url}${VIEWS_PATH}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
     };
-    expect((await post(keeper, { lens: { op: "remove-lens", title: "Calendar" } })).status).toBe(200);
+    expect((await post(keeper, { declared: { op: "remove-view", title: "Calendar" } })).status).toBe(200);
     expect((await post(reader, { restore: "lens:Calendar" })).status).toBe(403);
     expect((await post(reader, { remove: "lens:Calendar" })).status).toBe(403);
     expect((await post(reader, { hide: "lens:Calendar" })).status).toBe(403);

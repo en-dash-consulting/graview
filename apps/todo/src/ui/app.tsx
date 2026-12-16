@@ -2,7 +2,6 @@ import { aggregateId, EMPTY_VIEW, type ViewState } from "@graview/layout";
 import {
   GraviewProvider,
   KeptViewsProvider,
-  useGraph,
   useGraview,
   type ComposeChangeHost,
   type ProposeChangeHost,
@@ -10,11 +9,10 @@ import {
   type Scheme,
   type SceneProps,
 } from "@graview/react";
-import { AgentSeat, ChatPanel, Shell } from "@graview/primitives";
-import { StudioPlace } from "@graview/studio";
+import { Shell } from "@graview/primitives";
 import type { AnySchema, GraviewApp, HostFiles, KeptViews, PresenceChannel, Principal, SubscriptionStore } from "@graview/core";
 import type { HistoryHost } from "@graview/core/history";
-import type { HostAi, ToolCall } from "@graview/tools";
+import type { HostAi } from "@graview/tools";
 import { useEffect, useMemo, useState } from "react";
 import example from "../data/example.json";
 import { createTodoStore, todoApp, type TodoStore } from "../domain/app.js";
@@ -22,11 +20,13 @@ import { thingsBrand } from "../domain/brand.js";
 import type { TodoSchema } from "../domain/schema.js";
 import { today } from "./when.js";
 import { todoViews } from "./views.js";
+import { todoSeat, todoStudio } from "./seat.js";
+
+/* The seat and the studio are the one face's (`seat.tsx`); this fixture stands them where the Scene's own face had them. */
+export { todoSeat, todoStudio } from "./seat.js";
 
 type S = TodoSchema;
 
-/** `?chat=1`: the app's conversation drawn in Activity, beside the tidy seat. */
-const CHAT = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("chat") === "1";
 
 /**
  * The whole shell, and it is short on purpose.
@@ -232,7 +232,7 @@ function TodoShell({
       // The host's files, handed to the Shell: what a task's attachments are sent to (FR-163).
       {...(files ? { files } : {})}
       standing="Nothing is out of order"
-      // Graview's own example, so it signs itself — quietly, in the person's menu.
+      // Graview's own example, so it signs itself — quietly, in the one menu.
       signature
       /*
        * NO SWITCHER OF ITS OWN. The framework's named places are the same
@@ -254,88 +254,6 @@ function TodoShell({
       scheme={scheme}
       onScheme={onScheme}
       {...(attachRenderer ? { attachRenderer } : {})}
-    />
-  );
-}
-
-/**
- * THE SEAT IN ACTIVITY, on either face: the tidy button, and at `?chat=1`
- * the app's conversation beside it — the panel a product places, here so a
- * harness can drive it (verify-seat: a change to the app proposed from
- * words, Roadmap f-seat-reshape). Off unless asked for, so no other harness
- * meets a conversation it did not open.
- */
-export function todoSeat(onCall: (call: ToolCall) => void) {
-  return (
-    <>
-      <TidyButton onCall={onCall} />
-      {CHAT ? <ChatPanel<S> shared onCall={onCall} /> : null}
-    </>
-  );
-}
-
-/**
- * THE APP'S OWN DECLARATION, one press away, in the person's menu under
- * "Keeping this app" on either face. The keeper who keeps who is here also
- * keeps what the app IS — its kinds, fields, acts and rules — and changes
- * it with the same gestures, checked before anything is written.
- */
-export const todoStudio = <StudioPlace app={todoApp} />;
-
-/**
- * The agent seat: hand the list over and watch what it does.
- *
- * It asks the framework what is wrong rather than deciding out here what
- * "tidy" means, then applies the repairs the rule itself named.
- */
-function TidyButton({ onCall }: { onCall: (call: ToolCall) => void }) {
-  const { store } = useGraview<S>();
-  const nodes = useGraph();
-  const late = useMemo(
-    () =>
-      store.graph
-        .allNodes()
-        .filter((node) => {
-          const task = node as { kind: string; done?: boolean; due?: string };
-          return task.kind === "task" && !task.done && task.due !== undefined && task.due < today();
-        }).length,
-    [store, nodes],
-  );
-
-  return (
-    <AgentSeat<S>
-      who="tidy"
-      testId="agent-tidy"
-      count={late}
-      gate="reschedule"
-      label={(n) => `Move ${n} overdue`}
-      busyLabel="Tidying…"
-      idle="Nothing is overdue"
-      onCall={onCall}
-      run={async (agent) => {
-        /*
-         * FOUND BY WHAT THEY ARE, not by reading the whole list: the open
-         * tasks due before today, through the same matcher as the Find box.
-         * What it names is what the seat looked at, and the picture says so.
-         */
-        await agent.run("search_graph", { query: `kind:task done:false due:before:${today()}`, limit: 50 });
-        const { violations } = (await agent.run("get_violations", {
-          context: { today: today() },
-        })) as {
-          violations: {
-            invariant: string;
-            repairs: { mutation: string; args?: Record<string, unknown> }[];
-          }[];
-        };
-        for (const violation of violations) {
-          if (violation.invariant !== "nothing-overdue") continue;
-          const repair = violation.repairs.find(
-            (candidate) => candidate.mutation === "reschedule",
-          );
-          if (!repair) continue;
-          await agent.run("reschedule", { ...repair.args, due: today() });
-        }
-      }}
     />
   );
 }

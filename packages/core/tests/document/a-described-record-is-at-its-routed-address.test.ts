@@ -10,7 +10,7 @@ import { compileDocumentWithoutCheck, type GraviewDocument } from "../../src/doc
  */
 const document = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Workshop",
   kinds: {
     deliverable: { fields: { name: { type: "string", required: true } } },

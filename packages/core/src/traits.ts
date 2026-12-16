@@ -21,6 +21,7 @@
  * Exported on `@graview/core/compose`, on no page.
  */
 import type { GraviewDocument, KindSpec } from "./document/schema.js";
+import { lensViewsOfDocument } from "./view-items.js";
 import { humanizeField } from "./schema/define-node.js";
 
 /** The closed vocabulary, in the order traits are said. */
@@ -122,7 +123,8 @@ const kindsOf = (document: GraviewDocument): [string, KindSpec][] => Object.entr
 type Acts = NonNullable<GraviewDocument["acts"]>;
 const actsOn = (document: GraviewDocument, kind: string): [string, Acts[string]][] => Object.entries(document.acts ?? {}).filter(([, act]) => [act.on ?? []].flat().includes(kind));
 type Lens = { readonly name?: unknown; readonly title?: unknown; readonly bindings?: unknown; readonly on?: unknown };
-const lensesOf = (document: GraviewDocument): Lens[] => (Array.isArray(document.lenses) ? (document.lenses as Lens[]) : []);
+/** The pictures a document draws: its views a lens draws (format 2), read as a lens is — a document of an older format read as it would be upgraded. */
+const lensesOf = (document: GraviewDocument): Lens[] => lensViewsOfDocument(document).map((item) => ({ name: item["draws"], title: item["title"], bindings: item["bindings"], on: typeof item["of"] === "string" ? item["of"] : undefined }));
 const titleOf = (lens: Lens) => (typeof lens.title === "string" ? lens.title : undefined);
 const bindingsOf = (lens: Lens): Record<string, Record<string, unknown>> => (lens.bindings && typeof lens.bindings === "object" ? (lens.bindings as Record<string, Record<string, unknown>>) : {});
 /** A single target kind of this document, where a relation leads to one. */
@@ -221,6 +223,8 @@ export function movingChoices(document: GraviewDocument, kind: string): { field:
 const READINGS: Readonly<Record<TraitName, (document: GraviewDocument, found: Found) => void>> = {
   owners(document, found) {
     for (const [kind, spec] of walked(document)) {
+      // A persona's owner is whose agent it is, not who has the work: it says nothing of ownership.
+      if (spec.persona === true) continue;
       for (const [edge, relation] of Object.entries(spec.edges ?? {})) {
         const target = targetOf(document, relation.to);
         if (relation.cardinality !== "one" || !target || !isPeopleKind(document, target) || !OWNER_EDGE.test(edge)) continue;

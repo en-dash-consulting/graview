@@ -1,8 +1,8 @@
 import { openSupport, supportRowLabel } from "@graview/core";
 import { retryingImport } from "@graview/core/retry";
-import { addressOf, kindPath, listSeenBy, OVERVIEW_PATH, pagesTitle, pathWithin, placePath, recordPath, sceneTitle, roleSeatKey, viewsSeenBy, type AnySchema, type Brand, type GraviewApp, type Person, type Place, type Principal, type Store } from "@graview/core";
+import { addressOf, kindPath, listSeenBy, OVERVIEW_PATH, PAGES_TITLE, pathWithin, placePath, recordPath, SCENE_TITLE, roleSeatKey, viewsSeenBy, type AnySchema, type Brand, type GraviewApp, type Person, type Place, type Principal, type Store } from "@graview/core";
 import { EMPTY_VIEW, fromUrl, kindsOf, toUrl, withFocus, withOverview, type ViewState } from "@graview/layout/view";
-import { appKeyOf, BarFindContext, descentTarget, fetchFrameworkViews, fetchNotices, frameworkViewDoors, frameworkVoice, NoticeBoardContext, sceneReportWhere, useWidth, type AppMenuRow, type BarFind, type BarScheme, type BarShare, type BarStatus } from "@graview/primitives/frame";
+import { appKeyOf, BarFindContext, descentTarget, fetchFrameworkViews, fetchNotices, frameworkViewDoors, frameworkVoice, NoticeBoardContext, sceneReportWhere, useWidth, type BarFind, type BarMenu, type BarScheme, type BarShare, type BarStatus } from "@graview/primitives/frame";
 import type { StudioOffered, StudioOnApply, StudioPlace as StudioPlaceType } from "@graview/studio";
 import { createNoticeBoard, quickAskOf, type Notice, type NoticeHandle } from "@graview/primitives/frame";
 import { afterFirstDraw, createPartsWatch, ErrorReportContext, GraviewProvider, lazyModule, markLanded, openingView, PageDoorContext, PartsWatchContext, createHistoryDoor, HistoryDoorContext, useNavigation, type AwaySummary, type ErrorReport, type HostNotification, type PageDoor, type PartsWatch, type Scheme, type ReactViewRegistry } from "@graview/react/provider";
@@ -106,7 +106,7 @@ const sceneChunk = retryingImport(() => lentPart("scene", NO_FACE));
 const pagesChunk = retryingImport(() => lentPart("pages", NO_FACE));
 const pictureChunk = retryingImport(() => lentPart("picture", NO_FACE));
 const scene = door(() => withViews(sceneChunk().then((face) => face.SceneFace)), { what: "This view" });
-// In the person's menu, which says once, at its top, what did not arrive.
+// In the one menu, which says once, at its top, what did not arrive.
 const sceneKeeping = door(() => sceneChunk().then((face) => face.SceneKeeping), { quiet: true });
 const pages = door(() => withViews(pagesChunk().then((face) => face.PagesContent)), { what: "This page" });
 const picture = door(() => withViews(pictureChunk().then((face) => face.PictureFace)), { what: "This picture" });
@@ -219,13 +219,13 @@ function Arriving({ auto, scene }: { readonly auto: boolean; readonly scene: boo
  * THE STUDIO, WHEN IT IS TURNED ON. Imported outright, it was about 104 kB
  * minified of every embed — `studio: false` included, which never draws
  * it. A product's bundler splits it off here, and a page fetches it only
- * when an embed offers the studio; until it arrives, the person's menu
+ * when an embed offers the studio; until it arrives, the one menu
  * simply has no studio in it yet. A host that hands it in (`studio.place`,
  * FR-63) has it drawn in the frame's own render.
  */
 const StudioPlace = lazyModule(retryingImport(() => lentPart("studio", "This embed offers no studio: hand one in (studio.place)."))).part(
   (studio, props: Parameters<typeof StudioPlaceType>[0]) => <studio.StudioPlace {...props} />,
-  // Quiet: the person's menu it sits in says once, at its top, what did not arrive (FR-139).
+  // Quiet: the one menu it sits in says once, at its top, what did not arrive (FR-139).
   { quiet: true },
 );
 
@@ -269,7 +269,7 @@ export interface EmbedOptions<S extends AnySchema = AnySchema> extends FrameOpti
   readonly pagesBelow?: number;
   /**
    * WHAT BECOMES OF THE STUDIO (FR-19). Offered by default, in the
-   * person's menu for the seat that keeps the app, writing through a dev
+   * one menu for the seat that keeps the app, writing through a dev
    * server's door or handing over files. `false` leaves it out: a hosted reader cannot
    * save a declaration, so is not offered one to change. `{ onApply }`
    * keeps it and hands the host what the checker passed, writing nothing
@@ -358,7 +358,7 @@ export interface EmbedProps<S extends AnySchema = AnySchema> extends EmbedOption
   readonly onFace?: (face: EmbedFace) => void;
   /** Told, once, the face the embed opened on when the host named none (FR-136): the home's, or the scene. */
   readonly onOpening?: (face: EmbedFace) => void;
-  /** Called when a seat is taken in the person's menu; the host decides who sits. */
+  /** Called when a seat is taken in the one menu; the host decides who sits. */
   readonly onSeat?: (principal: Principal) => void;
   /**
    * TOLD WHEN A FACE IS ON THE PAGE (FR-57). Each face is fetched as it is
@@ -515,7 +515,7 @@ function Drawing<S extends AnySchema>(props: EmbedProps<S>) {
   // On the one face the overview's address is the routed face's own: the Map over the home (FR-239).
   const pageOf = (path: string | undefined): string => (path === undefined || (isOverview(path) && !oneFace) ? "/" : path);
   // A kind's own list is a page a stop names only for a seat it is drawn for (`listSeenBy`, Graview HQ feature:f-kind-list-roles-last-doors).
-  const listOpens = (kind: string): boolean => listSeenBy(seen.arrangement?.(), kind, seatDrawn.current ?? { kind: "human" });
+  const listOpens = (kind: string): boolean => listSeenBy(seen.items?.(), kind, seatDrawn.current ?? { kind: "human" });
   // On the one face a stop with no path names the page it opens at: there is no scene to stop in.
   const firstPage = (): string | undefined => props.path ?? (oneFace && !address && !at ? pageOfStop(stop, app.schema, (id) => store.graph.getNode(id)?.kind as string | undefined, seen.places(), listOpens) : undefined);
   // Under hash routing the fragment says where it opens (a link, a reload, Back), else the page it would have opened on is written there.
@@ -657,7 +657,6 @@ function Drawing<S extends AnySchema>(props: EmbedProps<S>) {
     const page = pageOfStop(stop, app.schema, (id) => store.graph.getNode(id)?.kind as string | undefined, seen.places(), listOpens);
     if (page) toPage(page);
   }, [stop, oneFace, address, app.schema, store, views, toPage]);
-  const arrangement = (views as ReactViewRegistry<S>).arrangement?.();
   const onPages = shown === "pages";
   /* The address a link to a page carries: the host's, where it says one; the app's own under address routing, `#/…` under hash routing; none under memory routing, where a path of the face is no page of the host's. */
   const hostHref = props.hrefOf;
@@ -735,18 +734,18 @@ function Drawing<S extends AnySchema>(props: EmbedProps<S>) {
               history={barLeaves(bar).history !== false}
               // On the one face there is nothing to switch to: the city is the camera rising (FR-239).
               faces={barLeaves(bar).faces === false || oneFace ? undefined : {
-                scene: { label: sceneTitle(arrangement), current: !onPages, go: () => toOverview(), reach: () => void preload(sceneFace.current) },
+                scene: { label: SCENE_TITLE, current: !onPages, go: () => toOverview(), reach: () => void preload(sceneFace.current) },
                 // The pages, back at the page the reader was on.
-                pages: { label: pagesTitle(arrangement), current: onPages, go: () => toPage(pagesAt.current.path), reach: () => void preload("pages") },
+                pages: { label: PAGES_TITLE, current: onPages, go: () => toPage(pagesAt.current.path), reach: () => void preload("pages") },
               }}
               at={onPages ? pageAt : null}
               without={props.pages?.without()}
               home={{ ...(hrefOf?.("/") !== undefined ? { href: hrefOf("/") } : {}), go: () => toPage("/"), current: onPages && pageAt.split("?")[0] === "/" }}
               reach={{ ...(hrefOf ? { href: hrefOf } : {}), go: (place) => toPage(place.path) }}
               standing={standing}
-              hostActions={props.support ? [...(props.hostActions ?? []), { label: supportRowLabel(props.support.title), onSelect: () => void openSupport(props.support!) }] : props.hostActions}
+              {...(props.support ? { appRows: [{ label: supportRowLabel(props.support.title), onSelect: () => void openSupport(props.support!) }] } : {})}
               barActions={props.barActions}
-              appMenu={props.appMenu}
+              menu={props.menu}
               schemeChoice={props.schemeChoice}
               share={props.share}
               status={props.status}
@@ -915,7 +914,7 @@ function Faces({ face, stop, kinds, places, opens }: { face: EmbedFace; stop: st
 }
 
 /**
- * THE WAYS INTO THE APP, in the person's menu on the overview, for the seat
+ * THE WAYS INTO THE APP, in the one menu on the overview, for the seat
  * that keeps it: the installation's own districts, and the app's own
  * declaration — inside the embed's box, because a studio that escaped onto
  * somebody else's page would be the rudest thing this package could do.
@@ -936,7 +935,7 @@ function Keeping({ app, studio, report }: { readonly app: GraviewApp<AnySchema>;
 }
 
 /**
- * The studio's place in the person's menu: the one the host handed in, drawn
+ * The studio's place in the one menu: the one the host handed in, drawn
  * at once (FR-63), or the embed's own, fetched when it is first drawn.
  */
 function StudioOnTheBar({ app, studio }: { readonly app: GraviewApp<AnySchema>; readonly studio: EmbedStudio | undefined }) {
@@ -980,17 +979,15 @@ export interface EmbedHandle {
   setApp(app: GraviewApp<AnySchema>, store: Store<AnySchema> | EmbedRemote<AnySchema>, options?: { readonly label?: string }): void;
   /** What the embed is called (FR-128): its accessible name, its heading, and the name each landmark inside is said after. */
   setLabel(label: string): void;
-  /** The host's own actions in the profile menu (FR-72), now. */
-  setHostActions(actions: EmbedOptions["hostActions"]): void;
   /** The host's buttons on the bar (FR-227), now: given, they are drawn from the next render; `undefined` takes them off. */
   setBarActions(actions: EmbedOptions["barActions"]): void;
-  /** The host's rows in the app menu (Roadmap f-app-bar-calm), now; `undefined` takes them off. */
-  setAppMenu(rows: readonly AppMenuRow[] | undefined): void;
+  /** The one menu as the host fills it (Graview HQ feature:f-one-menu-top-right) — its mark, its search, its rows for This app, This workspace and Global — now; `undefined` leaves the framework's own. */
+  setMenu(menu: BarMenu | undefined): void;
   /** The host's Share beside the people (Roadmap f-app-bar-calm), now: who can open the app changed, say; `undefined` takes it off. */
   setShare(share: BarShare | undefined): void;
   /** The host's status beside its tools (Roadmap f-bar-status-item), now: who can open the app changed, say; `undefined` takes it off. */
   setStatus(status: BarStatus | undefined): void;
-  /** The scheme the app menu offers (Roadmap f-scheme-choice-mount), now: the person's choice as the host keeps it; `undefined` takes it off. */
+  /** The scheme the one menu offers (Roadmap f-scheme-choice-mount), now: the person's choice as the host keeps it; `undefined` takes it off. */
   setSchemeChoice(choice: BarScheme | undefined): void;
   /** The host's notifications in the inbox (Roadmap f-app-bar-calm), now; `undefined` takes them off. */
   setNotifications(notifications: readonly HostNotification[] | undefined): void;
@@ -1046,7 +1043,7 @@ export interface EmbedHandle {
   notify(notice: Notice): NoticeHandle;
   /**
    * OPENS THE APP'S HISTORY FROM THE HOST'S OWN MENU (Roadmap
-   * f-host-opens-history): the timeline History in the app menu opens —
+   * f-host-opens-history): the timeline History in the one menu opens —
    * every change, the app as it was at each, played back, and "Restore to
    * here" — at now, on whichever face this mount draws, and on no other
    * mount over the same store; the keyboard goes on to its scrubber where
@@ -1075,7 +1072,6 @@ interface Setters {
   brand(brand: Brand | undefined): void;
   whileAway(away: AwaySummary | undefined): void;
   label(label: string | undefined): void;
-  hostActions(actions: EmbedOptions["hostActions"]): void;
   barActions(actions: EmbedOptions["barActions"]): void;
   hostBar(bar: HostBar): void;
   draft(draft: EmbedDraftView | null): void;
@@ -1142,7 +1138,6 @@ export function mount<S extends AnySchema>(element: HTMLElement, options: EmbedO
     const [brand, setBrand] = useState<Brand | undefined>(options.brand);
     const [whileAway, setWhileAway] = useState<AwaySummary | undefined>(options.whileAway);
     const [called, setCalled] = useState<string | undefined>(options.label);
-    const [hostActions, setHostActions] = useState<EmbedOptions["hostActions"]>(options.hostActions);
     const [barActions, setBarActions] = useState<EmbedOptions["barActions"]>(options.barActions);
     const [hostBar, setHostBar] = useState<HostBar>(() => hostBarOf(options));
     const [swap, setSwap] = useState<Swap | undefined>(undefined);
@@ -1153,7 +1148,7 @@ export function mount<S extends AnySchema>(element: HTMLElement, options: EmbedO
         setPath(undefined);
         setStop(undefined);
       },
-      face: setFace, stop: setStop, path: setPath, scheme: setScheme, seat: setSeat, seats: setSeats, quickAsk: setQuickAsk, people: setPeople, hostContext: setHostContext, brand: setBrand, whileAway: setWhileAway, label: setCalled, hostActions: setHostActions, barActions: setBarActions, hostBar: (bar) => setHostBar((held) => ({ ...held, ...bar })), draft: setDraft };
+      face: setFace, stop: setStop, path: setPath, scheme: setScheme, seat: setSeat, seats: setSeats, quickAsk: setQuickAsk, people: setPeople, hostContext: setHostContext, brand: setBrand, whileAway: setWhileAway, label: setCalled, barActions: setBarActions, hostBar: (bar) => setHostBar((held) => ({ ...held, ...bar })), draft: setDraft };
     return (
       <HistoryDoorContext.Provider value={historyDoor}>
       <Whereabouts.Provider value={here}>
@@ -1177,7 +1172,6 @@ export function mount<S extends AnySchema>(element: HTMLElement, options: EmbedO
         {...(brand ? { brand } : {})}
         whileAway={whileAway}
         label={called}
-        hostActions={hostActions}
         barActions={barActions}
         {...hostBarProps(hostBar)}
         draftView={draft}
@@ -1263,9 +1257,8 @@ export function mount<S extends AnySchema>(element: HTMLElement, options: EmbedO
       label = given;
       flushSync(() => setters?.label(given));
     },
-    setHostActions: (actions) => flushSync(() => setters?.hostActions(actions)),
     setBarActions: (actions) => flushSync(() => setters?.barActions(actions)),
-    setAppMenu: (appMenu) => flushSync(() => setters?.hostBar({ appMenu })),
+    setMenu: (menu) => flushSync(() => setters?.hostBar({ menu })),
     setShare: (share) => flushSync(() => setters?.hostBar({ share })),
     setStatus: (status) => flushSync(() => setters?.hostBar({ status })),
     setSchemeChoice: (schemeChoice) => flushSync(() => setters?.hostBar({ schemeChoice })),

@@ -1,6 +1,6 @@
 {
   "format": "graview-document",
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "Renovation",
   "description": "The rooms we're redoing, the work in each, what we have to buy, and who's doing it.",
   "kinds": {

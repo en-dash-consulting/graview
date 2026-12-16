@@ -374,10 +374,10 @@ try {
     await page.waitForFunction(() => "__todoReady" in window, null, { timeout: 60_000 });
     await page.waitForTimeout(800);
     const shown = await page.evaluate(() => {
-      const pane = document.querySelector('[data-testid="profile"]');
+      const pane = document.querySelector('[data-testid="app-menu"]');
       return pane !== null && !pane.hasAttribute("hidden");
     });
-    if (!shown) await page.click('[data-testid="profile-button"]');
+    if (!shown) await page.click('[data-testid="app-menu-open"]');
     await page.click('[data-testid="studio-place"]');
     await page.waitForSelector('[data-testid="studio"]', { timeout: 20_000 });
     await page.click('[data-testid="told-open"]');

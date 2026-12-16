@@ -17,7 +17,7 @@ import { declaredWorkflows, nextRunAt, scheduleWords, STEP_KINDS, triggeredBy, w
 
 const HOME = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Home",
   kinds: {
     routine: { label: "{name}", fields: { name: { type: "string", required: true }, active: { type: "boolean" } } },

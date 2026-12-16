@@ -13,7 +13,7 @@ import { columnChoices } from "../../src/describe.js";
  * The card's menu says "Move to ›" with every other column: the ones this
  * seat may move it to, and the ones withheld, each with the reason a press
  * would have met. And a declared board takes `search`, `filters`, `move`,
- * `collapsed`, `cap` and `hidden` — through `add-lens` as through the
+ * `collapsed`, `cap` and `hidden` — through `add-view` as through the
  * declaration — each held to what the kind has, a stray said and left out.
  */
 const read = (name: string) => JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8")) as GraviewDocument;
@@ -58,7 +58,7 @@ describe("the columns a card could go to, for one seat", () => {
 });
 
 describe("a declared board's options", () => {
-  const withOptions = (options: Record<string, unknown>) => ({ ...tasks, lenses: [{ name: "columns", title: "The board", bindings: { task: { column: "status" } }, options }] });
+  const withOptions = (options: Record<string, unknown>) => ({ ...tasks, views: { ...tasks.views, items: [{ id: "the-board", title: "The board", of: "task", draws: "columns", bindings: { task: { column: "status" } }, options }] } });
 
   it("hands the board search, filters, move, collapsed, cap and hidden, with nothing to say", () => {
     const options = { search: ["label", "due"], filters: ["status", "assigned-to"], move: true, collapsed: ["done"], cap: 5, hidden: ["todo"] };
@@ -69,7 +69,7 @@ describe("a declared board's options", () => {
 
   it("says a field the kind lacks, a column the field lacks and a cap that is not a count, and leaves each out", () => {
     const { app, findings } = compiled(withOptions({ search: ["label", "shade"], collapsed: ["later"], cap: 0, move: "yes" }));
-    expect(findings.filter((f) => f.code === "lens-option").map((f) => f.path).sort()).toEqual(["lenses.0.options.cap", "lenses.0.options.collapsed", "lenses.0.options.move", "lenses.0.options.search"]);
+    expect(findings.filter((f) => f.code === "lens-option").map((f) => f.path).sort()).toEqual(["views.items.0.options.cap", "views.items.0.options.collapsed", "views.items.0.options.move", "views.items.0.options.search"]);
     const drawn = declaredLenses(app).drawn[0]!.options;
     expect(drawn["search"]).toEqual(["label"]);
     expect(drawn["collapsed"]).toBeUndefined();
@@ -77,13 +77,13 @@ describe("a declared board's options", () => {
     expect(drawn["move"]).toBeUndefined();
   });
 
-  it("takes them through add-lens, and refuses a column the field does not have", () => {
-    const { lenses: _none, pages: _first, ...bare } = tasks as GraviewDocument & { lenses?: unknown; pages?: unknown };
-    const added = editDocument(bare as GraviewDocument, [{ op: "add-lens", title: "Work", lens: "columns", bindings: { task: { column: "status" } }, options: { search: ["label"], filters: ["status"], collapsed: ["done"], cap: 10 } }]);
+  it("takes them through add-view, and refuses a column the field does not have", () => {
+    const { views: _none, pages: _first, ...bare } = tasks as GraviewDocument & { views?: unknown; pages?: unknown };
+    const added = editDocument(bare as GraviewDocument, [{ op: "add-view", title: "Work", draws: "columns", bindings: { task: { column: "status" } }, options: { search: ["label"], filters: ["status"], collapsed: ["done"], cap: 10 } }]);
     expect(added.ok).toBe(true);
     if (!added.ok) return;
     expect(declaredLenses(compiled(added.document).app).drawn[0]?.options).toMatchObject({ search: ["label"], filters: ["status"], collapsed: ["done"], cap: 10 });
-    const refused = editDocument(bare as GraviewDocument, [{ op: "add-lens", title: "Work", lens: "columns", bindings: { task: { column: "status" } }, options: { hidden: ["later"] } }]);
+    const refused = editDocument(bare as GraviewDocument, [{ op: "add-view", title: "Work", draws: "columns", bindings: { task: { column: "status" } }, options: { hidden: ["later"] } }]);
     expect(refused.ok).toBe(false);
     if (refused.ok) return;
     expect(refused.findings[0]?.path).toBe("edits.0.options.hidden");
@@ -94,6 +94,6 @@ describe("a declared board's options", () => {
     const renamed = editDocument(start, [{ op: "rename-field", kind: "task", field: "due", to: "deadline" }]);
     expect(renamed.ok).toBe(true);
     if (!renamed.ok) return;
-    expect((renamed.document.lenses as { options?: Record<string, unknown> }[])[0]?.options).toMatchObject({ search: ["label", "deadline"], filters: ["deadline"] });
+    expect((renamed.document.views?.["items"] as { options?: Record<string, unknown> }[])[0]?.options).toMatchObject({ search: ["label", "deadline"], filters: ["deadline"] });
   });
 });

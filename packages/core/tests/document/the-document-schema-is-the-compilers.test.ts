@@ -27,7 +27,7 @@ const documents = DIRS.flatMap((dir) =>
     .map((file) => ({ file: `${dir}/${file}`, json: JSON.parse(readFileSync(join(repo, dir, file), "utf8")) as Record<string, unknown> })),
 )
   .map(({ file, json }) => ({ file, document: (isGraviewTemplate(json) ? json["document"] : json) as Record<string, unknown> }))
-  .filter(({ document }) => document?.["format"] === "graview-document" && document["formatVersion"] === 1);
+  .filter(({ document }) => document?.["format"] === "graview-document" && document["formatVersion"] === 2);
 
 const compilerReads = (document: unknown) => readDocument(document).document !== undefined;
 const schemaReads = (document: unknown) => validate(document) === true;

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-import { createSchema, defineApp, defineNode, Store, z, type AnySchema, type GraviewApp } from "@graview/core";
+import { createSchema, defineApp, defineNode, placeSlug, Store, z, type AnySchema, type GraviewApp } from "@graview/core";
 import { fromUrl } from "@graview/layout/view";
 import { act } from "react";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
@@ -25,7 +25,7 @@ function appOf(kinds: "both" | "tasks", places: readonly string[] = ["The packag
     name: "Errands",
     schema: createSchema(kinds === "both" ? [task, person] : [task]),
     mutations: [],
-    lenses: places.map((title) => ({ name: "reach", title, on: "task" })),
+    viewItems: places.map((title) => ({ id: placeSlug(title), title, of: "task", draws: "reach" })),
   } as never) as unknown as GraviewApp<AnySchema>;
 }
 const nodes = {
@@ -184,7 +184,7 @@ describe("a new app under the reader", () => {
     const store = await swap(handle, appOf("both"), ["t1"], { remote: true });
     expect(handle.store).toBe(store);
     // The person on the bar is who sits now (FR-131).
-    expect(host.querySelector('[data-testid="profile-button"]')?.getAttribute("aria-label")).toMatch(/^Bea /);
+    expect(host.querySelector('[data-testid="app-menu-open"]')?.getAttribute("aria-label")).toMatch(/^Bea /);
   });
 
   it("under memory routing touches neither the address nor the history", async () => {

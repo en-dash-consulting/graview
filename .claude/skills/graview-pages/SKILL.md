@@ -46,6 +46,14 @@ section, the kind's list, the page itself current), its hrefs under the base.
 what order, which hide, where a visit lands and what the home opens on
 (blocks, or the jobs its people bring) is `examples/arrange-places.md`.
 
+**Say how the nav is drawn**: `pages: { nav: { style, omit } }` — the
+full-width `"bar"` (unsaid), a `"pill"` that ends before the menu's
+control, or a `"side"` nav listing the app's views (`appViews`) at the
+page's left; on a phone every style is the pill, a side nav's views a sheet
+from it. `omit` leaves out `"places"`, `"people"`, `"inbox"` or `"talk"`;
+`graview check` refuses any other word, and the `set-nav` edit switches it
+in place: `examples/nav-styles.md`.
+
 **With `views`** (plus `settings`/`presence`) the face puts the scene's
 provider under its routes:
 

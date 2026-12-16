@@ -49,11 +49,11 @@ try {
  */
 const openProfile = async (page) => {
   const shown = await page.evaluate(() => {
-    const pane = document.querySelector('[data-testid="profile"]');
+    const pane = document.querySelector('[data-testid="app-menu"]');
     return pane !== null && !pane.hasAttribute("hidden");
   });
   if (shown) return;
-  const button = await page.$('[data-testid="profile-button"]');
+  const button = await page.$('[data-testid="app-menu-open"]');
   if (!button) return;
   await button.click();
   await page.waitForTimeout(350);
@@ -271,17 +271,15 @@ const openProfile = async (page) => {
   await open(`/?${DAY}&fresh=1`);
   await openProfile(page);
   await page.click('[data-testid="studio-place"]');
-  await page.waitForSelector('[data-testid="studio"]', { timeout: 20_000 });
-  await page.waitForTimeout(1200);
+  // On the one face, as every app opens: a page for each part of the declaration.
+  await page.waitForSelector('[data-testid="studio-face"] a[href="/kinds"]', { timeout: 20_000 });
   const studio = await page.evaluate(() => ({
     verdict: document.querySelector('[data-testid="studio-verdict"]')?.getAttribute("data-errors"),
-    kinds: [...document.querySelectorAll('[data-testid="studio"] [data-graview-view]')].map((e) =>
-      e.getAttribute("data-graview-view"),
-    ),
+    pages: [...new Set([...document.querySelectorAll('[data-testid="studio-face"] a[href]')].map((a) => a.getAttribute("href")))],
   }));
   report.checks.theStudioOpensOverRotasOwnDeclaration = {
     ...studio,
-    ok: studio.verdict === "0" && studio.kinds.includes("kind:kind") && studio.kinds.includes("kind:grant"),
+    ok: studio.verdict === "0" && studio.pages.includes("/kinds") && studio.pages.includes("/grants"),
   };
   await page.click('[data-testid="studio-close"]');
   await page.waitForTimeout(400);

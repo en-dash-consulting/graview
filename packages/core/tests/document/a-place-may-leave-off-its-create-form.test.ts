@@ -3,12 +3,12 @@ import { describe, expect, it } from "vitest";
 import { compileDocument } from "../../src/check.js";
 import { documentJsonSchema } from "../../src/cli/document-schema.js";
 import { editDocument, readDocument, type GraviewDocument } from "../../src/document/index.js";
-import { declaredLenses, type GraviewApp } from "../../src/index.js";
+import { declaredLenses, viewsOfDocument, type GraviewApp } from "../../src/index.js";
 
 /**
  * A PLACE MAY LEAVE OFF THE FORMS THAT BEGIN ITS KIND. Every place's page
  * ended with the create form for the kind it stands on; on a page that is
- * read, not written — a summary — that is noise. A lens says `"create":
+ * read, not written — a summary — that is noise. A view says `"create":
  * false`, and the document's shape, the check, the place it makes and the
  * edit that adds it all carry it.
  */
@@ -30,17 +30,17 @@ describe("a place may leave off its create form", () => {
   });
 
   it("is a yes or a no in the document's shape, and its JSON Schema", () => {
-    const lenses = (review.lenses ?? []) as Record<string, unknown>[];
-    const said = readDocument({ ...review, lenses: [{ ...lenses[0], create: "no" }, lenses[1]] });
-    expect(said.findings.filter((f) => f.severity === "error").map((f) => f.path)).toContain("lenses.0.create");
-    const schema = documentJsonSchema("0.0.0") as { properties: { lenses: { items: { properties: Record<string, unknown> } } } };
-    expect(schema.properties.lenses.items.properties["create"]).toEqual({ type: "boolean" });
+    const items = (review.views?.items ?? []) as Record<string, unknown>[];
+    const said = readDocument({ ...review, views: { ...review.views, items: [items[0], { ...items[1], create: "no" }] } });
+    expect(said.findings.filter((f) => f.severity === "error").map((f) => f.path)).toContain("views.items.1.create");
+    const schema = documentJsonSchema("0.0.0") as { properties: { views: { properties: { items: { items: { properties: Record<string, unknown> } } } } } };
+    expect(schema.properties.views.properties.items.items.properties["create"]).toMatchObject({ type: "boolean" });
   });
 
-  it("is written by add-lens, and said", () => {
-    const outcome = editDocument(review, [{ op: "add-lens", title: "The report", on: "finding", create: false, options: { blocks: [{ list: "all('finding')", as: "row" }] } }]);
+  it("is written by add-view, and said", () => {
+    const outcome = editDocument(review, [{ op: "add-view", title: "The report", of: "finding", create: false, options: { blocks: [{ list: "all('finding')", as: "row" }] } }]);
     if (!outcome.ok) throw new Error(JSON.stringify(outcome.findings));
-    expect((outcome.document.lenses ?? []).at(-1)).toMatchObject({ title: "The report", create: false });
+    expect(viewsOfDocument(outcome.document).at(-1)).toMatchObject({ id: "the-report", title: "The report", create: false });
     expect(outcome.said.join(" ")).toMatch(/A lens "The report" is added, over findings; its page offers no form to add one\./);
   });
 });

@@ -8,12 +8,13 @@ import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { AppBar, Inbox, inboxWords, type AppMenuRow, type BarAction, type BarFaces, type BarShare } from "../../src/index.js";
+import { AppBar, Inbox, inboxWords, type BarAction, type BarFaces, type BarMenu, type BarShare } from "../../src/index.js";
 
 /**
  * THE APP BAR, CALMER (Roadmap f-app-bar-calm). Homeflow's bar held ten
- * things in seven shapes. The app's name opens an app menu that holds the
- * scene and the pages, a host's rows and the scheme; one inbox — a bell,
+ * things in seven shapes. One menu at the bar's right end holds the scene
+ * and the pages, a host's rows and the scheme (Graview HQ
+ * feature:f-one-menu-top-right); one inbox — a bell,
  * one count, three tabs — takes the place of Suggested and Activity; a
  * host's Share says who can open the app in a sentence; a host's button may
  * be its mark alone, named by its label. `pnpm verify chrome` measures the
@@ -71,21 +72,21 @@ const faces: BarFaces = {
   pages: { label: "Pages", current: true, go: () => went.push("pages") },
 };
 
-function bar(props: { readonly appMenu?: readonly AppMenuRow[]; readonly share?: BarShare; readonly actions?: readonly BarAction[]; readonly scheme?: Parameters<typeof AppBar>[0]["scheme"]; readonly faces?: BarFaces }) {
+function bar(props: { readonly menu?: BarMenu; readonly share?: BarShare; readonly actions?: readonly BarAction[]; readonly scheme?: Parameters<typeof AppBar>[0]["scheme"]; readonly faces?: BarFaces }) {
   return draw(<AppBar brand={undefined} name="Homeflow" home={{ href: "/", current: true }} places={[]} current={null} reach={{}} find={false} tools={null} {...props} />);
 }
 
-describe("the app menu (Roadmap f-app-bar-calm)", () => {
-  it("stands beside the app's name, which stays the way home, and holds the scene and the pages, a host's rows and the scheme", async () => {
+describe("the one menu (Roadmap f-app-bar-calm, Graview HQ feature:f-one-menu-top-right)", () => {
+  it("stands at the bar's right end, the app's name still the way home, and holds the scene and the pages, a host's rows and the scheme under This app", async () => {
     barAs(1440);
     const settings = vi.fn();
     const chose: string[] = [];
-    const at = bar({ faces, appMenu: [{ label: "App settings", onSelect: settings }, { label: "Connections", href: "/connections" }], scheme: { value: "system", onChoose: (value) => chose.push(value) } });
+    const at = bar({ faces, menu: { app: { rows: [{ label: "App settings", onSelect: settings }, { label: "Connections", href: "/connections" }] } }, scheme: { value: "system", onChoose: (value) => chose.push(value) } });
     // No pill of two on the row: the switch is the menu's.
     expect(at.querySelector('[data-testid="app-faces"]')).toBeNull();
     const open = at.querySelector<HTMLButtonElement>('[data-testid="app-menu-open"]')!;
-    expect(open.getAttribute("aria-label")).toBe("Homeflow — app menu");
-    expect(at.querySelector('[data-testid="app-home"]')!.compareDocumentPosition(open) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(open.getAttribute("aria-label")).toBe("Homeflow — menu: Homeflow");
+    expect(at.querySelector(".graview-bar-tools")!.lastElementChild!.contains(open)).toBe(true);
     act(() => open.click());
     await settled(() => expect($('[data-testid="app-menu"] [data-testid="app-face-scene"]')).not.toBeNull());
     const menu = $('[data-testid="app-menu"]')!;

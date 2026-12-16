@@ -203,16 +203,10 @@
         "lease": 350
       }
     },
-    "pages": {
-      "lists": {
-        "lease": {
-          "sort": {
-            "by": "expiresAt",
-            "direction": "desc",
-            "then": "label"
-          }
-        }
-      }
+    "views": {
+      "items": [
+        { "id": "leases", "of": "lease", "draws": "list", "options": { "sort": { "by": "expiresAt", "direction": "desc", "then": "label" } } }
+      ]
     }
   },
   "views": {

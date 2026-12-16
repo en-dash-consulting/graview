@@ -16,6 +16,9 @@ import {
   type LocalBridgeStatus,
 } from "@graview/core";
 import { DOOR_CLOSED, DOOR_LOCKED, fromThisApp, openDoors, probeWithoutKey, readBody, sendJson, type DevServerPlugin } from "./door.js";
+// Acting as a persona, loaded before any app is (Graview HQ feature:f-mention-any-marked-kind-and-act-as): a persona kind is given its acts here with no import of the app's own.
+import { loadPersonas } from "@graview/core/rooms";
+loadPersonas();
 
 export { cookieOf, DOOR_CLOSED, DOOR_COOKIE, DOOR_KEY_PARAM, DOOR_LOCKED, doorCookie, doorCookieValue, doorKey, doorKeyFile, doorLogin, fromThisApp, graviewHome, HUB_KEY_PARAM, hubKey, hubKeyFile, hubProof, loopbackHost, openDoors, sameKey, sameOrigin, tradeKey } from "./door.js";
 export type { DevServer, DevServerPlugin } from "./door.js";

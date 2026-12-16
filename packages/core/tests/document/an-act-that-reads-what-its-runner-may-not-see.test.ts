@@ -20,7 +20,7 @@ const lifelogics = JSON.parse(readFileSync(new URL("./fixtures/lifelogics.gdd.js
 
 const DEALS = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Deals",
   roles: ["owner", "agent"],
   kinds: {

@@ -13,7 +13,7 @@ import { createStoreHandler, seatHeaders } from "../../src/index.js";
  */
 const DOCUMENT = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Proposals",
   roles: ["owner", "guest"],
   kinds: {

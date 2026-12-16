@@ -102,7 +102,7 @@ const RECORDS = {
 const report = { at: new Date().toISOString(), engine: ENGINE, states: [], pageErrors: [], checks: {} };
 
 const focusHash = (id) => `#focus=${encodeURIComponent(id)}&sel=${encodeURIComponent(id)}`;
-const pagePath = (plural, id) => `/pages/${plural}/${encodeURIComponent(id)}`;
+const pagePath = (plural, id) => `/${plural}/${encodeURIComponent(id)}`;
 
 /**
  * One state: what was asked, whether it was reached, and anything the page
@@ -222,13 +222,13 @@ async function landings(browser) {
       for (const { id: seat } of SEATS) {
         const scene = { face: "scene", width, scheme, seat };
         await reach(page, scene, "the city from altitude", async () => {
-          await open(page, "/", { scheme, seat, hash: "#overview=1" });
+          await open(page, "/scene/", { scheme, seat, hash: "#overview=1" });
           const districts = await count(page, '[data-graview-view^="kind:"]');
           return { reached: districts === (seesStaff(seat) ? 7 : 6), detail: districts };
         });
         const pages = { face: "pages", width, scheme, seat };
         await reach(page, pages, "the pages' home", async () => {
-          await open(page, "/pages", { scheme, seat });
+          await open(page, "/", { scheme, seat });
           return has(page, '[data-testid="app-home"]');
         });
       }
@@ -242,7 +242,7 @@ async function landings(browser) {
    * this is the state for it to judge.
    */
   const narrow = await newPage(browser, 320, "light");
-  await open(narrow, "/pages", { scheme: "light", seat: SEATS[0].id });
+  await open(narrow, "/", { scheme: "light", seat: SEATS[0].id });
   await narrow.evaluate(() => { document.documentElement.style.fontSize = "32px"; });
   await settled(narrow, { most: 1200 });
   await narrow.close();
@@ -258,7 +258,7 @@ async function landings(browser) {
 async function sceneWalk(browser, { width, scheme, seat, who }) {
   const page = await newPage(browser, width, scheme);
   const where = { face: "scene", width, scheme, seat };
-  await open(page, "/", { scheme, seat, hash: "#overview=1" });
+  await open(page, "/scene/", { scheme, seat, hash: "#overview=1" });
 
   /* The scene's bar read "The timetable · The timetable": one calendar over two kinds was a tab per kind. */
   await reach(page, where, "the scene's bar names each picture once", () => namesEachPlaceOnce(page));
@@ -531,10 +531,10 @@ async function sceneWalk(browser, { width, scheme, seat, who }) {
   });
 
   await reach(page, where, "the profile opened and the seats listed", async () => {
-    await page.click('[data-testid="profile-button"]');
+    await page.click('[data-testid="app-menu-open"]');
     await settled(page, { most: 500 });
     // The seats the person's menu lists, not the ask field at the picture's foot.
-    const seats = await count(page, '[data-testid="profile"] [data-testid^="seat-"]');
+    const seats = await count(page, '[data-testid="app-menu"] [data-testid^="seat-"]');
     await page.keyboard.press("Escape");
     await settled(page, { most: 300 });
     return { reached: seats === ALL_SEATS.length, detail: { seats } };
@@ -542,7 +542,7 @@ async function sceneWalk(browser, { width, scheme, seat, who }) {
 
   if (who === "chair") {
     await reach(page, where, "the studio opened over the declaration", async () => {
-      await page.click('[data-testid="profile-button"]');
+      await page.click('[data-testid="app-menu-open"]');
       await settled(page, { most: 400 });
       await page.click('[data-testid="studio-place"]');
       await page.waitForSelector('[data-testid="studio"]', { timeout: 30_000 });
@@ -570,17 +570,17 @@ async function pagesWalk(browser, { width, scheme, seat, who }) {
     });
 
   await reach(page, where, "the pages' bar names each place once", async () => {
-    await open(page, "/pages", { scheme, seat });
+    await open(page, "/", { scheme, seat });
     return namesEachPlaceOnce(page);
   });
-  await visit("the talks, every one of two thousand", "/pages/talks", '[data-testid="records"]');
-  await visit("the talks, the past widened", "/pages/talks?filter=is%3Aany", '[data-testid="records"]');
-  await visit("the speakers", "/pages/speakers", '[data-testid="records"]');
-  if (seesStaff(seat)) await visit("the staff, a mass noun", "/pages/staff", '[data-testid="records"] [href*="/pages/staff/"]');
+  await visit("the talks, every one of two thousand", "/talks", '[data-testid="records"]');
+  await visit("the talks, the past widened", "/talks?filter=is%3Aany", '[data-testid="records"]');
+  await visit("the speakers", "/speakers", '[data-testid="records"]');
+  if (seesStaff(seat)) await visit("the staff, a mass noun", "/staff", '[data-testid="records"] [href*="/staff/"]');
   else
     await reach(page, where, "the staff kept from a seat that may not see them", async () => {
-      await open(page, "/pages/staff", { scheme, seat });
-      return { reached: !(await has(page, '[href*="/pages/staff/"]')), detail: await page.evaluate(() => document.title) };
+      await open(page, "/staff", { scheme, seat });
+      return { reached: !(await has(page, '[href*="/staff/"]')), detail: await page.evaluate(() => document.title) };
     });
   await visit("a talk with a long, shared-prefix title", pagePath("talks", RECORDS.longTalk), '[data-testid="record-fields"]');
   await visit("one of ten Opening Remarks", pagePath("talks", RECORDS.openingRemarks), '[data-testid="record-fields"]');
@@ -589,7 +589,7 @@ async function pagesWalk(browser, { width, scheme, seat, who }) {
     await open(page, pagePath("speakers", RECORDS.weiZhang), { scheme, seat });
     await page.waitForSelector('[data-testid="record-fields"]', { timeout: 30_000 });
     const page_ = await page.evaluate(() => document.body.innerText);
-    await open(page, "/pages/search?q=Canada", { scheme, seat });
+    await open(page, "/search?q=Canada", { scheme, seat });
     await settled(page, { most: 500 });
     const found = await page.locator('[data-testid="search-hit"]').count();
     const shown = page_.includes("Canada");
@@ -598,15 +598,15 @@ async function pagesWalk(browser, { width, scheme, seat, who }) {
   await visit("a speaker whose id is in Han script", pagePath("speakers", RECORDS.nonLatin), '[data-testid="record-fields"]');
   await visit("a room with no label field", pagePath("rooms", RECORDS.room), '[data-testid="record-fields"]');
   await visit("a session, held in a room and chaired by one", pagePath("sessions", RECORDS.session), '[data-testid="record-fields"]');
-  await visit("the places", "/pages/places", '[data-testid="places"], [data-testid="gallery"]');
-  await visit("the timetable's place", "/pages/places/the-timetable", '[data-testid="place-lens"]');
-  await visit("the coverage's place", "/pages/places/what-the-talks-are-about", '[data-testid="place-lens"]');
+  await visit("the places", "/places", '[data-testid="places"], [data-testid="gallery"]');
+  await visit("the timetable's place", "/places/the-timetable", '[data-testid="place-lens"]');
+  await visit("the coverage's place", "/places/what-the-talks-are-about", '[data-testid="place-lens"]');
   // A list cut short, and the way to the rest of it (the ninth walk, W-198).
-  await visit("a dozen workshops, and the way to the rest", "/pages/places/a-dozen-workshops", '[data-testid="see-all"]');
-  await visit("the problems the seed was written with", "/pages/problems", '[data-testid="repairs"]');
-  await visit("a search for a name ten records share", "/pages/search?q=Opening%20Remarks", '[data-testid="search-hit"]');
-  await visit("a search that folds an accent", "/pages/search?q=zoe%20lamarre", '[data-testid="search-hit"]');
-  await visit("the map of the kinds", "/pages/map", '[data-testid="kind-map"]');
+  await visit("a dozen workshops, and the way to the rest", "/places/a-dozen-workshops", '[data-testid="see-all"]');
+  await visit("the problems the seed was written with", "/problems", '[data-testid="repairs"]');
+  await visit("a search for a name ten records share", "/search?q=Opening%20Remarks", '[data-testid="search-hit"]');
+  await visit("a search that folds an accent", "/search?q=zoe%20lamarre", '[data-testid="search-hit"]');
+  await visit("the map of the kinds", "/map", '[data-testid="kind-map"]');
 
   if (!MAY_ACT_ON_A_TALK.includes(who)) {
     await reach(page, where, "a talk's page with every act withheld", async () => {

@@ -15,9 +15,11 @@ const bug = defineNode("bug", { fields: z.object({ label: z.string(), state: z.e
 const app = defineApp({
   name: "Tracker",
   schema: createSchema([task, bug]),
+  viewItems: [
+    { id: "task-board", title: "Board", of: "task", draws: "columns", bindings: { task: { column: "stage" } } },
+    { id: "bug-board", title: "Board", of: "bug", draws: "columns", bindings: { bug: { column: "state" } } },
+  ],
   lenses: [
-    { name: "columns", title: "Board", on: "task", bindings: { task: { column: "stage" } } },
-    { name: "columns", title: "Board", on: "bug", bindings: { bug: { column: "state" } } },
     { name: "calendar", bindings: { task: { start: "stage" } } },
     { name: "calendar", bindings: { bug: { start: "state" } } },
   ],
@@ -30,16 +32,18 @@ describe("two lenses of one name on different kinds", () => {
     const ids = lensIds(declarationToGraph(app));
     expect(ids).toHaveLength(4);
     expect(new Set(ids).size).toBe(4);
-    expect(ids).toEqual(["lens:columns:board@task", "lens:columns:board@bug", "lens:calendar@task", "lens:calendar@bug"]);
+    expect(ids).toEqual(["lens:calendar@task", "lens:calendar@bug", "lens:columns:board@task", "lens:columns:board@bug"]);
   });
 
   it("come back as themselves, each with its own bindings, and read the same ids again", () => {
     const back = graphToDeclaration(declarationToGraph(app), { base });
-    expect(back.lenses?.map((lens) => [lens.name, lens.on, lens.bindings])).toEqual([
-      ["columns", "task", { task: { column: "stage" } }],
-      ["columns", "bug", { bug: { column: "state" } }],
-      ["calendar", undefined, { task: { start: "stage" } }],
-      ["calendar", undefined, { bug: { start: "state" } }],
+    expect(back.viewItems?.map((view) => [view.id, view.draws, view.of, view.bindings])).toEqual([
+      ["task-board", "columns", "task", { task: { column: "stage" } }],
+      ["bug-board", "columns", "bug", { bug: { column: "state" } }],
+    ]);
+    expect(back.lenses?.map((lens) => [lens.name, lens.bindings])).toEqual([
+      ["calendar", { task: { start: "stage" } }],
+      ["calendar", { bug: { start: "state" } }],
     ]);
     expect(lensIds(declarationToGraph(back))).toEqual(lensIds(declarationToGraph(app)));
   });

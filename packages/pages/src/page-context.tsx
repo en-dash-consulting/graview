@@ -1,11 +1,11 @@
 import type { IntentGuesser, RequestAction, SupportDeclaration } from "@graview/core";
 import type { HistoryHost } from "@graview/core/history";
 import type { DisplayOptionsHost } from "@graview/core";
-import { freshAddress, sceneTitle, type AnySchema, type Brand, type GraviewApp, type AppVideo, type HostFiles, type ViewerState, type ResolveApp, type LinkedRecords, type Person, type Principal, type Scheme, type Store, type PresenceChannel, type SettingDeclaration, type SignIn, type SubscriptionStore, type DismissalStore, type KeptViews } from "@graview/core";
+import { freshAddress, type AnySchema, type Brand, type GraviewApp, type AppVideo, type HostFiles, type ViewerState, type ResolveApp, type LinkedRecords, type Person, type Principal, type Scheme, type Store, type PresenceChannel, type SettingDeclaration, type SignIn, type SubscriptionStore, type DismissalStore, type KeptViews } from "@graview/core";
 import { useCallback, useRef, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import type { AwaySummary, FieldTyping, KeepLensHost, ProposeChangeHost, ComposeChangeHost, DraftChangeHost, HostMenuItem, MenuSectionSource, OnExport, ReactViewRegistry } from "@graview/react/provider";
 import type { HostAi } from "@graview/tools/frame";
-import type { HostAction } from "@graview/primitives/pages";
+import type { BarMenu } from "@graview/primitives/pages";
 import type { ToolCall } from "@graview/tools";
 import { Onward } from "./onward.js";
 
@@ -179,7 +179,7 @@ export interface PageContext<S extends AnySchema> {
   readonly typing?: (node: string, field: string) => Promise<FieldTyping>;
   /**
    * Where a lens the seat drew is kept (`onKeepLens`): handed the
-   * check-clean `add-lens` edit, and `remove-lens` to take it back. A host
+   * check-clean `add-view` edit, and `remove-view` to take it back. A host
    * that writes the declaration answers `{ kept: true }`; otherwise the
    * lens is the reader's own.
    */
@@ -212,7 +212,7 @@ export interface PageContext<S extends AnySchema> {
   readonly onExport?: OnExport;
   /**
    * A GRAVIEW SIGNATURE: a quiet "Built with Graview" at the foot of the
-   * person's menu (drawn when `views` is given), linking to graview.dev.
+   * one menu (drawn when `views` is given), linking to graview.dev.
    * Off by default — an app leads with its own name and mark; Graview's own
    * examples turn it on.
    */
@@ -234,7 +234,7 @@ export interface PageContext<S extends AnySchema> {
   readonly subscriptions?: SubscriptionStore;
   /**
    * CHAT WITH THE HOST'S STAFF (Graview HQ feature:f-support-chat): the
-   * person's menu offers "Chat with <title>" beside the host's own rows,
+   * one menu offers "Chat with <title>" under This app, beside the host's rows,
    * and opens a panel that holds the person's thread with them, carried
    * by the host's `transport` and never kept in the app's graph. Each
    * message carries where the person was and what they last could not do.
@@ -242,14 +242,15 @@ export interface PageContext<S extends AnySchema> {
    */
   readonly support?: SupportDeclaration;
   /**
-   * THE HOST'S OWN ACTIONS, in the person's menu (Graview HQ
-   * feature:f-pages-app-host-actions): each a link (`href`, and `target`
-   * if it opens elsewhere) or a press (`onSelect`), drawn before the menu's
-   * own rows, as the Scene's own face draws a `Shell`'s `hostActions`.
-   * Seedbed's "Start empty" and "Load the example garden" are two. Read
-   * where the face was handed `views`; unsaid, nothing shows.
+   * THE ONE MENU AS THE HOST FILLS IT (Graview HQ feature:f-one-menu-top-right),
+   * as a `Shell`'s and an embed's `menu`: the host's mark at the bar's right
+   * end, its search beyond this app, and its rows for This app, This
+   * workspace and Global — each a link (`href`, and `target` if it opens
+   * elsewhere) or a press (`onSelect`). Seedbed's "Start empty" and "Load
+   * the example garden" are two of This app's. Read where the face was
+   * handed `views`; unsaid, the menu holds the framework's own.
    */
-  readonly hostActions?: readonly HostAction[];
+  readonly menu?: BarMenu;
   /**
    * THE HOST'S GUESS AT WHAT WORDS IN TALK ARE (Graview HQ
    * feature:f-talk-host-intent-guesser): asked by Talk's composer once the
@@ -366,8 +367,8 @@ export interface PageContext<S extends AnySchema> {
   /**
    * THE WAY INTO THE APP'S OWN DECLARATION (Graview HQ
    * feature:f-studio-and-seat-on-the-one-face): `<StudioPlace app={…} />`
-   * from `@graview/studio`, drawn in the person's menu under "Keeping this
-   * app", as on the Scene's own face. Taken as a node because the studio
+   * from `@graview/studio`, drawn in the one menu as "Edit this app",
+   * as on the Scene's own face. Taken as a node because the studio
    * lives in a package this one must not depend on. Read where the face was
    * handed `views`.
    */
@@ -413,11 +414,10 @@ export function SceneLink<S extends AnySchema>({
   readonly className?: string;
   readonly children?: ReactNode;
 } & Record<`data-${string}`, string>) {
-  const scene = sceneTitle(context.views?.arrangement?.());
   // The arrow is drawn, not said: "In the scene, link", never "In the scene north east arrow".
   const words = children ?? (
     <>
-      <Onward mark="↗">In {scene === "Scene" ? "the scene" : scene.replace(/^The /, "the ")}</Onward>
+      <Onward mark="↗">In the scene</Onward>
     </>
   );
   const named = label ? { "aria-label": label } : {};

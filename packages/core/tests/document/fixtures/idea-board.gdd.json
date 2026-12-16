@@ -1,6 +1,6 @@
 {
   "format": "graview-document",
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "Idea board",
   "description": "What we might do next, and who wants it.",
   "kinds": {

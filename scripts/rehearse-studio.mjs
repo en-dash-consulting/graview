@@ -218,7 +218,7 @@ try {
   report.debug = { afterSeeding: await storedEdges() };
 
   /* ------------------------------------------- said to the studio's seat */
-  await page.click('[data-testid="profile-button"]');
+  await page.click('[data-testid="app-menu-open"]');
   await page.click('[data-testid="studio-place"]');
   await page.waitForSelector('[data-testid="studio"]', { timeout: 20_000 });
   await page.click('[data-testid="studio-agent"]');

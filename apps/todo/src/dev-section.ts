@@ -143,7 +143,7 @@ export function withAtAGlance<S extends AnySchema>(views: ReactViewRegistry<S>):
 
 /** The dev page's views host: revisions kept in memory, for whoever sits down (every seat may change views here). */
 export function devKeptViews(): KeptViews {
-  return withMemoryRevisions(memoryViews({ may: { views: true, lenses: false } }));
+  return withMemoryRevisions(memoryViews({ may: { views: true, declared: false } }));
 }
 
 /*

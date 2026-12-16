@@ -18,7 +18,7 @@ import { Store, type AnySchema, type GraviewApp } from "../../src/index.js";
  */
 const doc = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Threats",
   kinds: {
     actor: { fields: { name: { type: "string", required: true }, firstSeen: { type: "date" } } },

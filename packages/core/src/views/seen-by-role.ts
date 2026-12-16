@@ -1,6 +1,7 @@
 import { actingAs, isBounded, isSystem, isVisitorSeat, NO_SEAT, rolesOf, seatsOf } from "../permissions/policy.js";
 import type { Policy, Principal } from "../permissions/types.js";
 import type { AnySchema } from "../schema/schema.js";
+import { listItemOf, type ViewItem } from "../view-items.js";
 import { FIDELITIES, type Fidelity, type HomeRegistration, type ViewCell, type ViewRegistration, type ViewRegistry } from "./types.js";
 
 /*
@@ -37,18 +38,18 @@ export function seesByRole(roles: readonly string[] | undefined, principal: Prin
 
 /**
  * THE ROLES A KIND'S OWN LIST IS DRAWN FOR (Graview HQ
- * feature:f-kind-list-roles): `pages.lists.<kind>.roles`, when it says them
- * as a list of names; everybody where unsaid. The page alone: its records
- * are the sights' to show.
+ * feature:f-kind-list-roles): its list item's `roles` (`views.items`), when
+ * it says them as a list of names; everybody where unsaid. The page alone:
+ * its records are the sights' to show.
  */
-export function listRolesOf(pages: { readonly lists?: Readonly<Record<string, { readonly roles?: readonly string[] } | undefined>> } | undefined, kind: string): readonly string[] | undefined {
-  const roles: unknown = pages?.lists?.[kind]?.roles;
+export function listRolesOf(items: readonly ViewItem[] | undefined, kind: string): readonly string[] | undefined {
+  const roles: unknown = listItemOf(items, kind)?.roles;
   return Array.isArray(roles) && roles.every((one) => typeof one === "string") ? (roles as readonly string[]) : undefined;
 }
 
 /** Whether a seat is drawn a kind's own list — offered it on the bar and among the places, and its address lands — as `seesByRole` judges a lens. */
-export function listSeenBy(pages: Parameters<typeof listRolesOf>[0], kind: string, principal: Principal | undefined): boolean {
-  return seesByRole(listRolesOf(pages, kind), principal);
+export function listSeenBy(items: readonly ViewItem[] | undefined, kind: string, principal: Principal | undefined): boolean {
+  return seesByRole(listRolesOf(items, kind), principal);
 }
 
 /**

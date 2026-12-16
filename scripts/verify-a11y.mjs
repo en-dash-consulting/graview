@@ -278,7 +278,7 @@ const hintNow = (page) =>
       activity: '[data-testid="inbox-button"]',
       ask: '[data-testid="app-find"], [data-testid="app-find-open"]',
       find: '[data-testid="app-find"], [data-testid="app-find-open"]',
-      profile: '[data-testid="profile-button"]',
+      profile: '[data-testid="app-menu-open"]',
       home: '[data-testid="app-home"]',
       // The menu on a record (Roadmap f-jev-fast-polish): beside the first record drawn.
       menu: "[data-graview-record], [data-graview-pick], [data-graview-view][tabindex]",

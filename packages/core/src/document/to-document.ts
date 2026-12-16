@@ -73,6 +73,8 @@ export function toDocument<S extends AnySchema>(folded: GraviewApp<S>): ToDocume
       computed?: KindSpec["computed"];
       fieldRoles?: Readonly<Record<string, string>>;
       people?: boolean;
+      mentionable?: boolean;
+      persona?: boolean;
       archives?: false;
       tidying?: "never" | "no-links";
     };
@@ -136,6 +138,8 @@ export function toDocument<S extends AnySchema>(folded: GraviewApp<S>): ToDocume
       ...(definition?.computed && Object.keys(definition.computed).length > 0 ? { computed: unsaid(definition.computed) } : {}),
       ...(definition?.fieldRoles ? { fieldRoles: { ...definition.fieldRoles } } : {}),
       ...(definition?.people ? { people: true } : {}),
+      ...(definition?.mentionable ? { mentionable: true } : {}),
+      ...(definition?.persona ? { persona: true } : {}),
       ...(definition?.archives === false ? { archives: false as const } : {}),
       ...(definition?.tidying ? { tidying: definition.tidying } : {}),
     } as KindSpec;
@@ -194,8 +198,7 @@ export function toDocument<S extends AnySchema>(folded: GraviewApp<S>): ToDocume
     ...(policy?.roles ? { roles: [...policy.roles] } : {}),
     ...(policy ? { policy: { grants, ...(policy.sees ? { sees: policy.sees.map((sight) => ({ ...sight })) } : {}) } } : {}),
     ...(app.modules ? { modules: modules(app.modules as Record<string, { mutations?: readonly string[] } & Record<string, unknown>>, unwritten) } : {}),
-    // A lens offers "Export CSV" unless it says not to: `export: true` is the default, and not written.
-    ...(app.lenses ? { lenses: app.lenses.map((lens) => (lens.export === true ? (({ export: _on, ...rest }) => rest)(lens) : lens)) as unknown as Record<string, unknown>[] } : {}),
+    ...(app.lenses && app.lenses.length > 0 ? { lenses: structuredClone(app.lenses) as unknown as Record<string, unknown>[] } : {}),
     ...(app.pages ? { pages: app.pages as GraviewDocument["pages"] } : {}),
     ...(app.settings ? { settings: app.settings as unknown as Record<string, unknown>[] } : {}),
     ...(app.connections ? { connections: app.connections as GraviewDocument["connections"] } : {}),
@@ -208,7 +211,10 @@ export function toDocument<S extends AnySchema>(folded: GraviewApp<S>): ToDocume
     ...(app.devices ? { devices: structuredClone(app.devices) as GraviewDocument["devices"] } : {}),
     ...(app.rooms ? { rooms: structuredClone(app.rooms) as GraviewDocument["rooms"] } : {}),
     // View specs are already data: they are the document's views (FR-03).
-    ...((app.viewSpecs && Object.keys(app.viewSpecs).length > 0) || app.home ? { views: { ...(app.viewSpecs ?? {}), ...(app.home ? { home: app.home } : {}) } as unknown as GraviewDocument["views"] } : {}),
+    // …and the app's views are the list they are said in (format 2): a view offers "Export CSV" unless it says not to, so `export: true` is not written.
+    ...((app.viewSpecs && Object.keys(app.viewSpecs).length > 0) || app.home || (app.viewItems?.length ?? 0) > 0
+      ? { views: { ...(app.viewSpecs ?? {}), ...(app.home ? { home: app.home } : {}), ...((app.viewItems?.length ?? 0) > 0 ? { items: app.viewItems!.map((item) => structuredClone(item.export === true ? (({ export: _on, ...rest }) => rest)(item) : item)) } : {}) } as unknown as GraviewDocument["views"] }
+      : {}),
     // The palette is code; the app's money, locale and time zone are data, and go across (FR-100).
     ...(app.brand?.currency || app.brand?.locale || app.brand?.timeZone
       ? { brand: { ...(app.brand.currency ? { currency: app.brand.currency } : {}), ...(app.brand.locale ? { locale: app.brand.locale } : {}), ...(app.brand.timeZone ? { timeZone: app.brand.timeZone } : {}) } }

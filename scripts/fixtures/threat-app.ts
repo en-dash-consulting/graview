@@ -18,7 +18,7 @@ import { compileDocument } from "@graview/core/check";
 
 export const threatDocument = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Threat Watch",
   description: "The threats an analyst is watching, how bad each is, and whether anyone has looked at it yet.",
   roles: ["analyst"],

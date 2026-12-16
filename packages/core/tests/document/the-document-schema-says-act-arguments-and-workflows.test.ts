@@ -18,7 +18,7 @@ const validate = new Ajv2020({ allErrors: true, strict: false }).compile(schema)
 
 const document = (act: Json, workflows?: Json) => ({
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Thanksgiving",
   kinds: {
     household: { label: "{name}", fields: { name: { type: "string", required: true } } },

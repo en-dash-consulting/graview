@@ -112,7 +112,7 @@ export function useHoverChipsSetting(): { readonly offered: boolean; readonly on
   return { offered, on: offered && on, set };
 }
 
-/** THE READER'S OWN SWITCH FOR HOVER CHIPS, where the host offers them: kept in their browser, as their other choices are. Drawn in the person's menu, fetched with the chips. */
+/** THE READER'S OWN SWITCH FOR HOVER CHIPS, where the host offers them: kept in their browser, as their other choices are. Drawn in the one menu, fetched with the chips. */
 export function HoverChipsSwitch({ legend, style, choice }: { readonly legend: CSSProperties; readonly style: CSSProperties; readonly choice: (chosen: boolean) => CSSProperties }) {
   const chips = useHoverChipsSetting();
   if (!chips.offered) return null;

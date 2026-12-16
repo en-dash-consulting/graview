@@ -19,7 +19,7 @@ import { answerJob, jobsFor, jobsOf } from "../../src/jobs.js";
  */
 const WEDDING = {
   format: "graview-document",
-  formatVersion: 1,
+  formatVersion: 2,
   name: "Our wedding",
   roles: ["owner", "guest"],
   kinds: {

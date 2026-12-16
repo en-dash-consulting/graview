@@ -242,7 +242,8 @@ function useFloatingDock(dock: RefObject<HTMLDivElement | null>, shown: boolean)
         // The toast rung holds it over every rail where the top layer is not there.
       }
     }
-    const anchor = () => element.parentElement?.closest<HTMLElement>("[data-embed-content]") ?? null;
+    // At the foot of the embed's content, or of the box a one face is held to (a studio's declaration in its dialog): never the window's foot, outside that box.
+    const anchor = () => element.parentElement?.closest<HTMLElement>("[data-embed-content], [data-graview-one-face-box]") ?? null;
     const place = () => {
       placeAtTheFoot(element, anchor());
       dispatchEvent(new Event(FOOT_MOVED));

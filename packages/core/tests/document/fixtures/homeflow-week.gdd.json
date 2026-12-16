@@ -1,6 +1,6 @@
 {
   "format": "graview-document",
-  "formatVersion": 1,
+  "formatVersion": 2,
   "name": "Homeflow week",
   "description": "A household's routines, school drives and plan items, filled out as next week's events every Sunday evening.",
   "brand": {
