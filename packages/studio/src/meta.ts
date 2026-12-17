@@ -69,6 +69,8 @@ export const kindNode = defineNode("kind", {
     people: z.boolean().optional(),
     /** Its records are kept or removed, never archived or merged: the declaration's `archives: false` (FR-173). */
     neverArchived: z.boolean().optional(),
+    /** Its records say who holds which role in which record (`membership`, Graview HQ feature:f-sights-say-a-control-plane), kept whole as JSON. */
+    membership: z.string().optional(),
   }),
   label: (node) => node.label,
   display: { labels: { label: "name", lifecycleField: "lifecycle field", retired: "retired when", people: "stands for the people", neverArchived: "never archived" } },
@@ -287,6 +289,8 @@ export const grantNode = defineNode("grant", {
     ownEnd: z.boolean().optional(),
     /** The acts it lets these roles propose and not run, by name or "*" (Roadmap f-proposals-for-review). */
     propose: z.array(z.string()).optional(),
+    /** Only where they hold a role in the record it is on (`heldIn`, Graview HQ feature:f-sights-say-a-control-plane), kept whole as JSON. */
+    heldIn: z.string().optional(),
     everyone: z.boolean(),
     allActs: z.boolean(),
     allKinds: z.boolean(),
@@ -341,6 +345,10 @@ export const sightNode = defineNode("sight", {
     unlessField: z.string().optional(),
     unlessIs: z.array(z.union([z.string(), z.number(), z.boolean()])).optional(),
     follows: z.string().optional(),
+    /** The sights, by name, the record it follows must be seen by (Graview HQ feature:f-sights-say-a-control-plane); absent, any. */
+    followsSeenBy: z.array(z.string()).optional(),
+    /** Only the records another kind's record the seat sees names, kept whole as JSON: `{ kind, relation, seenBy? }`. */
+    reachedFrom: z.string().optional(),
     mine: z.string().optional(),
     /*
      * Any other test of what a record holds — a list, `empty`, a time —
@@ -349,6 +357,8 @@ export const sightNode = defineNode("sight", {
      */
     whereTests: z.string().optional(),
     unlessTests: z.string().optional(),
+    /** Only the records they hold a role in (`heldIn`, Graview HQ feature:f-sights-say-a-control-plane), kept whole as JSON. */
+    heldIn: z.string().optional(),
     /** What the policy calls it, what it is for, and the maintainers' notes on it (never told to a model). */
     name: z.string().optional(),
     sightDescription: z.string().optional(),

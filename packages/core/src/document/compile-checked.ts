@@ -14,7 +14,7 @@ import { exprTypeFindings } from "./expr-type-findings.js";
 import { brandFindings } from "./brand-check.js";
 import { formatFindings } from "./format-findings.js";
 import { frameworkPath, inDocumentText } from "./framework-path.js";
-import { compileDocumentWithoutCheck, inDocumentWords, readByName, type CompiledDocument, type CompileOptions, type RefusedDocument } from "./compile.js";
+import { compileDocumentWithoutCheck, inDocumentWords, markedFor, readByName, type CompiledDocument, type CompileOptions, type RefusedDocument } from "./compile.js";
 import { hasErrors, type Finding } from "./findings.js";
 import { itemsOfDocument, viewBraces, viewKeys } from "./views.js";
 import { viewItemShapeFindings } from "./view-items-shape.js";
@@ -25,6 +25,7 @@ import { devicesShapeFindings, documentDeviceFindings } from "../device-findings
 import { documentWorkflowFindings } from "../workflows/findings.js";
 import { documentAliasFindings } from "../alias-findings.js";
 import { documentAddressFindings } from "./address-findings.js";
+import { hostUseFindings } from "../host/findings.js";
 
 /*
  * THE CHECKED COMPILE, in a module of its own: `compile.ts` is what a page
@@ -43,10 +44,10 @@ export function compileDocument(raw: unknown, options: CompileOptions = {}): Com
   const farCheck = options.resolveFarApp ? { resolveFarApp: options.resolveFarApp } : {};
   if (!compiled.ok) {
     // A range and the other end of a link are judged here too (FR-114, FR-115), so a refusal says all of what is wrong.
-    const read = readByName(raw).document;
+    const read = readByName(raw, markedFor(options)).document;
     // A name written in the other convention is told its right spelling (`right-names.ts`).
     const named = withRightNames(compiled.findings, raw);
-    return { ok: false, findings: read ? [...named, ...actFindings(read), ...derivesFindings(read), ...computedFindings(read), ...exprTypeFindings(read), ...factFindings(read), ...roleFindings(read), ...formatFindings(read), ...linkedFindings(read), ...connectionFindings(read), ...documentJobFindings(read), ...devicesShapeFindings(read.devices), ...viewItemShapeFindings(read), ...documentRoomFindings(read, keptTalkIn(options.held)), ...documentMentionFindings(read), ...documentWorkflowFindings(read, farCheck), ...documentAliasFindings(read), ...documentAddressFindings(read)] : named };
+    return { ok: false, findings: read ? [...named, ...actFindings(read), ...derivesFindings(read), ...computedFindings(read), ...exprTypeFindings(read), ...factFindings(read), ...roleFindings(read), ...formatFindings(read), ...linkedFindings(read), ...connectionFindings(read), ...documentJobFindings(read), ...devicesShapeFindings(read.devices), ...viewItemShapeFindings(read), ...documentRoomFindings(read, keptTalkIn(options.held)), ...documentMentionFindings(read), ...documentWorkflowFindings(read, farCheck), ...documentAliasFindings(read), ...documentAddressFindings(read), ...hostUseFindings(read, farCheck)] : named };
   }
   const { app } = compiled;
   // The document is handed out as plain data; the checks read its tables by name, as the compile did.
@@ -55,7 +56,7 @@ export function compileDocument(raw: unknown, options: CompileOptions = {}): Com
   // A block's key is its own in its view: a face claims it by that key.
   // A relation to another app's kinds (FR-171), said in the checker's words, not the page's.
   // The app's views as format 2 says them, and the format-1 shapes it refuses (`views.items`): judged here, with the checker, so a page that compiles without it carries none of their words.
-  const own = [...viewItemShapeFindings(document), ...linkedFindings(document), ...actFindings(document), ...derivesFindings(document), ...formatFindings(document), ...computedFindings(document), ...exprTypeFindings(document), ...factFindings(document), ...roleFindings(document), ...brandFindings(document.brand, options.fonts ? { fonts: options.fonts } : {}), ...viewKeys(document.views, "views", undefined, itemsOfDocument(document)), ...connectionFindings(document, app as never), ...documentJobFindings(document), ...documentDeviceFindings(document, app), ...documentRoomFindings(document, keptTalkIn(options.held)), ...documentMentionFindings(document), ...documentWorkflowFindings(document, farCheck), ...documentAliasFindings(document), ...documentAddressFindings(document), ...nameMeansBothFindings(document, app)];
+  const own = [...viewItemShapeFindings(document), ...linkedFindings(document), ...actFindings(document), ...derivesFindings(document), ...formatFindings(document), ...computedFindings(document), ...exprTypeFindings(document), ...factFindings(document), ...roleFindings(document), ...brandFindings(document.brand, options.fonts ? { fonts: options.fonts } : {}), ...viewKeys(document.views, "views", undefined, itemsOfDocument(document)), ...connectionFindings(document, app as never), ...documentJobFindings(document), ...documentDeviceFindings(document, app), ...documentRoomFindings(document, keptTalkIn(options.held)), ...documentMentionFindings(document), ...documentWorkflowFindings(document, farCheck), ...documentAliasFindings(document), ...documentAddressFindings(document), ...nameMeansBothFindings(document, app), ...hostUseFindings(document, farCheck)];
   if (hasErrors(own)) return { ok: false, findings: [...compiled.findings, ...own] };
   // Braces in a block's plain words (FR-99): asked here, with the checker, and not of a page that compiles without it.
   // The checker's sentence for an accent (FR-126) or a ground says what the compile's did, and more: once is enough.

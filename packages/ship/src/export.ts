@@ -45,6 +45,12 @@ export interface AppBundle {
    * where no such seat is bound to anybody.
    */
   readonly seatPeople?: Readonly<Record<string, string>>;
+  /**
+   * THE KINDS THE APP'S HOST KEEPS (Graview HQ feature:f-host-backed-kinds):
+   * none of their records is in a bundle, since the app never held them.
+   * Said so a restore knows what it will not find. Absent where it has none.
+   */
+  readonly hostKinds?: readonly string[];
 }
 
 export interface ExportOptions {
@@ -104,6 +110,7 @@ export function exportBundle<S extends AnySchema>(
   // The persisted log when the caller has one (it holds migration runs and
   // prior sessions); the in-memory log otherwise.
   const log = options.log ?? store.log.all();
+  const hostKinds = hostKindsOf(app);
   // Who made or touched each record as the store keeps it, the seat, as an op's author is kept; the checkpoint's own map of bindings (`Epoch.bound`) stays in the installation, and the person each such seat is, is said once, as `seatPeople`.
   const withoutBindings = ({ bound: _bound, ...epoch }: Epoch): Epoch => epoch;
   const bundle = (log: readonly Operation[], horizon: number, checkpoint?: Epoch): AppBundle => {
@@ -128,6 +135,7 @@ export function exportBundle<S extends AnySchema>(
       ...(horizon > 0 ? { horizon } : {}),
       ...(begins && base ? { checkpoint: { ...withoutBindings(begins), base } } : {}),
       ...(people ? { seatPeople: people } : {}),
+      ...(hostKinds.length > 0 ? { hostKinds } : {}),
     };
   };
   const horizon = log[0]?.seq ?? store.log.horizon;
@@ -162,6 +170,11 @@ function seatPeopleOf<S extends AnySchema>(store: Store<S>, nodes: readonly obje
   return Object.keys(people).length > 0 ? people : undefined;
 }
 
+/** The kinds an app's host keeps, by name. */
+function hostKindsOf<S extends AnySchema>(app: GraviewApp<S>): string[] {
+  return (app.schema.kinds as readonly string[]).filter((kind) => (app.schema.tryDefinition(kind) as { readonly host?: string } | undefined)?.host !== undefined);
+}
+
 /** Refuses a bundle for a different app or a newer format, plainly. */
 export function assertBundle<S extends AnySchema>(app: GraviewApp<S>, bundle: AppBundle): void {
   if (bundle.format !== "graview-bundle") {
@@ -176,6 +189,13 @@ export function assertBundle<S extends AnySchema>(app: GraviewApp<S>, bundle: Ap
   assertReadable(bundle);
   if (bundle.app !== app.name) {
     throw new Error(`This bundle is for "${bundle.app}", not "${app.name}"`);
+  }
+  // A record of a kind the host keeps is never the app's to restore (Graview HQ feature:f-host-backed-kinds).
+  const hosted = new Set(hostKindsOf(app));
+  if (hosted.size > 0) {
+    const nodes = [...bundle.snapshot.nodes, ...(bundle.checkpoint?.base.nodes ?? []), ...bundle.log.flatMap((op) => op.primitives.flatMap((primitive) => (primitive.op === "add-node" ? [primitive.node] : [])))];
+    const held = nodes.find((node) => hosted.has(node.kind));
+    if (held) throw new Error(`This bundle holds ${held.kind} records, which ${app.name}'s host keeps: the app never restores them.`);
   }
   if (bundle.version > (app.version ?? 1)) {
     throw new Error(

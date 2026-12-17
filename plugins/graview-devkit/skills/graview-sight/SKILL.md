@@ -48,17 +48,30 @@ to remember.
    `examples/field-sight.md`.
 
 3. **Edit it as a document.** `add-sight` and `remove-sight` take each
-   key, `where`, `unless`, `follows`, `mine` too (a record's state:
+   key, `where`, `unless`, `follows`, `reachedFrom`, `mine`, `heldIn` too (a record's state:
    `examples/exit-interview.md`); what its kinds lack is refused.
 
-4. **Until a time, and say what it is.** A test may read the clock:
+4. **Only where they hold a role in it.** A membership kind says who
+   holds which role in which record, and `heldIn` shows only what the
+   seat is a member of: `{ roles: ["person"], kinds: ["app"], heldIn:
+   { through: "inWorkspace", as: ["owner", "admin"] } }`. Archived or
+   removed, a membership gives nothing at once, on every surface:
+   `graview-permissions/examples/team-membership.md`.
+
+5. **Until a time, and say what it is.** A test may read the clock:
    `where: [{ field: "revokedAt", empty: true }, { field: "expiresAt", after: "now" }]`
    shows a grant until it runs out or is revoked, and it leaves every
    surface, an open page too, at that instant with nothing written. Name
    the sight, describe it, and keep `notes` for maintainers (never told to
    a model): `examples/time-and-names.md`.
 
-5. **A notification is a read too.** "Notify me" (`@graview/core/subscriptions`)
+6. **Through another record, by name.** `follows: { relation, seenBy: [names] }`
+   counts the record followed only where one of those sights shows it, and
+   `reachedFrom: { kind, relation, seenBy? }` shows a record while some
+   record of `kind` naming it is seen — support sees an app while its grant
+   is live: `examples/through-another-record.md`.
+
+7. **A notification is a read too.** "Notify me" (`@graview/core/subscriptions`)
    judges each commit as the subscriber's seat: a change to a record they
    cannot see never matches, a field kept from them is neither said in the
    match nor read by its condition, and a change withheld from them says
@@ -66,7 +79,7 @@ to remember.
    for a world with the hidden record answers `[]`
    (`packages/core/tests/unit/a-subscription-is-told-what-its-subscriber-may-see.test.ts`).
 
-6. **What a seat reads beside a record keeps to its sight too.**
+8. **What a seat reads beside a record keeps to its sight too.**
    - An id is served wherever its record is, so it is never minted from a
      field some sight keeps from a role: a tip whose title the public may
      not see is `tip:tip-2`, not `tip:secret-merger-plan` — an act, an
@@ -145,6 +158,9 @@ pnpm build && npx graview check ./dist/domain/app.js
   keep the act from it, or read only what it sees.
 - `sight-binds-the-owner`, `sight-owner-exempt` and
   `sight-skips-a-bound-owner`: whether the owner is held to a sight.
+- `membership-*` and `sight-held-in-*`, and `membership-self-granted`
+  (a warning: a role the sight is for could write its own membership):
+  `graview-permissions/examples/team-membership.md`.
 - `rule-says-hidden-fact` (a warning): a rule's message says a fact over a
   kind some role told of it may not see in full. A seat's problems are
   judged over what it sees.

@@ -53,6 +53,8 @@ export interface FarAppShape {
   readonly name?: string;
   readonly kinds: readonly string[];
   readonly acts: Readonly<Record<string, FarActShape>>;
+  /** Those of its kinds its host keeps (Graview HQ feature:f-host-backed-kinds): another app neither links to nor acts on them. */
+  readonly hostKinds?: readonly string[];
 }
 
 /**

@@ -34,6 +34,7 @@ import {
   type Primitive,
   type Author,
   type FieldConflict,
+  type HostWindowPart,
   type FieldRevision,
   type MutationCall,
   type Operation,
@@ -53,6 +54,7 @@ import {
   readsSightClock,
 } from "@graview/core";
 import { pastOf } from "@graview/core/past";
+import { actOnHost, HostBusy, HostUnreached, isHostAct, readHostWindow, type HostBinding } from "@graview/core/host";
 // Whether a seat bounded by another's sight was served less than the seat alone (Graview HQ feature:f-seat-bounded-by-another-seat), said beside what it is served.
 import { leftOut } from "@graview/core/seat";
 // What a seat is served keeps the fields its sight keeps (Roadmap f-field-sight): the protocol judges them.
@@ -147,7 +149,25 @@ export interface ServedSocket {
 /** The longest `cid` a socket's call or undo may name: it is kept in `held` while the call is busy. */
 const MAX_CID = 64;
 
-/** A socket as the protocol is handed it: its state, a way to send it text, and — when the host can — a way to close it. */
+/**
+ * A socket as the protocol is handed it: its state, a way to send it text,
+ * and — when the host can — a way to close it.
+ *
+ * ONE PEER OBJECT PER SOCKET, FOR THE SOCKET'S WHOLE LIFE. The protocol
+ * remembers what each page holds by this object (since 0.3.2), so a push
+ * can be weighed against what the page was sent. Hand `receive` and
+ * `publish` the same object every time, and `declared` too, which clears
+ * the cursor on the object it is handed; keep the cursor on it. A host that
+ * builds a fresh peer for each call hands the protocol a page it knows
+ * nothing of: for a seat kept from some records, in an app where any sight
+ * follows another record or reads the clock, every write then sends that
+ * page a whole `welcome` with `state` after its ops. A host that sleeps (a
+ * Durable Object's hibernation) rebuilds the peer once when it wakes, from
+ * what it kept on the socket (its attachment: seat, channel, cursor,
+ * participant, op format), and keeps that object from then on: in such an
+ * app its first push (a publish, or the ack of its own call) sends that
+ * page a whole `welcome` once, and ops after.
+ */
 export interface LivePeer extends LiveSocketState {
   send(text: string): void;
   /**
@@ -173,6 +193,14 @@ export interface LiveReceived {
 }
 
 export interface LiveProtocolOptions<S extends AnySchema> {
+  /**
+   * THE HOST THE APP KEEPS KINDS IN (Graview HQ feature:f-host-backed-kinds),
+   * bound to it (`bindKindHost`, `@graview/core/host`): each socket is sent
+   * its seat's window after its welcome, and a call to one of the host's acts
+   * is asked of the host as the seat. Absent, such a kind reads empty and its
+   * acts are refused.
+   */
+  readonly kindHost?: HostBinding;
   /** The store the wire serves: the host's own (FR-42). */
   readonly store: Store<S>;
   /**
@@ -325,6 +353,16 @@ class NotAdmitted extends Error {
 }
 
 export interface LiveProtocol<S extends AnySchema> {
+  /**
+   * READ THE HOST'S RECORDS AGAIN FOR OPEN SOCKETS (Graview HQ
+   * feature:f-host-backed-kinds), each as its own seat, and send each what
+   * changed by version: those of one kind, or the records `ids` of it, or
+   * every kind's window; only the sockets of `seat` when it is given.
+   * Nothing without a host.
+   */
+  hostRead(peers: Iterable<LivePeer>, asked?: { readonly kind?: string; readonly ids?: readonly string[]; readonly seat?: Principal }): Promise<void>;
+  /** The seat's window of every kind its host keeps, for a client that polls (`HOST_DOOR_PATH`): none without a host. */
+  hostWindow(seat: Principal): Promise<readonly HostWindowPart[]>;
   readonly store: Store<S>;
   /**
    * The state a socket starts with: its seat and its channel, and no
@@ -343,6 +381,9 @@ export interface LiveProtocol<S extends AnySchema> {
    * awaits its flush reads the cursor off the same peer object, or
    * leaves the receiving socket out: its ops reach it in the ack.
    *
+   * `peer` is the socket's one object, the same one `publish` is handed
+   * (`LivePeer`): never a copy made for this message.
+   *
    * `landed` is what became durable: the call's ops, and any a failed
    * flush had held back before them. When the flush fails, nothing has:
    * `landed` is absent, the cursor is where it was, and the client was
@@ -360,6 +401,14 @@ export interface LiveProtocol<S extends AnySchema> {
    * cursor; the host keeps it. Each seat's view is made once however many
    * sockets it holds: its key resolved once, each run of ops redacted and
    * written once.
+   *
+   * Each of `peers` is its socket's one object, kept for the socket's life
+   * (`LivePeer`). A peer built afresh for this call is a page the protocol
+   * knows nothing of: for a seat kept from some records, in an app where
+   * any sight follows another record or reads the clock, it is sent the
+   * whole state after the ops, on every write. After a host wakes, rebuild
+   * each peer once from its socket's attachment and keep it: in such an app
+   * its first push sends a whole `welcome` once.
    */
   publish(ops: readonly Operation[], peers: Iterable<LivePeer>): void;
   /**
@@ -562,6 +611,8 @@ type Landing =
   | { readonly limited: LimitAnswer; readonly conflicts?: undefined; readonly refusal?: undefined; readonly result?: undefined }
   | {
       readonly result: { readonly ops: readonly Operation[]; readonly batch: string };
+      /** What one of the host's acts said changed, read again for the acting seat before its ack. */
+      readonly hostChanged?: readonly { readonly kind: string; readonly ids?: readonly string[] }[];
       /** What the flush made durable — these ops, and any a failed flush left — or nothing: it failed, and they are held back. */
       readonly saved: readonly Operation[] | undefined;
       readonly conflicts?: undefined;
@@ -1656,6 +1707,8 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
    */
   let linkTurn: Promise<unknown> = Promise.resolve();
   const land = (seat: Principal, via: string, change: Change, bytes: number, applied?: (ops: readonly Operation[]) => void): Promise<Landing> => {
+    // One of the host's acts is asked of the host, as the seat, never applied here (Graview HQ feature:f-host-backed-kinds).
+    if (options.kindHost && change.t === "call" && change.calls.some((call) => isHostAct(served, call))) return landOnHost(options.kindHost, seat, via, change, applied);
     if (!checksLinks(store as unknown as Store<AnySchema>)) return landNow(seat, via, change, bytes, undefined, applied);
     // The next change's turn comes once this one is applied (or refused), not once it is saved.
     let release!: () => void;
@@ -1674,6 +1727,130 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
     linkTurn = Promise.race([done, turn.then(() => undefined, () => undefined)]);
     return turn.finally(release);
   };
+
+  /**
+   * ONE OF THE HOST'S ACTS, FROM A SOCKET OR A POST (Graview HQ
+   * feature:f-host-backed-kinds): alone in its change, judged and asked of
+   * the host by `actOnHost`, and the one op of history it leaves kept as any
+   * op is — held from the others until it is flushed. A limit the host says
+   * is a wait; any other refusal is said as it is.
+   */
+  /*
+   * ONE LANDING OF A BATCH AT A TIME. The host may take its deadline to
+   * answer; a page whose socket dropped meanwhile sends the same batch
+   * again on the next, before the first has landed for the log to say so.
+   * The second waits for the first and is answered as it was.
+   */
+  const hostLanding = new Map<string, Promise<Landing>>();
+  const landOnHost = (binding: HostBinding, seat: Principal, via: string, change: Change, applied?: (ops: readonly Operation[]) => void): Promise<Landing> => {
+    const named = typeof change.batch === "string" && change.batch.length > 0 ? `${seat.kind}\u0000${seat.id ?? ""}\u0000${change.batch}` : undefined;
+    const inFlight = named === undefined ? undefined : hostLanding.get(named);
+    if (inFlight) return inFlight;
+    const landing = landOnHostOnce(binding, seat, via, change, applied);
+    if (named === undefined) return landing;
+    hostLanding.set(named, landing);
+    return landing.finally(() => hostLanding.delete(named));
+  };
+  const landOnHostOnce = async (binding: HostBinding, seat: Principal, via: string, change: Change, applied?: (ops: readonly Operation[]) => void): Promise<Landing> => {
+    if (change.calls.length !== 1) return { refusal: { reason: "invalid", sentence: "One of the host's acts is sent alone." } };
+    const batch = typeof change.batch === "string" && change.batch.length > 0 ? change.batch : mintServed("batch");
+    let done;
+    try {
+      done = await actOnHost(binding, served, seat, change.calls[0]!, {
+        // The batch is the client's for this change, and the same when it sends it again: the host may answer a request once.
+        requestId: batch,
+        via,
+        batch,
+        land: (op, inBatch) => {
+          if (options.flush) taking = wire.lastSeq() + 1;
+          try {
+            return store.append([op], inBatch ? { batch: inBatch } : {});
+          } finally {
+            taking = undefined;
+          }
+        },
+      });
+    } catch (error) {
+      if (error instanceof HostBusy) return { limited: { retryAfter: error.retryAfterMs, sentence: error.sentence } };
+      // Whether the host did it is not known: kept and sent again under the same batch, never refused for a second press.
+      if (error instanceof HostUnreached) return { limited: { unavailable: error.sentence } };
+      const worded = options.refusal?.(error, change.calls, { seat, via });
+      return { refusal: worded ?? wireRefusalOf(served, error) };
+    }
+    if (options.flush) flying = [...flying, ...done.ops];
+    applied?.(done.ops);
+    const flushed = await durable(done.ops);
+    return { result: { ops: done.ops, batch: done.batch }, saved: "saved" in flushed ? flushed.saved : undefined, hostChanged: done.changed };
+  };
+
+  /*
+   * THE HOST'S RECORDS, AS EACH SOCKET'S SEAT IS SERVED THEM (Graview HQ
+   * feature:f-host-backed-kinds): what each socket was last sent of each
+   * kind, by version, so a read again sends only what changed. Kept while
+   * the socket is, never across seats.
+   */
+  const hostSent = new WeakMap<object, { readonly seat: string; readonly kinds: Map<string, { readonly versions: Map<string, string>; readonly cut: boolean }> }>();
+  /*
+   * ONE READ AT A TIME FOR EACH SOCKET: the welcome's, the timer's, a
+   * change the host told and the read again before an act's ack each wait
+   * for the one before, so a read begun earlier never lands after a newer
+   * one and puts back what a press had just changed.
+   */
+  const hostReading = new WeakMap<object, Promise<void>>();
+  const sendHost = (peer: LivePeer, seat: Principal, asked: { readonly kind?: string; readonly ids?: readonly string[] } = {}, afresh = false): Promise<void> => {
+    const next = (hostReading.get(peer) ?? Promise.resolve())
+      .then(() => {
+        if (afresh) hostSent.delete(peer);
+        return sendHostNow(peer, seat, asked);
+      })
+      .catch(() => undefined);
+    hostReading.set(peer, next);
+    return next;
+  };
+  const sendHostNow = async (peer: LivePeer, seat: Principal, asked: { readonly kind?: string; readonly ids?: readonly string[] }): Promise<void> => {
+    const binding = options.kindHost;
+    if (!binding) return;
+    const parts = await readHostWindow(binding, served, seat, asked).catch(() => [] as HostWindowPart[]);
+    // What was sent is the seat's: a socket whose seat changed is sent its window whole again.
+    const seatKey = JSON.stringify(seat);
+    let sent = hostSent.get(peer);
+    if (!sent || sent.seat !== seatKey) hostSent.set(peer, (sent = { seat: seatKey, kinds: new Map() }));
+    const kinds = sent.kinds;
+    for (const part of parts) {
+      // A socket that is gone, or not yet welcomed, is sent nothing.
+      if (peer.cursor === undefined) return;
+      if (part.unreached !== undefined) {
+        // The next read that reaches the host is sent whole, which is what says it was reached again.
+        kinds.delete(part.kind);
+        say(peer, { t: "host", ...part });
+        continue;
+      }
+      const had = kinds.get(part.kind);
+      if (part.whole) {
+        const versions = new Map(part.records.map((record) => [record.id, record.version]));
+        const cut = part.cut === true;
+        if (!had || had.cut !== cut) {
+          kinds.set(part.kind, { versions, cut });
+          say(peer, { t: "host", ...part });
+          continue;
+        }
+        const records = part.records.filter((record) => had.versions.get(record.id) !== record.version);
+        const gone = [...had.versions.keys()].filter((id) => !versions.has(id));
+        kinds.set(part.kind, { versions, cut });
+        if (records.length > 0 || gone.length > 0) say(peer, { t: "host", kind: part.kind, records, ...(gone.length > 0 ? { gone } : {}) });
+        continue;
+      }
+      const versions = had?.versions ?? new Map<string, string>();
+      const records = part.records.filter((record) => versions.get(record.id) !== record.version);
+      const gone = (part.gone ?? []).filter((id) => versions.has(id));
+      for (const record of records) versions.set(record.id, record.version);
+      for (const id of gone) versions.delete(id);
+      kinds.set(part.kind, { versions, cut: had?.cut ?? false });
+      if (records.length > 0 || gone.length > 0) say(peer, { t: "host", kind: part.kind, records, ...(gone.length > 0 ? { gone } : {}) });
+    }
+  };
+  /** Whether a socket's seat is the one a host's change names: the same kind of author with the same id. */
+  const sameSeat = (one: Principal, other: Principal): boolean => one.kind === other.kind && one.id === other.id;
 
   const landNow = async (seat: Principal, via: string, change: Change, bytes: number, links: LinkAnswers | undefined, applied?: (ops: readonly Operation[]) => void): Promise<Landing> => {
     // Judged against what has landed, after any wait for the host's answers, in the same turn as the change itself.
@@ -1795,6 +1972,8 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
       return { cursor: peer.cursor! };
     }
     const { result, saved } = landing;
+    // What one of the host's acts changed is read again for this seat before its ack: its page never shows the value from before its own press.
+    if (saved && landing.hostChanged) for (const changed of landing.hostChanged) await sendHost(peer, seat, changed);
     if (!saved) {
       // Not durable: refused `unavailable`, which the client keeps and sends again; nothing is acked and the cursor does not move.
       peer.cursor = prior;
@@ -1933,6 +2112,11 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
           }
           const others = heldBySockets(who, [peer, ...peers]).filter((presence) => presence.participant !== peer.participant);
           if (others.length > 0) say(peer, { t: "presence", who: wire.whoFor(seat, others) });
+          // The host's records come after the welcome, never inside it: the app's own records never wait for the host.
+          if (options.kindHost) {
+            // A hello begins again: its window is sent whole.
+            void sendHost(peer, seat, {}, true);
+          }
           return { cursor: peer.cursor };
         }
         case "call":
@@ -2029,6 +2213,20 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
           // A message this server does not know is ignored, never refused (docs/stability.md).
           return unchanged();
       }
+    },
+    async hostRead(peers, asked = {}) {
+      if (!options.kindHost) return;
+      const reading: Promise<void>[] = [];
+      for (const peer of peers) {
+        if (peer.cursor === undefined) continue;
+        const seat = principalOf(peer);
+        if (!seat || (asked.seat && !sameSeat(seat, asked.seat))) continue;
+        reading.push(sendHost(peer, seat, { ...(asked.kind !== undefined ? { kind: asked.kind } : {}), ...(asked.ids !== undefined ? { ids: asked.ids } : {}) }));
+      }
+      await Promise.all(reading);
+    },
+    async hostWindow(seat) {
+      return options.kindHost ? readHostWindow(options.kindHost, served, seat) : [];
     },
     publish(ops, peers) {
       const sight = aSight();

@@ -46,6 +46,7 @@ const ONE_OF_EACH: Record<(typeof EDIT_OPS)[number], Record<string, unknown>> = 
   "arrange-pages": { op: "arrange-pages", order: ["vendor", "category"], first: "vendors" },
   "set-computed": { op: "set-computed", kind: "category", name: "spent", expr: "sum(in('fills'), quote)", label: "Quoted" },
   "set-people": { op: "set-people", kind: "vendor", people: true },
+  "set-membership": { op: "set-membership", kind: "vendor", membership: null },
   "set-archives": { op: "set-archives", kind: "category", archives: false },
   "set-tidying": { op: "set-tidying", kind: "vendor", tidying: "no-links" },
   "set-derives": { op: "set-derives", kind: "vendor", derives: { from: "category", via: "fills", set: { notes: { expr: "name" } } } },

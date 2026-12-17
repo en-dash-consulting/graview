@@ -359,6 +359,8 @@ export function whole(op: Operation, lens: SeatLens, served?: readonly Primitive
    */
   const own = lens.actor !== undefined && actingAs(op.author as Principal).id === lens.actor;
   if (!own && op.described?.some((id) => !lens.sees(id))) return undefined;
+  // One of the host's acts is its maker's alone (Graview HQ feature:f-host-backed-kinds): its sentence may name what the host serves no other seat.
+  if (!own && op.hostActed !== undefined) return undefined;
   if (!namesUnseen(op, lens.sees)) return tidy;
   const said = new Set<string>();
   const collect = (value: unknown): void => {

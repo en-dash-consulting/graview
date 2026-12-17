@@ -1,6 +1,6 @@
 {
   "name": "@graview/core",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -168,6 +168,10 @@
     "./binding": {
       "types": "./dist/binding.d.ts",
       "default": "./dist/binding.js"
+    },
+    "./host": {
+      "types": "./dist/host.d.ts",
+      "default": "./dist/host.js"
     },
     "./publishing": {
       "types": "./dist/publishing.d.ts",

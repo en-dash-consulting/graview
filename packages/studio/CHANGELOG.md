@@ -1,5 +1,32 @@
 # @graview/studio
 
+## 0.3.4
+
+### Patch Changes
+
+- d67c6d4: A role may be held in one record (Graview HQ feature:f-sights-say-a-control-plane): a person who owns one workspace and is a plain member of the next. A joining kind says it holds memberships, `kinds.<kind>.membership: { of, person, role? }` (a relation of one to the record a role is held in, a relation of one to the people, and the field holding the role), and a sight or a grant asks for one with `heldIn: { through?, as?, by? }`: the record itself, or the one record its `through` relation names, shown or acted on only where the seat's own live membership of it holds one of the roles `as` names (any, without it). An archived or removed membership, or one whose role changes, counts no more from that commit on every surface a seat reads, and a seat every signed-out visitor shares holds none. A membership whose person is archived counts no more either. A grant with `heldIn` is judged on the record the act is on, on any other record of that kind the act names (a merge's `into`) and on any record it would join the subject to by the `through` relation, so the actions strip offers it there alone, a `propose` grant with `heldIn` proposes there alone, and it is never read as a grant of every act, and a refusal says "only where you are an owner or an editor of what it is on". A host reads the roles a seat holds in a record with `rolesHeld(store, principal, recordId)` on `@graview/core/seat`.
+  
+  `graview check` holds each to what the document, or a declaration in code, declares, with the edit that fixes it: `membership-of-not-one`, `membership-person-misses-people`, `membership-role-not-a-field` and `membership-ambiguous`, `sight-held-in-no-membership`, `sight-held-in-unknown-role` and `sight-held-in-two-hops`, their `grant-held-in-*` twins and `grant-held-in-no-kinds`, and the warning `membership-self-granted`, which names the act by which a role a sight is for could write its own membership, a merge of what a membership names among them. The edit `set-membership` (`{ kind, membership | null }`) says a kind's memberships, `add-sight`, `remove-sight`, `add-grant` and `remove-grant` take `heldIn`, and `remove-relation` is refused while a membership or a `heldIn` reads the relation. The policy's words say it ("only those where they are an owner or an admin of the workspace "inWorkspace" names"). The studio carries memberships and `heldIn` through its graph and its TypeScript source, and reads what it cannot parse as held by nobody. The `graview-sight` and `graview-permissions` skills teach it, with a worked team membership.
+  
+  Compatibility: additive. New document keys `kinds.<kind>.membership`, `policy.sees[].heldIn` and `policy.grants[].heldIn`, which a build before this one refuses by path; `Policy.memberships`, `Sight.heldIn` and `Grant.heldIn`, with the `HeldIn` and `Membership` types on `@graview/core`; the edit `set-membership`; `rolesHeld` on `@graview/core/seat`; `permits` takes an eleventh argument, the judgment of a grant's `heldIn` on the call's subject (`OFFERED` answers yes, for asking whether an act is offered at all), and without it a grant with `heldIn` gives nothing; `proposes` takes the same judgment as a fifth argument; `SightCondition.moves` takes the policy as a second argument; the `held-in` sight condition; and the checker codes above, none of which fires on a declaration that says none of the new keys.
+- d67c6d4: A sight can say which sights the record it follows must be seen by, and can show a record while another record that names it is seen. `follows: { relation, seenBy: [names] }` counts the followed record only where one of the named sights shows it, so the apps of a workspace seen only as a public page stay out of a visitor's sight; bare `follows` keeps its meaning. `reachedFrom: { kind, relation, seenBy? }` shows a record while some record of that kind, not archived, whose relation names it is seen: support sees an app while a live grant names it, and stops at the instant the grant ends, on every surface, an open page included. `graview check` refuses a name no sight has or a sight of another kind, a relation the reaching kind lacks or one reached from its own kind, and two sights of one name in a policy declared in code, warns where a role could make the record that reaches it, and notes a bare `follows` whose record is seen more than one way. The studio carries both, and the graview-sight skill teaches them.
+  
+  Compatibility: the declaration and document format gain `policy.sees[].follows` as `{ relation, seenBy }` and `policy.sees[].reachedFrom` (`{ kind, relation, seenBy? }`), both optional; new checker codes `sight-seen-by-unknown`, `sight-seen-by-wrong-kind`, `sight-reached-from-no-relation`, `sight-reached-from-self`, `sight-name-taken` (errors), `reached-from-self-granted` (warning), none on a declaration that passed before, and `follows-inherits-every-sight` (a note, which a declaration that passed before may now carry); `@graview/core` exports the types `SightFollows` and `SightReachedFrom`, and `Joined.in` takes the same archived option as `Joined.out`. A host that reads `Sight.follows` as a string reads it as a string or `{ relation, seenBy }`.
+- Updated dependencies [d67c6d4]
+- Updated dependencies [d67c6d4]
+- Updated dependencies [d67c6d4]
+- Updated dependencies [d67c6d4]
+- Updated dependencies [d67c6d4]
+- Updated dependencies [d67c6d4]
+- Updated dependencies [d67c6d4]
+  - @graview/ship@0.3.4
+  - @graview/core@0.3.4
+  - @graview/tools@0.3.4
+  - @graview/pages@0.3.4
+  - @graview/layout@0.3.4
+  - @graview/primitives@0.3.4
+  - @graview/react@0.3.4
+
 ## 0.3.3
 
 ### Patch Changes

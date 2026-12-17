@@ -1,0 +1,15 @@
+{
+  "format": "graview-document",
+  "formatVersion": 2,
+  "name": "Yours",
+  "roles": ["member"],
+  "kinds": {
+    "app": { "host": "apps", "label": "{name}", "plural": "Apps", "fields": { "name": { "type": "string", "required": true } } },
+    "pin": { "label": "{note}", "fields": { "note": { "type": "string", "required": true } } }
+  },
+  "acts": {
+    "add-pin": { "title": "Add a pin", "creates": "pin", "writes": ["note"] },
+    "rename-app": { "title": "Rename", "on": "app", "host": "app.rename", "by": ["person"], "args": { "name": { "type": "string", "required": true } } }
+  },
+  "policy": { "grants": [{ "roles": ["member"], "mutations": "*" }] }
+}

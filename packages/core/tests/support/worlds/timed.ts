@@ -211,7 +211,7 @@ export function seenHere(
     for (const t of list(sight.where)) if (test(t, record) !== true) return false;
     for (const t of list(sight.unless)) if (test(t, record) !== false) return false;
     if (sight.follows !== undefined) {
-      const named = record[sight.follows];
+      const named = record[sight.follows as string];
       if (typeof named === "string" && named !== "") {
         const other = records.get(named);
         if (!other || other.kind === record.kind || !seen(named)) return false;

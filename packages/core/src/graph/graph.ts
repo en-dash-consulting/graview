@@ -1,5 +1,6 @@
 import { humanizeField, labelOf } from "../schema/define-node.js";
 import type { AnySchema, NodeOfSchema } from "../schema/schema.js";
+import type { HostHeld } from "./host-held.js";
 import { SchemaError } from "../schema/schema.js";
 import { assertKnownValues, unknownPrimitive } from "../format-error.js";
 import { applySplice } from "../text/splice.js";
@@ -197,6 +198,13 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
   private lacking: ((kind: string, field: string) => boolean) | undefined;
   /* How many times anything held here was written: what `revision` says. */
   private written = 0;
+  /** The host's records held beside it (`holdFromHost`): a page's alone. */
+  private hosted: HostHeld | undefined;
+  /** A kind's records the host keeps, less any whose id a record kept here holds: an id names one record, and the one kept here is it. */
+  private hostedOfKind(kind: string): readonly unknown[] {
+    return this.hosted ? this.hosted.nodesOfKind(kind).filter((node) => !this.nodes.has((node as { readonly id: string }).id)) : [];
+  }
+  private hostedAt: number | undefined;
 
   constructor(
     readonly schema: S,
@@ -233,21 +241,42 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
   // ---------------------------------------------------------------- reads
 
   getNode(id: string): NodeOfSchema<S> | undefined {
-    return this.nodes.get(id);
+    return this.nodes.get(id) ?? (this.hosted?.getNode(id) as NodeOfSchema<S> | undefined);
   }
 
   has(id: string): boolean {
-    return this.nodes.has(id);
+    return this.nodes.has(id) || this.hosted?.getNode(id) !== undefined;
   }
 
   /** The live records, unless `archived` asks for others (FR-173). */
   allNodes(options?: ArchivedOption): NodeOfSchema<S>[] {
-    return this.reach([...this.nodes.values()], options, this.held);
+    const own = this.reach([...this.nodes.values()], options, this.held);
+    // The host's records are live: a read of the live, or of all, reaches them.
+    return this.hosted && options?.archived !== true ? [...own, ...[...this.hosted.kinds].flatMap((kind) => this.hostedOfKind(kind) as NodeOfSchema<S>[])] : own;
   }
 
   /** How many records of `kind` it holds, without walking them while none is archived: the live ones, unless `archived` asks for others. */
   count(kind: string, options?: ArchivedOption): number {
+    if (this.hosted?.kinds.has(kind)) return this.nodesOfKind(kind as never, options).length;
     return options || this.archived.size ? this.nodesOfKind(kind, options).length : (this.counts.get(kind) ?? 0);
+  }
+
+  /**
+   * HOLD THE RECORDS A HOST KEEPS BESIDE THIS GRAPH (Graview HQ
+   * feature:f-host-backed-kinds), or none: a page's, handed the window its
+   * seat was served. Every read of a kind it answers for is its; nothing
+   * is written here, so the snapshot, the log and what is saved never hold
+   * one of them. Its revision moves this graph's.
+   */
+  holdFromHost(held: HostHeld | undefined): void {
+    this.hosted = held;
+    this.hostedAt = held?.revision;
+    this.written += 1;
+  }
+
+  /** What holds the host's records beside this graph, if anything does. */
+  get heldFromHost(): HostHeld | undefined {
+    return this.hosted;
   }
 
   /** The links between records the read reaches: both ends live, unless `archived` asks for others. */
@@ -259,7 +288,8 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
     kind: K,
     options?: ArchivedOption,
   ): Extract<NodeOfSchema<S>, { kind: K }>[] {
-    return this.allNodes(options).filter(
+    if (this.hosted?.kinds.has(kind)) return options?.archived === true ? [] : (this.hostedOfKind(kind) as Extract<NodeOfSchema<S>, { kind: K }>[]);
+    return this.reach([...this.nodes.values()], options, this.held).filter(
       (node): node is Extract<NodeOfSchema<S>, { kind: K }> => node.kind === kind,
     );
   }
@@ -550,6 +580,11 @@ export class Graph<S extends AnySchema> implements GraphReader<NodeOfSchema<S>> 
    * (`Store.violations`).
    */
   get revision(): number {
+    // The host's records moving is this graph read anew: counted once for each move it is asked about, so the number only grows.
+    if (this.hosted && this.hosted.revision !== this.hostedAt) {
+      this.hostedAt = this.hosted.revision;
+      this.written += 1;
+    }
     return this.written;
   }
 

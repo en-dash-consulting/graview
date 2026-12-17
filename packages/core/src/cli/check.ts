@@ -64,6 +64,7 @@ import {
   checkAddress,
 } from "./check/index.js";
 import type { CheckContext, Finding } from "./check/context.js";
+import { checkHostKinds } from "./check/host-kinds.js";
 import { checkContextOf } from "./check/context-of.js";
 import { checkProtoNames } from "./check/proto-names.js";
 import { personalLinks, type AppPlaces } from "../personal-links.js";
@@ -139,6 +140,8 @@ export function checkApp<S extends AnySchema>(given: GraviewApp<S>, options: Che
 
   // A name no object can hold as a key, before anything is looked up by one.
   checkProtoNames(ctx);
+  // Kinds kept in the host, only for an app its host marked as its own: judged of the app as it was handed, by identity.
+  checkHostKinds(given, add);
   // The address the app claims first (FR-243): who the app says it is, before what it holds.
   checkAddress(ctx);
   checkRoutes(ctx);

@@ -1067,6 +1067,16 @@ out; nothing is drawn in its place and then swapped. The headless runner's
 `worker: { url }` answered late — reads as a slow device too; a view on a
 slow link gets a slow device's time, and no more of anything else.
 
+A view's first drawing — what it sends before it has answered its first
+push, however long the host takes to draw it — may take `drawMs` times the
+ceiling whatever the pace, as on the slowest device: the pace is read off
+the worker's thread, and the page's main thread, which draws, can be slower
+than that start says. It has a budget of its own, so what it spent is not
+charged to what the view draws next, which is held to `drawMs` as fitted.
+A view that waits for something before it first draws has answered by
+then, and has no such allowance. A first drawing past the ceiling's budget
+is stopped as slow, its sentence naming that budget.
+
 What is left: work a view schedules with timers between pushes is not
 timed per push. A view that busies its own worker for just under
 `silentMs`, answers the heartbeat, and does it again can hold a core of the

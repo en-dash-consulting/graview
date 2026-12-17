@@ -227,7 +227,7 @@ export { FieldRevisions, fieldsWritten, NEVER_WRITTEN, writtenBy } from "./ops/r
 export type { FieldConflict, FieldRevision } from "./ops/revisions.js";
 export { checkUndo, undoPrimitives, UndoBlockedError } from "./ops/undo.js";
 export type { UndoBlock, UndoCheck, UndoRefused } from "./ops/undo.js";
-export type { Author, AuthorKind, Batch, Operation, SentOut, Via } from "./ops/types.js";
+export type { Author, AuthorKind, Batch, HostActedOp, Operation, SentOut, Via } from "./ops/types.js";
 export { AUTHOR_KINDS, authorKindOf } from "./ops/types.js";
 export { LINEAGE_BASIS_LIMIT, LINEAGE_EVIDENCE_LIMIT, LINEAGE_LIMIT, LINEAGE_MODEL_LIMIT, lineageOf, type Lineage } from "./ops/lineage.js";
 // What a link was based on, and whether a person has kept it, are `@graview/core/provenance`'s, fetched with what draws them (FR-172).
@@ -368,7 +368,7 @@ export type { ConnectorKit, ConnectorRoute, Kit, KitEndCap, KitOverrides, KitStr
 export { layer, layerProperty, layerVariables, LAYERS, LOCAL_LAYERS, ONE_FACE_LAYERS, SCENE_LAYERS } from "./theme/layers.js";
 export type { Layer } from "./theme/layers.js";
 export type { Brand, BrandLogo, BrandViewFont, BrandViews, FaviconSpec, Scheme, TextPair, ThemeTokens } from "./theme/types.js";
-export type { Grant, Policy, Principal, Refusal, Sight, SightTest } from "./permissions/types.js";
+export type { Grant, HeldIn, Membership, Policy, Principal, Refusal, Sight, SightFollows, SightReachedFrom, SightTest } from "./permissions/types.js";
 export { FIELD_SIGHT, movedElsewhere, ownerBoundKinds, readsSightClock, recordsOf, sees, sightedKinds, sightReaches } from "./permissions/sight.js";
 export { actsFromCode, everyKindSeenWhole } from "./permissions/total-sight.js";
 export { writersOf, type Writers } from "./ops/writers.js";
@@ -592,3 +592,6 @@ export type { Participant, Presence, PresenceCaret, PresenceChannel, PresenceDec
 export { FRESH_KEY, freshAddress } from "./fresh.js";
 export type { FreshStorage } from "./fresh.js";
 export { suggestionsMayWait } from "./suggestions-may-wait.js";
+// The host's records a page was served, held beside its graph (Graview HQ feature:f-host-backed-kinds): what a page folds the wire's `{ t: "host" }` into.
+export { holdHostRecords, hostNodeOf, hostWindowStateOf, HOST_WINDOW_MOST, type HostRecordsHeld, type HostWindowPart, type HostWindowState } from "./host/held.js";
+export type { HostHeld } from "./graph/host-held.js";

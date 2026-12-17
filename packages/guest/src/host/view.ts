@@ -18,7 +18,7 @@ import { startWorker, type GuestWorkerSource, type StartedWorker } from "./worke
 import { mintNonce } from "./nonce.js";
 import { judgeCodeAct, type DropGrant } from "./writes.js";
 import { createDrawBudget } from "./draw-budget.js";
-import { fitBudget, keepStart, paceOf } from "./device-pace.js";
+import { PACE_CEILING, fitBudget, keepStart, paceOf } from "./device-pace.js";
 import { checkSharedViewSource, checkViewSource, SHARED_SCRIPT_SAID } from "./view-source.js";
 import { viewScript } from "./view-script.js";
 import { createLinks, listsOf, placeVocabulary, type Arrival, type Destination } from "./links.js";
@@ -556,7 +556,8 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
   const recordsMoved = () => records.moved();
   let counted: GuestStats = { applied: 0, refused: 0, dropped: 0 };
   /* What came before the drawing's module did: drawn, in order, once it has. */
-  const waiting: (["render", unknown, number?] | ["style", readonly string[]])[] = [];
+  /* Each batch says whether it came as the view's first drawing, before it answered its first push (below), and a render what it heard. */
+  const waiting: (["render", unknown, boolean, number?] | ["style", readonly string[], boolean])[] = [];
   const tally = () => {
     if (!session) return;
     const now = session.stats;
@@ -995,10 +996,28 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
       }
     }, every);
   };
+  /*
+   * THE FIRST DRAWING MAY TAKE THE CEILING'S BUDGET. The pace is read off
+   * the worker's start, a thread of its own, and the host draws on the
+   * page's main thread, which can be slower than that start says: a long
+   * list's first drawing was stopped where a slower start would have kept
+   * it. Until the view has answered its first push, what it draws is the
+   * page asking it to show what it holds, its size held by `maxNodes`, and
+   * it may take the base times the ceiling, as on the slowest device; after
+   * that, the budget as fitted. A batch is first by when it came, not when
+   * it is drawn (it may wait for the drawing's code while the view answers),
+   * and the first drawing has a budget of its own, so what it spent is not
+   * charged to what the view draws next.
+   */
+  const firstAllowed = () => Math.max(limits.drawMs, base.drawMs * PACE_CEILING);
+  const firstBudget = createDrawBudget(firstAllowed, () => clock.now());
   /* The host's own time drawing the view, at most `drawMs` of any second (draw-budget.ts), as fitted to the device: past it, the view is slow. */
   const budget = createDrawBudget(() => limits.drawMs, () => clock.now());
   /* The draw clock, said as itself (Roadmap f-view-budget-fair-to-visitors): a view it stopped is not told a push took too long. */
-  const drawnTooLong = () => `What it drew took this page longer than the ${Math.round(limits.drawMs).toLocaleString("en-US")} ms of any one second a view may take to draw.`;
+  const drawnTooLong = (first: boolean) =>
+    first
+      ? `What it first drew took this page longer than the ${Math.round(firstAllowed()).toLocaleString("en-US")} ms a view's first drawing may take.`
+      : `What it drew took this page longer than the ${Math.round(limits.drawMs).toLocaleString("en-US")} ms of any one second a view may take to draw.`;
   /* The fields the view marked `data-prefill`, filled by the host from the record after each batch it draws (FR-150, press.ts). */
   let refill = () => {};
   /*
@@ -1017,21 +1036,21 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
       batch = undefined;
     }
   };
-  const draw = (one: ["render", unknown, number?] | ["style", readonly string[]]) =>
+  const draw = (one: ["render", unknown, boolean, number?] | ["style", readonly string[], boolean]) =>
     inOneBatch(() => {
       if (failed) return;
       if (!drawing) return void waiting.push(one);
       const live = drawing;
       if (one[0] === "style") sheetsGiven = one[1];
-      drawnHeard = one[0] === "render" ? one[2] : undefined;
+      drawnHeard = one[0] === "render" ? one[3] : undefined;
       let within: boolean;
       try {
-        within = budget.draw((spent) => (one[0] === "render" ? live.apply(one[1], spent) : (live.style(one[1], lentFamilies()), true)));
+        within = (one[2] ? firstBudget : budget).draw((spent) => (one[0] === "render" ? live.apply(one[1], spent) : (live.style(one[1], lentFamilies()), true)));
       } finally {
         drawnHeard = undefined;
       }
-      if (!within) return fail("slow", drawnTooLong());
-      if (one[0] === "render" && one[2] !== undefined && typedKept.size > 0) settleTyped(one[2], live);
+      if (!within) return fail("slow", drawnTooLong(one[2]));
+      if (one[0] === "render" && one[3] !== undefined && typedKept.size > 0) settleTyped(one[3], live);
       if (one[0] === "render") refill();
       else lendOwn();
     });
@@ -1540,7 +1559,7 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
         },
         onRender: (records, heard) => {
           drew = true;
-          draw(["render", records, heard]);
+          draw(["render", records, !answered, heard]);
         },
         onPushed: (push, ms) => {
           pending.delete(push);
@@ -1555,7 +1574,7 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
         },
         /* Past the message allowance, a view is stopped, not read on (FR-94). */
         onFlood: () => fail("flood"),
-        onStyle: (sheets) => draw(["style", sheets]),
+        onStyle: (sheets) => draw(["style", sheets, !answered]),
         /* The deck it is drawn in (Graview HQ feature:f-present-mode-view-control): told where it stands, and asked for. */
         ...(options.deck
           ? {

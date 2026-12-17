@@ -74,6 +74,24 @@ a sentence, where that system owns it. Storing and serving the app is
    refuses (a blank row) is said once, kept as `skipped`, and tried again
    when it changes there.
 
+5. **A kind your own server keeps** — records in your Postgres, Stripe or
+   GitHub, never copied in: say `"host": "<collection>"` on the kind, and
+   `"host": "<act>"` with `"by": ["person"]` (or `"agent"`) on each act that
+   changes one; nothing else does. Only a declaration your server marks may
+   say it: in its code, `export const system = systemDeclaration({ manifest,
+   hashes: [declarationHash(appJson)], app: "<your id for the app>" })` from
+   `@graview/core/host`, the manifest naming each collection's fields,
+   relations and acts; compile with `compileDocument(raw, { system, app })`
+   (another `app` is `system-declaration-for-another-app`). Check it
+   with `npx graview check --document app.json --system server/mark.ts`:
+   without the mark every `host` is `host-kind-not-system`, and a file
+   changed since it was marked is `system-declaration-changed`. A rule, a
+   computed value, a workflow, a connection, a visitor's form or a sight
+   that follows a link into it is refused (`host-kind-*`). Serve it with
+   `createStoreHandler({ ..., kindHost })`, your `KindHost` answering
+   `read`, `find` and `act` as the seat it is handed; call
+   `handler.hostChanged({ kind, ids? })` when your records change.
+
 ## Then find out whether it worked
 
 ```sh
