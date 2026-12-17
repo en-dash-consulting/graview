@@ -1,0 +1,1204 @@
+{
+  "at": "2026-12-17T00:34:16.991Z",
+  "engines": [
+    "chromium",
+    "webkit",
+    "firefox"
+  ],
+  "slow": 1,
+  "checks": {
+    "openedTheViewIsHandedNoPlaceAndTheAddressAndHistoryAreAsTheyWere": {
+      "held": [
+        {
+          "engine": "chromium",
+          "routing": "fragment",
+          "said": "(none)",
+          "href": "http://localhost:5248/app.html",
+          "entries": [
+            2,
+            2
+          ],
+          "ok": true
+        },
+        {
+          "engine": "chromium",
+          "routing": "address bar",
+          "said": "(none)",
+          "href": "http://localhost:5248/",
+          "entries": [
+            2,
+            2
+          ],
+          "ok": true
+        },
+        {
+          "engine": "webkit",
+          "routing": "fragment",
+          "said": "(none)",
+          "href": "http://localhost:5248/app.html",
+          "entries": [
+            2,
+            2
+          ],
+          "ok": true
+        },
+        {
+          "engine": "webkit",
+          "routing": "address bar",
+          "said": "(none)",
+          "href": "http://localhost:5248/",
+          "entries": [
+            2,
+            2
+          ],
+          "ok": true
+        },
+        {
+          "engine": "firefox",
+          "routing": "fragment",
+          "said": "(none)",
+          "href": "http://localhost:5248/app.html",
+          "entries": [
+            1,
+            1
+          ],
+          "ok": true
+        },
+        {
+          "engine": "firefox",
+          "routing": "address bar",
+          "said": "(none)",
+          "href": "http://localhost:5248/",
+          "entries": [
+            1,
+            1
+          ],
+          "ok": true
+        }
+      ],
+      "ok": true
+    },
+    "aTabAndAnOpenedRecordAreEachANewEntry": {
+      "held": [
+        {
+          "engine": "chromium",
+          "routing": "fragment",
+          "said": [
+            "features",
+            "features|f2"
+          ],
+          "addresses": [
+            "features",
+            "features|f2"
+          ],
+          "entries": [
+            2,
+            3,
+            4
+          ],
+          "shown": "Open: Shared drafts",
+          "ok": true
+        },
+        {
+          "engine": "chromium",
+          "routing": "address bar",
+          "said": [
+            "features",
+            "features|f2"
+          ],
+          "addresses": [
+            "features",
+            "features|f2"
+          ],
+          "entries": [
+            2,
+            3,
+            4
+          ],
+          "shown": "Open: Shared drafts",
+          "ok": true
+        },
+        {
+          "engine": "webkit",
+          "routing": "fragment",
+          "said": [
+            "features",
+            "features|f2"
+          ],
+          "addresses": [
+            "features",
+            "features|f2"
+          ],
+          "entries": [
+            2,
+            3,
+            4
+          ],
+          "shown": "Open: Shared drafts",
+          "ok": true
+        },
+        {
+          "engine": "webkit",
+          "routing": "address bar",
+          "said": [
+            "features",
+            "features|f2"
+          ],
+          "addresses": [
+            "features",
+            "features|f2"
+          ],
+          "entries": [
+            2,
+            3,
+            4
+          ],
+          "shown": "Open: Shared drafts",
+          "ok": true
+        },
+        {
+          "engine": "firefox",
+          "routing": "fragment",
+          "said": [
+            "features",
+            "features|f2"
+          ],
+          "addresses": [
+            "features",
+            "features|f2"
+          ],
+          "entries": [
+            1,
+            2,
+            3
+          ],
+          "shown": "Open: Shared drafts",
+          "ok": true
+        },
+        {
+          "engine": "firefox",
+          "routing": "address bar",
+          "said": [
+            "features",
+            "features|f2"
+          ],
+          "addresses": [
+            "features",
+            "features|f2"
+          ],
+          "entries": [
+            1,
+            2,
+            3
+          ],
+          "shown": "Open: Shared drafts",
+          "ok": true
+        }
+      ],
+      "ok": true
+    },
+    "backAndForwardHandTheViewThePlaceEachEntryStoodFor": {
+      "held": [
+        {
+          "engine": "chromium",
+          "routing": "fragment",
+          "back": [
+            [
+              "features",
+              "features",
+              "true"
+            ],
+            [
+              "(none)",
+              null,
+              "true"
+            ]
+          ],
+          "forward": [
+            [
+              "features",
+              "features"
+            ],
+            [
+              "features|f2",
+              "features|f2"
+            ]
+          ],
+          "ok": true
+        },
+        {
+          "engine": "chromium",
+          "routing": "address bar",
+          "back": [
+            [
+              "features",
+              "features",
+              "true"
+            ],
+            [
+              "(none)",
+              null,
+              "true"
+            ]
+          ],
+          "forward": [
+            [
+              "features",
+              "features"
+            ],
+            [
+              "features|f2",
+              "features|f2"
+            ]
+          ],
+          "ok": true
+        },
+        {
+          "engine": "webkit",
+          "routing": "fragment",
+          "back": [
+            [
+              "features",
+              "features",
+              "true"
+            ],
+            [
+              "(none)",
+              null,
+              "true"
+            ]
+          ],
+          "forward": [
+            [
+              "features",
+              "features"
+            ],
+            [
+              "features|f2",
+              "features|f2"
+            ]
+          ],
+          "ok": true
+        },
+        {
+          "engine": "webkit",
+          "routing": "address bar",
+          "back": [
+            [
+              "features",
+              "features",
+              "true"
+            ],
+            [
+              "(none)",
+              null,
+              "true"
+            ]
+          ],
+          "forward": [
+            [
+              "features",
+              "features"
+            ],
+            [
+              "features|f2",
+              "features|f2"
+            ]
+          ],
+          "ok": true
+        },
+        {
+          "engine": "firefox",
+          "routing": "fragment",
+          "back": [
+            [
+              "features",
+              "features",
+              "true"
+            ],
+            [
+              "(none)",
+              null,
+              "true"
+            ]
+          ],
+          "forward": [
+            [
+              "features",
+              "features"
+            ],
+            [
+              "features|f2",
+              "features|f2"
+            ]
+          ],
+          "ok": true
+        },
+        {
+          "engine": "firefox",
+          "routing": "address bar",
+          "back": [
+            [
+              "features",
+              "features",
+              "true"
+            ],
+            [
+              "(none)",
+              null,
+              "true"
+            ]
+          ],
+          "forward": [
+            [
+              "features",
+              "features"
+            ],
+            [
+              "features|f2",
+              "features|f2"
+            ]
+          ],
+          "ok": true
+        }
+      ],
+      "ok": true
+    },
+    "theViewIsOneWorkerInOneDocumentThroughAllOfIt": {
+      "held": [
+        {
+          "engine": "chromium",
+          "routing": "fragment",
+          "workers": 1,
+          "sameDocument": true,
+          "ok": true
+        },
+        {
+          "engine": "chromium",
+          "routing": "address bar",
+          "workers": 1,
+          "sameDocument": true,
+          "ok": true
+        },
+        {
+          "engine": "webkit",
+          "routing": "fragment",
+          "workers": 1,
+          "sameDocument": true,
+          "ok": true
+        },
+        {
+          "engine": "webkit",
+          "routing": "address bar",
+          "workers": 1,
+          "sameDocument": true,
+          "ok": true
+        },
+        {
+          "engine": "firefox",
+          "routing": "fragment",
+          "workers": 1,
+          "sameDocument": true,
+          "ok": true
+        },
+        {
+          "engine": "firefox",
+          "routing": "address bar",
+          "workers": 1,
+          "sameDocument": true,
+          "ok": true
+        }
+      ],
+      "ok": true
+    },
+    "whatIsTypedIsWrittenInPlaceAndTheFieldKeepsItsWordsAndTheKeyboard": {
+      "held": [
+        {
+          "engine": "chromium",
+          "routing": "fragment",
+          "said": "features|f2|draft",
+          "address": "features|f2|draft",
+          "entries": [
+            4,
+            4
+          ],
+          "field": {
+            "value": "draft",
+            "keyboard": "q",
+            "rows": [
+              "Shared drafts"
+            ]
+          },
+          "ok": true
+        },
+        {
+          "engine": "chromium",
+          "routing": "address bar",
+          "said": "features|f2|draft",
+          "address": "features|f2|draft",
+          "entries": [
+            4,
+            4
+          ],
+          "field": {
+            "value": "draft",
+            "keyboard": "q",
+            "rows": [
+              "Shared drafts"
+            ]
+          },
+          "ok": true
+        },
+        {
+          "engine": "webkit",
+          "routing": "fragment",
+          "said": "features|f2|draft",
+          "address": "features|f2|draft",
+          "entries": [
+            4,
+            4
+          ],
+          "field": {
+            "value": "draft",
+            "keyboard": "q",
+            "rows": [
+              "Shared drafts"
+            ]
+          },
+          "ok": true
+        },
+        {
+          "engine": "webkit",
+          "routing": "address bar",
+          "said": "features|f2|draft",
+          "address": "features|f2|draft",
+          "entries": [
+            4,
+            4
+          ],
+          "field": {
+            "value": "draft",
+            "keyboard": "q",
+            "rows": [
+              "Shared drafts"
+            ]
+          },
+          "ok": true
+        },
+        {
+          "engine": "firefox",
+          "routing": "fragment",
+          "said": "features|f2|draft",
+          "address": "features|f2|draft",
+          "entries": [
+            3,
+            3
+          ],
+          "field": {
+            "value": "draft",
+            "keyboard": "q",
+            "rows": [
+              "Shared drafts"
+            ]
+          },
+          "ok": true
+        },
+        {
+          "engine": "firefox",
+          "routing": "address bar",
+          "said": "features|f2|draft",
+          "address": "features|f2|draft",
+          "entries": [
+            3,
+            3
+          ],
+          "field": {
+            "value": "draft",
+            "keyboard": "q",
+            "rows": [
+              "Shared drafts"
+            ]
+          },
+          "ok": true
+        }
+      ],
+      "ok": true
+    },
+    "aReloadOpensOnTheSamePlace": {
+      "held": [
+        {
+          "engine": "chromium",
+          "routing": "fragment",
+          "said": "features|f2|draft",
+          "href": "http://localhost:5248/app.html#/?view.here=features%7Cf2%7Cdraft",
+          "newDocument": true,
+          "shown": [
+            "Open: Shared drafts",
+            "draft",
+            "true"
+          ],
+          "ok": true
+        },
+        {
+          "engine": "chromium",
+          "routing": "address bar",
+          "said": "features|f2|draft",
+          "href": "http://localhost:5248/?view.here=features%7Cf2%7Cdraft",
+          "newDocument": true,
+          "shown": [
+            "Open: Shared drafts",
+            "draft",
+            "true"
+          ],
+          "ok": true
+        },
+        {
+          "engine": "webkit",
+          "routing": "fragment",
+          "said": "features|f2|draft",
+          "href": "http://localhost:5248/app.html#/?view.here=features%7Cf2%7Cdraft",
+          "newDocument": true,
+          "shown": [
+            "Open: Shared drafts",
+            "draft",
+            "true"
+          ],
+          "ok": true
+        },
+        {
+          "engine": "webkit",
+          "routing": "address bar",
+          "said": "features|f2|draft",
+          "href": "http://localhost:5248/?view.here=features%7Cf2%7Cdraft",
+          "newDocument": true,
+          "shown": [
+            "Open: Shared drafts",
+            "draft",
+            "true"
+          ],
+          "ok": true
+        },
+        {
+          "engine": "firefox",
+          "routing": "fragment",
+          "said": "features|f2|draft",
+          "href": "http://localhost:5248/app.html#/?view.here=features%7Cf2%7Cdraft",
+          "newDocument": true,
+          "shown": [
+            "Open: Shared drafts",
+            "draft",
+            "true"
+          ],
+          "ok": true
+        },
+        {
+          "engine": "firefox",
+          "routing": "address bar",
+          "said": "features|f2|draft",
+          "href": "http://localhost:5248/?view.here=features%7Cf2%7Cdraft",
+          "newDocument": true,
+          "shown": [
+            "Open: Shared drafts",
+            "draft",
+            "true"
+          ],
+          "ok": true
+        }
+      ],
+      "ok": true
+    },
+    "theAddressOpenedInAWindowThatNeverSawTheAppOpensOnTheSamePlace": {
+      "held": [
+        {
+          "engine": "chromium",
+          "routing": "fragment",
+          "copied": "http://localhost:5248/app.html#/?view.here=features%7Cf2%7Cdraft",
+          "said": "features|f2|draft",
+          "shown": "Open: Shared drafts",
+          "ok": true
+        },
+        {
+          "engine": "chromium",
+          "routing": "address bar",
+          "copied": "http://localhost:5248/?view.here=features%7Cf2%7Cdraft",
+          "said": "features|f2|draft",
+          "shown": "Open: Shared drafts",
+          "ok": true
+        },
+        {
+          "engine": "webkit",
+          "routing": "fragment",
+          "copied": "http://localhost:5248/app.html#/?view.here=features%7Cf2%7Cdraft",
+          "said": "features|f2|draft",
+          "shown": "Open: Shared drafts",
+          "ok": true
+        },
+        {
+          "engine": "webkit",
+          "routing": "address bar",
+          "copied": "http://localhost:5248/?view.here=features%7Cf2%7Cdraft",
+          "said": "features|f2|draft",
+          "shown": "Open: Shared drafts",
+          "ok": true
+        },
+        {
+          "engine": "firefox",
+          "routing": "fragment",
+          "copied": "http://localhost:5248/app.html#/?view.here=features%7Cf2%7Cdraft",
+          "said": "features|f2|draft",
+          "shown": "Open: Shared drafts",
+          "ok": true
+        },
+        {
+          "engine": "firefox",
+          "routing": "address bar",
+          "copied": "http://localhost:5248/?view.here=features%7Cf2%7Cdraft",
+          "said": "features|f2|draft",
+          "shown": "Open: Shared drafts",
+          "ok": true
+        }
+      ],
+      "ok": true
+    },
+    "aJumpWithinTheViewScrollsAndAddsNoEntry": {
+      "held": [
+        {
+          "engine": "chromium",
+          "routing": "fragment",
+          "top": [
+            2039,
+            55
+          ],
+          "href": [
+            "http://localhost:5248/app.html#/?view.here=features%7Cf2%7Cdraft",
+            "http://localhost:5248/app.html#/?view.here=features%7Cf2%7Cdraft"
+          ],
+          "entries": [
+            4,
+            4
+          ],
+          "said": "features|f2|draft",
+          "ok": true
+        },
+        {
+          "engine": "chromium",
+          "routing": "address bar",
+          "top": [
+            2039,
+            0
+          ],
+          "href": [
+            "http://localhost:5248/?view.here=features%7Cf2%7Cdraft",
+            "http://localhost:5248/?view.here=features%7Cf2%7Cdraft"
+          ],
+          "entries": [
+            4,
+            4
+          ],
+          "said": "features|f2|draft",
+          "ok": true
+        },
+        {
+          "engine": "webkit",
+          "routing": "fragment",
+          "top": [
+            2040,
+            55
+          ],
+          "href": [
+            "http://localhost:5248/app.html#/?view.here=features%7Cf2%7Cdraft",
+            "http://localhost:5248/app.html#/?view.here=features%7Cf2%7Cdraft"
+          ],
+          "entries": [
+            4,
+            4
+          ],
+          "said": "features|f2|draft",
+          "ok": true
+        },
+        {
+          "engine": "webkit",
+          "routing": "address bar",
+          "top": [
+            2040,
+            0
+          ],
+          "href": [
+            "http://localhost:5248/?view.here=features%7Cf2%7Cdraft",
+            "http://localhost:5248/?view.here=features%7Cf2%7Cdraft"
+          ],
+          "entries": [
+            4,
+            4
+          ],
+          "said": "features|f2|draft",
+          "ok": true
+        },
+        {
+          "engine": "firefox",
+          "routing": "fragment",
+          "top": [
+            2041,
+            55
+          ],
+          "href": [
+            "http://localhost:5248/app.html#/?view.here=features%7Cf2%7Cdraft",
+            "http://localhost:5248/app.html#/?view.here=features%7Cf2%7Cdraft"
+          ],
+          "entries": [
+            4,
+            4
+          ],
+          "said": "features|f2|draft",
+          "ok": true
+        },
+        {
+          "engine": "firefox",
+          "routing": "address bar",
+          "top": [
+            2041,
+            0
+          ],
+          "href": [
+            "http://localhost:5248/?view.here=features%7Cf2%7Cdraft",
+            "http://localhost:5248/?view.here=features%7Cf2%7Cdraft"
+          ],
+          "entries": [
+            4,
+            4
+          ],
+          "said": "features|f2|draft",
+          "ok": true
+        }
+      ],
+      "ok": true
+    },
+    "aHundredAndThirtyLettersTypedFastAreAllKeptAndTripNoLimitOnAPagesHistory": {
+      "held": [
+        {
+          "engine": "chromium",
+          "routing": "fragment",
+          "said": "features|f2|the quick brown fox jumps over the lazy dog and runs far away the quick brown fox jumps over the lazy dog and runs far away the qu",
+          "address": "features|f2|the quick brown fox jumps over the lazy dog and runs far away the quick brown fox jumps over the lazy dog and runs far away the qu",
+          "field": "the quick brown fox jumps over the lazy dog and runs far away the quick brown fox jumps over the lazy dog and runs far away the qu",
+          "entries": [
+            4,
+            4
+          ],
+          "sameDocument": true,
+          "threw": [],
+          "ok": true
+        },
+        {
+          "engine": "chromium",
+          "routing": "address bar",
+          "said": "features|f2|the quick brown fox jumps over the lazy dog and runs far away the quick brown fox jumps over the lazy dog and runs far away the qu",
+          "address": "features|f2|the quick brown fox jumps over the lazy dog and runs far away the quick brown fox jumps over the lazy dog and runs far away the qu",
+          "field": "the quick brown fox jumps over the lazy dog and runs far away the quick brown fox jumps over the lazy dog and runs far away the qu",
+          "entries": [
+            4,
+            4
+          ],
+          "sameDocument": true,
+          "threw": [],
+          "ok": true
+        },
+        {
+          "engine": "webkit",
+          "routing": "fragment",
+          "said": "features|f2|the quick brown fox jumps over the lazy dog and runs far away the quick brown fox jumps over the lazy dog and runs far away the qu",
+          "address": "features|f2|the quick brown fox jumps over the lazy dog and runs far away the quick brown fox jumps over the lazy dog and runs far away the qu",
+          "field": "the quick brown fox jumps over the lazy dog and runs far away the quick brown fox jumps over the lazy dog and runs far away the qu",
+          "entries": [
+            4,
+            4
+          ],
+          "sameDocument": true,
+          "threw": [],
+          "ok": true
+        },
+        {
+          "engine": "webkit",
+          "routing": "address bar",
+          "said": "features|f2|the quick brown fox jumps over the lazy dog and runs far away the quick brown fox jumps over the lazy dog and runs far away the qu",
+          "address": "features|f2|the quick brown fox jumps over the lazy dog and runs far away the quick brown fox jumps over the lazy dog and runs far away the qu",
+          "field": "the quick brown fox jumps over the lazy dog and runs far away the quick brown fox jumps over the lazy dog and runs far away the qu",
+          "entries": [
+            4,
+            4
+          ],
+          "sameDocument": true,
+          "threw": [],
+          "ok": true
+        },
+        {
+          "engine": "firefox",
+          "routing": "fragment",
+          "said": "features|f2|the quick brown fox jumps over the lazy dog and runs far away the quick brown fox jumps over the lazy dog and runs far away the qu",
+          "address": "features|f2|the quick brown fox jumps over the lazy dog and runs far away the quick brown fox jumps over the lazy dog and runs far away the qu",
+          "field": "the quick brown fox jumps over the lazy dog and runs far away the quick brown fox jumps over the lazy dog and runs far away the qu",
+          "entries": [
+            4,
+            4
+          ],
+          "sameDocument": true,
+          "threw": [],
+          "ok": true
+        },
+        {
+          "engine": "firefox",
+          "routing": "address bar",
+          "said": "features|f2|the quick brown fox jumps over the lazy dog and runs far away the quick brown fox jumps over the lazy dog and runs far away the qu",
+          "address": "features|f2|the quick brown fox jumps over the lazy dog and runs far away the quick brown fox jumps over the lazy dog and runs far away the qu",
+          "field": "the quick brown fox jumps over the lazy dog and runs far away the quick brown fox jumps over the lazy dog and runs far away the qu",
+          "entries": [
+            4,
+            4
+          ],
+          "sameDocument": true,
+          "threw": [],
+          "ok": true
+        }
+      ],
+      "ok": true
+    },
+    "leftForAnotherSiteAMomentAfterTypingBackFindsEveryLetter": {
+      "held": [
+        {
+          "engine": "chromium",
+          "routing": "fragment",
+          "typed": "features|f2|weekly digest for everyone",
+          "addressWasBehind": true,
+          "said": "features|f2|weekly digest for everyone",
+          "address": "features|f2|weekly digest for everyone",
+          "field": "weekly digest for everyone",
+          "ok": true
+        },
+        {
+          "engine": "chromium",
+          "routing": "address bar",
+          "typed": "features|f2|weekly digest for everyone",
+          "addressWasBehind": true,
+          "said": "features|f2|weekly digest for everyone",
+          "address": "features|f2|weekly digest for everyone",
+          "field": "weekly digest for everyone",
+          "ok": true
+        },
+        {
+          "engine": "webkit",
+          "routing": "fragment",
+          "typed": "features|f2|weekly digest for everyone",
+          "addressWasBehind": true,
+          "said": "features|f2|weekly digest for everyone",
+          "address": "features|f2|weekly digest for everyone",
+          "field": "weekly digest for everyone",
+          "ok": true
+        },
+        {
+          "engine": "webkit",
+          "routing": "address bar",
+          "typed": "features|f2|weekly digest for everyone",
+          "addressWasBehind": true,
+          "said": "features|f2|weekly digest for everyone",
+          "address": "features|f2|weekly digest for everyone",
+          "field": "weekly digest for everyone",
+          "ok": true
+        },
+        {
+          "engine": "firefox",
+          "routing": "fragment",
+          "typed": "features|f2|weekly digest for everyone",
+          "addressWasBehind": true,
+          "said": "features|f2|weekly digest for everyone",
+          "address": "features|f2|weekly digest for everyone",
+          "field": "weekly digest for everyone",
+          "ok": true
+        },
+        {
+          "engine": "firefox",
+          "routing": "address bar",
+          "typed": "features|f2|weekly digest for everyone",
+          "addressWasBehind": true,
+          "said": "features|f2|weekly digest for everyone",
+          "address": "features|f2|weekly digest for everyone",
+          "field": "weekly digest for everyone",
+          "ok": true
+        }
+      ],
+      "ok": true
+    },
+    "leftByALinkAMomentAfterTypingBackFindsEveryLetter": {
+      "held": [
+        {
+          "engine": "chromium",
+          "routing": "fragment",
+          "typed": "features|f2|offline pages and shared drafts",
+          "addressWasBehind": true,
+          "away": "http://localhost:5248/app.html#/features/f1",
+          "said": "features|f2|offline pages and shared drafts",
+          "address": "features|f2|offline pages and shared drafts",
+          "field": "offline pages and shared drafts",
+          "ok": true
+        },
+        {
+          "engine": "chromium",
+          "routing": "address bar",
+          "typed": "features|f2|offline pages and shared drafts",
+          "addressWasBehind": true,
+          "away": "http://localhost:5248/features/f1",
+          "said": "features|f2|offline pages and shared drafts",
+          "address": "features|f2|offline pages and shared drafts",
+          "field": "offline pages and shared drafts",
+          "ok": true
+        },
+        {
+          "engine": "webkit",
+          "routing": "fragment",
+          "typed": "features|f2|offline pages and shared drafts",
+          "addressWasBehind": true,
+          "away": "http://localhost:5248/app.html#/features/f1",
+          "said": "features|f2|offline pages and shared drafts",
+          "address": "features|f2|offline pages and shared drafts",
+          "field": "offline pages and shared drafts",
+          "ok": true
+        },
+        {
+          "engine": "webkit",
+          "routing": "address bar",
+          "typed": "features|f2|offline pages and shared drafts",
+          "addressWasBehind": true,
+          "away": "http://localhost:5248/features/f1",
+          "said": "features|f2|offline pages and shared drafts",
+          "address": "features|f2|offline pages and shared drafts",
+          "field": "offline pages and shared drafts",
+          "ok": true
+        },
+        {
+          "engine": "firefox",
+          "routing": "fragment",
+          "typed": "features|f2|offline pages and shared drafts",
+          "addressWasBehind": true,
+          "away": "http://localhost:5248/app.html#/features/f1",
+          "said": "features|f2|offline pages and shared drafts",
+          "address": "features|f2|offline pages and shared drafts",
+          "field": "offline pages and shared drafts",
+          "ok": true
+        },
+        {
+          "engine": "firefox",
+          "routing": "address bar",
+          "typed": "features|f2|offline pages and shared drafts",
+          "addressWasBehind": true,
+          "away": "http://localhost:5248/features/f1",
+          "said": "features|f2|offline pages and shared drafts",
+          "address": "features|f2|offline pages and shared drafts",
+          "field": "offline pages and shared drafts",
+          "ok": true
+        }
+      ],
+      "ok": true
+    },
+    "threeEntriesAskedForOnOnePressAreOne": {
+      "held": [
+        {
+          "engine": "chromium",
+          "routing": "fragment",
+          "said": "features|f4",
+          "address": "features|f4",
+          "entries": [
+            2,
+            3
+          ],
+          "back": "(none)",
+          "backAt": null,
+          "ok": true
+        },
+        {
+          "engine": "chromium",
+          "routing": "address bar",
+          "said": "features|f4",
+          "address": "features|f4",
+          "entries": [
+            2,
+            3
+          ],
+          "back": "(none)",
+          "backAt": null,
+          "ok": true
+        },
+        {
+          "engine": "webkit",
+          "routing": "fragment",
+          "said": "features|f4",
+          "address": "features|f4",
+          "entries": [
+            2,
+            3
+          ],
+          "back": "(none)",
+          "backAt": null,
+          "ok": true
+        },
+        {
+          "engine": "webkit",
+          "routing": "address bar",
+          "said": "features|f4",
+          "address": "features|f4",
+          "entries": [
+            2,
+            3
+          ],
+          "back": "(none)",
+          "backAt": null,
+          "ok": true
+        },
+        {
+          "engine": "firefox",
+          "routing": "fragment",
+          "said": "features|f4",
+          "address": "features|f4",
+          "entries": [
+            1,
+            2
+          ],
+          "back": "(none)",
+          "backAt": null,
+          "ok": true
+        },
+        {
+          "engine": "firefox",
+          "routing": "address bar",
+          "said": "features|f4",
+          "address": "features|f4",
+          "entries": [
+            1,
+            2
+          ],
+          "back": "(none)",
+          "backAt": null,
+          "ok": true
+        }
+      ],
+      "ok": true
+    },
+    "aStringInTheAddressLongerThanAPlaceMayBeIsHandedAsNone": {
+      "held": [
+        {
+          "engine": "chromium",
+          "routing": "fragment",
+          "kept": "features",
+          "handed": "(none)",
+          "addressBytes": 600,
+          "ok": true
+        },
+        {
+          "engine": "chromium",
+          "routing": "address bar",
+          "kept": "features",
+          "handed": "(none)",
+          "addressBytes": 600,
+          "ok": true
+        },
+        {
+          "engine": "webkit",
+          "routing": "fragment",
+          "kept": "features",
+          "handed": "(none)",
+          "addressBytes": 600,
+          "ok": true
+        },
+        {
+          "engine": "webkit",
+          "routing": "address bar",
+          "kept": "features",
+          "handed": "(none)",
+          "addressBytes": 600,
+          "ok": true
+        },
+        {
+          "engine": "firefox",
+          "routing": "fragment",
+          "kept": "features",
+          "handed": "(none)",
+          "addressBytes": 600,
+          "ok": true
+        },
+        {
+          "engine": "firefox",
+          "routing": "address bar",
+          "kept": "features",
+          "handed": "(none)",
+          "addressBytes": 600,
+          "ok": true
+        }
+      ],
+      "ok": true
+    },
+    "whereTheRouteIsInTheFragmentTheServerIsAskedForNoPlace": {
+      "held": [
+        {
+          "engine": "chromium",
+          "routing": "fragment",
+          "asked": [
+            "/app.html"
+          ],
+          "ok": true
+        },
+        {
+          "engine": "webkit",
+          "routing": "fragment",
+          "asked": [
+            "/app.html"
+          ],
+          "ok": true
+        },
+        {
+          "engine": "firefox",
+          "routing": "fragment",
+          "asked": [
+            "/app.html"
+          ],
+          "ok": true
+        }
+      ],
+      "ok": true
+    },
+    "noPageThrew": {
+      "errors": [],
+      "ok": true
+    }
+  },
+  "passed": true,
+  "timing": {
+    "wall": 80,
+    "cpu": 52.2,
+    "serverStartup": 0,
+    "servers": [],
+    "beforeFirstBrowser": 717,
+    "browsers": 3,
+    "browserLaunch": 611,
+    "fixedWaits": 4800,
+    "fixedWaitCount": 18,
+    "fixedWaitSites": [
+      {
+        "at": "verify-view-place.mjs:248",
+        "ms": 1800,
+        "count": 6
+      },
+      {
+        "at": "verify-view-place.mjs:463",
+        "ms": 1800,
+        "count": 6
+      },
+      {
+        "at": "verify-view-place.mjs:324",
+        "ms": 1200,
+        "count": 6
+      }
+    ],
+    "settledWaits": 0,
+    "settledWaitCount": 0,
+    "settledWaitSites": [],
+    "worker": 0
+  }
+}
