@@ -663,7 +663,8 @@ async function aDerivedFormApplies(phone) {
   await phone.fill('[data-testid="form-add-task"] input[name="label"]', "Buy compost");
   await phone.selectOption('[data-testid="form-add-task"] select[name="listId"]', { index: 1 });
   await phone.click('[data-testid="form-add-task"] button[type="submit"]');
-  await phone.waitForTimeout(500);
+  // Until the list has the new row, not a set while.
+  await phone.waitForFunction((was) => document.querySelectorAll('[data-testid="records"] a').length > was, before, { timeout: 10_000 }).catch(() => undefined);
   const after = await phone.evaluate(
     () => document.querySelectorAll('[data-testid="records"] a').length,
   );
@@ -678,6 +679,8 @@ async function theTwoFacesCrossLink(desk) {
   await desk.waitForFunction(() => "__todoReady" in window, undefined, { timeout: 120_000 });
   // The scene's bar is the one app bar: its app menu offers the pages, Scene drawn checked, and the app's name is the way to their front page.
   await openAppMenu(desk);
+  // The menu's parts are drawn once it is first opened: its faces waited for, as a person waits for them.
+  await desk.waitForSelector('[data-testid="app-menu"] [data-testid="app-face-pages"]', { timeout: 10_000 }).catch(() => undefined);
   report.checks.sceneOffersThePages = await desk.evaluate(
     () =>
       document.querySelector('[data-testid="app-face-pages"]') !== null &&

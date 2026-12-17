@@ -73,6 +73,8 @@ const APPS = {
       keeper: async (page) => {
         await openProfile(page);
         await page.click('[data-testid="show-installation"]');
+        // The installation's switches leave the menu open, as Display's do; put away, as a person does to see what they showed.
+        await page.keyboard.press("Escape");
         await page.waitForTimeout(700);
       },
       member: async (page) => {
