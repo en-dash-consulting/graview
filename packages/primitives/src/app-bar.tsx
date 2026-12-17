@@ -352,12 +352,35 @@ export interface BarMenuItem {
   readonly href?: string;
   readonly target?: string;
   readonly onSelect?: () => void;
+  /**
+   * Its own items — Rename and Move under App settings — drawn under it as a
+   * small group it opens and closes (a disclosure: `aria-expanded`, the
+   * keyboard walking into the group once it is open). An item with items
+   * opens them rather than going anywhere itself.
+   */
+  readonly items?: readonly BarMenuItem[];
 }
 
 /**
- * A CARD INSIDE THE HOST'S PART: "This workspace", headed by its name (and
- * its mark where given), holding its own short items — Switch, Other apps,
- * Settings. Drawn only where it holds an item.
+ * THE FRAMEWORK'S OWN ITEMS OF THE APP'S PART, named so a host can place or
+ * leave them out (`BarMenu.app`, `BarMenu.omit`): Sharing, the face's
+ * conversations and the host's support where it stands there, the face's
+ * tools (Chat, Notifications, the standing), the scene and the pages,
+ * History, Search where it stands in the app's part, the host's buttons
+ * where it has no part of its own, Display, and the keeper's ways in.
+ */
+export type BarBuiltIn = "share" | "conversations" | "tools" | "faces" | "history" | "search" | "buttons" | "display" | "keeping";
+
+/** One of the framework's own items, placed among the host's in `BarMenu.app`. */
+export interface BarMenuBuiltIn {
+  readonly builtIn: BarBuiltIn;
+}
+
+/**
+ * THE WORKSPACE'S CARD, A SECTION OF ITS OWN: "This workspace", headed by
+ * its name (and its mark where given), holding its own short items — Switch,
+ * Other apps, Settings. Drawn after the app's part and before the host's,
+ * between rules; only where it holds an item.
  */
 export interface BarMenuCard {
   readonly label: string;
@@ -366,12 +389,13 @@ export interface BarMenuCard {
 }
 
 /**
- * THE HOST'S PART OF THE MENU, under the divider: headed by the host's mark
- * and its name (`label`, else the mark's), a nested card where the host
- * gives one, then its items — Graverse, Account settings, Sign out.
+ * THE HOST'S PART OF THE MENU, the last section: headed by the host's logo
+ * (`mark`, drawn whole as given) and, where it says one, its words
+ * (`label`); then its items — Graverse, Account settings, Search, and the
+ * support chat last. Its card (`card`) is a section of its own before it.
  */
 export interface BarMenuHost {
-  /** The head's words; the mark's label when unsaid. */
+  /** The head's words beside the logo. Unsaid, no words: the rule and the logo head the part, and the mark's label names it for a reader. */
   readonly label?: string;
   readonly card?: BarMenuCard;
   readonly items?: readonly BarMenuItem[];
@@ -396,15 +420,18 @@ export type BarMenuSearchAt = "host" | "app" | "first" | "none";
  */
 export interface BarMenuSearch {
   readonly at?: BarMenuSearchAt;
+  /** Where Search stands among the host's items, where it stands in the host's part: 0 is first. Unsaid, last — after the host's items and buttons. */
+  readonly index?: number;
   /** The host's search beyond this app: its words ("Search everywhere"). */
   readonly label?: string;
   readonly onSearch?: (words: string) => void;
 }
 
 /**
- * THE HOST'S MARK (Graview HQ feature:f-one-menu-as-drawn): an emoji, a
- * glyph or an inline `<svg>`, and the host's name, at the head of the
- * host's part of the menu. The menu itself opens from the person's
+ * THE HOST'S MARK (Graview HQ feature:f-one-menu-as-drawn): the host's
+ * full logo — an inline `<svg>`, an image's address, an emoji or a glyph —
+ * drawn whole as given, at its own width, at the head of the host's part of
+ * the menu, and the host's name, which a reader hears for it. The menu itself opens from the person's
  * indicator at the bar's top right — the Graview symbol, shortened, its
  * tile holding the person (`avatar`, else their initials) — the same on
  * every page whatever the host.
@@ -420,22 +447,30 @@ export interface BarMark {
  * app's — headed by its mark and its name, the person's avatar in the
  * corner — a grid of short items: the framework's own (the scene and the
  * pages, History, Chat, Notifications, Display, the keeper's ways in) and
- * then the host's (`app`: Sharing, Settings, Rename). A divider, then the
- * host's (`host`), headed by its mark: a nested card and its items. Search
- * stands where `search.at` says.
+ * then the host's (`app`: Sharing, Settings, Rename). A rule, then the
+ * workspace's card (`host.card`) as a section of its own; a rule, then the
+ * host's (`host`), headed by its logo: its items. Search stands where
+ * `search.at` says.
  */
 export interface BarMenu {
   readonly mark?: BarMark;
   /** The person's picture, in the indicator's tile at the bar's top right and in the app part's corner: an image's address or an inline `<svg>`. Unsaid, their initials. */
   readonly avatar?: string;
-  /** Items about the app — Sharing, Settings, Rename, Move — after the framework's own. */
-  readonly app?: readonly BarMenuItem[];
+  /**
+   * Items about the app — Sharing, Settings, App settings with Rename and
+   * Move under it — after Sharing and before the face's own. A
+   * `{ builtIn }` among them places one of the framework's own items there;
+   * the framework's items left unnamed keep their places.
+   */
+  readonly app?: readonly (BarMenuItem | BarMenuBuiltIn)[];
+  /** The framework's own items of the app's part to leave out — `["display"]` where the host offers the scheme elsewhere. */
+  readonly omit?: readonly BarBuiltIn[];
   readonly host?: BarMenuHost;
   readonly search?: BarMenuSearch;
 }
 
 /** The menu's parts in the order they are drawn: a search box first only where the host asks for one there. */
-export type BarMenuPart = "search" | "app" | "host";
+export type BarMenuPart = "search" | "app" | "card" | "host";
 
 /**
  * WHICH OF THE MENU'S PARTS ARE DRAWN, IN ORDER: a search box first only
@@ -456,12 +491,53 @@ export function menuParts(input: {
   const out: BarMenuPart[] = [];
   if (searches && at === "first") out.push("search");
   if (app || (menu?.app?.length ?? 0) > 0 || (searches && at === "app")) out.push("app");
+  if (cardHolds(menu)) out.push("card");
   if (hostHolds(menu) || (searches && at === "host" && menu?.host !== undefined)) out.push("host");
   return out;
 }
 
-/** Whether the host's part has anything of the host's in it: its card's items, or its own. */
-const hostHolds = (menu: BarMenu | undefined): boolean => (menu?.host?.card?.items.length ?? 0) > 0 || (menu?.host?.items?.length ?? 0) > 0;
+/** One run of the app's part, in the order it is drawn: the host's items, or one of the framework's own. */
+export type BarAppSegment = { readonly items: readonly BarMenuItem[] } | { readonly builtIn: BarBuiltIn };
+
+/** Whether an entry of `BarMenu.app` names one of the framework's own items. */
+export const isBuiltIn = (entry: BarMenuItem | BarMenuBuiltIn): entry is BarMenuBuiltIn => "builtIn" in entry;
+
+/* The framework's own items of the app's part where the host names none: Sharing before the host's, the rest after them. */
+const BUILT_IN_BEFORE: readonly BarBuiltIn[] = ["share"];
+const BUILT_IN_AFTER: readonly BarBuiltIn[] = ["conversations", "tools", "faces", "history", "search", "buttons", "display", "keeping"];
+
+/**
+ * THE APP'S PART IN ORDER (Graview HQ feature:f-one-menu-as-drawn): the
+ * host's `app` entries where it puts them, a `{ builtIn }` among them placing
+ * one of the framework's own there; the framework's items it names nowhere
+ * keep their places — Sharing first, the rest after the host's — and those
+ * in `omit` are not drawn.
+ */
+export function appOrder(menu: BarMenu | undefined): readonly BarAppSegment[] {
+  const entries = menu?.app ?? [];
+  const omit = new Set(menu?.omit ?? []);
+  const named = new Set(entries.filter(isBuiltIn).map((one) => one.builtIn));
+  const out: BarAppSegment[] = [];
+  const add = (entry: BarMenuItem | BarMenuBuiltIn) => {
+    if (isBuiltIn(entry)) {
+      if (!omit.has(entry.builtIn)) out.push({ builtIn: entry.builtIn });
+      return;
+    }
+    const last = out.at(-1);
+    if (last && "items" in last) out[out.length - 1] = { items: [...last.items, entry] };
+    else out.push({ items: [entry] });
+  };
+  for (const one of BUILT_IN_BEFORE) if (!named.has(one)) add({ builtIn: one });
+  for (const entry of entries) add(entry);
+  for (const one of BUILT_IN_AFTER) if (!named.has(one)) add({ builtIn: one });
+  return out;
+}
+
+/** Whether the workspace's card holds an item: it is drawn only then. */
+const cardHolds = (menu: BarMenu | undefined): boolean => (menu?.host?.card?.items.length ?? 0) > 0;
+
+/** Whether the host's part has items of the host's own in it. */
+const hostHolds = (menu: BarMenu | undefined): boolean => (menu?.host?.items?.length ?? 0) > 0;
 
 /** Where search stands: the host's choice, else the host's part where there is one, else the app's. */
 export function searchAt(menu: BarMenu | undefined): BarMenuSearchAt {
@@ -753,6 +829,7 @@ export function AppBar({
   actions,
   menu,
   appItems = NO_ITEMS,
+  hostItems = NO_ITEMS,
   keeping,
   profileHref,
   signature = false,
@@ -815,6 +892,8 @@ export function AppBar({
   readonly menu?: BarMenu | undefined;
   /** The face's own items for the app's part of the menu: the app's rooms, its conversations, the host's support. */
   readonly appItems?: readonly BarMenuItem[] | undefined;
+  /** The face's own rows for the host's part, its last: the host's support chat. They draw the host's part where the host hands none. */
+  readonly hostItems?: readonly BarMenuItem[] | undefined;
   /** The ways into the app for the seat that keeps it — the installation, the studio — in This app; each draws nothing for any other seat. */
   readonly keeping?: ReactNode;
   /** Where a person's own record is on the routed face, said under who you are. */
@@ -1151,6 +1230,7 @@ export function AppBar({
               history={offersHistory}
               menu={menu}
               appItems={appItems}
+              hostItems={hostItems}
               keeping={keeping}
               profileHref={profileHref}
               signature={signature}

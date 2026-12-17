@@ -21,8 +21,9 @@ describe("personIndicator", () => {
     expect(image.getAttribute("href")).toBe("/people/ada.jpg");
     expect(image.getAttribute("clip-path")).toBe("url(#ada-tile)");
     expect(svg.querySelector("clipPath")!.id).toBe("ada-tile");
-    // A picture, not the initials beside it.
-    expect(svg.querySelector("text")).toBeNull();
+    // The picture over the initials: where it loads it covers them, where it is refused they still say the person.
+    expect(svg.querySelector("text")!.textContent).toBe("A");
+    expect(svg.querySelector("text")!.compareDocumentPosition(image) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(svg.getAttribute("viewBox")).toBe(INDICATOR_VIEWBOX);
   });
 
@@ -66,10 +67,16 @@ describe("personIndicator", () => {
 });
 
 describe("a host's support chat is named in the one menu as the host says it", () => {
-  it("is the host's label where given, else Chat with its title", async () => {
+  it("is the host's label where given, else Chat with support", async () => {
     const { supportItemLabel } = await import("../../src/index.js");
     expect(supportItemLabel({ title: "Graview", label: "Chat" })).toBe("Chat");
-    expect(supportItemLabel({ title: "Graview" })).toBe("Chat with Graview");
-    expect(supportItemLabel({ title: "Graview", label: "  " })).toBe("Chat with Graview");
+    expect(supportItemLabel({ title: "Graview" })).toBe("Chat with support");
+    expect(supportItemLabel({ title: "Graview", label: "  " })).toBe("Chat with support");
+  });
+
+  it("stands at the foot of the host's part unless the host puts it among the app's items", async () => {
+    const { supportItemAt } = await import("../../src/index.js");
+    expect(supportItemAt({ title: "Graview" })).toBe("host");
+    expect(supportItemAt({ title: "Graview", at: "app" })).toBe("app");
   });
 });

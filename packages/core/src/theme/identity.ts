@@ -187,11 +187,14 @@ export function personIndicator(options: IndicatorOptions = {}): string {
   // Two letters where the drawing is large enough to read them; one, drawn larger, where it is a bar's size.
   const letters = [...(options.initials ?? "").trim().toUpperCase()];
   const initials = letters.slice(0, size < 36 ? 1 : 2).join("");
-  const inside = options.picture
-    ? `<image href="${escape(options.picture)}" x="15" y="12" width="166" height="51" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id})"/>`
-    : initials
+  // The initials under the picture: a picture that loads covers them, one a page's policy or the network refused leaves the person said, never an empty tile.
+  const inside =
+    (initials
       ? `<text x="98" y="39" text-anchor="middle" dominant-baseline="central" font-size="${[...initials].length > 1 ? 44 : 58}" font-weight="700" font-family="inherit" fill="currentColor" stroke="none">${escape(initials)}</text>`
-      : "";
+      : "") +
+    (options.picture
+      ? `<image href="${escape(options.picture)}" x="15" y="12" width="166" height="51" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id})"/>`
+      : "");
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${INDICATOR_VIEWBOX}" width="${width}" height="${size}" ${named} focusable="false" data-graview-indicator="">` +
     `<defs><clipPath id="${id}"><polygon points="${TILE}"/></clipPath></defs>` +

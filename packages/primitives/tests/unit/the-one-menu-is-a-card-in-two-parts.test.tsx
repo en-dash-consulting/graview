@@ -8,7 +8,7 @@ import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { AppBar, Inbox, menuParts, registerDefaultViews, searchAt, type BarAction, type BarFaces, type BarMenu } from "../../src/index.js";
+import { AppBar, appOrder, Inbox, menuParts, registerDefaultViews, searchAt, type BarAction, type BarFaces, type BarMenu, type BarMenuItem } from "../../src/index.js";
 
 /**
  * THE ONE MENU, AS DRAWN (Graview HQ feature:f-one-menu-as-drawn). 0.3.0's
@@ -94,7 +94,7 @@ const schema = createSchema([defineNode("note", { fields: z.object({ label: z.st
 const ada: Principal = { kind: "human", id: "ada", name: "Ada Okafor" };
 
 /** The bar under a provider, with a box of Find's own in its place, as a face puts one there. */
-function bar(props: { readonly menu?: BarMenu; readonly find?: boolean; readonly faces?: BarFaces; readonly actions?: readonly BarAction[]; readonly tools?: ReactNode; readonly principal?: Principal; readonly signIn?: SignIn; readonly status?: { label: string; description: string } }) {
+function bar(props: { readonly menu?: BarMenu; readonly find?: boolean; readonly faces?: BarFaces; readonly actions?: readonly BarAction[]; readonly hostItems?: readonly BarMenuItem[]; readonly appItems?: readonly BarMenuItem[]; readonly tools?: ReactNode; readonly principal?: Principal; readonly signIn?: SignIn; readonly status?: { label: string; description: string } }) {
   const { find = true, tools = null, principal = ada, signIn, ...rest } = props;
   return draw(
     <GraviewProvider store={new Store({ schema, mutations: [], invariants: [] })} principal={principal} {...(signIn ? { signIn } : {})} views={registerDefaultViews(schema, createViews(schema))} initialView={{ ...EMPTY_VIEW, overview: true }}>
@@ -125,14 +125,21 @@ async function opened(): Promise<HTMLElement> {
 const partsOf = (menu: HTMLElement) => [...menu.querySelectorAll<HTMLElement>("[data-menu-part]")].map((one) => one.dataset["menuPart"]);
 
 describe("which of the one menu's parts are drawn, and where search stands (menuParts, searchAt)", () => {
+  it("orders the app's part as the host names it, the framework's own unnamed keeping their places, the omitted left out (appOrder)", () => {
+    const said = (menu?: BarMenu) => appOrder(menu).map((one) => ("builtIn" in one ? one.builtIn : one.items.map((item) => item.label).join("+")));
+    expect(said(undefined)).toEqual(["share", "conversations", "tools", "faces", "history", "search", "buttons", "display", "keeping"]);
+    expect(said({ app: [{ label: "Sharing" }, { label: "Settings" }] })).toEqual(["share", "Sharing+Settings", "conversations", "tools", "faces", "history", "search", "buttons", "display", "keeping"]);
+    expect(said({ app: [{ label: "Settings" }, { builtIn: "tools" }, { label: "Rename" }], omit: ["display", "history"] })).toEqual(["share", "Settings", "tools", "Rename", "conversations", "faces", "search", "buttons", "keeping"]);
+  });
+
   it("does not put search first unless the host says so", () => {
-    expect(menuParts({ menu: cloudMenu(), finds: true, app: true })).toEqual(["app", "host"]);
-    expect(menuParts({ menu: cloudMenu([], { at: "first" }), finds: true, app: true })).toEqual(["search", "app", "host"]);
+    expect(menuParts({ menu: cloudMenu(), finds: true, app: true })).toEqual(["app", "card", "host"]);
+    expect(menuParts({ menu: cloudMenu([], { at: "first" }), finds: true, app: true })).toEqual(["search", "app", "card", "host"]);
   });
 
   it("leaves search out of the menu where the host says none, its part with it when search was all it held", () => {
     expect(menuParts({ menu: { search: { at: "none" } }, finds: true, app: false })).toEqual([]);
-    expect(menuParts({ menu: cloudMenu([], { at: "none" }), finds: true, app: true })).toEqual(["app", "host"]);
+    expect(menuParts({ menu: cloudMenu([], { at: "none" }), finds: true, app: true })).toEqual(["app", "card", "host"]);
   });
 
   it("stands search in the host's part where there is one, else in the app's", () => {
@@ -191,7 +198,7 @@ describe("the one menu's card", () => {
     bar({ faces, menu: cloudMenu(), status: { label: "Only you", description: "Only you can open this app." } });
     const menu = await opened();
     expect(menu.getAttribute("role")).toBe("dialog");
-    expect(partsOf(menu)).toEqual(["app", "host"]);
+    expect(partsOf(menu)).toEqual(["app", "card", "host"]);
     const app = menu.querySelector<HTMLElement>('[data-menu-part="app"]')!;
     expect(document.getElementById(app.getAttribute("aria-labelledby")!)?.textContent).toBe("Homeflow");
     expect(app.querySelector('[data-testid="app-status"]')!.textContent).toBe("Only you");
@@ -219,19 +226,37 @@ describe("the one menu's card", () => {
     expect(at).toBeTruthy();
   });
 
-  it("heads the host's part with its mark and its name, its nested card, then its items with Search among them", async () => {
+  it("draws three sections between rules: the app's items, the workspace's card, then the host's part headed by its whole logo", async () => {
     barAs(1440);
     const found: string[] = [];
     bar({ faces, menu: cloudMenu(found) });
     const menu = await opened();
-    const part = menu.querySelector<HTMLElement>('[data-menu-part="host"]')!;
-    expect(part.querySelector('[data-testid="app-menu-host-mark"] svg')).not.toBeNull();
-    expect(document.getElementById(part.getAttribute("aria-labelledby")!)?.textContent).toBe("Graview");
-    const card = part.querySelector<HTMLElement>('[data-testid="app-menu-card"]')!;
+    const sections = [...menu.querySelectorAll<HTMLElement>("[data-menu-part]")];
+    expect(sections.map((one) => one.dataset["menuPart"])).toEqual(["app", "card", "host"]);
+    // A rule above every section but the first: each is the one before's next sibling, drawn under the same rule.
+    expect(sections.every((one) => one.classList.contains("graview-one-menu-part"))).toBe(true);
+    expect(sections[1]!.previousElementSibling).toBe(sections[0]);
+    expect(sections[2]!.previousElementSibling).toBe(sections[1]);
+    expect([...document.querySelectorAll("style")].map((one) => one.textContent).join("\n")).toContain(".graview-one-menu-part+.graview-one-menu-part{margin-top:16px;padding-top:16px;border-top:1px solid var(--graview-edge)}");
+    // The card stands before the host's head, not under it.
+    const card = sections[1]!;
+    expect(card.dataset["testid"]).toBe("app-menu-card");
     expect(card.getAttribute("aria-label")).toBe("This workspace");
     expect(words(card, '[data-testid="app-menu-item"]')).toEqual(["Switch", "Other apps"]);
+    const part = sections[2]!;
+    expect(part.querySelector('[data-testid="app-menu-card"]')).toBeNull();
+    // The host's logo, whole as given: not the person's tile, not cut to a square.
+    const logo = part.querySelector<HTMLElement>('[data-testid="app-menu-host-mark"]')!;
+    expect(logo.classList.contains("graview-one-menu-logo")).toBe(true);
+    expect(logo.querySelector("svg")!.getAttribute("viewBox")).toBe("0 0 16 16");
+    expect(logo.querySelector("svg circle")).not.toBeNull();
+    expect(logo.querySelector("[data-graview-indicator]")).toBeNull();
+    // No words of its own unless the host says them: the rule and the logo head it, the mark's label names it for a reader.
+    expect(part.querySelector(".graview-one-menu-head")!.textContent).toBe("");
+    expect(part.getAttribute("aria-label")).toBe("Graview");
     const rest = part.querySelector('[data-testid="app-menu-host-part-items"]')!;
-    expect(words(rest, "button, a")).toEqual(["Search", "Search everywhere", "Graverse", "Account settings"]);
+    // Search last, as the sketch has it, unless the host places it (`search.index`).
+    expect(words(rest, "button, a")).toEqual(["Graverse", "Account settings", "Search", "Search everywhere"]);
     // Search is not the first thing the keyboard reaches.
     expect(menu.querySelector("button, a, input")!.getAttribute("data-testid")).not.toMatch(/search/);
     act(() => rest.querySelector<HTMLButtonElement>('[data-testid="app-menu-search-beyond"]')!.click());
@@ -239,6 +264,26 @@ describe("the one menu's card", () => {
     expect(menu.hidden).toBe(true);
     const result = await axe.run(menu, { rules: { region: { enabled: false } } });
     expect(result.violations.map((violation) => violation.id)).toEqual([]);
+  });
+
+  it("says the host's words beside its logo where the host gives them (host.label)", async () => {
+    barAs(1440);
+    const menu0 = cloudMenu();
+    bar({ faces, menu: { ...menu0, host: { ...menu0.host, label: "Graview Cloud" } } });
+    const menu = await opened();
+    const part = menu.querySelector<HTMLElement>('[data-menu-part="host"]')!;
+    expect(document.getElementById(part.getAttribute("aria-labelledby")!)?.textContent).toBe("Graview Cloud");
+    expect(part.querySelector(".graview-one-menu-head")!.textContent).toBe("Graview Cloud");
+    expect(part.querySelector('[data-testid="app-menu-host-mark"] svg')).not.toBeNull();
+  });
+
+  it("draws a logo given as an image's address whole, as an image", async () => {
+    barAs(1440);
+    bar({ faces, menu: { ...cloudMenu(), mark: { icon: "/cloud/graview-logo.svg", label: "Graview" } } });
+    const menu = await opened();
+    const image = menu.querySelector<HTMLImageElement>('[data-menu-part="host"] [data-testid="app-menu-host-mark"] img')!;
+    expect(image.getAttribute("src")).toBe("/cloud/graview-logo.svg");
+    expect(image.getAttribute("alt")).toBe("");
   });
 
   it("opens this app's Find over the bar's row from Search, the keyboard in its box, and gives the keyboard back to the control on Escape", async () => {
@@ -272,7 +317,7 @@ describe("the one menu's card", () => {
     const found: string[] = [];
     bar({ faces, menu: cloudMenu(found, { at: "first" }) });
     menu = await opened();
-    expect(partsOf(menu)).toEqual(["search", "app", "host"]);
+    expect(partsOf(menu)).toEqual(["search", "app", "card", "host"]);
     const box = menu.querySelector<HTMLInputElement>('[data-testid="app-menu-search-box"]')!;
     expect(box.getAttribute("aria-label")).toBe("Search Homeflow");
     act(() => {
@@ -300,6 +345,75 @@ describe("the one menu's card", () => {
     expect(menu.querySelector('[data-menu-part="app"] [data-testid="host-bar-action"]')).not.toBeNull();
   });
 
+  it("puts the face's rows for the host's part — its support chat — last in it, below the host's items and buttons, never among the app's", async () => {
+    barAs(1440);
+    const opened_ = vi.fn();
+    bar({ faces, menu: cloudMenu(), actions: [{ label: "Send feedback", onSelect: () => undefined }], hostItems: [{ label: "Chat with support", onSelect: opened_ }] });
+    const menu = await opened();
+    const rest = menu.querySelector('[data-menu-part="host"] [data-testid="app-menu-host-part-items"]')!;
+    expect(words(rest, "button, a")).toEqual(["Graverse", "Account settings", "Send feedback", "Search", "Search everywhere", "Chat with support"]);
+    expect(words(menu.querySelector('[data-menu-part="app"]')!, "button, a")).not.toContain("Chat with support");
+    act(() => rest.querySelector<HTMLButtonElement>('[data-testid="app-menu-host-foot"] [data-testid="app-menu-item"]')!.click());
+    expect(opened_).toHaveBeenCalledTimes(1);
+    expect(menu.hidden).toBe(true);
+  });
+
+  it("draws the host's part for the support row alone, where the host hands no part of its own", async () => {
+    barAs(1440);
+    bar({ faces, hostItems: [{ label: "Chat with support", onSelect: () => undefined }] });
+    const menu = await opened();
+    expect(partsOf(menu)).toEqual(["app", "host"]);
+    expect(words(menu.querySelector('[data-menu-part="host"]')!, "button, a")).toEqual(["Chat with support"]);
+    const result = await axe.run(menu, { rules: { region: { enabled: false } } });
+    expect(result.violations.map((violation) => violation.id)).toEqual([]);
+  });
+
+  it("stands Search where the host says among its items (search.index), the support row still the foot", async () => {
+    barAs(1440);
+    bar({ faces, menu: { ...cloudMenu(), search: { at: "host", index: 1, label: "Search everywhere", onSearch: () => undefined } }, hostItems: [{ label: "Chat with support", onSelect: () => undefined }] });
+    const menu = await opened();
+    const rest = menu.querySelector('[data-menu-part="host"] [data-testid="app-menu-host-part-items"]')!;
+    expect(words(rest, "button, a")).toEqual(["Graverse", "Search", "Search everywhere", "Account settings", "Chat with support"]);
+  });
+
+  it("draws an item's own items under it as a group it opens and closes, the keyboard walking into them once open", async () => {
+    barAs(1440);
+    const renamed = vi.fn();
+    bar({ faces, menu: { ...cloudMenu(), app: [{ label: "App settings", items: [{ label: "Rename", onSelect: renamed }, { label: "Move", href: "/move" }] }] } });
+    const menu = await opened();
+    const settings = [...menu.querySelectorAll<HTMLButtonElement>('[data-menu-part="app"] [data-has-items]')].find((one) => one.textContent?.includes("App settings"))!;
+    const group = document.getElementById(settings.getAttribute("aria-controls")!)!;
+    expect(settings.getAttribute("aria-expanded")).toBe("false");
+    expect(group.hidden).toBe(true);
+    expect(group.getAttribute("role")).toBe("group");
+    expect(group.getAttribute("aria-label")).toBe("App settings");
+    act(() => settings.click());
+    expect(settings.getAttribute("aria-expanded")).toBe("true");
+    expect(group.hidden).toBe(false);
+    expect(menu.hidden).toBe(false);
+    expect(words(group, "button, a")).toEqual(["Rename", "Move"]);
+    // The next stops of the keyboard after the item: its own items, in the document's order.
+    const stops = [...menu.querySelectorAll<HTMLElement>("button:not([hidden]), a")].filter((one) => !one.closest("[hidden]"));
+    expect(stops[stops.indexOf(settings) + 1]!.textContent).toBe("Rename");
+    act(() => group.querySelector<HTMLButtonElement>("button")!.click());
+    expect(renamed).toHaveBeenCalledTimes(1);
+    expect(menu.hidden).toBe(true);
+    const result = await axe.run(document.body, { rules: { region: { enabled: false } } });
+    expect(result.violations.map((violation) => violation.id)).toEqual([]);
+  });
+
+  it("puts the framework's own items where the host names them, and leaves out the ones it omits", async () => {
+    barAs(1440);
+    bar({ faces, menu: { ...cloudMenu(), app: [{ builtIn: "faces" }, { label: "Sharing", href: "/sharing" }, { builtIn: "history" }, { label: "App settings", items: [{ label: "Rename", onSelect: () => undefined }] }], omit: ["display"] } });
+    act(() => $('[data-testid="app-menu-open"]')!.click());
+    await settled(() => expect($('[data-testid="app-menu"] [data-testid="app-face-scene"]')).not.toBeNull());
+    const menu = $('[data-testid="app-menu"]')!;
+    const grid = menu.querySelector('[data-menu-part="app"] [data-testid="app-menu-items"]')!;
+    const said = words(grid, ":scope > button, :scope > a, :scope > * > button, :scope > * > a").filter((one) => one !== "");
+    expect(said.slice(0, 5)).toEqual(["Scene", "Pages", "Sharing", "History", "App settings"]);
+    expect(menu.querySelector('[data-testid="app-menu-display"]')).toBeNull();
+  });
+
   it("says a visitor the host offers a way in is not signed in, the way in open under the head", async () => {
     barAs(1440);
     const run = vi.fn();
@@ -322,7 +436,7 @@ describe("the one menu's card", () => {
     bar({ faces, menu: cloudMenu() });
     const menu = await opened();
     expect(menu.hasAttribute("data-sheet")).toBe(true);
-    expect(partsOf(menu)).toEqual(["app", "host"]);
+    expect(partsOf(menu)).toEqual(["app", "card", "host"]);
     expect($$('[data-testid="app-menu-open"]')).toHaveLength(1);
   });
 

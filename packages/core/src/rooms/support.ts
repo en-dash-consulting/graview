@@ -67,10 +67,12 @@ export interface SupportTransport {
 
 /** What a host hands `PagesApp` and `mount` to offer "Chat with …" in the one menu. */
 export interface SupportDeclaration {
-  /** Who the person talks to, as the menu says it: "Chat with Graview". The row is "Chat with <title>" unless the title already says so. */
+  /** Who the person talks to, as the panel and the notices say it: "Chat with Graview", "Graview replied". */
   readonly title: string;
-  /** The one menu's item, as the host says it — plain "Chat" (Graview HQ feature:f-one-menu-as-drawn); unsaid, "Chat with <title>". */
+  /** The one menu's item, as the host says it; unsaid, "Chat with support". */
   readonly label?: string;
+  /** Where the item stands in the one menu: the last row of the host's part (the default), or among the app's items. */
+  readonly at?: "host" | "app";
   readonly transport: SupportTransport;
   /** A sentence at the top of the panel; unsaid, that replies come later and arrive here. */
   readonly description?: string;

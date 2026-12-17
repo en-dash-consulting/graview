@@ -1,4 +1,4 @@
-import { openSupport, supportItemLabel } from "@graview/core";
+import { openSupport, supportItemAt, supportItemLabel } from "@graview/core";
 import { retryingImport } from "@graview/core/retry";
 import { addressOf, kindPath, listSeenBy, OVERVIEW_PATH, PAGES_TITLE, pathWithin, placePath, recordPath, SCENE_TITLE, roleSeatKey, viewsSeenBy, type AnySchema, type Brand, type GraviewApp, type Person, type Place, type Principal, type Store } from "@graview/core";
 import { EMPTY_VIEW, fromUrl, kindsOf, toUrl, withFocus, withOverview, type ViewState } from "@graview/layout/view";
@@ -743,7 +743,7 @@ function Drawing<S extends AnySchema>(props: EmbedProps<S>) {
               home={{ ...(hrefOf?.("/") !== undefined ? { href: hrefOf("/") } : {}), go: () => toPage("/"), current: onPages && pageAt.split("?")[0] === "/" }}
               reach={{ ...(hrefOf ? { href: hrefOf } : {}), go: (place) => toPage(place.path) }}
               standing={standing}
-              {...(props.support ? { appItems: [{ label: supportItemLabel(props.support), onSelect: () => void openSupport(props.support!) }] } : {})}
+              {...(props.support ? { [supportItemAt(props.support) === "app" ? "appItems" : "hostItems"]: [{ label: supportItemLabel(props.support), onSelect: () => void openSupport(props.support!) }] } : {})}
               barActions={props.barActions}
               menu={props.menu}
               schemeChoice={props.schemeChoice}

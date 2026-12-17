@@ -527,7 +527,8 @@ export interface FrameOptions<S extends AnySchema = AnySchema> {
   readonly subscriptions?: SubscriptionStore;
   /**
    * CHAT WITH THE HOST'S STAFF (Graview HQ feature:f-support-chat): the
-   * one menu offers, under This app, "Chat with <title>", which opens the routed face's
+   * one menu offers "Chat with support" (`label`), the host's part's last row
+   * unless `at: "app"` puts it among the app's items, which opens the routed face's
    * panel holding the person's thread with the host's staff, carried by
    * `transport` and never kept in the app's graph. Unsaid, nothing shows.
    */
@@ -1139,6 +1140,7 @@ export function FrameBar({
   reach,
   standing,
   appItems,
+  hostItems,
   barActions,
   menu,
   schemeChoice,
@@ -1164,8 +1166,10 @@ export function FrameBar({
   readonly home: { readonly href?: string | undefined; readonly go: () => void; readonly current: boolean };
   readonly reach: BarGo;
   readonly standing: string;
-  /** The face's own rows for This app — the host's support chat — after the scene and the pages. */
+  /** The face's own rows for This app, after the scene and the pages (the host's support chat where it says `at: "app"`). */
   readonly appItems?: readonly BarMenuItem[] | undefined;
+  /** The face's own rows for the host's part, its last (the host's support chat). */
+  readonly hostItems?: readonly BarMenuItem[] | undefined;
   /** The host's buttons on the bar (FR-227). */
   readonly barActions?: readonly BarAction[] | undefined;
   /** The one menu as the host fills it (Graview HQ feature:f-one-menu-top-right). */
@@ -1204,6 +1208,7 @@ export function FrameBar({
       {...(barActions ? { actions: barActions } : {})}
       {...(menu ? { menu } : {})}
       {...(appItems ? { appItems } : {})}
+      {...(hostItems ? { hostItems } : {})}
       {...(keeping ? { keeping } : {})}
       {...(schemeChoice ? { scheme: schemeChoice } : {})}
       {...(share ? { share } : {})}

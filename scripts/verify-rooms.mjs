@@ -390,7 +390,8 @@ try {
   const menuRow = nora.locator('[data-testid="app-menu"] [data-testid="talk-open"]');
   const inMenu = await menuRow.first().waitFor({ state: "visible", timeout: 10_000 }).then(() => true, () => false);
   const menuRows = await nora.evaluate(() => [...document.querySelectorAll('[data-testid="app-menu"] [data-testid="app-menu-item"], [data-testid="app-menu"] [data-testid="talk-open"]')].map((one) => one.textContent?.replace(/\s+/g, " ").trim() ?? ""));
-  const oneTalkRow = menuRows.filter((one) => /^Chat$|^Conversations$|^Talk in |^Chat with /.test(one)).length === 1;
+  // The host's support chat is a row of its own at the foot of the host's part, not a way into Talk.
+  const oneTalkRow = menuRows.filter((one) => /^Chat$|^Conversations$|^Talk in /.test(one)).length === 1;
   if (inMenu) await menuRow.first().click();
   const panelOpened = await nora.waitForSelector('[data-testid="talk-panel"] [data-testid="talk-conversation"]', { timeout: 20_000 }).then(() => true, () => false);
   const listed = await nora.$$eval('[data-testid="talk-panel"] [data-testid="talk-conversation"]', (rows) => rows.map((row) => ({ key: row.getAttribute("data-key"), unread: row.getAttribute("data-unread"), at: row.querySelector("time")?.getAttribute("datetime") ?? null, text: row.textContent?.replace(/\s+/g, " ").trim() ?? "" })));
@@ -860,11 +861,14 @@ try {
     await shot(page, "chat-off-record");
     // The person's menu: no Conversations, no room; the host's own support chat, which it gave, still there.
     await page.click('[data-testid="app-menu-open"]');
-    const support = await page.getByRole("button", { name: "Chat with Things support" }).or(page.getByRole("link", { name: "Chat with Things support" })).first().waitFor({ state: "visible", timeout: 10_000 }).then(() => true, () => false);
+    const support = await page.locator('[data-testid="app-menu"] [data-menu-part="host"] [data-testid="app-menu-host-foot"]').getByRole("button", { name: "Chat with support" }).first().waitFor({ state: "visible", timeout: 10_000 }).then(() => true, () => false);
     const menu = await page.evaluate(() => [...document.querySelectorAll('[data-testid="app-menu"] [data-testid="app-menu-item"], [data-testid="app-menu"] [data-testid="talk-open"]')].map((one) => one.textContent?.replace(/\s+/g, " ").trim() ?? ""));
     const menuTalk = menu.filter((one) => /^Chat$|^Conversations$|^Talk in /.test(one));
-    // The menu was read: the support row is among its rows.
-    const menuRead = menu.some((one) => /Chat with Things support/.test(one));
+    // The menu was read: the support row is among its rows, the last of the host's part (Graview HQ feature:f-one-menu-as-drawn).
+    const menuRead = menu.some((one) => /^Chat with support$/.test(one)) && (await page.evaluate(() => {
+      const rows = [...document.querySelectorAll('[data-testid="app-menu"] [data-menu-part="host"] :is(button, a)')];
+      return rows.at(-1)?.textContent?.trim() === "Chat with support" && !document.querySelector('[data-testid="app-menu"] [data-menu-part="app"] [data-testid="app-menu-host-foot"]');
+    }));
     await page.keyboard.press("Escape");
     const bellNotices = (await notices(page)).filter((one) => /Household|Comments|Nora/.test(one));
     // No talk on the city: no count on the van's building at Nearby.
@@ -1292,7 +1296,7 @@ try {
     await toLevel(page, 2);
     const map = await page.evaluate(() => ({ door: document.querySelectorAll('[data-testid="talk-open"]').length, badges: document.querySelectorAll("[data-graview-talk]").length }));
     await page.click('[data-testid="app-menu-open"]');
-    const support = await page.getByRole("button", { name: "Chat with Things support" }).or(page.getByRole("link", { name: "Chat with Things support" })).first().waitFor({ state: "visible", timeout: 10_000 }).then(() => true, () => false);
+    const support = await page.locator('[data-testid="app-menu"] [data-menu-part="host"] [data-testid="app-menu-host-foot"]').getByRole("button", { name: "Chat with support" }).first().waitFor({ state: "visible", timeout: 10_000 }).then(() => true, () => false);
     await page.keyboard.press("Escape");
     report.checks.withTalkOffNoTalkIsOffered = { page: page0, map, support, ok: page0.door === 0 && page0.badges === 0 && page0.panel === 0 && page0.light === 0 && map.door === 0 && map.badges === 0 && support };
     await page.close();

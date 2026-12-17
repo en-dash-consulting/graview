@@ -58,8 +58,10 @@ import { memorySupport } from "@graview/core/rooms";
 support: { title: "Graview", transport: myStaffTransport ?? memorySupport() }
 ```
 
-The one menu then says "Chat with Graview" and opens a panel that
-says replies come later. The transport is `{ send(message, context),
+The one menu's last row, in the host's part, then says "Chat with
+support" (`label` says it otherwise; `at: "app"` puts it among the app's
+items) and opens a panel headed "Chat with Graview" that says replies
+come later. The transport is `{ send(message, context),
 subscribe(onReply), history?() }`; the thread is the person's and the
 staff's, never in the app's graph. Each message carries `context`: the
 app, the place and record, the person and their roles, what they last

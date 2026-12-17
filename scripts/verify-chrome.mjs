@@ -1788,6 +1788,7 @@ try {
                 sheet: pane.hasAttribute("data-sheet"),
                 faces: [...pane.querySelectorAll('[data-testid^="app-face-"]')].map((one) => `${one.textContent}${one.getAttribute("aria-pressed") === "true" ? " (pressed)" : ""}`),
                 rows: [...pane.querySelectorAll('[data-testid="app-menu-host-items"] [data-testid="app-menu-item"]')].map((one) => one.textContent),
+                card: [...pane.querySelectorAll('[data-testid="app-menu-card"] [data-testid="app-menu-item"]')].map((one) => one.textContent),
                 elsewhere: [...pane.querySelectorAll('[data-testid="app-menu-part-host"] [data-testid="app-menu-item"]')].map((one) => one.textContent),
                 searches: [...pane.querySelectorAll('[data-testid="app-menu-part-host"] [data-testid^="app-menu-search-"]')].map((one) => one.textContent),
                 scheme: [...pane.querySelectorAll('[data-testid^="app-menu-scheme-"]')].map((one) => `${one.textContent}${one.getAttribute("aria-pressed") === "true" ? " (pressed)" : ""}`),
@@ -1864,13 +1865,14 @@ try {
               ok:
                 control.controls === 1 && control.atTheEnd && control.mark && control.second === 0 && control.expanded === "false" &&
                 menu !== null && /menu: Things and Graview Cloud$/.test(menu.name ?? "") && menu.paneName === "Things — menu" &&
-                menu.parts.length === 2 && menu.parts[0] === "app: Things" && /^host: (.* · )?Graview Cloud$/.test(menu.parts[1]) &&
+                menu.parts.length === 3 && menu.parts[0] === "app: Things" && /^card: (.* · )?Okafor household$/.test(menu.parts[1]) && /^host: (.* · )?Graview Cloud$/.test(menu.parts[2]) &&
                 menu.keyboard !== null && menu.keyboard === menu.firstControl && menu.sheet === (width < 500) &&
                 JSON.stringify(menu.searches) === JSON.stringify(["Search", "Search everywhere"]) &&
                 JSON.stringify(searched?.handed) === JSON.stringify([""]) &&
                 menu.faces.length === 2 && menu.faces.includes(current) &&
                 JSON.stringify(menu.rows) === JSON.stringify(["App settings", "Connections"]) &&
-                JSON.stringify(menu.elsewhere) === JSON.stringify(["Switch workspace", "Account settings", "Sign out"]) &&
+                JSON.stringify(menu.card) === JSON.stringify(["Switch workspace"]) &&
+                JSON.stringify(menu.elsewhere) === JSON.stringify(["Account settings", "Sign out"]) &&
                 JSON.stringify(menu.scheme) === JSON.stringify(["System (pressed)", "Light", "Dark"]) &&
                 pane !== null && pane.inTheViewport && pane.keyboardIn && chosen === "dark" && switched !== false,
             };

@@ -431,10 +431,13 @@ the embed reads the rung it means rather than guessing a number.
 The bar is quiet: the app's icon and name, its pages, and at its top
 right the person's indicator, the Graview symbol shortened with the person
 in its top tile. Everything else — Find, chat, notifications, sharing, who
-else is here — is in the one menu it opens, a card in two parts: the app,
-headed by its icon and name with the person in the corner, then a small
-grid of short items; and the host's part, headed by the host's mark and
-name, with an optional nested card and its own short items. The framework
+else is here — is in the one menu it opens, a card in three sections
+between rules: the app, headed by its icon and name with the person in the
+corner, then a small grid of short items; the workspace's card
+(`host.card`), where the host gives one; and the host's part, headed by
+the host's full logo (`mark`, drawn whole as given, never in a tile) and
+its words only where `host.label` says them, then its own short items and
+the support chat last. The framework
 draws the card; a host fills it rather than laying a menu of its own over
 the scene:
 
@@ -448,8 +451,8 @@ mount(root, {
       { label: "Settings", href: `/apps/${id}/settings` },
     ],
     host: {
-      label: "Your service",                                 // heads the host's part, beside `mark`
-      card: { label: "This workspace", items: [
+      label: "Your service",                                 // words beside `mark` at the host's part's head; unsaid, the logo alone
+      card: { label: "This workspace", items: [              // a section of its own, before the host's part
         { label: "Switch", href: "/workspaces" },
         { label: "Other apps", href: "/apps" },
       ] },
@@ -468,10 +471,17 @@ Each item is a stop for the keyboard, in the order given, in the embed's
 own scheme; a press closes the menu, and Escape closes it and puts the
 keyboard back on the indicator. Search stands in the host's part unless
 `search.at` says `"app"` or `"first"` (or `"none"`, where the host's own
-search stands elsewhere: ⌘K still opens Find); it opens the bar's own Find
-for this app, and `search.onSearch` takes it beyond. A support chat's item
-says `support.label` where the host gives one ("Chat"). Without `host` there is
-no host's part. On a phone the same card opens from the same corner. The
+search stands elsewhere: ⌘K still opens Find), last among the host's items
+unless `search.index` places it; it opens the bar's own Find for this app,
+and `search.onSearch` takes it beyond. An item with `items` — App settings,
+Rename and Move under it — opens them under it as a small group. Among
+`app`, `{ builtIn: "display" }` (or `"share"`, `"conversations"`, `"tools"`,
+`"faces"`, `"history"`, `"search"`, `"buttons"`, `"keeping"`) places one of
+the framework's own items there; those left unnamed keep their places, and
+`omit: ["display"]` leaves one out. A support chat's item,
+"Chat with support" unless `support.label` says otherwise, is the menu's last
+row, at the foot of the host's part (`support.at: "app"` puts it among the
+app's items instead). Without `host` there is no host's part but that row. On a phone the same card opens from the same corner. The
 whole-page Shell and the pages' `mount` take the same `menu`, and
 `handle.setMenu` changes it.
 
