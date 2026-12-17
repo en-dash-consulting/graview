@@ -367,6 +367,7 @@ describe("the Graverse page stands the person's indicator at its top right", () 
     const link = pictured.querySelector<HTMLAnchorElement>("a[data-testid=person-indicator]")!;
     expect(link.getAttribute("href")).toBe("/account");
     expect(link.querySelector("svg image")?.getAttribute("href")).toBe("/me.png");
-    expect(link.querySelector("svg text")).toBeNull();
+    // The initials under the picture: where it loads it covers them, where it is refused they still say the person.
+    expect(link.querySelector("svg text")?.textContent).toBe("N");
   });
 });
