@@ -154,7 +154,8 @@ async function buildHost() {
     const file = join(out, name);
     const script = name.endsWith(".js");
     if (!file.startsWith(out) || (script && !existsSync(file))) return response.writeHead(404), response.end();
-    if (!script) pages.push(request.url ?? "/");
+    /* The icon a browser asks for on its own (Firefox does) is no page. */
+    if (!script && path !== "/favicon.ico") pages.push(request.url ?? "/");
     response.writeHead(200, { "content-type": script ? "text/javascript" : "text/html", "cache-control": "no-store" });
     response.end(script ? readFileSync(file) : HOST_PAGE);
   });
@@ -331,11 +332,12 @@ try {
        * more than its allowance in a second is stopped as one that floods, which is the host's to do and not this claim's.
        */
       const KEYS = { delay: 25 };
-      const all = engine === "webkit" || process.platform === "darwin" ? "Meta+A" : "Control+A";
+      /* Emptied as a person would, its words selected and deleted: by the field's own selection, since the key chord that selects all differs by engine and platform (WebKit on Linux takes neither the Mac's nor reliably the PC's). */
       const emptied = async () => {
         await page.evaluate(() => window.scrollTo(0, 0));
-        await page.locator("[data-worker-view] #q").click();
-        await page.keyboard.press(all);
+        const field = page.locator("[data-worker-view] #q");
+        await field.click();
+        await field.selectText();
         await page.keyboard.press("Backspace");
       };
       /* The address says it, read as a person would: what waited its turn is written a moment later. */
