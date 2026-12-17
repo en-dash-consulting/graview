@@ -7,7 +7,17 @@
  * command line on its `ports.mjs` port, and its page opened at the address
  * it printed. Then, in each engine, at a desk and on a phone:
  *
- *   at rest only one label per space shows;
+ *   the opening settles in once: the index drawn one time, whole, the
+ *   drawing mounted once and the universe laid out once, the panels never
+ *   moving from where they first stood, and so when the hub's answers
+ *   arrive apart (Graview HQ feature:f-graverse-page-arrives-alive);
+ *   the first view comes into the space changed most lately, the one the
+ *   index lists first, and names its apps legibly, each with how lately it
+ *   changed, and shows what changed lately (the newest records, named in
+ *   the index, and the records of the apps changed last standing in the
+ *   drawing) without a zoom;
+ *   escape steps the drawing back to everything, where at rest only one
+ *   label per space shows;
  *   from the keyboard alone, an app is chosen in the index and opened on its
  *   own page through the hub, and a record of it is opened the same way;
  *   a find across apps shows its matches grouped under their app, each
@@ -47,7 +57,7 @@
  * apps on this machine managed and scanned for, at 1440 and 390 wide. Writes docs/graverse.json.
  */
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -84,6 +94,32 @@ const graview = (...args) => {
 const apps = writeGraverseApps(join(scratch, "apps"));
 const ADDRESSES = Object.keys(apps).sort();
 const NAMES = { "@club/roster": "Roster", "@club/fixtures": "Fixtures", "@home/kitchen": "Kitchen" };
+/*
+ * The kitchen and the fixtures keep stores of their own, each changed by a
+ * person at a known time: the kitchen an hour ago, the fixtures a day ago.
+ * What changed lately is what the first view shows; the roster stays a seed,
+ * its declaration last written a month ago, so the home space, the kitchen's,
+ * is the one changed most lately.
+ */
+{
+  const monthAgo = new Date(Date.now() - 30 * 86_400_000);
+  for (const file of ["app.json", "app.seed.json"]) utimesSync(join(apps["@club/roster"], file), monthAgo, monthAgo);
+  const { compileDocument } = await import(pathToFileURL(resolve(repoRoot, "packages/core/dist/check.js")).href);
+  const { openStore, createFileAdapter } = await import(pathToFileURL(resolve(repoRoot, "packages/ship/dist/index.js")).href);
+  for (const [address, act, args, hoursAgo] of [
+    ["@home/kitchen", "add-meal", { name: "Hollis birthday supper" }, 1],
+    ["@club/fixtures", "add-match", { title: "Hollis Cup replay" }, 24],
+  ]) {
+    const document = JSON.parse(readFileSync(join(apps[address], "app.json"), "utf8"));
+    const seed = JSON.parse(readFileSync(join(apps[address], "app.seed.json"), "utf8"));
+    let clock = new Date(Date.now() - (hoursAgo + 24 * 20) * 3_600_000).toISOString();
+    const opened = await openStore({ app: compileDocument(document).app, adapter: createFileAdapter(join(apps[address], "data")), seed, tick: false, storeOptions: { now: () => clock } });
+    clock = new Date(Date.now() - hoursAgo * 3_600_000).toISOString();
+    opened.store.apply({ name: act, args });
+    await opened.flush();
+    opened.close();
+  }
+}
 const SPACES = ["club", "home"];
 // The roster is a parent's: their sight keeps the phone numbers from them.
 graview("hub", "add", apps["@club/roster"], "--roles", "parent");
@@ -158,6 +194,49 @@ async function openHub(context, label) {
 }
 
 const drawn = (page) => page.evaluate(() => document.querySelector(".gv")?.dataset.space === "drawn");
+
+/**
+ * WHAT THE OPENING DID, FROM THE FIRST PAINT: each different set of app rows
+ * the index showed, each canvas the drawing mounted, and whether the page was
+ * flat (the panels in the middle) each time that changed. Put in every page
+ * of a context before anything of it runs.
+ */
+const OPENING_WATCH = () => {
+  const seen = { lists: [], canvases: 0, flats: [] };
+  const canvases = new WeakSet();
+  window.__opening = seen;
+  new MutationObserver(() => {
+    const rows = [...document.querySelectorAll(".gv-listed .gv-row.app")].map((row) => row.textContent).join("|");
+    if (rows && rows !== seen.lists.at(-1)) seen.lists.push(rows);
+    for (const canvas of document.querySelectorAll(".gv-stage canvas")) if (!canvases.has(canvas)) (canvases.add(canvas), seen.canvases++);
+    const shell = document.querySelector(".gv");
+    if (shell && seen.flats.at(-1) !== shell.classList.contains("flat")) seen.flats.push(shell.classList.contains("flat"));
+  }).observe(document, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["class"] });
+};
+const opening = (page) => page.evaluate(() => ({ lists: window.__opening.lists.length, canvases: window.__opening.canvases, flats: window.__opening.flats, layouts: document.querySelector(".gv")?.dataset.layouts ?? null }));
+const settledOnce = (seen, space) => seen.lists === 1 && seen.flats.length === 1 && seen.flats[0] === !space && seen.canvases === (space ? 1 : 0) && seen.layouts === "1";
+
+/** The app labels shown, each with its box and type size, and what the panels cover: legible means whole on the screen, clear of every panel, and 12 pixels or more. */
+const appLabels = (page) =>
+  page.evaluate(() => {
+    const covers = [...document.querySelectorAll(".gv-index, .gv-detail:not([hidden]), .gv-top")].map((node) => node.getBoundingClientRect()).filter((box) => box.width > 0 && box.height > 0);
+    return [...document.querySelectorAll(".gv-lb.app")].map((node) => {
+      const box = node.getBoundingClientRect();
+      const clear = covers.every((cover) => box.right <= cover.left || box.left >= cover.right || box.bottom <= cover.top || box.top >= cover.bottom);
+      const whole = box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight;
+      const px = parseFloat(getComputedStyle(node).fontSize);
+      return { app: node.dataset.app, text: node.firstChild?.textContent ?? "", sub: node.querySelector("small")?.textContent ?? "", px, whole, clear, opacity: Number(getComputedStyle(node).opacity) };
+    });
+  });
+/** The records the index names as changed lately, each with its words, and whether it stands on the screen as it opened. */
+const latelyShown = (page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll("[data-testid=lately] a")].map((link) => {
+      const box = link.getBoundingClientRect();
+      return { label: link.querySelector(".l")?.textContent, said: link.querySelector(".gv-why")?.textContent, href: link.getAttribute("href"), onScreen: box.top >= 0 && box.bottom <= innerHeight && box.width > 0 };
+    }),
+  );
+const AGO = /just now|minutes? ago|an hour ago|hours ago|yesterday|days? ago|months? ago|years? ago/;
 const settle = (page) => page.waitForFunction(() => !window.__graverse || window.__graverse.gliding() === false, null, { timeout: 10_000 }).then(() => page.waitForTimeout(150));
 const focusedKey = (page) => page.evaluate(() => document.activeElement?.dataset?.key ?? document.activeElement?.tagName ?? null);
 const visibleLabels = (page) =>
@@ -221,12 +300,52 @@ try {
         const where = `${engine} ${width}`;
         const touch = width === "phone" && engine !== "firefox";
         const context = await browser.newContext({ viewport, colorScheme: "dark", ...(touch ? { hasTouch: true, isMobile: engine === "chromium" } : {}) });
+        await context.addInitScript(OPENING_WATCH);
 
-        /* ---- at rest */
+        /* ---- the opening, the first view, and at rest */
         {
           const { page, responses } = await openHub(context, where);
           const space = await drawn(page);
           await settle(page);
+          const seen = await opening(page);
+          claim("theOpeningSettlesInOnce", where, { ...seen, drawn: space, ok: settledOnce(seen, space) });
+          // The most recent space is the index's first; the first view comes into it.
+          const recentSpace = await page.evaluate(() => document.querySelector(".gv-listed .gv-row.space .t")?.textContent ?? null);
+          const lately = await latelyShown(page);
+          if (space) {
+            const first = await page.evaluate(() => ({ landed: window.__graverse.landed(), stirring: window.__graverse.stirring(), middle: window.__graverse.middle() }));
+            const labels = await appLabels(page);
+            const inSpace = await page.evaluate((name) => [...document.querySelectorAll(".gv-listed .gv-row.space")].find((row) => row.querySelector(".t")?.textContent === name)?.parentElement?.querySelectorAll(".gv-row.app").length ?? 0, recentSpace);
+            const recentApp = await page.evaluate(() => document.querySelector(".gv-listed .gv-row.app")?.dataset.key?.slice(4) ?? null);
+            // The names of the space it came into: each whole on the screen, clear of the panels, 12 pixels or more, saying how lately it changed.
+            const ofSpace = labels.filter((one) => one.app?.startsWith(`@${recentSpace}/`));
+            const legible = ofSpace.filter((one) => one.whole && one.clear && one.px >= 12 && one.opacity > 0.9 && AGO.test(one.sub));
+            claim("theFirstViewComesIntoTheSpaceChangedMostLatelyAndNamesItsAppsLegibly", where, {
+              recentSpace,
+              recentApp,
+              landed: first.landed,
+              labels,
+              inSpace,
+              ok:
+                recentSpace === "home" &&
+                recentApp === "@home/kitchen" &&
+                first.landed?.space === recentSpace &&
+                Math.hypot(first.landed.at.x - first.middle.x, first.landed.at.y - first.middle.y) <= 2 &&
+                legible.some((one) => one.app === recentApp) &&
+                legible.length === ofSpace.length &&
+                legible.length === inSpace,
+            });
+            claim("theFirstViewShowsWhatChangedLatelyWithoutZooming", where, { lately, stirring: first.stirring, ok: lately.length > 0 && lately.some((one) => one.onScreen) && lately.every((one) => AGO.test(one.said ?? "")) && first.stirring.length > 0 });
+          } else {
+            claim("theFirstViewComesIntoTheSpaceChangedMostLatelyAndNamesItsAppsLegibly", where, { said: "This engine drew no WebGL here: the page is the index alone, opening on the space changed most lately.", recentSpace, drawn: false, ok: engine !== "chromium" && recentSpace !== null });
+            claim("theFirstViewShowsWhatChangedLatelyWithoutZooming", where, { lately, drawn: false, ok: lately.length > 0 && lately.some((one) => one.onScreen) && lately.every((one) => AGO.test(one.said ?? "")) });
+          }
+          await shoot(page, `${engine}-${width}-first`);
+          // Escape, with nothing chosen and nothing found, steps the drawing back to everything: at rest.
+          if (space) {
+            await page.keyboard.press("Escape");
+            await settle(page);
+          }
           if (space) {
             const labels = await visibleLabels(page);
             const perSpace = Object.fromEntries(SPACES.map((name) => [name, labels.filter((one) => one.kind === "space" && one.space === name).length]));
@@ -264,6 +383,9 @@ try {
             await page.waitForFunction(() => document.querySelector(".gv")?.dataset.graverse === "ready", null, { timeout: 30_000 });
             if (space) {
               await page.waitForFunction(() => document.querySelector(".gv")?.dataset.space === "drawn", null, { timeout: 30_000 });
+              await settle(page);
+              // Back to everything, where what follows starts.
+              await page.keyboard.press("Escape");
               await settle(page);
             }
           }
@@ -363,6 +485,44 @@ try {
             claim("aDragMovesTheGrabbedAppAsFarAsThePointer", where, said);
             claim("enteringAnAppOpensItsOwnPageOnTheHub", where, said);
           }
+          await page.close();
+        }
+
+        /*
+         * ---- answers arriving apart still settle in once: the hub's answer
+         * handed to the page an app's counts at a time, each a beat after
+         * it was asked, as a host that pages its describe answers does
+         */
+        if (width === "desk") {
+          const page = await context.newPage();
+          page.on("pageerror", (error) => errors.push(`${where} apart: ${error.message}`));
+          const asked = [];
+          await page.route("**/universe/describe", async (route) => {
+            const after = route.request().postDataJSON()?.after;
+            const from = typeof after === "string" && after.startsWith("apart:") ? Number(after.slice(6)) : 0;
+            asked.push(after ?? null);
+            const answered = await route.fetch({ postData: "{}" });
+            const whole = await answered.json();
+            const order = whole.apps.map((one) => one.app.address).sort();
+            const left = order.slice(from + 1);
+            await new Promise((done) => setTimeout(done, 350));
+            await route.fulfill({
+              response: answered,
+              json: {
+                ...whole,
+                apps: whole.apps.map((one) => (one.app.address === order[from] ? one : { ...one, facts: undefined })),
+                noFactsYet: left,
+                ...(left.length > 0 ? { next: `apart:${from + 1}` } : { next: undefined }),
+              },
+            });
+          });
+          await page.goto(entry, { waitUntil: "load" });
+          await page.waitForFunction(() => document.querySelector(".gv")?.dataset.graverse === "ready", null, { timeout: 30_000 });
+          const space = await drawn(page);
+          await settle(page);
+          const seen = await opening(page);
+          const counted = await page.$$eval(".gv-row.app .n", (nodes) => nodes.map((node) => node.textContent));
+          claim("answersArrivingApartStillSettleInOnce", where, { asked, counted, ...seen, drawn: space, ok: asked.length === ADDRESSES.length && counted.length === ADDRESSES.length && counted.every((one) => /^\d+$/.test(one ?? "")) && settledOnce(seen, space) });
           await page.close();
         }
 

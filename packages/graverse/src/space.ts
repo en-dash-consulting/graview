@@ -28,7 +28,7 @@ import {
 import type { AppAddress, AppCloud } from "@graview/hub/runtime";
 import { add, distance, dragTo, framing, glide, pointUnder, positionOf, project, rayAt, turnAbout, vec, viewOffset, zoomAbout, type CameraState, type Glide, type Vec3, type Viewport } from "./camera.js";
 import { labelsFor, type Label } from "./labels.js";
-import { kindPlaces, recordPlaces, type PlacedApp, type PlacedKind, type UniverseLayout } from "./layout.js";
+import { brightnessOf, kindPlaces, mostRecentSpace, recordPlaces, type PlacedApp, type PlacedKind, type UniverseLayout } from "./layout.js";
 import type { Chosen, Space, SpaceHost } from "./space-host.js";
 
 /*
@@ -46,9 +46,16 @@ import type { Chosen, Space, SpaceHost } from "./space-host.js";
  * keeps the grabbed point under the pointer, a zoom keeps the point under
  * the pointer, a turn keeps the pressed point, a choice glides, and any
  * input stops a glide.
+ *
+ * It opens once, whole: it comes in from everything to the space changed
+ * most lately, one glide of the same camera (none with reduced motion),
+ * where that space's apps are named and the records of those changed most
+ * lately already stand, the newest brightest.
  */
 
 const WARM = new Color(1, 0.84, 0.52);
+/** How many of the apps of the space the page opens on are asked for their records as it opens: those changed most lately. */
+const LANDING_ASKS = 8;
 const clamp = (x: number, low: number, high: number): number => Math.max(low, Math.min(high, x));
 const v3 = (p: Vec3) => new Vector3(p.x, p.y, p.z);
 
@@ -166,8 +173,11 @@ export function mountSpace(stage: HTMLElement, host: SpaceHost): Space | null {
   const base: CameraState = { target: layout.center, distance: 1000, yaw: 0.32, pitch: 0.78, fov: 46 };
   const homeOf = (): CameraState => framing(base, layout.center, layout.extent, settled());
   let home = homeOf();
-  let cam: CameraState = { ...home };
-  let gliding: { readonly glide: Glide; readonly started: number } | null = null;
+  /** Where the page opens: the space changed most lately, framed as choosing it frames it. */
+  const landed = mostRecentSpace(layout);
+  const landing: CameraState = landed ? framing(base, landed.at, landed.radius * 1.05, settled()) : home;
+  let cam: CameraState = host.reducedMotion() ? { ...landing } : { ...home };
+  let gliding: { readonly glide: Glide; readonly started: number } | null = host.reducedMotion() || !landed ? null : { glide: glide(home, landing), started: performance.now() };
   const farthest = () => home.distance * 2.5;
 
   /* ── spaces ───────────────────────────────────────────────────────── */
@@ -249,10 +259,14 @@ export function mountSpace(stage: HTMLElement, host: SpaceHost): Space | null {
     const positions = new Float32Array(n * 3);
     const colors = new Float32Array(n * 3);
     const kindColors = source.kinds.map((_, i) => new Color().setHSL((drawn.hue + (source.kinds.length === 1 ? 0 : (i / (source.kinds.length - 1) - 0.5) * 0.16) + 1) % 1, 0.6, i % 2 ? 0.74 : 0.62));
+    // A record is as bright as it is recent, as an app is: what changed lately stands out among what did not.
+    const today = host.view().today ?? new Date().toISOString();
+    const dated = source.points.some((point) => point.at);
     at.forEach((p, i) => {
       positions.set([drawn.placed.at.x + p.x, drawn.placed.at.y + p.y, drawn.placed.at.z + p.z], i * 3);
       const c = kindColors[source.points[i]!.k] ?? new Color(0.7, 0.75, 0.9);
-      colors.set([c.r, c.g, c.b], i * 3);
+      const lit = dated ? 0.35 + 0.65 * brightnessOf(source.points[i]!.at, today) : 1;
+      colors.set([c.r * lit, c.g * lit, c.b * lit], i * 3);
     });
     const geometry = new BufferGeometry();
     geometry.setAttribute("position", new BufferAttribute(positions, 3));
@@ -522,6 +536,7 @@ export function mountSpace(stage: HTMLElement, host: SpaceHost): Space | null {
       selected: { ...(state.chosen.space ? { space: state.chosen.space } : {}), ...(state.chosen.app ? { app: state.chosen.app } : {}) },
       matches: state.matches,
       ...(state.names ? { names: state.names } : {}),
+      ...(state.today ? { today: state.today } : {}),
       ...(pointed ? { pointed: { space: pointed.space, ...(pointed.app ? { app: pointed.app } : {}) } } : {}),
       kinds,
     });
@@ -564,11 +579,16 @@ export function mountSpace(stage: HTMLElement, host: SpaceHost): Space | null {
         node.dataset["html"] = html;
       }
       const record = label.kind === ("record" as Label["kind"]);
-      node.className = `gv-lb ${label.kind}${label.found ? " found" : ""}${record && (label as { hit?: boolean }).hit ? " hit" : ""}${(label.app && pointed?.app === label.app) || (label.kind === "space" && pointed?.space === label.space && !pointed.app) ? " on" : ""}`;
+      node.className = `gv-lb ${label.kind}${label.found ? " found" : ""}${record && (label as { hit?: boolean }).hit ? " hit" : ""}${label.side === "left" ? " left" : ""}${(label.app && pointed?.app === label.app) || (label.kind === "space" && pointed?.space === label.space && !pointed.app) ? " on" : ""}`;
       node.dataset["label"] = label.kind;
       node.dataset["space"] = label.space;
       if (label.app) node.dataset["app"] = label.app;
-      node.style.transform = label.kind === "space" || label.kind === "kind" ? `translate(${label.x}px, ${label.y}px) translate(-50%, -50%)` : `translate(${label.x + 8}px, ${label.y}px) translateY(-50%)`;
+      node.style.transform =
+        label.kind === "space" || label.kind === "kind"
+          ? `translate(${label.x}px, ${label.y}px) translate(-50%, -50%)`
+          : label.side === "left"
+            ? `translate(${label.x - 8}px, ${label.y}px) translate(-100%, -50%)`
+            : `translate(${label.x + 8}px, ${label.y}px) translateY(-50%)`;
     }
     for (const [key, node] of shown) {
       if (keep.has(key)) continue;
@@ -659,6 +679,7 @@ export function mountSpace(stage: HTMLElement, host: SpaceHost): Space | null {
     }
 
     const searching = state.matches !== null;
+    const height = view().height;
     for (const [address, drawn] of apps) {
       const near = distance(eye, drawn.placed.at) / drawn.placed.radius;
       const found = state.matches?.get(address) ?? 0;
@@ -679,7 +700,9 @@ export function mountSpace(stage: HTMLElement, host: SpaceHost): Space | null {
         again = true;
         fading = now;
       }
-      const recordsShow = drawn.cloud ? arrived * clamp((14 - near) / 8, 0, 1) : 0;
+      // The records show as the app's ground grows big enough on the screen to tell them apart: from a radius of about 24 pixels, whole from 72.
+      const onScreen = height / 2 / (Math.max(near, 1e-6) * Math.tan((cam.fov * Math.PI) / 360));
+      const recordsShow = drawn.cloud ? arrived * clamp((onScreen - 24) / 48, 0, 1) : 0;
       const coreMaterial = drawn.core.material;
       coreMaterial.color.copy(searching && found > 0 ? WARM : drawn.coreColor);
       coreMaterial.opacity = (drawn.placed.readable ? 0.4 + 0.6 * drawn.placed.brightness : 0.25) * (dim ? 0.15 : 1) * (1 - recordsShow * 0.85);
@@ -765,10 +788,20 @@ export function mountSpace(stage: HTMLElement, host: SpaceHost): Space | null {
     },
     /** Where what the camera looks at stands on the screen: the middle of what the panels leave. */
     middle: () => project(cam, view(), cam.target),
+    /** The space the page opened on, and where its middle stands on the screen. */
+    landed: () => (landed ? { space: landed.space, at: project(cam, view(), landed.at) } : null),
+    /** The apps whose records are showing now, and how many of each. */
+    stirring: () =>
+      [...apps.values()].flatMap((drawn) => (drawn.cloud && drawn.cloud.points.visible && (drawn.cloud.points.material as PointsMaterial).opacity > 0.2 ? [{ app: drawn.placed.address, records: drawn.cloud.source.points.length }] : [])),
   };
   (window as unknown as { __graverse?: unknown }).__graverse = debug;
 
   resize();
+  // Come into the space changed most lately: its apps changed last are asked for their records at once, so they stand there as it arrives.
+  if (landed) {
+    const recent = layout.apps.filter((one) => one.space === landed.space && one.readable).sort((a, b) => (b.changed ?? "").localeCompare(a.changed ?? "") || a.address.localeCompare(b.address));
+    for (const one of recent.slice(0, LANDING_ASKS)) host.ask(one.address);
+  }
   wake();
 
   return {
