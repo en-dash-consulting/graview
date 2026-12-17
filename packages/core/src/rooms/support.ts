@@ -69,6 +69,8 @@ export interface SupportTransport {
 export interface SupportDeclaration {
   /** Who the person talks to, as the menu says it: "Chat with Graview". The row is "Chat with <title>" unless the title already says so. */
   readonly title: string;
+  /** The one menu's item, as the host says it — plain "Chat" (Graview HQ feature:f-one-menu-as-drawn); unsaid, "Chat with <title>". */
+  readonly label?: string;
   readonly transport: SupportTransport;
   /** A sentence at the top of the panel; unsaid, that replies come later and arrive here. */
   readonly description?: string;

@@ -242,9 +242,12 @@ try {
     await bellPage.waitForTimeout(800);
     // Opened and put away: a change the desk's own log holds, so the bell has something to say.
     await bellPage.locator('[data-testid="switch-home"]').first().click({ timeout: 8000 }).catch(() => {});
-    await bellPage.waitForSelector('[data-testid="inbox-button"]', { timeout: 8000 }).catch(() => {});
+    await bellPage.waitForSelector('[data-testid="inbox-button"]', { state: "attached", timeout: 8000 }).catch(() => {});
+    // The bell is Notifications in the one menu (Graview HQ feature:f-one-menu-as-drawn): measured with the menu open.
+    await bellPage.locator('[data-testid="app-menu-open"]').locator("visible=true").first().click({ timeout: 8000 }).catch(() => {});
+    await bellPage.waitForSelector('[data-testid="app-menu"] [data-testid="inbox-button"]', { timeout: 8000 }).catch(() => {});
     const bell = await bellPage.evaluate(() => {
-      const button = document.querySelector('[data-testid="inbox-button"]');
+      const button = document.querySelector('[data-testid="app-menu"] [data-testid="inbox-button"]');
       if (!button) return null;
       const style = getComputedStyle(button);
       const box = button.getBoundingClientRect();

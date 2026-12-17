@@ -70,7 +70,7 @@ describe("the switch between the scene and the pages (FR-137)", () => {
     // Not on the row: in the one menu at the bar's right end.
     expect(at.querySelector('[data-testid="app-faces"]')).toBeNull();
     const menu = at.querySelector<HTMLButtonElement>('[data-testid="app-menu-open"]')!;
-    expect(menu.getAttribute("aria-label")).toBe("Farm Bureau POM Workshop — menu: Farm Bureau POM Workshop");
+    expect(menu.getAttribute("aria-label")).toBe("Menu: Farm Bureau POM Workshop");
     const opened = async () => {
       act(() => menu.click());
       await settled(() => expect(at.querySelector('[data-testid="app-faces"]')).not.toBeNull());

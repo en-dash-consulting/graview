@@ -14,12 +14,13 @@ import type { FirstLookAnchor, FirstLookEnd, FirstLookHintsProps, FirstLookStep 
 const FOUND: Record<FirstLookAnchor, string> = {
   // The scene and the pages are in the one menu (Graview HQ feature:f-one-menu-top-right): its hint stands by the control that opens it.
   faces: '[data-testid="app-menu-open"][data-scene]',
-  problems: '[data-testid="standing"], [data-testid="standing-link"], [data-testid="inbox-button"]',
+  // The standing and the inbox are in the one menu now (Graview HQ feature:f-one-menu-as-drawn): where they are not drawn, the hint stands by the mark.
+  problems: '[data-testid="standing"], [data-testid="standing-link"], [data-testid="inbox-button"], [data-testid="app-menu-open"]',
   // What has happened is in the one inbox (Roadmap f-app-bar-calm).
-  activity: '[data-testid="inbox-button"]',
-  // The quick ask has no control of its own until ⌘K opens it: its hint stands by Find, where a quick ask is drawn.
-  ask: '[data-testid="app-find"], [data-testid="app-find-open"]',
-  find: '[data-testid="app-find"], [data-testid="app-find-open"]',
+  activity: '[data-testid="inbox-button"], [data-testid="app-menu-open"]',
+  // The quick ask has no control of its own until ⌘K opens it: its hint stands by Find, which is Search in the one menu.
+  ask: '[data-testid="app-find"], [data-testid="app-menu-open"]',
+  find: '[data-testid="app-find"], [data-testid="app-menu-open"]',
   // Who you are is in the one menu too: a host's hint about it stands by the same control.
   profile: '[data-testid="app-menu-open"]',
   home: '[data-testid="app-home"]',

@@ -1,4 +1,5 @@
 import type { AppAddress, AppCloud, DescribedApp, EverywhereAnswer, EverywhereGroup, Refused, UniverseDescription, UniverseHit } from "@graview/hub/runtime";
+import { personIndicator } from "@graview/core";
 import { hubClient, type GraverseClient } from "./client.js";
 import type { Manage } from "./manage.js";
 import type { ChosenHit, KeptPanel } from "./kept.js";
@@ -65,6 +66,28 @@ export interface GraverseOptions {
    * every drawing of the index. The page never reads or changes them.
    */
   readonly controls?: Node;
+  /**
+   * THE PERSON'S INDICATOR AT THE TOP RIGHT (Graview HQ
+   * feature:f-one-menu-as-drawn): the Graview symbol, shortened, its tile
+   * holding the person — the same one every app's bar draws, here
+   * free-standing, since the page has no bar. The host gives who it is and
+   * what pressing it does (`onOpen`, handed the indicator to hang a menu
+   * from, or `href`); left out, it is drawn with an empty tile and does
+   * nothing, as on the local hub.
+   */
+  readonly person?: GraversePerson;
+}
+
+/** Who the indicator holds, and what pressing it does. */
+export interface GraversePerson {
+  /** Their name: its initials fill the tile where there is no picture, and it names the control. */
+  readonly name?: string;
+  /** Their picture, drawn in the tile. */
+  readonly picture?: string;
+  /** What the control is called: "<name> — menu" unless told. */
+  readonly label?: string;
+  readonly onOpen?: (indicator: HTMLElement) => void;
+  readonly href?: string;
 }
 
 /** What the page says while it asks, when there are no apps, and when the host cannot be reached: plain text, as the host writes it. */
@@ -134,6 +157,26 @@ function rememberByFolder(on: boolean): void {
 /** The head of "Apps on this machine", drawn with the index from the first; its body is fetched the first time it is opened. */
 const MANAGE_HEAD = `<h3 id="gv-manage-h">Apps on this machine</h3><button type="button" class="gv-act gv-disclose" aria-expanded="false" aria-controls="gv-manage-body" data-key="manage-toggle">Add, remove or find apps</button>`;
 
+/** One letter for one word, the first and last for more: as the app bar's indicator says them. */
+function initialsOf(name: string): string {
+  const words = name.trim().split(/\s+/).filter((word) => /\p{L}|\p{N}/u.test(word[0] ?? ""));
+  if (words.length === 0) return "";
+  return (words.length === 1 ? words[0]![0]! : `${words[0]![0]}${words.at(-1)![0]}`).toUpperCase();
+}
+
+/** The person's indicator, free-standing at the page's top right: a button, a link, or — with nothing to open — the symbol alone. */
+function indicatorOf(person: GraversePerson | undefined): HTMLElement {
+  const drawn = personIndicator({ size: 34, id: "gv-indicator", ...(person?.picture ? { picture: person.picture } : {}), initials: initialsOf(person?.name ?? "") });
+  const label = person?.label ?? (person?.name ? `${person.name} — menu` : "Graview");
+  if (person?.href !== undefined) return el("a", { class: "gv-person", href: person.href, "aria-label": label, title: label, "data-testid": "person-indicator" }, drawn);
+  if (person?.onOpen) {
+    const button = el("button", { type: "button", class: "gv-person", "aria-label": label, title: label, "aria-haspopup": "dialog", "data-testid": "person-indicator" }, drawn);
+    button.addEventListener("click", () => person.onOpen?.(button));
+    return button;
+  }
+  return el("span", { class: "gv-person", role: "img", "aria-label": label, "data-testid": "person-indicator" }, drawn.replace(' aria-hidden="true"', ""));
+}
+
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, html = ""): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
   for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, value);
@@ -180,6 +223,10 @@ export function mountGraverse(root: HTMLElement, options: GraverseOptions = {}):
     slot.append(options.controls);
     shell.querySelector(".gv-find")!.after(slot);
   }
+  // A landmark of its own at the page's top right, so a reader finds it as they find the rest.
+  const you = el("nav", { class: "gv-you", "aria-label": "You" });
+  you.append(indicatorOf(options.person));
+  shell.append(you);
   root.append(shell);
   const $ = <T extends Element>(selector: string) => shell.querySelector(selector) as T;
   const stage = $<HTMLElement>(".gv-stage");

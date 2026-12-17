@@ -34,7 +34,7 @@ const render = (props: Partial<Parameters<typeof Shell<typeof schema>>[0]> = {})
   );
 
 /** A part of the one menu, as it draws once fetched. */
-const part = (which: MenuPartProps["which"], props: Partial<MenuPartProps> = {}) => <MenuPart which={which} appName="Field Notes" history={false} appRows={[]} me={undefined} who="Somebody" close={() => {}} {...props} />;
+const part = (which: MenuPartProps["which"], props: Partial<MenuPartProps> = {}) => <MenuPart which={which} appName="Field Notes" history={false} appItems={[]} searchIn={null} actions={[]} me={undefined} who="Somebody" close={() => {}} {...props} />;
 const pane = (which: MenuPartProps["which"]) =>
   renderToStaticMarkup(
     <GraviewProvider store={store()} views={registerDefaultViews(schema, createViews(schema))} initialView={{ ...EMPTY_VIEW, overview: true }}>
@@ -73,7 +73,7 @@ describe("the shell", () => {
    * own pictures. The scheme is the one menu's now (Roadmap
    * f-app-bar-calm, Graview HQ feature:f-one-menu-top-right), and only there.
    */
-  it("keeps the scheme, the installation and the studio in the one menu under This app, rather than on the bar", () => {
+  it("keeps the scheme, the installation and the studio in the one menu's app part, rather than on the bar", () => {
     const html = render({ studio: <button type="button" data-testid="studio-place">Studio</button> });
     // One scheme control, and it is the pair under the app menu's Display — fetched when the menu is first reached for.
     expect(html).not.toContain('data-testid="scheme"');
@@ -85,9 +85,9 @@ describe("the shell", () => {
     // The keeper's ways in are in the pane, which is mounted and hidden.
     expect(html).toContain('data-testid="profile-keeping"');
     expect(html).toContain('data-testid="studio-place"');
-    expect(html).toMatch(/data-menu-section="app"(?:(?!data-menu-section).)*data-testid="profile-keeping"/);
+    expect(html).toMatch(/data-menu-part="app"(?:(?!data-menu-part).)*data-testid="profile-keeping"/);
     // And the menu is one tool at the bar's right end, named for who it is and what is behind it.
-    expect(html).toMatch(/data-testid="app-menu-open"[^>]*aria-label="[^"]+ — menu: search, Field Notes and you"/);
+    expect(html).toMatch(/data-testid="app-menu-open"[^>]*aria-label="(?:[^"]+ — menu|Menu): Field Notes"/);
     expect(html).not.toContain('data-testid="profile-button"');
   });
 
@@ -107,13 +107,12 @@ describe("the shell", () => {
     expect(html).not.toContain(">sales-manager<");
   });
 
-  it("draws a host's buttons on the bar before the standing when given, and none otherwise (FR-227)", () => {
-    const html = render({ barActions: [{ label: "Send feedback", icon: "✉", onSelect: () => {} }] });
-    const button = html.indexOf('data-testid="host-bar-action"');
-    expect(button).toBeGreaterThan(-1);
-    expect(button).toBeLessThan(html.indexOf('data-testid="standing"'));
-    expect(html).toContain("Send feedback");
-    expect(render()).not.toContain('data-testid="host-bar-action');
+  it("draws a host's buttons as items of the one menu when given, and none otherwise (FR-227)", () => {
+    const drawn = renderToStaticMarkup(part("app-after", { actions: [{ label: "Send feedback", icon: "✉", onSelect: () => {} }] }));
+    expect(drawn).toMatch(/data-testid="host-bar-action"[^>]*>(?:(?!<\/button>).)*Send feedback/);
+    expect(renderToStaticMarkup(part("app-after"))).not.toContain('data-testid="host-bar-action');
+    // Never on the bar's row: they are drawn when the menu is first opened.
+    expect(render({ barActions: [{ label: "Send feedback", icon: "✉", onSelect: () => {} }] })).not.toContain('data-testid="host-bar-action');
   });
 
   it("says what the app says when nothing is wrong, and draws no switch when there are no pages", () => {

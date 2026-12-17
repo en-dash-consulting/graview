@@ -532,6 +532,18 @@ try {
           await page.keyboard.press("Escape");
           await page.keyboard.press("Escape");
           await shoot(page, `${engine}-${width}-flat`);
+          // The person's indicator (Graview HQ feature:f-one-menu-as-drawn): free-standing at the top right, the same symbol every app's bar opens its menu with, over nothing the page draws.
+          const indicator = await page.evaluate(() => {
+            const one = document.querySelector('[data-testid="person-indicator"]');
+            if (!one) return null;
+            const box = one.getBoundingClientRect();
+            const overlaps = [...document.querySelectorAll(".gv-mark, .gv-crumbs li, .gv-pill:not([hidden]), .gv-find input")].filter((other) => {
+              const r = other.getBoundingClientRect();
+              return r.width > 0 && r.left < box.right && r.right > box.left && r.top < box.bottom && r.bottom > box.top;
+            });
+            return { symbol: one.querySelector("svg[data-graview-indicator]") !== null, top: Math.round(box.top), fromRight: Math.round(innerWidth - box.right), inALandmark: one.closest("header, nav") !== null, over: overlaps.map((o) => o.className || `${o.tagName.toLowerCase()}${o.id ? `#${o.id}` : ""}`), clearOfTheHead: overlaps.length === 0 };
+          });
+          claim("thePersonsIndicatorStandsFreeAtTheTopRight", where, { indicator, ok: indicator !== null && indicator.symbol && indicator.top <= 16 && indicator.fromRight <= 24 && indicator.inALandmark && indicator.clearOfTheHead });
           const three = await page.evaluate(() => window.__THREE__ ?? null);
           const fetchedSpace = requested.filter((url) => /\/graverse\/space\.js/.test(url));
           await page.keyboard.press("Escape");

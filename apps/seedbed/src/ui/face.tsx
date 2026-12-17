@@ -56,7 +56,7 @@ export function SeedbedFace({ store, principal, remembers, ai, basename, context
         seat: seedbedSeat,
         studio: seedbedStudio(),
         // The finished garden's own way to an empty one, and back, in the one menu.
-        menu: { app: { rows: GARDEN_ACTIONS } },
+        menu: { app: GARDEN_ACTIONS },
         ...context,
       }}
       // The garden's own plot page, over the derived defaults for the rest.

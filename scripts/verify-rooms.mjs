@@ -64,6 +64,7 @@ import { engineName, launchEngine } from "./lib/engine.mjs";
 import { serving, vacant } from "./lib/serve.mjs";
 import { at, portFor } from "./lib/ports.mjs";
 import { deadline } from "./lib/deadline.mjs";
+import { pressInTheMenu } from "./lib/bar.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const ENGINE = engineName();
@@ -181,7 +182,7 @@ const toLevel = async (page, level) => {
 };
 const bell = (page) => page.getAttribute('[data-testid="inbox-button"]', "aria-label").catch(() => null);
 const notices = async (page) => {
-  if ((await page.locator('[data-testid="inbox"]').count()) === 0) await page.click('[data-testid="inbox-button"]');
+  if ((await page.locator('[data-testid="inbox"]').count()) === 0) await pressInTheMenu(page, '[data-testid="inbox-button"]');
   await page.waitForSelector('[data-testid="inbox"]', { timeout: 10_000 });
   const tab = page.locator('[data-testid="inbox-tab-for-you"]');
   if ((await tab.count()) > 0 && (await tab.getAttribute("aria-selected")) !== "true") await tab.click();
@@ -381,15 +382,15 @@ try {
   }
 
   /* -------------------------- every conversation, one list, from the person's menu */
-  // One row, "Conversations", opens the docked Talk panel beside the page: the rooms and the threads are in it, not rows of the menu (Graview HQ feature:f-one-menu-top-right).
+  // One item, Chat, opens the docked Talk panel beside the page: the rooms and the threads are in it, not items of the menu (Graview HQ feature:f-one-menu-top-right, feature:f-one-menu-as-drawn).
   reach("conversationsFromThePersonsMenu");
   await nora.goto(`${at("todo")}/lists?${DAY}&server=${printed}&as=user-nora`, { waitUntil: "load" });
   await ready(nora);
   await nora.click('[data-testid="app-menu-open"]');
-  const menuRow = nora.getByRole("menuitem", { name: "Conversations" }).or(nora.getByRole("button", { name: "Conversations" })).or(nora.getByRole("link", { name: "Conversations" }));
+  const menuRow = nora.locator('[data-testid="app-menu"] [data-testid="talk-open"]');
   const inMenu = await menuRow.first().waitFor({ state: "visible", timeout: 10_000 }).then(() => true, () => false);
-  const menuRows = await nora.evaluate(() => [...document.querySelectorAll('[data-testid="app-menu"] [data-testid="app-menu-row"]')].map((one) => one.textContent?.replace(/\s+/g, " ").trim() ?? ""));
-  const oneTalkRow = menuRows.filter((one) => /^Conversations$|^Talk in |^Chat with /.test(one)).length === 1;
+  const menuRows = await nora.evaluate(() => [...document.querySelectorAll('[data-testid="app-menu"] [data-testid="app-menu-item"], [data-testid="app-menu"] [data-testid="talk-open"]')].map((one) => one.textContent?.replace(/\s+/g, " ").trim() ?? ""));
+  const oneTalkRow = menuRows.filter((one) => /^Chat$|^Conversations$|^Talk in |^Chat with /.test(one)).length === 1;
   if (inMenu) await menuRow.first().click();
   const panelOpened = await nora.waitForSelector('[data-testid="talk-panel"] [data-testid="talk-conversation"]', { timeout: 20_000 }).then(() => true, () => false);
   const listed = await nora.$$eval('[data-testid="talk-panel"] [data-testid="talk-conversation"]', (rows) => rows.map((row) => ({ key: row.getAttribute("data-key"), unread: row.getAttribute("data-unread"), at: row.querySelector("time")?.getAttribute("datetime") ?? null, text: row.textContent?.replace(/\s+/g, " ").trim() ?? "" })));
@@ -782,10 +783,10 @@ try {
     await page.addInitScript(SUPPORT);
     await page.goto(`${at("todo")}/tasks/t-book?${DAY}&fresh=1&as=user-sam`, { waitUntil: "load", timeout: 90_000 });
     await ready(page);
-    // From the keyboard: the person's button, then Conversations, then the support chat first in the Talk panel, then Enter.
+    // From the keyboard: the one menu's control, then Chat (where Talk docks it is the menu's one item for it), then the support chat first in the Talk panel, then Enter.
     await page.focus('[data-testid="app-menu-open"]');
     await page.keyboard.press("Enter");
-    const conversations = page.getByRole("button", { name: "Conversations" }).or(page.getByRole("link", { name: "Conversations" }));
+    const conversations = page.locator('[data-testid="app-menu"]').getByRole("button", { name: /^(Chat|Conversations)$/ });
     await conversations.first().waitFor({ state: "visible", timeout: 10_000 });
     await conversations.first().focus();
     await page.keyboard.press("Enter");
@@ -860,8 +861,8 @@ try {
     // The person's menu: no Conversations, no room; the host's own support chat, which it gave, still there.
     await page.click('[data-testid="app-menu-open"]');
     const support = await page.getByRole("button", { name: "Chat with Things support" }).or(page.getByRole("link", { name: "Chat with Things support" })).first().waitFor({ state: "visible", timeout: 10_000 }).then(() => true, () => false);
-    const menu = await page.evaluate(() => [...document.querySelectorAll('[data-testid="app-menu-row"]')].map((one) => one.textContent?.replace(/\s+/g, " ").trim() ?? ""));
-    const menuTalk = menu.filter((one) => /^Conversations$|^Talk in /.test(one));
+    const menu = await page.evaluate(() => [...document.querySelectorAll('[data-testid="app-menu"] [data-testid="app-menu-item"], [data-testid="app-menu"] [data-testid="talk-open"]')].map((one) => one.textContent?.replace(/\s+/g, " ").trim() ?? ""));
+    const menuTalk = menu.filter((one) => /^Chat$|^Conversations$|^Talk in /.test(one));
     // The menu was read: the support row is among its rows.
     const menuRead = menu.some((one) => /Chat with Things support/.test(one));
     await page.keyboard.press("Escape");
@@ -939,9 +940,10 @@ try {
       page.on("pageerror", (error) => errors.push(`talk ${name}: ${error.message}`));
       await page.goto(talkAt("/tasks/t-book"), { waitUntil: "load", timeout: 90_000 });
       await ready(page);
-      const door = page.locator('[data-testid="talk-open"]');
-      const offered = (await door.count()) === 1 && (await door.getAttribute("aria-label")) === "Talk";
-      await door.click();
+      // Chat is an item of the one menu, opened from the mark at the bar's top right (Graview HQ feature:f-one-menu-as-drawn).
+      const door = page.locator('[data-testid="app-menu"] [data-testid="talk-open"]');
+      const offered = (await door.count()) === 1 && (await door.getAttribute("aria-label")) === "Chat";
+      await pressInTheMenu(page, '[data-testid="talk-open"]');
       await page.waitForSelector('[data-testid="talk-panel"]', { timeout: 15_000 });
       await page.waitForTimeout(500);
       const opened = { box: await panelBox(page), focus: await focusIn(page) };
@@ -964,7 +966,7 @@ try {
       }
       // A way this seat cannot use is not drawn, nor said under the field: no AI is lent here.
       const unusable = await page.evaluate(() => ({ ai: document.querySelector('[data-testid="talk-way-ai"]') !== null, why: document.querySelector('[data-testid="talk-why"]') !== null, said: /Not here/.test(document.querySelector('[data-testid="talk-composer"]')?.textContent ?? "") }));
-      // Escape closes it, and the keyboard goes back to where it came from.
+      // Escape closes it, and the keyboard goes back to where it came from: the mark that opened the menu Chat was pressed in, the menu being put away.
       await page.locator('[data-testid="talk-field"]').focus();
       await page.keyboard.press("Escape");
       await page.waitForTimeout(400);
@@ -980,7 +982,7 @@ try {
     const keys = (face) => ["talk-filter-all", "talk-filter-requests", "talk-field"].every((one) => face.reached.includes(one));
     report.checks.talkDocksBesideEveryFace = {
       ...faces,
-      ok: [desk, phone].every((face) => face.offered && face.opened.focus.inPanel && everyFace(face) && keys(face) && !face.unusable.ai && !face.unusable.why && !face.unusable.said && face.closed.gone && face.closed.focus.on === "talk-open" && face.closed.given === "0px") && sideOk && sheetOk,
+      ok: [desk, phone].every((face) => face.offered && face.opened.focus.inPanel && everyFace(face) && keys(face) && !face.unusable.ai && !face.unusable.why && !face.unusable.said && face.closed.gone && face.closed.focus.on === "app-menu-open" && face.closed.given === "0px") && sideOk && sheetOk,
     };
   }
 
@@ -995,7 +997,7 @@ try {
     await write(page, THREAD, "Booked for Saturday. Then @Pay the deposit and @Hand back the keys.");
     await said(page, "Booked for Saturday.", THREAD);
     await toLevel(page, 2);
-    await page.click('[data-testid="talk-open"]');
+    await pressInTheMenu(page, '[data-testid="talk-open"]');
     await page.waitForSelector('[data-testid="talk-conversation"][data-about="t-book"]', { timeout: 15_000 });
     // The face laid out beside the panel stays at the Map.
     await page.waitForTimeout(1200);
@@ -1063,7 +1065,7 @@ try {
       await page.evaluate(() => {
         for (const key of Object.keys(localStorage)) if (key.startsWith("graview:talk-way:")) localStorage.removeItem(key);
       });
-      await page.click('[data-testid="talk-open"]');
+      await pressInTheMenu(page, '[data-testid="talk-open"]');
       await page.waitForSelector('[data-testid="talk-field"]', { timeout: 15_000 });
       const pressed = () => page.$eval('[data-testid="talk-ways"]', (group) => group.querySelector('[aria-pressed="true"]')?.getAttribute("data-testid")?.replace("talk-way-", "") ?? null).catch(() => null);
       const suggested = () => page.evaluate(() => {
@@ -1095,7 +1097,7 @@ try {
       // Opened again: on the way this person last sent by in this app.
       await page.reload({ waitUntil: "load" });
       await ready(page);
-      await page.click('[data-testid="talk-open"]');
+      await pressInTheMenu(page, '[data-testid="talk-open"]');
       await page.waitForSelector('[data-testid="talk-field"]', { timeout: 15_000 });
       const reopened = await pressed();
       kept[name] = { opened, read, taken, sent, reopened };

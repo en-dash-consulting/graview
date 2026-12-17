@@ -27,7 +27,11 @@ background:radial-gradient(120% 90% at 55% 40%,#0d111d 0%,#070910 55%,#030408 10
 .gv-lb.record.hit{color:var(--gv-warm-ink)}
 .gv-lb:hover,.gv-lb.on{color:#fff}
 .gv-veil{position:absolute;inset:0 auto 0 0;width:420px;pointer-events:none;background:linear-gradient(90deg,rgba(5,7,12,.92) 0%,rgba(5,7,12,.78) 62%,rgba(5,7,12,0) 100%)}
-.gv-top{position:absolute;top:18px;left:24px;right:24px;display:flex;align-items:baseline;gap:20px;pointer-events:none;min-width:0}
+.gv-you{position:absolute;top:10px;right:16px}
+.gv-person{pointer-events:auto;display:inline-flex;align-items:center;justify-content:center;height:40px;padding:0 4px;border:0;border-radius:10px;background:none;color:var(--gv-ink);line-height:0;cursor:pointer;text-decoration:none}
+span.gv-person{cursor:default}
+.gv-person:is(:hover,:focus-visible){background:rgba(255,255,255,.08)}
+.gv-top{position:absolute;top:18px;left:24px;right:96px;display:flex;align-items:baseline;gap:20px;pointer-events:none;min-width:0}
 .gv-mark{font:300 0.9375rem/1 var(--gv-sans);letter-spacing:.34em;text-transform:uppercase;margin:0;white-space:nowrap}
 .gv-crumbs{display:flex;gap:8px;align-items:baseline;pointer-events:auto;color:var(--gv-dim);min-width:0;overflow:hidden}
 .gv-crumbs ol{display:flex;gap:8px;list-style:none;margin:0;padding:0;min-width:0}
@@ -126,22 +130,22 @@ background:radial-gradient(120% 90% at 55% 40%,#0d111d 0%,#070910 55%,#030408 10
 /* With nothing drawn (no WebGL, or before the drawing comes), the page is a page: the index and the detail side by side, in the middle. */
 .gv.flat{overflow-y:auto}
 .gv.flat .gv-stage,.gv.flat .gv-veil,.gv.flat .gv-hint{display:none}
-.gv.flat .gv-top{position:static;margin:22px auto 0;max-width:62rem;padding:0 24px}
+.gv.flat .gv-top{position:static;margin:22px auto 0;max-width:62rem;padding:0 88px 0 24px}
 .gv.flat .gv-body{display:flex;gap:28px;align-items:flex-start;max-width:62rem;margin:0 auto;padding:12px 24px 40px}
 .gv.flat .gv-index{position:static;flex:1 1 0;width:auto;min-width:0}
 .gv.flat .gv-list{overflow:visible}
 .gv.flat .gv-detail{position:sticky;top:16px;flex:0 0 330px;width:auto;max-height:none}
 @media (max-width:720px){
 .gv-veil,.gv-hint{display:none}
-.gv-top{top:12px;left:16px;right:16px;gap:12px;flex-wrap:wrap}
+.gv-top{top:12px;left:16px;right:72px;gap:12px;flex-wrap:wrap}
 .gv-pill{margin-left:0;max-width:100%}
 .gv-mark{font-size:0.8125rem}
 .gv-crumbs button{max-width:40vw}
 .gv-index{top:auto;bottom:0;left:0;right:0;width:auto;max-height:46vh;padding:10px 16px 14px;background:var(--gv-glass);border-top:1px solid var(--gv-hair);backdrop-filter:blur(14px)}
 .gv-detail{top:auto;bottom:0;left:0;right:0;width:auto;max-height:54vh;padding:14px 16px 18px;border-radius:0;border-width:1px 0 0}
 .gv.chosen:not(.flat) .gv-index{display:none}
-.gv.flat .gv-top{margin-top:14px;padding:0 16px}
-.gv.flat .gv-body{flex-direction:column-reverse;padding:8px 16px 32px;gap:16px}
+.gv.flat .gv-top{margin-top:14px;padding:0 72px 0 16px}
+.gv.flat .gv-body{flex-direction:column-reverse;padding:16px 16px 32px;gap:16px}
 .gv.flat.searching .gv-body{flex-direction:column}
 .gv.flat .gv-index,.gv.flat .gv-detail{position:static;max-height:none;background:none;border:0;padding:0;flex:none;width:100%;backdrop-filter:none}
 .gv.flat .gv-detail{padding:14px;border:1px solid var(--gv-hair);background:var(--gv-glass)}

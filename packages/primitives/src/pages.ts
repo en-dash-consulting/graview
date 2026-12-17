@@ -41,8 +41,8 @@ export { AppMark, AppTitle, useFavicon, useThemeColor } from "./app-title.js";
 export { BarInbox, useInboxWanted } from "./bar-activity.js";
 // What the app's seat did, for the inbox's Activity, on the one face as on the Scene's.
 export { useCallLog } from "./call-log.js";
-export { AppBar, BarFindContext, barPlaceAt, barPlaces, BAR_HEIGHT, BAR_PHONE, HOME_KEY, HOME_PATH, menuSections, TOOL, toolStyle, useBarFind } from "./app-bar.js";
-export type { BarMark, BarMenu, MenuRow, MenuSearch, BarMenuSection, BarMenuSectionKey, BarFace, BarFaces, BarFind, BarGo, BarPlace, BarPlaceGroup, BarScheme, BarShare, BarStatus, SchemeChoice } from "./app-bar.js";
+export { AppBar, BarFindContext, barPlaceAt, barPlaces, BAR_HEIGHT, BAR_PHONE, HOME_KEY, HOME_PATH, menuParts, OPEN_FIND_EVENT, searchAt, TOOL, toolStyle, useBarFind } from "./app-bar.js";
+export type { BarMark, BarMenu, BarMenuItem, BarMenuCard, BarMenuHost, BarMenuSearch, BarMenuSearchAt, BarMenuPart, BarFace, BarFaces, BarFind, BarGo, BarPlace, BarPlaceGroup, BarScheme, BarShare, BarStatus, SchemeChoice } from "./app-bar.js";
 // The ways past what stands before the work (WCAG 2.4.1), and the groups that are one Tab stop.
 export { focusInto, SkipLinks } from "./skip-links.js";
 export type { SkipTo } from "./skip-links.js";

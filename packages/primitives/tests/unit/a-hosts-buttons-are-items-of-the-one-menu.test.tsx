@@ -7,16 +7,17 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { AppBar, type BarAction } from "../../src/index.js";
 
 /**
- * A HOST'S BUTTONS STAND IN THE APP BAR (FR-227, Roadmap
- * f-host-buttons-in-the-app-bar).
+ * A HOST'S BUTTONS ARE ITEMS OF THE ONE MENU (FR-227, Roadmap
+ * f-host-buttons-in-the-app-bar, Graview HQ feature:f-one-menu-as-drawn).
  *
  * Graview Cloud's "Send feedback" could sit only in the person's menu
  * (`hostActions`) or the right-click menu, two taps from a reader, and a
- * host may float nothing over an app (FR-72). `barActions` draws a host's
- * presses on the bar itself, on both faces: beside the tools where the bar
- * has their width over a phone's, folded into one control where it does
- * not. Each is a button named by its label, its icon hidden from the
- * reader, and none is drawn when the host gives none.
+ * host may float nothing over an app (FR-72). `barActions` stood on the
+ * bar, folding into a control of their own on a phone. Now the bar's row
+ * holds only the app and its places, and a host's presses are items of the
+ * one menu — in the host's part where it has one, else among the app's —
+ * the same on every width. Each is a button named by its label, its icon
+ * hidden from the reader, and none is drawn when the host gives none.
  */
 let host: HTMLDivElement | undefined;
 let root: Root | undefined;
@@ -66,48 +67,41 @@ const actions: readonly BarAction[] = [
   { label: "Share", onSelect: share },
 ];
 
-describe("a host's buttons on the app bar (FR-227)", () => {
-  it("stand on a desk's bar, in the order given, each named by its label with its icon hidden, and run their onSelect", async () => {
-    barAs(1440);
+async function opened(bar: HTMLElement): Promise<HTMLElement> {
+  act(() => bar.querySelector<HTMLButtonElement>('[data-testid="app-menu-open"]')!.click());
+  for (const end = Date.now() + 4000; !bar.querySelector('[data-testid="app-menu"] [data-testid="host-bar-action"]'); ) {
+    if (Date.now() > end) throw new Error("the host's buttons were never drawn in the menu");
+    await act(async () => {
+      await vi.dynamicImportSettled();
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+  }
+  return bar.querySelector<HTMLElement>('[data-testid="app-menu"]')!;
+}
+
+describe("a host's buttons (FR-227)", () => {
+  it.each([1440, 320])("are items of the one menu at %i px, in the order given, each named by its label with its icon hidden, and run their onSelect", async (width) => {
+    barAs(width);
+    feedback.mockClear();
+    share.mockClear();
     const bar = drawn(actions);
-    const buttons = [...bar.querySelectorAll<HTMLButtonElement>('[data-testid="app-bar"] [data-testid="host-bar-action"]')];
+    // Nothing stands on the bar's row, and nothing folds them there.
+    for (const one of bar.querySelectorAll('[data-testid="host-bar-action"]')) expect(one.closest('[data-testid="app-menu"]')).not.toBeNull();
+    expect(bar.querySelector('[data-testid="host-bar-actions-open"]')).toBeNull();
+    const menu = await opened(bar);
+    const buttons = [...menu.querySelectorAll<HTMLButtonElement>('[data-testid="host-bar-action"]')];
     expect(buttons.map((button) => button.textContent)).toEqual(["✉Send feedback", "Share"]);
     // The accessible name is the label alone: the mark is hidden from the reader.
     expect(buttons.map((button) => [...button.querySelectorAll("span:not([aria-hidden])")].map((span) => span.textContent).join(""))).toEqual(["Send feedback", "Share"]);
     expect(buttons[0]!.querySelector("[aria-hidden]")?.textContent).toBe("✉");
     for (const button of buttons) expect(button.tabIndex).toBe(0);
-    // Standing, there is no overflow control.
-    expect(bar.querySelector('[data-testid="host-bar-actions-open"]')).toBeNull();
+    const result = await axe.run(menu, { rules: { region: { enabled: false } } });
+    expect(result.violations.map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(" ")).join(", ")}`)).toEqual([]);
+    // Pressed, it runs and the menu is put away.
     act(() => buttons[0]!.click());
     expect(feedback).toHaveBeenCalledTimes(1);
     expect(share).not.toHaveBeenCalled();
-    // Before the person's own tools.
-    const ids = [...bar.querySelectorAll("[data-testid]")].map((one) => one.getAttribute("data-testid"));
-    expect(ids.indexOf("host-bar-action")).toBeLessThan(ids.indexOf("standing"));
-    const result = await axe.run(bar, { rules: { region: { enabled: false } } });
-    expect(result.violations.map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(" ")).join(", ")}`)).toEqual([]);
-  });
-
-  it("fold into one control on a phone's bar, which names them and lists each as a button that runs and closes it", async () => {
-    barAs(320);
-    const bar = drawn(actions);
-    // Nothing stands on the row: every button is behind the one control, in its pane, hidden until it opens.
-    expect(bar.querySelector('[data-testid="host-bar-actions-standing"]')).toBeNull();
-    for (const button of bar.querySelectorAll('[data-testid="host-bar-action"]')) expect(button.closest('[data-testid="host-bar-actions"]')?.hasAttribute("hidden")).toBe(true);
-    const more = bar.querySelector<HTMLButtonElement>('[data-testid="app-bar"] [data-testid="host-bar-actions-open"]')!;
-    expect(more).not.toBeNull();
-    expect(more.getAttribute("aria-label")).toBe("More — Send feedback, Share");
-    expect(more.tabIndex).toBe(0);
-    act(() => more.click());
-    const pane = bar.querySelector<HTMLElement>('[data-testid="host-bar-actions"]')!;
-    expect(pane.hasAttribute("hidden")).toBe(false);
-    const buttons = [...pane.querySelectorAll<HTMLButtonElement>('[data-testid="host-bar-action"]')];
-    expect(buttons.map((button) => button.textContent)).toEqual(["✉Send feedback", "Share"]);
-    act(() => buttons[1]!.click());
-    expect(share).toHaveBeenCalledTimes(1);
-    expect(pane.hasAttribute("hidden")).toBe(true);
-    const result = await axe.run(bar, { rules: { region: { enabled: false } } });
-    expect(result.violations.map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(" ")).join(", ")}`)).toEqual([]);
+    expect(menu.hidden).toBe(true);
   });
 
   it("are not there when the host gives none", () => {

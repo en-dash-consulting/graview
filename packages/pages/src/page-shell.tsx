@@ -1,6 +1,6 @@
-import { supportRowLabel, useSupportHere } from "./support-door.js";
+import { supportItemLabel, useSupportHere } from "./support-door.js";
 import { TalkButton, useTalkDock } from "./talk-door.js";
-import { AppBar, barPlaceAt, barPlaces, focusInto, keysAreWriting, SkipLinks, StandingDot, standingWords, toolStyle, useFavicon, useThemeColor } from "@graview/primitives/pages";
+import { AppBar, barPlaceAt, barPlaces, focusInto, keysAreWriting, OPEN_FIND_EVENT, SkipLinks, StandingDot, standingWords, toolStyle, useFavicon, useThemeColor } from "@graview/primitives/pages";
 import { PagesInbox } from "./pages-activity.js";
 import { assetSrc, faviconHref, navOf, PAGES_TITLE, pluralLabel, roomsOn, SCENE_TITLE, talkOn } from "@graview/core";
 import { askerOfReader, readsSharedTalk, talkSeenOf } from "./asker-of-reader.js";
@@ -173,7 +173,8 @@ function OwnBar<S extends AnySchema>({ context }: { readonly context: PageContex
   const conversations = dock ? () => dock.open() : rooms || talksWithTheAi ? () => navigate("/~conversations") : undefined;
   // Chat with the host's staff (Graview HQ feature:f-support-chat): inside Conversations where there is that row, else a row of its own.
   const support = useSupportHere();
-  const talk = conversations ? [{ label: "Conversations", icon: TALK_ICON, onSelect: conversations }] : support ? [{ label: supportRowLabel(support.support.title), icon: TALK_ICON, onSelect: support.open }] : [];
+  // Where Talk docks, its own Chat is the menu's one item for it (Graview HQ feature:f-one-menu-as-drawn): no second "Conversations" beside it.
+  const talk = dock && !nav.omit.has("talk") ? [] : conversations ? [{ label: "Conversations", icon: TALK_ICON, onSelect: conversations }] : support ? [{ label: supportItemLabel(support.support), icon: TALK_ICON, onSelect: support.open }] : [];
   const here = `${location.pathname}${location.search}`;
   const broken = store.violations(invariantContext);
   const problems = broken.length;
@@ -241,7 +242,7 @@ function OwnBar<S extends AnySchema>({ context }: { readonly context: PageContex
         {...(context.menu ? { menu: context.menu } : {})}
         {...(context.signature ? { signature: true } : {})}
         {...(context.studio !== undefined ? { keeping: context.studio } : {})}
-        {...(talk.length > 0 ? { appRows: talk } : {})}
+        {...(talk.length > 0 ? { appItems: talk } : {})}
         tools={
           <>
             {/* The standing, as the problems' own page: a dot and its name, with no count of its own; the bell counts what needs you (Roadmap f-inbox-needs-you-first). */}
@@ -475,12 +476,15 @@ export function PageFind<S extends AnySchema>({
       const nowhere = target === document.body || target === document.documentElement;
       if (!input || !(nowhere || !root || (target instanceof Node && root.contains(target)))) return;
       event.preventDefault();
-      // A phone's bar keeps the box put away until it is asked for.
-      input.closest<HTMLElement>("[data-graview-app-bar]")?.querySelector<HTMLButtonElement>('[data-testid="app-find-open"]')?.click();
-      requestAnimationFrame(() => {
-        input.focus();
-        input.select();
-      });
+      // The bar keeps the box put away until it is asked for (Graview HQ feature:f-one-menu-as-drawn).
+      if (input.getClientRects().length === 0) {
+        const bar = input.closest<HTMLElement>("[data-graview-app-bar]");
+        // Shown at once, as the scene's Find is, so the keyboard is in the box before the next key; the bar's own state follows the event.
+        bar?.setAttribute("data-finding", "");
+        bar?.dispatchEvent(new CustomEvent(OPEN_FIND_EVENT));
+      }
+      input.focus();
+      input.select();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
