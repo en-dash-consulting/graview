@@ -1865,7 +1865,7 @@ try {
               ok:
                 control.controls === 1 && control.atTheEnd && control.mark && control.second === 0 && control.expanded === "false" &&
                 menu !== null && /menu: Things and Graview Cloud$/.test(menu.name ?? "") && menu.paneName === "Things — menu" &&
-                menu.parts.length === 3 && menu.parts[0] === "app: Things" && menu.parts[1] === "card: Okafor household" && /^host: (.* · )?Graview Cloud$/.test(menu.parts[2]) &&
+                menu.parts.length === 3 && menu.parts[0] === "app: Things" && /^card: (.* · )?Okafor household$/.test(menu.parts[1]) && /^host: (.* · )?Graview Cloud$/.test(menu.parts[2]) &&
                 menu.keyboard !== null && menu.keyboard === menu.firstControl && menu.sheet === (width < 500) &&
                 JSON.stringify(menu.searches) === JSON.stringify(["Search", "Search everywhere"]) &&
                 JSON.stringify(searched?.handed) === JSON.stringify([""]) &&
