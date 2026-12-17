@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-16T05:09:26.425Z",
+  "at": "2026-12-17T18:59:13.977Z",
   "engine": "chromium",
   "checks": {
     "twoSeatsSeeEachOtherLive": {
@@ -50,7 +50,7 @@
     "unreadCounts": {
       "bell": "Inbox — 1 needs you: 1 rule broken",
       "listed": [
-        "2 new in Household, unreadSam: And the recycling.Dec 16, 5:09 AM"
+        "2 new in Household, unreadSam: And the recycling.Dec 17, 6:59 PM"
       ],
       "afterReading": [],
       "ok": true
@@ -58,7 +58,7 @@
     "aMentionReachesTheirNotices": {
       "bell": "Inbox — 2 need you: 1 rule broken",
       "listed": [
-        "Sam mentioned you in Household, unreadSam: @Nora can you take the van back on Monday?Dec 16, 5:09 AM"
+        "Sam mentioned you in Household, unreadSam: @Nora can you take the van back on Monday?Dec 17, 6:59 PM"
       ],
       "shownAsMention": [
         "@Nora:user-nora"
@@ -86,7 +86,7 @@
           "badgeIs": "agent"
         }
       ],
-      "pointsAt": "_r_t_-0",
+      "pointsAt": "_r_19_-0",
       "written": "Ask @Planner ",
       "closed": true,
       "kept": {
@@ -97,19 +97,24 @@
     },
     "conversationsFromThePersonsMenu": {
       "inMenu": true,
-      "url": "/~conversations",
+      "menuRows": [
+        "Chat"
+      ],
+      "oneTalkRow": true,
+      "panelOpened": true,
+      "url": "/lists",
       "listed": [
         {
           "key": "household",
           "unread": "1",
-          "at": "2026-12-16T05:09:51.262Z",
-          "text": "SHouseholdSam: @Nora can you take the van back on Monday?5:09 AM1 new · mentions you"
+          "at": "2026-12-17T18:59:37.488Z",
+          "text": "SHouseholdSam: @Nora can you take the van back on Monday?6:59 PM1 new · you"
         },
         {
           "key": "task-talk@t-book",
           "unread": null,
-          "at": "2026-12-16T05:09:42.213Z",
-          "text": "NBook the vanComments · You: Then Saturday it is.5:09 AM"
+          "at": "2026-12-17T18:59:29.000Z",
+          "text": "NBook the vanComments · You: Then Saturday it is.6:59 PM"
         }
       ],
       "newestFirst": true,
@@ -121,14 +126,14 @@
         "count": "3",
         "label": "3 messages about Book the van: read them",
         "box": {
-          "x": 152.890625,
-          "y": 389.078125,
+          "x": 220.875,
+          "y": 425.09375,
           "width": 34,
           "height": 24,
-          "top": 389.078125,
-          "right": 186.890625,
-          "bottom": 413.078125,
-          "left": 152.890625
+          "top": 425.09375,
+          "right": 254.875,
+          "bottom": 449.09375,
+          "left": 220.875
         }
       },
       "onItsBuilding": true,
@@ -338,9 +343,9 @@
     },
     "theMessageMenuIsQuietUntilAsked": {
       "quietly": {
-        "id": "message:household-b12ce1b677",
+        "id": "message:household-61ceee899b",
         "tools": "0",
-        "says": "5:10 AM\n\nI'll take them.",
+        "says": "7:00 PM\n\nI'll take them.",
         "menus": 0,
         "wordsOnButtons": 0
       },
@@ -415,10 +420,10 @@
         },
         "log": {
           "x": 27.59375,
-          "y": 190.390625,
+          "y": 145.390625,
           "width": 334.8125,
-          "height": 490.40625,
-          "top": 190.390625,
+          "height": 535.40625,
+          "top": 145.390625,
           "right": 362.40625,
           "bottom": 680.796875,
           "left": 27.59375
@@ -450,10 +455,10 @@
         },
         "log": {
           "x": 27.59375,
-          "y": 180.3125,
+          "y": 135.3125,
           "width": 334.8125,
-          "height": 164.484375,
-          "top": 180.3125,
+          "height": 209.484375,
+          "top": 135.3125,
           "right": 362.40625,
           "bottom": 344.796875,
           "left": 27.59375
@@ -465,6 +470,60 @@
       "keyboardOn": "composer-field",
       "sentOnTheBus": true,
       "lastInSight": true,
+      "ok": true
+    },
+    "theKeyboardLeavesTheMessageBoxJustAboveIt": {
+      "logEndAtRest": 0,
+      "firstFocus": {
+        "seen": {
+          "top": 0,
+          "bottom": 531
+        },
+        "scrolled": 210,
+        "box": {
+          "top": 448,
+          "bottom": 497
+        },
+        "last": {
+          "top": 405,
+          "bottom": 433
+        },
+        "atFocus": 483,
+        "frames": 55,
+        "moved": 31,
+        "gap": 34,
+        "logEnd": 0,
+        "reachable": true,
+        "ok": true
+      },
+      "sentUnderTheThumb": true,
+      "afterSending": {
+        "gap": 34,
+        "lastSays": "Under the thumb.",
+        "ok": true
+      },
+      "again": {
+        "seen": {
+          "top": 0,
+          "bottom": 531
+        },
+        "scrolled": 210,
+        "box": {
+          "top": 448,
+          "bottom": 497
+        },
+        "last": {
+          "top": 405,
+          "bottom": 433
+        },
+        "atFocus": 483,
+        "frames": 55,
+        "moved": 31,
+        "gap": 34,
+        "logEnd": 0,
+        "reachable": true,
+        "ok": true
+      },
       "ok": true
     },
     "supportSendsWithContextAndShowsAReply": {
@@ -487,9 +546,9 @@
         "roles": [
           "member"
         ],
-        "version": "0.2.45",
+        "version": "0.3.3",
         "friction": [],
-        "at": "2026-12-16T05:10:38.061Z"
+        "at": "2026-12-17T19:00:28.141Z"
       },
       "reply": true,
       "panel": {
@@ -501,7 +560,7 @@
       "closed": true,
       "back": {
         "body": false,
-        "on": "profile-button"
+        "on": "app-menu-open"
       },
       "ok": true
     },
@@ -525,9 +584,9 @@
         "roles": [
           "member"
         ],
-        "version": "0.2.45",
+        "version": "0.3.3",
         "friction": [],
-        "at": "2026-12-16T05:10:41.956Z"
+        "at": "2026-12-17T19:00:32.104Z"
       },
       "reply": true,
       "panel": {
@@ -539,7 +598,7 @@
       "closed": true,
       "back": {
         "body": false,
-        "on": "profile-button"
+        "on": "app-menu-open"
       },
       "ok": true
     },
@@ -651,7 +710,7 @@
           "gone": true,
           "focus": {
             "body": false,
-            "on": "talk-open"
+            "on": "app-menu-open"
           },
           "given": "0px"
         }
@@ -736,7 +795,7 @@
           "gone": true,
           "focus": {
             "body": false,
-            "on": "talk-open"
+            "on": "app-menu-open"
           },
           "given": "0px"
         }
@@ -923,7 +982,7 @@
       "opened": true,
       "inTheFold": {
         "expanded": "true",
-        "resolvedSays": "Resolved by you · 5:11 AM"
+        "resolvedSays": "Resolved by you · 7:01 PM"
       },
       "reopened": true,
       "afterReopen": {
@@ -967,88 +1026,88 @@
   "pageErrors": [],
   "passed": true,
   "timing": {
-    "wall": 161,
-    "cpu": 61.6,
+    "wall": 158,
+    "cpu": 51.3,
     "serverStartup": 0,
     "servers": [
       {
         "name": "todo",
         "port": 5193,
-        "ms": 109,
+        "ms": 85,
         "borrowed": true
       },
       {
         "name": "gauntlet",
         "port": 5191,
-        "ms": 58,
+        "ms": 53,
         "borrowed": true
       }
     ],
-    "beforeFirstBrowser": 1426,
+    "beforeFirstBrowser": 1116,
     "browsers": 1,
-    "browserLaunch": 243,
-    "fixedWaits": 66350,
-    "fixedWaitCount": 100,
+    "browserLaunch": 95,
+    "fixedWaits": 72350,
+    "fixedWaitCount": 107,
     "fixedWaitSites": [
       {
-        "at": "verify-rooms.mjs:150",
-        "ms": 27200,
-        "count": 34
+        "at": "verify-rooms.mjs:217",
+        "ms": 28000,
+        "count": 35
       },
       {
-        "at": "verify-rooms.mjs:180",
+        "at": "verify-rooms.mjs:247",
         "ms": 10800,
         "count": 12
       },
       {
-        "at": "verify-rooms.mjs:1073",
+        "at": "verify-rooms.mjs:1229",
         "ms": 4200,
         "count": 6
       },
       {
-        "at": "verify-rooms.mjs:838",
+        "at": "verify-rooms.mjs:855",
+        "ms": 1600,
+        "count": 2
+      },
+      {
+        "at": "verify-rooms.mjs:990",
         "ms": 1500,
         "count": 1
       },
       {
-        "at": "verify-rooms.mjs:1316",
+        "at": "verify-rooms.mjs:1472",
         "ms": 1500,
         "count": 1
       },
       {
-        "at": "verify-rooms.mjs:1078",
+        "at": "verify-rooms.mjs:1234",
         "ms": 1400,
         "count": 2
       },
       {
-        "at": "verify-rooms.mjs:188",
+        "at": "verify-rooms.mjs:255",
         "ms": 1200,
         "count": 4
       },
       {
-        "at": "verify-rooms.mjs:425",
+        "at": "verify-rooms.mjs:500",
         "ms": 1200,
         "count": 1
       },
       {
-        "at": "verify-rooms.mjs:843",
+        "at": "verify-rooms.mjs:995",
         "ms": 1200,
         "count": 1
       },
       {
-        "at": "verify-rooms.mjs:991",
+        "at": "verify-rooms.mjs:1147",
         "ms": 1200,
         "count": 1
       },
       {
-        "at": "verify-rooms.mjs:597",
-        "ms": 1000,
+        "at": "verify-rooms.mjs:889",
+        "ms": 1100,
         "count": 1
-      },
-      {
-        "at": "verify-rooms.mjs:936",
-        "ms": 1000,
-        "count": 2
       }
     ],
     "settledWaits": 0,
