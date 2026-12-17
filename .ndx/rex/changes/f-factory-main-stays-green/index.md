@@ -7,7 +7,7 @@ intent: "From HQ feature:f-factory-main-stays-green: CI on main failed 5 of its 
 acceptanceCriteria:
   - "The hook test holds a receiver to the set of hooks it was sent, and passes when the first delivery arrives last (test)"
   - "Each worker entry's import CPU is measured against the reference loaded beside it, and the test says what tolerance it holds and why (test)"
-  - "Whole-app sweep tests take their timeout from one shared helper (test)"
+  - "Whole-app sweep tests take their timeout from one shared helper (the helper alone enforces it; no test holds it)"
   - "A unit test file that fails and then passes on its one rerun is reported as an annotation, a job summary line and an entry in a flake list artifact (script test, and a throwaway flaky commit's CI run)"
   - "A file with two flakes on record in the last seven days fails outright unless the record excuses it with a reason (script test)"
   - "verify (the browser harnesses) is unchanged: no automatic retry"
