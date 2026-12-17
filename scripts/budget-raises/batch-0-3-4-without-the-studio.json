@@ -1,0 +1,6 @@
+{
+  "budget": "embed without the studio",
+  "minified": 0,
+  "gzipped": 1600,
+  "note": "Raised with the 0.3.4 batch (2026-12-17): kinds a host keeps, declared and guarded under its host's own mark (#972) and read live as the seat (#978), a role held in one record by a membership (#987), a sight that names the sights the record it follows must be seen by and a record seen through one that names it (#985), a host keeping one peer per socket (#984), a room's message box staying above a phone's keyboard (#986), and security and reliability fixes. Measured on the batch: 0 / 1,530 B over its budget, held to 0 / 1,600. Measured at 579,113 / 204,335 B against 727,953 / 202,805 B."
+}

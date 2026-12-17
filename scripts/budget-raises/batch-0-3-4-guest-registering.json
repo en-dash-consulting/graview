@@ -1,0 +1,6 @@
+{
+  "budget": "the guest host, registering a worker view",
+  "minified": 400,
+  "gzipped": 100,
+  "note": "Raised with the 0.3.4 batch (2026-12-17): kinds a host keeps, declared and guarded under its host's own mark (#972) and read live as the seat (#978), a role held in one record by a membership (#987), a sight that names the sights the record it follows must be seen by and a record seen through one that names it (#985), a host keeping one peer per socket (#984), a room's message box staying above a phone's keyboard (#986), and security and reliability fixes. Measured on the batch: 376 / 70 B over its budget, held to 400 / 100. Measured at 112,611 / 45,692 B against 112,235 / 45,622 B."
+}
