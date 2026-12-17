@@ -12,5 +12,6 @@ tags:
   - "pages"
   - "primitives"
   - "harness"
+  - "hq:feature:f-zoomed-talks-page-measures-huge"
 source: "verify-pages verdicts on main since 0.3.0"
 ---

@@ -81,3 +81,83 @@ export function tickEachDay(store: { tick(now?: Date): Tick; readonly timeZone?:
   wait();
   return () => clearTimeout(timer);
 }
+
+/** The longest a timer can wait in one go (setTimeout's limit, about 24.8 days): a later flip is waited for in turns. */
+const LONGEST_WAIT = 2 ** 31 - 1;
+
+/** A store that keeps a sight clock (`Store.nextSightFlip`, `Store.tickSight`). */
+interface SightTicked {
+  nextSightFlip(): number | undefined;
+  tickSight(now?: Date | string | number): boolean;
+  subscribe(listener: () => void): () => void;
+}
+
+/** Each store's one sight timer, however many hosts asked for it, and how many did. */
+const SIGHT_TIMERS = new WeakMap<object, { asked: number; readonly stop: () => void }>();
+
+/**
+ * MOVES A STORE'S SIGHT CLOCK AT EVERY INSTANT A SIGHT'S ANSWER FLIPS
+ * (Graview HQ feature:f-sights-say-a-control-plane): a timer set to
+ * `store.nextSightFlip()`, set again as the graph changes and after each
+ * flip, so a grant that runs out leaves every surface — and an open page,
+ * whose host resets it — at the moment it does, with nothing written.
+ * Correctness never waits on it: a store read past a flip moves itself
+ * first. One timer a store, however many hosts ask; the timer never holds
+ * a process open (`unref`). What `@graview/ship`'s `openStore`, its
+ * served handler and `openRemote` start; a host that sleeps through timers
+ * (a Durable Object) sets its own alarm to `nextSightFlip()` and calls
+ * `store.tickSight()`. Answers the way to stop.
+ */
+export function tickEachSightFlip(store: SightTicked): () => void {
+  const running = SIGHT_TIMERS.get(store);
+  if (running) {
+    running.asked += 1;
+    return once(() => release(store));
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let waitingFor: number | undefined;
+  const plan = (): void => {
+    const next = store.nextSightFlip();
+    if (timer !== undefined && next === waitingFor) return;
+    if (timer !== undefined) clearTimeout(timer);
+    timer = undefined;
+    waitingFor = next;
+    if (next === undefined) return;
+    timer = setTimeout(() => {
+      timer = undefined;
+      waitingFor = undefined;
+      // Moved by the store's own clock, and judged by it: a timer that fired early moves nothing, and the next one is set.
+      if (!store.tickSight()) plan();
+    }, Math.min(LONGEST_WAIT, Math.max(0, next - Date.now()) + 1));
+    (timer as { unref?: () => void }).unref?.();
+  };
+  // Every change can bring a time nearer (a grant made that runs out in an hour), and every flip is heard here too.
+  const unsubscribe = store.subscribe(() => plan());
+  plan();
+  SIGHT_TIMERS.set(store, {
+    asked: 1,
+    stop: () => {
+      unsubscribe();
+      if (timer !== undefined) clearTimeout(timer);
+    },
+  });
+  return once(() => release(store));
+}
+
+function release(store: object): void {
+  const running = SIGHT_TIMERS.get(store);
+  if (!running) return;
+  running.asked -= 1;
+  if (running.asked > 0) return;
+  running.stop();
+  SIGHT_TIMERS.delete(store);
+}
+
+const once = (run: () => void): (() => void) => {
+  let done = false;
+  return () => {
+    if (done) return;
+    done = true;
+    run();
+  };
+};

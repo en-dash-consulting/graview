@@ -1,0 +1,6 @@
+{
+  "budget": "embed with the studio handed in",
+  "minified": 20000,
+  "gzipped": 6600,
+  "note": "Raised with the 0.3.2 batch (2026-12-16): a sight that may keep a field its kind requires, served without it (#970), sights that show a record until a time and say what they are, with a page that lets go of a record without a reload (#971), and security and reliability fixes (#971). Measured against main: 19,943 / 6,583 B more, held to 20,000 / 6,600. Measured at 2,298,715 / 811,200 B against 2,278,772 / 804,617 B."
+}

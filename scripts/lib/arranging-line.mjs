@@ -94,7 +94,8 @@ export async function endClearsTheFoot(page) {
     const right = Math.max(...leaves.map((one) => one.getBoundingClientRect().right));
     const over = feet.filter((box) => box.right > left && box.left < right && box.top < end);
     const last = leaves.find((one) => Math.round(one.getBoundingClientRect().bottom) === Math.round(end));
-    return { end: Math.round(end), feet: feet.map((box) => Math.round(box.top)), last: last ? `${last.tagName.toLowerCase()} ${(last.getAttribute("data-testid") ?? last.textContent ?? "").trim().slice(0, 40)}` : null, ok: over.length === 0 };
+    // `window`: how tall the window is, so a caller can say the end it scrolled to is on the screen.
+    return { end: Math.round(end), window: innerHeight, feet: feet.map((box) => Math.round(box.top)), last: last ? `${last.tagName.toLowerCase()} ${(last.getAttribute("data-testid") ?? last.textContent ?? "").trim().slice(0, 40)}` : null, ok: over.length === 0 };
   });
 }
 

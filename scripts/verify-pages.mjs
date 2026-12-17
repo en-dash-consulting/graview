@@ -997,9 +997,18 @@ async function aListReadsOnOneScale() {
     seen: desk ? { glances: desk.glances, xs: desk.glanceXs } : null,
     ok: Boolean(desk && desk.glances >= 20 && desk.glanceXs.length === 1),
   };
+  /*
+   * At every root the list was read at, 32 too: the gauntlet's Talks at a
+   * 32px root scrolled to its end had its last row 226,000 pixels down,
+   * its rows measured at 16 (feature:f-zoomed-talks-page-measures-huge).
+   * Scrolled to the end, the last row is clear of the foot and within a
+   * screen of the window's foot: the last blocks are drawn as the scroll
+   * reaches them, and a block's rows taller than the rows measured so far
+   * may carry it a little past the screen, never a page past it.
+   */
   report.checks.theLastRowScrollsClearOfTheFoot = {
     seen: seen.map(({ path, width, root, end }) => ({ path, width, root, ...end })),
-    ok: seen.filter((one) => one.root === 16).every((one) => one.end.ok),
+    ok: seen.length === 6 && seen.every((one) => one.end.ok && one.end.end <= 2 * one.end.window),
   };
   report.checks.aListsTypeComesFromTheScale = {
     seen: seen.map(({ path, width, root, sizes, offScale, nameWeight, scrolls, bigEnoughToHit }) => ({ path, width, root, sizes, offScale, nameWeight, scrolls, bigEnoughToHit })),

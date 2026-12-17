@@ -1,0 +1,6 @@
+{
+  "budget": "the pages face alone",
+  "minified": 9700,
+  "gzipped": 3300,
+  "note": "Raised with the 0.3.2 batch (2026-12-16): a sight that may keep a field its kind requires, served without it (#970), sights that show a record until a time and say what they are, with a page that lets go of a record without a reload (#971), and security and reliability fixes (#971). Measured against main: 9,686 / 3,231 B more, held to 9,700 / 3,300. Measured at 965,066 / 352,470 B against 955,380 / 349,239 B."
+}

@@ -342,6 +342,17 @@ export const sightNode = defineNode("sight", {
     unlessIs: z.array(z.union([z.string(), z.number(), z.boolean()])).optional(),
     follows: z.string().optional(),
     mine: z.string().optional(),
+    /*
+     * Any other test of what a record holds — a list, `empty`, a time —
+     * kept whole, as JSON (Graview HQ feature:f-sights-say-a-control-plane):
+     * carried through the studio as written.
+     */
+    whereTests: z.string().optional(),
+    unlessTests: z.string().optional(),
+    /** What the policy calls it, what it is for, and the maintainers' notes on it (never told to a model). */
+    name: z.string().optional(),
+    sightDescription: z.string().optional(),
+    notes: z.string().optional(),
   }),
   edges: {
     "seen-by": { to: ["role"], description: "the roles it lets see", inverse: "what they see", acts: "none" },

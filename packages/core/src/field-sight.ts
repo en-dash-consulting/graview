@@ -31,13 +31,14 @@ import type { NodeRefArg } from "./mutations/node-ref.js";
 import { serveAlong } from "./ops/served.js";
 export { withoutKeptFields } from "./ops/kept-fields.js";
 import type { Operation } from "./ops/types.js";
+import type { GraphFinding } from "./validate-graph.js";
 import { keptOf, withoutKeptFields } from "./ops/kept-fields.js";
 import { namesUnseen, whole, withhold, type SeatLens } from "./ops/withheld.js";
 import { actingAs, boundPersonOf, grantsTo, isBounded, isSystem, ownsId, seatedIn, seatsOf } from "./permissions/policy.js";
 import { servedOwn } from "./served-touches.js";
 import { readsPublished, type Publishing } from "./publish.js";
 import { seenBy } from "./seen.js";
-import { admitsSeat, FIELD_SIGHT, heldAsOwner, linksJudgedEach, meetsHeld, ownLinksJudgedThere, partialSight, recordsOf, type FieldsKept, type Records } from "./permissions/sight.js";
+import { admitsSeat, clockOptions, FIELD_SIGHT, heldAsOwner, linksJudgedEach, meetsHeld, ownLinksJudgedThere, partialSight, recordsOf, type FieldsKept, type Records, type SeesOptions } from "./permissions/sight.js";
 import type { Policy, Principal, Sight } from "./permissions/types.js";
 import { labelOf } from "./schema/define-node.js";
 import type { AnySchema } from "./schema/schema.js";
@@ -65,7 +66,10 @@ export function partialKinds(policy: Policy | undefined): ReadonlySet<string> {
 }
 
 /** Whether one sight shows a principal one record — its kind, its roles, and with `own` or `via`, theirs — as `sees` judges it. */
-function showing(policy: Policy, principal: Principal, node: Node, graph: Joined, records?: Pick<Records, "creatorOf">, linksJudged = false): (sight: Sight) => boolean {
+/** The sight clock a judgment of fields reads, as `sees` reads it (`clockOptions`). */
+type Clock = Pick<SeesOptions, "now" | "timeZone">;
+
+function showing(policy: Policy, principal: Principal, node: Node, graph: Joined, records?: Pick<Records, "creatorOf">, linksJudged = false, clock: Clock = {}): (sight: Sight) => boolean {
   const acting = actingAs(principal);
   const me = acting.id;
   const mine = (other: { readonly id: string }) => ownsId(principal, other.id);
@@ -73,8 +77,8 @@ function showing(policy: Policy, principal: Principal, node: Node, graph: Joined
   const bound = heldAsOwner(policy, principal, node.kind);
   return (sight) => {
     if (!sight.kinds.includes(node.kind) || !grantsTo(sight, acting) || !admitsSeat(sight, principal) || (bound && sight.owner !== "bound")) return false;
-    // What the record holds (`where`, `unless`, `follows`, `mine`), as `sees` reads it.
-    if (!meetsHeld(policy, acting, sight, node, graph, records, undefined, linksJudged)) return false;
+    // What the record holds (`where`, `unless`, `follows`, `mine`) and the clock, as `sees` reads them.
+    if (!meetsHeld(policy, acting, sight, node, graph as never, { records, linksJudged, ...clock })) return false;
     if (!sight.own && !sight.via) return true;
     if (me === undefined) return false;
     // Its link to the seat's own record judged by the host that served it, as `sees` reads it (`ownLinksJudgedThere`).
@@ -100,9 +104,11 @@ export function fieldsKept(
   linksJudged = false,
   /** Whether the host that served the record said it is the seat's own (`servedOwn`): read only where its links were judged there. */
   own = false,
+  /** The sight clock its time tests are judged at (`clockOptions`): without it, a sight that reads the clock shows no field. */
+  clock: Clock = {},
 ): ((field: string) => boolean) | undefined {
   if (!policy?.sees?.length || isSystem(principal) || !partialKinds(policy).has(node.kind)) return undefined;
-  const shown = policy.sees.filter(showing(policy, principal, node, graph, records));
+  const shown = policy.sees.filter(showing(policy, principal, node, graph, records, false, clock));
   const keeps = keptBy(shown);
   if (!linksJudged || keeps === undefined) return keeps;
   /*
@@ -116,7 +122,7 @@ export function fieldsKept(
    * write to such a field is refused here though the host would take it
    * (Graview HQ feature:f-served-own-record-marker).
    */
-  const linked = keptBy(policy.sees.filter(showing(policy, principal, node, graph, records, true)));
+  const linked = keptBy(policy.sees.filter(showing(policy, principal, node, graph, records, true, clock)));
   if (shown.length === 0 || own) return linked;
   return Object.keys(node).some((field) => !MARKS.has(field) && field !== "id" && field !== "kind" && keeps(field)) ? linked : keeps;
 }
@@ -143,11 +149,12 @@ export function keptFrom(store: Judged, principal: Principal): FieldsKept | unde
     const seated = seatedIn(store.graph, principal);
     if (!isBounded(seated)) {
       const linksJudged = ownLinksJudgedThere(store, seated);
-      return fieldsKept(store.policy, seated, node, store.graph, maker, linksJudged, linksJudged && servedOwn(store)?.has(node.id) === true);
+      return fieldsKept(store.policy, seated, node, store.graph, maker, linksJudged, linksJudged && servedOwn(store)?.has(node.id) === true, clockOptions(store));
     }
     // Bounded by another seat's sight: a field kept from either is kept (Graview HQ feature:f-seat-bounded-by-another-seat). What the host said is the seat's own is the seat's, not the bound's.
     const judged = linksJudgedEach(store, seated) as readonly boolean[];
-    const each = seatsOf(seated).flatMap((seat, at) => fieldsKept(store.policy, seat, node, store.graph, maker, judged[at] === true, at === 0 && judged[0] === true && servedOwn(store)?.has(node.id) === true) ?? []);
+    const clock = clockOptions(store);
+    const each = seatsOf(seated).flatMap((seat, at) => fieldsKept(store.policy, seat, node, store.graph, maker, judged[at] === true, at === 0 && judged[0] === true && servedOwn(store)?.has(node.id) === true, clock) ?? []);
     return each.length === 0 ? undefined : (field: string) => each.some((keeps) => keeps(field));
   };
 }
@@ -183,11 +190,12 @@ export function ownServedTo(store: Judged & { readonly graph: { nodesOfKind?(kin
   // A reader of an app that publishes holds what was published, which the links read now may not be: it is told none, ever, so nothing it is told moves with the head.
   if (readsPublished((store as { readonly publishing?: Publishing }).publishing, principal)) return [];
   const records = recordsOf(store.log);
+  const clock = clockOptions(store);
   const own: string[] = [];
   for (const kind of new Set(linking.flatMap((sight) => sight.kinds.filter((one) => kinds.has(one))))) {
     for (const node of store.graph.nodesOfKind(kind)) {
-      const shows = showing(policy, seated, node, store.graph, records);
-      if (linking.some((sight) => sight.kinds.includes(kind) && shows(sight)) && served(node.id) && judgedAsOwn(policy, seated, node, store.graph, records)) own.push(node.id);
+      const shows = showing(policy, seated, node, store.graph, records, false, clock);
+      if (linking.some((sight) => sight.kinds.includes(kind) && shows(sight)) && served(node.id) && judgedAsOwn(policy, seated, node, store.graph, records, clock)) own.push(node.id);
     }
   }
   return own;
@@ -201,10 +209,10 @@ export function ownServedTo(store: Judged & { readonly graph: { nodesOfKind?(kin
  * than the host, and is told nothing, judging as it did before. Asked of
  * every field a sight of the kind names, and of one no sight names.
  */
-function judgedAsOwn(policy: Policy, seated: Principal, node: Node, graph: Joined, records: Pick<Records, "creatorOf">): boolean {
+function judgedAsOwn(policy: Policy, seated: Principal, node: Node, graph: Joined, records: Pick<Records, "creatorOf">, clock: Clock): boolean {
   const sees = policy.sees ?? [];
-  const host = keptBy(sees.filter(showing(policy, seated, node, graph, records)));
-  const page = keptBy(sees.filter(showing(policy, seated, node, graph, records, true)));
+  const host = keptBy(sees.filter(showing(policy, seated, node, graph, records, false, clock)));
+  const page = keptBy(sees.filter(showing(policy, seated, node, graph, records, true, clock)));
   if (host === undefined || page === undefined) return host === page;
   const named = new Set(sees.flatMap((sight) => (sight.kinds.includes(node.kind) ? [...(sight.fields ?? []), ...(sight.hide ?? [])] : [])));
   return [...named, "\u0000unnamed"].every((field) => host(field) === page(field));
@@ -212,9 +220,9 @@ function judgedAsOwn(policy: Policy, seated: Principal, node: Node, graph: Joine
 
 /**
  * A SEAT'S LENS, KEEPING WHAT ITS SIGHT KEEPS OF A RECORD: the record it is
- * served without those fields, as though it had none — and, when the
- * record cannot be without one, not served at all, as a record whose
- * required field names what the seat may not see is not (FR-55).
+ * served without those fields, as though it had none — a field its kind
+ * requires too, served withheld (Graview HQ
+ * feature:f-sights-say-a-control-plane).
  */
 function fieldLens(base: SeatLens, store: Judged, principal: Principal): SeatLens {
   const kept = keptFrom(store, principal);
@@ -227,7 +235,6 @@ function fieldLens(base: SeatLens, store: Judged, principal: Principal): SeatLen
     const without: string[] = [];
     for (const field in node) {
       if (!Object.hasOwn(node, field) || field === "id" || field === "kind" || !keeps(field)) continue;
-      if (!base.optional(node.kind, field)) return undefined;
       without.push(field);
     }
     if (without.length === 0) return node;
@@ -427,10 +434,60 @@ FIELD_SIGHT.points = withPlacePoints;
 const store = Store.prototype as unknown as {
   sighted(author: Principal | undefined): Compiling;
   resolveRef(arg: Pick<NodeRefArg, "name" | "kinds">, given: string, principal?: Principal): RefResolution;
+  seenBy(principal: Principal, options?: unknown): Store<AnySchema>;
 };
 const sighted = store.sighted;
 store.sighted = function (this: Store<AnySchema>, author) {
   return compiling(this, author, sighted.call(this, author));
+};
+/*
+ * WHAT NO LONGER FITS, AS THE SEAT MAY BE TOLD IT (Graview HQ
+ * feature:f-sights-say-a-control-plane): a finding about a field the
+ * seat's sight keeps on that record is not the seat's, and a repair on
+ * such a record is served without what it would write or put back of a
+ * kept field, as the record is. Judged here, where fields are judged, over
+ * the seat view's own findings.
+ */
+const VIEWS = new WeakMap<object, object>();
+function findingsKeptFrom(host: Store<AnySchema>, principal: Principal, findings: readonly GraphFinding[]): GraphFinding[] {
+  const kept = keptFrom(host as never, principal);
+  if (!kept) return [...findings];
+  const strip = <N extends object>(node: N, keeps: (field: string) => boolean): N => Object.fromEntries(Object.entries(node).filter(([field]) => field === "id" || field === "kind" || !keeps(field))) as N;
+  return findings.flatMap((finding) => {
+    const node = host.graph.getNode(finding.id) as Node | undefined;
+    const keeps = node && kept(node);
+    if (!keeps) return [finding];
+    if (finding.detail !== undefined && keeps(finding.detail)) return [];
+    if (!finding.repair) return [finding];
+    const primitives = finding.repair.primitives.flatMap((primitive): Primitive[] => {
+      if (primitive.op === "add-node" || primitive.op === "remove-node") return [{ ...primitive, node: strip(primitive.node, keeps) }];
+      if (primitive.op === "patch-node") {
+        const after = strip(primitive.after, keeps);
+        return Object.keys(after).length === 0 ? [] : [{ ...primitive, before: strip(primitive.before, keeps), after }];
+      }
+      if (primitive.op === "splice-text") return keeps(primitive.field) ? [] : [primitive];
+      return [primitive];
+    });
+    return primitives.length === 0 ? [] : [{ ...finding, repair: { ...finding.repair, primitives } }];
+  });
+}
+const seenByOf = store.seenBy;
+store.seenBy = function (this: Store<AnySchema>, principal, options) {
+  const view = seenByOf.call(this, principal, options);
+  if (partialKinds(this.policy).size === 0 || isSystem(principal)) return view;
+  let held = VIEWS.get(view);
+  if (!held) {
+    const host = this;
+    held = new Proxy(view, {
+      get(target, prop) {
+        const value = Reflect.get(target, prop, target) as unknown;
+        if (prop === "findings" && typeof value === "function") return () => findingsKeptFrom(host, principal, (value as () => GraphFinding[]).call(target));
+        return typeof value === "function" ? (value as (...args: unknown[]) => unknown).bind(target) : value;
+      },
+    });
+    VIEWS.set(view, held);
+  }
+  return held as Store<AnySchema>;
 };
 const resolveRef = store.resolveRef;
 store.resolveRef = function (this: Store<AnySchema>, arg, given, principal = { kind: "human" }) {

@@ -6,6 +6,7 @@ import {
   LogHeadMovedError,
   isEmptyDiff,
   tickEachDay,
+  tickEachSightFlip,
   OperationLog,
   seatMark,
   snapshotHash,
@@ -476,7 +477,13 @@ export async function openStore<S extends AnySchema>(
   });
 
   // The day turning judges the rules that read the clock again (FR-176).
-  const stopTicking = options.tick === false ? () => {} : tickEachDay(store);
+  const stopDays = options.tick === false ? () => {} : tickEachDay(store);
+  // And a sight that reads the clock moves at each instant it flips (Graview HQ feature:f-sights-say-a-control-plane).
+  const stopSights = options.tick === false ? () => {} : tickEachSightFlip(store);
+  const stopTicking = () => {
+    stopDays();
+    stopSights();
+  };
 
   /* The host's word on modules, recorded where it changes the log's (FR-12). */
   const enabledModules = options.enabledModules ?? options.storeOptions?.enabledModules;
