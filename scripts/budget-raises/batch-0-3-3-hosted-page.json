@@ -1,0 +1,7 @@
+{
+  "budget": "a hosted page",
+  "minified": 2300,
+  "gzipped": 1100,
+  "changeset": "batch-0-3-3-up-front.md",
+  "note": "Raised with the 0.3.3 batch (2026-12-17): the bar made quiet and the one menu drawn as a card in three sections, opened from the person's indicator (#969), the support row at the menu's foot and the host's whole sketch of the menu (#975), and a worker view that keeps its place in the address (#947, #974). Measured on the batch: 2,225 / 1,055 B over its budget, held to 2,300 / 1,100. Measured at 843,594 / 293,893 B against 841,369 / 292,839 B."
+}

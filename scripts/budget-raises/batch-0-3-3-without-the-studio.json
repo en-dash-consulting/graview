@@ -1,0 +1,6 @@
+{
+  "budget": "embed without the studio",
+  "minified": 0,
+  "gzipped": 1300,
+  "note": "Raised with the 0.3.3 batch (2026-12-17): the bar made quiet and the one menu drawn as a card in three sections, opened from the person's indicator (#969), the support row at the menu's foot and the host's whole sketch of the menu (#975), and a worker view that keeps its place in the address (#947, #974). Measured on the batch: 1,216 B over gzipped, the minified within its room its budget, held to 0 / 1,300. Measured at 573,331 / 202,621 B against 727,953 / 201,405 B."
+}
