@@ -228,6 +228,28 @@ function build() {
   /** A value an effect writes: a literal, `$arg`, `$subject`, `$new`, `$now`, `$today`, or `{ expr }`. */
   const ValueSpec = z.union([z.string(), z.number(), z.boolean(), z.null(), z.array(z.unknown()), z.strictObject({ expr: expression })]);
 
+  /*
+   * A ROLE HELD IN ONE RECORD (Graview HQ feature:f-sights-say-a-control-plane):
+   * a kind whose records say who holds which role in which record — a
+   * workspace's member — names its relation to that record (`of`), its
+   * relation to the person (`person`, of the people kind) and the field
+   * that holds the role (`role`). A sight or a grant asks for it with
+   * `heldIn`: the record itself, or the one its relation `through` names,
+   * has a live membership naming the seat's own person, with a role among
+   * `as` (any, without it), read from the membership kind `by` names where
+   * two are of the same kind.
+   */
+  const MembershipSpec = z.strictObject({
+    of: edgeName,
+    person: edgeName,
+    role: z.optional(fieldName),
+  });
+  const HeldInSpec = z.strictObject({
+    through: z.optional(edgeName),
+    as: z.optional(some(str(1, 60), 1, 20)),
+    by: z.optional(name("kind")),
+  });
+
   const KindSpec = z.strictObject({
     noun: z.optional(str(1, 40)),
     plural: z.optional(str(1, 40)),
@@ -275,6 +297,8 @@ function build() {
     people: z.optional(z.boolean()),
     /** A record of this kind may be named in chat with `@`, beside the people, badged by its kind (Graview HQ feature:f-mention-any-marked-kind-and-act-as). */
     mentionable: z.optional(z.boolean()),
+    /** Its records say who holds which role in which record: what a sight's or a grant's `heldIn` reads (Graview HQ feature:f-sights-say-a-control-plane). */
+    membership: z.optional(MembershipSpec),
     /** This kind is an agent's persona: a name, an `owner` relation to the people, `rules`, and who acts as it now (`heldBy`, `heldByName`, `heldFor`, `heldUntil`). */
     persona: z.optional(z.boolean()),
     /** `false`: its records are kept or removed, never archived — the kind is given no `archive-`, `unarchive-` or `merge-<kind>` (FR-173). */
@@ -435,6 +459,8 @@ function build() {
       ownEnd: z.optional(z.boolean()),
       /** Acts these roles may propose and may not run (Roadmap f-proposals-for-review): kept as a suggestion somebody who may run them accepts. */
       propose: z.optional(z.union([some(name("act"), 1), z.literal("*")])),
+      /** Only where the principal holds a role in the call's subject, or the record its relation `through` names (Graview HQ feature:f-sights-say-a-control-plane). */
+      heldIn: z.optional(HeldInSpec),
     })
     .check(
       z.superRefine((g, ctx) => {
@@ -498,6 +524,8 @@ function build() {
     unless: z.optional(conditions),
     follows: z.optional(edgeName),
     mine: z.optional(edgeName),
+    /** Only the records the seat holds a role in, or whose relation `through` names one it does: read from a membership kind (Graview HQ feature:f-sights-say-a-control-plane). */
+    heldIn: z.optional(HeldInSpec),
   });
 
   const PolicySpec = z
@@ -786,7 +814,7 @@ function build() {
      */
     tidying: z.optional(z.strictObject({ autoAcceptAt: z.optional(z.number().check(z.int(), z.minimum(1), z.maximum(10_000))) })),
   });
-  return { FieldSpec, RecordArgSpec, EdgeSpec, ComputedSpec, KindSpec, ValueSpec, EffectSpec, ActSpec, RepairSpec, CoverSpec, RuleSpec, GrantSpec, SightSpec, PolicySpec, BrandSpec, PagesSpec, DocumentSpec };
+  return { FieldSpec, RecordArgSpec, EdgeSpec, ComputedSpec, MembershipSpec, HeldInSpec, KindSpec, ValueSpec, EffectSpec, ActSpec, RepairSpec, CoverSpec, RuleSpec, GrantSpec, SightSpec, PolicySpec, BrandSpec, PagesSpec, DocumentSpec };
 }
 
 let built: ReturnType<typeof build> | undefined;
@@ -798,6 +826,8 @@ export const RecordArgSpec = z.lazy(() => shapes().RecordArgSpec);
 export const EdgeSpec = z.lazy(() => shapes().EdgeSpec);
 export const ComputedSpec = z.lazy(() => shapes().ComputedSpec);
 export const KindSpec = z.lazy(() => shapes().KindSpec);
+export const MembershipSpec = z.lazy(() => shapes().MembershipSpec);
+export const HeldInSpec = z.lazy(() => shapes().HeldInSpec);
 export const ValueSpec = z.lazy(() => shapes().ValueSpec);
 export const EffectSpec = z.lazy(() => shapes().EffectSpec);
 export const ActSpec = z.lazy(() => shapes().ActSpec);
@@ -820,6 +850,8 @@ export const isFieldArg = (arg: ArgSpec): arg is FieldSpec => "type" in arg && a
 export type EdgeSpec = z.infer<typeof EdgeSpec>;
 export type ComputedSpec = z.infer<typeof ComputedSpec>;
 export type KindSpec = z.infer<typeof KindSpec>;
+export type MembershipSpec = z.infer<typeof MembershipSpec>;
+export type HeldInSpec = z.infer<typeof HeldInSpec>;
 export type ValueSpec = z.infer<typeof ValueSpec>;
 export type EffectSpec = z.infer<typeof EffectSpec>;
 export type ActSpec = z.infer<typeof ActSpec>;

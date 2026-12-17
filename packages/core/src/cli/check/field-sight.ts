@@ -43,7 +43,7 @@ const forRole = (sight: Sight, role: string): boolean => sight.roles === "*" || 
  */
 export function keptFromRole(policy: Policy, role: string, kind: string, fields: readonly string[]): string[] {
   const all = (policy.sees ?? []).filter((sight) => sight.kinds.includes(kind) && forRole(sight, role));
-  const plain = all.filter((sight) => !sight.own && !sight.via);
+  const plain = all.filter((sight) => !sight.own && !sight.via && !sight.heldIn);
   const sights = plain.length > 0 ? plain : all;
   if (sights.length === 0) return [];
   return fields.filter((field) => !sights.some((sight) => shows(sight, field)));

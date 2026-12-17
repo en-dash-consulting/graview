@@ -22,7 +22,9 @@ A served store sends a seat only what it sees, withholds the rest of the log in 
 
 1. **Hide a field, not only a kind.** `hide` and `fields` keep some of a record's fields from a role — the parents see every player's name, not their phone — and need the field judge loaded where the store is: `examples/field-sight.md`.
 
-1. **Edit it as a document.** `add-sight` and `remove-sight` take each key, `where`, `unless`, `follows`, `mine` too (a record's state: `examples/exit-interview.md`); what its kinds lack is refused.
+1. **Edit it as a document.** `add-sight` and `remove-sight` take each key, `where`, `unless`, `follows`, `mine`, `heldIn` too (a record's state: `examples/exit-interview.md`); what its kinds lack is refused.
+
+1. **Only where they hold a role in it.** A membership kind says who holds which role in which record, and `heldIn` shows only what the seat is a member of: `{ roles: ["person"], kinds: ["app"], heldIn: { through: "inWorkspace", as: ["owner", "admin"] } }`. Archived or removed, a membership gives nothing at once, on every surface: `graview-permissions/examples/team-membership.md`.
 
 1. **Until a time, and say what it is.** A test may read the clock: `where: [{ field: "revokedAt", empty: true }, { field: "expiresAt", after: "now" }]` shows a grant until it runs out or is revoked, and it leaves every surface, an open page too, at that instant with nothing written. Name the sight, describe it, and keep `notes` for maintainers (never told to a model): `examples/time-and-names.md`.
 
@@ -67,6 +69,7 @@ pnpm build && npx graview check ./dist/domain/app.js
 - `sight-unnamed-kind`: a kind no sight names, seen by nobody but the system. The field findings are `examples/field-sight.md`'s.
 - `act-reads-hidden-kind` (a warning): an act a role may run reads a kind that role may not see — its condition, its refusal, a value it sets, or what a TypeScript act declares it `reads`. Let the role see the kind, keep the act from it, or read only what it sees.
 - `sight-binds-the-owner`, `sight-owner-exempt` and `sight-skips-a-bound-owner`: whether the owner is held to a sight.
+- `membership-*` and `sight-held-in-*`, and `membership-self-granted` (a warning: a role the sight is for could write its own membership): `graview-permissions/examples/team-membership.md`.
 - `rule-says-hidden-fact` (a warning): a rule's message says a fact over a kind some role told of it may not see in full. A seat's problems are judged over what it sees.
 
 **And try it.** The test that matters is a world with the hidden record and the same world without it: everything the seat reads — its snapshot, its log, its problems, what Find says, an act's answer — must be the same. `examples/field-sight.md` shows the comparison in full.

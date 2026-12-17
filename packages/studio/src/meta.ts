@@ -69,6 +69,8 @@ export const kindNode = defineNode("kind", {
     people: z.boolean().optional(),
     /** Its records are kept or removed, never archived or merged: the declaration's `archives: false` (FR-173). */
     neverArchived: z.boolean().optional(),
+    /** Its records say who holds which role in which record (`membership`, Graview HQ feature:f-sights-say-a-control-plane), kept whole as JSON. */
+    membership: z.string().optional(),
   }),
   label: (node) => node.label,
   display: { labels: { label: "name", lifecycleField: "lifecycle field", retired: "retired when", people: "stands for the people", neverArchived: "never archived" } },
@@ -287,6 +289,8 @@ export const grantNode = defineNode("grant", {
     ownEnd: z.boolean().optional(),
     /** The acts it lets these roles propose and not run, by name or "*" (Roadmap f-proposals-for-review). */
     propose: z.array(z.string()).optional(),
+    /** Only where they hold a role in the record it is on (`heldIn`, Graview HQ feature:f-sights-say-a-control-plane), kept whole as JSON. */
+    heldIn: z.string().optional(),
     everyone: z.boolean(),
     allActs: z.boolean(),
     allKinds: z.boolean(),
@@ -349,6 +353,8 @@ export const sightNode = defineNode("sight", {
      */
     whereTests: z.string().optional(),
     unlessTests: z.string().optional(),
+    /** Only the records they hold a role in (`heldIn`, Graview HQ feature:f-sights-say-a-control-plane), kept whole as JSON. */
+    heldIn: z.string().optional(),
     /** What the policy calls it, what it is for, and the maintainers' notes on it (never told to a model). */
     name: z.string().optional(),
     sightDescription: z.string().optional(),

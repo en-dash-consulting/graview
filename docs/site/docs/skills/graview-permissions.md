@@ -34,7 +34,7 @@ The derived acts ride your grants rather than needing their own line: `edit-<kin
 
 1. **The derived edits ride your grants.** `edit-<kind>` — the act the framework derives for fields nobody writes — is permitted to whoever may already run an act that writes a field of that kind or creates one, on that kind. An analyst who may `resize-drill` may change a drill's other fields; a player who may not, may not. Nothing to add to the policy; a grant may still name `edit-drill` outright, and `*` reaches it. When no role may write or create a kind at all, `graview check` says so per field (`field-without-writer`): grant an act, or mark the field `fixed`.
 
-1. **Put the people in the graph.** Which kind is the people, `$me`, a sight `via` a person's own links, an own-end grant, the installation's users and invitations, and binding a joining account are `examples/people.md`.
+1. **Put the people in the graph.** Which kind is the people, `$me`, a sight `via` a person's own links, an own-end grant, the installation's users and invitations, and binding a joining account are `examples/people.md`. A role held in one record — an owner of this workspace, a member of that one — is a membership kind and `heldIn`: `examples/team-membership.md`.
 
 1. **Say who sees what, for every kind — and which fields.** `sees` keeps records (and, with `hide` or `fields`, some of their fields) from seats the way grants keep acts. It is a job of its own: the `graview-sight` skill. A place or a view says `roles` to be drawn for those alone. A policy edit handed the host's views names each view that loses an act or a kind, and is refused while a lens or view names a role it drops; the checker handed them names a view refused.
 
@@ -132,6 +132,58 @@ Report the output. What it catches here:
 - Whether a shared screen's profiles are who they say they are. A profile is a name the host trusts, not a sign-in.
 
 *From `examples/people.md`.*
+
+### A role held in one record: workspaces and their members
+
+A person is an owner of one workspace and a plain member of the next. An app-wide role (`owner`, `editor`) cannot say that: it is one answer for the whole app. A **membership** can. A joining kind says it is one, and a sight or a grant asks for it with `heldIn`.
+
+```json
+"kinds": {
+  "account": { "people": true, "fields": { "name": { "type": "string", "required": true } } },
+  "workspace": { "fields": { "name": { "type": "string", "required": true } } },
+  "workspace-member": {
+    "membership": { "of": "memberWorkspace", "person": "memberAccount", "role": "role" },
+    "fields": { "role": { "type": "enum", "options": ["owner", "admin", "member"], "required": true } },
+    "edges": {
+      "memberWorkspace": { "to": ["workspace"], "cardinality": "one" },
+      "memberAccount": { "to": ["account"], "cardinality": "one" }
+    }
+  },
+  "workspace-invitation": {
+    "fields": { "email": { "type": "string", "required": true } },
+    "edges": { "invitedToWorkspace": { "to": ["workspace"], "cardinality": "one" } }
+  }
+},
+"roles": ["person", "staff"],
+"policy": {
+  "grants": [
+    { "roles": ["staff"], "mutations": "*" },
+    { "roles": ["person"], "mutations": ["remove-workspace-invitation"], "kinds": ["workspace-invitation"],
+      "heldIn": { "through": "invitedToWorkspace", "as": ["owner", "admin"] } }
+  ],
+  "sees": [
+    { "roles": ["staff"], "kinds": ["account", "workspace", "workspace-member", "workspace-invitation"] },
+    { "roles": ["person"], "kinds": ["account"], "own": true },
+    { "roles": ["person"], "kinds": ["workspace"], "heldIn": {} },
+    { "roles": ["person"], "kinds": ["workspace-member"], "heldIn": { "through": "memberWorkspace" } },
+    { "roles": ["person"], "kinds": ["workspace-invitation"], "heldIn": { "through": "invitedToWorkspace", "as": ["owner", "admin"] } }
+  ]
+}
+```
+
+- `membership: { of, person, role }`: `of` is a relation of one to the record a role is held in, `person` a relation of one to the people, and `role` the field holding the role (left out, every membership is a plain member).
+- `heldIn: {}` judges the record itself; `through` judges the one record its relation names (one hop, never two); `as` names the roles that count, all of them when left out; `by` names the membership kind where two could judge the same record.
+- A membership counts while it and its person are live: archived or removed, it gives nothing, and every surface (the graph, Find, counts, the served log, an open page, an agent's tools) narrows at the commit that took it away.
+- A grant with `heldIn` is judged on the record the act is on, on a merge's `into`, and on a record it would move the subject to through `through`, so the actions strip offers it only there. TypeScript apps say the same with `policy.memberships: [{ kind, of, person, role }]`.
+- A page store judges by what it is served: serve the seat its own memberships (here, `workspace-member` through `memberWorkspace`) or it draws less than the server allows, never more.
+
+A host reads the roles a seat holds in a record with `rolesHeld(store, principal, recordId)` from `@graview/core/seat` (`["owner"]`), to label a seat or compare with its own control plane.
+
+**Who keeps the members.** Give the act that makes, edits, brings back, merges or reconnects a membership to a role the sight is not for (here `staff`), or anyone could name themselves: `membership-self-granted` (a warning) names the act. `graview check` also says `membership-of-not-one`, `membership-person-misses-people`, `membership-role-not-a-field`, `membership-ambiguous`, and for a sight or a grant `sight-held-in-no-membership`, `sight-held-in-unknown-role`, `sight-held-in-two-hops` and their `grant-held-in-*` twins, each with the edit that fixes it (`set-membership`, `add-sight`, `add-grant`).
+
+Worked: `packages/core/tests/support/workspaces.ts` and the tests that import it.
+
+*From `examples/team-membership.md`.*
 
 ---
 

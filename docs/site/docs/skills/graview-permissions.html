@@ -1157,7 +1157,7 @@ main.col .code, main.col .term, main.col .cta { max-width: 41rem; }
 <li><strong>The derived edits ride your grants.</strong> <code>edit-&lt;kind&gt;</code> — the act the framework derives for fields nobody writes — is permitted to whoever may already run an act that writes a field of that kind or creates one, on that kind. An analyst who may <code>resize-drill</code> may change a drill's other fields; a player who may not, may not. Nothing to add to the policy; a grant may still name <code>edit-drill</code> outright, and <code>*</code> reaches it. When no role may write or create a kind at all, <code>graview check</code> says so per field (<code>field-without-writer</code>): grant an act, or mark the field <code>fixed</code>.</li>
 </ol>
 <ol>
-<li><strong>Put the people in the graph.</strong> Which kind is the people, <code>$me</code>, a sight <code>via</code> a person's own links, an own-end grant, the installation's users and invitations, and binding a joining account are <code>examples/people.md</code>.</li>
+<li><strong>Put the people in the graph.</strong> Which kind is the people, <code>$me</code>, a sight <code>via</code> a person's own links, an own-end grant, the installation's users and invitations, and binding a joining account are <code>examples/people.md</code>. A role held in one record — an owner of this workspace, a member of that one — is a membership kind and <code>heldIn</code>: <code>examples/team-membership.md</code>.</li>
 </ol>
 <ol>
 <li><strong>Say who sees what, for every kind — and which fields.</strong> <code>sees</code> keeps records (and, with <code>hide</code> or <code>fields</code>, some of their fields) from seats the way grants keep acts. It is a job of its own: the <code>graview-sight</code> skill. A place or a view says <code>roles</code> to be drawn for those alone. A policy edit handed the host's views names each view that loses an act or a kind, and is refused while a lens or view names a role it drops; the checker handed them names a view refused.</li>
@@ -1241,6 +1241,50 @@ npx graview check --document app.json   # a document</code></pre></div>
 <li>Whether a shared screen's profiles are who they say they are. A profile is a name the host trusts, not a sign-in.</li>
 </ul>
 <p>*From <code>examples/people.md</code>.*</p>
+<h3>A role held in one record: workspaces and their members</h3>
+<p>A person is an owner of one workspace and a plain member of the next. An app-wide role (<code>owner</code>, <code>editor</code>) cannot say that: it is one answer for the whole app. A <strong>membership</strong> can. A joining kind says it is one, and a sight or a grant asks for it with <code>heldIn</code>.</p>
+<div class="code" data-scroller><pre><code class="language-json">"kinds": {
+  "account": { "people": true, "fields": { "name": { "type": "string", "required": true } } },
+  "workspace": { "fields": { "name": { "type": "string", "required": true } } },
+  "workspace-member": {
+    "membership": { "of": "memberWorkspace", "person": "memberAccount", "role": "role" },
+    "fields": { "role": { "type": "enum", "options": ["owner", "admin", "member"], "required": true } },
+    "edges": {
+      "memberWorkspace": { "to": ["workspace"], "cardinality": "one" },
+      "memberAccount": { "to": ["account"], "cardinality": "one" }
+    }
+  },
+  "workspace-invitation": {
+    "fields": { "email": { "type": "string", "required": true } },
+    "edges": { "invitedToWorkspace": { "to": ["workspace"], "cardinality": "one" } }
+  }
+},
+"roles": ["person", "staff"],
+"policy": {
+  "grants": [
+    { "roles": ["staff"], "mutations": "*" },
+    { "roles": ["person"], "mutations": ["remove-workspace-invitation"], "kinds": ["workspace-invitation"],
+      "heldIn": { "through": "invitedToWorkspace", "as": ["owner", "admin"] } }
+  ],
+  "sees": [
+    { "roles": ["staff"], "kinds": ["account", "workspace", "workspace-member", "workspace-invitation"] },
+    { "roles": ["person"], "kinds": ["account"], "own": true },
+    { "roles": ["person"], "kinds": ["workspace"], "heldIn": {} },
+    { "roles": ["person"], "kinds": ["workspace-member"], "heldIn": { "through": "memberWorkspace" } },
+    { "roles": ["person"], "kinds": ["workspace-invitation"], "heldIn": { "through": "invitedToWorkspace", "as": ["owner", "admin"] } }
+  ]
+}</code></pre></div>
+<ul>
+<li><code>membership: { of, person, role }</code>: <code>of</code> is a relation of one to the record a role is held in, <code>person</code> a relation of one to the people, and <code>role</code> the field holding the role (left out, every membership is a plain member).</li>
+<li><code>heldIn: {}</code> judges the record itself; <code>through</code> judges the one record its relation names (one hop, never two); <code>as</code> names the roles that count, all of them when left out; <code>by</code> names the membership kind where two could judge the same record.</li>
+<li>A membership counts while it and its person are live: archived or removed, it gives nothing, and every surface (the graph, Find, counts, the served log, an open page, an agent's tools) narrows at the commit that took it away.</li>
+<li>A grant with <code>heldIn</code> is judged on the record the act is on, on a merge's <code>into</code>, and on a record it would move the subject to through <code>through</code>, so the actions strip offers it only there. TypeScript apps say the same with <code>policy.memberships: [{ kind, of, person, role }]</code>.</li>
+<li>A page store judges by what it is served: serve the seat its own memberships (here, <code>workspace-member</code> through <code>memberWorkspace</code>) or it draws less than the server allows, never more.</li>
+</ul>
+<p>A host reads the roles a seat holds in a record with <code>rolesHeld(store, principal, recordId)</code> from <code>@graview/core/seat</code> (<code>["owner"]</code>), to label a seat or compare with its own control plane.</p>
+<p><strong>Who keeps the members.</strong> Give the act that makes, edits, brings back, merges or reconnects a membership to a role the sight is not for (here <code>staff</code>), or anyone could name themselves: <code>membership-self-granted</code> (a warning) names the act. <code>graview check</code> also says <code>membership-of-not-one</code>, <code>membership-person-misses-people</code>, <code>membership-role-not-a-field</code>, <code>membership-ambiguous</code>, and for a sight or a grant <code>sight-held-in-no-membership</code>, <code>sight-held-in-unknown-role</code>, <code>sight-held-in-two-hops</code> and their <code>grant-held-in-*</code> twins, each with the edit that fixes it (<code>set-membership</code>, <code>add-sight</code>, <code>add-grant</code>).</p>
+<p>Worked: <code>packages/core/tests/support/workspaces.ts</code> and the tests that import it.</p>
+<p>*From <code>examples/team-membership.md</code>.*</p>
     </section>
 
   </main>

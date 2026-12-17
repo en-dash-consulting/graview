@@ -1,7 +1,7 @@
 import { canonicalize, editDocument, error, upgradeDocument, parseExpr, printExpr, renameIn, type DeclaredKinds, type DocumentEdit, type EditOutcome, type Finding, type GraviewDocument } from "@graview/core/document";
 import { label, Read, type Node } from "./source.js";
 import { keptBy } from "./uneditable.js";
-import { sightHeld } from "./sight-held.js";
+import { heldInOf, membershipOf, sightHeld } from "./sight-held.js";
 import { lensNodeId, type LensIdentity } from "./from-declaration.js";
 import type { Reading } from "./to-declaration.js";
 
@@ -287,6 +287,18 @@ export function documentEdits(document: GraviewDocument, before: Reading, after:
   // The people (FR-170): the kind that stops being them first, so a move is two edits that never say two kinds.
   const people = [...kindsAfter].flatMap(([id, kind]) => (kindsBefore.has(id) && (kindsBefore.get(id)!["people"] === true) !== (kind["people"] === true) ? [{ op: "set-people" as const, kind: label(kind), people: kind["people"] === true }] : []));
   edits.push(...people.sort((a, b) => Number(a.people) - Number(b.people)));
+  // Who holds which role in which record (Graview HQ feature:f-sights-say-a-control-plane), on a kind that stays or one just added.
+  const membershipsGone: DocumentEdit[] = [];
+  for (const [id, kind] of kindsAfter) {
+    const before = kindsBefore.get(id);
+    const was = before ? membershipOf(label(kind), str(before, "membership")) : undefined;
+    const is = membershipOf(label(kind), str(kind, "membership"));
+    if (canonicalize(was ?? null) === canonicalize(is ?? null)) continue;
+    const { kind: _kind, ...said } = is ?? { kind: "" };
+    // One taken away is said after the policy that stops reading it (`membershipsGone`), or the change is refused half way.
+    if (is) edits.push({ op: "set-membership", kind: label(kind), membership: said });
+    else membershipsGone.push({ op: "set-membership", kind: label(kind), membership: null });
+  }
   // Never archived (FR-173), on a kind that stays or one just added: a kind starts out archived when set aside.
   for (const [id, kind] of kindsAfter) {
     const was = kindsBefore.get(id)?.["neverArchived"] === true;
@@ -565,6 +577,7 @@ export function documentEdits(document: GraviewDocument, before: Reading, after:
     ...(g["self"] === true ? { self: true } : {}),
     ...(g["ownEnd"] === true ? { ownEnd: true } : {}),
     ...(Array.isArray(g["propose"]) && g["propose"].length > 0 ? { propose: (g["propose"] as string[]).includes("*") ? "*" : sorted((g["propose"] as string[]).map(String)) } : {}),
+    ...(str(g, "heldIn") !== undefined ? { heldIn: heldInOf(str(g, "heldIn")) } : {}),
   });
   // A sight's own words are the framework's alone: a document's sight has none to keep.
   const fieldsOf = (sight: Node, key: string) => (Array.isArray(sight[key]) && (sight[key] as unknown[]).length > 0 ? { [key]: (sight[key] as unknown[]).map(String) } : {});
@@ -599,6 +612,7 @@ export function documentEdits(document: GraviewDocument, before: Reading, after:
     }
     for (const part of less(has[sort], had[sort])) edits.push({ op: `add-${op}`, ...part });
   }
+  edits.push(...membershipsGone);
 
   return { edits, unsaid: findings };
 }

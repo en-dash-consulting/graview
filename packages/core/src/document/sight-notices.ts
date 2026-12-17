@@ -33,10 +33,10 @@ export interface ChangeNotice extends Finding {
 type Doc = GraviewDocument;
 type SightSpec = NonNullable<NonNullable<Doc["policy"]>["sees"]>[number];
 
-/** A sight that shows each seat only some records of a kind: its own, those a relation joins to it, those a field says. */
+/** A sight that shows each seat only some records of a kind: its own, those a relation joins to it, those a field says, those it holds a role in. */
 const keepsRecords = (sight: SightSpec): boolean => {
   const one = sight as SightSpec & Readonly<Record<string, unknown>>;
-  return one.own === true || one.via !== undefined || one["where"] !== undefined || one["unless"] !== undefined || one["follows"] !== undefined || one["mine"] !== undefined;
+  return one.own === true || one.via !== undefined || one["where"] !== undefined || one["unless"] !== undefined || one["follows"] !== undefined || one["mine"] !== undefined || one["heldIn"] !== undefined;
 };
 
 const warning = (code: ChangeNotice["code"], path: string, names: readonly string[], message: string, fix: string, edits?: readonly Record<string, unknown>[]): ChangeNotice => ({

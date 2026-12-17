@@ -49,14 +49,15 @@ import { TYPE_TEXT, TYPING } from "./text/typing-hook.js";
 import type { FieldRevision } from "./ops/revisions.js";
 import { DECLINES, isAutomated, isTidyingActor, tidyingRefusal, type ActMeanings, type ServedStops } from "./ops/tidying.js";
 import { nameOfAuthor } from "./who.js";
-import { actingAs, actingSeat, asBoundTo, bindable, boundedRefusal, boundPersonOf, grantsTo, isBounded, isSystem, meIn, meOf, ownsId, permits, profileOf, rolesSaid, seatedIn, seatPersonOf, seatsOf, withValidProfile, permittedMutations, proposes, subjectKinds, type PolicyWords } from "./permissions/policy.js";
+import { actingAs, actingSeat, asBoundTo, bindable, boundedRefusal, boundPersonOf, grantsTo, isBounded, isSystem, meIn, meOf, OFFERED, ownsId, permits, profileOf, rolesSaid, seatedIn, seatPersonOf, seatsOf, withValidProfile, permittedMutations, proposes, subjectKinds, type PolicyWords } from "./permissions/policy.js";
 import { MOST_PROPOSED, PROPOSE_CHANGES, proposeChangesMutation } from "./mutations/propose-changes.js";
 import { namesUnseen, redact } from "./ops/withheld.js";
 import { writersBehind } from "./ops/writers.js";
 import { nounOf, withArticle } from "./schema/define-node.js";
 import { behind, clockOptions, FIELD_SIGHT, fieldsJudged, holdsOwner, mayKeepField, partialSight, readsSightClock, recordsOf, sees, sightReaches, type SightClock } from "./permissions/sight.js";
 import { nextFlipOf } from "./permissions/conditions/time.js";
-import { PermissionDeniedError, type Policy, type Principal, type Refusal } from "./permissions/types.js";
+import { PermissionDeniedError, type HeldIn, type Policy, type Principal, type Refusal } from "./permissions/types.js";
+import { holdsIn } from "./permissions/conditions/held-in.js";
 import { checkUndo, UndoBlockedError, undoneInverses, undoPrimitives, type UndoCheck } from "./ops/undo.js";
 import type { AnySchema, NodeOfSchema } from "./schema/schema.js";
 import { validateGraph, type GraphFinding } from "./validate-graph.js";
@@ -1497,6 +1498,8 @@ export class Store<S extends AnySchema> {
      * own words.
      */
     const kind = this.subjectKindOf(call, principal);
+    const subject = typeof id === "string" ? this.graph.getNode(id) : undefined;
+    const held = (heldIn: HeldIn): boolean => subject !== undefined && mutation !== undefined && this.holdsAcross(principal, heldIn, subject, mutation, call);
     const verdict = permits(
       this.policy,
       principal,
@@ -1518,6 +1521,8 @@ export class Store<S extends AnySchema> {
       mutation !== undefined && (mutation.derived !== undefined || mutation === this.typer || keeping) ? () => this.madeBy(mutation, call, id) : undefined,
       // Taking a record out, or folding it away, rides the making of the kind only over what this principal made (W-201).
       mutation?.derived !== undefined && UNMAKING.has(mutation.derived.act),
+      // A grant held in a record: a role the principal holds in the call's subject, read from the memberships as the store holds them now (Graview HQ feature:f-sights-say-a-control-plane).
+      held,
     );
     /*
      * A VALUE CARRIED ACROSS A LINK (Roadmap f-acts-update-linked) is each
@@ -1536,7 +1541,7 @@ export class Store<S extends AnySchema> {
      * series, and the making of the kind for the record it makes: who may
      * retitle a shift has not been trusted with making one.
      */
-    return permits(this.policy, principal, call.name, kind, removeVia([...this.mutations.values()], mutation.derived.kind), typeof id === "string" ? id : undefined, this.words);
+    return permits(this.policy, principal, call.name, kind, removeVia([...this.mutations.values()], mutation.derived.kind), typeof id === "string" ? id : undefined, this.words, undefined, undefined, undefined, held);
   }
 
   /**
@@ -1551,7 +1556,11 @@ export class Store<S extends AnySchema> {
     call = this.spelledCall(call);
     const mutation = this.mutations.get(call.name);
     if (!mutation || mutation === this.proposer || mutation === this.voter || this.isBinder(mutation) || this.refusesAgent(call, principal) || this.namesTurnedOff(call, principal)) return false;
-    return !this.permits(call, principal).ok && proposes(this.policy, principal, call.name, this.subjectKindOf(call, principal));
+    if (this.permits(call, principal).ok) return false;
+    const id = mutation.subject && call.args[mutation.subject.arg];
+    const subject = typeof id === "string" ? this.graph.getNode(id) : undefined;
+    const seat = this.seated(principal);
+    return proposes(this.policy, principal, call.name, this.subjectKindOf(call, principal), (heldIn) => subject !== undefined && this.holdsAcross(seat, heldIn, subject, mutation, call));
   }
 
   /**
@@ -1672,6 +1681,39 @@ export class Store<S extends AnySchema> {
   }
 
   /** The ids a call names in its record arguments: its subject's too, unless `subject` is false (the far ends of what it links). */
+  /**
+   * A GRANT HELD IN A RECORD, judged on everything the call reaches (Graview
+   * HQ feature:f-sights-say-a-control-plane): the subject, every other
+   * record of its kind the call names — a merge's `into` — and every record
+   * the call would join the subject to by the relation `through` reads, so
+   * a role held in one record never moves a record, or what it holds, into
+   * one the seat holds nothing in. Those are judged as the record a role is
+   * held in, by the grant's roles.
+   */
+  private holdsAcross(principal: Principal, heldIn: HeldIn, subject: { readonly id: string; readonly kind: string }, mutation: AnyMutationDefinition<S>, call: MutationCall): boolean {
+    const graph = this.graph as never;
+    if (!holdsIn(this.policy, principal, heldIn, subject, graph)) return false;
+    const itself: HeldIn = { ...(heldIn.as !== undefined ? { as: heldIn.as } : {}), ...(heldIn.by !== undefined ? { by: heldIn.by } : {}) };
+    for (const id of this.namedIn(call, false)) {
+      const other = this.graph.getNode(id);
+      if (other && id !== subject.id && other.kind === subject.kind && !holdsIn(this.policy, principal, heldIn, other, graph)) return false;
+    }
+    if (heldIn.through === undefined) return true;
+    let primitives: readonly Primitive[];
+    try {
+      primitives = compileMutation(this.graph, mutation, call.args, this.sighted(principal)).primitives;
+    } catch {
+      // What it would join cannot be read as this seat reads: nothing it is held in says it may.
+      return false;
+    }
+    for (const one of primitives) {
+      if (one.op !== "add-edge" || one.edge.kind !== heldIn.through || one.edge.from !== subject.id) continue;
+      const far = this.graph.getNode(one.edge.to);
+      if (!far || !holdsIn(this.policy, principal, itself, far, graph)) return false;
+    }
+    return true;
+  }
+
   private namedIn(call: MutationCall, subject = true): string[] {
     const mutation = this.mutations.get(call.name);
     if (!mutation) return [];
@@ -1894,7 +1936,7 @@ export class Store<S extends AnySchema> {
     if (!declared) return false;
     return (declared.mutations ?? []).some((name) => {
       const mutation = this.mutations.get(name);
-      return !!mutation && subjectKinds(mutation).some((kind) => permits(this.policy, principal, name, kind, this.viaOf(mutation)).ok);
+      return !!mutation && subjectKinds(mutation).some((kind) => permits(this.policy, principal, name, kind, this.viaOf(mutation), undefined, undefined, undefined, undefined, undefined, mutation.subject ? OFFERED : undefined).ok);
     });
   }
 
@@ -2021,7 +2063,7 @@ export class Store<S extends AnySchema> {
       // Every kind: once a policy says who sees what, a kind no sight names is seen by nobody.
       for (const kind of this.schema.kinds as readonly string[]) {
         // Bounded by another seat's sight: a kind both seats may see some record of (Graview HQ feature:f-seat-bounded-by-another-seat).
-        const seeing = seatsOf(principal).every((seat) => isSystem(seat) || sights.some((sight) => sight.kinds.includes(kind) && sightReaches(this.policy, sight, seat, kind) && ((!sight.own && !sight.via) || seat.id !== undefined) && (judged || !partialSight(sight))));
+        const seeing = seatsOf(principal).every((seat) => isSystem(seat) || sights.some((sight) => sight.kinds.includes(kind) && sightReaches(this.policy, sight, seat, kind) && ((!sight.own && !sight.via && !sight.heldIn) || seat.id !== undefined) && (judged || !partialSight(sight))));
         if (!seeing && !creatable.has(kind)) kept.add(kind);
       }
     }
@@ -2057,7 +2099,7 @@ export class Store<S extends AnySchema> {
     const derived = all.filter(
       (mutation) =>
         mutation.derived !== undefined &&
-        permits(this.policy, principal, mutation.name, mutation.derived.kind, this.viaOf(mutation), actingAs(principal).id).ok,
+        permits(this.policy, principal, mutation.name, mutation.derived.kind, this.viaOf(mutation), actingAs(principal).id, undefined, undefined, undefined, undefined, OFFERED).ok,
     );
     const offered = [...declared, ...publishing, ...derived];
     // One of the host's acts is offered only to whom its `by` names (Graview HQ feature:f-host-backed-kinds).
@@ -3670,7 +3712,7 @@ export class Store<S extends AnySchema> {
   /** Whether the policy grants this principal every act, on every record: what taking back a change no act made asks of anybody but its author. */
   private grantsEveryAct(principal: Principal): boolean {
     const acting = actingAs(principal);
-    return (this.policy?.grants ?? []).some((grant) => grantsTo(grant, acting) && grant.mutations === "*" && (grant.kinds === undefined || grant.kinds === "*") && !grant.self && !grant.ownEnd);
+    return (this.policy?.grants ?? []).some((grant) => grantsTo(grant, acting) && grant.mutations === "*" && (grant.kinds === undefined || grant.kinds === "*") && !grant.self && !grant.ownEnd && !grant.heldIn);
   }
 
   /** An author named as Activity names one, for a sentence that refuses them. */

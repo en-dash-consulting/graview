@@ -81,7 +81,9 @@ yesterday and now the button is gone.
 7. **Put the people in the graph.** Which kind is the people, `$me`, a
    sight `via` a person's own links, an own-end grant, the installation's
    users and invitations, and binding a joining account are
-   `examples/people.md`.
+   `examples/people.md`. A role held in one record — an owner of this
+   workspace, a member of that one — is a membership kind and `heldIn`:
+   `examples/team-membership.md`.
 
 8. **Say who sees what, for every kind — and which fields.** `sees` keeps
    records (and, with `hide` or `fields`, some of their fields) from seats

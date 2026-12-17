@@ -72,7 +72,7 @@ export interface Judging {
  *     every reading when it passes the next instant a record's answer flips.
  */
 /** The names the registry knows its conditions by: a module each (`SIGHT_CONDITIONS`). */
-export type SightConditionName = "field" | "time" | "follows" | "mine" | "via-own";
+export type SightConditionName = "field" | "time" | "follows" | "mine" | "via-own" | "held-in";
 
 export interface SightCondition {
   /** What the registry calls it. */
@@ -80,7 +80,8 @@ export interface SightCondition {
   /** Whether a sight carries it. */
   carried(sight: Sight): boolean;
   readonly scoped: boolean;
-  moves(sight: Sight): readonly string[] | "any";
+  /** Read with the sight's policy where the kinds that move it are the policy's to say (the membership kinds `heldIn` reads); without it, a condition that needs it says `"any"`. */
+  moves(sight: Sight, policy?: Pick<Policy, "memberships">): readonly string[] | "any";
   readonly readsClock: boolean;
   /** Whether the record meets it. A sight shows a record only when it meets every condition the sight carries. */
   judge(judging: Judging): boolean;

@@ -149,13 +149,13 @@ export const readsSightClock = (policy: Pick<Policy, "sees"> | undefined): boole
  * (`"any"` for any). The served log re-judges what it served of these
  * kinds whenever an op touches one of those (`logSeenBy`).
  */
-export function movedElsewhere(policy: Pick<Policy, "sees"> | undefined): readonly { readonly kinds: readonly string[]; readonly by: readonly string[] | "any" }[] {
+export function movedElsewhere(policy: Pick<Policy, "sees" | "memberships"> | undefined): readonly { readonly kinds: readonly string[]; readonly by: readonly string[] | "any" }[] {
   const out: { kinds: readonly string[]; by: readonly string[] | "any" }[] = [];
   for (const sight of policy?.sees ?? []) {
     let by: string[] | "any" = [];
     for (const condition of SIGHT_CONDITIONS_SAID) {
       if (!condition.carried(sight)) continue;
-      const moves = condition.moves(sight);
+      const moves = condition.moves(sight, policy);
       if (moves === "any") by = "any";
       else if (by !== "any") by.push(...moves);
     }

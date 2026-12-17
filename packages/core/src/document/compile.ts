@@ -13,7 +13,7 @@ import { GRAPH_FACTS, type KindShape } from "./expr/evaluate.js";
 import { ExprSyntaxError, parseExpr, type Expr } from "./expr/parse.js";
 import { error, hasErrors, warning, type Finding } from "./findings.js";
 import { viewItemShapeFindings } from "./view-items-shape.js";
-import { sightConditionProblems } from "./sight-conditions.js";
+import { grantHeldInProblems, membershipProblems, sightConditionProblems } from "./sight-conditions.js";
 import { namedByName } from "./named.js";
 import { own, plainData } from "../own.js";
 import {
@@ -589,10 +589,14 @@ function validate(document: GraviewDocument): Finding[] {
 
   // A name the framework keeps for an act of its own is never the document's (`binding-act-taken`).
   for (const kept of BINDING_ACTS) if (Object.hasOwn(acts, kept)) findings.push(error("binding-act-taken", `acts.${kept}`, `${bindingActTaken(kept)}: no act of the document's may take it`, "give the act another name"));
+  // A kind that says who holds which role in which record: a relation to that record, one to the person, a field for the role (Graview HQ feature:f-sights-say-a-control-plane).
+  for (const kind of Object.keys(document.kinds)) for (const problem of membershipProblems(document.kinds, kind)) findings.push(error(problem.code, `kinds.${kind}.${problem.key}`, problem.message, problem.fix));
   const policy = document.policy;
   if (policy) {
     policy.grants.forEach((grant, i) => {
       if (grant.roles !== "*" && roles.size > 0) for (const r of grant.roles) if (!roles.has(r)) findings.push(error("grant-role", `policy.grants.${i}.roles`, `"${r}" is not one of the document's roles`));
+      // A grant held in a record reads a membership kind of the record it is on, as a sight's does.
+      for (const problem of grantHeldInProblems(document.kinds, grant)) findings.push(error(problem.code, `policy.grants.${i}.${problem.key}`, problem.message, problem.fix));
       for (const key of ["mutations", "propose"] as const) {
         const named = grant[key];
         if (named === undefined || named === "*") continue;

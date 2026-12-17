@@ -101,6 +101,49 @@ export interface Grant {
    * proposes says `mutations: []`.
    */
   readonly propose?: readonly string[] | "*";
+  /**
+   * ONLY WHERE THE PRINCIPAL HOLDS A ROLE IN A RECORD (Graview HQ
+   * feature:f-sights-say-a-control-plane): the call's subject — or the one
+   * record its relation `through` names — has a live membership naming the
+   * principal's own person, with a role among `as`. Judged of the call's
+   * subject, as `self` is: an act that names no subject is never run by it.
+   */
+  readonly heldIn?: HeldIn;
+}
+
+/**
+ * A ROLE HELD IN ONE RECORD (Graview HQ feature:f-sights-say-a-control-plane):
+ * what a sight or a grant asks of the memberships the app keeps
+ * (`Policy.memberships`). The record judged is T — the record itself, or,
+ * with `through`, the one record its relation of that name names, one hop
+ * and no further. It is met when a record M of a membership kind exists
+ * whose `of` relation names T, whose `person` relation names the seat's own
+ * record of the people kind, that is not archived, and whose role is one of
+ * `as` (any role, without `as`).
+ */
+export interface HeldIn {
+  /** The relation of the judged record that names the record the role is held in; absent, the record itself. */
+  readonly through?: string;
+  /** The roles that count, matched against the membership's role field; absent, any. */
+  readonly as?: readonly string[];
+  /** The membership kind to read, where more than one is of the same kind. */
+  readonly by?: string;
+}
+
+/**
+ * A KIND WHOSE RECORDS SAY WHO HOLDS WHICH ROLE IN WHICH RECORD (Graview HQ
+ * feature:f-sights-say-a-control-plane): a team's member, a workspace's
+ * member. `of` and `person` are relations of one, `role` a field.
+ */
+export interface Membership {
+  /** The membership kind. */
+  readonly kind: string;
+  /** Its relation to the record the role is held in. */
+  readonly of: string;
+  /** Its relation to the person who holds it, of the people kind. */
+  readonly person: string;
+  /** Its field that holds the role; absent, a membership with no role. */
+  readonly role?: string;
 }
 
 /**
@@ -170,6 +213,13 @@ export interface Sight {
    * `follows` does.
    */
   readonly mine?: string;
+  /**
+   * ONLY THE RECORDS THE SEAT HOLDS A ROLE IN (Graview HQ
+   * feature:f-sights-say-a-control-plane): a live membership names the
+   * record — or the record its relation `through` names — and the seat's
+   * own person, with a role among `as` (`HeldIn`).
+   */
+  readonly heldIn?: HeldIn;
   /**
    * ONLY THESE FIELDS of the records it shows (Roadmap f-field-sight): an
    * allow list, so a field added tomorrow is kept from these roles until a
@@ -256,6 +306,12 @@ export interface Policy {
    * may do nothing. Derived from the grants when absent.
    */
   readonly roles?: readonly string[];
+  /**
+   * THE KINDS WHOSE RECORDS SAY WHO HOLDS WHICH ROLE IN WHICH RECORD
+   * (`Membership`): what a sight's or a grant's `heldIn` reads. A document
+   * says it on each such kind (`membership`), and the compile gathers it here.
+   */
+  readonly memberships?: readonly Membership[];
 }
 
 /** Why an action is not available, in terms someone can act on. */

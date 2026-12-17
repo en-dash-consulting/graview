@@ -77,7 +77,7 @@ export function checkForms<S extends AnySchema>(ctx: CheckContext<S>): void {
     // A picker over records the visitor is served offers them every one: deliberate when a sight names the role, not when it says everybody.
     const pickedKinds = new Set(all.filter((field) => asked.includes(field.name)).flatMap(pickersIn).flatMap((picker) => picker.kinds));
     for (const kind of app.schema.kinds as readonly string[]) {
-      const sights = policy.sees.filter((sight) => sight.kinds.includes(kind) && grantsTo(sight, visitor) && !sight.own && !sight.via);
+      const sights = policy.sees.filter((sight) => sight.kinds.includes(kind) && grantsTo(sight, visitor) && !sight.own && !sight.via && !sight.heldIn);
       if (sights.length === 0) continue;
       const toEverybody = sights.every((sight) => sight.roles === "*");
       if (pickedKinds.has(kind) && !toEverybody) continue;

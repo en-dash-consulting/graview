@@ -187,7 +187,7 @@ describe("add-grant and remove-grant", () => {
     const two = edited(ideas, [{ op: "add-grant", roles: "*", mutations: ["take-back"] }]).document;
     const [finding] = refused(two, [{ op: "remove-grant", roles: "*", mutations: ["take-back"] }]);
     expect(finding).toMatchObject({ path: "edits.0", message: '2 grants say everyone may "Take back a vote"' });
-    expect(finding!.fix).toBe("say ownEnd, self, kinds or describe as the one to remove says them");
+    expect(finding!.fix).toBe("say ownEnd, self, kinds, describe or heldIn as the one to remove says them");
     const kept = edited(two, [{ op: "remove-grant", roles: "*", mutations: ["take-back"], ownEnd: false }]);
     expect(kept.document.policy!.grants).toEqual(ideas.policy!.grants);
   });

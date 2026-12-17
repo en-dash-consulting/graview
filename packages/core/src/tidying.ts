@@ -50,6 +50,7 @@ import {
   type ProposeChangesArgs,
 } from "./mutations/propose-changes.js";
 import {
+  OFFERED,
   permittedMutations,
   proposes,
   subjectKinds,
@@ -1494,7 +1495,7 @@ export function proposedMutations<S extends AnySchema>(
     (mutation) =>
       !runs.has(mutation) &&
       subjectKinds(mutation).some((kind) =>
-        proposes(policy, principal, mutation.name, kind),
+        proposes(policy, principal, mutation.name, kind, mutation.subject ? OFFERED : undefined),
       ),
   );
 }
