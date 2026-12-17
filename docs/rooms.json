@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-17T18:59:13.977Z",
+  "at": "2026-12-17T19:19:24.821Z",
   "engine": "chromium",
   "checks": {
     "twoSeatsSeeEachOtherLive": {
@@ -50,7 +50,7 @@
     "unreadCounts": {
       "bell": "Inbox — 1 needs you: 1 rule broken",
       "listed": [
-        "2 new in Household, unreadSam: And the recycling.Dec 17, 6:59 PM"
+        "2 new in Household, unreadSam: And the recycling.Dec 17, 7:19 PM"
       ],
       "afterReading": [],
       "ok": true
@@ -58,7 +58,7 @@
     "aMentionReachesTheirNotices": {
       "bell": "Inbox — 2 need you: 1 rule broken",
       "listed": [
-        "Sam mentioned you in Household, unreadSam: @Nora can you take the van back on Monday?Dec 17, 6:59 PM"
+        "Sam mentioned you in Household, unreadSam: @Nora can you take the van back on Monday?Dec 17, 7:19 PM"
       ],
       "shownAsMention": [
         "@Nora:user-nora"
@@ -86,7 +86,7 @@
           "badgeIs": "agent"
         }
       ],
-      "pointsAt": "_r_19_-0",
+      "pointsAt": "_r_12_-0",
       "written": "Ask @Planner ",
       "closed": true,
       "kept": {
@@ -107,14 +107,14 @@
         {
           "key": "household",
           "unread": "1",
-          "at": "2026-12-17T18:59:37.488Z",
-          "text": "SHouseholdSam: @Nora can you take the van back on Monday?6:59 PM1 new · you"
+          "at": "2026-12-17T19:19:47.146Z",
+          "text": "SHouseholdSam: @Nora can you take the van back on Monday?7:19 PM1 new · you"
         },
         {
           "key": "task-talk@t-book",
           "unread": null,
-          "at": "2026-12-17T18:59:29.000Z",
-          "text": "NBook the vanComments · You: Then Saturday it is.6:59 PM"
+          "at": "2026-12-17T19:19:38.954Z",
+          "text": "NBook the vanComments · You: Then Saturday it is.7:19 PM"
         }
       ],
       "newestFirst": true,
@@ -343,9 +343,9 @@
     },
     "theMessageMenuIsQuietUntilAsked": {
       "quietly": {
-        "id": "message:household-61ceee899b",
+        "id": "message:household-af814666e0",
         "tools": "0",
-        "says": "7:00 PM\n\nI'll take them.",
+        "says": "7:20 PM\n\nI'll take them.",
         "menus": 0,
         "wordsOnButtons": 0
       },
@@ -548,7 +548,7 @@
         ],
         "version": "0.3.3",
         "friction": [],
-        "at": "2026-12-17T19:00:28.141Z"
+        "at": "2026-12-17T19:20:34.342Z"
       },
       "reply": true,
       "panel": {
@@ -586,7 +586,7 @@
         ],
         "version": "0.3.3",
         "friction": [],
-        "at": "2026-12-17T19:00:32.104Z"
+        "at": "2026-12-17T19:20:37.509Z"
       },
       "reply": true,
       "panel": {
@@ -982,7 +982,7 @@
       "opened": true,
       "inTheFold": {
         "expanded": "true",
-        "resolvedSays": "Resolved by you · 7:01 PM"
+        "resolvedSays": "Resolved by you · 7:21 PM"
       },
       "reopened": true,
       "afterReopen": {
@@ -1026,86 +1026,86 @@
   "pageErrors": [],
   "passed": true,
   "timing": {
-    "wall": 158,
-    "cpu": 51.3,
+    "wall": 147,
+    "cpu": 43,
     "serverStartup": 0,
     "servers": [
       {
         "name": "todo",
         "port": 5193,
-        "ms": 85,
+        "ms": 108,
         "borrowed": true
       },
       {
         "name": "gauntlet",
         "port": 5191,
-        "ms": 53,
+        "ms": 35,
         "borrowed": true
       }
     ],
-    "beforeFirstBrowser": 1116,
+    "beforeFirstBrowser": 987,
     "browsers": 1,
-    "browserLaunch": 95,
+    "browserLaunch": 66,
     "fixedWaits": 72350,
     "fixedWaitCount": 107,
     "fixedWaitSites": [
       {
-        "at": "verify-rooms.mjs:217",
+        "at": "verify-rooms.mjs:218",
         "ms": 28000,
         "count": 35
       },
       {
-        "at": "verify-rooms.mjs:247",
+        "at": "verify-rooms.mjs:248",
         "ms": 10800,
         "count": 12
       },
       {
-        "at": "verify-rooms.mjs:1229",
+        "at": "verify-rooms.mjs:1228",
         "ms": 4200,
         "count": 6
       },
       {
-        "at": "verify-rooms.mjs:855",
+        "at": "verify-rooms.mjs:854",
         "ms": 1600,
         "count": 2
       },
       {
-        "at": "verify-rooms.mjs:990",
+        "at": "verify-rooms.mjs:989",
         "ms": 1500,
         "count": 1
       },
       {
-        "at": "verify-rooms.mjs:1472",
+        "at": "verify-rooms.mjs:1471",
         "ms": 1500,
         "count": 1
       },
       {
-        "at": "verify-rooms.mjs:1234",
+        "at": "verify-rooms.mjs:1233",
         "ms": 1400,
         "count": 2
       },
       {
-        "at": "verify-rooms.mjs:255",
+        "at": "verify-rooms.mjs:256",
         "ms": 1200,
         "count": 4
       },
       {
-        "at": "verify-rooms.mjs:500",
+        "at": "verify-rooms.mjs:501",
         "ms": 1200,
         "count": 1
       },
       {
-        "at": "verify-rooms.mjs:995",
+        "at": "verify-rooms.mjs:994",
         "ms": 1200,
         "count": 1
       },
       {
-        "at": "verify-rooms.mjs:1147",
+        "at": "verify-rooms.mjs:1146",
         "ms": 1200,
         "count": 1
       },
       {
-        "at": "verify-rooms.mjs:889",
+        "at": "verify-rooms.mjs:888",
         "ms": 1100,
         "count": 1
       }
