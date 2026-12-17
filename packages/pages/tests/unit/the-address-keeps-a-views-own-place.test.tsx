@@ -6,7 +6,7 @@ import { createViews, useGoTo, ViewHereContext, type GoTo, type ViewComponent, t
 import { act, useContext } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { PagesApp, VIEW_HERE, type NavigationHow, type PagesAppProps } from "../../src/index.js";
+import { PagesApp, useNavigate, VIEW_HERE, type NavigationHow, type PagesAppProps } from "../../src/index.js";
 
 (Element.prototype as { scrollTo?: unknown }).scrollTo = () => {};
 
@@ -41,11 +41,12 @@ const settle = (ms = 20) => act(async () => new Promise((resolve) => setTimeout(
 async function opened(given: Partial<PagesAppProps<AnySchema>> & { readonly at?: string; readonly first?: string } = {}) {
   const { at, first, ...props } = given;
   if (at !== undefined) window.history.replaceState(null, "", at);
-  const lent: { here: ViewHere | null; go: GoTo | null } = { here: null, go: null };
+  const lent: { here: ViewHere | null; go: GoTo | null; navigate: ReturnType<typeof useNavigate> | null } = { here: null, go: null, navigate: null };
   const views = registerDefaultViews(schema, createViews(schema));
   const Home: ViewComponent<AnySchema> = () => {
     lent.here = useContext(ViewHereContext);
     lent.go = useGoTo();
+    lent.navigate = useNavigate();
     return <p data-testid="custom-home">{lent.here?.value ?? "nowhere"}</p>;
   };
   views.home?.(Home);
@@ -126,6 +127,7 @@ describe.each([
     await set("members");
     expect(said()).toBe("members");
     expect(home()).toBe("members");
+    expect(window.history.length).toBe(entries + 1);
     await set("detail:t1");
     expect(said()).toBe("detail:t1");
     expect(window.history.length).toBe(entries + 2);
@@ -189,23 +191,19 @@ describe.each([
     }
   });
 
-  it("writes what waited before a host steers the face elsewhere, by its own bar or a path it hands, so Back finds what was last asked for", async () => {
-    for (const leaves of ["by the host's bar", "by a path the host hands"] as const) {
-      const steering = { go: { current: undefined as ((path: string) => void) | undefined }, at: () => {} };
-      const { set, draw, home, done } = await opened({ ...props, at: start, steering });
-      for (let typed = 1; typed <= 12; typed += 1) await set(`q=${"a".repeat(typed)}`, "replace");
-      const last = `q=${"a".repeat(12)}`;
-      expect(said()).not.toBe(last);
-      if (leaves === "by the host's bar") await act(async () => steering.go.current!("/tasks"));
-      else await draw({ path: "/tasks" });
-      await settle();
-      expect(home()).toBeNull();
-      await step("back");
-      expect(said()).toBe(last);
-      expect(home()).toBe(last);
-      await done();
-      mounted.length = 0;
-    }
+  it.each(["by the host's bar", "by a path the host hands"] as const)("writes what waited before a host steers the face elsewhere %s, so Back finds what was last asked for", async (leaves) => {
+    const steering = { go: { current: undefined as ((path: string) => void) | undefined }, at: () => {} };
+    const { set, draw, home } = await opened({ ...props, at: start, steering });
+    for (let typed = 1; typed <= 12; typed += 1) await set(`q=${"a".repeat(typed)}`, "replace");
+    const last = `q=${"a".repeat(12)}`;
+    expect(said()).not.toBe(last);
+    if (leaves === "by the host's bar") await act(async () => steering.go.current!("/tasks"));
+    else await draw({ path: "/tasks" });
+    await settle();
+    expect(home()).toBeNull();
+    await step("back");
+    expect(said()).toBe(last);
+    expect(home()).toBe(last);
   });
 
   it("writes what waited as the page is hidden, so left for another site a moment after typing and gone back to, it opens on what was typed", async () => {
@@ -251,6 +249,15 @@ describe("a view's place in the address", () => {
     expect(told.at(-1)).toEqual(["/?from=mail&view.here=members", "push"]);
     await set(undefined, "replace");
     expect(told.at(-1)).toEqual(["/?from=mail", "replace"]);
+  });
+
+  it("is still written after a Back that goes nowhere: a step that never moves the face leaves it free to write", async () => {
+    const { lent, set, told } = await opened({ initialPath: "/" });
+    // At the first entry there is nothing to go Back to: the router stays where it is.
+    await act(async () => lent.navigate!(-1));
+    await settle();
+    await set("members");
+    expect(told.at(-1)).toEqual(["/?view.here=members", "push"]);
   });
 
   it("tells a host that keeps its own history, and goes where the host's Back hands it", async () => {

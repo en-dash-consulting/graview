@@ -164,7 +164,6 @@ function KeptInAddress({ children }: { readonly children: ReactNode }) {
   useLayoutEffect(() => {
     const turns = spaced.current;
     at.current = location;
-    leaving.current = false;
     const here = location.pathname + location.search;
     if (type !== "POP" && written.current.all.has(here)) {
       /* One of the writes made here; the last of them, and the address is what was asked for. */
@@ -188,6 +187,10 @@ function KeptInAddress({ children }: { readonly children: ReactNode }) {
     }
     // On each step the address takes, and only then.
   }, [location.key]);
+  /* Drawn at whatever address the router settled on, the step taken or another that overtook it: the page is no longer being left. */
+  useLayoutEffect(() => {
+    leaving.current = false;
+  }, [location]);
   useEffect(() => () => clearTimeout(spaced.current.timer), []);
   /* The page closed or left for another site: the entry it leaves says what was last asked for. (Loaded again, a browser asks for the address it had before this is heard.) */
   useEffect(() => {
@@ -205,11 +208,12 @@ function KeptInAddress({ children }: { readonly children: ReactNode }) {
   const routing = useContext(NavigationContext);
   const stepping = useMemo(() => {
     const steps = routing.navigator;
+    /* Through its history (`go`) is not marked: a Back that goes nowhere moves no address, and one that does is a pop the window says. */
     const first =
-      <A extends unknown[], R>(step: (...given: A) => R) =>
+      <A extends unknown[], R>(step: (...given: A) => R, marks: boolean) =>
       (...given: A): R => {
         writeWaiting(true);
-        leaving.current = true;
+        if (marks) leaving.current = true;
         return step(...given);
       };
     const inPlace =
@@ -218,7 +222,7 @@ function KeptInAddress({ children }: { readonly children: ReactNode }) {
         leaving.current = true;
         return step(...given);
       };
-    return { ...routing, navigator: Object.assign(Object.create(steps) as typeof steps, { push: first(steps.push), go: first(steps.go), replace: inPlace(steps.replace) }) };
+    return { ...routing, navigator: Object.assign(Object.create(steps) as typeof steps, { push: first(steps.push, true), go: first(steps.go, false), replace: inPlace(steps.replace) }) };
   }, [routing, writeWaiting]);
 
   const here = useMemo<ViewHere>(
