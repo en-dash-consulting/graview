@@ -1,6 +1,10 @@
 schema: "rex/v2"
 items:
   "72ac0f87-6f98-45de-93a0-5410ead4a755":
-    status: "in_progress"
+    status: "completed"
     startedAt: "2026-12-16T20:50:54Z"
-    lastModified: "2026-12-16T20:50:54Z"
+    completedAt: "2026-12-17T04:00:00Z"
+    endedAt: "2026-12-17T04:00:00Z"
+    resolutionType: "code-change"
+    resolutionDetail: "Shipped in 0.3.2: #971, in batch #973, with two more reliability fixes found in the batch."
+    lastModified: "2026-12-17T04:00:00Z"
