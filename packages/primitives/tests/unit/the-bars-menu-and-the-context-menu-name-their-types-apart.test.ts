@@ -3,9 +3,9 @@ import { describe, expect, it } from "vitest";
 
 /*
  * TWO MENUS, NO NAME SHARED (Graview Cloud's shape asks on the 0.3.0
- * preview). The one menu at the bar's top right takes a host's rows as a
- * `BarMenu` of `BarMenuSection`s; the context menu (a right-click, a long
- * press) takes `MenuSection`s from `@graview/react`. Both were called
+ * preview). The one menu at the bar's top right takes a host's items as a
+ * `BarMenu` in two parts; the context menu (a right-click, a long press)
+ * takes `MenuSection`s from `@graview/react`. Both were once called
  * `MenuSection`, two shapes under one name, and a host importing from
  * `@graview/embed` and `@graview/react` met them both. Each menu's types
  * now carry their own names, and this holds the entries to it.
@@ -25,8 +25,8 @@ describe("the bar's menu and the context menu", () => {
     expect([...bar].filter((name) => /Menu/.test(name) && context.has(name))).toEqual([]);
   });
 
-  it("call the bar's sections BarMenuSection", () => {
-    expect(bar.has("BarMenuSection")).toBe(true);
+  it("call the bar's menu parts BarMenuPart, and leave MenuSection to the context menu", () => {
+    expect(bar.has("BarMenuPart")).toBe(true);
     expect(bar.has("MenuSection")).toBe(false);
     expect(context.has("MenuSection")).toBe(true);
   });

@@ -13,6 +13,7 @@
  *
  * Writes docs/progression/NN-slug-{light,dark}.png and docs/progression.json.
  */
+import { pressInTheMenu } from "./lib/bar.mjs";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -169,7 +170,8 @@ try {
         await page.waitForTimeout(500);
       }
       if (chapter.drive === "standing") {
-        await page.click('[data-testid="inbox-button"]');
+        // Notifications is an item of the one menu, opened from the mark (Graview HQ feature:f-one-menu-as-drawn).
+        await pressInTheMenu(page, '[data-testid="inbox-button"]');
         // The problems' rows are fetched when first reached for (FR-131), so wait for a row rather than a fixed time.
         await page.waitForFunction(() => document.querySelector('[data-testid="problems"] li'), null, { timeout: 10_000 }).catch(() => {});
         await page.waitForTimeout(200);

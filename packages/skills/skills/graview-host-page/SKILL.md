@@ -47,15 +47,18 @@ decides the frame; the app still decides what is in it.**
    for its chunk. Where only the pages are shown, import `mount` from
    `@graview/embed/pages` and bundle nothing else.
 4. **Put the host's own furniture inside the embed, never over it.**
-   `menu: { mark?, search?, app?, workspace?, global? }` fills the one
-   menu at the bar's top right — search first, then This app, This
-   workspace, Global — each section `{ label?, rows: [{ label, href }] }`
-   (or `onSelect` for a press: Sign out under `global`); `mark: { icon,
-   label }` is its control, `search: { label, onSearch }` searches beyond
-   the app; a section with no rows is not drawn; `setMenu` changes it.
-   `barActions` (`iconOnly` for a mark) puts a press ("Send
-   feedback") on the bar itself, folded under More where the bar is
-   narrow; `schemeChoice`, `share` and `notifications` fill the
+   The bar holds only the app, its pages and the person's indicator
+   (the Graview symbol, shortened, `avatar` in its tile), which opens
+   the one menu, a card: `menu: { avatar?, app?, host?, mark?, search?, omit? }`
+   — `app: [{ label, href }]` (or `onSelect` for a press; `items` opens
+   Rename and Move under App settings) first in the app part's grid, a
+   `{ builtIn: "display" }` among them placing the framework's own, `omit`
+   dropping one; `host: { label?, card?: { label, items }, items }`:
+   the card a section of its own, then the host's part headed by `mark`,
+   the full logo drawn whole, with words only if `label`; `search: { at?,
+   label, onSearch, index? }` stands last in the host's part unless `at`
+   or `index` says otherwise; `setMenu` changes it. `barActions` puts a press ("Send
+   feedback") in the menu too; `schemeChoice`, `share` and `notifications` fill the
    menu's Appearance, Share and the inbox, each with a `set…` on the
    handle; a notification with `needs: true` stands under Needs you, and
    is what the bell counts. Popovers are in the top layer: no `z-index`

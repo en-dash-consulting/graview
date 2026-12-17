@@ -2,7 +2,7 @@ import { layer, type AnySchema } from "@graview/core";
 import type { ToolCall } from "@graview/tools";
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
-import type { BarFind } from "./app-bar.js";
+import { BarFindContext, type BarFind } from "./app-bar.js";
 import { FindBox } from "./find.js";
 import { Inbox } from "./inbox.js";
 import { FollowingLine } from "./workbench/following.js";
@@ -51,7 +51,15 @@ export function SceneBarTools<S extends AnySchema>({
     <>
       {createPortal(<FindBox<S> compact={find.compact} />, find.slot)}
       {/* One inbox (Roadmap f-app-bar-calm): what waits for you, what has happened, what you asked. */}
-      {find.own ? createPortal(<Inbox calls={calls} remembers={remembers} {...(seat !== undefined ? { seat } : {})} />, find.own) : null}
+      {/* Told the bar it is in, as the pages' tree is, so its pane hangs from the one menu's mark (Graview HQ feature:f-one-menu-as-drawn). */}
+      {find.own
+        ? createPortal(
+            <BarFindContext.Provider value={find}>
+              <Inbox calls={calls} remembers={remembers} {...(seat !== undefined ? { seat } : {})} />
+            </BarFindContext.Provider>,
+            find.own,
+          )
+        : null}
     </>
   );
 }

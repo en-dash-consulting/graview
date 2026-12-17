@@ -47,9 +47,10 @@ on the scene `useScenePlaces`: everything and each picture, FR-144),
 the places standing on the row where they fit, the rest under "More"
 (`placesThatStand`, FR-145),
 and tools of one size: the Find a face puts in it (`useBarFind`),
-`Standing`, and at the right end `OneMenu`, the one menu: search, This
-app, This workspace and Global, the sections a host hands as `menu`
-(`BarMenu`, `menuSections`). `AppTitle` draws
+and at the right end `OneMenu`: the person's indicator, which opens the
+one menu, a card of the app's part and the host's (`BarMenu`,
+`menuParts`, `searchAt`); Find, the standing, the inbox and chat are its
+items, never the bar's. `AppTitle` draws
 the mark, the name and the line under it elsewhere; `useFavicon` is for a
 face that owns the page.
 

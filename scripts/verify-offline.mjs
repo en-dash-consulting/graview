@@ -77,8 +77,8 @@ async function buildHost() {
           fonts: false,
           studio: false,
           menu: {
-            app: { rows: [{ label: "Change the app", href: "/apps/things/change" }, { label: "Report this app", href: "/report?app=things" }] },
-            workspace: { rows: [{ label: "Your apps", href: "/apps" }] },
+            app: [{ label: "Change the app", href: "/apps/things/change" }, { label: "Report this app", href: "/report?app=things" }],
+            host: { label: "Graview", items: [{ label: "Your apps", href: "/apps" }] },
           },
         });
         window.__handle.drawn().then(() => { window.__ready = true; });`,
@@ -123,7 +123,7 @@ function theMenu(page) {
     return {
       line: line && visible(line) ? line.textContent.replace(/\s+/g, " ").trim() : null,
       retry: pane.querySelector('[data-testid="lazy-part-retry"]') !== null,
-      hostActions: [...pane.querySelectorAll('[data-testid="app-menu-row"]')].filter(visible).map((one) => one.textContent.trim()),
+      hostActions: [...pane.querySelectorAll('[data-testid="app-menu-item"], [data-testid="host-bar-action"]')].filter(visible).map((one) => one.textContent.trim()),
       controls: [...pane.querySelectorAll("button, a[href], input, select")].filter(visible).length,
       keyboard: document.activeElement === document.body ? "body" : (document.activeElement?.getAttribute("data-testid") ?? document.activeElement?.tagName.toLowerCase() ?? null),
     };

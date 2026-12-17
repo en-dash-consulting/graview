@@ -120,13 +120,13 @@ describe("handle.setLabel", () => {
 });
 
 describe("handle.setMenu", () => {
-  it("changes the host's own rows in the one menu", async () => {
-    const { host, handle } = await open({ face: "pages", menu: { workspace: { rows: [{ label: "Your apps", href: "https://cloud.example/apps" }] } } });
-    await act(async () => handle.setMenu({ app: { rows: [{ label: "Change Chores", href: "https://cloud.example/apps/chores" }] } }));
+  it("changes the host's own items in the one menu", async () => {
+    const { host, handle } = await open({ face: "pages", menu: { host: { items: [{ label: "Your apps", href: "https://cloud.example/apps" }] } } });
+    await act(async () => handle.setMenu({ app: [{ label: "Change Chores", href: "https://cloud.example/apps/chores" }] }));
     await act(async () => host.querySelector<HTMLButtonElement>('[data-testid="app-menu-open"]')!.click());
     // What is behind the person is fetched when it is first reached for (FR-131).
-    for (let tries = 0; tries < 40 && !host.querySelector('[data-testid="app-menu"] [data-testid="app-menu-row"]'); tries += 1) await act(async () => new Promise((wait) => setTimeout(wait, 25)));
-    const links = [...host.querySelectorAll('[data-testid="app-menu"] [data-testid="app-menu-row"]')].map((link) => link.textContent);
+    for (let tries = 0; tries < 40 && !host.querySelector('[data-testid="app-menu"] [data-testid="app-menu-item"]'); tries += 1) await act(async () => new Promise((wait) => setTimeout(wait, 25)));
+    const links = [...host.querySelectorAll('[data-testid="app-menu"] [data-testid="app-menu-item"]')].map((link) => link.textContent);
     expect(links).toEqual(["Change Chores"]);
   });
 });

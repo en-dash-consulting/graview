@@ -1095,19 +1095,33 @@ async function openFind(person, face) {
    * person uses one — on the pages as on the scene, where the walk had Tabbed
    * eleven times across the bar to a box that answered "/" all along.
    */
-  // Put away behind a magnifier on a phone, the box still says them: the key opens it.
+  // Put away until asked for, the box still says them: the key opens it.
   const anyBox = page.locator('[data-testid="find-box"], [data-testid="nav-find"]');
   const keys = person.input === "keyboard" ? await anyBox.first().getAttribute("aria-keyshortcuts", { timeout: 2_000 }).catch(() => null) : null;
   if (keys && keys.split(/\s+/).includes("/")) {
     await person.key("/");
+    // Until the box holds the keyboard, as a person waits for it: put away until asked for, it is drawn first.
+    await page
+      .waitForFunction(() => document.activeElement?.matches('[data-testid="find-box"], [data-testid="nav-find"], input[type="search"][aria-label="Find anything"]') ?? false, undefined, { timeout: 3_000 })
+      .catch(() => undefined);
     await person.settle(200);
     const now = anyBox.locator("visible=true").first();
     if (await now.evaluate((el) => el === document.activeElement).catch(() => false)) return now;
   }
   let shown = box.locator("visible=true").first();
   if (!(await shown.isVisible().catch(() => false))) {
-    const opener = page.locator('[data-testid="nav-find"]').or(page.getByRole("button", { name: /^(find|search)/i })).first();
+    // A control that is the way to Find by its whole name, not a record that begins with the word (todo's "Find someone who moves pianos").
+    const opener = page.locator('[data-testid="nav-find"]').or(page.getByRole("button", { name: /^(find|search)( anything)?(…|\.\.\.)?$/i })).first();
     if (await opener.isVisible().catch(() => false)) await person.press(opener, "the way to Find");
+    else {
+      // Put away until asked for: Search in the one menu, from the mark (Graview HQ feature:f-one-menu-as-drawn).
+      const mark = page.locator('[data-testid="app-menu-open"]').locator("visible=true").first();
+      if (await mark.isVisible().catch(() => false)) {
+        await person.press(mark, "the menu");
+        const search = page.locator('[data-testid="app-menu"] [data-testid="app-menu-search-open"]').locator("visible=true").first();
+        if (await appears(search)) await person.press(search, "Search");
+      }
+    }
     shown = box.locator("visible=true").first();
   }
   if (!(await appears(shown))) throw new DeadEnd("there is no Find box on the screen");
@@ -1711,10 +1725,12 @@ export const JOBS = {
           if (taken) return { via: "the key the offer says" };
         }
       }
-      // What has happened is the inbox's Activity tab (Roadmap f-app-bar-calm): the bell, then the tab where the inbox opened on For you.
-      const opener = page.locator('[data-testid="inbox-button"]').or(page.getByRole("button", { name: /^Inbox\b/ })).locator("visible=true").first();
-      if (ctx.face === "scene" && (await opener.isVisible().catch(() => false))) {
-        await person.press(opener, "Inbox");
+      // What has happened is the inbox's Activity tab (Roadmap f-app-bar-calm): Notifications in the one menu (Graview HQ feature:f-one-menu-as-drawn), then the tab where the inbox opened on For you.
+      const mark = page.locator('[data-testid="app-menu-open"]').locator("visible=true").first();
+      const opener = page.locator('[data-testid="app-menu"] [data-testid="inbox-button"]');
+      if (ctx.face === "scene" && (await opener.count()) > 0 && (await mark.isVisible().catch(() => false))) {
+        await person.press(mark, "the menu");
+        await person.press(opener.locator("visible=true").first(), "Notifications");
         const tab = page.locator('[data-testid="inbox-tab-activity"]').locator("visible=true").first();
         if ((await appears(tab)) && (await tab.getAttribute("aria-selected")) !== "true") await person.press(tab, "Activity");
       }
@@ -1817,10 +1833,14 @@ export const JOBS = {
       const page = person.page;
       const before = await inStore(page, ctx.kinds, lastBatch);
       if (ctx.face === "scene") {
-        const standing = page.locator('[data-testid="inbox-button"]').locator("visible=true").first();
-        if (!(await appears(standing))) throw new DeadEnd("nothing on the scene says something is wrong");
-        // From the keyboard, the skip that says so, where the page offers one; else the bell itself.
-        if (!(await person.pressSkip("problems", "the skip to the problems"))) await person.press(standing, "the problems");
+        // Notifications is an item of the one menu, opened from the mark (Graview HQ feature:f-one-menu-as-drawn).
+        const standing = page.locator('[data-testid="app-menu"] [data-testid="inbox-button"]');
+        if ((await standing.count()) === 0) throw new DeadEnd("nothing on the scene says something is wrong");
+        // From the keyboard, the skip that says so, where the page offers one; else the mark and Notifications in its menu.
+        if (!(await person.pressSkip("problems", "the skip to the problems"))) {
+          await person.press(page.locator('[data-testid="app-menu-open"]').locator("visible=true").first(), "the menu");
+          await person.press(standing.locator("visible=true").first(), "the problems");
+        }
         const listed = page.locator('[data-testid="inbox-problem-words"]').locator("visible=true").first();
         await person.press(listed, "the problem");
         await person.settle(300);
@@ -1832,7 +1852,9 @@ export const JOBS = {
         const link = page.locator('a[href$="/problems"]').locator("visible=true").first();
         if (!(await person.pressSkip("problems", "the skip to the problems"))) {
           if (!(await link.isVisible().catch(() => false))) {
-            const menu = page.getByRole("button", { name: /every place|more (place|picture)|(?<!app |— )menu|sections|kinds|navigation/i }).first();
+            // The standing is an item of the one menu, from the mark (Graview HQ feature:f-one-menu-as-drawn); else a menu of the page's own.
+            const mark = page.locator('[data-testid="app-menu-open"]').locator("visible=true").first();
+            const menu = (await page.locator('[data-testid="app-menu"] a[href$="/problems"]').count()) > 0 ? mark : page.getByRole("button", { name: /every place|more (place|picture)|(?<!app |— )menu|sections|kinds|navigation/i }).first();
             if (await menu.isVisible().catch(() => false)) await person.press(menu, "the menu");
           }
           await person.press(page.locator('a[href$="/problems"]').locator("visible=true").first(), "the Problems link");

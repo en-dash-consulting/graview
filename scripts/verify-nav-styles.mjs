@@ -212,6 +212,10 @@ const drawn = (page) =>
       viewsInThePill: shown(`${bar} .graview-bar-views [data-testid="app-places-open"]`),
       views: window.__views(),
       keyboardOnBody: document.activeElement === document.body,
+      // What a person can press on the bar itself, outside the one menu's card and the side nav's column (Graview HQ feature:f-one-menu-as-drawn).
+      onTheBar: [...(header?.querySelectorAll("a, button, input, select, [tabindex]") ?? [])]
+        .filter((one) => one.getClientRects().length > 0 && getComputedStyle(one).visibility !== "hidden" && !one.closest('[data-testid="app-menu"], [data-testid="app-places"], [data-testid="app-nav-side"]'))
+        .map((one) => one.getAttribute("data-testid") ?? one.tagName.toLowerCase()),
     };
   }, { bar: BAR, rail: RAIL });
 
@@ -238,6 +242,9 @@ const inTheAppsOrder = (keys, views) => {
   const others = keys.slice(1).filter((_, index) => at[index] < 0);
   return listed.length >= 2 && listed.every((index, n) => n === 0 || index > listed[n - 1]) && others.every((key) => key === "connections" || key.startsWith("job:"));
 };
+
+/** Whether what can be pressed on the bar is the app (its mark and name, home), its pages, and the mark that opens the one menu: nothing else. */
+const barHoldsOnly = (onTheBar) => onTheBar.includes("app-home") && onTheBar.includes("app-menu-open") && onTheBar.every((id) => id === "app-home" || id === "app-menu-open" || id === "app-places-open" || id === "app-places-standing" || id.startsWith("app-place-"));
 
 const shot = async (page, name) => {
   if (!SHOTS) return;
@@ -268,7 +275,7 @@ try {
       const context = await browser.newContext({ viewport: DESK, colorScheme: scheme });
       const page = await context.newPage();
       page.on("pageerror", (error) => errors.push(`${style}/${scheme}: ${error.message}`));
-      await open(page, `?nav=${style}`);
+      await open(page, `?nav=${style}&company=1`);
       const at = await drawn(page);
       await shot(page, `${style}-desk-${scheme}`);
       const axe = await axeOn(page);
@@ -282,11 +289,12 @@ try {
         const rail = at.rail;
         // Home, then the app's views in the order appViews says them; Connections may follow.
         const inOrder = inTheAppsOrder(rail?.names ?? [], at.views);
-        check(name, at.drawnAs === "side" && rail && rail.label?.endsWith("The app’s views") && rail.box.left === 0 && Math.abs(rail.box.top - at.header.bottom) <= 1 && Math.abs(rail.box.bottom - at.window.height) <= 1 && inOrder && rail.current === "home" && !at.placesOnTheRow, { rail, views: at.views, header: at.header });
+        check(name, at.drawnAs === "side" && rail && rail.label?.endsWith("The app’s views") && rail.box.left === 0 && Math.abs(rail.box.top - at.header.top) <= 1 && Math.abs(rail.box.bottom - at.window.height) <= 1 && inOrder && rail.current === "home" && !at.placesOnTheRow, { rail, views: at.views, header: at.header });
         // The page and the level control keep clear of it.
         check(`theSideNavKeepsThePageClearOfIt.${scheme}`, rail && at.main && at.main.left >= rail.box.right + 8 && (!at.foot || at.foot.left >= rail.box.right), { rail: rail?.box, main: at.main, foot: at.foot });
       }
       check(`axeFindsNothingInThe${style[0].toUpperCase()}${style.slice(1)}.${scheme}`, axe.length === 0, axe);
+      check(`theBarHoldsOnlyTheAppItsPagesAndTheMark.desk.${style}.${scheme}`, barHoldsOnly(at.onTheBar), at.onTheBar);
       await context.close();
     }
 
@@ -296,12 +304,14 @@ try {
       const context = await browser.newContext({ viewport: PHONE, colorScheme: scheme, hasTouch: true, isMobile: ENGINE !== "firefox" });
       const page = await context.newPage();
       page.on("pageerror", (error) => errors.push(`${style}/phone/${scheme}: ${error.message}`));
-      await open(page, `?nav=${style}`);
+      await open(page, `?nav=${style}&company=1`);
       const at = await drawn(page);
       await shot(page, `${style}-phone-${scheme}`);
       const pill = at.drawnAs === "pill" && at.style === style && at.header.height === 48 && at.row.right < at.menu.left && at.menu.right <= at.window.width && !at.rail;
+      // A phone's pill is as small as the app's name and the place you are on, the mark opposite, and nothing else on the bar.
+      check(`theBarHoldsOnlyTheAppItsPagesAndTheMark.phone.${style}.${scheme}`, barHoldsOnly(at.onTheBar) && at.row.width < at.window.width - at.menu.width - 16, { onTheBar: at.onTheBar, row: at.row });
       if (style !== "side") {
-        check(`${style}DrawsAsThePillOnAPhone.${scheme}`, pill && at.placeLine, at);
+        check(`${style}DrawsAsThePillOnAPhone.${scheme}`, pill && !at.placeLine && at.viewsInThePill, at);
       } else {
         // The views open as a sheet from the pill, in the app's order, as wide as the bar; Escape gives the keyboard back.
         const opener = `${BAR} .graview-bar-views [data-testid="app-places-open"]`;

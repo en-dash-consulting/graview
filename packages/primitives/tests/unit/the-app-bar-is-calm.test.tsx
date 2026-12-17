@@ -12,13 +12,14 @@ import { AppBar, Inbox, inboxWords, type BarAction, type BarFaces, type BarMenu,
 
 /**
  * THE APP BAR, CALMER (Roadmap f-app-bar-calm). Homeflow's bar held ten
- * things in seven shapes. One menu at the bar's right end holds the scene
- * and the pages, a host's rows and the scheme (Graview HQ
- * feature:f-one-menu-top-right); one inbox — a bell,
+ * things in seven shapes. Now the bar holds the app, its places and one
+ * control at its right end, and the menu it opens holds the scene and the
+ * pages, a host's items and the scheme (Graview HQ
+ * feature:f-one-menu-top-right, f-one-menu-as-drawn); one inbox — a bell,
  * one count, three tabs — takes the place of Suggested and Activity; a
- * host's Share says who can open the app in a sentence; a host's button may
- * be its mark alone, named by its label. `pnpm verify chrome` measures the
- * same in a real browser at every width.
+ * host's Share is an item that says who can open the app in a sentence; a
+ * host's button is an item named by its label. `pnpm verify chrome`
+ * measures the same in a real browser at every width.
  */
 let host: HTMLDivElement | undefined;
 let root: Root | undefined;
@@ -76,29 +77,36 @@ function bar(props: { readonly menu?: BarMenu; readonly share?: BarShare; readon
   return draw(<AppBar brand={undefined} name="Homeflow" home={{ href: "/", current: true }} places={[]} current={null} reach={{}} find={false} tools={null} {...props} />);
 }
 
+/** Opens the one menu and waits for what it holds, as a person waits for it. */
+async function openMenu(holding: string): Promise<HTMLElement> {
+  act(() => $('[data-testid="app-menu-open"]')!.click());
+  await settled(() => expect($(`[data-testid="app-menu"] ${holding}`)).not.toBeNull());
+  return $('[data-testid="app-menu"]')!;
+}
+
 describe("the one menu (Roadmap f-app-bar-calm, Graview HQ feature:f-one-menu-top-right)", () => {
-  it("stands at the bar's right end, the app's name still the way home, and holds the scene and the pages, a host's rows and the scheme under This app", async () => {
+  it("stands at the bar's right end, the app's name still the way home, and holds the scene and the pages, a host's items and the scheme in the app's part", async () => {
     barAs(1440);
     const settings = vi.fn();
     const chose: string[] = [];
-    const at = bar({ faces, menu: { app: { rows: [{ label: "App settings", onSelect: settings }, { label: "Connections", href: "/connections" }] } }, scheme: { value: "system", onChoose: (value) => chose.push(value) } });
+    const at = bar({ faces, menu: { app: [{ label: "App settings", onSelect: settings }, { label: "Connections", href: "/connections" }] }, scheme: { value: "system", onChoose: (value) => chose.push(value) } });
     // No pill of two on the row: the switch is the menu's.
     expect(at.querySelector('[data-testid="app-faces"]')).toBeNull();
     const open = at.querySelector<HTMLButtonElement>('[data-testid="app-menu-open"]')!;
-    expect(open.getAttribute("aria-label")).toBe("Homeflow — menu: Homeflow");
+    expect(open.getAttribute("aria-label")).toBe("Menu: Homeflow");
     expect(at.querySelector(".graview-bar-tools")!.lastElementChild!.contains(open)).toBe(true);
-    act(() => open.click());
-    await settled(() => expect($('[data-testid="app-menu"] [data-testid="app-face-scene"]')).not.toBeNull());
-    const menu = $('[data-testid="app-menu"]')!;
+    const menu = await openMenu('[data-testid="app-face-scene"]');
     expect(menu.hidden).toBe(false);
     expect([...menu.querySelectorAll('[data-testid^="app-face-"]')].map((one) => [one.textContent, one.getAttribute("aria-pressed")])).toEqual([
       ["Scene", "false"],
       ["Pages", "true"],
     ]);
-    expect([...menu.querySelectorAll('[data-testid="app-menu-row"]')].map((one) => [one.tagName, one.textContent])).toEqual([
+    const app = menu.querySelector('[data-menu-part="app"]')!;
+    expect([...app.querySelectorAll('[data-testid="app-menu-item"]')].map((one) => [one.tagName, one.textContent])).toEqual([
       ["BUTTON", "App settings"],
       ["A", "Connections"],
     ]);
+    act(() => $('[data-testid="app-menu-display"]')!.click());
     expect([...menu.querySelectorAll('[data-testid^="app-menu-scheme-"]')].map((one) => [one.textContent, one.getAttribute("aria-pressed")])).toEqual([
       ["System", "true"],
       ["Light", "false"],
@@ -108,8 +116,8 @@ describe("the one menu (Roadmap f-app-bar-calm, Graview HQ feature:f-one-menu-to
     expect(chose).toEqual(["dark"]);
     const result = await axe.run(menu, { rules: { region: { enabled: false } } });
     expect(result.violations.map((violation) => violation.id)).toEqual([]);
-    // A host's row is pressed and the menu goes away; the scene is one press from it.
-    act(() => $('[data-testid="app-menu-row"]')!.click());
+    // A host's item is pressed and the menu goes away; the scene is one press from it.
+    act(() => $('[data-testid="app-menu-item"]')!.click());
     expect(settings).toHaveBeenCalledTimes(1);
     expect($('[data-testid="app-menu"]')!.hidden).toBe(true);
     act(() => open.click());
@@ -118,39 +126,58 @@ describe("the one menu (Roadmap f-app-bar-calm, Graview HQ feature:f-one-menu-to
     expect(went).toContain("scene");
   });
 
-  it("is not drawn where it would hold nothing", () => {
+  it("stands on a bar that gives it nothing of the app's, the place the face's own tools are drawn", () => {
     barAs(1440);
     const at = bar({});
-    expect(at.querySelector('[data-testid="app-menu-open"]')).toBeNull();
+    expect(at.querySelectorAll('[data-testid="app-menu-open"]')).toHaveLength(1);
+    expect(at.querySelector('[data-testid="app-menu"] .graview-one-menu-own')).not.toBeNull();
   });
 });
 
-describe("a host's Share, beside the people (Roadmap f-app-bar-calm, f-bar-status-item)", () => {
-  it("is a button named by its word, its sentence its description and hover, and a press says the sentence with the way to change it", async () => {
+describe("a host's Share, an item of the menu (Roadmap f-app-bar-calm, f-bar-status-item)", () => {
+  it("is an item named by the host's word, its sentence its description, and a press says the sentence with the way to change it, in place", async () => {
     barAs(1440);
     const at = bar({ share: { mark: "lock", description: "Only people in the Okafor household can open this app.", link: { label: "People & sharing", href: "/sharing" } } });
-    const button = at.querySelector<HTMLButtonElement>('[data-testid="app-share-open"]')!;
-    expect(button.textContent).toBe("Share");
-    expect(button.getAttribute("title")).toBe("Only people in the Okafor household can open this app.");
+    // Nothing of it stands on the bar's row.
+    expect(at.querySelector('[data-testid="app-share-open"]')).toBeNull();
+    await openMenu('[data-testid="app-share-open"]');
+    const button = $('[data-testid="app-share-open"]')! as HTMLButtonElement;
+    expect(button.textContent).toBe("Sharing");
     expect(document.getElementById(button.getAttribute("aria-describedby")!)?.textContent).toBe("Only people in the Okafor household can open this app.");
-    // The mark is drawn, and hidden from a reader: the word says it.
-    expect(button.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
-    act(() => button.click());
+    expect(button.getAttribute("aria-expanded")).toBe("false");
     const pane = $('[data-testid="app-share"]')!;
+    expect(pane.hidden).toBe(true);
+    act(() => button.click());
     expect(pane.hidden).toBe(false);
+    expect(button.getAttribute("aria-expanded")).toBe("true");
     expect(pane.querySelector('[data-testid="app-share-said"]')?.textContent).toBe("Only people in the Okafor household can open this app.");
     expect(pane.querySelector('[data-testid="app-share-link"]')?.getAttribute("href")).toBe("/sharing");
-    const result = await axe.run(at, { rules: { region: { enabled: false } } });
+    const result = await axe.run($('[data-testid="app-menu"]')!, { rules: { region: { enabled: false } } });
     expect(result.violations.map((violation) => violation.id)).toEqual([]);
+  });
+
+  it("folds its sentence on Escape, the menu still open and the keyboard back on the item", async () => {
+    barAs(1440);
+    bar({ share: { description: "Only you can open this app.", link: { label: "Copy link", onSelect: () => {} } } });
+    await openMenu('[data-testid="app-share-open"]');
+    const button = $('[data-testid="app-share-open"]')!;
+    act(() => button.click());
+    const link = $('[data-testid="app-share-link"]')!;
+    link.focus();
+    act(() => void link.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+    expect($('[data-testid="app-share"]')!.hidden).toBe(true);
+    expect(document.activeElement).toBe(button);
+    expect($('[data-testid="app-menu"]')!.hidden).toBe(false);
   });
 });
 
 describe("a host's Share holds a second link beside the first", () => {
-  it("draws the second link beside the first, each a link or a press that closes the popover", async () => {
+  it("draws the second link beside the first, each a link or a press", async () => {
     barAs(1440);
     const copied = vi.fn();
-    const at = bar({ share: { description: "Anyone with the link can open this app.", link: { label: "Copy link", onSelect: copied }, secondLink: { label: "Sharing settings", href: "/sharing" } } });
-    act(() => at.querySelector<HTMLButtonElement>('[data-testid="app-share-open"]')!.click());
+    bar({ share: { description: "Anyone with the link can open this app.", link: { label: "Copy link", onSelect: copied }, secondLink: { label: "Sharing settings", href: "/sharing" } } });
+    await openMenu('[data-testid="app-share-open"]');
+    act(() => $('[data-testid="app-share-open"]')!.click());
     const pane = $('[data-testid="app-share"]')!;
     const first = pane.querySelector<HTMLButtonElement>('[data-testid="app-share-link"]')!;
     const second = pane.querySelector<HTMLAnchorElement>('[data-testid="app-share-second-link"]')!;
@@ -159,42 +186,41 @@ describe("a host's Share holds a second link beside the first", () => {
     expect(second.getAttribute("href")).toBe("/sharing");
     // Beside each other, in one row.
     expect(first.parentElement).toBe(second.parentElement);
-    const result = await axe.run(at, { rules: { region: { enabled: false } } });
+    const result = await axe.run($('[data-testid="app-menu"]')!, { rules: { region: { enabled: false } } });
     expect(result.violations.map((violation) => violation.id)).toEqual([]);
     act(() => first.click());
     expect(copied).toHaveBeenCalledTimes(1);
-    expect(pane.hidden).toBe(true);
   });
 
-  it("draws no second link when the host gives none", () => {
+  it("draws no second link when the host gives none", async () => {
     barAs(1440);
-    const at = bar({ share: { description: "Only you can open this app.", link: { label: "Copy link", onSelect: () => {} } } });
-    act(() => at.querySelector<HTMLButtonElement>('[data-testid="app-share-open"]')!.click());
+    bar({ share: { description: "Only you can open this app.", link: { label: "Copy link", onSelect: () => {} } } });
+    await openMenu('[data-testid="app-share-open"]');
+    act(() => $('[data-testid="app-share-open"]')!.click());
     expect($('[data-testid="app-share-second-link"]')).toBeNull();
   });
 });
 
-describe("a host's button as its mark alone (Roadmap f-app-bar-calm)", () => {
-  it("is named by its label and says it on hover, with no words drawn, and stands on a phone's bar too", async () => {
+describe("a host's button, an item of the menu (Roadmap f-app-bar-calm)", () => {
+  it("is named by its label, its mark beside it hidden from a reader, the same on a desk's bar and a phone's", async () => {
     const feedback = vi.fn();
     for (const width of [1440, 390]) {
       barAs(width);
       const at = bar({ actions: [{ label: "Send feedback", icon: "💬", iconOnly: true, onSelect: feedback }] });
-      const button = at.querySelector<HTMLButtonElement>('[data-testid="host-bar-action"]')!;
-      expect(button, `${width}`).not.toBeNull();
-      expect(button.hasAttribute("data-icon-only")).toBe(true);
-      expect(button.getAttribute("title")).toBe("Send feedback");
-      expect(button.querySelector(".graview-bar-host-words")?.textContent).toBe("Send feedback");
+      // None stands on the row, and nothing folds them there.
       expect(at.querySelector('[data-testid="host-bar-actions-open"]')).toBeNull();
+      await openMenu('[data-testid="host-bar-action"]');
+      const button = $('[data-testid="host-bar-action"]')!;
+      expect(button.textContent, `${width}`).toBe("💬Send feedback");
+      expect(button.querySelector('[aria-hidden="true"]')?.textContent).toBe("💬");
       const result = await axe.run(button, { rules: { region: { enabled: false } } });
       expect(result.violations.map((violation) => violation.id)).toEqual([]);
+      act(() => button.click());
+      expect($('[data-testid="app-menu"]')!.hidden).toBe(true);
       act(() => root?.unmount());
       host?.remove();
     }
-    // The words are hidden by the bar's own rule, never by a host's stylesheet.
-    barAs(1440);
-    const at = bar({ actions: [{ label: "Send feedback", icon: "💬", iconOnly: true, onSelect: feedback }] });
-    expect(at.querySelector("style")?.textContent).toContain(".graview-bar-host-action[data-icon-only]>.graview-bar-host-words{position:absolute;width:1px");
+    expect(feedback).toHaveBeenCalledTimes(2);
   });
 });
 

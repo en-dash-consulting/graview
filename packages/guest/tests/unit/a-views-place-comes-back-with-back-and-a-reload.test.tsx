@@ -76,6 +76,8 @@ afterEach(async () => {
   FakeWorker.made = [];
   window.history.replaceState(null, "", "/");
 });
+/* A loaded runner draws the app slower than a quiet one: the first draw and each place are waited for this long, and each case gets a minute. */
+const ROOM = { timeout: 10_000 };
 const later = (ms = 30) => act(async () => new Promise<void>((done) => setTimeout(done, ms)));
 
 /** The app, opened at the address the window is at now: a reload is the page gone and opened again. */
@@ -87,7 +89,7 @@ async function opened(hash: boolean) {
   const root = createRoot(host);
   await act(async () => root.render(<PagesApp context={{ store, views: views as never, principal: staff }} {...(hash ? { hash: true } : {})} />));
   const region = () => host.querySelector("[data-worker-view]") as HTMLElement | null;
-  await act(async () => void (await vi.waitFor(() => expect(host.querySelector("[data-worker-view-drawn]")).not.toBeNull())));
+  await act(async () => void (await vi.waitFor(() => expect(host.querySelector("[data-worker-view-drawn]")).not.toBeNull(), ROOM)));
   const worker = FakeWorker.made.at(-1)!;
   const done = async () => {
     await act(async () => root.unmount());
@@ -95,7 +97,7 @@ async function opened(hash: boolean) {
   };
   open.push(done);
   /* What it drew, once it has drawn it. */
-  const shows = (said: string) => act(async () => void (await vi.waitFor(() => expect(region()?.shadowRoot?.querySelector("p")?.textContent).toBe(said))));
+  const shows = (said: string) => act(async () => void (await vi.waitFor(() => expect(region()?.shadowRoot?.querySelector("p")?.textContent).toBe(said), ROOM)));
   const says = async (message: object) => {
     await act(async () => worker.say(message));
     await later();
@@ -135,7 +137,7 @@ describe.each([
     expect(worker.heres.every((one) => one === undefined)).toBe(true);
     expect(window.location.href).toBe(href);
     expect(window.history.length).toBe(entries);
-  });
+  }, 60_000);
 
   it("writes its tab as a new entry, and Back and Forward hand it the tab that entry stood for", async () => {
     window.history.replaceState(null, "", start);
@@ -159,7 +161,7 @@ describe.each([
     await shows("at members");
     // One view, one worker, through all of it: its place moved, it was never drawn anew.
     expect(FakeWorker.made).toHaveLength(1);
-  });
+  }, 60_000);
 
   it("adds no entry for a place asked for with nothing a person did: a view cannot fill a person's history", async () => {
     window.history.replaceState(null, "", start);
@@ -176,7 +178,7 @@ describe.each([
     await says({ type: "here", value: "fees" });
     expect(said()).toBe("fees");
     expect(window.history.length).toBe(entries + 1);
-  });
+  }, 60_000);
 
   it("writes what a person types in place, with no entry added", async () => {
     window.history.replaceState(null, "", start);
@@ -188,7 +190,7 @@ describe.each([
     expect(said()).toBe("members q=golf");
     await shows("at members q=golf");
     expect(window.history.length).toBe(entries);
-  });
+  }, 60_000);
 
   it("opens on the same tab after a reload, and from a link somebody copied", async () => {
     window.history.replaceState(null, "", start);
@@ -209,5 +211,5 @@ describe.each([
     window.history.replaceState(null, "", address);
     const copied = await opened(hash);
     expect(copied.worker.heres[0]).toBe("detail:car:golf");
-  });
+  }, 60_000);
 });

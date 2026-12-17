@@ -10,14 +10,16 @@ import { z } from "zod";
 import { AppBar, registerDefaultViews } from "../../src/index.js";
 
 /**
- * THE ONE MENU READS AT A GLANCE (Graview HQ feature:f-one-menu-top-right).
+ * THE ONE MENU READS AT A GLANCE (Graview HQ feature:f-one-menu-top-right,
+ * f-one-menu-as-drawn).
  * Opened on Things it read: the app, History, Conversations, "Talk in
  * Household", "Chat with Things support", a heading "Keeping this app"
  * over a lone Studio pill, Text size with a sentence and four pills, and
- * Motion with three. Now it is rows: one Conversations (the face's), "Edit
- * this app" with no heading of its own, and one Display row that opens the
- * scheme, text size and motion in place — Enter opens it, Escape folds it
- * and leaves the menu open, the keyboard back on the row.
+ * Motion with three. Now it is a grid of short items: one Conversations
+ * (the face's), History, one Display item that opens the scheme, text size
+ * and motion in place — Enter opens it, Escape folds it and leaves the menu
+ * open, the keyboard back on the item — and "Edit this app" under them,
+ * with no heading of its own.
  */
 let host: HTMLDivElement | undefined;
 let root: Root | undefined;
@@ -69,7 +71,7 @@ function things() {
         reach={{}}
         find={false}
         tools={null}
-        appRows={[{ label: "Conversations", onSelect: () => undefined }]}
+        appItems={[{ label: "Conversations", onSelect: () => undefined }]}
         keeping={<button type="button" className="graview-bar-item" data-testid="studio-place">Edit this app</button>}
         scheme={{ value: "system", onChoose: () => undefined }}
       />
@@ -78,15 +80,15 @@ function things() {
 }
 
 describe("the one menu, at a glance", () => {
-  it("is plain rows — History, Conversations, Edit this app, Display — under no heading but the app's, the settings folded behind Display", async () => {
+  it("is short items — Conversations, History, Display, then Edit this app — under no heading but the app's, the settings folded behind Display", async () => {
     things();
     act(() => $('[data-testid="app-menu-open"]')!.click());
     await settled(() => expect($('[data-testid="app-menu-display"]')).not.toBeNull());
     const menu = $('[data-testid="app-menu"]')!;
     expect(menu.textContent).not.toContain("Keeping this app");
     expect(menu.textContent).not.toContain("Applies everywhere");
-    const shown = [...menu.querySelectorAll<HTMLElement>("button, a")].filter((one) => one.closest("[hidden]") === null).map((one) => one.textContent?.trim());
-    expect(shown).toEqual(["History", "Conversations", "Edit this app", "Display"]);
+    const shown = [...menu.querySelectorAll<HTMLElement>('[data-testid="app-menu-items"] :is(button, a)')].filter((one) => one.closest("[hidden]") === null).map((one) => one.textContent?.trim());
+    expect(shown).toEqual(["Conversations", "History", "Display", "Edit this app"]);
     // Folded: the scheme, text size and motion are drawn, hidden, until Display is pressed.
     const display = $('[data-testid="app-menu-display"]')!;
     expect(display.getAttribute("aria-expanded")).toBe("false");
@@ -97,7 +99,7 @@ describe("the one menu, at a glance", () => {
     expect([...pane.querySelectorAll('[data-testid^="setting-motion-"]')].map((one) => one.textContent)).toEqual(["Default", "Reduced", "Full"]);
   });
 
-  it("opens Display in place, and Escape inside it folds it with the menu still open and the keyboard back on the row", async () => {
+  it("opens Display in place, and Escape inside it folds it with the menu still open and the keyboard back on the item", async () => {
     things();
     act(() => $('[data-testid="app-menu-open"]')!.click());
     await settled(() => expect($('[data-testid="app-menu-display"]')).not.toBeNull());

@@ -1075,9 +1075,10 @@ try {
     const shifted = ground ? await rightClick(ground, ["Shift"]) : null;
     const onCard = record ? await rightClick(record) : null;
     // In the bar's Find box the browser keeps its own menu (paste, spelling).
-    const typing = await on.evaluate(() => {
-      const opener = document.querySelector('[data-testid="app-find-open"]');
-      if (opener) opener.click();
+    const typing = await on.evaluate(async () => {
+      // Find's box is put away until it is asked for (Graview HQ feature:f-one-menu-as-drawn): asked for as ⌘K asks.
+      document.querySelector("[data-graview-app-bar]")?.dispatchEvent(new CustomEvent("graview:open-find"));
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
       const box = document.querySelector('[data-testid="app-find"]');
       if (!box) return null;
       const event = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: box.getBoundingClientRect().left + 4, clientY: box.getBoundingClientRect().top + 4 });

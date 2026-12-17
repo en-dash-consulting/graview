@@ -73,6 +73,8 @@ const APPS = {
       keeper: async (page) => {
         await openProfile(page);
         await page.click('[data-testid="show-installation"]');
+        // The installation's switches leave the menu open, as Display's do; put away, as a person does to see what they showed.
+        await page.keyboard.press("Escape");
         await page.waitForTimeout(700);
       },
       member: async (page) => {
@@ -198,7 +200,9 @@ const measure = () => {
    * heading as a duplicate of the card it was lifted from. Neither is
    * something a person can see.
    */
-  const root = document.querySelector('[role="dialog"]') ?? document.body;
+  // A dialog that is shown: the one menu is a dialog kept in the page while it is closed (Graview HQ feature:f-one-menu-as-drawn), and a closed one covers nothing.
+  const shownDialog = [...document.querySelectorAll('[role="dialog"]')].find((one) => !one.closest("[hidden]") && one.getClientRects().length > 0) ?? null;
+  const root = shownDialog ?? document.body;
   const within = (selector) => [...root.querySelectorAll(selector)];
   const painted = within("*")
     .map((el) => el.getBoundingClientRect())
@@ -320,7 +324,7 @@ const measure = () => {
   const covered = (() => {
     // A full page covers the scene on purpose; what is underneath it is not
     // something anyone can see, let alone something the strip is hiding.
-    if (document.querySelector('[role="dialog"]')) return [];
+    if (shownDialog) return [];
     const strip = document.querySelector('[data-testid="quick-ask"]');
     if (!strip) return [];
     const over = strip.getBoundingClientRect();

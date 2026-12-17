@@ -242,9 +242,12 @@ try {
     await bellPage.waitForTimeout(800);
     // Opened and put away: a change the desk's own log holds, so the bell has something to say.
     await bellPage.locator('[data-testid="switch-home"]').first().click({ timeout: 8000 }).catch(() => {});
-    await bellPage.waitForSelector('[data-testid="inbox-button"]', { timeout: 8000 }).catch(() => {});
+    await bellPage.waitForSelector('[data-testid="inbox-button"]', { state: "attached", timeout: 8000 }).catch(() => {});
+    // The bell is Notifications in the one menu (Graview HQ feature:f-one-menu-as-drawn): measured with the menu open.
+    await bellPage.locator('[data-testid="app-menu-open"]').locator("visible=true").first().click({ timeout: 8000 }).catch(() => {});
+    await bellPage.waitForSelector('[data-testid="app-menu"] [data-testid="inbox-button"]', { timeout: 8000 }).catch(() => {});
     const bell = await bellPage.evaluate(() => {
-      const button = document.querySelector('[data-testid="inbox-button"]');
+      const button = document.querySelector('[data-testid="app-menu"] [data-testid="inbox-button"]');
       if (!button) return null;
       const style = getComputedStyle(button);
       const box = button.getBoundingClientRect();
@@ -388,8 +391,9 @@ try {
       barSaysGraview: /Graview/.test(document.querySelector('[data-testid="app-bar"] [data-testid="app-name"]')?.textContent ?? ""),
       shown: [...document.querySelectorAll('[data-testid="graview-signature"]')].some((one) => one.getClientRects().length > 0),
     }));
-    await page.click('[data-testid="app-menu-open"]');
-    const line = page.locator('[data-testid="graview-signature"]');
+    // The one opener a person sees: the pages face draws another for a phone's pill, put away at this width.
+    await page.locator('[data-testid="app-menu-open"]').locator("visible=true").first().click({ timeout: 8000 }).catch(() => {});
+    const line = page.locator('[data-testid="graview-signature"]').locator("visible=true");
     await line.waitFor({ state: "visible", timeout: 10_000 }).catch(() => undefined);
     const link = line.getByRole("link", { name: "Graview", exact: true });
     signed[face] = {

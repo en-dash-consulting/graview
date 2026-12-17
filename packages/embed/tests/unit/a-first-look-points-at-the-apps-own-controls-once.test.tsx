@@ -103,7 +103,9 @@ async function walk(host: Element): Promise<{ anchor: string; title: string; cov
     const shown = await hintArrives(host);
     if (!shown) break;
     const anchor = shown.getAttribute("data-first-look-anchor")!;
-    const control = host.querySelector<HTMLElement>(`[data-testid="${anchor === "faces" ? "app-menu-open" : anchor === "problems" ? "standing" : anchor === "activity" ? "inbox-button" : anchor === "ask" ? "app-find" : "app-menu-open"}"], [data-testid="standing-link"]`);
+    const named = host.querySelector<HTMLElement>(`[data-testid="${anchor === "faces" ? "app-menu-open" : anchor === "problems" ? "standing" : anchor === "activity" ? "inbox-button" : anchor === "ask" ? "app-find" : "app-menu-open"}"], [data-testid="standing-link"]`);
+    // What the one menu keeps (Graview HQ feature:f-one-menu-as-drawn) is pointed at by the menu's control while the menu is closed.
+    const control = named && !named.closest("[hidden]") ? named : host.querySelector<HTMLElement>('[data-testid="app-menu-open"]');
     const box = control?.getBoundingClientRect();
     const top = parseFloat(shown.style.top);
     // Under its control, or over it: never on it.
@@ -160,10 +162,12 @@ describe("a first look points at the app's own controls, once", { timeout: 60_00
     const scene = await embed({ firstLook: { seen: false }, ai: { fast: stubFast() } });
     const onScene = await walk(scene.host);
     // Where the host gave the app AI, the menu on a record is pointed at too (Roadmap f-jev-fast-polish).
-    expect(onScene.map((one) => one.anchor)).toEqual(["faces", "problems", "menu", "ask"]);
+    // The inbox is the one menu's (Graview HQ feature:f-one-menu-as-drawn): where its bell is not drawn, its hint stands by the menu's control.
+    expect(onScene.map((one) => one.anchor)).toEqual(["faces", "problems", "activity", "menu", "ask"]);
     expect(onScene[0]!.title).toBe("Scene or Pages");
-    expect(onScene[2]!.title).toBe("Right-click a record");
-    expect(onScene[3]!.title).toBe("Tell Graview");
+    expect(onScene[2]!.title).toBe("Inbox");
+    expect(onScene[3]!.title).toBe("Right-click a record");
+    expect(onScene[4]!.title).toBe("Tell Graview");
     for (const one of onScene) expect(one.covers, one.anchor).toBe(false);
     await scene.done();
 
@@ -175,17 +179,17 @@ describe("a first look points at the app's own controls, once", { timeout: 60_00
 
     const whole = await shell({ seen: false });
     const onShell = await walk(whole.host);
-    expect(onShell.map((one) => one.anchor)).toEqual(["faces", "problems", "menu", "ask"]);
+    expect(onShell.map((one) => one.anchor)).toEqual(["faces", "problems", "activity", "menu", "ask"]);
     await whole.done();
   });
 
-  it("skips the hint of a control that is not drawn, and shows the inbox's once there is anything in it", async () => {
-    // No quick ask (no model was given), and nothing has happened: no inbox.
+  it("skips the hint of a control that is not drawn, and points at the inbox by the menu's control, where it is kept", async () => {
+    // No quick ask (no model was given): no hint for it. Nothing has happened, and the inbox's hint stands by the menu that holds it.
     const quiet = await embed({ firstLook: { seen: false } });
     const first = await hintArrives(quiet.host);
-    expect(first?.querySelector('[data-testid="first-look-count"]')?.textContent).toBe("1 of 2");
+    expect(first?.querySelector('[data-testid="first-look-count"]')?.textContent).toBe("1 of 3");
     const said = await walk(quiet.host);
-    expect(said.map((one) => one.anchor)).toEqual(["faces", "problems"]);
+    expect(said.map((one) => one.anchor)).toEqual(["faces", "problems", "activity"]);
     await quiet.done();
 
     const busy = store();
@@ -263,7 +267,7 @@ describe("a first look points at the app's own controls, once", { timeout: 60_00
     const shown = await embed({ ai: { fast: stubFast() }, firstLook: { seen: false, steps: [{ anchor: "profile", title: "You", words: "Your name, your seat and your own settings are here." }] } });
     const said = await walk(shown.host);
     expect(said.at(-1)).toMatchObject({ anchor: "profile", title: "You", covers: false });
-    expect(said.map((one) => one.anchor)).toEqual(["faces", "problems", "menu", "ask", "profile"]);
+    expect(said.map((one) => one.anchor)).toEqual(["faces", "problems", "activity", "menu", "ask", "profile"]);
     await shown.done();
   });
 });

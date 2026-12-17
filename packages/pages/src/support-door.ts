@@ -9,7 +9,7 @@ import { createContext, useContext, useSyncExternalStore } from "react";
  * and the bell says it came. The panel is fetched when it is first opened.
  */
 
-export { supportRowLabel } from "@graview/core";
+export { supportItemAt, supportItemLabel, supportRowLabel } from "@graview/core";
 
 export interface SupportThread {
   messages(): readonly SupportMessage[];

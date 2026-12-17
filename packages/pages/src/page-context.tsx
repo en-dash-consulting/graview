@@ -234,7 +234,8 @@ export interface PageContext<S extends AnySchema> {
   readonly subscriptions?: SubscriptionStore;
   /**
    * CHAT WITH THE HOST'S STAFF (Graview HQ feature:f-support-chat): the
-   * one menu offers "Chat with <title>" under This app, beside the host's rows,
+   * one menu offers "Chat with support" (`label`) as the host's part's last row
+   * (`at: "app"`: among the app's items),
    * and opens a panel that holds the person's thread with them, carried
    * by the host's `transport` and never kept in the app's graph. Each
    * message carries where the person was and what they last could not do.

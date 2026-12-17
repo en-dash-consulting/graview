@@ -218,9 +218,9 @@ try {
     };
     const pressInMenu = async (label) => {
       await bed.click('[data-testid="app-menu-open"]');
-      await bed.waitForSelector('[data-testid="app-menu-row"]', { timeout: 20_000 });
-      const offered = await bed.evaluate(() => [...document.querySelectorAll('[data-testid="app-menu-row"]')].map((one) => one.textContent.trim()));
-      await Promise.all([bed.waitForNavigation({ waitUntil: "load" }), bed.locator('[data-testid="app-menu-row"]', { hasText: label }).first().click()]);
+      await bed.waitForSelector('[data-testid="app-menu"] [data-testid="app-menu-item"]', { timeout: 20_000 });
+      const offered = await bed.evaluate(() => [...document.querySelectorAll('[data-testid="app-menu"] [data-testid="app-menu-item"]')].map((one) => one.textContent.trim()));
+      await Promise.all([bed.waitForNavigation({ waitUntil: "load" }), bed.locator('[data-testid="app-menu"] [data-testid="app-menu-item"]', { hasText: label }).first().click()]);
       return offered;
     };
     await bed.goto(`${at("seedbed")}/?theme=light&remember=1`, { waitUntil: "load" });

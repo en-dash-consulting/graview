@@ -1,5 +1,5 @@
 import { ViewHereContext, type ViewHere } from "@graview/react/provider";
-import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useReducer, useRef, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useReducer, useRef, type ReactNode } from "react";
 import { UNSAFE_NavigationContext as NavigationContext, useLocation, useNavigate, useNavigationType } from "react-router";
 
 /**
@@ -61,6 +61,14 @@ interface Address {
  * before it is drawn, and a page that suspends is rendered and not drawn.
  */
 export function HereInAddress({ children }: { readonly children: ReactNode }) {
+  /* One per face, the outermost: `PagesApp` holds it around everything it draws in its router, so a host's bar and the one face step through it too, and `PagesRoutes` drawn alone holds its own. */
+  return useContext(Held) ? <>{children}</> : <KeptInAddress>{children}</KeptInAddress>;
+}
+
+/* Whether a face's address already keeps a view's place above this point. */
+const Held = createContext(false);
+
+function KeptInAddress({ children }: { readonly children: ReactNode }) {
   const location = useLocation();
   const type = useNavigationType();
   const go = useNavigate();
@@ -69,6 +77,8 @@ export function HereInAddress({ children }: { readonly children: ReactNode }) {
   const inAddress = useMemo(() => new URLSearchParams(location.search).get(VIEW_HERE) || undefined, [location.search]);
   /* Where this face is drawn, set as it is drawn (below). */
   const at = useRef<Address>(location);
+  /* A step somebody else took through this face's router that the face has not been drawn at yet: the page the view is on is being left. */
+  const leaving = useRef(false);
   /* Set, and not yet what the face is drawn at. */
   const asked = useRef<{ readonly value: string | undefined } | null>(null);
   /* The addresses written here that the face has not been drawn at yet: the last is where the next write starts from. */
@@ -82,8 +92,13 @@ export function HereInAddress({ children }: { readonly children: ReactNode }) {
     if (written.current.last === null && !spaced.current.next) asked.current = null;
   }, []);
 
-  /** Writes it now; false where the address will say it already, and nothing is written. */
+  /**
+   * Writes it now; false where the address will say it already, or where a
+   * step is on its way to another page (taken, not drawn yet: the page the
+   * view is on is being left), and nothing is written.
+   */
   const write = useCallback((value: string | undefined, how: How): boolean => {
+    if (leaving.current) return false;
     const from = written.current.last ?? at.current;
     const search = new URLSearchParams(from.search);
     if ((search.get(VIEW_HERE) || undefined) === value) return false;
@@ -172,6 +187,10 @@ export function HereInAddress({ children }: { readonly children: ReactNode }) {
     }
     // On each step the address takes, and only then.
   }, [location.key]);
+  /* Drawn at whatever address the router settled on, the step taken or another that overtook it: the page is no longer being left. */
+  useLayoutEffect(() => {
+    leaving.current = false;
+  }, [location]);
   useEffect(() => () => clearTimeout(spaced.current.timer), []);
   /* The page closed or left for another site: the entry it leaves says what was last asked for. (Loaded again, a browser asks for the address it had before this is heard.) */
   useEffect(() => {
@@ -189,13 +208,22 @@ export function HereInAddress({ children }: { readonly children: ReactNode }) {
   const routing = useContext(NavigationContext);
   const stepping = useMemo(() => {
     const steps = routing.navigator;
+    /* Through its history (`go`) is not marked: a Back that goes nowhere moves no address, and one that does is a pop the window says. */
     const first =
-      <A extends unknown[], R>(step: (...given: A) => R) =>
+      <A extends unknown[], R>(step: (...given: A) => R, marks: boolean) =>
       (...given: A): R => {
         writeWaiting(true);
+        /* Through its history, a step still on its way is overtaken: in memory Back may land on the address already drawn, which draws nothing anew to clear it. */
+        leaving.current = marks;
         return step(...given);
       };
-    return { ...routing, navigator: Object.assign(Object.create(steps) as typeof steps, { push: first(steps.push), go: first(steps.go) }) };
+    const inPlace =
+      <A extends unknown[], R>(step: (...given: A) => R) =>
+      (...given: A): R => {
+        leaving.current = true;
+        return step(...given);
+      };
+    return { ...routing, navigator: Object.assign(Object.create(steps) as typeof steps, { push: first(steps.push, true), go: first(steps.go, false), replace: inPlace(steps.replace) }) };
   }, [routing, writeWaiting]);
 
   const here = useMemo<ViewHere>(
@@ -211,7 +239,9 @@ export function HereInAddress({ children }: { readonly children: ReactNode }) {
   );
   return (
     <NavigationContext.Provider value={stepping}>
-      <ViewHereContext.Provider value={here}>{children}</ViewHereContext.Provider>
+      <Held.Provider value={true}>
+        <ViewHereContext.Provider value={here}>{children}</ViewHereContext.Provider>
+      </Held.Provider>
     </NavigationContext.Provider>
   );
 }
