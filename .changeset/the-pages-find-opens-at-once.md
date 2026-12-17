@@ -1,5 +1,6 @@
 ---
 "@graview/pages": patch
+"@graview/primitives": patch
 ---
 
-On the pages face, ⌘K and `/` show the Find box and put the keyboard in it in the same keystroke, as the scene's Find does, rather than a frame later, when the next key could already have gone elsewhere.
+Find takes the keyboard in the same keystroke that asks for it: on the pages face ⌘K and `/` show the box and put the keyboard in it, as the scene's Find does, and Search chosen from the one menu does the same, rather than a frame later, when the menu had already given the keyboard back to its control.

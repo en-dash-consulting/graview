@@ -932,6 +932,15 @@ export function AppBar({
   useLayoutEffect(() => () => told.current?.(null), []);
   const openFind = useCallback(() => {
     setFinding(true);
+    /*
+     * Shown and given the keyboard at once, not a frame later: chosen from the
+     * menu, the menu has just given the keyboard back to its control, and a
+     * box drawn a frame later left it there.
+     */
+    const box = slot?.querySelector<HTMLInputElement>("input");
+    slot?.closest<HTMLElement>("[data-graview-app-bar]")?.setAttribute("data-finding", "");
+    box?.focus({ preventScroll: true });
+    if (box && document.activeElement === box) return;
     requestAnimationFrame(() => slot?.querySelector<HTMLInputElement>("input")?.focus());
   }, [slot]);
   /*
