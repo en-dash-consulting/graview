@@ -120,6 +120,11 @@ to it, is `graview-sync`; serving it over HTTP is `examples/serve.md`.
 5. **Serve it, and let an agent in** — over HTTP, off Node, or as a
    document app a host compiles once — is `examples/serve.md`. Edits that
    reach readers only when published are `examples/publishing.md`.
+   A host that runs its own sockets (`liveProtocol`) keeps one `LivePeer`
+   per socket for the socket's whole life, the same object to `receive`
+   and `publish`: one built afresh per publish is a page the protocol
+   knows nothing of, sent its whole state on every write. After
+   hibernation, rebuild it once from the socket's attachment and keep it.
 
 ## Then find out whether it worked
 
