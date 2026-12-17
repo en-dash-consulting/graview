@@ -32,6 +32,19 @@ import { flushSync } from "react-dom";
  *
  *   and an index's jump — a list's headings are always drawn, and the rows
  *   under the one jumped to are drawn as it comes into the window.
+ *
+ * A ROW'S HEIGHT IS MEASURED AT A TYPE SIZE AND A WIDTH (Graview HQ
+ * feature:f-zoomed-talks-page-measures-huge). The rows are set in rem, so
+ * a larger text size, or another width, makes every row taller or shorter
+ * at once, and each empty item stood at the height measured before: the
+ * gauntlet's Talks, 2,420 rows, measured 152,000 pixels at a 16px root,
+ * stood that tall at 32 until the next scroll, and that scroll, measuring
+ * again, grew the list 236,000 pixels under it, so a person scrolled to
+ * the end found the last row as far again below. So the list is watched
+ * (`ResizeObserver`): when its rows change size it measures again, and
+ * when the type size or the width it was measured at has changed, the
+ * blocks measured before are forgotten and every empty item is drawn
+ * again from rows measured now, before the next paint.
  */
 
 /** Up to how many rows a list draws whole: a short list is drawn as it is. */
@@ -118,8 +131,10 @@ export function NearRows({
   readonly draw: (near: Near) => ReactNode;
   readonly children: (rows: ReactNode, hands: NearHands) => ReactNode;
 }) {
-  const [state, setState] = useState<{ readonly at: string; readonly near: ReadonlySet<string> | null; readonly pin: string | null }>(() => ({ at: growing, near: null, pin: null }));
-  if (state.at !== growing) setState({ at: growing, near: null, pin: null });
+  // `sized` counts the type sizes and widths the rows were measured at: each another, every empty item is drawn again.
+  const [state, setState] = useState<{ readonly at: string; readonly near: ReadonlySet<string> | null; readonly pin: string | null; readonly sized: number }>(() => ({ at: growing, near: null, pin: null, sized: 0 }));
+  if (state.at !== growing) setState({ at: growing, near: null, pin: null, sized: state.sized });
+  const sized = state.sized;
   const near = state.at === growing ? state.near : null;
   const pin = state.at === growing ? state.pin : null;
   // Drawn whole on demand: finding in the page, and printing.
@@ -130,6 +145,8 @@ export function NearRows({
   // Each block's height as last drawn, in the page's own pixels, and a row's on average.
   const heights = useRef(new Map<string, number>());
   const perRow = useRef(ROW_GUESS);
+  // What those heights were measured at: the type size, the root's and the list's, and the list's width.
+  const measuredAt = useRef<string | null>(null);
   const blockOf = useMemo(() => {
     const of = new Map<string, number>();
     blocks.forEach((block, at) => {
@@ -155,20 +172,25 @@ export function NearRows({
     if (at !== undefined) for (const one of [blocks[at - 1], blocks[at], blocks[at + 1]]) if (one) keys.add(one.key);
     return keys;
   }, [all, near, first, pin, blockOf, blocks]);
-  const nearNow = useMemo<Near>(() => ({ drawn: (key) => drawnKeys === null || drawnKeys.has(key), height: (key, rows) => heights.current.get(key) ?? Math.round(rows * perRow.current) }), [drawnKeys]);
+  const nearNow = useMemo<Near>(() => ({ drawn: (key) => drawnKeys === null || drawnKeys.has(key), height: (key, rows) => heights.current.get(key) ?? Math.round(rows * perRow.current) }), [drawnKeys, sized]); // eslint-disable-line react-hooks/exhaustive-deps
   const rows = useMemo(() => draw(nearNow), [draw, nearNow]);
 
   const list = useRef<HTMLElement | null>(null);
   const live = useRef({ blocks, drawnKeys, growing, rowAttribute });
   live.current = { blocks, drawnKeys, growing, rowAttribute };
   /** The blocks near the window as the page stands, at most `cap` of them not drawn yet; `more` when more were near. */
-  const measure = useCallback((cap: number): { readonly near: ReadonlySet<string>; readonly more: boolean } | undefined => {
+  const measure = useCallback((cap: number): { readonly near: ReadonlySet<string>; readonly more: boolean; readonly resized: boolean } | undefined => {
     const { blocks, drawnKeys, rowAttribute } = live.current;
     const element = list.current;
     if (!element || !element.isConnected) return undefined;
     const box = element.getBoundingClientRect();
     // Not laid out (put away, or no layout at all): where the window is cannot be said.
     if (box.width === 0 && box.height === 0) return undefined;
+    // Another type size or width than the blocks were measured at: what was measured is another size now.
+    const at = `${getComputedStyle(document.documentElement).fontSize}|${getComputedStyle(element).fontSize}|${element.offsetWidth}`;
+    const resized = measuredAt.current !== null && measuredAt.current !== at;
+    if (resized) heights.current.clear();
+    measuredAt.current = at;
     const seen = seenThrough(element);
     const margin = Math.max(seen.bottom - seen.top, MARGIN_LEAST);
     const within = (top: number, bottom: number) => bottom >= seen.top - margin && top <= seen.bottom + margin;
@@ -202,11 +224,11 @@ export function NearRows({
     if (measuredRows > 0) perRow.current = measured / measuredRows;
     coming.sort((a, b) => a.distance - b.distance);
     for (const one of coming.slice(0, cap)) found.add(one.key);
-    return { near: found, more: coming.length > cap };
+    return { near: found, more: coming.length > cap, resized };
   }, []);
-  const settle = useCallback((next: ReadonlySet<string>) => {
+  const settle = useCallback((next: ReadonlySet<string>, resized = false) => {
     const at = live.current.growing;
-    setState((was) => (was.at !== at || same(was.near, next) ? was : { ...was, near: next }));
+    setState((was) => (was.at !== at ? was : resized ? { ...was, near: next, sized: was.sized + 1 } : same(was.near, next) ? was : { ...was, near: next }));
   }, []);
   /*
    * A STEP KEEPS THE LIST'S HEIGHT WHILE IT IS DRAWN. A step takes the
@@ -239,7 +261,9 @@ export function NearRows({
       frame.current = 0;
       const now = measure(BLOCKS_A_STEP);
       if (!now) return;
-      stepHoldingTheHeight(() => settle(now.near));
+      // Measured at another size: every empty item drawn again at once, not held at the height it had.
+      if (now.resized) flushSync(() => settle(now.near, true));
+      else stepHoldingTheHeight(() => settle(now.near));
       if (now.more) ask();
     });
   }, [measure, settle, stepHoldingTheHeight]);
@@ -248,7 +272,12 @@ export function NearRows({
     // Any scroll at all, the window's or a box's the list is in.
     addEventListener("scroll", ask, { capture: true, passive: true });
     addEventListener("resize", ask);
+    // The rows grown or shrunk where the window did not change: the text size, or the room the list is given.
+    const element = list.current;
+    const watch = element && typeof ResizeObserver === "function" ? new ResizeObserver(() => ask()) : null;
+    if (element) watch?.observe(element);
     return () => {
+      watch?.disconnect();
       removeEventListener("scroll", ask, { capture: true });
       removeEventListener("resize", ask);
       cancelAnimationFrame(frame.current);
@@ -265,7 +294,7 @@ export function NearRows({
     if (all) return;
     if (painted.current === growing) return ask();
     const now = measure(Infinity);
-    if (now) settle(now.near);
+    if (now) settle(now.near, now.resized);
     const at = growing;
     requestAnimationFrame(() => (painted.current = at));
   });
@@ -281,7 +310,7 @@ export function NearRows({
     const resume = () => {
       if (!finding.current) return;
       const now = measure(Infinity);
-      if (now) settle(now.near);
+      if (now) settle(now.near, now.resized);
       setWhole((was) => (was.find ? { ...was, find: false } : was));
     };
     const key = (event: KeyboardEvent) => {

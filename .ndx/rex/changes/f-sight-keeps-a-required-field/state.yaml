@@ -1,0 +1,10 @@
+schema: "rex/v2"
+items:
+  "37d64ffc-4090-413d-a302-5e912c5ac47b":
+    status: "completed"
+    startedAt: "2026-12-16T20:24:31.000Z"
+    completedAt: "2026-12-17T04:00:00Z"
+    endedAt: "2026-12-17T04:00:00Z"
+    resolutionType: "code-change"
+    resolutionDetail: "Shipped in 0.3.2: #970, in batch #973."
+    lastModified: "2026-12-17T04:00:00Z"

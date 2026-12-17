@@ -224,6 +224,8 @@ function made<S extends AnySchema>(
     snapshot: moment.graph.snapshot(),
     validate: false,
     now: inside.now,
+    // The present's wall clock: what a seat may see is judged as of now, at every moment (Graview HQ feature:f-sights-say-a-control-plane).
+    sightClock: () => store.wallClock(),
     past: { seq: moment.seq, ...given("at", moment.at), foldedFrom: moment.from, folded: moment.seq - moment.from },
   });
   // Whom a seat was ever bound to is the present's to say: a seat's view of this moment names its authors as the present does.

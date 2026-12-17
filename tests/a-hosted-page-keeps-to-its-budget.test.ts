@@ -262,7 +262,8 @@ describe("a hosted page", () => {
     // 1276 KB with the 0.2.45 batch together (2026-12-15): a long list drawing only the rows near the screen, a field that references any record in any app, a seat bounded by another seat's sight, views told who made a record and small fixes, measured against main: the pages face measured 1_305_586 B, 10_284 more than main and 10_227 over the 1265 KB ceiling before it.
     // 1278 KB with the 0.2.46 batch (2026-12-15): security and reliability fixes, measured against main: the pages face measured 1_307_799 B, 2_213 more than main and 1_176 over the 1276 KB ceiling before it.
     // 1298 KB with the 0.3.0 batch (2026-12-16): one list of views, one menu, a nav each app chooses, personas, the Graverse page's host options and security and reliability fixes, measured against main: the pages face measured 1_328_465 B, 19_794 over the 1278 KB ceiling before it; the scene face 1_308_576 B, 95 under it.
-    for (const [face, one] of Object.entries(measured.beforeDrawn)) expect(holdBytes({ name: `a hosted page before its ${face} face draws`, minified: one.minified, budget: { minified: 1298 * 1024 - 1 } })).toEqual([]);
+    // 1312 KB with the 0.3.2 batch (2026-12-17): sights that end at a time, a sight that may keep a field its kind requires, a long list measured again when its text size changes, and security and reliability fixes, over the 1298 KB ceiling before it.
+    for (const [face, one] of Object.entries(measured.beforeDrawn)) expect(holdBytes({ name: `a hosted page before its ${face} face draws`, minified: one.minified, budget: { minified: 1312 * 1024 - 1 } })).toEqual([]);
   });
 
   it("fetches the inspector's pane, and the seat's tools behind it, when an act is first wanted or the page is idle, not with the scene", () => {

@@ -1,0 +1,6 @@
+{
+  "budget": "every face",
+  "minified": 20000,
+  "gzipped": 6500,
+  "note": "Raised with the 0.3.2 batch (2026-12-16): a sight that may keep a field its kind requires, served without it (#970), sights that show a record until a time and say what they are, with a page that lets go of a record without a reload (#971), and security and reliability fixes (#971). Measured against main: 19,937 / 6,466 B more, held to 20,000 / 6,500. Measured at 3,915,725 / 1,423,163 B against 3,895,788 / 1,416,697 B."
+}

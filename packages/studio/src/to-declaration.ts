@@ -42,6 +42,7 @@ import { screenPlaceOf } from "@graview/core/devices";
 import { withRooms } from "@graview/core/rooms";
 import * as z from "zod";
 import { DECLARED_KIND, type FieldType } from "./meta.js";
+import { sightHeld } from "./sight-held.js";
 import { fieldTypeOf, lensNodeId, studioLenses } from "./from-declaration.js";
 
 /*
@@ -87,12 +88,7 @@ const str = (node: Node, key: string): string | undefined => (typeof node[key] =
 const bool = (node: Node, key: string): boolean => node[key] === true;
 const list = (node: Node, key: string): string[] | undefined => (Array.isArray(node[key]) ? (node[key] as unknown[]).map(String) : undefined);
 /** What a sight asks of what a record holds, as the studio keeps it on the sight's node. */
-const held = (sight: Node): Pick<Sight, "where" | "unless" | "follows" | "mine"> => ({
-  ...(str(sight, "whereField") && Array.isArray(sight["whereIs"]) ? { where: { field: str(sight, "whereField")!, is: [...(sight["whereIs"] as unknown[])] } } : {}),
-  ...(str(sight, "unlessField") && Array.isArray(sight["unlessIs"]) ? { unless: { field: str(sight, "unlessField")!, is: [...(sight["unlessIs"] as unknown[])] } } : {}),
-  ...(str(sight, "follows") ? { follows: str(sight, "follows")! } : {}),
-  ...(str(sight, "mine") ? { mine: str(sight, "mine")! } : {}),
-});
+const held = (sight: Node): Pick<Sight, "where" | "unless" | "follows" | "mine" | "name" | "description" | "notes"> => sightHeld(sight);
 const name = (node: Node): string => str(node, "label") ?? node.id;
 
 /** A computed field as a declaration writes it: the expression alone, or with the words it is shown by. */

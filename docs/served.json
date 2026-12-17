@@ -1,5 +1,5 @@
 {
-  "at": "2026-09-25T05:08:54.717Z",
+  "at": "2026-12-16T20:47:58.436Z",
   "engine": "chromium",
   "checks": {
     "theDataIsAFolderYouCanOpen": {
@@ -32,12 +32,28 @@
     },
     "theSamePolicyJudgesOnTheServer": {
       "status": 409,
-      "said": "Not permitted: cover on a shift — one of coordinator, volunteer can. Anybody who turns up may take a shift on, hand one back, and say what they can manage.",
+      "said": "Not permitted: “Cover it” on a shift — a coordinator or a volunteer can. Anybody who turns up may take a shift on, hand one back, and say what they can manage.",
+      "ok": true
+    },
+    "aSeatIsBelievedOnlyWithTheRunsKey": {
+      "noKey": 401,
+      "wrongKey": 401,
       "ok": true
     },
     "itSaysWhereTheDataIs": {
       "adapter": "file",
       "where": "apps/rota/data",
+      "ok": true
+    },
+    "aGrantWhoseSightEndsLeavesAnOpenPageWithoutAReload": {
+      "shownBefore": true,
+      "gone": true,
+      "tookMs": 8,
+      "keptTheOther": true,
+      "notLoadedAgain": true,
+      "servedIds": [
+        "grant:van"
+      ],
       "ok": true
     }
   },

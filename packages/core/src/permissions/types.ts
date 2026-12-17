@@ -140,14 +140,18 @@ export interface Sight {
    * A record whose field holds none of them, or that is gone, is not shown
    * by this sight.
    */
-  readonly where?: { readonly field: string; readonly is: readonly unknown[] };
+  readonly where?: SightTest | readonly SightTest[];
   /**
    * NOT THE RECORDS WHOSE FIELD HOLDS ONE OF THESE VALUES (Graview HQ
    * feature:f-talk-request-status-and-moderation): `{ kinds: ["message"],
    * where: { field: "room", is: ["owners"] }, unless: { field: "hidden",
    * is: [true] } }` shows the owners' room without what its host held back.
+   * A list keeps back a record that meets ANY of its tests: `unless: [{
+   * field: "status", is: ["archived"] }, { field: "revokedAt", empty: false
+   * }]` keeps back what is archived and what was revoked. `where` as a list
+   * shows a record only when it meets EVERY test.
    */
-  readonly unless?: { readonly field: string; readonly is: readonly unknown[] };
+  readonly unless?: SightTest | readonly SightTest[];
   /**
    * ONLY THE RECORDS WHOSE FIELD NAMES A RECORD THE SEAT SEES, or names
    * none: a thread's message follows the sight of the record it is on
@@ -202,7 +206,41 @@ export interface Sight {
    */
   readonly owner?: "bound";
   readonly describe?: string;
+  /**
+   * WHAT THE SIGHT IS CALLED (Graview HQ feature:f-sights-say-a-control-plane):
+   * kebab-case, unique in its policy, so a check, a change and a person
+   * can name one sight among several on the same kinds.
+   */
+  readonly name?: string;
+  /** What the sight is for, in a sentence a person reads where the policy is said in words. */
+  readonly description?: string;
+  /** Notes for the app's maintainers: kept with the declaration, never told to a model nor drawn on a page. */
+  readonly notes?: string;
 }
+
+/**
+ * ONE TEST OF A RECORD'S FIELD, in a sight's `where` or `unless` (Graview
+ * HQ feature:f-sights-say-a-control-plane):
+ *
+ *   - `is`: the field holds one of these values;
+ *   - `empty`: the field is absent, null or "" (`true`), or holds anything
+ *     else (`false`);
+ *   - `after` / `before`: the field's time is later or earlier than the
+ *     sight clock moved by an offset — `"now"`, `"now+2h"`, `"now-30d"` on a
+ *     date and time (minutes `m`, hours `h`, days `d`), or `"today"`,
+ *     `"today+3d"` on a date, read in the app's time zone as `today()`
+ *     reads it. An empty field meets neither unless `ifEmpty: true`; a value
+ *     that is no time meets neither, ever.
+ *
+ * The clock is the store's sight clock (`Store.sightClock`), never the
+ * wall clock read in the middle of a judgment, so every surface judges a
+ * moment alike.
+ */
+export type SightTest =
+  | { readonly field: string; readonly is: readonly unknown[] }
+  | { readonly field: string; readonly empty: boolean }
+  | { readonly field: string; readonly after: string; readonly ifEmpty?: boolean }
+  | { readonly field: string; readonly before: string; readonly ifEmpty?: boolean };
 
 export interface Policy {
   readonly grants: readonly Grant[];

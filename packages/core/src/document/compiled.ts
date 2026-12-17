@@ -244,6 +244,35 @@ export function defaultLabelField(spec: KindSpec): string | undefined {
  * (FR-57). The checks, their messages and their definitions are the ones
  * classic's methods make.
  */
+/**
+ * THE KINDS WITHOUT THEIR NOTES (Graview HQ
+ * feature:f-sights-say-a-control-plane): notes are the maintainers', kept
+ * in the declaration and carried into nothing a running app holds. One
+ * copy a declaration, so every rule shares it.
+ */
+const UNNOTED = new WeakMap<object, GraviewDocument["kinds"]>();
+function unnotedKinds(kinds: GraviewDocument["kinds"]): GraviewDocument["kinds"] {
+  const kept = UNNOTED.get(kinds);
+  if (kept) return kept;
+  const bare = <T extends object>(spec: T): T => {
+    if (!("notes" in spec)) return spec;
+    const { notes: _notes, ...rest } = spec as T & { notes?: unknown };
+    return rest as T;
+  };
+  const made = Object.fromEntries(
+    Object.entries(kinds).map(([name, spec]) => [
+      name,
+      bare({
+        ...spec,
+        fields: Object.fromEntries(Object.entries(spec.fields).map(([field, one]) => [field, bare(one)])),
+        ...(spec.edges ? { edges: Object.fromEntries(Object.entries(spec.edges).map(([edge, one]) => [edge, bare(one)])) } : {}),
+      }),
+    ]),
+  ) as GraviewDocument["kinds"];
+  UNNOTED.set(kinds, made);
+  return made;
+}
+
 export function fieldSchema(spec: FieldSpec, optional: boolean, money?: Money): z.ZodMiniType {
   let schema: z.ZodMiniType;
   switch (spec.type) {
@@ -521,7 +550,7 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
     const defaults = Object.fromEntries(Object.entries(spec.fields).filter(([, f]) => f.default !== undefined).map(([n, f]) => [n, f.default]));
     madeAs.set(kind, defaults);
     // A relation as the kind declares it, less the name it had in the version before, which is the migration's.
-    const edgeDecls = Object.fromEntries(Object.entries(localEdges(spec.edges)).map(([n, { renamedFrom: _, ...e }]) => [n, e]));
+    const edgeDecls = Object.fromEntries(Object.entries(localEdges(spec.edges)).map(([n, { renamedFrom: _, notes: _notes, ...e }]) => [n, e]));
     // What the definition says as the document says it, where it is said.
     const fieldAliases = Object.entries(spec.fields).flatMap(([n, f]) => (f.aliases ? [[n, f.aliases] as const] : []));
     const said = <K extends "plural" | "noun" | "aliases" | "description" | "figure" | "fieldRoles" | "lifecycle" | "people" | "mentionable" | "persona">(key: K) => (spec[key] ? { [key]: spec[key] } : {});
@@ -966,7 +995,7 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
     const declared = {
       label: title,
       // What its line is said from (`@graview/core/lines`): data, so a page that judges carries no words.
-      shape: { over: rule.over, require, ...(covers ? { covers } : {}), when, says, declared: document.kinds, money, kinds: shapes, today },
+      shape: { over: rule.over, require, ...(covers ? { covers } : {}), when, says, declared: unnotedKinds(document.kinds), money, kinds: shapes, today },
       judgment: { ...(rule.require ? { require: rule.require } : {}), ...(rule.covers ? { covers: rule.covers } : {}), ...(rule.when ? { when: rule.when } : {}), ...(rule.says ? { says: rule.says } : {}) },
       ...(rule.description ? { description: rule.description } : {}),
       ...(repairs.length > 0 ? { repairs: repairs.map((r) => r.act) } : {}),
@@ -984,7 +1013,17 @@ export function build(plan: CompiledApp, options: AppFromOptions = {}): Compiled
    * absent, everybody sees everything; present, a kind no sight names is
    * seen by nobody but the system, and `own` is the principal's own records.
    */
-  const policy: Policy | undefined = document.policy && { ...(document.policy as Policy), ...(document.roles ? { roles: document.roles } : {}) };
+  // A sight's notes are its maintainers', kept in the declaration and carried into no running app (Graview HQ feature:f-sights-say-a-control-plane).
+  const unnoted = (sight: Policy["sees"] extends readonly (infer S)[] | undefined ? S : never) => {
+    if (sight.notes === undefined) return sight;
+    const { notes: _notes, ...rest } = sight;
+    return rest;
+  };
+  const policy: Policy | undefined = document.policy && {
+    ...(document.policy as Policy),
+    ...((document.policy as Policy).sees ? { sees: (document.policy as Policy).sees!.map(unnoted) } : {}),
+    ...(document.roles ? { roles: document.roles } : {}),
+  };
 
   const declared: GraviewApp = {
     name: document.name,

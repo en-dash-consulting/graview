@@ -15,7 +15,22 @@ import type { CheckContext } from "./context.js";
  */
 export function checkClockRules<S extends AnySchema>(ctx: CheckContext<S>): void {
   const { app, add } = ctx;
-  const { rules } = clockReaders(app.schema as AnySchema, (app.invariants ?? []) as readonly InvariantDefinition[]);
+  const { rules, sights = [] } = clockReaders(app.schema as AnySchema, (app.invariants ?? []) as readonly InvariantDefinition[], app.policy ?? {});
+  /*
+   * A SIGHT THAT READS THE CLOCK (Graview HQ feature:f-sights-say-a-control-plane):
+   * a record leaves or enters a seat's sight as the clock passes a time,
+   * with nothing written. A store judges it on read whatever its host does;
+   * an open page loses the record only when its host moves the store's
+   * sight clock and tells it.
+   */
+  if (sights.length > 0)
+    add({
+      severity: "note",
+      code: "sights-read-the-clock",
+      where: sights.join(", "),
+      message: `${sights.length === 1 ? "A sight reads" : `${sights.length} sights read`} the clock (after or before a time), so ${sights.length === 1 ? "it shows" : "they show"} a record for a while, with nothing changed when that ends. A store judges a read on the clock as it reads it; an open page loses the record when its host moves the store's sight clock.`,
+      fix: "Host it with @graview/ship (openStore and serve set a timer to store.nextSightFlip() and reset each open page the clock takes a record from), or call store.tickSight(now) from a host's own alarm, set to store.nextSightFlip().",
+    });
   if (rules.length === 0) return;
   const named = rules.map((rule) => `"${rule}"`).join(", ");
   add({

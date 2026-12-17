@@ -1,5 +1,10 @@
 schema: "rex/v2"
 items:
   "3adcfa7a-4af5-4aaf-af23-82e1808eb9e0":
-    status: "pending"
-    lastModified: "2026-12-16T18:30:00Z"
+    status: "completed"
+    startedAt: "2026-12-16T19:00:00Z"
+    completedAt: "2026-12-17T04:00:00Z"
+    endedAt: "2026-12-17T04:00:00Z"
+    resolutionType: "code-change"
+    resolutionDetail: "Shipped in 0.3.2: #968, in batch #973."
+    lastModified: "2026-12-17T04:00:00Z"
