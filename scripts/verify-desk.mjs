@@ -391,8 +391,9 @@ try {
       barSaysGraview: /Graview/.test(document.querySelector('[data-testid="app-bar"] [data-testid="app-name"]')?.textContent ?? ""),
       shown: [...document.querySelectorAll('[data-testid="graview-signature"]')].some((one) => one.getClientRects().length > 0),
     }));
-    await page.click('[data-testid="app-menu-open"]');
-    const line = page.locator('[data-testid="graview-signature"]');
+    // The one opener a person sees: the pages face draws another for a phone's pill, put away at this width.
+    await page.locator('[data-testid="app-menu-open"]').locator("visible=true").first().click({ timeout: 8000 }).catch(() => {});
+    const line = page.locator('[data-testid="graview-signature"]').locator("visible=true");
     await line.waitFor({ state: "visible", timeout: 10_000 }).catch(() => undefined);
     const link = line.getByRole("link", { name: "Graview", exact: true });
     signed[face] = {
