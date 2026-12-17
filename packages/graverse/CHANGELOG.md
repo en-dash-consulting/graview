@@ -1,21 +1,5 @@
 # @graview/graverse
 
-## 0.3.3
-
-### Patch Changes
-
-- 0831e39: The bar is quiet and the one menu is a card, as drawn. The bar holds the app's icon and name, its pages, and at its top right the person's indicator: the Graview symbol, shortened, its top tile holding the person's picture or initials, the same on every page whatever the app's nav. It stands at the end of a full bar, just outside a pill, and on its own at the top right beside a side nav; on a phone the app's name and the page you are on are one small pill, the indicator opposite. Find, chat, notifications, sharing, who else is here and the person moved off the bar into the menu.
-  
-  The menu opens from the indicator as a card in two parts: the app, headed by its icon and name with the person in the corner, then a small grid of short items (the host's, Sharing, Chat, Notifications, History, Display); a divider, then the host's part, headed by the host's mark and name, with an optional nested card ("This workspace") and its own short items. Search stands in the host's part unless the host puts it elsewhere. The Graverse page draws the same indicator, free-standing at its top right, holding the person a host names (`person`).
-  
-  Compatibility: `BarMenu` is now `{ mark?, avatar?, app?: BarMenuItem[], host?: BarMenuHost, search?: BarMenuSearch }` (`BarMenuHost` is `{ label?, card?: BarMenuCard, items? }`, `BarMenuCard` `{ label, icon?, items }`, `BarMenuSearch` `{ at?: "host" | "app" | "first" | "none", label?, onSearch? }`, `"none"` leaving Search out of the menu with Find still on ⌘K); `workspace`, `global` and the `{ rows }` sections are gone, `MenuRow` is `BarMenuItem`, `MenuSearch` is `BarMenuSearch` (its `label` and `onSearch` now optional), `BarMenuSection` and `BarMenuSectionKey` are removed, and `menuSections` is replaced by `menuParts` and `searchAt`. `graview migrate` does not rewrite 0.3.0's sections into parts: a host moves its `app.rows` to `app`, its `workspace` to `host.card` and its `global.rows` to `host.items` by hand. `AppBar`'s `appRows` is `appItems`; `OneMenu`'s props changed with it (`appItems`, and `openFind`, `setOwn`, `actions`, `status`, `share`, `here`, `tools`, `onOpener` for what moved into the menu), and so did the lazy `MenuPartProps`. The menu opens from the person's indicator (`personIndicator`, new in `@graview/core`), not from the host's mark or the person's round initial; `mark` now heads the host's part, and `avatar` fills the indicator's tile. The menu's role is `dialog`. What stood on the bar is inside the menu, so it is reached by opening it first: Find (put away at every width until ⌘K, the menu's Search or `OPEN_FIND_EVENT` sent to the bar asks for it, drawn over the row while used, the side nav's column hidden meanwhile), Notifications (`inbox-button`), Chat (`talk-open`, named "Chat"), who else is here (`here-open`), the host's share (`app-share-open`, now opened in place, not a popover), its status (`app-status`), its buttons (`host-bar-action`, never folded, so `host-bar-actions-open` and `host-bar-actions` are gone) and the standing (`standing-link`). `POPOVERS` loses `share` and `host-actions`, so `PopoverName` is narrower.  Test ids: `app-menu-row` is `app-menu-item`, `app-menu-section-*` is `app-menu-part-*`, `app-find-open` and `app-place-line` are gone, and `profile-mark` is the indicator. `BarFind.opener` and `OPEN_FIND_EVENT` are new, a support declaration's `label` names its menu item ("Chat"; unsaid, "Chat with <title>", `supportItemLabel`), and so are the Graverse page's `person` option and `GraversePerson`. Ops, stored formats, the wire, the declaration and the checks are unchanged; the Graverse page carries about 3 KB more up front for the indicator.
-- Updated dependencies [e4f8297]
-- Updated dependencies [146706d]
-- Updated dependencies [0831e39]
-- Updated dependencies [73c12b1]
-  - @graview/core@0.3.3
-  - @graview/hub@0.3.3
-
 ## 0.3.2
 
 ### Patch Changes
