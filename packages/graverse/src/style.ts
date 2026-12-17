@@ -13,11 +13,15 @@ background:radial-gradient(120% 90% at 55% 40%,#0d111d 0%,#070910 55%,#030408 10
 .gv .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .gv-stage{position:absolute;inset:0}
 .gv-stage canvas{display:block;width:100%;height:100%;outline:none;touch-action:none}
+/* The drawing arrives once, whole: it fades in as it comes in from everything to the space changed most lately. */
+.gv-stage canvas,.gv-labels{animation:gv-arrive .7s ease-out both}
+@keyframes gv-arrive{from{opacity:0}}
 .gv-stage canvas:focus-visible{outline:2px solid rgba(159,180,255,.5);outline-offset:-4px}
 .gv-labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .gv-lb{position:absolute;left:0;top:0;white-space:nowrap;pointer-events:none;padding:2px 4px;text-shadow:0 0 8px #05070c,0 0 3px #05070c;color:#dfe5f1;will-change:transform}
 .gv-lb.space{font:500 0.6875rem/1 var(--gv-sans);letter-spacing:.22em;text-transform:uppercase;color:#a9b4cc}
 .gv-lb.app{font:400 0.8125rem/1.25 var(--gv-sans);text-align:left;padding-left:10px;border-left:1px solid rgba(190,202,235,.4)}
+.gv-lb.app.left{text-align:right;padding-left:4px;padding-right:10px;border-left:0;border-right:1px solid rgba(190,202,235,.4)}
 .gv-lb.app small,.gv-lb.kind small{display:block;font:400 0.6875rem var(--gv-mono);color:var(--gv-dim)}
 .gv-lb.kind{font:400 0.7188rem/1.2 var(--gv-sans);color:#c2cadb;text-align:center}
 .gv-lb.kind small{display:inline;margin-left:6px;color:var(--gv-faint)}
