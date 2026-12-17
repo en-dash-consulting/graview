@@ -156,10 +156,20 @@ describe("where it is set", () => {
     expect(set).toMatch(/&& 'warn' \|\| 'fail'/);
   });
 
-  it("is set nowhere else, so Nightly and the release fail a budget that is over", () => {
-    for (const workflow of ["nightly.yml", "release.yml", "pages.yml"]) {
+  it("is set nowhere else, so the release and Pages fail a budget that is over", () => {
+    for (const workflow of ["release.yml", "pages.yml"]) {
       expect(readFileSync(resolve(repo, ".github/workflows", workflow), "utf8")).not.toContain("GRAVIEW_BUDGET");
     }
+  });
+
+  it("is taken by Nightly as verify.yml takes it on the branch: a failure on main, a batch and the Version packages branch, a warning on a build's", () => {
+    const nightly = readFileSync(resolve(repo, ".github/workflows/nightly.yml"), "utf8");
+    const set = [...nightly.matchAll(/^\s+GRAVIEW_BUDGET: (.+)$/gm)].map((match) => match[1] ?? "");
+    expect(set).toHaveLength(1);
+    expect(set[0]).toContain("github.ref_name == 'main'");
+    expect(set[0]).toContain("startsWith(github.ref_name, 'batch/')");
+    expect(set[0]).toContain("startsWith(github.ref_name, 'changeset-release/')");
+    expect(set[0]).toMatch(/\) && 'fail' \|\| 'warn' \}\}$/);
   });
 
   it("is read where every byte ceiling is held, and the overs said after the tests and the tarballs", () => {
