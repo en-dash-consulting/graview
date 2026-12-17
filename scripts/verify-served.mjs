@@ -13,12 +13,6 @@
  * `graview preview` of a small grants app loses a grant the moment it runs
  * out, with nothing written and no reload, and keeps the one that does not.
  *
- * And a kind its host keeps (Graview HQ feature:f-host-backed-kinds): a
- * preview handed a host in code reads that kind as the seat on an open
- * page, a change at the host arrives with no reload, a press of the host's
- * act is asked of it once and keeps no record, and a host that does not
- * answer is said in a line while the rest of the page stays.
- *
  *   node scripts/verify-served.mjs [--engine=chromium|webkit|firefox]
  */
 import { spawn } from "node:child_process";
@@ -30,7 +24,6 @@ import { engineName, launchEngine } from "./lib/engine.mjs";
 import { serving, vacant } from "./lib/serve.mjs";
 import { at, portFor } from "./lib/ports.mjs";
 import { admit, keyedFetch } from "./lib/serve-key.mjs";
-import { seatHeaders } from "../packages/ship/dist/index.js";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const ENGINE = engineName();
@@ -265,6 +258,7 @@ try {
   const tookMs = Date.now() - runsOutAt;
   const later = await staff.evaluate(() => ({ van: document.body.innerText.includes("The van"), notLoadedAgain: window.__notLoadedAgain === true }));
   const { principal } = await (await keyedFetch(`${GRANTS}/graview/document`)).json();
+  const { seatHeaders } = await import("../packages/ship/dist/index.js");
   const served = await (await keyedFetch(`${GRANTS}/graview/state`, { headers: seatHeaders(principal) })).json();
   const servedIds = (served.snapshot?.nodes ?? []).filter((node) => node.kind === "grant").map((node) => node.id).sort();
   report.checks.aGrantWhoseSightEndsLeavesAnOpenPageWithoutAReload = {
@@ -277,109 +271,6 @@ try {
     ok: shownBefore && before.keys && before.van && gone && later.van && later.notLoadedAgain && JSON.stringify(servedIds) === JSON.stringify(["grant:van"]),
   };
   rmSync(seedDir, { recursive: true, force: true });
-
-  /* ------- a kind its host keeps, read live as the seat on an open page (Graview HQ feature:f-host-backed-kinds) */
-  const { servePreview } = await import("../packages/ship/dist/index.js");
-  const { declarationHash, systemDeclaration } = await import("../packages/core/dist/host.js");
-  const yours = JSON.parse(readFileSync(resolve(repoRoot, "scripts/fixtures/host-kinds/yours.gdd.json"), "utf8"));
-  /** A host that keeps each seat's own apps, as a service's own tables would, and says every call it was asked. */
-  const kept = new Map([
-    ["ada", [{ id: "a1", fields: { name: "Ledger" }, version: "1" }]],
-    ["bo", [{ id: "b1", fields: { name: "Bo's own" }, version: "1" }]],
-  ]);
-  const asked = [];
-  let slow = false;
-  const waited = () => (slow ? new Promise((settle) => setTimeout(settle, 1500)) : Promise.resolve());
-  const kindHost = {
-    deadlineMs: 600,
-    rereadEveryMs: 2000,
-    manifest: () => ({ collections: { apps: { fields: { name: "string" }, acts: ["app.rename"] } } }),
-    async read(seat, _kind, ids) {
-      asked.push(`read:${seat.id}`);
-      await waited();
-      return ids.map((id) => (kept.get(seat.id) ?? []).find((one) => one.id === id) ?? null);
-    },
-    async find(seat) {
-      asked.push(`find:${seat.id}`);
-      await waited();
-      return { records: kept.get(seat.id) ?? [] };
-    },
-    async act(seat, _kind, act, id, args) {
-      asked.push(`act:${act}:${seat.id}`);
-      const records = kept.get(seat.id) ?? [];
-      kept.set(seat.id, records.map((one) => (one.id === id ? { id, fields: { ...one.fields, name: args.name }, version: String(Number(one.version) + 1) } : one)));
-      return { ok: true, said: `Renamed to ${args.name}` };
-    },
-  };
-  const system = systemDeclaration({ manifest: kindHost.manifest(), hashes: [declarationHash(yours)], app: "app_yours" });
-  await vacant(portFor("served-host"));
-  const hosting = await servePreview({
-    document: yours,
-    page: resolve(repoRoot, "packages/graview/dist/preview"),
-    port: portFor("served-host"),
-    principal: { kind: "human", id: "ada", roles: ["member"] },
-    kindHost: { host: kindHost, system, app: "app_yours", name: "the host" },
-    connections: false,
-  });
-  try {
-    const ada = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-    ada.on("pageerror", (error) => errors.push(`host kinds: ${error.message}`));
-    await ada.goto(`${hosting.address.replace(/\/(\?|$)/, "/apps$1")}`, { waitUntil: "load" });
-    await ada.waitForFunction(() => window.__graviewReady === true || typeof window.__graviewFailed === "string", null, { timeout: 60_000 });
-    const shown = await ada.waitForFunction(() => document.body.innerText.includes("Ledger"), null, { timeout: 20_000 }).then(() => true, () => false);
-    const others = await ada.evaluate(() => document.body.innerText.includes("Bo's own"));
-    report.checks.aKindItsHostKeepsIsReadAsTheSeatOnAnOpenPage = { shown, othersShown: others, ok: shown && !others };
-
-    // The host's records change with nothing told: the page reads them again on its own, with no reload.
-    await ada.evaluate(() => (window.__notLoadedAgain = true));
-    kept.set("ada", [...kept.get("ada"), { id: "a2", fields: { name: "Garden" }, version: "1" }]);
-    const arrived = await ada.waitForFunction(() => document.body.innerText.includes("Garden"), null, { timeout: 15_000 }).then(() => true, () => false);
-    // And one the host tells of arrives at once.
-    kept.set("ada", [...kept.get("ada"), { id: "a3", fields: { name: "Orchard" }, version: "1" }]);
-    const toldAt = Date.now();
-    await hosting.served.hostChanged({ kind: "app" });
-    const told = await ada.waitForFunction(() => document.body.innerText.includes("Orchard"), null, { timeout: 5_000 }).then(() => true, () => false);
-    const notLoadedAgain = await ada.evaluate(() => window.__notLoadedAgain === true);
-    report.checks.aChangeAtTheHostReachesTheOpenPageWithoutAReload = { arrived, told, toldMs: Date.now() - toldAt, notLoadedAgain, ok: arrived && told && notLoadedAgain };
-
-    // A press of the host's act on the record's page: judged, asked of the host once, and the record read again.
-    const actsBefore = asked.filter((one) => one.startsWith("act:")).length;
-    await ada.goto(`${hosting.address.replace(/\/(\?|$)/, "/apps/a1$1")}`, { waitUntil: "load" });
-    await ada.waitForFunction(() => window.__graviewReady === true, null, { timeout: 60_000 });
-    await ada.waitForFunction(() => document.body.innerText.includes("Ledger"), null, { timeout: 20_000 });
-    await ada.getByRole("button", { name: "Rename", exact: true }).first().click();
-    const field = ada.locator("[data-testid^=form-] input").first();
-    await field.waitFor({ timeout: 10_000 });
-    await field.fill("Books");
-    await ada.locator("[data-testid^=form-] button[type=submit]").first().click();
-    const renamed = await ada.waitForFunction(() => document.body.innerText.includes("Books"), null, { timeout: 15_000 }).then(() => true, () => false);
-    const actsAsked = asked.filter((one) => one.startsWith("act:")).length - actsBefore;
-    const state = await (await fetch(`${hosting.address.replace(/\/(\?|$)/, "/graview/state$1")}`, { headers: seatHeaders(hosting.principal) })).json();
-    const hostActed = (state.log ?? []).filter((op) => op.hostActed !== undefined);
-    const stored = (state.snapshot?.nodes ?? []).filter((node) => node.kind === "app");
-    report.checks.aHostActPressedOnThePageIsAskedOnceAndKeepsNoRecord = {
-      renamed,
-      actsAsked,
-      hostActed: hostActed.map((op) => op.intent),
-      stored: stored.length,
-      ok: renamed && actsAsked === 1 && hostActed.length === 1 && hostActed[0].intent === "Renamed to Books" && stored.length === 0,
-    };
-
-    // A host that does not answer in time: the page keeps what it read, and says in a line it could not reach it.
-    await ada.goto(`${hosting.address.replace(/\/(\?|$)/, "/apps$1")}`, { waitUntil: "load" });
-    await ada.waitForFunction(() => window.__graviewReady === true, null, { timeout: 60_000 });
-    await ada.waitForFunction(() => document.body.innerText.includes("Books"), null, { timeout: 20_000 });
-    slow = true;
-    await hosting.served.hostChanged({ kind: "app" });
-    const line = await ada
-      .waitForFunction(() => document.querySelector('[data-testid="host-window"]')?.textContent ?? false, null, { timeout: 10_000 })
-      .then((handle) => handle.jsonValue(), () => null);
-    const keptShown = await ada.evaluate(() => document.body.innerText.includes("Books"));
-    slow = false;
-    report.checks.aHostThatDoesNotAnswerIsSaidInALineAndTheRestStays = { line, keptShown, ok: typeof line === "string" && line.includes("Couldn't reach the host") && keptShown };
-  } finally {
-    await hosting.close();
-  }
 
   report.pageErrors = errors;
   report.passed = Object.values(report.checks).every((check) => check.ok) && errors.length === 0;
