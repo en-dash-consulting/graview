@@ -778,7 +778,9 @@ const audit = () => {
    */
   const strip = document.querySelector('[data-testid="quick-ask"]');
   const covered = [];
-  if (strip && !document.querySelector('[role="dialog"]')) {
+  // A dialog that is shown: the one menu is a dialog kept in the page while closed, and a closed one covers nothing.
+  const shownDialog = [...document.querySelectorAll('[role="dialog"]')].some((one) => !one.closest("[hidden]") && one.getClientRects().length > 0);
+  if (strip && !shownDialog) {
     const s = box(strip);
     for (const v of views) {
       if (Number(v.dataset.graviewPlane) >= 2) continue;

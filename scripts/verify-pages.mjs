@@ -20,7 +20,7 @@ import { serving } from "./lib/serve.mjs";
 import { stored } from "./lib/stored.mjs";
 import { arrangeByKeyboard, chooseOnTheLine, endClearsTheFoot, FIRST_RECORD_WITHIN, listHead, wholeList } from "./lib/arranging-line.mjs";
 import { at, portFor } from "./lib/ports.mjs";
-import { closeAppMenu, openAppMenu, openDisplay } from "./lib/bar.mjs";
+import { closeAppMenu, openAppMenu, openDisplay, openFind } from "./lib/bar.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, "..");
@@ -214,7 +214,8 @@ async function aListYouArrangedIsALinkYouCanSend(desk2) {
   await desk2.waitForSelector('[data-testid="arrange-bar"]', { timeout: 20_000 });
   await chooseOnTheLine(desk2, "arrange", "group", "due");
   await desk2.waitForTimeout(300);
-  await desk2.fill('[data-testid="nav-find"]', "the");
+  // Find is put away until asked for (Graview HQ feature:f-one-menu-as-drawn): asked for from the menu, as a person does.
+  await (await openFind(desk2)).fill("the");
   await desk2.waitForTimeout(400);
   const arranged = await desk2.evaluate(() => ({
     url: location.search,
@@ -391,7 +392,7 @@ function parseCsvText(text) {
 
 async function anEmptyStateSaysWhatToDoNext(desk2) {
   /* An empty state that says what to do next, rather than a blank page. */
-  await desk2.fill('[data-testid="nav-find"]', "zzzz");
+  await (await openFind(desk2)).fill("zzzz");
   await desk2.waitForTimeout(400);
   const empty = await desk2.evaluate(() => ({
     said: document.querySelector('[data-testid="empty"], [data-testid="none-yet"]')?.textContent?.trim() ?? null,
@@ -432,8 +433,8 @@ async function theWordsFindItOnAPage() {
     rows: document.querySelectorAll('[data-testid="records"] li:not([data-graview-far])').length,
   }));
   await finder.goto(`${at("todo")}/?today=2026-09-01`, { waitUntil: "networkidle" });
-  await finder.waitForSelector('[data-testid="nav-find"]', { timeout: 20_000 });
-  await finder.fill('[data-testid="nav-find"]', "deposit");
+  await finder.waitForSelector('[data-testid="nav-find"]', { state: "attached", timeout: 20_000 });
+  await (await openFind(finder)).fill("deposit");
   await finder.waitForSelector('[data-testid="search-heading"]', { timeout: 20_000 });
   await finder.waitForTimeout(300);
   const typed = await finder.evaluate(() => ({
@@ -447,8 +448,8 @@ async function theWordsFindItOnAPage() {
    * so on a slow runner "digital" was searched as "dgtl". Every key arrives.
    */
   await finder.goto(`${at("todo")}/tasks?today=2026-09-01`, { waitUntil: "networkidle" });
-  await finder.waitForSelector('[data-testid="nav-find"]', { timeout: 20_000 });
-  await finder.click('[data-testid="nav-find"]');
+  await finder.waitForSelector('[data-testid="nav-find"]', { state: "attached", timeout: 20_000 });
+  await (await openFind(finder)).click();
   await finder.keyboard.type("pay the deposit now", { delay: 0 });
   await finder.waitForTimeout(800);
   const fast = await finder.evaluate(() => ({
