@@ -1,5 +1,28 @@
 # @graview/guest
 
+## 0.3.3
+
+### Patch Changes
+
+- 6a81f20: A worker view keeps its own place in the address. A view that has tabs, opens a record's detail in itself or searches kept that in its own variables, so none of it reached the address: Back skipped it and left the app, a reload opened on the first tab, and a copied link said nothing of where the person was. Now `graview.here("members")` writes one short string of the view's own into the page's address as a new entry in the browser's history, `graview.here("members|ada", { replace: true })` writes it in place for what changes as a person types, and `graview.here(null)` keeps none. The host hands it back as `props.here` on every push: after the call, on first load, after Back and Forward, after a reload and from a link somebody copied. A view draws from `props.here` alone and keeps no copy beside it. A new entry follows something a person did in the view (a click, a key, something typed or dropped), and one press is one entry: asked for with nothing done since the last, a second time in a handler, on a timer or on the first push, the place is written in place, so a view cannot fill a person's history.
+  
+  On the routed face the string is the address word `view.here` (`VIEW_HERE`, `@graview/pages`): `/?view.here=members`, and `index.html#/?view.here=members` where the route is in the fragment (`PagesApp`'s `hash`). An embed whose host keeps the address is told it in `onNavigate` like any other step. The view is one view through all of it, pushed again and never drawn anew, and a jump within it (`<a href="#eras">`) still scrolls and adds no entry. An address that names a place in the home's view opens the home, where an app sends an arrival to another place first (`pages.first`).
+  
+  The host stores and returns the string and reads nothing in it. It is at most 512 bytes (`HERE_MOST_BYTES`, `@graview/guest/host/views`); a value that is no string, is longer, or holds half a character (a surrogate without its pair) is not kept, the view's console says why, and the host's problems say the new code `place-not-kept`. Writes made faster than a browser lets a page write its history are handed back to the view at once and written shortly after, the last one winning; what waits is written before the routed face steps to another page or back through its history, by its own links, its bar, its menu or a step an embed's host steers, and as the page is left for another site or closed, so the entry left behind says what was last typed. The browser's own Back or reload within that half second finds the address a few letters behind.
+  
+  A search box drawn from `props.here` and written in place as a person types loses no letter to fast typing, by two things that hold for it. A view is never handed a place older than the one it last asked for: the host says with each push how many of the view's asks it had heard, and until it has heard them all the view's runtime hands the view its own latest. And in a view that keeps its place, a drawing made before the view heard the person's last keystroke in a field leaves what that field holds, until a drawing comes that the view made after hearing it; from then on the field holds what the view says, as before. A view that never calls `graview.here` has its fields drawn exactly as they were.
+  
+  Only the view drawn as its page's own keeps its place in the address: a home, a kind's list, a record's page, a place. A card, a preview, a draft, a view on the Scene, a view drawn beside the page's own and one mounted by hand with no `here` option are handed their place back the same way and keep it for as long as they are drawn. A face of its own lends an address through `ViewHereContext` (`@graview/react`), whose `value` says what was set from the moment `set` returns, and `mountWorkerView` takes it as its `here` option; a host that lends one calls the view's `update()` as its address moves. A headless run hands a place back as the page does, so a tab that draws from `props.here` passes the press check, and takes one to start at (`here`, `graview view check --here members`). The `graview-view-links` skill says how, with a home that keeps its tab, its open record and its search (`examples/tabs.js`).
+  
+  Compatibility: the wire gains one message, one prop and two counts, and nothing is taken away. A worker view may send `{ type: "here", value, replace? }` over its port, and `GuestProps` may carry `here`; a view that never calls `graview.here` is handed no `here`, and its page's address, its history and its fields are as they were. A push to a view that has asked to keep a place carries `heres`, and a worker view's runtime says `heard` with each `render`; a `render` without it is drawn as before. A frame guest's host drops the message unread, and `GUEST_PROTOCOL` stays 1. The frame guest's client is the same code with two locals renamed by the build, so `GUEST_CLIENT_SHA256` changes. `VIEW_PROBLEM_CODES` gains `place-not-kept`. Ops, stored formats, the declaration and derived tool schemas are unchanged.
+- Updated dependencies [6a81f20]
+- Updated dependencies [6a81f20]
+- Updated dependencies [6a81f20]
+- Updated dependencies [6a81f20]
+- Updated dependencies [6a81f20]
+  - @graview/react@0.3.3
+  - @graview/core@0.3.3
+
 ## 0.3.2
 
 ### Patch Changes
