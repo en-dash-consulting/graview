@@ -71,6 +71,7 @@ import { serving, vacant } from "./lib/serve.mjs";
 import { at, portFor } from "./lib/ports.mjs";
 import { deadline } from "./lib/deadline.mjs";
 import { pressInTheMenu } from "./lib/bar.mjs";
+import { takeKeyboardOff } from "./lib/leave.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const ENGINE = engineName();
@@ -848,10 +849,8 @@ try {
   await thumb.waitForSelector(FIELD, { timeout: 30_000 });
   await thumb.waitForTimeout(800);
   const putAway = async () => {
-    await thumb.evaluate(() => {
-      document.activeElement?.blur();
-      scrollTo(0, 0);
-    });
+    await takeKeyboardOff(thumb);
+    await thumb.evaluate(() => scrollTo(0, 0));
     await thumb.waitForTimeout(800);
   };
   // What is seen once the keyboard is up: the box, the last message above it, and where the box stood each frame from the focus on.
