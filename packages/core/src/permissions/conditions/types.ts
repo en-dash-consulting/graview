@@ -4,7 +4,8 @@ import type { Policy, Principal, Sight, SightTest } from "../types.js";
 /** The edges a graph can be asked about, to say what is joined to whom. */
 export interface Joined {
   out(id: string, kind?: string, options?: ArchivedOption): readonly { readonly id: string }[];
-  in(id: string, kind?: string): readonly { readonly id: string }[];
+  /** What links to a record; `{ archived: "all" }` asks for every link, a record set aside or not (what `reachedFrom` reads). */
+  in(id: string, kind?: string, options?: ArchivedOption): readonly { readonly id: string }[];
   /** The record an id names, where the reader can say: what a sight that `follows` a field reads. */
   getNode?(id: string): ({ readonly id: string; readonly kind: string } & Record<string, unknown>) | undefined;
   /** What the graph holds, where it says: whether a kind declares a relation of a name a sight reads. */
@@ -49,8 +50,12 @@ export interface Judging {
   readonly linksJudged: boolean;
   /** Whether the owner's binding holds this seat on the record's kind. */
   readonly bound: boolean;
-  /** Ask again of another record, by any sight: what `follows` reads. */
-  again(node: { readonly id: string; readonly kind: string }): boolean;
+  /**
+   * Ask again of another record: whether the seat sees it, by any sight, or
+   * only by the sights `by` names (`Sight.name`) — judged in full, as `sees`
+   * judges a record. What `follows` and `reachedFrom` read.
+   */
+  again(node: { readonly id: string; readonly kind: string }, by?: readonly string[]): boolean;
 }
 
 /**
@@ -72,7 +77,7 @@ export interface Judging {
  *     every reading when it passes the next instant a record's answer flips.
  */
 /** The names the registry knows its conditions by: a module each (`SIGHT_CONDITIONS`). */
-export type SightConditionName = "field" | "time" | "follows" | "mine" | "via-own";
+export type SightConditionName = "field" | "time" | "follows" | "reached-from" | "mine" | "via-own";
 
 export interface SightCondition {
   /** What the registry calls it. */

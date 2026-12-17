@@ -341,6 +341,10 @@ export const sightNode = defineNode("sight", {
     unlessField: z.string().optional(),
     unlessIs: z.array(z.union([z.string(), z.number(), z.boolean()])).optional(),
     follows: z.string().optional(),
+    /** The sights, by name, the record it follows must be seen by (Graview HQ feature:f-sights-say-a-control-plane); absent, any. */
+    followsSeenBy: z.array(z.string()).optional(),
+    /** Only the records another kind's record the seat sees names, kept whole as JSON: `{ kind, relation, seenBy? }`. */
+    reachedFrom: z.string().optional(),
     mine: z.string().optional(),
     /*
      * Any other test of what a record holds — a list, `empty`, a time —

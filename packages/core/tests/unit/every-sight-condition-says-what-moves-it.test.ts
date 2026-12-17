@@ -26,6 +26,7 @@ const KEYS = {
   where: ["field", "time"],
   unless: ["field", "time"],
   follows: "follows",
+  reachedFrom: "reached-from",
   mine: "mine",
   fields: "which fields: the record is shown, in part",
   hide: "which fields: the record is shown, in part",
@@ -41,12 +42,14 @@ const carrying: { readonly [K in keyof typeof KEYS]?: Partial<Sight> } = {
   own: { own: true },
   via: { via: "member" },
   follows: { follows: "room" },
+  reachedFrom: { reachedFrom: { kind: "support-grant", relation: "supportFor", seenBy: ["live-support"] } },
   mine: { mine: "assignee" },
 };
 const SAMPLES: Record<SightConditionName, readonly Partial<Sight>[]> = {
   field: [{ where: { field: "status", is: ["open"] } }, { unless: [{ field: "revokedAt", empty: false }] }],
   time: [{ where: { field: "expiresAt", after: "now" } }, { unless: [{ field: "startsOn", before: "today+1d", ifEmpty: true }] }],
-  follows: [carrying.follows!],
+  follows: [carrying.follows!, { follows: { relation: "room", seenBy: ["open-rooms"] } }],
+  "reached-from": [carrying.reachedFrom!],
   mine: [carrying.mine!],
   "via-own": [carrying.own!, carrying.via!],
 };
