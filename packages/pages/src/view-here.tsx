@@ -213,7 +213,8 @@ function KeptInAddress({ children }: { readonly children: ReactNode }) {
       <A extends unknown[], R>(step: (...given: A) => R, marks: boolean) =>
       (...given: A): R => {
         writeWaiting(true);
-        if (marks) leaving.current = true;
+        /* Through its history, a step still on its way is overtaken: in memory Back may land on the address already drawn, which draws nothing anew to clear it. */
+        leaving.current = marks;
         return step(...given);
       };
     const inPlace =
