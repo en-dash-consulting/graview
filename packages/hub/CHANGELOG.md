@@ -1,5 +1,18 @@
 # @graview/hub
 
+## 0.3.3
+
+### Patch Changes
+
+- Updated dependencies [85db49c]
+- Updated dependencies [300497e]
+- Updated dependencies [300497e]
+- Updated dependencies [300497e]
+- Updated dependencies [300497e]
+  - @graview/core@0.3.3
+  - @graview/ship@0.3.3
+  - @graview/tools@0.3.3
+
 ## 0.3.2
 
 ### Patch Changes
