@@ -66,6 +66,22 @@ describe("pending typing is carried over what lands under it", () => {
     expect(page.batches().find((one) => one.id === run.batch)?.undone).toBe(true);
   });
 
+  // Found by verify-typed-together: a page back from offline sent the whole state put its runs back where they stood before what others typed meanwhile.
+  it("carries pending runs over what the server's whole state holds that the page did not, when the page adopts it", () => {
+    const server = seeded();
+    let minted = 0;
+    const page = new Store({ schema, snapshot: { nodes: [{ id: "n1", kind: "note", body: "Hello world" }], edges: [] } as never, ids: () => `page-op${++minted}` });
+    const first = type(page, 11, "!", 0, "batch:page:1");
+    const second = type(page, 12, "!", 0, "batch:page:2");
+    type(server, 0, "Oh, ");
+    // The first run reached the server: carried over what was there.
+    server.applyAll([{ name: TYPE_TEXT, args: { node: "n1", field: "body", at: 11, remove: 0, insert: "!", rev: -1 } }], { batch: first.batch });
+    page.adopt({ snapshot: server.graph.snapshot() as never, log: server.log.all(), pending: [second.batch], drop: [first.batch] });
+    expect(body(page)).toBe("Oh, Hello world!!");
+    const sent = page.log.all().find((op: Operation) => op.batch === second.batch)!.mutation!.args as { at: number };
+    expect(sent.at).toBe(16);
+  });
+
   it("takes a refused run out from under the typing after it", () => {
     const page = seeded();
     const refused = type(page, 0, "Dear ", 0, "batch:page:1");
