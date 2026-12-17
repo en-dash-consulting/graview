@@ -1,5 +1,5 @@
 {
-  "at": "2026-10-23T06:32:53.836Z",
+  "at": "2026-12-17T13:54:24.046Z",
   "engine": "chromium",
   "document": "scripts/fixtures/long-text/roadmap-with-an-outsider.gdd.json",
   "claims": {
@@ -92,10 +92,31 @@
         "partial": []
       }
     },
+    "aTourThatTakesTheKeyboardLeavesTheEditorOpenAndGivesItsCaretBack": {
+      "ok": true,
+      "detail": {
+        "caretAt": 5,
+        "underTheTour": {
+          "open": true,
+          "keyboard": "Next"
+        },
+        "afterTheTour": {
+          "open": true,
+          "focused": true,
+          "caret": [
+            5,
+            5
+          ]
+        },
+        "ok": true,
+        "length": 10841,
+        "tour ": true
+      }
+    },
     "aSeatThatMayNotSeeTheFieldIsServedNoSpliceAndNoCaret": {
       "ok": true,
       "detail": {
-        "messages": 66,
+        "messages": 72,
         "welcomed": true,
         "splices": false,
         "carets": false,
@@ -106,9 +127,9 @@
       "ok": true,
       "detail": {
         "splices": 0,
-        "wholeWrites": 24,
+        "wholeWrites": 25,
         "foldsToTheStoresText": true,
-        "length": 10836
+        "length": 10841
       }
     },
     "noPageThrew": {
@@ -116,5 +137,21 @@
       "detail": []
     }
   },
-  "passed": true
+  "passed": true,
+  "timing": {
+    "wall": 16,
+    "cpu": 11.9,
+    "serverStartup": 0,
+    "servers": [],
+    "beforeFirstBrowser": 1337,
+    "browsers": 2,
+    "browserLaunch": 316,
+    "fixedWaits": 0,
+    "fixedWaitCount": 0,
+    "fixedWaitSites": [],
+    "settledWaits": 0,
+    "settledWaitCount": 0,
+    "settledWaitSites": [],
+    "worker": 0
+  }
 }

@@ -62,9 +62,11 @@ const open = async (context, as, hash) => {
   return page;
 };
 /**
- * WHO ELSE IS HERE, AS A PAGE'S BAR SAYS IT (FR-155): the marks on the
- * bar's own row, what it says politely, its name, and whether the row is
- * still one row; null when the bar draws nobody.
+ * WHO ELSE IS HERE, AS A PAGE'S BAR SAYS IT (FR-155): the marks beside the
+ * avatar at the head of the one menu's card (Graview HQ
+ * feature:f-one-menu-as-drawn), what it says politely, its name, whether
+ * they are in the menu and not on the bar's row, and the bar still one row;
+ * null when the bar draws nobody.
  */
 const barSays = (page) =>
   page.evaluate(() => {
@@ -79,13 +81,14 @@ const barSays = (page) =>
       marks: [...open.querySelectorAll(".graview-here-mark")].filter((one) => getComputedStyle(one).display !== "none").map((one) => one.textContent),
       said: status?.getAttribute("aria-live") === "polite" ? status.textContent : null,
       name: open.getAttribute("aria-label"),
-      onTheRow: box.width > 0 && box.top >= row.top && box.bottom <= row.bottom && box.left >= 0 && box.right <= innerWidth,
+      inTheMenu: open.closest('[data-testid="app-menu"]') !== null && !(box.width > 0 && box.top >= row.top && box.bottom <= row.bottom),
       barHeight: Math.round(row.height),
     };
   });
 /** The list the bar's marks open: each one's name and where they are, as a reader reads them. */
 const hereListed = async (page) => {
-  await page.locator('[data-graview-app-bar] [data-testid="here-open"]').click();
+  await page.locator('[data-graview-app-bar] [data-testid="app-menu-open"]').click();
+  await page.locator('[data-graview-app-bar] [data-testid="app-menu"] [data-testid="here-open"]').click();
   await page.waitForTimeout(200);
   const listed = await page.evaluate(() => {
     const list = document.querySelector('[data-testid="here-list"]');
@@ -207,11 +210,12 @@ try {
   };
 
   /*
-   * WHO IS HERE IS ON THE BAR (FR-155), on the scene, on Pages and on a
-   * phone: Sam's scene bar draws Nora, says so politely, and lists her with
-   * where she is in the app's words; a third tab, Sam again on Pages, draws
-   * Nora and never Sam's own other tab; at a phone's width the marks stand
-   * on the bar's one row. When Nora goes, both bars draw nobody.
+   * WHO IS HERE IS IN THE ONE MENU (FR-155, Graview HQ
+   * feature:f-one-menu-as-drawn), on the scene, on Pages and on a phone:
+   * Sam's menu draws Nora beside Sam's avatar, says so politely, and lists
+   * her with where she is in the app's words; a third tab, Sam again on
+   * Pages, draws Nora and never Sam's own other tab; at a phone's width too
+   * the bar stays one row. When Nora goes, both draw nobody.
    */
   await go(a, "#overview=1&focus=aggregate%3Atask");
   const onTheScene = await barSays(b);
@@ -226,8 +230,8 @@ try {
   await c.setViewportSize({ width: 390, height: 844 });
   await c.waitForTimeout(600);
   const onAPhone = await barSays(c);
-  const nora = (one) => one !== null && one.marks.join() === "N" && one.said === "Nora is here" && one.name === "Nora is here — who and where" && one.onTheRow && one.barHeight <= 48;
-  report.checks.whoIsHereIsOnTheBarOnTheScenePagesAndAPhone = { onTheScene, onPages, onAPhone, ok: nora(onTheScene) && nora(onPages) && nora(onAPhone) };
+  const nora = (one) => one !== null && one.marks.join() === "N" && one.said === "Nora is here" && one.name === "Nora is here — who and where" && one.inTheMenu && one.barHeight <= 48;
+  report.checks.whoIsHereIsInTheOneMenuOnTheScenePagesAndAPhone = { onTheScene, onPages, onAPhone, ok: nora(onTheScene) && nora(onPages) && nora(onAPhone) };
   report.checks.pressedTheBarListsEachByNameAndWhereTheyAre = {
     sceneList,
     pagesList,

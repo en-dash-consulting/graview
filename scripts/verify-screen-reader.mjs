@@ -442,10 +442,10 @@ try {
       report.stops.barTabs = tabs;
     }
 
-    /* ── 2. THE ONE MENU: SEARCH, THIS APP (PAGES AND SCENE), GLOBAL ── */
+    /* ── 2. THE ONE MENU: THE APP'S PART (PAGES AND SCENE) ── */
     reach("the one menu");
     {
-      const here = stop("Roadmap", "The one menu: search, then Pages and Scene", "Opened from the keyboard on the control at the bar's right end: its search first, then Scene, then Pages again.");
+      const here = stop("Roadmap", "The one menu: the app's part, then Pages and Scene", "Opened from the keyboard on the control at the bar's right end: the keyboard on its first control, then Scene, then Pages again.");
       const opener = ada.getByRole("button", { name: /— menu: / });
       const faces = async () => {
         await press(opener);
@@ -456,23 +456,27 @@ try {
       const switcher = await faces();
       const menuSaid = await readingOrder(ada, cdp, { selector: '[data-testid="app-menu"]' });
       here.read("The one menu", menuSaid);
-      // Each section a group a screen reader names by its head, in the menu's order; the keyboard in its search, the first thing in it.
+      // Each part a group or section a screen reader names, in the menu's order; the keyboard on the first control in it.
       const sections = await ada.evaluate(() =>
-        [...document.querySelectorAll('[data-testid="app-menu"] [data-menu-section]')].map((one) => ({
-          section: one.getAttribute("data-menu-section"),
-          role: one.getAttribute("role"),
+        [...document.querySelectorAll('[data-testid="app-menu"] [data-menu-part]')].map((one) => ({
+          section: one.getAttribute("data-menu-part"),
+          role: one.getAttribute("role") ?? one.tagName.toLowerCase(),
           name: one.getAttribute("aria-label") ?? document.getElementById(one.getAttribute("aria-labelledby") ?? "")?.textContent?.trim() ?? null,
         })),
       );
-      const inTheSearch = await focusSaid(ada, cdp);
-      here.focus("opening the menu", inTheSearch);
+      const onTheFirst = await ada.evaluate(() => {
+        const pane = document.querySelector('[data-testid="app-menu"]');
+        return pane !== null && document.activeElement !== null && document.activeElement === pane.querySelector("button, a[href], input");
+      });
+      const onOpening = await focusSaid(ada, cdp);
+      here.focus("opening the menu", onOpening);
       check(
-        "the one menu: its control at the bar's end says what it holds, and it opens on its search, then This app and Global, each a named group",
-        /^.+ — menu: search, A Roadmap and you$/.test(openerName ?? "") &&
-          JSON.stringify(sections.map((one) => one.section)) === JSON.stringify(["search", "app", "global"]) &&
-          sections.every((one) => one.role === "group" && (one.name ?? "").length > 0) &&
-          !inTheSearch.lost && /Search/.test(inTheSearch.name ?? ""),
-        { opener: openerName, sections, focus: inTheSearch.line },
+        "the one menu: its control at the bar's end says whose it is and what it holds, it opens with the keyboard on its first control, and the app's part leads, each part named",
+        /^Ada Lovelace — menu: A Roadmap$/.test(openerName ?? "") &&
+          sections[0]?.section === "app" &&
+          sections.every((one) => (one.role === "group" || one.role === "section") && (one.name ?? "").length > 0) &&
+          !onOpening.lost && onTheFirst,
+        { opener: openerName, sections, focus: onOpening.line, onTheFirst },
       );
       await press(switcher.getByRole("button", { name: "Scene" }));
       await ada.waitForFunction(() => document.querySelector("[data-graview-face='graview'], .graview-scene, [data-graview-scene]") !== null, undefined, { timeout: 30_000 }).catch(() => undefined);

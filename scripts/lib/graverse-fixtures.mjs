@@ -167,6 +167,8 @@ export function writeGraverseApps(scratch) {
     mkdirSync(path, { recursive: true });
     writeFileSync(join(path, "app.json"), `${JSON.stringify(app.document, null, 2)}\n`);
     writeFileSync(join(path, "app.seed.json"), `${JSON.stringify(app.seed, null, 2)}\n`);
+    // A store of its own, when a harness gives the app one, is the machine's and never committed.
+    writeFileSync(join(path, ".gitignore"), "data/\n");
     const git = (...args) => execFileSync("git", ["-c", "user.name=Harness", "-c", "user.email=harness@example.com", "-c", "commit.gpgsign=false", "-c", "init.defaultBranch=main", ...args], { cwd: path, stdio: "pipe" });
     git("init", "-q");
     git("add", ".");

@@ -131,14 +131,17 @@ export function TalkButton({ own }: { readonly own?: HTMLElement | null }) {
     <button
       type="button"
       data-testid="talk-open"
-      aria-label="Talk"
-      title="Talk: every conversation here, and one place to say something"
+      className="graview-bar-tool"
+      aria-label="Chat"
+      title="Chat: every conversation here, and one place to say something"
       aria-expanded={open}
       aria-controls={open ? "graview-talk-panel" : undefined}
       onClick={() => (open ? dock.close() : dock.open())}
       style={{ ...toolStyle, ...(open ? pressed : {}) }}
     >
       <TalkMark />
+      {/* Its word, said where it stands among the one menu's items (Graview HQ feature:f-one-menu-as-drawn). */}
+      <span className="graview-bar-tool-word">Chat</span>
     </button>
   );
   return own ? createPortal(button, own) : button;

@@ -1223,25 +1223,32 @@ handle = mount(root, { app, store, at });</code></pre></div>
 <h3>What stands over what</h3>
 <p>Every popover, menu and list of suggestions the embed draws — the profile, the problems, the districts a row could not hold, a card's acts at the pointer — opens in the browser's top layer, hung from what opened it and kept to the viewport, so nothing in the embed (the quick ask's card, the altitude control, the scene) and nothing on the host's page stands over it. It is still inside the embed's element, so the scoped theme reaches it and nothing of it lands on the host. Everything that stays on screen takes a rung of one ladder, written once as custom properties on the embed's element: the scene, then the altitude control, then the rails and floating controls, then popovers, dialogs and notices, <code>--graview-layer-scene</code> through <code>--graview-layer-toast</code>. A host that lays something of its own over the embed reads the rung it means rather than guessing a number.</p>
 <h3>The one menu</h3>
-<p>The bar has one menu, opened from its top right: search first, then This app, This workspace and Global. The framework draws the sections, their heads and the search; a host fills them — its links about the app ("Change the app", "Report this app") under This app, the workspace's under This workspace, the person's everywhere ("Your apps", "Sign out") under Global — rather than laying a menu of its own over the scene:</p>
+<p>The bar is quiet: the app's icon and name, its pages, and at its top right the person's indicator, the Graview symbol shortened with the person in its top tile. Everything else — Find, chat, notifications, sharing, who else is here — is in the one menu it opens, a card in three sections between rules: the app, headed by its icon and name with the person in the corner, then a small grid of short items; the workspace's card (<code>host.card</code>), where the host gives one; and the host's part, headed by the host's full logo (<code>mark</code>, drawn whole as given, never in a tile) and its words only where <code>host.label</code> says them, then its own short items and the support chat last. The framework draws the card; a host fills it rather than laying a menu of its own over the scene:</p>
 <div class="code" data-scroller><pre><code class="language-ts">mount(root, {
   app,
   menu: {
-    mark: { icon: logoSvg, label: "Your service" },        // the menu's control, at the bar's right end
+    avatar: me.pictureUrl,                                   // in the indicator's tile; unsaid, their initials
+    app: [                                                   // the app part's grid, first
+      { label: "Sharing", onSelect: () =&gt; openSharing() },
+      { label: "Settings", href: `/apps/${id}/settings` },
+    ],
+    host: {
+      label: "Your service",                                 // words beside `mark` at the host's part's head; unsaid, the logo alone
+      card: { label: "This workspace", items: [              // a section of its own, before the host's part
+        { label: "Switch", href: "/workspaces" },
+        { label: "Other apps", href: "/apps" },
+      ] },
+      items: [
+        { label: "Account settings", href: "/account" },
+        { label: "Sign out", onSelect: () =&gt; signOut() },   // a press rather than a link
+      ],
+    },
+    mark: { icon: logoSvg, label: "Your service" },
     search: { label: "Search everywhere", onSearch: (words) =&gt; searchAll(words) },
-    app: { rows: [
-      { label: "Change the app", href: `/apps/${id}/change` },
-      { label: "Report this app", href: `/report?app=${slug}`, target: "_blank" },
-    ] },
-    workspace: { label: "Okafor household", rows: [{ label: "Switch workspace", href: "/workspaces" }] },
-    global: { rows: [
-      { label: "Your apps", href: "/apps" },
-      { label: "Sign out", onSelect: () =&gt; signOut() },   // a press rather than a link
-    ] },
   },
 });</code></pre></div>
-<p>Each row is a stop for the keyboard in the menu, in the order given, drawn in the embed's own scheme; a press closes the menu. A section with no rows is not drawn. Without a <code>mark</code> the control is the person (their initial), and Global is headed "You". What the menu's search is handed is the bar's own Find for this app; <code>search.onSearch</code> takes it beyond the app. On a phone the same menu opens as a sheet. The whole-page Shell and the pages' <code>mount</code> take the same <code>menu</code>, and <code>handle.setMenu</code> changes it.</p>
-<p>A press a reader should see without opening anything — "Send feedback" — goes on the bar itself:</p>
+<p>Each item is a stop for the keyboard, in the order given, in the embed's own scheme; a press closes the menu, and Escape closes it and puts the keyboard back on the indicator. Search stands in the host's part unless <code>search.at</code> says <code>"app"</code> or <code>"first"</code> (or <code>"none"</code>, where the host's own search stands elsewhere: ⌘K still opens Find), last among the host's items unless <code>search.index</code> places it; it opens the bar's own Find for this app, and <code>search.onSearch</code> takes it beyond. An item with <code>items</code> — App settings, Rename and Move under it — opens them under it as a small group. Among <code>app</code>, <code>{ builtIn: "display" }</code> (or <code>"share"</code>, <code>"conversations"</code>, <code>"tools"</code>, <code>"faces"</code>, <code>"history"</code>, <code>"search"</code>, <code>"buttons"</code>, <code>"keeping"</code>) places one of the framework's own items there; those left unnamed keep their places, and <code>omit: ["display"]</code> leaves one out. A support chat's item, "Chat with support" unless <code>support.label</code> says otherwise, is the menu's last row, at the foot of the host's part (<code>support.at: "app"</code> puts it among the app's items instead). Without <code>host</code> there is no host's part but that row. On a phone the same card opens from the same corner. The whole-page Shell and the pages' <code>mount</code> take the same <code>menu</code>, and <code>handle.setMenu</code> changes it.</p>
+<p>A press of the host's own — "Send feedback" — is <code>barActions</code>:</p>
 <div class="code" data-scroller><pre><code class="language-ts">mount(root, {
   app,
   barActions: [
@@ -1249,7 +1256,7 @@ handle = mount(root, { app, store, at });</code></pre></div>
   ],
 });
 handle.setBarActions([...]);   // changed live; undefined takes them off</code></pre></div>
-<p><code>barActions</code> draws each as a button on the app bar, on every face, before the standing and the person, named by its label (the <code>icon</code> — an emoji, a glyph or an inline <code>&lt;svg&gt;</code> — is hidden from a reader who cannot see it). Where the bar is too narrow for them, on a phone or in a small box, they fold into one control, "More", that lists them. They are the host's only: no declaration and no sandboxed view can put a button on the bar. The whole-page Shell takes the same <code>barActions</code>.</p>
+<p><code>barActions</code> draws each as an item of the one menu, on every face — in the host's part where there is one, else the app's — named by its label (the <code>icon</code> — an emoji, a glyph or an inline <code>&lt;svg&gt;</code> — is hidden from a reader who cannot see it). They are the host's only: no declaration and no sandboxed view can put a button on the bar. The whole-page Shell takes the same <code>barActions</code>.</p>
 <h3>The quick ask</h3>
 <p>Where the host gives a model, ⌘K (Ctrl+K) opens a command bar beside what the reader is on — the selected card on the scene, the record or list on a page — that completes the acts on it, "Show …" for a panel the app can draw of it, its places and its records. Words that complete nothing are asked, and the answer is a card beside the record or the list: a few sentences, what acts on it (a place, a record, a panel), and the changes it proposes waiting as a ghost to be accepted, in part or whole, as one batch with one undo. A follow-up is asked on the card and replaces its answer; it is not a thread. The context menu's "Ask about this…" and Find's last row, "Ask: ‘…’", open the same card. Escape closes it and puts the keyboard back. The host can leave it out:</p>
 <div class="code" data-scroller><pre><code class="language-ts">mount(root, { app, quickAsk: false });

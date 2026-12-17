@@ -26,6 +26,8 @@ export interface SpaceView {
   readonly clouds: ReadonlyMap<AppAddress, AppCloud | Refused | "asking">;
   /** The name each app is shown by when a person chose to see apps by folder; null while they are shown by their own names. */
   readonly names?: ReadonlyMap<AppAddress, string> | null;
+  /** Today, for how lately things changed: now unless the page was told. */
+  readonly today?: string;
 }
 
 export interface SpaceHost {

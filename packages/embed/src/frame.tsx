@@ -3,7 +3,7 @@ import type { HistoryHost } from "@graview/core/history";
 import type { DisplayOptionsHost } from "@graview/core";
 import { assetSrc, faviconHref, type Store, type AnySchema, type Brand, type GraviewApp, type HostFiles, type KeptViews, type ResolveApp, type LinkedRecords, type Person, type PresenceChannel, type Principal, type SignIn, type ViewerState, type AppVideo, type SubscriptionStore, type DismissalStore } from "@graview/core";
 import type { NavigationHow, PageComponent, PageRegistry } from "@graview/pages";
-import { AppBar, appKeyOf, barPlaceAt, barPlaces, FirstLookDoor, Notices, registerDeclaredLenses, registerReaderLenses, Standing, themeBaseCss, useFavicon, useScenePlaces, useThemeColor, useViewportHeight, type BarAction, type BarFaces, type BarFind, type BarGo, type BarMenu, type BarScheme, type MenuRow, type BarShare, type BarStatus, type FirstLook, type NoticeBoard, type NoticeReport, type NoticeReporting } from "@graview/primitives/frame";
+import { AppBar, appKeyOf, barPlaceAt, barPlaces, FirstLookDoor, Notices, registerDeclaredLenses, registerReaderLenses, Standing, themeBaseCss, useFavicon, useScenePlaces, useThemeColor, useViewportHeight, type BarAction, type BarFaces, type BarFind, type BarGo, type BarMenu, type BarScheme, type BarMenuItem, type BarShare, type BarStatus, type FirstLook, type NoticeBoard, type NoticeReport, type NoticeReporting } from "@graview/primitives/frame";
 import { layerViews, useGraph, useTidiedViews, useGraview, useTheKeyboardLandsSomewhere, type AwaySummary, type ErrorReport, type FieldTyping, type KeepLensHost, type ProposeChangeHost, type ComposeChangeHost, type DraftChangeHost, type HostMenuItem, type MenuSectionSource, type OnExport, type HostNotification, type ReactViewRegistry, type ReaderMemory, type Scheme, type WorkflowRuns } from "@graview/react/provider";
 import type { HostAi } from "@graview/tools/frame";
 import { Component, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ErrorInfo, type ReactNode } from "react";
@@ -341,17 +341,18 @@ export interface FrameOptions<S extends AnySchema = AnySchema> {
    */
   readonly barActions?: readonly BarAction[];
   /**
-   * THE ONE MENU AS THE HOST FILLS IT (Graview HQ feature:f-one-menu-top-right):
-   * one menu at the bar's right end — the host's `mark` where it gives
-   * one, else the person — that is search first (this app's Find, then the
-   * host's `search` beyond it), then This app, This workspace and Global.
-   * The framework draws the sections, their heads and its own rows (the
-   * scene and the pages, History, the scheme, the keeper's ways in, who you
-   * are, the seats, the reader's settings); the host adds rows to each —
-   * Graview Cloud's sharing and app settings under `app`, switch workspace
-   * under `workspace`, account settings and sign out under `global` — each
-   * a link or a press with a mark beside its words where the host gives
-   * one. A section with no rows is not drawn. Set again with `setMenu`.
+   * THE ONE MENU AS THE HOST FILLS IT (Graview HQ feature:f-one-menu-as-drawn):
+   * a card opened from the person's indicator at the bar's top right — the
+   * Graview symbol, shortened, its tile holding `avatar` or the person's
+   * initials. The app's part, headed by the app's mark and name with the
+   * person in the corner, is a grid of short
+   * items — the framework's own (the scene and the pages, History, Chat,
+   * Notifications, Display, the keeper's ways in) and the host's `app`
+   * items (Sharing, Settings, Rename). Then the host's part, headed by its
+   * `mark` and `host.label`: a nested `card` ("This workspace") and its `items` (Graverse,
+   * Account settings). Search stands where `search.at` says: the host's
+   * part (the default where there is one), the app's, or first. Set again
+   * with `setMenu`.
    */
   readonly menu?: BarMenu;
   /**
@@ -365,19 +366,18 @@ export interface FrameOptions<S extends AnySchema = AnySchema> {
   readonly schemeChoice?: BarScheme;
   /**
    * A HOST'S SHARE, BESIDE THE PEOPLE (Roadmap f-app-bar-calm,
-   * f-bar-status-item): `{ label?, mark?, description, link? }` — a button
-   * with a lock or a globe and a word ("Share" unless said), whose sentence
-   * says who can open the app on hover, to a screen reader and in the
-   * popover a press opens, with the link to where that changes. Set again
+   * f-bar-status-item): `{ label?, mark?, description, link? }` — an item
+   * of the one menu ("Sharing" unless said), whose sentence says who can
+   * open the app, opened in place, with the link to where that changes. Set again
    * with `setShare` when sharing changes, without a reload.
    */
   readonly share?: BarShare;
   /**
-   * A HOST'S STATUS ON THE BAR (Roadmap f-bar-status-item): `{ label, icon?,
-   * description, href?, target? }` — one quiet item beside the host's tools,
-   * "Only you" with a lock, its sentence said on hover and as its accessible
-   * description, a link where it has an `href`. Folded to its mark on a
-   * phone's bar. Set again with `setStatus` without a reload.
+   * A HOST'S STATUS (Roadmap f-bar-status-item): `{ label, icon?,
+   * description, href?, target? }` — said under the app's name at the head
+   * of the one menu, "Only you" with a lock, its sentence its accessible
+   * description, a link where it has an `href`. Set again with `setStatus`
+   * without a reload.
    */
   readonly status?: BarStatus;
   /**
@@ -527,7 +527,8 @@ export interface FrameOptions<S extends AnySchema = AnySchema> {
   readonly subscriptions?: SubscriptionStore;
   /**
    * CHAT WITH THE HOST'S STAFF (Graview HQ feature:f-support-chat): the
-   * one menu offers, under This app, "Chat with <title>", which opens the routed face's
+   * one menu offers "Chat with support" (`label`), the host's part's last row
+   * unless `at: "app"` puts it among the app's items, which opens the routed face's
    * panel holding the person's thread with the host's staff, carried by
    * `transport` and never kept in the app's graph. Unsaid, nothing shows.
    */
@@ -1138,7 +1139,8 @@ export function FrameBar({
   home,
   reach,
   standing,
-  appRows,
+  appItems,
+  hostItems,
   barActions,
   menu,
   schemeChoice,
@@ -1164,8 +1166,10 @@ export function FrameBar({
   readonly home: { readonly href?: string | undefined; readonly go: () => void; readonly current: boolean };
   readonly reach: BarGo;
   readonly standing: string;
-  /** The face's own rows for This app — the host's support chat — after the scene and the pages. */
-  readonly appRows?: readonly MenuRow[] | undefined;
+  /** The face's own rows for This app, after the scene and the pages (the host's support chat where it says `at: "app"`). */
+  readonly appItems?: readonly BarMenuItem[] | undefined;
+  /** The face's own rows for the host's part, its last (the host's support chat). */
+  readonly hostItems?: readonly BarMenuItem[] | undefined;
   /** The host's buttons on the bar (FR-227). */
   readonly barActions?: readonly BarAction[] | undefined;
   /** The one menu as the host fills it (Graview HQ feature:f-one-menu-top-right). */
@@ -1203,7 +1207,8 @@ export function FrameBar({
       {...(faces || at === null ? { scenePlaces: scene } : {})}
       {...(barActions ? { actions: barActions } : {})}
       {...(menu ? { menu } : {})}
-      {...(appRows ? { appRows } : {})}
+      {...(appItems ? { appItems } : {})}
+      {...(hostItems ? { hostItems } : {})}
       {...(keeping ? { keeping } : {})}
       {...(schemeChoice ? { scheme: schemeChoice } : {})}
       {...(share ? { share } : {})}

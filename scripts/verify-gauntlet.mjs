@@ -30,7 +30,7 @@ import { fileURLToPath } from "node:url";
 import { engineName, launchEngine } from "./lib/engine.mjs";
 import { serving } from "./lib/serve.mjs";
 import { at, portFor } from "./lib/ports.mjs";
-import { openActivity } from "./lib/bar.mjs";
+import { openActivity, openFind as openFindFromTheMenu, pressInTheMenu } from "./lib/bar.mjs";
 import { settled } from "./lib/settled.mjs";
 import { takeKeyboardOff } from "./lib/leave.mjs";
 
@@ -148,10 +148,9 @@ async function newPage(browser, width, scheme) {
   return page;
 }
 
-/** Find, as a person reaches it: the box on a desk's bar, the magnifier first on a phone's, which opens the box over the row. */
+/** Find, as a person reaches it: Search in the one menu, which opens the box over the bar's row (Graview HQ feature:f-one-menu-as-drawn). */
 async function openFind(page) {
-  const magnifier = page.locator('[data-testid="app-find-open"]');
-  if ((await magnifier.count()) > 0 && (await magnifier.first().isVisible())) await magnifier.first().click();
+  await openFindFromTheMenu(page);
   await page.click('[data-testid="find-box"]');
 }
 
@@ -190,12 +189,12 @@ const showActs = async (page, id) => {
   await settled(page, { most: 300 });
 };
 /**
- * Every place the bar offers, by what it is called (in the bar on a desk, on
- * the page's first line under it on a phone): those standing on the
- * row and those folded under More (drawn, hidden, until it opens) alike.
+ * Every place the bar offers, by what it is called (on the bar's row on a
+ * desk, in the pill's sheet on a phone): those standing on the row and
+ * those folded under More (drawn, hidden, until it opens) alike.
  */
 const barNames = (page) =>
-  page.evaluate(() => [...document.querySelectorAll('[data-testid="app-bar"] [data-place-path], [data-testid="app-place-line"] [data-place-path]')].map((entry) => (entry.lastElementChild?.textContent ?? entry.textContent ?? "").trim()));
+  page.evaluate(() => [...document.querySelectorAll('[data-testid="app-bar"] [data-place-path]')].map((entry) => (entry.lastElementChild?.textContent ?? entry.textContent ?? "").trim()));
 /** A bar that names no place twice, and names the timetable — one calendar over talks and workshops — once. */
 const namesEachPlaceOnce = async (page) => {
   const names = await barNames(page);
@@ -338,9 +337,10 @@ async function sceneWalk(browser, { width, scheme, seat, who }) {
    */
   await reach(page, where, "a workshop and two talks chosen through the rule they break", async () => {
     await go(page, "#overview=1", 1500);
-    const standing = page.locator('[data-testid="inbox-button"]').locator("visible=true").first();
-    if ((await standing.count()) === 0) return { reached: false, detail: "no bell on the scene" };
-    await standing.click();
+    // Notifications is an item of the one menu, opened from the mark (Graview HQ feature:f-one-menu-as-drawn).
+    const standing = page.locator('[data-testid="app-menu"] [data-testid="inbox-button"]');
+    if ((await standing.count()) === 0) return { reached: false, detail: "no Notifications in the menu on the scene" };
+    await pressInTheMenu(page, '[data-testid="inbox-button"]');
     // A seat that may not fix it is told of it under Updates, and the inbox need not open there: For you, then.
     await page.locator('[data-testid="inbox-tab-for-you"]').click({ timeout: 10_000 }).catch(() => {});
     // The rows are fetched with the bar's panes, as the bell is first pressed.

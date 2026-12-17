@@ -117,22 +117,21 @@ describe("the nav an app declares (Graview HQ feature:f-nav-styles-declared)", (
     expect(document.documentElement.hasAttribute("data-graview-nav-side")).toBe(false);
   });
 
-  it("is the pill on a phone whatever the style, and a side nav's views open as a sheet from it, in its order", () => {
+  it("is the pill on a phone whatever the style, the place you are on in it and every view a sheet from it, in its order, with no line of its own under the bar", () => {
     for (const style of ["bar", "pill", "side"] as const) {
       barAs(390);
       draw({ style });
       expect($('[data-testid="app-bar"]')!.dataset).toMatchObject({ nav: style, navDrawn: "pill" });
       expect($('[data-testid="app-nav-side"]')).toBeNull();
-      if (style === "side") {
-        expect($('[data-testid="app-place-line"]')).toBeNull();
-        const open = $('.graview-bar-views [data-testid="app-places-open"]')!;
-        expect(open.textContent).toContain("Projects");
-        act(() => open.click());
-        const sheet = $('[data-testid="app-places"]')!;
-        expect(sheet.hasAttribute("data-sheet")).toBe(true);
-        expect(sheet.hidden).toBe(false);
-        expect(names('[data-testid="app-places"]')).toEqual(["Home", "Projects", "Tasks", "The week"]);
-      } else expect($('[data-testid="app-place-line"]')).not.toBeNull();
+      expect($('[data-testid="app-place-line"]'), style).toBeNull();
+      const open = $('.graview-bar-views [data-testid="app-places-open"]')!;
+      expect(open, style).not.toBeNull();
+      expect(open.textContent).toContain("Projects");
+      act(() => open.click());
+      const sheet = $('[data-testid="app-places"]')!;
+      expect(sheet.hasAttribute("data-sheet")).toBe(true);
+      expect(sheet.hidden).toBe(false);
+      if (style === "side") expect(names('[data-testid="app-places"]')).toEqual(["Home", "Projects", "Tasks", "The week"]);
       act(() => root?.unmount());
       root = undefined;
       host?.remove();

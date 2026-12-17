@@ -138,7 +138,7 @@ async function whole() {
   const hubAction = await localHubAction({
     door: "/graview/hub",
     say: (sentence, tone) => handle.notify({ kind: "toast", sentence, tone }),
-    changed: (action) => handle.setMenu({ app: { rows: [action] } }),
+    changed: (action) => handle.setMenu({ app: [action] }),
   });
-  if (hubAction) handle.setMenu({ app: { rows: [hubAction] } });
+  if (hubAction) handle.setMenu({ app: [hubAction] });
 }

@@ -156,7 +156,7 @@ void import("@graview/core/subscriptions").then(({ watchSubscriptions }) =>
 
 /*
  * CHAT WITH THE PEOPLE WHO KEEP THINGS (Graview HQ feature:f-support-chat).
- * In development the one menu offers "Chat with Things support", its
+ * In development the one menu offers "Chat with support", its
  * thread kept in this page by `memorySupport`, which answers a while later
  * as staff would; Graview Cloud hands its own staff transport instead. A
  * harness hands its own as `__todoSupport` before the page loads, and a

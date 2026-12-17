@@ -136,6 +136,21 @@ export interface GraviewView {
    * Nothing for a view in no deck.
    */
   present(slide?: number | false): void;
+  /**
+   * KEEP WHERE IN ITSELF THE VIEW IS, IN THE ADDRESS: which tab shows, which
+   * record's detail is open, what was searched, as one short string of the
+   * view's own (at most 512 bytes). A new entry in the browser's history,
+   * so Back returns to the place before it; `{ replace: true }` writes it in
+   * place, for what changes as a person types. `null` keeps none. A new
+   * entry follows something a person did in the view (a click, a key,
+   * something typed): one press is one entry, and asked for with nothing
+   * done since the last, it is written in place. The host
+   * hands it back as `props.here` on every push: after this call, on first
+   * load, after Back and Forward, after a reload and from a copied link. So
+   * draw from `props.here`, and keep no copy beside it. On a face with no
+   * address for the view it is kept for as long as the view is drawn.
+   */
+  here(value: string | null, options?: { readonly replace?: boolean }): void;
   html(strings: TemplateStringsArray, ...values: unknown[]): Html;
   /**
    * ONE PART OF WHAT IT DRAWS, THAT FAILS ALONE (Roadmap f-view-part-fails-alone):
@@ -320,22 +335,50 @@ export function createViewRuntime(io: ViewIo): ViewRuntime {
     },
   });
 
+  /*
+   * WHAT THE VIEW HAS BEEN TOLD OF, COUNTED, so the host can tell a drawing
+   * made before the person's last keystroke from one made after it: said
+   * with every drawing (`heard`).
+   */
+  let domEvents = 0;
+  /*
+   * ITS OWN PLACE, AS IT LAST ASKED (`graview.here`). A push the host made
+   * before it heard the view's latest ask says an older place, and a view
+   * that drew it would put back the tab it just left, or a search box a few
+   * letters behind what was typed. So until the host has heard every ask
+   * (`heres`), the view is handed the place it last asked for; from then on,
+   * what the host says, which is also how Back and a refusal reach it.
+   */
+  let heres = 0;
+  let hereAsked: unknown;
+  const ownPlace = (message: Extract<HostMessage, { type: "props" }>): GuestProps => {
+    const heardByHost = typeof message.heres === "number" ? message.heres : 0;
+    if (heres <= heardByHost || !(hereAsked === null || (typeof hereAsked === "string" && hereAsked.length <= 512))) return message.props;
+    const { here: _behind, ...rest } = message.props;
+    return hereAsked === null || hereAsked === "" ? rest : { ...rest, here: hereAsked };
+  };
+
   const hear = (message: HostMessage) => {
     if (message.type === "mine-answer") {
       const resolve = asked.get(message.id as number);
       asked.delete(message.id as number);
       return resolve?.(message);
     }
-    if (message.type === "dom-event" && typeof message.target === "string") return heard(message);
+    if (message.type === "dom-event") {
+      /* Counted whether or not its element is still drawn: the host counts each it sends. */
+      domEvents += 1;
+      return typeof message.target === "string" ? heard(message) : undefined;
+    }
     if (message.type === "notice") return io.warn(message.text);
     if (message.type !== "props") return;
+    const props = ownPlace(message);
     /*
      * A PUSH, TIMED. The view's listeners run now; what they drew goes in
      * the next microtask; then the runtime says it has drawn this push,
      * and how long the view's own work took (FR-94). The view cannot say
      * it for itself: the way out is the runtime's.
      */
-    current = message.props;
+    current = props;
     if (typeof message.partMs === "number" && message.partMs > 0) partMs = message.partMs;
     if (typeof message.partMark === "string") partMark = message.partMark;
     pushes += 1;
@@ -344,7 +387,7 @@ export function createViewRuntime(io: ViewIo): ViewRuntime {
     const began = io.now();
     for (const listener of propsListeners) {
       try {
-        listener(message.props);
+        listener(props);
       } catch (error) {
         io.threw(error);
       }
@@ -363,7 +406,7 @@ export function createViewRuntime(io: ViewIo): ViewRuntime {
         io.microtask(() => {
           const batch = pending ?? [];
           pending = undefined;
-          io.send({ type: "render", records: ledger.encode(batch) });
+          io.send({ type: "render", records: ledger.encode(batch), heard: domEvents });
         });
       }
       pending.push(...records);
@@ -691,6 +734,12 @@ export function createViewRuntime(io: ViewIo): ViewRuntime {
     present(slide?: number | false) {
       if (slide === false) io.send({ type: "deck", presenting: false });
       else io.send({ type: "deck", presenting: true, ...(slide !== undefined ? { slide } : {}) });
+    },
+    here(value: string | null, options?: { readonly replace?: boolean }) {
+      /* The value as the view gave it: the host refuses what is no string or null, and says so in its console. */
+      heres += 1;
+      hereAsked = value;
+      io.send({ type: "here", value, ...(options?.replace === true ? { replace: true } : {}) });
     },
     part,
     html(strings: TemplateStringsArray, ...values: unknown[]) {

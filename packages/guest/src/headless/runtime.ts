@@ -27,6 +27,7 @@
  * honest. What it may reach is the page's to hold, as it always is.
  */
 import "@remote-dom/core/polyfill";
+import { hereRefusal } from "../here.js";
 import { mineRefusal, type GuestAnswer, type GuestProps } from "../protocol.js";
 import { PART_SHARE } from "../part.js";
 import { harden, type Hardening } from "../worker/harden.js";
@@ -68,6 +69,26 @@ const log = (text: string) => {
 
 let hardened: Hardening = { removed: [], stuck: [], sealed: false };
 const keeps = new Map<string, string>();
+/*
+ * ITS OWN PLACE (`graview.here`), held for the run alone, in no address: a
+ * place it asks to keep is handed back in a push of its own, as the page's
+ * host does, so a press that moves a tab draws what the tab shows.
+ */
+let shown: { props: GuestProps; partMs: number; pushes: number; messages: number } | undefined;
+let here: string | undefined;
+/* How many places it has asked to keep, said with each push as the page's host says it (`heres`). */
+let heres = 0;
+const pushHere = () => {
+  /* A view that moves its place on every push is stopped as one that floods, as on the page: handed nothing more, and judged so. */
+  if (!shown || failure || transcript.messages > shown.messages) return;
+  const { here: _was, ...rest } = shown.props;
+  shown.pushes += 1;
+  try {
+    runtime.hear({ type: "props", props: here === undefined ? rest : { ...rest, here }, push: shown.pushes, partMs: shown.partMs, heres });
+  } catch (error) {
+    fail("error", `It threw: ${say(error)}`);
+  }
+};
 const runtime = createViewRuntime({
   send(request) {
     transcript.messages += 1;
@@ -79,6 +100,18 @@ const runtime = createViewRuntime({
       else if (request.op === "set" && request.value === null) keeps.delete(request.key);
       else if (request.op === "set") keeps.set(request.key, request.value as string);
       microtask(() => runtime.hear(refused ? { type: "mine-answer", id, ok: false, sentence: refused } : { type: "mine-answer", id, ok: true, ...(request.op === "get" ? { value: keeps.get(request.key) ?? null } : {}) }));
+    } else if (request.type === "here") {
+      heres += 1;
+      const refused = hereRefusal(request.value);
+      const asked = typeof request.value === "string" && request.value !== "" ? request.value : undefined;
+      if (refused) {
+        /* Said, and pushed where it stands, as a page does: its runtime handed it the place it asked for until it heard. */
+        log(refused);
+        microtask(pushHere);
+      } else if (asked !== here) {
+        here = asked;
+        microtask(pushHere);
+      }
     } else if (request.type === "render") transcript.renders.push(plain(request.records) as unknown[]);
     else if (request.type === "style") transcript.sheets = ((plain(request.sheets) as unknown[] | null) ?? []).map(String);
     else if (request.type === "gestures") transcript.gestures = plain(request.bound) as { event: string; selector: string }[];
@@ -133,7 +166,12 @@ async function run(text: string): Promise<string> {
 
   /* One push of what it is shown, timed with its top line. */
   const began = clock();
-  if (!failure) runtime.hear({ type: "props", props: input.props as GuestProps, push: 1, partMs: input.limits.pushMs / PART_SHARE });
+  /* Where the run was told the view stands (`props.here`), unless its top line already asked for another place. */
+  const first = input.props as GuestProps;
+  if (heres === 0) here = typeof first.here === "string" && first.here !== "" ? first.here : undefined;
+  const { here: _given, ...rest } = first;
+  shown = { props: first, partMs: input.limits.pushMs / PART_SHARE, pushes: 1, messages: input.limits.messages };
+  if (!failure) runtime.hear({ type: "props", props: here === undefined ? rest : { ...rest, here }, push: 1, partMs: shown.partMs, heres });
   transcript.ms += clock() - began;
   if (transcript.ms >= input.limits.pushMs) fail("slow", `It took longer than ${input.limits.pushMs.toLocaleString("en-US")} ms to draw what it was shown.`);
   /* What it drew goes in microtasks: let them run, and anything it chained on them, a bounded number of turns. */

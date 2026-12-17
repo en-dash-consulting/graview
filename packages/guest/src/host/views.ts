@@ -31,4 +31,6 @@ export { EMBED_ORIGINS, EMBED_PROVIDERS } from "./embeds.js";
 export type { EmbedHost, EmbedProvider } from "./embeds.js";
 /* What a view's host says went wrong, by a code that stays when the words change (HQ f-view-problem-codes). */
 export { VIEW_PROBLEM_CODES } from "./problems.js";
+/* The rule for a place a worker view keeps in the address (`graview.here`): how long one may be, and why one was not kept. */
+export { HERE_MOST_BYTES, hereRefusal } from "../here.js";
 export type { ViewProblem, ViewProblemCode, ViewProblemSaid } from "./problems.js";

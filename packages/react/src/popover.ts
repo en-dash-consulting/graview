@@ -15,16 +15,12 @@ export const POPOVERS = {
   /** What is broken, from Standing, on the bar and the strip. */
   /** Every place the app has — the home, the Lists, the Pictures — from the place control on Pages (FR-138), or what the scene can show from its own (FR-144); where places stand on the row, the rest, from "More" (FR-145). */
   places: { trigger: "app-places-open", pane: "app-places", opens: "press", focus: "into", drawn: ["embed"] },
-  /** Who else is here, and where each one is, from the bar (FR-155). */
+  /** Who else is here, and where each one is, from the marks beside the person in the one menu, hung from its control (FR-155). */
   here: { trigger: "here-open", pane: "here-list", opens: "press", focus: "into", drawn: ["shell", "embed", "pages"] },
-  /** The one menu, from the bar's right end (Graview HQ feature:f-one-menu-top-right): search, then This app, This workspace and Global. */
+  /** The one menu, from the person's indicator at the bar's top right (Graview HQ feature:f-one-menu-as-drawn): a card of the app's part and the host's. */
   "app-menu": { trigger: "app-menu-open", pane: "app-menu", opens: "press", focus: "into", drawn: ["shell", "embed", "pages"] },
-  /** One inbox (Roadmap f-app-bar-calm): what waits for you, what has happened and what you asked, from the bell. */
+  /** One inbox (Roadmap f-app-bar-calm): what waits for you, what has happened and what you asked, from Notifications in the one menu, hung from its control. */
   inbox: { trigger: "inbox-button", pane: "inbox", opens: "press", focus: "into", drawn: ["shell", "embed", "pages"] },
-  /** Who can open the app, in a sentence, from a host's Share beside the people (Roadmap f-app-bar-calm). */
-  share: { trigger: "app-share-open", pane: "app-share", opens: "press", focus: "into", drawn: ["embed"] },
-  /** The host's own buttons, from the one control they fold into on a narrow bar (FR-227). */
-  "host-actions": { trigger: "host-bar-actions-open", pane: "host-bar-actions", opens: "press", focus: "into", drawn: ["shell", "embed"] },
   /** What has happened, from the studio's own bar; the app bar holds it in the inbox. */
   activity: { trigger: "activity-button", pane: "activity", opens: "press", focus: "into", drawn: ["studio"] },
   /** What the words find, under the Find box. */
@@ -379,7 +375,17 @@ export function usePopover(name: PopoverName, options: PopoverOptions = {}): Pop
    * leaving the top layer, can hand the keyboard to <body> after it.
    */
   const giveBack = useCallback(() => {
-    (document.querySelector<HTMLElement>(`[aria-controls="${id}"]`) ?? triggerRef.current ?? latest.current.returnTo?.() ?? null)?.focus({ preventScroll: true });
+    /*
+     * The first of them the keyboard can land on: a trigger the person
+     * cannot see now — a tool in the one menu, which closed as this opened
+     * from it — takes no focus, and the keyboard goes on to where the owner
+     * says (`returnTo`: the menu's control) rather than to <body>.
+     */
+    for (const one of [document.querySelector<HTMLElement>(`[aria-controls="${id}"]`), triggerRef.current, latest.current.returnTo?.() ?? null]) {
+      if (!one) continue;
+      one.focus({ preventScroll: true });
+      if (document.activeElement === one) return;
+    }
   }, [id]);
 
   /** Closes it; the keyboard goes back to where it came from when it was inside, or nowhere. */

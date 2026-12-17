@@ -4,10 +4,11 @@ import { closing, codeOnly, keysNamed, lineAt, valueEnd } from "./source.js";
 /*
  * ONE MENU, IN CODE (0.3.0). A host handed the bar two lists — `appMenu`
  * rows and `hostActions` — to `mount`, `<Embed>`, `PagesApp` and the Shell;
- * now it hands one menu, `menu: { app?, workspace?, global? }`, each section
- * `{ rows }`, and a handle's `setAppMenu` and `setHostActions` are one
- * `setMenu`. Both lists were about the app, so both go under `app`; a row
- * about the person (their account, Sign out) belongs under `global`.
+ * now it hands one menu, `menu: { app?, host? }` — the app's items, and the
+ * host's part (`{ label?, card?, items? }`) — and a handle's `setAppMenu`
+ * and `setHostActions` are one `setMenu`. Both lists were about the app, so
+ * both go under `app`; an item about the person (their account, Sign out)
+ * belongs under `host: { items }`.
  */
 
 export function oneMenuInCode({ text }: SourceFile): HandChange[] {
@@ -25,8 +26,8 @@ export function oneMenuInCode({ text }: SourceFile): HandChange[] {
         const rows = text.slice(at.valueStart + 1, close).trim();
         changes.push({
           line: lineAt(text, at.keyStart),
-          says: `${key} is one menu's rows now: write menu={{ app: { rows: ${rows} } }} for ${text.slice(at.keyStart, close + 1)}${key === "hostActions" ? ", beside appMenu's rows in the same section" : ""} (a row about the person, like Sign out, goes under global).`,
-          write: `menu={{ app: { rows: ${rows} } }}`,
+          says: `${key} is one menu's items now: write menu={{ app: ${rows} }} for ${text.slice(at.keyStart, close + 1)}${key === "hostActions" ? ", beside appMenu's items" : ""} (an item about the person, like Sign out, goes under host: { items }).`,
+          write: `menu={{ app: ${rows} }}`,
         });
         continue;
       }
@@ -35,8 +36,8 @@ export function oneMenuInCode({ text }: SourceFile): HandChange[] {
       if (rows === "") continue;
       changes.push({
         line: lineAt(text, at.keyStart),
-        says: `${key} is one menu's rows now: write menu: { app: { rows: ${rows} } } for ${text.slice(at.keyStart, end).replace(/\s+/g, " ")}${key === "hostActions" ? ", beside appMenu's rows in the same section" : ""} (a row about the person, like Sign out, goes under global).`,
-        write: `menu: { app: { rows: ${rows} } }`,
+        says: `${key} is one menu's items now: write menu: { app: ${rows} } for ${text.slice(at.keyStart, end).replace(/\s+/g, " ")}${key === "hostActions" ? ", beside appMenu's items" : ""} (an item about the person, like Sign out, goes under host: { items }).`,
+        write: `menu: { app: ${rows} }`,
       });
     }
   }
@@ -48,8 +49,8 @@ export function oneMenuInCode({ text }: SourceFile): HandChange[] {
       const rows = text.slice(open + 1, close).trim();
       changes.push({
         line: lineAt(text, match.index),
-        says: `handle.${name} is handle.setMenu now: write .setMenu({ ${section}: { rows: ${rows} } }), with the menu's other sections as they are, since setMenu sets the whole menu.`,
-        write: `.setMenu({ ${section}: { rows: ${rows} } })`,
+        says: `handle.${name} is handle.setMenu now: write .setMenu({ ${section}: ${rows} }), with the menu's other parts as they are, since setMenu sets the whole menu.`,
+        write: `.setMenu({ ${section}: ${rows} })`,
       });
     }
   }

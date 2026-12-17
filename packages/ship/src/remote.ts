@@ -1866,6 +1866,7 @@ async function opening<S extends AnySchema>(
     settle,
     land,
     seen: () => seen,
+    taking: () => resyncing,
     gone: () => closed || retiring,
   });
 

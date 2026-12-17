@@ -1,11 +1,11 @@
 import { act } from "react";
 
 /**
- * THE SCENE AND THE PAGES ARE THE ONE MENU'S ROWS (Roadmap f-app-bar-calm,
- * Graview HQ feature:f-one-menu-top-right). The bar holds the menu's
- * control at its right end; the rows are fetched when it first opens and
- * drawn only while it is open. These open
- * it as a person does and wait for its rows before reading or pressing one.
+ * THE SCENE AND THE PAGES ARE THE ONE MENU'S ITEMS (Roadmap f-app-bar-calm,
+ * Graview HQ feature:f-one-menu-top-right, f-one-menu-as-drawn). The bar
+ * holds the menu's control at its right end; the items are fetched when it
+ * first opens and drawn only while it is open. These open it as a person
+ * does and wait for its items before reading or pressing one.
  */
 
 async function tick(): Promise<void> {
@@ -19,7 +19,7 @@ export async function openAppMenu(root: ParentNode, within = 10_000): Promise<HT
   if (button.getAttribute("aria-expanded") !== "true") await act(async () => button.click());
   const menu = () => root.querySelector<HTMLElement>('[data-testid="app-menu"]');
   // Its heads are drawn at once; its rows once they have arrived.
-  for (const end = Date.now() + within; !menu()?.querySelector('.graview-bar-item, input, [data-testid="profile-who"], [data-testid="profile-signed-out"]'); ) {
+  for (const end = Date.now() + within; !menu()?.querySelector('.graview-one-menu-item, .graview-bar-item, input, [data-testid="profile-who"], [data-testid="profile-signed-out"]'); ) {
     if (Date.now() > end) throw new Error("the app menu drew no rows");
     await tick();
   }

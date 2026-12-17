@@ -4,6 +4,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.3.3`](https://graview.dev/docs/releases.html#v0-3-3)
 - [`0.3.2`](https://graview.dev/docs/releases.html#v0-3-2)
 - [`0.3.1`](https://graview.dev/docs/releases.html#v0-3-1)
 - [`0.3.0`](https://graview.dev/docs/releases.html#v0-3-0)
@@ -126,9 +127,28 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
-## 0.3.2
+## 0.3.3
 
 Published December 17, 2026 · the current version
+
+A quiet bar and one menu as drawn, and a worker view that keeps its place in the address.
+
+- **A quiet bar, and the one menu as a card.** The bar holds the app's icon and name, its pages, and at its top right the person's indicator, the same on every page whatever the app's nav. Find, chat, notifications, sharing and who else is here moved into the menu, which opens from the indicator. On a phone the app's name and the page you are on are one small pill.
+- **The menu in three sections.** The app's items; the workspace's card; then the host's part, headed by the host's whole logo, with Search and "Chat with support" last. A host can nest items under one (Rename and Move under App settings), place Search among its own items, and place or leave out the framework's own items among the host's.
+- **A worker view keeps its place in the address.** A tab, an open record or a search inside a view lands in the browser's history: Back returns to it, a reload opens on it, and a copied link says it. A view asks for this with `graview.here`; a view that does not is unchanged.
+- **Find takes the keyboard at once** when ⌘K, `/` or the menu's Search asks for it.
+- **The Graverse page settles in once and opens on what changed lately.** It draws its index and its space one time, with the panels where they stay from the first paint, glides in to the space changed most lately, and opens its index on "Changed lately": the newest records of the apps changed last, each with its app and when.
+- Words typed while a page is offline land whole when it comes back.
+- The person's indicator draws their initials under their picture, so a picture that does not load still says who it is.
+- A hosted page carries 2.4 KB more up front, and 2.3 KB more when it is handed a compiled app; the Graverse page carries 4.8 KB more before its drawing, for the indicator and for settling in once.
+
+**Before you upgrade:** Breaks for a host: the one menu's shape. `BarMenu` is `{ mark?, avatar?, app?, host?, search?, omit? }`: `workspace`, `global` and the `{ rows }` sections are gone, and `graview migrate` does not rewrite them, so a host moves its `app.rows` to `app`, its `workspace` to `host.card` and its `global.rows` to `host.items` by hand. `MenuRow` is `BarMenuItem` and `MenuSearch` is `BarMenuSearch`, `BarMenuSection` and `BarMenuSectionKey` are removed, and `menuSections` is replaced by `menuParts` and `searchAt`; `menuParts` lists a `"card"` part, drawn from `host.card`, between `"app"` and `"host"`. `BarMenu.app` takes `BarMenuItem | BarMenuBuiltIn` entries (narrow with `isBuiltIn`): `{ builtIn: "display" }` places one of the framework's own items among the host's, and `omit` leaves one out. Search stands last in the host's part unless `search.index` places it (`search.at: "none"` leaves it out, with Find still on ⌘K). The support row, now "Chat with support", moves to the foot of the host's part: `support.at: "app"` puts it back among the app's items, and `support.label` gives it other words. `mark` heads the host's part, drawn whole at its own width (an inline `<svg>`, an image's address or a glyph), with no words at its head unless `host.label` says them; the menu opens from the person's indicator (`personIndicator`), `avatar` fills its tile, and the menu's role is `dialog`. `AppBar`'s `appRows` is `appItems` and it takes `hostItems`; `OneMenu`'s props and the lazy `MenuPartProps` changed with it. What stood on the bar is reached by opening the menu first: Find, Notifications, Chat, who else is here, the host's share (now opened in place), its status and its buttons; `POPOVERS` loses `share` and `host-actions`. Test ids: `app-menu-row` is `app-menu-item`, `app-menu-section-*` is `app-menu-part-*`, `app-find-open`, `app-place-line`, `host-bar-actions-open` and `host-bar-actions` are gone, and `profile-mark` is the indicator. A worker view's wire gains one message (`{ type: "here", value, replace? }`), one prop (`here`) and two counts (`heres`, `heard`); a view that never calls `graview.here` sees nothing new, `GUEST_PROTOCOL` stays 1, `GUEST_CLIENT_SHA256` changes, and `VIEW_PROBLEM_CODES` gains `place-not-kept`. New: `BarMenuItem.items`, `BarMenuSearch.index`, `appOrder`, `isBuiltIn`, `BarBuiltIn`, `BarMenuBuiltIn` and `BarAppSegment` on `@graview/primitives`; `personIndicator` and `supportItemAt` on `@graview/core`; `SupportDeclaration.at`; `BarFind.opener` and `OPEN_FIND_EVENT`; `VIEW_HERE` on `@graview/pages`, `HERE_MOST_BYTES` on `@graview/guest/host/views` and `ViewHereContext` on `@graview/react`; the Graverse page's `person` option and `GraversePerson`; and `LATELY_APPS`, `LATELY_WAIT_MS` and `LATELY_RECORDS` on `@graview/graverse`, with `mostRecentSpace` and each placed app's and space's `changed` on its experimental `./layout`. Ops, stored formats and the declaration are unchanged.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.3.3) · [The full changelog for 0.3.3](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#033)
+
+## 0.3.2
+
+Published December 17, 2026
 
 Sights say until when: access that ends at a time, a page that lets go of a record without a reload, and a sight that may keep a field its kind requires.
 

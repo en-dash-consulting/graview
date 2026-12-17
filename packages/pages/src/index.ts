@@ -54,6 +54,8 @@ export { ONE_FACE_ARRIVING, PagesApp, PagesAppWithoutAi, PagesRoutes } from "./r
 export { PageTrail, placeHere, usePlaceHere } from "./place-here.js";
 export type { PlaceHere, PlaceStep } from "./place-here.js";
 export type { NavigationHow, PagesAppProps, PagesSteering, PageComponent } from "./router.js";
+// The address word a view's own place is kept under (`graview.here`), for a host that reads or writes an address of this face.
+export { VIEW_HERE } from "./view-here.js";
 // What a design links, reads its address and moves with, from the router the face runs on — never the router package itself.
 export { Link, MemoryRouter, NavLink, useLocation, useNavigate, useParams, useSearchParams } from "./routing.js";
 export type { LinkProps, NavLinkProps } from "./routing.js";
