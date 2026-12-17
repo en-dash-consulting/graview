@@ -55,6 +55,7 @@ import { declarationHash, systemDeclaration } from ${JSON.stringify(host)};
 export const system = systemDeclaration({
   manifest: { collections: { customers: { fields: { name: "string" }, acts: ["customer.refund"] } } },
   hashes: [declarationHash(readFileSync(${JSON.stringify(document)}, "utf8"))],
+  app: "app_shop",
 });
 `,
   );

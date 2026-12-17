@@ -14,7 +14,7 @@ import { exprTypeFindings } from "./expr-type-findings.js";
 import { brandFindings } from "./brand-check.js";
 import { formatFindings } from "./format-findings.js";
 import { frameworkPath, inDocumentText } from "./framework-path.js";
-import { compileDocumentWithoutCheck, inDocumentWords, readByName, type CompiledDocument, type CompileOptions, type RefusedDocument } from "./compile.js";
+import { compileDocumentWithoutCheck, inDocumentWords, markedFor, readByName, type CompiledDocument, type CompileOptions, type RefusedDocument } from "./compile.js";
 import { hasErrors, type Finding } from "./findings.js";
 import { itemsOfDocument, viewBraces, viewKeys } from "./views.js";
 import { viewItemShapeFindings } from "./view-items-shape.js";
@@ -44,7 +44,7 @@ export function compileDocument(raw: unknown, options: CompileOptions = {}): Com
   const farCheck = options.resolveFarApp ? { resolveFarApp: options.resolveFarApp } : {};
   if (!compiled.ok) {
     // A range and the other end of a link are judged here too (FR-114, FR-115), so a refusal says all of what is wrong.
-    const read = readByName(raw, options.system ? { system: options.system } : {}).document;
+    const read = readByName(raw, markedFor(options)).document;
     // A name written in the other convention is told its right spelling (`right-names.ts`).
     const named = withRightNames(compiled.findings, raw);
     return { ok: false, findings: read ? [...named, ...actFindings(read), ...derivesFindings(read), ...computedFindings(read), ...exprTypeFindings(read), ...factFindings(read), ...roleFindings(read), ...formatFindings(read), ...linkedFindings(read), ...connectionFindings(read), ...documentJobFindings(read), ...devicesShapeFindings(read.devices), ...viewItemShapeFindings(read), ...documentRoomFindings(read, keptTalkIn(options.held)), ...documentMentionFindings(read), ...documentWorkflowFindings(read, farCheck), ...documentAliasFindings(read), ...documentAddressFindings(read), ...hostUseFindings(read, farCheck)] : named };

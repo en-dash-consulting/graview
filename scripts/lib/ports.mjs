@@ -31,6 +31,8 @@ export const OWN = {
   served: 5196,
   /** `graview preview` of a grants app whose sight ends at a time, for `verify-served` to watch a grant leave an open page. */
   "served-time": 5249,
+  /** `servePreview` of an app that keeps a kind in a host made in the script, for `verify-preview` to read it live as a seat (Graview HQ feature:f-host-backed-kinds). */
+  "preview-host": 5217,
   /** `graview serve` of Things' data, for `verify-rooms` to sit two people in one room from two browsers (Graview HQ feature:f-chat-rooms). */
   "rooms-served": 5206,
   /** `graview preview` of a Cloud document and its seed, for `verify-preview`; and the `graview shots` it runs after. */

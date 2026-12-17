@@ -35,8 +35,8 @@ const yours = {
 };
 
 function heldMarked(address: AppAddress, document: Record<string, unknown>, extra: Partial<HeldApp>): HeldApp {
-  const system = systemDeclaration({ manifest: { collections: { apps: { fields: { name: "string" }, acts: ["app.leave"] } } }, hashes: [declarationHash(document)] });
-  const compiled = compileDocument(document, { system });
+  const system = systemDeclaration({ manifest: { collections: { apps: { fields: { name: "string" }, acts: ["app.leave"] } } }, hashes: [declarationHash(document)], app: "app_yours" });
+  const compiled = compileDocument(document, { system, app: "app_yours" });
   if (!compiled.ok) throw new Error(JSON.stringify(compiled.findings));
   const app = compiled.app as GraviewApp;
   const store = new Store<AnySchema>({ schema: app.schema, mutations: (app.mutations ?? []) as never, ...(app.policy ? { policy: app.policy } : {}), snapshot: { nodes: [], edges: [] } as never });

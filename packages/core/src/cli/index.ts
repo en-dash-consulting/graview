@@ -119,7 +119,8 @@ export const isDocument = (entry: string): boolean => entry.endsWith(".json");
 
 /** A declaration document compiled, with the findings it came with — or every finding that refused it. */
 export function loadDocument(entry: string, previous?: string, system?: SystemDeclaration): ReturnType<typeof compileDocument> {
-  const marked = system ? { system } : {};
+  // A check runs for the app the mark was made for: the server compiles that app, and only that one, under it.
+  const marked = system ? { system, app: system.app } : {};
   const read = previous ? readDocument(documentIn(previous), marked) : undefined;
   // A version before that cannot be read (one the host's mark does not cover) is said, never skipped in silence.
   if (read && !read.document) return { ok: false, findings: read.findings.map((f) => ({ ...f, path: `previous${f.path ? `.${f.path}` : ""}` })) };

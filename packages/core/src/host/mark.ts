@@ -21,16 +21,18 @@ import type { HostManifest } from "./types.js";
 export interface SystemDeclaration {
   readonly manifest: HostManifest;
   readonly hashes: readonly string[];
+  /** The one app it was made for, by the host's own id for it: the same text compiled for any other app is refused. */
+  readonly app: string;
 }
 
 /** What a mark says of a declaration read under it: refused (not one it covers), or the findings its manifest and shape give. */
 export type MarkJudgment = { readonly refused: readonly Finding[] } | { readonly findings: readonly Finding[] };
 
-const JUDGES = new WeakMap<object, (raw: unknown, document: GraviewDocument) => MarkJudgment>();
+const JUDGES = new WeakMap<object, (raw: unknown, document: GraviewDocument, app: string | undefined) => MarkJudgment>();
 const MARKED = new WeakSet<object>();
 
 /** Keeps a mark `systemDeclaration` made, with how it judges a declaration. `systemDeclaration`'s alone. */
-export function keepMark(mark: SystemDeclaration, judge: (raw: unknown, document: GraviewDocument) => MarkJudgment): void {
+export function keepMark(mark: SystemDeclaration, judge: (raw: unknown, document: GraviewDocument, app: string | undefined) => MarkJudgment): void {
   JUDGES.set(mark, judge);
 }
 
@@ -39,9 +41,9 @@ export function isSystemDeclaration(value: unknown): value is SystemDeclaration 
   return value !== null && typeof value === "object" && JUDGES.has(value);
 }
 
-/** A declaration judged under a mark: `raw` as it came, `document` as it was read. Undefined for what is not a mark. */
-export function judgedUnder(mark: unknown, raw: unknown, document: GraviewDocument): MarkJudgment | undefined {
-  return mark !== null && typeof mark === "object" ? JUDGES.get(mark)?.(raw, document) : undefined;
+/** A declaration judged under a mark: `raw` as it came, `document` as it was read, `app` the app it is compiled for. Undefined for what is not a mark. */
+export function judgedUnder(mark: unknown, raw: unknown, document: GraviewDocument, app: string | undefined): MarkJudgment | undefined {
+  return mark !== null && typeof mark === "object" ? JUDGES.get(mark)?.(raw, document, app) : undefined;
 }
 
 /** Every place a declaration says `host` or `by`, as paths: empty for an app that keeps all its records itself. */

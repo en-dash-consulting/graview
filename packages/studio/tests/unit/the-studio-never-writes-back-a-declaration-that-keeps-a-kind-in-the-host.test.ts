@@ -24,8 +24,8 @@ const yours = {
 
 describe("the studio opened on a declaration its host marked", () => {
   it("refuses it as unmarked, so nothing it changes is written back", () => {
-    const system = systemDeclaration({ manifest: { collections: { apps: { fields: { name: "string" }, acts: ["app.leave"] } } }, hashes: [declarationHash(yours)] });
-    const compiled = compileDocument(yours, { system });
+    const system = systemDeclaration({ manifest: { collections: { apps: { fields: { name: "string" }, acts: ["app.leave"] } } }, hashes: [declarationHash(yours)], app: "app_yours" });
+    const compiled = compileDocument(yours, { system, app: "app_yours" });
     if (!compiled.ok) throw new Error(JSON.stringify(compiled.findings));
     const studio = createStudio(compiled.app, { document: compiled.document });
     const check = studio.check();

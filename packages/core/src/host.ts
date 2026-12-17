@@ -9,13 +9,17 @@
  *
  * Only a declaration its host marked as its own may say so. The mark is a
  * value made in code (`systemDeclaration`), naming the exact declarations it
- * covers by hash (`declarationHash`); a document cannot carry it, and
- * `compileDocument(raw, { system })` refuses `host` without it. A host
- * hands its `KindHost` only to an app compiled under the mark
- * (`compiledAsItsHostsOwn`). A host's, on no page; no `node:` builtin.
+ * covers by hash (`declarationHash`) and the one app it is for; a document
+ * cannot carry it, and `compileDocument(raw, { system, app })` refuses
+ * `host` without it, and for any other app. A host hands its `KindHost`
+ * only to an app compiled under the mark (`bindKindHost`), which reads its
+ * records as each seat asks (`readHostWindow`) and asks its acts as that
+ * seat (`actOnHost`). A host's, on no page; no `node:` builtin.
  */
 export type { HostActBy, HostActed, HostCollection, HostFound, HostManifest, HostQuery, HostRecord, HostRefused, HostWhere, KindHost } from "./host/types.js";
 export { compiledAsItsHostsOwn, hostKeysOf, isSystemDeclaration, type SystemDeclaration } from "./host/mark.js";
 export { declarationHash, manifestProblem, systemDeclaration } from "./host/system.js";
 export { hostKindsOf } from "./host/declared.js";
 export { hostKindFindings, type HostKindCheck } from "./host/findings.js";
+export { bindKindHost, readHostWindow, servedHostRecord, HOST_DEADLINE_MS, HOST_REREAD_MS, type HostBinding } from "./host/window.js";
+export { actOnHost, hostActorOf, HostBusy, HostUnreached, isHostAct, type HostActDone } from "./host/act.js";

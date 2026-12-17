@@ -10,7 +10,7 @@
  */
 // A server merges text typed together (Roadmap f-collab-text): the `type-text` act, a whole write as a splice, an undo per person.
 import "@graview/core/typing";
-export { createStoreHandler, presenceSeenBy, SEAT_HEADERS, seatFromHeaders, UNIVERSE_PATH, WIRE, type UniverseAnswerer } from "./handler.js";
+export { createStoreHandler, HOST_DOOR_PATH, presenceSeenBy, SEAT_HEADERS, seatFromHeaders, UNIVERSE_PATH, WIRE, type UniverseAnswerer } from "./handler.js";
 export { SERVE_KEY, servedAddress } from "./seat-headers.js";
 export { visitorKeyOf } from "./visitor-key.js";
 export { homeScreenAnswer } from "./home-screen.js";

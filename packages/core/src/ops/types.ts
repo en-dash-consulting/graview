@@ -256,12 +256,31 @@ export interface Operation {
    */
   readonly sentOut?: SentOut;
   /**
+   * WHAT ONE OF THE HOST'S ACTS DID (Graview HQ feature:f-host-backed-kinds):
+   * set on the op a host's act leaves, which changed records the host keeps
+   * and nothing here. History and nothing else: no primitives, no reads, no
+   * writes; the act's sentence (or the host's own `said`) in `intent`. Not
+   * undone here — the host keeps its own record (`checkUndo` says so) — and
+   * served only to the seat that made it and the system: its sentence may
+   * name a record the host keeps that no other seat is served. An op
+   * without it reads as before; a build before it reads this one as a change
+   * that touched nothing.
+   */
+  readonly hostActed?: HostActedOp;
+  /**
    * IT STAMPS NOTHING (`touched.ts`): set on every op a store serves a seat
    * from whom anything is kept, which is told no record's `createdAt`,
    * `createdBy`, `updatedAt` or `updatedBy`; folded, it takes them off what
    * it wrote. Absent on every op a store makes, which stamps what it writes.
    */
   readonly stamps?: false;
+}
+
+/** What one of the host's acts was: the kind it was on, the act, and the records it named. */
+export interface HostActedOp {
+  readonly kind: string;
+  readonly act: string;
+  readonly ids: readonly string[];
 }
 
 /** What one pass sent out for one record: how many guests it invited and took off, and whether the other system refused it. */
