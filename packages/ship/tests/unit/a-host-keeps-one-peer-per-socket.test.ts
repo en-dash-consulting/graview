@@ -20,15 +20,13 @@ const schema = createSchema([room, thread]) as unknown as AnySchema;
 const host: Principal = { kind: "system", id: "host" };
 const reader: Principal = { kind: "human", id: "reader:ada", roles: ["reader"] };
 
-const opened = () =>
+/** Rooms and their threads; the reader sees a thread through the room it follows, or, with `follows` false, by its kind alone. */
+const opened = (follows = true) =>
   new Store<AnySchema>({
     schema,
     policy: {
       grants: [{ roles: "*", mutations: "*" }],
-      sees: [
-        { roles: ["reader"], kinds: ["room"] },
-        { roles: ["reader"], kinds: ["thread"], follows: "room" },
-      ],
+      sees: [{ roles: ["reader"], kinds: ["room"] }, follows ? { roles: ["reader"], kinds: ["thread"], follows: "room" } : { roles: ["reader"], kinds: ["thread"] }],
     },
     snapshot: {
       nodes: [
@@ -59,7 +57,7 @@ async function socket(store: Store<AnySchema>) {
 }
 
 const renamed = (store: Store<AnySchema>, title: string) => {
-  const was = (store.graph.getNode("thread:t") as { title: string }).title;
+  const was = store.graph.getNode("thread:t")?.["title"] as string;
   return store.applyPrimitives([{ op: "patch-node", id: "thread:t", before: { title: was }, after: { title } }], { author: host }).ops;
 };
 
@@ -83,6 +81,17 @@ describe("a host keeps one peer per socket", () => {
     }
     // Each write's ops, then the whole state again after them.
     expect(open.sent).toEqual(["ops", "welcome", "ops", "welcome", "ops", "welcome"]);
+  });
+
+  it("sends even a peer built afresh only ops where no sight follows another record or reads the clock", async () => {
+    const store = opened(false);
+    const open = await socket(store);
+    for (const title of ["One", "Two", "Three"]) {
+      const fresh: LivePeer = { ...open.peer };
+      open.live.publish(renamed(store, title), [fresh]);
+      open.peer.cursor = fresh.cursor;
+    }
+    expect(open.sent).toEqual(["ops", "ops", "ops"]);
   });
 
   it("sends a peer rebuilt once after the host slept the whole state once, then ops", async () => {
