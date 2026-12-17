@@ -647,7 +647,29 @@ try {
           await page.goto(`${at("long-text-host")}${path}?doc=roadmap&face=pages&many=${many}`, { waitUntil: "load" });
           await page.waitForFunction(() => window.__ready === true, null, { timeout: 120_000 });
           const view = path === "/releases";
-          await page.waitForFunction((view) => (view ? [...document.querySelectorAll("*")].some((one) => one.shadowRoot?.querySelector("ol[data-window] li")) : document.querySelector(".graview-list [data-graview-record]")), view, { timeout: 60_000 });
+          /*
+           * The list drawn — or the changelog view stopped, the app's own list
+           * drawn in its place: said in the claims, by the reason the host gave,
+           * rather than waited on until the run times out with no claim named.
+           */
+          const drew = await page
+            .waitForFunction(
+              (view) => {
+                const stopped = document.querySelector("[data-worker-view-failed]")?.getAttribute("data-worker-view-failed");
+                if (view && stopped) return { stopped };
+                const listed = view ? [...document.querySelectorAll("*")].some((one) => one.shadowRoot?.querySelector("ol[data-window] li")) : document.querySelector(".graview-list [data-graview-record]");
+                return listed ? { stopped: null } : false;
+              },
+              view,
+              { timeout: 60_000 },
+            )
+            .then((handle) => handle.jsonValue())
+            .catch((error) => ({ stopped: `never drawn: ${String(error?.message ?? error).split("\n")[0]}` }));
+          if (drew.stopped) {
+            seen.near.push({ engine, screen: screen.name, path, many, stopped: drew.stopped, most: 0, steps: 0 });
+            await context.close();
+            continue;
+          }
           await settled(page, { most: 4000 });
           /* The pointer has been over the list: what a row's hover fetches once (the selection bar's code) is fetched before the scroll is timed. */
           const box0 = page.locator("[data-graview-choose-box]").first();
@@ -1003,7 +1025,7 @@ report.checks.aLongListDrawsOnlyTheRowsNearTheScreen = {
   ok: all(seen.near, longScreens, (one) => one.steps > 3 && one.most > 0 && one.most <= NEAR_ROWS_MOST),
 };
 report.checks.aLongListSaysItsWholeCount = {
-  seen: seen.near.map(({ engine, screen, path, many, set, placed, items }) => ({ engine, screen, path, many, set, placed, items })),
+  seen: seen.near.map(({ engine, screen, path, many, set, placed, items, stopped }) => ({ engine, screen, path, many, set, placed, items, ...(stopped ? { stopped } : {}) })),
   ok: all(seen.near, longScreens, (one) => (one.path === "/releases" ? one.items === one.many : one.set === String(one.many) && one.placed)),
 };
 report.checks.scrollingALongListTakesNoLongTaskOver50ms = {

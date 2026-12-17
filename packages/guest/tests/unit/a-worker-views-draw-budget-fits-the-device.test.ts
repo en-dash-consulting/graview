@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { Store } from "@graview/core";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { lin, offersApp, offersSeed } from "../../../../scripts/fixtures/offers-app.js";
 import { FAST_START_MS, PACE_CEILING, fitBudget, forgetStart, keepStart, keptStart, paceOf } from "../../src/host/device-pace.js";
 import { mountWorkerView, type WorkerViewLimits } from "../../src/host/view.js";
@@ -166,5 +166,84 @@ describe("a worker view's draw budget", () => {
     const view = mountWorkerView(element, { manifest, worker: { script: "/* the view */" }, store: store(), principal: lin });
     live.push(view);
     expect(view.pace).toBeUndefined();
+  });
+});
+
+/*
+ * A VIEW'S FIRST DRAWING IS HELD TO THE CEILING. The pace is read off the
+ * worker's start, a thread of its own, while the host draws on the page's
+ * main thread: a runner or a phone whose main thread is slower than its
+ * worker start says lost a long list's first drawing (a changelog of 1,200
+ * releases took 147 ms to draw where the budget said 100). What the view
+ * first draws, until it has answered its first push, is the page asking it
+ * to show what it holds, its size held by maxNodes: it may take the
+ * ceiling's budget, as the slowest device's would. What it draws after is
+ * held to the budget as fitted.
+ */
+describe("a view's first drawing", () => {
+  /* Each element the view marks `data-heavy` takes the page 1 ms to draw. */
+  const heavy = () => {
+    const set = Element.prototype.setAttribute;
+    return vi.spyOn(Element.prototype, "setAttribute").mockImplementation(function (this: Element, name: string, value: string) {
+      if (name === "data-heavy") for (const until = performance.now() + 1; performance.now() < until; );
+      return set.call(this, name, value);
+    });
+  };
+  let id = 0;
+  const rows = (many: number) => ({ id: `list-${(id += 1)}`, type: 1, element: "ul", attributes: {}, children: Array.from({ length: many }, () => ({ id: `row-${(id += 1)}`, type: 1, element: "li", attributes: { "data-heavy": "" }, children: [] })) });
+
+  it("may take longer than drawMs, up to the ceiling's budget, and is drawn whole", async () => {
+    const spy = heavy();
+    try {
+      const { view, failures, say } = await started({ drawMs: 15 });
+      expect(view.pace).toBe(1);
+      say({ type: "render", records: [[0, "~", rows(30), 0]] });
+      await until(() => view.shadow.querySelectorAll("li").length === 30 || failures.length > 0);
+      expect(failures).toEqual([]);
+      expect(view.shadow.querySelectorAll("li")).toHaveLength(30);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("is not charged to what the view draws next: a small batch right after a first drawing past drawMs is drawn", async () => {
+    const spy = heavy();
+    try {
+      const { view, failures, say } = await started({ drawMs: 15 });
+      say({ type: "render", records: [[0, "~", rows(30), 0]] });
+      await until(() => view.element.hasAttribute("data-worker-view-drawn") || failures.length > 0);
+      say({ type: "render", records: [[0, "~", { id: "after", type: 1, element: "p", attributes: {}, children: [] }, 1]] });
+      await until(() => view.shadow.querySelector("p") !== null || failures.length > 0);
+      expect(failures).toEqual([]);
+      expect(view.shadow.querySelector("p")).not.toBeNull();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("is the only one: once the view has answered a push, a batch past drawMs is stopped as slow", async () => {
+    const spy = heavy();
+    try {
+      const { view, failures, say } = await started({ drawMs: 15 });
+      say({ type: "render", records: [[0, "~", rows(2), 0]] });
+      await until(() => view.element.hasAttribute("data-worker-view-drawn"));
+      say({ type: "render", records: [[0, "~", rows(30), 0]] });
+      await until(() => failures.length > 0);
+      expect(failures[0]).toMatchObject({ reason: "slow", detail: "What it drew took this page longer than the 15 ms of any one second a view may take to draw." });
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("is held to the ceiling's budget all the same: past it, it is stopped as slow, and the sentence names that budget", async () => {
+    const spy = heavy();
+    try {
+      const { failures, say } = await started({ drawMs: 5 });
+      say({ type: "render", records: [[0, "~", rows(40), 0]] });
+      await until(() => failures.length > 0);
+      expect(failures[0]).toMatchObject({ reason: "slow", detail: `What it first drew took this page longer than the ${5 * PACE_CEILING} ms a view's first drawing may take.` });
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

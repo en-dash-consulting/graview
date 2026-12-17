@@ -122,7 +122,7 @@ describe("a worker view past its limits", () => {
     expect(failures).toEqual([]);
   });
 
-  it("is stopped as slow when one message holds more to draw than the host may draw in drawMs, and the rest is left undrawn", async () => {
+  it("is stopped as slow when its first message holds more to draw than the host may draw in a first drawing's budget (drawMs times the ceiling), and the rest is left undrawn", async () => {
     const { view, failures, worker, say } = started({ drawMs: 50 });
     const long = "margin: 1px; color: red; ".repeat(150);
     const records: unknown[] = [[0, "~", { id: "churn", type: 1, element: "div", attributes: {}, children: [] }, 0]];
@@ -131,10 +131,10 @@ describe("a worker view past its limits", () => {
     say!({ type: "render", records });
     await until(() => failures.length > 0, 5_000);
     /* The clock that stopped it is the one it is told of, by its own number: not the push's 1,000 ms (Roadmap f-view-budget-fair-to-visitors). */
-    expect(failures[0]).toMatchObject({ reason: "slow", detail: "What it drew took this page longer than the 50 ms of any one second a view may take to draw." });
+    expect(failures[0]).toMatchObject({ reason: "slow", detail: "What it first drew took this page longer than the 200 ms a view's first drawing may take." });
     expect(worker!.terminated).toBe(true);
     expect(face(view)).toContain("The whole thing");
-    /* The page was held for about drawMs, not for the 5 000 style records. */
+    /* The page was held for about the first drawing's budget, not for the 5 000 style records. */
     expect(performance.now() - began).toBeLessThan(1_000);
   });
 
