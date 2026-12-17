@@ -1,6 +1,6 @@
 {
   "budget": "the Graverse page, before its drawing",
-  "minified": 2800,
-  "gzipped": 1100,
-  "note": "Raised with the 0.3.3 batch (2026-12-17): the bar made quiet and the one menu drawn as a card in three sections, opened from the person's indicator (#969), the support row at the menu's foot and the host's whole sketch of the menu (#975), and a worker view that keeps its place in the address (#947, #974). Measured on the batch: 2,723 / 1,028 B over its budget, held to 2,800 / 1,100. Measured at 51,473 / 19,098 B against 48,750 / 18,070 B."
+  "minified": 5000,
+  "gzipped": 1800,
+  "note": "Raised with the 0.3.3 batch (2026-12-17): the bar made quiet and the one menu drawn as a card in three sections, opened from the person's indicator (#969), the support row at the menu's foot and the host's whole sketch of the menu (#975), a worker view that keeps its place in the address (#947, #974), and the Graverse page settling in once and opening on what changed lately (#977). Measured on the batch: 4,902 / 1,760 B over its budget, held to 5,000 / 1,800. Measured at 53,652 / 19,830 B against 48,750 / 18,070 B."
 }
