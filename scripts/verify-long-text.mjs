@@ -664,7 +664,7 @@ try {
               { timeout: 60_000 },
             )
             .then((handle) => handle.jsonValue())
-            .catch(() => ({ stopped: "never drawn in 60 s" }));
+            .catch((error) => ({ stopped: `never drawn: ${String(error?.message ?? error).split("\n")[0]}` }));
           if (drew.stopped) {
             seen.near.push({ engine, screen: screen.name, path, many, stopped: drew.stopped, most: 0, steps: 0 });
             await context.close();
