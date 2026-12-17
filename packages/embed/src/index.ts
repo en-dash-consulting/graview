@@ -6,7 +6,7 @@ export { DRAWN_ATTRIBUTE, PAINTED_ATTRIBUTE } from "./drawn.js";
 export { faceAtAddress } from "./address.js";
 export type { EmbedWhere } from "./where.js";
 export type { EmbedBar, EmbedError, EmbedErrorWhere, EmbedFace, EmbedHostContext, EmbedReady, EmbedRemote, FrameOptions } from "./frame.js";
-export type { BarAction, BarMark, BarMenu, BarScheme, BarShare, BarShareLink, BarStatus, BarMenuItem, BarMenuCard, BarMenuHost, BarMenuSearch, BarMenuSearchAt, SchemeChoice } from "@graview/primitives/frame";
+export type { BarAction, BarMark, BarMenu, BarScheme, BarShare, BarShareLink, BarStatus, BarMenuItem, BarMenuBuiltIn, BarBuiltIn, BarMenuCard, BarMenuHost, BarMenuSearch, BarMenuSearchAt, SchemeChoice } from "@graview/primitives/frame";
 export type { HostNotification } from "@graview/react/provider";
 export { createNoticeBoard, FIRST_LOOK_ANCHORS, quickAskOf } from "@graview/primitives/frame";
 export type { FirstLook, FirstLookAnchor, FirstLookEnd, FirstLookOptions, FirstLookStep } from "@graview/primitives/frame";

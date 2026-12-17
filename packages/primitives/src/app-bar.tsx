@@ -352,6 +352,28 @@ export interface BarMenuItem {
   readonly href?: string;
   readonly target?: string;
   readonly onSelect?: () => void;
+  /**
+   * Its own items — Rename and Move under App settings — drawn under it as a
+   * small group it opens and closes (a disclosure: `aria-expanded`, the
+   * keyboard walking into the group once it is open). An item with items
+   * opens them rather than going anywhere itself.
+   */
+  readonly items?: readonly BarMenuItem[];
+}
+
+/**
+ * THE FRAMEWORK'S OWN ITEMS OF THE APP'S PART, named so a host can place or
+ * leave them out (`BarMenu.app`, `BarMenu.omit`): Sharing, the face's
+ * conversations and the host's support where it stands there, the face's
+ * tools (Chat, Notifications, the standing), the scene and the pages,
+ * History, Search where it stands in the app's part, the host's buttons
+ * where it has no part of its own, Display, and the keeper's ways in.
+ */
+export type BarBuiltIn = "share" | "conversations" | "tools" | "faces" | "history" | "search" | "buttons" | "display" | "keeping";
+
+/** One of the framework's own items, placed among the host's in `BarMenu.app`. */
+export interface BarMenuBuiltIn {
+  readonly builtIn: BarBuiltIn;
 }
 
 /**
@@ -396,6 +418,8 @@ export type BarMenuSearchAt = "host" | "app" | "first" | "none";
  */
 export interface BarMenuSearch {
   readonly at?: BarMenuSearchAt;
+  /** Where Search stands among the host's items, where it stands in the host's part: 0 is first. Unsaid, last — after the host's items and buttons. */
+  readonly index?: number;
   /** The host's search beyond this app: its words ("Search everywhere"). */
   readonly label?: string;
   readonly onSearch?: (words: string) => void;
@@ -428,8 +452,15 @@ export interface BarMenu {
   readonly mark?: BarMark;
   /** The person's picture, in the indicator's tile at the bar's top right and in the app part's corner: an image's address or an inline `<svg>`. Unsaid, their initials. */
   readonly avatar?: string;
-  /** Items about the app — Sharing, Settings, Rename, Move — after the framework's own. */
-  readonly app?: readonly BarMenuItem[];
+  /**
+   * Items about the app — Sharing, Settings, App settings with Rename and
+   * Move under it — after Sharing and before the face's own. A
+   * `{ builtIn }` among them places one of the framework's own items there;
+   * the framework's items left unnamed keep their places.
+   */
+  readonly app?: readonly (BarMenuItem | BarMenuBuiltIn)[];
+  /** The framework's own items of the app's part to leave out — `["display"]` where the host offers the scheme elsewhere. */
+  readonly omit?: readonly BarBuiltIn[];
   readonly host?: BarMenuHost;
   readonly search?: BarMenuSearch;
 }
@@ -457,6 +488,43 @@ export function menuParts(input: {
   if (searches && at === "first") out.push("search");
   if (app || (menu?.app?.length ?? 0) > 0 || (searches && at === "app")) out.push("app");
   if (hostHolds(menu) || (searches && at === "host" && menu?.host !== undefined)) out.push("host");
+  return out;
+}
+
+/** One run of the app's part, in the order it is drawn: the host's items, or one of the framework's own. */
+export type BarAppSegment = { readonly items: readonly BarMenuItem[] } | { readonly builtIn: BarBuiltIn };
+
+/** Whether an entry of `BarMenu.app` names one of the framework's own items. */
+export const isBuiltIn = (entry: BarMenuItem | BarMenuBuiltIn): entry is BarMenuBuiltIn => "builtIn" in entry;
+
+/* The framework's own items of the app's part where the host names none: Sharing before the host's, the rest after them. */
+const BUILT_IN_BEFORE: readonly BarBuiltIn[] = ["share"];
+const BUILT_IN_AFTER: readonly BarBuiltIn[] = ["conversations", "tools", "faces", "history", "search", "buttons", "display", "keeping"];
+
+/**
+ * THE APP'S PART IN ORDER (Graview HQ feature:f-one-menu-as-drawn): the
+ * host's `app` entries where it puts them, a `{ builtIn }` among them placing
+ * one of the framework's own there; the framework's items it names nowhere
+ * keep their places — Sharing first, the rest after the host's — and those
+ * in `omit` are not drawn.
+ */
+export function appOrder(menu: BarMenu | undefined): readonly BarAppSegment[] {
+  const entries = menu?.app ?? [];
+  const omit = new Set(menu?.omit ?? []);
+  const named = new Set(entries.filter(isBuiltIn).map((one) => one.builtIn));
+  const out: BarAppSegment[] = [];
+  const add = (entry: BarMenuItem | BarMenuBuiltIn) => {
+    if (isBuiltIn(entry)) {
+      if (!omit.has(entry.builtIn)) out.push({ builtIn: entry.builtIn });
+      return;
+    }
+    const last = out.at(-1);
+    if (last && "items" in last) out[out.length - 1] = { items: [...last.items, entry] };
+    else out.push({ items: [entry] });
+  };
+  for (const one of BUILT_IN_BEFORE) if (!named.has(one)) add({ builtIn: one });
+  for (const entry of entries) add(entry);
+  for (const one of BUILT_IN_AFTER) if (!named.has(one)) add({ builtIn: one });
   return out;
 }
 

@@ -44,7 +44,7 @@ export { AppMark, AppTitle, useFavicon, useThemeColor } from "./app-title.js";
 export { AppBar, BarFindContext, barPlaceAt, barPlaces, BAR_HEIGHT, BAR_PHONE, FACE_EVENT, FEWEST_STANDING, HOME_KEY, HOME_PATH, PLACE_GAP, menuParts, searchAt, OPEN_FIND_EVENT, placesThatStand, TOOL, toolStyle, useBarFind } from "./app-bar.js";
 export { OneMenu } from "./one-menu.js";
 export { scenePlacesOf, useScenePlaces, WHOLE_KEY, WHOLE_LABEL, type ScenePlaces } from "./scene-places.js";
-export type { BarMark, BarMenu, BarMenuItem, BarMenuCard, BarMenuHost, BarMenuSearch, BarMenuSearchAt, BarMenuPart, BarAction, BarFace, BarFaces, BarFind, BarGo, BarPlace, BarPlaceGroup, BarScheme, BarShare, BarShareLink, BarStatus, SchemeChoice } from "./app-bar.js";
+export type { BarMark, BarMenu, BarMenuItem, BarMenuBuiltIn, BarBuiltIn, BarMenuCard, BarMenuHost, BarMenuSearch, BarMenuSearchAt, BarMenuPart, BarAction, BarFace, BarFaces, BarFind, BarGo, BarPlace, BarPlaceGroup, BarScheme, BarShare, BarShareLink, BarStatus, SchemeChoice } from "./app-bar.js";
 export { createNoticeBoard, fetchNotices, frameworkVoice, NoticeBoardContext, Notices, sceneReportWhere, TOAST_MS } from "./notices.js";
 // What only a page with a model fetches, lent by what draws one (Graview HQ feature:f-embed-smaller-offline-entry).
 export { aiChunksLent, lendAiChunks } from "./ai-chunks.js";

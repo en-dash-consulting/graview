@@ -55,7 +55,7 @@ describe("a host's own items", () => {
       const pane = host.querySelector('[data-testid="app-menu"]')!;
       expect([...pane.querySelectorAll<HTMLElement>("[data-menu-part]")].map((part) => part.dataset["menuPart"])).toEqual(["app", "host"]);
       const said = (found: HTMLAnchorElement[]) => found.map((link) => [link.textContent, link.getAttribute("href")]);
-      expect(said(links(pane, '[data-menu-part="app"]'))).toEqual(menu!.app!.map((item) => [item.label, item.href]));
+      expect(said(links(pane, '[data-menu-part="app"]'))).toEqual(menu!.app!.flatMap((item) => ("builtIn" in item ? [] : [[item.label, item.href]])));
       expect(said(links(pane, '[data-testid="app-menu-card"]'))).toEqual([["Your apps", "https://cloud.example/apps"]]);
       expect(said(links(pane, '[data-testid="app-menu-host-part"]'))).toEqual([["Account settings", "https://cloud.example/account"]]);
       for (const link of links(pane, "")) expect(link.tabIndex).toBe(0);

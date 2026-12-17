@@ -13,6 +13,7 @@ import {
 } from "@graview/react/provider";
 import { hoverChipsOn } from "@graview/tools/frame";
 import {
+  Fragment,
   Suspense,
   useCallback,
   useEffect,
@@ -22,6 +23,7 @@ import {
   type ReactNode,
 } from "react";
 import {
+  appOrder,
   FACE_EVENT,
   menuParts,
   searchAt,
@@ -33,6 +35,7 @@ import {
   type BarShare,
   type BarStatus,
   type BarMenuItem,
+  type BarAppSegment,
 } from "./app-bar.js";
 import { AppMark } from "./app-title.js";
 import { barPanes } from "./bar-panes-door.js";
@@ -339,13 +342,19 @@ export function OneMenu({
           : ["search"],
   );
   if (signature) drawn.push("foot");
-  const part = (which: PartProps["which"]) => {
+  // The app's part in the host's order; the first of it fetched says, once, when it did not arrive.
+  const segments = appOrder(menu);
+  const firstDrawn = segments.findIndex(
+    (one) => !("builtIn" in one) || (one.builtIn !== "tools" && one.builtIn !== "keeping"),
+  );
+  const part = (which: PartProps["which"], segment?: BarAppSegment, said = which === drawn[0]) => {
     if (!everOpened) return null;
-    const Drawn = which === drawn[0] ? SaidPart : QuietPart;
+    const Drawn = said ? SaidPart : QuietPart;
     return (
       <Suspense fallback={null}>
         <Drawn
           which={which}
+          segment={segment}
           appName={name}
           menu={menu}
           faces={faces}
@@ -357,7 +366,13 @@ export function OneMenu({
           findWith={findWith}
           searchIn={searchIn}
           actions={
-            which === "host" || (which === "app-after" && !hostPart)
+            which === "host" ||
+            ((which === "app-after" ||
+              (which === "segment" &&
+                segment !== undefined &&
+                "builtIn" in segment &&
+                segment.builtIn === "buttons")) &&
+              !hostPart)
               ? hostActions
               : []
           }
@@ -500,36 +515,46 @@ export function OneMenu({
                 className="graview-one-menu-grid"
                 data-testid="app-menu-items"
               >
-                {part("app")}
-                {/* The face's own tools — Chat, Notifications — drawn here by the face, whether or not the menu is open. */}
-                {setOwn ? (
-                  <div
-                    ref={holdOwn}
-                    className="graview-one-menu-own"
-                    data-graview-bar-own=""
-                  />
-                ) : null}
-                {/* The face's tools handed to the bar — the standing, and on a shell of the pages' own, its Chat and Notifications. */}
-                {tools ? (
-                  <div ref={holdHanded} className="graview-one-menu-own">
-                    {tools}
-                  </div>
-                ) : null}
-                {part("app-after")}
                 {/*
-                 * THE WAYS INTO THE APP ITSELF, for whoever keeps it — the
-                 * installation, "Edit this app" — mounted whether or not the
-                 * menu is open: the studio they open outlives it. The block
-                 * hides itself when it holds nothing, as for a seat that may not edit.
-                 */}
-                {keeping !== undefined ? (
-                  <div
-                    className="graview-profile-keeping"
-                    data-testid="profile-keeping"
-                  >
-                    {keeping}
-                  </div>
-                ) : null}
+                  * In the host's order (`appOrder`): its items and the framework's
+                  * own, each where it put it, those it left out not drawn. The
+                  * face's tools and the keeper's ways in are mounted whether or
+                  * not the menu is open: a pane or a studio opened from them outlives it.
+                  */}
+                {segments.map((segment, at) =>
+                  "builtIn" in segment && segment.builtIn === "tools" ? (
+                    <Fragment key="tools">
+                      {/* The face's own tools — Chat, Notifications — drawn here by the face, whether or not the menu is open. */}
+                      {setOwn ? (
+                        <div
+                          ref={holdOwn}
+                          className="graview-one-menu-own"
+                          data-graview-bar-own=""
+                        />
+                      ) : null}
+                      {/* The face's tools handed to the bar — the standing, and on a shell of the pages' own, its Chat and Notifications. */}
+                      {tools ? (
+                        <div ref={holdHanded} className="graview-one-menu-own">
+                          {tools}
+                        </div>
+                      ) : null}
+                    </Fragment>
+                  ) : "builtIn" in segment && segment.builtIn === "keeping" ? (
+                    keeping !== undefined ? (
+                      <div
+                        key="keeping"
+                        className="graview-profile-keeping"
+                        data-testid="profile-keeping"
+                      >
+                        {keeping}
+                      </div>
+                    ) : null
+                  ) : (
+                    <Fragment key={"builtIn" in segment ? segment.builtIn : `items-${at}`}>
+                      {part("segment", segment, drawn[0] === "app" && at === firstDrawn)}
+                    </Fragment>
+                  ),
+                )}
               </div>
             </section>
           ) : null}

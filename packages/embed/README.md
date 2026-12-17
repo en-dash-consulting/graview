@@ -468,8 +468,14 @@ Each item is a stop for the keyboard, in the order given, in the embed's
 own scheme; a press closes the menu, and Escape closes it and puts the
 keyboard back on the indicator. Search stands in the host's part unless
 `search.at` says `"app"` or `"first"` (or `"none"`, where the host's own
-search stands elsewhere: ⌘K still opens Find); it opens the bar's own Find
-for this app, and `search.onSearch` takes it beyond. A support chat's item,
+search stands elsewhere: ⌘K still opens Find), last among the host's items
+unless `search.index` places it; it opens the bar's own Find for this app,
+and `search.onSearch` takes it beyond. An item with `items` — App settings,
+Rename and Move under it — opens them under it as a small group. Among
+`app`, `{ builtIn: "display" }` (or `"share"`, `"conversations"`, `"tools"`,
+`"faces"`, `"history"`, `"search"`, `"buttons"`, `"keeping"`) places one of
+the framework's own items there; those left unnamed keep their places, and
+`omit: ["display"]` leaves one out. A support chat's item,
 "Chat with support" unless `support.label` says otherwise, is the menu's last
 row, at the foot of the host's part (`support.at: "app"` puts it among the
 app's items instead). Without `host` there is no host's part but that row. On a phone the same card opens from the same corner. The
