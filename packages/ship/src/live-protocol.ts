@@ -49,7 +49,10 @@ import {
   profileOf,
   toldTouches,
   isBounded,
+  movedElsewhere,
+  readsSightClock,
 } from "@graview/core";
+import { pastOf } from "@graview/core/past";
 // Whether a seat bounded by another's sight was served less than the seat alone (Graview HQ feature:f-seat-bounded-by-another-seat), said beside what it is served.
 import { leftOut } from "@graview/core/seat";
 // What a seat is served keeps the fields its sight keeps (Roadmap f-field-sight): the protocol judges them.
@@ -1263,11 +1266,15 @@ const sayText = (peer: LivePeer, text: string): void => {
  * is redacted and written once per seat, then sent down every socket that
  * seat holds. Made for one `publish` or `tell` and thrown away after it.
  */
+/** What a page holds: each record's id, with the names of the fields it came with where a sight keeps fields (else ""). */
+type Held = ReadonlyMap<string, string>;
 interface Sight {
   readonly seats: Map<string, Principal | undefined>;
   readonly texts: Map<string, string>;
+  /** What weighing each seat's pages after a push read, once a seat (`settle`). */
+  readonly weighs: Map<string, unknown>;
 }
-const aSight = (): Sight => ({ seats: new Map(), texts: new Map() });
+const aSight = (): Sight => ({ seats: new Map(), texts: new Map(), weighs: new Map() });
 /**
  * A SEAT, NOT ITS TAB: the principal without its session — and without the
  * session of the person an agent acts for. What a seat is served never
@@ -1406,6 +1413,187 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
     if (key !== undefined) sight!.texts.set(key, text);
     if (text.length > 0) sayText(peer, text);
   };
+  /*
+   * WHAT EACH PAGE HOLDS (Graview HQ feature:f-sights-say-a-control-plane):
+   * the ids of the records its socket was last served, and the sight
+   * clock's epoch then. A record leaves a seat's sight by an op on another
+   * record (one it follows), by an op on itself that its served log says
+   * nothing of, or by the sight clock alone, and no op served takes it off
+   * the page. So after every push the page's records are weighed against
+   * what the seat is served now, and a page that holds one it may no
+   * longer see — or lacks one it now may — is sent the whole state again
+   * (`reset`), never left holding it until it reloads. Kept in memory with
+   * the socket; a socket this protocol has not served since it was made
+   * (a host that wakes) is weighed against the app as it stood before the
+   * ops (`pastOf`), and reset whenever that cannot be read.
+   */
+  const holds = new WeakMap<LivePeer, { ids: Held; epoch: number }>();
+  const clockEpoch = (): number => (store as { sightClock?(): { readonly epoch: number } }).sightClock?.().epoch ?? 0;
+  /*
+   * Where a sight keeps fields, which fields each record came with, too: a
+   * clock that moves a record from a sight that shows a field to one that
+   * keeps it (or back) takes the field off the page with nothing written,
+   * as it takes a record (Graview HQ feature:f-sights-say-a-control-plane).
+   */
+  const weighed = new WeakMap<object, boolean>();
+  const weighsFields = (): boolean => {
+    const policy = store.policy;
+    if (!policy) return false;
+    let weighs = weighed.get(policy);
+    if (weighs === undefined) weighed.set(policy, (weighs = policy.sees?.some((one) => one.fields !== undefined || (one.hide?.length ?? 0) > 0) === true));
+    return weighs;
+  };
+  const fieldsOf = (node: object): string => (weighsFields() ? Object.keys(node).sort().join("\u0000") : "");
+  const heldOf = (nodes: readonly { readonly id: string }[]): Held => new Map(nodes.map((node) => [node.id, fieldsOf(node)]));
+  const holding = (peer: LivePeer, nodes: readonly { readonly id: string }[]): void => {
+    holds.set(peer, { ids: heldOf(nodes), epoch: clockEpoch() });
+  };
+  /** Whether a page holds exactly these records, each with the fields it is served. */
+  const same = (held: Held, served: Held): boolean => held.size === served.size && [...served].every(([id, fields]) => held.get(id) === fields);
+  /** The ids these ops touch: records added, removed, written, and both ends of a link. */
+  const touchedBy = (ops: readonly Operation[]): Set<string> => {
+    const ids = new Set<string>();
+    for (const op of ops) {
+      for (const primitive of op.primitives) {
+        if (primitive.op === "add-node" || primitive.op === "remove-node") ids.add(primitive.node.id);
+        else if (primitive.op === "patch-node" || primitive.op === "splice-text") ids.add(primitive.id);
+        else {
+          ids.add(primitive.edge.from);
+          ids.add(primitive.edge.to);
+        }
+      }
+    }
+    return ids;
+  };
+  /** A page that held `before`, with what it was served of the ops folded on: the records it holds now, and their fields. */
+  const folded = (before: Held, served: readonly Operation[]): Held => {
+    const ids = new Map(before);
+    const fields = weighsFields();
+    for (const op of served) {
+      for (const primitive of op.primitives) {
+        if (primitive.op === "add-node") ids.set(primitive.node.id, fieldsOf(primitive.node));
+        else if (primitive.op === "remove-node") ids.delete(primitive.node.id);
+        else if (fields && (primitive.op === "patch-node" || primitive.op === "splice-text")) {
+          const was = ids.get(primitive.id);
+          if (was === undefined) continue;
+          const now = new Set(was === "" ? [] : was.split("\u0000"));
+          if (primitive.op === "splice-text") now.add(primitive.field);
+          else
+            for (const [field, value] of Object.entries(primitive.after)) {
+              if (isUnset(value)) now.delete(field);
+              else now.add(field);
+            }
+          ids.set(primitive.id, [...now].sort().join("\u0000"));
+        }
+      }
+    }
+    return ids;
+  };
+  /** What weighing one seat's pages after one push reads: worked out once a seat, however many tabs it has open. */
+  interface Weighing {
+    readonly sighted: boolean;
+    readonly epoch: number;
+    /** The fields the seat is served of a record now, or undefined when it is not served it. */
+    readonly now: (id: string) => string | undefined;
+    readonly all: () => Held;
+    readonly served: () => readonly Operation[];
+    /** What the seat was served just before the ops, read from the app as it stood then; undefined where that cannot be read. */
+    readonly before: () => Held | undefined;
+  }
+  const weighingOf = (seat: Principal, ops: readonly Operation[], key: string | undefined, sight: Sight | undefined): Weighing => {
+    const kept = key !== undefined ? (sight?.weighs.get(key) as Weighing | undefined) : undefined;
+    if (kept) return kept;
+    const sighted = wire.sighted(seat) && wire.servedSeq(seat) === store.log.length;
+    const seen = sighted ? wire.seenFor(seat) : undefined;
+    let all: Held | undefined;
+    let served: readonly Operation[] | undefined;
+    let before: { value: Held | undefined } | undefined;
+    const made: Weighing = {
+      sighted,
+      epoch: clockEpoch(),
+      now: (id) => {
+        const node = seen?.graph.getNode(id);
+        return node === undefined ? undefined : fieldsOf(node);
+      },
+      all: () => (all ??= seen ? heldOf(seen.snapshot().nodes) : new Map()),
+      served: () => (served ??= ops.length > 0 ? wire.shown(seat, ops) : []),
+      before: () => {
+        if (!before) {
+          try {
+            before = { value: heldOf(pastOf(store as never, ops[0]!.seq).seenBy(seat).snapshot().nodes) };
+          } catch {
+            before = { value: undefined };
+          }
+        }
+        return before.value;
+      },
+    };
+    if (key !== undefined) sight?.weighs.set(key, made);
+    return made;
+  };
+  /** Whether an op on these records can move the sight of records it never touched, or the clock moved sight: asked once a push. */
+  const movesUntouched = (ops: readonly Operation[], sight: Sight | undefined): { readonly touched: ReadonlySet<string>; readonly elsewhere: boolean; readonly clocked: boolean; readonly farMoves: boolean } => {
+    const kept = sight?.weighs.get("\u0000push") as ReturnType<typeof movesUntouched> | undefined;
+    if (kept) return kept;
+    const touched = touchedBy(ops);
+    const records = recordsOf(store.log);
+    const touchedKinds = new Set([...touched].flatMap((id) => store.graph.getNode(id)?.kind ?? records.kindOf(id) ?? []));
+    const moving = movedElsewhere(store.policy);
+    const elsewhere = moving.some(({ by }) => (by === "any" ? touched.size > 0 : by.some((kind) => touchedKinds.has(kind))));
+    const made = { touched, elsewhere, clocked: readsSightClock(store.policy), farMoves: moving.length > 0 };
+    sight?.weighs.set("\u0000push", made);
+    return made;
+  };
+  /**
+   * AFTER A PUSH: whether this socket's page still holds what its seat is
+   * served, and if not, the whole state sent (`reset`). Only for a seat
+   * kept from something, served the head: a reader of an app that
+   * publishes is served what was published, which moves by a publish.
+   */
+  const settle = (peer: LivePeer, seat: Principal, ops: readonly Operation[], sight?: Sight): void => {
+    if (peer.cursor === undefined) return;
+    const weighing = weighingOf(seat, ops, sight ? seatKeyOf(peer) : undefined, sight);
+    if (!weighing.sighted) return;
+    // Not caught up to the head (an op still being flushed): what it holds is weighed again from the app as it stood, once it is.
+    if (peer.cursor !== store.log.length - 1) {
+      holds.delete(peer);
+      return;
+    }
+    const push = movesUntouched(ops, sight);
+    const held = holds.get(peer);
+    if (held === undefined) {
+      if (ops.length === 0) {
+        // Told with nothing written, and nothing known of what the page holds: where the clock moves sight, it is sent the state again.
+        if (push.clocked) reset(peer, seat);
+        else holds.set(peer, { ids: weighing.all(), epoch: weighing.epoch });
+        return;
+      }
+      /*
+       * Nothing known of what the page holds (a host woken, which keeps no
+       * memory): where the clock or a far record can move sight, the app as
+       * it stood is judged as of now and cannot say what the page was given
+       * under an earlier clock, so it is sent the state again.
+       */
+      if (push.clocked || push.farMoves) return reset(peer, seat);
+      const before = weighing.before();
+      if (before === undefined) return reset(peer, seat);
+      const after = folded(before, weighing.served());
+      if (!same(after, weighing.all())) return reset(peer, seat);
+      holds.set(peer, { ids: after, epoch: weighing.epoch });
+      return;
+    }
+    // An op on a record of a kind another's sight follows, or the clock moved: every record is weighed, not only what was touched.
+    const whole = push.elsewhere || held.epoch !== weighing.epoch;
+    if (ops.length === 0 && !whole) return;
+    const after = folded(held.ids, weighing.served());
+    if (whole) {
+      if (!same(after, weighing.all())) return reset(peer, seat);
+    } else {
+      // A touched record it holds that the seat no longer sees, or one it lacks that it now does, or holds with other fields: the state again, which also takes any record kept for want of it (a required field naming it).
+      for (const id of push.touched) if (after.get(id) !== weighing.now(id)) return reset(peer, seat);
+    }
+    holds.set(peer, { ids: after, epoch: weighing.epoch });
+  };
   /** Every op this socket has not been sent, down it now, as its seat sees them — up to the first that is not durable. */
   const catchUp = (peer: LivePeer, ops?: readonly Operation[], known?: Principal, sight?: Sight): void => {
     const held = heldFrom();
@@ -1427,6 +1615,7 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
   const reset = (peer: LivePeer, seat: Principal, said: Record<string, unknown> = {}): void => {
     peer.cursor = wire.servedSeq(seat) - 1;
     const seen = wire.seenFor(seat);
+    holding(peer, seen.snapshot().nodes);
     say(peer, {
       t: "welcome",
       protocol: WIRE_PROTOCOL,
@@ -1625,6 +1814,7 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
     }
     const ops = wire.shown(seat, own);
     say(peer, { t: "ack", cid, seq: cursorAt(ops.at(-1)?.seq ?? peer.cursor!), batch, ops });
+    settle(peer, seat, own);
     return { cursor: peer.cursor!, ...(saved && saved.length > 0 ? { landed: saved } : {}) };
   };
 
@@ -1700,7 +1890,13 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
           const asked = seqAt(message.seq);
           // Behind the horizon, or past where the seat is served: the whole state, never a skip (`behind`).
           // A page that read nothing (-1) is behind a horizon past 0 as any other is: what it never read is not in the log to send.
-          const seq = asked !== undefined && wire.behind(seat, asked) ? undefined : asked;
+          /*
+           * And where the clock or a far record moves sight: what the seat was
+           * sent before it left may hold a record that left its sight since
+           * with no op the seat is served, so it is sent the state again.
+           */
+          const movesUnseen = wire.sighted(seat) && (readsSightClock(store.policy) || movedElsewhere(store.policy).length > 0);
+          const seq = asked !== undefined && (wire.behind(seat, asked) || movesUnseen) ? undefined : asked;
           peer.cursor = wire.servedSeq(seat) - 1;
           // Its own key, built from the seat, so the client can leave itself out of who is here (FR-47).
           peer.participant ??= participantKey({ kind: seat.kind, ...(seat.id ? { id: seat.id } : {}), session: mintSession() });
@@ -1710,6 +1906,7 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
           const said = { protocol: WIRE_PROTOCOL, wire: LIVE_WIRE, version: options.version ?? 1, participant, ...(build ? { build } : {}), ...(held ? { held } : {}) };
           if (seq === undefined) {
             const seen = wire.seenFor(seat);
+            holding(peer, seen.snapshot().nodes);
             say(peer, {
               t: "welcome",
               ...said,
@@ -1731,6 +1928,8 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
             const held = heldFrom();
             if (held !== undefined) peer.cursor = Math.max(Math.floor(seq), held - 1);
             say(peer, { t: "welcome", ...said, seq: cursorAt(peer.cursor!), ops: wire.since(seat, seq).filter((op) => op.seq <= peer.cursor!), ...wire.servedOf(seat) });
+            // Caught up from where it was: it holds what the seat is served now, as far as anything here can say.
+            if (wire.sighted(seat)) holding(peer, wire.seenFor(seat).snapshot().nodes);
           }
           const others = heldBySockets(who, [peer, ...peers]).filter((presence) => presence.participant !== peer.participant);
           if (others.length > 0) say(peer, { t: "presence", who: wire.whoFor(seat, others) });
@@ -1777,6 +1976,7 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
             }
             catchUp(peer, undefined, seat);
             say(peer, { t: "ack", cid, seq: cursorAt(claim.answered.at(-1)!.seq), batch: message.batch as string, ops: wire.shown(seat, claim.answered) });
+            settle(peer, seat, claim.answered);
             return { cursor: peer.cursor };
           }
           /*
@@ -1836,7 +2036,10 @@ export function liveProtocol<S extends AnySchema>(options: LiveProtocolOptions<S
         if (peer.cursor === undefined) continue;
         const seat = principalOf(peer, sight);
         if (!seat) lost(peer);
-        else catchUp(peer, ops, seat, sight);
+        else {
+          catchUp(peer, ops, seat, sight);
+          settle(peer, seat, ops, sight);
+        }
       }
     },
     tell(said, peers) {

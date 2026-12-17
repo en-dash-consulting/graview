@@ -1,0 +1,7 @@
+{
+  "budget": "a hosted page handed a compiled app",
+  "minified": 11000,
+  "gzipped": 3700,
+  "changeset": "batch-0-3-2-up-front.md",
+  "note": "Raised with the 0.3.2 batch (2026-12-16): a sight that may keep a field its kind requires, served without it (#970), sights that show a record until a time and say what they are, with a page that lets go of a record without a reload (#971), and security and reliability fixes (#971). Measured against main: 10,985 / 3,656 B more, held to 11,000 / 3,700. Measured at 768,667 / 267,810 B against 757,682 / 264,154 B."
+}

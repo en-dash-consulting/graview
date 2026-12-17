@@ -1,6 +1,7 @@
 import { canonicalize, editDocument, error, upgradeDocument, parseExpr, printExpr, renameIn, type DeclaredKinds, type DocumentEdit, type EditOutcome, type Finding, type GraviewDocument } from "@graview/core/document";
 import { label, Read, type Node } from "./source.js";
 import { keptBy } from "./uneditable.js";
+import { sightHeld } from "./sight-held.js";
 import { lensNodeId, type LensIdentity } from "./from-declaration.js";
 import type { Reading } from "./to-declaration.js";
 
@@ -575,10 +576,7 @@ export function documentEdits(document: GraviewDocument, before: Reading, after:
     ...fieldsOf(sight, "fields"),
     ...fieldsOf(sight, "hide"),
     ...(sight["bindsOwner"] === true ? { owner: "bound" } : {}),
-    ...(str(sight, "whereField") && Array.isArray(sight["whereIs"]) ? { where: { field: str(sight, "whereField"), is: sight["whereIs"] } } : {}),
-    ...(str(sight, "unlessField") && Array.isArray(sight["unlessIs"]) ? { unless: { field: str(sight, "unlessField"), is: sight["unlessIs"] } } : {}),
-    ...(str(sight, "follows") ? { follows: str(sight, "follows") } : {}),
-    ...(str(sight, "mine") ? { mine: str(sight, "mine") } : {}),
+    ...sightHeld(sight),
   });
   const policyOf = (read: Read) => ({
     grants: read.ofKind("grant").map((g) => grantOf(read, g)).filter((grant) => grant.mutations === "*" || grant.mutations.length > 0 || "propose" in grant),

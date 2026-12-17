@@ -5,7 +5,7 @@ import { createSchema, defineNode, Store, z, type AnySchema, type Policy, type P
  * A club whose sight keeps something from every seat but a member's: the
  * vendors are members' alone; parents see each player without a phone, and
  * each memo without its code, which a memo cannot be without, so a parent
- * is handed no memo at all; a parent sees only their own shifts. A visitor
+ * is handed the memo with its code withheld; a parent sees only their own shifts. A visitor
  * is shown the players' names and nothing more.
  */
 const vendor = defineNode("vendor", { fields: z.object({ label: z.string() }), plural: "Vendors" });

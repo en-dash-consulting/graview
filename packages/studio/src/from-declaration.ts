@@ -1,4 +1,5 @@
 import { unfoldedApp } from "@graview/core/rooms";
+import { sightHeldFields } from "./sight-held.js";
 import { ANY_RECORD_TARGET, bindsOf, isAnyRecordRelation, isLensItem, isPlacePoint, isRepeatField, linkedRelationOf, nodeRefArgs, ofKinds, placeSlug, repeatedBy, repeatKey, requiredRolesOf, type LensDeclaration, type ViewItem } from "@graview/core";
 import { computedOf, documentOf } from "@graview/core/document";
 import { fieldSpecOf } from "@graview/core/blocks";
@@ -294,10 +295,7 @@ export function declarationToGraph<S extends AnySchema>(folded: GraviewApp<S>): 
       ...(sight.hide?.length ? { hide: [...sight.hide] } : {}),
       ...(sight.fields ? { fields: [...sight.fields] } : {}),
       ...(sight.owner === "bound" ? { bindsOwner: true } : {}),
-      ...(sight.where ? { whereField: sight.where.field, whereIs: [...sight.where.is] } : {}),
-      ...(sight.unless ? { unlessField: sight.unless.field, unlessIs: [...sight.unless.is] } : {}),
-      ...(sight.follows ? { follows: sight.follows } : {}),
-      ...(sight.mine ? { mine: sight.mine } : {}),
+      ...sightHeldFields(sight),
       everyone: sight.roles === "*",
       ...(sight.describe ? { describe: sight.describe } : {}),
     });

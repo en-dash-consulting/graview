@@ -1,0 +1,6 @@
+{
+  "budget": "the guest host, registering a worker view",
+  "minified": 700,
+  "gzipped": 300,
+  "note": "Raised with the 0.3.2 batch (2026-12-16): a sight that may keep a field its kind requires, served without it (#970), sights that show a record until a time and say what they are, with a page that lets go of a record without a reload (#971), and security and reliability fixes (#971). Measured against main: 685 / 238 B more, held to 700 / 300. Measured at 110,892 / 45,019 B against 110,207 / 44,781 B."
+}

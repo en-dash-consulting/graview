@@ -1,0 +1,35 @@
+{
+  "format": "graview-document",
+  "formatVersion": 2,
+  "name": "Grants",
+  "description": "Who may open what, and until when: staff see a grant only until it runs out.",
+  "roles": ["admin", "staff"],
+  "policy": {
+    "grants": [{ "roles": ["admin"], "mutations": "*" }],
+    "sees": [
+      { "roles": ["admin"], "kinds": ["grant"] },
+      {
+        "name": "live-grants",
+        "description": "Staff see a grant until it runs out or is revoked.",
+        "notes": "verify-served opens a page as staff and waits for a grant to run out.",
+        "roles": ["staff"],
+        "kinds": ["grant"],
+        "where": [{ "field": "revokedAt", "empty": true }, { "field": "expiresAt", "after": "now", "ifEmpty": true }]
+      }
+    ]
+  },
+  "kinds": {
+    "grant": {
+      "noun": "grant",
+      "plural": "grants",
+      "fields": {
+        "name": { "type": "string", "required": true },
+        "expiresAt": { "type": "datetime", "label": "Runs out" },
+        "revokedAt": { "type": "datetime", "label": "Revoked" }
+      }
+    }
+  },
+  "acts": {
+    "add-grant": { "title": "Add a grant", "creates": "grant", "description": "Give somebody a grant, until a time or for good." }
+  }
+}
