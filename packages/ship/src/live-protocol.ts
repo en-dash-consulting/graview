@@ -149,7 +149,25 @@ export interface ServedSocket {
 /** The longest `cid` a socket's call or undo may name: it is kept in `held` while the call is busy. */
 const MAX_CID = 64;
 
-/** A socket as the protocol is handed it: its state, a way to send it text, and — when the host can — a way to close it. */
+/**
+ * A socket as the protocol is handed it: its state, a way to send it text,
+ * and — when the host can — a way to close it.
+ *
+ * ONE PEER OBJECT PER SOCKET, FOR THE SOCKET'S WHOLE LIFE. The protocol
+ * remembers what each page holds by this object (since 0.3.2), so a push
+ * can be weighed against what the page was sent. Hand `receive` and
+ * `publish` the same object every time, and `declared` too, which clears
+ * the cursor on the object it is handed; keep the cursor on it. A host that
+ * builds a fresh peer for each call hands the protocol a page it knows
+ * nothing of: for a seat kept from some records, in an app where any sight
+ * follows another record or reads the clock, every write then sends that
+ * page a whole `welcome` with `state` after its ops. A host that sleeps (a
+ * Durable Object's hibernation) rebuilds the peer once when it wakes, from
+ * what it kept on the socket (its attachment: seat, channel, cursor,
+ * participant, op format), and keeps that object from then on: in such an
+ * app its first push (a publish, or the ack of its own call) sends that
+ * page a whole `welcome` once, and ops after.
+ */
 export interface LivePeer extends LiveSocketState {
   send(text: string): void;
   /**
@@ -363,6 +381,9 @@ export interface LiveProtocol<S extends AnySchema> {
    * awaits its flush reads the cursor off the same peer object, or
    * leaves the receiving socket out: its ops reach it in the ack.
    *
+   * `peer` is the socket's one object, the same one `publish` is handed
+   * (`LivePeer`): never a copy made for this message.
+   *
    * `landed` is what became durable: the call's ops, and any a failed
    * flush had held back before them. When the flush fails, nothing has:
    * `landed` is absent, the cursor is where it was, and the client was
@@ -380,6 +401,14 @@ export interface LiveProtocol<S extends AnySchema> {
    * cursor; the host keeps it. Each seat's view is made once however many
    * sockets it holds: its key resolved once, each run of ops redacted and
    * written once.
+   *
+   * Each of `peers` is its socket's one object, kept for the socket's life
+   * (`LivePeer`). A peer built afresh for this call is a page the protocol
+   * knows nothing of: for a seat kept from some records, in an app where
+   * any sight follows another record or reads the clock, it is sent the
+   * whole state after the ops, on every write. After a host wakes, rebuild
+   * each peer once from its socket's attachment and keep it: in such an app
+   * its first push sends a whole `welcome` once.
    */
   publish(ops: readonly Operation[], peers: Iterable<LivePeer>): void;
   /**
