@@ -51,6 +51,12 @@
  * "@" offers the people and the app's agents (its personas), grouped, each
  * with a badge of its own, and the keyboard names one.
  *
+ * And (Graview HQ feature:f-room-keyboard-jump-on-phone): on a phone whose
+ * keyboard shrinks only what is seen, and whose browser scrolls the page to
+ * bring the field into sight (WebKit's way, stood in for here in every
+ * engine), the message box stays just above the keyboard with the last
+ * messages above it: no jump and no gap, at the first focus and after.
+ *
  *   node scripts/verify-rooms.mjs [--engine=chromium|webkit|firefox] [--quick]
  *
  * Writes docs/rooms.json; with ROOMS_SHOTS=<dir>, photographs into it.
@@ -65,6 +71,7 @@ import { serving, vacant } from "./lib/serve.mjs";
 import { at, portFor } from "./lib/ports.mjs";
 import { deadline } from "./lib/deadline.mjs";
 import { pressInTheMenu } from "./lib/bar.mjs";
+import { takeKeyboardOff } from "./lib/leave.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const ENGINE = engineName();
@@ -143,6 +150,66 @@ const SUPPORT = () => {
   };
 };
 
+/*
+ * A phone's keyboard, as WebKit on an iPhone brings it: the window keeps its
+ * height, only what is seen (the visual viewport) shrinks, the page may
+ * scroll that much further, and the field taking the keyboard is scrolled
+ * into sight just above it. Where the field stands each frame after is kept.
+ */
+const PHONE_KEYBOARD = () => {
+  const KEYBOARD = 313;
+  let up = 0;
+  const seen = new EventTarget();
+  const tall = () => document.documentElement.clientHeight || innerHeight;
+  Object.defineProperties(seen, {
+    width: { get: () => document.documentElement.clientWidth },
+    height: { get: () => tall() - up },
+    offsetTop: { get: () => 0 },
+    offsetLeft: { get: () => 0 },
+    pageTop: { get: () => scrollY },
+    pageLeft: { get: () => scrollX },
+    scale: { get: () => 1 },
+  });
+  Object.defineProperty(window, "visualViewport", { configurable: true, get: () => seen });
+  const typed = (one) => one instanceof HTMLElement && one.matches('textarea, input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]), [contenteditable="true"]');
+  // Said as a resize alone: the page's own scroll moves no visual viewport against the window, so no browser says a scroll on it.
+  const say = () => seen.dispatchEvent(new Event("resize"));
+  window.__keyboard = { up: false, frames: [] };
+  document.addEventListener(
+    "focusin",
+    (event) => {
+      const field = event.target;
+      if (!typed(field) || up) return;
+      up = KEYBOARD;
+      document.body.style.paddingBottom = `${KEYBOARD}px`;
+      const box = field.getBoundingClientRect();
+      if (box.bottom > tall() - up) window.scrollBy(0, box.bottom - (tall() - up) + 8);
+      const frames = [];
+      window.__keyboard = { up: true, scrolled: scrollY, atFocus: field.getBoundingClientRect().top, frames };
+      const begun = performance.now();
+      const follow = () => {
+        if (!field.isConnected) return;
+        frames.push(Math.round(field.getBoundingClientRect().top));
+        if (performance.now() - begun < 900) requestAnimationFrame(follow);
+      };
+      requestAnimationFrame(follow);
+      say();
+    },
+    true,
+  );
+  document.addEventListener(
+    "focusout",
+    (event) => {
+      if (!typed(event.target) || !up) return;
+      up = 0;
+      document.body.style.paddingBottom = "";
+      window.__keyboard = { up: false, frames: [] };
+      say();
+    },
+    true,
+  );
+};
+
 const shot = async (page, name) => {
   if (SHOTS) await page.screenshot({ path: join(SHOTS, `${name}.png`) });
 };
@@ -199,8 +266,9 @@ try {
   server = await startServer();
   browser = await launchEngine(ENGINE, { headless: !process.argv.includes("--headed") });
   const printed = encodeURIComponent(`${SERVER}/?graview_key=${server.key}`);
-  const opened = async (as, path, viewport = { width: 1440, height: 900 }) => {
+  const opened = async (as, path, viewport = { width: 1440, height: 900 }, before = undefined) => {
     const page = await browser.newPage({ viewport });
+    if (before) await page.addInitScript(before);
     page.on("pageerror", (error) => errors.push(`${as} ${path}: ${error.message}`));
     await page.goto(`${at("todo")}${path}?${DAY}&server=${printed}&as=${as}`, { waitUntil: "load", timeout: 90_000 });
     await ready(page);
@@ -775,6 +843,77 @@ try {
     ok: resting.reachable && !resting.overflows && (resting.dock === null || resting.box.bottom <= resting.dock.top) && resting.window - resting.box.bottom < 140 && typing.reachable && typing.box.bottom <= typing.window && typing.box.top > typing.window / 2 && typing.log.height > 120 && keyboardOn === "composer-field" && sentOnTheBus && lastInSight,
   };
   await pocket.close();
+
+  reach("theKeyboardLeavesTheMessageBoxJustAboveIt");
+  const thumb = await opened("user-sam", "/~rooms/household", { width: 390, height: 844 }, PHONE_KEYBOARD);
+  await thumb.waitForSelector(FIELD, { timeout: 30_000 });
+  await thumb.waitForTimeout(800);
+  const putAway = async () => {
+    await takeKeyboardOff(thumb);
+    await thumb.evaluate(() => scrollTo(0, 0));
+    await thumb.waitForTimeout(800);
+  };
+  // What is seen once the keyboard is up: the box, the last message above it, and where the box stood each frame from the focus on.
+  const aboveTheKeyboard = (page) =>
+    page.evaluate(() => {
+      const seen = window.visualViewport;
+      const top = seen.offsetTop;
+      const bottom = seen.offsetTop + seen.height;
+      const box = document.querySelector('[data-testid="room-page"] [data-testid="composer"] .gv-box').getBoundingClientRect();
+      const last = [...document.querySelectorAll('[data-testid="room-page"] [data-testid="message"]')].at(-1)?.getBoundingClientRect();
+      const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+      const { atFocus, frames, scrolled } = window.__keyboard;
+      const moved = frames.length ? Math.max(...frames.map((at) => Math.abs(at - Math.round(atFocus)))) : null;
+      const gap = Math.round(bottom - box.bottom);
+      const log = document.querySelector('[data-testid="room-page"] [data-testid="chat-log"]');
+      const logEnd = Math.round(log.scrollHeight - log.scrollTop - log.clientHeight);
+      const lastAbove = !!last && last.top >= top - 1 && last.bottom <= box.top + 1 && box.top - last.bottom < 120;
+      return {
+        seen: { top, bottom: Math.round(bottom) },
+        scrolled,
+        box: { top: Math.round(box.top), bottom: Math.round(box.bottom) },
+        last: last ? { top: Math.round(last.top), bottom: Math.round(last.bottom) } : null,
+        atFocus: Math.round(atFocus),
+        frames: frames.length,
+        moved,
+        gap,
+        logEnd,
+        reachable: !!hit?.closest('[data-testid="composer"]'),
+        ok: box.bottom <= bottom + 1 && gap <= 48 && moved !== null && moved <= 48 && lastAbove && !!hit?.closest('[data-testid="composer"]'),
+      };
+    });
+  await putAway();
+  const logEndAtRest = await thumb.$eval(LOG, (log) => Math.round(log.scrollHeight - log.scrollTop - log.clientHeight));
+  await thumb.click(FIELD);
+  await thumb.waitForTimeout(1_100);
+  const firstFocus = await aboveTheKeyboard(thumb);
+  await shot(thumb, "room-phone-keyboard-first-focus");
+  await thumb.keyboard.type("Under the thumb.");
+  await thumb.keyboard.press("Enter");
+  const sentUnderTheThumb = await said(thumb, "Under the thumb.", ROOM);
+  await thumb.waitForTimeout(600);
+  const afterSending = await thumb.evaluate(() => {
+    const seen = window.visualViewport;
+    const box = document.querySelector('[data-testid="room-page"] [data-testid="composer"] .gv-box').getBoundingClientRect();
+    const last = [...document.querySelectorAll('[data-testid="room-page"] [data-testid="message"]')].at(-1);
+    const lastBox = last?.getBoundingClientRect();
+    const bottom = seen.offsetTop + seen.height;
+    return { gap: Math.round(bottom - box.bottom), lastSays: last?.querySelector('[data-testid="message-body"]')?.textContent ?? null, ok: box.bottom <= bottom + 1 && bottom - box.bottom <= 48 && !!lastBox && lastBox.top >= seen.offsetTop - 1 && lastBox.bottom <= box.top + 1 };
+  });
+  await putAway();
+  await thumb.click(FIELD);
+  await thumb.waitForTimeout(1_100);
+  const again = await aboveTheKeyboard(thumb);
+  await shot(thumb, "room-phone-keyboard-again");
+  report.checks.theKeyboardLeavesTheMessageBoxJustAboveIt = {
+    logEndAtRest,
+    firstFocus,
+    sentUnderTheThumb,
+    afterSending,
+    again,
+    ok: firstFocus.ok && sentUnderTheThumb && afterSending.ok && /Under the thumb/.test(afterSending.lastSays ?? "") && again.ok,
+  };
+  await thumb.close();
 
   /* --------------------------------- the support panel: sent with context, a reply shown */
   reach("supportSendsWithContextAndShowsAReply");
