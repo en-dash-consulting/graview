@@ -686,7 +686,7 @@ export function PagesRoutes<S extends AnySchema>({
     // The routed face holds the keyboard the way the scene does, and offers Find and the way back, whichever shell an app draws.
     // Going somewhere is this face's own for all it draws, the menu at the pointer too (FR-184): its "Draw a panel" lands on `/~draft`.
     <PlaceHereContext.Provider value={placeRoot}>
-    {/* The view drawn as a page's own keeps its place in this face's address (`graview.here`); outermost, so a step this face takes by any way writes what waits first. */}
+    {/* The view drawn as a page's own keeps its place in this face's address (`graview.here`): here where `PagesRoutes` is drawn alone, and `PagesApp`'s, around everything in its router, where it is drawn there. */}
     <HereInAddress>
     <GoesByAddress context={context}>
     <FaceRoot context={context} registry={registry}>
@@ -1043,7 +1043,12 @@ export function PagesAppWithoutAi<S extends AnySchema>({
   const hosted = <HostReelContext.Provider value={context.reel ?? reelAround}>{stateHeld}</HostReelContext.Provider>;
   const linked = hrefOf === undefined ? hosted : <HrefOfContext.Provider value={hrefOf}>{hosted}</HrefOfContext.Provider>;
   const supported = supportHere ? <SupportHereContext.Provider value={supportHere}>{linked}</SupportHereContext.Provider> : linked;
-  const filed = <TalkDockContext.Provider value={talkDock}>{supported}</TalkDockContext.Provider>;
+  /* A view's place in the address is kept around all of it, so a step a host steers (its bar, a path it hands) and the one face's own write what waits first, as the face's links do. */
+  const filed = (
+    <HereInAddress>
+      <TalkDockContext.Provider value={talkDock}>{supported}</TalkDockContext.Provider>
+    </HereInAddress>
+  );
   if (initialPath !== undefined) {
     /*
      * THE TEST ROUTER CARRIES THE BASENAME TOO, OR THE TESTS ARE A LIE.
