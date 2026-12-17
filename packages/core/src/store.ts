@@ -3881,7 +3881,8 @@ export class Store<S extends AnySchema> {
    *    server's order — not put back op by op, as `rebase` puts it;
    * 3. the `pending` batches are applied again on top, in the order given,
    *    exactly as `rebase` applies them: under the same batch ids, judged
-   *    and compiled afresh. One that no longer applies is said in `refused`.
+   *    and compiled afresh, their typing carried over the server's ops this
+   *    store did not hold. One that no longer applies is said in `refused`.
    *
    * `drop` names the batches the server has answered or refused: they are
    * not applied again (nor is any batch left unnamed: the log is the
@@ -3897,6 +3898,18 @@ export class Store<S extends AnySchema> {
     const was = { ops: [...held], epochs: [...this.log.epochs()], horizon: this.log.horizon };
     const known = new Set(held.map((op) => op.id));
     const tails = new Map(pending.map((batch) => [batch, held.filter((op) => op.batch === batch)]));
+    /*
+     * What this store held as the server's, and what it made since: from
+     * its first op of a batch still pending or let go. The server's ops it
+     * did not hold are what its typing is carried over, as `rebase`
+     * carries it (`@graview/core/typing`), so a run typed while away is
+     * placed where the text now says it is, not where it stood before what
+     * others typed meanwhile.
+     */
+    const settling = new Set([...pending, ...dropped]);
+    const first = held.findIndex((op) => settling.has(op.batch));
+    const confirmed = new Set(held.slice(0, first < 0 ? held.length : first).map((op) => op.id));
+    const rolledBack = first < 0 ? [] : held.slice(first);
 
     // A log that is not intact is refused here, before the graph moves.
     if (state.log.length > 0) this.log.replace(state.log, state.epochs, given("horizon", state.horizon));
@@ -3912,11 +3925,12 @@ export class Store<S extends AnySchema> {
       this.graph.load(state.snapshot);
       this.projected = undefined;
       this.countPastTheLog();
+      const typed = rolledBack.length > 0 ? TYPING.carried?.(rolledBack, state.log.filter((op) => !confirmed.has(op.id)), pending) : undefined;
       for (const batch of pending) {
         const ops = tails.get(batch) ?? [];
         if (ops.length === 0) continue;
         try {
-          replayed.push(...this.replay(batch, ops, undefined, batchesOf(held)));
+          replayed.push(...this.replay(batch, ops, typed?.get(batch), batchesOf(held)));
         } catch (error) {
           refused.push({ batch, error });
         }

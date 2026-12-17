@@ -40,6 +40,13 @@ export interface TypingWire {
   drop(batch: string): void;
   /** The last of the server's ops this client has: the revision a run claims. */
   seen(): number;
+  /**
+   * The server's whole state on its way, while this client takes it: what
+   * lands meanwhile, an answer's ops included, waits for it, so neither the
+   * revision a run would claim nor where its text says it is can be read
+   * until it settles. Undefined when no state is being taken.
+   */
+  taking(): Promise<unknown> | undefined;
   /** Whether the remote store has been closed or let go of. */
   gone(): boolean;
   /**
@@ -73,6 +80,8 @@ export interface TypingInsides {
   settle(batch: string): void;
   land(ops: readonly Operation[], drop: readonly string[]): unknown;
   seen(): number;
+  /** The server's whole state while this client takes it (`TypingWire.taking`). */
+  taking(): Promise<unknown> | undefined;
   gone(): boolean;
 }
 
@@ -117,6 +126,7 @@ export function wireOf(inside: TypingInsides): TypingWire {
       answer(batch);
     },
     seen: inside.seen,
+    taking: inside.taking,
     gone: inside.gone,
     ahead(batch, node, field) {
       const at = pending.indexOf(batch);
@@ -217,6 +227,24 @@ export function typingOf(node: string, field: string, wire: TypingWire): RemoteT
         holding = false;
         pump();
       });
+      return;
+    }
+    /*
+     * The server's whole state on its way (a page back from offline): the
+     * answer to the run before has not landed here yet, so the revision
+     * this one would claim is behind its own last run and its place is
+     * read from text that lacks what others typed. It goes once the state
+     * is taken and everything heard meanwhile has landed.
+     */
+    const taking = wire.taking();
+    if (taking) {
+      queue.unshift(batch);
+      holding = true;
+      const after = () => {
+        holding = false;
+        pump();
+      };
+      void taking.then(after, after);
       return;
     }
     const splice = runSplice(wire.store, batch, node, field);
