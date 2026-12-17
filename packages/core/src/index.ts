@@ -582,7 +582,7 @@ export type { ChatSwitched } from "./rooms/shape.js";
 export { isPlaceless as isFrameworkKind } from "./rooms/kind.js";
 export { isAiRoomAct } from "./rooms/shape.js";
 export { isRoomAct } from "./rooms/kind.js";
-export { openSupport, supportItemLabel, supportRowLabel, whenSupportOpened } from "./rooms/support-open.js";
+export { openSupport, supportItemAt, supportItemLabel, supportRowLabel, whenSupportOpened } from "./rooms/support-open.js";
 export { keepRecentFriction } from "./friction-record.js";
 export type { SupportContext, SupportDeclaration, SupportDraft, SupportMessage, SupportReply, SupportTransport } from "./rooms/support.js";
 export { deckLead, deckOf, foldPresence, LEAD_AHEAD_MS, mayLeadDeck, nextExpiry, parseParticipant, participantKey, PRESENCE_TTL_MS, presenceName, presenceStands, REMOTE_PRESENCE_TTL_MS, samePresence, VISITOR_PRESENCE_TTL_MS } from "./presence.js";

@@ -1,4 +1,4 @@
-import { supportItemLabel, useSupportHere } from "./support-door.js";
+import { supportItemAt, supportItemLabel, useSupportHere } from "./support-door.js";
 import { TalkButton, useTalkDock } from "./talk-door.js";
 import { AppBar, barPlaceAt, barPlaces, focusInto, keysAreWriting, OPEN_FIND_EVENT, SkipLinks, StandingDot, standingWords, toolStyle, useFavicon, useThemeColor } from "@graview/primitives/pages";
 import { PagesInbox } from "./pages-activity.js";
@@ -171,10 +171,13 @@ function OwnBar<S extends AnySchema>({ context }: { readonly context: PageContex
   const me = askerOfReader(context.principal);
   const talksWithTheAi = !rooms && talkOn(store) && (talkSeenOf(store as never, context.principal) as readonly { readonly room?: string; readonly asker?: string; readonly shared?: string; readonly removed?: boolean }[]).some((one) => !one.removed && one.room?.startsWith("~") && (readsSharedTalk(one.shared, context.principal) || (me !== undefined && one.asker === me)));
   const conversations = dock ? () => dock.open() : rooms || talksWithTheAi ? () => navigate("/~conversations") : undefined;
-  // Chat with the host's staff (Graview HQ feature:f-support-chat): inside Conversations where there is that row, else a row of its own.
+  // Chat with the host's staff (Graview HQ feature:f-support-chat): a row of its own, the host's part's last unless the host puts it among the app's items.
   const support = useSupportHere();
+  const supportRow = support ? [{ label: supportItemLabel(support.support), icon: TALK_ICON, onSelect: support.open }] : [];
+  const supportAt = support ? supportItemAt(support.support) : "host";
   // Where Talk docks, its own Chat is the menu's one item for it (Graview HQ feature:f-one-menu-as-drawn): no second "Conversations" beside it.
-  const talk = dock && !nav.omit.has("talk") ? [] : conversations ? [{ label: "Conversations", icon: TALK_ICON, onSelect: conversations }] : support ? [{ label: supportItemLabel(support.support), icon: TALK_ICON, onSelect: support.open }] : [];
+  const talk = [...(dock && !nav.omit.has("talk") ? [] : conversations ? [{ label: "Conversations", icon: TALK_ICON, onSelect: conversations }] : []), ...(supportAt === "app" ? supportRow : [])];
+  const hostRows = supportAt === "host" ? supportRow : [];
   const here = `${location.pathname}${location.search}`;
   const broken = store.violations(invariantContext);
   const problems = broken.length;
@@ -243,6 +246,7 @@ function OwnBar<S extends AnySchema>({ context }: { readonly context: PageContex
         {...(context.signature ? { signature: true } : {})}
         {...(context.studio !== undefined ? { keeping: context.studio } : {})}
         {...(talk.length > 0 ? { appItems: talk } : {})}
+        {...(hostRows.length > 0 ? { hostItems: hostRows } : {})}
         tools={
           <>
             {/* The standing, as the problems' own page: a dot and its name, with no count of its own; the bell counts what needs you (Roadmap f-inbox-needs-you-first). */}

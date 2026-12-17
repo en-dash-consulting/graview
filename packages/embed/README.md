@@ -469,9 +469,10 @@ own scheme; a press closes the menu, and Escape closes it and puts the
 keyboard back on the indicator. Search stands in the host's part unless
 `search.at` says `"app"` or `"first"` (or `"none"`, where the host's own
 search stands elsewhere: ⌘K still opens Find); it opens the bar's own Find
-for this app, and `search.onSearch` takes it beyond. A support chat's item
-says `support.label` where the host gives one ("Chat"). Without `host` there is
-no host's part. On a phone the same card opens from the same corner. The
+for this app, and `search.onSearch` takes it beyond. A support chat's item,
+"Chat with support" unless `support.label` says otherwise, is the menu's last
+row, at the foot of the host's part (`support.at: "app"` puts it among the
+app's items instead). Without `host` there is no host's part but that row. On a phone the same card opens from the same corner. The
 whole-page Shell and the pages' `mount` take the same `menu`, and
 `handle.setMenu` changes it.
 

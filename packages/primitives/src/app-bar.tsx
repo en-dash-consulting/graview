@@ -753,6 +753,7 @@ export function AppBar({
   actions,
   menu,
   appItems = NO_ITEMS,
+  hostItems = NO_ITEMS,
   keeping,
   profileHref,
   signature = false,
@@ -815,6 +816,8 @@ export function AppBar({
   readonly menu?: BarMenu | undefined;
   /** The face's own items for the app's part of the menu: the app's rooms, its conversations, the host's support. */
   readonly appItems?: readonly BarMenuItem[] | undefined;
+  /** The face's own rows for the host's part, its last: the host's support chat. They draw the host's part where the host hands none. */
+  readonly hostItems?: readonly BarMenuItem[] | undefined;
   /** The ways into the app for the seat that keeps it — the installation, the studio — in This app; each draws nothing for any other seat. */
   readonly keeping?: ReactNode;
   /** Where a person's own record is on the routed face, said under who you are. */
@@ -1151,6 +1154,7 @@ export function AppBar({
               history={offersHistory}
               menu={menu}
               appItems={appItems}
+              hostItems={hostItems}
               keeping={keeping}
               profileHref={profileHref}
               signature={signature}

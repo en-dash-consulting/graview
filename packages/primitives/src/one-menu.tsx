@@ -143,6 +143,7 @@ export function OneMenu({
   history = false,
   menu,
   appItems = NO_ITEMS,
+  hostItems = NO_ITEMS,
   keeping,
   profileHref,
   signature = false,
@@ -173,6 +174,8 @@ export function OneMenu({
   readonly menu?: BarMenu | undefined;
   /** The face's own items for the app part (its conversations, the host's support). */
   readonly appItems?: readonly BarMenuItem[] | undefined;
+  /** The face's own rows for the host's part, its last (the host's support chat); they draw that part where the host hands none. */
+  readonly hostItems?: readonly BarMenuItem[] | undefined;
   /** The keeper's ways in, under the app part's items. */
   readonly keeping?: ReactNode;
   readonly profileHref?: ((userId: string) => string) | undefined;
@@ -317,7 +320,7 @@ export function OneMenu({
     (graview?.settings.length ?? 0) > 0 ||
     Boolean(graview && hoverChipsOn(graview.ai));
   const parts = [...menuParts({ menu, finds, app: appHas })];
-  if (hostPart && !parts.includes("host")) parts.push("host");
+  if ((hostPart || hostItems.length > 0) && !parts.includes("host")) parts.push("host");
   const searches = at !== "none" && (finds || Boolean(menu?.search?.onSearch));
   // Search falls to the app's part where the host's part it was placed in is not drawn.
   const searchIn = !searches
@@ -349,6 +352,7 @@ export function OneMenu({
           scheme={scheme}
           history={history}
           appItems={appItems}
+          hostItems={hostItems}
           openFind={openFind}
           findWith={findWith}
           searchIn={searchIn}

@@ -8,7 +8,7 @@ import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { AppBar, Inbox, menuParts, registerDefaultViews, searchAt, type BarAction, type BarFaces, type BarMenu } from "../../src/index.js";
+import { AppBar, Inbox, menuParts, registerDefaultViews, searchAt, type BarAction, type BarFaces, type BarMenu, type BarMenuItem } from "../../src/index.js";
 
 /**
  * THE ONE MENU, AS DRAWN (Graview HQ feature:f-one-menu-as-drawn). 0.3.0's
@@ -94,7 +94,7 @@ const schema = createSchema([defineNode("note", { fields: z.object({ label: z.st
 const ada: Principal = { kind: "human", id: "ada", name: "Ada Okafor" };
 
 /** The bar under a provider, with a box of Find's own in its place, as a face puts one there. */
-function bar(props: { readonly menu?: BarMenu; readonly find?: boolean; readonly faces?: BarFaces; readonly actions?: readonly BarAction[]; readonly tools?: ReactNode; readonly principal?: Principal; readonly signIn?: SignIn; readonly status?: { label: string; description: string } }) {
+function bar(props: { readonly menu?: BarMenu; readonly find?: boolean; readonly faces?: BarFaces; readonly actions?: readonly BarAction[]; readonly hostItems?: readonly BarMenuItem[]; readonly appItems?: readonly BarMenuItem[]; readonly tools?: ReactNode; readonly principal?: Principal; readonly signIn?: SignIn; readonly status?: { label: string; description: string } }) {
   const { find = true, tools = null, principal = ada, signIn, ...rest } = props;
   return draw(
     <GraviewProvider store={new Store({ schema, mutations: [], invariants: [] })} principal={principal} {...(signIn ? { signIn } : {})} views={registerDefaultViews(schema, createViews(schema))} initialView={{ ...EMPTY_VIEW, overview: true }}>
@@ -298,6 +298,29 @@ describe("the one menu's card", () => {
     menu = await opened();
     expect(partsOf(menu)).toEqual(["app"]);
     expect(menu.querySelector('[data-menu-part="app"] [data-testid="host-bar-action"]')).not.toBeNull();
+  });
+
+  it("puts the face's rows for the host's part — its support chat — last in it, below the host's items and buttons, never among the app's", async () => {
+    barAs(1440);
+    const opened_ = vi.fn();
+    bar({ faces, menu: cloudMenu(), actions: [{ label: "Send feedback", onSelect: () => undefined }], hostItems: [{ label: "Chat with support", onSelect: opened_ }] });
+    const menu = await opened();
+    const rest = menu.querySelector('[data-menu-part="host"] [data-testid="app-menu-host-part-items"]')!;
+    expect(words(rest, "button, a")).toEqual(["Search", "Search everywhere", "Graverse", "Account settings", "Send feedback", "Chat with support"]);
+    expect(words(menu.querySelector('[data-menu-part="app"]')!, "button, a")).not.toContain("Chat with support");
+    act(() => rest.querySelector<HTMLButtonElement>('[data-testid="app-menu-host-foot"] [data-testid="app-menu-item"]')!.click());
+    expect(opened_).toHaveBeenCalledTimes(1);
+    expect(menu.hidden).toBe(true);
+  });
+
+  it("draws the host's part for the support row alone, where the host hands no part of its own", async () => {
+    barAs(1440);
+    bar({ faces, hostItems: [{ label: "Chat with support", onSelect: () => undefined }] });
+    const menu = await opened();
+    expect(partsOf(menu)).toEqual(["app", "host"]);
+    expect(words(menu.querySelector('[data-menu-part="host"]')!, "button, a")).toEqual(["Chat with support"]);
+    const result = await axe.run(menu, { rules: { region: { enabled: false } } });
+    expect(result.violations.map((violation) => violation.id)).toEqual([]);
   });
 
   it("says a visitor the host offers a way in is not signed in, the way in open under the head", async () => {

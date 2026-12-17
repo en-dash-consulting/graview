@@ -107,6 +107,8 @@ export interface MenuPartProps {
   readonly scheme?: BarScheme | undefined;
   readonly history: boolean;
   readonly appItems: readonly BarMenuItem[];
+  /** The face's own rows for the host's part, drawn last in it. */
+  readonly hostItems: readonly BarMenuItem[];
   /** Opens this app's Find over the bar's row; none where the bar has no Find. */
   readonly openFind?: (() => void) | undefined;
   /** Hands what is typed in a `"first"` box to this app's Find. */
@@ -284,9 +286,9 @@ function AppAfter(props: MenuPartProps) {
   );
 }
 
-/** The host's part: its nested card, then Search where it stands here, its items and its buttons. */
+/** The host's part: its nested card, then Search where it stands here, its items, its buttons, and last the face's rows for it (the support chat). */
 function HostPart(props: MenuPartProps) {
-  const { menu, searchIn, actions, close } = props;
+  const { menu, searchIn, actions, hostItems, close } = props;
   const card = menu?.host?.card;
   return (
     <>
@@ -321,6 +323,7 @@ function HostPart(props: MenuPartProps) {
           testId="app-menu-host-part"
         />
         <HostButtons actions={actions} close={close} />
+        <Items items={hostItems} close={close} testId="app-menu-host-foot" />
       </div>
     </>
   );
