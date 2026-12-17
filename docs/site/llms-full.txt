@@ -1217,7 +1217,7 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 
 ## 0.3.2
 
-Published December 16, 2026 · the current version
+Published December 17, 2026 · the current version
 
 Sights say until when: access that ends at a time, a page that lets go of a record without a reload, and a sight that may keep a field its kind requires.
 
