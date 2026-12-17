@@ -1,9 +1,0 @@
----
-"@graview/core": patch
-"@graview/studio": patch
-"@graview/skills": patch
----
-
-A sight can say which sights the record it follows must be seen by, and can show a record while another record that names it is seen. `follows: { relation, seenBy: [names] }` counts the followed record only where one of the named sights shows it, so the apps of a workspace seen only as a public page stay out of a visitor's sight; bare `follows` keeps its meaning. `reachedFrom: { kind, relation, seenBy? }` shows a record while some record of that kind, not archived, whose relation names it is seen: support sees an app while a live grant names it, and stops at the instant the grant ends, on every surface, an open page included. `graview check` refuses a name no sight has or a sight of another kind, a relation the reaching kind lacks or one reached from its own kind, and two sights of one name in a policy declared in code, warns where a role could make the record that reaches it, and notes a bare `follows` whose record is seen more than one way. The studio carries both, and the graview-sight skill teaches them.
-
-Compatibility: the declaration and document format gain `policy.sees[].follows` as `{ relation, seenBy }` and `policy.sees[].reachedFrom` (`{ kind, relation, seenBy? }`), both optional; new checker codes `sight-seen-by-unknown`, `sight-seen-by-wrong-kind`, `sight-reached-from-no-relation`, `sight-reached-from-self`, `sight-name-taken` (errors), `reached-from-self-granted` (warning), none on a declaration that passed before, and `follows-inherits-every-sight` (a note, which a declaration that passed before may now carry); `@graview/core` exports the types `SightFollows` and `SightReachedFrom`, and `Joined.in` takes the same archived option as `Joined.out`. A host that reads `Sight.follows` as a string reads it as a string or `{ relation, seenBy }`.

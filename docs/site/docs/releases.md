@@ -4,6 +4,7 @@ This is what came in each Graview version, newest first, in a few plain lines fo
 
 Each version links its release and its full changelog. **Before you upgrade** says what breaks or moves for a host; [Stability](https://graview.dev/docs/stability.html) says what a version may change at all.
 
+- [`0.3.4`](https://graview.dev/docs/releases.html#v0-3-4)
 - [`0.3.3`](https://graview.dev/docs/releases.html#v0-3-3)
 - [`0.3.2`](https://graview.dev/docs/releases.html#v0-3-2)
 - [`0.3.1`](https://graview.dev/docs/releases.html#v0-3-1)
@@ -127,9 +128,28 @@ Each version links its release and its full changelog. **Before you upgrade** sa
 - [`0.1.2`](https://graview.dev/docs/releases.html#v0-1-2)
 - [`0.1.0`](https://graview.dev/docs/releases.html#v0-1-0)
 
-## 0.3.3
+## 0.3.4
 
 Published December 17, 2026 · the current version
+
+Kinds a host keeps, read live as the person asking, and sights that follow roles held in a record and the sights that count.
+
+- **A kind its host keeps.** A service's own tables, a payments account or a code host can hold a kind's records while the app shows them: they are read live as the person asking, with only what the app's sight also lets them see, and changed only through the host's own acts, each judged here before the host is asked and never undone here. Only a declaration its host marked as its own may keep such a kind, and `graview check --system` holds it to what the host promises. Nothing of those records is saved, logged or exported.
+- **A role held in one record.** A person can own one workspace and be a plain member of the next: a joining kind says who holds which role in which record, and a sight or a grant can ask for one (`heldIn`). An archived or removed membership counts no more from that moment, on every surface.
+- **Follows names the sights that count.** A sight that follows another record can say which sights that record must be seen by, so the apps of a workspace seen only as a public page stay out of a visitor's sight. A plain `follows` keeps its meaning, and `graview check` notes one whose record is seen more than one way.
+- **A record seen through one that names it.** A sight can show a record while some record that names it is seen: support sees an app while a live grant names it, and stops the instant the grant ends, an open page included.
+- **On a phone, a room's message box stays just above the keyboard**, with the newest messages above it, instead of jumping toward the top.
+- A custom view's first drawing may take up to four times its drawing limit, so a long list on a slow device is no longer stopped as slow; every drawing after it keeps the limit.
+- Security and reliability fixes.
+- A hosted page carries 17.8 KB more up front, and 7.6 KB more when it is handed a compiled app.
+
+**Before you upgrade:** Breaks for a host: `Sight.follows` may now be `{ relation, seenBy }` as well as a relation's name, so a host that reads it as a string reads both; and `follows-inherits-every-sight`, a note, can appear on a declaration that passed `graview check` before, wherever a bare `follows` names a record the same roles see by sights that ask different things of it. `permits` takes an eleventh argument and `proposes` a fifth, the judgment of a grant's `heldIn` (without it such a grant gives nothing), and `SightCondition.moves` takes the policy as its second. New document keys, each optional in `graview-document@1` and refused by path by a build before this one: `kinds.<kind>.host`, `acts.<act>.host` and `acts.<act>.by`, `kinds.<kind>.membership`, `policy.sees[].heldIn`, `policy.grants[].heldIn`, `policy.sees[].reachedFrom`, and `policy.sees[].follows` as `{ relation, seenBy }`; the edit `set-membership`, and `add-sight`, `remove-sight`, `add-grant` and `remove-grant` take the new keys. New checker codes, none of which fires on a declaration that says none of the new keys: for a kind its host keeps, `host-kind-not-system`, `system-declaration-changed`, `system-declaration-for-another-app`, `host-collection-unknown`, `host-field-unknown`, `host-field-type`, `host-relation-unknown`, `host-act-unknown`, `host-act-shape`, `host-kind-written`, `act-by-without-host`, `host-kind-points-at-stored`, `host-kind-computed`, `host-kind-follows`, `host-kind-tidied`, `host-kind-people`, `host-kind-read-by-rule`, `host-kind-in-rule`, `host-kind-in-workflow`, `host-kind-connected`, `host-kind-in-form`, `host-kind-sight`, `host-kind-followed` and `host-kind-not-linkable`, and the warning `host-kind-unseen`; for memberships, `membership-of-not-one`, `membership-person-misses-people`, `membership-role-not-a-field`, `membership-ambiguous`, `sight-held-in-no-membership`, `sight-held-in-unknown-role`, `sight-held-in-two-hops`, `grant-held-in-no-membership`, `grant-held-in-unknown-role`, `grant-held-in-two-hops` and `grant-held-in-no-kinds`, and the warning `membership-self-granted`; for sights read through another record, `sight-seen-by-unknown`, `sight-seen-by-wrong-kind`, `sight-reached-from-no-relation`, `sight-reached-from-self` and `sight-name-taken`, and the warning `reached-from-self-granted`. New exports: the `@graview/core/host` entry (`systemDeclaration`, which names the one app it covers as `app`, `declarationHash`, `hostKindFindings`, `bindKindHost`, `readHostWindow`, `servedHostRecord`, `actOnHost`, `isHostAct`, `hostActorOf`, `HostBusy`, `HostUnreached`, `HOST_DEADLINE_MS`, `HOST_REREAD_MS` and the `KindHost` shapes); `holdHostRecords`, `hostNodeOf`, `hostWindowStateOf`, `HOST_WINDOW_MOST` and the types `HeldIn`, `Membership`, `SightFollows` and `SightReachedFrom` on `@graview/core`; `rolesHeld` on `@graview/core/seat`; `compileDocument`, `compileDocumentWithoutCheck`, `readDocument` and `readByName` take `{ system, app }`, and `graview check` takes `--system <module>`. `createStoreHandler` takes `kindHost` and `kindHostName` and throws when handed one for an app not compiled under its host's mark; `StoreHandler` gains `hostChanged`, `LiveProtocol` `hostRead` and `hostWindow`, `Graph` `holdFromHost` and `heldFromHost`, and `servePreview` takes `kindHost`. On the wire, the server message `{ t: "host", kind, records, whole?, gone?, cut?, unreached? }`, which a client before it ignores, and the route `GET /graview/host`; `WIRE_PROTOCOL` is unchanged. `Operation` may carry `hostActed`, an op with no primitives that a build before it reads as a change that touched nothing; a mutation may say `host`, `hostKind` and `by`, a node definition `host`, `FarAppShape`, a hub app shape and an `AppBundle` the kinds a host keeps, and `assertBundle` refuses a bundle holding a record of them. In an app that keeps a kind in its host, every seat but the system is served its own reading of the log, as under a sight. A host keeps one `LivePeer` per socket for the socket's whole life, rebuilt once from its attachment after hibernation. A hosted page's first load is 17.8 KB larger, and 7.6 KB larger handed a compiled app. A host's `limits.drawMs` now holds a view's first drawing to four times its value. Stored formats are unchanged.
+
+[The release on GitHub](https://github.com/en-dash-consulting/graview/releases/tag/graview%400.3.4) · [The full changelog for 0.3.4](https://github.com/en-dash-consulting/graview/blob/main/packages/core/CHANGELOG.md#034)
+
+## 0.3.3
+
+Published December 17, 2026
 
 A quiet bar and one menu as drawn, and a worker view that keeps its place in the address.
 

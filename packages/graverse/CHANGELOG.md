@@ -1,5 +1,17 @@
 # @graview/graverse
 
+## 0.3.4
+
+### Patch Changes
+
+- Updated dependencies [d67c6d4]
+- Updated dependencies [d67c6d4]
+- Updated dependencies [d67c6d4]
+- Updated dependencies [d67c6d4]
+- Updated dependencies [d67c6d4]
+  - @graview/core@0.3.4
+  - @graview/hub@0.3.4
+
 ## 0.3.3
 
 ### Patch Changes
