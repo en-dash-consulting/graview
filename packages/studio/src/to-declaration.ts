@@ -88,7 +88,7 @@ const str = (node: Node, key: string): string | undefined => (typeof node[key] =
 const bool = (node: Node, key: string): boolean => node[key] === true;
 const list = (node: Node, key: string): string[] | undefined => (Array.isArray(node[key]) ? (node[key] as unknown[]).map(String) : undefined);
 /** What a sight asks of what a record holds, as the studio keeps it on the sight's node. */
-const held = (sight: Node): Pick<Sight, "where" | "unless" | "follows" | "mine" | "heldIn" | "name" | "description" | "notes"> => sightHeld(sight);
+const held = (sight: Node): Pick<Sight, "where" | "unless" | "follows" | "reachedFrom" | "mine" | "heldIn" | "name" | "description" | "notes"> => sightHeld(sight);
 const name = (node: Node): string => str(node, "label") ?? node.id;
 
 /** A computed field as a declaration writes it: the expression alone, or with the words it is shown by. */
@@ -485,6 +485,8 @@ export function graphToDeclaration(snapshot: GraphSnapshot | Reading, options: D
    * WHO SEES WHAT, read from the sights in the graph (FR-02), kept to the
    * kinds still declared — a sight whose every kind is gone keeps nothing.
    */
+  // A kind a sight is reached from, renamed here, is named by its new name (Graview HQ feature:f-sights-say-a-control-plane).
+  const reachedFollowing = <T extends Pick<Sight, "reachedFrom">>(sight: T): T => (sight.reachedFrom && sight.reachedFrom.kind !== "" ? { ...sight, reachedFrom: { ...sight.reachedFrom, kind: follow(sight.reachedFrom.kind) } } : sight);
   const sees: Sight[] = read
     .ofKind("sight")
     .map((sight) => ({
@@ -495,7 +497,7 @@ export function graphToDeclaration(snapshot: GraphSnapshot | Reading, options: D
       ...(list(sight, "fields") ? { fields: list(sight, "fields")! } : {}),
       ...(list(sight, "hide")?.length ? { hide: list(sight, "hide")! } : {}),
       ...(bool(sight, "bindsOwner") ? { owner: "bound" as const } : {}),
-      ...held(sight),
+      ...reachedFollowing(held(sight)),
       ...(str(sight, "describe") ? { describe: str(sight, "describe")! } : {}),
     }))
     .filter((sight) => sight.kinds.length > 0);

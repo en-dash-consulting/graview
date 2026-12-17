@@ -2883,7 +2883,7 @@ class Editor {
     // A sight's name is its own in the policy (Graview HQ feature:f-sights-say-a-control-plane).
     if (sight && e.op === "add-sight" && typeof part.name === "string" && this.doc.policy?.sees?.some((one: Doc) => one.name === part.name)) return this.failAs("sight-name", i, "name", `a sight is already called "${part.name}"`, "give this one a name of its own, or leave it unnamed");
     // What it asks of what a record holds (Graview HQ feature:f-sight-follows-record-state).
-    for (const problem of sight && e.op === "add-sight" ? sightConditionProblems(this.doc.kinds, part as SightWords) : []) if (problem.severity !== "warning") return this.failAs(problem.code, i, problem.key, problem.message, problem.fix);
+    for (const problem of sight && e.op === "add-sight" ? sightConditionProblems(this.doc.kinds, part as SightWords, [...(this.doc.policy?.sees ?? []), part]) : []) if (problem.severity === undefined) return this.failAs(problem.code, i, problem.key, problem.message, problem.fix);
     // A grant held in a record reads a membership kind of the records it is on, as a sight's does (Graview HQ feature:f-sights-say-a-control-plane).
     for (const problem of !sight && e.op === "add-grant" ? grantHeldInProblems(this.doc.kinds, part as GrantWords) : []) return this.failAs(problem.code, i, problem.key, problem.message, problem.fix);
     for (const key of sight ? [] : (["mutations", "propose"] as const)) {
@@ -2933,7 +2933,7 @@ class Editor {
   private removePolicyPart(i: number, part: Doc, sight: boolean) {
     const list: Doc[] = (sight ? this.doc.policy?.sees : this.doc.policy?.grants) ?? [];
     const sameSet = (a: unknown, b: unknown) => a === b || (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x) => b.includes(x)));
-    const keys = sight ? ["own", "via", "owner", "where", "unless", "follows", "mine", "heldIn"] : ["kinds", "self", "ownEnd", "propose", "describe", "heldIn"];
+    const keys = sight ? ["own", "via", "owner", "where", "unless", "follows", "reachedFrom", "mine", "heldIn"] : ["kinds", "self", "ownEnd", "propose", "describe", "heldIn"];
     // A role held in a record said alike, its roles in any order.
     const heldKey = (value: unknown) => JSON.stringify(Object.entries(value as Record<string, unknown>).map(([key, inner]) => [key, Array.isArray(inner) ? [...inner].map(String).sort() : inner]).sort(([a], [b]) => (String(a) < String(b) ? -1 : 1)));
     // Tests said alike, in any order and with their values in any order.
@@ -2945,7 +2945,7 @@ class Editor {
         : (!sight || part.name === undefined || one.name === part.name) &&
         sameSet(one.roles, part.roles) &&
         (sight ? sameSet(one.kinds, part.kinds) : sameSet(one.mutations, part.mutations)) &&
-        keys.every((key) => part[key] === undefined || (typeof part[key] === "boolean" ? (one[key] ?? false) === part[key] : key === "kinds" ? sameSet(one[key] ?? "*", part[key]) : key === "propose" ? sameSet(one[key], part[key]) : key === "where" || key === "unless" ? one[key] !== undefined && tests(one[key]) === tests(part[key]) : key === "heldIn" ? one[key] !== undefined && heldKey(one[key]) === heldKey(part[key]) : one[key] === part[key])),
+        keys.every((key) => part[key] === undefined || (typeof part[key] === "boolean" ? (one[key] ?? false) === part[key] : key === "kinds" ? sameSet(one[key] ?? "*", part[key]) : key === "propose" ? sameSet(one[key], part[key]) : key === "where" || key === "unless" ? one[key] !== undefined && tests(one[key]) === tests(part[key]) : key === "heldIn" ? one[key] !== undefined && heldKey(one[key]) === heldKey(part[key]) : typeof part[key] === "object" ? one[key] !== undefined && canonicalize(one[key]) === canonicalize(part[key]) : one[key] === part[key])),
     );
     // Twins that differ only in binding the owner: one that does not say owner means the one that does not bind them.
     const unbound = sight && matching.length > 1 && part.owner === undefined ? matching.filter((one) => one.owner === undefined) : matching;
@@ -2958,7 +2958,7 @@ class Editor {
       const there = list.map(say);
       return this.fail(i, "", `no ${what} ${sight ? "shows" : "says"} ${say(part)}${there.length ? `; the ${what}s ${sight ? "show" : "say"} ${there.length > 1 ? `${there.slice(0, -1).join("; ")}; and ${there.at(-1)}` : there[0]}` : `; the app has no ${what}s`}`);
     }
-    if (matches.length > 1) return this.fail(i, "", `${matches.length} ${what}s ${sight ? "show" : "say"} ${say(part)}`, `say ${sight ? "own, via, owner, where, unless, follows, mine or heldIn" : "ownEnd, self, kinds, describe or heldIn"} as the one to remove says them`);
+    if (matches.length > 1) return this.fail(i, "", `${matches.length} ${what}s ${sight ? "show" : "say"} ${say(part)}`, `say ${sight ? "own, via, owner, where, unless, follows, reachedFrom, mine or heldIn" : "ownEnd, self, kinds, describe or heldIn"} as the one to remove says them`);
     const gone = matches[0]!;
     list.splice(list.indexOf(gone), 1);
     this.said.push(sight ? sightGone(this.doc, gone as SightWords) : grantGone(this.doc, gone as GrantWords));
@@ -3069,7 +3069,7 @@ class Editor {
     if (Object.keys(this.doc.kinds).length === 1) return this.fail(i, "kind", "an app keeps at least one kind");
     // The last sight gone would show everyone everything, every other kind included: the policy's to change first, as a relation a sight reads is.
     const sees: Doc[] = this.doc.policy?.sees ?? [];
-    if (sees.length > 0 && sees.every((sight) => sight.kinds.every((k: string) => k === kind))) {
+    if (sees.length > 0 && sees.every((sight) => sight.kinds.every((k: string) => k === kind) || sight.reachedFrom?.kind === kind)) {
       return this.fail(i, "kind", `every sight shows only ${pluralWords(this.doc, kind)}, so with them gone everyone would see everything`, `remove those sights first, in the same change ({"op": "remove-sight", …}), which says so`);
     }
     const gone: string[] = [];
@@ -3144,8 +3144,9 @@ class Editor {
     if (this.doc.policy?.sees) {
       // A sight of other kinds through a relation that went with the kind would show nothing: it goes too.
       const declared = new Set(Object.values(this.doc.kinds).flatMap((spec: Doc) => Object.keys(spec.edges ?? {})));
-      const through = this.doc.policy.sees.filter((s: Doc) => typeof s.via === "string" && !declared.has(s.via) && s.kinds.some((k: string) => k !== kind));
-      if (through.length > 0) gone.push(`${through.length === 1 ? "the sight" : "the sights"} through ${listOf([...new Set<string>(through.map((s: Doc) => `"${String(s.via)}"`))])}`);
+      // So would one reached from the kind (Graview HQ feature:f-sights-say-a-control-plane).
+      const through = this.doc.policy.sees.filter((s: Doc) => (typeof s.via === "string" && !declared.has(s.via) && s.kinds.some((k: string) => k !== kind)) || s.reachedFrom?.kind === kind);
+      if (through.length > 0) gone.push(`${through.length === 1 ? "the sight" : "the sights"} through ${listOf([...new Set<string>(through.map((s: Doc) => `"${String(s.via ?? s.reachedFrom?.relation)}"`))])}`);
       this.doc.policy.sees = this.doc.policy.sees.filter((s: Doc) => !through.includes(s)).map((s: Doc) => ({ ...s, kinds: s.kinds.filter((k: string) => k !== kind) })).filter((s: Doc) => s.kinds.length > 0);
       if (this.doc.policy.sees.length === 0) delete this.doc.policy.sees;
     }
@@ -3533,7 +3534,12 @@ class Editor {
           this.moves.push({ t: "act", from: relationActName(act, k, relation), to: relationActName(act, k, to) });
         }
     // A sight via it names it too.
-    for (const sight of this.doc.policy?.sees ?? []) for (const key of ["via", "follows", "mine"] as const) if (sight[key] === relation) sight[key] = to;
+    for (const sight of this.doc.policy?.sees ?? []) {
+      for (const key of ["via", "follows", "mine"] as const) if (sight[key] === relation) sight[key] = to;
+      // Said with the sights it is seen by, or reached from another kind's relation (Graview HQ feature:f-sights-say-a-control-plane).
+      if (typeof sight.follows === "object" && sight.follows?.relation === relation) sight.follows = { ...sight.follows, relation: to };
+      if (sight.reachedFrom?.relation === relation) sight.reachedFrom = { ...sight.reachedFrom, relation: to };
+    }
     for (const k of holders) {
       const s = this.doc.kinds[k];
       const edges: Doc = {};
@@ -3564,7 +3570,7 @@ class Editor {
     // A membership reads its relations, and a sight or grant held in a record the one it names: the membership and the policy are changed first.
     if (spec.membership?.of === relation || spec.membership?.person === relation) return this.fail(i, "relation", `${pluralOf(this.doc.kinds, kind)} say who holds which role by "${relation}"`, `change the membership first: {"op": "set-membership", "kind": "${kind}", "membership": null}`);
     if (others.length === 0 && [...(this.doc.policy?.sees ?? []), ...(this.doc.policy?.grants ?? [])].some((one: Doc) => one.heldIn?.through === relation)) return this.fail(i, "relation", `a role held in a record is read through "${relation}"`, "change the policy's sight or grant first");
-    if (others.length === 0 && this.doc.policy?.sees?.some((sight: Doc) => sight.via === relation || sight.follows === relation || sight.mine === relation)) return this.fail(i, "relation", this.doc.policy.sees.some((sight: Doc) => sight.via === relation) ? `a sight shows what "${relation}" joins to each seat's own record` : `a sight reads "${relation}" to say who sees what`, "change the policy's sight first");
+    if (others.length === 0 && this.doc.policy?.sees?.some((sight: Doc) => sight.via === relation || sight.follows === relation || sight.follows?.relation === relation || (sight.reachedFrom?.relation === relation && sight.reachedFrom?.kind === kind) || sight.mine === relation)) return this.fail(i, "relation", this.doc.policy.sees.some((sight: Doc) => sight.via === relation) ? `a sight shows what "${relation}" joins to each seat's own record` : `a sight reads "${relation}" to say who sees what`, "change the policy's sight first");
     const gone: string[] = [];
     this.dropRelation(kind, relation, gone);
     gone.push(...dropCitesOf(spec, kind, relation));
@@ -3833,7 +3839,10 @@ class Editor {
         if (Array.isArray(g.kinds)) g.kinds = g.kinds.map(swap);
         if (Array.isArray(g.mutations)) g.mutations = g.mutations.map((m: string) => renamedAct(m, r.from, r.to));
       }
-      for (const s of doc.policy.sees ?? []) s.kinds = s.kinds.map(swap);
+      for (const s of doc.policy.sees ?? []) {
+        s.kinds = s.kinds.map(swap);
+        if (s.reachedFrom?.kind === r.from) s.reachedFrom = { ...s.reachedFrom, kind: r.to };
+      }
       if (JSON.stringify(doc.policy) !== before) touched.push("the policy");
     }
     // A relation's connect and disconnect are named for the kind and the relation: a grant naming one follows either rename.

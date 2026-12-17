@@ -150,8 +150,11 @@ export const readsSightClock = (policy: Pick<Policy, "sees"> | undefined): boole
  * kinds whenever an op touches one of those (`logSeenBy`).
  */
 export function movedElsewhere(policy: Pick<Policy, "sees" | "memberships"> | undefined): readonly { readonly kinds: readonly string[]; readonly by: readonly string[] | "any" }[] {
-  const out: { kinds: readonly string[]; by: readonly string[] | "any" }[] = [];
-  for (const sight of policy?.sees ?? []) {
+  const sees = policy?.sees ?? [];
+  const kept = MOVED.get(sees);
+  if (kept && kept.memberships === policy?.memberships) return kept.out;
+  const out: { kinds: readonly string[]; by: string[] | "any" }[] = [];
+  for (const sight of sees) {
     let by: string[] | "any" = [];
     for (const condition of SIGHT_CONDITIONS_SAID) {
       if (!condition.carried(sight)) continue;
@@ -161,8 +164,39 @@ export function movedElsewhere(policy: Pick<Policy, "sees" | "memberships"> | un
     }
     if (by === "any" || by.length > 0) out.push({ kinds: sight.kinds, by });
   }
+  /*
+   * AND WHAT MOVES WHAT MOVES THEM (Graview HQ
+   * feature:f-sights-say-a-control-plane): a record shown because another
+   * is seen (`reachedFrom`) moves whenever that other's sight does, so an
+   * op that moves the other's without touching it moves this one's too.
+   * Closed over until nothing more is added.
+   */
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const entry of out) {
+      if (entry.by === "any") continue;
+      const by = entry.by;
+      for (const other of out) {
+        if (other === entry || !other.kinds.some((kind) => by.includes(kind))) continue;
+        if (other.by === "any") {
+          entry.by = "any";
+          grew = true;
+          break;
+        }
+        for (const kind of other.by)
+          if (!by.includes(kind)) {
+            by.push(kind);
+            grew = true;
+          }
+      }
+    }
+  }
+  MOVED.set(sees, { memberships: policy?.memberships, out });
   return out;
 }
+
+/** Kept by the sights' array, and read again only for the memberships it was worked out with (`held-in` moves by them). */
+const MOVED = new WeakMap<readonly Sight[], { readonly memberships: Policy["memberships"]; readonly out: readonly { readonly kinds: readonly string[]; readonly by: readonly string[] | "any" }[] }>();
 
 /** The role a host gives an app's owners: `owner`. */
 export const OWNER_ROLE = "owner";
@@ -403,16 +437,28 @@ export function behind(log: RecordedLog, seq: number, held: (id: string) => bool
  * `via`, only what that one relation joins to their record.
  */
 export function sees(policy: Policy | undefined, principal: Principal, node: { readonly id: string; readonly kind: string }, graph: Joined, options: SeesOptions = {}): boolean {
+  return seesBy(policy, principal, node, graph, options, undefined);
+}
+
+/**
+ * `sees`, by the sights `by` names alone (`Sight.name`), or by any sight
+ * when it names none: what a sight that `follows` or is `reachedFrom`
+ * another record by `seenBy` asks of that record (Graview HQ
+ * feature:f-sights-say-a-control-plane). A named sight is judged in full —
+ * its roles, the owner's binding, every condition it carries — and a name
+ * no sight has shows nothing.
+ */
+function seesBy(policy: Policy | undefined, principal: Principal, node: { readonly id: string; readonly kind: string }, graph: Joined, options: SeesOptions, by: readonly string[] | undefined): boolean {
   if (!policy?.sees?.length) return true;
   const linksJudgedAsked = options.linksJudged ?? false;
   // A seat bounded by another's sight sees what both see (Graview HQ feature:f-seat-bounded-by-another-seat).
-  if (isBounded(principal)) return seatsOf(principal).every((seat, at) => sees(policy, seat, node, graph, { ...options, linksJudged: typeof linksJudgedAsked === "boolean" ? linksJudgedAsked : (linksJudgedAsked[at] ?? false) }));
+  if (isBounded(principal)) return seatsOf(principal).every((seat, at) => seesBy(policy, seat, node, graph, { ...options, linksJudged: typeof linksJudgedAsked === "boolean" ? linksJudgedAsked : (linksJudgedAsked[at] ?? false) }, by));
   const linksJudged = typeof linksJudgedAsked === "boolean" ? linksJudgedAsked : (linksJudgedAsked[0] ?? false);
   // The system sees what it keeps; an agent sees what it AND its person may (FR-06, FR-17).
   if (isSystem(principal)) return true;
   const judged = options.judged ?? FIELD_SIGHT.on === true;
   // A sight that shows only some fields shows nothing until they can be judged: it fails closed (Roadmap f-field-sight).
-  const sights = policy.sees.filter((sight) => sight.kinds.includes(node.kind) && (judged || !partialSight(sight)));
+  const sights = policy.sees.filter((sight) => sight.kinds.includes(node.kind) && (judged || !partialSight(sight)) && (by === undefined || (sight.name !== undefined && by.includes(sight.name))));
   if (sights.length === 0) return false;
   const asked = principal;
   principal = actingAs(principal);
@@ -424,7 +470,7 @@ export function sees(policy: Policy | undefined, principal: Principal, node: { r
 
 /** Whether a record meets every condition a sight carries (`SIGHT_CONDITIONS`): a sight that carries none shows every record of its kinds. */
 function meets(policy: Policy, principal: Principal, sight: Sight, node: { readonly id: string; readonly kind: string }, graph: Joined, options: SeesOptions, linksJudged: boolean, bound: boolean): boolean {
-  const again = (other: { readonly id: string; readonly kind: string }) => sees(policy, principal, other, graph, options);
+  const again = (other: { readonly id: string; readonly kind: string }, by?: readonly string[]) => seesBy(policy, principal, other, graph, options, by);
   for (const condition of SIGHT_CONDITIONS) {
     if (condition.carried(sight) && !condition.judge({ policy, principal, sight, node, graph, options, linksJudged, bound, again })) return false;
   }
@@ -513,7 +559,7 @@ const sameRoles = (one: readonly string[] | undefined, other: readonly string[] 
 export function meetsHeld(policy: Policy, principal: Principal, sight: Sight, node: { readonly id: string; readonly kind: string }, graph: Joined, options: SeesOptions = {}): boolean {
   const linksJudged = typeof options.linksJudged === "boolean" ? options.linksJudged : false;
   const settled: SeesOptions = { ...options, judged: options.judged ?? FIELD_SIGHT.on === true, linksJudged };
-  const again = (other: { readonly id: string; readonly kind: string }) => sees(policy, principal, other, graph, settled);
+  const again = (other: { readonly id: string; readonly kind: string }, by?: readonly string[]) => seesBy(policy, principal, other, graph, settled, by);
   for (const condition of SIGHT_CONDITIONS) {
     if (condition.name === "via-own" || !condition.carried(sight)) continue;
     if (!condition.judge({ policy, principal, sight, node, graph, options: settled, linksJudged, bound: false, again })) return false;

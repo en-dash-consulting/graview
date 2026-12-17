@@ -368,7 +368,7 @@ export type { ConnectorKit, ConnectorRoute, Kit, KitEndCap, KitOverrides, KitStr
 export { layer, layerProperty, layerVariables, LAYERS, LOCAL_LAYERS, ONE_FACE_LAYERS, SCENE_LAYERS } from "./theme/layers.js";
 export type { Layer } from "./theme/layers.js";
 export type { Brand, BrandLogo, BrandViewFont, BrandViews, FaviconSpec, Scheme, TextPair, ThemeTokens } from "./theme/types.js";
-export type { Grant, HeldIn, Membership, Policy, Principal, Refusal, Sight, SightTest } from "./permissions/types.js";
+export type { Grant, HeldIn, Membership, Policy, Principal, Refusal, Sight, SightFollows, SightReachedFrom, SightTest } from "./permissions/types.js";
 export { FIELD_SIGHT, movedElsewhere, ownerBoundKinds, readsSightClock, recordsOf, sees, sightedKinds, sightReaches } from "./permissions/sight.js";
 export { actsFromCode, everyKindSeenWhole } from "./permissions/total-sight.js";
 export { writersOf, type Writers } from "./ops/writers.js";

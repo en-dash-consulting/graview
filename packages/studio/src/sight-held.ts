@@ -1,4 +1,4 @@
-import type { HeldIn, Membership, Sight, SightTest } from "@graview/core";
+import type { HeldIn, Membership, Sight, SightReachedFrom, SightTest } from "@graview/core";
 
 /** A node as the studio keeps it: a record of its own fields. */
 type Held = { readonly [key: string]: unknown };
@@ -28,6 +28,24 @@ const parsed = (said: string | undefined): readonly SightTest[] => {
   return [UNREADABLE];
 };
 
+/** A sight's name no sight has: what a `seenBy` the studio cannot read becomes, so it counts no record. */
+const UNREADABLE_NAME = "unreadable";
+
+/** A `reachedFrom` that reaches nothing: what one the studio cannot read becomes, never none, which would show the whole kind. */
+const REACHES_NOTHING: SightReachedFrom = { kind: "", relation: "", seenBy: [UNREADABLE_NAME] };
+
+/** A sight's `reachedFrom` read back from the studio's JSON of it. */
+function reachedFromOf(said: string): SightReachedFrom {
+  try {
+    const value = JSON.parse(said) as { kind?: unknown; relation?: unknown; seenBy?: unknown } | null;
+    if (value && typeof value === "object" && typeof value.kind === "string" && typeof value.relation === "string" && (value.seenBy === undefined || (Array.isArray(value.seenBy) && value.seenBy.every((one) => typeof one === "string"))))
+      return { kind: value.kind, relation: value.relation, ...(value.seenBy !== undefined ? { seenBy: [...(value.seenBy as string[])] } : {}) };
+  } catch {
+    // Unreadable: judged as reaching nothing.
+  }
+  return REACHES_NOTHING;
+}
+
 /** A test of neither `is`, `empty`, `after` nor `before`: one no sight can judge. */
 const UNREADABLE = { field: "whereTests" } as unknown as SightTest;
 
@@ -50,7 +68,13 @@ export function sightHeldFields(sight: Sight): Record<string, unknown> {
       out[`${key}Is`] = [...one.is];
     } else out[`${key}Tests`] = JSON.stringify(tests);
   }
-  if (sight.follows) out["follows"] = sight.follows;
+  if (typeof sight.follows === "string") out["follows"] = sight.follows;
+  else if (sight.follows) {
+    // Said with the sights it is seen by (Graview HQ feature:f-sights-say-a-control-plane): the relation where a person edits it, the names beside it.
+    out["follows"] = sight.follows.relation;
+    out["followsSeenBy"] = [...sight.follows.seenBy];
+  }
+  if (sight.reachedFrom) out["reachedFrom"] = JSON.stringify(sight.reachedFrom);
   if (sight.mine) out["mine"] = sight.mine;
   if (sight.heldIn) out["heldIn"] = JSON.stringify(sight.heldIn);
   if (sight.name) out["name"] = sight.name;
@@ -60,8 +84,8 @@ export function sightHeldFields(sight: Sight): Record<string, unknown> {
 }
 
 /** The sight's held parts read back from its node: what `sightHeldFields` wrote. */
-export function sightHeld(node: Held): Pick<Sight, "where" | "unless" | "follows" | "mine" | "heldIn" | "name" | "description" | "notes"> {
-  const out: { -readonly [K in "where" | "unless" | "follows" | "mine" | "heldIn" | "name" | "description" | "notes"]?: Sight[K] } = {};
+export function sightHeld(node: Held): Pick<Sight, "where" | "unless" | "follows" | "reachedFrom" | "mine" | "heldIn" | "name" | "description" | "notes"> {
+  const out: { -readonly [K in "where" | "unless" | "follows" | "reachedFrom" | "mine" | "heldIn" | "name" | "description" | "notes"]?: Sight[K] } = {};
   for (const key of ["where", "unless"] as const) {
     const field = str(node, `${key}Field`);
     const is = node[`${key}Is`];
@@ -70,7 +94,12 @@ export function sightHeld(node: Held): Pick<Sight, "where" | "unless" | "follows
     if (tests.length === 1) out[key] = tests[0]!;
     else if (tests.length > 1) out[key] = tests;
   }
-  if (str(node, "follows")) out.follows = str(node, "follows")!;
+  const seenBy = node["followsSeenBy"];
+  // The names kept beside it, every one a string: anything else is a name no sight has, which shows nothing — never a bare follows, which would show more.
+  // The names kept with no relation beside them: it follows nothing it can name, and shows nothing.
+  if (!str(node, "follows") && seenBy !== undefined) out.follows = { relation: "", seenBy: [UNREADABLE_NAME] };
+  else if (str(node, "follows")) out.follows = seenBy === undefined ? str(node, "follows")! : { relation: str(node, "follows")!, seenBy: Array.isArray(seenBy) && seenBy.every((one) => typeof one === "string") ? [...(seenBy as string[])] : [UNREADABLE_NAME] };
+  if (str(node, "reachedFrom") !== undefined) out.reachedFrom = reachedFromOf(str(node, "reachedFrom")!);
   if (str(node, "mine")) out.mine = str(node, "mine")!;
   if (str(node, "heldIn") !== undefined) out.heldIn = heldInOf(str(node, "heldIn"));
   if (str(node, "name")) out.name = str(node, "name")!;

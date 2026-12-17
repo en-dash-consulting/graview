@@ -4,6 +4,7 @@ import { capitalize, listed, lowerFirst } from "../capital.js";
 import { quoted, quotedAtTheEnd } from "./quote.js";
 import type { GraviewDocument } from "./schema.js";
 import { testsOf } from "../permissions/conditions/types.js";
+import { followsOf } from "../permissions/conditions/follows.js";
 import type { SightTest } from "../permissions/types.js";
 
 /*
@@ -103,10 +104,15 @@ function heldWords(document: GraviewDocument, sight: SightWords, person: string 
   };
   const where = testsOf(sight.where);
   const unless = testsOf(sight.unless);
+  const follows = followsOf(sight);
+  const reached = sight.reachedFrom;
+  // The sights that must show it, by name (Graview HQ feature:f-sights-say-a-control-plane): ", as “live-support” shows it".
+  const by = (names: readonly string[] | undefined) => (names === undefined ? "" : `, as ${listed(names.map((name) => quoted(name)), "or")} shows it`);
   return [
     where.length > 0 ? `, only those ${where.map(testWords).join(" and ")}` : "",
     unless.length > 0 ? `, not those ${unless.map(testWords).join(", nor those ")}` : "",
-    sight.follows ? `, only while they see the ${followed(sight.follows)} ${quoted(sight.follows)} names` : "",
+    follows ? `, only while they see the ${followed(follows.relation)} ${quoted(follows.relation)} names${by(follows.seenBy)}` : "",
+    reached ? `, only those ${withA(nounWords(document.kinds, reached.kind))} names by ${quoted(reached.relation)} while they see it${by(reached.seenBy)}` : "",
     sight.mine ? `, only those whose ${quoted(sight.mine)} is their own ${person ? nounWords(document.kinds, person) : "record"}` : "",
     sight.heldIn ? `, only ${heldInWords(document, sight.kinds, sight.heldIn)}` : "",
   ].join("");

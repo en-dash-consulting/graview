@@ -494,9 +494,12 @@ function build() {
   ]);
   /** One test, or a list: `where` shows a record that meets every one, `unless` keeps back one that meets any. */
   const conditions = z.union([condition, some(condition, 1, 20)]);
+  const sightName = z.string().check(z.regex(/^[a-z][a-z0-9-]{0,47}$/, 'a sight\'s name is kebab-case, lower-case words joined by hyphens like "live-support", up to 48 characters'));
+  /** The sights, by name, a record another sight reads must be seen by (`follows`, `reachedFrom`). */
+  const seenBy = some(sightName, 1, 20);
   const SightSpec = z.strictObject({
     /** What the sight is called: unique in the policy, so a change and a check can name it. */
-    name: z.optional(z.string().check(z.regex(/^[a-z][a-z0-9-]{0,47}$/, 'a sight\'s name is kebab-case, lower-case words joined by hyphens like "live-support", up to 48 characters'))),
+    name: z.optional(sightName),
     /** What it is for, said where the policy is said in words. */
     description: z.optional(sentence),
     notes,
@@ -519,10 +522,17 @@ function build() {
      * names a record the seat sees (`follows`), and only those whose
      * relation names the seat's own person (`mine`). An interview is seen
      * once it is submitted; its answers follow it.
+     *
+     * `follows` said with `seenBy` counts the record it names only where
+     * one of those sights shows it to the seat, and `reachedFrom` shows a
+     * record while some record of `kind` whose `relation` names it is seen
+     * by the seat — by one of `seenBy`, or by any sight (Graview HQ
+     * feature:f-sights-say-a-control-plane).
      */
     where: z.optional(conditions),
     unless: z.optional(conditions),
-    follows: z.optional(edgeName),
+    follows: z.optional(z.union([edgeName, z.strictObject({ relation: edgeName, seenBy })])),
+    reachedFrom: z.optional(z.strictObject({ kind: name("kind"), relation: edgeName, seenBy: z.optional(seenBy) })),
     mine: z.optional(edgeName),
     /** Only the records the seat holds a role in, or whose relation `through` names one it does: read from a membership kind (Graview HQ feature:f-sights-say-a-control-plane). */
     heldIn: z.optional(HeldInSpec),

@@ -203,8 +203,26 @@ export interface Sight {
    * whose links are relations — follows the records its relation of that
    * name joins it to (`follows: "forInterview"`: an answer is seen once its
    * interview is).
+   *
+   * Said as `{ relation, seenBy }` (Graview HQ
+   * feature:f-sights-say-a-control-plane), the record it names counts only
+   * when one of the sights `seenBy` names shows it to the seat, judged in
+   * full: `{ relation: "inWorkspace", seenBy: ["workspace-people"] }` shows
+   * an app while its workspace is seen as one of its people, and not while
+   * it is seen only as a public page is. Said bare, by any sight.
    */
-  readonly follows?: string;
+  readonly follows?: string | SightFollows;
+  /**
+   * ONLY THE RECORDS ANOTHER RECORD THE SEAT SEES NAMES (Graview HQ
+   * feature:f-sights-say-a-control-plane): `{ kind: "support-grant",
+   * relation: "supportFor", seenBy: ["live-support"] }` shows an app while
+   * some support grant whose `supportFor` names it is seen by the seat —
+   * by one of the sights `seenBy` names, or by any sight when it names
+   * none. Where `follows` asks that EVERY record this one names is seen,
+   * this asks that SOME record naming it is. A record set aside (archived)
+   * names nothing here.
+   */
+  readonly reachedFrom?: SightReachedFrom;
   /**
    * ONLY THE RECORDS WHOSE FIELD NAMES THE SEAT (Graview HQ
    * feature:f-conversations-in-the-graph): its account, or the person it is
@@ -291,6 +309,19 @@ export type SightTest =
   | { readonly field: string; readonly empty: boolean }
   | { readonly field: string; readonly after: string; readonly ifEmpty?: boolean }
   | { readonly field: string; readonly before: string; readonly ifEmpty?: boolean };
+
+/** A sight's `follows` said with why the record it names counts: the relation, and the sights (by `name`) that must show that record. */
+export interface SightFollows {
+  readonly relation: string;
+  readonly seenBy: readonly string[];
+}
+
+/** A sight's `reachedFrom`: the kind whose records name this one, the relation they name it by, and the sights (by `name`) that must show one of them; any sight when unsaid. */
+export interface SightReachedFrom {
+  readonly kind: string;
+  readonly relation: string;
+  readonly seenBy?: readonly string[];
+}
 
 export interface Policy {
   readonly grants: readonly Grant[];
