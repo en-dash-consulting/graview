@@ -8,6 +8,7 @@ import { createMine, keptForTheVisit, viewerOf, visitOf } from "./mine.js";
 import { storedFilesOf } from "./marks.js";
 import { retryingImport } from "@graview/core/retry";
 import type { GuestDeck, GuestDomEvent, GuestPlace, GuestProps, GuestTheme } from "../protocol.js";
+import { hereRefusal } from "../here.js";
 import { PART_SHARE } from "../part.js";
 import { createViewRecords } from "./view-records.js";
 import { checkManifest, checkProposedManifest, edgesReadWithoutTheirKindsProblems, readsComputed, workerViewProps, type ComputedOn, type WorkerViewManifest } from "./manifest.js";
@@ -382,6 +383,21 @@ export interface MountWorkerViewOptions<S extends AnySchema> {
    * deck is told none, and its asks go nowhere.
    */
   readonly deck?: () => { readonly state: GuestDeck; go(presenting: boolean, slide?: number, byView?: boolean): void } | undefined;
+  /**
+   * WHERE THE VIEW'S OWN PLACE IS KEPT (`graview.here`): the address, on a
+   * face that draws the view as a page and keeps addresses (`ViewHere`,
+   * `@graview/react`) — what it holds now, handed on every push as
+   * `props.here`, and the way to write it, a new entry or in place. Read
+   * when asked, and `value` says what was set as soon as `set` returns.
+   * Whoever lends it calls `update` as the address moves, its own write
+   * included: nothing is pushed here after `set`. A new entry is asked of
+   * it only after something a person did in the view since the last one;
+   * otherwise in place. A
+   * string in the address that is no place a view may keep is handed as
+   * none. Without it, or answering undefined, the place is kept here for as
+   * long as the view is drawn: handed back the same, in no address.
+   */
+  readonly here?: () => { readonly value: string | undefined; set(value: string | undefined, how: "push" | "replace"): void } | undefined;
 }
 
 export interface WorkerView {
@@ -428,6 +444,9 @@ export interface WorkerView {
 }
 
 export { readTheme };
+
+/** What a person does in a view that allows it a new entry in the browser's history (`graview.here`): never what a view can bring about itself, as a section coming into sight or a video ending is. */
+const PERSONS_ACTS: ReadonlySet<string> = new Set(["click", "keydown", "input", "change", "drop"]);
 
 /**
  * MOUNT A WORKER VIEW ON THE OPEN KIT (FR-90), AS A PLACE WITH A MANIFEST
@@ -500,6 +519,17 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
   let failed = false;
   /* Off the page, to be gone back to: what it stood as, and how it is let go of (`rest`). */
   let resting: { readonly scrolled: readonly (readonly [Element, number, number])[]; readonly field: HTMLElement | undefined; readonly said: string; readonly kept: string } | undefined;
+  /*
+   * WHERE IN ITSELF IT IS (`graview.here`): the address's, where a face
+   * lends one; else kept here while it is drawn. Only a string a view may
+   * keep is handed back, whatever somebody typed into the address.
+   */
+  let hereKept: string | undefined;
+  const hereNow = (): string | undefined => {
+    const lent = options.here?.();
+    const said = lent ? lent.value : hereKept;
+    return typeof said === "string" && said !== "" && hereRefusal(said) === undefined ? said : undefined;
+  };
   /* Back on the page with something changed since: a press waits for the push that answers it (`wake`). */
   let refreshing = false;
   let heldPresses: (() => void)[] = [];
@@ -526,7 +556,7 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
   const recordsMoved = () => records.moved();
   let counted: GuestStats = { applied: 0, refused: 0, dropped: 0 };
   /* What came before the drawing's module did: drawn, in order, once it has. */
-  const waiting: (["render", unknown] | ["style", readonly string[]])[] = [];
+  const waiting: (["render", unknown, number?] | ["style", readonly string[]])[] = [];
   const tally = () => {
     if (!session) return;
     const now = session.stats;
@@ -873,7 +903,56 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
   };
 
   let port: MessagePort | undefined;
-  const send = (message: GuestDomEvent) => port?.postMessage(message);
+  /*
+   * WHAT THE PERSON TYPED SINCE THE VIEW LAST HEARD IS THEIRS, in a view
+   * that keeps its place (`graview.here`). Every event sent to the view is
+   * counted, and its runtime says with each drawing how many it had been
+   * told of (`heard`). A drawing made before the person's last keystroke in
+   * a field does not change what that field holds: a view that draws a
+   * field from what was typed (a search kept in its place) is a beat behind
+   * fast typing, and would put letters back. Once a drawing comes that was
+   * made after the view heard them, the field holds what the view says, as
+   * it always did. A view that keeps no place is drawn as it was before.
+   *
+   * A NEW ENTRY FOLLOWS SOMETHING A PERSON DID. A click, a key, something
+   * typed or dropped in the view allows it one new entry in the browser's
+   * history; the next asked for before the person does anything more is
+   * written in place, as a browser itself treats entries a page adds with
+   * nobody touching it. A view cannot fill a person's history on a timer,
+   * one press is one entry, and Back is never held on its page by entries
+   * nobody made.
+   */
+  let eventsSent = 0;
+  const typedAt = new Map<string, number>();
+  let drawnHeard: number | undefined;
+  let keepsPlace = false;
+  const typedKept = new Set<Element>();
+  /* Told a field holds what the view set, no longer what the person typed (the press reader's, once it is here). */
+  let viewSet: ((field: Element) => void) | undefined;
+  let personActed = false;
+  const send = (message: GuestDomEvent) => {
+    if (!port) return;
+    eventsSent += 1;
+    if (PERSONS_ACTS.has(message.event)) personActed = true;
+    if (message.event === "input") {
+      typedAt.delete(message.target);
+      typedAt.set(message.target, eventsSent);
+      if (typedAt.size > 64) typedAt.delete(typedAt.keys().next().value!);
+    }
+    port.postMessage(message);
+  };
+  /** The fields left as typed take what the view says, once a drawing comes that it made after hearing them. */
+  const settleTyped = (heard: number, live: OpenDrawing) => {
+    for (const field of typedKept) {
+      const id = live.renderer.idOf(field);
+      if (id !== undefined && field.isConnected && (typedAt.get(id) ?? 0) > heard) continue;
+      typedKept.delete(field);
+      const says = field.getAttribute("value") ?? "";
+      if (id === undefined || !field.isConnected || (field as HTMLInputElement).value === says) continue;
+      (field as HTMLInputElement).value = says;
+      viewSet?.(field);
+    }
+  };
   /* Anything drawn yet: a view that throws after it drew goes on; one that throws before has failed. */
   let drew = false;
   /*
@@ -938,14 +1017,21 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
       batch = undefined;
     }
   };
-  const draw = (one: ["render", unknown] | ["style", readonly string[]]) =>
+  const draw = (one: ["render", unknown, number?] | ["style", readonly string[]]) =>
     inOneBatch(() => {
       if (failed) return;
       if (!drawing) return void waiting.push(one);
       const live = drawing;
       if (one[0] === "style") sheetsGiven = one[1];
-      const within = budget.draw((spent) => (one[0] === "render" ? live.apply(one[1], spent) : (live.style(one[1], lentFamilies()), true)));
+      drawnHeard = one[0] === "render" ? one[2] : undefined;
+      let within: boolean;
+      try {
+        within = budget.draw((spent) => (one[0] === "render" ? live.apply(one[1], spent) : (live.style(one[1], lentFamilies()), true)));
+      } finally {
+        drawnHeard = undefined;
+      }
       if (!within) return fail("slow", drawnTooLong());
+      if (one[0] === "render" && one[2] !== undefined && typedKept.size > 0) settleTyped(one[2], live);
       if (one[0] === "render") refill();
       else lendOwn();
     });
@@ -1161,6 +1247,7 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
   void Promise.all([openDrawChunk(), pressChunk()]).then(([{ createOpenDrawing, createPartFallbacks, handedLinks, judgeLink, linkRefusedWords }, { createPressReader, createSaver, fillPrefills, judgePress, markPresses, prefillOf, quietPictures, selectPrefillOf }]) => {
     if (failed) return;
     const reader = createPressReader();
+    viewSet = (field) => reader.filled(field);
     /* Whether the view hears `acted` on this control, or on something around it: then what became of it is the view's to say. */
     const hearsActed = (bound: Element) =>
       actedAt.some((selector) => {
@@ -1263,6 +1350,12 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
       onWithinBudget: () => tooLarge.hide(),
       send,
       onFieldSet: (field) => reader.filled(field),
+      keepsTyped: (field) => {
+        const id = !keepsPlace || drawnHeard === undefined ? undefined : drawing?.renderer.idOf(field);
+        if (id === undefined || (typedAt.get(id) ?? 0) <= drawnHeard!) return false;
+        typedKept.add(field);
+        return true;
+      },
       onAttribute: (element, name) => {
         if (name === "data-record" || name === "data-place") links.link(element);
         if (name === "data-lightbox") marksMedia(element);
@@ -1376,7 +1469,8 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
     inOneBatch(() => {
       made = workerViewProps(options.store, options.principal, { manifest, ...(options.input ? { input: options.input() } : {}), ...(options.linked?.() ? { linked: options.linked()! } : {}), theme: theme(), places: guestPlacesOf(vocabulary()), kept: kept(), ...(computed ? { computed } : {}) });
     });
-    return { ...made!, mine: mine.values() };
+    const here = hereNow();
+    return { ...made!, mine: mine.values(), ...(here !== undefined ? { here } : {}) };
   };
   const begin = (source: GuestWorkerSource) => (started = startWorker(window, {
     source,
@@ -1444,9 +1538,9 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
           keepClicked(region, selectors);
           actedAt = acted;
         },
-        onRender: (records) => {
+        onRender: (records, heard) => {
           drew = true;
-          draw(["render", records]);
+          draw(["render", records, heard]);
         },
         onPushed: (push, ms) => {
           pending.delete(push);
@@ -1471,6 +1565,24 @@ export function mountWorkerView<S extends AnySchema>(element: HTMLElement, optio
               },
             }
           : {}),
+        /* Its own place (`graview.here`): written where a face lends an address, which pushes as it moves; else kept for this drawing and pushed back. */
+        onHere: (value, asked) => {
+          keepsPlace = true;
+          if (failed) return;
+          /* A new entry follows something a person did in the view; asked for with nothing done since the last, it is written in place (`send`). */
+          const how = asked === "push" && personActed ? "push" : "replace";
+          if (how === "push") personActed = false;
+          const lent = options.here?.();
+          if (lent) return lent.set(value, how);
+          if (value === hereKept) return;
+          hereKept = value;
+          push();
+        },
+        onHereRefused: (said) => {
+          keepsPlace = true;
+          options.onProblem?.(said, { code: "place-not-kept" });
+          given.postMessage({ type: "notice", text: said });
+        },
         places: () => [...new Set([...vocabulary().map((place) => place.as), ...lists().map((list) => list.slug)])],
         ...(options.limits ? { limits: options.limits } : {}),
         limiter,

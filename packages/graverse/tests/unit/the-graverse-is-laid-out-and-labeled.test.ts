@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { DescribedApp, UniverseDescription } from "@graview/hub/runtime";
-import { framing, positionOf, type CameraState } from "@graview/graverse/camera";
-import { brightnessOf, DIMMEST, kindPlaces, recordPlaces, universeLayout } from "@graview/graverse/layout";
-import { labelsFor } from "../../src/labels.js";
+import { framing, positionOf, project, type CameraState } from "@graview/graverse/camera";
+import { brightnessOf, DIMMEST, kindPlaces, mostRecentSpace, recordPlaces, universeLayout } from "@graview/graverse/layout";
+import { insideOf, labelsFor } from "../../src/labels.js";
 
 /*
  * WHERE THINGS STAND AND WHICH WORDS SHOW (Graview HQ feature:f-graverse-page):
@@ -147,5 +147,89 @@ describe("the labels", () => {
     }
     // Only the words change: where each label stands, and what choosing it chooses, are the same.
     expect(byFolder.map(({ text: _text, ...rest }) => rest)).toEqual(byName.map(({ text: _text, ...rest }) => rest));
+  });
+});
+
+describe("the first view", () => {
+  const VIEW = { width: 1440, height: 900, inset: { top: 60, right: 0, bottom: 40, left: 340 } };
+  const BASE: CameraState = { target: { x: 0, y: 0, z: 0 }, distance: 1000, yaw: 0.32, pitch: 0.78, fov: 46 };
+
+  it("opens on the space changed most lately, the one the index lists first", () => {
+    const layout = universeLayout(DESCRIPTION, { today: TODAY });
+    expect(mostRecentSpace(layout)?.space).toBe("work");
+    // A tie goes by name, as the index sorts spaces.
+    const tied = universeLayout({ apps: [app("@b/one", { x: 3 }, TODAY), app("@a/two", { x: 3 }, TODAY)], overlap: [] }, { today: TODAY });
+    expect(mostRecentSpace(tied)?.space).toBe("a");
+  });
+
+  it("comes into that space and names its apps, each with how lately it changed, where from everything it names only the spaces", () => {
+    // A space of a dozen apps, as a demo workspace is, and a quieter one beside it.
+    const busy = Array.from({ length: 12 }, (_, i) => app(`@demos/app-${String(i).padStart(2, "0")}`, { note: 40 + i * 70 }, new Date(Date.parse(TODAY) - (i + 1) * 3_600_000).toISOString()));
+    const quiet = [app("@personal/budget", { line: 300 }, "2026-10-01T10:00:00.000Z"), app("@personal/garden", { plant: 90 }, "2026-09-01T10:00:00.000Z")];
+    const layout = universeLayout({ apps: [...busy, ...quiet], overlap: [] }, { today: TODAY });
+    const space = mostRecentSpace(layout)!;
+    expect(space.space).toBe("demos");
+    const landing = framing(BASE, space.at, space.radius * 1.05, VIEW);
+    const home = framing(BASE, layout.center, layout.extent, VIEW);
+    expect(insideOf(layout, landing, VIEW)?.space).toBe("demos");
+    expect(insideOf(layout, home, VIEW)).toBeUndefined();
+
+    const atHome = labelsFor(layout, home, VIEW, { selected: {}, matches: null, kinds: new Map(), today: TODAY });
+    expect(atHome.every((one) => one.kind === "space")).toBe(true);
+
+    const first = labelsFor(layout, landing, VIEW, { selected: {}, matches: null, kinds: new Map(), today: TODAY });
+    const named = first.filter((one) => one.kind === "app");
+    // Most of the space's apps are named, the one changed last among them, and none of the other space's.
+    expect(named.length).toBeGreaterThanOrEqual(8);
+    expect(named.every((one) => one.space === "demos")).toBe(true);
+    expect(named.find((one) => one.app === "@demos/app-00")?.sub).toBe("40 records · an hour ago");
+    // Each name stands at its own app, beside it, whole inside what the panels leave, and no name covers another.
+    const width = (one: { text: string; sub?: string }) => Math.max(one.text.length, one.sub?.length ?? 0) * 7 + 18;
+    const span = (one: (typeof named)[number]) => (one.side === "left" ? [one.x - 8 - width(one), one.x] : [one.x, one.x + 8 + width(one)]) as [number, number];
+    for (const label of named) {
+      const placed = layout.apps.find((one) => one.address === label.app)!;
+      const seen = project(landing, VIEW, placed.at);
+      expect(Math.abs(label.x - seen.x) + Math.abs(label.y - seen.y)).toBeLessThan(1);
+      expect(span(label)[0]).toBeGreaterThanOrEqual(VIEW.inset.left);
+      expect(span(label)[1]).toBeLessThanOrEqual(VIEW.width - VIEW.inset.right);
+    }
+    for (let i = 0; i < named.length; i++)
+      for (let j = i + 1; j < named.length; j++) {
+        const [a, b] = [span(named[i]!), span(named[j]!)];
+        expect(a[0] < b[1] && b[0] < a[1] && Math.abs(named[i]!.y - named[j]!.y) < 30).toBe(false);
+      }
+    // The space's own label is there still, once.
+    expect(first.filter((one) => one.kind === "space" && one.space === "demos")).toHaveLength(1);
+  });
+
+  it("names an app it would otherwise not have room for once it is pointed at, and the names around it give way", () => {
+    const busy = Array.from({ length: 12 }, (_, i) => app(`@demos/app-${String(i).padStart(2, "0")}`, { note: 40 + i * 70 }, new Date(Date.parse(TODAY) - (i + 1) * 3_600_000).toISOString()));
+    const layout = universeLayout({ apps: busy, overlap: [] }, { today: TODAY });
+    const space = mostRecentSpace(layout)!;
+    const landing = framing(BASE, space.at, space.radius * 1.05, VIEW);
+    const width = (one: { text: string; sub?: string }) => Math.max(one.text.length, one.sub?.length ?? 0) * 7 + 18;
+    const span = (one: { x: number; side?: "left"; text: string; sub?: string }) => (one.side === "left" ? [one.x - 8 - width(one), one.x] : [one.x, one.x + 8 + width(one)]) as [number, number];
+    const unasked = labelsFor(layout, landing, VIEW, { selected: {}, matches: null, kinds: new Map(), today: TODAY }).filter((one) => one.kind === "app");
+    const crowded = layout.apps.find((one) => !unasked.some((label) => label.app === one.address));
+    // Some app of a dozen has no room for its name until it is asked for.
+    expect(crowded).toBeDefined();
+    const labels = labelsFor(layout, landing, VIEW, { selected: {}, matches: null, kinds: new Map(), today: TODAY, pointed: { app: crowded!.address } }).filter((one) => one.kind === "app");
+    expect(labels.filter((one) => one.app === crowded!.address)).toHaveLength(1);
+    // The names around it gave way: none covers another.
+    for (let i = 0; i < labels.length; i++)
+      for (let j = i + 1; j < labels.length; j++) {
+        const [a, b] = [span(labels[i]!), span(labels[j]!)];
+        expect(a[0] < b[1] && b[0] < a[1] && Math.abs(labels[i]!.y - labels[j]!.y) < 30).toBe(false);
+      }
+  });
+
+  it("on a phone's narrow strip, says how lately an app changed alone where the whole line has no room", () => {
+    const PHONE = { width: 390, height: 844, inset: { top: 45, right: 0, bottom: 396, left: 0 } };
+    const layout = universeLayout({ apps: [app("@home/kitchen", { meal: 16, recipe: 10, ingredient: 16 }, "2026-11-30T11:59:00.000Z"), app("@club/roster", { player: 28 }, "2026-10-01T10:00:00.000Z")], overlap: [] }, { today: TODAY });
+    const space = mostRecentSpace(layout)!;
+    const landing = framing(BASE, space.at, space.radius * 1.05, PHONE);
+    const labels = labelsFor(layout, landing, PHONE, { selected: {}, matches: null, kinds: new Map(), today: TODAY });
+    const kitchen = labels.find((one) => one.app === "@home/kitchen");
+    expect(kitchen).toEqual(expect.objectContaining({ text: "Kitchen", sub: "a minute ago" }));
   });
 });

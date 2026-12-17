@@ -49,6 +49,7 @@ graview.on("click", ".card", (event) => …)   // also input, change, keydown, t
 graview.act(name, args)         // ask for an act: resolves { ok, intent } or { ok: false, reason, message }
 graview.navigate("offer:7")     // a record, else a place or a kind's list by slug
 graview.navigate({ place: "features", where: { stage: "building" }, section: "Shipping soon" })
+graview.here("members")         // its own place (a tab, an open record) in the address; props.here hands it back (graview-view-links)
 ```
 
 `props` holds `node`, the record a view of one is drawn for, and `nodes`,

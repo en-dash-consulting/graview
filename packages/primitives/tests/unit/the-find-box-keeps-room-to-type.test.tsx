@@ -12,8 +12,10 @@ import { registerDefaultViews, Shell } from "../../src/index.js";
  * under one character of room — and Chromium commits text that arrives
  * without a key (an input method, dictation, Playwright's insertText) into
  * a field that narrow with the caret left at the start: "Плинов" was
- * written "вонилП" and found nothing. jsdom lays nothing out, so this holds
- * the two rules that keep the room; `the Find box asked in another script`
+ * written "вонилП" and found nothing. Find is put away now until it is
+ * asked for, and opened it takes the row (Graview HQ
+ * feature:f-one-menu-as-drawn). jsdom lays nothing out, so this holds
+ * the rules that give it the room; `the Find box asked in another script`
  * in scripts/verify-gauntlet.mjs holds the typing in a real browser.
  */
 const LONG =
@@ -32,14 +34,13 @@ const bar = () => {
 };
 
 describe("the Find box keeps room to type in", () => {
-  it("has a floor at a desk, so no name on the bar squeezes it to a sliver", () => {
-    // The Shell wears the one app bar; Find's place on it keeps a floor in the bar's own rules.
+  it("takes the whole row when it is opened, so no name on the bar squeezes it to a sliver", () => {
+    // The Shell wears the one app bar; Find's place on it is put away until asked for, and then the app and its places step aside.
     const doc = bar();
     expect(doc.querySelector('[data-testid="app-find"]'), "the bar's place for Find").not.toBeNull();
     const rules = [...doc.querySelectorAll("style")].map((style) => style.textContent ?? "").join("\n");
-    const floor = /\.graview-bar-find\{[^}]*min-width:([\d.]+)rem/.exec(rules)?.[1];
-    expect(floor, "the Find box's place on the bar may shrink to nothing").toBeDefined();
-    expect(Number.parseFloat(floor!), "a floor of at least a few characters, in rem").toBeGreaterThanOrEqual(5);
+    expect(rules, "the app's name and its places step aside while Find is open").toContain(".graview-bar[data-finding] :is(.graview-bar-app,.graview-bar-mid,.graview-bar-views,.graview-nav-side){display:none}");
+    expect(rules, "Find grows into the row it is given").toMatch(/\.graview-bar-find\{[^}]*flex:1 1 auto/);
   });
 
   it("the focused record is not named again over the picture, where its crumb stood on its own title", () => {

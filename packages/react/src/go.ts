@@ -60,6 +60,37 @@ export interface GoToAlso {
 /** What a face says going somewhere means there. The Graview face's own, when none is given. */
 export const GoToContext = createContext<GoTo | null>(null);
 
+/**
+ * WHERE IN ITSELF A VIEW IS, KEPT BY THE FACE THAT DRAWS IT AS A PAGE. A
+ * view that is not React, a worker view, keeps which tab shows, which
+ * record's detail is open or what was searched in a short string of its
+ * own (`graview.here`), and has no address to keep it in. A face whose
+ * pages are addresses lends the view drawn as its page's own one: `value`
+ * is what the address holds now, again after Back, Forward and a reload,
+ * and `set` writes it, as a new entry (`"push"`) or in place
+ * (`"replace"`), `undefined` taking it out. The string is the view's and
+ * nothing else's: the face reads none of it. Provided by the routed face;
+ * with none, a view keeps its place for as long as it is drawn.
+ */
+export interface ViewHere {
+  /**
+   * What the address holds for the view drawn as this page, or `undefined`
+   * for none. Read after `set` returns, it is what was set, whether or not
+   * the address has moved yet: a view is handed its place between two
+   * drawings of the face too, and must never be handed one older than the
+   * one it asked for. A face whose address moves a beat after `set` answers
+   * from what was set until it has (a getter, as the routed face's is).
+   * Read from the one the face lends now, never from one kept from an
+   * earlier drawing: a face hands a new one whenever what it says moved.
+   */
+  readonly value: string | undefined;
+  /** Write it: a new entry or in place; `undefined` takes it out of the address. */
+  set(value: string | undefined, how: "push" | "replace"): void;
+}
+
+/** What a face says keeping a view's own place means there. None, where a view's place is no address. */
+export const ViewHereContext = createContext<ViewHere | null>(null);
+
 /** How to go to a record, a place or a list from here. */
 export function useGoTo<S extends AnySchema>(): GoTo {
   const given = useContext(GoToContext);

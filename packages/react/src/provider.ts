@@ -18,7 +18,7 @@
  * is `@graview/react/drawing`'s, fetched with the face that draws it.
  */
 export { GraviewProvider, hasLanded, markLanded, matchWith, openingView, PLACE_MENU_EVENT, ROBOT_REST_MS, useFound, useGraph, useGraview, useGraviewIfAny, useNode, useRobots, useScenePointer, useTheWatchKnowsWhatIsUnseen, useViewMode, useWhereIs, ViewModeProvider } from "./context.js";
-export { GoToContext, useGoTo } from "./go.js";
+export { GoToContext, useGoTo, ViewHereContext } from "./go.js";
 // Sections of the context menu beside its acts: a host's are the provider's `menuSections`; a face adds its own with `MenuSections` (`./drawing`).
 export type { HostMenuAt, HostMenuItem, MenuColumn, MenuItem, MenuMode, MenuPage, MenuReadying, MenuSection, MenuSectionSource, MenuTarget } from "./menu-types.js";
 // A section of a view under the cursor (Roadmap f-make-this-section-better); finding one and what a view's place lends are `./drawing`'s.
@@ -30,7 +30,7 @@ export { HostAssetsContext, HostFilesContext, HostReelContext, HostViewerStateCo
 // What a view drew on a page left, kept for the visit so the page stands at once when it is gone back to.
 export { PageOfItsOwn, useKeptDrawings } from "./kept-drawings.js";
 export type { KeptDrawing, KeptDrawings } from "./kept-drawings.js";
-export type { GoTo, GoToAlso, GoToTarget } from "./go.js";
+export type { GoTo, GoToAlso, GoToTarget, ViewHere } from "./go.js";
 export type { ActsDoor, AdministeredModule, AwaySummary, DrawnBox, GraviewContextValue, GraviewProviderProps, HostNotification, OnExport, PointerMenu, SceneHandle, Scheme, Seat, ViewMode, WorkflowRuns } from "./context.js";
 // Typing together (Roadmap f-collab-text): the host's `typing`, where an editor of a field typed together finds it.
 export { TypingContext } from "./typing.js";

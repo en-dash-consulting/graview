@@ -291,12 +291,14 @@ export {
   GRAVIEW_COLORS,
   GRAVIEW_FACE,
   graviewSymbol,
+  personIndicator,
+  INDICATOR_VIEWBOX,
   LOGO_RULES,
   PLAIN_WEIGHTS,
   symbolCut,
   WEIGHTS,
 } from "./theme/identity.js";
-export type { SymbolOptions } from "./theme/identity.js";
+export type { IndicatorOptions, SymbolOptions } from "./theme/identity.js";
 export { isoShade, SHAPE, shapeOf, TYPOGRAPHY, typographyOf } from "./theme/look.js";
 export { assetSrc, emojiMark, emojiOf, emojiProblem, emojiSvg, faviconHref, HOST_ASSETS, isInlineSvg, logoFor, logoOf, logoScheme, markHref, markProblem, MAX_INLINE_SVG, svgProblem } from "./theme/marks.js";
 export { DOCUMENT_FONTS, familiesIn, fontProblem, isSystemFamily, stackOf, SYSTEM_FONTS, SYSTEM_STACKS } from "./theme/fonts.js";
@@ -582,7 +584,7 @@ export type { ChatSwitched } from "./rooms/shape.js";
 export { isPlaceless as isFrameworkKind } from "./rooms/kind.js";
 export { isAiRoomAct } from "./rooms/shape.js";
 export { isRoomAct } from "./rooms/kind.js";
-export { openSupport, supportRowLabel, whenSupportOpened } from "./rooms/support-open.js";
+export { openSupport, supportItemAt, supportItemLabel, supportRowLabel, whenSupportOpened } from "./rooms/support-open.js";
 export { keepRecentFriction } from "./friction-record.js";
 export type { SupportContext, SupportDeclaration, SupportDraft, SupportMessage, SupportReply, SupportTransport } from "./rooms/support.js";
 export { deckLead, deckOf, foldPresence, LEAD_AHEAD_MS, mayLeadDeck, nextExpiry, parseParticipant, participantKey, PRESENCE_TTL_MS, presenceName, presenceStands, REMOTE_PRESENCE_TTL_MS, samePresence, VISITOR_PRESENCE_TTL_MS } from "./presence.js";

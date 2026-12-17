@@ -13,8 +13,9 @@ import { AppBar, type BarFaces, type BarPlace } from "../../src/index.js";
  * app's name crushed to a letter a line down the side and over the page
  * under it, the place cut to "W… ▾", and Find holding the room. The bar
  * reads its own width, never the screen's; the name breaks only between
- * words; Find is a small box that says its shortcut and opens wide when it
- * is used; and the switch can be its marks alone, the words its names.
+ * words; Find is put away until it is asked for, then takes the row and
+ * says its shortcut (Graview HQ feature:f-one-menu-as-drawn); and the
+ * switch can be its marks alone, the words its names.
  *
  * What is measured — lines, widths, overlap — is measured in a browser
  * (`verify-chrome-quiet`, "the bar fits its box"); this holds what the bar
@@ -70,16 +71,14 @@ describe("the bar's own rules", () => {
     act(() => root.unmount());
   });
 
-  it("give Find first, then the name; the place keeps room for its words, whole on hover", () => {
+  it("give the place first, then the name; the place keeps room for its words, whole on hover", () => {
     const { root, at } = drawn(<AppBar brand={undefined} name="Farm Bureau POM Workshop" home={{ go: () => undefined, current: false }} faces={faces} places={places} current="place:p" reach={{}} tools={null} />);
     const css = sheet(at);
     const shrink = (rule: string) => Number(new RegExp(`\\.${rule}\\{[^}]*flex:[\\d.]+ ([\\d.]+)`).exec(css)?.[1]);
-    expect(shrink("graview-bar-find")).toBeGreaterThan(shrink("graview-bar-app"));
     expect(shrink("graview-bar-mid")).toBeGreaterThan(shrink("graview-bar-app"));
     // The scene and the pages are in the app menu now (Roadmap f-app-bar-calm): nothing of them stands on the row to give.
     expect(css).not.toContain(".graview-bar-faces");
-    // Find gives down to a box that still says "Find"; the place keeps room for its words.
-    expect(css).toMatch(/\.graview-bar-find\{[^}]*min-width:\d/);
+    // The place keeps room for its words.
     expect(css).toMatch(/\.graview-bar-mid\[data-place\]\{min-width:\d+em;/);
     const open = at.querySelector('[data-testid="app-places-open"]')!;
     expect(open.getAttribute("title")).toBe("What the room said about the budget and the county pilot");
@@ -88,7 +87,7 @@ describe("the bar's own rules", () => {
 });
 
 describe("Find on the bar", () => {
-  it("is a small box that says its shortcut — ⌘K on a Mac, Ctrl K elsewhere — and is drawn wide while it is used", () => {
+  it("says its shortcut — ⌘K on a Mac, Ctrl K elsewhere — until the keyboard is in it or it holds words", () => {
     const platform = Object.getOwnPropertyDescriptor(Navigator.prototype, "platform");
     for (const [said, expected] of [
       ["MacIntel", "⌘K"],
@@ -100,12 +99,10 @@ describe("Find on the bar", () => {
       expect(keys.textContent).toBe(expected);
       // Said for the eye: the box's own `aria-keyshortcuts` says it to the ear.
       expect(keys.getAttribute("aria-hidden")).toBe("true");
-      // The box is the face's, in the bar's place for it, and the keyboard reaches it as it is.
+      // The box is the face's, in the bar's place for it.
       expect(at.querySelector('[data-testid="app-find"] input[type="search"]')).not.toBeNull();
       const css = sheet(at);
-      // Wide while the keyboard is in it or it holds words; the shortcut said only until then.
-      expect(css).toContain(".graview-bar-find:is(:focus-within,:has(input:not(:placeholder-shown))){flex-basis:16rem");
-      expect(css).toContain(":is(:focus-within,:has(input:not(:placeholder-shown)))>.graview-bar-find-keys");
+      expect(css).toContain(":is(:focus-within,:has(input:not(:placeholder-shown)))>.graview-bar-find-keys{display:none}");
       act(() => root.unmount());
       host?.remove();
     }
@@ -114,14 +111,16 @@ describe("Find on the bar", () => {
   });
 });
 
-describe("Find, folded sooner (Roadmap f-app-bar-calm)", () => {
-  it("is the magnifier below the bar's own 900 px, not only a phone's, and opens its box over the row there", () => {
-    const { root, at } = drawn(<AppBar brand={undefined} name="Seedbed" home={{ go: () => undefined, current: false }} faces={faces} places={places} current="home" reach={{}} tools={null} />);
+describe("Find, put away until it is asked for (Graview HQ feature:f-one-menu-as-drawn)", () => {
+  it("is not drawn on the row at any width, and opened takes the row: the app and its places step aside rather than the row growing", () => {
+    const { root, at } = drawn(<AppBar brand={undefined} name="Seedbed" home={{ go: () => undefined, current: false }} faces={faces} places={places} current="home" reach={{}} tools={null} findBox={<input type="search" aria-label="Find anything" />} />);
     const css = sheet(at);
-    expect(css).toMatch(/@container graview-bar \(max-width: 899px\)\{\s*\.graview-bar-find\{display:none\}\s*\.graview-bar-find-open\{display:inline-flex\}/);
-    // Opened there, the box takes the row: the app and its places step aside rather than the row growing.
-    expect(css).toContain(".graview-bar[data-finding] :is(.graview-bar-app,.graview-bar-mid,.graview-bar-find-open){display:none}");
-    expect(at.querySelector('[data-testid="app-find-open"]')?.getAttribute("aria-label")).toBe("Find");
+    expect(css).toMatch(/\.graview-bar-find\{[^}]*display:none/);
+    expect(css).toContain(".graview-bar[data-finding] :is(.graview-bar-app,.graview-bar-mid,.graview-bar-views,.graview-nav-side){display:none}");
+    expect(css).toContain(".graview-bar[data-finding] .graview-bar-find{display:flex}");
+    // No magnifier of its own on the row: Search is the menu's.
+    expect(at.querySelector('[data-testid="app-find-open"]')).toBeNull();
+    expect(at.querySelector('[data-testid="app-bar"]')!.hasAttribute("data-finding")).toBe(false);
     act(() => root.unmount());
   });
 });

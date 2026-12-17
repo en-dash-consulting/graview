@@ -32,6 +32,8 @@ export interface PlacedApp {
   readonly brightness: number;
   /** The records this seat sees, when its facts were asked. */
   readonly records: number;
+  /** When it last changed, of what this seat sees, when that is known. */
+  readonly changed?: string;
   /** Whether a question can be carried to it now. */
   readonly readable: boolean;
 }
@@ -42,6 +44,8 @@ export interface PlacedSpace {
   readonly radius: number;
   readonly apps: readonly AppAddress[];
   readonly brightness: number;
+  /** When the latest of its apps changed, when that is known. */
+  readonly changed?: string;
 }
 
 export interface UniverseLayout {
@@ -218,10 +222,13 @@ export function universeLayout(description: Pick<UniverseDescription, "apps" | "
   for (const space of spaces) {
     const members = bySpace.get(space.key)!;
     const brightness: number[] = [];
+    let latest: string | undefined;
     for (const one of members) {
       const item = local.get(one.app.address)!;
-      const bright = brightnessOf(one.facts?.changed ?? one.changed, today);
+      const changed = one.facts?.changed ?? one.changed;
+      const bright = brightnessOf(changed, today);
       brightness.push(bright);
+      if (changed && (!latest || changed > latest)) latest = changed;
       placedApps.push({
         address: one.app.address,
         name: one.app.name,
@@ -230,10 +237,11 @@ export function universeLayout(description: Pick<UniverseDescription, "apps" | "
         radius: item.radius,
         brightness: bright,
         records: recordsOf(one),
+        ...(changed ? { changed } : {}),
         readable: one.state === "ready" || one.state === "seed-only",
       });
     }
-    placedSpaces.push({ space: space.key, at: space.at, radius: space.radius, apps: members.map((one) => one.app.address), brightness: Math.max(DIMMEST, ...brightness) });
+    placedSpaces.push({ space: space.key, at: space.at, radius: space.radius, apps: members.map((one) => one.app.address), brightness: Math.max(DIMMEST, ...brightness), ...(latest ? { changed: latest } : {}) });
   }
   // The middle of everything is the middle of its bounds; the extent is the farthest edge from there.
   let low = vec(Infinity, 0, Infinity);
@@ -245,6 +253,15 @@ export function universeLayout(description: Pick<UniverseDescription, "apps" | "
   const center = placedSpaces.length > 0 ? scale(add(low, high), 0.5) : vec(0, 0, 0);
   const extent = placedSpaces.reduce((most, space) => Math.max(most, distance(space.at, center) + space.radius), 100);
   return { spaces: placedSpaces, apps: placedApps, center, extent };
+}
+
+/**
+ * THE SPACE THE PAGE OPENS ON: the one whose apps changed most lately, as
+ * the index lists spaces (most recent first, then by name), so the first
+ * view and the first line of the index are the same space.
+ */
+export function mostRecentSpace(layout: Pick<UniverseLayout, "spaces">): PlacedSpace | undefined {
+  return [...layout.spaces].sort((a, b) => (b.changed ?? "").localeCompare(a.changed ?? "") || a.space.localeCompare(b.space))[0];
 }
 
 /** The kinds of an app as the city map reads them: the shape's kinds and their relations, as a schema the map can walk. */

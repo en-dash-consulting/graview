@@ -7,10 +7,12 @@ import { afterEach, describe, expect, it } from "vitest";
 import { AppBar, type BarStatus } from "../../src/index.js";
 
 /*
- * A HOST'S STATUS SAYS ITSELF ON HOVER AND FOLDS TO ITS MARK ON A PHONE
- * (Roadmap f-bar-status-item). Not a press: its sentence is its hover and
- * its accessible description, a link where the host gives an `href`, and
- * on a phone's bar the bar's own rule hides its word behind its mark.
+ * A HOST'S STATUS IS SAID UNDER THE APP'S NAME (Roadmap f-bar-status-item,
+ * Graview HQ feature:f-one-menu-as-drawn). It stood on the bar's row and
+ * folded to its mark on a phone; now it is a line under the app's name at
+ * the head of the one menu's app part, the same on every width. Not a
+ * press: its sentence is its hover and its accessible description, a link
+ * where the host gives an `href`.
  */
 let host: HTMLDivElement | undefined;
 let root: Root | undefined;
@@ -27,14 +29,14 @@ function bar(status?: BarStatus) {
   return host;
 }
 
-describe("a host's status on the bar", () => {
-  it("is its mark and its word, its sentence on hover and as its accessible description, reachable from the keyboard", async () => {
+describe("a host's status", () => {
+  it("is a line under the app's name in the menu, never on the bar's row, its sentence on hover and as its accessible description", async () => {
     const at = bar({ label: "Only you", icon: "lock", description: "Only you can open this app." });
     const item = at.querySelector<HTMLElement>('[data-testid="app-status"]')!;
+    expect(item.closest('[data-testid="app-menu"]')).not.toBeNull();
+    expect(item.closest('[data-menu-part="app"]')!.querySelector('[data-testid="app-menu-app-name"]')!.parentElement!.contains(item)).toBe(true);
     expect(item.tagName).toBe("SPAN");
-    expect(item.tabIndex).toBe(0);
     expect(item.textContent).toBe("Only you");
-    expect(item.querySelector("svg")).not.toBeNull();
     expect(item.getAttribute("title")).toBe("Only you can open this app.");
     expect(document.getElementById(item.getAttribute("aria-describedby")!)?.textContent).toBe("Only you can open this app.");
     const result = await axe.run(item, { rules: { region: { enabled: false } } });
@@ -49,12 +51,13 @@ describe("a host's status on the bar", () => {
     expect(item.getAttribute("target")).toBe("_top");
   });
 
-  it("folds its word behind its mark on a phone's bar by the bar's own rule, and keeps its word with no mark", () => {
-    const at = bar({ label: "Workspace", icon: "people", description: "Everyone in the workspace can open this app." });
-    expect(at.querySelector("style")?.textContent).toContain(".graview-bar-status[data-icon]>.graview-bar-status-words{position:absolute;width:1px");
+  it("draws a mark of the host's own beside its word, and none for the named ones", () => {
+    const own = bar({ label: "Public", icon: "🌐", description: "Anyone can find and open this app." });
+    expect(own.querySelector('[data-testid="app-status-mark"]')?.textContent).toBe("🌐");
     act(() => root?.unmount());
-    const plain = bar({ label: "Workspace", description: "Everyone in the workspace can open this app." });
-    expect(plain.querySelector('[data-testid="app-status"]')?.hasAttribute("data-icon")).toBe(false);
+    const named = bar({ label: "Workspace", icon: "people", description: "Everyone in the workspace can open this app." });
+    expect(named.querySelector('[data-testid="app-status-mark"]')).toBeNull();
+    expect(named.querySelector('[data-testid="app-status"]')!.textContent).toBe("Workspace");
   });
 
   it("is not drawn when the host gives none", () => {

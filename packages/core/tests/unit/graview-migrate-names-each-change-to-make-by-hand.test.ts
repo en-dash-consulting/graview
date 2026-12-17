@@ -109,7 +109,7 @@ describe("a defineApp already in format 2", () => {
 });
 
 describe("a module that hands the bar its menus", () => {
-  it("is told to hand one menu, its rows under app, as a property, an attribute and a handle's call", () => {
+  it("is told to hand one menu, its items under app, as a property, an attribute and a handle's call", () => {
     const text = `mount(el, { app, hostActions: GARDEN_ACTIONS });
 const shell = <Shell hostActions={[{ label: "Start empty", onSelect }]} signature />;
 handle.setAppMenu(rows);
@@ -117,9 +117,9 @@ handle.setAppMenu(rows);
 `;
     const said = changesIn(text);
     expect(said.map((change) => [change.id, change.line, change.write])).toEqual([
-      ["one-menu", 1, "menu: { app: { rows: GARDEN_ACTIONS } }"],
-      ["one-menu", 2, 'menu={{ app: { rows: [{ label: "Start empty", onSelect }] } }}'],
-      ["one-menu", 3, ".setMenu({ app: { rows: rows } })"],
+      ["one-menu", 1, "menu: { app: GARDEN_ACTIONS }"],
+      ["one-menu", 2, 'menu={{ app: [{ label: "Start empty", onSelect }] }}'],
+      ["one-menu", 3, ".setMenu({ app: rows })"],
     ]);
   });
 
@@ -134,6 +134,6 @@ handle.setAppMenu(rows);
   return <Shell appMenu={[{ label: <b>Don't</b> }]} />;
 }
 `;
-    expect(changesIn(text).map((change) => change.write)).toEqual([`menu={{ app: { rows: [{ label: <b>Don't</b> }] } }}`]);
+    expect(changesIn(text).map((change) => change.write)).toEqual([`menu={{ app: [{ label: <b>Don't</b> }] }}`]);
   });
 });

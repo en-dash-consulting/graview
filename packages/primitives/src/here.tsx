@@ -1,7 +1,20 @@
-import { authorKindOf, isWithheld, labelOf, nameOfAuthor, pluralLabel, type AnySchema, type Operation, type Person, type Presence, type Principal, type Store } from "@graview/core";
+import {
+  authorKindOf,
+  isWithheld,
+  labelOf,
+  nameOfAuthor,
+  pluralLabel,
+  type AnySchema,
+  type Operation,
+  type Person,
+  type Presence,
+  type Principal,
+  type Store,
+} from "@graview/core";
 import { fromUrl, kindsOfAggregate } from "@graview/layout/view";
 import { POPOVER_STYLE, useGraview, usePopover } from "@graview/react/provider";
 import { useEffect, useState } from "react";
+import { besideTheMark, useFromTheMark, useMenuOpener } from "./menu-opener.js";
 
 /*
  * WHO ELSE IS HERE, ON THE BAR (FR-155).
@@ -30,20 +43,30 @@ const HERE_CSS = `
 .graview-here-mark+.graview-here-mark{margin-left:-10px}
 .graview-here-mark[data-agent]{border-radius:5px}
 .graview-here-mark[data-counted]{--graview-hue:0;border-color:var(--graview-edge)}
-.graview-here small{display:block;font-size:.75rem;color:var(--graview-ink-muted)}
+.graview-here small,.graview-here-list small{display:block;font-size:.75rem;color:var(--graview-ink-muted)}
 .graview-bar[data-finding] .graview-here{display:none}`;
 
 /** Said to assistive technology, and to no eye. */
-const UNSEEN = { position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" } as const;
+const UNSEEN = {
+  position: "absolute",
+  width: 1,
+  height: 1,
+  overflow: "hidden",
+  clip: "rect(0 0 0 0)",
+} as const;
 
 /**
  * The others, as the bar says them: everybody here but this reader, in any
  * tab of theirs, each person once however many tabs they have open — the
  * one they said something from last. A viewer not signed in is one per tab.
  */
-export function othersHere(who: ReadonlyMap<string, Presence>, principal: Principal): readonly Presence[] {
+export function othersHere(
+  who: ReadonlyMap<string, Presence>,
+  principal: Principal,
+): readonly Presence[] {
   // A participant is `kind:id:session` (`participantKey`): one person's tabs share all but the session.
-  const mine = principal.id === undefined ? null : `${principal.kind}:${principal.id}`;
+  const mine =
+    principal.id === undefined ? null : `${principal.kind}:${principal.id}`;
   const people = new Map<string, Presence>();
   for (const one of who.values()) {
     const person = one.participant.slice(0, one.participant.lastIndexOf(":"));
@@ -60,9 +83,13 @@ export function othersHere(who: ReadonlyMap<string, Presence>, principal: Princi
  * named (`presenceName` in @graview/core, said here so the page that draws
  * the bar does not carry it for a list it may never open).
  */
-const nameOf = (one: Presence): string => (one.name && one.onBehalfOfName ? `${one.name}, for ${one.onBehalfOfName}` : (one.name ?? ""));
+const nameOf = (one: Presence): string =>
+  one.name && one.onBehalfOfName
+    ? `${one.name}, for ${one.onBehalfOfName}`
+    : (one.name ?? "");
 
-const viewers = (count: number): string => (count === 1 ? "1 viewer" : `${count} viewers`);
+const viewers = (count: number): string =>
+  count === 1 ? "1 viewer" : `${count} viewers`;
 
 /**
  * WHAT IS HERE, IN A SENTENCE: "Ada Lovelace is here", "Ada Lovelace,
@@ -71,7 +98,10 @@ const viewers = (count: number): string => (count === 1 ? "1 viewer" : `${count}
  */
 export function hereSaid(others: readonly Presence[]): string {
   const names = others.map(nameOf).filter(Boolean);
-  const parts = names.length < others.length ? [...names, viewers(others.length - names.length)] : names;
+  const parts =
+    names.length < others.length
+      ? [...names, viewers(others.length - names.length)]
+      : names;
   const last = parts.pop()!;
   return `${parts.length > 0 ? `${parts.join(", ")} and ${last}` : last} ${others.length === 1 ? "is" : "are"} here`;
 }
@@ -82,12 +112,29 @@ export function hereSaid(others: readonly Presence[]): string {
  * its plural; everything, from above. Nothing where their stop names
  * none of those, or names what this reader may not see — never an id.
  */
-export function whereSaid(stop: string, input: { readonly store: Store<AnySchema>; readonly principal: Principal; readonly hidden: ReadonlySet<string>; readonly pictures: readonly { readonly kind: string; readonly as: string; readonly title: string }[] }): string | null {
+export function whereSaid(
+  stop: string,
+  input: {
+    readonly store: Store<AnySchema>;
+    readonly principal: Principal;
+    readonly hidden: ReadonlySet<string>;
+    readonly pictures: readonly {
+      readonly kind: string;
+      readonly as: string;
+      readonly title: string;
+    }[];
+  },
+): string | null {
   const { store, hidden, pictures } = input;
   const view = fromUrl(stop);
   const kept = store.kindsKeptFrom(input.principal);
-  const may = (kind: string) => !hidden.has(kind) && !kept.has(kind) && !store.modules.disabledKinds.has(kind);
-  const picture = pictures.find((one) => one.as === view.within?.["view"] && may(one.kind));
+  const may = (kind: string) =>
+    !hidden.has(kind) &&
+    !kept.has(kind) &&
+    !store.modules.disabledKinds.has(kind);
+  const picture = pictures.find(
+    (one) => one.as === view.within?.["view"] && may(one.kind),
+  );
   if (picture) return picture.title;
   if (!view.focusId) return view.overview ? "everything" : null;
   const kinds = kindsOfAggregate(view.focusId);
@@ -97,7 +144,9 @@ export function whereSaid(stop: string, input: { readonly store: Store<AnySchema
     return kinds.map((kind) => pluralLabel(store.schema, kind)).join(" and ");
   }
   const node = store.graph.getNode(view.focusId);
-  return node && may(node.kind as string) ? labelOf(store.schema.tryDefinition(node.kind as string), node) : null;
+  return node && may(node.kind as string)
+    ? labelOf(store.schema.tryDefinition(node.kind as string), node)
+    : null;
 }
 
 /**
@@ -109,10 +158,26 @@ export function whereSaid(stop: string, input: { readonly store: Store<AnySchema
  */
 export function changeSaid(
   ops: readonly Operation[],
-  input: { readonly store: Store<AnySchema>; readonly principal: Principal; readonly seats?: readonly { readonly label: string; readonly principal: Principal }[]; readonly people?: readonly Person[] },
+  input: {
+    readonly store: Store<AnySchema>;
+    readonly principal: Principal;
+    readonly seats?: readonly {
+      readonly label: string;
+      readonly principal: Principal;
+    }[];
+    readonly people?: readonly Person[];
+  },
 ): string | null {
-  const mine = (author: Operation["author"]) => author.id !== undefined && (author.id === input.principal.id || author.onBehalfOf?.id === input.principal.id);
-  const theirs = ops.filter((op) => !isWithheld(op) && authorKindOf(op.author) !== "system" && !mine(op.author));
+  const mine = (author: Operation["author"]) =>
+    author.id !== undefined &&
+    (author.id === input.principal.id ||
+      author.onBehalfOf?.id === input.principal.id);
+  const theirs = ops.filter(
+    (op) =>
+      !isWithheld(op) &&
+      authorKindOf(op.author) !== "system" &&
+      !mine(op.author),
+  );
   const first = theirs[0];
   if (!first) return null;
   const by = nameOfAuthor(first.author, {
@@ -131,7 +196,11 @@ export function changeSaid(
  * f-changes-heard-without-presence): once for the ops that landed together,
  * emptied a beat before so the same words said twice are heard twice.
  */
-export function sayTheirChange(ops: readonly Operation[], input: Parameters<typeof changeSaid>[1], say: (words: string) => void): void {
+export function sayTheirChange(
+  ops: readonly Operation[],
+  input: Parameters<typeof changeSaid>[1],
+  say: (words: string) => void,
+): void {
   const sentence = changeSaid(ops, input);
   if (!sentence) return;
   say("");
@@ -144,9 +213,18 @@ export function sayTheirChange(ops: readonly Operation[], input: Parameters<type
  * (`scene`) a name in the list goes where they are, as their figure does;
  * on Pages it says where they are.
  */
-export function Here({ scene, compact }: { readonly scene: boolean; readonly compact: boolean }) {
-  const { who, principal, store, views, hiddenKinds, follow } = useGraview<AnySchema>();
-  const popover = usePopover("here");
+export function Here({
+  scene,
+  compact,
+}: {
+  readonly scene: boolean;
+  readonly compact: boolean;
+}) {
+  const { who, principal, store, views, hiddenKinds, follow } =
+    useGraview<AnySchema>();
+  // Drawn in the one menu: its list hangs from the mark, and the keyboard goes back there.
+  const mark = useMenuOpener();
+  const popover = usePopover("here", useFromTheMark(mark));
   const others = othersHere(who, principal);
   const said = others.length === 0 ? "" : hereSaid(others);
   /*
@@ -169,7 +247,14 @@ export function Here({ scene, compact }: { readonly scene: boolean; readonly com
       <span role="status" aria-live="polite" style={UNSEEN}>
         {told}
       </span>
-      <button type="button" data-testid="here-open" {...popover.trigger} onClick={popover.toggle} aria-label={`${said} — who and where`} title={said}>
+      <button
+        type="button"
+        data-testid="here-open"
+        {...popover.trigger}
+        onClick={popover.toggle}
+        aria-label={`${said} — who and where`}
+        title={said}
+      >
         {marked.length > 0 ? (
           <span style={{ display: "flex" }}>
             {marked.map((one) => (
@@ -179,51 +264,72 @@ export function Here({ scene, compact }: { readonly scene: boolean; readonly com
         ) : (
           <Mark count={counted} />
         )}
-        {marked.length > 0 && counted > 0 ? <span aria-hidden="true">+{counted}</span> : null}
+        {marked.length > 0 && counted > 0 ? (
+          <span aria-hidden="true">+{counted}</span>
+        ) : null}
       </button>
       {/* The places list's own pane and rows (`.graview-bar-list`): one way a list hangs from the bar. */}
-      <ul {...popover.pane} aria-label="Who is here" data-testid="here-list" hidden={!popover.open} className="graview-bar-list" style={POPOVER_STYLE}>
-        {named.map((one) => {
-          const where = whereSaid(one.stop, { store, principal, hidden: hiddenKinds, pictures });
-          const name = nameOf(one);
-          const Row = (scene ? "button" : "span") as "button";
-          return (
-            <li key={one.participant}>
-              <Row
+      {besideTheMark(
+        <ul
+          {...popover.pane}
+          aria-label="Who is here"
+          data-testid="here-list"
+          hidden={!popover.open}
+          className="graview-bar-list graview-here-list"
+          style={POPOVER_STYLE}
+        >
+          {named.map((one) => {
+            const where = whereSaid(one.stop, {
+              store,
+              principal,
+              hidden: hiddenKinds,
+              pictures,
+            });
+            const name = nameOf(one);
+            const Row = (scene ? "button" : "span") as "button";
+            return (
+              <li key={one.participant}>
+                <Row
+                  className="graview-bar-item"
+                  data-testid="here-one"
+                  {...(scene
+                    ? {
+                        type: "button" as const,
+                        title: `Go where ${name} is`,
+                        onClick: () => {
+                          popover.setOpen(false);
+                          follow(one.participant);
+                        },
+                      }
+                    : { style: { cursor: "default" } })}
+                >
+                  <Mark one={one} />
+                  <span>
+                    {name}
+                    {where ? <small>On {where}</small> : null}
+                  </span>
+                </Row>
+              </li>
+            );
+          })}
+          {unnamed > 0 ? (
+            <li>
+              <span
                 className="graview-bar-item"
-                data-testid="here-one"
-                {...(scene
-                  ? {
-                      type: "button" as const,
-                      title: `Go where ${name} is`,
-                      onClick: () => {
-                        popover.setOpen(false);
-                        follow(one.participant);
-                      },
-                    }
-                  : { style: { cursor: "default" } })}
+                data-testid="here-viewers"
+                style={{ cursor: "default" }}
               >
-                <Mark one={one} />
+                <Mark count={unnamed} />
                 <span>
-                  {name}
-                  {where ? <small>On {where}</small> : null}
+                  {viewers(unnamed)}
+                  <small>Not signed in</small>
                 </span>
-              </Row>
-            </li>
-          );
-        })}
-        {unnamed > 0 ? (
-          <li>
-            <span className="graview-bar-item" data-testid="here-viewers" style={{ cursor: "default" }}>
-              <Mark count={unnamed} />
-              <span>
-                {viewers(unnamed)}
-                <small>Not signed in</small>
               </span>
-            </span>
-          </li>
-        ) : null}
-      </ul>
+            </li>
+          ) : null}
+        </ul>,
+        mark,
+      )}
     </div>
   );
 }
@@ -232,9 +338,22 @@ export function Here({ scene, compact }: { readonly scene: boolean; readonly com
  * One of the others: their letter in a circle ringed in their hue, or in a
  * square for an agent; or, for those not signed in, how many.
  */
-function Mark({ one, count }: { readonly one?: Presence; readonly count?: number }) {
+function Mark({
+  one,
+  count,
+}: {
+  readonly one?: Presence;
+  readonly count?: number;
+}) {
   return (
-    <span className="graview-here-mark" aria-hidden="true" {...(one ? { style: { ["--graview-hue" as string]: Math.round(one.hue) } } : { "data-counted": "" })} {...(one?.kind === "agent" ? { "data-agent": "" } : {})}>
+    <span
+      className="graview-here-mark"
+      aria-hidden="true"
+      {...(one
+        ? { style: { ["--graview-hue" as string]: Math.round(one.hue) } }
+        : { "data-counted": "" })}
+      {...(one?.kind === "agent" ? { "data-agent": "" } : {})}
+    >
       {one ? (one.name ?? "").trim().charAt(0).toUpperCase() : count}
     </span>
   );

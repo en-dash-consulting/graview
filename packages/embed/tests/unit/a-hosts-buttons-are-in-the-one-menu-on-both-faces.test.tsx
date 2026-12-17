@@ -5,19 +5,18 @@ import { act } from "react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { mount, type EmbedHandle, type EmbedOptions, preload } from "../../src/index.js";
 import { mount as mountPages, type PagesEmbedHandle } from "../../src/pages.js";
+import { closeAppMenu, openAppMenu } from "../support/the-app-menu.js";
 
 beforeAll(() => preload());
 
 /**
- * A HOST'S BUTTONS ARE IN THE APP BAR ON BOTH FACES (FR-227, Roadmap
- * f-host-buttons-in-the-app-bar).
+ * A HOST'S BUTTONS ARE IN THE ONE MENU ON BOTH FACES (FR-227, Roadmap
+ * f-host-buttons-in-the-app-bar, Graview HQ feature:f-one-menu-as-drawn).
  *
- * Graview Cloud's "Send feedback" was two taps away in the person's menu.
- * `barActions` draws a host's presses on the bar itself — the scene's and
- * the pages' — and `setBarActions` changes them live, as `setHostActions`
- * does the menu's. jsdom lays nothing out, so the bar here is a phone's and
- * the buttons are folded into one control: what stands on a desk is the
- * primitives' test and the chrome harness's.
+ * Graview Cloud's "Send feedback" was two taps away in the person's menu,
+ * then stood on the bar. The bar's row now holds only the app and its
+ * places: `barActions` draws a host's presses as items of the one menu —
+ * the scene's and the pages' — and `setBarActions` changes them live.
  */
 const note = defineNode("note", { fields: z.object({ label: z.string() }), plural: "Notes" });
 const app = defineApp({ name: "Field notes", schema: createSchema([note]), mutations: [] });
@@ -38,24 +37,26 @@ async function opened(mounter: typeof mount, options: Partial<EmbedOptions>, run
   }
 }
 
-/** The host's buttons as the bar offers them: standing, or behind the one control, opened. */
-function offered(host: HTMLElement): string[] {
-  const more = host.querySelector<HTMLButtonElement>('[data-testid="app-bar"] [data-testid="host-bar-actions-open"]');
-  if (more && host.querySelector('[data-testid="host-bar-actions"]')?.hasAttribute("hidden") !== false) act(() => more.click());
-  return [...host.querySelectorAll<HTMLButtonElement>('[data-testid="host-bar-action"]')].map((button) => button.textContent ?? "");
+/** The host's buttons as the one menu offers them, opened as a person opens it; closed again after. */
+async function offered(host: HTMLElement): Promise<string[]> {
+  const menu = await openAppMenu(host);
+  const said = [...menu.querySelectorAll<HTMLButtonElement>('[data-testid="host-bar-action"]')].map((button) => button.textContent ?? "");
+  await closeAppMenu(host);
+  return said;
 }
 
-describe("a host's buttons on the app bar (FR-227)", () => {
+describe("a host's buttons in the one menu (FR-227)", () => {
   it.each([
     ["the embed's pages", mount, { face: "pages" as const }],
     ["the embed's scene", mount, { face: "graview" as const }],
     ["the pages alone", mountPages as unknown as typeof mount, {} as { face?: "pages" }],
-  ])("are on the bar of %s, in the order given, and run their onSelect", async (_, mounter, face) => {
+  ])("are in the one menu of %s, in the order given, and run their onSelect", async (_, mounter, face) => {
     const feedback = vi.fn();
-    await opened(mounter, { ...face, barActions: [{ label: "Send feedback", icon: "✉", onSelect: feedback }, { label: "Share", onSelect: () => undefined }] }, (host) => {
-      expect(offered(host)).toEqual(["✉Send feedback", "Share"]);
+    await opened(mounter, { ...face, barActions: [{ label: "Send feedback", icon: "✉", onSelect: feedback }, { label: "Share", onSelect: () => undefined }] }, async (host) => {
+      expect(await offered(host)).toEqual(["✉Send feedback", "Share"]);
+      await openAppMenu(host);
       const button = host.querySelector<HTMLButtonElement>('[data-testid="host-bar-action"]')!;
-      expect(button.closest('[data-testid="app-bar"]')).not.toBeNull();
+      expect(button.closest('[data-testid="app-menu"]')).not.toBeNull();
       act(() => button.click());
       expect(feedback).toHaveBeenCalledTimes(1);
     });
@@ -63,9 +64,9 @@ describe("a host's buttons on the app bar (FR-227)", () => {
 
   it("change live with setBarActions, on the whole embed and on the pages alone", async () => {
     await opened(mount, { face: "pages", barActions: [{ label: "Send feedback", onSelect: () => undefined }] }, async (host, handle) => {
-      expect(offered(host)).toEqual(["Send feedback"]);
+      expect(await offered(host)).toEqual(["Send feedback"]);
       await act(async () => handle.setBarActions([{ label: "Share", onSelect: () => undefined }, { label: "Send feedback", onSelect: () => undefined }]));
-      expect(offered(host)).toEqual(["Share", "Send feedback"]);
+      expect(await offered(host)).toEqual(["Share", "Send feedback"]);
       await act(async () => handle.setBarActions(undefined));
       expect(host.querySelector('[data-testid="host-bar-actions-open"]')).toBeNull();
       expect(host.querySelector('[data-testid="host-bar-action"]')).toBeNull();
@@ -73,7 +74,7 @@ describe("a host's buttons on the app bar (FR-227)", () => {
     await opened(mountPages as unknown as typeof mount, {}, async (host, handle) => {
       expect(host.querySelector('[data-testid="host-bar-actions-open"]')).toBeNull();
       await act(async () => (handle as unknown as PagesEmbedHandle).setBarActions([{ label: "Send feedback", onSelect: () => undefined }]));
-      expect(offered(host)).toEqual(["Send feedback"]);
+      expect(await offered(host)).toEqual(["Send feedback"]);
     });
   });
 

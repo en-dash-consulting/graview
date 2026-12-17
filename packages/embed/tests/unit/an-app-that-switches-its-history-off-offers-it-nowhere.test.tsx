@@ -162,13 +162,16 @@ describe("an app whose declaration switches History off", () => {
     }
   });
 
-  it("draws no This app section where History would be its only row", { timeout: 30_000 }, async () => {
+  it("leaves History out of the app's part where the scene and the pages are not offered either, the part kept for the rest", { timeout: 30_000 }, async () => {
     for (const one of both) {
       await mounted(
         (host) => mount(host, options(one.app, FACES[0].options, { bar: { faces: false } })),
         async (host) => {
           expect(await historyInTheMenu(host), `History, ${one.said}`).toBe(one.history);
-          expect(host.querySelector('[data-testid="app-menu"] [data-menu-section="app"]') !== null, `This app, ${one.said}`).toBe(one.history);
+          const part = host.querySelector('[data-testid="app-menu"] [data-menu-part="app"]');
+          expect(part, `the app's part, ${one.said}`).not.toBeNull();
+          expect(part!.querySelector('[data-testid="app-menu-history"]') !== null, `History in the app's part, ${one.said}`).toBe(one.history);
+          expect(part!.querySelector('[data-testid="app-faces"]'), `the scene and the pages, ${one.said}`).toBeNull();
         },
       );
     }

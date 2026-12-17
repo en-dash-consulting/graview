@@ -183,6 +183,8 @@ const CHAIN = [
   ["frame-lines", "verify-frame-lines.mjs"],
   // A custom page gone back to: page A to B and back, frame by frame on the routed face and the one face, in three engines — no blank frame and nothing in its stead, what was typed, the scroll and the keyboard as they were, what changed drawn in place, a press made before that waiting for it, and a drawing kept for no other seat.
   ["view-return", "verify-view-return.mjs"],
+  // A worker view's own place in the address (graview.here): a tab and an opened record an entry each, Back and Forward handing each back in one worker, what is typed written in place, a reload and a copied link opening on the same place, a jump adding no entry, a hundred and thirty letters typed fast all kept and tripping no limit on a page's history, the page left for another site or by a link a moment after typing opening on every letter when gone back to, and three entries asked for on one press being one; the route in the fragment on the one face and at the address bar on the routed face alone, in three engines.
+  ["view-place", "verify-view-place.mjs"],
   // What the keyboard reaches is never left under the one face's level control or its bar: Tab forward and back through a long list and a record page a worker view draws, at Nearby, the last link at the page's end, the control lifted, at 1280 and 375 wide, in three engines; and no room kept where no control is drawn (HQ f-focus-clear-of-the-level-bar).
   ["focus-clear", "verify-focus-clear.mjs"],
   // The studio's whole path, on a scratch copy of seedbed: said, rewritten, written, compiled, migrated.

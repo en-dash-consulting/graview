@@ -2,14 +2,14 @@ export { GraviewProvider, hasLanded, markLanded, matchWith, openingView, PLACE_M
 export { aheadOf, markAhead, type ViewAhead } from "./view-marks.js";
 export { PageOfItsOwn, useKeptDrawings } from "./kept-drawings.js";
 export type { KeptDrawing, KeptDrawings } from "./kept-drawings.js";
-export { GoToContext, useGoTo } from "./go.js";
+export { GoToContext, useGoTo, ViewHereContext } from "./go.js";
 export { HostMenuItems, MenuSections, useMenuPrepare, useMenuSections } from "./menu-sections.js";
 export type { HostMenuAt, HostMenuItem, MenuColumn, MenuItem, MenuMode, MenuPage, MenuReadying, MenuSection, MenuSectionSource, MenuTarget } from "./menu-types.js";
 export { alsoWhenSectionsArrive, outOfViews, partsWanted, recordBoxesOnPage, recordInView, sectionsArrive, sectionsWanted, sectionUnderNow, setViewPlace, viewPlaceOf } from "./view-places.js";
 export type { BoxOnPage, MenuViewSection, RecordInView, ViewPlaceDraft, ViewPlaceDrawing, ViewPlaceHandle, ViewPresses } from "./view-places.js";
 export { BesideTheMap } from "./beside-the-map.js";
 export { HostAssetsContext, HostFilesContext, HostReelContext, HostViewerStateContext, useHostAssets, useHostFiles, useHostReel, useHostViewerState } from "./files.js";
-export type { GoTo, GoToAlso, GoToTarget } from "./go.js";
+export type { GoTo, GoToAlso, GoToTarget, ViewHere } from "./go.js";
 export { Figure, Occupants, PersonFigure } from "./occupants.js";
 export { TypingContext } from "./typing.js";
 export type { FieldTyping, LiveTyping } from "./typing.js";

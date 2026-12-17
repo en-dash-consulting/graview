@@ -274,10 +274,11 @@ const hintNow = (page) =>
     const anchor = hint.getAttribute("data-first-look-anchor");
     const found = {
       faces: '[data-testid="app-menu-open"]',
-      problems: '[data-testid="standing"], [data-testid="standing-link"], [data-testid="inbox-button"]',
-      activity: '[data-testid="inbox-button"]',
-      ask: '[data-testid="app-find"], [data-testid="app-find-open"]',
-      find: '[data-testid="app-find"], [data-testid="app-find-open"]',
+      // The standing, the inbox and Find are in the one menu (Graview HQ feature:f-one-menu-as-drawn): put away, their hint stands by the mark.
+      problems: '[data-testid="standing"], [data-testid="standing-link"], [data-testid="inbox-button"], [data-testid="app-menu-open"]',
+      activity: '[data-testid="inbox-button"], [data-testid="app-menu-open"]',
+      ask: '[data-testid="app-find"], [data-testid="app-menu-open"]',
+      find: '[data-testid="app-find"], [data-testid="app-menu-open"]',
       profile: '[data-testid="app-menu-open"]',
       home: '[data-testid="app-home"]',
       // The menu on a record (Roadmap f-jev-fast-polish): beside the first record drawn.
