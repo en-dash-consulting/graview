@@ -108,7 +108,7 @@ export interface MenuPartProps {
   readonly history: boolean;
   readonly appItems: readonly BarMenuItem[];
   /** The face's own rows for the host's part, drawn last in it. */
-  readonly hostItems: readonly BarMenuItem[];
+  readonly hostItems?: readonly BarMenuItem[] | undefined;
   /** Opens this app's Find over the bar's row; none where the bar has no Find. */
   readonly openFind?: (() => void) | undefined;
   /** Hands what is typed in a `"first"` box to this app's Find. */
@@ -323,7 +323,7 @@ function HostPart(props: MenuPartProps) {
           testId="app-menu-host-part"
         />
         <HostButtons actions={actions} close={close} />
-        <Items items={hostItems} close={close} testId="app-menu-host-foot" />
+        <Items items={hostItems ?? []} close={close} testId="app-menu-host-foot" />
       </div>
     </>
   );

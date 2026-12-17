@@ -26,6 +26,6 @@ export function openSupport(support: object): boolean {
 /** The one menu's item for a support thread: the host's `label`, else "Chat with support". */
 export const supportItemLabel = (support: { readonly title: string; readonly label?: string }): string => support.label?.trim() || "Chat with support";
 /** Where that item stands: the last row of the host's part, unless the host puts it among the app's items (`at: "app"`). */
-export const supportItemAt = (support: { readonly at?: "host" | "app" }): "host" | "app" => support.at ?? "host";
+export const supportItemAt = (support: { readonly title: string; readonly at?: "host" | "app" }): "host" | "app" => support.at ?? "host";
 /** The panel's and the conversation's words: "Chat with Graview", or the host's title where it already says chat. */
 export const supportRowLabel = (title: string): string => (/^chat\b/i.test(title.trim()) ? title.trim() : `Chat with ${title.trim()}`);
