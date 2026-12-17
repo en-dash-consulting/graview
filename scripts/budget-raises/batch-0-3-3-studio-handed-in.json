@@ -1,6 +1,6 @@
 {
   "budget": "embed with the studio handed in",
-  "minified": 6000,
-  "gzipped": 2400,
-  "note": "Raised with the 0.3.3 batch (2026-12-17): the bar made quiet and the one menu drawn as a card in three sections, opened from the person's indicator (#969), the support row at the menu's foot and the host's whole sketch of the menu (#975), and a worker view that keeps its place in the address (#947, #974). Measured on the batch: 5,939 / 2,276 B over its budget (2,316 gzipped once the release set the version), held to 6,000 / 2,400. Measured at 2,304,968 / 814,248 B against 2,299,029 / 811,932 B."
+  "minified": 6200,
+  "gzipped": 2500,
+  "note": "Raised with the 0.3.3 batch (2026-12-17): the bar made quiet and the one menu drawn as a card in three sections, opened from the person's indicator (#969), the support row at the menu's foot and the host's whole sketch of the menu (#975), a worker view that keeps its place in the address (#947, #974), the Graverse page settling in once and opening on what changed lately (#977), and words typed while a page is offline landing whole when it comes back (#980). Measured on the batch: 6,146 / 2,380 B over its budget, held to 6,200 / 2,500. Measured at 2,305,175 / 814,312 B against 2,299,029 / 811,932 B."
 }
