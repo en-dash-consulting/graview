@@ -9,6 +9,7 @@ import { unseenOf } from "./unseen.js";
 const linksChunk = () => import("./links.js");
 import type { GuestAct, GuestAnswer, GuestDeck, GuestEdge, GuestLinked, GuestNode, GuestPlace, GuestProps, GuestRefusal, GuestTheme, HostMessage } from "../protocol.js";
 import { MOST_SLIDES } from "../protocol.js";
+import { hereRefusal } from "../here.js";
 
 /**
  * What the host knows of the place a guest view is drawn: `ViewProps` as
@@ -163,6 +164,17 @@ export interface GuestHostOptions<S extends AnySchema> {
   /** The deck the view is drawn in, put on every push as `props.deck`: undefined where it is in none. */
   readonly deck?: () => GuestDeck | undefined;
   /**
+   * A worker view asked to keep its own place in the address (`here`,
+   * `graview.here`): the string, held to `hereRefusal`, or `undefined` for
+   * none (`null` or nothing asked), as a new entry (`"push"`) or in place
+   * (`"replace"`). What it is handed back is its host's to put in the props
+   * it builds (`props.here`). Without it, `here` is dropped unread: a
+   * frame's host keeps no place.
+   */
+  readonly onHere?: (value: string | undefined, how: "push" | "replace") => void;
+  /** A place the view asked to keep was refused, no string or longer than it may be: the sentence saying why. */
+  readonly onHereRefused?: (said: string) => void;
+  /**
    * THE GROWTH GUARD (Roadmap f-guest-growth-guard): the guest's height was
    * held, because each height it asked for tracked the one it was last
    * given — a page sized by its own frame (`100vh`) grows with it to the
@@ -201,7 +213,8 @@ export interface GuestHostOptions<S extends AnySchema> {
    * the kit's renderer to draw what the kit allows of. Without it, a
    * `render` is dropped unread: a frame guest draws in its own document.
    */
-  readonly onRender?: (records: readonly unknown[]) => void;
+  /** What it drew; `heard`, where its runtime says it, is how many of the events sent to it it had been told of when it drew. */
+  readonly onRender?: (records: readonly unknown[], heard?: number) => void;
   /** An open-kit view's stylesheets, every one it gave, in order (FR-90). Without it, a `style` is dropped unread. */
   readonly onStyle?: (sheets: readonly string[]) => void;
   /** An open-kit view's runtime has drawn a push (FR-94). Without it, a `pushed` is dropped unread. */
@@ -715,6 +728,8 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
   /* Off the page for now (`rest`). */
   let resting: GuestRest | undefined;
   let restedSize: number | undefined;
+  /* How many places the view has asked to keep (`here`), kept or not: said with each push, so its runtime knows a push made before its latest. */
+  let heres = 0;
   const push = () => {
     if (disposed || (resting && !resting.push)) return;
     pushes += 1;
@@ -726,7 +741,7 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
     const deck = options.deck?.();
     const now = deck ? { ...given, deck: { presenting: deck.presenting, slide: deck.slide, slides: deck.slides } } : given;
     handed = new Set([...(now.node ? [now.node.id] : []), ...(now.nodes ?? []).map((node) => node.id)]);
-    options.send({ type: "props", props: options.hand ? options.hand(now) : now, push: pushes });
+    options.send({ type: "props", props: options.hand ? options.hand(now) : now, push: pushes, ...(heres > 0 ? { heres } : {}) });
   };
 
   /* Every change to the store is a push, coalesced: a batch of five ops is one message, not five. */
@@ -867,7 +882,7 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
         return;
       }
       if (data.type === "render" && Array.isArray(data.records) && options.onRender) {
-        options.onRender(data.records);
+        options.onRender(data.records, typeof data.heard === "number" ? data.heard : undefined);
         return;
       }
       if (data.type === "style" && Array.isArray(data.sheets) && data.sheets.every((one) => typeof one === "string") && options.onStyle) {
@@ -912,6 +927,21 @@ export function createGuestHost<S extends AnySchema>(options: GuestHostOptions<S
         const fits = slide === undefined || (Number.isInteger(slide) && (slide as number) >= 0 && (slide as number) < MOST_SLIDES);
         if (resting || typeof presenting !== "boolean" || !fits) stats.dropped += 1;
         else options.onDeck(presenting, slide as number | undefined);
+        return;
+      }
+      if (data.type === "here" && options.onHere) {
+        const { value, replace } = data as { value?: unknown; replace?: unknown };
+        const refusal = hereRefusal(value);
+        /* Heard, whatever becomes of it: every push from here on is one the host made knowing of it. */
+        heres += 1;
+        /* Off the page, it stands nowhere: the address is another page's by now. */
+        if (resting) stats.dropped += 1;
+        else if (refusal !== undefined) {
+          stats.refused += 1;
+          options.onHereRefused?.(refusal);
+          /* Its runtime may have handed it the place it asked for: handed again where it stands. */
+          push();
+        } else options.onHere(typeof value === "string" && value !== "" ? value : undefined, replace === true ? "replace" : "push");
         return;
       }
       if (data.type === "size" && typeof data.height === "number" && Number.isFinite(data.height)) {

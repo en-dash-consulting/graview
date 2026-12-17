@@ -8,6 +8,7 @@ import { frameViewCheck } from "./frame-check.js";
 import { HEADLESS_THEME, runWorkerViewHeadless } from "./headless/index.js";
 import { nodeIsolate } from "./headless/node.js";
 import { plainNode } from "./host/session.js";
+import { hereRefusal } from "./here.js";
 import type { ViewAudit } from "./audit/rules.js";
 
 /**
@@ -28,6 +29,7 @@ export const VIEW_USAGE = `  graview view check <view.js> --app <app> --manifest
                      [--shared <shared.js>] [--seed <file>] [--record <id>]
                      [--as <id>] [--roles a,b]
                      [--width <px>] [--press <selector> [--type name=value]…]
+                     [--here <place>]
                      [--audit [--browser]] [--no-presses] [--json]
                      [--seats [owner,<role>,visitor]] [--standing]
                      [--kept <kept.js> [--kept-manifest <manifest.json>]]
@@ -40,6 +42,8 @@ export const VIEW_USAGE = `  graview view check <view.js> --app <app> --manifest
       --press presses what the selector matches and says what the host
       would do — the link it follows, the act it asks for and whether the
       seat may — with --type's words typed into the fields they name;
+      --here runs it at a place of its own (graview.here: a tab, an open
+      record), as a link somebody copied hands it in props.here;
       every control it drew is pressed too, as the host would take each
       press, and one that goes nowhere, throws or is refused fails the
       check with what came of it (--no-presses leaves them unpressed);
@@ -107,6 +111,13 @@ export async function view(argv: readonly string[]): Promise<number> {
   const auditing = argv.includes("--audit") || inBrowser;
   /* A press to check (0.1.45): what the selector matches, with the words the person typed by field name. */
   const pressAt = flag(argv, "--press");
+  /* Where in itself it stands (graview.here), as an address would hand it on arrival. */
+  const here = flag(argv, "--here");
+  const notAPlace = here === undefined ? undefined : hereRefusal(here);
+  if (notAPlace !== undefined) {
+    process.stderr.write(`graview view check --here: ${notAPlace}\n`);
+    return 1;
+  }
   const typed = Object.fromEntries(argv.flatMap((one, at) => (one === "--type" && argv[at + 1]?.includes("=") ? [[argv[at + 1]!.slice(0, argv[at + 1]!.indexOf("=")), argv[at + 1]!.slice(argv[at + 1]!.indexOf("=") + 1)]] : [])));
   /* A frame view's page (HQ f-view-served-font-weights-and-frames): not run here, its manifest judged and the faces it will not be lent said. */
   if (/\.html?$/i.test(file)) {
@@ -189,6 +200,7 @@ export async function view(argv: readonly string[]): Promise<number> {
     ...(app.brand?.views ? { brand: { views: app.brand.views } } : {}),
     ...(width ? { width: Number(width) } : {}),
     ...(pressAt ? { press: { selector: pressAt, typed } } : {}),
+    ...(here ? { here } : {}),
     ...(auditing ? { audit: true } : {}),
     ...(inBrowser ? { drawing: true } : {}),
     /* Every control, pressed (Roadmap f-views-work-end-to-end): a view whose Save does nothing is not one to keep. */

@@ -4,6 +4,7 @@ import { BrowserRouter, HashRouter, Link, MemoryRouter, Navigate, Route, Routes 
 import { HOME_SLUG, listSeenBy, openingOf, OVERVIEW_PATH, OVERVIEW_SLUG, roleSeatKey, sayIn, viewsSeenBy } from "@graview/core";
 import { narrowedPath } from "@graview/core/navigate";
 import { revealSection } from "./section.js";
+import { HereInAddress, VIEW_HERE } from "./view-here.js";
 import { pluralSlug } from "./registry.js";
 import { Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode } from "react";
 import { HrefOfContext } from "./href-of.js";
@@ -617,7 +618,8 @@ function Opening<S extends AnySchema>({ context, Home }: { readonly context: Pag
   const location = useLocation();
   const views = context.views;
   // The address the reader arrived at is the router's first entry, which no navigation made.
-  const arriving = location.key === "default" && !(views && hasLanded(views));
+  // Nor an address that names a place in the home's own view (`?view.here=…`): a link somebody copied there, or a reload, means the home.
+  const arriving = location.key === "default" && !(views && hasLanded(views)) && !new URLSearchParams(location.search).has(VIEW_HERE);
   useEffect(() => {
     if (views) markLanded(views);
   }, [views]);
@@ -684,6 +686,8 @@ export function PagesRoutes<S extends AnySchema>({
     // The routed face holds the keyboard the way the scene does, and offers Find and the way back, whichever shell an app draws.
     // Going somewhere is this face's own for all it draws, the menu at the pointer too (FR-184): its "Draw a panel" lands on `/~draft`.
     <PlaceHereContext.Provider value={placeRoot}>
+    {/* The view drawn as a page's own keeps its place in this face's address (`graview.here`); outermost, so a step this face takes by any way writes what waits first. */}
+    <HereInAddress>
     <GoesByAddress context={context}>
     <FaceRoot context={context} registry={registry}>
     {frame(<>
@@ -747,6 +751,7 @@ export function PagesRoutes<S extends AnySchema>({
     </>)}
     </FaceRoot>
     </GoesByAddress>
+    </HereInAddress>
     </PlaceHereContext.Provider>
   );
   // Only a design under the bar hands the bar its Find: the derived shell draws its own in the bar, and so says it before any script runs.

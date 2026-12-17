@@ -64,6 +64,8 @@ export const VIEW_PROBLEM_CODES = [
   "press-refused",
   /** What the view keeps for its viewer (`graview.mine`) could not be read or kept. */
   "viewer-state-refused",
+  /** The place the view asked to keep in the address (`graview.here`) was refused: no string, or longer than a place may be. */
+  "place-not-kept",
   /** A part of the host the view needs (its player, its drop, its jumps and file links) could not be loaded. */
   "host-part-not-loaded",
   /** The view drew more than `maxNodes` at once: what fits stays drawn, the rest is left out, and a notice says so until it fits again. */

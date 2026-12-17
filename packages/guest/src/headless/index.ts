@@ -41,6 +41,7 @@ import type { TreeElement } from "./tree.js";
 import { checkSharedViewSource, checkViewSource, SHARED_SCRIPT_SAID, withSharedScript } from "../host/view-source.js";
 import type { WorkerViewLimits } from "../host/view.js";
 import type { GuestPlace, GuestProps, GuestTheme } from "../protocol.js";
+import { hereRefusal } from "../here.js";
 import { reelFacts } from "../host/theme.js";
 import { judgeTranscript } from "./judge.js";
 import { countsLeadingNowhere } from "./counts.js";
@@ -238,6 +239,14 @@ export interface RunWorkerViewHeadlessOptions<S extends AnySchema> {
    * in it, or what the host fills from the record.
    */
   readonly press?: string | { readonly selector: string; readonly typed?: Readonly<Record<string, string | number | boolean>> };
+  /**
+   * WHERE IN ITSELF IT STANDS (`graview.here`): the place an address would
+   * hand it on arrival, as `props.here` — a tab, an open record — so a run
+   * says what a link somebody copied opens on. A run has no address: a
+   * place the view then asks to keep is held for the run and handed back,
+   * as the page's host does. One no view may keep is handed as none.
+   */
+  readonly here?: string;
   /**
    * AUDIT IT (Roadmap f-view-a11y-audit): once it has drawn, hold what it
    * drew to the accessibility rules a drawing alone can be held to
@@ -463,7 +472,7 @@ export async function runWorkerViewHeadless<S extends AnySchema>(options: RunWor
   /* A record's computed values beside its fields, as the page hands them (Roadmap f-computed-in-views). */
   const computed = readsComputed(store, manifest) ? (await import("../host/computed.js")).computedOn(store.schema, { timeZone: store.appTimeZone, today: () => store.today() }) : undefined;
   /* What a view keeps for somebody is theirs: a headless run, told to an agent or a check, is handed none of it. */
-  const shown = { ...workerViewProps(store, principal, { manifest, ...(options.input ? { input: options.input } : {}), ...(options.linked ? { linked: options.linked } : {}), theme: withReel(options.theme ?? HEADLESS_THEME, options.reel), places: guestPlacesOf(places), ...(computed ? { computed } : {}) }), mine: {} };
+  const shown = { ...workerViewProps(store, principal, { manifest, ...(options.input ? { input: options.input } : {}), ...(options.linked ? { linked: options.linked } : {}), theme: withReel(options.theme ?? HEADLESS_THEME, options.reel), places: guestPlacesOf(places), ...(computed ? { computed } : {}) }), mine: {}, ...(typeof options.here === "string" && options.here !== "" && hereRefusal(options.here) === undefined ? { here: options.here } : {}) };
   /*
    * A view that asks for pictures (FR-175) is handed each picture without
    * the host's path (a document's preview among them). Headless, no bytes are fetched, so a picture comes with a

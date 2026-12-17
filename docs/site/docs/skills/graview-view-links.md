@@ -1,6 +1,6 @@
 # graview-view-links
 
-`graview-view-links` is one of Graview's 34 authoring skills: instructions an AI coding assistant such as Claude Code or Codex reads before it changes a Graview app. What it teaches: Send a person from a Graview worker view to a record, a place or a list — an <a data-record> or <a data-place>, a whole card or row that opens on a click, a phone's tap and Enter, a link out to an address a record holds, a jump to a section — narrowed and to a section, and prove each lands by pressing it on a phone as well as a desk rather than assuming a link the describer lists goes where it says.
+`graview-view-links` is one of Graview's 34 authoring skills: instructions an AI coding assistant such as Claude Code or Codex reads before it changes a Graview app. What it teaches: Send a person from a Graview worker view to a record, a place or a list — an <a data-record> or <a data-place>, a whole card or row that opens on a click, a phone's tap and Enter, a link out to an address a record holds, a jump to a section, a tab or an open record of the view's own kept in the address so Back returns to it — narrowed and to a section, and prove each lands by pressing it on a phone as well as a desk rather than assuming a link the describer lists goes where it says.
 
 Installed into a project by `graview skills install .`, and read by whichever assistant is working beside you.
 
@@ -34,6 +34,10 @@ A list or a lens may be gone to **narrowed**: `where: { stage: "building" }` in 
 
 `<a href="#eras">` jumps to an element of the view's own: the host scrolls it to the top, below its own sticky bar, gives it the keyboard and leaves the address alone. A scroll margin on it (scroll-margin-top) clears a sticky header you draw. The elements jumps name, and any with `data-sight`, are watched as the page scrolls: the one in sight is `data-in-sight`, its jumps `aria-current="location"`, and the view hears `sight` on it (`graview.on("sight", "section", …)`). `<a data-file="${node.id}" data-field="contract">` opens a record's file in a tab of its own; `data-download` downloads it under its own name.
 
+### Its own place, kept in the address
+
+A view with tabs, a record opened in itself or a search keeps where it is in one short string: `graview.here("members")` is a new entry in the browser's history, `graview.here("members|ada", { replace: true })` writes in place (what a person types), `graview.here(null)` keeps none. The host hands it back as `props.here` on every push: after the call, on first load, after Back and Forward, a reload, a copied link (`/?view.here=members`, or `index.html#/?view.here=members`). Draw from `props.here` alone and keep no copy in a variable: a tab kept in a variable is what Back skips. A new entry follows something a person did in the view (a click, a key, something typed), and one press is one entry: called twice in a handler, on a timer, or on the first push to choose a default, it is written in place. At most 512 bytes, ids and words, never a record's text; read it as a guess, since anyone can type one (an unknown tab is the first tab). Only the view drawn as its page's own (a home, a list, a record's page, a place) is in the address; a card or a preview keeps its place while it is drawn. `examples/tabs.js` is a home with tabs, an open record and a search.
+
 ### A column the menu knows
 
 Mark a region that holds one value of a field `data-column="status:doing"` (and `data-column-kind="task"` where the place is not that kind's; a heading's words in `data-column-label`). A right-click there offers "Add a task in Doing" — the add act with `status` given — and "Show only Doing"; on a card, "Move to Done" (`examples/columns.js`).
@@ -41,9 +45,9 @@ Mark a region that holds one value of a field `data-column="status:doing"` (and 
 ### Then find out whether it worked
 
 1. `graview check` the app the view links into: a link is only as sound as the records and places it names.
-2. `graview view check view.js --app <app> --manifest manifest.json --seed <seed.json> --roles <role>` says every `data-record` or `data-place` that names nothing the seat was shown and no place, and every filter that goes nowhere, and presses each link, jump and file link: one that goes nowhere fails. `--press ".card h3"` presses there and says where the host would go, or that the press is a button's of its own. `--audit` holds what it drew to the keyboard and screen-reader rules (`graview-worker-view/examples/accessibility.md`).
+2. `graview view check view.js --app <app> --manifest manifest.json --seed <seed.json> --roles <role>` says every `data-record` or `data-place` that names nothing the seat was shown and no place, and every filter that goes nowhere, and presses each link, jump and file link: one that goes nowhere fails. `--press ".card h3"` presses there and says where the host would go, or that the press is a button's of its own. `--audit` holds what it drew to the keyboard and screen-reader rules (`graview-worker-view/examples/accessibility.md`). `--here "offers|offer:7"` runs it at a place of its own, as a copied link would.
 3. Open it on a phone, 390 pixels wide with touch, and tap each link and card (`examples/cards.md`). On a desk, Tab through the view: every link is reached, with a ring; Enter follows it, and Cmd-click on an `<a data-record>` opens it in a new tab.
-4. Follow each link narrowed and to a section, and see it land where it says.
+4. Follow each link narrowed and to a section, and see it land where it says. Where the view keeps its place: change tabs, press Back, reload.
 
 ### What the check cannot see
 
@@ -99,6 +103,6 @@ A headless run lays nothing out, so it cannot see a card covered by something dr
 
 ---
 
-Send a person from a Graview worker view to a record, a place or a list — an <a data-record> or <a data-place>, a whole card or row that opens on a click, a phone's tap and Enter, a link out to an address a record holds, a jump to a section — narrowed and to a section, and prove each lands by pressing it on a phone as well as a desk rather than assuming a link the describer lists goes where it says.
+Send a person from a Graview worker view to a record, a place or a list — an <a data-record> or <a data-place>, a whole card or row that opens on a click, a phone's tap and Enter, a link out to an address a record holds, a jump to a section, a tab or an open record of the view's own kept in the address so Back returns to it — narrowed and to a section, and prove each lands by pressing it on a phone as well as a desk rather than assuming a link the describer lists goes where it says.
 
 The page: https://graview.dev/docs/skills/graview-view-links.html · Every Graview docs page, for a model: https://graview.dev/llms.txt
