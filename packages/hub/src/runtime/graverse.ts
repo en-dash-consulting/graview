@@ -987,10 +987,22 @@ async function actsIn<H>(c: Call<H>, address: string): Promise<{ readonly app: R
 
 const propertiesOf = (input: Readonly<Record<string, unknown>> | undefined): readonly string[] => Object.keys(((input ?? {}) as { properties?: Record<string, unknown> }).properties ?? {});
 
+/*
+ * A KIND AN APP'S HOST KEEPS IS NOT A PLAN'S (Graview HQ feature:f-host-backed-kinds):
+ * its records are read as each seat and changed only by the host's own acts,
+ * so they are never merged, edited in bulk or moved by the Graverse.
+ */
+function keptByItsHost(found: { readonly app: ReachedApp; readonly acts: AppActs }, kind: string, done: string): Refused | undefined {
+  return found.acts.hostKinds?.includes(kind) ? { refused: `${kind} records in ${found.app.name} are kept by its host, so they can't be ${done} here.` } : undefined;
+}
+
 /** Merges duplicates in one app: each of `drop` into `keep`, which takes their links; they are archived there. One part, one change. */
 export async function planMerge<H>(host: UniverseHost<H>, seat: UniverseSeat<H>, asked: { readonly app: string; readonly kind: string; readonly keep: string; readonly drop: readonly string[]; readonly title?: string }, options: GraverseOptions = {}): Promise<Planned | Refused> {
   const drop = [...new Set(asked.drop)].filter((id) => id !== asked.keep);
   if (drop.length === 0) return { refused: "Name at least one duplicate to merge into the one kept." };
+  const found = await actsIn(callOf(host, seat, options), asked.app);
+  const kept = isRefused(found) ? undefined : keptByItsHost(found, asked.kind, "merged");
+  if (kept) return kept;
   return planChange(
     host,
     seat,
@@ -1007,6 +1019,9 @@ export async function planBulkEdit<H>(host: UniverseHost<H>, seat: UniverseSeat<
   const records = [...new Set(asked.records)];
   const fields = Object.keys(asked.set).filter((key) => key !== "id");
   if (records.length === 0 || fields.length === 0) return { refused: "Name the records and the fields to set on them." };
+  const found = await actsIn(callOf(host, seat, options), asked.app);
+  const kept = isRefused(found) ? undefined : keptByItsHost(found, asked.kind, "edited");
+  if (kept) return kept;
   const set = Object.fromEntries(fields.map((key) => [key, asked.set[key]]));
   return planChange(
     host,
@@ -1036,6 +1051,8 @@ export async function planMove<H>(host: UniverseHost<H>, seat: UniverseSeat<H>, 
   if (isRefused(target)) return target;
   const source = await actsIn(c, asked.from);
   if (isRefused(source)) return source;
+  const hostKept = keptByItsHost(source, asked.kind, "moved") ?? keptByItsHost(target, asked.kind, "moved");
+  if (hostKept) return hostKept;
   if (!target.acts.kinds.includes(asked.kind)) return { refused: `${target.app.name} keeps no ${asked.kind}: add the kind to its declaration first (propose_change, or the studio), then move its records.` };
   const makes = asked.act ?? [`add-${asked.kind}`, `new-${asked.kind}`, `create-${asked.kind}`].find((name) => target.acts.acts[name]);
   if (!makes || !target.acts.acts[makes]) return { refused: `${target.app.name} offers you no act that makes ${asked.kind === "" ? "one" : `${asked.kind} records`}${asked.act ? ` called ${asked.act}` : ""}: name the one that does as act.` };

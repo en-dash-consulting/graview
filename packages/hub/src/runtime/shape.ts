@@ -58,6 +58,8 @@ export interface KindShape extends KindSummary {
   readonly relations: readonly { readonly name: string; readonly to: readonly string[]; readonly many: boolean }[];
   /** The framework's own kinds (a room's messages): ignored for overlap and for matching a kind's name. */
   readonly supplied: boolean;
+  /** Kept by the app's host, not its store (Graview HQ feature:f-host-backed-kinds): read as each seat, and never merged, edited in bulk or moved by a plan. */
+  readonly host?: true;
 }
 
 /** What one role sees of the declaration: the kinds, the fields kept from it in each, and the acts it may run. */
@@ -164,7 +166,7 @@ type Doc = {
 /** A kind's own facts from its definition: its noun and plural as Cloud's summary read them, its date fields, its fields and its relations. */
 function kindShape(app: GraviewApp, kind: string): KindShape {
   const definition = app.schema.tryDefinition(kind) as
-    | { readonly noun?: string; readonly plural?: string; readonly fields: { readonly shape?: Record<string, unknown> }; readonly edges?: Readonly<Record<string, { readonly to: readonly string[] | "*"; readonly cardinality?: string }>>; readonly display?: { readonly labels?: Readonly<Record<string, string>> } }
+    | { readonly noun?: string; readonly plural?: string; readonly host?: string; readonly fields: { readonly shape?: Record<string, unknown> }; readonly edges?: Readonly<Record<string, { readonly to: readonly string[] | "*"; readonly cardinality?: string }>>; readonly display?: { readonly labels?: Readonly<Record<string, string>> } }
     | undefined;
   const noun = definition?.noun ?? kind;
   const plural = definition?.plural ?? `${noun}s`;
@@ -188,7 +190,7 @@ function kindShape(app: GraviewApp, kind: string): KindShape {
   const relations = Object.entries(definition?.edges ?? {})
     .filter(([, edge]) => edge.to === "*" || !edge.to.some((target) => target.startsWith("@")))
     .map(([name, edge]) => ({ name, to: edge.to === "*" ? all : [...edge.to], many: edge.cardinality !== "one" }));
-  return { kind, noun, plural, dates, fields, relations, supplied: isFrameworkKind(definition) };
+  return { kind, noun, plural, dates, fields, relations, supplied: isFrameworkKind(definition), ...(definition?.host !== undefined ? { host: true as const } : {}) };
 }
 
 /** What a role (or none) sees of the declaration, judged as the store judges a seat with no records yet. */

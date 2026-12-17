@@ -40,6 +40,7 @@ import { durationsOf } from "./durations.js";
 import { fieldsKeptInStep } from "./kept-in-step.js";
 import { isRecord } from "./respell.js";
 import { askedOrder, pageFieldFindings } from "./page-fields.js";
+import { hostKeysOf, isSystemDeclaration, judgedUnder, markCompiled, type SystemDeclaration } from "../host/mark.js";
 import {
   build,
   COMPILED_FORMAT,
@@ -110,6 +111,18 @@ export interface CompileOptions {
    * `CheckOptions.held` is (`ai-room-kind-taken`).
    */
   readonly held?: { nodesOfKind(kind: string): readonly unknown[] };
+  /**
+   * THE HOST'S MARK on the declarations it keeps kinds for (`systemDeclaration`,
+   * `@graview/core/host`): only with it, and only for a declaration it
+   * names, may a kind or an act say `host`. A value made in code; nothing
+   * read from a request or a file is one.
+   */
+  readonly system?: SystemDeclaration;
+}
+
+/** What reading a document is told: the host's mark, where the host gives one. */
+export interface ReadOptions {
+  readonly system?: SystemDeclaration;
 }
 
 const BUILTIN_REFS = new Set(["subject", "now", "today", "me"]);
@@ -141,14 +154,14 @@ function protoNames(raw: unknown): Finding[] {
 }
 
 /** A document read and judged, as plain data for whoever asked (Graview HQ feature:f-public-values-cross-workerd-rpc). */
-export function readDocument(raw: unknown): { readonly document?: GraviewDocument; readonly findings: readonly Finding[] } {
-  const read = readByName(raw);
+export function readDocument(raw: unknown, options: ReadOptions = {}): { readonly document?: GraviewDocument; readonly findings: readonly Finding[] } {
+  const read = readByName(raw, options);
   // Judged whole, the shape of its views too (`views.items`), which the compile a page runs leaves to the checker.
   return read.document ? { findings: [...read.findings, ...viewItemShapeFindings(read.document)], document: plainData(read.document) } : read;
 }
 
 /** The same, its tables of names read by name: what the compile and the checker read. */
-export function readByName(raw: unknown): { readonly document?: GraviewDocument; readonly findings: readonly Finding[] } {
+export function readByName(raw: unknown, options: ReadOptions = {}): { readonly document?: GraviewDocument; readonly findings: readonly Finding[] } {
   // Measured as it came, text or a value: one sentence for either too large, and no text that size parsed.
   if ((typeof raw === "string" ? raw : JSON.stringify(raw ?? null)).length > MAX_DOCUMENT_BYTES) {
     return { findings: [error("too-large", "", `a document may be at most ${MAX_DOCUMENT_BYTES / 1024} KB`)] };
@@ -163,6 +176,8 @@ export function readByName(raw: unknown): { readonly document?: GraviewDocument;
   // `__proto__` is no name a document may give: read as an object's key it is dropped or made its prototype, never kept.
   const proto = protoNames(raw);
   if (proto.length > 0) return { findings: proto };
+  // The text as it came, which a host's mark names by hash (`@graview/core/host`): before anything here rewrites it.
+  const given = raw;
   // An older format is upgraded before it is read (upgrade.ts); the host records that as a new version.
   try {
     raw = upgradeDocument(raw).document;
@@ -197,7 +212,25 @@ export function readByName(raw: unknown): { readonly document?: GraviewDocument;
     };
   }
   const document = namedByName(parsed.data);
-  return { document, findings: validate(document) };
+  const hosted = hostKeysOf(document);
+  if (hosted.length === 0) return { document, findings: validate(document) };
+  const judged = keptInTheHost(given, document, hosted, options.system);
+  // Refused, the document is not handed back at all: no door may go on with what it says.
+  if ("refused" in judged) return { findings: judged.refused };
+  return { document, findings: [...validate(document), ...judged.findings] };
+}
+
+/*
+ * A KIND KEPT IN THE HOST IS DECLARED ONLY BY A DECLARATION ITS HOST MARKED
+ * AS ITS OWN (Graview HQ feature:f-host-backed-kinds). Without the host's
+ * mark, every `host` and `by` is refused; with it, the document must be one
+ * of those the mark names, exactly, or it is refused as changed.
+ */
+function keptInTheHost(raw: unknown, document: GraviewDocument, paths: readonly string[], system: SystemDeclaration | undefined): { readonly refused: readonly Finding[] } | { readonly findings: readonly Finding[] } {
+  // The mark judges what it covers, and holds the declaration to its host's manifest: kept with the mark, never on a page.
+  const judged = judgedUnder(system, raw, document);
+  if (judged) return judged;
+  return { refused: paths.map((path) => error("host-kind-not-system", path, "only a declaration its host marked as its own can keep records in the host; this one is not marked", "keep these records in the app: drop host (and by on its acts)")) };
 }
 
 
@@ -250,6 +283,8 @@ export function kindShapes(document: GraviewDocument): Map<string, KindShape> {
 
 /** The effects an act's shorthands mean, in order. */
 export function effectsOf(act: ActSpec, document: GraviewDocument): readonly ActEffect[] {
+  // The host's act changes nothing here: the host does what it asks (Graview HQ feature:f-host-backed-kinds).
+  if (act.host !== undefined) return [];
   // Shorthands first, then any listed effects: an act may say "writes quote" and also set a status.
   const effects: ActEffect[] = [];
   const subject = asArray(act.on);
@@ -451,7 +486,7 @@ function validate(document: GraviewDocument): Finding[] {
         else findings.push(error("act-field", `${at}.writes`, `${act.creates} has no field "${field}"`));
       }
     }
-    if (effects.length === 0) findings.push(error("act-empty", at, `"${name}" does nothing`, "give it effects or a shorthand such as sets or creates"));
+    if (effects.length === 0 && act.host === undefined) findings.push(error("act-empty", at, `"${name}" does nothing`, "give it effects or a shorthand such as sets or creates"));
     const created = new Map<string, string>();
     effects.forEach((effect, i) => {
       const shorthands = effects.length - (act.effects?.length ?? 0);
@@ -690,14 +725,17 @@ function argsOf(act: ActSpec, effects: readonly ActEffect[], document: GraviewDo
  * calls only this does not carry it (FR-57).
  */
 export function compileDocumentWithoutCheck(raw: unknown, options: CompileOptions = {}): CompiledDocument | RefusedDocument {
-  const read = readByName(raw);
+  const read = readByName(raw, options.system ? { system: options.system } : {});
   if (!read.document || hasErrors(read.findings)) return { ok: false, findings: read.findings };
   const document = read.document;
   const findings: Finding[] = [...read.findings];
   if (options.previous) findings.push(...renamesFromNothing(document, options.previous));
   const plan = planOf(document, findings);
   if (hasErrors(plan.findings)) return { ok: false, findings: plan.findings };
-  return build(plan, options);
+  const built = build(plan, options);
+  // An app that keeps kinds in the host, compiled under its host's mark: the one app a store or a handler may hand a host (`compiledAsItsHostsOwn`).
+  if (built.ok && hostKeysOf(document).length > 0 && isSystemDeclaration(options.system)) markCompiled(built.app);
+  return built;
 }
 
 /**

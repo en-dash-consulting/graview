@@ -34,6 +34,7 @@ import { generateAgentsMd, generateLlmsTxt } from "./docs.js";
 import { figureBrief, figureFaults, FIGURE_NAMES, FIGURES } from "../schema/figures.js";
 import { scaffoldLens, validateLensOptions, type LensScaffoldOptions } from "../scaffold/lens.js";
 import { documentTypes } from "./types.js";
+import { isSystemDeclaration, type SystemDeclaration } from "../host/mark.js";
 import { personalLinks, type AppPlaces } from "../personal-links.js";
 
 export const USAGE = `graview — start a product, check its declaration, write its agent docs
@@ -57,6 +58,10 @@ ${CREATE_USAGE}
       code, and checked with the JSON path of every finding. With
       --previous <file>, check holds every renamedFrom to the version before.
       A template (a graview-template .json) is read as the document inside it.
+      With --system <module>, a document that keeps kinds in its host is
+      checked under the host's mark the module exports as \`system\`
+      (systemDeclaration, @graview/core/host): the mark your server hands
+      its store. Without it, every "host" is refused.
 
 ${DOCTOR_USAGE}
 ${MIGRATE_USAGE}
@@ -113,9 +118,29 @@ export function entryArg(argv: readonly string[], at: number): string | undefine
 export const isDocument = (entry: string): boolean => entry.endsWith(".json");
 
 /** A declaration document compiled, with the findings it came with — or every finding that refused it. */
-export function loadDocument(entry: string, previous?: string): ReturnType<typeof compileDocument> {
-  const before = previous ? readDocument(documentIn(previous)).document : undefined;
-  return compileDocument(documentIn(entry), before ? { previous: before } : {});
+export function loadDocument(entry: string, previous?: string, system?: SystemDeclaration): ReturnType<typeof compileDocument> {
+  const marked = system ? { system } : {};
+  const read = previous ? readDocument(documentIn(previous), marked) : undefined;
+  // A version before that cannot be read (one the host's mark does not cover) is said, never skipped in silence.
+  if (read && !read.document) return { ok: false, findings: read.findings.map((f) => ({ ...f, path: `previous${f.path ? `.${f.path}` : ""}` })) };
+  return compileDocument(documentIn(entry), { ...(read?.document ? { previous: read.document } : {}), ...marked });
+}
+
+/**
+ * THE HOST'S MARK A CHECK IS RUN UNDER (Graview HQ feature:f-host-backed-kinds):
+ * `--system <module>` names the module of the person's own server that makes
+ * it, which exports it as `system`. The check runs the code the server runs,
+ * and the mark is only ever a value that code made: a module that exports
+ * anything else is refused, never read as one.
+ */
+async function systemFlag(argv: readonly string[]): Promise<{ readonly system?: SystemDeclaration } | { readonly refused: string }> {
+  const entry = flag(argv, "--system");
+  if (entry === undefined) return {};
+  if (entry === "") return { refused: "--system names the module that exports the host's mark as `system`" };
+  const module = (await import(pathToFileURL(resolve(process.cwd(), entry)).href)) as Record<string, unknown>;
+  const system = module["system"];
+  if (!isSystemDeclaration(system)) return { refused: `${entry} exports no mark as \`system\`: make it with systemDeclaration() from the same @graview/core this command runs` };
+  return { system };
 }
 
 /**
@@ -347,7 +372,12 @@ export async function main(argv: string[], given: CoreWith = {}): Promise<number
        * person or an agent fixes it at.
        */
       if (isDocument(entry)) {
-        const compiled = loadDocument(entry, flag(argv, "--previous"));
+        const marked = await systemFlag(argv);
+        if ("refused" in marked) {
+          process.stderr.write(`graview check: ${marked.refused}\n`);
+          return 2;
+        }
+        const compiled = loadDocument(entry, flag(argv, "--previous"), marked.system);
         /*
          * A TEMPLATE IS CHECKED AS ONE TOO: its shape, and what its questions,
          * setup and views name — an answer `$guests` no question asks for, an

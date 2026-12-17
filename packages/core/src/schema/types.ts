@@ -272,6 +272,13 @@ export interface NodeDefinitionSpec<
    */
   readonly tidying?: KindTidying;
   /**
+   * KEPT BY THE HOST, NOT THE APP (Graview HQ feature:f-host-backed-kinds):
+   * the host's collection its records come from. Its fields are read-only
+   * here: the framework derives no edit, create, remove, archive or link
+   * from it, and only an act that says `host` changes one of its records.
+   */
+  readonly host?: string;
+  /**
    * VALUES WORKED OUT, NOT WRITTEN (FR-83): a name and an expression of the
    * rule language (`@graview/core/document`), read like a stored field by
    * every template, view spec, rule, sum and sort — `net: "sum(out('includes'),

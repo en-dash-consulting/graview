@@ -281,6 +281,16 @@ export interface MutationDefinitionSpec<S extends AnySchema, I extends z.ZodType
    * it runs, and refused in the same words when it reads it.
    */
   readonly doneAsMe?: true;
+  /**
+   * THE HOST'S ACT (Graview HQ feature:f-host-backed-kinds): its name in the
+   * host's manifest. The act changes records the host keeps, which only the
+   * host's own acts do; nothing here runs it without the host.
+   */
+  readonly host?: string;
+  /** The kind the host's act is about: its record's (`on`), or the kind it makes one of (`creates`), when it is on none. */
+  readonly hostKind?: string;
+  /** Who may run the host's act: a person on the app's page, an agent, or both. Said with `host`; a person alone when unsaid. */
+  readonly by?: readonly ("person" | "agent")[];
   /** One-line description of a concrete application, for previews and logs. */
   describe?(args: z.infer<I>, graph: GraphReader<NodeOfSchema<S>>): string;
   apply(context: MutationContext<S>, args: z.infer<I>): void;

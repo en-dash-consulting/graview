@@ -291,6 +291,13 @@ function build() {
      * (`derived-out-of-step`). Archiving or removing the source archives it.
      */
     derives: z.optional(z.strictObject({ from: name("kind"), via: edgeName, set: z.record(fieldName, ValueSpec) })),
+    /**
+     * KEPT BY THE HOST, NOT THE APP (Graview HQ feature:f-host-backed-kinds):
+     * the name of the host's collection its records come from. Its fields are
+     * read-only here; every change is an act that says `host`. Only a
+     * declaration its host marked as its own may say it (`@graview/core/host`).
+     */
+    host: z.optional(str(1, 80)),
   });
 
 
@@ -368,6 +375,14 @@ function build() {
      * act contradicts.
      */
     losesNothing: z.optional(z.boolean()),
+    /**
+     * THE HOST'S ACT THIS ONE ASKS FOR, by its name in the host's manifest
+     * (Graview HQ feature:f-host-backed-kinds): on a kind its host keeps, the
+     * only way such a record changes. Says no effects of its own.
+     */
+    host: z.optional(str(1, 80)),
+    /** Who may run a host's act: a person on the app's page, an agent, or both. A person alone when unsaid. */
+    by: z.optional(some(z.enum(["person", "agent"]), 1, 2)),
   });
 
   const RepairSpec = z.strictObject({

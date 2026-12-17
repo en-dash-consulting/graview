@@ -176,6 +176,8 @@ export function deriveEditMutations<S extends AnySchema>(
   for (const definition of schema.definitions) {
     // The framework's own kinds bring their own acts (a room's messages, a conversation with the AI).
     if (isPlaceless(definition)) continue;
+    // A kind the host keeps is changed only by the host's own acts (Graview HQ feature:f-host-backed-kinds).
+    if (definition.host !== undefined) continue;
     const kind = definition.kind;
     const name = editMutationName(kind);
     if (taken.has(name)) continue;
@@ -401,6 +403,8 @@ function perKind<S extends AnySchema>(schema: S, mutations: readonly AnyMutation
   for (const definition of schema.definitions) {
     // The framework's own kinds bring their own acts (a room's messages, a conversation with the AI).
     if (isPlaceless(definition)) continue;
+    // A kind the host keeps is changed only by the host's own acts (Graview HQ feature:f-host-backed-kinds).
+    if (definition.host !== undefined) continue;
     const kind = definition.kind;
     const noun = nounOf(definition, kind);
     const named = (graph: { getNode(id: string): unknown }, id: unknown): string => {

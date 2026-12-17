@@ -37,6 +37,10 @@ graview check <entry> [--views <module>] [--face <dir>] [--seed <snapshot.json>]
     code, and checked with the JSON path of every finding. With
     --previous <file>, check holds every renamedFrom to the version before.
     A template (a graview-template .json) is read as the document inside it.
+    With --system <module>, a document that keeps kinds in its host is
+    checked under the host's mark the module exports as `system`
+    (systemDeclaration, @graview/core/host): the mark your server hands
+    its store. Without it, every "host" is refused.
 
 ```
 

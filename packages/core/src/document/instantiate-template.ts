@@ -4,6 +4,18 @@ import { checkTemplate, expandSetup, templateFrameFaceFindings, readGraviewTempl
 import type { Finding } from "./findings.js";
 import { seedLinks, uncitedValues } from "../cited.js";
 import { uncitedFinding } from "./uncited-findings.js";
+import { hostKeysOf } from "../host/mark.js";
+import { error } from "./findings.js";
+
+/*
+ * A TEMPLATE NEVER KEEPS A KIND IN THE HOST (Graview HQ feature:f-host-backed-kinds):
+ * what it makes is a new app, which no host marked as its own — so `host` and
+ * `by` are refused here whatever mark the caller holds.
+ */
+function keptInTheHost(document: unknown): Finding[] {
+  const said = typeof document === "object" && document !== null ? hostKeysOf(document as never) : [];
+  return said.map((path) => error("host-kind-not-system", `document.${path}`, "a template makes a new app, and only a declaration its host marked as its own can keep records in the host", "keep these records in the app: drop host (and by on its acts)"));
+}
 
 /**
  * AN EXAMPLE THAT HOLDS A CITED VALUE WITH NOTHING CITED (Roadmap
@@ -31,6 +43,8 @@ function seedUncitedFindings(seed: TemplateSeed, compiled: Extract<ReturnType<ty
 export function templateFindings(raw: unknown, compiled?: Extract<ReturnType<typeof compileDocument>, { ok: true }>): Finding[] {
   const read = readGraviewTemplate(raw);
   if (!read.ok) return [...read.findings];
+  const hosted = keptInTheHost(read.template.document);
+  if (hosted.length > 0) return hosted;
   const judged = compiled ?? compileDocument(read.template.document);
   if (!judged.ok) return [];
   // And, said and never refused, an example holding a cited value with nothing cited (Roadmap f-field-cites-marker).
@@ -52,8 +66,12 @@ export function instantiateTemplate(raw: unknown, answers: Readonly<Record<strin
   const read = readGraviewTemplate(raw);
   if (!read.ok) return read;
   const template = read.template;
+  const hosted = keptInTheHost(template.document);
+  if (hosted.length > 0) return { ok: false, findings: hosted };
 
-  const compiled = compileDocument(template.document, options);
+  // Compiled as a new app: never under a host's mark.
+  const { system: _never, ...unmarked } = options;
+  const compiled = compileDocument(template.document, unmarked);
   if (!compiled.ok) return { ok: false, findings: compiled.findings.map((f) => ({ ...f, path: f.path ? `document.${f.path}` : "document" })) };
 
   const authoring = checkTemplate(template, compiled);

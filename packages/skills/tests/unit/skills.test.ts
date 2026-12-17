@@ -19,6 +19,10 @@ const checkSource = [
   readFileSync(resolve(SKILLS_DIR, "../../core/src/document/facts-and-roles.ts"), "utf8"),
   // What a document's rules, acts and kinds are found wanting by as it compiles (`rule-covers-relation`, Roadmap f-rule-covers-every), which `graview check --document` says too.
   readFileSync(resolve(SKILLS_DIR, "../../core/src/document/compile.ts"), "utf8"),
+  // What a declaration that keeps a kind in its host is found wanting by (Graview HQ feature:f-host-backed-kinds): the mark's judge and the checker's.
+  readFileSync(resolve(SKILLS_DIR, "../../core/src/host/system.ts"), "utf8"),
+  readFileSync(resolve(SKILLS_DIR, "../../core/src/host/declared.ts"), "utf8"),
+  readFileSync(resolve(SKILLS_DIR, "../../core/src/host/findings.ts"), "utf8"),
   // What a view's blocks are found wanting by: one validator, for the check and a document's compile alike (`warning("view-whole-text", …)`).
   readFileSync(resolve(SKILLS_DIR, "../../core/src/document/views.ts"), "utf8"),
   // The brand's own findings (`brand-mark`, `brand-splash-image`, …), judged wherever a document is.
